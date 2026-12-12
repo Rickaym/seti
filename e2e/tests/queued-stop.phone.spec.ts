@@ -9,7 +9,7 @@ test('Stop with a message queued hands it over on a phone without a stop notice'
   await reply(page).fill(QUEUED)
   await page.getByRole('button', { name: 'Queue message' }).tap()
   await expectQueued(page)
-  await page.getByTestId('agent-header').getByRole('button', { name: 'Stop', exact: true }).tap()
+  await page.getByRole('main').getByRole('button', { name: 'Stop the agent' }).tap()
   await expectHandedOver(page)
   expect((await request.delete(`/api/tasks/${id}`)).ok()).toBe(true)
 })

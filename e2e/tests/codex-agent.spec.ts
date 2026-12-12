@@ -20,13 +20,12 @@ test("a Codex agent's request offers Allow and Deny only, and its settings say w
   await expect(card.getByPlaceholder('Note if you deny (optional)'), 'Codex cannot pass a note on').toHaveCount(0)
   await expect(main.getByRole('img', { name: 'Codex, gpt-5.5' }).first(), 'shown while runtimes mix').toBeVisible()
 
-  const reply = main.locator('textarea[placeholder*="! to run a shell command"]')
-  await expect(reply).toBeVisible()
-  await expect(reply, "a Codex agent takes Seti's setting commands").toHaveAttribute(
-    'placeholder',
-    /Start with \/ for a command/,
-  )
-  await expect(main.locator('textarea[placeholder*="Esc Esc"]'), 'a Codex agent cannot rewind').toHaveCount(0)
+  const reply = main.getByRole('combobox', { name: 'Reply' })
+  await expect(reply).toHaveAttribute('placeholder', 'Message the agent')
+  await reply.fill('/')
+  const status = page.getByRole('status', { name: 'Composer status' })
+  await expect(status, "a Codex agent takes Seti's setting commands").toContainText('Type a command name')
+  await reply.fill('')
 
   const dialog = await openAgentSettings(page, 'Access')
   await expect(dialog.getByTestId('bypass')).toHaveCount(0)

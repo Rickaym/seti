@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import type { APIRequestContext, Page } from '@playwright/test'
 import { type Envelope, isClaudeRow, type MessagePage, type Task } from '@seti/shared'
+import { rowOf } from './support/calm-agents.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { HOLD_PROMPT } from './support/fake-claude.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
+import { agentList } from './support/frame.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { startSessionAgent } from './support/restart.js'
 import { seedLoadingTask } from './support/transcript-loading.js'
@@ -94,7 +96,7 @@ async function shownRows(page: Page): Promise<string[]> {
       }),
     )
 }
-const listItem = (page: Page, title: string) => page.getByRole('button', { name: new RegExp(`^${title}`) })
+const listItem = (page: Page, id: string) => rowOf(agentList(page), id)
 
 /** The texts of the task's rows as the server holds them, oldest first. */
 async function serverReplies(request: APIRequestContext, id: string): Promise<string[]> {
@@ -125,15 +127,15 @@ test('coming back to an agent resumes its stream after the cached rows', async (
   const other = await seedLoadingTask(second)
   const urls = streamRequests(page, id)
   await page.goto('/#agents')
-  await listItem(page, first).click()
+  await listItem(page, id).click()
   await expect(transcript(page).getByText(`Opening reply of ${first}`)).toBeVisible()
   await expect(page.getByRole('main').getByTestId('queued-inputs')).toHaveText(/^2 queued/)
-  await listItem(page, second).click()
+  await listItem(page, other.id).click()
   await expect(transcript(page).getByText(other.reply)).toBeVisible()
 
   await addRows(id, ['Written while away 1', 'Written while away 2'])
   await dismissUpdates(request, id)
-  await listItem(page, first).click()
+  await listItem(page, id).click()
 
   await expect(transcript(page).getByText('Written while away 2')).toBeVisible()
   await expectTranscriptMatches(page, request, id)
@@ -150,8 +152,8 @@ test('a network drop mid-turn ends with the rows and status the server holds', a
   await expect(view).toContainText('Session ')
   expect((await request.post(`/api/tasks/${id}/messages`, { data: { prompt: HOLD_PROMPT } })).ok()).toBe(true)
   await expect(view).toContainText('Working on it.')
-  const interrupt = page.getByRole('button', { name: 'Interrupt and send' })
-  await expect(interrupt).toBeVisible()
+  const running = page.getByRole('button', { name: 'Stop the agent', exact: true })
+  await expect(running).toBeVisible()
 
   const before = await shownRows(page)
   await context.setOffline(true)
@@ -159,7 +161,7 @@ test('a network drop mid-turn ends with the rows and status the server holds', a
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).status).toBe('stopped')
   await context.setOffline(false)
 
-  await expect(interrupt).toBeHidden()
+  await expect(running).toBeHidden()
   await expect.poll(async () => (await shownRows(page)).length).toBeGreaterThan(before.length)
   const shown = await shownRows(page)
   await page.reload()

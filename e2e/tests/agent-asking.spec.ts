@@ -1,5 +1,6 @@
 import type { APIRequestContext, Page } from '@playwright/test'
 import type { Envelope, MessagePage, Task, TaskListEntry } from '@seti/shared'
+import { agentHeader } from './support/calm-header.js'
 import { ASK_PROMPT, ASK_REPLY, CHOICE_OPTIONS, CHOICE_PROMPT, CHOICE_QUESTION } from './support/fake-replies.js'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
 import { needsYouItem, needsYouList, agentsHeading } from './support/frame.js'
@@ -9,6 +10,7 @@ test.use({ serverEnv: FAKE_CLAUDE_ENV, failureToasts: true })
 
 const needsYou = (page: Page) => needsYouList(page)
 const barItem = (page: Page) => needsYouItem(page)
+const asksMark = (page: Page) => agentHeader(page).locator('[data-status-mark="asking"]')
 
 /** The status bar's count of agents that need the user; the item hides while none do. */
 async function barCount(page: Page): Promise<number> {
@@ -45,7 +47,7 @@ test('an agent whose turn ends on a question joins Needs you until the user open
 
   await row.getByRole('button').first().click()
   await expect(page.getByRole('main').getByText(ASK_REPLY.split('\n\n')[1] ?? '')).toBeVisible()
-  await expect(page.getByRole('main').getByText('asks you', { exact: true })).toBeVisible()
+  await expect(asksMark(page)).toHaveText('Asks you')
   await expect(row).toHaveCount(0)
   await expect.poll(async () => barCount(page)).toBe(before)
 
@@ -56,7 +58,7 @@ test('an agent whose turn ends on a question joins Needs you until the user open
   await expect(page.getByRole('main').getByText('Done.', { exact: true })).toBeVisible()
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).status).toBe('idle')
   expect((await apiData<Task>(request, `/tasks/${id}`)).asking).toBe(false)
-  await expect(page.getByRole('main').getByText('asks you', { exact: true })).toHaveCount(0)
+  await expect(asksMark(page)).toHaveCount(0)
 })
 
 test('quick replies answer a question asked in a reply, then go away', async ({ page, request }) => {

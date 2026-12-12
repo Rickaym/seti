@@ -1,22 +1,16 @@
+import type { Page } from '@playwright/test'
 import type { WorkspaceEntry } from '@seti/shared'
 import { apiData, expect, test } from './support/fixtures.js'
 import { mainGrid, toggleGrid, toolbar } from './support/grid.js'
-import {
-  run,
-  screenOf,
-  screenRows,
-  shellPid,
-  shellRows,
-  terminalIn,
-  tileIn,
-  openTerminalAlone,
-} from './support/terminal.js'
+import { run, screenOf, screenRows, shellPid, shellRows, terminalIn, tileIn } from './support/terminal.js'
 
 test.beforeEach(async ({ request }) => {
   const [main] = await apiData<WorkspaceEntry[]>(request, '/workspaces')
   const empty = { layout: { panels: [], locked: false } }
   expect((await request.put(`/api/mods/grid/layouts/${main?.id ?? ''}`, { data: empty })).ok()).toBe(true)
 })
+
+const addTile = async (page: Page) => toolbar(page).getByRole('button', { name: 'Terminal', exact: true }).click()
 
 async function pidIn(scope: Parameters<typeof screenOf>[0]): Promise<string> {
   await expect.poll(async () => shellPid(screenOf(scope))).not.toBe('')
@@ -29,7 +23,7 @@ test('in the grid the terminal button adds a tile that keeps its shell across a 
 }) => {
   await page.goto('/#agents')
   await toggleGrid(page)
-  await openTerminalAlone(page)
+  await addTile(page)
   const tile = tileIn(page)
   await expect(tile).toBeVisible()
   await expect(page.locator('[data-grid-panel][data-grid-focused="true"]')).toHaveAttribute('data-grid-terminal', '')
@@ -49,7 +43,7 @@ test('in the grid the terminal button adds a tile that keeps its shell across a 
   await run(tile, 'echo after-reload-$$')
   await expect(screenOf(tile)).toContainText(`after-reload-${pid}`)
 
-  await openTerminalAlone(page)
+  await addTile(page)
   const second = tileIn(page, 'Terminal 2')
   await expect(second).toBeVisible()
   await expect(toolbar(page)).toContainText('2 panels')
@@ -93,7 +87,7 @@ test('a tile gives its shell every row it has, even when it resizes while its sh
   await page.setViewportSize({ width: 1200, height: 600 })
   await page.goto('/#agents')
   await toggleGrid(page)
-  await toolbar(page).getByRole('button', { name: 'Terminal', exact: true }).click()
+  await addTile(page)
   const first = tileIn(page)
   await run(first, 'echo ready-$((1+1))')
   await expect(screenOf(first)).toContainText('ready-2')
@@ -105,7 +99,7 @@ test('a tile gives its shell every row it has, even when it resizes while its sh
   await cdp.send('Network.enable')
   const slow = { offline: false, latency: 400, downloadThroughput: -1, uploadThroughput: -1 }
   await cdp.send('Network.emulateNetworkConditions', slow)
-  await toolbar(page).getByRole('button', { name: 'Terminal', exact: true }).click()
+  await addTile(page)
   const second = tileIn(page, 'Terminal 2')
   await expect(second.locator('.xterm')).toBeVisible()
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -122,7 +116,7 @@ test('the empty grid picks a terminal, and several tiles each keep their own she
   await toggleGrid(page)
   await page.getByRole('option', { name: 'New terminal' }).click()
   await expect(tileIn(page)).toBeVisible()
-  await toolbar(page).getByRole('button', { name: 'Terminal', exact: true }).click()
+  await addTile(page)
   const second = tileIn(page, 'Terminal 2')
   await expect(second).toBeVisible()
   await run(second, 'echo two-$((1+1))')

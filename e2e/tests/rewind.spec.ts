@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
 import type { CommandCatalog, Envelope } from '@seti/shared'
+import { messageBox } from './support/calm-chat.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { expect, nextApiResponse, test } from './support/fixtures.js'
@@ -66,6 +67,9 @@ async function openTask(page: Page, taskId: string) {
 
 const composerStatus = (page: Page) => page.getByRole('status', { name: 'Composer status' })
 
+/** The keys the Calm box names on the line under it, by what runs now. */
+const keyHint = (page: Page, text: string) => messageBox(page).getByText(text, { exact: true })
+
 test('Esc stops a running turn once, unless a dialog takes it, and sends what was queued', async ({
   page,
   request,
@@ -85,11 +89,8 @@ test('Esc stops a running turn once, unless a dialog takes it, and sends what wa
     },
   )
   await openTask(page, taskId)
-  await expect(page.getByRole('combobox', { name: 'Reply' })).toHaveAttribute(
-    'placeholder',
-    'Enter queues it for the agent, Alt+Enter interrupts and sends. Esc stops it.',
-  )
-  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
+  await expect(keyHint(page, 'Enter queues, Alt+Enter interrupts, Esc stops.')).toBeVisible()
+  await expect(messageBox(page).getByRole('button', { name: 'Stop the agent' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Agent settings' }).click()
   const settings = page.getByRole('dialog')
@@ -116,7 +117,7 @@ test('Esc stops a running shell command', async ({ page, request }) => {
   const reply = page.getByRole('combobox', { name: 'Reply' })
   await reply.fill('!sleep 30')
   await reply.press('Enter')
-  await expect(reply).toHaveAttribute('placeholder', 'Esc stops the shell command.')
+  await expect(keyHint(page, 'Esc stops the shell command.')).toBeVisible()
   const stopped = nextApiResponse(page, 'POST', `/tasks/${taskId}/shell/stop`)
   await page.keyboard.press('Escape')
   expect((await stopped).ok()).toBe(true)
@@ -130,7 +131,7 @@ test('Esc Esc opens Rewind and rewinds the conversation to an earlier prompt', a
   const taskId = await seedTask('idle')
   await openTask(page, taskId)
   const reply = page.getByRole('combobox', { name: 'Reply' })
-  await expect(reply).toHaveAttribute('placeholder', /Esc Esc rewinds/)
+  await expect(keyHint(page, 'Enter sends, Ctrl+Enter adds a line. / commands, ! shell')).toBeVisible()
   await expect(composerStatus(page)).toBeEmpty()
   const dialog = page.getByRole('dialog', { name: 'Rewind' })
 

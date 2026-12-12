@@ -7,7 +7,6 @@ test.afterEach(async ({ request }) => {
   await clearPad(request)
 })
 
-const rail = (page: Page) => sidebar(page)
 const padWindow = (page: Page) => page.getByRole('region', { name: 'Pad', exact: true })
 
 const boxOf = async (locator: Locator) => {
@@ -17,7 +16,7 @@ const boxOf = async (locator: Locator) => {
 }
 
 const openPad = async (page: Page) => {
-  await rail(page).getByRole('button', { name: 'Pad', exact: true }).click()
+  await sidebarButton(page, 'Pad', { exact: true }).click()
   return padWindow(page)
 }
 
@@ -34,10 +33,10 @@ async function dragBy(page: Page, from: Locator, dx: number, dy: number) {
 
 test('the Pad icon opens a window over the page that saves as you type', async ({ page, request }) => {
   await page.goto('/')
-  const button = rail(page).getByRole('button', { name: 'Pad', exact: true })
-  const shortcuts = rail(page).getByRole('button', { name: 'Shortcuts' })
-  const [padBox, toolsBox] = [await boxOf(button), await boxOf(shortcuts)]
-  expect(padBox.y, 'the icon sits under the sections, above the tools').toBeLessThan(toolsBox.y)
+  const button = sidebarButton(page, 'Pad', { exact: true })
+  const sections = sidebar(page).getByRole('navigation', { name: 'Sections' })
+  const [padBox, sectionsBox] = [await boxOf(button), await boxOf(sections)]
+  expect(padBox.y, 'the icon sits with the tools under the sections').toBeGreaterThan(sectionsBox.y)
   const mainBefore = await boxOf(page.getByRole('main'))
 
   const open = await openPad(page)
@@ -54,7 +53,8 @@ test('the Pad icon opens a window over the page that saves as you type', async (
   await expect(open.getByRole('tab', { name: 'Pad', exact: true })).toHaveAttribute('aria-selected', 'true')
   expect(await boxOf(page.getByRole('main')), 'the page keeps its full width').toEqual(mainBefore)
   const windowBox = await boxOf(open)
-  expect(windowBox.x, 'it opens beside the rail').toBeGreaterThanOrEqual(padBox.x + padBox.width)
+  const sidebarBox = await boxOf(sidebar(page))
+  expect(windowBox.x, 'it opens beside the sidebar').toBeGreaterThanOrEqual(sidebarBox.x + sidebarBox.width)
   await pad(open).fill('milk\neggs')
   await expectSaved(request, 'milk\neggs')
 

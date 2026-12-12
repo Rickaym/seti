@@ -10,7 +10,7 @@ test('a phone picks a Codex model for a new agent with touch-sized selects', asy
     const main = page.getByRole('main')
     await main.getByRole('button', { name: 'New agent' }).tap()
     await expect(main.getByLabel('Message')).toBeVisible()
-    await expect(main.getByRole('combobox', { name: 'Model' })).toHaveText('Default')
+    await expect(main.getByRole('combobox', { name: 'Model' })).toHaveText('Default model')
     await main.getByRole('combobox', { name: 'Model' }).tap()
     await expect(listOf(page)).toBeVisible()
     expect(await groupNames(listOf(page))).toEqual(['Claude Code'])
@@ -19,7 +19,7 @@ test('a phone picks a Codex model for a new agent with touch-sized selects', asy
     await codexReady(request)
     await page.reload()
     const model = main.getByRole('combobox', { name: 'Model' })
-    await expect(model).toHaveText('Default')
+    await expect(model).toHaveText('Default model')
     await expectTouchTarget(model, 'model select')
     await expectFitsPhone(page, 'start page with the model selector')
 

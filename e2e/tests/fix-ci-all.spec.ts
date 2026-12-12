@@ -1,3 +1,4 @@
+import { agentHeader, openLinkedPrs } from './support/calm-header.js'
 import { agentWithTwoFailing, BOTH, mockFailing, promptsOf } from './support/fix-ci.js'
 import { expect, test } from './support/fixtures.js'
 import { startAgent } from './support/many-prs.js'
@@ -11,11 +12,11 @@ test('Fix CI in the agent header sends one short message naming both failing PRs
   const agent = await agentWithTwoFailing(request, 'E2E fix CI all')
   const starts = watchStarts(page)
   await page.goto(`/#agents/${agent.id}`)
-  const main = page.getByRole('main')
-  await expect(main.getByRole('button', { name: 'Failing checks of red#5' })).toBeVisible()
+  const list = await openLinkedPrs(page)
+  await expect(list.getByRole('listitem', { name: /red#5/ })).toContainText('CI fail')
   const before = await agentCount(request)
 
-  const fix = main.getByTestId('fix-ci-all')
+  const fix = list.getByTestId('fix-ci-all')
   await expect(fix).toHaveText('Fix CI')
   await fix.hover()
   await expect(page.getByRole('tooltip')).toContainText('Ask the agent to fix failing CI on all 2 PRs')
@@ -32,7 +33,8 @@ test('the header has no Fix CI while no linked PR fails', async ({ page, request
   const agent = await startAgent(request, 'E2E fix CI none')
   await linkPrs(agent.id, [prUrl(QUIET, 1)])
   await page.goto(`/#agents/${agent.id}`)
-  const main = page.getByRole('main')
-  await expect(main.getByRole('group', { name: 'Pull request quiet#1' })).toContainText('CI pass')
-  await expect(main.getByRole('button', { name: 'Fix CI', exact: true })).toHaveCount(0)
+  await expect(agentHeader(page).getByRole('button', { name: 'Fix CI', exact: true })).toHaveCount(0)
+  const list = await openLinkedPrs(page)
+  await expect(list.getByRole('listitem', { name: /quiet#1/ })).toContainText('CI pass')
+  await expect(list.getByRole('button', { name: 'Fix CI', exact: true })).toHaveCount(0)
 })

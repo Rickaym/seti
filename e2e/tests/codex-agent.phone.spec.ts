@@ -12,10 +12,8 @@ test("a phone shows a Codex agent's request with Allow and Deny only", async ({ 
   await expectFitsPhone(page, "a Codex agent's permission request")
   await expect(card.getByRole('button', { name: 'Allow', exact: true })).toBeInViewport()
   await expect(card.getByRole('button', { name: 'Deny' })).toBeInViewport()
-  const reply = page.getByRole('main').locator('textarea[placeholder*="shell"]')
-  await expect(reply).toBeVisible()
-  await expect(reply, "a Codex agent takes Seti's setting commands").toHaveAttribute(
-    'placeholder',
-    /\/ (for a )?command/,
-  )
+  const reply = page.getByRole('main').getByRole('combobox', { name: 'Reply' })
+  await expect(reply).toHaveAttribute('placeholder', 'Message the agent')
+  await reply.fill('/')
+  await expect(page.getByRole('listbox'), "a Codex agent takes Seti's setting commands").toBeVisible()
 })

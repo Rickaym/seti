@@ -1,3 +1,4 @@
+import { pickMore } from './support/calm-header.js'
 import { expect, test } from './support/fixtures.js'
 import { sectionButton } from './support/frame.js'
 import {
@@ -61,7 +62,7 @@ test("a mod's section view runs in Seti's chrome, follows the theme and reaches 
 test("a mod's agent tab opens beside the agent, and its side panel opens from the palette", async ({ page }) => {
   const { id } = await seedViewTestAgent()
   await page.goto(`/#agents/${id}`)
-  await page.getByRole('button', { name: 'Notes', exact: true }).click()
+  await pickMore(page, /^Notes$/)
   const sheet = page.getByRole('dialog', { name: 'Notes' })
   await expect(viewFrame(page, 'Notes').locator('#place')).toHaveText(`Placed in agentTab for ${id}`)
   await sheet.getByRole('button', { name: 'Close Notes' }).click()

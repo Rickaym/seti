@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { armed, expect, test, toasts } from './support/fixtures.js'
 import { sidebarButton } from './support/frame.js'
+import { settled } from './support/phone-layout.js'
 import { clearPad, expectSaved, pad, padTabs } from './support/text-pad.js'
 
 test.afterEach(async ({ request }) => {
@@ -24,7 +25,7 @@ const padAction = async (page: Page, action: string) => {
 
 const shot = async (page: Page, name: string) => {
   await page.mouse.move(700, 300)
-  await page.waitForFunction(() => document.getAnimations().every((one) => one.playState !== 'running'))
+  await settled(page)
   await page.screenshot({ path: test.info().outputPath(name) })
 }
 

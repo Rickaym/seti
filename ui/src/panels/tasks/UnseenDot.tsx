@@ -1,10 +1,11 @@
 import type { TaskStatus } from '@seti/shared'
 import { Hint } from '@/components/Hint'
+import { UNSEEN_HINT } from './status-label'
 
 /** Marks an agent whose last turn ended after the user last looked at it. */
 export function UnseenDot() {
   return (
-    <Hint text="Unseen: finished since you last looked">
+    <Hint text={UNSEEN_HINT}>
       <span role="img" aria-label="unseen" className="size-1.5 shrink-0 rounded-full bg-primary calm:bg-running" />
     </Hint>
   )

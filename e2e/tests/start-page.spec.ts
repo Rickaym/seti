@@ -4,14 +4,16 @@ import path from 'node:path'
 import type { APIRequestContext, Page } from '@playwright/test'
 import { AGENT_COLOR_PRESETS, type AuditPage, type StartAgentInput, type Task, type TaskAccessView } from '@seti/shared'
 import { openAgentSettings } from './support/agent-settings.js'
+import { rowOf } from './support/calm-agents.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { addScratchRepos, apiData, expect, removeRepos, test } from './support/fixtures.js'
-import { sectionNav } from './support/frame.js'
+import { agentList, sectionHeading, sidebar } from './support/frame.js'
 import { addHost, addKey } from './support/ssh.js'
 
 const main = (page: Page) => page.getByRole('main')
 const message = (page: Page) => page.getByLabel('Message')
+const newAgent = (page: Page) => sidebar(page).getByRole('button', { name: 'New agent', exact: true })
 
 /** SSH hosts and AWS the agent has. */
 async function grantedAccess(request: APIRequestContext, id: string): Promise<string[]> {
@@ -48,17 +50,16 @@ test('the agents page opens on the start page, which greets the user', async ({ 
   await expect(page).toHaveURL(/#agents$/)
   await expect(page.getByRole('dialog')).toHaveCount(0)
 
-  await main(page).getByRole('button', { name: 'New agent', exact: true }).click()
+  await newAgent(page).click()
   await expect(page).toHaveURL(/#agents\/new$/)
   await expect(main(page).getByRole('heading', { name: 'Your move, Ada' })).toBeVisible()
 })
 
 test('the start page opens from another section, by address and from the sidebar', async ({ page }) => {
-  const sidebar = sectionNav(page)
   const greeting = main(page).getByRole('heading', { name: 'Your move, Ada' })
   for (const hash of ['#agents/new', '#agents']) {
     await page.goto('/#context')
-    await expect(main(page).getByRole('heading', { name: 'Context', level: 1 })).toBeVisible()
+    await expect(sectionHeading(page, 'Context')).toBeVisible()
     await page.goto(`/${hash}`)
     await expect(page).toHaveURL(new RegExp(`${hash}$`))
     await expect(greeting).toBeVisible()
@@ -66,11 +67,10 @@ test('the start page opens from another section, by address and from the sidebar
   }
 
   await page.goto('/#context')
-  await sidebar.getByRole('button', { name: 'Agents', exact: true }).click()
-  await expect(page).toHaveURL(/#agents$/)
-  await expect(greeting).toBeVisible()
-  await main(page).getByRole('button', { name: 'New agent', exact: true }).click()
+  await sidebar(page).getByRole('button', { name: 'Back', exact: true }).click()
+  await newAgent(page).click()
   await expect(page).toHaveURL(/#agents\/new$/)
+  await expect(greeting).toBeVisible()
   await expect(message(page)).toBeEditable()
 })
 
@@ -90,7 +90,7 @@ test('an agent starts straight from the agents page, in a preset colour', async 
   await expect(main(page).getByRole('heading', { name: 'Planner down: start from the agents page' })).toBeVisible()
   const { color } = await apiData<Task>(request, `/tasks/${id}`)
   expect(AGENT_COLOR_PRESETS.map((preset) => preset.hex)).toContain(color)
-  await expect(page.locator(`[data-task-id="${id}"] button`)).toHaveAttribute('data-agent-color', color ?? '')
+  await expect(rowOf(agentList(page), id)).toHaveAttribute('data-agent-color', color ?? '')
   await remove(page, id)
 })
 
@@ -122,22 +122,21 @@ test('the name comes from Settings, General', async ({ page, request }) => {
 test('the placeholder name "there" greets without a name', async ({ page, request }) => {
   await setName(request, 'there')
   await page.goto('/#agents/new')
-  await expect(main(page).getByRole('heading', { name: 'Your move', exact: true })).toBeVisible()
+  await expect(main(page).getByRole('heading', { name: 'Your move.', exact: true })).toBeVisible()
   await expect(main(page)).not.toContainText('Your move, there')
 })
 
 test('the start button looks off until there is a message, then takes the primary colour', async ({ page }) => {
   await page.goto('/#agents/new')
   const send = main(page).getByRole('button', { name: 'Start agent' })
-  const primary = main(page).getByRole('button', { name: 'New agent', exact: true })
-  const look = async (locator: typeof send) =>
-    locator.evaluate((el) => {
+  const look = async () =>
+    send.evaluate((el) => {
       const style = getComputedStyle(el)
       return { background: style.backgroundColor, color: style.color, opacity: style.opacity }
     })
-  const muted = await page.evaluate(() => {
+  const primary = await page.evaluate(() => {
     const probe = document.createElement('div')
-    probe.className = 'bg-muted text-muted-foreground'
+    probe.className = 'bg-primary text-primary-foreground'
     document.body.append(probe)
     const style = getComputedStyle(probe)
     const colours = { background: style.backgroundColor, color: style.color }
@@ -145,11 +144,10 @@ test('the start button looks off until there is a message, then takes the primar
     return colours
   })
   await expect(send).toBeDisabled()
-  await expect.poll(async () => look(send)).toEqual({ ...muted, opacity: '1' })
+  await expect.poll(look).toEqual({ ...primary, opacity: '0.35' })
   await message(page).fill('Tidy the README')
   await expect(send).toBeEnabled()
-  const { background } = await look(primary)
-  await expect.poll(async () => (await look(send)).background).toBe(background)
+  await expect.poll(look).toEqual({ ...primary, opacity: '1' })
 })
 
 test('Enter starts a planned agent in a fresh folder of its own, without a setup line', async ({ page, request }) => {
@@ -228,7 +226,7 @@ test('the start page offers no repo, branch or directory, and sends the message 
   await expect(message(page)).toBeEditable()
   await expect(page.getByRole('group', { name: 'Recent repos' })).toHaveCount(0)
   await expect(main(page).getByRole('button', { name: api.slug })).toHaveCount(0)
-  await expect(main(page).getByRole('combobox', { name: 'Model' })).toHaveText('Default')
+  await expect(main(page).getByRole('combobox', { name: 'Model' })).toHaveText('Default model')
   await message(page).fill('Bump the dependencies')
   await message(page).press('Enter')
   await expect(page).toHaveURL(/#agents\/e2e-intercepted$/)

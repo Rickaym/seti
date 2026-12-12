@@ -66,7 +66,7 @@ test('the Calm sidebar lists agents in Needs you, then Running and Idle, as plai
   await rowOf(idle, seeded.failing).click()
   const chip = page.getByRole('main').locator('[data-pr-chip]')
   await expect(chip).toContainText('#486')
-  await expect(chip).toContainText('1 failing')
+  await expect(chip).toHaveAttribute('data-pr-state', '1 failing')
   await expectNoPrText(sidebar(page))
 })
 
@@ -83,7 +83,7 @@ test('the diamond marks needs you in the sky bar, the Requests row and the open 
   await expect(requests).toHaveAccessibleDescription(/waits? on you$/)
 
   const mark = page.getByRole('main').locator('[data-status-mark="blocked"]').first()
-  await expect(mark).toHaveText('Needs you')
+  await expect(mark).toHaveText('1 request')
   await expect(mark.locator('[data-glyph="blocked"]')).toBeVisible()
   await expect(page.getByRole('main').locator('[data-slot="badge"]').filter({ hasText: 'waits on you' })).toHaveCount(0)
 })

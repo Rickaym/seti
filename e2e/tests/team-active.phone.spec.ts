@@ -1,12 +1,12 @@
 import type { Envelope, TeamPosted } from '@seti/shared'
 import { expect, nextApiResponse, test } from './support/fixtures.js'
-import { appHeader } from './support/frame.js'
+import { fromMore } from './support/frame.js'
 import { activeHint, seedActive } from './support/team-active.js'
 
 test('@active suggests its reach and mentions the agents that worked today on a phone', async ({ page, request }) => {
   const seed = await seedActive()
   await page.goto('/#agents')
-  await appHeader(page).getByTestId('team-chat-toggle').tap()
+  await (await fromMore(page, 'Group chat')).tap()
   const sheet = page.getByRole('dialog', { name: 'Group chat' })
   const composer = sheet.getByRole('combobox', { name: 'Message the group' })
   await composer.fill('@act')

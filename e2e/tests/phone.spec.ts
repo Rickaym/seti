@@ -5,16 +5,7 @@ import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { botClosed, fakeEa } from './support/fake-ea.js'
 import { expect, test } from './support/fixtures.js'
-import {
-  eaItem,
-  healthButton,
-  healthSheet,
-  menu,
-  menuButton,
-  sectionNav,
-  settingsNav,
-  statusBar,
-} from './support/frame.js'
+import { eaItem, healthButton, healthSheet, menu, menuButton, settingsNav } from './support/frame.js'
 import { expectTouchTarget } from './support/phone-layout.js'
 import { HUNG_TASK, mockResources } from './support/resources.js'
 
@@ -77,9 +68,13 @@ const horizontalOverflow = async (page: Page) =>
 const drawer = (page: Page) => menu(page)
 const eaSheet = (page: Page) => page.getByRole('region', { name: 'EA call' })
 
-async function openSection(page: Page, label: string): Promise<void> {
+const tabs = (page: Page) => page.getByRole('navigation', { name: 'Tabs' })
+
+async function openSection(page: Page, label: string | RegExp): Promise<void> {
   await menuButton(page).tap()
-  await drawer(page).getByRole('button', { name: label, exact: true }).tap()
+  await drawer(page)
+    .getByRole('button', { name: label, exact: typeof label === 'string' })
+    .tap()
   await expect(drawer(page)).toBeHidden()
 }
 
@@ -89,31 +84,22 @@ async function inViewport(page: Page, locator: Locator): Promise<boolean> {
   return box !== null && box.y >= 0 && box.y + box.height <= height
 }
 
-test('the sidebar is a drawer that closes on a section change', async ({ page }) => {
+test('the tab bar holds the main sections and More the rest, which gives way on a section change', async ({ page }) => {
   await page.goto('/#agents')
   await expect(page.getByRole('complementary')).toBeHidden()
+  await expect(tabs(page).getByRole('button')).toHaveText(['Agents', 'Home', 'Requests', 'More'])
+  await expect(tabs(page).getByRole('button', { name: /^Agents/ })).toHaveAttribute('aria-current', 'page')
   await menuButton(page).tap()
   await expect(drawer(page)).toBeVisible()
-  await expect(drawer(page).getByRole('button', { name: 'Agents', exact: true })).toHaveAttribute(
-    'aria-current',
-    'page',
-  )
-  await drawer(page).getByRole('button', { name: 'Close' }).tap()
+  await expect(menuButton(page)).toHaveAttribute('aria-current', 'page')
+  await tabs(page)
+    .getByRole('button', { name: /^Agents/ })
+    .tap()
   await expect(drawer(page)).toBeHidden()
 
-  await menuButton(page).tap()
-  await expect(sectionNav(page).getByRole('button')).toHaveText([
-    'EA',
-    'Home',
-    'Agents',
-    'Requests',
-    'Context',
-    'Settings',
-  ])
-  await drawer(page).getByRole('button', { name: 'Close' }).tap()
   await openSection(page, 'Context')
   await expect(page).toHaveURL(/#context$/)
-  await openSection(page, 'EA')
+  await openSection(page, /^EA/)
   await expect(page).toHaveURL(/#ea$/)
   await expect(page.getByRole('main').getByRole('heading', { name: 'EA', level: 1 })).toBeVisible()
   await expect(page.getByRole('combobox', { name: 'Message the EA' })).toBeVisible()
@@ -205,30 +191,25 @@ test('the composer stays visible when the keyboard shrinks the viewport', async 
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0)
 })
 
-test('a tap on EA opens a sheet whose call lasts across sections and the drawer', async ({ page }) => {
+test('a call from the EA page lasts across sections and More, and the strip opens its controls', async ({ page }) => {
   await mockEa(page)
   await page.goto('/#agents')
-  const open = eaItem(page).getByRole('button', { name: 'EA', exact: true })
-  await open.tap()
-  await expect(eaSheet(page)).toBeVisible()
-  await expect(eaSheet(page)).not.toContainText('Ctrl+Shift+E')
-  const call = eaSheet(page).getByRole('button', { name: 'Call', exact: true })
+  await openSection(page, /^EA/)
+  const card = page.getByRole('main').getByRole('region', { name: 'Live call' })
+  const call = page.getByRole('main').getByRole('button', { name: 'Call', exact: true })
   await expectTouchTarget(call)
   await call.tap()
-  await expect(eaSheet(page).getByTestId('ea-status')).toHaveText('Listening')
+  await expect(card.getByTestId('ea-call-status')).toHaveText('Listening')
+  await expect(card).not.toContainText('Ctrl+Shift+E')
   for (const name of ['Mute', 'Sleep', 'Audio', 'Hang up']) {
-    const button = eaSheet(page).getByRole('button', { name, exact: true })
-    await expectTouchTarget(button)
+    await expectTouchTarget(card.getByRole('button', { name, exact: true }))
   }
-  await eaSheet(page).getByRole('button', { name: 'Close' }).tap()
-  await expect(eaSheet(page)).toBeHidden()
 
   const status = eaItem(page).getByTestId('ea-bar-status')
   await expect(status).toHaveText('Listening')
   await openSection(page, 'Settings')
   await menuButton(page).tap()
-  await expect(page.getByTestId('ea-bar-status')).toHaveText('Listening')
-  await drawer(page).getByRole('button', { name: 'Close' }).tap()
+  await expect(status).toHaveText('Listening')
   await openSection(page, 'Context')
   await expect(status).toHaveText('Listening')
   expect(await botClosed(page)).toBe(false)
@@ -239,8 +220,8 @@ test('a tap on EA opens a sheet whose call lasts across sections and the drawer'
   await mute.tap()
   await expect(mute).toHaveAttribute('aria-pressed', 'true')
   await eaSheet(page).getByRole('button', { name: 'Hang up', exact: true }).tap()
-  await expect(eaSheet(page).getByRole('button', { name: 'Call', exact: true })).toBeVisible()
   await expect.poll(async () => botClosed(page)).toBe(true)
+  await expect(page.getByTestId('ea-bar')).toHaveCount(0)
 })
 
 test('no section scrolls the page sideways', async ({ page }) => {
@@ -277,7 +258,8 @@ test('settings is a list whose pages open full screen with a back button', async
   await expect(page).toHaveURL(/#settings$/)
   await expect(list).toBeVisible()
 
-  await healthButton(page, /^Health: /).tap()
+  await menuButton(page).tap()
+  await healthButton(page).tap()
   await healthSheet(page)
     .getByRole('button', { name: /^Sandbox (on|off)$/ })
     .tap()
@@ -287,12 +269,11 @@ test('settings is a list whose pages open full screen with a back button', async
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0)
 })
 
-test('resources lists tasks as cards, and the status bar folds the warning into Health', async ({ page }) => {
+test('resources lists tasks as cards, and the Status mark counts the warning', async ({ page }) => {
   const stopped = await mockResources(page)
   await page.goto('/#agents')
-  const bar = statusBar(page)
-  await expect(bar.getByRole('button', { name: 'Resources' })).toHaveCount(0)
-  const health = bar.getByRole('button', { name: /^Health: \d+ to check$/ })
+  await menuButton(page).tap()
+  const health = healthButton(page, /^Status: \d+ to check$/)
   await expect(health).toHaveAttribute('data-tone', /warning|critical/)
   await health.tap()
   const item = healthSheet(page).getByRole('button', { name: 'Resources' })

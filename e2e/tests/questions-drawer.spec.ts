@@ -1,7 +1,7 @@
 import type { Question } from '@seti/shared'
 import { CHECKS_PROMPT, CHECKS_QUESTION, PUSH_PROMPT, PUSH_QUESTION, REPORT_QUESTION } from './support/fake-question.js'
 import { apiData, expect, test } from './support/fixtures.js'
-import { needsYouList } from './support/frame.js'
+import { needsYouList, tileHeader } from './support/frame.js'
 import { boxOf, grid, panelOf, openInGrid } from './support/grid.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { agentQuestions, askingAgent, lastReply, requestsDrawer, expectNoSentToast } from './support/questions.js'
@@ -24,7 +24,7 @@ test("an agent's header opens a drawer with only its questions, which takes turn
   await expect(drawer.getByRole('region', { name: /^Questions from / })).toHaveCount(1)
   await expect(agentQuestions(page, checker)).toBeVisible()
   await expect(agentQuestions(page, pusher)).toHaveCount(0)
-  await expect(page.getByRole('separator', { name: 'Resize requests' })).toBeVisible()
+  await expect(page.getByRole('separator', { name: 'Resize panel' })).toBeVisible()
   const [drawerBox, replyBox] = await Promise.all([boxOf(drawer), boxOf(page.getByRole('combobox', { name: 'Reply' }))])
   expect(drawerBox.x).toBeGreaterThanOrEqual(replyBox.x + replyBox.width)
 
@@ -79,23 +79,23 @@ test('the drawer closes itself when the agent has no questions left, however the
   await expect(drawer).toHaveCount(0, { timeout: 15_000 })
 })
 
-test("the grid's compact header opens the drawer in the dock beside the grid", async ({ page, request }) => {
+test('in the grid a panel shows its questions in place and answers them there', async ({ page, request }) => {
   const asker = await askingAgent(request, 'Grid asker', PUSH_PROMPT)
   await page.goto(`/#agents/${asker.id}`)
   await openInGrid(page)
   const panel = panelOf(page, asker.title)
-  await panel.getByRole('button', { name: 'Answer 1 request' }).click()
+  await expect(tileHeader(panel).getByRole('button', { name: /^Answer / })).toHaveCount(0)
 
-  const drawer = requestsDrawer(page)
-  await expect(drawer).toBeVisible()
-  await expect(panel.getByRole('region', { name: 'Agent requests' })).toHaveCount(0)
-  const [gridBox, drawerBox] = await Promise.all([boxOf(grid(page)), boxOf(drawer)])
-  expect(drawerBox.x).toBeGreaterThan(gridBox.x)
-  expect(drawerBox.x + drawerBox.width).toBeLessThanOrEqual(gridBox.x + gridBox.width + 1)
+  const form = panel.getByRole('region', { name: `Questions from ${asker.title}` })
+  await expect(form).toBeVisible()
+  await expect(requestsDrawer(page)).toHaveCount(0)
+  const [gridBox, formBox] = await Promise.all([boxOf(grid(page)), boxOf(form)])
+  expect(formBox.x).toBeGreaterThan(gridBox.x)
+  expect(formBox.x + formBox.width).toBeLessThanOrEqual(gridBox.x + gridBox.width + 1)
 
-  await drawer.getByRole('radio', { name: 'Yes' }).click()
-  await drawer.getByRole('button', { name: 'Submit', exact: true }).click()
-  await expect(drawer).toHaveCount(0)
+  await form.getByRole('radio', { name: 'Yes' }).click()
+  await panel.getByRole('button', { name: 'Submit', exact: true }).click()
+  await expect(form).toHaveCount(0)
   await expect.poll(async () => lastReply(request, asker.id)).toBe(`Got your answers. ${PUSH_QUESTION} Yes`)
   await expectNoSentToast(page)
 })

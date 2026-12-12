@@ -4,6 +4,7 @@ import type { SendMessageInput } from '@seti/shared'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { expect, test } from './support/fixtures.js'
+import { sidebar } from './support/frame.js'
 
 /** An idle task written straight into the database, so no agent turn ever starts. */
 async function seedTask(title: string): Promise<string> {
@@ -20,7 +21,7 @@ const reply = (page: Page) => page.getByRole('combobox', { name: 'Reply' })
 const listItem = (page: Page, id: string) => page.locator(`[data-task-id="${id}"]`)
 
 async function openTask(page: Page, id: string, title: string): Promise<void> {
-  await listItem(page, id).getByRole('button', { name: title }).click()
+  await listItem(page, id).getByRole('button', { name: title }).first().click()
   await expect(page.getByRole('main').getByRole('heading', { name: title })).toBeVisible()
 }
 
@@ -70,7 +71,7 @@ test('keeps the start page draft through leaving it and clears it once the agent
   const message = page.getByLabel('Message')
   const open = async () => {
     await page.goto('/#agents')
-    await page.getByRole('main').getByRole('button', { name: 'New agent' }).click()
+    await sidebar(page).getByRole('button', { name: 'New agent', exact: true }).click()
     await expect(message).toBeVisible()
   }
 

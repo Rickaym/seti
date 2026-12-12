@@ -1,4 +1,5 @@
 import { expect, test, unique } from './support/fixtures.js'
+import { agentList, runCommand } from './support/frame.js'
 import {
   archivedSample,
   openCard,
@@ -13,10 +14,8 @@ test('a long archived list mounts only the rows in view and scrolls to its last 
   await longArchivedList(page, await archivedSample(request, unique('Archived sample')), LONG)
 
   await page.goto('/#agents')
-  const main = page.getByRole('main')
-  await main.getByRole('button', { name: 'More list actions' }).click()
-  await page.getByRole('menuitemcheckbox', { name: 'Archived' }).click()
-  const list = main.getByLabel('Archived agents')
+  await runCommand(page, 'Archived agents')
+  const list = agentList(page).getByLabel('Archived agents')
   const rows = list.locator('[data-task-id]')
   await expect(rows.first()).toContainText('Archived 1')
   expect(await rows.count(), 'rows mounted').toBeLessThan(MOUNTED_MAX)

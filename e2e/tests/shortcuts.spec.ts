@@ -1,14 +1,15 @@
 import type { Page } from '@playwright/test'
 import type { Envelope, Repo } from '@seti/shared'
+import { seedIdleAgent } from './support/agent-chrome.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
-import { settingsNav } from './support/frame.js'
+import { listMenuButton, sectionHeading, settingsNav, sidebar, viewGroup } from './support/frame.js'
 
 test.use({ allowedHttpStatuses: [400] })
 
-/** Also finds page buttons while a modal dialog hides the page from the accessibility tree. */
-const pageButton = (page: Page, name: string) =>
-  page.locator('main').getByRole('button', { name, exact: true, includeHidden: true })
+/** Also finds sidebar buttons while a modal dialog hides the page from the accessibility tree. */
+const sidebarControl = (page: Page, name: string) =>
+  sidebar(page).getByRole('button', { name, exact: true, includeHidden: true })
 
 const importDialog = (page: Page) => page.getByRole('dialog', { name: 'Import sessions' })
 
@@ -23,9 +24,11 @@ async function mnemonicMarks(page: Page): Promise<number> {
   })
 }
 
+/** Opens the agents with one agent listed, so the list has its menu. */
 async function openTasks(page: Page) {
+  await seedIdleAgent(unique('Shortcut agent'))
   await page.goto('/#agents')
-  const newButton = pageButton(page, 'New agent')
+  const newButton = sidebarControl(page, 'New agent')
   await expect(newButton).toBeVisible()
   return newButton
 }
@@ -33,17 +36,16 @@ async function openTasks(page: Page) {
 test('icon buttons name their Alt chords and no control draws an access letter', async ({ page }) => {
   const newButton = await openTasks(page)
   await expect(newButton).toHaveAttribute('aria-keyshortcuts', 'Alt+N')
-  await expect(newButton).toHaveText('')
-  await pageButton(page, 'More list actions').click()
+  await listMenuButton(sidebar(page)).click()
   const importItem = page.getByRole('menuitem', { name: 'Import sessions' })
   await expect(importItem).toHaveAttribute('aria-keyshortcuts', 'Alt+I')
   await expect(importItem).toContainText('Alt+I')
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('button', { name: 'Dark mode' })).not.toHaveAttribute('aria-keyshortcuts')
   expect(await mnemonicMarks(page)).toBe(0)
 
   await page.goto('/#settings/general')
   await expect(settingsNav(page)).toBeVisible()
+  await expect(viewGroup(page).getByRole('switch', { name: 'Dark mode' })).not.toHaveAttribute('aria-keyshortcuts')
   expect(await mnemonicMarks(page)).toBe(0)
   const lettered = await page.evaluate(() =>
     [...document.querySelectorAll('[aria-keyshortcuts]')]
@@ -55,14 +57,14 @@ test('icon buttons name their Alt chords and no control draws an access letter',
 
 test('bare letters type or do nothing; Alt chords act from anywhere, a field included', async ({ page }) => {
   await openTasks(page)
-  await page.getByRole('heading', { name: 'Agents', exact: true }).click()
+  await page.getByRole('main').getByRole('heading').first().click()
   await page.keyboard.press('n')
   await page.keyboard.press('i')
   await expect(page).toHaveURL(/#agents$/)
   await expect(importDialog(page)).toBeHidden()
 
   await page.goto('/#context')
-  await expect(page.getByRole('main').getByRole('heading', { name: 'Context', level: 1 })).toBeVisible()
+  await expect(sectionHeading(page, 'Context')).toBeVisible()
   await page.keyboard.press('Alt+n')
   await expect(page).toHaveURL(/#agents\/new$/)
 
@@ -81,7 +83,7 @@ test('bare letters type or do nothing; Alt chords act from anywhere, a field inc
 
 test('an open dialog keeps the app chords from the page behind it', async ({ page }) => {
   const newButton = await openTasks(page)
-  await pageButton(page, 'More list actions').click()
+  await listMenuButton(sidebar(page)).click()
   await page.getByRole('menuitem', { name: 'Import sessions' }).click()
   await expect(importDialog(page)).toBeVisible()
   await importDialog(page).getByRole('heading', { name: 'Import sessions' }).click()

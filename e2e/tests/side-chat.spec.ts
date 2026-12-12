@@ -1,5 +1,7 @@
 import type { APIRequestContext, Page } from '@playwright/test'
 import type { AuditPage, MessagePage, Task } from '@seti/shared'
+import { messageBox } from './support/calm-chat.js'
+import { moreRows } from './support/calm-header.js'
 import { HOLD_PROMPT } from './support/fake-claude.js'
 import { SIDE_ANSWER, SIDE_READ, SLOW_QUESTION } from './support/fake-side-chat.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
@@ -40,7 +42,7 @@ test("Ask answers from the agent's session in a dock, with follow-ups kept, and 
   const main = page.getByRole('main')
   await expect(main.getByRole('button', { name: 'Agent settings' })).toBeVisible()
   await expect(main.getByRole('button', { name: 'Ask', exact: true })).toHaveCount(0)
-  await expect(main.getByRole('button', { name: 'More actions' })).toHaveCount(0)
+  expect(await moreRows(page)).toContain('Ask aside')
   await openAsk(page)
   const dock = sideChat(page)
   await expect(dock).toBeVisible()
@@ -119,7 +121,7 @@ test('/btw in the composer asks mid-turn in the side chat and sends nothing to t
   await expect(dock.getByTestId('side-chat-exchange').nth(1)).toContainText(SIDE_ANSWER)
   expect(await transcriptText(request, id)).not.toContain('after that')
   expect((await apiData<Task>(request, `/tasks/${id}`)).status).toBe('running')
-  await page.getByRole('main').getByRole('button', { name: 'Stop', exact: true }).click()
+  await messageBox(page).getByRole('button', { name: 'Stop the agent' }).click()
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).status).not.toBe('running')
 })
 
@@ -168,7 +170,7 @@ test('a side chat answers mid-turn without stopping the agent, and closing lets 
     .getByRole('group', { name: 'Aside' })
   await expect(asides.nth(1).getByRole('button', { name: 'Delete aside' })).toBeVisible({ timeout: 15_000 })
   expect((await apiData<Task>(request, `/tasks/${id}`)).status).toBe('running')
-  await page.getByRole('main').getByRole('button', { name: 'Stop', exact: true }).click()
+  await messageBox(page).getByRole('button', { name: 'Stop the agent' }).click()
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).status).not.toBe('running')
 })
 

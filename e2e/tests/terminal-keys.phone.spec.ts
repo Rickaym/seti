@@ -14,7 +14,7 @@ test.use({ serverEnv: FAKE_CLAUDE_ENV })
 async function openTerminal(page: Page): Promise<{ terminal: Locator; keys: Locator; input: Locator }> {
   await page.goto('/#agents')
   await menuButton(page).tap()
-  await openTerminalAlone(page)
+  await openTerminalAlone(page, { fresh: true })
   const terminal = terminalIn(page)
   await expect(terminal.getByText('Connecting...')).toHaveCount(0)
   await expect(screenOf(terminal)).toContainText('$ ')

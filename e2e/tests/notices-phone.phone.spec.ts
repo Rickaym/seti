@@ -5,7 +5,7 @@ import { FAIL_PROMPT } from './support/fake-claude.js'
 import { fakeEa } from './support/fake-ea.js'
 import { PUSH_PROMPT, PUSH_QUESTION } from './support/fake-question.js'
 import { armed, expect, test, unique } from './support/fixtures.js'
-import { agentsTabCount, eaItem } from './support/frame.js'
+import { agentsTabCount, menu, menuButton } from './support/frame.js'
 import { startAgent } from './support/grid.js'
 import {
   archiveBurst,
@@ -222,11 +222,13 @@ test('during an EA call the bar stays clear of the call controls', async ({ page
   await page.goto('/#agents')
   agents.push(...(await askers(request, 2)))
   await expect(bar(page)).toBeVisible()
-  await eaItem(page).getByRole('button', { name: 'EA', exact: true }).tap()
-  const call = page.getByRole('region', { name: 'EA call' })
-  await call.getByRole('button', { name: 'Call', exact: true }).tap()
-  await expect(call.getByTestId('ea-status')).toHaveText('Listening')
+  await menuButton(page).tap()
+  await menu(page).getByRole('button', { name: /^EA/ }).tap()
+  await expect(page).toHaveURL(/#ea$/)
+  await page.getByRole('main').getByRole('button', { name: 'Call', exact: true }).tap()
+  const call = page.getByRole('main').getByRole('region', { name: 'Live call' })
+  await expect(call.getByTestId('ea-call-status')).toHaveText('Listening')
   await expect(bar(page)).toBeVisible()
-  await expectClearOf(page, '[data-call-controls], [data-slot="sheet-content"]', 'the call')
+  await expectClearOf(page, '[data-call-controls]', 'the call')
   await expectOneLine(page, 'requests during a call')
 })

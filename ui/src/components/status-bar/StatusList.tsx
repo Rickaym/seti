@@ -44,13 +44,13 @@ interface Mark {
   glyph: GlyphState
 }
 
-/** What the health mark says: all clear, waiting on the server, or how many items want a look. */
+/** The health mark's words: a lost link first, then how many items want a look, else all clear. */
 function useMark(more: number): Mark {
   const waiting = WAITING[useConnection().state]
   const tones = Object.values(useHealthToneMap())
   const flagged = tones.filter(flaggedTone).length
   const extra = more > 0 ? `, ${String(more)} more` : ''
-  if (flagged > 0) {
+  if (flagged > 0 && waiting === undefined) {
     const tone = worstTone(tones)
     const words = `${String(flagged)} to check`
     return { label: `Status: ${words}${extra}`, words, tone, glyph: failedTone(tone) ? 'error' : 'interrupted' }

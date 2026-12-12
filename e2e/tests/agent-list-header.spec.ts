@@ -2,8 +2,10 @@ import type { Locator, Page } from '@playwright/test'
 import { seedIdleAgent } from './support/agent-chrome.js'
 import { openAgentSettings, showSection } from './support/agent-settings.js'
 import { expect, test } from './support/fixtures.js'
+import { listMenuButton, sidebar } from './support/frame.js'
 
-const listHeader = (page: Page) => page.getByRole('heading', { name: 'Agents', level: 1 }).locator('..')
+/** The row atop the sidebar that holds New agent and Search. */
+const topRow = (page: Page) => sidebar(page).getByRole('button', { name: 'New agent', exact: true }).locator('..')
 
 /** Every control of the header lies inside it and nothing scrolls sideways. */
 async function expectFits(header: Locator, where: string): Promise<void> {
@@ -18,35 +20,37 @@ async function expectFits(header: Locator, where: string): Promise<void> {
   expect(fit, where).toEqual({ overflow: 0, outside: 0 })
 }
 
-test('the Agents header keeps to view, filter, new and one menu, and fits the narrowest list', async ({ page }) => {
+test('the sidebar keeps New agent, Search and one list menu, and fits the narrowest sidebar', async ({ page }) => {
   const id = await seedIdleAgent('List header fit')
   await page.goto(`/#agents/${id}`)
-  const header = listHeader(page)
-  await expect(header.getByRole('button')).toHaveCount(4)
-  for (const name of ['Grid', 'Filter agents', 'New agent', 'More list actions']) {
-    await expect(header.getByRole('button', { name, exact: true })).toBeVisible()
-  }
-  await expectFits(header, 'default width')
+  const top = topRow(page)
+  const heading = sidebar(page).locator('[data-list-heading]').first()
+  await expect(top.getByRole('button')).toHaveCount(2)
+  await expect(top.getByRole('button', { name: 'Search', exact: true })).toBeVisible()
+  await expect(heading.getByRole('button')).toHaveCount(1)
+  await expect(listMenuButton(sidebar(page))).toHaveAttribute('aria-haspopup', 'menu')
+  await expectFits(top, 'default width')
+  await expectFits(heading, 'default width')
 
-  const handle = page.getByRole('separator', { name: 'Resize agent list' })
+  const handle = page.getByRole('separator', { name: 'Resize sidebar' })
   await handle.focus()
   await page.keyboard.press('Home')
   const min = await handle.getAttribute('aria-valuemin')
   await expect(handle).toHaveAttribute('aria-valuenow', min ?? '')
-  await expectFits(header, 'narrowest list')
-  await expect(header.getByRole('heading', { name: 'Agents' })).toBeVisible()
+  await expectFits(top, 'narrowest sidebar')
+  await expectFits(heading, 'narrowest sidebar')
 
   await page.keyboard.press('Alt+g')
   await expect(page.getByTestId('agent-grid')).toBeVisible()
-  await expect(header.getByRole('button')).toHaveCount(4)
-  await expectFits(header, 'narrowest list in grid mode')
+  await expect(top.getByRole('button')).toHaveCount(2)
+  await expectFits(top, 'narrowest sidebar in grid mode')
   await page.keyboard.press('Alt+g')
 })
 
 test('the list menu works from the keyboard and switches to the archived list and back', async ({ page }) => {
   const id = await seedIdleAgent('List menu keys')
   await page.goto(`/#agents/${id}`)
-  const more = listHeader(page).getByRole('button', { name: 'More list actions' })
+  const more = listMenuButton(sidebar(page))
   await expect(more).toHaveAttribute('aria-haspopup', 'menu')
   await more.focus()
   await page.keyboard.press('Enter')
@@ -68,16 +72,17 @@ test('the list menu works from the keyboard and switches to the archived list an
   await page.keyboard.press('Enter')
   await expect(menu).toBeHidden()
 
-  const main = page.getByRole('main')
-  await expect(main.getByText('Archived, read-only')).toBeVisible()
-  await expect(main.getByRole('button', { name: 'Filter agents' })).toHaveCount(0)
-  await main.getByRole('button', { name: 'Active', exact: true }).click()
-  await expect(main.getByRole('searchbox', { name: 'Filter agents' }), 'the filter waits to be asked for').toHaveCount(
+  const list = sidebar(page)
+  await expect(list.getByText('Archived, read-only')).toBeVisible()
+  await expect(list.getByRole('searchbox', { name: 'Filter agents' })).toHaveCount(0)
+  await list.getByRole('button', { name: 'Active', exact: true }).click()
+  await expect(list.getByRole('searchbox', { name: 'Filter agents' }), 'the filter waits to be asked for').toHaveCount(
     0,
   )
-  await main.getByRole('button', { name: 'Filter agents' }).click()
-  await expect(main.getByRole('searchbox', { name: 'Filter agents' })).toBeFocused()
-  await expect(main.locator('[data-task-id] time'), 'agent rows show no age').toHaveCount(0)
+  await page.keyboard.press('Alt+/')
+  await expect(list.getByRole('searchbox', { name: 'Filter agents' })).toBeFocused()
+  await expect(list.locator('[data-task-id] time'), 'agent rows show no age').toHaveCount(0)
+  await page.keyboard.press('Escape')
 
   await more.click()
   await page.getByRole('menuitem', { name: 'Import sessions' }).click()

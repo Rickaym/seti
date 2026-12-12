@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import type { Page } from '@playwright/test'
 import type { PrInput, Task } from '@seti/shared'
 import { openAgentSettings } from './support/agent-settings.js'
 import { openSeedDb } from './support/db.js'
@@ -36,6 +37,9 @@ const review: PrInput = {
   ].join('\n'),
   url: `${PR}#pullrequestreview-1`,
 }
+
+/** Why the open queued list says the updates wait, the first line of the list. */
+const queuedReason = (page: Page) => page.getByRole('dialog', { name: 'Queued updates' }).locator('p').first()
 
 /** An idle task holding PR updates, with one update the agent already read; no agent runs. */
 async function seedTask(title: string): Promise<string> {
@@ -90,9 +94,8 @@ test('shows PR updates in the transcript, marks the unread ones and switches the
 
   const waiting = main.getByTestId('queued-inputs')
   await expect(waiting).toHaveText(/^2 queued/)
-  await expect(waiting).toHaveAttribute('data-waiting', 'message')
-  await waiting.getByRole('button', { name: '2 queued' }).click()
-  await expect(page.getByRole('dialog')).toHaveText('2 updates wait for the agent. They go with your next message.')
+  await waiting.getByRole('button', { name: /^2 queued/ }).click()
+  await expect(queuedReason(page)).toHaveText('2 updates wait for the agent. They go with your next message.')
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(waiting.getByRole('button', { name: 'Hand over' })).toBeEnabled()
@@ -161,9 +164,8 @@ test('says when a burst of automatic turns paused a wake task and offers to hand
   await page.goto(`/#agents/${id}`)
   const waiting = page.getByRole('main').getByTestId('queued-inputs')
   await expect(waiting).toHaveText(/^1 queued until \d/)
-  await expect(waiting).toHaveAttribute('data-waiting', 'paused')
   await waiting.getByRole('button', { name: /^1 queued/ }).click()
-  await expect(page.getByRole('dialog')).toHaveText(
+  await expect(queuedReason(page)).toHaveText(
     /^1 update waits for the agent\. Seti paused after a burst of automatic turns and hands them over at \d/,
   )
   await page.keyboard.press('Escape')

@@ -1,6 +1,8 @@
 import type { Locator, Page, Route } from '@playwright/test'
 import type { Envelope, MessagePage } from '@seti/shared'
+import { rowOf } from './support/calm-agents.js'
 import { expect, test, unique } from './support/fixtures.js'
+import { agentList } from './support/frame.js'
 import { seedLoadingTask, sse, stream } from './support/transcript-loading.js'
 
 test.use({ allowedHttpStatuses: [503] })
@@ -8,7 +10,7 @@ test.use({ allowedHttpStatuses: [503] })
 const skeleton = (page: Page) => page.getByRole('status', { name: 'Loading transcript' })
 const transcript = (page: Page) => page.getByRole('region', { name: 'Transcript' })
 const composer = (page: Page) => page.getByRole('combobox', { name: 'Reply' })
-const listItem = (page: Page, title: string) => page.getByRole('button', { name: new RegExp(`^${title}`) })
+const listItem = (page: Page, id: string) => rowOf(agentList(page), id)
 
 const box = async (locator: Locator) => {
   const found = await locator.boundingBox()
@@ -34,9 +36,9 @@ async function watchForSkeleton(page: Page): Promise<() => Promise<boolean>> {
   return async () => page.evaluate(() => Reflect.get(window, 'skeletonSeen') === true)
 }
 
-async function openList(page: Page, title: string): Promise<void> {
+async function openList(page: Page, id: string): Promise<void> {
   await page.goto('/#agents')
-  await expect(listItem(page, title)).toBeVisible()
+  await expect(listItem(page, id)).toBeVisible()
 }
 
 test('a slow transcript shows the header at once, then a skeleton that rows replace in place', async ({ page }) => {
@@ -50,8 +52,8 @@ test('a slow transcript shows the header at once, then a skeleton that rows repl
     await held
     await route.continue()
   })
-  await openList(page, title)
-  await listItem(page, title).click()
+  await openList(page, id)
+  await listItem(page, id).click()
 
   await expect(page.getByRole('main').getByRole('heading', { name: title })).toBeVisible()
   await expect(skeleton(page)).toBeVisible()
@@ -103,9 +105,9 @@ test('a quick transcript never flashes the skeleton, and a reconnect keeps the r
     }
     reconnects.push(route)
   })
-  await openList(page, title)
+  await openList(page, id)
   const skeletonSeen = await watchForSkeleton(page)
-  await listItem(page, title).click()
+  await listItem(page, id).click()
 
   await expect(transcript(page).getByText(reply)).toBeVisible()
   await expect.poll(() => reconnects.length).toBeGreaterThan(1)
@@ -139,10 +141,10 @@ test('switching back to an agent shows its cached transcript at once', async ({ 
   const second = unique('Cached second')
   const a = await seedLoadingTask(first)
   const b = await seedLoadingTask(second)
-  await openList(page, first)
-  await listItem(page, first).click()
+  await openList(page, a.id)
+  await listItem(page, a.id).click()
   await expect(transcript(page).getByText(a.reply)).toBeVisible()
-  await listItem(page, second).click()
+  await listItem(page, b.id).click()
   await expect(transcript(page).getByText(b.reply)).toBeVisible()
 
   await page.route(stream(a.id), async (route) => {
@@ -150,7 +152,7 @@ test('switching back to an agent shows its cached transcript at once', async ({ 
     await route.continue().catch(() => undefined)
   })
   const skeletonSeen = await watchForSkeleton(page)
-  await listItem(page, first).click()
+  await listItem(page, a.id).click()
   await expect(transcript(page).getByText(a.reply)).toBeVisible({ timeout: 1000 })
   expect(await skeletonSeen()).toBe(false)
   await page.unrouteAll({ behavior: 'wait' })

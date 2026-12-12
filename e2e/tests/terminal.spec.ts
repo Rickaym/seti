@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import type { AgentProcesses, Task, TerminalStatus, WorkspaceEntry } from '@seti/shared'
+import { agentHeader, moreRows } from './support/calm-header.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
 import { sidebarButton } from './support/frame.js'
 import { expectGridOn, openInGrid, toggleGrid } from './support/grid.js'
+import { expectHint } from './support/hint.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import {
   run,
@@ -22,18 +24,19 @@ import {
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
-test('with an agent open alone, the button opens a terminal alone in its folder that a reload reattaches', async ({
+test('with an agent open alone, Ctrl+` opens a terminal alone in its folder that a reload reattaches', async ({
   page,
   request,
 }) => {
   const title = unique('Terminal')
   const id = await startIdleAgent(request, title)
   await page.goto(`/#agents/${id}`)
-  await openTerminalAlone(page)
+  await expect(agentHeader(page).getByRole('heading', { name: title })).toBeVisible()
+  await page.keyboard.press('Control+Backquote')
   await expect(page).toHaveURL(/#agents\/terminal\/[\w-]+$/u)
   const terminal = terminalIn(page)
   await expect(terminal.getByRole('button', { name: 'Switch terminal' })).toHaveText(title)
-  await expect(terminal.getByText('on this machine')).toBeVisible()
+  await expectHint(page, terminal.getByText(title, { exact: true }).last(), /^On this machine: \//u)
   await run(terminal, 'echo seti-alone && pwd')
   await expect(screenOf(terminal)).toContainText(/echo seti-alone.*seti-alone/u)
   await expect(screenOf(terminal)).toContainText((await apiData<Task>(request, `/tasks/${id}`)).cwd)
@@ -54,7 +57,7 @@ test('with an agent open alone, the button opens a terminal alone in its folder 
 
   await terminal.getByRole('button', { name: 'Close terminal', exact: true }).click()
   await expect(terminal).toHaveCount(0)
-  await expect(page).toHaveURL(/#agents$/u)
+  await expect(page).toHaveURL(/#agents\/terminal$/u)
   await expect.poll(shells).toEqual([])
 })
 
@@ -97,7 +100,7 @@ test('the switcher opens, names and switches terminals, and a stopped shell rest
   await page.goto('about:blank')
   expect((await page.request.post(`/api/terminals/${id}/stop`, { data: {} })).ok(), 'stop it unseen').toBe(true)
   await page.goto('/#settings')
-  await openTerminalAlone(page)
+  await page.keyboard.press('Control+Backquote')
   await expect(switcher).toHaveText('build')
   await expect(terminal.getByRole('button', { name: 'Restart', exact: true })).toHaveCount(0)
   await run(terminal, 'echo again-$((3+3))')
@@ -139,7 +142,7 @@ test('a terminal moves into the grid and opens alone again, keeping its shell', 
   await expect(tile).toHaveCount(0)
 })
 
-test('the dock a viewer left becomes terminals the button opens', async ({ page }) => {
+test('the dock a viewer left becomes terminals Ctrl+` opens', async ({ page }) => {
   await page.goto('/#settings')
   const id = randomUUID()
   const dock = {
@@ -156,7 +159,8 @@ test('the dock a viewer left becomes terminals the button opens', async ({ page 
     localStorage.setItem('seti.terminal.dock', stored)
   }, JSON.stringify(dock))
   await page.reload()
-  await openTerminalAlone(page)
+  await expect(sidebarButton(page, 'Terminals')).toBeVisible()
+  await page.keyboard.press('Control+Backquote')
   await expect(page).toHaveURL(new RegExp(`#agents/terminal/${id}$`, 'u'))
   const terminal = terminalIn(page)
   await expect(terminal.getByRole('button', { name: 'Switch terminal' })).toHaveText('Old shell')
@@ -248,16 +252,15 @@ test('Shift+Enter sends a new line, and a program copies to the clipboard throug
   ).toEqual([])
 })
 
-test("agents' own menus and header no longer carry a terminal", async ({ page }) => {
+test("agents' own menus no longer carry a terminal row", async ({ page }) => {
   const db = openSeedDb()
   const id = randomUUID()
   const title = unique('No terminal')
   await db.idleTask(id, title, paths.checkout, new Date().toISOString())
   await db.close()
   await page.goto(`/#agents/${id}`)
-  const main = page.getByRole('main')
-  await expect(main.getByRole('button', { name: 'Agent settings' })).toBeVisible()
-  await expect(main.getByRole('button', { name: 'Terminal', exact: true })).toHaveCount(0)
+  await expect(agentHeader(page).getByRole('heading', { name: title })).toBeVisible()
+  expect(await moreRows(page)).not.toContainEqual(expect.stringMatching(/Terminal/))
   await openInGrid(page)
   const cell = page.locator('[data-grid-panel]').filter({ has: page.getByRole('heading', { name: title }) })
   await cell.getByRole('button', { name: 'More actions' }).click()
