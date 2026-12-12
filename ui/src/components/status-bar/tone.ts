@@ -1,4 +1,12 @@
-import type { CapabilitiesSummary, ChannelsSummary, DiskLevel, PushHealth, ResourceSummary } from '@seti/shared'
+import type {
+  BackupHealth,
+  BackupLevel,
+  CapabilitiesSummary,
+  ChannelsSummary,
+  DiskLevel,
+  PushHealth,
+  ResourceSummary,
+} from '@seti/shared'
 import { createContext } from 'react'
 import type { Connection } from '@/components/status-bar/connection'
 
@@ -52,6 +60,16 @@ export const diskTone = (level: DiskLevel): StatusTone => DISK_TONES[level]
 export const pushTone = (health: PushHealth): StatusTone => (health.level === 'failing' ? 'warning' : 'default')
 
 export const sandboxTone = (enabled: boolean): StatusTone => (enabled ? 'default' : 'warning')
+
+const BACKUP_TONES: Record<BackupLevel, StatusTone> = {
+  off: 'muted',
+  waiting: 'default',
+  ok: 'default',
+  warning: 'warning',
+}
+
+/** Backups that are off stay quiet; only a failed, old or same-disk backup asks for a look. */
+export const backupTone = (health: BackupHealth): StatusTone => BACKUP_TONES[health.level]
 
 /** A lost link is the network's state, not a fault of the server, so it stays quiet. */
 export function apiTone(connection: Connection): StatusTone {

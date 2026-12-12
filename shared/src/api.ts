@@ -1,3 +1,4 @@
+import type { BackupHealth } from './backup.js'
 import type { DiskHealth } from './disk.js'
 import type { PushHealth } from './notifications.js'
 import type { GitHubTokenMode } from './sandbox.js'
@@ -12,6 +13,8 @@ export interface SystemInfo {
   disk: DiskHealth
   /** Whether push notifications reach any device, for the status bar's health. */
   push: PushHealth
+  /** The last good backup, its age and what to check, for the status bar's health. */
+  backup: BackupHealth
 }
 
 export interface Envelope<T> {
