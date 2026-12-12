@@ -70,6 +70,7 @@ test('sandbox off is a warning icon and auto permission mode is a plain one, eac
     build: null,
     disk: NO_DISK_HEALTH,
     push: PUSH_OK,
+    canary: null,
   }
   await serve(page, '/system', system)
   await page.goto('/#agents')
@@ -242,6 +243,7 @@ test('a warning leaves its item quiet in the Status section, a critical one take
     build: null,
     disk: NO_DISK_HEALTH,
     push: PUSH_OK,
+    canary: null,
   }
   await serve(page, '/system', system)
   await page.goto('/#agents')

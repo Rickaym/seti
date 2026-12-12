@@ -247,6 +247,7 @@ export const AUDIT_KINDS = [
   'mod.action_run',
   'system.started',
   'system.stopping',
+  'system.launch_canary',
   'system.sandbox_changed',
   'system.aws_changed',
   'system.theme_changed',

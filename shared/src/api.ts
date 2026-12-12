@@ -1,3 +1,4 @@
+import type { LaunchCanary } from './canary.js'
 import type { DiskHealth } from './disk.js'
 import type { PushHealth } from './notifications.js'
 import type { GitHubTokenMode } from './sandbox.js'
@@ -12,6 +13,8 @@ export interface SystemInfo {
   disk: DiskHealth
   /** Whether push notifications reach any device, for the status bar's health. */
   push: PushHealth
+  /** The latest launch canary, which proves agents' sandboxes start; null until one ran. */
+  canary: LaunchCanary | null
 }
 
 export interface Envelope<T> {

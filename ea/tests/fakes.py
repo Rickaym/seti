@@ -718,6 +718,7 @@ class FakeSeti:
     shared_tools: list[dict[str, Any]] = field(default_factory=list)
     account: dict[str, Any] = field(default_factory=default_account)
     account_limits: dict[str, Any] = field(default_factory=default_account_limits)
+    system: dict[str, Any] = field(default_factory=lambda: {"canary": None})
     runtimes: dict[str, Any] = field(default_factory=default_runtimes)
     runtime_capabilities: dict[str, Any] = field(default_factory=default_runtime_capabilities)
     changelog: dict[str, Any] = field(default_factory=default_changelog)
@@ -1419,6 +1420,8 @@ class FakeSeti:
                 return ok(self.shared_tools)
             case ["account"]:
                 return ok(self.account)
+            case ["system"]:
+                return ok(self.system)
             case ["account", "limits"]:
                 return ok(self.account_limits)
             case ["runtimes"]:
