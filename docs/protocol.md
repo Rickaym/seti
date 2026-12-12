@@ -111,14 +111,18 @@ between two steps; an interrupt; a hook at subagent start.
   the user's home path), either stays where it is, resolves after the move through the links at
   the old paths (ENT-29) to the same file or folder, or needs the container made again: it is the
   old home or a folder above it, a folder above the old working folder or workspace, or a missing
-  path right in the old home. A move with a container or volume that needs making again is
-  refused unless the user moves the agent with `--recreate-containers`; the control room never
+  path right in the old home. A record Seti may not read (its folder or file belongs to an id of
+  the agent's range) is counted, never taken as an empty engine: the plan says "its engine's
+  records cannot be read by Seti: N entries unreadable". A move with a container or volume that
+  needs making again, or with records Seti cannot read, is refused unless the user moves the
+  agent with `--recreate-containers`. An unsandboxed agent's docker is the user's own engine,
+  whose containers Seti does not read, and the plan says so; the control room never
   starts, stops, removes or recreates a container, volume or image. Extra folders outside what moves stay where they are and are mounted by their paths as
   before. The working directory, extra folders and repos inside the moved folder take their new
   paths. A symlink is left at each old path, so paths written into files resolve on the host, and
   goes when the agent is archived or deleted. Each main checkout in the working folder and its
   worktrees there are pointed at their new paths, then `git worktree repair` runs and git must still
-  find every worktree there; for a moved worktree, its repository's record (a plain file in the
+  find every worktree there but those it had lost before the move; for a moved worktree, its repository's record (a plain file in the
   repository's `worktrees` folder, never through a link) and its `.git` file are read for the
   record, the control room writes neither, `git worktree repair` runs in the worktree in the jail
   (HST-2) and points the record at the new place, and git must list the worktree at its new
@@ -207,7 +211,8 @@ between two steps; an interrupt; a hook at subagent start.
   has the device and inode it had before the move (at its nearest existing folder when missing).
   With Docker on, the engine's records are where its next engine reads them, and the engine
   starts on the moved storage through the sandbox a turn gets, lists every container recorded
-  before the move with none running, and stops again, keeping its storage; when a container would
+  before the move with none running (its row states how many it listed, and stands as the proof
+  when Seti cannot read some records), and stops again, keeping its storage; when a container would
   start with the engine (`always`, `unless-stopped` not stopped by hand, or `on-failure` after a
   failed or cut-off run), the engine is not started and the check fails. For an agent
   outside the sandbox those checks run on the host as its turns start, without bwrap, in its

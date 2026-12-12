@@ -12,7 +12,8 @@ Commands:
   move <agent id> [--recreate-containers]
                        move one idle agent now, after writing a manifest of its old layout, then
                        start its sandbox with its runtime (the launch canary); the flag accepts
-                       that containers of its own Docker engine the plan names need recreating;
+                       that containers of its own Docker engine the plan names need recreating,
+                       or that Seti cannot read some of its engine's records;
                        seti roots move --help prints the checklist to follow first
   verify <agent id>    check a moved agent without running a turn; prints a table
   move-all             move every ready agent of a kind a verified move vouches for, verifying
@@ -50,8 +51,8 @@ Before each move
      resumes is in that folder.
   4. For an agent with Docker on, read each container line of the plan. Stop every running
      container first; the move stops its idle engine and keeps its storage. A container whose
-     line says needs recreating moves only with --recreate-containers and must be made again
-     by the agent afterwards; Seti never removes a container, volume or image. A container that
+     line says needs recreating, or an engine whose records Seti cannot read, moves only with
+     --recreate-containers; such containers must be made again by the agent afterwards; Seti never removes a container, volume or image. A container that
      starts with its engine keeps verify from starting the engine, so that check fails; set its
      restart policy to no first, or check the engine with one real turn.
 

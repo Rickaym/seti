@@ -22,6 +22,9 @@ import { requireTask } from './tasks.js'
 
 const WHAT = "move agents between Seti's folder layouts"
 
+const OUTSIDE =
+  "it runs outside the sandbox, so its docker is the user's engine; Seti reads only its own engine's storage"
+
 async function sizes(steps: Awaited<ReturnType<typeof planRootMove>>['plan']): Promise<RootMoveFolder[]> {
   const folders: RootMoveFolder[] = []
   for (const step of steps?.steps ?? []) {
@@ -50,7 +53,7 @@ async function foldersOf(task: Task, plan: RootMovePlan | null, detail: boolean)
     home_folders: await homeFoldersOf(task),
     outside_paths: detail ? await outsidePaths(task, plan) : null,
     lost_worktrees: detail ? await lostWorktrees(plan ?? { work: null, worktree: null }) : null,
-    containers: dockerLines(plan?.docker ?? null),
+    containers: [...(plan?.sandboxed === false && task.docker ? [OUTSIDE] : []), ...dockerLines(plan?.docker ?? null)],
     held: heldReason(plan?.docker ?? null),
   }
 }

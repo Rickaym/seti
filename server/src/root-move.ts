@@ -201,6 +201,7 @@ async function moved(task: Task, plan: RootMovePlan, run: Extract<MoveRun, { ok:
       session_id: plan.sessionId,
       changes: run.made,
       containers_to_recreate: toRecreate(plan.docker).map((item) => item.id),
+      engine_records_unreadable: plan.docker?.unreadable ?? 0,
     },
   })
   return { moved: true, plan, made: run.made } as const
