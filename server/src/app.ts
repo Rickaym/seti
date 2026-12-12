@@ -103,6 +103,7 @@ import { taskProcessRoutes } from './routes/processes.js'
 import { prRoutes } from './routes/prs.js'
 import { publicAddressRoutes } from './routes/public-addresses.js'
 import { questionRoutes } from './routes/questions.js'
+import { taskReachRoutes } from './routes/reach.js'
 import { repoRoutes } from './routes/repos.js'
 import { requestRoutes } from './routes/requests.js'
 import { resourceRoutes } from './routes/resources.js'
@@ -305,6 +306,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
   app.route('/api/tasks', taskCompactRoutes)
   app.route('/api/tasks', taskDreamRoutes)
   app.route('/api/tasks', taskSourceRoutes)
+  app.route('/api/tasks', taskReachRoutes)
   app.route('/api/dreams', dreamRoutes)
   app.route('/api/runtimes', runtimeRoutes)
   app.route('/api/trash', trashRoutes)
