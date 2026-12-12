@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { lenientArray, opaque, orDefault, type ResponseSchema } from './lenient.js'
+import { quietPrSchema, type QuietPr } from './quiet-prs.js'
 import { displayStatus, taskFields, type PrStates, type Task, type TaskDisplayStatus } from './tasks.js'
 import { agentTodoSchema, type AgentTodo } from './todos.js'
 
@@ -68,6 +69,8 @@ export interface TaskListEntry extends Task {
   pr_states: PrStates
   /** The question its last turn ended on, on one line, while it asks the user; null otherwise. */
   question: string | null
+  /** Its open PR that has gone quiet while it rests, unless dismissed; null otherwise. */
+  quiet_pr: QuietPr | null
 }
 
 /** The list's view of a task's subtasks: counts of all of them, and the running ones. */
@@ -134,6 +137,7 @@ const taskListEntrySchema = z.object({
     { by_url: {}, any_merged: false },
   ),
   question: orDefault('question', z.string().nullable(), null),
+  quiet_pr: orDefault('quiet_pr', quietPrSchema.nullable(), null),
 }) satisfies ResponseSchema<TaskListEntry>
 
 /** The task list; an entry too broken to show drops out instead of breaking the list. */

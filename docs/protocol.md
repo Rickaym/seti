@@ -728,6 +728,17 @@ interrupted only for that.
 - ATT-5: A turn with no runtime output for `stall_after` is a stall, checked every `stall_check`.
   Time the agent waited on a request to the user MUST NOT count. Every stall MUST surface through Needs
   you; there is no other place an agent waits.
+- ATT-40: A resting agent's open PR is forgotten when no poll saw it change (a push, a review, a
+  comment, a check result or its state) and the agent ended no turn for 3 days, or for 1 day while
+  its checks fail or a review or comment from others came after the agent's last turn. A resting
+  agent is idle, not archived, not asking and not blocked; an agent `waiting` for a limit or disk
+  space is not resting. Seti reads it from the PR poll it keeps and asks GitHub nothing more.
+  Forgotten agents MUST NOT enter Needs you. Home lists them in a Forgotten group with the PR, how
+  long it has been quiet, Ask, which sends the agent a standard message to pick the PR up through
+  the user's send path, and Dismiss, which hides that agent's PR for a week, stored per agent and
+  PR and audited as the user's. The agent list marks the row with one muted clock whose tooltip
+  says "PR #N quiet for D days", on a phone too. The EA's overview names them, and its
+  `unlink_pr` with `quiet` dismisses one.
 
 ### 6.2 Router
 

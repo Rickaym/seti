@@ -37,6 +37,7 @@ export const AUDIT_KINDS = [
   'task.deleted',
   'task.pr_linked',
   'task.pr_unlinked',
+  'task.quiet_pr_dismissed',
   'task.subtask_pr_linked',
   'task.subtask_pr_unlinked',
   'task.thread_followed',

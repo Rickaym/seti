@@ -73,7 +73,7 @@ import { NODE_CURSORS, NODE_PROMPTS } from './schema-node.js'
 import { NOTIFY_SCOPE, NOTIFICATIONS, PUSH_DELIVERY } from './schema-notifications.js'
 import { POLICY_SHADOW, STARTER_RULE_DECLINES } from './schema-policy.js'
 import { CHANNEL_EVENT_ROUTING, CHANNEL_RUN_DUE, POLLER_CHANNELS } from './schema-pollers.js'
-import { PR_LIST_CACHE } from './schema-prs.js'
+import { PR_LIST_CACHE, TASK_PR_QUIET_UNTIL } from './schema-prs.js'
 import { QUESTION_SECRETS, QUESTION_SERVER, QUESTIONS } from './schema-questions.js'
 import { DROP_ROUTINES, REMINDER_CHANNELS, REMINDER_CRON } from './schema-reminders.js'
 import { SESSION_RESCRUB } from './schema-rescrub.js'
@@ -377,4 +377,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 196, name: 'limit_waits', sql: LIMIT_WAITS },
   { version: 197, name: 'task_turn_origin', sql: TASK_TURN_ORIGIN },
   { version: 198, name: 'disk_floor', sql: DISK_FLOOR },
+  { version: 199, name: 'task_pr_quiet_until', sql: TASK_PR_QUIET_UNTIL },
 ]

@@ -31,10 +31,11 @@ import { createTask, startAgent } from '../agent-start.js'
 import { archivedMessage } from '../archive.js'
 import { messages, tasks } from '../db.js'
 import { hideDirect } from '../direct-privacy.js'
-import { eaSecurityAccessRefusal, fromEa, notEa, refuseEa } from '../ea-guard.js'
+import { eaSecurityAccessRefusal, fromEa, notEa, refuseEa, refuseOtherAgent } from '../ea-guard.js'
 import { HttpError, ok, valid, validJson } from '../http.js'
 import { burstPausedUntil, deliverPending, dismissPending } from '../inputs.js'
 import { setTaskMcpChoices, taskMcpServers } from '../mcp-selection.js'
+import { dismissQuietPr } from '../quiet-prs.js'
 import { previewRewindFiles, rewindTargets, rewindTask } from '../rewind-task.js'
 import { openQuerySince } from '../runner.js'
 import { restartSession } from '../session-restart.js'
@@ -170,6 +171,12 @@ export const taskRoutes = new Hono()
       throw new HttpError(404, 'That pull request is not linked to this agent')
     }
     return ok(c, await requireTask(id))
+  })
+  .post('/:id/quiet-pr/dismiss', validJson(taskPrInput), async (c) => {
+    const task = await requireTask(await taskIdOf(c.req.param('id')))
+    refuseOtherAgent(task.id)
+    await dismissQuietPr(task, c.req.valid('json').url)
+    return ok(c, { dismissed: true })
   })
   .get('/:id/messages', valid('query', taskMessagesQuery), async (c) => {
     const query = c.req.valid('query')

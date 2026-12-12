@@ -16,6 +16,10 @@ export interface PrSnapshot {
   head?: { ref: string; oid: string | null }
   review_ids: string[]
   comment_ids: string[]
+  /** When a poll last saw it change: a push, a review, a comment, a check or its state. */
+  active_at?: string
+  /** When others last posted a review or comment on it. */
+  asked_at?: string
 }
 
 const BODY_CHARS = 4000
