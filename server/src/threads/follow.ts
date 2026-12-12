@@ -2,19 +2,22 @@ import type { FollowedThread, RuntimeEvent } from '@seti/shared'
 import { audit } from '../audit.js'
 import { now, tasks } from '../db.js'
 import { messagingService, type MessagingService } from '../mcp-identity.js'
+import { messagingAdapters } from '../messaging/registry.js'
 import { threadFollows, type SentMessage } from '../store/threads.js'
 import { GMAIL_SENDS } from './gmail-send.js'
-import { createMcpSendWatcher } from './mcp-sends.js'
+import { adapterSendReader, createMcpSendWatcher } from './mcp-sends.js'
 import { CLIENT_SEND, createSlackSendWatcher } from './slack-send.js'
-import { WHATSAPP_SENDS } from './whatsapp-send.js'
 
 /** How many threads one agent follows at once; a new one stops the least recent, kept ones last. */
 export const THREAD_CAP = 50
 
 const watchSlackSends = createSlackSendWatcher()
 /** Services whose sends Seti follows once the call's server proves to be that service's. */
-const MCP_SENDS: readonly { service: 'whatsapp' | 'gmail'; watch: ReturnType<typeof createMcpSendWatcher> }[] = [
-  { service: 'whatsapp', watch: createMcpSendWatcher(WHATSAPP_SENDS) },
+const MCP_SENDS: readonly { service: MessagingService; watch: ReturnType<typeof createMcpSendWatcher> }[] = [
+  ...messagingAdapters().map((adapter) => ({
+    service: adapter.service,
+    watch: createMcpSendWatcher(adapterSendReader(adapter)),
+  })),
   { service: 'gmail', watch: createMcpSendWatcher(GMAIL_SENDS) },
 ]
 
@@ -71,7 +74,7 @@ async function markedClients(events: readonly RuntimeEvent[], identify: Identify
   return marked
 }
 
-/** The WhatsApp and Gmail sends in these events whose server proves to be that service's. */
+/** The adapters' and Gmail's sends in these events whose server proves to be that service's. */
 async function mcpSends(taskId: string, events: readonly RuntimeEvent[], identify: Identify): Promise<SentMessage[]> {
   const sent: SentMessage[] = []
   for (const { service, watch } of MCP_SENDS) {

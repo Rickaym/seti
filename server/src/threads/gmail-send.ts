@@ -50,5 +50,7 @@ function sentIn(call: ToolCall, result: string): McpSend | null {
   return { server: call.mcp.server, sent }
 }
 
+const GMAIL_SEND_TOOLS = new Set(['send_message', 'reply', 'forward'])
+
 /** The Gmail MCP tools that put mail in front of people. */
-export const GMAIL_SENDS: McpSendReader = { tools: new Set(['send_message', 'reply', 'forward']), sentIn }
+export const GMAIL_SENDS: McpSendReader = { sends: (tool) => GMAIL_SEND_TOOLS.has(tool), sentIn }

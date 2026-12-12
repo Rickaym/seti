@@ -2,19 +2,18 @@ import { idsIn, SHARED_TOOL_SERVER, type RequestPlain } from '@seti/shared'
 import { now } from './db.js'
 import { seenMessage } from './gmail/reads.js'
 import { messagingService, type MessagingService } from './mcp-identity.js'
+import { adapterCallKind, messagingAdapter } from './messaging/registry.js'
 import { plainGmail } from './policy/plain-gmail-manage.js'
 import { plainMcp } from './policy/plain-mcp.js'
 import { plainUnknown } from './policy/plain-read-send.js'
 import { clientTarget, plainSlackClient, slackClientTool } from './policy/plain-slack-client.js'
 import { plainSlack, slackTool } from './policy/plain-slack.js'
-import { plainWhatsapp, whatsappKnows } from './policy/plain-whatsapp.js'
 import type { ToolDeclaration } from './policy/send-reading.js'
 import { misfitPlain } from './policy/slack-client-misfit.js'
 import { NAME_STALE_MS } from './slack/destination.js'
 import { uploadName } from './slack/uploads.js'
 import { slackNames } from './store/slack-names.js'
 import { declarationOf } from './tool-declarations.js'
-import { whatsappLookup } from './whatsapp/lookup.js'
 
 const textOf = (value: unknown) => (typeof value === 'string' ? value : '')
 
@@ -72,14 +71,15 @@ async function serviceWords(
   tool: string,
   input: Record<string, unknown>,
 ): Promise<RequestPlain | null | undefined> {
+  const adapter = messagingAdapter(service)
+  if (adapter !== null) {
+    return adapterCallKind(adapter, tool) === null ? undefined : adapter.words({ taskId, tool, input })
+  }
   if (service === 'slack' && slackTool(tool) !== undefined) {
     return slackWords(taskId, tool, input)
   }
   if (service === 'slack-client' && slackClientTool(tool) !== undefined) {
     return (await slackClientWords(tool, input)) ?? plainMcp(tool, input)
-  }
-  if (service === 'whatsapp' && whatsappKnows(tool)) {
-    return plainWhatsapp(tool, input, await whatsappLookup(input))
   }
   if (service === 'gmail') {
     const look = { message: (id: string) => seenMessage(taskId, id) }
@@ -89,7 +89,8 @@ async function serviceWords(
 }
 
 /**
- * An MCP call in plain words: a Slack or WhatsApp send, upload or read from their entries with
+ * An MCP call in plain words: a call of a tool a messaging adapter's patterns name, such as a
+ * WhatsApp send or read, in its words; a Slack send, upload or read from its entries with
  * the names Seti learned, when Seti knows the server as that service by where it connects (null,
  * so it shows as written, when an entry cannot account for it); a send or reaction of a Slack
  * server the user marked as theirs, or a Gmail call, from its table, or in the generic form when
