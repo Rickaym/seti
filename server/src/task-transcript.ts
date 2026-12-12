@@ -4,8 +4,10 @@ import { auditTask } from './audit.js'
 import { messages } from './db.js'
 import { buildDigest } from './digest.js'
 import { hideDirect } from './direct-privacy.js'
+import { refreshWaiting } from './disk-floor.js'
 import { refuseOnSelf } from './ea-guard.js'
 import { openQuerySince, reportTurnEnd, stopTurn } from './runner.js'
+import { diskWaits } from './store/disk-waits.js'
 import { limitWaits } from './store/limit-waits.js'
 import { subtaskBriefs } from './subtask-cache.js'
 import { inLane } from './task-lane.js'
@@ -30,13 +32,20 @@ export async function taskDigest(id: string, limit: number): Promise<TaskDigest>
   return { lines: buildDigest(rows, subtasks).slice(-limit) }
 }
 
-/** Ends an agent's wait on a usage limit, leaving it stopped; false when it was not waiting. */
+/**
+ * Ends an agent's wait on a usage limit or for disk space, leaving it stopped, and drops what
+ * Seti held for it; false when it was not waiting.
+ */
 async function stopWaiting(id: string): Promise<boolean> {
-  const cleared = await inLane(
-    id,
-    async () => (await requireTask(id)).status === 'waiting' && (await limitWaits.clear(id)),
-  )
+  const cleared = await inLane(id, async () => {
+    if ((await requireTask(id)).status !== 'waiting') {
+      return false
+    }
+    const limit = await limitWaits.clear(id)
+    return (await diskWaits.clear(id)) || limit
+  })
   if (cleared) {
+    await refreshWaiting()
     await reportTurnEnd(id, 'stopped', null)
   }
   return cleared
@@ -44,12 +53,14 @@ async function stopWaiting(id: string): Promise<boolean> {
 
 /**
  * Stops the running turn; its queued messages are taken back unless they are to be delivered. An
- * agent waiting on a usage limit stops waiting instead, and Seti no longer continues it.
+ * agent waiting on a usage limit or for disk space stops waiting instead, and Seti no longer
+ * continues it.
  */
 export async function stopTask(id: string, options: { deliverQueued?: boolean } = {}): Promise<Task> {
   refuseOnSelf(id, 'stop')
+  const forDisk = (await requireTask(id)).disk_wait !== null
   if (await stopWaiting(id)) {
-    await auditTask('task.stopped', await requireTask(id), { limit_wait: true })
+    await auditTask('task.stopped', await requireTask(id), forDisk ? { disk_wait: true } : { limit_wait: true })
     return requireTask(id)
   }
   await stopTurn(id, options)

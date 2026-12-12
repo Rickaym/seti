@@ -6,6 +6,7 @@ import { attachmentRefs, type AttachmentRef, type PromptAttachment } from './att
 import type { AwayOutcome } from './away.js'
 import { clientSendId } from './client-send.js'
 import { DEFAULT_PROFILE_ID } from './credentials.js'
+import { diskWaitField, type DiskWait } from './disk-wait.js'
 import type { EaNotice } from './ea.js'
 import { INPUT_MODES, type InputMode, type TaskInput } from './inputs.js'
 import { lenientArray, opaque, orDefault, type ResponseSchema } from './lenient.js'
@@ -366,6 +367,8 @@ export interface Task {
   blocked: string | null
   /** While it is `waiting`: the usage limit it waits on and when Seti continues it; else null. */
   limit_wait: LimitWait | null
+  /** While it is `waiting` for free space under Seti's disk floor: what it waits on; else null. */
+  disk_wait: DiskWait | null
   /** The agent whose start_task started it; null when the user or the EA started it. */
   delegated_by: string | null
   /** The folder holding every folder Seti keeps for the agent; null for the older layout. */
@@ -589,6 +592,7 @@ export const taskFields = {
   turn_origin: orDefault<TurnOrigin | null>('turn_origin', z.enum(TURN_ORIGINS).nullable(), null),
   blocked: maybeText('blocked'),
   limit_wait: limitWaitField,
+  disk_wait: diskWaitField,
   delegated_by: maybeText('delegated_by'),
   root: maybeText('root'),
 }

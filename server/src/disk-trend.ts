@@ -4,6 +4,9 @@ const DAY_MS = 24 * 60 * 60 * 1000
 
 /** Free space this close to full fills within a day at the rates agents' clones are made. */
 export const FAILURE_FREE_SHARE = 0.05
+
+/** A floor on a disk of `total` bytes: Seti's failure level, or `minimum` bytes when that is more. */
+export const diskFloorBytes = (total: number, minimum: number): number => Math.max(total * FAILURE_FREE_SHARE, minimum)
 /** Under this share free there is room for a few days of clones, so it warns before the failure. */
 const WARNING_FREE_SHARE = 0.1
 /** A disk the trend fills within this many days warns, leaving time to clean before it is full. */

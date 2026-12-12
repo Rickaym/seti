@@ -58,17 +58,18 @@ between two steps; an interrupt; a hook at subagent start.
 - ENT-1: An agent MUST have: `id`, `title`, `cwd`, `sandbox`, `home_access`, `profile_id`,
   `seti_control`, `bypass_until`, `pr_urls`, `input_mode`, `session_id`, `status`, `model`,
   `cost_usd`, `last_error`, `archived_at`, `pinned`, `workspace_id`, `notifications_muted`,
-  `status_line`, `unseen`, `asking`, `closing_line`, `blocked`, `limit_wait`, `delegated_by`.
+  `status_line`, `unseen`, `asking`, `closing_line`, `blocked`, `limit_wait`, `disk_wait`,
+  `delegated_by`.
 - ENT-2: Stored status. A turn start clears each; the turn end clears `running`.
 
-| Stored status | Set when                                                              |
-| ------------- | --------------------------------------------------------------------- |
-| `idle`        | creation; a turn ends without error                                   |
-| `running`     | a message is accepted (queued included); background work reports back |
-| `error`       | the result is an error; the session fails or cannot start             |
-| `stopped`     | a stop ends the turn; the session is closed mid-turn                  |
-| `interrupted` | startup finds the agent still `running`; a resume fails               |
-| `waiting`     | a usage limit ends the turn and Seti will continue it (TURN-22)       |
+| Stored status | Set when                                                                |
+| ------------- | ----------------------------------------------------------------------- |
+| `idle`        | creation; a turn ends without error                                     |
+| `running`     | a message is accepted (queued included); background work reports back   |
+| `error`       | the result is an error; the session fails or cannot start               |
+| `stopped`     | a stop ends the turn; the session is closed mid-turn                    |
+| `interrupted` | startup finds the agent still `running`; a resume fails                 |
+| `waiting`     | a usage limit ends the turn, or the disk floor holds a new one (RES-35) |
 
 - ENT-3: Display status MUST be the first match of: `blocked` if `blocked` is set; `running` if a
   subagent runs; `complete` if idle, a linked PR merged and every linked PR is merged or closed;
@@ -705,8 +706,9 @@ interrupted only for that.
   whose display status is `error`, `interrupted` or `asking`. A blocked agent stays until the block
   clears; the others leave when the user views them.
 - ATT-3: Needs you MUST hold only agents that cannot go on without the user. Failed CI, finished
-  turns, agents `waiting` for a usage limit (TURN-22) and proposals that hold no agent MUST NOT
-  enter it. Starting to wait and an automatic continue send no push and no EA notice.
+  turns, agents `waiting` for a usage limit (TURN-22) or for disk space (RES-35) and proposals that
+  hold no agent MUST NOT enter it. Starting to wait and an automatic continue send no push and no
+  EA notice.
 - ATT-4: `blocked` is the first non-empty of: pending permission request; open questions; pending
   change request; resume hold (RES-8); stall.
 
@@ -2849,10 +2851,11 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   days until full only when free space falls steadily since the last clean. A disk is `warning`
   under 10% free or when that trend fills it within 3 days, and `failure` under 5% free. The status
   bar's health shows the worst level, and the EA's storage read states the same lines.
-- RES-22: While a disk is at `failure`, the control room pauses its own optional jobs that write to
-  disk (nightly dreams, EA search indexing) and says so on the Storage page. A disk getting worse
-  sends one notification to every device that opens Storage, and an audit entry; each level does
-  so at most once a day.
+- RES-22: While a disk is at `failure` or under the floor (RES-34), the control room pauses its
+  own optional jobs that write to disk (nightly dreams, EA search indexing) and says so on the
+  Storage page. A disk getting worse sends one notification to every device that opens Storage,
+  and an audit entry; each level does so at most once a day, and none while the floor's own notice
+  (RES-36) has said so.
 - RES-23: A backup run removes all but the newest `SETI_BACKUP_KEEP` backups and any dump left
   half-written by a stop more than 6 hours earlier.
 - RES-24: A folder an agent makes directly in the work root is that agent's when the control room
@@ -2928,6 +2931,47 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   with the root's path, size and those folders, and the agent's first turn after that walk carries
   one line with the same. Nothing stops or limits the agent. A working agent's root is walked again
   for the quota at most every `quota_check`.
+
+- RES-34: Each disk Seti reads (RES-21) has a floor: its `failure` level or `floor_min`,
+  whichever is more, the rule the Docker engine's floor (SBX-20) shares. The control room reads
+  the free space every `floor_check`, and again before starting work when the last reading is
+  older than `floor_fresh`. A disk under its floor puts Seti under the floor; Seti leaves it once
+  every disk is back at `floor_clear` of its floor, so a disk near the floor does not flap. The
+  state is stored, so a restart neither forgets it nor announces it again. There is no setting.
+- RES-35: Under the floor the control room starts no new turn, no new agent, no worktree it makes
+  itself, no dream and no index job; a running turn goes on, and a message to it joins it as
+  before. A new agent, a worktree, Dream now and a retry that reopens a failed session are refused
+  with the floor's reason, for anyone. A message from the user or from Seti itself (a resume, an
+  automatic continue, held updates) to an agent with no running turn is kept, in order, and the
+  agent rests `waiting` with
+  `disk_wait` (`since`, `free_bytes`, `floor_bytes`, `messages`), outside Needs you, its reason line
+  "Waits for disk space" with the free space and the floor. Each hold is audited as
+  `task.disk_held` by `system`, never with the message. The EA, agents and mods get the floor's
+  reason instead for words of their own, the same text as a refused start, so nothing goes out
+  later in their name. Stop ends the wait, drops what was held and leaves the agent `stopped`,
+  audited as `task.stopped` with `disk_wait`; updates that arrive meanwhile join the turn that
+  continues it. Once Seti is back over the floor it sends each waiting agent what it held, the
+  longest waiting first, paced by `limit_pace` with the usage-limit waits (TURN-24), at once and
+  then each tick; each is audited as `task.disk_continued` by `system` with reason `disk_room`.
+- RES-36: Going under the floor and back over it each send one notification of the needs-you kind
+  to every device, for the install and not per agent, with the free space and the floor and a link
+  to Storage, and each is audited (`system.disk_floor_crossed`, `system.disk_floor_cleared`). The
+  status bar's health shows the state while under it, and `/api/system` and the Storage read carry
+  it as `floor`: the disk nearest its floor with its floor, clear and critical levels, the waiting
+  agents and the reserve. Going under runs the automatic clean (RES-18) and the clone sweep
+  (DRM-19) once when the user has them on, since they free space; neither is held by the floor.
+- RES-37: The control room keeps a database reserve: one file of `reserve_size` in its own
+  `reserve` folder, made when missing at start and whenever free space less the reserve is back at
+  the clear level. It lives only where the database URL names this machine and Seti's data folder
+  is on the disk of PostgreSQL's `data_directory`, as the database itself reports it; a remote
+  database, a data folder Seti cannot read or another disk keeps none, and Storage says why. At
+  `floor_critical` of the floor Seti deletes it to give PostgreSQL room. Making and deleting it are
+  audited (`system.db_reserve_restored`, `system.db_reserve_released`). Seti removes only that
+  file, and its half-written copy, by exact path and never through a link. Development and test
+  runs keep none.
+- RES-38: The Storage page states the floor and how far the nearest disk is from it, what waits
+  while under it, the agents waiting for space and the reserve, on a phone too. The EA's storage
+  read states the same.
 
 ### 15.1 A separate node
 
@@ -3540,7 +3584,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   for the workspace, section rows and agent names, a smaller one for headings, reasons, counts,
   ages and the status. A
   running row shows its steps done beside its name and its live line beneath; a row waiting for a
-  usage limit (TURN-22) shows when it continues as its reason line; no row shows a PR or its
+  usage limit (TURN-22) shows when it continues as its reason line, and one waiting for disk
+  space (RES-35) its free space and the floor; no row shows a PR or its
   checks, which the open agent's header carries (API-26). An
   agent's own colour shows as a small rounded tick at the row's left edge, in the rail too, never
   as a stripe; the open agent's row takes a faint wash of it and a taller tick (API-29). Collapsed to a rail, the sidebar shows each agent as its shape in the list's
@@ -3733,7 +3778,7 @@ An implementation is SETI-compatible when it meets all of:
 | Mods          | all MOD                                                                                |
 | Sharing       | PUB-4, PUB-7, PUB-10, PUB-12                                                           |
 | Devices       | API-11, API-22                                                                         |
-| Storage       | RES-16 to RES-33; ENT-27 to ENT-30; DRM-21                                             |
+| Storage       | RES-16 to RES-38; ENT-27 to ENT-30; DRM-21                                             |
 
 An implementation without the Sandbox profile MUST NOT claim that agents are untrusted, and MUST
 treat every agent as holding the user's access.
@@ -3812,6 +3857,7 @@ others.
 | Questions    | Answer batch 100 items. `notes_waiting` 10. Index 1500 characters. `note_stale` 3 failed checks in a row, or unverified 30 days (fact, environment) or 90 days (how-to, gotcha).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Assistant    | `ask_ttl` 10 min. `word_use` 60 s. `read_back` 600 characters. `settle` quiet 45 s, at most 3 min. `call_silence` 30 s. `call_requests` poll 2 s, batch time 3 s, floor gap 2 s (15 s after the EA's own question), spacing 60 s, snooze 10 min. `wake_phrase` 2 to 40 characters, at most 4 words. `keep_awake_seconds` 5 to 600. `relay_copy` 8 words. `relay_rate` 2 an hour an agent, 8 an hour in all, 400 characters.                                                                                                                                                                                                                                                                                                                                                                   |
 | Resilience   | `stop_grace` 7 s. `resume_pace` 3 starts 2 s apart, 20 s between groups. `grant_ttl` 15 min. `send_window` 24 h.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Disk floor   | `floor_min` 10 GB. `floor_clear` 120%. `floor_critical` 50%. `floor_check` 30 s. `floor_fresh` 5 s. `reserve_size` 2 GB, or 1% of a smaller disk.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Limits       | `limit_pace` 3 continues 2 s apart, 30 s between groups. `limit_margin` 60 s. `limit_backoff` plan 15 min, burst 2 min, doubling to 60 and 16 min. `limit_continues` 3.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Storage      | `orphan_grace` 1 h. `claim_window` 1 h. `size_walk` 400,000 entries or 20 s per folder. `size_walk_full` 100,000,000 entries or 1 h of work, in slices of 20,000 entries. `size_ttl` 10 min. `size_retry` 10 min. `floor_save` 1 min. `size_cache` 50,000. `orphan_checks` 4. `orphan_reuse` 5 min. `orphan_removals` 4. `disk_check` 10 min. `disk_fresh` 1 min. `storage_worker_heap` 256 MB. `storage_poll` 30 s. `docker_check` 10 min. `root_quota` 25 GiB. `quota_check` 1 h.                                                                                                                                                                                                                                                                                                           |
 | Audit        | `audit_keep` 365 days. Summary 300. Detail string 500.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |

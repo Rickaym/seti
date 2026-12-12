@@ -1,6 +1,7 @@
 import type { DreamNowResult, DreamRun, DreamSettings, Task } from '@seti/shared'
 import { audit } from '../audit.js'
 import { inBackground } from '../background.js'
+import { freshFloorRefusal } from '../disk-floor.js'
 import { fromDelegate, refuseAgent } from '../ea-guard.js'
 import { errorText } from '../error-text.js'
 import { HttpError } from '../http.js'
@@ -51,7 +52,9 @@ export async function dreamNow(): Promise<DreamNowResult> {
   refuseAgent('start Dream now')
   const settings = await dreamSettings.get()
   const night = await nightOf(new Date(), settings)
-  const refusal = going ? 'Dream now is going through the agents already.' : await delegateRefusal(night)
+  const refusal = going
+    ? 'Dream now is going through the agents already.'
+    : ((await freshFloorRefusal()) ?? (await delegateRefusal(night)))
   if (refusal !== null) {
     throw new HttpError(409, refusal)
   }

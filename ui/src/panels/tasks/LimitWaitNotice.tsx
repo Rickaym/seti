@@ -1,39 +1,13 @@
 import { LIMIT_WAIT_LABEL, type Task } from '@seti/shared'
 import { CircleStop, Play } from 'lucide-react'
-import { useRef, useState } from 'react'
-import { apiPost, errorText } from '@/api'
+import { apiPost } from '@/api'
 import { Hint } from '@/components/Hint'
 import { StatusGlyph } from '@/components/StatusGlyph'
 import { Button } from '@/components/ui/button'
 import { useMinute } from '@/hooks/useMinute'
-import { toast } from '@/lib/toast'
+import { CALM_BUTTON, useNoticeAction } from '@/panels/tasks/notice-action'
 import { retryTurn } from '@/panels/tasks/retry-turn'
 import { limitLine } from '@/panels/tasks/status-label'
-
-const CALM_BUTTON = 'calm:h-9 calm:rounded-[10px] calm:px-3.5 calm:text-ui dense:h-8 dense:px-3'
-
-/** Runs one of the notice's actions once at a time; a failure stays until dismissed. */
-function useAction(onChanged: () => void) {
-  const [busy, setBusy] = useState(false)
-  const sending = useRef(false)
-  const run = async (act: () => Promise<void>) => {
-    if (sending.current) {
-      return
-    }
-    sending.current = true
-    setBusy(true)
-    try {
-      await act()
-      onChanged()
-    } catch (e) {
-      toast.error(errorText(e))
-    } finally {
-      sending.current = false
-      setBusy(false)
-    }
-  }
-  return { busy, run }
-}
 
 /**
  * An agent a usage limit stopped, resting until Seti continues it: when and why, with Continue
@@ -41,7 +15,7 @@ function useAction(onChanged: () => void) {
  */
 export function LimitWaitNotice({ task, onChanged }: { task: Task; onChanged: () => void }) {
   const now = useMinute()
-  const { busy, run } = useAction(onChanged)
+  const { busy, run } = useNoticeAction(onChanged)
   const reason = task.limit_wait?.reason ?? null
   return (
     <section

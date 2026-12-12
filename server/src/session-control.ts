@@ -2,6 +2,7 @@ import type { PromptAttachment } from '@seti/shared'
 import type { SendOutcome } from './agent-session.js'
 import { refuseArchived } from './archive-guard.js'
 import { tasks } from './db.js'
+import { holdForDisk } from './disk-hold.js'
 import { HttpError } from './http.js'
 import type { NextMessage } from './next-message.js'
 import { controlLink } from './node-link.js'
@@ -22,28 +23,36 @@ interface TurnOptions {
   from?: string | undefined
 }
 
+/** What became of a message: sent as the node reports, or held until the disk has room. */
+export type TurnOutcome = SendOutcome | 'held'
+
 /**
  * Checks a message against the task and its running turn, then hands it to the agent's node,
- * which starts a turn, queues it or cuts the running turn short.
+ * which starts a turn, queues it or cuts the running turn short. A new turn under the disk
+ * floor waits, held, until the disk has room.
  */
 async function sendTurn(
   taskId: string,
   message: Omit<NextMessage, 'interrupted'>,
   interrupt: boolean,
-): Promise<{ count: number; outcome: SendOutcome }> {
+): Promise<{ count: number; outcome: TurnOutcome }> {
   const task = await tasks.get(taskId)
   if (!task) {
     throw new HttpError(404, 'Task not found')
   }
   refuseArchived(task)
   await refuseMidMove(taskId)
-  const count = await checkSend(taskId, message, isRunning(taskId))
+  const running = isRunning(taskId)
+  const count = await checkSend(taskId, message, running)
+  if (await holdForDisk(taskId, message, running)) {
+    return { count, outcome: 'held' }
+  }
   const { outcome } = await controlLink.command('turn.send', { agent: taskId, message, interrupt })
   return { count, outcome }
 }
 
 /** Sends the user's prompt and its files to the task's agent, after what the turn prefaces report. */
-export async function runTurn(taskId: string, prompt: string, options: TurnOptions = {}): Promise<SendOutcome> {
+export async function runTurn(taskId: string, prompt: string, options: TurnOptions = {}): Promise<TurnOutcome> {
   const message = {
     prompt,
     ...(options.attachments === undefined ? {} : { attachments: options.attachments }),

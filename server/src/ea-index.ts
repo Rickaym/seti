@@ -274,7 +274,9 @@ export async function startEaIndex(): Promise<void> {
   await configureDefaultIndex()
   onTurnEnd(passSoon)
   onOpenPrsFetched((prs) => {
-    void indexPrs(prs).catch(logError)
+    if (diskPause() === null) {
+      void indexPrs(prs).catch(logError)
+    }
   })
   setInterval(() => void runPass(), PASS_MS).unref()
   void runPass()

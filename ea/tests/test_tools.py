@@ -261,6 +261,27 @@ async def test_an_agent_waiting_for_its_usage_limit_shows_when_it_continues_and_
     assert fake_seti.posts() == [(f"/api/tasks/{TASK_LOGOUT}/stop", {})]
 
 
+async def test_an_agent_waiting_for_disk_space_says_how_far_the_disk_is_from_the_floor(
+    tools: EaTools, fake_seti: FakeSeti
+) -> None:
+    task = next(t for t in fake_seti.tasks if t["id"] == TASK_LOGOUT)
+    task["status"] = "waiting"
+    task["disk_wait"] = {
+        "since": "2026-09-27T11:00:00.000Z",
+        "free_bytes": 8_000_000_000,
+        "floor_bytes": 25_000_000_000,
+        "messages": 2,
+    }
+    listed = (await tools.call("list_tasks", {})).text
+    assert (
+        "Fix the logout button: waiting for disk space (8 GB free, floor 25 GB), continues by itself "
+        "once the disk has room" in listed
+    )
+    detail = (await tools.call("get_task", {"task": "logout"})).text
+    assert "Task Fix the logout button is waiting for disk space" in detail
+    assert "Seti holds 2 messages for it and continues it by itself once the disk has room." in detail
+
+
 async def test_hand_over_updates(tools: EaTools, fake_seti: FakeSeti) -> None:
     result = await tools.call("hand_over_updates", {"task": "logout"})
     assert result.ok
