@@ -1,5 +1,4 @@
-import type { Page } from '@playwright/test'
-import { agentHeader } from './support/calm-header.js'
+import { agentHeader, openLinkedPrs } from './support/calm-header.js'
 import { agentWithTwoFailing, BOTH, mockFailing, promptsOf } from './support/fix-ci.js'
 import { expect, test } from './support/fixtures.js'
 import { startAgent } from './support/many-prs.js'
@@ -7,14 +6,6 @@ import { agentCount, expectNoFixCiToast, linkPrs, ownMessages, prUrl, QUIET, wat
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
-
-/** Opens the list of linked PRs from the header's PR chip. */
-async function openLinkedPrs(page: Page) {
-  await agentHeader(page).locator('[data-pr-chip]').click()
-  const list = page.getByRole('dialog', { name: /^Linked PRs/ })
-  await expect(list).toBeVisible()
-  return list
-}
 
 test('Fix CI in the agent header sends one short message naming both failing PRs', async ({ page, request }) => {
   await mockFailing(page)

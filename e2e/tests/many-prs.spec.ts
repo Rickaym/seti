@@ -1,5 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
+import { agentHeader, prChip } from './support/calm-header.js'
 import { armed, expect, test } from './support/fixtures.js'
+import { tileHeader } from './support/frame.js'
 import { openInGrid } from './support/grid.js'
 import {
   boxOf,
@@ -14,11 +16,19 @@ import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
-const more = (page: Page) => page.getByRole('main').getByRole('button', { name: /^(\+\d+ more|\d+ PRs)/ })
-const chips = (page: Page) => page.getByRole('main').getByRole('group', { name: /^Pull request many#/ })
+const prs = (header: Locator) => header.getByRole('group', { name: 'Pull requests', exact: true })
+const more = (header: Locator) => prs(header).getByRole('button', { name: /more pull requests?$/ })
 const threads = (scope: Locator, count: number) =>
   scope.getByRole('img', { name: `${String(count)} unresolved review thread${count === 1 ? '' : 's'}` })
 const anyThreads = (scope: Locator) => scope.getByRole('img', { name: /unresolved review thread/ })
+
+/** The PR mark and "+N" sit on one line. */
+async function expectOneLine(header: Locator) {
+  const parts = prs(header).locator(':scope > *')
+  await expect(parts).toHaveCount(2)
+  const tops = await parts.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
+  expect(new Set(tops).size).toBe(1)
+}
 
 /** Where the transcript starts, which moves down whenever the header grows. */
 const transcriptTop = async (page: Page) => (await boxOf(page.getByRole('region', { name: 'Transcript' }))).y
@@ -28,19 +38,19 @@ test('an agent with 150 linked PRs keeps a one-line header and a working compose
   const one = await startAgent(request, 'One PR')
   await linkManyPrs(one.id, 1)
   await page.goto(`/#agents/${one.id}`)
-  await expect(chips(page)).toHaveCount(1)
+  const header = agentHeader(page)
+  await expect(prChip(header)).toHaveAccessibleName('Pull request many #1, merged')
+  await expect(more(header)).toHaveCount(0)
   const baseline = await transcriptTop(page)
 
   const many = await startAgent(request, 'Many PRs')
   await linkManyPrs(many.id)
   await page.goto(`/#agents/${many.id}`)
-  await expect(chips(page).first()).toHaveAccessibleName('Pull request many#150')
-  await expect(chips(page).nth(1)).toHaveAccessibleName('Pull request many#149')
-  await expect(threads(chips(page).first(), 3)).toBeVisible()
-  await expect(anyThreads(chips(page).nth(1))).toHaveCount(0)
-  const shown = await chips(page).count()
-  expect(shown).toBeLessThanOrEqual(4)
-  await expect(more(page)).toHaveText(`+${String(MANY_PRS - shown)} more`)
+  await expect(prChip(header)).toHaveAccessibleName('Pull request many #150, 1 failing')
+  await expect(prChip(header)).toHaveCount(1)
+  await expect(more(header)).toHaveText(`+${String(MANY_PRS - 1)}`)
+  await expect(more(header)).toHaveAccessibleName(`${String(MANY_PRS - 1)} more pull requests`)
+  await expectOneLine(header)
   expect(await transcriptTop(page)).toBe(baseline)
 
   const reply = page.getByRole('combobox', { name: 'Reply' })
@@ -51,7 +61,7 @@ test('an agent with 150 linked PRs keeps a one-line header and a working compose
   await expect(page.getByRole('region', { name: 'Transcript' })).toContainText('Still with you')
   await expect(reply).toHaveText('')
 
-  await more(page).click()
+  await more(header).click()
   const list = page.getByRole('dialog', { name: /^Linked PRs/ })
   await expect(list).toHaveAccessibleName(`Linked PRs (${String(MANY_PRS)})`)
   await expect(list.getByRole('region', { name: 'Needs a fix' })).toContainText('2')
@@ -103,15 +113,12 @@ test('a grid panel keeps the PR row to one line and opens the same list', async 
   await page.goto(`/#agents/${many.id}`)
   await openInGrid(page)
   const panel = page.locator('[data-grid-item]').filter({ has: page.getByRole('heading', { name: many.title }) })
-  const header = panel.getByTestId('agent-header')
-  await expect(header.getByRole('group', { name: 'Pull request many#150' })).toBeVisible()
-  const row = header.getByRole('group', { name: /^Pull request many#/ })
-  expect(await row.count()).toBeLessThanOrEqual(2)
-  const tops = await row.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
-  expect(new Set(tops).size).toBe(1)
+  const header = tileHeader(panel)
+  await expect(prChip(header)).toHaveAccessibleName(/^Pull request many #150/)
+  await expectOneLine(header)
   await expect(panel.getByRole('combobox', { name: 'Reply' })).toBeInViewport({ ratio: 1 })
 
-  await header.getByRole('button', { name: /^(\+\d+ more|\d+ PRs)/ }).click()
+  await more(header).click()
   const list = page.getByRole('dialog', { name: /^Linked PRs/ })
   await list.getByRole('textbox', { name: 'Filter linked PRs' }).fill('149')
   await expect(list.getByRole('listitem')).toHaveCount(1)

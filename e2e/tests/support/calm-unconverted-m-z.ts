@@ -2,20 +2,6 @@ import type { Pins } from './layout-pins.js'
 
 /** Desktop tests, m to z, still written for the classic frame, with what Calm has instead. */
 export const UNCONVERTED_M_Z: Pins = {
-  'many-prs.spec.ts': {
-    'an agent with 150 linked PRs keeps a one-line header and a working composer':
-      'Calm header groups PRs as one chip plus "N more" in group "Pull requests", not per-PR groups',
-    'a grid panel keeps the PR row to one line and opens the same list':
-      'Calm grid tile header groups PRs as one chip plus "N more", not per-PR groups',
-  },
-  'memory-cap.spec.ts': {
-    'the processes panel shows what the agent uses against its memory cap':
-      "Processes is a row of the Calm header's More menu, not a header button",
-  },
-  'mods-views.spec.ts': {
-    "a mod's agent tab opens beside the agent, and its side panel opens from the palette":
-      "a mod's agent tab is a row of the Calm header's More menu, not a header button",
-  },
   'notice-placement.spec.ts': {
     'on the start screen the stack keeps low and clears the centred box only where they meet':
       'Calm status sits in the sidebar; the stack should sit above the window bottom, not the status bar',
@@ -29,58 +15,6 @@ export const UNCONVERTED_M_Z: Pins = {
   'notifications.spec.ts': {
     "a device without push is asked first, and each device shows its push service's last answer":
       'Push devices card in Calm settings shows no device Test button where the test looks for it',
-  },
-  'pinned.spec.ts': {
-    'pinning an agent from its header lists it first and survives a reload':
-      "Pin is a row of the Calm header's More menu, not a header button",
-  },
-  'pr-ci.spec.ts': {
-    'Fix CI on the failing row of the linked PR list asks the agent':
-      'Calm opens the linked PR list from the header chip popover; Fix CI is on its rows',
-    'a failing chip shows how each check ended with its log, and Fix CI asks its own agent':
-      "Calm header shows one PR chip; per-PR groups and check logs live in the chip's Linked PRs popover",
-    'chips, list rows and palette rows open the PR on GitHub in a new tab':
-      'Calm header chip is a button opening the PR list; the GitHub links are on the popover rows',
-  },
-  'pr-picker-lazy.spec.ts': {
-    'the picker mounts rows in batches and loads detail only for the rows it mounted':
-      'Link PR sits in the Calm chip popover or the header More menu, not as a header button',
-    'the picker shows the last known list at once, says it is refreshing, then shows the new one':
-      'Link PR sits in the Calm chip popover or the header More menu, not as a header button',
-  },
-  'pr-previews.spec.ts': {
-    'the PR previews mod links a PR to its preview host and proxies it; off, both are gone':
-      'preview chip shows on rows of the Calm Linked PRs popover, not on a per-PR header group',
-  },
-  'pr-quiet-updates.spec.ts': {
-    'records the comment an agent posted itself and hands it only the one someone else wrote':
-      'Calm header shows one PR chip in group "Pull requests"; no per-PR "Pull request web#5" group',
-  },
-  'pr-status-late.spec.ts': {
-    'a chip says its status is loading, and shows it once GitHub answered later':
-      'Calm header PR chip is a button without the per-PR link; loading state shows in the popover rows',
-    'a status lookup that fails is asked again instead of leaving the chip without one':
-      'hover target is the classic per-PR link; Calm has one chip that re-renders as statuses load',
-  },
-  'pr-title-scroll.spec.ts': {
-    'hovering an overflowing PR title scrolls it to the end and back; a short one holds still':
-      'Link PR is in the Calm header More menu, not a header button (pickMore)',
-    'with reduced motion an overflowing PR title holds still and keeps its tooltip':
-      'Link PR is in the Calm header More menu, not a header button (pickMore)',
-  },
-  'pr-updates.spec.ts': {
-    'hands new PR comments to the agent as one update, and drops a PR with its merge comment':
-      'Calm header shows the first PR chip plus N more and a Linked PRs popover, not every chip',
-  },
-  'processes.spec.ts': {
-    'lists the background shell an agent started, with its output, and stops it':
-      'Calm puts Processes in header More; running shows as an aria-hidden dot, count only in menu',
-    'marks a background shell Claude Code stopped at its time limit':
-      'Calm has no processes-badge; the running dot sits on More actions (Processes row has the count)',
-  },
-  'prs-any-repo.spec.ts': {
-    'a PR in a repo Seti has no checkout of shows its status, takes Fix CI and can be linked':
-      'Calm header PR chip is not a group named Pull request X; expectHint target not found',
   },
   'pwa.spec.ts': {
     'the theme colour follows the chosen scheme':

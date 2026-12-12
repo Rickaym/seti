@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { AuditPage, Task } from '@seti/shared'
+import { agentHeader, prChip } from './support/calm-header.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { fakeGhEnv, prNode, setFakeGh, type FakeComment } from './support/fake-gh-env.js'
@@ -50,10 +51,10 @@ test('hands new PR comments to the agent as one update, and drops a PR with its 
   const id = await seedAgent('E2E PR comments')
   await page.goto(`/#agents/${id}`)
   const main = page.getByRole('main')
-  const merging = main.getByRole('group', { name: 'Pull request web#5' })
-  const staying = main.getByRole('group', { name: 'Pull request web#6' })
-  await expect(merging).toBeVisible()
-  await expect(staying).toBeVisible()
+  const chip = prChip(agentHeader(page))
+  const more = agentHeader(page).getByRole('button', { name: '1 more pull request' })
+  await expect(chip).toHaveAccessibleName(/^Pull request web #[56]/)
+  await expect(more).toBeVisible()
 
   setFakeGh(VIEWER, { [MERGING]: prNode(MERGING, 'OPEN', comments), [STAYING]: prNode(STAYING, 'OPEN') })
   const cards = main.locator('[data-kind="input"]')
@@ -79,9 +80,8 @@ test('hands new PR comments to the agent as one update, and drops a PR with its 
   await merged.getByRole('button', { name: 'e2e/web#5 was merged' }).click()
   await expect(merged).toContainText('bob: Merging for the release.')
   await expect(cards).toHaveCount(2)
-  await expect(merging).toBeHidden()
-  await expect(staying).toBeVisible()
-  await expect(main.getByRole('group', { name: /^Pull request web#/ })).toHaveCount(1)
+  await expect(chip).toHaveAccessibleName(/^Pull request web #6/)
+  await expect(more).toHaveCount(0)
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).pr_urls).toEqual([STAYING])
 
   const audited = async () =>
