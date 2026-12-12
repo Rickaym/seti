@@ -19,6 +19,7 @@ import type * as Capabilities from './capabilities.js'
 import { sql, tasks } from './db.js'
 import { taskDeniedServers } from './mcp-selection.js'
 import { taskPluginConfigs } from './plugins.js'
+import { reachContext } from './reach-prompt.js'
 import { sandboxPrompt } from './sandbox-prompt.js'
 import { setupKey } from './session-spec.js'
 import { accessDefaults, taskAccess } from './store/access.js'
@@ -246,15 +247,14 @@ describe('ssh hosts, one by one', () => {
   it('restarts the session at the next turn and tells the agent only its hosts', async () => {
     const task = await newTask()
     const before = await setupKey(task)
-    const offK8s = /Off for you: SSH hosts [^.;]*\bk8s\b/
+    const offK8s = '- k8s: Off by default for every agent. If you need it, say why in your message'
     expect(await sandboxPrompt(task.id)).not.toContain('SSH reaches')
-    expect(await sandboxPrompt(task.id)).toMatch(offK8s)
-    expect(await sandboxPrompt(task.id)).toContain('say in your message which one and why; the user turns it on')
+    expect(await reachContext(task.id)).toContain(offK8s)
     await setAccess(task, 'ssh', 'k8s', true)
     const withK8s = await setupKey(task)
     expect(withK8s).not.toBe(before)
     expect(await sandboxPrompt(task.id)).toContain('SSH reaches only these hosts: k8s (ssh <alias>)')
-    expect(await sandboxPrompt(task.id)).not.toMatch(offK8s)
+    expect(await reachContext(task.id)).not.toContain(offK8s)
     await setAccess(task, 'ssh', 'db', true)
     const withDb = await setupKey(task)
     expect(withDb).not.toBe(withK8s)

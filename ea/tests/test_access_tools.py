@@ -2,6 +2,7 @@ from typing import Any
 
 from fakes import TASK_LOGOUT, FakeSeti
 
+from seti_ea.reach_text import EA_LEVERS
 from seti_ea.toolkit import ToolResult
 from seti_ea.tools import EaTools
 
@@ -30,7 +31,7 @@ async def test_local_servers_of_other_directories_are_off_unless_turned_on(
 ) -> None:
     fake_seti.mcp_local["web-staging"] = ["~/dashboard"]
     state = await tools.call("agent_access", {"task": "logout"})
-    assert "off: web-staging (from ~/dashboard; off unless turned on)" in state.text
+    assert "web-staging (From ~/dashboard; off unless turned on; Off by default for every agent" in state.text
     already = await tools.call("set_mcp_default", {"server": "web-staging", "enabled": False})
     assert already.text == "web-staging is already off by default."
     asked, done = await confirm(tools, "set_mcp_default", {"server": "web-staging", "enabled": True})
@@ -46,42 +47,37 @@ async def test_set_mcp_default_names_what_matches(tools: EaTools) -> None:
     assert missing.text.startswith('No MCP server matches "jira".')
 
 
-async def test_agent_access_reads_every_kind_without_a_gate(tools: EaTools, fake_seti: FakeSeti) -> None:
+async def test_agent_access_reads_the_reach_record_without_a_gate(
+    tools: EaTools, fake_seti: FakeSeti
+) -> None:
     fake_seti.mcp_defaults["posthog"] = False
     fake_seti.access_defaults["ssh:jump"] = True
     fake_seti.task_access[TASK_LOGOUT] = {"ssh:k8s": True, "mcp:slack": False}
     state = await tools.call("agent_access", {"task": "logout"})
     assert state.text.startswith(
-        "Fix the logout button: SSH hosts on: jump and k8s (its own choice). AWS off. "
-        "MCP servers on: langfuse and seti; off: posthog and slack (its own choice). "
+        "Fix the logout button. Network: on: Network (Sandbox: its allowlist only). "
     )
-    assert state.text.endswith("Credentials Default.")
+    assert "Keys: on: jump, k8s; off: AWS (" in state.text
+    assert "slack (Turned off for this agent; the user changes it in the agent's access)" in state.text
+    assert state.text.endswith(EA_LEVERS)
+    assert fake_seti.requests[-1].url.path == f"/api/tasks/{TASK_LOGOUT}/reach"
     assert fake_seti.writes() == []
 
 
-async def test_agent_access_names_a_seti_control_level_other_than_self(
-    tools: EaTools, fake_seti: FakeSeti
-) -> None:
+async def test_agent_access_names_its_seti_control_and_workers(tools: EaTools, fake_seti: FakeSeti) -> None:
     own = await tools.call("agent_access", {"task": "logout"})
-    assert "Seti control" not in own.text
+    assert "Seti: on: Seti control (self); off: Workers (Off by default for every agent" in own.text
     task = next(t for t in fake_seti.tasks if t["id"] == TASK_LOGOUT)
     task["seti_control"] = "full"
     full = await tools.call("agent_access", {"task": "logout"})
-    assert full.text.endswith("Credentials Default. It has Full Seti control, which only the user grants.")
-    task["seti_control"] = "off"
-    off = await tools.call("agent_access", {"task": "logout"})
-    assert off.text.endswith(
-        "Its Seti control is off, so it has no seti tools beyond its status line and file handoffs."
-    )
+    assert "Seti control (full)" in full.text
 
 
 async def test_agent_access_says_when_a_host_has_no_key(tools: EaTools, fake_seti: FakeSeti) -> None:
     fake_seti.ssh_keys["k8s"] = None
     fake_seti.task_access[TASK_LOGOUT] = {"ssh:k8s": True}
     state = await tools.call("agent_access", {"task": "logout"})
-    assert state.text.startswith(
-        "Fix the logout button: SSH hosts on: k8s (its own choice; no key, so it cannot connect); off: jump. "
-    )
+    assert "not working: k8s (No key for k8s; the user changes it in Settings, Credentials)" in state.text
 
 
 async def test_agent_access_says_why_its_runtime_cannot_use_a_server(
@@ -90,6 +86,16 @@ async def test_agent_access_says_why_its_runtime_cannot_use_a_server(
     fake_seti.unusable_servers["posthog"] = "Codex agents cannot use SSE servers."
     state = await tools.call("agent_access", {"task": "logout"})
     assert "posthog (Codex agents cannot use SSE servers)" in state.text
+
+
+async def test_agent_access_says_what_a_server_was_used_for(tools: EaTools, fake_seti: FakeSeti) -> None:
+    fake_seti.reach_used[f"{TASK_LOGOUT}:mcp:langfuse"] = {
+        "requests": 38,
+        "writes": None,
+        "last_day": "2026-12-11",
+    }
+    state = await tools.call("agent_access", {"task": "logout"})
+    assert "langfuse (38 calls, last on 2026-12-11)" in state.text
 
 
 async def test_ssh_hosts_lists_hosts_with_their_keys_and_sets_and_changes_nothing(
@@ -183,7 +189,7 @@ async def test_set_agent_access_turns_workers_off_and_says_their_workers_keep_ru
     task = next(t for t in fake_seti.tasks if t["id"] == TASK_LOGOUT)
     task["workers"] = True
     on = await tools.call("agent_access", {"task": "logout"})
-    assert on.text.endswith("It may start its own Seti agents.")
+    assert "Seti: on: Seti control (self), Workers." in on.text
     already = await tools.call("set_agent_access", {"task": "logout", "workers": True})
     assert already.text == "Workers are already on for Fix the logout button."
     asked, _ = await confirm(tools, "set_agent_access", {"task": "logout", "workers": False})
@@ -219,4 +225,17 @@ async def test_agent_profile_names_what_matches(tools: EaTools, fake_seti: FakeS
     missing = await tools.call("set_agent_profile", {"task": "logout", "profile": "Contractor"})
     assert not missing.ok
     assert missing.text.startswith('No credential matches "Contractor".')
+    assert fake_seti.writes() == []
+
+
+async def test_agent_profile_says_when_credentials_wait_for_the_sandbox_or_the_proxy(
+    tools: EaTools, fake_seti: FakeSeti
+) -> None:
+    task = next(t for t in fake_seti.tasks if t["id"] == TASK_LOGOUT)
+    task["sandbox"] = False
+    direct = await tools.call("set_agent_profile", {"task": "logout", "profile": "client a"})
+    assert "without Seti's proxy, so the credentials apply once its sandbox or its proxy is on" in direct.text
+    task["unsandboxed_proxy"] = True
+    proxied = await tools.call("set_agent_profile", {"task": "logout", "profile": "client a"})
+    assert "apply once" not in proxied.text
     assert fake_seti.writes() == []

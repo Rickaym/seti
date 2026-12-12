@@ -25,6 +25,7 @@ import { cn } from '@/lib/utils'
 import { SourceMark } from '@/panels/access/SourceMark'
 import { NotOnRuntime } from '@/panels/tasks/NotOnRuntime'
 import { McpSessionNote } from './McpSessionNote'
+import { reachKey } from './access'
 
 interface Group {
   kind: AccessKind
@@ -207,7 +208,7 @@ function Row({
 }) {
   if (item.unusable !== null) {
     return (
-      <li className={cn(ROW, columns === 2 && TWO_COLUMN_ROW)}>
+      <li data-reach-key={reachKey(item)} className={cn(ROW, columns === 2 && TWO_COLUMN_ROW)}>
         <div className="min-w-0 flex-1">
           <div className="truncate font-medium">{item.name}</div>
           <RowNotes item={item} />
@@ -228,7 +229,7 @@ function Row({
     />
   )
   return (
-    <li className={cn(ROW, columns === 2 && TWO_COLUMN_ROW)}>
+    <li data-reach-key={reachKey(item)} className={cn(ROW, columns === 2 && TWO_COLUMN_ROW)}>
       <div className="min-w-0 flex-1">
         <div className="truncate font-medium">{item.name}</div>
         <RowNotes item={item} />

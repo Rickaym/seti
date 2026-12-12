@@ -75,12 +75,17 @@ async function reachFacts(task: Task, days: number): Promise<ReachFacts> {
   }
 }
 
+/** The record without the reader check, for Seti's own use such as the agent's prompt. */
+export async function reachOf(task: Task, days = 7): Promise<AgentReach> {
+  const facts = await reachFacts(task, days)
+  return { task_id: task.id, isolation: facts.isolation, days, items: reachItems(facts) }
+}
+
 /**
  * Everything the agent can reach in six groups, each item not plainly on with Seti's reason and
  * the one lever that changes it. It reads and never changes; no value enters it.
  */
 export async function agentReach(task: Task, days = 7): Promise<AgentReach> {
   refuseReader(task.id)
-  const facts = await reachFacts(task, days)
-  return { task_id: task.id, isolation: facts.isolation, days, items: reachItems(facts) }
+  return reachOf(task, days)
 }
