@@ -88,7 +88,23 @@ interface Limits {
   loaded: boolean
 }
 
-function LoginRow({ login, active, limits }: { login: ClaudeLogin; active: boolean; limits: Limits }) {
+/** The in-use login's reading source and last rate limit event, which its bars do not show. */
+function ReadingLine({ reading }: { reading: string | null }) {
+  return reading === null ? null : (
+    <span className="text-micro text-muted-foreground" data-testid="usage-source">
+      {reading}
+    </span>
+  )
+}
+
+interface LoginRowProps {
+  login: ClaudeLogin
+  active: boolean
+  limits: Limits
+  reading: string | null
+}
+
+function LoginRow({ login, active, limits, reading }: LoginRowProps) {
   const confirm = useConfirm()
   const { busy, run } = useBusy()
   const [renaming, setRenaming] = useState(false)
@@ -137,6 +153,7 @@ function LoginRow({ login, active, limits }: { login: ClaudeLogin; active: boole
           loaded={limits.loaded}
           account={limits.accounts.find((account) => account.login_id === login.id)}
         />
+        {active && <ReadingLine reading={reading} />}
       </div>
       {!renaming && (
         <div className="flex shrink-0 items-center gap-1 max-md:basis-full max-md:justify-end">
@@ -179,7 +196,7 @@ function LoginRow({ login, active, limits }: { login: ClaudeLogin; active: boole
 const unsavedOf = (limits: Limits) =>
   limits.accounts.find((account) => account.runtime === 'claude' && account.in_use && account.login_id === null)
 
-function UnsavedRow({ email, limits }: { email: string | null; limits: Limits }) {
+function UnsavedRow({ email, limits, reading }: { email: string | null; limits: Limits; reading: string | null }) {
   const { busy, run } = useBusy()
   return (
     <div className={cn(ROW, 'bg-warning/10')} data-testid="unsaved-login">
@@ -189,6 +206,7 @@ function UnsavedRow({ email, limits }: { email: string | null; limits: Limits })
           saved. Name it to keep it.
         </p>
         <AccountUsage name={email ?? 'Current login'} loaded={limits.loaded} account={unsavedOf(limits)} />
+        <ReadingLine reading={reading} />
       </div>
       <NameForm
         label="Current login name"
@@ -299,7 +317,7 @@ function AddLogin({ onDone }: { onDone: () => void }) {
 }
 
 /** The saved Claude logins with their usage, the one Claude Code uses, and adding another. */
-export function LoginsCard({ logins }: { logins: ClaudeLogins }) {
+export function LoginsCard({ logins, reading }: { logins: ClaudeLogins; reading: string | null }) {
   const [adding, setAdding] = useState(false)
   const { data } = useAccountLimits()
   const limits: Limits = { accounts: data?.accounts ?? [], loaded: data !== undefined }
@@ -340,14 +358,14 @@ export function LoginsCard({ logins }: { logins: ClaudeLogins }) {
           </Button>
         )}
       </SettingRow>
-      {unsaved !== null && <UnsavedRow email={unsaved.email} limits={limits} />}
+      {unsaved !== null && <UnsavedRow email={unsaved.email} limits={limits} reading={reading} />}
       {signedOut && accounts.length > 0 && (
         <p className={cn(ROW, 'text-muted-foreground')}>
           Claude Code is logged out. Use a saved login to log it back in.
         </p>
       )}
       {accounts.map((login) => (
-        <LoginRow key={login.id} login={login} active={login.id === activeId} limits={limits} />
+        <LoginRow key={login.id} login={login} active={login.id === activeId} limits={limits} reading={reading} />
       ))}
       {accounts.length === 0 && unsaved === null && !adding && (
         <p className={cn(ROW, 'text-muted-foreground')}>

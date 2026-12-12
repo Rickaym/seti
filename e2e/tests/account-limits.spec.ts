@@ -20,6 +20,10 @@ test('each saved login on Runtimes shows its usage bars, and Refresh reads them 
   await expect(workFiveHour).toHaveAttribute('data-level', 'normal')
   await expect(workFiveHour).toHaveAttribute('aria-valuetext', /^40%, resets in 1h (29|30)m/)
   await expect(work.getByTestId('account-agents')).toHaveText('used by 2 agents')
+  await expect(work.getByTestId('usage-source')).toHaveText(
+    'From the Claude Code usage API. Last agent rate limit event: allowed on five_hour in "Fix the build", 5m ago.',
+  )
+  await expect(claude.getByTestId('usage-source'), 'only the login in use says where it was read').toHaveCount(1)
 
   const spare = row('Spare').getByTestId('account-usage')
   await expect(spare).toHaveText('No usage read yet')

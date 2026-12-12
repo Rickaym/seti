@@ -119,7 +119,14 @@ const WORK_STATUS: AccountStatus = {
   health: { state: 'ok', message: 'Using the Claude Code login of work@example.com.' },
   usage: { source: 'usage_api', observed_at: at(-3 * MINUTE), windows: windows(40, 20) },
   usage_note: null,
-  rate_limit_event: null,
+  rate_limit_event: {
+    task_id: 'a1',
+    task_title: 'Fix the build',
+    at: at(-5 * MINUTE),
+    status: 'allowed',
+    rate_limit_type: 'five_hour',
+    windows: [],
+  },
   task_error: null,
   fetched_at: at(-3 * MINUTE),
 }

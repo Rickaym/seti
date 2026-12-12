@@ -3504,7 +3504,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   the stored Claude token show their windows as compact meters with the percent, the reset in the
   hint, a near-limit fill in the warning style, the read time and the agents using it; one with no
   windows reads as a muted "No usage read yet" with its reason in the hint, never as an error. The
-  saved logins carry one Refresh. Codex and Gemini keys and custom endpoints report no windows and
+  login in use adds one muted line with where its reading came from and the last agent rate limit
+  event, and no other part of the card repeats its meters. The saved logins carry one Refresh. Codex and Gemini keys and custom endpoints report no windows and
   show none. Settings, Usage lists no accounts. The plan meter adds the fullest window of any other
   account once it reaches 80%, and its hint lists every account in one line.
 
