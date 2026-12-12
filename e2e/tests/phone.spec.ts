@@ -5,7 +5,7 @@ import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { botClosed, fakeEa } from './support/fake-ea.js'
 import { expect, test } from './support/fixtures.js'
-import { eaItem, healthButton, healthSheet, menu, menuButton, settingsNav } from './support/frame.js'
+import { eaItem, healthButton, healthSheet, menu, menuButton, newAgentButton, settingsNav } from './support/frame.js'
 import { expectTouchTarget } from './support/phone-layout.js'
 import { HUNG_TASK, mockResources } from './support/resources.js'
 
@@ -87,7 +87,7 @@ async function inViewport(page: Page, locator: Locator): Promise<boolean> {
 test('the tab bar holds the main sections and More the rest, which gives way on a section change', async ({ page }) => {
   await page.goto('/#agents')
   await expect(page.getByRole('complementary')).toBeHidden()
-  await expect(tabs(page).getByRole('button')).toHaveText(['Agents', 'Home', 'Requests', 'More'])
+  await expect(tabs(page).getByRole('button')).toHaveText(['Agents', 'Home', 'New agent', 'Requests', 'More'])
   await expect(tabs(page).getByRole('button', { name: /^Agents/ })).toHaveAttribute('aria-current', 'page')
   await menuButton(page).tap()
   await expect(drawer(page)).toBeVisible()
@@ -137,7 +137,7 @@ test('the agents page lands on the list and New agent opens the start page', asy
   await expect(main.getByRole('heading', { name: /^Your move/ })).toBeHidden()
   await expect(page.getByLabel('Message')).toBeHidden()
 
-  await main.getByRole('button', { name: 'New agent' }).tap()
+  await newAgentButton(page).tap()
   await expect(page).toHaveURL(/#agents\/new$/)
   await expect(main.getByRole('heading', { name: /^Your move/ })).toBeVisible()
   await expect(main.getByRole('heading', { name: 'Agents', level: 1 })).toBeHidden()

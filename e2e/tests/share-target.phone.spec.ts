@@ -43,7 +43,7 @@ test('a phone share picks an agent by touch and sends the files with the message
 test('Cancel on a phone discards the share and New agent is a finger-sized row', async ({ page }) => {
   await underServiceWorker(page)
   await shareToSeti(page, { text: 'Never mind' })
-  const newAgent = page.getByRole('button', { name: 'New agent' })
+  const newAgent = page.getByRole('main').getByRole('button', { name: 'New agent' })
   await expectTouchTarget(newAgent)
   await page.getByRole('button', { name: 'Cancel' }).tap()
   await page.waitForURL(/#home$/)

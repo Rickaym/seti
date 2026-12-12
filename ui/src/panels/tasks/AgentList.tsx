@@ -181,7 +181,6 @@ export function AgentList({ selectedId }: { selectedId: string | null }) {
     <>
       {!inSidebar && (
         <AgentsHeader
-          narrow={narrow}
           searching={showArchived ? null : searching}
           onSearching={setSearching}
           title={<WorkspaceSwitcher workspaces={view.workspaces} current={view.shown} inTitle />}

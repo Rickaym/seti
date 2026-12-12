@@ -1,6 +1,6 @@
 import { AWAY_WORDS, askWhileAway, awayItem, clearAway, transcriptText } from './support/away.js'
 import { expect, test } from './support/fixtures.js'
-import { needsYouList, statusItem } from './support/frame.js'
+import { needsYouList, sidebar } from './support/frame.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { pickOption } from './support/select.js'
 
@@ -42,7 +42,7 @@ test('Away answers every request kind, never grants, and leaves each answer in R
   await expect(askRow).toBeVisible()
   await expect(missed.getByRole('listitem')).toHaveCount(2)
   expect((await deployRow.boundingBox())?.height ?? 99).toBeLessThanOrEqual(40)
-  await expect(statusItem(page, /^2 missed/)).toBeVisible()
+  await expect(sidebar(page).getByText(/missed/i)).toHaveCount(0)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.screenshot({ path: test.info().outputPath('desktop-missed.png') })
 

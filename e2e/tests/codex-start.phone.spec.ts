@@ -1,5 +1,6 @@
 import { codexOff, codexReady } from './support/codex.js'
 import { expect, test } from './support/fixtures.js'
+import { newAgentButton } from './support/frame.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { closeList, groupNames, listOf, tapOption } from './support/select.js'
 
@@ -8,7 +9,7 @@ test('a phone picks a Codex model for a new agent with touch-sized selects', asy
   try {
     await page.goto('/#agents')
     const main = page.getByRole('main')
-    await main.getByRole('button', { name: 'New agent' }).tap()
+    await newAgentButton(page).tap()
     await expect(main.getByLabel('Message')).toBeVisible()
     await expect(main.getByRole('combobox', { name: 'Model' })).toHaveText('Default model')
     await main.getByRole('combobox', { name: 'Model' }).tap()

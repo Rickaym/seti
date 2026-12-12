@@ -23,14 +23,11 @@ function StatusRows({ items }: { items: readonly StatusItem[] }) {
   return (
     <RowContext value={{ onPick: close }}>
       <div className="grid">
-        {items.map(({ key, name, view, row }) => {
-          const Row = row ?? view
-          return (
-            <Item key={key} name={name}>
-              <Row />
-            </Item>
-          )
-        })}
+        {items.map(({ key, name, view: Row }) => (
+          <Item key={key} name={name}>
+            <Row />
+          </Item>
+        ))}
         <SlotItems slot="health" />
       </div>
     </RowContext>
@@ -111,7 +108,7 @@ function useStatusCommand(): void {
       title: 'Status',
       icon: HeartPulse,
       group: 'View',
-      keywords: 'health disk push sandbox mcp channels api resources cpu memory plan usage account update away missed',
+      keywords: 'health disk push sandbox mcp channels api resources cpu memory plan usage account update away',
       run: () => {
         setStatusListOpen(true)
       },

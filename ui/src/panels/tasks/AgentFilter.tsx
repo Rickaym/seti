@@ -1,7 +1,6 @@
 import { Search, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
-import { Hint } from '@/components/Hint'
-import { chordAria, chordLabel, CHORDS } from '@/components/shortcuts/chords'
+import { chordAria, CHORDS } from '@/components/shortcuts/chords'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
@@ -63,25 +62,5 @@ export function AgentFilter({ query, onQuery, focusTick, onClose }: FilterProps)
         </Button>
       )}
     </div>
-  )
-}
-
-/** Shows or hides the agent filter, which stays hidden until asked for. */
-export function AgentSearchButton({ open, onOpen }: { open: boolean; onOpen: (open: boolean) => void }) {
-  return (
-    <Hint text={`Filter agents (${chordLabel(CHORDS.filterAgents)})`}>
-      <Button
-        size="icon-sm"
-        variant={open ? 'secondary' : 'ghost'}
-        aria-label="Filter agents"
-        aria-pressed={open}
-        aria-keyshortcuts={chordAria(CHORDS.filterAgents)}
-        onClick={() => {
-          onOpen(!open)
-        }}
-      >
-        <Search />
-      </Button>
-    </Hint>
   )
 }

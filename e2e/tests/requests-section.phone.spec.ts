@@ -19,7 +19,7 @@ const tabs = (page: Page) => page.getByRole('navigation', { name: 'Tabs' })
 
 test('on a phone the tab bar holds Requests after Home, with no count while none are open', async ({ page }) => {
   await page.goto('/#home')
-  await expect(tabs(page).getByRole('button')).toHaveText(['Agents', 'Home', 'Requests', 'More'])
+  await expect(tabs(page).getByRole('button')).toHaveText(['Agents', 'Home', 'New agent', 'Requests', 'More'])
   await expect(sectionCount(requestsSection(page))).toHaveCount(0)
   await requestsSection(page).tap()
   await expect(page).toHaveURL(/#requests$/)

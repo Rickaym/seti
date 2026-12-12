@@ -1,6 +1,9 @@
-import { isRecord, type ToolCall } from '@seti/shared'
+import { isRecord, type SentPlace } from '@seti/shared'
+import { whatsappSendFields } from '../whatsapp/fields.js'
 import { whatsappJid } from '../whatsapp/jid.js'
-import type { McpSend, McpSendReader } from './mcp-sends.js'
+
+/** The WhatsApp tools that put a message in a chat; a reaction is no message to answer. */
+const MESSAGE_SENDS = new Set(['send_message', 'send_file', 'send_audio_message'])
 
 function succeeded(result: string): boolean {
   try {
@@ -24,19 +27,10 @@ function addresseesOf(input: Record<string, unknown>): string[] {
 }
 
 /** The chat a successful send wrote in; with no message id answered, the chat is the thread. */
-function sentIn(call: ToolCall, result: string): McpSend | null {
-  const input = isRecord(call.input) ? call.input : {}
-  const chat = whatsappJid(input.recipient)?.jid ?? null
-  if (call.mcp === undefined || chat === null || !succeeded(result)) {
+export function whatsappSentIn(tool: string, input: Record<string, unknown>, result: string): SentPlace | null {
+  const chat = whatsappJid(whatsappSendFields(input).recipient)?.jid ?? null
+  if (!MESSAGE_SENDS.has(tool) || chat === null || !succeeded(result)) {
     return null
   }
-  const addressees = addresseesOf(input)
-  const sent = { service: 'whatsapp', space: '', container: chat, thread: chat, message: null, url: null, addressees }
-  return { server: call.mcp.server, sent }
-}
-
-/** The WhatsApp MCP tools that put a message in a chat; a reaction is no message to answer. */
-export const WHATSAPP_SENDS: McpSendReader = {
-  tools: new Set(['send_message', 'send_file', 'send_audio_message']),
-  sentIn,
+  return { container: chat, thread: chat, message: null, url: null, addressees: addresseesOf(input) }
 }

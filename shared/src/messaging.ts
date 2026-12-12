@@ -1,0 +1,123 @@
+import type { MessagingService } from './mcp-recognised.js'
+import type { RequestPlain } from './request-plain.js'
+
+/**
+ * How Seti proves an MCP server is a messaging service: by where it connects or what it runs,
+ * never by its name, which anyone can give a server.
+ */
+export type ServerProof =
+  /** A remote server at one of these https hosts; a host written `.example.com` covers subdomains. */
+  | { kind: 'remote'; hosts: readonly string[] }
+  /** A stdio server of the user's own config, run on the host, whose command line has a word. */
+  | { kind: 'host_program'; words: readonly string[] }
+  /** A server the user marked as theirs for this service. */
+  | { kind: 'marked' }
+
+/**
+ * The service's tools by what they do, each pattern an exact tool name or one with `*` for any
+ * run of characters, matched against the tool's own name without its `mcp__<server>__` prefix.
+ */
+export interface MessagingTools {
+  /** Tools that put a message in front of people; every one is held, see MessagingAdapter. */
+  send: readonly string[]
+  /** Tools that only read the user's own messages, chats, contacts or files. */
+  read: readonly string[]
+  /** Tools that fetch the messages of one thread or chat. */
+  thread: readonly string[]
+}
+
+export type MessagingCallKind = keyof MessagingTools
+
+/** What a send says, for the send card: where it goes, what it answers and the text it carries. */
+export interface SendFields {
+  /** The chat, channel or address the call names, as the call gives it. */
+  recipient: string | null
+  /** The thread or message it answers; null for a new message. */
+  thread: string | null
+  /** The argument holding the text the user may edit before it sends, and that text. */
+  body: { field: string; text: string } | null
+}
+
+/** Where a send that ended well put its message, so Seti follows the thread for replies. */
+export interface SentPlace {
+  container: string
+  thread: string
+  message: string | null
+  url: string | null
+  /** The people the message answers or mentions, by the service's own ids. */
+  addressees: readonly string[]
+}
+
+/** What a messaging service is to Seti, as data: an install may give its own patterns. */
+export interface MessagingProfile {
+  service: MessagingService
+  /** The service as people name it, such as WhatsApp. */
+  label: string
+  proof: ServerProof
+  tools: MessagingTools
+}
+
+/** A call as an adapter words it: the agent it came from, the full tool name and its arguments. */
+export interface MessagingCall {
+  taskId: string
+  tool: string
+  input: Record<string, unknown>
+}
+
+/**
+ * One messaging service behind Seti's seam. Every tool its `send` patterns name is a send, and a
+ * send is always held for the user: its rules read as sends, a starter set reviews it, Flow never
+ * lets it through, and nothing an adapter returns can mark a send otherwise or approve it.
+ */
+export interface MessagingAdapter extends MessagingProfile {
+  /** Who, where and what a send says, each part null when the call does not give it. */
+  sendFields: (input: Record<string, unknown>, tool: string) => SendFields
+  /** The ids of the chats and people a call names, whose names Seti looks up for display. */
+  namesIn: (input: Record<string, unknown>) => string[]
+  /** How an id reads with the name Seti learned for it, else in a form that names no one. */
+  display: (id: string, name: string | null) => string
+  /** A call of a tool the patterns name in plain words, the send card included; null as written. */
+  words: (call: MessagingCall) => Promise<RequestPlain | null>
+  /** Where a send that ended well put its message; null when the result proves none. */
+  sentIn: (tool: string, input: Record<string, unknown>, result: string) => SentPlace | null
+}
+
+/** Whether a tool name matches a pattern: exactly, or with each `*` standing for any run. */
+export function toolMatches(pattern: string, tool: string): boolean {
+  const parts = pattern.split('*')
+  if (parts.length === 1) {
+    return pattern === tool
+  }
+  const first = parts[0] ?? ''
+  const last = parts.at(-1) ?? ''
+  if (!tool.startsWith(first) || !tool.endsWith(last) || tool.length < first.length + last.length) {
+    return false
+  }
+  let at = first.length
+  for (const middle of parts.slice(1, -1)) {
+    const found = tool.indexOf(middle, at)
+    if (found === -1 || found + middle.length > tool.length - last.length) {
+      return false
+    }
+    at = found + middle.length
+  }
+  return true
+}
+
+/** The tool's own name in an MCP tool name such as mcp__chat__send; undefined for any other. */
+export function mcpToolName(tool: string): string | undefined {
+  const [prefix, server, ...rest] = tool.split('__')
+  return prefix === 'mcp' && server !== undefined ? rest.join('__') : undefined
+}
+
+/** What a tool of the service does by its patterns; a send wins over a read that also matches. */
+export function messagingCallKind(tools: MessagingTools, tool: string): MessagingCallKind | null {
+  const kinds: readonly MessagingCallKind[] = ['send', 'thread', 'read']
+  return kinds.find((kind) => tools[kind].some((pattern) => toolMatches(pattern, tool))) ?? null
+}
+
+/** Whether a server's command line proves it runs the service's program. */
+export function provesProgram(proof: ServerProof, commandLine: string): boolean {
+  const line = commandLine.toLowerCase()
+  return proof.kind === 'host_program' && proof.words.some((word) => word !== '' && line.includes(word.toLowerCase()))
+}
