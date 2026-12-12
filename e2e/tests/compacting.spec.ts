@@ -6,8 +6,8 @@ import { paths } from './support/env.js'
 import { expect, nextApiResponse, test } from './support/fixtures.js'
 
 const SESSION = 'compacting-session'
-const BUSY_HINT = 'Enter queues it for the agent, Alt+Enter interrupts and sends. Esc stops it.'
-const COMPACTING_HINT = 'Compacting the conversation. Messages you send now queue until it finishes. Esc stops it.'
+const BUSY_HINT = 'Message the agent; it reads it after this step'
+const COMPACTING_HINT = 'Message the agent; it reads it after compacting'
 
 const sdk = (payload: Record<string, unknown>) => ({ session_id: SESSION, uuid: randomUUID(), ...payload })
 
@@ -174,7 +174,7 @@ test('a turn that ends while compacting drops the compaction line', async ({ pag
 
   ended = true
   await expect(indicator(page)).toHaveCount(0)
-  await expect(reply(page)).not.toHaveAttribute('placeholder', /Compacting/)
+  await expect(reply(page)).not.toHaveAttribute('placeholder', COMPACTING_HINT)
   expect((await request.delete(`/api/tasks/${taskId}`)).ok()).toBe(true)
 })
 

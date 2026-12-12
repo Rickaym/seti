@@ -164,7 +164,7 @@ test('nine agents open in the grid with one request of each kind, light renders 
     const requests = trackAgentRequests(page, ids)
 
     await page.goto(`${proxy.origin}/#context`)
-    await expect(page.getByRole('main').getByRole('heading', { name: 'Context' }).first()).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Context' }).first()).toBeVisible()
     const cdp = await page.context().newCDPSession(page)
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE })
 

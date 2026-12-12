@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import type { CommandCatalog, ComposerCommand, Envelope } from '@seti/shared'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
@@ -50,6 +50,13 @@ async function openTask(page: Page, taskId: string) {
 }
 
 const status = (page: Page) => page.getByRole('status', { name: 'Composer status' })
+
+async function edgesOf(locator: Locator) {
+  const found = await locator.boundingBox()
+  expect(found, 'bounding box').not.toBeNull()
+  const { x, y, height } = found ?? { x: 0, y: 0, height: 0 }
+  return { left: x, top: y, bottom: y + height }
+}
 
 test.describe('task composer', () => {
   let taskId = ''
@@ -123,17 +130,16 @@ test.describe('task composer', () => {
     await expect(status(page)).toBeEmpty()
   })
 
-  test('the hint is the placeholder and the paper clip shares the row with the box', async ({ page }) => {
+  test('the hint is the placeholder and the paper clip sits in the box under the text', async ({ page }) => {
     const reply = await openTask(page, taskId)
-    await expect(reply).toHaveAttribute(
-      'placeholder',
-      'Enter sends, Ctrl+Enter adds a line, Esc Esc rewinds. Start with / for a command or ! to run a shell command here.',
-    )
+    await expect(reply).toHaveAttribute('placeholder', 'Message the agent')
     await expect(status(page)).toBeEmpty()
-    const field = await reply.boundingBox()
-    const clip = await page.getByRole('button', { name: 'Attach', exact: true }).boundingBox()
-    expect(clip?.x ?? 0).toBeGreaterThan((field?.x ?? 0) + (field?.width ?? 0))
-    expect(Math.abs((clip?.y ?? 0) + (clip?.height ?? 0) - (field?.y ?? 0) - (field?.height ?? 0))).toBeLessThan(1)
+    const field = await edgesOf(reply)
+    const box = await edgesOf(page.getByRole('main').getByTestId('message-box'))
+    const clip = await edgesOf(page.getByRole('button', { name: 'Attach', exact: true }))
+    expect(clip.top, 'the clip sits under the text').toBeGreaterThanOrEqual(field.bottom - 1)
+    expect(clip.left, 'the clip sits inside the box').toBeGreaterThanOrEqual(box.left)
+    expect(clip.bottom, 'the clip sits inside the box').toBeLessThanOrEqual(box.bottom)
     await reply.fill('/')
     await expect(status(page)).toContainText('Type a command name')
     await reply.fill('')

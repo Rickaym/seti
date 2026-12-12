@@ -1,11 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import type { Locator, Page } from '@playwright/test'
+import { agentHeader, moreRows, pickMore } from './support/calm-header.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { expect, test } from './support/fixtures.js'
+import { tileHeader } from './support/frame.js'
 import { openInGrid } from './support/grid.js'
 
 const PR = 'https://github.com/e2e/dashboard/pull/431'
+const CHIP = /^Pull request dashboard #431/
 
 async function seedAgent(title: string, prs: readonly string[], status: string | null = null): Promise<string> {
   const db = openSeedDb()
@@ -22,25 +25,24 @@ async function seedAgent(title: string, prs: readonly string[], status: string |
   return id
 }
 
-/** The desktop agent header: the rule-topped block that holds the agent's title. */
-const detailHeader = (page: Page, title: string) =>
-  page
-    .getByRole('main')
-    .getByRole('heading', { name: title, level: 2 })
-    .locator('xpath=ancestor::div[contains(@class,"agent-rule")][1]')
-
-/** The header's content height over its first row's: zero when the header is one row tall. */
-async function extraRows(header: Locator): Promise<number> {
-  return header.evaluate((node) => {
-    const style = getComputedStyle(node)
-    const inner = node.clientHeight - Number.parseFloat(style.paddingTop) - Number.parseFloat(style.paddingBottom)
-    const first = node.firstElementChild
-    return first === null ? inner : Math.round(inner - first.getBoundingClientRect().height)
-  })
+/** Every visible part of the header shares one row: its middle lies within the title's height. */
+async function expectOneRow(header: Locator, title: string): Promise<void> {
+  const heading = await header.getByRole('heading', { name: title, level: 2 }).boundingBox()
+  expect(heading).not.toBeNull()
+  const middles = await header.evaluate((root) =>
+    [...root.querySelectorAll('button, [data-status-mark]')].flatMap((node) => {
+      const box = node.getBoundingClientRect()
+      return box.width > 0 && box.height > 0 ? [box.top + box.height / 2] : []
+    }),
+  )
+  expect(middles.length).toBeGreaterThan(0)
+  for (const middle of middles) {
+    expect(middle).toBeGreaterThan(heading?.y ?? 0)
+    expect(middle).toBeLessThan((heading?.y ?? 0) + (heading?.height ?? 0))
+  }
 }
 
-async function expectLinkPrOpensPicker(page: Page, link: Locator): Promise<void> {
-  await link.click()
+async function expectPickerOpen(page: Page): Promise<void> {
   await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Pull request URL' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -49,51 +51,41 @@ async function expectLinkPrOpensPicker(page: Page, link: Locator): Promise<void>
 test('an agent with no PRs has a one-row header with Link PR among its actions', async ({ page }) => {
   const title = 'E2E header without PRs'
   await page.goto(`/#agents/${await seedAgent(title, [])}`)
-  const header = detailHeader(page, title)
-  await expect(header).toBeVisible()
-  await expect(header.getByRole('group', { name: /^Pull request / })).toHaveCount(0)
-  expect(await extraRows(header)).toBe(0)
-  const link = header.getByRole('button', { name: 'Link PR' })
-  await expect(link).toHaveCount(1)
-  const [heading, button] = await Promise.all([
-    header.getByRole('heading', { level: 2 }).boundingBox(),
-    link.boundingBox(),
-  ])
-  expect(heading).not.toBeNull()
-  expect(button).not.toBeNull()
-  if (heading !== null && button !== null) {
-    const middle = button.y + button.height / 2
-    expect(middle).toBeGreaterThan(heading.y)
-    expect(middle).toBeLessThan(heading.y + heading.height)
-  }
-  await expectLinkPrOpensPicker(page, link)
+  const header = agentHeader(page)
+  await expect(header.getByRole('heading', { name: title, level: 2 })).toBeVisible()
+  await expect(header.locator('[data-pr-chip]')).toHaveCount(0)
+  await expectOneRow(header, title)
+  expect((await moreRows(page)).filter((row) => row === 'Link PR')).toHaveLength(1)
+  await pickMore(page, 'Link PR')
+  await expectPickerOpen(page)
 })
 
-test('a linked PR brings the PR row back with Link PR at its end, and a status alone shows no Link PR', async ({
+test('a linked PR shows its chip in the header row, whose list starts with Link PR, and a status alone shows none', async ({
   page,
 }) => {
   const linked = 'E2E header with a PR'
   await page.goto(`/#agents/${await seedAgent(linked, [PR])}`)
-  const header = detailHeader(page, linked)
-  const chip = header.getByRole('group', { name: 'Pull request dashboard#431' })
+  const header = agentHeader(page)
+  const chip = header.getByRole('button', { name: CHIP })
   await expect(chip).toBeVisible()
-  expect(await extraRows(header)).toBeGreaterThan(0)
-  const link = header.getByRole('button', { name: 'Link PR' })
+  await expectOneRow(header, linked)
+  await chip.click()
+  const list = page.getByRole('dialog', { name: 'Linked PRs (1)' })
+  const link = list.getByRole('button', { name: 'Link PR' })
   await expect(link).toHaveCount(1)
-  const [chipBox, linkBox] = await Promise.all([chip.boundingBox(), link.boundingBox()])
-  expect(linkBox?.x ?? 0).toBeGreaterThan(chipBox?.x ?? 0)
-  expect(
-    Math.abs((linkBox?.y ?? 0) + (linkBox?.height ?? 0) / 2 - (chipBox?.y ?? 0) - (chipBox?.height ?? 0) / 2),
-  ).toBeLessThanOrEqual(2)
-  await expectLinkPrOpensPicker(page, link)
+  const [linkBox, itemBox] = await Promise.all([link.boundingBox(), list.getByRole('listitem').first().boundingBox()])
+  expect(linkBox?.y ?? 0, 'Link PR heads the list').toBeLessThan(itemBox?.y ?? 0)
+  await link.click()
+  await expect(list.getByRole('textbox', { name: 'Pull request URL' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(list).toHaveCount(0)
 
   const noted = 'E2E header with a status'
   await page.goto(`/#agents/${await seedAgent(noted, [], 'Waiting on CI')}`)
-  const statusHeader = detailHeader(page, noted)
-  await expect(statusHeader.getByTestId('status-line')).toHaveText('Waiting on CI')
-  expect(await extraRows(statusHeader)).toBeGreaterThan(0)
-  await expect(statusHeader.getByRole('button', { name: 'Link PR' })).toHaveCount(1)
-  await expect(statusHeader.getByRole('group', { name: /^Pull request / })).toHaveCount(0)
+  await expect(header.getByTestId('status-line')).toHaveText('Waiting on CI')
+  await expectOneRow(header, noted)
+  expect(await moreRows(page)).toContain('Link PR')
+  await expect(header.locator('[data-pr-chip]')).toHaveCount(0)
 })
 
 test('a framed agent with no PRs has a one-row header, and Link PR opens the picker', async ({ page }) => {
@@ -102,17 +94,21 @@ test('a framed agent with no PRs has a one-row header, and Link PR opens the pic
   const bareId = await seedAgent(bare, [])
   const linkedId = await seedAgent(linked, [PR])
   await page.goto(`/#agents/${bareId}`)
-  await expect(page.getByRole('main').getByRole('heading', { name: bare, level: 2 })).toBeVisible()
+  await expect(agentHeader(page).getByRole('heading', { name: bare, level: 2 })).toBeVisible()
   await openInGrid(page)
   const headers = page.getByTestId('agent-header')
   await expect(headers.filter({ hasText: bare })).toBeVisible()
   await page.goto(`/#agents/${linkedId}`)
   await expect(headers).toHaveCount(2)
-  const bareHeader = headers.filter({ hasText: bare })
-  const linkedHeader = headers.filter({ hasText: linked })
-  await expect(linkedHeader.getByRole('group', { name: 'Pull request dashboard#431' })).toBeVisible()
-  expect(await extraRows(linkedHeader)).toBeGreaterThan(0)
-  await expect(bareHeader.getByRole('group', { name: /^Pull request / })).toHaveCount(0)
-  expect(await extraRows(bareHeader)).toBe(0)
-  await expectLinkPrOpensPicker(page, bareHeader.getByRole('button', { name: 'Link PR' }))
+  const tile = (title: string) =>
+    page.locator('[data-grid-panel]').filter({ has: page.getByRole('heading', { name: title, level: 2 }) })
+  const bareHeader = tileHeader(tile(bare))
+  const linkedHeader = tileHeader(tile(linked))
+  await expect(linkedHeader.getByRole('button', { name: CHIP })).toBeVisible()
+  await expectOneRow(linkedHeader, linked)
+  await expect(bareHeader.locator('[data-pr-chip]')).toHaveCount(0)
+  await expectOneRow(bareHeader, bare)
+  await bareHeader.getByRole('button', { name: 'More actions' }).click()
+  await page.getByRole('menu').getByRole('menuitem', { name: 'Link PR' }).click()
+  await expectPickerOpen(page)
 })

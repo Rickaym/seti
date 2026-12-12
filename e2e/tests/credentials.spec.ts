@@ -250,7 +250,10 @@ test.describe('credentials', () => {
     const id = await seedTask(`E2E running ${randomUUID().slice(0, 8)}`, true, 'running')
 
     await page.goto(`/#agents/${id}`)
-    await expect(page.getByRole('combobox', { name: 'Reply' })).toHaveAttribute('placeholder', /^Enter queues it/)
+    await expect(page.getByRole('combobox', { name: 'Reply' })).toHaveAttribute(
+      'placeholder',
+      'Message the agent; it reads it after this step',
+    )
     const details = await openAgentSettings(page, 'Access')
     const select = details.getByRole('combobox', { name: 'Credentials' })
     await expect(select).toBeEnabled()
