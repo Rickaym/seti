@@ -99,6 +99,7 @@ export function weatherSky(api: UiModApi): ModSky {
               width: plot.width,
               height: plot.height,
               horizon: plot.horizon,
+              day: { left: plot.x(0), right: plot.x(1) },
               field,
               altitude,
               darkness,

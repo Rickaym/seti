@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0
+
+Clouds, rain and snow sit over their hour on the day's path when the path keeps clear of the bar's ends, and fade out past them.
+
 ## 1.3.0
 
 The weather shows in words beside the band, and Today lists the next six hours and the wind, with the Weather switch and units.
