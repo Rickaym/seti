@@ -11,7 +11,6 @@ import {
   healthButton,
   healthSheet,
   needsYouItem,
-  startLayout,
   statusBar,
   statusItem,
 } from './support/frame.js'
@@ -27,8 +26,8 @@ test.afterEach(async ({ request }) => {
   await chooseTheme(request, 'default')
 })
 
-/** The classic header's band height, which the Calm sky keeps: 3rem less the bottom rule. */
-const CLASSIC_BAND = 47
+/** The sky band's height: 3rem less the bottom rule. */
+const BAND_PX = 47
 
 const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Sidebar' })
 
@@ -52,33 +51,20 @@ async function bandHeight(page: Page): Promise<number> {
   return (await band(page).boundingBox())?.height ?? 0
 }
 
-test('with Calm off the classic band and status bar stay as they were', async ({ page }) => {
+test('the sky band is 47 px tall in a tab and in the installed app', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('contentinfo')).toBeVisible()
-  await expect(page.locator('[data-slot="status-section"]')).toHaveCount(0)
-  expect(await bandHeight(page)).toBe(CLASSIC_BAND)
-  await page.addInitScript(stubOverlay, windowsStrip(1280))
-  await page.setViewportSize({ width: 1280, height: 800 })
-  await page.goto('/')
-  expect(await bandHeight(page)).toBe(CLASSIC_BAND)
-})
-
-test('the Calm sky band is the classic band height in a tab and in the installed app', async ({ page }) => {
-  await startLayout(page.context(), 'calm')
-  await page.goto('/')
-  expect(await bandHeight(page)).toBe(CLASSIC_BAND)
+  expect(await bandHeight(page)).toBe(BAND_PX)
   await page.addInitScript(stubOverlay, windowsStrip(1280))
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/')
   await expect(page.locator('html')).toHaveAttribute('data-titlebar', 'overlay')
-  expect(await bandHeight(page)).toBe(CLASSIC_BAND)
+  expect(await bandHeight(page)).toBe(BAND_PX)
 })
 
 test('every status item but needs you sits under the tools, and folds into Status by priority', async ({
   page,
   request,
 }) => {
-  await startLayout(page.context(), 'calm')
   await crowdSky(page, request)
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/')
@@ -105,7 +91,6 @@ test('collapsed to the rail the section is one health mark, and every item waits
   page,
   request,
 }) => {
-  await startLayout(page.context(), 'calm')
   await crowdSky(page, request)
   await page.goto('/')
   await expect(statusItem(page, '12 missed')).toBeVisible()
@@ -130,7 +115,6 @@ test('collapsed to the rail the section is one health mark, and every item waits
 })
 
 test('the EA shows its state on its sidebar row, not in the Status section, and calls from there', async ({ page }) => {
-  await startLayout(page.context(), 'calm')
   await openReadyEa(page)
   await page.goto('/#home')
   await expect(statusBar(page).getByRole('group', { name: 'EA', exact: true })).toHaveCount(0)
@@ -155,7 +139,6 @@ test('the EA shows its state on its sidebar row, not in the Status section, and 
 })
 
 test('Away sits on the stats line with the health mark and the plan', async ({ page, request }) => {
-  await startLayout(page.context(), 'calm')
   await crowdSky(page, request)
   await page.setViewportSize({ width: 1920, height: 900 })
   await page.goto('/')
@@ -165,7 +148,6 @@ test('Away sits on the stats line with the health mark and the plan', async ({ p
 })
 
 test('Update shows under the tools while a new build waits', async ({ page }) => {
-  await startLayout(page.context(), 'calm')
   await page.goto('/#settings/general')
   await page.getByRole('textbox', { name: 'Your name' }).fill('Unsaved name')
   await reportPreloadError(page)
@@ -174,7 +156,6 @@ test('Update shows under the tools while a new build waits', async ({ page }) =>
 })
 
 test('with no sidebar the strip marks only a failure, and the palette opens the Status sheet', async ({ page }) => {
-  await startLayout(page.context(), 'calm')
   await serveDiskHealth(page, diskHealth('warning'))
   await page.setViewportSize({ width: 700, height: 800 })
   await page.goto('/')
@@ -194,7 +175,6 @@ test('with no sidebar the strip marks only a failure, and the palette opens the 
 })
 
 test('with no sidebar a real failure marks the strip, which opens Status', async ({ page }) => {
-  await startLayout(page.context(), 'calm')
   await serveDiskHealth(page, diskHealth('failure'))
   await page.setViewportSize({ width: 700, height: 800 })
   await page.goto('/')

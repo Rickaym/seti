@@ -1,14 +1,7 @@
-import { ChevronRight } from 'lucide-react'
-import { useId, useSyncExternalStore, type ReactElement } from 'react'
-import { NewsDot } from '@/components/NewsDot'
+import { useSyncExternalStore, type ReactElement } from 'react'
 import { DetailPane, ListPane } from '@/components/SplitPane'
-import { useCalmLayout } from '@/components/theme/layout'
 import { useNarrow } from '@/hooks/useMedia'
-import { useNewsPages } from '@/lib/mod-views'
 import { PANES } from '@/lib/pane-size'
-import { navigate } from '@/lib/route'
-import { SECTION_LABEL } from '@/lib/section-label'
-import { cn } from '@/lib/utils'
 import { AboutPage } from '@/panels/settings/AboutPage'
 import { AgentsPage } from '@/panels/settings/AgentsPage'
 import { AuditPage } from '@/panels/settings/AuditPage'
@@ -38,7 +31,6 @@ import {
   isProbedPage,
   isSettingsPage,
   settingsPages,
-  useSettingsGroups,
   type ProbedPageKey,
   type SettingsPageKey,
 } from '@/panels/settings/pages'
@@ -88,53 +80,8 @@ function pageFor(page: string, detail: string | null): ReactElement | null {
   return View === undefined ? null : <View page={page} detail={detail} />
 }
 
-/** Settings pages in groups: a sidebar beside the page on desktop, a list of its own on phones. */
+/** The settings groups: rows in the sidebar or its own pane, cards on a phone. */
 function SettingsNav({ selected, opened, nested }: { selected: string; opened: boolean; nested: boolean }) {
-  const narrow = useNarrow()
-  const shown = opened || !narrow
-  const news = useNewsPages()
-  const newsId = useId()
-  const groups = useSettingsGroups()
-  return (
-    <nav aria-label="Settings pages" className="min-h-0 flex-1 overflow-y-auto pb-2">
-      {groups.map((group) => (
-        <div key={group.group} role="group" aria-label={group.group}>
-          <div className={cn('px-3 pt-3 pb-1', SECTION_LABEL)}>{group.group}</div>
-          {group.pages.map((page) => {
-            const Icon = page.icon
-            const current = shown && page.key === selected
-            const dot = news.includes(page.key)
-            return (
-              <button
-                key={page.key}
-                type="button"
-                aria-current={current ? 'page' : undefined}
-                aria-describedby={dot ? newsId : undefined}
-                onClick={() => {
-                  if (!current || !opened || nested) {
-                    navigate('settings', page.key)
-                  }
-                }}
-                className={cn(
-                  'focus-ring-inset flex min-h-8 w-full items-center gap-2.5 px-3 text-left text-sm hover:bg-accent max-md:min-h-11',
-                  current && 'bg-accent font-medium',
-                )}
-              >
-                <Icon className={cn('size-4 shrink-0 text-muted-foreground', current && 'text-foreground')} />
-                <span className="min-w-0 flex-1 truncate">{page.label}</span>
-                {dot && <NewsDot id={newsId} />}
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground md:hidden" />
-              </button>
-            )
-          })}
-        </div>
-      ))}
-    </nav>
-  )
-}
-
-/** The settings groups in the Calm layout: rows in the sidebar or its own pane, cards on a phone. */
-function CalmSettingsNav({ selected, opened, nested }: { selected: string; opened: boolean; nested: boolean }) {
   const narrow = useNarrow()
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
@@ -150,11 +97,9 @@ function CalmSettingsNav({ selected, opened, nested }: { selected: string; opene
 
 export function SettingsPanel({ page, detail }: { page: string | null; detail: string | null }) {
   useSyncExternalStore(settingsPages.subscribe, settingsPages.list)
-  const [calm] = useCalmLayout()
   const opened = page !== null
   const selected = isSettingsPage(page) ? page : DEFAULT_PAGE
-  const Nav = calm ? CalmSettingsNav : SettingsNav
-  const nav = <Nav selected={selected} opened={opened} nested={detail !== null} />
+  const nav = <SettingsNav selected={selected} opened={opened} nested={detail !== null} />
   return (
     <div className="flex h-full min-h-0">
       {useListsInSidebar() ? (

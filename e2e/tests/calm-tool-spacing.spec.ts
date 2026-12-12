@@ -1,5 +1,4 @@
 import type { Page } from '@playwright/test'
-import { startCalm } from './support/calm-layout.js'
 import {
   CALM_SPACING,
   edgesOf,
@@ -16,23 +15,14 @@ import { expect, test, unique } from './support/fixtures.js'
 
 const group = (page: Page, n: number) => transcript(page).getByTestId('tool-group').nth(n)
 
-async function openSpacing(page: Page, calm: boolean): Promise<void> {
-  if (calm) {
-    await startCalm(page)
-  }
+async function openSpacing(page: Page): Promise<void> {
   const id = await seedCalmSpacing(unique('Tool spacing'))
   await page.goto(`/#agents/${id}`)
   await expect(prose(page, CALM_SPACING.last)).toBeVisible()
 }
 
-test('with the Calm layout off tool lines keep the classic room around them', async ({ page }) => {
-  await openSpacing(page, false)
-  expect(await gapBetween(prose(page, CALM_SPACING.first), toolLine(page, 'routes/orders.ts'))).toBe(12)
-  expect(await gapBetween(prose(page, CALM_SPACING.second), group(page, 0))).toBe(12)
-})
-
 test('Calm tool lines sit close to the prose and touch each other, while turns keep their room', async ({ page }) => {
-  await openSpacing(page, true)
+  await openSpacing(page)
   const near = [
     await gapBetween(prose(page, CALM_SPACING.first), toolLine(page, 'Read src/routes/orders.ts')),
     await gapBetween(toolLine(page, 'Read src/routes/orders.ts'), prose(page, CALM_SPACING.second)),
@@ -61,7 +51,7 @@ test('Calm tool lines sit close to the prose and touch each other, while turns k
 })
 
 test('an opened Calm tool line shows its card right under the row, inset like the mock', async ({ page }) => {
-  await openSpacing(page, true)
+  await openSpacing(page)
   await toolLine(page, 'Read src/routes/orders.ts').click()
   const card = toolCard(page, 'Read src/routes/orders.ts')
   await expect(card).toBeVisible()
@@ -84,7 +74,6 @@ test('an opened Calm tool line shows its card right under the row, inset like th
 })
 
 test('a running Calm tool line keeps the same close rhythm', async ({ page }) => {
-  await startCalm(page)
   const id = await seedCalmRunning(unique('Tool spacing running'))
   await page.goto(`/#agents/${id}`)
   const live = toolLine(page, `Running ${CALM_SPACING.running}`)

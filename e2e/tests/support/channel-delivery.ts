@@ -15,7 +15,6 @@ import { openAgentSettings, settingsDialog } from './agent-settings.js'
 import { paths } from './env.js'
 import { BURST_COMMANDS, BURST_DONE, burstPrompt, JOINED_REPLY, releaseStep } from './fake-steps.js'
 import { apiData, expect } from './fixtures.js'
-import { calmFrame } from './frame.js'
 import { expectFitsPhone } from './phone-layout.js'
 
 /** A click on desktop, a tap on a phone. */
@@ -178,12 +177,8 @@ async function afterTurnWaits(scene: Scene): Promise<void> {
   await idle(scene)
 }
 
-/** The queued line says its updates wait for the next message: its mark, or Calm's list of them. */
+/** The queued line says its updates wait for the next message, in its list of them. */
 async function expectWaitsForMessage(page: Page, bar: Locator): Promise<void> {
-  if (!calmFrame(page)) {
-    await expect(bar).toHaveAttribute('data-waiting', 'message')
-    return
-  }
   await bar.getByRole('button', { name: /^1 queued: / }).click()
   const list = page.getByRole('dialog', { name: 'Queued updates' })
   await expect(list).toContainText('They go with your next message.')

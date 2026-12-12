@@ -1,4 +1,4 @@
-:root[data-layout='calm'][data-theme='default']:not(.dark) {
+:root[data-theme='default']:not(.dark) {
   --background: oklch(0.985 0.004 85);
   --foreground: oklch(0.25 0.012 70);
   --card-foreground: oklch(0.25 0.012 70);
@@ -38,7 +38,7 @@
   --daylight-path-past: oklch(0.18 0.02 255 / 58%);
 }
 
-:root[data-layout='calm'][data-theme='default'].dark {
+:root[data-theme='default'].dark {
   --background: oklch(0.205 0.005 70);
   --foreground: oklch(0.93 0.008 80);
   --card: oklch(0.245 0.006 70);
@@ -80,13 +80,13 @@
   --daylight-path-past: oklch(1 0 0 / 40%);
 }
 
-:root[data-layout='calm']:not(.dark) {
+:root:not(.dark) {
   --swatch-default-background: oklch(0.985 0.004 85);
   --swatch-default-primary: oklch(0.25 0.012 70);
   --swatch-default-foreground: oklch(0.25 0.012 70);
 }
 
-:root[data-layout='calm'].dark {
+:root.dark {
   --swatch-default-background: oklch(0.205 0.005 70);
   --swatch-default-primary: oklch(0.93 0.008 80);
   --swatch-default-foreground: oklch(0.93 0.008 80);

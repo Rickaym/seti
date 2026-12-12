@@ -3,28 +3,22 @@ import {
   runningSubtasks,
   type Subtask,
   type SubtaskBrief,
-  type Task,
   type TaskDisplayStatus,
   type TaskListEntry,
   type TaskRewind,
 } from '@seti/shared'
-import { ArrowLeft, Bot, ChevronRight, Square } from 'lucide-react'
+import { Bot, ChevronRight, Square } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { apiGet, apiPost, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
-import { BackButton, DetailTitle } from '@/components/SplitPane'
-import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
 import { useNarrow } from '@/hooks/useMedia'
 import { useNow } from '@/hooks/useNow'
 import { useSubtaskStream } from '@/hooks/useSubtaskStream'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
-import { navigate } from '@/lib/route'
-import { subtaskElapsed, subtaskRouteId } from '@/lib/subtasks'
+import { subtaskElapsed } from '@/lib/subtasks'
 import { toast } from '@/lib/toast'
-import { cn } from '@/lib/utils'
-import { StatusPill, SubtaskPill } from '@/panels/tasks/StatusPill'
-import { SubagentStrip } from '@/panels/tasks/SubagentStrip'
+import { StatusPill } from '@/panels/tasks/StatusPill'
 import { SubtaskPrs } from '@/panels/tasks/TaskPrs'
 import { TranscriptPane } from '@/panels/tasks/TranscriptPane'
 import { DetailSkeleton } from '@/panels/tasks/TranscriptSkeleton'
@@ -65,38 +59,6 @@ function Report({ text }: { text: string }) {
     <Suspense fallback={<pre className="text-sm whitespace-pre-wrap">{text}</pre>}>
       <Markdown text={text} />
     </Suspense>
-  )
-}
-
-function ParentLink({ task, parent }: { task: Task; parent: SubtaskBrief | undefined }) {
-  return (
-    <div className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-      <Button
-        variant="ghost"
-        size="xs"
-        className="min-w-0 shrink"
-        onClick={() => {
-          navigate('agents', task.id)
-        }}
-      >
-        <ArrowLeft /> <span className="truncate">{task.title}</span>
-      </Button>
-      {parent !== undefined && (
-        <>
-          <ChevronRight className="size-3 shrink-0" />
-          <Button
-            variant="ghost"
-            size="xs"
-            className="min-w-0 shrink"
-            onClick={() => {
-              navigate('agents', subtaskRouteId(task.id, parent.tool_use_id))
-            }}
-          >
-            <span className="truncate">{parent.description}</span>
-          </Button>
-        </>
-      )}
-    </div>
   )
 }
 
@@ -163,34 +125,8 @@ interface HeaderProps {
   prompt: string | null
 }
 
-function SubtaskHeader({ task, subtask, parent, taskStatus, prompt }: HeaderProps) {
-  const canStop = subtask.status === 'running' && subtask.sdk_task_id !== null
-  return (
-    <div
-      className="agent-tint agent-rule shrink-0 space-y-1 border-b border-border px-5 py-3 max-md:px-3 max-md:py-2"
-      data-panel-handle=""
-    >
-      <ParentLink task={task} parent={parent} />
-      <div className="flex items-start justify-between gap-4 max-[48rem]:flex-wrap max-[48rem]:gap-2">
-        <div className="min-w-0 space-y-1 max-[48rem]:basis-full">
-          <div className="flex items-center gap-2">
-            <BackButton section="agents" label="agents" />
-            <Bot className="size-4 shrink-0 text-primary" />
-            <DetailTitle>{subtask.description}</DetailTitle>
-            <SubtaskPill status={subtask.status} />
-          </div>
-          <SubtaskFacts subtask={subtask} taskStatus={taskStatus} />
-          <SubtaskPrs task={task} subtask={subtask} />
-        </div>
-        {canStop && <StopButton taskId={task.id} toolUseId={subtask.tool_use_id} />}
-      </div>
-      {prompt !== null && prompt !== '' && <PromptDetails prompt={prompt} />}
-    </div>
-  )
-}
-
-/** The Calm subagent header and, under it, its facts, its PRs and the prompt it was given. */
-function CalmSubtaskTop({ task, subtask, parent, taskStatus, prompt }: HeaderProps) {
+/** The subagent header and, under it, its facts, its PRs and the prompt it was given. */
+function SubtaskTop({ task, subtask, parent, taskStatus, prompt }: HeaderProps) {
   const narrow = useNarrow()
   const canStop = subtask.status === 'running' && subtask.sdk_task_id !== null
   return (
@@ -227,38 +163,13 @@ function ReportCard({ text }: { text: string }) {
   )
 }
 
-const NOTE = {
-  calm: 'mx-8 mb-4.5 flex items-center gap-2.5 rounded-[14px] bg-accent px-4 py-3 text-sm max-md:mx-2.5 max-md:mb-2 md:mx-auto md:w-[calc(100%-4rem)] md:max-w-180',
-  classic: 'border-t border-border px-5 py-2 text-xs max-md:px-3',
-}
-
-/** Says the view is read-only: a line under it, or in the Calm layout a note under the column. */
-function ReadOnlyNote({ calm }: { calm: boolean }) {
+/** Says the view is read-only, in a note under the column. */
+function ReadOnlyNote() {
   return (
-    <p className={cn('shrink-0 text-muted-foreground', NOTE[calm ? 'calm' : 'classic'])}>
-      {calm && <Bot aria-hidden className="size-4 shrink-0" />}
+    <p className="mx-8 mb-4.5 flex shrink-0 items-center gap-2.5 rounded-[14px] bg-accent px-4 py-3 text-sm text-muted-foreground max-md:mx-2.5 max-md:mb-2 md:mx-auto md:w-[calc(100%-4rem)] md:max-w-180">
+      <Bot aria-hidden className="size-4 shrink-0" />
       Read-only. The parent agent directs this subagent; message the parent agent to change its work.
     </p>
-  )
-}
-
-interface TopProps {
-  calm: boolean
-  top: HeaderProps
-  subtasks: readonly SubtaskBrief[]
-  selected: string
-}
-
-/** The header: Calm's row with its facts, or the classic header with the subagents strip. */
-function SubtaskTop({ calm, top, subtasks, selected }: TopProps) {
-  if (calm) {
-    return <CalmSubtaskTop {...top} />
-  }
-  return (
-    <>
-      <SubtaskHeader {...top} />
-      <SubagentStrip taskId={top.task.id} subtasks={subtasks} selected={selected} />
-    </>
   )
 }
 
@@ -274,7 +185,7 @@ function NotYet({ missing }: { missing: boolean }) {
   )
 }
 
-const ROOT = { calm: '@container/agent flex h-full min-h-0 flex-col', classic: 'flex h-full min-h-0 flex-col' }
+const ROOT = '@container/agent flex h-full min-h-0 flex-col'
 
 function emptyNote(subtask: SubtaskBrief): string {
   return subtask.status === 'unknown'
@@ -290,7 +201,6 @@ interface SubtaskViewProps {
 
 /** A subagent's own transcript, read-only: its parent agent directs it. */
 export function SubtaskView({ task, toolUseId, onSubtasks }: SubtaskViewProps) {
-  const [calm] = useCalmLayout()
   const stream = useSubtaskStream(task.id, toolUseId)
   const { subtasks } = stream
   const brief = subtasks.find((subtask) => subtask.tool_use_id === toolUseId)
@@ -319,8 +229,8 @@ export function SubtaskView({ task, toolUseId, onSubtasks }: SubtaskViewProps) {
     prompt: detail?.prompt ?? null,
   }
   return (
-    <div {...agentColorAttr(task.color)} className={ROOT[calm ? 'calm' : 'classic']}>
-      <SubtaskTop calm={calm} top={top} subtasks={subtasks} selected={toolUseId} />
+    <div {...agentColorAttr(task.color)} className={ROOT}>
+      <SubtaskTop {...top} />
       <TranscriptPane
         taskId={task.id}
         stream={stream}
@@ -336,7 +246,7 @@ export function SubtaskView({ task, toolUseId, onSubtasks }: SubtaskViewProps) {
         )}
         {report !== null && <ReportCard text={report} />}
       </TranscriptPane>
-      <ReadOnlyNote calm={calm} />
+      <ReadOnlyNote />
     </div>
   )
 }

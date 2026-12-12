@@ -1,15 +1,10 @@
-import { Send, Square } from 'lucide-react'
 import { useRef, type ReactNode } from 'react'
-import { Hint } from '@/components/Hint'
 import { MessageFindBar } from '@/components/find/FindBar'
 import { FindButton } from '@/components/find/FindButton'
 import { useFind, type FindState } from '@/components/find/useFind'
-import { useCalmLayout } from '@/components/theme/layout'
-import { Button } from '@/components/ui/button'
 import { RETRYING_LABEL } from '@/hooks/useClientSend'
 import { useCoarsePointer } from '@/hooks/useMedia'
 import { IDLE_COMMANDS } from '@/lib/command-catalog'
-import { keepFocus } from '@/lib/keep-focus'
 import { CalmMessageBox, CalmSend, CalmStop, CALM_FIELD } from '@/panels/tasks/CalmMessageBox'
 import { CommandField } from '@/panels/tasks/CommandField'
 
@@ -66,7 +61,6 @@ export function EaComposer({
   disabled,
   onSend,
   onStop,
-  actions,
 }: {
   draft: string
   onDraftChange: (draft: string) => void
@@ -77,10 +71,8 @@ export function EaComposer({
   disabled: string | null
   onSend: (text: string) => void
   onStop: () => void
-  actions?: ReactNode
 }) {
   const touch = useCoarsePointer()
-  const [calm] = useCalmLayout()
   const find = useFind()
   const blocked = replying || disabled !== null || draft.trim() === ''
   const send = () => {
@@ -90,75 +82,33 @@ export function EaComposer({
   }
   const notice = disabled ?? (retrying ? RETRYING_LABEL : null)
   const hint = notice ?? hintFor(replying, touch)
-  if (calm) {
-    const field = (
-      <CommandField
-        value={draft}
-        onChange={onDraftChange}
-        commands={IDLE_COMMANDS}
-        label="Message the EA"
-        placeholder="Ask the EA"
-        rows={1}
-        placement="above"
-        primary
-        enterSends={!touch}
-        onSubmit={send}
-        find={find}
-        className={CALM_FIELD}
-      />
-    )
-    return (
-      <CalmEaBox
-        field={field}
-        find={find}
-        touch={touch}
-        replying={replying}
-        blocked={blocked}
-        hint={hint}
-        notice={notice}
-        onSend={send}
-        onStop={onStop}
-      />
-    )
-  }
+  const field = (
+    <CommandField
+      value={draft}
+      onChange={onDraftChange}
+      commands={IDLE_COMMANDS}
+      label="Message the EA"
+      placeholder="Ask the EA"
+      rows={1}
+      placement="above"
+      primary
+      enterSends={!touch}
+      onSubmit={send}
+      find={find}
+      className={CALM_FIELD}
+    />
+  )
   return (
-    <div className="shrink-0 p-3 max-md:p-2">
-      <div data-composer className="mx-auto w-full max-w-3xl space-y-1">
-        <MessageFindBar find={find} editable />
-        <div className="flex gap-2">
-          <CommandField
-            value={draft}
-            onChange={onDraftChange}
-            commands={IDLE_COMMANDS}
-            label="Message the EA"
-            placeholder={touch ? 'Ask the EA' : 'Ask the EA about your agents, PRs and plans (Enter)'}
-            rows={2}
-            placement="above"
-            primary
-            enterSends={!touch}
-            onSubmit={send}
-            find={find}
-          />
-          {touch && <FindButton find={find} />}
-          {replying ? (
-            <Hint text="Stop the reply (Esc)" side="top">
-              <Button variant="outline" aria-label="Stop the reply" onClick={onStop}>
-                <Square className="size-4" />
-              </Button>
-            </Hint>
-          ) : (
-            touch && (
-              <Button aria-label="Send" onMouseDown={keepFocus} onClick={send} disabled={blocked}>
-                <Send className="size-4" />
-              </Button>
-            )
-          )}
-        </div>
-        <div className="flex min-h-6 items-center gap-2 pl-1">
-          <p className="min-w-0 flex-1 truncate text-2xs text-muted-foreground">{hint}</p>
-          {actions}
-        </div>
-      </div>
-    </div>
+    <CalmEaBox
+      field={field}
+      find={find}
+      touch={touch}
+      replying={replying}
+      blocked={blocked}
+      hint={hint}
+      notice={notice}
+      onSend={send}
+      onStop={onStop}
+    />
   )
 }

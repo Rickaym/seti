@@ -1,9 +1,8 @@
 import type { WorkspaceEntry } from '@seti/shared'
-import { ChevronDown, ChevronsUpDown, Layers, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, Layers, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useId, useMemo, useState, type ComponentProps } from 'react'
 import { Hint } from '@/components/Hint'
 import { NeedsYouCount } from '@/components/NeedsYouCount'
-import { useCalmLayout } from '@/components/theme/layout'
 import { useConfirm } from '@/components/ui/confirm-context'
 import {
   DropdownMenu,
@@ -49,42 +48,27 @@ interface SwitcherButtonProps extends ComponentProps<'button'> {
   choices: boolean
 }
 
-/** A classic row, a Calm sidebar row, or the title of the phone's Agents header. */
-type SwitcherShape = 'classic' | 'row' | 'title'
+/** A sidebar row, or the title of the phone's Agents header. */
+type SwitcherShape = 'row' | 'title'
 
 const BUTTON: Record<SwitcherShape, string> = {
-  classic: 'gap-1.5 px-1.5 py-1 text-xs hover:bg-accent',
   row: 'h-9 gap-3 rounded-lg px-2.5 text-ui hover:bg-accent',
   title: 'h-9 gap-1 rounded-md text-ui font-semibold',
 }
 
-const shapeOf = (inTitle: boolean, calm: boolean): SwitcherShape => {
-  if (inTitle) {
-    return 'title'
-  }
-  return calm ? 'row' : 'classic'
-}
-
 const WRAP: Record<SwitcherShape, string> = {
-  classic: 'border-b border-border px-1.5 py-1',
   row: 'px-2 pt-2',
   title: 'min-w-0',
 }
 
-/** The shown workspace's name; in Calm one quiet row like the sections, with the diamond count. */
+/** The shown workspace's name, one quiet row like the sections, with the diamond count. */
 function SwitcherButton({ name, elsewhere, shape, choices, className, ...trigger }: SwitcherButtonProps) {
   const countId = useId()
-  const calm = shape !== 'classic'
-  const count = calm ? (
+  const count = (
     <span data-needs-you-elsewhere className="flex shrink-0">
       <NeedsYouCount count={elsewhere} description={elsewhereLabel(elsewhere)} id={countId} />
     </span>
-  ) : (
-    <span data-needs-you-elsewhere className="shrink-0 text-2xs text-muted-foreground tabular-nums">
-      {elsewhere}
-    </span>
   )
-  const Chevron = calm ? ChevronDown : ChevronsUpDown
   return (
     <button
       type="button"
@@ -99,14 +83,10 @@ function SwitcherButton({ name, elsewhere, shape, choices, className, ...trigger
         className,
       )}
     >
-      {shape !== 'title' && (
-        <Layers className={cn('shrink-0 text-muted-foreground', calm ? 'size-[18px]' : 'size-3.5')} aria-hidden />
-      )}
+      {shape !== 'title' && <Layers className="size-[18px] shrink-0 text-muted-foreground" aria-hidden />}
       <span className={cn('min-w-0 truncate', shape !== 'title' && 'flex-1')}>{name}</span>
       {elsewhere > 0 && count}
-      {(choices || shape !== 'title') && (
-        <Chevron className={cn('shrink-0 text-muted-foreground', calm ? 'size-4' : 'size-3.5')} aria-hidden />
-      )}
+      {(choices || shape !== 'title') && <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
     </button>
   )
 }
@@ -126,8 +106,7 @@ export function WorkspaceSwitcher({ workspaces, current, inTitle = false }: Work
   const elsewhere = needsYouElsewhere(waiting, current?.id ?? null)
   const [naming, setNaming] = useState<Naming | null>(null)
   const name = current?.name ?? 'Workspace'
-  const [calm] = useCalmLayout()
-  const shape = shapeOf(inTitle, calm)
+  const shape: SwitcherShape = inTitle ? 'title' : 'row'
 
   const remove = async (workspace: WorkspaceEntry) => {
     const ok = await confirm({

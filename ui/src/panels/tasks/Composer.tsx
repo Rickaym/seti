@@ -1,12 +1,10 @@
 import { checkComposer, confirmationFor, type AttachmentRef, type ComposerCheck } from '@seti/shared'
-import { ListPlus, Play, Send, SquareTerminal, Zap } from 'lucide-react'
+import { Zap } from 'lucide-react'
 import { memo, useRef, useState, type ReactElement } from 'react'
 import { apiPost, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { MessageFindBar } from '@/components/find/FindBar'
-import { FindButton } from '@/components/find/FindButton'
 import { useFind } from '@/components/find/useFind'
-import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { useAttachments, type Attachments } from '@/hooks/useAttachments'
@@ -21,14 +19,14 @@ import type { PendingStore } from '@/lib/pending-sends'
 import { toast } from '@/lib/toast'
 import { ModOffNotice } from '@/mods/ModOffNotice'
 import { runModCommand } from '@/mods/commands'
-import { useModSlash, type ModSlash, type ModSlashUi } from '@/mods/slash'
+import { useModSlash, type ModSlash } from '@/mods/slash'
 import { AttachButton, DraftAttachments } from '@/panels/tasks/AttachmentChips'
 import { CalmBar, CalmMessageBox, CALM_FIELD } from '@/panels/tasks/CalmMessageBox'
 import { CommandField, ComposerStatus } from '@/panels/tasks/CommandField'
 import { SettingCommandCard } from '@/panels/tasks/commands/SettingCommandCard'
 import type { CommandHost } from '@/panels/tasks/commands/types'
 import { useSettingCommand, type SettingCommand } from '@/panels/tasks/commands/useSettingCommand'
-import { calmPlaceholder, HINTS, hintKey, ROOMY_PX, useWiderThan } from '@/panels/tasks/composer-hints'
+import { calmPlaceholder, HINTS, hintKey } from '@/panels/tasks/composer-hints'
 
 const CONFIRM_TITLES: Partial<Record<ComposerCheck['kind'], string>> = {
   unknown: 'Unknown command',
@@ -121,73 +119,32 @@ const SEND_LABEL: Record<SendMode, string> = {
 const sendLabelOf = (mode: SendMode, slash: ModSlash | null) =>
   slash?.kind === 'run' ? slash.command.title : SEND_LABEL[mode]
 
-const SEND_ICON = { shell: SquareTerminal, action: Play, queue: ListPlus, send: Send } as const
-
-interface SendButtonProps {
-  mode: SendMode
-  slash: ModSlash | null
-  ui: ModSlashUi
-  onClick: (trusted: boolean) => void
-  disabled: boolean
-}
-
-/** The send button of a phone: what it does, a mod's command by its title and icon. */
-function SendButton({ mode, slash, ui, onClick, disabled }: SendButtonProps) {
-  const command = slash?.kind === 'run' ? slash.command.title : null
-  const Icon = (mode === 'action' ? ui.icon : null) ?? SEND_ICON[mode]
-  return (
-    <Button
-      aria-label={command ?? SEND_LABEL[mode]}
-      className="min-h-11 min-w-11"
-      onMouseDown={keepFocus}
-      disabled={disabled}
-      onClick={(e) => {
-        onClick(e.nativeEvent.isTrusted)
-      }}
-    >
-      <Icon className="size-4" />
-    </Button>
-  )
-}
-
 /** The composer's status, or why a mod's slash command cannot run while its mod is off. */
 function SlashStatus({ slash, children }: { slash: ModSlash | null; children: ReactElement }): ReactElement {
   return slash?.kind === 'off' ? <ModOffNotice mod={slash.mod} /> : children
 }
 
-/** The field's placeholder and classes: short in the Calm box, whose keys show under it. */
-function fieldLook(calm: boolean, state: Parameters<typeof hintKey>[0], touch: boolean, roomy: boolean) {
-  if (calm) {
-    return { placeholder: calmPlaceholder(state, touch), className: CALM_FIELD }
-  }
-  return {
-    placeholder: HINTS[hintKey(state, touch)][roomy ? 0 : 1],
-    className: 'max-md:min-h-11 pointer-coarse:placeholder:text-sm',
-  }
-}
-
 /** Stops the turn and sends the draft instead, beside the box while the agent works. */
-function InterruptButton({ calm, disabled, onClick }: { calm: boolean; disabled: boolean; onClick: () => void }) {
+function InterruptButton({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
   return (
     <Hint text="Stop the agent's turn and send this instead (Alt+Enter)" side="top">
       <Button
         size="sm"
         variant="outline"
         aria-label="Interrupt and send"
-        className={calm ? CALM_INTERRUPT : CLASSIC_INTERRUPT}
+        className={CALM_INTERRUPT}
         onMouseDown={keepFocus}
         onClick={onClick}
         disabled={disabled}
       >
         <Zap />
-        <span className={calm ? 'max-md:hidden' : '@max-[37.5rem]/composer:hidden'}>Interrupt</span>
+        <span className="max-md:hidden">Interrupt</span>
       </Button>
     </Hint>
   )
 }
 
 const CALM_INTERRUPT = 'rounded-[9px] pointer-coarse:min-h-11 pointer-coarse:min-w-11'
-const CLASSIC_INTERRUPT = '@max-[37.5rem]/composer:w-7 @max-[37.5rem]/composer:px-0 pointer-coarse:min-w-11'
 
 /**
  * The reply box of a task: messages and slash commands go to the agent and `!` commands run here.
@@ -214,16 +171,14 @@ export const Composer = memo(function ComposerView({
   onDraftChange: (draft: string) => void
   /** Sends messages one at a time and shows them in the transcript until their rows arrive. */
   sends: PendingStore
-  /** Stops the turn or the shell command, which the Calm box offers in place of Send. */
+  /** Stops the turn or the shell command, which the box offers in place of Send. */
   onStop: () => void
 }) {
-  const [calm] = useCalmLayout()
   const { id: taskId, cwd } = host.task
   const rewind = useCapabilities(host.task)?.rewind !== false
   const confirm = useConfirm()
   const touch = useCoarsePointer()
   const box = useRef<HTMLDivElement>(null)
-  const roomy = useWiderThan(box, ROOMY_PX)
   const find = useFind()
   const [sending, setSending] = useState(false)
   const attachments = useAttachments(taskDraftKey(taskId), draft, setDraft)
@@ -282,7 +237,6 @@ export const Composer = memo(function ComposerView({
   }
 
   const state = { agentRunning, compacting, shellRunning, rewind }
-  const look = fieldLook(calm, state, touch, roomy)
   const status = (
     <ComposerStatus
       check={check}
@@ -305,9 +259,9 @@ export const Composer = memo(function ComposerView({
       {...wordChoices(setting)}
       commands={commands}
       label="Reply"
-      placeholder={look.placeholder}
+      placeholder={calmPlaceholder(state, touch)}
       rows={2}
-      className={look.className}
+      className={CALM_FIELD}
       disabled={shellRunning}
       placement="above"
       primary
@@ -328,7 +282,6 @@ export const Composer = memo(function ComposerView({
   )
   const interruptButton = (
     <InterruptButton
-      calm={calm}
       disabled={blocked || mode === 'action'}
       onClick={() => {
         void send(true)
@@ -342,61 +295,31 @@ export const Composer = memo(function ComposerView({
       <MessageFindBar find={find} editable={!shellRunning} />
     </>
   )
-  if (calm) {
-    return (
-      <CalmMessageBox
-        box={box}
-        above={above}
-        attachments={<DraftAttachments attachments={attachments} />}
-        field={field}
-        bar={
-          <CalmBar
-            host={host}
-            attach={attach}
-            find={find}
-            touch={touch}
-            interrupt={interruptButton}
-            running={{ agent: agentRunning, shell: shellRunning }}
-            typed={{ draft, files }}
-            onStop={onStop}
-            send={{
-              label: sendLabelOf(mode, modSlash),
-              disabled: blocked,
-              onSend: (trusted) => void send(false, trusted),
-            }}
-          />
-        }
-        hint={HINTS[hintKey(state, touch)][1]}
-        touch={touch}
-      />
-    )
-  }
-
   return (
-    <div
-      ref={box}
-      data-composer
-      className="agent-focus @container/composer shrink-0 space-y-1 border-t border-border p-3 max-md:px-2 max-md:py-1 in-data-agent-frame:p-2"
-    >
-      <SettingCommandCard command={setting} dialog={settingDialog} />
-      <DraftAttachments attachments={attachments} />
-      <SlashStatus slash={modSlash}>{status}</SlashStatus>
-      <MessageFindBar find={find} editable={!shellRunning} />
-      <div className="flex items-end gap-2">
-        {field}
-        {touch && <FindButton find={find} />}
-        {attach}
-        {agentRunning && interruptButton}
-        {touch && (
-          <SendButton
-            mode={mode}
-            slash={modSlash}
-            ui={slashUi}
-            onClick={(trusted) => void send(false, trusted)}
-            disabled={blocked}
-          />
-        )}
-      </div>
-    </div>
+    <CalmMessageBox
+      box={box}
+      above={above}
+      attachments={<DraftAttachments attachments={attachments} />}
+      field={field}
+      bar={
+        <CalmBar
+          host={host}
+          attach={attach}
+          find={find}
+          touch={touch}
+          interrupt={interruptButton}
+          running={{ agent: agentRunning, shell: shellRunning }}
+          typed={{ draft, files }}
+          onStop={onStop}
+          send={{
+            label: sendLabelOf(mode, modSlash),
+            disabled: blocked,
+            onSend: (trusted) => void send(false, trusted),
+          }}
+        />
+      }
+      hint={HINTS[hintKey(state, touch)][1]}
+      touch={touch}
+    />
   )
 })

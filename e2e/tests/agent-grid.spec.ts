@@ -1,6 +1,6 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import { armed, expect, loadAssetsThroughNode, test, unique } from './support/fixtures.js'
-import { openTileSettings, otherBrowser, sidebar } from './support/frame.js'
+import { openTileSettings, sidebar } from './support/frame.js'
 import {
   boxOf,
   focusedPanel,
@@ -305,7 +305,7 @@ test('a grid arranged in one browser opens the same in another, and changes ther
   await expect.poll(async () => rectOf(panelOf(page, right))).toEqual([0, 0, 6, 24])
   await expect.poll(async () => (await mainGrid(request))?.layout.panels.find((p) => p.x === 0)?.agent).toBe(rightId)
 
-  const other = await otherBrowser(browser, page)
+  const other = await browser.newContext()
   await loadAssetsThroughNode(other, baseURL ?? '')
   const second = await other.newPage()
   await second.goto('/#agents')

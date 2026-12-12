@@ -19,7 +19,6 @@ import {
 } from 'lucide-react'
 import { type ReactElement, type ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
-import { useCalmLayout } from '@/components/theme/layout'
 import { useNow } from '@/hooks/useNow'
 import { useSlackSummary } from '@/lib/slack-names'
 import { elapsedLabel } from '@/lib/time'
@@ -254,18 +253,17 @@ interface NameProps {
 
 /** The tool's icon and name, and what the call does; a phone shows only where a Slack send goes. */
 function CallName({ block, running, done, failed }: NameProps) {
-  const [calm] = useCalmLayout()
   const name = toolName(block.name)
   const slack = useSlackSummary(block)
   const summary = slack ?? toolSummary(block)
-  if (calm && slack === null) {
+  if (slack === null) {
     return <CallSentence block={block} live={running && !done} failed={failed} />
   }
   return (
     <>
       <ToolKindIcon kind={toolKind(block)} className="size-3 text-muted-foreground" />
       <Hint slow text={block.name}>
-        <span className={cn('min-w-0 truncate font-semibold', slack !== null && 'max-sm:hidden')}>
+        <span className="min-w-0 truncate font-semibold max-sm:hidden">
           {name.server !== null && <span className="font-normal text-muted-foreground">{name.server}.</span>}
           {name.name}
         </span>
@@ -293,7 +291,7 @@ export interface ToolCallProps {
   background: BackgroundStatus | undefined
 }
 
-/** An edit's diff card in the Calm column; any other call, or classic, shows its input as sent. */
+/** An edit's diff card in the column; any other call shows its input as sent. */
 function CallInputOrDiff({
   block,
   path,
@@ -303,8 +301,7 @@ function CallInputOrDiff({
   path: string | undefined
   input: ReactElement
 }): ReactElement {
-  const [calm] = useCalmLayout()
-  if (!calm || path === undefined || toolKind(block) !== 'edit') {
+  if (path === undefined || toolKind(block) !== 'edit') {
     return input
   }
   return <EditDiff call={block} path={path} fallback={input} />

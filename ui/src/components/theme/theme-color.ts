@@ -13,8 +13,7 @@ function toHex(colour: string): string | null {
 /** Tints the browser and installed-app title bar with the header colour of the active theme. */
 export function syncThemeColor(): void {
   const root = document.documentElement
-  const token = root.hasAttribute('data-layout') ? '--sidebar' : '--card'
-  const hex = toHex(getComputedStyle(root).getPropertyValue(token).trim())
+  const hex = toHex(getComputedStyle(root).getPropertyValue('--sidebar').trim())
   if (hex === null) {
     return
   }

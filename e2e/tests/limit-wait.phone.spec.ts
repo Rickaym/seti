@@ -1,5 +1,4 @@
 import type { Task } from '@seti/shared'
-import { startCalm } from './support/calm-layout.js'
 import { apiData, expect, test } from './support/fixtures.js'
 import { limitedAgent, limitLine, limitNotice } from './support/limit-wait.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
@@ -28,7 +27,6 @@ test('a waiting agent on a phone says when it continues and offers both actions 
 })
 
 test('in Calm the phone agent list says when a waiting agent continues', async ({ page, request }) => {
-  await startCalm(page)
   const task = await limitedAgent(request, 'Phone row')
   await page.goto('/#agents')
   const row = page.getByRole('main').locator(`[data-task-id="${task.id}"]`)

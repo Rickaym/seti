@@ -9,8 +9,6 @@ test.use({ serverEnv: FAKE_CLAUDE_ENV })
 const main = (page: Page) => page.getByRole('main')
 
 test.describe('in the Calm layout', () => {
-  test.use({ layout: 'calm' })
-
   test('a phone starts an agent from the Calm box with thumb-sized controls', async ({ page, request }) => {
     await page.goto('/#agents/new')
     const box = main(page).getByTestId('message-box')
@@ -34,10 +32,4 @@ test.describe('in the Calm layout', () => {
     await expectTouchTarget(main(page).getByRole('button', { name: 'Restore' }), 'Restore')
     await expectFitsPhone(page, 'an archived agent')
   })
-})
-
-test('with the Calm layout off a phone keeps the classic start page', async ({ page }) => {
-  await page.goto('/#agents/new')
-  await expect(main(page).getByTestId('message-box')).toHaveCount(0)
-  await expect(main(page).getByRole('heading', { name: /^Your move/, level: 1 })).toBeVisible()
 })

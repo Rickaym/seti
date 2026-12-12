@@ -1,5 +1,4 @@
 import type { Locator, Page } from '@playwright/test'
-import { startCalm } from './support/calm-layout.js'
 import { expect, test, unique } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget, settled } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
@@ -20,7 +19,6 @@ async function askToArchive(page: Page, title: string): Promise<Locator> {
 }
 
 test('a Calm confirm rises from the bottom edge as a sheet with thumb-sized answers', async ({ page }) => {
-  await startCalm(page)
   const dialog = await askToArchive(page, unique('Calm phone archive'))
   const box = await dialog.boundingBox()
   const height = page.viewportSize()?.height ?? 0
@@ -36,7 +34,6 @@ test('a Calm confirm rises from the bottom edge as a sheet with thumb-sized answ
 })
 
 test('the Calm palette floats as a rounded card under the sky strip on a phone', async ({ page }) => {
-  await startCalm(page)
   await page.goto('/#home')
   await page.getByRole('navigation', { name: 'Tabs' }).getByRole('button', { name: 'More', exact: true }).tap()
   await page.getByRole('region', { name: 'More' }).getByRole('button', { name: 'Search' }).first().tap()
@@ -51,12 +48,4 @@ test('the Calm palette floats as a rounded card under the sky strip on a phone',
   await expectTouchTarget(palette.getByRole('button', { name: 'Close' }), 'close', 'both')
   await palette.getByRole('button', { name: 'Close' }).tap()
   await expect(palette).toHaveCount(0)
-})
-
-test('with the Calm layout off a phone keeps the centred square confirm', async ({ page }) => {
-  const dialog = await askToArchive(page, unique('Classic phone archive'))
-  const box = await dialog.boundingBox()
-  const height = page.viewportSize()?.height ?? 0
-  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThan(height - 8)
-  expect(await radius(dialog)).toBe('0px')
 })

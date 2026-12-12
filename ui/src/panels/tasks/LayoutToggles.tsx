@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from 'react'
 import { ToggleButton } from '@/components/ToggleButton'
-import { useCalmLayout } from '@/components/theme/layout'
 import { useNarrow } from '@/hooks/useMedia'
 import { navigate } from '@/lib/route'
 import { setLayoutActive, useLayouts, type AgentsLayout } from '@/panels/tasks/agents-layouts'
@@ -34,12 +33,11 @@ const showAgents = () => {
   navigate('agents')
 }
 
-/** The layouts on Home's header in Calm, after a hairline; turning one on opens the Agents page. */
+/** The layouts on Home's header, after a hairline; turning one on opens the Agents page. */
 export function HomeLayoutToggles() {
-  const [calm] = useCalmLayout()
   const narrow = useNarrow()
   const layouts = useLayouts(narrow)
-  if (!calm || layouts.length === 0) {
+  if (layouts.length === 0) {
     return null
   }
   return (
