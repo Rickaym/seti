@@ -18,18 +18,15 @@ interface EaDetailsProps {
   need: SetupNeed | null
   /** Touch screens get large call buttons and no shortcut hints. */
   touch: boolean
-  /** Shows the details as a bottom sheet, `panel`, rather than a popover above the status bar. */
+  /** Shows the details as a bottom sheet, `panel`, rather than a popover above the EA's row. */
   sheet: boolean
   panel: RefObject<HTMLDivElement | null>
   onClose: () => void
 }
 
+/** The EA's row sits at the sidebar's foot, so the details open above it. */
 const POPOVER =
-  'absolute bottom-full left-0 z-50 mb-px flex w-80 max-w-[calc(100vw-1rem)] flex-col border border-border bg-popover text-xs text-popover-foreground shadow-md motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1'
-
-/** In Calm the item sits on a pill of the sky bar, so the details open below the bar's edge. */
-const CALM_POPOVER =
-  'calm:top-full calm:right-0 calm:bottom-auto calm:left-auto calm:mt-2.5 calm:mb-0 calm:rounded-xl calm:border-input calm:text-ui calm:motion-safe:slide-in-from-top-1'
+  'absolute bottom-full left-0 z-50 mb-1.5 flex w-80 max-w-[calc(100vw-1rem)] flex-col rounded-xl border border-input bg-popover text-ui text-popover-foreground shadow-md motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1'
 
 /** Touch screens skip the hint: a sheet focuses this button first, which would pop it open. */
 function SettingsButton({ touch, onClose }: { touch: boolean; onClose: () => void }) {
@@ -181,7 +178,7 @@ export function EaDetails({ id, call, need, touch, sheet, panel, onClose }: EaDe
   )
   if (!sheet) {
     return (
-      <section id={id} aria-label="EA call" className={cn(POPOVER, CALM_POPOVER)}>
+      <section id={id} aria-label="EA call" className={POPOVER}>
         {body}
       </section>
     )

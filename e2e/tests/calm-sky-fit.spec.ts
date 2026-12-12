@@ -31,7 +31,7 @@ async function overlayBoxes(page: Page) {
 const appRegion = async (locator: Locator) =>
   locator.evaluate((node) => getComputedStyle(node).getPropertyValue('app-region'))
 
-/** The status items crowd the app, and an EA call runs, so the sky holds its whole short set. */
+/** The status items crowd the app, and an EA call runs on the sidebar's EA row. */
 async function crowdedCall(page: Page, width: number): Promise<void> {
   await page.setViewportSize({ width, height: 900 })
   await openReadyEa(page)
@@ -42,12 +42,13 @@ async function crowdedCall(page: Page, width: number): Promise<void> {
   await expect(eaItem(page).getByTestId('ea-bar-status')).toHaveText('Listening')
 }
 
-const SHORT_SET = /^(Sidebar|sky-readout|.*need you|EA call controls|.*microphone|Hang up the EA call)$/
+const SHORT_SET = /^(Sidebar|sky-readout|.*need you)$/
 
-/** Only the wordmark, the sidebar button, the sky, needs you and the call's controls show. */
+/** Only the wordmark, the sidebar button, the sky and needs you show; a live call stays off it. */
 async function expectShortSet(page: Page): Promise<void> {
   const header = appHeader(page)
   await expect(header.locator('[data-slot="sky-status"] [data-fold-key]')).toHaveCount(0)
+  await expect(header.getByRole('group', { name: 'EA', exact: true })).toHaveCount(0)
   await expect(header.getByRole('button', { name: /^Status:|^Claude account|missed$|^Away|^Disk/ })).toHaveCount(0)
   const names = await header
     .getByRole('button')
@@ -86,7 +87,7 @@ for (const width of [1280, 1440, 1920]) {
         expectClearOf(parts, { x: strip.x + strip.width, y: 0, width: width - strip.width, height: strip.height })
         return parts.length
       })
-      .toBeGreaterThanOrEqual(6)
+      .toBeGreaterThanOrEqual(3)
     expect(await skyBand(page).boundingBox()).toMatchObject({ x: 0, width })
     expect(await appRegion(skyBand(page))).toBe('drag')
   })

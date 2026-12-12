@@ -11,8 +11,8 @@ import { mockResources } from './resources.js'
 const CROWD_MODS = ['sample', 'vim'] as const
 
 /**
- * Fills the status row: agents that need the user, missed requests, two mod items, and every
- * health item that can warn at once (disk, push, sandbox and resources).
+ * Fills the status row: agents that need the user, missed requests (which stay in Requests), two
+ * mod items, and every health item that can warn at once (disk, push, sandbox and resources).
  */
 export async function crowdSky(page: Page, request: APIRequestContext): Promise<void> {
   await seedCalmAgents()

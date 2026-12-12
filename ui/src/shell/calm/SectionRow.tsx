@@ -11,6 +11,8 @@ interface SectionRowProps {
   item: SidebarItem
   current: boolean
   rail: boolean
+  /** The rail icon's accessible name when it says more than the label, such as the EA's state. */
+  name?: string | undefined
   /** What the row shows at its end, such as the EA's state, before any count. */
   end?: ReactNode
   /** A mark on the rail's icon, such as the EA's state shape. */
@@ -53,7 +55,7 @@ function RowParts({ item, rail, end, railMark, count }: PartsProps) {
 }
 
 /** A primary section as a labelled row of the sidebar, or an icon in its rail. */
-export function SectionRow({ item, current, rail, end, railMark, detail, className }: SectionRowProps) {
+export function SectionRow({ item, current, rail, name, end, railMark, detail, className }: SectionRowProps) {
   const countId = useId()
   const badge = useSectionBadge(item)
   const chord = item.digit === null ? null : sectionChord(item.digit)
@@ -61,7 +63,7 @@ export function SectionRow({ item, current, rail, end, railMark, detail, classNa
   const row = (
     <button
       type="button"
-      aria-label={rail ? item.label : undefined}
+      aria-label={rail ? (name ?? item.label) : undefined}
       aria-current={current ? 'page' : undefined}
       aria-keyshortcuts={chord === null ? undefined : chordAria(chord)}
       aria-describedby={count?.id}
@@ -78,12 +80,12 @@ export function SectionRow({ item, current, rail, end, railMark, detail, classNa
       <RowParts item={item} rail={rail} end={end} railMark={railMark} count={count} />
     </button>
   )
-  const name = chord === null ? item.label : `${item.label} (${chordLabel(chord)})`
+  const title = chord === null ? item.label : `${item.label} (${chordLabel(chord)})`
   if (!rail && detail === undefined) {
     return row
   }
   return (
-    <Hint text={detail === undefined ? name : `${name}\n${detail}`} side={rail ? 'right' : 'bottom'}>
+    <Hint text={detail === undefined ? title : `${title}\n${detail}`} side={rail ? 'right' : 'bottom'}>
       {row}
     </Hint>
   )

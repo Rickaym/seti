@@ -60,3 +60,10 @@ export function useEaNavState(): EaNavState {
   }
   return idleState(call, needsSetup, data?.unread ?? 0, data?.waiting ?? 0)
 }
+
+/** Whether the EA shows live: a call is on, starting, or waits for a click to listen. */
+export function useEaLive(): boolean {
+  const call = useEaCall()
+  const joining = useAutoJoinStatus() === 'needs-gesture'
+  return callActive(call.phase) || joining || call.audioBlocked
+}

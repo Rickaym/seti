@@ -37,7 +37,7 @@ interface Overlay {
 /** A soft pill behind an overlaid group, shorter than the bar, so it reads over any sky. */
 const SCRIM = 'sky-scrim pointer-events-none absolute inset-y-1.5 rounded-full'
 
-/** No stacking context here, so the EA call's details still open over the page below the bar. */
+/** An overlaid group, padded so its scrim sits inside the bar's height. */
 const GROUP = 'relative flex shrink-0 items-stretch py-1.5'
 
 /** Positioned after the scrim, so it paints over it. */

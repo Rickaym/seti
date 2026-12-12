@@ -111,14 +111,18 @@ between two steps; an interrupt; a hook at subagent start.
   the user's home path), either stays where it is, resolves after the move through the links at
   the old paths (ENT-29) to the same file or folder, or needs the container made again: it is the
   old home or a folder above it, a folder above the old working folder or workspace, or a missing
-  path right in the old home. A move with a container or volume that needs making again is
-  refused unless the user moves the agent with `--recreate-containers`; the control room never
+  path right in the old home. A record Seti may not read (its folder or file belongs to an id of
+  the agent's range) is counted, never taken as an empty engine: the plan says "its engine's
+  records cannot be read by Seti: N entries unreadable". A move with a container or volume that
+  needs making again, or with records Seti cannot read, is refused unless the user moves the
+  agent with `--recreate-containers`. An unsandboxed agent's docker is the user's own engine,
+  whose containers Seti does not read, and the plan says so; the control room never
   starts, stops, removes or recreates a container, volume or image. Extra folders outside what moves stay where they are and are mounted by their paths as
   before. The working directory, extra folders and repos inside the moved folder take their new
   paths. A symlink is left at each old path, so paths written into files resolve on the host, and
   goes when the agent is archived or deleted. Each main checkout in the working folder and its
   worktrees there are pointed at their new paths, then `git worktree repair` runs and git must still
-  find every worktree there; for a moved worktree, its repository's record (a plain file in the
+  find every worktree there but those it had lost before the move; for a moved worktree, its repository's record (a plain file in the
   repository's `worktrees` folder, never through a link) and its `.git` file are read for the
   record, the control room writes neither, `git worktree repair` runs in the worktree in the jail
   (HST-2) and points the record at the new place, and git must list the worktree at its new
@@ -170,7 +174,10 @@ between two steps; an interrupt; a hook at subagent start.
   it needs recreating, and, for a compose project named after a folder that moves, the `-p` that
   keeps it. With detail (`seti roots plan --all`, or `plan <id>`) it also lists
   the folders outside the agent's own that its recent sessions worked in, read only from the
-  working directory each transcript entry records, never from a message. A move of one agent waits
+  working directory each transcript entry records, never from a message, and, per checkout, the
+  worktrees git already lists as lost (their folder gone without `git worktree prune`). The move
+  records those in its manifest, leaves them as they are and never prunes; its git repair fails
+  only for a worktree git finds before the move and loses after it. A move of one agent waits
   for no quiet day but is refused while the agent runs, its session is open or a process uses its
   folders; it runs to its end on the server whatever the client does. `seti roots move --help`
   prints the checklist to follow before moving agents by hand. `move-all` takes only ready agents
@@ -190,9 +197,13 @@ between two steps; an interrupt; a hook at subagent start.
   the root holds anything else. A stuck, cut-off move or
   undo is taken back from its record and the disk. The check runs no turn and starts no container:
   the root's folders, every link, every manifest path at its new place
-  (transcripts no smaller), every project folder at its new slug with its entries, the transcript
+  (transcripts no smaller; a socket, pipe or device may be gone, since it is a process's runtime
+  state), every project folder at its new slug with its entries, the transcript
   the next turn resumes (the stored session under the working directory's slug) with its size, git
-  in each clone at its old HEAD with no lost worktree, each share's file, and in the agent's own
+  in each clone at its old HEAD with no worktree lost that git found before the move (one lost
+  before is listed as skipped), each share the public route would serve
+  (not revoked, not expired) reads its file and has its page, an expired share listed as skipped
+  with whether its content was dropped, and in the agent's own
   sandbox that the program a turn starts runs (`--version`) through the mounts a turn gets, a no-op
   runs, a turn starts in the working directory, the old working folder and workspace resolve, git
   works in a moved worktree, each venv runs by its old path, a hard link from the home cache into
@@ -200,7 +211,8 @@ between two steps; an interrupt; a hook at subagent start.
   has the device and inode it had before the move (at its nearest existing folder when missing).
   With Docker on, the engine's records are where its next engine reads them, and the engine
   starts on the moved storage through the sandbox a turn gets, lists every container recorded
-  before the move with none running, and stops again, keeping its storage; when a container would
+  before the move with none running (its row states how many it listed, and stands as the proof
+  when Seti cannot read some records), and stops again, keeping its storage; when a container would
   start with the engine (`always`, `unless-stopped` not stopped by hand, or `on-failure` after a
   failed or cut-off run), the engine is not started and the check fails. For an agent
   outside the sandbox those checks run on the host as its turns start, without bwrap, in its
@@ -1041,8 +1053,8 @@ interrupted only for that.
   first, and Retry, Acknowledge, This agent (every row of the agent) and Open. Acknowledge all
   clears every row. Retry sends the agent a `seti` update of kind `back` ("You may ask again for:
   <what>") and acknowledges the row; it allows nothing, so the agent asks again and the user
-  answers as usual. Rows are not in Needs you and not counted in "N need you"; a quiet "N missed"
-  status bar item opens them. Acknowledging allows nothing; it is audited as
+  answers as usual. Rows are not in Needs you and not counted in "N need you", and no count of
+  them shows in the sidebar or the status. Acknowledging allows nothing; it is audited as
   `task.requests_acknowledged` and Retry as `task.retry_told`, by the user or the EA on the user's
   word (`answer_question`), never an agent. At most 500 rows wait; past that Seti acknowledges the
   oldest and audits it. Requests cancelled because the agent stopped (PERM-8, a stopped turn's
@@ -3839,12 +3851,12 @@ Optional and off by default: a maintenance session per agent that consolidates i
   band keeps its size. A layout or grid list choice an older Seti stored in a browser is ignored
   and forgotten on the next load. The sky runs the bar's whole width as its background, under
   the window's own controls in an installed app; over it, each on a soft translucent pill,
-  sit the sidebar button and the wordmark at the left and the time and the weather in words, the
-  "N need you" item and, during an EA call, the call's item at the right. The day's path keeps to
+  sit the sidebar button and the wordmark at the left and the time and the weather in words and
+  the "N need you" item at the right; a live EA shows on its sidebar row. The day's path keeps to
   the room between the pills, and the weather drawn for an hour sits over that hour on the path,
   fading out past the path's ends; a click on the sky outside the pills opens Today. The bar holds nothing
   else. The other status items, which with the needs-you item stand in for the status bar wherever
-  this document names it, sit in a Status section under the sidebar's tools: Update, Missed and
+  this document names it, sit in a Status section under the sidebar's tools: Update and
   mods' items on one line, which takes no room when empty, then a health mark in the worst health
   state, every health item that warns or fails as itself, Away and the plan meter on the next.
   Each item there shows a word beside its icon, such as Away, Push or Sandbox, and names itself in
@@ -3855,17 +3867,28 @@ Optional and off by default: a maintenance session per agent that consolidates i
   item the section has no room for and per health item, each linking to its page; the palette's
   Status command opens it too. The plan's row opens the login switcher as its item does, and
   Alt+A, with the plan folded, opens Status and then the switcher on its row. Items never overlap or shrink: those a line has no room for fold
-  into Status, mods' items first, then Away, Missed, Update, the plan meter and last the warning
-  health items, and the mark counts them. The EA is not among them: its sidebar row shows what it
-  is doing as a shape and a word or its inbox count, with the call controls beside it (call
-  between calls, mute and hang up during one), its rail icon carries the shape at its corner, and
-  More's EA row the same; while the EA needs setup, the call shortcut and the palette's Start EA
+  into Status, mods' items first, then Away, Update, the plan meter and last the warning
+  health items, and the mark counts them. The EA is not among them: the sidebar has one EA row,
+  at its foot directly above the tools. At rest it is a row like Home's that shows what the EA is
+  doing as a shape and a word or its inbox count, with the call button beside it; a press opens
+  the EA page, and the row is marked while that page is open. While the EA is live (a call is on
+  or starting, or the browser waits for a click before the EA can listen) the same row grows in
+  place into the live chip: the call's light, its state in words such as Listening or EA speaking
+  and the voice level, which open the call's details above it on hover, focus or a click; then
+  mute, hang up and Open; under them the call's latest line, two lines at most with the whole
+  line in a tooltip; and the click-to-listen prompt while the browser waits for one. The height
+  changes calmly, at once with reduced motion, and the agent list above gives up and takes back
+  the room without moving its scroll position. Each change of the live state is announced once,
+  politely, to screen readers, and the row returns when the EA goes quiet. Collapsed to a rail,
+  the EA's icon sits above the tools' column with the shape at its corner, breathing while the EA
+  is live, and its name states the live state; a press opens the EA page. More's EA row shows
+  the state as the row at rest does; while the EA needs setup, the call shortcut and the palette's Start EA
   call open the EA page, whose setup card says what is missing; More then leaves the EA out of its settings groups, since the EA's page
   opens its settings. Collapsed to a rail the section is the mark
   alone and every item waits in Status. In an installed app that draws its own title bar the sky
   bar is that title bar: at least 48 px tall, clear of the window's own
-  controls, draggable where it holds no control. Under it a sidebar holds the shown workspace as one row that switches it, New agent, search, Home, Requests and the EA, the agent list, and at
-  its foot one row of tools: Terminals, the views mods place in the navigation (such as Pad),
+  controls, draggable where it holds no control. Under it a sidebar holds the shown workspace as one row that switches it, New agent, search, Home and Requests, the agent list, and at
+  its foot the EA's row above one row of tools: Terminals, the views mods place in the navigation (such as Pad),
   Context, the sections mods add, the group chat and Settings, each with its count and a mark on
   the open page or the open group chat, which docks in the agent's right panel slot.
   Terminals opens a page listing every running terminal, in the home folder or an agent's, with
@@ -3882,13 +3905,15 @@ Optional and off by default: a maintenance session per agent that consolidates i
   each too. A row's Archive shows on hover or focus over the marks after its name, so the row's
   own hint also says when the agent is unseen. The agent layouts, such as the grid, toggle on
   Home's header and from the palette; the grid has no List toggle, since the sidebar holds the agents. The
-  phone's Agents tab keeps its title row, whose title is the workspace switcher (with a chevron
-  when there is another workspace), then Filter, New agent and the list menu. Opening
+  phone's Agents tab is titled by the workspace switcher, set as a heading (with a chevron when
+  there is another workspace), with the list menu as its one control: Filter, any layout a phone
+  can show, Archive on every row, the archived agents and Import. Opening
   Settings or Context puts that area's list in the sidebar in place of its content, under a Back row that returns to the page open before,
-  with the EA's row and its call controls kept under the list; under the settings list a View
+  with the EA's row kept at the foot; under the settings list a View
   group holds Shortcuts and a Dark mode switch, which the palette also offers. On a
   phone a strip with the band sits under the system bar, and a tab bar holds
-  Agents, Home, Requests and More, which holds the tools with the group chat among them, the EA,
+  Agents, Home, a filled New agent button that opens the start page and is never a tab, Requests
+  and More, which holds the tools with the group chat among them, the EA,
   Shortcuts, a Dark mode switch and the mods' navigation views, and carries a dot while What's new
   has something unseen; an open agent or settings page takes the screen without the tab
   bar. The phone strip is the day's band alone, with no words: a tap opens Today, and its name

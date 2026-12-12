@@ -422,7 +422,8 @@ An agent with Docker on moves as the `own Docker` kind. Its engine's storage mov
 and `seti roots plan <id>` reads every container and bind volume from that storage and lists each
 with the paths it binds: kept through the links at the old paths, or "needs recreating" when it
 binds the old home itself or a folder above a moved one. Stop its running containers first; the
-move stops an idle engine and keeps its storage. A move whose containers need recreating needs
+move stops an idle engine and keeps its storage. A move whose containers need recreating, or
+whose engine records Seti cannot read (the plan counts the unreadable entries), needs
 `seti roots move <id> --recreate-containers`, and the agent makes those containers again
 afterwards; Seti never removes a container, volume or image. Verify proves that each bound path
 is the file or folder it was, then starts the engine on the moved storage, lists its containers

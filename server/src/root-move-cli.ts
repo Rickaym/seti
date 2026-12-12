@@ -12,7 +12,8 @@ Commands:
   move <agent id> [--recreate-containers]
                        move one idle agent now, after writing a manifest of its old layout, then
                        start its sandbox with its runtime (the launch canary); the flag accepts
-                       that containers of its own Docker engine the plan names need recreating;
+                       that containers of its own Docker engine the plan names need recreating,
+                       or that Seti cannot read some of its engine's records;
                        seti roots move --help prints the checklist to follow first
   verify <agent id>    check a moved agent without running a turn; prints a table
   move-all             move every ready agent of a kind a verified move vouches for, verifying
@@ -50,8 +51,8 @@ Before each move
      resumes is in that folder.
   4. For an agent with Docker on, read each container line of the plan. Stop every running
      container first; the move stops its idle engine and keeps its storage. A container whose
-     line says needs recreating moves only with --recreate-containers and must be made again
-     by the agent afterwards; Seti never removes a container, volume or image. A container that
+     line says needs recreating, or an engine whose records Seti cannot read, moves only with
+     --recreate-containers; such containers must be made again by the agent afterwards; Seti never removes a container, volume or image. A container that
      starts with its engine keeps verify from starting the engine, so that check fails; set its
      restart policy to no first, or check the engine with one real turn.
 
@@ -67,7 +68,7 @@ After each move, check
   3. For a Docker agent, run docker ps -a in one real turn and start one container whose
      paths the plan listed.
   4. In the repository of a worktree, git worktree list --porcelain shows the new path, no
-     prunable entry and not the old path.
+     prunable entry but those the plan listed as lost before the move, and not the old path.
   5. Needs you is empty, and the audit log shows no root move failure or refusal you did not
      expect.
 
@@ -78,7 +79,7 @@ Undo
 
 Afterwards
   1. Run git worktree prune --dry-run in each repository and confirm it lists nothing of a
-     moved agent.
+     moved agent but the worktrees the plan listed as lost before the move.
 `
 
 const say = (line: string) => process.stdout.write(`${line}\n`)
@@ -110,6 +111,9 @@ function printDetail(check: RootMoveCheck): void {
   }
   for (const line of check.containers) {
     say(`  ${line}`)
+  }
+  for (const { checkout, worktrees } of check.lost_worktrees ?? []) {
+    say(`  worktrees of ${checkout} git lost before the move, left as they are: ${worktrees.join(', ')}`)
   }
 }
 
@@ -184,7 +188,8 @@ async function verify(id: string): Promise<number> {
   const checks = await call<RootVerifyCheck[]>('POST', `/${encodeURIComponent(id)}/verify`)
   const width = Math.max(...checks.map((check) => check.check.length), 5)
   for (const check of checks) {
-    const verdict = check.problem === null ? 'pass' : `FAIL ${check.problem}`
+    const passed = check.note === undefined ? 'pass' : `skip ${check.note}`
+    const verdict = check.problem === null ? passed : `FAIL ${check.problem}`
     say(`${check.check.padEnd(width)}  ${verdict}`)
   }
   return checks.every((check) => check.problem === null) ? 0 : 1

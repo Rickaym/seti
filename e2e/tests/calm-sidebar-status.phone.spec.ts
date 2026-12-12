@@ -34,7 +34,7 @@ test('on a phone More holds the status items as one block below the tools', asyn
   const tools = await menu(page).getByRole('navigation', { name: 'Tools' }).boundingBox()
   const box = await block.boundingBox()
   expect((box?.y ?? 0) >= (tools?.y ?? 0) + (tools?.height ?? 0) - 1).toBe(true)
-  for (const name of ['12 missed', 'Away off', 'Disk filling up', /^Claude account/, /^Status:/]) {
+  for (const name of ['Away off', 'Disk filling up', /^Claude account/, /^Status:/]) {
     await expectTouchTarget(statusBar(page).getByRole('button', { name }).first(), String(name))
   }
   await expect(statusBar(page).getByText('Sample on')).toBeVisible()
@@ -42,6 +42,5 @@ test('on a phone More holds the status items as one block below the tools', asyn
   await expect(statusBar(page).getByRole('button', { name: /^Claude account/ })).toHaveText('Logged out')
   await expect(statusBar(page).getByRole('group', { name: 'EA', exact: true })).toHaveCount(0)
   await expectFitsPhone(page, 'the Status block under More')
-  await statusBar(page).getByRole('button', { name: '12 missed' }).tap()
-  await expect(page).toHaveURL(/#requests/)
+  await expect(statusBar(page).getByText(/missed/i)).toHaveCount(0)
 })

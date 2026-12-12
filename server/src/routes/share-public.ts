@@ -10,7 +10,7 @@ import { MEDIA_MARK, parseSharePath, shareOrigin, type ShareRequest } from '../s
 import { fillImages } from '../share-preview/preview.js'
 import { frameDocument, isFrameLoad, RENDER_MARK } from '../share-render.js'
 import { unfurlerOf } from '../share-unfurlers.js'
-import { sharingEnabled, tokenHash } from '../shares.js'
+import { shareEnded, sharingEnabled, tokenHash } from '../shares.js'
 import { publicShares, type PublicPage, type PublicShareRow, type ShareImageRow } from '../store/shares.js'
 
 /** Misses a client may make per minute before it gets 429s, so tokens cannot be guessed at speed. */
@@ -59,7 +59,7 @@ async function recordView(c: Context, id: string): Promise<void> {
 async function liveShare(target: ShareRequest | null): Promise<PublicShareRow | null> {
   const share = target === null ? undefined : await publicShares.byTokenHash(tokenHash(target.token))
   const enabled = await sharingEnabled()
-  if (!enabled || share?.revoked_at !== null || share.expires_at <= now()) {
+  if (!enabled || share === undefined || shareEnded(share, now()) !== null) {
     return null
   }
   return share

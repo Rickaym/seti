@@ -9,7 +9,7 @@ import { setSharing } from './shares.js'
 import { auditEvents } from './store/audit.js'
 import { rootMoves } from './store/root-moves.js'
 import { shareRows } from './store/shares.js'
-import { ageAll, git, listing, oldAgent, reload, type OldAgent } from './test-old-agent.js'
+import { ageAll, listing, oldAgent, reload, type OldAgent } from './test-old-agent.js'
 
 beforeAll(async () => {
   await setSharing(true)
@@ -56,16 +56,21 @@ describe('a move that fails takes every change back', () => {
     expect(await moveIntoRoot(agent.task.id)).toMatchObject({ moved: true })
   }, 300_000)
 
-  it('takes back rewritten git pointers when git finds a worktree lost, and the folders', async () => {
+  it('takes back rewritten git pointers when git loses a worktree during the move, and the folders', async () => {
     const agent = await oldAgent('Lost worktree')
-    const gone = path.join(agent.work, 'widget-gone')
-    git(agent.clone, 'worktree', 'add', '-q', gone, '-b', 'gone')
-    fs.rmSync(gone, { recursive: true })
+    const hidden = `${agent.work}-hidden`
     await ageAll()
     const before = await stateOf(agent)
-    const outcome = await moveIntoRoot(agent.task.id)
+    const hide = async (_index: number, what: string) => {
+      if (what.startsWith('repaired the git checkouts')) {
+        const root = (await rootMoves.get(agent.task.id))?.root ?? ''
+        fs.renameSync(path.join(root, 'rw', 'work', path.basename(agent.worktree)), hidden)
+      }
+    }
+    const outcome = await moveIntoRoot(agent.task.id, { before: hide })
     expect(outcome).toMatchObject({ moved: false, lasting: false })
     expect(outcome.moved ? '' : outcome.reason).toContain('git lost the worktree')
+    fs.renameSync(hidden, agent.worktree)
     expect(await stateOf(agent)).toEqual(before)
   })
 

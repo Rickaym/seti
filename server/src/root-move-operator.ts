@@ -6,6 +6,7 @@ import { refuseDelegates } from './ea-guard.js'
 import { dockerLines, engineWait, heldReason } from './root-move-docker.js'
 import { midMoveReason, movingNow } from './root-move-guard.js'
 import { verifiedKinds } from './root-move-kind.js'
+import { lostWorktrees } from './root-move-manifest.js'
 import { planRootMove, type RootMovePlan } from './root-move-plan.js'
 import { recoverRootMove } from './root-move-recover.js'
 import { homeFoldersOf, keptFolders, outsidePaths } from './root-move-report.js'
@@ -20,6 +21,9 @@ import { inLane } from './task-lane.js'
 import { requireTask } from './tasks.js'
 
 const WHAT = "move agents between Seti's folder layouts"
+
+const OUTSIDE =
+  "it runs outside the sandbox, so its docker is the user's engine; Seti reads only its own engine's storage"
 
 async function sizes(steps: Awaited<ReturnType<typeof planRootMove>>['plan']): Promise<RootMoveFolder[]> {
   const folders: RootMoveFolder[] = []
@@ -48,7 +52,8 @@ async function foldersOf(task: Task, plan: RootMovePlan | null, detail: boolean)
     kept_folders: keptFolders(task, plan),
     home_folders: await homeFoldersOf(task),
     outside_paths: detail ? await outsidePaths(task, plan) : null,
-    containers: dockerLines(plan?.docker ?? null),
+    lost_worktrees: detail ? await lostWorktrees(plan ?? { work: null, worktree: null }) : null,
+    containers: [...(plan?.sandboxed === false && task.docker ? [OUTSIDE] : []), ...dockerLines(plan?.docker ?? null)],
     held: heldReason(plan?.docker ?? null),
   }
 }

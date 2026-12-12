@@ -8,6 +8,7 @@ import { findBinary } from './binaries.js'
 import { SANDBOX_ROOT } from './config.js'
 import type * as Engine from './containers/engine.js'
 import { engineTarget, stopEngine } from './containers/engine.js'
+import { sql } from './db.js'
 import { engineRecords } from './root-move-docker-records.js'
 import { operatorChecks } from './root-move-operator.js'
 import { planRootMove } from './root-move-plan.js'
@@ -123,9 +124,31 @@ describe("a container's restart policy in its record", () => {
     for (const [name, spec] of cases) {
       container(owner, name, { binds: [], ...spec })
     }
-    const records = await engineRecords(path.join(owner.sandbox, STORAGE), newAgentRoot(id))
+    const { records } = await engineRecords(path.join(owner.sandbox, STORAGE), newAgentRoot(id))
     const restarts = Object.fromEntries(records.map((record) => [record.name, record.restarts]))
     expect(restarts).toEqual(Object.fromEntries(cases.map(([name, , expected]) => [name, expected])))
+  })
+})
+
+const asRoot = process.getuid?.() === 0
+
+describe('engine records Seti may not read', () => {
+  it.skipIf(asRoot)('counts them, never as an empty engine, and reads the rest', async () => {
+    const id = randomUUID()
+    const owner = { task: { id }, sandbox: path.join(SANDBOX_ROOT, id) }
+    container(owner, 'readable', { binds: [] })
+    const hidden = container(owner, 'hidden', { binds: [] })
+    const config = path.join(owner.sandbox, STORAGE, 'containers', hidden, 'config.v2.json')
+    fs.chmodSync(config, 0o000)
+    const data = path.join(owner.sandbox, STORAGE)
+    const read = await engineRecords(data, newAgentRoot(id))
+    expect(read.records.map((record) => record.name)).toEqual(['readable'])
+    expect(read.unreadable).toBe(1)
+    const containers = path.join(data, 'containers')
+    fs.chmodSync(containers, 0o100)
+    expect(await engineRecords(data, newAgentRoot(id))).toEqual({ records: [], unreadable: 1 })
+    fs.chmodSync(containers, 0o700)
+    fs.chmodSync(config, 0o600)
   })
 })
 
@@ -158,7 +181,7 @@ describe('an agent with its own Docker engine', () => {
     expect(engine).toHaveBeenCalledOnce()
     const names = checks.map((each) => each.check)
     expect(names).toContainEqual(`the Docker engine's records at ${path.join(task.root ?? '', 'rw', STORAGE)}`)
-    expect(names).toContainEqual('its Docker engine starts on the moved storage and lists its containers')
+    expect(names).toContainEqual('its Docker engine starts on the moved storage and lists its containers: 1 listed')
     if (bwrap) {
       const id = agent.web.slice(0, 12)
       expect(names).toContainEqual(`container web (${id}) binds ${agent.clone} as before`)
@@ -232,6 +255,53 @@ describe('an agent with its own Docker engine', () => {
       'not started: it would start db by their restart policy; verify starts none',
     )
   }, 120_000)
+
+  it.skipIf(asRoot)(
+    'names records Seti cannot read, holds the move for the flag, and verify lists',
+    async () => {
+      const agent = await dockerAgent('Docker unreadable')
+      const containers = path.join(agent.sandbox, STORAGE, 'containers')
+      fs.chmodSync(containers, 0o100)
+      const unread = "its engine's records cannot be read by Seti: 1 entries unreadable"
+      const [check] = await operatorChecks(agent.task.id)
+      expect(check?.containers[0]).toBe(unread)
+      expect(check?.held).toBe(`${unread}; move it by hand`)
+      expect(await moveIntoRoot(agent.task.id, { operator: true })).toEqual({
+        moved: false,
+        lasting: true,
+        reason: `${unread}; run seti roots move ${agent.task.id} --recreate-containers to move it anyway`,
+      })
+      expect(await moveIntoRoot(agent.task.id, { operator: true, recreateContainers: true })).toMatchObject({
+        moved: true,
+      })
+      const root = (await reload(agent.task.id)).root ?? ''
+      const [audited] = await auditEvents.ofSubject('task.root_moved', agent.task.id)
+      expect(audited?.detail.engine_records_unreadable).toBe(1)
+
+      const engine = fakeEngine([agent.web])
+      const checks = await verifyRootMove(agent.task.id, async () => Promise.resolve(null), engine)
+      fs.chmodSync(path.join(root, 'rw', STORAGE, 'containers'), 0o700)
+      expect(checks.filter((each) => each.problem !== null)).toEqual([])
+      expect(checks).toContainEqual({
+        check: `the Docker engine's records at ${path.join(root, 'rw', STORAGE)}`,
+        problem: null,
+        note: "Seti cannot read 1 entries; the engine's own listing is the proof",
+      })
+      expect(checks.map((each) => each.check)).toContainEqual(
+        'its Docker engine starts on the moved storage and lists its containers: 1 listed',
+      )
+    },
+    120_000,
+  )
+
+  it("says an unsandboxed agent's docker is the user's engine, which Seti does not read", async () => {
+    const agent = await dockerAgent('Docker outside')
+    await sql`UPDATE task SET sandbox = 0 WHERE id = ${agent.task.id}`
+    const [check] = await operatorChecks(agent.task.id)
+    expect(check?.containers[0]).toBe(
+      "it runs outside the sandbox, so its docker is the user's engine; Seti reads only its own engine's storage",
+    )
+  })
 
   it('refuses records it cannot read without following a link', async () => {
     const agent = await dockerAgent('Docker planted')

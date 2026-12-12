@@ -25,7 +25,7 @@ function FoldBox({ item, folded }: { item: StatusItem; folded: boolean }) {
 
 type LineKey = 'work' | 'stats'
 
-/** Away sits with the stats on the second line; update, missed and mods' items on the first. */
+/** Away sits with the stats on the second line; update and mods' items on the first. */
 const lineOf = (item: StatusItem): LineKey => (item.slot === 'work' && item.key !== 'away' ? 'work' : 'stats')
 
 const LINE: Record<SectionShape, string> = {
@@ -35,7 +35,7 @@ const LINE: Record<SectionShape, string> = {
 }
 
 /**
- * Every status item the sky leaves out, in the Calm sidebar under its tools: update, missed and
+ * Every status item the sky leaves out, in the Calm sidebar under its tools: update and
  * mods' items on one line, then the health mark, any health item that wants a look, Away and the
  * plan on the next. An empty first line takes no room, so the section is then one line.
  * What a line has no room for folds into the Status list behind the mark, which counts it; the

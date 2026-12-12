@@ -4,7 +4,7 @@ import { navigate } from '@/lib/route'
 let reveal = false
 
 /** Opens Requests scrolled to what Seti answered for the user. */
-export function openMissed(): void {
+function openMissed(): void {
   reveal = true
   navigate('requests')
 }

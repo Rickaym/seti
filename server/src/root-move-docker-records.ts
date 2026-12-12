@@ -26,6 +26,17 @@ const RECORDS_MAX = 500
 const CONTAINER_ID = /^[0-9a-f]{64}$/
 const VOLUME_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,254}$/
 
+/** What Seti read of an engine's storage, and how many of its entries it may not read. */
+export interface EngineRead {
+  records: EngineRecord[]
+  /** Folders and files of the records Seti may not read, as with ids of the agent's range. */
+  unreadable: number
+}
+
+/** Whether a read failed because Seti may not read the entry. */
+const isDenied = (e: unknown): boolean =>
+  e instanceof Error && 'code' in e && (e.code === 'EACCES' || e.code === 'EPERM')
+
 const rec = (value: unknown): Record<string, unknown> => (isRecord(value) ? value : {})
 const text = (value: unknown): string => (typeof value === 'string' ? value : '')
 
@@ -34,6 +45,9 @@ function pinnedDir(dir: string, root: string): void {
   try {
     requireNoLinkBelow(dir, root)
   } catch (e) {
+    if (isDenied(e)) {
+      throw e
+    }
     throw new Lasting(`the engine's storage cannot be read: ${errorText(e)}`)
   }
   if (lstat(dir)?.isDirectory() !== true) {
@@ -53,6 +67,9 @@ function readJson(file: string, dir: string): Record<string, unknown> | null {
   try {
     return rec(JSON.parse(readPinned(file, dir)))
   } catch (e) {
+    if (isDenied(e)) {
+      throw e
+    }
     throw new Lasting(`${file} cannot be read as a record of the engine: ${errorText(e)}`)
   }
 }
@@ -127,30 +144,83 @@ function volumeOf(dir: string, name: string): EngineRecord | null {
   return { kind: 'volume', id: name, name, running: false, restarts: null, compose: null, sources: [device] }
 }
 
+/** Where records are named: a folder of the storage, and whether files beside them are skipped. */
+interface RecordFolder {
+  dir: string
+  root: string
+  pattern: RegExp
+  skipFiles: boolean
+}
+
+/** One named record, read by `read`; null when the name holds none. */
+function recordAt(folder: RecordFolder, name: string, read: (dir: string, name: string) => EngineRecord | null) {
+  const dir = path.join(folder.dir, name)
+  if (folder.skipFiles && lstat(dir)?.isDirectory() !== true) {
+    return null
+  }
+  pinnedDir(dir, folder.root)
+  return read(dir, name)
+}
+
+/** Each record named in the folder, with how many Seti may not read. */
+async function readEach(
+  folder: RecordFolder,
+  read: (dir: string, name: string) => EngineRecord | null,
+): Promise<EngineRead> {
+  const names = await namesIn(folder.dir, folder.root, folder.pattern).catch((e: unknown) => {
+    if (isDenied(e)) {
+      return null
+    }
+    throw e
+  })
+  if (names === null) {
+    return { records: [], unreadable: 1 }
+  }
+  const found: EngineRead = { records: [], unreadable: 0 }
+  for (const name of names) {
+    try {
+      const record = recordAt(folder, name, read)
+      if (record !== null) {
+        found.records.push(record)
+      }
+    } catch (e) {
+      if (!isDenied(e)) {
+        throw e
+      }
+      found.unreadable += 1
+    }
+  }
+  return found
+}
+
 /**
  * Every container in an agent's engine storage, and every volume that binds a host path, read
  * from the records on disk without starting the engine: each a plain file of at most 1 MB
  * reached from `root`, or the older layout's folder, with no link. Throws a lasting refusal
- * when a record cannot be read so.
+ * when a record cannot be read so; counts, never skips, the entries Seti may not read.
  */
-export async function engineRecords(data: string, root: string): Promise<EngineRecord[]> {
-  if (lstat(data) === undefined) {
-    return []
-  }
-  pinnedDir(data, root)
-  const containers = path.join(data, 'containers')
-  const volumes = path.join(data, 'volumes')
-  const found: (EngineRecord | null)[] = []
-  for (const id of await namesIn(containers, root, CONTAINER_ID)) {
-    pinnedDir(path.join(containers, id), root)
-    found.push(containerOf(path.join(containers, id), id))
-  }
-  for (const name of await namesIn(volumes, root, VOLUME_NAME)) {
-    const dir = path.join(volumes, name)
-    if (lstat(dir)?.isDirectory() === true) {
-      pinnedDir(dir, root)
-      found.push(volumeOf(dir, name))
+export async function engineRecords(data: string, root: string): Promise<EngineRead> {
+  try {
+    if (lstat(data) === undefined) {
+      return { records: [], unreadable: 0 }
     }
+    pinnedDir(data, root)
+  } catch (e) {
+    if (isDenied(e)) {
+      return { records: [], unreadable: 1 }
+    }
+    throw e
   }
-  return found.filter((each) => each !== null)
+  const containers = await readEach(
+    { dir: path.join(data, 'containers'), root, pattern: CONTAINER_ID, skipFiles: false },
+    containerOf,
+  )
+  const volumes = await readEach(
+    { dir: path.join(data, 'volumes'), root, pattern: VOLUME_NAME, skipFiles: true },
+    volumeOf,
+  )
+  return {
+    records: [...containers.records, ...volumes.records],
+    unreadable: containers.unreadable + volumes.unreadable,
+  }
 }

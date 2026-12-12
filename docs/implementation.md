@@ -70,7 +70,7 @@ with another top-level folder.
 | 6 Attention    | `shared/src/attention.ts`, `task-blocked.ts`, `stall-watch.ts`, `ea-attention.ts`, `notifications.ts`, `notify-scope.ts`, `presence.ts`, `attention-brief.ts`                                                                                                                                                                                                                                                                                                                               |
 | 7.1 Actors     | `access.ts`, `ea-guard.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | 7.2, 7.3       | `sandbox.ts`, `sandbox-mounts.ts`, `sandbox-home.ts`, `sandbox-mount-rules.ts`, `sandbox-prepare.ts`, `agent-root.ts`, `sandbox-bwrap.ts`, `sandbox-codex.ts`, `sandbox-gemini.ts`, `sandbox-read-only.ts`, `egress-*.ts`, `sandbox-ca.ts`, `sandbox-aws-token.ts`, `task-proxy.ts`, `launch-plan.ts`, `proxy-grant.ts`, `provider-key.ts`, `egress-connections.ts`, `proxy-owner.ts`, `secret-asks.ts`, `ask-in-time.ts`, `ssh-agent.ts`, `agent-access.ts`, `tool-relay.ts`               |
-| 7.4, 7.5       | `permission-policy.ts`, `policy/`, `permission-requests.ts`, `permission-timeout.ts`, `permission-guard.ts`, `repeat-hooks.ts`, `review-hooks.ts`, `shadow-hooks.ts`, `outward.ts`, `outward-push.ts` and `push-asks.ts` (PERM-15: `policy/outward.ts` reads the command, the Claude agent's `Bash` hook in `runtime-host.ts` and `codex-decide.ts` ask)                                                                                                                                    |
+| 7.4, 7.5       | `permission-policy.ts`, `policy/`, `messaging/`, `permission-requests.ts`, `permission-timeout.ts`, `permission-guard.ts`, `repeat-hooks.ts`, `review-hooks.ts`, `shadow-hooks.ts`, `outward.ts`, `outward-push.ts` and `push-asks.ts` (PERM-15: `policy/outward.ts` reads the command, the Claude agent's `Bash` hook in `runtime-host.ts` and `codex-decide.ts` ask)                                                                                                                      |
 | 7.6 Changes    | `change-requests.ts`, `change-request-notes.ts`, `mcp-off-context.ts`, `shared/src/change-requests.ts`                                                                                                                                                                                                                                                                                                                                                                                      |
 | 7.7 Hostile    | `git.ts`, `git-jail.ts`, `runtimes/claude/probe-launch.ts`, `task-files.ts`, `html-preview.ts`, `uploads.ts`                                                                                                                                                                                                                                                                                                                                                                                |
 | 7.8 Caps       | `launcher.ts`, `memory-scope.ts`, `scope-cpu.ts`, `scope-limits.ts`, `scope-control.ts`, `oom-guard.ts`                                                                                                                                                                                                                                                                                                                                                                                     |
@@ -530,6 +530,26 @@ that does not go through a vendor library. No registry names it, so no install c
 3. Run `pnpm --filter @seti/server exec vitest run src/runtimes/<id>/` until every case that
    applies passes or is a recorded gap.
 4. Add the adapter to `server/src/runtimes/registry.ts`.
+
+## Messaging adapters
+
+A messaging adapter is how Seti knows one messaging service's MCP tools: which calls send, which
+read and which fetch a thread, what a send says, how the chats and people it names read, and where
+a send that ended well put its message. `shared/src/messaging.ts` defines the `MessagingAdapter`
+interface, and `server/src/messaging/registry.ts` lists the adapters. WhatsApp is the first;
+Slack and Gmail still go through their own entries in `policy/` and `threads/`.
+
+An adapter has two halves. Its profile is data: the service, its label, the proof that a server is
+that service (`ServerProof`: a remote host, a word of a host-run program's command line, or the
+user's mark) and its tools as name patterns, each an exact name or one with `*`. Its behaviour is
+code: `sendFields` for the send card's recipient, thread and editable body, `namesIn` and
+`display` for names, `words` for the request's plain words (PERM-20), and `sentIn` for thread
+following (THR-9). `mcp-identity.ts` reads the profiles' proofs, so a server is never recognised by
+its name.
+
+Every tool an adapter's `send` patterns name is a send, and a send is always held: its rules read
+as `sends` (`rule-effects.ts`), a starter set reviews it, and Flow never allows it. No part of an
+adapter can approve a call or mark a send as anything else.
 
 ## The EA
 
