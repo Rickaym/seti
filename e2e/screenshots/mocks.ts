@@ -64,6 +64,7 @@ const PERMISSION: PermissionRequest = {
   reason: 'No rule allows terraform apply',
   caution: null,
   suggestions: ['Bash(terraform apply:*)'],
+  narrow: null,
   editable: false,
   prs: [],
   plain: null,

@@ -155,3 +155,17 @@ ALTER TABLE permission_request ADD COLUMN caution TEXT;
 export const PERMISSION_REQUEST_PLAIN = `
 ALTER TABLE permission_request ADD COLUMN plain TEXT;
 `
+
+/**
+ * Counts each rule's hits and its last match, from now for rules made before; keeps the narrowest
+ * rule of each request's call and the one a request offers after repeated allows.
+ */
+export const PERMISSION_RULE_HITS = `
+ALTER TABLE permission_rule ADD COLUMN hits INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE permission_rule ADD COLUMN last_hit_at TEXT;
+ALTER TABLE permission_rule ADD COLUMN hits_since TEXT;
+UPDATE permission_rule SET hits_since = to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
+ALTER TABLE permission_request ADD COLUMN shape TEXT;
+ALTER TABLE permission_request ADD COLUMN narrow TEXT;
+CREATE INDEX permission_request_shape ON permission_request (task_id, shape) WHERE shape IS NOT NULL;
+`

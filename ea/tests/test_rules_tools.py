@@ -1,3 +1,4 @@
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fakes import FakeSeti
@@ -56,3 +57,40 @@ async def test_one_agents_rules_frame_what_its_repository_says_as_data(
         in lines
     )
     assert lines[-1] == DATA_NOTE
+
+
+async def test_the_users_rules_say_how_often_they_matched_and_which_went_stale(
+    tools: EaTools, fake_seti: FakeSeti
+) -> None:
+    now = datetime.now(UTC)
+
+    def days(n: int) -> str:
+        return (now - timedelta(days=n)).isoformat().replace("+00:00", "Z")
+
+    fake_seti.permission_policy = {
+        **POLICY,
+        "rules": [
+            {
+                "id": 1,
+                "behavior": "allow",
+                "rule": "Bash(pnpm test)",
+                "created_at": days(90),
+                "hits": 12,
+                "last_hit_at": days(3),
+                "hits_since": None,
+            },
+            {
+                "id": 2,
+                "behavior": "deny",
+                "rule": "WebFetch",
+                "created_at": days(45),
+                "hits": 0,
+                "last_hit_at": None,
+                "hits_since": None,
+            },
+        ],
+    }
+    lines = (await tools.call("get_security_settings", {"rules": True})).text.splitlines()
+    assert "- Allow Bash(pnpm test) (12 hits, last 3 days ago)" in lines
+    assert "- Deny WebFetch (never matched, stale: no match in 30 days)" in lines
+    assert fake_seti.writes() == []

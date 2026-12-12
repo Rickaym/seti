@@ -11,7 +11,7 @@ test('on a phone agent rules fit one line each and a long one unfolds with a tap
   const details = await openAgentSettings(page, 'Access')
   const allow = details.getByRole('group', { name: 'Rules', exact: true }).getByRole('list', { name: 'Allow rules' })
   const long = allow.getByRole('listitem').filter({ hasText: 'gh pr view' })
-  const short = allow.getByRole('listitem').filter({ hasText: /^Read$/ })
+  const short = allow.getByRole('listitem').filter({ has: page.locator('code', { hasText: /^Read$/ }) })
   const folded = (await long.locator('code').boundingBox())?.height ?? 0
   expect(folded).toBe((await short.locator('code').boundingBox())?.height ?? -1)
   await expectFitsPhone(page, 'agent rules')
