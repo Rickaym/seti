@@ -62,14 +62,14 @@ between two steps; an interrupt; a hook at subagent start.
   `delegated_by`.
 - ENT-2: Stored status. A turn start clears each; the turn end clears `running`.
 
-| Stored status | Set when                                                                |
-| ------------- | ----------------------------------------------------------------------- |
-| `idle`        | creation; a turn ends without error                                     |
-| `running`     | a message is accepted (queued included); background work reports back   |
-| `error`       | the result is an error; the session fails or cannot start               |
-| `stopped`     | a stop ends the turn; the session is closed mid-turn                    |
-| `interrupted` | startup finds the agent still `running`; a resume fails                 |
-| `waiting`     | a usage limit ends the turn, or the disk floor holds a new one (RES-35) |
+| Stored status | Set when                                                                                             |
+| ------------- | ---------------------------------------------------------------------------------------------------- |
+| `idle`        | creation; a turn ends without error                                                                  |
+| `running`     | a message is accepted (queued included); background work reports back                                |
+| `error`       | the result is an error; the session fails or cannot start                                            |
+| `stopped`     | a stop ends the turn; the session is closed mid-turn                                                 |
+| `interrupted` | startup finds the agent still `running`; a resume fails                                              |
+| `waiting`     | a usage limit ends the turn, or the disk floor (RES-35) or the memory floor (RES-43) holds a new one |
 
 - ENT-3: Display status MUST be the first match of: `blocked` if `blocked` is set; `running` if a
   subagent runs; `complete` if idle, a linked PR merged and every linked PR is merged or closed;
@@ -3120,6 +3120,32 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   latest as `canary` with its one line; the status bar's sandbox item shows the line in its hint
   and, on a failure, reads "Agents cannot start" in the failure colour; the EA's overview ends with
   the line. Each run is audited as `system.launch_canary` by `system`.
+- RES-43: The control room has a memory floor: `memory_share` of the host's memory or
+  `memory_min`, whichever is more. It reads MemAvailable from `/proc/meminfo` every
+  `memory_check`, and again before starting a turn when the last reading is older than
+  `memory_fresh`. Available memory under the floor puts Seti under it; Seti leaves it once
+  available memory is back at `memory_clear` of the floor, so memory near the floor does not flap.
+  A host without MemAvailable, such as one that is not Linux, has no memory floor and every turn
+  starts. Crossing and clearing are audited (`system.memory_floor_crossed`,
+  `system.memory_floor_cleared`) with no notification. Under it a new turn from anyone, the user,
+  Seti itself, the EA, agents and mods included, waits the way a turn under the disk floor does
+  (RES-35): its messages are kept in order and the agent rests `waiting`, outside Needs you, with
+  `disk_wait` whose `resource` is `memory`, `free_bytes` the available memory and `floor_bytes`
+  what a turn needs, the clear level; its reason line reads "Waits for memory" with both. A new
+  agent is created and its first turn waits. A running turn goes on. Each hold is audited as
+  `task.memory_held`; Stop ends the wait as it ends a wait for disk space, audited with
+  `memory_wait`. The disk floor comes first: while a disk is under its floor every waiting agent
+  waits for disk space. Once memory is back over the floor Seti continues the waiting agents with
+  the usage-limit and disk waits (TURN-24), the ones the user wrote a message to first, then the
+  longest waiting, each audited as `task.memory_continued` with reason `memory_room`. Before each
+  it reads memory and counts each turn it continued within `turn_settle` as `turn_memory`, or the
+  agent's memory cap (CAP-1) where the host holds one and it is smaller; when what is left is under
+  the clear level the rest wait for the next tick, and what they need reads as the clear level plus
+  those turns. Going under the floor forgets those counts, since the reading then shows them. Dreams wait while memory is under the floor or
+  turns still wait for it. `/api/system` carries the floor as `memory`: the available and total
+  memory, the floor and clear levels and the waiting agents. Health shows one memory line while
+  Seti is under the floor or agents wait, with their count, linking to Resources; the EA's
+  resource read states the floor, the available memory and the waiting agents.
 
 ### 15.1 A separate node
 
@@ -3734,8 +3760,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   for the workspace, section rows and agent names, a smaller one for headings, reasons, counts,
   ages and the status. A
   running row shows its steps done beside its name and its live line beneath; a row waiting for a
-  usage limit (TURN-22) shows when it continues as its reason line, and one waiting for disk
-  space (RES-35) its free space and the floor; no row shows a PR or its
+  usage limit (TURN-22) shows when it continues as its reason line, one waiting for disk
+  space (RES-35) its free space and the floor, and one waiting for memory (RES-43) its available
+  memory and what a turn needs; no row shows a PR or its
   checks, which the open agent's header carries (API-26). An
   agent's own colour shows as a small rounded tick at the row's left edge, in the rail too, never
   as a stripe; the open agent's row takes a faint wash of it and a taller tick (API-29). Collapsed to a rail, the sidebar shows each agent as its shape in the list's
@@ -4029,6 +4056,7 @@ others.
 | Questions    | Answer batch 100 items. `notes_waiting` 10. Index 1500 characters. `note_stale` 3 failed checks in a row, or unverified 30 days (fact, environment) or 90 days (how-to, gotcha).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Assistant    | `ask_ttl` 10 min. `word_use` 60 s. `read_back` 600 characters. `settle` quiet 45 s, at most 3 min. `call_silence` 30 s. `call_requests` poll 2 s, batch time 3 s, floor gap 2 s (15 s after the EA's own question), spacing 60 s, snooze 10 min. `wake_phrase` 2 to 40 characters, at most 4 words. `keep_awake_seconds` 5 to 600. `relay_copy` 8 words. `relay_rate` 2 an hour an agent, 8 an hour in all, 400 characters.                                                                                                                                                                                                                                                                                                                                                                   |
 | Resilience   | `stop_grace` 7 s. `resume_pace` 3 starts 2 s apart, 20 s between groups. `grant_ttl` 15 min. `send_window` 24 h.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Memory floor | `memory_share` 10%. `memory_min` 2 GB. `memory_clear` 120%. `memory_check` 15 s. `memory_fresh` 5 s. `turn_memory` 1 GB. `turn_settle` 60 s.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | Disk floor   | `floor_min` 10 GB. `floor_clear` 120%. `floor_critical` 50%. `floor_check` 30 s. `floor_fresh` 5 s. `reserve_size` 2 GB, or 1% of a smaller disk.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Limits       | `limit_pace` 3 continues 2 s apart, 30 s between groups. `limit_margin` 60 s. `limit_backoff` plan 15 min, burst 2 min, doubling to 60 and 16 min. `limit_continues` 3.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Storage      | `orphan_grace` 1 h. `claim_window` 1 h. `size_walk` 400,000 entries or 20 s per folder. `size_walk_full` 100,000,000 entries or 1 h of work, in slices of 20,000 entries. `size_ttl` 10 min. `size_retry` 10 min. `floor_save` 1 min. `size_cache` 50,000. `orphan_checks` 4. `orphan_reuse` 5 min. `orphan_removals` 4. `disk_check` 10 min. `disk_fresh` 1 min. `storage_worker_heap` 256 MB. `storage_poll` 30 s. `docker_check` 10 min. `root_quota` 25 GiB. `quota_check` 1 h.                                                                                                                                                                                                                                                                                                           |

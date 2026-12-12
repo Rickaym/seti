@@ -25,7 +25,13 @@ from seti_ea.reminder_tools import (
 )
 from seti_ea.rules_tools import RULES_ARGS, rules_text
 from seti_ea.seti import SetiClient, SetiError
-from seti_ea.storage_tools import BACKUP_FOLDER_ARG, CLEAN_ARG, STORAGE_ARGS, StorageTools
+from seti_ea.storage_tools import (
+    BACKUP_FOLDER_ARG,
+    CLEAN_ARG,
+    STORAGE_ARGS,
+    StorageTools,
+    memory_floor_lines,
+)
 from seti_ea.toolkit import (
     ToolError,
     ToolResult,
@@ -510,8 +516,9 @@ SETTINGS_SPECS: list[ToolSpec] = [
     ),
     ToolSpec(
         "resource_usage",
-        "This machine's load: CPU, memory, swap and disks, Seti's services, the agents' processes, "
-        "any resource warnings and the last good database backup with what to check. With storage, "
+        "This machine's load: CPU, memory, swap and disks, the memory floor new turns wait under and "
+        "the agents waiting for it, Seti's services, the agents' processes, any resource warnings "
+        "and the last good database backup with what to check. With storage, "
         "instead what agents' folders take on disk; with agent, that agent's folders as a tree with "
         "sizes, git state and what is rebuildable.",
         STORAGE_ARGS,
@@ -2014,6 +2021,8 @@ class SettingsTools:
             f"{cpu_text}{load_text}. Memory {round(100 * used / total) if total else 0} percent used "
             f"({size_words(used)} of {size_words(total)}); swap {size_words(swap.get('used_bytes'))} used."
         ]
+        system = await self._seti.get("/system")
+        lines.extend(memory_floor_lines(field_dict(system if isinstance(system, dict) else {}, "memory")))
         disks = [
             f"{d.get('mount')} {round(float(d.get('used_percent') or 0))} percent full, "
             f"{size_words(d.get('free_bytes'))} free"

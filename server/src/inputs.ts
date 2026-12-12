@@ -64,6 +64,8 @@ function agentState(task: Task): AgentState {
   return task.blocked === null ? 'running' : 'blocked'
 }
 
+const WAIT_FOR = { disk: 'disk space', memory: 'memory' } as const
+
 /** Why the task takes no update by itself whatever waits, or null. */
 function taskBlocker(task: Task): string | null {
   if (task.input_mode !== 'wake') {
@@ -73,9 +75,9 @@ function taskBlocker(task: Task): string | null {
     return 'The agent could not start its session; updates wait until the user retries'
   }
   if (task.status === 'waiting') {
-    return task.disk_wait === null
-      ? 'The agent waits for its usage limit; updates join the turn that continues it'
-      : 'The agent waits for disk space; updates join the turn that continues it'
+    const room = task.disk_wait?.resource
+    const what = room === undefined ? 'its usage limit' : WAIT_FOR[room]
+    return `The agent waits for ${what}; updates join the turn that continues it`
   }
   return shellTurnGuard(task.id)
 }

@@ -19,7 +19,7 @@ export const taskSelect = (sql: Pool) =>
   (SELECT json_build_object('kind', l.kind, 'resets_at', l.resets_at, 'continues_at', l.continue_at,
       'reason', l.reason, 'continues', l.continues)
     FROM limit_wait l WHERE l.task_id = t.id AND t.status = 'waiting') AS limit_wait,
-  (SELECT json_build_object('since', d.since, 'free_bytes', d.free_bytes, 'floor_bytes', d.floor_bytes,
-      'messages', json_array_length(d.held::json))
+  (SELECT json_build_object('resource', d.resource, 'since', d.since, 'free_bytes', d.free_bytes,
+      'floor_bytes', d.floor_bytes, 'messages', json_array_length(d.held::json))
     FROM disk_wait d WHERE d.task_id = t.id AND t.status = 'waiting') AS disk_wait
   FROM task t LEFT JOIN repo r ON r.id = t.repo_id`

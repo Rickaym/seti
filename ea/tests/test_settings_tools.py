@@ -1613,6 +1613,37 @@ async def test_storage_overview_is_read_from_resource_usage(tools: EaTools) -> N
     ]
 
 
+async def test_resource_usage_states_the_memory_floor_and_the_agents_waiting_for_memory(
+    tools: EaTools, fake: SettingsFake
+) -> None:
+    memory = {
+        "under": True,
+        "since": "2026-09-27T11:00:00.000Z",
+        "available_bytes": 2_000_000_000,
+        "total_bytes": 32_000_000_000,
+        "floor_bytes": 3_200_000_000,
+        "clear_bytes": 3_840_000_000,
+        "waiting": [{"id": TASK_LOGOUT, "title": "Fix the logout button"}],
+    }
+    fake.system = {"canary": None, "memory": memory}
+    lines = (await tools.call("resource_usage", {})).text.splitlines()
+    assert (
+        "Available memory is under Seti's floor: 2 GB free, needs 3.8 GB. New turns wait and start by "
+        "themselves once it is back; running turns go on."
+    ) in lines
+    assert (
+        "1 agent waits for memory and continues by itself, the user's turns first: Fix the logout button."
+        in lines
+    )
+    fake.system = {
+        "canary": None,
+        "memory": {**memory, "under": False, "available_bytes": 20_000_000_000, "waiting": []},
+    }
+    calm = (await tools.call("resource_usage", {})).text.splitlines()
+    assert "Seti's memory floor is 3.2 GB; 20 GB is available." in calm
+    assert not any("waits for memory" in line for line in calm)
+
+
 async def test_resource_usage_states_the_backup_line_and_what_to_check(
     tools: EaTools, fake: SettingsFake
 ) -> None:
