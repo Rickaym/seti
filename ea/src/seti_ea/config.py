@@ -7,6 +7,8 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 DEFAULT_ENV_FILE = "~/.seti/ea.env"
+# Where Seti hands the EA its provider, in the folder Seti keeps for its own sockets.
+DEFAULT_PROVIDER_SOCKET = "~/.seti/run/ea.sock"
 DEFAULT_PORT = 3007
 DEFAULT_MODEL = "gpt-6-sol"
 # GPT-6 Sol and Luna take function tools on Chat Completions only at reasoning effort none.
@@ -69,6 +71,7 @@ class Settings:
     llm_base_url: str = ""
     llm_api_key: str = ""
     provider_source: str = PROVIDER_HOST
+    provider_socket: Path | None = None
 
     @property
     def keys_hint(self) -> str:
@@ -247,4 +250,5 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
         inbox_poll_secs=inbox_poll_secs,
         seti_api_token=get("SETI_API_TOKEN"),
         credentials_dir=credentials_dir,
+        provider_socket=Path(get("SETI_EA_SOCKET", DEFAULT_PROVIDER_SOCKET)).expanduser(),
     )

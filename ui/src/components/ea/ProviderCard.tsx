@@ -150,7 +150,14 @@ export function ProviderCard({ running, onApplied }: { running: EaProviderSource
 
   const save = async () =>
     run(async () => {
-      finish(await apiPut<EaProviderSaved>(PATH, bodyOf(draft)), 'Provider saved.')
+      const saved = await apiPut<EaProviderSaved>(PATH, bodyOf(draft))
+      if (saved.ea.state !== 'refused') {
+        finish(saved, 'Provider saved.')
+        return
+      }
+      const text = `Not saved. ${appliedText(saved.ea)}`
+      setOutcome({ ok: false, text })
+      toast.error(text)
     })
 
   const remove = async () => {

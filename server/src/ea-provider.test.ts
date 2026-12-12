@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
+import fs from 'node:fs'
 import http from 'node:http'
-import type { AddressInfo } from 'node:net'
+import os from 'node:os'
+import path from 'node:path'
 import {
   EA_PROVIDER_KEY_SECRET,
   eaProviderInput,
@@ -36,7 +38,10 @@ interface Received {
   body: Record<string, unknown>
 }
 
-/** A stand-in for the EA's own server: records what Seti sends and answers as told. */
+const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'seti-ea-sock-'))
+const SOCKET = path.join(scratch, 'ea.sock')
+
+/** A stand-in for the EA's provider socket: records what Seti sends and answers as told. */
 function fakeEa() {
   const received: Received[] = []
   let answer: { status: number; body: object } = { status: 200, body: { restarting: true } }
@@ -60,22 +65,28 @@ function fakeEa() {
     answer: (next: { status: number; body: object }) => {
       answer = next
     },
-    url: () => `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`,
   }
 }
+
+/** What the EA answers when it refuses, in the shape its ApiError takes. */
+const refusal = (detail: string) => ({
+  status: 422,
+  body: { error: { title: 'The EA cannot use this provider', detail } },
+})
 
 const ea = fakeEa()
 let api: ReturnType<typeof userApi>
 
 beforeAll(async () => {
-  await new Promise<void>((resolve) => ea.server.listen(0, '127.0.0.1', resolve))
-  api = userApi(createApp(undefined, ea.url()), { prefix: '/api/ea' })
+  await new Promise<void>((resolve) => ea.server.listen(SOCKET, resolve))
+  api = userApi(createApp(undefined, undefined, SOCKET), { prefix: '/api/ea' })
 })
 
 afterAll(async () => {
   await sql`DELETE FROM ea_provider`
   await sealedSecrets.remove(EA_PROVIDER_KEY_SECRET)
   await new Promise((resolve) => ea.server.close(resolve))
+  fs.rmSync(scratch, { recursive: true, force: true })
 })
 
 beforeEach(async () => {
@@ -87,25 +98,25 @@ beforeEach(async () => {
 
 describe("the EA's provider", () => {
   it('is refused to the EA on every route, read included, and to agents and mods', async () => {
-    for (const [method, path] of [
+    for (const [method, route] of [
       ['GET', '/provider'],
       ['PUT', '/provider'],
       ['DELETE', '/provider'],
       ['POST', '/provider/test'],
     ] as const) {
-      const res = await api.sendRaw(method, path, method === 'GET' || method === 'DELETE' ? undefined : ENDPOINT, {
+      const res = await api.sendRaw(method, route, method === 'GET' || method === 'DELETE' ? undefined : ENDPOINT, {
         ...EA_AUTH,
       })
-      expect(res.status, `${method} ${path}`).toBe(403)
+      expect(res.status, `${method} ${route}`).toBe(403)
       expect(await res.text()).toMatch(/The EA cannot/)
     }
     const agent = { id: randomUUID(), title: 'Asker', seti_control: 'full' as const }
     const input = eaProviderInput.parse(ENDPOINT)
-    await expect(asAgent(agent, async () => saveProvider(input, { url: ea.url(), token: null }))).rejects.toThrow(
+    await expect(asAgent(agent, async () => saveProvider(input, { socket: SOCKET, token: 'token' }))).rejects.toThrow(
       /Agents cannot/,
     )
     const mod = { id: 'weather', grants: [] }
-    await expect(asMod(mod, async () => saveProvider(input, { url: ea.url(), token: null }))).rejects.toThrow(
+    await expect(asMod(mod, async () => saveProvider(input, { socket: SOCKET, token: 'token' }))).rejects.toThrow(
       /Mods cannot/,
     )
     expect(await secret(EA_PROVIDER_KEY_SECRET)).toBeNull()
@@ -135,7 +146,13 @@ describe("the EA's provider", () => {
     expect(ea.received[0]).toMatchObject({
       path: '/provider',
       auth: `Bearer ${credential('local-token-ea') ?? ''}`,
-      body: { source: 'seti', kind: 'endpoint', base_url: 'https://llm.example.com/v1', key: KEY },
+      body: {
+        source: 'seti',
+        kind: 'endpoint',
+        base_url: 'https://llm.example.com/v1',
+        host: 'llm.example.com',
+        key: KEY,
+      },
     })
     const read = await api.sendRaw('GET', '/provider')
     expect(await read.text()).not.toContain(KEY)
@@ -167,6 +184,20 @@ describe("the EA's provider", () => {
     expect(local.status).toBe(200)
   })
 
+  it('refuses base URLs that URL parsers read differently, and stores what it checked', async () => {
+    for (const base_url of ['https://api.openai.com\\@evil.com/v1', 'http://localhost:8080\\@evil.com/v1']) {
+      const res = await api.send('PUT', '/provider', { ...ENDPOINT, base_url })
+      expect(res.status, base_url).toBe(400)
+      expect(res.error).toMatch(/backslashes, spaces and control characters/)
+    }
+    expect(eaProviderInput.safeParse({ ...ENDPOINT, base_url: 'https://llm.example.com/v1 x' }).success).toBe(false)
+    expect(eaProviderInput.parse({ ...ENDPOINT, base_url: 'https://LLM.example.com:443/a/../v1//' }).base_url).toBe(
+      'https://llm.example.com/v1',
+    )
+    expect(eaProviderInput.safeParse({ ...ENDPOINT, key: 'two words' }).success).toBe(false)
+    expect(ea.received).toEqual([])
+  })
+
   it('goes back to the host file on removal, and the EA is told so', async () => {
     await api.sendRaw('PUT', '/provider', ENDPOINT)
     ea.received.length = 0
@@ -178,20 +209,36 @@ describe("the EA's provider", () => {
   })
 
   it('reports what the EA said: refused with the key scrubbed, or not running', async () => {
-    ea.answer({ status: 422, body: { title: 'Provider refused', detail: `llm.example.com refused ${KEY}` } })
+    const audited = (await auditEvents.latest('ea.provider_changed'))?.id
+    ea.answer(refusal(`llm.example.com refused ${KEY}`))
     const refused = await api.send<EaProviderSaved>('PUT', '/provider', ENDPOINT)
     expect(refused.data.ea.state).toBe('refused')
-    expect(refused.data.ea.detail).toContain('llm.example.com refused')
-    expect(refused.data.ea.detail).not.toContain(KEY)
+    expect(refused.data.ea.detail).toBe('llm.example.com refused [redacted]')
+    expect(refused.data.status).toEqual({ stored: null, source: 'host' })
+    expect(await secret(EA_PROVIDER_KEY_SECRET)).toBeNull()
+    expect((await auditEvents.latest('ea.provider_changed'))?.id).toBe(audited)
 
-    const down = userApi(createApp(undefined, 'http://127.0.0.1:1'), { prefix: '/api/ea' })
+    const down = userApi(createApp(undefined, undefined, path.join(scratch, 'none.sock')), { prefix: '/api/ea' })
     const saved = await down.send<EaProviderSaved>('PUT', '/provider', ENDPOINT)
     expect(saved.data.ea).toEqual({ state: 'not_running', detail: null })
+    expect(saved.data.status.source).toBe('seti')
+  })
 
-    // eslint-disable-next-line sonarjs/no-clear-text-protocols -- an EA off this machine, which Seti refuses
-    const remote = userApi(createApp(undefined, 'http://10.0.0.5:3007'), { prefix: '/api/ea' })
-    const kept = await remote.send<EaProviderSaved>('PUT', '/provider', ENDPOINT)
-    expect(kept.data.ea).toEqual({ state: 'refused', detail: 'Seti sends the provider only to an EA on this machine' })
+  it('sends the EA nothing without the EA token', async () => {
+    const input = eaProviderInput.parse(ENDPOINT)
+    const saved = await saveProvider(input, { socket: SOCKET, token: null })
+    expect(saved.ea.state).toBe('refused')
+    expect(saved.ea.detail).toMatch(/no EA token/)
+    expect(saved.status.stored).toBeNull()
+    expect(ea.received).toEqual([])
+  })
+
+  it('reports a host file problem the EA found on removal, which it still applies', async () => {
+    await api.sendRaw('PUT', '/provider', ENDPOINT)
+    ea.answer({ status: 200, body: { restarting: true, problem: 'EA_LLM_API is bad' } })
+    const removed = await api.send<EaProviderSaved>('DELETE', '/provider')
+    expect(removed.data.ea).toEqual({ state: 'restarting', detail: 'EA_LLM_API is bad' })
+    expect(await secret(EA_PROVIDER_KEY_SECRET)).toBeNull()
   })
 
   it('is sent to the EA when the EA asks on start, and only the EA may ask', async () => {
@@ -235,10 +282,10 @@ describe('testing a provider', () => {
   })
 
   it("reports the provider's error with the key scrubbed", async () => {
-    const refusal = JSON.stringify({ error: { message: `Incorrect API key provided: ${KEY}` } })
+    const said = JSON.stringify({ error: { message: `Incorrect API key provided: ${KEY}` } })
     const fetcher = (async () => {
       await Promise.resolve()
-      return new Response(refusal, { status: 401 })
+      return new Response(said, { status: 401 })
     }) as typeof fetch
     const answer = await probeProvider({ ...provider, api: 'responses' }, KEY, fetcher)
     expect(answer.ok).toBe(false)

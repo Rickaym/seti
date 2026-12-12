@@ -67,7 +67,9 @@ export function isDirty(draft: ProviderDraft, stored: EaProvider | null): boolea
 export function appliedText(applied: EaApplied): string {
   switch (applied.state) {
     case 'restarting':
-      return 'The EA restarts with it now.'
+      return applied.detail === null
+        ? 'The EA restarts with it now.'
+        : `The EA restarts with it now, but its host file reports: ${applied.detail}`
     case 'unchanged':
       return 'The EA already runs on it.'
     case 'not_running':

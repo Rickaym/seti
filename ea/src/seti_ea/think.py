@@ -15,7 +15,7 @@ from loguru import logger
 from openai.types.responses import FunctionToolParam, Response, ResponseFunctionToolCall
 from openai.types.responses.response_input_param import ResponseInputParam
 
-from seti_ea.config import Settings
+from seti_ea.config import MODEL_DEFAULT_EFFORT, Settings
 from seti_ea.llm import openai_client
 from seti_ea.toolkit import ToolSpec
 from seti_ea.tools import TOOL_SPECS, EaTools
@@ -154,6 +154,13 @@ def function_tool(spec: ToolSpec) -> FunctionToolParam:
     }
 
 
+def _reasoning(settings: Settings) -> dict[str, Any]:
+    """The think model's reasoning setting; none when its effort is left to the model."""
+    if settings.think_effort == MODEL_DEFAULT_EFFORT:
+        return {}
+    return {"reasoning": {"effort": settings.think_effort}}
+
+
 def responses_ask(settings: Settings) -> Ask:
     """Calls the think model on the Responses API at the EA's endpoint, storing nothing."""
     client = openai_client(settings)
@@ -166,7 +173,7 @@ def responses_ask(settings: Settings) -> Ask:
             input=cast(ResponseInputParam, request.input),
             tools=tools,
             tool_choice="none" if request.last else "auto",
-            reasoning={"effort": cast(Any, settings.think_effort)},
+            **_reasoning(settings),
             text={"format": cast(Any, THOUGHT_FORMAT)},
             store=False,
             include=["reasoning.encrypted_content"],

@@ -1,14 +1,18 @@
 import asyncio
+import stat
+from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 from fakes import SETI_TOKEN, settings
 from fastapi import FastAPI
+from openai import AsyncOpenAI
 
-from seti_ea import server
 from seti_ea.config import Settings
+from seti_ea.llm import check_chat
 from seti_ea.provider import Provider, ProviderError, Supervisor, apply_provider, parse_provider
+from seti_ea.provider_socket import prepare_socket, provider_app
 from seti_ea.redact import secrets_of
 from seti_ea.run import ask_for_provider, serve
 
@@ -18,10 +22,12 @@ BODY: dict[str, Any] = {
     "kind": "endpoint",
     "api": "responses",
     "base_url": "https://llm.example.com/v1",
+    "host": "llm.example.com",
     "model": "team-deployment",
     "effort": "low",
     "key": KEY,
 }
+PROVIDER = Provider("endpoint", "responses", "https://llm.example.com/v1", "team-deployment", "low", KEY)
 
 
 async def no_check(_settings: Settings) -> str | None:
@@ -31,7 +37,7 @@ async def no_check(_settings: Settings) -> str | None:
 def client_for(app: Any, token: str = SETI_TOKEN) -> httpx.AsyncClient:
     return httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app),
-        base_url="http://127.0.0.1:3007",
+        base_url="http://localhost",
         headers={"Authorization": f"Bearer {token}"} if token else {},
     )
 
@@ -39,13 +45,27 @@ def client_for(app: Any, token: str = SETI_TOKEN) -> httpx.AsyncClient:
 def test_parse_reads_seti_provider_and_host_word() -> None:
     assert parse_provider({"source": "host"}) is None
     provider = parse_provider(BODY)
-    assert provider == Provider(
-        "endpoint", "responses", "https://llm.example.com/v1", "team-deployment", "low", KEY
-    )
+    assert provider == PROVIDER
     assert KEY not in repr(provider)
-    assert parse_provider({**BODY, "kind": "openai"}) == Provider(
+    assert parse_provider({**BODY, "kind": "openai", "host": "api.openai.com"}) == Provider(
         "openai", "responses", "", "team-deployment", "low", KEY
     )
+    assert (
+        parse_provider({**BODY, "base_url": "http://localhost:8080/v1", "host": "localhost:8080"}) is not None
+    )
+
+
+@pytest.mark.parametrize(
+    ("base_url", "host"),
+    [
+        ("https://api.openai.com\\@evil.com/v1", "api.openai.com"),
+        ("http://localhost:8080\\@evil.com/v1", "localhost:8080"),
+        ("https://llm.example.com/v1", "other.example.com"),
+    ],
+)
+def test_parse_refuses_a_base_url_whose_host_is_not_the_one_seti_checked(base_url: str, host: str) -> None:
+    with pytest.raises(ProviderError, match="host Seti checked"):
+        parse_provider({**BODY, "base_url": base_url, "host": host})
 
 
 @pytest.mark.parametrize(
@@ -53,6 +73,7 @@ def test_parse_reads_seti_provider_and_host_word() -> None:
     [
         ({"source": "other"}, "source"),
         ({"kind": "local"}, "kind"),
+        ({"kind": "openai", "host": "llm.example.com"}, "host"),
         ({"api": "completions"}, "api"),
         ({"effort": "max"}, "effort"),
         ({"base_url": "ftp://llm.example.com"}, "base_url"),
@@ -66,16 +87,15 @@ def test_parse_refuses_bad_fields(change: dict[str, Any], reason: str) -> None:
 
 
 def test_apply_moves_every_model_setting_and_keeps_the_host_openai_key() -> None:
-    base = settings(openai_api_key="host-openai-key", text_model="old-chat", think_model="old-think")
+    base = settings(
+        openai_api_key="host-openai-key", text_model="old-chat", think_model="old", think_effort="high"
+    )
     assert apply_provider(base, None) is base
-    applied = apply_provider(base, parse_provider({**BODY, "kind": "openai"}))
+    applied = apply_provider(base, parse_provider({**BODY, "kind": "openai", "host": "api.openai.com"}))
     assert applied.provider_source == "seti"
     assert (applied.model, applied.chat_model, applied.think_model) == ("team-deployment",) * 3
-    assert (applied.llm_api, applied.reasoning_effort, applied.llm_host) == (
-        "responses",
-        "low",
-        "api.openai.com",
-    )
+    assert (applied.reasoning_effort, applied.think_effort) == ("low", "low")
+    assert (applied.llm_api, applied.llm_host) == ("responses", "api.openai.com")
     assert applied.model_api_key == KEY
     assert applied.openai_api_key == "host-openai-key"
     assert KEY in secrets_of(applied)
@@ -83,11 +103,10 @@ def test_apply_moves_every_model_setting_and_keeps_the_host_openai_key() -> None
 
 
 async def test_offer_restarts_only_on_a_change_and_refuses_with_the_key_scrubbed() -> None:
-    supervisor = Supervisor(settings(), check=no_check)
-    provider = parse_provider(BODY)
-    assert await supervisor.offer(None) is False
-    assert await supervisor.offer(provider) is True
-    assert await supervisor.offer(provider) is False
+    supervisor = Supervisor(settings(), check=no_check, host_check=no_check)
+    assert (await supervisor.offer(None)).restarting is False
+    assert (await supervisor.offer(PROVIDER)).restarting is True
+    assert (await supervisor.offer(PROVIDER)).restarting is False
     assert supervisor.take() is True
     assert supervisor.settings.llm_host == "llm.example.com"
     assert supervisor.take() is False
@@ -95,19 +114,52 @@ async def test_offer_restarts_only_on_a_change_and_refuses_with_the_key_scrubbed
     async def refuse(candidate: Settings) -> str | None:
         return f"{candidate.llm_host} refused key {candidate.model_api_key}"
 
-    refusing = Supervisor(settings(), check=refuse)
+    refusing = Supervisor(settings(), check=refuse, host_check=no_check)
     with pytest.raises(ProviderError) as refused:
-        await refusing.offer(provider)
+        await refusing.offer(PROVIDER)
     assert "llm.example.com refused" in str(refused.value)
     assert KEY not in str(refused.value)
     assert refusing.pending is None
 
 
-async def test_route_takes_a_provider_only_with_the_ea_token() -> None:
-    supervisor = Supervisor(settings(), check=no_check)
+async def test_going_back_to_the_host_file_is_never_refused() -> None:
+    async def broken(_settings: Settings) -> str | None:
+        return "api.openai.com refused model x"
+
+    supervisor = Supervisor(settings(), check=no_check, host_check=broken)
+    await supervisor.offer(PROVIDER)
+    supervisor.take()
+    offered = await supervisor.offer(None)
+    assert offered.restarting is True
+    assert offered.problem == "api.openai.com refused model x"
+    supervisor.take()
+    assert supervisor.provider is None
+    assert KEY not in secrets_of(supervisor.settings)
+
+
+async def test_offers_run_one_at_a_time_and_the_last_wins() -> None:
+    async def slow(_settings: Settings) -> str | None:
+        await asyncio.sleep(0.05)
+        return None
+
+    supervisor = Supervisor(settings(), check=slow, host_check=no_check)
+    other = Provider("endpoint", "chat", "https://llm.example.com/v1", "other", "low", KEY)
+    await asyncio.gather(supervisor.offer(PROVIDER), supervisor.offer(other))
+    assert supervisor.pending == (other,)
+
+
+async def test_a_change_during_a_restart_restarts_the_next_server() -> None:
+    supervisor = Supervisor(settings(), check=no_check, host_check=no_check)
+    await supervisor.offer(PROVIDER)
     stopped: list[bool] = []
     supervisor.serving(lambda: stopped.append(True))
-    app = server.create_app(settings(), supervisor=supervisor)
+    await asyncio.sleep(0.3)
+    assert stopped == [True]
+
+
+async def test_socket_app_takes_a_provider_only_with_the_ea_token() -> None:
+    supervisor = Supervisor(settings(), check=no_check, host_check=no_check)
+    app = provider_app(supervisor, SETI_TOKEN)
     async with client_for(app, token="") as client:
         assert (await client.put("/provider", json=BODY)).status_code == 401
     async with client_for(app) as client:
@@ -115,47 +167,104 @@ async def test_route_takes_a_provider_only_with_the_ea_token() -> None:
         taken = await client.put("/provider", json=BODY)
         again = await client.put("/provider", json=BODY)
     assert refused.status_code == 422
-    assert taken.json() == {"restarting": True}
-    assert again.json() == {"restarting": False}
-    await asyncio.sleep(0.3)
-    assert stopped == [True]
+    assert refused.json()["error"]["detail"] == "api must be one of chat, responses"
+    assert taken.json() == {"restarting": True, "problem": None}
+    assert again.json() == {"restarting": False, "problem": None}
 
 
-async def test_route_is_absent_without_a_supervisor() -> None:
-    app = server.create_app(settings())
-    async with client_for(app) as client:
-        assert (await client.put("/provider", json=BODY)).status_code == 404
+def test_the_socket_folder_is_this_users_alone(tmp_path: Path) -> None:
+    folder = tmp_path / "run"
+    folder.mkdir(mode=0o755)
+    socket = folder / "ea.sock"
+    socket.write_text("stale")
+    prepare_socket(socket)
+    assert stat.S_IMODE(folder.stat().st_mode) == 0o700
+    assert not socket.exists()
 
 
-async def test_serve_restarts_onto_the_provider_seti_sends_on_start() -> None:
-    built: list[tuple[Settings, asyncio.Event]] = []
-    supervisors: list[Supervisor] = []
+async def test_check_chat_reports_a_refusal_and_passes_an_answer() -> None:
+    answers = [
+        httpx.Response(400, json={"error": {"message": "Unknown model"}}),
+        httpx.Response(
+            200, json={"id": "1", "object": "chat.completion", "created": 0, "model": "m", "choices": []}
+        ),
+    ]
+
+    def handle(_request: httpx.Request) -> httpx.Response:
+        return answers.pop(0)
+
+    client = AsyncOpenAI(api_key=KEY, http_client=httpx.AsyncClient(transport=httpx.MockTransport(handle)))
+    current = apply_provider(
+        settings(), Provider("endpoint", "chat", "https://llm.example.com/v1", "m", "none", KEY)
+    )
+    refused = await check_chat(current, client)
+    assert refused is not None
+    assert refused.startswith("llm.example.com refused model m at reasoning effort none: ")
+    assert "Unknown model" in refused
+    assert await check_chat(current, client) is None
+
+
+def plain_app(_current: Settings, *, ready: asyncio.Event) -> FastAPI:
+    return FastAPI()
+
+
+async def test_serve_restarts_onto_the_provider_seti_sends_on_its_socket(tmp_path: Path) -> None:
+    built: list[Settings] = []
     second = asyncio.Event()
+    socket = tmp_path / "run" / "ea.sock"
 
-    def factory(current: Settings, *, supervisor: Supervisor, ready: asyncio.Event) -> FastAPI:
-        supervisors.append(supervisor)
-        built.append((current, ready))
+    def factory(current: Settings, *, ready: asyncio.Event) -> FastAPI:
+        built.append(current)
         if len(built) == 2:
             second.set()
         return FastAPI()
 
     async def sync(_current: Settings, listening: asyncio.Event) -> None:
         await listening.wait()
-        await supervisors[0].offer(parse_provider({**BODY, "api": "chat"}))
+        if len(built) > 1:
+            return
+        transport = httpx.AsyncHTTPTransport(uds=str(socket))
+        async with httpx.AsyncClient(transport=transport, base_url="http://localhost") as seti:
+            answer = await seti.put(
+                "/provider", json={**BODY, "api": "chat"}, headers={"Authorization": f"Bearer {SETI_TOKEN}"}
+            )
+        assert answer.json() == {"restarting": True, "problem": None}
 
+    supervisor = Supervisor(settings(port=0, provider_socket=socket), check=no_check, host_check=no_check)
     secrets: list[str] = []
-    serving = asyncio.create_task(serve(settings(port=0), secrets, app_factory=factory, sync=sync))
+    serving = asyncio.create_task(
+        serve(
+            settings(port=0, provider_socket=socket),
+            secrets,
+            app_factory=factory,
+            sync=sync,
+            supervisor=supervisor,
+        )
+    )
     await asyncio.wait_for(second.wait(), timeout=10)
     serving.cancel()
     with pytest.raises(asyncio.CancelledError):
         await serving
-    (first, first_ready), (after, after_ready) = built
+    first, after = built[:2]
     assert first.provider_source == "host"
-    assert not first_ready.is_set()
     assert after.provider_source == "seti"
     assert after.llm_host == "llm.example.com"
-    assert after_ready.is_set()
     assert KEY in secrets
+    assert stat.S_IMODE(socket.parent.stat().st_mode) == 0o700
+
+
+async def test_serve_stops_when_seti_keeps_the_host_file_and_it_cannot_run() -> None:
+    async def broken(_settings: Settings) -> str | None:
+        return "api.openai.com refused model x"
+
+    async def sync(_current: Settings, listening: asyncio.Event) -> None:
+        await listening.wait()
+
+    supervisor = Supervisor(settings(port=0), check=no_check, host_check=broken)
+    code = await asyncio.wait_for(
+        serve(settings(port=0), [], app_factory=plain_app, sync=sync, supervisor=supervisor), timeout=10
+    )
+    assert code == 1
 
 
 async def test_ask_for_provider_posts_once_with_the_ea_token() -> None:

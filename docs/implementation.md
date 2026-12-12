@@ -579,11 +579,14 @@ report opens `ACT_TOOLS` while it is on.
 `server/src/routes/ea-provider.ts` serves EA-27 under `/api/ea/provider`, refused to the EA by
 `notEa` and to agents and mods by `refuseDelegates` in `server/src/ea-provider.ts`. The row is
 `ea_provider` and the key the sealed secret `ea_provider_key`; `ea-provider-probe.ts` makes the
-Test request. `applyToEa` sends the provider to the EA's `PUT /provider` through `eaSend` in
-`routes/ea.ts`. In the EA, `run.py` serves the app and asks for the provider once it listens;
-`provider.py` parses it, `apply_provider` lays it over the host file's settings, and `Supervisor`
-checks it with `check_endpoint` and stops the server, which `serve` starts again on the new settings.
-The inbox pump waits for the first ask to finish.
+Test request. `saveProvider` takes an advisory lock, hands the EA the provider through
+`eaSocketPut` (`server/src/ea-socket.ts`) on `EA_SOCKET`, and stores it only when the EA took it or
+is not running. In the EA, `run.py` serves the TCP app, restarting it in place, and
+`provider_socket.py` serves `PUT /provider` on the unix socket for the life of the process.
+`provider.py` parses a provider and checks its base URL against the host Seti sent,
+`apply_provider` lays it over the host file's settings, and `Supervisor` checks it (`check_provider`
+in `llm.py`) one offer at a time and stops the server, which `serve` starts again on the new
+settings and which asks Seti again after each start. The inbox pump waits for that ask.
 
 ## Reference values
 

@@ -2809,18 +2809,26 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   endpoint, the API (Chat Completions or Responses), the model or deployment name, the reasoning
   effort and the key. It is a credential: the EA, agents and mods MUST NOT read or change it, and
   the control room refuses them at the route and again in the function that acts. The key is
-  sealed in the secret store and no route returns it; the page shows only whether it is set. Each
-  save and removal is audited with the host, model and whether the key changed, never the key. A
-  saved key serves only the host it was given for: a new host needs a new key. A base URL is https,
-  or http on loopback only. While a provider is saved it wins over the EA's host file for every
-  model setting (voice, chat and think use its one model); removing it returns the EA to its host
-  file. The control room sends the provider, key included, only to the EA's own loopback port with
-  the EA's token, when the user saves or removes it and when the EA asks on start. The EA checks it
-  as it checks its host file at start, then restarts its server in the same process, which ends a
-  live call; or it refuses with a reason and keeps what it runs. The EA's inbox makes no model call
-  before it has asked. Test sends one minimal request to the provider with the given or saved key
-  and shows its answer or its error with the key scrubbed. The page says that saving restarts the
-  EA and shows whether the running EA's provider comes from Seti or its host file.
+  printable ASCII, sealed in the secret store, and no route returns it; the page shows only
+  whether it is set. Each save and removal is audited with the host, model and whether the key
+  changed, never the key. A saved key serves only the host it was given for: a different host
+  needs its own key. A base URL is https, or http to localhost only; one with a backslash, a space
+  or a control character is refused, and the URL is stored as the parser read it, so the host that
+  was checked and audited is the host the EA calls. While a provider is saved it wins over the
+  EA's host file for every model setting: voice, chat and the think tool use its one model at its
+  one effort. The control room sends the provider, key included, only to the EA's unix socket in a
+  folder only its user may enter, with the EA's token, and sends nothing when it has no token; it
+  does so when the user saves or removes it and when the EA asks after each start of its server.
+  The EA refuses a provider whose base URL does not reach the host the control room checked. It
+  checks a provider as it checks its host file (one request per model and effort), then restarts
+  its server in the same process, which ends a live call; one it refuses is not saved. Removal is
+  never refused, so the key always leaves the EA; a problem the host file has is reported. Changes
+  reach the EA one at a time, and one that arrives during a restart starts another. At start the
+  EA asks first and stops only when the host file it keeps cannot run. Its inbox makes no model
+  call until that ask is answered or given up after two minutes. Test sends one minimal request to
+  the provider with the given or saved key and shows its answer or its error with the key
+  scrubbed. The page says that saving restarts the EA and shows whether the running EA's provider
+  comes from Seti or its host file.
   Why: the EA is set up from a phone, and its key stays a credential only the user handles.
 
 ## 15. Resilience

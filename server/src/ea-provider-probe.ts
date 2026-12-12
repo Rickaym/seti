@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream'
 import { eaProviderHost, OPENAI_API_HOST, type EaProviderRequest, type EaProviderTest } from '@seti/shared'
 import { errorText } from './error-text.js'
 import { scrubSummary } from './scrub.js'
@@ -46,6 +47,26 @@ function refusalOf(text: string): string {
   return text
 }
 
+/** The first ANSWER_MAX bytes of an answer, read no further, as text. */
+async function headOf(res: Response): Promise<string> {
+  if (res.body === null) {
+    return ''
+  }
+  const stream = Readable.fromWeb(res.body)
+  const chunks: Buffer[] = []
+  let size = 0
+  for await (const chunk of stream) {
+    const bytes = Buffer.from(chunk as Uint8Array)
+    chunks.push(bytes)
+    size += bytes.length
+    if (size >= ANSWER_MAX) {
+      stream.destroy()
+      break
+    }
+  }
+  return Buffer.concat(chunks).toString('utf8').slice(0, ANSWER_MAX)
+}
+
 /** The text with the key and anything else that looks like a credential taken out, on one line. */
 export const scrubbedOf = (text: string, key: string) =>
   scrubSummary(key.length >= 4 ? text.replaceAll(key, REDACTED) : text)
@@ -62,7 +83,7 @@ export async function probeProvider(provider: Probed, key: string, fetcher = fet
       redirect: 'manual',
       signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
     })
-    const text = (await res.text()).slice(0, ANSWER_MAX)
+    const text = await headOf(res)
     if (res.ok) {
       return { ok: true, message: `${provider.model} answered at ${host}` }
     }

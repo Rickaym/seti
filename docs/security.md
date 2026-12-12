@@ -161,18 +161,18 @@ Report it privately through GitHub's private vulnerability reporting, never in a
 
 ## What runs and listens where
 
-| Process                          | Runs as                            | Listens                                         |
-| -------------------------------- | ---------------------------------- | ----------------------------------------------- |
-| `seti.service`                   | the Seti user (systemd user unit)  | `127.0.0.1:3006`; refuses a `Host` not its own  |
-| `seti-ea.service`                | the Seti user                      | `127.0.0.1:3007`; its token only, but `/health` |
-| Agents, terminals, `!` commands  | the Seti user, in bubblewrap       | nothing; loopback to their own egress proxy     |
-| Proxy of an unsandboxed agent    | the Seti user, with Proxy on       | `127.0.0.1:<random>`; the agent's token only    |
-| Converters, reminders, mod logic | the Seti user, in bubblewrap       | nothing                                         |
-| Dreams                           | the Seti user, in bubblewrap       | nothing; loopback to a model-only proxy         |
-| Agents' container engines        | the Seti user, in its subuid range | a unix socket in the agent's sandbox only       |
-| `seti-redis@<user>` (optional)   | a system unit, `--with-redis`      | a unix socket only the Seti user opens; no TCP  |
-| PostgreSQL                       | the system service                 | its unix socket, peer authentication            |
-| `cloudflared.service` (optional) | the Seti user                      | nothing; outbound to Cloudflare                 |
+| Process                          | Runs as                            | Listens                                                                                 |
+| -------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------- |
+| `seti.service`                   | the Seti user (systemd user unit)  | `127.0.0.1:3006`; refuses a `Host` not its own                                          |
+| `seti-ea.service`                | the Seti user                      | `127.0.0.1:3007`; its token only, but `/health`; `~/.seti/run/ea.sock` for its provider |
+| Agents, terminals, `!` commands  | the Seti user, in bubblewrap       | nothing; loopback to their own egress proxy                                             |
+| Proxy of an unsandboxed agent    | the Seti user, with Proxy on       | `127.0.0.1:<random>`; the agent's token only                                            |
+| Converters, reminders, mod logic | the Seti user, in bubblewrap       | nothing                                                                                 |
+| Dreams                           | the Seti user, in bubblewrap       | nothing; loopback to a model-only proxy                                                 |
+| Agents' container engines        | the Seti user, in its subuid range | a unix socket in the agent's sandbox only                                               |
+| `seti-redis@<user>` (optional)   | a system unit, `--with-redis`      | a unix socket only the Seti user opens; no TCP                                          |
+| PostgreSQL                       | the system service                 | its unix socket, peer authentication                                                    |
+| `cloudflared.service` (optional) | the Seti user                      | nothing; outbound to Cloudflare                                                         |
 
 These paths answer without a token, a session or Access, each with its own check: `/api/ping`;
 `/api/local-session` (the local token, on loopback); `/api/auth` sign-in and setup calls (rate
@@ -567,20 +567,32 @@ The EA's model provider and key can be set in Settings, EA instead of its host f
 - The key is sealed in the secret store under `ea_provider_key`; no route returns it, and the
   page shows only Set or Not set. The audit log records each save with the host, model and whether
   the key changed, and each removal with the host, never the key.
-- Seti hands the provider, key included, to one place: `PUT /provider` on the EA's own loopback
-  port, with the EA's token, which no browser path forwards. It does so when you save or remove it
-  and when the EA asks on start (`POST /api/ea/provider/sync`, which answers nothing about the
-  provider). The EA holds the key in memory only, scrubs it from its logs, and answers no route
-  with it.
-- A saved key serves only the host it was given for. Changing the base URL to another host, or
-  moving between OpenAI and an endpoint, needs that host's key, so an edit cannot send a saved key
-  somewhere new.
-- The base URL is https, or plain http only to `localhost`, so the key never crosses a network
-  in the clear.
-- Test sends one minimal request with the key from Seti's own process and shows the provider's
-  answer with the key and anything credential-shaped scrubbed.
+- Seti hands the provider, key included, to one place: `PUT /provider` on the EA's unix socket,
+  `~/.seti/run/ea.sock`, in a folder the EA keeps at mode 0700, with the EA's token. It never goes
+  to the EA's TCP port, which Seti's proxy forwards browser calls to, so a process that takes that
+  port while the EA is down does not receive it. Without the EA's token Seti sends nothing. Seti
+  sends it when you save or remove the provider and when the EA asks after a start
+  (`POST /api/ea/provider/sync`, which answers only what the EA did with it). The EA holds the key
+  in memory only, scrubs it from its logs, and answers no route with it.
+- The EA refuses a provider whose base URL its own HTTP client would send to another host than the
+  one Seti checked, and Seti refuses a base URL with a backslash, a space or a control character
+  and stores the URL as its parser read it, so the host you see and the audit names is the host the
+  EA calls.
+- A saved key serves only the host it was given for. A different host needs that host's key, so an
+  edit cannot send a saved key somewhere new.
+- The base URL is https, or plain http only to `localhost`, so the key never crosses a network in
+  the clear.
+- A provider the EA refuses is not saved. Removing one is never refused: the EA drops the key and
+  reports a problem its host file has.
+- Test sends one minimal request with the key from Seti's own process, follows no redirect, reads
+  at most 8 KB of the answer, and shows it with the key and anything credential-shaped scrubbed.
 - While a provider is saved it wins over the host files for the model settings; Settings, EA shows
   which source the running EA uses. Host file on the card deletes the provider and the key.
+
+The EA's TCP port has a weakness this does not change: while the EA is down, a local process that
+takes `127.0.0.1:3007` receives the EA's token from the calls Seti's proxy forwards. The token
+reaches no provider key, since Seti sends the key only to the socket, but that process can act as
+the EA until the EA is back. On a machine shared with other users, keep the EA running.
 
 ## MCP servers in the sandbox
 

@@ -41,6 +41,7 @@ describe('the provider form', () => {
 
   it('says what the EA did with the change', () => {
     expect(appliedText({ state: 'restarting', detail: null })).toMatch(/restarts/)
+    expect(appliedText({ state: 'restarting', detail: 'bad key' })).toMatch(/host file reports: bad key/)
     expect(appliedText({ state: 'not_running', detail: null })).toMatch(/when it starts/)
     expect(appliedText({ state: 'refused', detail: 'bad model' })).toMatch(/did not take it: bad model/)
   })

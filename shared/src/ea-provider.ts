@@ -61,8 +61,22 @@ export interface EaProviderTest {
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
 const MODEL = /^[\w.:/@-]{1,200}$/
 
+/** True for a backslash, a space or a control character, which URL parsers read differently. */
+function ambiguous(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index)
+    if (code === 0x5c || code <= 0x20 || code === 0x7f) {
+      return true
+    }
+  }
+  return false
+}
+
 /** Why a base URL cannot be the EA's endpoint, or null when it can. */
 export function eaBaseUrlProblem(value: string): string | null {
+  if (ambiguous(value)) {
+    return 'Leave backslashes, spaces and control characters out of the base URL'
+  }
   if (!URL.canParse(value)) {
     return 'Give the base URL, such as https://llm.example.com/v1'
   }
@@ -76,12 +90,14 @@ export function eaBaseUrlProblem(value: string): string | null {
   return null
 }
 
-function withoutTrailingSlashes(value: string): string {
-  let end = value.length
-  while (end > 0 && value[end - 1] === '/') {
+/** The URL as the parser read it, so what is checked is what is stored, without trailing slashes. */
+function normalised(value: string): string {
+  const href = new URL(value).href
+  let end = href.length
+  while (end > 0 && href[end - 1] === '/') {
     end -= 1
   }
-  return value.slice(0, end)
+  return href.slice(0, end)
 }
 
 const baseUrl = z
@@ -94,7 +110,7 @@ const baseUrl = z
       ctx.addIssue({ code: 'custom', message: problem })
     }
   })
-  .transform(withoutTrailingSlashes)
+  .transform(normalised)
 
 /** The provider as the user saves or tests it; an empty key keeps the saved one for the same host. */
 export const eaProviderInput = z
@@ -104,7 +120,12 @@ export const eaProviderInput = z
     base_url: baseUrl.nullish(),
     model: z.string().trim().regex(MODEL, 'Give the model or deployment name as the provider names it'),
     effort: z.enum(EA_EFFORTS),
-    key: z.string().trim().max(4096).optional(),
+    key: z
+      .string()
+      .trim()
+      .max(4096)
+      .regex(/^[!-~]*$/, 'A key is printable ASCII with no spaces')
+      .optional(),
   })
   .superRefine((value, ctx) => {
     if (value.kind === 'endpoint' && (value.base_url ?? '') === '') {
