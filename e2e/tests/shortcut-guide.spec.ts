@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import { seedIdleAgent } from './support/agent-chrome.js'
+import { agentHeader, prChip } from './support/calm-header.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { expect, test } from './support/fixtures.js'
@@ -92,12 +93,12 @@ test('Ctrl+/ opens and closes the guide from anywhere, and ? only types', async 
   await expect(message).toHaveValue('why?')
   await message.fill('')
 
-  await page.getByRole('heading', { name: 'Agents', exact: true }).click()
+  await page.getByRole('main').getByRole('heading').first().click()
   await page.keyboard.press('Shift+Slash')
   await expect(guide(page)).toBeHidden()
   await page.keyboard.press('Control+Slash')
   await expect(guide(page)).toBeVisible()
-  await expect(guide(page)).toContainText('Ctrl+K')
+  expect(await rows(guide(page).getByRole('region', { name: 'Anywhere' }))).toContain('Ctrl+K Command palette')
   await page.keyboard.press('Control+Slash')
   await expect(guide(page)).toBeHidden()
 
@@ -139,7 +140,7 @@ test('list rows show the title and the status on one line, the place and age on 
   const row = page.locator(`[data-task-id="${id}"]`)
   await expect(row).toContainText(title)
   await expect(row).not.toContainText(path.basename(paths.checkout))
-  await row.getByRole('button', { name: title }).hover()
+  await row.getByRole('button', { name: title }).first().hover()
   const hint = await hintText(page)
   expect(hint.split('\n')).toEqual([paths.checkout, expect.stringMatching(/^\d+m ago$/), 'idle'])
   await expect(row).not.toContainText('#')
@@ -151,6 +152,6 @@ test('list rows show the title and the status on one line, the place and age on 
   }
   const titleMiddle = await middle(row.getByText(title, { exact: true }))
   expect(Math.abs((await middle(row.getByRole('img', { name: 'idle' }))) - titleMiddle)).toBeLessThan(2)
-  await expect(page.getByRole('main').getByRole('group', { name: /^Pull request rows#/ })).toBeVisible()
+  await expect(prChip(agentHeader(page))).toHaveAccessibleName(/^Pull request rows #/)
   expect((await request.delete(`/api/tasks/${id}`)).ok()).toBe(true)
 })
