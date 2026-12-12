@@ -789,7 +789,7 @@ describe.skipIf(!available)('a real task sandbox', () => {
     expect(out).toContain('workspace read-only')
     expect(out).toContain('memory writable')
     expect(out).toContain('night writable')
-    expect(out).toContain('localhost is not on the allowed hosts list')
+    expect(out).toMatch(/localhost:\d+ is not on the allowed hosts list/)
     expect(out).not.toContain('hello from the host')
     expect(out).toContain('gh=none ssh=none')
     expect(fs.existsSync(path.join(work, 'dreamt'))).toBe(false)
@@ -965,7 +965,7 @@ describe.skipIf(!available)('a real task sandbox', () => {
     const proxied = await inSandbox(`curl -sS -m 10 --noproxy '' http://localhost:${String(port)}/`)
     expect(proxied).toMatchObject({ code: 0, out: 'hello from the host' })
     const denied = await inSandbox(`curl -sS -m 10 --noproxy '' http://denied.invalid/`)
-    expect(denied.out).toContain('denied.invalid is not on the allowed hosts list')
+    expect(denied.out).toContain('denied.invalid:80 is not on the allowed hosts list')
   })
 
   it('leaves no process behind once the command ends, socat included', async () => {
