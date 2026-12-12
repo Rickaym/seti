@@ -999,9 +999,19 @@ Create the key pair once, keep the private key off the host, and add the printed
 pnpm --filter @seti/server backup keygen /absolute/path/seti-backup.key
 ```
 
-After a restart Seti writes `~/.seti/backups/seti-<time>.pgdump.enc` every
+After a restart Seti writes `seti-<time>.pgdump.enc` into its backup folder every
 `SETI_BACKUP_INTERVAL_HOURS` and keeps the newest `SETI_BACKUP_KEEP`. `backup now --env-file
-~/.seti/seti.env` takes one on demand. A restore goes into a new database in one transaction, so a
+~/.seti/seti.env` takes one on demand.
+
+The backup folder is `~/.seti/backups` until you pick another in Settings, Storage, Backups. Pick
+a folder on a second disk or a mounted remote target, such as `/mnt/backup/seti`, so the disk that
+holds PostgreSQL's data cannot take its backups with it. Seti makes the folder when it is missing,
+refuses one it cannot write to or one inside its own work folders, and leaves backups in the old
+folder where they are. The status bar's health carries a Backup item with the last good backup's
+age; it turns amber when the last run failed, when the last good backup is older than two
+intervals, or when the folder is on the same disk as the data, and the Backups card says which.
+
+A restore goes into a new database in one transaction, so a
 failed one leaves that database empty, then verifies its audit chain; point `SETI_DATABASE_URL` at
 it, or rename it over `seti` while Seti is stopped:
 
@@ -1534,7 +1544,7 @@ NODE_ENV=development SETI_HOME=/tmp/seti-scratch SETI_PORT=3106 SETI_REDIS_URL=o
 | `~/.seti/workspace/<task>/`  | An older agent's workspace of live Markdown files               |
 | `~/.seti/sandbox/`           | Older agents' sandbox homes, /tmp and ssh-agent sockets         |
 | `~/.seti/sandbox-ca/`        | The name-constrained CAs the egress proxy signs with            |
-| `~/.seti/backups/`           | Encrypted database backups                                      |
+| `~/.seti/backups/`           | Encrypted database backups, unless moved in Settings, Storage   |
 | `~/.seti/pre-credentials-*/` | Env files and units as `migrate-secrets.sh` found them          |
 | PostgreSQL database `seti`   | Tasks, transcripts, PRs, channels, the audit log, sealed tokens |
 | `~/.claude/projects/`        | Claude Code sessions, which Seti resumes                        |

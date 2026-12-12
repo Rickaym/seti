@@ -9,7 +9,7 @@ const USAGE = `Usage:
   backup keygen <private-key-file>
       Writes a new private key file (0600) and prints the SETI_BACKUP_PUBLIC_KEY line for seti.env.
   backup now [--env-file <seti.env>]
-      Takes one encrypted pg_dump backup of the Seti database into SETI_HOME/backups.
+      Takes one encrypted pg_dump backup into the backup folder (SETI_HOME/backups unless changed).
   backup restore <backup-file> <new-database> --key <private-key-file> [--env-file <seti.env>]
       Decrypts a backup into a new database on the same server and checks its audit chain.
 `
@@ -80,17 +80,22 @@ async function restore(source: string | undefined, database: string | undefined,
 }
 
 async function now(): Promise<void> {
-  const { BACKUP, BACKUP_DIR, DATABASE_URL } = await import('./config.js')
+  const { BACKUP, DATABASE_URL } = await import('./config.js')
   if (BACKUP === null) {
     throw new Error('SETI_BACKUP_PUBLIC_KEY is not set; pass --env-file ~/.seti/seti.env')
   }
-  const { backupDatabase, readBackupPublicKey } = await import('./backup.js')
-  const result = await backupDatabase(DATABASE_URL, {
-    dir: BACKUP_DIR,
-    recipient: readBackupPublicKey(BACKUP.publicKey),
-    keep: BACKUP.keep,
-  })
-  say(`Wrote ${result.file} (${String(result.bytes)} bytes).`)
+  const { closeDatabase } = await import('./db.js')
+  const { backupFolder } = await import('./backup-health.js')
+  const { runBackup } = await import('./backup-schedule.js')
+  try {
+    const run = await runBackup(DATABASE_URL, await backupFolder(), BACKUP)
+    if (!run.ok) {
+      throw new Error(run.reason ?? 'the backup failed')
+    }
+    say(`Wrote ${path.join(run.folder, run.file ?? '')} (${String(run.bytes ?? 0)} bytes).`)
+  } finally {
+    await closeDatabase()
+  }
 }
 
 async function main(argv: string[]): Promise<void> {

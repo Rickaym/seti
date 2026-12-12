@@ -1,6 +1,7 @@
 import { Hint } from '@/components/Hint'
 import { useStorage } from '@/hooks/useStorage'
 import { bytesLabel, sizeLabel } from '@/panels/resources/format'
+import { BackupCard } from './BackupCard'
 import { DisksSection } from './DisksSection'
 import { OrphansCard } from './OrphansCard'
 import { StorageAgentsCard } from './StorageAgentsCard'
@@ -29,7 +30,7 @@ export function StoragePage() {
       header={
         <SettingsHeader
           title="Storage"
-          description="What each agent's folders take on disk, what a reinstall or build can make again, and folders no agent owns."
+          description="What each agent's folders take on disk, what a reinstall or build can make again, folders no agent owns, and where backups go."
         />
       }
     >
@@ -76,6 +77,7 @@ export function StoragePage() {
           </section>
           <DisksSection health={data.health} docker={data.docker} />
           <StorageScheduleCard schedule={data.schedule} />
+          <BackupCard />
           <StorageAgentsCard agents={data.agents} />
           <OrphansCard orphans={data.orphans} removal={data.removal} />
           <TrashCard />

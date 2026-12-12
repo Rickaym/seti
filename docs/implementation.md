@@ -226,6 +226,12 @@ with another top-level folder.
   and stores the time and bytes of its last run (RES-18). `refuseDelegates` guards orphan removal
   and the schedule; the EA reads the page and trees through `resource_usage` and cleans one agent
   through `run_archive_sweep`'s `clean_agent`, and `cleanAgent` refuses agents.
+- **Backups.** `server/src/backup-schedule.ts` records each run in `backup_run` through
+  `server/src/store/backup.ts`, and `server/src/backup-health.ts` turns the newest run, the newest
+  good run and a device-id comparison with the disk mounts into the backup line `/api/system` and
+  `/api/storage/backup` serve (RES-39, RES-40). `server/src/backup-folder.ts` checks and stores the
+  folder in `backup_settings` (RES-41); the EA reads the line through `resource_usage` and changes
+  the folder through `set_auto_archive`'s `backup_folder`.
 
 ## Sandbox mechanism
 
