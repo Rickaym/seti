@@ -6,7 +6,7 @@ import { focusedPanel, panelOf, rectOf, startAgent, openInGrid } from './support
 import { modToggle, setModEnabled } from './support/mods.js'
 import { ask, seedOwnMessages } from './support/own-messages.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
-import { run, screenOf, tileIn, typedInput, openTerminalAlone, addTerminalTile } from './support/terminal.js'
+import { run, screenOf, tileIn, typedInput, addTerminalTile } from './support/terminal.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
@@ -171,9 +171,9 @@ test('Vim mode moves the active grid panel with h and l and leaves terminals eve
   await page.keyboard.press('l')
   await expect(focusedPanel(page)).toContainText(right)
   await page.keyboard.press('1')
-  await expect(page.locator('[data-panel-active]').getByRole('heading', { name: 'Agents', exact: true })).toBeVisible()
+  await expect(page.locator('[data-panel-active]')).toContainText(left)
 
-  await openTerminalAlone(page)
+  await addTerminalTile(page)
   const tile = tileIn(page)
   await expect(tile).toBeVisible()
   await run(tile, 'echo vim-tile-ready')

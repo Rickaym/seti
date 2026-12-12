@@ -6,7 +6,7 @@ import { FAIL_PROMPT } from './fake-claude.js'
 import { apiData, expect, toasts, unique } from './fixtures.js'
 import type { PushService } from './push.js'
 import { expectNotice } from './request-notices.js'
-import { createWorkspace, switchWorkspace, workspaceItem, workspaceSwitcher } from './workspaces.js'
+import { createWorkspace, elsewhereCount, switchWorkspace, workspaceItem, workspaceSwitcher } from './workspaces.js'
 
 let turns = 0
 
@@ -123,7 +123,7 @@ export async function keepsToTheOpenWorkspace(
 
   const quietTitle = `Quiet in A ${tag}`
   const quiet = await failAgent(request, quietTitle, a)
-  await expect(workspaceSwitcher(page).locator('[data-needs-you-elsewhere]')).toHaveText(/^\d+$/)
+  await expect(elsewhereCount(page)).toHaveText(/^\d+$/)
   await workspaceSwitcher(page).click()
   await expect(workspaceItem(page, a.name)).toHaveAccessibleName(`${a.name}, 1 needs you`)
   await page.keyboard.press('Escape')

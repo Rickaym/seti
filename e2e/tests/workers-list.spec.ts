@@ -1,7 +1,9 @@
+import { filterList } from './support/calm-agents.js'
+import { pickMore } from './support/calm-header.js'
 import { seedWorker, WORKER_BLOCKED } from './support/delegates.js'
 import { paths } from './support/env.js'
 import { expect, test, unique } from './support/fixtures.js'
-import { needsYouList } from './support/frame.js'
+import { agentList, needsYouList } from './support/frame.js'
 import { SEEDS, seedTask } from './support/subtasks.js'
 
 test("a worker shows in its parent's subagents list like a subagent and opens its own chat", async ({ page }) => {
@@ -11,13 +13,13 @@ test("a worker shows in its parent's subagents list like a subagent and opens it
   const waiting = await seedWorker(parent, waitingTitle, WORKER_BLOCKED)
   const idle = await seedWorker(parent, idleTitle)
   await page.goto(`/#agents/${parent}`)
-  const main = page.getByRole('main')
+  const main = agentList(page)
   const needsYou = needsYouList(page).locator(`[data-task-id="${waiting}"]`)
   await expect(needsYou).toContainText(WORKER_BLOCKED)
   await expect(main.locator(`[data-task-id="${parent}"]`)).toBeVisible()
   await expect(main.locator(`[data-task-id="${idle}"]`)).toHaveCount(0)
 
-  await page.getByTestId('subagents-button').click()
+  await pickMore(page, /^Subagents/)
   const popover = page.getByTestId('subagents-popover')
   await expect(popover).toContainText('3 subagents')
   const rows = popover.getByTestId('subagent-row')
@@ -44,10 +46,9 @@ test('the agent filter still finds a worker its parent lists', async ({ page }) 
   const title = unique('Worker filtered')
   const worker = await seedWorker(parent, title)
   await page.goto('/#agents')
-  const main = page.getByRole('main')
+  const main = agentList(page)
   await expect(main.locator(`[data-task-id="${parent}"]`)).toBeVisible()
   await expect(main.locator(`[data-task-id="${worker}"]`)).toHaveCount(0)
-  await main.getByRole('button', { name: 'Filter agents' }).click()
-  await main.getByRole('searchbox', { name: 'Filter agents' }).fill(title)
+  await filterList(main, title)
   await expect(main.locator(`[data-task-id="${worker}"]`)).toBeVisible()
 })

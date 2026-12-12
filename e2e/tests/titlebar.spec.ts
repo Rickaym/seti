@@ -55,12 +55,13 @@ test('the header follows the strip as it changes and returns when the OS title b
 
   await setStrip(page, MAC)
   await expect.poll(async () => (await rect(header)).height).toBe(48)
-  expect((await rect(logo)).x).toBeGreaterThanOrEqual(MAC.x + 16)
+  const besideStrip = (await rect(logo)).x
+  expect(besideStrip).toBeGreaterThanOrEqual(MAC.x + 16)
 
   await setStrip(page, HIDDEN)
   await expect(page.locator('html')).not.toHaveAttribute('data-titlebar')
   await expect.poll(async () => (await rect(header)).height).toBe(48)
-  expect((await rect(logo)).x).toBe(16)
+  expect((await rect(logo)).x, 'the header moves back by the strip').toBe(besideStrip - MAC.x)
   expect(await appRegion(header)).toBe('none')
 })
 
@@ -73,14 +74,18 @@ test('a browser tab keeps the usual header', async ({ page }) => {
   expect(await appRegion(header)).toBe('none')
 })
 
-test('the menu and its drawer take clicks over the title bar in a narrow window', async ({ page }) => {
+test('in a narrow window More and its page sit clear of the title bar and take clicks', async ({ page }) => {
   await page.setViewportSize({ width: 700, height: 800 })
   await page.addInitScript(stubOverlay, { ...WINDOWS, width: 562 })
   await page.goto('/')
+  const strip = await rect(appHeader(page))
+  expect(await appRegion(appHeader(page))).toBe('drag')
   const button = menuButton(page)
-  expect(await appRegion(button)).toBe('no-drag')
+  expect((await rect(button)).y, 'More sits under the strip').toBeGreaterThanOrEqual(strip.y + strip.height)
+  expect(await appRegion(button)).not.toBe('drag')
   await button.click()
   const drawer = menu(page)
   await expect(drawer).toBeVisible()
-  expect(await appRegion(drawer)).toBe('no-drag')
+  expect((await rect(drawer)).y, 'the More page starts under the strip').toBeGreaterThanOrEqual(strip.y + strip.height)
+  expect(await appRegion(drawer)).not.toBe('drag')
 })
