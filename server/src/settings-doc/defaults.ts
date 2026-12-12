@@ -14,6 +14,7 @@ import {
   type SettingsSectionPath,
   type SettingsSectionValue,
 } from '@seti/shared'
+import { BACKUP_DIR } from '../config.js'
 import { cpuCapSettings } from '../cpu-cap.js'
 import { credentialsOverview } from '../credential-profiles.js'
 import { isBorrowed, localServers, readHostConfig } from '../mcp-borrowed.js'
@@ -78,6 +79,7 @@ export const SECTION_DEFAULTS: SectionDefaults = {
   }),
   'agents.storage': () => ({
     auto_clean: { enabled: STORAGE_SCHEDULE_DEFAULTS.enabled, idle_days: STORAGE_SCHEDULE_DEFAULTS.idle_days },
+    backup_folder: BACKUP_DIR,
   }),
   'agents.channels': () => ({ channels: {}, poller_access: {}, thread_replies: {} }),
   'capabilities.mcp_servers': (current) => {

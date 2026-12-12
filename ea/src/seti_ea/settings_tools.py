@@ -25,7 +25,7 @@ from seti_ea.reminder_tools import (
 )
 from seti_ea.rules_tools import RULES_ARGS, rules_text
 from seti_ea.seti import SetiClient, SetiError
-from seti_ea.storage_tools import CLEAN_ARG, STORAGE_ARGS, StorageTools
+from seti_ea.storage_tools import BACKUP_FOLDER_ARG, CLEAN_ARG, STORAGE_ARGS, StorageTools
 from seti_ea.toolkit import (
     ToolError,
     ToolResult,
@@ -364,8 +364,10 @@ SETTINGS_SPECS: list[ToolSpec] = [
         "Turn auto-archive on or off, change after how many idle days it archives complete agents, "
         "after how many days in the archive agents are deleted with their files, whether agents a "
         "Seti restart cut off resume on their own, or whether an agent that repeats a call with the "
-        "same result stops to ask the user first. Needs the user's yes.",
+        "same result stops to ask the user first. With backup_folder, instead the folder database "
+        "backups go to. Needs the user's yes.",
         {
+            **BACKUP_FOLDER_ARG,
             "enabled": {"type": "boolean", "description": "true to turn it on, false to turn it off."},
             "days": {"type": "integer", "description": "Idle days before archiving, 1 to 365."},
             "delete_after_days": {
@@ -508,9 +510,10 @@ SETTINGS_SPECS: list[ToolSpec] = [
     ),
     ToolSpec(
         "resource_usage",
-        "This machine's load: CPU, memory, swap and disks, Seti's services, the agents' processes and "
-        "any resource warnings. With storage, instead what agents' folders take on disk; with agent, "
-        "that agent's folders as a tree with sizes, git state and what is rebuildable.",
+        "This machine's load: CPU, memory, swap and disks, Seti's services, the agents' processes, "
+        "any resource warnings and the last good database backup with what to check. With storage, "
+        "instead what agents' folders take on disk; with agent, that agent's folders as a tree with "
+        "sizes, git state and what is rebuildable.",
         STORAGE_ARGS,
     ),
     ToolSpec(
@@ -1413,6 +1416,8 @@ class SettingsTools:
         return ToolResult("\n".join(lines), "Read archive settings")
 
     async def set_auto_archive(self, args: Mapping[str, Any]) -> ToolResult:
+        if arg_str(args, "backup_folder", required=False):
+            return await self._storage.set_backup_folder(args)
         current = (await self._archive_status()).get("settings")
         settings = current if isinstance(current, dict) else {}
         enabled = arg_bool(args, "enabled") if "enabled" in args else settings.get("enabled") is True
@@ -2041,6 +2046,7 @@ class SettingsTools:
             lines.append(f"Warnings: {'; '.join(clip(str(a.get('message')), 120) for a in anomalies[:4])}.")
         else:
             lines.append("No resource warnings.")
+        lines.append(await self._storage.backup_line())
         return ToolResult("\n".join(lines), "Read resource usage")
 
     async def _ea_settings(self) -> dict[str, Any]:

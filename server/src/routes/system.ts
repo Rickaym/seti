@@ -1,5 +1,6 @@
 import { canaryRunInput, type SystemInfo } from '@seti/shared'
 import { Hono } from 'hono'
+import { backupHealth } from '../backup-health.js'
 import { PERMISSION_MODE } from '../config.js'
 import { diskHealth } from '../disk-watch.js'
 import { githubTokenMode } from '../github-token.js'
@@ -23,6 +24,7 @@ export const systemRoutes = (shell: UiShell) =>
         build: shell.build(),
         disk: diskHealth(),
         push: await pushHealth(),
+        backup: await backupHealth(),
         canary: lastCanary(),
       }
       return ok(c, info satisfies SystemInfo)

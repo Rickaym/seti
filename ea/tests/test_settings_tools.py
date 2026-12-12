@@ -117,6 +117,7 @@ class SettingsFake(FakeSeti):
         self.unseen: list[dict[str, Any]] = []
         self.clean_plan: dict[str, Any] = dict(CLEAN_PLAN)
         self.storage: dict[str, Any] = dict(STORAGE)
+        self.backup: dict[str, Any] = dict(BACKUP)
         self.revisions: dict[tuple[str, str], list[dict[str, Any]]] = {}
         self.dreams: list[dict[str, Any]] = []
         self.cleanups: list[dict[str, Any]] = []
@@ -357,6 +358,13 @@ class SettingsFake(FakeSeti):
                 return ok({"settings": self.archive, "preview": preview, "archived": archived})
             case "GET", ["storage"]:
                 return ok(self.storage)
+            case "GET", ["storage", "backup"]:
+                return ok(self.backup)
+            case "PUT", ["storage", "backup"]:
+                if not str(body["folder"]).startswith("/"):
+                    return err(400, "The backup folder must be an absolute path")
+                self.backup = {**self.backup, "folder": body["folder"], "same_disk": False}
+                return ok(self.backup)
             case "GET", ["tasks", task_id, "files", "roots"]:
                 return ok(ROOTS) if task_id == TASK_LOGOUT else None
             case "GET", ["tasks", task_id, "files", "tree"]:
@@ -499,6 +507,23 @@ class SettingsFake(FakeSeti):
             case _:
                 return None
 
+
+BACKUP = {
+    "level": "ok",
+    "folder": "/mnt/backup/seti",
+    "interval_hours": 24,
+    "last_good": {
+        "at": "2026-09-27T09:00:00.000Z",
+        "ok": True,
+        "folder": "/mnt/backup/seti",
+        "file": "seti-20260927T090000Z.pgdump.enc",
+        "bytes": 48_000_000,
+        "reason": None,
+    },
+    "last_run": None,
+    "same_disk": False,
+    "reasons": [],
+}
 
 STORAGE = {
     "health": {
@@ -1584,7 +1609,54 @@ async def test_storage_overview_is_read_from_resource_usage(tools: EaTools) -> N
         "/home/u/work/old-clone because it has 2 commit(s) that are not pushed. Only the user removes "
         "orphans, in Settings, Storage.",
         "The automatic clean is off; only the user turns it on.",
+        "The last good backup was 3 hours ago, 48 MB in /mnt/backup/seti.",
     ]
+
+
+async def test_resource_usage_states_the_backup_line_and_what_to_check(
+    tools: EaTools, fake: SettingsFake
+) -> None:
+    usage = await tools.call("resource_usage", {})
+    assert usage.text.splitlines()[-1] == "The last good backup was 3 hours ago, 48 MB in /mnt/backup/seti."
+    fake.backup = {
+        **BACKUP,
+        "level": "warning",
+        "folder": "/home/u/.seti/backups",
+        "same_disk": True,
+        "last_run": {"ok": False, "reason": "ENOSPC: no space left on device"},
+        "reasons": [
+            "The last backup failed: ENOSPC: no space left on device",
+            "The backup folder is on the same disk as the data",
+        ],
+    }
+    warned = (await tools.call("resource_usage", {})).text.splitlines()[-1]
+    assert warned == (
+        "The last good backup was 3 hours ago, 48 MB in /mnt/backup/seti. Backups go to "
+        "/home/u/.seti/backups. To check: The last backup failed: ENOSPC: no space left on device; "
+        "The backup folder is on the same disk as the data."
+    )
+    fake.backup = {**BACKUP, "level": "waiting", "last_good": None}
+    assert (await tools.call("resource_usage", {})).text.splitlines()[-1] == (
+        "No backup yet. Backups go to /mnt/backup/seti."
+    )
+    fake.backup = {**BACKUP, "level": "off", "last_good": None}
+    assert (await tools.call("resource_usage", {})).text.splitlines()[-1] == (
+        "Backups are off: Seti takes none until SETI_BACKUP_PUBLIC_KEY is set in seti.env."
+    )
+
+
+async def test_the_backup_folder_changes_through_set_auto_archive_on_the_users_yes(
+    tools: EaTools, fake: SettingsFake
+) -> None:
+    asked, done = await confirm(tools, "set_auto_archive", {"backup_folder": "/srv/disk2/seti"})
+    assert "Backups go to /srv/disk2/seti from the next run instead of /mnt/backup/seti." in asked.text
+    assert done.text == "Backups go to /srv/disk2/seti from the next run."
+    assert writes(fake) == [("PUT", "/api/storage/backup", {"folder": "/srv/disk2/seti"})]
+    same = await tools.call("set_auto_archive", {"backup_folder": "/srv/disk2/seti"})
+    assert same.summary == "Nothing to change"
+    _, refused = await confirm(tools, "set_auto_archive", {"backup_folder": "relative/path"})
+    assert not refused.ok
+    assert "absolute path" in refused.text
 
 
 def storage_with_floor(floor: dict[str, Any]) -> dict[str, Any]:

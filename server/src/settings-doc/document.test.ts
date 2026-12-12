@@ -69,7 +69,7 @@ describe('the settings document', () => {
   it('keeps security settings out of the EA document and its schema', async () => {
     const doc = await read<Record<string, Record<string, Record<string, unknown>>>>('', EA)
     expect(doc.security).toBeUndefined()
-    expect(doc.agents?.storage).toBeUndefined()
+    expect(Object.keys(doc.agents?.storage ?? {})).toEqual(['backup_folder'])
     expect(doc.agents?.runtimes).toBeUndefined()
     expect(doc.agents?.channels?.poller_access).toBeUndefined()
     expect(doc.app?.ea).toBeDefined()

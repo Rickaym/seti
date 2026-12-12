@@ -3012,7 +3012,25 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
 - RES-38: The Storage page states the floor and how far the nearest disk is from it, what waits
   while under it, the agents waiting for space and the reserve, on a phone too. The EA's storage
   read states the same.
-- RES-39: The launch canary proves agents can start. It builds the sandbox of each idle
+- RES-39: Every backup run, scheduled or `backup now`, records its outcome: when it ran, the folder,
+  the file and its size, or the reason it failed as one plain line with anything that looks like a
+  credential taken out. A run holds paths, sizes and reasons only, never a file's contents. A good
+  run is audited as `system.backup_created`, a failed one as `system.backup_failed`.
+- RES-40: Health shows one backup line: the last good backup and its age. It is a warning when the
+  last run failed, when the last good backup is older than twice `SETI_BACKUP_INTERVAL_HOURS`,
+  when none has succeeded an interval after the start, or when the backup folder is on the same
+  filesystem as PostgreSQL's `data_directory` (Seti's data folder when that is unknown), which it
+  states as the same disk as the data. Before the first good backup it reads "No backup yet" for
+  one interval, with no warning unless a run failed. Without `SETI_BACKUP_PUBLIC_KEY` the line is
+  muted and says backups are off. The Storage page shows the same line on a phone too, and the
+  EA's resource read and storage read state it.
+- RES-41: Backups go to `~/.seti/backups` unless the user, or the EA on the user's yes, picks
+  another folder on the Storage page. Seti takes only an absolute path outside the folders it makes
+  and cleans up itself, makes the folder owner-only when it is missing and refuses one it cannot
+  write to. The change is audited as `system.backup_folder_changed` with both paths and applies from
+  the next run; backups in the old folder stay where they are. The settings document shows the
+  folder, to the EA too, and a JSON write leaves it to the Storage page.
+- RES-42: The launch canary proves agents can start. It builds the sandbox of each idle
   sandboxed agent it is given and of one idle sandboxed agent of each other sandbox shape (runtime,
   own folders or a root, moved or not) exactly as that agent's next turn would get it, but never
   its Docker engine, holding the agent's lane; starts the runtime's program with `--version` and a
@@ -3860,7 +3878,7 @@ An implementation is SETI-compatible when it meets all of:
 | Mods          | all MOD                                                                                |
 | Sharing       | PUB-4, PUB-7, PUB-10, PUB-12                                                           |
 | Devices       | API-11, API-22                                                                         |
-| Storage       | RES-16 to RES-38; ENT-27 to ENT-30; DRM-21                                             |
+| Storage       | RES-16 to RES-41; ENT-27 to ENT-30; DRM-21                                             |
 
 An implementation without the Sandbox profile MUST NOT claim that agents are untrusted, and MUST
 treat every agent as holding the user's access.

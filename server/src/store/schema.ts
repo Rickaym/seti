@@ -13,6 +13,7 @@ import { ARCHIVE_FILES, REPEAT_GUARD, RESTART_RESUME, TASK_ARCHIVE } from './sch
 import { TASK_ASIDE } from './schema-asides.js'
 import { SETI_AUTH } from './schema-auth.js'
 import { AWAY, AWAY_MODES, REQUEST_ACKS } from './schema-away.js'
+import { BACKUP_RUNS } from './schema-backup.js'
 import { CHANGE_REQUESTS } from './schema-change-requests.js'
 import { CHANGELOG } from './schema-changelog.js'
 import { COMPACT_RULES } from './schema-compact.js'
@@ -380,4 +381,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 198, name: 'disk_floor', sql: DISK_FLOOR },
   { version: 199, name: 'task_pr_quiet_until', sql: TASK_PR_QUIET_UNTIL },
   { version: 200, name: 'permission_rule_hits', sql: PERMISSION_RULE_HITS },
+  { version: 201, name: 'backup_runs', sql: BACKUP_RUNS },
 ]

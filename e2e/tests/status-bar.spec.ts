@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { NO_DISK_HEALTH, NO_LOGINS, PUSH_OK, type AccountStatus, type SystemInfo } from '@seti/shared'
+import { BACKUP_OFF, NO_DISK_HEALTH, NO_LOGINS, PUSH_OK, type AccountStatus, type SystemInfo } from '@seti/shared'
 import { expect, test } from './support/fixtures.js'
 import {
   eaRow,
@@ -70,6 +70,7 @@ test('sandbox off is a warning icon and auto permission mode is a plain one, eac
     build: null,
     disk: NO_DISK_HEALTH,
     push: PUSH_OK,
+    backup: BACKUP_OFF,
     canary: null,
   }
   await serve(page, '/system', system)
@@ -243,6 +244,7 @@ test('a warning leaves its item quiet in the Status section, a critical one take
     build: null,
     disk: NO_DISK_HEALTH,
     push: PUSH_OK,
+    backup: BACKUP_OFF,
     canary: null,
   }
   await serve(page, '/system', system)

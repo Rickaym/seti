@@ -42,7 +42,7 @@ export function HealthItem({ children }: { children: ReactNode }) {
           <div className="border-b border-border px-4 py-3 pr-12">
             <SheetTitle>Health</SheetTitle>
             <SheetDescription>
-              Resources, disk space, push, MCP servers, the Seti server, sandbox and permissions.
+              Resources, disk space, push, backups, MCP servers, the Seti server, sandbox and permissions.
             </SheetDescription>
           </div>
           <RowContext
