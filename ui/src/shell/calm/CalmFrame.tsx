@@ -1,5 +1,6 @@
 import { useState, type ReactNode, type RefObject } from 'react'
 import { DemoNotice } from '@/components/DemoNotice'
+import { EaCallKeeper } from '@/components/ea/EaCallKeeper'
 import { BisectBar } from '@/components/mods/BisectBar'
 import { CHORDS, useChords } from '@/components/shortcuts/chords'
 import { TeamChatPanel } from '@/components/team/TeamChatPanel'
@@ -50,6 +51,7 @@ export function CalmFrame({ route, narrow, main, page, chatOver, children }: Cal
   const tabs = narrow && !(detailOpen(route) && !more)
   return (
     <div data-frame="calm" className={cn(ROOT, narrow && !tabs && 'pb-[env(safe-area-inset-bottom)] typing:pb-0')}>
+      <EaCallKeeper />
       {narrow ? <SkyStrip /> : <SkyBar />}
       <DemoNotice />
       <BisectBar />

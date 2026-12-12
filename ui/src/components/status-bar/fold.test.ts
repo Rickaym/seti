@@ -2,9 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { foldKeys } from './fold'
 
 const LINE = [
-  { key: 'ea', width: 50 },
+  { key: 'update', width: 50 },
   { key: 'away', width: 30 },
-  { key: 'missed', width: 80 },
   { key: 'sample.count', width: 70 },
   { key: 'account', width: 120 },
   { key: 'disk', width: 50 },
@@ -19,7 +18,7 @@ describe('foldKeys', () => {
   it('folds mods first, then the informational items, keeping health to the end', () => {
     expect([...foldKeys(LINE, total - 1)]).toEqual(['sample.count'])
     expect([...foldKeys(LINE, total - 80)]).toEqual(['sample.count', 'away'])
-    expect([...foldKeys(LINE, 99)]).toEqual(['sample.count', 'away', 'missed', 'account', 'ea'])
+    expect([...foldKeys(LINE, 99)]).toEqual(['sample.count', 'away', 'update', 'account'])
     expect([...foldKeys(LINE, 0)]).toContain('disk')
   })
 

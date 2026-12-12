@@ -17,7 +17,7 @@ const calmStatus = (page: Page) => page.locator('[data-slot="sky-status"], [data
 export const statusItem = (page: Page, name: string | RegExp, options: NameOptions = {}) =>
   calmStatus(page).getByRole('button', { name, ...options })
 
-/** The EA call's item and controls: the sky's item while it shows, else the EA's row. */
+/** The EA call's item and controls: the phone strip's mark while it shows, else the EA row. */
 export const eaItem = (page: Page) =>
   appHeader(page).getByRole('group', { name: 'EA', exact: true }).or(eaRow(page)).first()
 
@@ -36,7 +36,7 @@ export const agentsTabCount = (page: Page) =>
 export const stripText = async (page: Page) =>
   appHeader(page).evaluate((node) => (node instanceof HTMLElement ? node.innerText.trim() : ''))
 
-/** The EA's row in the sidebar, with its state and call controls at the end. */
+/** The sidebar's one EA row above the icon grid, which is the live chip while the EA is live. */
 export const eaRow = (page: Page) =>
   page.getByRole('complementary', { name: 'Sidebar' }).locator('[data-slot="ea-row"]')
 
