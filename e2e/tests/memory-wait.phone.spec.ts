@@ -29,7 +29,7 @@ test('a memory-waiting agent on a phone says how far memory is from what a turn 
   await expect(page).toHaveURL(/#settings\/resources$/)
 })
 
-test('in Calm the phone agent list carries the memory reason line, and the agent goes on once memory is back', async ({
+test('the phone agent list carries the memory reason line, and the agent goes on once memory is back', async ({
   page,
   request,
 }) => {

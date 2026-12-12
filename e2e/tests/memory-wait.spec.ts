@@ -34,7 +34,7 @@ test('a message under the memory floor waits quietly with the free memory, and s
   await expect(page.getByRole('main').getByText('Carry on after memory', { exact: true })).toBeVisible()
 })
 
-test('in the Calm layout a memory-waiting agent carries the reason line, and Stop waiting stops it', async ({
+test('a memory-waiting agent carries the reason line in the list and the header, and Stop waiting stops it', async ({
   page,
   request,
 }) => {
