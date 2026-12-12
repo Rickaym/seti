@@ -17,12 +17,11 @@ test('a session the runtime no longer had leaves one quiet note between the old 
   await expect(note).toHaveCSS('color', await tokenColour(page, '--muted-foreground'))
   await expect(note).not.toHaveCSS('color', await tokenColour(page, '--destructive'))
 
-  const before = transcript(page).getByText(FRESH_SESSION.earlierReply)
-  const after = transcript(page).getByText(FRESH_SESSION.reply)
-  await expect(before).toBeVisible()
-  await expect(after).toBeVisible()
-  const [earlier, line, reply] = await Promise.all([before.boundingBox(), note.boundingBox(), after.boundingBox()])
-  expect(earlier?.y ?? Infinity).toBeLessThan(line?.y ?? 0)
-  expect(line?.y ?? Infinity).toBeLessThan(reply?.y ?? 0)
+  await expect(transcript(page).getByText(FRESH_SESSION.earlierReply)).toBeVisible()
+  await expect(transcript(page).getByText(FRESH_SESSION.reply)).toBeVisible()
+  const order = [FRESH_SESSION.earlierReply, FRESH_SESSION.note, FRESH_SESSION.reply]
+  const places = async () =>
+    transcript(page).evaluate((el, texts) => texts.map((text) => el.textContent.indexOf(text)), order)
+  await expect.poll(async () => places().then(([a = -1, b = -1, c = -1]) => a >= 0 && a < b && b < c)).toBe(true)
   await expect(page.getByRole('region', { name: 'Turn failed' })).toHaveCount(0)
 })
