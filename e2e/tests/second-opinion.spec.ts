@@ -1,4 +1,5 @@
 import { openAgentSettings, showSection } from './support/agent-settings.js'
+import { openLinkedPrs } from './support/calm-header.js'
 import { expect, test, unique } from './support/fixtures.js'
 import { linkManyPrs, manyPrUrl, mockManyStatuses } from './support/many-prs.js'
 import { OPINION, PR_REVIEW, seedPrReview, seedSecondOpinion } from './support/second-opinions.js'
@@ -36,8 +37,7 @@ test("a light review of a linked PR folds under that PR's row in the list", asyn
   await linkManyPrs(id, 8)
   await seedPrReview(id, manyPrUrl(6))
   await page.goto(`/#agents/${id}`)
-  await page.getByRole('main').getByRole('button', { name: /more$/ }).click()
-  const list = page.getByRole('dialog', { name: /^Linked PRs/ })
+  const list = await openLinkedPrs(page)
   const review = list.getByTestId('pr-review')
   await expect(review).toHaveCount(1)
   await expect(review).toContainText('Reviewed by gpt-5.5 on Codex')

@@ -139,15 +139,26 @@ export async function reachStatusItem(page: Page, name: string | RegExp): Promis
     await more.click()
     return item
   }
-  await expect(statusBar(page).getByRole('button', { name, includeHidden: true })).toBeAttached()
+  const listed = healthSheet(page).getByRole('button', { name })
+  await expect(async () => {
+    if ((await statusBar(page).getByRole('button', { name, includeHidden: true }).count()) > 0) {
+      return
+    }
+    await openStatusList(page)
+    await expect(listed, 'a health item shows only in the Status list').toBeAttached({ timeout: 1000 })
+  }).toPass()
   await foldSettled(page)
   if (await item.isVisible()) {
     return item
   }
+  await openStatusList(page)
+  return listed
+}
+
+async function openStatusList(page: Page): Promise<void> {
   if (!(await healthSheet(page).isVisible())) {
     await healthButton(page).click()
   }
-  return healthSheet(page).getByRole('button', { name })
 }
 
 /** What a reached status item says beyond its icon: its hover hint, or its row's own lines. */
@@ -275,6 +286,12 @@ export const contextRegion = (page: Page, name: 'Roles' | 'Context packs' | 'Kno
     () => page.getByRole('region', { name }),
     () => page.getByRole('region', { name, exact: true }),
   )
+
+/** A section's title: its h1, or the Calm desktop takeover's h2 for Context and Settings. */
+export const sectionHeading = (page: Page, name: string) =>
+  calmFrame(page) && (page.viewportSize()?.width ?? Infinity) >= 768 && (name === 'Context' || name === 'Settings')
+    ? sidebar(page).getByRole('heading', { name, level: 2, exact: true })
+    : page.getByRole('main').getByRole('heading', { name, level: 1, exact: true })
 
 /** The agent list's menu: the Agents header's button, or the first Calm group heading's. */
 export const listMenuButton = (scope: Page | Locator) =>

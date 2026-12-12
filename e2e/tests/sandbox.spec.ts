@@ -10,10 +10,11 @@ import {
   type SandboxStatus,
   type Task,
 } from '@seti/shared'
+import { rowOf } from './support/calm-agents.js'
 import { openSeedDb, type SeedValue } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, toasts } from './support/fixtures.js'
-import { settingsPageButton, statusBar } from './support/frame.js'
+import { agentList, reachStatusItem, settingsPageButton, statusItem } from './support/frame.js'
 import { expectHint } from './support/hint.js'
 
 const DEFAULT_POLICY: SandboxPolicyInput = {
@@ -24,7 +25,7 @@ const DEFAULT_POLICY: SandboxPolicyInput = {
 
 async function openSettings(page: Page) {
   await page.goto('/')
-  await statusBar(page).getByRole('button', { name: 'Sandbox on' }).click()
+  await (await reachStatusItem(page, 'Sandbox on')).click()
   await expect(page).toHaveURL(/#settings\/sandbox$/)
   const main = page.getByRole('main')
   await expect(main.getByRole('heading', { name: 'Sandbox', level: 2 })).toBeVisible()
@@ -107,7 +108,8 @@ test.describe('task sandbox', () => {
     await save.click()
     await expect(toasts(page).filter({ hasText: 'Sandbox saved' })).toBeVisible()
     await expect(save).toBeDisabled()
-    await expect(statusBar(page).getByRole('button', { name: 'Sandbox off' })).toBeVisible()
+    await expect(await reachStatusItem(page, 'Sandbox off')).toBeVisible()
+    await page.keyboard.press('Escape')
 
     const saved = await apiData<SandboxStatus>(request, '/sandbox')
     expect(saved.policy).toMatchObject({
@@ -124,7 +126,8 @@ test.describe('task sandbox', () => {
     await main.getByRole('button', { name: 'Defaults' }).click()
     await expect(main.getByRole('textbox', { name: 'Allowed hosts' })).toHaveValue(DEFAULT_ALLOWED_DOMAINS.join('\n'))
     await save.click()
-    await expect(statusBar(page).getByRole('button', { name: 'Sandbox on' })).toBeVisible()
+    await expect(statusItem(page, 'Sandbox off')).toHaveCount(0)
+    await expect(await reachStatusItem(page, 'Sandbox on')).toBeVisible()
   })
 
   test('lists the MCP servers sandboxed agents can use, with their state and no token', async ({ page }) => {
@@ -179,12 +182,11 @@ test.describe('task sandbox', () => {
     const title = `E2E sandbox ${randomUUID().slice(0, 8)}`
     const id = await seedTask(title)
     await page.goto(`/#agents/${id}`)
-    const item = page.getByRole('button', { name: new RegExp(`^${title}`) })
+    const item = rowOf(agentList(page), id)
+    await expect(item).toContainText(title)
     const badge = item.getByRole('img', { name: /^Unsandboxed/ })
     await expect(badge).toBeVisible()
     await expect(item.getByText('unsandboxed')).toHaveCount(0)
-    await badge.hover()
-    await expect(page.getByRole('tooltip')).toContainText('Unsandboxed')
     const group = page.getByTestId('tool-group')
     await expect(group.getByTestId('tool-group-blocked')).toContainText('2')
     await group.getByRole('button', { name: /Ran 1 command, fetched 1 page/ }).click()

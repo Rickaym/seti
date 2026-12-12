@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import type { MessagePage } from '@seti/shared'
+import { agentHeader, openLinkedPrs, prChip } from './support/calm-header.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test } from './support/fixtures.js'
-import { sectionButton, statusBar, agentsHeading } from './support/frame.js'
+import { sectionButton, sectionHeading, statusBar } from './support/frame.js'
 import { expectHint } from './support/hint.js'
 import { transcript } from './support/restart.js'
 import { sse } from './support/transcript-loading.js'
@@ -64,14 +65,19 @@ test('a linked PR with a null preview leaves the agent header and the rest of th
   await page.goto(`/#agents/${id}`)
   const main = page.getByRole('main')
 
-  await expect(main.getByRole('group', { name: 'Pull request resilience#1' })).toBeVisible()
-  await expectHint(page, main.getByRole('link', { name: 'resilience#2' }), 'resilience change 2')
+  const chip = prChip(agentHeader(page))
+  await expectHint(page, chip, /resilience change 2$/)
+  const list = await openLinkedPrs(page)
+  await expect(list.getByRole('listitem', { name: 'Pull request resilience#1' })).toBeVisible()
+  await expect(list.getByRole('listitem', { name: 'Pull request resilience#2' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(list).toBeHidden()
   await expect(main.getByRole('alert')).toHaveCount(0)
   await expect(statusBar(page)).toBeVisible()
   expect(warnings.join('\n')).toMatch(/Seti repaired a malformed response from \/prs\/lookup: .*preview/)
 
-  await sectionButton(page, 'Agents').click()
-  await expect(agentsHeading(page)).toBeVisible()
+  await sectionButton(page, 'Home').click()
+  await expect(sectionHeading(page, 'Home')).toBeVisible()
   await page.request.delete(`/api/tasks/${id}`)
 })
 
@@ -170,8 +176,8 @@ test('a crashed section offers a reload and the rest of the app keeps working', 
   broken = false
   await alert.getByRole('button', { name: 'Reload this panel' }).click()
   await expect(main.getByRole('alert')).toHaveCount(0)
-  await expect(main.getByRole('heading', { name: 'Context', level: 1 })).toBeVisible()
+  await expect(sectionHeading(page, 'Context')).toBeVisible()
 
-  await sectionButton(page, 'Agents').click()
-  await expect(agentsHeading(page)).toBeVisible()
+  await sectionButton(page, 'Settings').click()
+  await expect(sectionHeading(page, 'Settings')).toBeVisible()
 })
