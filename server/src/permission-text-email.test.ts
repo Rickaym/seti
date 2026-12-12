@@ -35,6 +35,7 @@ const request = (input: Record<string, unknown> = ORIGINAL): PermissionRequest =
   reason: null,
   caution: null,
   suggestions: [],
+  narrow: null,
   editable: true,
   prs: [],
   plain: plainGmail(TOOL, input, { message: () => null }),
