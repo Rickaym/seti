@@ -19,7 +19,7 @@ test('Requests sits below Home in the sidebar with no digit, and stays while non
   await expect(row).toBeVisible()
   const work = sectionGroup(page, 'Work')
   const labels = await work.getByRole('button').evaluateAll((buttons) => buttons.map((b) => b.textContent.trim()))
-  expect(labels).toEqual(['Home', 'Requests', expect.stringMatching(/^EA/)])
+  expect(labels).toEqual(['Home', 'Requests'])
   await expect(sectionCount(row)).toHaveCount(0)
   await expect(row).not.toHaveAttribute('aria-keyshortcuts')
 
