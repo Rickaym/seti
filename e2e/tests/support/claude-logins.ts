@@ -5,7 +5,7 @@ import type { AccountStatus, ClaudeLogin } from '@seti/shared'
 import { claudeConfigFile, editClaudeConfig } from './config-file.js'
 import { paths } from './env.js'
 import { apiData } from './fixtures.js'
-import { reachStatusItem, statusBar, statusItem } from './frame.js'
+import { reachStatusItem, statusBar } from './frame.js'
 import { FAKE_CLAUDE_ENV } from './processes.js'
 
 const BLACKHOLE = 'http://127.0.0.1:9'
@@ -98,8 +98,6 @@ export async function saveLogin(request: APIRequestContext, who: string, name: s
   }
   throw new Error(`Saving ${name} failed: ${failure}`)
 }
-
-export const accountItem = (page: Page) => statusItem(page, /^Claude account/)
 
 /** The Claude account item on its Status line, or its row in the Status list once folded. */
 export async function reachAccountItem(page: Page): Promise<Locator> {
