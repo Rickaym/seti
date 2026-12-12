@@ -1,5 +1,6 @@
 import { Registry } from '@seti/shared'
 import { useSyncExternalStore, type ComponentType } from 'react'
+import { DoctorItem } from '@/components/doctor/DoctorItem'
 import { EaItem } from '@/components/ea/EaItem'
 import { EaRow } from '@/components/ea/EaRow'
 import { AccountItem } from '@/components/status-bar/AccountItem'
@@ -49,6 +50,7 @@ for (const item of [
   { key: 'api', name: 'API status', slot: 'health', view: ApiStatusItem },
   { key: 'sandbox', name: 'Sandbox', slot: 'health', view: SandboxItem },
   { key: 'permission-mode', name: 'Permission mode', slot: 'health', view: PermissionModeItem },
+  { key: 'doctor', name: 'Doctor', slot: 'health', view: DoctorItem },
 ] as const) {
   statusBarItems.register(item)
 }

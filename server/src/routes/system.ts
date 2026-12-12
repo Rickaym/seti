@@ -3,6 +3,7 @@ import { Hono } from 'hono'
 import { backupHealth } from '../backup-health.js'
 import { PERMISSION_MODE } from '../config.js'
 import { diskHealth } from '../disk-watch.js'
+import { doctorReport } from '../doctor-report.js'
 import { githubTokenMode } from '../github-token.js'
 import { ok, validJson } from '../http.js'
 import { lastCanary, runLaunchCanary } from '../launch-canary.js'
@@ -11,8 +12,8 @@ import { sandboxPolicy } from '../store/sandbox.js'
 import type { UiShell } from '../ui-shell.js'
 
 /**
- * Version and health for the status bar and the CLI, and the launch canary, which `seti upgrade`,
- * `seti roots move` and `seti doctor` run to prove agents still start.
+ * Version and health for the status bar and the CLI, the launch canary, which `seti upgrade`,
+ * `seti roots move` and `seti doctor` run to prove agents still start, and the doctor's report.
  */
 export const systemRoutes = (shell: UiShell) =>
   new Hono()
@@ -33,3 +34,5 @@ export const systemRoutes = (shell: UiShell) =>
       const { trigger, task_ids } = c.req.valid('json')
       return ok(c, await runLaunchCanary(trigger, task_ids))
     })
+    .get('/doctor', async (c) => ok(c, await doctorReport()))
+    .post('/doctor', async (c) => ok(c, await doctorReport({ fresh: true })))

@@ -239,6 +239,8 @@ export const PLATFORM_ROUTES: CoverageTable = {
   ),
   'GET /api/system': plumbing('Version and system info. Plumbing'),
   'POST /api/system/canary': plumbing('The launch canary that seti upgrade, roots move and doctor run'),
+  'GET /api/system/doctor': ea('seti_overview'),
+  'POST /api/system/doctor': same('GET /api/system/doctor'),
   'POST /api/team/files': ea('send_file'),
   'GET /api/team/members': ea('read_team_chat'),
   'GET /api/team/members/:taskId': ea('post_team_chat'),

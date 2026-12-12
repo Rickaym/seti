@@ -3048,6 +3048,24 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   latest as `canary` with its one line; the status bar's sandbox item shows the line in its hint
   and, on a failure, reads "Agents cannot start" in the failure colour; the EA's overview ends with
   the line. Each run is audited as `system.launch_canary` by `system`.
+- RES-43: The control room runs the checks of `seti doctor` itself and serves them at
+  `/api/system/doctor`, with the checks only the running server can make: a passkey when Seti has
+  a public hostname, a device that takes push, the first agent, the backup line, the disk floor
+  and the latest launch canary. The host checks start programs, so a read reuses a run up to ten
+  minutes old and refreshes it behind; a POST runs them again first. Each check has a section, a
+  state (`ok`, `info`, `warn` or `fail`), a line and its fix. `missing` lists only what warns or
+  fails among the first-day checks (a signed-in Claude, `gh` for watching PRs, the passkey, push,
+  the first agent, the canary, the backup and the floor), each with the page that fixes it, and
+  one line per host section with a failing check, which opens the Doctor list. An `info` check is
+  never in it, so an off or least-privilege state is never a fault. Home shows `missing` first as
+  a card with one line per item: an icon, one or two words, the reason and one action. The card is
+  absent when nothing is missing; dismissed in a browser, it returns only when an item it did not
+  hold is missing, and an item that passes and fails again counts as new. The canary, backup,
+  disk and push lines use the words of their status items and open the same pages. Health lists
+  Doctor, which opens every check, passing ones included, with a button that runs them again and
+  one that opens a terminal for a fix the host needs. The EA's overview ends with a setup line, and
+  its `doctor` argument, like agents' `seti_overview` at Full, reads the whole report; neither
+  changes a security setting. The public demo runs no programs and serves no doctor.
 
 ### 15.1 A separate node
 
