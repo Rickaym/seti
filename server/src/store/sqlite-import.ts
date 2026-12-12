@@ -78,6 +78,7 @@ const POSTGRES_ONLY: Readonly<Record<string, readonly string[]>> = {
   ],
   task_message: EVENT_COLUMNS,
   task_context_pack: ['linked'],
+  task_pr: ['quiet_until'],
   ea_settings: ['join_on_open', 'form_of_address', 'language', 'inbox_relays', 'pass_tasks_on'],
   ea_history: ['unseen'],
   context_pack: ['builtin', 'linked_by_default', 'kind', 'runtime', 'model'],
