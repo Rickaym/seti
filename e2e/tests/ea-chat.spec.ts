@@ -148,8 +148,8 @@ test('spoken turns are marked, a question to act offers yes, and a draft survive
   await expect(spoken.getByRole('img', { name: 'Spoken on a call' })).toHaveCount(2)
 
   await composer(page).fill('Remember the demo at four')
-  await sectionButton(page, 'Agents', { exact: true }).click()
-  await expect(page).toHaveURL(/#agents$/)
+  await sectionButton(page, 'Home', { exact: true }).click()
+  await expect(page).toHaveURL(/#home$/)
   await sectionButton(page, 'EA', { exact: true }).click()
   await expect(composer(page)).toHaveValue('Remember the demo at four')
   await page.reload()
