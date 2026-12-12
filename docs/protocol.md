@@ -1066,7 +1066,10 @@ interrupted only for that.
   Why: the user's own git reads them, and a new worktree copies `config.worktree`.
 - SBX-9: Every command the user runs for an agent (shell, terminal, side question, rewind helper)
   MUST run in its sandbox. An unsandboxed agent has the user's access to the host; credentials and
-  the allowlist do not apply to it, except through Seti's proxy (SBX-21).
+  the allowlist do not apply to it, except through Seti's proxy (SBX-21). Its processes (runtime,
+  tools, shell, terminal and helpers) MUST NOT inherit the control room's own environment: they
+  start from the variables a sandbox passes, the account's names, home and session folders, and
+  the runtime's config folder, plus what Seti sets for the agent.
 - SBX-11: An agent MUST start another sandboxed, at level `self`, with at most its own access and
   approvals no looser than its own (PERM-13); what was withheld is recorded. Every item outside its
   starter's access is the new agent's own off choice, so no default or credential set lifts it.

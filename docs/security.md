@@ -243,6 +243,23 @@ clone fetches old file versions from the remote when a command needs them, so `g
 an old commit, `git log -p` and `git blame` need the agent's access to that host, as later fetches
 do.
 
+## The environment of an agent outside the sandbox
+
+An unsandboxed agent does not inherit Seti's own environment. Its runtime process, everything that
+process starts (tools, hooks, MCP servers), its `!` commands and its side question and rewind
+helpers start from the variables a sandbox passes (`PATH`, locale, `TZ`, terminal, editor and
+toolchain variables), the account's `HOME`, `USER`, `LOGNAME` and `SHELL`, the session's
+`XDG_RUNTIME_DIR` and XDG base folders, and `CLAUDE_CONFIG_DIR` where it is set. Seti then adds
+what it sets for the agent: the git shim, the agent's `TMPDIR`, heap size and workspace, its
+connections' placeholders, and with Proxy on the proxy variables. Nothing else of `seti.env` or
+the service's environment reaches them: no `SETI_` setting, no database or Redis address, no API
+key and no variable of your own. A variable an agent needs belongs in its credential, as a
+connection or through `ask_secret`. A terminal for the agent is your login shell, which starts
+from the session's variables alone and then reads your profile and rc files.
+
+This keeps Seti's settings out of the agent's environment, not out of its reach: the agent still
+runs as the Seti user and can read the files they come from (What is not protected).
+
 ## One root per agent
 
 A new agent keeps everything in one root, `SETI_AGENTS_ROOT/<task>` ([ENT-26](protocol.md#31-agent)),
