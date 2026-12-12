@@ -49,6 +49,9 @@ export const agentQuestions = (page: Page, task: Task) =>
 /** The Requests page's line saying how many are answered, then what Submit all sent. */
 export const sentLine = (page: Page) => page.getByRole('main').getByRole('status')
 
+/** What the Requests page says once nothing is left to answer; the page stays where it is. */
+export const nothingWaits = (page: Page) => page.getByRole('main').getByText('Nothing waits on you.')
+
 /** The Requests drawer beside an agent, which holds only that agent's requests. */
 export const requestsDrawer = (page: Page) => page.getByRole('region', { name: 'Agent requests' })
 

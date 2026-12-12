@@ -6,7 +6,14 @@ import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
 import { needsYouItem, needsYouList } from './support/frame.js'
 import { proposeAsAgent } from './support/knowledge.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
-import { askingAgent, lastReply, requestsSection, sectionCount, expectNoSentToast } from './support/questions.js'
+import {
+  askingAgent,
+  lastReply,
+  nothingWaits,
+  requestsSection,
+  sectionCount,
+  expectNoSentToast,
+} from './support/questions.js'
 import {
   archiveOtherWaiting,
   deployingAgent,
@@ -57,10 +64,9 @@ test('one panel answers a question, an access request, a plan, a tool call and a
   await expect(groups).toHaveCount(5)
   await expect(groups.last()).toHaveAccessibleName(`Requests from ${proposer.title}`)
   const asking = requestsGroup(page, asker.title)
-  await expect(asking.getByRole('button', { name: `Open ${asker.title}` })).toContainText(
-    `Asks a question: ${PUSH_QUESTION}`,
-  )
-  await expect(asking.getByRole('img', { name: 'waits on you' })).toBeVisible()
+  await expect(asking.getByRole('button', { name: `Open ${asker.title}` })).toBeVisible()
+  await expect(asking.getByRole('radiogroup', { name: 'Push' })).toBeVisible()
+  await expect(asking).toContainText(PUSH_QUESTION)
 
   await kindFilter(page)
     .getByRole('button', { name: /^Plans/ })
@@ -95,14 +101,15 @@ test('one panel answers a question, an access request, a plan, a tool call and a
   await expect.poll(async () => lastReply(request, deployer.id)).toBe(PERMISSION_DONE)
 
   const note = requestsGroup(page, proposer.title).getByRole('article', { name: `Note: ${noteTitle}` })
-  await note.getByRole('button', { name: 'Approve' }).click()
+  await note.getByRole('button', { name: 'Approve', exact: true }).click()
   await expect(toasts(page).filter({ hasText: 'Approved' })).toBeVisible()
   await expect(sectionCount(row)).toHaveText('1')
   await expect(kindFilter(page)).toHaveCount(0)
 
   await asking.getByRole('radio', { name: 'Yes' }).click()
   await page.getByRole('button', { name: 'Submit all' }).click()
-  await expect(page).toHaveURL(/#agents$/)
+  await expect(nothingWaits(page)).toBeVisible()
+  await expect(page).toHaveURL(/#requests$/)
   await expectNoSentToast(page)
   await expect(sectionCount(row)).toHaveCount(0)
   await expect.poll(async () => lastReply(request, asker.id)).toBe(`Got your answers. ${PUSH_QUESTION} Yes`)

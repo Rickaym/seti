@@ -2,60 +2,6 @@ import type { Pins } from './layout-pins.js'
 
 /** Desktop tests, m to z, still written for the classic frame, with what Calm has instead. */
 export const UNCONVERTED_M_Z: Pins = {
-  'notice-placement.spec.ts': {
-    'on the start screen the stack keeps low and clears the centred box only where they meet':
-      'Calm status sits in the sidebar; the stack should sit above the window bottom, not the status bar',
-    'with nothing beneath it the stack sits just above the status bar':
-      'Calm status sits in the sidebar; the stack should sit above the window bottom, not the status bar',
-  },
-  'notices-unified.spec.ts': {
-    'a request in another workspace waits there and shows after switching':
-      'Calm workspace count carries its description text ("1 needs you in another workspace")',
-  },
-  'notifications.spec.ts': {
-    "a device without push is asked first, and each device shows its push service's last answer":
-      'Push devices card in Calm settings shows no device Test button where the test looks for it',
-  },
-  'pwa.spec.ts': {
-    'the theme colour follows the chosen scheme':
-      'Calm palette sets other theme-color values (#22201d); expected colours are classic ones',
-  },
-  'questions-drawer.spec.ts': {
-    "an agent's header opens a drawer with only its questions, which takes turns with Files":
-      'Calm opens requests as an agent panel tab; no Resize requests splitter beside the reply box',
-    "the grid's compact header opens the drawer in the dock beside the grid":
-      'Calm grid tile shows its requests as cards in the tile; its header has no requests button',
-  },
-  'questions.spec.ts': {
-    "Skip dismisses an agent's questions, it goes on, and the page opened directly closes to the list":
-      'Calm Requests is a primary section: no Back, stays on #requests when emptied',
-    'the page stays while questions remain, and Back returns to where the user came from':
-      'Calm Requests is a primary section: no Back, stays on #requests when emptied',
-    'two agents ask through AskUserQuestion and one Submit all answers both':
-      'Calm Requests is a section that stays on #requests after the last answer',
-  },
-  'reconnecting.spec.ts': {
-    'a lost link shows one quiet Reconnecting item, keeps the list, raises no toast and clears itself':
-      'status item folds into the Calm Status list; reach it with reachStatusItem',
-    'a proxy answering 502 while Seti restarts reads as Reconnecting, with no toast':
-      'status item folds into the Calm Status list; reach it with reachStatusItem',
-    'an error the server answers with raises one toast that goes once the list loads again':
-      'status item folds into the Calm Status list; reach it with reachStatusItem',
-    'polls the server never answers time out into the same Reconnecting item':
-      'status item folds into the Calm Status list; reach it with reachStatusItem',
-  },
-  'requests-section.spec.ts': {
-    'Requests sits below Agents in the sidebar with no digit, and stays while none are open':
-      'Calm sidebar rows are Home, Requests, EA; Agents is the list below, not a row',
-    'the old #questions and #agents/questions addresses open Requests and leave no entry':
-      'Calm Requests is a primary section: no Back, stays on #requests when emptied',
-    'the row counts pending requests, the Agents list offers no Requests, and the agent opens its drawer':
-      'counts the classic Agents header buttons; the Calm sidebar has no Agents header',
-  },
-  'requests.spec.ts': {
-    'one panel answers a question, an access request, a plan, a tool call and a note, counting down':
-      'Calm Requests groups have no Open agent button with the classic text',
-  },
   'resilience.spec.ts': {
     'a crashed section offers a reload and the rest of the app keeps working':
       'Calm Context lists sit in the sidebar takeover (h2 Context there), not an h1 in main',

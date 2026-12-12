@@ -3477,7 +3477,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   state, every health item that warns or fails as itself, Away and the plan meter on the next.
   Each item there shows a word beside its icon, such as Away, Push or Sandbox, and names itself in
   a tooltip and to screen readers. Only a failure takes the failure colour there; warnings
-  and the rest are muted, and the mark's shape says the state. The mark opens Status, a row per
+  and the rest are muted, and the mark's shape says the state. While Seti's server does not
+  answer, the mark says Reconnecting, muted, even when other items warn, since each of them then
+  shows only what it last knew. The mark opens Status, a row per
   item the section has no room for and per health item, each linking to its page; the palette's
   Status command opens it too. Items never overlap or shrink: those a line has no room for fold
   into Status, mods' items first, then Away, Missed, Update, the plan meter and last the warning

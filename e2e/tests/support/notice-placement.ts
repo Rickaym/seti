@@ -44,6 +44,20 @@ export async function expectSitsOn(page: Page, below: Locator): Promise<void> {
     .toBeLessThanOrEqual(2)
 }
 
+/** Expects the stack to settle the card gap above the main area's bottom edge. */
+export async function expectSitsLow(page: Page): Promise<void> {
+  const main = page.getByRole('main')
+  await expect
+    .poll(
+      async () => {
+        const [mine, area] = await Promise.all([boxOf(stack(page)), boxOf(main)])
+        return Math.abs(Math.round(area.y + area.height - (mine.y + mine.height)) - GAP)
+      },
+      { message: 'the stack sits the card gap above the bottom of the page' },
+    )
+    .toBeLessThanOrEqual(2)
+}
+
 /** Whether two boxes share any area. */
 function overlaps(a: Box, b: Box): boolean {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
