@@ -272,6 +272,12 @@ export const auditEvents = {
       FROM audit_event WHERE kind = ${kind} ORDER BY id DESC LIMIT 1`
     return record && toEvent(record)
   },
+  /** Every event of one kind about one subject, oldest first. */
+  ofSubject: async (kind: AuditKind, subjectId: string): Promise<AuditEvent[]> =>
+    (
+      await sql<AuditRecord[]>`SELECT id, at, actor, kind, subject_type, subject_id, summary, detail
+        FROM audit_event WHERE kind = ${kind} AND subject_id = ${subjectId} ORDER BY id`
+    ).map(toEvent),
   prune: pruneBefore,
   verify: async () => verifyAuditChain(sql),
   sealPending,
