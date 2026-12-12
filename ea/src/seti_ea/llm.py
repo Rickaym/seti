@@ -185,3 +185,36 @@ async def check_endpoint(settings: Settings, client: AsyncOpenAI | None = None) 
             logger.warning(f"EA model endpoint {settings.llm_host} not checked: {type(e).__name__}")
             return None
     return None
+
+
+async def check_chat(settings: Settings, client: AsyncOpenAI | None = None) -> str | None:
+    """On Chat Completions, asks the voice model once at its effort; why it was refused.
+
+    An endpoint that cannot be reached is only logged, as in `check_endpoint`.
+    """
+    if settings.model_api_key == "":
+        return None
+    api = client or openai_client(settings)
+    params: dict[str, Any] = {
+        "model": settings.model,
+        "messages": [{"role": "user", "content": "Say OK."}],
+        "max_completion_tokens": 16,
+        **settings.llm_params,
+    }
+    try:
+        await api.chat.completions.create(**params)
+    except REFUSALS as e:
+        return (
+            f"{settings.llm_host} refused model {settings.model} at reasoning effort "
+            f"{settings.reasoning_effort}: {e.message}"
+        )
+    except OpenAIError as e:
+        logger.warning(f"EA model endpoint {settings.llm_host} not checked: {type(e).__name__}")
+    return None
+
+
+async def check_provider(settings: Settings) -> str | None:
+    """The check for a provider from Seti: every model and effort on Responses, the model on Chat."""
+    if settings.llm_api == "responses":
+        return await check_endpoint(settings)
+    return await check_chat(settings)

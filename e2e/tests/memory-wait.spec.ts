@@ -1,5 +1,4 @@
 import { NEEDS_YOU_STATUSES, type Task } from '@seti/shared'
-import { startCalm } from './support/calm-layout.js'
 import { apiData, expect, test } from './support/fixtures.js'
 import { healthButton, healthSheet } from './support/frame.js'
 import { MEMORY_LINE, memoryNotice, memoryWaitingAgent, setMemoryFloor } from './support/memory-wait.js'
@@ -35,11 +34,10 @@ test('a message under the memory floor waits quietly with the free memory, and s
   await expect(page.getByRole('main').getByText('Carry on after memory', { exact: true })).toBeVisible()
 })
 
-test('in the Calm layout a memory-waiting agent carries the reason line, and Stop waiting stops it', async ({
+test('a memory-waiting agent carries the reason line in the list and the header, and Stop waiting stops it', async ({
   page,
   request,
 }) => {
-  await startCalm(page)
   const task = await memoryWaitingAgent(request, 'Memory calm', 'Later')
   await page.goto(`/#agents/${task.id}`)
 

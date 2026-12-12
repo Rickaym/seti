@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createClient } from '@redis/client'
-import { OUTSIDE_SANDBOX } from '@seti/shared'
+import { OUTSIDE_SANDBOX, type EaHealth } from '@seti/shared'
 import { binaryPath } from './binaries.js'
 import { CLAUDE_BIN, CLAUDE_HOME, CREDENTIALS, DATABASE_URL, PORT, REDIS_URL, UI_DIST } from './config.js'
 import {
@@ -308,6 +308,33 @@ export async function portChecks(host: string, eaUrl: string): Promise<Check[]> 
       : check(s, 'ok', `the EA answers on ${eaUrl}`),
   )
   return checks
+}
+
+/** The running EA's health, or null when it does not answer. */
+async function eaHealth(eaUrl: string): Promise<EaHealth | null> {
+  try {
+    const res = await fetch(`${eaUrl}/health`, { signal: AbortSignal.timeout(3000) })
+    return res.ok ? ((await res.json()) as EaHealth) : null
+  } catch {
+    return null
+  }
+}
+
+/** Whether the running EA takes its provider on the socket Seti sends it to, and can. */
+export async function eaSocketChecks(eaUrl: string, socket: string): Promise<Check[]> {
+  const s = 'Executive Assistant (optional)'
+  const health = await eaHealth(eaUrl)
+  if (health?.provider_socket === undefined) {
+    return []
+  }
+  if (health.provider_socket !== socket) {
+    const label = `the EA takes its provider on ${health.provider_socket ?? 'no socket'}, but Seti sends it to ${socket}`
+    return [check(s, 'warn', label, 'give seti.service and seti-ea.service the same SETI_HOME or SETI_EA_SOCKET')]
+  }
+  const problem = health.provider_problem ?? null
+  return problem === null
+    ? [check(s, 'ok', `the EA takes its provider on ${socket}`)]
+    : [check(s, 'warn', `the EA cannot take provider changes: ${problem}`, 'restart seti-ea.service once it is fixed')]
 }
 
 export async function serviceChecks(): Promise<Check[]> {
