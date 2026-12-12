@@ -60,6 +60,7 @@ describe('Claude session and compaction messages', () => {
       { plugins: [{ name: 'p', path: '/p', version: '1' }], pluginErrors: [{ plugin: 'q', message: 'x' }] },
     ])
     expect(system('init', { model: 'haiku' })).toMatchObject([{ mode: null, servers: [] }])
+    expect(system('init')).toMatchObject([{ model: '' }])
   })
 
   it('reads compaction starting, ending, failing and the boundary it leaves', () => {

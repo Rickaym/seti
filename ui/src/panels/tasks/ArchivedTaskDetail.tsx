@@ -101,7 +101,13 @@ export function ArchivedTaskDetail({ task }: { task: ArchivedTaskEntry }) {
         </span>
       </Hint>
       {task.pr_urls.map((url) => (
-        <a key={url} href={url} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+        <a
+          key={url}
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:items-center"
+        >
           {prShortLabel(url, task.repo_slug)}
         </a>
       ))}
