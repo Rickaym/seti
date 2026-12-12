@@ -7,20 +7,18 @@ export interface FoldItem {
 /** How long each item stays on its line as room runs out; mods and unknown keys fold first (0). */
 const RANKS: Readonly<Record<string, number>> = {
   away: 1,
-  missed: 2,
-  update: 3,
-  account: 4,
-  ea: 5,
-  resources: 6,
-  disk: 6,
-  memory: 6,
-  push: 6,
-  backup: 6,
-  mcp: 6,
-  channels: 6,
-  api: 6,
-  sandbox: 6,
-  'permission-mode': 6,
+  update: 2,
+  account: 3,
+  resources: 4,
+  disk: 4,
+  memory: 4,
+  push: 4,
+  backup: 4,
+  mcp: 4,
+  channels: 4,
+  api: 4,
+  sandbox: 4,
+  'permission-mode': 4,
 }
 
 const rankOf = (key: string): number => RANKS[key] ?? 0
