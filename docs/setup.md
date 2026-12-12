@@ -476,7 +476,7 @@ The EA reads its key files first, then its environment, then `SETI_EA_ENV`
 | `EA_HISTORY_MAX_TOKENS`                               | `8000`                    | Conversation kept per call, at least 200                   |
 | `EA_INBOX_POLL_SECS`                                  | `5`                       | How often the EA checks its inbox                          |
 | `SETI_EA_MODEL_DIR`                                   | `~/.cache/seti-ea/models` | Wake word model; `XDG_CACHE_HOME` moves the default        |
-| `SETI_EA_SOCKET`                                      | `~/.seti/run/ea.sock`     | Where Seti sends the provider saved in Settings            |
+| `SETI_EA_SOCKET`                                      | `SETI_HOME/run/ea.sock`   | Where Seti sends the provider saved in Settings            |
 
 The default voice comes from the ElevenLabs Voice Library. ElevenLabs serves library voices through
 the API on paid plans only, so on a free plan set `ELEVENLABS_VOICE_ID` to a voice in your own My
@@ -533,8 +533,11 @@ effort. Speech, voice and TURN keys stay in the host files. An install that neve
 keeps working as before. The card's In use line shows which source the running EA has.
 
 The key is write-only. Seti seals it in its secret store, never shows it again and sends it only to
-the EA's unix socket, `~/.seti/run/ea.sock` (`SETI_EA_SOCKET` moves it on both sides), in a folder
-only the Seti user may enter. A saved key belongs to its host: change the base URL to a different
+the EA's unix socket, `run/ea.sock` in the Seti home, in a folder only the Seti user may enter.
+Both sides derive the path from `SETI_HOME`, so give `seti.service` and `seti-ea.service` the same
+`SETI_HOME`, or the same `SETI_EA_SOCKET`; `seti doctor` flags an EA on another path. Keep the
+socket under the Seti home, never in a folder a sandbox mounts. When the EA cannot set the socket
+up, it runs without it and Settings, EA shows why. A saved key belongs to its host: change the base URL to a different
 host, or switch to OpenAI from an endpoint elsewhere, and the card asks for that host's key. The
 base URL must be https, or plain http on `localhost` for a model served on the same machine. The
 EA, agents and mods can neither see nor change any of it.

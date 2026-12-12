@@ -579,9 +579,11 @@ report opens `ACT_TOOLS` while it is on.
 `server/src/routes/ea-provider.ts` serves EA-27 under `/api/ea/provider`, refused to the EA by
 `notEa` and to agents and mods by `refuseDelegates` in `server/src/ea-provider.ts`. The row is
 `ea_provider` and the key the sealed secret `ea_provider_key`; `ea-provider-probe.ts` makes the
-Test request. `saveProvider` takes an advisory lock, hands the EA the provider through
-`eaSocketPut` (`server/src/ea-socket.ts`) on `EA_SOCKET`, and stores it only when the EA took it or
-is not running. In the EA, `run.py` serves the TCP app, restarting it in place, and
+Test request. Every save, removal and EA ask takes one advisory lock and hands the EA its provider
+through `eaSocketPut` (`server/src/ea-socket.ts`) on `EA_SOCKET`, after `checkOwnSocket`
+(`server/src/node/socket.ts`). A save is stored only when the EA took it or is not running, and
+`aligned` sends the EA what Seti holds when a change fails after the EA may have taken it.
+`eaSocketChecks` in the doctor compares the EA's socket with Seti's. In the EA, `run.py` serves the TCP app, restarting it in place, and
 `provider_socket.py` serves `PUT /provider` on the unix socket for the life of the process.
 `provider.py` parses a provider and checks its base URL against the host Seti sent,
 `apply_provider` lays it over the host file's settings, and `Supervisor` checks it (`check_provider`

@@ -1,4 +1,5 @@
 import asyncio
+import socket
 import stat
 from pathlib import Path
 from typing import Any
@@ -9,10 +10,17 @@ from fakes import SETI_TOKEN, settings
 from fastapi import FastAPI
 from openai import AsyncOpenAI
 
-from seti_ea.config import Settings
+from seti_ea.config import Settings, load_settings
 from seti_ea.llm import check_chat
-from seti_ea.provider import Provider, ProviderError, Supervisor, apply_provider, parse_provider
-from seti_ea.provider_socket import prepare_socket, provider_app
+from seti_ea.provider import (
+    Provider,
+    ProviderError,
+    SocketState,
+    Supervisor,
+    apply_provider,
+    parse_provider,
+)
+from seti_ea.provider_socket import SocketSetupError, prepare_socket, provider_app
 from seti_ea.redact import secrets_of
 from seti_ea.run import ask_for_provider, serve
 
@@ -172,14 +180,34 @@ async def test_socket_app_takes_a_provider_only_with_the_ea_token() -> None:
     assert again.json() == {"restarting": False, "problem": None}
 
 
-def test_the_socket_folder_is_this_users_alone(tmp_path: Path) -> None:
+def test_the_socket_folder_is_made_private_and_a_dead_socket_cleared(tmp_path: Path) -> None:
     folder = tmp_path / "run"
     folder.mkdir(mode=0o755)
-    socket = folder / "ea.sock"
-    socket.write_text("stale")
-    prepare_socket(socket)
+    path = folder / "ea.sock"
+    dead = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    dead.bind(str(path))
+    dead.close()
+    prepare_socket(path)
     assert stat.S_IMODE(folder.stat().st_mode) == 0o700
-    assert not socket.exists()
+    assert not path.exists()
+
+
+def test_prepare_leaves_a_live_socket_and_anything_that_is_not_a_socket(tmp_path: Path) -> None:
+    path = tmp_path / "ea.sock"
+    path.write_text("not a socket")
+    with pytest.raises(SocketSetupError, match="is not a socket"):
+        prepare_socket(path)
+    assert path.read_text() == "not a socket"
+    path.unlink()
+    live = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    live.bind(str(path))
+    live.listen()
+    try:
+        with pytest.raises(SocketSetupError, match="another EA listens"):
+            prepare_socket(path)
+        assert path.exists()
+    finally:
+        live.close()
 
 
 async def test_check_chat_reports_a_refusal_and_passes_an_answer() -> None:
@@ -204,16 +232,16 @@ async def test_check_chat_reports_a_refusal_and_passes_an_answer() -> None:
     assert await check_chat(current, client) is None
 
 
-def plain_app(_current: Settings, *, ready: asyncio.Event) -> FastAPI:
+def plain_app(_current: Settings, *, ready: asyncio.Event, socket_state: SocketState) -> FastAPI:
     return FastAPI()
 
 
 async def test_serve_restarts_onto_the_provider_seti_sends_on_its_socket(tmp_path: Path) -> None:
     built: list[Settings] = []
     second = asyncio.Event()
-    socket = tmp_path / "run" / "ea.sock"
+    socket_path = tmp_path / "run" / "ea.sock"
 
-    def factory(current: Settings, *, ready: asyncio.Event) -> FastAPI:
+    def factory(current: Settings, *, ready: asyncio.Event, socket_state: SocketState) -> FastAPI:
         built.append(current)
         if len(built) == 2:
             second.set()
@@ -223,18 +251,21 @@ async def test_serve_restarts_onto_the_provider_seti_sends_on_its_socket(tmp_pat
         await listening.wait()
         if len(built) > 1:
             return
-        transport = httpx.AsyncHTTPTransport(uds=str(socket))
+        transport = httpx.AsyncHTTPTransport(uds=str(socket_path))
         async with httpx.AsyncClient(transport=transport, base_url="http://localhost") as seti:
             answer = await seti.put(
                 "/provider", json={**BODY, "api": "chat"}, headers={"Authorization": f"Bearer {SETI_TOKEN}"}
             )
         assert answer.json() == {"restarting": True, "problem": None}
+        assert stat.S_IMODE(socket_path.stat().st_mode) == 0o600
 
-    supervisor = Supervisor(settings(port=0, provider_socket=socket), check=no_check, host_check=no_check)
+    supervisor = Supervisor(
+        settings(port=0, provider_socket=socket_path), check=no_check, host_check=no_check
+    )
     secrets: list[str] = []
     serving = asyncio.create_task(
         serve(
-            settings(port=0, provider_socket=socket),
+            settings(port=0, provider_socket=socket_path),
             secrets,
             app_factory=factory,
             sync=sync,
@@ -250,7 +281,7 @@ async def test_serve_restarts_onto_the_provider_seti_sends_on_its_socket(tmp_pat
     assert after.provider_source == "seti"
     assert after.llm_host == "llm.example.com"
     assert KEY in secrets
-    assert stat.S_IMODE(socket.parent.stat().st_mode) == 0o700
+    assert stat.S_IMODE(socket_path.parent.stat().st_mode) == 0o700
 
 
 async def test_serve_stops_when_seti_keeps_the_host_file_and_it_cannot_run() -> None:
@@ -265,6 +296,33 @@ async def test_serve_stops_when_seti_keeps_the_host_file_and_it_cannot_run() -> 
         serve(settings(port=0), [], app_factory=plain_app, sync=sync, supervisor=supervisor), timeout=10
     )
     assert code == 1
+
+
+@pytest.mark.parametrize("where", ["blocked", "long"])
+async def test_serve_runs_without_a_socket_it_cannot_set_up(tmp_path: Path, where: str) -> None:
+    (tmp_path / "file").write_text("in the way")
+    path = tmp_path / "file" / "ea.sock" if where == "blocked" else tmp_path / ("x" * 120) / "ea.sock"
+    states: list[SocketState] = []
+    up = asyncio.Event()
+
+    def factory(_current: Settings, *, ready: asyncio.Event, socket_state: SocketState) -> FastAPI:
+        states.append(socket_state)
+        return FastAPI()
+
+    async def sync(_current: Settings, listening: asyncio.Event) -> None:
+        await listening.wait()
+        up.set()
+
+    serving = asyncio.create_task(
+        serve(settings(port=0, provider_socket=path), [], app_factory=factory, sync=sync)
+    )
+    await asyncio.wait_for(up.wait(), timeout=10)
+    await asyncio.sleep(0.2)
+    serving.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await serving
+    assert states[0].path == str(path)
+    assert states[0].problem is not None
 
 
 async def test_ask_for_provider_posts_once_with_the_ea_token() -> None:
@@ -287,3 +345,10 @@ async def test_ask_for_provider_posts_once_with_the_ea_token() -> None:
     assert len(seen) == 1
     assert seen[0].startswith(b"POST /api/ea/provider/sync ")
     assert f"Bearer {SETI_TOKEN}".encode() in seen[0]
+
+
+def test_the_socket_path_follows_seti_home_unless_named() -> None:
+    base = {"SETI_EA_ENV": "/nonexistent/ea.env"}
+    assert load_settings({**base, "SETI_HOME": "/srv/seti"}).provider_socket == Path("/srv/seti/run/ea.sock")
+    named = {**base, "SETI_HOME": "/srv/seti", "SETI_EA_SOCKET": "/srv/other.sock"}
+    assert load_settings(named).provider_socket == Path("/srv/other.sock")

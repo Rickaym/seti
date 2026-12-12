@@ -10,7 +10,7 @@ import {
   type EaProviderSaved,
   type EaProviderStatus,
 } from '@seti/shared'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asAgent, asMod } from './access.js'
 import { createApp } from './app.js'
 import { credential } from './credentials.js'
@@ -79,6 +79,7 @@ let api: ReturnType<typeof userApi>
 
 beforeAll(async () => {
   await new Promise<void>((resolve) => ea.server.listen(SOCKET, resolve))
+  fs.chmodSync(SOCKET, 0o600)
   api = userApi(createApp(undefined, undefined, SOCKET), { prefix: '/api/ea' })
 })
 
@@ -190,7 +191,13 @@ describe("the EA's provider", () => {
       expect(res.status, base_url).toBe(400)
       expect(res.error).toMatch(/backslashes, spaces and control characters/)
     }
-    expect(eaProviderInput.safeParse({ ...ENDPOINT, base_url: 'https://llm.example.com/v1 x' }).success).toBe(false)
+    for (const base_url of [
+      'https://llm.example.com/v1 x',
+      'https://llm.example.com/v1?',
+      'https://llm.example.com/#',
+    ]) {
+      expect(eaProviderInput.safeParse({ ...ENDPOINT, base_url }).success, base_url).toBe(false)
+    }
     expect(eaProviderInput.parse({ ...ENDPOINT, base_url: 'https://LLM.example.com:443/a/../v1//' }).base_url).toBe(
       'https://llm.example.com/v1',
     )
@@ -222,6 +229,31 @@ describe("the EA's provider", () => {
     const saved = await down.send<EaProviderSaved>('PUT', '/provider', ENDPOINT)
     expect(saved.data.ea).toEqual({ state: 'not_running', detail: null })
     expect(saved.data.status.source).toBe('seti')
+  })
+
+  it('sends nothing to a socket other users can reach', async () => {
+    fs.chmodSync(SOCKET, 0o660)
+    try {
+      const saved = await api.send<EaProviderSaved>('PUT', '/provider', ENDPOINT)
+      expect(saved.data.ea.state).toBe('refused')
+      expect(saved.data.ea.detail).toMatch(/^Seti sent the EA nothing: Other users can reach the socket/)
+      expect(saved.data.status.stored).toBeNull()
+      expect(ea.received).toEqual([])
+    } finally {
+      fs.chmodSync(SOCKET, 0o600)
+    }
+  })
+
+  it('brings the EA back to what Seti holds when a save fails after the EA took it', async () => {
+    const sealing = vi.spyOn(sealedSecrets, 'put').mockRejectedValueOnce(new Error('disk full'))
+    try {
+      const res = await api.sendRaw('PUT', '/provider', ENDPOINT)
+      expect(res.status).toBe(500)
+    } finally {
+      sealing.mockRestore()
+    }
+    expect(ea.received.map((sent) => sent.body.source)).toEqual(['seti', 'host'])
+    expect(await secret(EA_PROVIDER_KEY_SECRET)).toBeNull()
   })
 
   it('sends the EA nothing without the EA token', async () => {

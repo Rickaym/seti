@@ -183,7 +183,7 @@ export function EaPage() {
           </SettingRow>
         </SettingsCard>
         <ProviderCard
-          running={health?.provider_source ?? null}
+          health={health}
           onApplied={() => {
             window.setTimeout(refresh, RESTART_CHECK_MS)
           }}

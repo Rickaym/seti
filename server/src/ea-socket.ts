@@ -1,4 +1,5 @@
 import http from 'node:http'
+import { checkOwnSocket } from './node/socket.js'
 
 const ANSWER_TIMEOUT_MS = 30_000
 const ANSWER_MAX = 64 * 1024
@@ -12,6 +13,24 @@ export interface EaSocket {
 
 export type EaSocketAnswer = { status: number; body: unknown } | null
 
+/** The socket is there but another user owns or could reach it or its folder; nothing was sent. */
+export class EaSocketUnsafe extends Error {}
+
+const missing = (e: unknown) => e instanceof Error && 'code' in e && (e.code === 'ENOENT' || e.code === 'ENOTDIR')
+
+/** False when no socket is there; throws EaSocketUnsafe for one this user does not own alone. */
+function ownSocket(path: string): boolean {
+  try {
+    checkOwnSocket(path, process.getuid?.() ?? -1)
+    return true
+  } catch (e) {
+    if (missing(e)) {
+      return false
+    }
+    throw new EaSocketUnsafe(e instanceof Error ? e.message : String(e))
+  }
+}
+
 function parsed(text: string): unknown {
   try {
     return JSON.parse(text) as unknown
@@ -24,10 +43,15 @@ const unreachable = (e: Error) =>
   'code' in e && (e.code === 'ENOENT' || e.code === 'ECONNREFUSED' || e.code === 'ENOTDIR')
 
 /**
- * PUTs one JSON body to the EA's socket and reads its answer, at most ANSWER_MAX bytes; null when
- * no EA listens there. Throws when the EA does not answer in time.
+ * PUTs one JSON body to the EA's socket, once this user alone owns it and its folder, and reads
+ * the answer, at most ANSWER_MAX bytes; null when no EA listens there. Throws EaSocketUnsafe
+ * before sending anything to a socket that fails the check, and another error when the EA does
+ * not answer in time.
  */
 export async function eaSocketPut(socket: EaSocket, path: string, body: unknown): Promise<EaSocketAnswer> {
+  if (!ownSocket(socket.path)) {
+    return null
+  }
   const payload = JSON.stringify(body)
   return new Promise((resolve, reject) => {
     const req = http.request(

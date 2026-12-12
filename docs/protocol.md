@@ -2812,13 +2812,17 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   printable ASCII, sealed in the secret store, and no route returns it; the page shows only
   whether it is set. Each save and removal is audited with the host, model and whether the key
   changed, never the key. A saved key serves only the host it was given for: a different host
-  needs its own key. A base URL is https, or http to localhost only; one with a backslash, a space
-  or a control character is refused, and the URL is stored as the parser read it, so the host that
-  was checked and audited is the host the EA calls. While a provider is saved it wins over the
+  needs its own key. A base URL is https, or http to localhost only; one with a backslash, a space,
+  a control character, a ? or a # is refused, and the URL is stored as the parser read it, so the
+  host that was checked and audited is the host the EA calls. While a provider is saved it wins over the
   EA's host file for every model setting: voice, chat and the think tool use its one model at its
   one effort. The control room sends the provider, key included, only to the EA's unix socket in a
-  folder only its user may enter, with the EA's token, and sends nothing when it has no token; it
-  does so when the user saves or removes it and when the EA asks after each start of its server.
+  folder only its user may enter, after checking that its user alone owns and can reach both, and
+  with the EA's token; it sends nothing when a check fails or it has no token. It does so when the
+  user saves or removes it and when the EA asks after each start of its server, and those never
+  interleave. When a save fails after the EA may have taken it, the control room sends the EA what
+  it holds, so the EA never runs a provider the control room has no record of. The EA clears only
+  a socket nothing listens on, and when it cannot set its socket up it runs without it and says why.
   The EA refuses a provider whose base URL does not reach the host the control room checked. It
   checks a provider as it checks its host file (one request per model and effort), then restarts
   its server in the same process, which ends a live call; one it refuses is not saved. Removal is

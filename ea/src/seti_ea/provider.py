@@ -47,6 +47,14 @@ class Provider:
         return f"Provider(kind={self.kind!r}, api={self.api!r}, model={self.model!r}, effort={self.effort!r})"
 
 
+@dataclass
+class SocketState:
+    """Where the EA takes its provider from Seti, and why it cannot, for its health."""
+
+    path: str | None = None
+    problem: str | None = None
+
+
 @dataclass(frozen=True)
 class Offered:
     """What the EA did with a provider: whether it restarts, and a host file problem it found."""

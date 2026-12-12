@@ -12,8 +12,8 @@ from fastapi import FastAPI
 from loguru import logger
 
 from seti_ea.config import Settings
-from seti_ea.provider import Supervisor
-from seti_ea.provider_socket import socket_server
+from seti_ea.provider import SocketState, Supervisor
+from seti_ea.provider_socket import SocketServer, SocketSetupError, socket_server
 from seti_ea.redact import secrets_of
 from seti_ea.server import create_app
 from seti_ea.seti import SetiClient, SetiError
@@ -26,7 +26,9 @@ GRACEFUL_SECS = 5
 
 
 class AppFactory(Protocol):
-    def __call__(self, settings: Settings, /, *, ready: asyncio.Event) -> FastAPI: ...
+    def __call__(
+        self, settings: Settings, /, *, ready: asyncio.Event, socket_state: SocketState
+    ) -> FastAPI: ...
 
 
 Sync = Callable[[Settings, asyncio.Event], Awaitable[None]]
@@ -86,6 +88,25 @@ async def _start(
     ready.set()
 
 
+def _socket(base: Settings, supervisor: Supervisor, state: SocketState) -> SocketServer | None:
+    """The provider socket's server, or None, with the reason in `state`, when it cannot be set up."""
+    if base.provider_socket is None:
+        return None
+    state.path = str(base.provider_socket)
+    try:
+        return socket_server(supervisor, base.seti_api_token, base.provider_socket)
+    except SocketSetupError as e:
+        state.problem = str(e)
+        logger.error(f"EA runs without its provider socket: {e}")
+        return None
+
+
+async def _serve_socket(server: SocketServer, state: SocketState) -> None:
+    await server.serve()
+    if server.problem is not None:
+        state.problem = server.problem
+
+
 async def serve(
     base: Settings,
     secrets: list[str],
@@ -100,12 +121,11 @@ async def serve(
     the list the log sink scrubs, extended with each provider's key.
     """
     supervisor = supervisor or Supervisor(base)
-    provider_server = (
-        None
-        if base.provider_socket is None
-        else socket_server(supervisor, base.seti_api_token, base.provider_socket)
+    state = SocketState()
+    provider_server = _socket(base, supervisor, state)
+    on_socket = (
+        None if provider_server is None else asyncio.create_task(_serve_socket(provider_server, state))
     )
-    on_socket = None if provider_server is None else asyncio.create_task(provider_server.serve())
     starting: asyncio.Task[None] | None = None
     first = True
     try:
@@ -114,7 +134,7 @@ async def serve(
             secrets[:] = sorted(set(secrets) | set(secrets_of(settings)), key=len, reverse=True)
             ready = asyncio.Event()
             config = uvicorn.Config(
-                app_factory(settings, ready=ready),
+                app_factory(settings, ready=ready, socket_state=state),
                 host="127.0.0.1",
                 port=settings.port,
                 log_level="warning",

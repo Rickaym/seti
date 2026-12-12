@@ -1,4 +1,4 @@
-import type { EaProviderSaved, EaProviderSource, EaProviderStatus, EaProviderTest } from '@seti/shared'
+import type { EaHealth, EaProviderSaved, EaProviderSource, EaProviderStatus, EaProviderTest } from '@seti/shared'
 import { FlaskConical, RotateCcw, Save } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPost, apiPut, apiRequest, errorText } from '@/api'
@@ -80,6 +80,52 @@ function ProviderActions({ canSave, canTest, canRemove, onSave, onTest, onRemove
   )
 }
 
+interface CardProps {
+  /** The running EA's health, which says where it gets its provider; null when it is not running. */
+  health: EaHealth | null
+  onApplied: () => void
+}
+
+const alertOf = (error: string | null, problem: string | null): string | null =>
+  error ?? (problem === null ? null : `The EA cannot take provider changes: ${problem}`)
+
+/** Which source the EA uses, from the running EA when it answers, and why it cannot take changes. */
+function ProviderSource({
+  health,
+  status,
+  error,
+}: {
+  health: EaHealth | null
+  status: EaProviderStatus | null
+  error: string | null
+}) {
+  const source = health?.provider_source ?? status?.source ?? null
+  return (
+    <>
+      <p className="border-b border-border px-3 py-2 text-muted-foreground">
+        The model service the EA thinks with. Saved here, it wins over the EA&apos;s host file on this machine.
+      </p>
+      <SettingRow label="In use" description="Where the running EA gets its provider.">
+        <Badge data-testid="ea-provider-source" variant="outline">
+          {source === null ? '-' : SOURCE_LABEL[source]}
+        </Badge>
+      </SettingRow>
+      <AlertLine text={alertOf(error, health?.provider_problem ?? null)} />
+    </>
+  )
+}
+
+function AlertLine({ text }: { text: string | null }) {
+  if (text === null) {
+    return null
+  }
+  return (
+    <p role="alert" className="border-b border-border px-3 py-2 text-destructive">
+      {text}
+    </p>
+  )
+}
+
 function OutcomeLine({ outcome }: { outcome: Outcome }) {
   if (outcome === null) {
     return null
@@ -99,7 +145,7 @@ function OutcomeLine({ outcome }: { outcome: Outcome }) {
  * The EA's model provider, set from any device. The key is write-only; saving or removing
  * restarts the EA, which ends a live call. `running` is where the running EA says it gets it.
  */
-export function ProviderCard({ running, onApplied }: { running: EaProviderSource | null; onApplied: () => void }) {
+export function ProviderCard({ health, onApplied }: CardProps) {
   const confirm = useConfirm()
   const { status, setStatus, error } = useProvider()
   const stored = status?.stored ?? null
@@ -171,22 +217,9 @@ export function ProviderCard({ running, onApplied }: { running: EaProviderSource
   }
 
   const keyMissing = needsKey(draft, stored)
-  const source = running ?? status?.source ?? null
   return (
     <SettingsCard title="Provider">
-      <p className="border-b border-border px-3 py-2 text-muted-foreground">
-        The model service the EA thinks with. Saved here, it wins over the EA&apos;s host file on this machine.
-      </p>
-      <SettingRow label="In use" description="Where the running EA gets its provider.">
-        <Badge data-testid="ea-provider-source" variant="outline">
-          {source === null ? '-' : SOURCE_LABEL[source]}
-        </Badge>
-      </SettingRow>
-      {error !== null && (
-        <p role="alert" className="border-b border-border px-3 py-2 text-destructive">
-          {error}
-        </p>
-      )}
+      <ProviderSource health={health} status={status} error={error} />
       <ProviderFields draft={draft} stored={stored} busy={busy || status === null} onChange={change} />
       <ProviderActions
         canSave={!busy && dirty && !keyMissing}

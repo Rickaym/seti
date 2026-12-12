@@ -6,6 +6,8 @@ port while the EA is down never receives the provider or its key.
 
 import contextlib
 import os
+import socket
+import stat
 from collections.abc import Generator
 from pathlib import Path
 from typing import Any
@@ -13,11 +15,18 @@ from typing import Any
 import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from loguru import logger
 
 from seti_ea.provider import ProviderError, Supervisor, parse_provider
 from seti_ea.server import ApiError, SetiOnly, error_response
 
 PRIVATE_DIR = 0o700
+PRIVATE_SOCKET = 0o600
+PROBE_SECS = 1.0
+
+
+class SocketSetupError(Exception):
+    """Why the EA cannot serve its provider socket; the EA then runs without it."""
 
 
 def provider_app(supervisor: Supervisor, token: str) -> FastAPI:
@@ -46,22 +55,61 @@ def provider_app(supervisor: Supervisor, token: str) -> FastAPI:
     return app
 
 
+def _listening(path: Path) -> bool:
+    probe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    probe.settimeout(PROBE_SECS)
+    try:
+        probe.connect(str(path))
+    except OSError:
+        return False
+    finally:
+        probe.close()
+    return True
+
+
 def prepare_socket(path: Path) -> None:
-    """Makes the socket's folder this user's alone and clears a socket left from an earlier run."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    os.chmod(path.parent, PRIVATE_DIR)
-    path.unlink(missing_ok=True)
+    """Makes the socket's folder this user's alone and clears a socket an earlier EA left.
+
+    Only a socket nothing listens on is removed, so a second EA never takes over a live one's.
+    """
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        os.chmod(path.parent, PRIVATE_DIR)
+        info = path.lstat()
+    except FileNotFoundError:
+        return
+    except OSError as e:
+        raise SocketSetupError(f"cannot make {path.parent} this user's alone: {e.strerror}") from e
+    if not stat.S_ISSOCK(info.st_mode):
+        raise SocketSetupError(f"{path} is there and is not a socket")
+    if _listening(path):
+        raise SocketSetupError(f"another EA listens on {path}")
+    path.unlink()
 
 
 class SocketServer(uvicorn.Server):
-    """Uvicorn on the provider socket; the TCP server handles signals and stops this one."""
+    """Uvicorn on the provider socket. The TCP server handles signals and stops this one; a socket
+    it cannot bind leaves `problem` set instead of stopping the EA."""
+
+    problem: str | None = None
 
     @contextlib.contextmanager
     def capture_signals(self) -> Generator[None]:
         yield
 
+    async def startup(self, sockets: list[socket.socket] | None = None) -> None:
+        path = str(self.config.uds)
+        try:
+            await super().startup(sockets)
+            os.chmod(path, PRIVATE_SOCKET)
+        except (OSError, SystemExit) as e:
+            self.problem = f"cannot listen on {path}: {e}"
+            logger.error(f"EA runs without its provider socket: {self.problem}")
+            self.should_exit = True
+
 
 def socket_server(supervisor: Supervisor, token: str, path: Path) -> SocketServer:
+    """The provider socket's server; raises SocketSetupError when its folder or path will not do."""
     prepare_socket(path)
     config = uvicorn.Config(provider_app(supervisor, token), uds=str(path), log_level="warning")
     return SocketServer(config)

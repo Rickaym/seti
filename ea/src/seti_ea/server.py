@@ -27,6 +27,7 @@ from seti_ea.conversation import Conversation
 from seti_ea.ice import IceProvider, IceServerDict, peer_servers
 from seti_ea.inbox import InboxPump
 from seti_ea.prompt_view import PromptAnswer, PromptView
+from seti_ea.provider import SocketState
 from seti_ea.rejoin import RejoinHandler
 from seti_ea.seti import SetiClient
 from seti_ea.spotter import LOCAL_SPOTTER
@@ -300,6 +301,7 @@ def create_app(
     cloudflare_transport: httpx.AsyncBaseTransport | None = None,
     seti_transport: httpx.AsyncBaseTransport | None = None,
     ready: asyncio.Event | None = None,
+    socket_state: SocketState | None = None,
 ) -> FastAPI:
     """The EA's FastAPI app; the bot, the chat LLM and the transports are injectable for tests.
 
@@ -364,6 +366,8 @@ def create_app(
             "chat_missing": settings.chat_missing,
             "turn": settings.turn,
             "provider_source": settings.provider_source,
+            "provider_socket": None if socket_state is None else socket_state.path,
+            "provider_problem": None if socket_state is None else socket_state.problem,
         }
 
     @app.get("/tools")

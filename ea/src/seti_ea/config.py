@@ -1,14 +1,14 @@
 """Settings from systemd credentials, the process environment and the EA env file."""
 
 import os
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse
 
 DEFAULT_ENV_FILE = "~/.seti/ea.env"
-# Where Seti hands the EA its provider, in the folder Seti keeps for its own sockets.
-DEFAULT_PROVIDER_SOCKET = "~/.seti/run/ea.sock"
+# Seti's home, whose run folder holds the socket Seti hands the EA its provider on.
+DEFAULT_SETI_HOME = "~/.seti"
 DEFAULT_PORT = 3007
 DEFAULT_MODEL = "gpt-6-sol"
 # GPT-6 Sol and Luna take function tools on Chat Completions only at reasoning effort none.
@@ -204,6 +204,14 @@ def read_credentials(directory: Path | None) -> dict[str, str]:
     return values
 
 
+def provider_socket(get: Callable[[str, str], str]) -> Path:
+    """SETI_EA_SOCKET, else run/ea.sock in SETI_HOME, as Seti derives it."""
+    named = get("SETI_EA_SOCKET", "")
+    if named != "":
+        return Path(named).expanduser()
+    return Path(get("SETI_HOME", DEFAULT_SETI_HOME)).expanduser() / "run" / "ea.sock"
+
+
 def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
     """Credentials win over the process env, which wins over the env file named by SETI_EA_ENV."""
     env = os.environ if environ is None else environ
@@ -250,5 +258,5 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
         inbox_poll_secs=inbox_poll_secs,
         seti_api_token=get("SETI_API_TOKEN"),
         credentials_dir=credentials_dir,
-        provider_socket=Path(get("SETI_EA_SOCKET", DEFAULT_PROVIDER_SOCKET)).expanduser(),
+        provider_socket=provider_socket(get),
     )

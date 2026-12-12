@@ -84,7 +84,7 @@ export function eaBaseUrlProblem(value: string): string | null {
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && LOOPBACK.has(url.hostname))) {
     return 'Use https; plain http only on this machine (localhost)'
   }
-  if (url.username !== '' || url.password !== '' || url.search !== '' || url.hash !== '') {
+  if (url.username !== '' || url.password !== '' || url.href.includes('?') || url.href.includes('#')) {
     return 'Leave the login, query and fragment out of the base URL'
   }
   return null
