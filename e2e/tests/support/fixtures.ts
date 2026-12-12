@@ -9,7 +9,7 @@ import {
   type Response,
   type Route,
 } from '@playwright/test'
-import type { Envelope, Repo } from '@seti/shared'
+import type { DoctorReport, Envelope, Repo } from '@seti/shared'
 import { markFile } from '../../../server/src/test-leaks.js'
 import { startCodexRegistry, stopCodexRegistry } from './codex-registry.js'
 import { openSeedDb } from './db.js'
@@ -80,6 +80,9 @@ interface Fixtures {
   failureToasts: boolean
   /** Settings cards that fold start folded; otherwise a spec finds every card open. */
   foldedCards: boolean
+  /** The doctor's report the browser reads: nothing missing, a spec's own, or the server's. */
+  doctorReport: DoctorReport | 'live'
+  serveDoctor: undefined
   openFolds: undefined
   failOnBrowserErrors: undefined
   leaveFocus: undefined
@@ -144,6 +147,17 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
   allowedCspViolations: [[], { option: true }],
   failureToasts: [false, { option: true }],
   foldedCards: [false, { option: true }],
+  doctorReport: [{ checked_at: new Date(0).toISOString(), checks: [], missing: [] }, { option: true }],
+  /** The host checks differ per machine, so Home's first-day card stays away unless a spec asks. */
+  serveDoctor: [
+    async ({ context, doctorReport }, use) => {
+      if (doctorReport !== 'live') {
+        await context.route('**/api/system/doctor', async (route) => route.fulfill({ json: { data: doctorReport } }))
+      }
+      await use(undefined)
+    },
+    { auto: true },
+  ],
   assetsOutsideChromium: [
     async ({ context, serviceWorkers, setiServer }, use) => {
       if (serviceWorkers === 'block') {

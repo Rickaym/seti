@@ -5,6 +5,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { FailureToasts } from '@/components/FailureToasts'
 import { InputHookOverlays } from '@/components/InputHookOverlays'
 import { TurnNotices } from '@/components/TurnNotices'
+import { DoctorDialog } from '@/components/doctor/DoctorDialog'
 import { EaReplyToasts } from '@/components/ea/EaReplyToasts'
 import { ModAskToasts } from '@/components/mods/ModAskToasts'
 import { NoticeStack } from '@/components/notices/NoticeStack'
@@ -185,6 +186,7 @@ function Layers({ route }: { route: Route }) {
   return (
     <>
       <CommandPalette route={route} />
+      <DoctorDialog />
       <WorkspaceCommands />
       <TerminalCommands />
       <FailureToasts openId={route.section === 'agents' ? route.id : null} />

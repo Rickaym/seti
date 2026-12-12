@@ -719,6 +719,7 @@ class FakeSeti:
     account: dict[str, Any] = field(default_factory=default_account)
     account_limits: dict[str, Any] = field(default_factory=default_account_limits)
     system: dict[str, Any] = field(default_factory=lambda: {"canary": None})
+    doctor: dict[str, Any] | None = None
     runtimes: dict[str, Any] = field(default_factory=default_runtimes)
     runtime_capabilities: dict[str, Any] = field(default_factory=default_runtime_capabilities)
     changelog: dict[str, Any] = field(default_factory=default_changelog)
@@ -1422,6 +1423,8 @@ class FakeSeti:
                 return ok(self.account)
             case ["system"]:
                 return ok(self.system)
+            case ["system", "doctor"]:
+                return ok(self.doctor) if self.doctor is not None else err(404, "Not found")
             case ["account", "limits"]:
                 return ok(self.account_limits)
             case ["runtimes"]:
