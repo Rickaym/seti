@@ -5,6 +5,7 @@ import { EGRESS_HOLD_MINUTES, type LiveGrant, type ModelReach, type NodeAsk, typ
 import { agentPathsOnDisk } from './agent-paths.js'
 import { askInTime } from './ask-in-time.js'
 import { SETI_HOME } from './config.js'
+import { hostLabel, type Target } from './egress-answers.js'
 import {
   connectionEnv,
   connectionPlaceholders,
@@ -15,6 +16,7 @@ import {
 import { modelOnly } from './egress-hosts.js'
 import type { EgressPlaceholder } from './egress-placeholders.js'
 import { startEgressProxy, type EgressProxy, type Upstream } from './egress-proxy.js'
+import { reachedCounter, type ReachedCounter } from './egress-reached.js'
 import { refusalReporter } from './egress-refusals.js'
 import { ruleCaHosts, type EgressRule } from './egress-rules.js'
 import { nodeLink } from './node-link.js'
@@ -109,6 +111,27 @@ async function anthropic(taskId: string, ask: NodeAsk<'secret.mint'>): Promise<s
   return accessOf(taskId).anthropic ? mint(taskId, ask) : null
 }
 
+const counters = new Map<string, ReachedCounter>()
+
+/** The counter of what the agent's proxies let through, which reports to the control plane. */
+function reachedOf(taskId: string): ReachedCounter {
+  let counter = counters.get(taskId)
+  if (counter === undefined) {
+    counter = reachedCounter(async (counts) => {
+      await nodeLink.journal(taskId, { type: 'egress.reached', counts }).catch((e: unknown) => {
+        process.stderr.write(`sandbox: the requests of task ${taskId} went uncounted: ${String(e)}\n`)
+      })
+    })
+    counters.set(taskId, counter)
+  }
+  return counter
+}
+
+/** Reports every agent's counts now, as a clean stop does before the process ends. */
+export async function flushReached(): Promise<void> {
+  await Promise.all([...counters.values()].map(async (counter) => counter.flush()))
+}
+
 /** Reports a request the proxy refused for carrying placeholders, which the control plane audits. */
 const journalBlocked = (taskId: string) => (host: string, names: readonly string[]) => {
   void nodeLink.journal(taskId, { type: 'egress.blocked', host, names: [...names] }).catch(() => undefined)
@@ -119,10 +142,14 @@ async function taskProxy(taskId: string, authority: SandboxCa): Promise<EgressPr
   if (existing !== undefined) {
     return existing
   }
-  const reportRefused = refusalReporter((host, count) => {
-    process.stderr.write(`sandbox: task ${taskId} was refused ${host} (${String(count)} so far)\n`)
-    void nodeLink.journal(taskId, { type: 'egress.refused', host, count }).catch(() => undefined)
-  })
+  const reportRefused = refusalReporter<Target>(
+    ({ host, port }, count) => {
+      const label = hostLabel(host, port)
+      process.stderr.write(`sandbox: task ${taskId} was refused ${label} (${String(count)} so far)\n`)
+      void nodeLink.journal(taskId, { type: 'egress.refused', host, port, count }).catch(() => undefined)
+    },
+    ({ host, port }) => hostLabel(host, port),
+  )
   const reportExpired = refusalReporter((server, count) => {
     process.stderr.write(
       `sandbox: task ${taskId} called MCP server ${server}, whose host sign-in expired (${String(count)} so far)\n`,
@@ -149,10 +176,11 @@ async function taskProxy(taskId: string, authority: SandboxCa): Promise<EgressPr
       credentials: async () => (await askInTime(taskId, 'aws.credentials', {})).credentials,
     },
     ...(testEgress === null ? {} : { upstream: testEgress.upstream }),
-    onRefused: (host) => {
+    onRefused: (host, port) => {
       testEgress?.refused(host)
-      reportRefused(host)
+      reportRefused({ host, port })
     },
+    onAllowed: reachedOf(taskId).count,
     onSignInExpired: reportExpired,
     writeCheck: async (write) => askInTime(taskId, 'egress.write', write, (EGRESS_HOLD_MINUTES + 1) * 60_000),
   })
@@ -295,6 +323,7 @@ export async function openModelProxy(taskId: string, model: ModelReach): Promise
       return held === undefined ? [] : bodyUnread(held)
     },
     onBlocked: journalBlocked(taskId),
+    onAllowed: reachedOf(taskId).count,
     ...(testEgress === null ? {} : { upstream: testEgress.upstream, onRefused: testEgress.refused }),
   })
   modelProxies.set(taskId, started)
@@ -315,5 +344,7 @@ export async function closeTaskProxy(taskId: string): Promise<void> {
   for (const proxy of running) {
     await proxy?.then(async (open) => open.close()).catch(() => undefined)
   }
+  await counters.get(taskId)?.flush()
+  counters.delete(taskId)
   await stopSshAgent(taskId)
 }

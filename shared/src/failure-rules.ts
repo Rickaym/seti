@@ -226,7 +226,7 @@ export const FAILURE_RULES: readonly FailureRule[] = [
   },
   {
     kind: 'host',
-    test: /Seti sandbox: (\S+) is not on the allowed hosts list|Seti sandbox does not allow (\S+) for this agent/,
+    test: /Seti sandbox: (\S+?)(?::\d+)? is not on the allowed hosts list|Seti sandbox does not allow (\S+?)(?::\d+)? for this agent/,
     read: ([, listed, refused]) => {
       const host = listed ?? refused ?? ''
       return {

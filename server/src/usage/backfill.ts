@@ -4,6 +4,7 @@ import { decodeChunk } from '../archive-codec.js'
 import { sql } from '../db.js'
 import { errorText } from '../error-text.js'
 import { taskArchives } from '../store/archive.js'
+import { egressDays } from '../store/egress-days.js'
 import { usageBackfill, type BackfillRow, type BackfillTask, type UsageBackfill } from '../store/usage-backfill.js'
 import { toolUsage } from '../store/usage.js'
 import { countDecision } from './decisions.js'
@@ -109,7 +110,7 @@ export async function backfillToolUsage(pace: BackfillPace = PACE): Promise<numb
   return counted
 }
 
-/** Runs the backfill in the background and prunes the roll-up once a day. */
+/** Runs the backfill in the background and prunes the roll-up and egress counts once a day. */
 export function startToolUsage(): void {
   backfillToolUsage()
     .then((agents) => {
@@ -123,6 +124,9 @@ export function startToolUsage(): void {
   const prune = () => {
     toolUsage.prune(sql).catch((e: unknown) => {
       process.stderr.write(`usage: could not prune: ${errorText(e)}\n`)
+    })
+    egressDays.prune().catch((e: unknown) => {
+      process.stderr.write(`usage: could not prune egress counts: ${errorText(e)}\n`)
     })
   }
   prune()

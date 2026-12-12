@@ -12,10 +12,18 @@ const HOST = 'app.login.test'
 const target = { host: HOST, port: 443 }
 
 const entries: EgressPlaceholder[] = [
-  { name: 'site_login', placeholder: HOLDER, hosts: [HOST], body: false, value: async () => Promise.resolve(VALUE) },
+  {
+    name: 'site_login',
+    placeholder: HOLDER,
+    via: 'connection:test',
+    hosts: [HOST],
+    body: false,
+    value: async () => Promise.resolve(VALUE),
+  },
   {
     name: 'vendor',
     placeholder: OTHER,
+    via: 'connection:test',
     hosts: ['api.vendor.test'],
     body: false,
     value: async () => Promise.resolve(VALUE),

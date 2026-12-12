@@ -14,6 +14,7 @@ const connection: EgressRule = {
   port: 443,
   header: 'authorization',
   source: 'connection EXAMPLE_KEY',
+  via: 'connection:test',
   value: async () => Promise.resolve('Bearer connection-value'),
 }
 
@@ -27,7 +28,7 @@ describe('the proxy with host patterns', () => {
     ['api-eu.example.com', 443, true],
     ['api.example.com', 443, false],
   ])('opens %s:%d only when a pattern covers it: %s', async (host, port, open) => {
-    expect(await openHost({ host, port }, { allowed })).toBe(open)
+    expect((await openHost({ host, port }, { allowed })) === 'allowlist').toBe(open)
   })
 
   it('never adds a connection value on a host only a pattern opened', async () => {

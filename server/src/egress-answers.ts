@@ -79,7 +79,8 @@ export async function answerLate(to: ServerResponse | Duplex, run: () => Promise
 }
 
 /** A refused CONNECT's reason phrase, since some clients show the agent only the status line. */
-export const refusalReason = (host: string) => `Forbidden: Seti sandbox does not allow ${host} for this agent`
+export const refusalReason = (host: string, port = 443) =>
+  `Forbidden: Seti sandbox does not allow ${hostLabel(host, port)} for this agent`
 
 /** Why the proxy answered an MCP request itself instead of sending it without the host's token. */
 export const signInExpiredText = (server: string) =>
@@ -87,7 +88,14 @@ export const signInExpiredText = (server: string) =>
   `so retrying will not help. Tell the user to sign in to ${server} again on its card in Settings, ` +
   `MCP servers, and wait.`
 
+/** A host as people read it: with its port when that is not 443. */
+export const hostLabel = (host: string, port = 443) => (port === 443 ? host : `${host}:${String(port)}`)
+
 /** Why a host was refused, in the words a command's error output shows the agent. */
-export const refusalText = (host: string) =>
-  `Seti sandbox: ${host} is not on the allowed hosts list, so retrying will not help. Ask for it with ` +
-  `the request_change tool ({kind: "allow_host", host: "${host}"}), or tell the user, and wait.`
+export function refusalText(host: string, port = 443): string {
+  const ask = port === 443 ? `host: "${host}"` : `host: "${host}", port: ${String(port)}`
+  return (
+    `Seti sandbox: ${hostLabel(host, port)} is not on the allowed hosts list, so retrying will not help. Ask ` +
+    `for it with the request_change tool ({kind: "allow_host", ${ask}}), or tell the user, and wait.`
+  )
+}

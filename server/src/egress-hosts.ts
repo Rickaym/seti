@@ -1,7 +1,7 @@
 import dns from 'node:dns/promises'
 import type { IncomingHttpHeaders, OutgoingHttpHeaders } from 'node:http'
 import net from 'node:net'
-import { isGitHubOwner, PROVIDERS, urlAllowed } from '@seti/shared'
+import { isGitHubOwner, PROVIDERS, urlAllowed, type ReachVia } from '@seti/shared'
 import { noValue, type Target, unlessLate } from './egress-answers.js'
 import { isAwsHost } from './egress-aws.js'
 
@@ -179,19 +179,23 @@ export async function builtinCredential(
 }
 
 /** What decides whether a host no rule covers is open to the agent. */
-interface HostChecks {
+export interface HostChecks {
   allowed: () => Promise<readonly string[]>
   aws?: { enabled: () => Promise<boolean> }
   ssh?: (authority: string) => Promise<boolean>
 }
 
-/** An AWS host while the agent has AWS, a first hop of its ssh hosts, or a host on the allowlist. */
-export async function openHost(target: Target, { allowed, aws, ssh }: HostChecks): Promise<boolean> {
+/**
+ * The route that opens a host no rule covers: an AWS host while the agent has AWS, a first hop of
+ * its ssh hosts, or a host on the allowlist; null when none does.
+ */
+export async function openHost(target: Target, { allowed, aws, ssh }: HostChecks): Promise<ReachVia | null> {
   if (aws !== undefined && target.port === 443 && isAwsHost(target.host)) {
-    return aws.enabled().catch(unlessLate(false))
+    return (await aws.enabled().catch(unlessLate(false))) ? 'aws' : null
   }
   if (ssh !== undefined && (await ssh(`${target.host}:${String(target.port)}`).catch(unlessLate(false)))) {
-    return true
+    return 'ssh'
   }
-  return urlAllowed(`https://${target.host}:${String(target.port)}/`, await allowed().catch(unlessLate([])))
+  const listed = urlAllowed(`https://${target.host}:${String(target.port)}/`, await allowed().catch(unlessLate([])))
+  return listed ? 'allowlist' : null
 }

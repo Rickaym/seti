@@ -96,7 +96,7 @@ function awsReach(facts: ReachFacts, item: AccessItem): ReachItem {
         lever: { kind: 'page', page: 'credentials' },
       }
     case 'on':
-      return { ...base, detail: `${awsRoleName(aws.role)} (${aws.region})` }
+      return { ...base, detail: `${awsRoleName(aws.role)} (${aws.region})`, used: facts.routeUse.get('aws') ?? null }
     case 'off':
       return base
   }

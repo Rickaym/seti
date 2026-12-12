@@ -80,15 +80,15 @@ function closedItems(facts: ReachFacts): ReachItem[] {
       lever: facts.task.docker ? NO_LEVER : switchOf('docker'),
       agent_ask: facts.task.docker ? null : 'command',
     }),
-    ...facts.refused.map(({ host, count }) =>
+    ...facts.refused.map(({ host, port, count }) =>
       reachItem({
-        key: `host:${host}:${String(HTTPS_PORT)}`,
+        key: `host:${host}:${String(port)}`,
         group: 'network',
-        name: host,
+        name: port === HTTPS_PORT ? host : `${host}:${String(port)}`,
         state: 'off',
         source: 'default',
         why: reachWhy('not_allowed', reachTimes(count)),
-        lever: { kind: 'allow_host', host, port: HTTPS_PORT },
+        lever: { kind: 'allow_host', host, port },
         agent_ask: 'allow_host',
       }),
     ),
@@ -123,6 +123,7 @@ function modelItem(facts: ReachFacts): ReachItem {
         state: 'on',
         source: model.kind === 'key' ? 'credential' : 'fixed',
         lever: { kind: 'page', page: 'runtimes' },
+        used: facts.routeUse.get('model') ?? null,
       })
 }
 
@@ -145,6 +146,7 @@ function githubItem(facts: ReachFacts): ReachItem {
         ...base,
         state: 'on',
         detail: [...(github.default ? ['every owner'] : []), ...github.owners].join(', '),
+        used: facts.routeUse.get('github') ?? null,
       })
   }
 }
@@ -159,7 +161,10 @@ function connectionItems(facts: ReachFacts): ReachItem[] {
       source: 'credential',
       lever: { kind: 'page', page: 'credentials' },
     } as const
-    return facts.proxied ? reachItem({ ...base, state: 'on' }) : reachItem({ ...base, state: 'off', ...outside(facts) })
+    const used = facts.routeUse.get(base.key) ?? null
+    return facts.proxied
+      ? reachItem({ ...base, state: 'on', used })
+      : reachItem({ ...base, state: 'off', ...outside(facts) })
   })
 }
 

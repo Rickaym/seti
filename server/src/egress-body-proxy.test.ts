@@ -31,6 +31,7 @@ const got = { started: 0, bodies: [] as { path: string; body: string; length: st
 const entry: EgressPlaceholder = {
   name: 'site_login',
   placeholder: HOLDER,
+  via: 'connection:test',
   hosts: [LOGIN_HOST, MINTED_HOST],
   body: false,
   value: async () => Promise.resolve(VALUE),
@@ -191,6 +192,7 @@ describe('request bodies through the egress proxy', () => {
       port: 443,
       header: 'authorization',
       source: 'a test rule',
+      via: 'connection:test',
       value: async () => Promise.resolve('Bearer stale'),
       renew: async () => Promise.resolve('Bearer fresh'),
     }
@@ -221,6 +223,7 @@ describe('request bodies through the egress proxy', () => {
         port: 443,
         header: 'authorization',
         source: 'a test rule',
+        via: 'connection:test',
         value: async () => Promise.resolve('Bearer stale'),
         renew: async () => Promise.resolve('Bearer fresh'),
       }

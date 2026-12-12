@@ -901,6 +901,20 @@ The counts are kept 365 days, like the audit log, and stay after an agent is del
 name it had. The page and `GET /api/usage` read only the counts, and the EA reads the same through
 `seti_overview`.
 
+## What Seti keeps about egress
+
+Each agent's egress proxy counts the requests it lets through
+([EGR-22](protocol.md#73-egress)), so an agent's reach can say which hosts it used and which keys
+went unused. A count holds the agent, the UTC day, the host, the port, the route that allowed it
+(the model provider, GitHub, AWS, ssh, an MCP sign-in, the allowlist, or a connection by its id)
+and the numbers of requests and writes. It never holds a path, a query string, a header, a body
+or a value, and a host that is not a plain name or address counts as `other`, as do hosts past 200
+per agent and day. Counts are kept 35 days, also after an agent is deleted, and are not audited.
+The proxy keeps them in memory and reports them at most a minute apart, so a crash loses at most
+that minute and a clean stop loses nothing. Refused hosts stay transcript lines with their port
+and count ([EGR-16](protocol.md#73-egress)). The user and the EA read the counts in an agent's
+reach, and an agent reads its own ([RCH-4](protocol.md#79-reach)).
+
 ## Redaction of what agents print
 
 Seti redacts credentials in what agents print before it stores a transcript row, a permission

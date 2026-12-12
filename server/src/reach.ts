@@ -12,6 +12,7 @@ import type { ModelLogin, ReachFacts } from './reach-facts.js'
 import { reachItems } from './reach-groups.js'
 import { allowedFor } from './store/change-requests.js'
 import { credentialHosts } from './store/credential-access.js'
+import { egressDays } from './store/egress-days.js'
 import { refusedHostLines } from './store/refused-hosts.js'
 import { sandboxPolicy } from './store/sandbox.js'
 import { toolUsage } from './store/usage.js'
@@ -36,26 +37,29 @@ async function modelLogin(task: Task): Promise<ModelLogin> {
   return { kind: 'key', connection: (await providerKeyConnection(task, provider))?.name ?? null }
 }
 
-/** Refused hosts the agent still cannot reach, as the allowlist stands now. */
+/** Refused hosts and ports the agent still cannot reach, as the allowlist stands now. */
 async function stillRefused(taskId: string): Promise<ReachFacts['refused']> {
   const [lines, allowed] = await Promise.all([refusedHostLines.list(taskId), allowedFor(taskId)])
-  return lines.filter(({ host }) => !urlAllowed(`https://${host}/`, allowed))
+  return lines.filter(({ host, port }) => !urlAllowed(`https://${host}:${String(port)}/`, allowed))
 }
 
-async function mcpUse(taskId: string, days: number): Promise<Map<string, ReachUse>> {
-  const since = new Date(Date.now() - (days - 1) * DAY_MS).toISOString().slice(0, 10)
+/** The first day of a window of `days` up to today, in UTC. */
+const windowStart = (days: number) => new Date(Date.now() - (days - 1) * DAY_MS).toISOString().slice(0, 10)
+
+async function mcpUse(taskId: string, since: string): Promise<Map<string, ReachUse>> {
   const rows = await toolUsage.mcpByServer(sql, taskId, since)
   return new Map(rows.map((row) => [row.server, { requests: row.calls, writes: null, last_day: row.day }]))
 }
 
-async function reachFacts(task: Task, days: number): Promise<ReachFacts> {
+async function reachFacts(task: Task, since: string): Promise<ReachFacts> {
   const access = await effectiveAccess(task)
-  const [policy, connections, credential, refused, use, model] = await Promise.all([
+  const [policy, connections, credential, refused, use, routes, model] = await Promise.all([
     sandboxPolicy.get(),
     taskConnections(task),
     credentialHosts.forTask(task.id),
     stillRefused(task.id),
-    mcpUse(task.id, days),
+    mcpUse(task.id, since),
+    egressDays.byRoute(task.id, since),
     modelLogin(task),
   ])
   return {
@@ -72,7 +76,15 @@ async function reachFacts(task: Task, days: number): Promise<ReachFacts> {
     refused,
     files: agentPaths(task).files,
     mcpUse: use,
+    routeUse: routes,
   }
+}
+
+/** The first day this agent's requests were counted: the later of its start and the counting's. */
+async function countingSince(task: Task): Promise<string> {
+  const counting = (await egressDays.since()) ?? new Date().toISOString().slice(0, 10)
+  const created = task.created_at.slice(0, 10)
+  return created > counting ? created : counting
 }
 
 /**
@@ -81,6 +93,12 @@ async function reachFacts(task: Task, days: number): Promise<ReachFacts> {
  */
 export async function agentReach(task: Task, days = 7): Promise<AgentReach> {
   refuseReader(task.id)
-  const facts = await reachFacts(task, days)
-  return { task_id: task.id, isolation: facts.isolation, days, items: reachItems(facts) }
+  const since = windowStart(days)
+  const [facts, reached, counting] = await Promise.all([
+    reachFacts(task, since),
+    egressDays.forTask(task.id, since),
+    countingSince(task),
+  ])
+  const base = { task_id: task.id, isolation: facts.isolation, days, counting_since: counting }
+  return { ...base, items: reachItems(facts), reached }
 }

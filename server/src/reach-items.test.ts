@@ -81,6 +81,7 @@ function factsOf({ task = {}, access = {}, facts = {} }: Fixture = {}): ReachFac
     refused: [],
     files: '/agents/reach-fixture/files',
     mcpUse: new Map(),
+    routeUse: new Map(),
     ...facts,
   }
 }
@@ -129,7 +130,10 @@ const CASES: Readonly<Record<ReachReason, [Fixture, string]>> = {
   ],
   runtime_lacks: [mcp({ unusable: 'Codex cannot use a server of this transport' }), 'mcp:linear'],
   values_outside: [mcp({ session: session({ status: 'not_in_sandbox' }) }), 'mcp:linear'],
-  not_allowed: [{ facts: { refused: [{ host: 'static.example.com', count: 14 }] } }, 'host:static.example.com:443'],
+  not_allowed: [
+    { facts: { refused: [{ host: 'static.example.com', port: 443, count: 14 }] } },
+    'host:static.example.com:443',
+  ],
   not_http: [{}, 'net:other'],
   host_service: [{}, 'net:machine'],
   read_only: [{ task: { read_dirs: ['/work/skills'] } }, 'folder:/work/skills'],
@@ -194,6 +198,28 @@ describe('the reasons of an agent reach', () => {
     expect(outside.filter((item) => item.group === 'network').map((item) => item.key)).toEqual(['network'])
     expect(find(outside, 'model').state).toBe('host')
     expect(find(outside, 'folder:/').state).toBe('host')
+  })
+
+  it('names the port of a refused host in its key, name and Allow host', () => {
+    const refused = [{ host: 'db.example.com', port: 8443, count: 2 }]
+    expect(find(items({ facts: { refused } }), 'host:db.example.com:8443')).toMatchObject({
+      name: 'db.example.com:8443',
+      lever: { kind: 'allow_host', host: 'db.example.com', port: 8443 },
+    })
+  })
+
+  it('gives the model, GitHub and each connection what their proxy routes counted', () => {
+    const use = (requests: number) => ({ requests, writes: 1, last_day: '2026-12-12' })
+    const connections = [{ id: 'c1', name: 'vendor', hosts: ['api.vendor.test'] }]
+    const routeUse = new Map([
+      ['model', use(90)],
+      ['github', use(4)],
+      ['connection:c1', use(7)],
+    ])
+    const list = items({ facts: { connections, routeUse } })
+    expect(find(list, 'model').used).toEqual(use(90))
+    expect(find(list, 'github').used).toEqual(use(4))
+    expect(find(list, 'connection:c1').used).toEqual(use(7))
   })
 
   it('counts MCP use by server and leaves writes untold', () => {
