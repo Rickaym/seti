@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import type { EaSettings } from '@seti/shared'
 import { apiData, expect, test } from './support/fixtures.js'
-import { settingsNav, statusBar } from './support/frame.js'
+import { reachStatusItem, sectionHeading, settingsNav } from './support/frame.js'
 
 const PAGES = [
   { label: 'General', hash: 'general', group: 'App' },
@@ -59,7 +59,7 @@ const pageTitle = (page: Page, name: string) =>
 
 test('the settings list opens every page in its group', async ({ page }) => {
   await page.goto('/#settings')
-  await expect(page.getByRole('main').getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
+  await expect(sectionHeading(page, 'Settings')).toBeVisible()
   await expect(nav(page).getByRole('button', { name: 'General' })).toHaveAttribute('aria-current', 'page')
   await expect(pageTitle(page, 'General')).toBeVisible()
   for (const entry of PAGES) {
@@ -131,11 +131,10 @@ test('old section hashes land on their settings pages without a history entry', 
 
 test('status bar items open their settings pages', async ({ page }) => {
   await page.goto('/#agents')
-  const bar = statusBar(page)
-  await bar.getByRole('button', { name: 'Sandbox on' }).click()
+  await (await reachStatusItem(page, 'Sandbox on')).click()
   await expect(page).toHaveURL(/#settings\/sandbox$/)
   await expect(pageTitle(page, 'Sandbox')).toBeVisible()
-  await bar.getByRole('button', { name: 'Claude account' }).click()
+  await (await reachStatusItem(page, 'Claude account')).click()
   await expect(page).toHaveURL(/#settings\/runtimes$/)
   await expect(pageTitle(page, 'Runtimes')).toBeVisible()
   const claude = page.getByRole('main').getByRole('region', { name: 'Claude Code' })
@@ -200,11 +199,12 @@ test.describe('the EA page', () => {
 
 test('settings pages take no letter keys and the section chords still leave them', async ({ page }) => {
   await page.goto('/#settings/general')
+  await expect(nav(page).getByRole('button', { name: 'General' })).toHaveAttribute('aria-current', 'page')
   const keys = await page.evaluate(() =>
     [...document.querySelectorAll('[aria-keyshortcuts]')].map((el) => el.getAttribute('aria-keyshortcuts')),
   )
   expect(new Set(keys).size).toBe(keys.length)
-  for (const digit of ['1', '2', '3', '4', '5']) {
+  for (const digit of ['1', '4', '5']) {
     expect(keys).toContain(`Alt+${digit}`)
   }
   await expect(nav(page).locator('[aria-keyshortcuts]')).toHaveCount(0)

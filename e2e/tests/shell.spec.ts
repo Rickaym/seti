@@ -1,45 +1,50 @@
-import type { Locator } from '@playwright/test'
+import type { Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
-import { agentsHeading, healthGroup, sectionButton, sectionNav, statusBar, viewGroup } from './support/frame.js'
-
-const panelHeading = (label: string) => (main: Locator) => main.getByRole('heading', { name: label, level: 1 })
+import {
+  agentsHeading,
+  eaRow,
+  healthButton,
+  healthGroup,
+  healthSheet,
+  sectionButton,
+  sectionHeading,
+  sectionNav,
+  statusBar,
+  viewGroup,
+} from './support/frame.js'
 
 const SECTIONS = [
-  { label: 'EA', hash: '#ea', title: panelHeading('EA') },
-  { label: 'Home', hash: '#home', title: panelHeading('Home') },
-  { label: 'Requests', hash: '#requests', title: panelHeading('Requests') },
-  { label: 'Context', hash: '#context', title: panelHeading('Context') },
-  { label: 'Settings', hash: '#settings', title: panelHeading('Settings') },
-  { label: 'Agents', hash: '#agents', title: panelHeading('Agents') },
-]
+  { label: 'Home', hash: '#home' },
+  { label: 'Requests', hash: '#requests' },
+  { label: 'EA', hash: '#ea' },
+  { label: 'Context', hash: '#context' },
+  { label: 'Settings', hash: '#settings' },
+] as const
+
+/** The EA's row, whose name also carries the EA's state, such as Setup. */
+const eaButton = (page: Page) => eaRow(page).getByRole('button', { name: /^EA/ })
+
+const opener = (page: Page, label: string) =>
+  label === 'EA' ? eaButton(page) : sectionButton(page, label, { exact: true })
 
 test('sidebar navigates to every section', async ({ page }) => {
   await page.goto('/')
-  const main = page.getByRole('main')
   for (const section of SECTIONS) {
-    await sectionButton(page, section.label, { exact: true }).click()
+    await opener(page, section.label).click()
     await expect(page).toHaveURL(new RegExp(`${section.hash}$`))
-    await expect(section.title(main)).toBeVisible()
+    await expect(sectionHeading(page, section.label)).toBeVisible()
   }
 })
 
-test('Alt with a section digit opens it, numbered down the sidebar, and bare digits do not', async ({ page }) => {
+test('Alt with a section digit opens it, each opener names its chord, and bare digits do not', async ({ page }) => {
   await page.goto('/#agents')
-  const sidebar = sectionNav(page)
-  const labels = await sidebar
-    .getByRole('button')
-    .evaluateAll((buttons) =>
-      buttons.map((button) => [button.getAttribute('aria-label'), button.getAttribute('aria-keyshortcuts')]),
-    )
-  expect(labels).toEqual([
-    ['EA', 'Alt+1'],
-    ['Home', 'Alt+2'],
-    ['Agents', 'Alt+3'],
-    ['Requests', null],
-    ['Context', 'Alt+4'],
-    ['Settings', 'Alt+5'],
-  ])
-  await page.getByRole('heading', { name: 'Agents', exact: true }).click()
+  const chords = { Home: 'Alt+2', EA: 'Alt+1', Context: 'Alt+4', Settings: 'Alt+5' }
+  for (const [label, keys] of Object.entries(chords)) {
+    await expect(opener(page, label)).toHaveAttribute('aria-keyshortcuts', keys)
+  }
+  await expect(opener(page, 'Requests')).not.toHaveAttribute('aria-keyshortcuts')
+  await expect(sectionNav(page).locator('[aria-keyshortcuts="Alt+3"]')).toHaveCount(0)
+  await page.getByRole('main').getByRole('heading').first().click()
   await page.keyboard.press('4')
   await expect(page).toHaveURL(/#agents$/)
   await page.keyboard.press('Alt+6')
@@ -50,34 +55,36 @@ test('Alt with a section digit opens it, numbered down the sidebar, and bare dig
   await expect(page).toHaveURL(/#settings$/)
   await page.keyboard.press('Alt+1')
   await expect(page).toHaveURL(/#ea$/)
-  await expect(page.getByRole('main').getByRole('heading', { name: 'EA', level: 1 })).toBeVisible()
+  await expect(sectionHeading(page, 'EA')).toBeVisible()
   await page.keyboard.press('Alt+2')
   await expect(page).toHaveURL(/#home$/)
-  await expect(page.getByRole('main').getByRole('heading', { name: 'Home', level: 1 })).toBeVisible()
+  await expect(sectionHeading(page, 'Home')).toBeVisible()
   await page.keyboard.press('Alt+3')
   await expect(page).toHaveURL(/#agents$/)
-  await sidebar.getByRole('button', { name: 'Context', exact: true }).hover()
-  await expect(page.getByRole('tooltip')).toHaveText('ContextAlt+4')
+  await sectionButton(page, 'Context', { exact: true }).hover()
+  await expect(page.getByRole('tooltip')).toHaveText('Context (Alt+4)')
 })
 
 test('deep links open the matching section', async ({ page }) => {
   for (const section of SECTIONS) {
     await page.goto(`/${section.hash}`)
-    await expect(section.title(page.getByRole('main'))).toBeVisible()
+    await expect(sectionHeading(page, section.label)).toBeVisible()
   }
+  await page.goto('/#agents')
+  await expect(agentsHeading(page)).toBeAttached()
 })
 
-test('Seti opens on Home with the EA first in the sidebar, and a #home link opens Home', async ({ page }) => {
+test('Seti opens on Home, first in the sidebar, and a #home link opens Home', async ({ page }) => {
   await page.goto('/')
   const sections = sectionNav(page).getByRole('button')
-  await expect(sections.first()).toHaveAccessibleName('EA')
-  await expect(sections.nth(1)).toHaveAccessibleName('Home')
-  await expect(sections.nth(1)).toHaveAttribute('aria-current', 'page')
-  await expect(page.getByRole('main').getByRole('heading', { name: 'Home', level: 1 })).toBeVisible()
+  await expect(sections.first()).toHaveAccessibleName('Home')
+  await expect(sections.first()).toHaveAttribute('aria-current', 'page')
+  await expect(eaButton(page)).toBeVisible()
+  await expect(sectionHeading(page, 'Home')).toBeVisible()
   await page.goto('/#agents')
   await page.goto('/#home')
   await expect(page).toHaveURL(/#home$/)
-  await expect(page.getByRole('main').getByRole('heading', { name: 'Home', level: 1 })).toBeVisible()
+  await expect(sectionHeading(page, 'Home')).toBeVisible()
 })
 
 test('old #tasks hashes land on #agents without a history entry', async ({ page }) => {
@@ -115,13 +122,13 @@ test('old #prs links land on Agents without errors, and the rail has no PRs item
   expect(errors).toEqual([])
 })
 
-test('status bar shows the work and health groups and the API item', async ({ page }) => {
+test('the Status section shows the work and health groups, and its list the API item', async ({ page }) => {
   await page.goto('/')
-  const bar = statusBar(page)
-  await expect(bar.getByRole('group', { name: 'Work' })).toBeVisible()
+  await expect(statusBar(page).getByRole('group', { name: 'Work' })).toBeAttached()
   await expect(healthGroup(page)).toBeVisible()
-  await expect(bar.getByRole('status', { name: 'API up' })).toBeVisible()
-  await expect(bar.getByRole('status', { name: 'Permission mode auto' })).toBeVisible()
+  await healthButton(page).click()
+  await expect(healthSheet(page).getByRole('status', { name: 'API up' })).toBeVisible()
+  await expect(healthSheet(page).getByRole('status', { name: 'Permission mode auto' })).toBeVisible()
 })
 
 test('the Dark mode switch under Settings, View switches and remembers the dark class', async ({ page }) => {

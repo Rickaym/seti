@@ -26,7 +26,7 @@ test('a share lands on the Share page and goes to the picked agent with its file
     files: [NOTES, REPORT],
   })
 
-  await expect(page.getByRole('heading', { name: 'Share' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Share', exact: true })).toBeVisible()
   const chips = page.getByRole('list', { name: 'Attachments' }).getByRole('listitem')
   await expect(chips).toHaveCount(2)
   await expect(chips.filter({ hasText: 'report.pdf' })).toContainText(/PDF, \d+ B/)
@@ -70,7 +70,7 @@ test('Cancel discards the share', async ({ page }) => {
 test('New agent carries the files and the message to the start page', async ({ page }) => {
   await underServiceWorker(page)
   await shareToSeti(page, { text: 'Look into this crash', files: [REPORT] })
-  const newAgent = page.getByRole('button', { name: 'New agent' })
+  const newAgent = page.getByRole('main').getByRole('button', { name: 'New agent' })
   await expect(page.getByRole('list', { name: 'Attachments' })).toContainText(/PDF, \d+ B/)
   await newAgent.click()
 
@@ -91,7 +91,7 @@ test.describe('signed out', () => {
     await expect(page.getByRole('heading', { name: 'Sign in to Seti' })).toBeVisible()
     await page.getByLabel('Local token').fill(LOCAL_TOKENS.user)
     await page.getByRole('button', { name: 'Sign in' }).click()
-    await expect(page.getByRole('heading', { name: 'Share' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Share', exact: true })).toBeVisible()
     await expect(page.getByRole('combobox', { name: 'Message' })).toHaveValue('Shared before signing in')
     await expect(page.getByRole('list', { name: 'Attachments' })).toContainText('notes.txt')
   })
