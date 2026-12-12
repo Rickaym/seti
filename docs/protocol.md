@@ -3521,8 +3521,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   bar. The phone strip is the day's band alone, with no words: a tap opens Today, and its name
   carries the weather in words or the time for screen readers. The Agents tab counts the agents
   that need the user; a live EA call is one small mark at the strip's end that opens the call's
-  controls; the strip marks health only while something has failed, which opens Status as a
-  sheet; and the other status items sit in one block under More, below the tools.
+  controls; while a new build waits (API-20) an Update mark there reloads into it, so a page that
+  hides the tab bar still offers it; the strip marks health only while something has failed, which
+  opens Status as a sheet; and the other status items sit in one block under More, below the tools.
   Calm text takes one of seven sizes, each with its line height: micro, meta, UI, prose,
   subheading, heading and display; prose and headings are serif, the interface sans.
 - API-25: In the Calm layout an agent's state is a shape, the same wherever it shows: a diamond

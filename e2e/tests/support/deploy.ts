@@ -3,7 +3,7 @@ import type { APIRequestContext, BrowserContext, CDPSession, Page, Route } from 
 import { openSeedDb } from './db.js'
 import { paths } from './env.js'
 import { expect } from './fixtures.js'
-import { statusBar } from './frame.js'
+import { appHeader } from './frame.js'
 
 interface Precache {
   version: string
@@ -30,7 +30,7 @@ export const pageBuild = (page: Page) => page.locator('meta[name="seti-build"]')
 /** Opens Seti and waits until its service worker controls the page. */
 export async function openControlled(page: Page, hash = ''): Promise<string> {
   await page.goto(`/${hash}`)
-  await expect(statusBar(page)).toBeVisible()
+  await expect(appHeader(page)).toBeVisible()
   await expect
     .poll(async () => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL ?? null))
     .not.toBe(null)
