@@ -621,9 +621,11 @@ sandbox mounts.
 
 The EA's TCP port, `127.0.0.1:3007` (`EA_PORT`), answers only `GET /health`, which needs no token
 and carries no secret; every other path gets a 404, the token notwithstanding. Seti never sends that
-port a token: `seti doctor` reads its health without one, only when the socket does not answer, to
-say whether the EA listens on another socket or cannot set one up. A process that takes the port
-while the EA is down or restarting therefore receives nothing it can act with. Give `seti.service`
+port a token. `seti doctor` reads that port without one, and only when the socket does not answer,
+and reports what the answer says without taking it as proof that the EA sent it. A process that
+takes the port while the EA is down or restarting therefore receives nothing it can act with, and
+when a process already holds the port at start, the EA logs it once, serves its socket all the same
+and reports the problem in the health it answers there. Give `seti.service`
 and `seti-ea.service` the same `SETI_HOME`, or the same `SETI_EA_SOCKET`, or Seti cannot reach the
 EA at all.
 

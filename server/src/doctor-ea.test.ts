@@ -34,7 +34,7 @@ async function withEa<T>(where: string | null, health: object, run: (url: string
   const address = server.address()
   const url = where === null ? `http://127.0.0.1:${String((address as AddressInfo).port)}` : 'http://127.0.0.1:1'
   try {
-    return { result: await run(url), heard }
+    return { result: await run(url), heard, url }
   } finally {
     await new Promise((resolve) => server.close(resolve))
   }
@@ -47,15 +47,31 @@ describe('eaSocketChecks', () => {
     expect(heard).toEqual([{ auth: undefined }])
   })
 
+  it('says when the EA on its socket could not bind its health port', async () => {
+    const held = { ...HEALTH, tcp_problem: 'cannot listen on 127.0.0.1:3007: Address already in use' }
+    const { result } = await withEa(SOCKET, held, async () => eaSocketChecks('http://127.0.0.1:1', SOCKET))
+    expect(result).toMatchObject([
+      { state: 'ok' },
+      {
+        state: 'warn',
+        label: "the EA's health port is not listening: cannot listen on 127.0.0.1:3007: Address already in use",
+      },
+    ])
+  })
+
   it('names the socket an EA listens on instead, or why it cannot listen, from its TCP health', async () => {
     const moved = { ...HEALTH, provider_socket: '/home/u/.seti/run/ea.sock', provider_problem: null }
     const elsewhere = await withEa(null, moved, async (url) => eaSocketChecks(url, SOCKET))
     expect(elsewhere.result[0]?.state).toBe('warn')
-    expect(elsewhere.result[0]?.label).toContain(`but Seti reaches it on ${SOCKET}`)
+    expect(elsewhere.result[0]?.label).toBe(
+      `nothing answers on ${SOCKET}; what answers on ${elsewhere.url} says it listens on /home/u/.seti/run/ea.sock`,
+    )
     expect(elsewhere.heard).toEqual([{ auth: undefined }])
     const broken = { ...HEALTH, provider_socket: SOCKET, provider_problem: 'path too long' }
     const cannot = await withEa(null, broken, async (url) => eaSocketChecks(url, SOCKET))
-    expect(cannot.result).toMatchObject([{ state: 'warn', label: 'Seti cannot reach the EA: path too long' }])
+    expect(cannot.result).toMatchObject([
+      { state: 'warn', label: `nothing answers on ${SOCKET}; what answers on ${cannot.url} says: path too long` },
+    ])
   })
 
   it('says the EA does not answer when nothing listens, and refuses a socket others can reach', async () => {

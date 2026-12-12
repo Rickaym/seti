@@ -163,3 +163,72 @@ async def test_serve_answers_the_app_on_its_socket_across_a_restart(tmp_path: Pa
         await serving
     assert answers == [{"tools": ["list_tasks"]}, {"tools": ["list_tasks"]}]
     assert [each.provider_source for each in built[:2]] == ["host", "seti"]
+
+
+async def test_a_websocket_on_the_socket_needs_the_token_too() -> None:
+    reached: list[str] = []
+
+    async def inner(scope: Any, _receive: Any, _send: Any) -> None:
+        reached.append(scope["path"])
+
+    app = socket_app(supervisor(), SETI_TOKEN, CurrentApp(app=inner))
+
+    async def knock(path: str, headers: list[tuple[bytes, bytes]]) -> list[Any]:
+        sent: list[Any] = []
+
+        async def receive() -> dict[str, str]:
+            return {"type": "websocket.connect"}
+
+        async def send(message: Any) -> None:
+            sent.append(message)
+
+        await app({"type": "websocket", "path": path, "headers": headers}, receive, send)
+        return sent
+
+    assert await knock("/tools", []) == [{"type": "websocket.close", "code": 1008}]
+    assert await knock("/health", []) == [{"type": "websocket.close", "code": 1008}]
+    assert reached == []
+    assert await knock("/tools", [(b"authorization", f"Bearer {SETI_TOKEN}".encode())]) == []
+    assert reached == ["/tools"]
+
+
+async def test_the_ea_serves_its_socket_while_another_process_holds_its_health_port(
+    tmp_path: Path,
+) -> None:
+    socket_path = tmp_path / "run" / "ea.sock"
+    holder = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    holder.bind(("127.0.0.1", 0))
+    holder.listen()
+    port = holder.getsockname()[1]
+    answers: list[Any] = []
+    done = asyncio.Event()
+
+    def factory(_current: Settings, *, ready: asyncio.Event, socket_state: SocketState) -> FastAPI:
+        app = ea_app()
+
+        @app.get("/state")
+        async def state() -> dict[str, str | None]:
+            return {"tcp_problem": socket_state.tcp_problem}
+
+        return app
+
+    async def sync(_current: Settings, listening: asyncio.Event) -> None:
+        await listening.wait()
+        transport = httpx.AsyncHTTPTransport(uds=str(socket_path))
+        async with httpx.AsyncClient(transport=transport, base_url="http://localhost") as seti:
+            answers.append((await seti.get("/tools", headers=AUTH)).json())
+            answers.append((await seti.get("/state", headers=AUTH)).json())
+        done.set()
+
+    base = settings(port=port, provider_socket=socket_path)
+    try:
+        serving = asyncio.create_task(serve(base, [], app_factory=factory, sync=sync))
+        await asyncio.wait_for(done.wait(), timeout=10)
+        assert not serving.done()
+        serving.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await serving
+    finally:
+        holder.close()
+    assert answers[0] == {"tools": ["list_tasks"]}
+    assert answers[1]["tcp_problem"].startswith(f"cannot listen on 127.0.0.1:{port}: ")

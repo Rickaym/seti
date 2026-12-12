@@ -23,6 +23,7 @@ SYNC_TRIES = 24
 SYNC_WAIT_SECS = 5.0
 SYNC_TIMEOUT_SECS = 60.0
 GRACEFUL_SECS = 5
+HEALTH_HOST = "127.0.0.1"
 
 
 class AppFactory(Protocol):
@@ -35,8 +36,9 @@ Sync = Callable[[Settings, asyncio.Event], Awaitable[None]]
 
 
 class _Server(uvicorn.Server):
-    """Uvicorn on the TCP port, which runs the app's lifespan and hands the socket the app while it
-    serves, saying when it does, so the EA asks for its provider only then."""
+    """Uvicorn running the app's lifespan and the signals, with the TCP health port if it could
+    bind it. It hands the socket the app while it serves, and says when, so the EA asks for its
+    provider only then."""
 
     def __init__(self, config: uvicorn.Config, app: FastAPI, current: CurrentApp) -> None:
         super().__init__(config)
@@ -52,6 +54,24 @@ class _Server(uvicorn.Server):
     async def shutdown(self, sockets: list[socket.socket] | None = None) -> None:
         self._current.app = None
         await super().shutdown(sockets)
+
+
+def health_listener(port: int, state: SocketState) -> list[socket.socket]:
+    """The TCP health port, bound; none when another process holds it, which the EA logs once and
+    reports in its health, since Seti never uses that port."""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        sock.bind((HEALTH_HOST, port))
+    except OSError as e:
+        sock.close()
+        problem = f"cannot listen on {HEALTH_HOST}:{port}: {e.strerror}"
+        if state.tcp_problem != problem:
+            logger.warning(f"EA runs without its health port: {problem}")
+        state.tcp_problem = problem
+        return []
+    state.tcp_problem = None
+    return [sock]
 
 
 def _report(answer: object) -> None:
@@ -128,8 +148,8 @@ async def serve(
     """Serves until stopped and returns the exit code; a provider from Seti restarts the server.
 
     Seti reaches the EA only on its unix socket, which stays up across restarts and serves the app
-    the TCP server runs; the TCP port answers only health. `secrets` is the list the log sink
-    scrubs, extended with each provider's key.
+    the uvicorn server runs; the TCP port, when it binds, answers only health. `secrets` is the
+    list the log sink scrubs, extended with each provider's key.
     """
     supervisor = supervisor or Supervisor(base)
     state = SocketState()
@@ -146,20 +166,19 @@ async def serve(
             app = app_factory(settings, ready=ready, socket_state=state)
             config = uvicorn.Config(
                 HealthOnly(app),
-                host="127.0.0.1",
-                port=settings.port,
                 log_level="warning",
                 timeout_graceful_shutdown=GRACEFUL_SECS,
             )
             server = _Server(config, app, current)
             supervisor.serving(functools.partial(setattr, server, "should_exit", True))
             logger.info(
-                f"EA listening on {state.path}, health on 127.0.0.1:{settings.port}, model {settings.model} "
+                f"EA listening on {state.path}, health on {HEALTH_HOST}:{settings.port}, "
+                f"model {settings.model} "
                 f"on {settings.llm_api} at {settings.llm_host}, provider from {settings.provider_source}"
             )
             starting = asyncio.create_task(_start(sync, server, supervisor, ready, first))
             first = False
-            await server.serve()
+            await server.serve(sockets=health_listener(settings.port, state))
             starting.cancel()
             if supervisor.failed:
                 return 1

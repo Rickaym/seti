@@ -22,30 +22,44 @@ async function tcpHealth(eaUrl: string): Promise<EaHealth | null> {
   }
 }
 
-/** Why an EA that answers on its TCP port does not answer on the socket Seti reaches it on. */
-function elsewhere(health: EaHealth, socket: string): Check {
+/**
+ * Explains a socket that does not answer from what answers on the TCP port. That answer proves
+ * nothing about who sent it, so the line only reports what it says.
+ */
+function explained(health: EaHealth, socket: string, eaUrl: string): Check {
+  const lead = `nothing answers on ${socket}; what answers on ${eaUrl}`
   if (health.provider_socket === undefined) {
-    return check('warn', `the EA answers on its TCP port but not on ${socket}`, 'upgrade the EA with Seti')
+    return check('warn', `${lead} names no socket`, 'upgrade the EA with Seti, or see what holds that port (ss -ltnp)')
   }
   if (health.provider_socket !== socket) {
-    const label = `the EA listens on ${health.provider_socket ?? 'no socket'}, but Seti reaches it on ${socket}`
-    return check('warn', label, SAME_PATH)
+    return check('warn', `${lead} says it listens on ${health.provider_socket ?? 'no socket'}`, SAME_PATH)
   }
   const problem = health.provider_problem ?? 'its socket is not set up'
-  return check('warn', `Seti cannot reach the EA: ${problem}`, 'restart seti-ea.service once it is fixed')
+  return check('warn', `${lead} says: ${problem}`, 'restart seti-ea.service once it is fixed')
+}
+
+/** The EA's own health, from its socket, and whether its TCP health port could bind. */
+function answered(health: EaHealth, socket: string, eaUrl: string): Check[] {
+  const ok = check('ok', `the EA answers on ${socket}`)
+  const problem = health.tcp_problem ?? null
+  if (problem === null) {
+    return [ok]
+  }
+  return [ok, check('warn', `the EA's health port is not listening: ${problem}`, `ss -ltnp shows what holds ${eaUrl}`)]
 }
 
 /**
  * Whether the EA answers on the unix socket Seti reaches it on, asked for its token-less health.
- * When it does not, the health on its TCP port says whether it listens elsewhere or cannot.
+ * When it does not, what answers on the TCP port may explain why.
  */
 export async function eaSocketChecks(eaUrl: string, socket: string): Promise<Check[]> {
   try {
     const answer = await eaAsk({ path: socket, token: null }, { method: 'GET', path: '/health', body: null })
     if (answer !== null) {
-      return healthOf(answer.body) === null
+      const health = healthOf(answer.body)
+      return health === null
         ? [check('warn', `the EA answers on ${socket} with status ${String(answer.status)}`, JOURNAL)]
-        : [check('ok', `the EA answers on ${socket}`)]
+        : answered(health, socket, eaUrl)
     }
   } catch (e) {
     if (e instanceof EaSocketUnsafe) {
@@ -53,5 +67,5 @@ export async function eaSocketChecks(eaUrl: string, socket: string): Promise<Che
     }
   }
   const health = await tcpHealth(eaUrl)
-  return [health === null ? check('info', `the EA does not answer on ${socket}`) : elsewhere(health, socket)]
+  return [health === null ? check('info', `the EA does not answer on ${socket}`) : explained(health, socket, eaUrl)]
 }

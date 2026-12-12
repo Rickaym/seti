@@ -2975,7 +2975,10 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   sends nothing, the token included, when a check fails. The EA serves the same routes there behind
   the same token check, health excepted, and clears only a socket nothing listens on; when it cannot
   set its socket up it runs without it and its health says why. The EA's TCP port answers only its
-  health, which needs no token, and the control room never sends that port a token.
+  health, which needs no token, and the control room never sends that port a token. A port the EA
+  cannot bind does not stop it: it serves its socket and its health there says why. An answer on
+  the TCP port proves nothing about who sent it, so the control room uses one only to explain a
+  socket that does not answer.
   Why: any process that takes a TCP port while the EA is down or restarting, another user's too,
   would receive a token the control room's API accepts as the EA; a socket in a folder only the
   control room's user may enter, and no sandbox mounts, cannot be taken that way.

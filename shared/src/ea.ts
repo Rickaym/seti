@@ -77,6 +77,8 @@ export interface EaHealth {
   provider_socket?: string | null
   /** Why the EA cannot serve that socket; null when it can. */
   provider_problem?: string | null
+  /** Why the EA's TCP health port is not listening; null when it is. */
+  tcp_problem?: string | null
 }
 
 /** What /api/ea/health answers in place of the bot's health when nothing listens there. */

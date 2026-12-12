@@ -72,7 +72,8 @@ export async function eaRequest(socket: EaSocket, { method, path, body }: EaRequ
   checkSocket(socket.path)
   return new Promise<http.IncomingMessage>((resolve, reject) => {
     let connected = false
-    const options = { socketPath: socket.path, path, method, headers: headersOf(socket, body) }
+    // No pooled connection, so a request after the EA restarts never meets a dead one.
+    const options = { socketPath: socket.path, path, method, headers: headersOf(socket, body), agent: false }
     const req = http.request(options, (res) => {
       clearTimeout(connectTimer)
       resolve(res)

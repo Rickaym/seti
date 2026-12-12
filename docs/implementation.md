@@ -628,7 +628,8 @@ and names no URL, so nothing reaches a TCP port. `eaSocketChecks` in `server/src
 reads the EA's health on the socket, and on the TCP port only to explain a socket that does not
 answer. In the EA, `ea_socket.py` serves the socket for the life of the process: `PUT /provider`
 and, through `CurrentApp`, every route of the app `run.py` runs, behind `SetiOnly`. `run.py`
-serves that app's lifespan on the TCP port behind `HealthOnly`, restarting it in place.
+runs that app's lifespan and the signals in uvicorn, restarting it in place, and hands it the TCP
+health port behind `HealthOnly` only when `health_listener` can bind it.
 `provider.py` parses a provider and checks its base URL against the host Seti sent,
 `apply_provider` lays it over the host file's settings, and `Supervisor` checks it (`check_provider`
 in `llm.py`) one offer at a time and stops the server, which `serve` starts again on the new
