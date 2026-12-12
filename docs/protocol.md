@@ -3486,9 +3486,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   stored Claude token while it signs sandboxed agents in, each connection holding an OpenAI or
   Gemini key while Codex or Gemini CLI is on, and each custom endpoint. Each entry names its
   runtime, a label safe to show (a saved login's name, an email as its first two characters and
-  its domain, a connection's or endpoint's name), its plan windows with their use and reset, when
-  they were read, and the agents not archived that use it; one with no windows says why in plain
-  words. Nothing in it, in a log line or in an audit detail carries a token, key or cookie. The
+  its domain, a connection's or endpoint's name), the saved login it is, its plan windows with
+  their use and reset, when they were read, and the agents not archived that use it; one with no
+  windows says why in plain words. Nothing in it, in a log line or in an audit detail carries a token, key or cookie. The
   accounts nearest a limit come first.
 - LIM-2: Windows come only from paths the runtime already uses: Claude Code's usage API for the
   login it uses, and agents' rate limit events, which belong to the stored token for sandboxed
@@ -3500,10 +3500,13 @@ Optional and off by default: a maintenance session per agent that consolidates i
   the EA and agents' `account_status` with `refresh` may send; a refresh within 30 seconds of the
   last read, or before `retry_at` after a failed one, shows the last read. Failures back off from
   five minutes, doubling to an hour. A refresh changes no state and is not audited.
-- LIM-4: Settings, Usage opens with an Accounts card listing each account as a card with quiet
-  meters, a near-limit mark in the warning style, the agents using it and the read time, and one
-  Refresh. The plan meter adds the fullest window of any other account once it reaches 80%, and
-  its hint lists every account in one line.
+- LIM-4: On Settings, Runtimes, each saved Claude login, the unsaved login Claude Code uses and
+  the stored Claude token show their windows as compact meters with the percent, the reset in the
+  hint, a near-limit fill in the warning style, the read time and the agents using it; one with no
+  windows reads as a muted "No usage read yet" with its reason in the hint, never as an error. The
+  saved logins carry one Refresh. Codex and Gemini keys and custom endpoints report no windows and
+  show none. Settings, Usage lists no accounts. The plan meter adds the fullest window of any other
+  account once it reaches 80%, and its hint lists every account in one line.
 
 ## 17. Mods
 

@@ -1,4 +1,4 @@
-import { LOGIN_NAME_MAX, type ClaudeLogin, type ClaudeLogins, type SignInStart } from '@seti/shared'
+import { LOGIN_NAME_MAX, type AccountLimit, type ClaudeLogin, type ClaudeLogins, type SignInStart } from '@seti/shared'
 import { ArrowLeftRight, Check, ExternalLink, LogIn, Pencil, Save, Trash2, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
@@ -17,9 +17,11 @@ import {
   startSignIn,
   switchLogin,
 } from '@/hooks/useAccount'
+import { useAccountLimits } from '@/hooks/useAccountLimits'
 import { useBusy } from '@/hooks/useBusy'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
+import { AccountUsage, RefreshLimits } from './AccountUsage'
 import { SettingRow } from './layout'
 
 const ROW = 'flex items-center gap-3 border-b border-border px-3 py-2.5 max-md:flex-wrap'
@@ -81,7 +83,12 @@ function detailOf(login: Pick<ClaudeLogin, 'email' | 'organization' | 'plan'>): 
   return parts.length === 0 ? 'No account details recorded' : parts.join(', ')
 }
 
-function LoginRow({ login, active }: { login: ClaudeLogin; active: boolean }) {
+interface Limits {
+  accounts: readonly AccountLimit[]
+  loaded: boolean
+}
+
+function LoginRow({ login, active, limits }: { login: ClaudeLogin; active: boolean; limits: Limits }) {
   const confirm = useConfirm()
   const { busy, run } = useBusy()
   const [renaming, setRenaming] = useState(false)
@@ -125,6 +132,11 @@ function LoginRow({ login, active }: { login: ClaudeLogin; active: boolean }) {
           </span>
         )}
         <span className="truncate text-muted-foreground">{detailOf(login)}</span>
+        <AccountUsage
+          name={login.name}
+          loaded={limits.loaded}
+          account={limits.accounts.find((account) => account.login_id === login.id)}
+        />
       </div>
       {!renaming && (
         <div className="flex shrink-0 items-center gap-1 max-md:basis-full max-md:justify-end">
@@ -164,14 +176,20 @@ function LoginRow({ login, active }: { login: ClaudeLogin; active: boolean }) {
   )
 }
 
-function UnsavedRow({ email }: { email: string | null }) {
+const unsavedOf = (limits: Limits) =>
+  limits.accounts.find((account) => account.runtime === 'claude' && account.in_use && account.login_id === null)
+
+function UnsavedRow({ email, limits }: { email: string | null; limits: Limits }) {
   const { busy, run } = useBusy()
   return (
     <div className={cn(ROW, 'bg-warning/10')} data-testid="unsaved-login">
-      <p className="min-w-0 flex-1 basis-56">
-        Claude Code is logged in to <span className="font-semibold">{email ?? 'an account'}</span>, which Seti has not
-        saved. Name it to keep it.
-      </p>
+      <div className="grid min-w-0 flex-1 basis-56 gap-1">
+        <p>
+          Claude Code is logged in to <span className="font-semibold">{email ?? 'an account'}</span>, which Seti has not
+          saved. Name it to keep it.
+        </p>
+        <AccountUsage name={email ?? 'Current login'} loaded={limits.loaded} account={unsavedOf(limits)} />
+      </div>
       <NameForm
         label="Current login name"
         busy={busy}
@@ -280,15 +298,18 @@ function AddLogin({ onDone }: { onDone: () => void }) {
   )
 }
 
-/** The Claude logins Seti keeps, which one Claude Code uses, and adding another. */
+/** The saved Claude logins with their usage, the one Claude Code uses, and adding another. */
 export function LoginsCard({ logins }: { logins: ClaudeLogins }) {
   const [adding, setAdding] = useState(false)
+  const { data } = useAccountLimits()
+  const limits: Limits = { accounts: data?.accounts ?? [], loaded: data !== undefined }
   const { accounts, active_id: activeId, unsaved } = logins
   const signedOut = activeId === null && unsaved === null
   return (
     <section aria-label="Saved logins" className="border-b border-border last:border-b-0">
       <SettingRow
         label="Saved logins"
+        stack
         description={
           <span className="inline-flex items-center gap-1.5">
             One in use at a time; agents move at their next turn.
@@ -305,6 +326,7 @@ export function LoginsCard({ logins }: { logins: ClaudeLogins }) {
           </span>
         }
       >
+        <RefreshLimits retryAt={data?.retry_at ?? null} />
         {!adding && (
           <Button
             size="sm"
@@ -318,14 +340,14 @@ export function LoginsCard({ logins }: { logins: ClaudeLogins }) {
           </Button>
         )}
       </SettingRow>
-      {unsaved !== null && <UnsavedRow email={unsaved.email} />}
+      {unsaved !== null && <UnsavedRow email={unsaved.email} limits={limits} />}
       {signedOut && accounts.length > 0 && (
         <p className={cn(ROW, 'text-muted-foreground')}>
           Claude Code is logged out. Use a saved login to log it back in.
         </p>
       )}
       {accounts.map((login) => (
-        <LoginRow key={login.id} login={login} active={login.id === activeId} />
+        <LoginRow key={login.id} login={login} active={login.id === activeId} limits={limits} />
       ))}
       {accounts.length === 0 && unsaved === null && !adding && (
         <p className={cn(ROW, 'text-muted-foreground')}>

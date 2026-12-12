@@ -1,11 +1,10 @@
-import { tightestWindow, type UsageWindow } from '@seti/shared'
+import { CLAUDE_TOKEN_ACCOUNT, tightestWindow, type UsageWindow } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import {
   buildAccountLimits,
   claudeKey,
   maskEmail,
   planLabel,
-  TOKEN_KEY,
   type ClaudeAccount,
   type LimitInputs,
   type LimitReading,
@@ -29,6 +28,7 @@ const HOME = claudeKey('acct-home/')
 
 const login = (key: string, over: Partial<ClaudeAccount> = {}): ClaudeAccount => ({
   key,
+  login_id: null,
   name: null,
   email: null,
   plan: null,
@@ -71,8 +71,8 @@ describe('buildAccountLimits', () => {
     const accounts = buildAccountLimits(
       inputs({
         logins: [
-          login(WORK, { name: 'Work', email: 'ricky@work.example', plan: 'max', in_use: true }),
-          login(HOME, { name: 'home@example.com', email: 'home@example.com', plan: 'pro' }),
+          login(WORK, { login_id: 'l-work', name: 'Work', email: 'ricky@work.example', plan: 'max', in_use: true }),
+          login(HOME, { login_id: 'l-home', name: 'home@example.com', email: 'home@example.com', plan: 'pro' }),
         ],
         host: { reading: reading(40), note: null },
         kept: new Map([[HOME, reading(92, 50)]]),
@@ -86,6 +86,7 @@ describe('buildAccountLimits', () => {
       ['ho...@example.com', 'Pro, ho...@example.com', false, 'kept', 0],
       ['Work', 'Max, ri...@work.example', true, 'usage_api', 2],
     ])
+    expect(accounts.map((a) => a.login_id)).toEqual(['l-home', 'l-work'])
     expect(accounts[0]?.note).toMatch(/^Read while Claude Code used this login/)
     expect(accounts[1]?.agents).toEqual([
       { id: 'a1', title: 'Fix the build' },
@@ -154,18 +155,18 @@ describe('buildAccountLimits', () => {
 
   it('reads the stored token from agents turns, apart from the login', () => {
     const empty = buildAccountLimits(inputs({ token: { reading: null } }))
-    expect(empty[0]).toMatchObject({ key: TOKEN_KEY, label: 'Claude token', windows: [] })
+    expect(empty[0]).toMatchObject({ key: CLAUDE_TOKEN_ACCOUNT, label: 'Claude token', windows: [] })
     expect(empty[0]?.note).toMatch(/only in agents' turns/)
     const read = buildAccountLimits(
       inputs({
         logins: [login(WORK, { name: 'Work', in_use: true })],
         host: { reading: reading(10), note: null },
         token: { reading: reading(85, 30, 'task_stream') },
-        agents: [{ id: 's', title: 'Sandboxed', account: TOKEN_KEY }],
+        agents: [{ id: 's', title: 'Sandboxed', account: CLAUDE_TOKEN_ACCOUNT }],
       }),
     )
     expect(read.map((a) => [a.key, a.source, a.agent_count])).toEqual([
-      [TOKEN_KEY, 'task_stream', 1],
+      [CLAUDE_TOKEN_ACCOUNT, 'task_stream', 1],
       [WORK, 'usage_api', 0],
     ])
   })

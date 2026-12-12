@@ -1,6 +1,6 @@
-import type { AccountLimits, AccountStatus, PlanUsage } from '@seti/shared'
+import { CLAUDE_TOKEN_ACCOUNT, type AccountLimits, type AccountStatus, type PlanUsage } from '@seti/shared'
 import { claudeAccounts, hostAccountKey, keyAccounts, limitAgents } from './account-limits-sources.js'
-import { buildAccountLimits, TOKEN_KEY, type LimitInputs, type LimitReading } from './account-limits.js'
+import { buildAccountLimits, type LimitInputs, type LimitReading } from './account-limits.js'
 import { NO_PLAN_LIMITS } from './account-usage.js'
 import { accountStatus, eventsByLogin, streamWindows, type EventsByLogin } from './account.js'
 import { errorText } from './error-text.js'
@@ -91,7 +91,7 @@ async function inputs(status: AccountStatus): Promise<LimitInputs> {
   if (hostKey !== null) {
     await keep(hostKey, host)
   }
-  await keep(TOKEN_KEY, token?.reading ?? null)
+  await keep(CLAUDE_TOKEN_ACCOUNT, token?.reading ?? null)
   const [logins, keyed, agents, stored] = await Promise.all([
     claudeAccounts(status, hostKey),
     keyAccounts(),

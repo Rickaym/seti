@@ -108,13 +108,13 @@ const CORE_GROUPS: { group: SettingsGroup; pages: (Omit<SettingsPage, 'group'> &
         key: 'usage',
         label: 'Usage',
         icon: ChartColumn,
-        keywords: 'accounts limits rate tools mcp skills telemetry statistics calls errors permission asks',
+        keywords: 'tools mcp skills telemetry statistics calls errors permission asks',
       },
       {
         key: 'runtimes',
         label: 'Runtimes',
         icon: Cpu,
-        keywords: 'codex openai gpt gemini google claude code models account login usage plan subagents',
+        keywords: 'codex openai gpt gemini google claude code models account login usage plan limits rate subagents',
       },
       {
         key: 'storage',
