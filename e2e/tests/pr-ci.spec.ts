@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { PrList } from '@seti/shared'
+import { agentHeader, openLinkedPrs, prChip } from './support/calm-header.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { expect, test } from './support/fixtures.js'
@@ -41,13 +42,14 @@ test('a failing chip shows how each check ended with its log, and Fix CI asks it
   await linkPrs(agent.id, [prUrl(RED, 5), prUrl(QUIET, 1)])
   const starts = watchStarts(page)
   await page.goto(`/#agents/${agent.id}`)
-  const main = page.getByRole('main')
-  await expect(main.getByRole('group', { name: 'Pull request quiet#1' })).toContainText('CI pass')
-  await expect(main.getByRole('button', { name: 'Failing checks of quiet#1' })).toHaveCount(0)
+  await expect(prChip(agentHeader(page))).toHaveAttribute('data-pr-state', '2 failing')
   const before = await agentCount(request)
 
-  await main.getByRole('button', { name: 'Failing checks of red#5' }).click()
-  const checks = page.getByRole('dialog')
+  const list = await openLinkedPrs(page)
+  const quiet = list.getByRole('listitem', { name: 'Pull request quiet#1' })
+  await expect(quiet).toContainText('CI pass')
+  await expect(quiet.getByTestId('failing-checks')).toHaveCount(0)
+  const checks = list.getByRole('listitem', { name: 'Pull request red#5' })
   const failing = checks.getByTestId('failing-check')
   await expect(failing).toHaveCount(2)
   await expect(failing.nth(0)).toContainText('build')
@@ -57,7 +59,7 @@ test('a failing chip shows how each check ended with its log, and Fix CI asks it
   await expect(failing.nth(1)).toContainText('timed out')
   await expect(failing.nth(1).getByRole('link')).toHaveCount(0)
   await checks.getByRole('button', { name: 'Fix CI' }).click()
-  await expect(checks).toBeHidden()
+  await expect(list).toBeHidden()
   await expectFixCiSent(page, agent)
   expect(await agentCount(request)).toBe(before)
   expect(starts).toEqual([])
@@ -72,9 +74,8 @@ test('Fix CI on the failing row of the linked PR list asks the agent', async ({ 
   )
   const starts = watchStarts(page)
   await page.goto(`/#agents/${agent.id}`)
-  await page
-    .getByRole('main')
-    .getByRole('button', { name: /^\+\d+ more/ })
+  await agentHeader(page)
+    .getByRole('button', { name: /more pull requests$/ })
     .click()
   const list = page.getByRole('dialog', { name: /^Linked PRs/ })
   const row = list.getByRole('listitem', { name: 'Pull request red#5' })
@@ -119,14 +120,12 @@ test('chips, list rows and palette rows open the PR on GitHub in a new tab', asy
     OPEN.map((item) => item.url),
   )
   await page.goto(`/#agents/${id}`)
-  const main = page.getByRole('main')
-  const chip = main.getByRole('link', { name: 'red#5', exact: true })
+  const linked = await openLinkedPrs(page)
+  const chip = linked.getByRole('listitem', { name: 'Pull request red#5' }).getByRole('link', { name: /red change 5/ })
   await expect(chip).toHaveAttribute('href', prUrl(RED, 5))
   await expect(chip).toHaveAttribute('target', '_blank')
 
-  await main.getByRole('button', { name: /^\+\d+ more/ }).click()
-  const row = page
-    .getByRole('dialog', { name: /^Linked PRs/ })
+  const row = linked
     .getByRole('listitem', { name: 'Pull request quiet#7' })
     .getByRole('link', { name: /quiet change 7/ })
   await expect(row).toHaveAttribute('href', prUrl(QUIET, 7))
