@@ -104,12 +104,12 @@ const background = (m: SDKBackgroundTasksChangedMessage): Event => ({
   })),
 })
 
-/** A session start; older stored starts may lack the mode or the server list. */
+/** A session start; older stored starts may lack the model, the mode or the server list. */
 const init = (m: Of<'init'>): Event => ({
   ...base,
   type: 'session.started',
   sessionId: m.session_id,
-  model: m.model,
+  model: str(m, 'model') ?? '',
   mode: str(m, 'permissionMode') ?? null,
   servers: list(m, 'mcp_servers').map((server) => ({
     name: str(server, 'name') ?? '',

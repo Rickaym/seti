@@ -21,7 +21,7 @@ export function previewBadge({ Tag, Hint }: ModKit) {
       tag
     ) : (
       <Hint text="Open the preview">
-        <a className="shrink-0 hover:underline" href={href} target="_blank" rel="noreferrer">
+        <a className="relative shrink-0 touch-hit hover:underline" href={href} target="_blank" rel="noreferrer">
           {tag}
         </a>
       </Hint>

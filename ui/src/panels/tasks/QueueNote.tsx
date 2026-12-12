@@ -26,7 +26,7 @@ function RemoveQueued({ taskId, rowId }: { taskId: string; rowId: number }) {
     <Hint text="Take it back before the agent reads it">
       <button
         type="button"
-        className="hover:text-foreground disabled:opacity-50"
+        className="relative touch-hit hover:text-foreground disabled:opacity-50"
         aria-label="Remove queued message"
         disabled={removing}
         onClick={() => void remove()}

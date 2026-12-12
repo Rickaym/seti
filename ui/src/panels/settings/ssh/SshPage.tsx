@@ -20,7 +20,7 @@ import { sourceText } from './key-choice'
 import { KEY_ROUTE, openHost, openKey, useSshStatus, type SshState } from './ssh-state'
 
 const CHIP =
-  'relative flex max-w-44 shrink-0 items-center gap-1 justify-self-start border px-1.5 py-px text-2xs max-md:col-start-1 max-md:row-start-2 pointer-coarse:after:absolute pointer-coarse:after:-inset-2'
+  'relative flex max-w-44 shrink-0 items-center gap-1 justify-self-start border px-1.5 py-px text-2xs max-md:col-start-1 max-md:row-start-2 touch-hit'
 
 /** The one key a host logs in with, opening that key; a warning that opens the host when none. */
 function KeyChip({ host }: { host: SshHost }) {
@@ -68,7 +68,7 @@ function HostRow({ host, onUpdate }: { host: SshHost; onUpdate: (next: SshStatus
     >
       <button
         type="button"
-        className="focus-ring min-w-0 flex-1 text-left hover:underline"
+        className="focus-ring min-w-0 flex-1 text-left hover:underline pointer-coarse:min-h-11"
         onClick={() => {
           openHost(host.alias)
         }}
@@ -164,7 +164,7 @@ function KeyRow({ sshKey }: { sshKey: SshKey }) {
       <div className="min-w-0 flex-1">
         <button
           type="button"
-          className="focus-ring block max-w-full truncate text-left text-sm font-medium hover:underline"
+          className="focus-ring block max-w-full truncate text-left text-sm font-medium hover:underline pointer-coarse:min-h-11"
           onClick={() => {
             openKey(sshKey.id)
           }}

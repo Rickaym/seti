@@ -127,7 +127,7 @@ function ThreadRow({
           target="_blank"
           rel="noreferrer"
           aria-label={`Open the thread in ${place}`}
-          className="relative shrink-0 text-muted-foreground hover:text-foreground pointer-coarse:after:absolute pointer-coarse:after:-inset-3"
+          className="relative shrink-0 text-muted-foreground hover:text-foreground touch-hit"
         >
           <ExternalLink className="size-3.5" />
         </a>

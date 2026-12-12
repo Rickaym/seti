@@ -63,7 +63,7 @@ function EntryRow({ entry }: { entry: ChangelogEntry }) {
           href={entry.pr === null ? commitUrl(entry.commit) : prUrl(entry.pr)}
           target="_blank"
           rel="noreferrer"
-          className="shrink-0 py-1.5 font-mono text-xs leading-5 text-muted-foreground hover:text-foreground max-md:flex max-md:min-h-11 max-md:items-center max-md:py-0"
+          className="shrink-0 py-1.5 font-mono text-xs leading-5 text-muted-foreground hover:text-foreground max-md:flex max-md:min-h-11 max-md:min-w-11 max-md:items-center max-md:py-0"
         >
           {entry.pr === null ? shortCommit(entry.commit) : `#${String(entry.pr)}`}
         </a>
