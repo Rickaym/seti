@@ -327,6 +327,8 @@ export const AUDIT_KINDS = [
   'system.passkey_renamed',
   'system.passkey_removed',
   'system.session_revoked',
+  'system.sessions_revoked',
+  'system.access_identity_seen',
   'system.auth_enforcement_changed',
   'system.setup_code_created',
   'system.pairing_code_created',

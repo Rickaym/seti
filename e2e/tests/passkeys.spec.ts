@@ -32,11 +32,11 @@ test.describe('passkey sign-in', () => {
     await expect(statusBar(page)).toBeVisible()
 
     await page.goto(`${home}/#settings/signin`)
-    const sessions = page.getByRole('region', { name: 'Browsers' })
-    await expect(sessions.getByTestId('auth-session').filter({ hasText: 'This browser' })).toHaveCount(1)
+    const sessions = page.getByRole('region', { name: 'Sessions' })
+    await expect(sessions.getByTestId('auth-session').filter({ hasText: 'This device' })).toHaveCount(1)
     await sessions
       .getByTestId('auth-session')
-      .filter({ hasText: 'This browser' })
+      .filter({ hasText: 'This device' })
       .getByRole('button', { name: 'Sign out' })
       .click()
     await expect(page.getByRole('heading', { name: 'Sign in to Seti' })).toBeVisible()

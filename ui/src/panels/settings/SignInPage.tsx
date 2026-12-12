@@ -1,7 +1,7 @@
 import { PASSKEY_NAME_MAX, type AuthSessionInfo, type AuthSettings, type PasskeyInfo } from '@seti/shared'
-import { Check, LogOut, Pencil, Plus, Save, Trash2, X } from 'lucide-react'
+import { Pencil, Plus, Save, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { apiDelete, apiGet, apiPatch, apiPost, apiPut, errorText, SIGN_IN_REQUIRED } from '@/api'
+import { apiDelete, apiGet, apiPatch, apiPut, errorText } from '@/api'
 import { CardNote } from '@/components/CardNote'
 import { RelativeTime } from '@/components/RelativeTime'
 import { Button } from '@/components/ui/button'
@@ -9,10 +9,10 @@ import { useConfirm } from '@/components/ui/confirm-context'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { useBusy } from '@/hooks/useBusy'
-import { deviceLabel } from '@/lib/device'
 import { addPasskey, defaultPasskeyName, passkeysWork } from '@/lib/passkeys'
 import { toast } from '@/lib/toast'
 import { DeviceCards } from './DeviceCards'
+import { SessionsCard } from './SessionsCard'
 import { SettingRow, SettingsBody, SettingsCard, SettingsHeader } from './layout'
 
 const ROW = 'flex items-center gap-3 border-b border-border px-3 py-2.5 last:border-b-0 max-md:flex-wrap'
@@ -206,58 +206,6 @@ function PasskeysCard({ passkeys, onChange }: { passkeys: PasskeyInfo[]; onChang
         <CardNote>No passkeys yet. Add one here, on each host name you open Seti at.</CardNote>
       ) : (
         passkeys.map((passkey) => <PasskeyRow key={passkey.id} passkey={passkey} onChange={onChange} />)
-      )}
-    </SettingsCard>
-  )
-}
-
-function SessionRow({ session, onChange }: { session: AuthSessionInfo; onChange: () => void }) {
-  const { busy, run } = useBusy()
-  const signOut = async () => {
-    if (session.current) {
-      if (await run(async () => apiPost('/auth/signout', {}))) {
-        window.dispatchEvent(new Event(SIGN_IN_REQUIRED))
-      }
-      return
-    }
-    if (await run(async () => apiDelete(`/auth/sessions/${session.id}`))) {
-      onChange()
-    }
-  }
-  return (
-    <div className={ROW} data-testid="auth-session">
-      <div className="grid min-w-0 flex-1 gap-0.5">
-        <span className="flex min-w-0 items-center gap-2 text-sm">
-          <span className="truncate">{deviceLabel(session.user_agent)}</span>
-          {session.current && (
-            <span className="flex shrink-0 items-center gap-1 text-2xs text-success calm:text-muted-foreground">
-              <Check className="size-3" />
-              This browser
-            </span>
-          )}
-        </span>
-        <span className="truncate text-muted-foreground">
-          {session.host}
-          {session.ip === null ? '' : ` from ${session.ip}`}
-          {session.passkey_name === null ? '' : `, ${session.passkey_name}`}, active{' '}
-          <RelativeTime iso={session.last_seen_at} />
-        </span>
-      </div>
-      <Button size="sm" variant="ghost" disabled={busy} onClick={() => void signOut()}>
-        <LogOut />
-        Sign out
-      </Button>
-    </div>
-  )
-}
-
-function SessionsCard({ sessions, onChange }: { sessions: AuthSessionInfo[]; onChange: () => void }) {
-  return (
-    <SettingsCard title="Browsers">
-      {sessions.length === 0 ? (
-        <CardNote>No browser is signed in with a passkey.</CardNote>
-      ) : (
-        sessions.map((session) => <SessionRow key={session.id} session={session} onChange={onChange} />)
       )}
     </SettingsCard>
   )

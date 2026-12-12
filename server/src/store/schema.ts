@@ -11,7 +11,7 @@ import {
 import { AGENT_GUIDE, SETI_GUIDE_PACK } from './schema-agent-guide.js'
 import { ARCHIVE_FILES, REPEAT_GUARD, RESTART_RESUME, TASK_ARCHIVE } from './schema-archive.js'
 import { TASK_ASIDE } from './schema-asides.js'
-import { SETI_AUTH } from './schema-auth.js'
+import { AUTH_NOTICES, SETI_AUTH, seedAuthSeen } from './schema-auth.js'
 import { AWAY, AWAY_MODES, REQUEST_ACKS } from './schema-away.js'
 import { BACKUP_RUNS } from './schema-backup.js'
 import { CHANGE_REQUESTS } from './schema-change-requests.js'
@@ -382,4 +382,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 199, name: 'task_pr_quiet_until', sql: TASK_PR_QUIET_UNTIL },
   { version: 200, name: 'permission_rule_hits', sql: PERMISSION_RULE_HITS },
   { version: 201, name: 'backup_runs', sql: BACKUP_RUNS },
+  { version: 202, name: 'auth_notices', sql: AUTH_NOTICES, run: seedAuthSeen },
 ]

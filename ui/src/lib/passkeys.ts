@@ -1,4 +1,4 @@
-import { STEP_UP_REFUSAL, type AuthState, type CeremonyStart, type PasskeyInfo } from '@seti/shared'
+import { deviceLabel, STEP_UP_REFUSAL, type AuthState, type CeremonyStart, type PasskeyInfo } from '@seti/shared'
 import {
   browserSupportsWebAuthn,
   startAuthentication,
@@ -7,7 +7,6 @@ import {
   type PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/browser'
 import { apiPost, RequestError } from '@/api'
-import { deviceLabel } from '@/lib/device'
 
 /** WebAuthn needs a secure context and a domain name; an address such as 127.0.0.1 has none. */
 export const passkeysWork = () =>

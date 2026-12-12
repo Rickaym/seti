@@ -187,7 +187,7 @@ export async function ownerContext(browser: Browser, baseURL: string): Promise<B
 
 /** The owner's session still works: the cookie is there and the API answers with it. */
 export async function expectOwnerSignedIn(context: BrowserContext): Promise<void> {
-  expect((await context.cookies()).map((cookie) => cookie.name)).toContain('seti_local')
+  expect((await context.cookies()).map((cookie) => cookie.name)).toContain('seti_session')
   expect((await context.request.get('/api/shares')).status()).toBe(200)
 }
 

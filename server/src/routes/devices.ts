@@ -5,6 +5,7 @@ import {
   deviceWidgetInput,
   PAIR_PAGE_PATH,
   type DevicePaired,
+  type DevicePlatform,
   type PairingCode,
 } from '@seti/shared'
 import { Hono, type Context } from 'hono'
@@ -15,11 +16,14 @@ import { androidAppSettings, createPairingCode, deviceInfo, pairDevice } from '.
 import { notEa, refuseAgent } from '../ea-guard.js'
 import { fail, HttpError, ok, validJson } from '../http.js'
 import { clientAddress, clientKey, mayAuditRefusal, rateLimiter } from '../rate-limit.js'
+import { announce } from '../sign-in-notices.js'
 import { androidAppRows, deviceRows, type DeviceRow } from '../store/devices.js'
 
 const WINDOW_MS = 10 * 60_000
 /** Pairing attempts per client per ten minutes; no shared cap anyone could drain. */
 const perClient = rateLimiter(10, WINDOW_MS)
+
+const PLATFORM_NAMES: Record<DevicePlatform, string> = { android: 'Android', ios: 'iOS', other: 'another system' }
 
 const clientOf = (c: Context) => clientKey(c, currentPublicHost() !== null)
 
@@ -74,6 +78,12 @@ export function deviceRoutes(access: PublicAccess | null): Hono {
         subject_id: row.id,
         summary: `Paired the ${device.platform} device "${row.name}"`,
         detail: { name: row.name, platform: device.platform, scopes: device.scopes },
+      })
+      await announce({
+        kind: 'device',
+        title: 'New paired device',
+        body: `"${row.name}" (${PLATFORM_NAMES[device.platform]}) was paired as a device`,
+        sessionId: null,
       })
       return ok(c, { device_id: row.id, scopes: device.scopes } satisfies DevicePaired)
     })

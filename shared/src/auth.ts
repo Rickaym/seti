@@ -36,17 +36,41 @@ export interface PasskeyInfo {
   last_used_at: string | null
 }
 
+/** How a browser session signed in: with a passkey, or with the local token on this machine. */
+export type SessionMethod = 'passkey' | 'local'
+
 export interface AuthSessionInfo {
   id: string
+  method: SessionMethod
   passkey_name: string | null
   host: string
-  user_agent: string
+  /** The browser and system families only, such as Safari on iPhone. */
+  device: string
   ip: string | null
   created_at: string
   last_seen_at: string
   expires_at: string
   /** The session of the browser asking. */
   current: boolean
+}
+
+/** Names one browser session in a route. */
+export const authSessionParams = z.object({ id: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/, 'Unknown session') })
+
+export interface SessionsRevoked {
+  removed: number
+}
+
+/** What a sign-in notice announces: a new passkey, a paired device, or a first sign-in. */
+export type AuthNoticeKind = 'passkey' | 'device' | 'signin' | 'access'
+
+/** A notice every other signed-in browser shows until it is dismissed there. */
+export interface AuthNotice {
+  id: string
+  kind: AuthNoticeKind
+  title: string
+  body: string
+  at: string
 }
 
 export const PASSKEY_NAME_MAX = 60

@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { normalizeSetupCode } from '@seti/shared'
+import { deviceLabel, normalizeSetupCode } from '@seti/shared'
 import type { Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { AUTH_IDLE_DAYS, AUTH_MAX_DAYS, type PublicAccess } from './config.js'
@@ -10,7 +10,6 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const SEEN_EVERY_MS = 60_000
 const TOKEN_BYTES = 32
 const TOKEN = /^[A-Za-z0-9_-]{43}$/
-const USER_AGENT_MAX = 300
 
 /** Over https the cookie takes the __Host- prefix: Secure, host-only and for every path. */
 const cookieName = (secure: boolean) => (secure ? '__Host-seti_session' : 'seti_session')
@@ -24,10 +23,12 @@ export interface SessionLimits {
 
 const LIMITS: SessionLimits = { idleMs: AUTH_IDLE_DAYS * DAY_MS, maxMs: AUTH_MAX_DAYS * DAY_MS }
 
-/** Who a passkey session belongs to, as requests carry it. */
+/** Who a browser session belongs to, as requests carry it. */
 export interface SessionIdentity {
   id: string
   passkey: string | null
+  /** The local token's digest for a local-token session; null for a passkey session. */
+  localKey: string | null
 }
 
 const live = (row: SessionListRow, at: Date, limits: SessionLimits) =>
@@ -55,12 +56,14 @@ export async function requestSession(
   if (at.getTime() - Date.parse(row.last_seen_at) >= SEEN_EVERY_MS) {
     await sessionRows.seen(row.id, at.toISOString())
   }
-  return { id: row.id, passkey: row.passkey_name }
+  return { id: row.id, passkey: row.passkey_name, localKey: row.local_key }
 }
 
 export interface NewSession {
-  /** Null for a session no passkey started, such as a demo visitor's. */
+  /** Null for a session no passkey started, such as a demo visitor's or a local-token one. */
   passkeyId: string | null
+  /** The local token's digest, for a session the local token started on loopback. */
+  localKey?: string
   host: string
   secure: boolean
   ip: string | null
@@ -80,7 +83,9 @@ export async function startSession(c: Context, session: NewSession, at: Date = n
     token_hash: hashToken(token),
     passkey_id: session.passkeyId,
     host: session.host,
-    user_agent: (c.req.header('user-agent') ?? '').slice(0, USER_AGENT_MAX),
+    user_agent: '',
+    device: deviceLabel(c.req.header('user-agent') ?? ''),
+    local_key: session.localKey ?? null,
     ip: session.ip,
     created_at: at.toISOString(),
     last_seen_at: at.toISOString(),
@@ -90,7 +95,7 @@ export async function startSession(c: Context, session: NewSession, at: Date = n
     path: '/',
     httpOnly: true,
     secure: session.secure,
-    sameSite: 'Lax',
+    sameSite: session.localKey === undefined ? 'Lax' : 'Strict',
     maxAge: Math.floor(LIMITS.maxMs / 1000),
   })
   return id
@@ -107,6 +112,9 @@ export async function endSession(c: Context, secure: boolean): Promise<void> {
 }
 
 export const revokeSession = async (id: string): Promise<boolean> => sessionRows.delete(id)
+
+/** Ends every browser session but `keep`, or all of them when it is null. */
+export const revokeOtherSessions = async (keep: string | null): Promise<number> => sessionRows.deleteOthers(keep)
 
 export async function liveSessions(at: Date = new Date(), limits: SessionLimits = LIMITS): Promise<SessionListRow[]> {
   const idleSince = new Date(at.getTime() - limits.idleMs).toISOString()

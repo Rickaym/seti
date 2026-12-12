@@ -115,6 +115,18 @@ export const notEa =
     return undefined
   }
 
+/** Like notEa, and refuses agents' seti tools too: routes only the user ever calls. */
+export const userOnly =
+  (what: string): MiddlewareHandler =>
+  async (c, next) => {
+    refuseAgent(what)
+    if (fromEa()) {
+      return refuseEa(c, what)
+    }
+    await next()
+    return undefined
+  }
+
 /** Like notEa, for writes only: the EA may still read what the guarded routes show. */
 export const eaReadOnly =
   (what: string): MiddlewareHandler =>

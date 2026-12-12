@@ -29,6 +29,7 @@ import { useThemeSync } from '@/components/theme/theme-choice'
 import { Button } from '@/components/ui/button'
 import { useAppHeight } from '@/hooks/useAppHeight'
 import { useNarrow } from '@/hooks/useMedia'
+import { useSignInNotices } from '@/hooks/useSignInNotices'
 import { useTypingMode } from '@/hooks/useTypingMode'
 import { useWindowControlsOverlay } from '@/hooks/useWindowControlsOverlay'
 import { watchServerBuild } from '@/lib/app-update'
@@ -257,6 +258,7 @@ export function App() {
   useModHost()
   useInputHookKeys()
   useThemeSync()
+  useSignInNotices()
   useEffect(watchServerBuild, [])
   const chatOverLayout = useActiveLayout(narrow)?.overlay === true && route.section === 'agents'
 

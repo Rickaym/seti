@@ -5,7 +5,6 @@ import {
   setupCodeInput,
   signInInput,
   type AuditDetail,
-  type AuthSessionInfo,
   type AuthSettings,
   type AuthState,
   type PasskeyInfo,
@@ -15,7 +14,7 @@ import { Hono, type Context } from 'hono'
 import { currentPublicHost, currentRequestSource } from '../access.js'
 import { audit } from '../audit.js'
 import type { PublicAccess } from '../config.js'
-import { notEa } from '../ea-guard.js'
+import { userOnly } from '../ea-guard.js'
 import { fail, HttpError, ok, validJson } from '../http.js'
 import {
   ceremonySetupHash,
@@ -31,14 +30,14 @@ import {
   authEnforced,
   consumeSetupCode,
   endSession,
-  liveSessions,
-  revokeSession,
   setupCodeHash,
   setupCodeValid,
   startSession,
   storeEnforced,
 } from '../seti-auth.js'
+import { announce, currentBrowserSession, firstSignIn, noticesFor, requestDevice } from '../sign-in-notices.js'
 import { passkeyRows, type PasskeyRow } from '../store/auth.js'
+import { authSessionRoutes } from './auth-sessions.js'
 
 const WINDOW_MS = 10 * 60_000
 /** Sign-in and setup attempts per client per ten minutes; no shared cap anyone could drain. */
@@ -100,28 +99,50 @@ const passkeyInfo = (row: PasskeyRow): PasskeyInfo => ({
   last_used_at: row.last_used_at,
 })
 
-/** Signs this browser in with the passkey it just used or enrolled. */
-async function signInWith(c: Context, row: PasskeyRow): Promise<void> {
+/**
+ * Signs this browser in with the passkey it just used or enrolled. A first sign-in with the
+ * passkey on this kind of device is announced, unless the passkey is new and announced itself.
+ */
+async function signInWith(c: Context, row: PasskeyRow, { announce: tell }: { announce: boolean }): Promise<string> {
   const host = currentPublicHost()?.hostname ?? hostnameOf(c)
-  await startSession(c, { passkeyId: row.id, host, secure: secure(), ip: clientIp(c) })
+  const device = requestDevice(c)
+  const sessionId = await startSession(c, { passkeyId: row.id, host, secure: secure(), ip: clientIp(c) })
+  const first = await firstSignIn({ method: 'passkey', passkeyId: row.id, device })
   await audit.record({
     actor: 'user',
     kind: 'system.signin',
     subject_type: 'system',
     subject_id: row.id,
-    summary: `Signed in with the passkey "${row.name}" on ${host}`,
-    detail: { passkey: row.name, host, ip: clientIp(c) },
+    summary: `Signed in with the passkey "${row.name}" on ${host}, from ${device}`,
+    detail: { passkey: row.name, host, ip: clientIp(c), device, first },
   })
+  if (first && tell) {
+    await announce({
+      kind: 'signin',
+      title: 'New sign-in',
+      body: `${device} signed in with the passkey "${row.name}" on ${host}`,
+      sessionId,
+    })
+  }
+  return sessionId
 }
 
-async function recordAdded(row: PasskeyRow, how: string): Promise<void> {
+/** Audits and announces a new passkey; the browser that added it, `sessionId`, does not show it. */
+async function recordAdded(c: Context, row: PasskeyRow, how: string, sessionId: string | null): Promise<void> {
+  const device = requestDevice(c)
   await audit.record({
     actor: 'user',
     kind: 'system.passkey_added',
     subject_type: 'system',
     subject_id: row.id,
-    summary: `Added the passkey "${row.name}" for ${row.rp_id}${how}`,
-    detail: { name: row.name, rp_id: row.rp_id, synced: row.synced },
+    summary: `Added the passkey "${row.name}" for ${row.rp_id}${how}, from ${device}`,
+    detail: { name: row.name, rp_id: row.rp_id, synced: row.synced, device },
+  })
+  await announce({
+    kind: 'passkey',
+    title: 'New passkey',
+    body: `The passkey "${row.name}" for ${row.rp_id} was added${how} from ${device}`,
+    sessionId,
   })
 }
 
@@ -161,16 +182,11 @@ async function passkeyOf(c: Context): Promise<PasskeyRow> {
   return row
 }
 
-const currentSessionId = () => {
-  const source = currentRequestSource()
-  return source?.via === 'session' ? source.sessionId : null
-}
-
 /** Seti's own sign-in: passkeys, browser sessions, host setup codes and the enforcement switch. */
 export function authRoutes(access: PublicAccess | null): Hono {
   const app = new Hono()
   app
-    .use('*', notEa('change sign-in, passkeys or sessions'))
+    .use('*', userOnly('change sign-in, passkeys or sessions'))
     .get('/', async (c) => ok(c, await stateOf(c)))
     .post('/signin/options', async (c) => limited(c) ?? ok(c, await signInOptions(relyingParty(c))))
     .post('/signin', validJson(signInInput), async (c) => {
@@ -193,7 +209,7 @@ export function authRoutes(access: PublicAccess | null): Hono {
         })
         return fail(c, 401, 'Sign-in failed', 'That passkey did not sign in to this Seti')
       }
-      await signInWith(c, row)
+      await signInWith(c, row, { announce: true })
       return ok(c, await stateOf(c, 'passkey'))
     })
     .post('/setup/options', validJson(setupCodeInput), async (c) => {
@@ -226,12 +242,11 @@ export function authRoutes(access: PublicAccess | null): Hono {
         return fail(c, 401, 'Wrong code', 'That setup code expired or was used; make a new one on the host')
       }
       const row = await registerPasskey(input, relyingParty(c), 'setup')
-      await recordAdded(row, ' with a setup code')
-      await signInWith(c, row)
+      await recordAdded(c, row, ' with a setup code', await signInWith(c, row, { announce: false }))
       return ok(c, await stateOf(c, 'passkey'))
     })
     .post('/signout', async (c) => {
-      const sessionId = currentSessionId()
+      const sessionId = currentBrowserSession()
       await endSession(c, secure())
       if (sessionId !== null) {
         await audit.record({
@@ -239,12 +254,13 @@ export function authRoutes(access: PublicAccess | null): Hono {
           kind: 'system.signout',
           subject_type: 'system',
           subject_id: sessionId,
-          summary: 'Signed out a passkey session',
+          summary: 'Signed out this browser',
         })
       }
       return ok(c, await stateOf(c, null))
     })
     .get('/settings', async (c) => ok(c, await settingsOf(access)))
+    .get('/notices', async (c) => ok(c, await noticesFor()))
     .put('/enforcement', validJson(enforcementInput), async (c) => {
       const { enforced } = c.req.valid('json')
       const blocked = enforced ? await enforceBlocked(access) : null
@@ -265,10 +281,8 @@ export function authRoutes(access: PublicAccess | null): Hono {
     .post('/passkeys/options', async (c) => ok(c, await registrationOptions(relyingParty(c), 'register')))
     .post('/passkeys', validJson(passkeyRegisterInput), async (c) => {
       const row = await registerPasskey(c.req.valid('json'), relyingParty(c), 'register')
-      await recordAdded(row, '')
-      if (currentSessionId() === null) {
-        await signInWith(c, row)
-      }
+      const signedIn = currentBrowserSession() ?? (await signInWith(c, row, { announce: false }))
+      await recordAdded(c, row, '', signedIn)
       return ok(c, passkeyInfo(row))
     })
     .patch('/passkeys/:id', validJson(passkeyNameInput), async (c) => {
@@ -309,39 +323,6 @@ export function authRoutes(access: PublicAccess | null): Hono {
       })
       return ok(c, { removed: true })
     })
-    .get('/sessions', async (c) => {
-      const current = currentSessionId()
-      const rows = await liveSessions()
-      return ok(
-        c,
-        rows.map((row): AuthSessionInfo => ({
-          id: row.id,
-          passkey_name: row.passkey_name,
-          host: row.host,
-          user_agent: row.user_agent,
-          ip: row.ip,
-          created_at: row.created_at,
-          last_seen_at: row.last_seen_at,
-          expires_at: row.expires_at,
-          current: row.id === current,
-        })),
-      )
-    })
-    .delete('/sessions/:id', async (c) => {
-      const id = c.req.param('id')
-      const removed = (await liveSessions()).find((row) => row.id === id)
-      if (removed === undefined || !(await revokeSession(removed.id))) {
-        throw new HttpError(404, 'No such session')
-      }
-      await audit.record({
-        actor: 'user',
-        kind: 'system.session_revoked',
-        subject_type: 'system',
-        subject_id: removed.id,
-        summary: `Signed out a session on ${removed.host}`,
-        detail: { host: removed.host, passkey: removed.passkey_name },
-      })
-      return ok(c, { removed: true })
-    })
+    .route('/sessions', authSessionRoutes)
   return app
 }
