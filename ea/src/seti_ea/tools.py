@@ -23,6 +23,7 @@ from seti_ea.asks import (
 )
 from seti_ea.changelog_tools import CHANGELOG_SCAN, WHATS_NEW, WHATS_NEW_OFF, changelog_lines
 from seti_ea.clock import CURRENT_CLOCK, zone_label
+from seti_ea.doctor_view import doctor_lines, setup_line
 from seti_ea.forgotten import forgotten_line
 from seti_ea.format import (
     CI_WORDS,
@@ -311,10 +312,18 @@ TOOL_SPECS: list[ToolSpec] = [
         "seti_overview",
         "A compact picture of what is going on in Seti: running and failed tasks, forgotten agents "
         "resting on a quiet PR, updates waiting, the user's PRs with failing CI or conflicts, notable "
-        "events in the last hour, account limits and the launch check, which says whether agents' "
-        "sandboxes still start after an upgrade or a move. The live context note holds most of it; use this "
-        "when the note is missing or for account limits and the audit log.",
+        "events in the last hour, account limits, the launch check, which says whether agents' "
+        "sandboxes still start after an upgrade or a move, and what the install still needs, as the "
+        "first-day card on Home lists it. The live context note holds most of it; use this "
+        "when the note is missing or for account limits, setup and the audit log.",
         {
+            "doctor": {
+                "type": "boolean",
+                "description": "Instead, the install's doctor checks: what is missing or failing, each "
+                "with the page in Seti that fixes it, then every check by section with its state and "
+                "fix, passing ones included, as seti doctor reports them. Read only; the user fixes "
+                "sign-in and credentials.",
+            },
             "changelog": {
                 "type": "boolean",
                 "description": "Instead, say what changed in Seti itself lately: the running version, "
@@ -2628,6 +2637,9 @@ class EaTools:
             return await self._changelog()
         if arg_bool(args, "metrics"):
             return await self._metrics()
+        if arg_bool(args, "doctor"):
+            report = await self._seti.get("/system/doctor")
+            return ToolResult("\n".join(doctor_lines(report)), "Read the install's doctor checks")
         if arg_bool(args, "usage"):
             report = await self._seti.get("/usage", USAGE_QUERY)
             return ToolResult("\n".join(usage_lines(report)), "Read which tools agents use")
@@ -2643,12 +2655,13 @@ class EaTools:
             if not isinstance(user, SetiError):
                 text = f"{text}\n{themes_text(listing, user)}"
             return ToolResult(text, "Read Seti's mods")
-        tasks, prs, audit, account, system = await asyncio.gather(
+        tasks, prs, audit, account, system, doctor = await asyncio.gather(
             _attempt(self._tasks()),
             _attempt(self._open_prs()),
             _attempt(self._seti.get("/audit", {"limit": AUDIT_PAGE})),
             _attempt(self._seti.get("/account")),
             _attempt(self._seti.get("/system")),
+            _attempt(self._seti.get("/system/doctor")),
         )
         now = self._now()
         lines: list[str] = []
@@ -2670,6 +2683,8 @@ class EaTools:
         lines.extend(self._overview_audit(audit, now))
         lines.extend(self._overview_account(account))
         lines.append(canary_line(system))
+        if not isinstance(doctor, SetiError):
+            lines.append(setup_line(doctor))
         return ToolResult("\n".join(line for line in lines if line), "Read the Seti overview")
 
     async def _metrics(self) -> ToolResult:

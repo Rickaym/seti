@@ -232,6 +232,12 @@ with another top-level folder.
   `/api/storage/backup` serve (RES-39, RES-40). `server/src/backup-folder.ts` checks and stores the
   folder in `backup_settings` (RES-41); the EA reads the line through `resource_usage` and changes
   the folder through `set_auto_archive`'s `backup_folder`.
+- **Doctor.** `server/src/doctor-run.ts` lists the host checks in `seti doctor`'s order, which
+  `doctor-cli.ts` prints and `doctor-report.ts` runs inside the server at most every ten minutes.
+  `setup-checks.ts` adds the checks only the server can make, and `doctor-map.ts` gives each check
+  its id and picks what the Home card lists, with the page that fixes it (RES-43). The UI reads it
+  through `ui/src/hooks/useDoctor.ts`; the card's dismissal lives in this browser
+  (`ui/src/lib/first-day.ts`).
 
 ## Sandbox mechanism
 

@@ -1435,6 +1435,13 @@ cannot start.
 seti doctor
 ```
 
+The running Seti makes the same checks, so a phone needs no shell: Home shows a card with only
+what the install still needs, such as a Claude login, push on a device or the first agent, each
+with a button to the page that fixes it, and Health lists Doctor with every check and its fix
+(RES-43 in [the protocol](protocol.md#15-resilience)). The card goes away once nothing is
+missing, or when you dismiss it, until something new is missing. Fixes that need the host open a
+terminal from Doctor.
+
 | Symptom                                                                 | Fix                                                                                                                                  |
 | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Agents fail to start: `bwrap cannot create user namespaces`             | Ubuntu 23.10+ restricts them; run the installer again, which adds the AppArmor profile below                                         |

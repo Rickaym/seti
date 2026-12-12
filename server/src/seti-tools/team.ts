@@ -22,6 +22,7 @@ import { accountStatus } from '../account.js'
 import { capOf, defaultsBeyond } from '../agent-cap.js'
 import { AUDIT_RETENTION_DAYS } from '../config.js'
 import { now, repos } from '../db.js'
+import { doctorReport } from '../doctor-report.js'
 import { liveContext } from '../ea-context.js'
 import { searchIndex } from '../ea-index.js'
 import { sendFiles } from '../file-handoff.js'
@@ -190,8 +191,17 @@ const setiOverview = setiTool({
       .describe(
         "Instead, how Seti's own permission evaluator, run in shadow beside Claude Code, compared with it over the last 7 days: calls by result, slow and failed decisions, and the most frequent differences with the step and rule that caused each. Counts only.",
       ),
+    doctor: z
+      .boolean()
+      .default(false)
+      .describe(
+        "Instead, the install's doctor checks: what is still missing or failing, each with the page that fixes it, then every check by section with its state and fix, as seti doctor reports them.",
+      ),
   },
-  run: async ({ metrics, mods, permissions }) => {
+  run: async ({ metrics, mods, permissions, doctor }) => {
+    if (doctor) {
+      return doctorReport()
+    }
     if (permissions) {
       return policyShadow.summary(shadowSince(POLICY_SHADOW_DAYS))
     }

@@ -9,6 +9,7 @@ import { NavDrawer } from '@/components/NavDrawer'
 import { Sidebar } from '@/components/Sidebar'
 import { TurnNotices } from '@/components/TurnNotices'
 import { Wordmark } from '@/components/Wordmark'
+import { DoctorDialog } from '@/components/doctor/DoctorDialog'
 import { EaReplyToasts } from '@/components/ea/EaReplyToasts'
 import { BisectBar } from '@/components/mods/BisectBar'
 import { ModAskToasts } from '@/components/mods/ModAskToasts'
@@ -229,6 +230,7 @@ function Layers({ route }: { route: Route }) {
   return (
     <>
       <CommandPalette route={route} />
+      <DoctorDialog />
       <WorkspaceCommands />
       <TerminalCommands />
       <FailureToasts openId={route.section === 'agents' ? route.id : null} />

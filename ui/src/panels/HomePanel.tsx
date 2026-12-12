@@ -7,6 +7,7 @@ import { navigate } from '@/lib/route'
 import { openStartPage } from '@/lib/start-context'
 import { subtaskRouteId } from '@/lib/subtasks'
 import { AgentBoard } from '@/panels/home/AgentBoard'
+import { FirstDayCard } from '@/panels/home/FirstDayCard'
 import { ForgottenGroup } from '@/panels/home/ForgottenGroup'
 import { GraphToolbar } from '@/panels/home/GraphToolbar'
 import { GraphView } from '@/panels/home/GraphView'
@@ -97,6 +98,7 @@ export function HomePanel() {
         }
       />
       <NeedsYouStrip tasks={tasks} />
+      <FirstDayCard />
       <div className="flex min-h-0 flex-1 max-md:flex-col max-md:overflow-y-auto">
         <div className="relative flex min-h-0 min-w-0 flex-1 max-md:h-[56dvh] max-md:flex-none">
           <GraphView

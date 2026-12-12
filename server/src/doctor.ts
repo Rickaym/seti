@@ -3,10 +3,10 @@ import fs from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { POLICY_SHADOW_DAYS, shadowSince } from '@seti/shared'
+import { POLICY_SHADOW_DAYS, shadowSince, type DoctorState, type SetupKey } from '@seti/shared'
 import { binaryPath } from './binaries.js'
 
-type CheckState = 'ok' | 'info' | 'warn' | 'fail'
+type CheckState = DoctorState
 
 /** One finding: what was checked, how it stands, and the command or step that fixes it. */
 export interface Check {
@@ -14,6 +14,8 @@ export interface Check {
   state: CheckState
   label: string
   fix?: string
+  /** The first-day item this check stands for, when the Home card names it on its own. */
+  key?: SetupKey
 }
 
 const MARKS: Record<CheckState, string> = { ok: 'ok  ', info: 'info', warn: 'warn', fail: 'FAIL' }
