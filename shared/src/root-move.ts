@@ -109,6 +109,8 @@ export interface RootUndoResult {
 export interface RootVerifyCheck {
   check: string
   problem: string | null
+  /** Why it did not apply, for a thing the move could not break; it passes. */
+  note?: string
 }
 
 /** What a move would do for one agent, worked out without doing it. */

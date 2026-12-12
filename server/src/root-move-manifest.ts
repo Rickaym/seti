@@ -15,6 +15,7 @@ const GIT_TIMEOUT_MS = 20_000
 /** One path of the old layout: its kind, its size and, for a git checkout, where it stood. */
 interface ManifestEntry {
   path: string
+  /** An `other` is a socket, pipe or device: a process's runtime state, not data. */
   kind: 'dir' | 'file' | 'link' | 'other'
   bytes: number
   /** The size is a floor: the walk stopped at its cap. */
@@ -35,6 +36,9 @@ export interface Manifest {
   checkouts: ManifestEntry[]
 }
 
+/** Whether the path may be gone after the move: a socket or pipe dies with its process. */
+export const transient = (entry: Pick<ManifestEntry, 'kind'>): boolean => entry.kind === 'other'
+
 const manifestPath = (taskId: string) => path.join(MANIFEST_DIR, `${taskId}.json`)
 
 const kindOf = (stat: fs.Stats): ManifestEntry['kind'] => {
@@ -52,8 +56,11 @@ async function gitPlace(dir: string): Promise<{ head: string; branch: string }> 
   return { head: await read('rev-parse', 'HEAD'), branch: await read('rev-parse', '--abbrev-ref', 'HEAD') }
 }
 
-async function entryOf(target: string): Promise<ManifestEntry> {
-  const stat = fs.lstatSync(target)
+async function entryOf(target: string): Promise<ManifestEntry | null> {
+  const stat = fs.lstatSync(target, { throwIfNoEntry: false })
+  if (stat === undefined) {
+    return null
+  }
   const kind = kindOf(stat)
   const size = kind === 'dir' ? await freshSize(target) : { bytes: stat.size, capped: false }
   const git = kind === 'dir' && fs.existsSync(path.join(target, '.git')) ? { git: await gitPlace(target) } : {}
@@ -62,9 +69,12 @@ async function entryOf(target: string): Promise<ManifestEntry> {
 
 async function folderOf(from: string, to: string) {
   const names = (await fs.promises.readdir(from)).toSorted((a, b) => a.localeCompare(b, 'en'))
-  const entries: ManifestEntry[] = [await entryOf(from)]
-  for (const name of names) {
-    entries.push(await entryOf(path.join(from, name)))
+  const entries: ManifestEntry[] = []
+  for (const at of [from, ...names.map((name) => path.join(from, name))]) {
+    const entry = await entryOf(at)
+    if (entry !== null) {
+      entries.push(entry)
+    }
   }
   return { from, to, entries }
 }

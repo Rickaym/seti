@@ -7,7 +7,7 @@ import { agentGitAcross } from './git.js'
 import { within } from './path-within.js'
 import { bindTests, dockerChecks, probeEngine, type EngineProbe } from './root-move-docker-verify.js'
 import { movedFromOf } from './root-move-links.js'
-import { loadManifest, type Manifest } from './root-move-manifest.js'
+import { loadManifest, transient, type Manifest } from './root-move-manifest.js'
 import { rewritten } from './root-move-plan.js'
 import {
   check,
@@ -15,6 +15,7 @@ import {
   projectChecks,
   runInSandbox,
   sessionCheck,
+  skipped,
   type SandboxRun,
   type VerifyCheck,
 } from './root-move-verify-sandbox.js'
@@ -22,9 +23,10 @@ import { realOr, worktreeEntries } from './root-move-worktree.js'
 import { auditMove } from './root-move.js'
 import { fileContext } from './share-content.js'
 import { takeSnapshot } from './share-files.js'
+import { shareEnded } from './shares.js'
 import { rootMoves, type RootMoveRow } from './store/root-moves.js'
 import { sandboxPolicy } from './store/sandbox.js'
-import { publicShares, shareRows } from './store/shares.js'
+import { publicShares, shareRows, type ShareListRow } from './store/shares.js'
 import { inLane } from './task-lane.js'
 
 const GIT_TIMEOUT_MS = 30_000
@@ -63,7 +65,10 @@ function manifestChecks(manifest: Manifest): VerifyCheck[] {
       const stat = lstat(now)
       const kind = kindNow(stat)
       const name = `${entry.path} at ${now}`
-      if (kind !== entry.kind && !(entry.kind === 'other' && kind === 'file')) {
+      if (transient(entry)) {
+        return kind === 'missing' ? skipped(name, 'a socket or pipe, gone with its process') : check(name, null)
+      }
+      if (kind !== entry.kind) {
         return check(name, `${now} is ${kind}, was ${entry.kind}`)
       }
       const shrunk = entry.path.endsWith('.jsonl') && stat !== undefined && stat.size < entry.bytes
@@ -97,12 +102,28 @@ async function gitChecks(manifest: Manifest, row: RootMoveRow): Promise<VerifyCh
   return checks
 }
 
-/** Each open share still reads its file at the path it records and has its page to serve. */
+/** Why a share serves no page now for a reason the move could not cause; null while it should. */
+async function shareIdle(share: ShareListRow, at: string): Promise<string | null> {
+  const ended = shareEnded(share, at)
+  if (ended === null) {
+    return null
+  }
+  return (await publicShares.page(share.id)) === undefined ? `${ended}, content dropped` : ended
+}
+
+/** Each share that should serve still reads its file at the path it records and has its page. */
 async function shareChecks(task: Task): Promise<VerifyCheck[]> {
   const shares = (await shareRows.list()).filter((share) => share.task_id === task.id && share.revoked_at === null)
   const files = await fileContext(task.id)
+  const at = stamp()
   const checks: VerifyCheck[] = []
   for (const share of shares) {
+    const name = `share of ${share.path}`
+    const idle = await shareIdle(share, at)
+    if (idle !== null) {
+      checks.push(skipped(name, idle))
+      continue
+    }
     const problem = await (async () => {
       const snapshot = takeSnapshot(files, share.root, share.path)
       if (snapshot.real !== share.real_path) {
@@ -110,7 +131,7 @@ async function shareChecks(task: Task): Promise<VerifyCheck[]> {
       }
       return (await publicShares.page(share.id)) === undefined ? 'it has no page to serve' : null
     })().catch((e: unknown) => errorText(e))
-    checks.push(check(`share of ${share.path}`, problem))
+    checks.push(check(name, problem))
   }
   return checks
 }
@@ -162,14 +183,14 @@ async function verifyNow(taskId: string, run: SandboxRun, engine: EngineProbe): 
 /**
  * Checks a moved agent without running a turn, holding its lane: its root's folders are real,
  * every old path resolves through its link, every path of the manifest is at its new place
- * (transcripts no smaller), git works in each clone and stands where it stood, the transcript
- * the next turn resumes is where the runner looks, every project folder moved, each share reads
- * its file, and in its own sandbox, built without its Docker engine, a turn's program starts
- * with a turn's mounts, the old paths resolve, its venvs run and a hard link from its home cache
- * into its working folder works, a turn starts in its working directory, and each path its
- * containers bind is what it was. With Docker on, its engine then starts on the moved storage
- * and lists its containers, starting none. A pass of every check is recorded, which `move-all`
- * asks for.
+ * (transcripts no smaller; a socket or pipe may be gone), git works in each clone and stands
+ * where it stood, the transcript the next turn resumes is where the runner looks, every project
+ * folder moved, each share that still serves reads its file and has its page, and in its own
+ * sandbox, built without its Docker engine, a turn's program starts with a turn's mounts, the old
+ * paths resolve, its venvs run and a hard link from its home cache into its working folder works,
+ * a turn starts in its working directory, and each path its containers bind is what it was. With
+ * Docker on, its engine then starts on the moved storage and lists its containers, starting none.
+ * A pass of every check is recorded, which `move-all` asks for.
  */
 export async function verifyRootMove(
   taskId: string,

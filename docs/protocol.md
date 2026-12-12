@@ -190,9 +190,12 @@ between two steps; an interrupt; a hook at subagent start.
   the root holds anything else. A stuck, cut-off move or
   undo is taken back from its record and the disk. The check runs no turn and starts no container:
   the root's folders, every link, every manifest path at its new place
-  (transcripts no smaller), every project folder at its new slug with its entries, the transcript
+  (transcripts no smaller; a socket, pipe or device may be gone, since it is a process's runtime
+  state), every project folder at its new slug with its entries, the transcript
   the next turn resumes (the stored session under the working directory's slug) with its size, git
-  in each clone at its old HEAD with no lost worktree, each share's file, and in the agent's own
+  in each clone at its old HEAD with no lost worktree, each share the public route would serve
+  (not revoked, not expired) reads its file and has its page, an expired share listed as skipped
+  with whether its content was dropped, and in the agent's own
   sandbox that the program a turn starts runs (`--version`) through the mounts a turn gets, a no-op
   runs, a turn starts in the working directory, the old working folder and workspace resolve, git
   works in a moved worktree, each venv runs by its old path, a hard link from the home cache into

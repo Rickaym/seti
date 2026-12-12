@@ -184,7 +184,8 @@ async function verify(id: string): Promise<number> {
   const checks = await call<RootVerifyCheck[]>('POST', `/${encodeURIComponent(id)}/verify`)
   const width = Math.max(...checks.map((check) => check.check.length), 5)
   for (const check of checks) {
-    const verdict = check.problem === null ? 'pass' : `FAIL ${check.problem}`
+    const passed = check.note === undefined ? 'pass' : `skip ${check.note}`
+    const verdict = check.problem === null ? passed : `FAIL ${check.problem}`
     say(`${check.check.padEnd(width)}  ${verdict}`)
   }
   return checks.every((check) => check.problem === null) ? 0 : 1
