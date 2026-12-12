@@ -225,6 +225,16 @@ export const menuItem = (page: Page, name: string, options: NameOptions = {}) =>
     () => menu(page).getByRole('button', { name, ...options }),
   )
 
+/** Opens the Calm phone's More page and gives its control by name, such as Search or Group chat. */
+export async function fromMore(page: Page, name: string): Promise<Locator> {
+  if (!(await menu(page).isVisible())) {
+    await menuButton(page).tap()
+  }
+  const control = menu(page).getByRole('button', { name, exact: true })
+  await expect(control).toBeVisible()
+  return control
+}
+
 /** The settings groups and pages: the sidebar takeover under a Back row in Calm, or More. */
 export const settingsNav = (page: Page) =>
   inFrame(

@@ -9,9 +9,7 @@ test("a Codex agent's command and edit rows fit a phone, closed and open", async
   const pane = page.getByRole('region', { name: 'Transcript' })
   await expect(pane.getByText("sed -n '1,20p' notes.md").first()).toBeVisible()
   await expectFitsPhone(page, 'Codex tool rows')
-  const edit = pane
-    .locator('details')
-    .filter({ has: page.getByTestId('tool-summary').filter({ hasText: 'src/notes.md' }) })
+  const edit = pane.locator('details').filter({ hasText: 'Edited src/notes.md' })
   await edit.locator('summary').tap()
   await expect(edit.getByTestId('edit-change')).toBeVisible()
   await expectFitsPhone(page, 'an open Codex edit')
