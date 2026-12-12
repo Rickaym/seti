@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import type { APIRequestContext, Page } from '@playwright/test'
 import type { AuditPage, EaHealth, EaLlmMessage, EaSettings } from '@seti/shared'
+import { eaCallDetails, hoverCall, openSetup, rowButton, startCall } from './support/calm-ea.js'
 import { openSeedDb } from './support/db.js'
 import { EA_HEADERS, paths } from './support/env.js'
 import { botClosed, botReceived, botSays, fakeEa } from './support/fake-ea.js'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
-import { eaItem, sectionButton, sectionGroup, statusBar } from './support/frame.js'
+import { eaItem, eaRow, sectionButton } from './support/frame.js'
 import { expectHint } from './support/hint.js'
 
 test.use({ permissions: ['microphone'], ownSeti: 'ea' })
@@ -20,7 +21,7 @@ async function mockIce(page: Page) {
   await page.route('**/api/ea/ice', async (route) => route.fulfill({ json: { iceServers: [] } }))
 }
 
-const details = (page: Page) => eaItem(page).getByRole('region', { name: 'EA call' })
+const details = eaCallDetails
 
 async function saysBot(page: Page, segment: number, text: string) {
   await botSays(page, 'bot-output', {
@@ -42,21 +43,17 @@ async function seedTask(): Promise<string> {
   return id
 }
 
-test('the EA leads the sidebar as its chat and the status bar as its call', async ({ page }) => {
+test("the EA's sidebar row opens its chat and holds the button that calls it", async ({ page }) => {
   await mockHealth(page, READY)
-  await page.goto('/#ea')
+  await page.goto('/#home')
+  await rowButton(page).click()
+  await expect(page).toHaveURL(/#ea$/)
   await expect(page.getByRole('main').getByRole('heading', { name: 'EA', level: 1 })).toBeVisible()
-  const work = sectionGroup(page, 'Work').getByRole('button')
-  await expect(work).toHaveCount(4)
-  await expect(work.first()).toHaveAccessibleName('EA')
-  await expect(work.first()).toHaveAttribute('aria-current', 'page')
-  await expect(work.nth(1)).toHaveAccessibleName('Home')
-  await expect(work.nth(3)).toHaveAccessibleName(/^Requests/)
+  await expect(rowButton(page)).toHaveAttribute('aria-current', 'page')
+  await expect(rowButton(page)).toHaveAttribute('aria-keyshortcuts', 'Alt+1')
 
-  const start = statusBar(page).getByRole('button').first()
-  await expect(start).toHaveAccessibleName('Start an EA call')
-  await expect(start).toHaveText('EA')
-  await expect(start).toHaveAttribute('aria-keyshortcuts', 'Control+Shift+E')
+  const start = eaRow(page).getByRole('button', { name: 'Start an EA call' })
+  await expectHint(page, start, 'Start an EA call (Ctrl+Shift+E)')
   await expect(details(page)).toHaveCount(0)
 })
 
@@ -144,12 +141,13 @@ test('hovering the bar shows the call state, its level and the call buttons only
   await expect(status).toHaveText('Listening')
 
   await popover.getByRole('button', { name: 'Hang up', exact: true }).click()
-  await expect(status).toHaveText('Not connected')
+  await expect(details(page)).toHaveCount(0)
+  await expect(item.getByTestId('ea-bar')).toHaveCount(0)
   await expect.poll(async () => botClosed(page)).toBe(true)
-  await popover.getByRole('button', { name: 'Call', exact: true }).click()
-  await expect(status).toHaveText('Listening')
+  await startCall(page)
   expect(offers).toHaveLength(2)
 
+  await hoverCall(page)
   await page.getByRole('main').hover()
   await expect(details(page)).toHaveCount(0)
   await item.getByRole('button', { name: 'Hang up the EA call' }).click()
@@ -157,8 +155,11 @@ test('hovering the bar shows the call state, its level and the call buttons only
 
 test('the gear in the popover opens Settings, EA and closes the popover', async ({ page }) => {
   await mockHealth(page, READY)
+  await mockIce(page)
+  await fakeEa(page)
   await page.goto('/#agents')
-  await eaItem(page).getByRole('button', { name: 'Start an EA call' }).hover()
+  await startCall(page)
+  await hoverCall(page)
   const gear = details(page).getByRole('button', { name: 'EA settings' })
   await gear.hover()
   await expect(page.getByRole('tooltip')).toContainText('Wake word, audio devices, model and relay')
@@ -171,19 +172,22 @@ test('the gear in the popover opens Settings, EA and closes the popover', async 
   await expect(main.getByRole('region', { name: 'Audio' }).getByRole('combobox', { name: 'Microphone' })).toBeVisible()
   await expect(main.getByRole('button', { name: 'Test relay' })).toBeVisible()
   await expect(main).toContainText('gpt-4.1-mini')
+  await eaItem(page).getByRole('button', { name: 'Hang up the EA call' }).click()
 })
 
 test('the popover never takes focus or keys from the task composer', async ({ page }) => {
   await mockHealth(page, READY)
+  await mockIce(page)
+  await fakeEa(page)
   const taskId = await seedTask()
   await page.goto(`/#agents/${taskId}`)
   const reply = page.getByRole('combobox', { name: 'Reply' })
   await expect(page.getByText('Seeded prompt for the EA check.')).toBeVisible()
+  await startCall(page)
   await reply.click()
   await page.keyboard.type('Hello')
 
-  await eaItem(page).getByRole('button', { name: 'Start an EA call' }).hover()
-  await expect(details(page)).toBeVisible()
+  await hoverCall(page)
   await page.keyboard.type(' there')
   await expect(reply).toBeFocused()
   await expect(reply).toHaveValue('Hello there')
@@ -209,15 +213,17 @@ test('Ctrl+Shift+E starts and ends a call, one offer per call', async ({ page })
 test('the details stay open while the pointer is inside them', async ({ page }) => {
   await page.clock.install()
   await mockHealth(page, READY)
+  await mockIce(page)
+  await fakeEa(page)
   await page.goto('/#agents')
-  const start = eaItem(page).getByRole('button', { name: 'Start an EA call' })
-  await start.hover()
+  await startCall(page)
+  await eaItem(page).getByTestId('ea-bar').hover()
   await page.clock.runFor(300)
   await expect(details(page)).toBeVisible()
 
   const box = await details(page).boundingBox()
   expect(box).not.toBeNull()
-  await page.mouse.move(40, (box?.y ?? 0) + (box?.height ?? 0) - 20, { steps: 8 })
+  await page.mouse.move((box?.x ?? 0) + 40, (box?.y ?? 0) + (box?.height ?? 0) - 20, { steps: 8 })
   await page.clock.runFor(1000)
   await expect(details(page)).toBeVisible()
 
@@ -228,22 +234,26 @@ test('the details stay open while the pointer is inside them', async ({ page }) 
 
 test('keyboard focus opens the details, and Esc closes them', async ({ page }) => {
   await mockHealth(page, READY)
+  await mockIce(page)
+  await fakeEa(page)
   await page.goto('/#agents')
-  const start = eaItem(page).getByRole('button', { name: 'Start an EA call' })
+  await startCall(page)
+  await page.getByRole('main').click({ position: { x: 5, y: 5 } })
+  const start = eaItem(page).getByRole('button', { name: 'EA call controls' })
   await expect(start).toBeVisible()
   for (let presses = 0; presses < 60 && !(await start.evaluate((el) => el === document.activeElement)); presses += 1) {
     await page.keyboard.press('Tab')
   }
   await expect(start).toBeFocused()
   await expect(details(page)).toBeVisible()
-  await expect(details(page).getByTestId('ea-status')).toHaveText('Not connected')
-  await expect(details(page).getByRole('button', { name: 'Call', exact: true })).toBeEnabled()
+  await expect(details(page).getByTestId('ea-status')).toHaveText('Listening')
+  await expect(details(page).getByRole('button', { name: 'Hang up', exact: true })).toBeEnabled()
   await page.keyboard.press('Escape')
   await expect(details(page)).toHaveCount(0)
   await expect(start).toBeFocused()
 })
 
-test('missing keys turn the item into a setup warning that leads to the settings', async ({ page }) => {
+test('missing keys turn the EA row into a setup warning that leads to the settings', async ({ page }) => {
   await page.clock.install()
   await mockHealth(page, { ...READY, configured: false, missing: ['OPENAI_API_KEY', 'ELEVENLABS_API_KEY'] })
   const offers: string[] = []
@@ -253,28 +263,19 @@ test('missing keys turn the item into a setup warning that leads to the settings
     }
   })
   await page.goto('/#agents')
-  const warning = eaItem(page).getByRole('button', { name: 'EA needs setup' })
-  await expect(warning).toHaveAttribute('data-look', 'setup')
+  await expect(rowButton(page)).toHaveAccessibleName('EA Setup')
+  await expect(rowButton(page).locator('[data-glyph="interrupted"]')).toBeVisible()
+  await expect(eaRow(page).getByRole('button', { name: 'Start an EA call' })).toHaveCount(0)
+  await expectHint(page, rowButton(page), /The EA needs setup before it can take a call/)
 
-  await warning.click()
-  await expect(warning).toHaveAttribute('aria-expanded', 'true')
-  const notice = details(page).getByRole('status')
-  await expect(notice).toHaveText('The EA needs a few keys. Set it up')
-  await expect(details(page).getByRole('button', { name: 'Call', exact: true })).toBeDisabled()
-  await page.getByRole('main').hover()
-  await page.clock.runFor(1000)
-  await expect(notice).toBeVisible()
-
-  await page.getByRole('main').click({ position: { x: 5, y: 5 } })
-  await expect(details(page)).toHaveCount(0)
   await page.keyboard.press('Control+Shift+E')
-  await expect(notice).toBeVisible()
+  await expect(page).toHaveURL(/#ea$/)
+  await expect(page.getByRole('main').getByRole('region', { name: 'EA setup' })).toBeVisible()
+  await page.clock.runFor(1000)
   expect(offers).toEqual([])
 
-  await notice.getByRole('button', { name: 'Set it up' }).click()
-  await expect(page).toHaveURL(/#settings\/ea$/)
-  await expect(details(page)).toHaveCount(0)
-  const setup = page.getByRole('main').getByRole('region', { name: 'EA setup' })
+  await page.goto('/#agents')
+  const setup = await openSetup(page)
   await expect(setup).toContainText('The EA needs a few keys')
   await expect(setup).toContainText('~/.seti/credentials')
   await expect(setup.locator('pre').first()).toHaveText(
@@ -285,12 +286,9 @@ test('missing keys turn the item into a setup warning that leads to the settings
 
 test('a bot that is not running says so, and the settings show how to start the service', async ({ page }) => {
   await page.goto('/#agents')
-  const warning = eaItem(page).getByRole('button', { name: 'EA needs setup' })
-  await warning.hover()
-  const notice = details(page).getByRole('status')
-  await expect(notice).toContainText('The EA is not running.')
-  await notice.getByRole('button', { name: 'Set it up' }).click()
-  const setup = page.getByRole('main').getByRole('region', { name: 'EA setup' })
+  await expect(rowButton(page)).toHaveAccessibleName('EA Setup')
+  const setup = await openSetup(page)
+  await expect(setup).toContainText('The EA is not running')
   await expect(setup).toContainText('Nothing answers at')
   await expect(setup).toContainText('systemctl --user enable --now seti-ea.service')
 })
@@ -304,15 +302,13 @@ test.describe('with the bot gone after the health check', () => {
       route.fulfill({ status: 503, json: { error: { title: 'EA is not running', detail: 'bot stopped' } } }),
     )
     await page.goto('/#context')
-    const start = eaItem(page).getByRole('button', { name: 'Start an EA call' })
-    await start.click()
+    await eaRow(page).getByRole('button', { name: 'Start an EA call' }).click()
     const toast = toasts(page).filter({ hasText: 'The EA call could not start' })
     await expect(toast).toContainText('EA is not running: bot stopped')
-    await expect(start).toHaveAttribute('data-look', 'failed')
-
-    await start.hover()
-    await expect(details(page).getByTestId('ea-status')).toHaveText('Call failed')
-    await expect(details(page)).toContainText('EA is not running: bot stopped')
+    await expect(rowButton(page)).toHaveAccessibleName('EA Call failed')
+    await expect(rowButton(page).locator('[data-glyph="error"]')).toBeVisible()
+    await expectHint(page, rowButton(page), /EA is not running: bot stopped/)
+    await expect(eaRow(page).getByRole('button', { name: 'Start an EA call' })).toBeVisible()
   })
 })
 

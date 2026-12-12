@@ -3484,7 +3484,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   health items, and the mark counts them. The EA is not among them: its sidebar row shows what it
   is doing as a shape and a word or its inbox count, with the call controls beside it (call
   between calls, mute and hang up during one), its rail icon carries the shape at its corner, and
-  More's EA row the same; More then leaves the EA out of its settings groups, since the EA's page
+  More's EA row the same; while the EA needs setup, the call shortcut and the palette's Start EA
+  call open the EA page, whose setup card says what is missing; More then leaves the EA out of its settings groups, since the EA's page
   opens its settings. Collapsed to a rail the section is the mark
   alone and every item waits in Status. In an installed app that draws its own title bar the sky
   bar is that title bar: at least the classic height, clear of the window's own
