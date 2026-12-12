@@ -1,11 +1,11 @@
 import { expect, test } from './support/fixtures.js'
-import { appHeader } from './support/frame.js'
+import { fromMore } from './support/frame.js'
 import { eaReads, seedDirect } from './support/team-direct.js'
 
 test('a direct message shows on a phone with its recipient, and the filter hides it', async ({ page, request }) => {
   const seed = await seedDirect()
   await page.goto('/#agents')
-  await appHeader(page).getByTestId('team-chat-toggle').tap()
+  await (await fromMore(page, 'Group chat')).tap()
   const sheet = page.getByRole('dialog', { name: 'Group chat' })
   const direct = sheet.getByTestId('team-message').filter({ hasText: seed.secret })
   await expect(direct.getByTestId('team-direct')).toHaveText(`@${seed.to}`)

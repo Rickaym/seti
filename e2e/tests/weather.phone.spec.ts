@@ -1,5 +1,5 @@
 import { expect, test } from './support/fixtures.js'
-import { menuButton, settingsNav } from './support/frame.js'
+import { settingsNav } from './support/frame.js'
 import { modToggle } from './support/mods.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { tapOption } from './support/select.js'
@@ -13,7 +13,9 @@ test.afterEach(async ({ request }) => {
   await resetWeatherMod(request)
 })
 
-test('on a phone the Weather mod draws the band, sets it up, and turns off and on again', async ({ page }) => {
+test('on a phone the Weather mod draws the weather on the band, sets it up, and turns off and on again', async ({
+  page,
+}) => {
   await mockWeather(page)
   await page.clock.setFixedTime(NOW)
   await page.goto('/#settings')
@@ -31,8 +33,8 @@ test('on a phone the Weather mod draws the band, sets it up, and turns off and o
   await modToggle(page, 'Weather').scrollIntoViewIfNeeded()
   await modToggle(page, 'Weather').click()
   await expect(modToggle(page, 'Weather')).toHaveAttribute('aria-pressed', 'false')
-  await expect(band(page)).toHaveCount(0)
-  await expect(menuButton(page)).toBeVisible()
+  await expect(band(page)).toHaveAccessibleName(/sunset \d\d:\d\d PM$/)
+  await expect(band(page).locator('canvas')).toHaveCount(0)
 
   await modToggle(page, 'Weather').click()
   await expect(band(page)).toHaveAccessibleName(/Light rain, 56 F$/)

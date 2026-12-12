@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
-import { menu, menuButton, sectionNav } from './support/frame.js'
+import { menu, menuButton } from './support/frame.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { clearPad, expectSaved, pad } from './support/text-pad.js'
 
@@ -8,34 +8,30 @@ test.afterEach(async ({ request }) => {
   await clearPad(request)
 })
 
+const tools = (page: Page) => page.getByRole('navigation', { name: 'Tools' })
+
 const openMenu = async (page: Page) => {
   await menuButton(page).tap()
   return menu(page)
 }
 
-test('the pad fills the drawer under the sections, saves itself and is there after a reload', async ({
+test('the pad sits at the end of More under the tools, saves itself and is there after a reload', async ({
   page,
   request,
 }) => {
   await page.goto('/')
-  const drawer = await openMenu(page)
-  const field = pad(drawer)
+  const more = await openMenu(page)
+  const field = pad(more)
   await expect(field).toBeEditable()
-  const sections = sectionNav(page)
-  const [fieldBox, sectionsBox, terminal] = [
-    await field.boundingBox(),
-    await sections.boundingBox(),
-    await drawer.getByRole('button', { name: 'Terminal', exact: true }).boundingBox(),
-  ]
-  const fieldBottom = (fieldBox?.y ?? 0) + (fieldBox?.height ?? 0)
-  expect(fieldBox?.y ?? 0, 'the pad starts under the sections').toBeGreaterThanOrEqual(
-    (sectionsBox?.y ?? 0) + (sectionsBox?.height ?? 0),
+  await field.scrollIntoViewIfNeeded()
+  const [fieldBox, toolsBox] = [await field.boundingBox(), await tools(page).boundingBox()]
+  expect(fieldBox?.y ?? 0, 'the pad sits under the tools').toBeGreaterThanOrEqual(
+    (toolsBox?.y ?? 0) + (toolsBox?.height ?? 0),
   )
-  expect(Math.abs((terminal?.y ?? 0) - fieldBottom), 'the pad reaches down to the tools').toBeLessThan(12)
   expect(fieldBox?.height ?? 0, 'the pad keeps a usable height').toBeGreaterThanOrEqual(150)
-  await expectFitsPhone(page, 'menu drawer with the pad')
+  await expectFitsPhone(page, 'More with the pad')
   await field.tap()
-  const slot = drawer.locator('[data-slot="nav-bottom"]')
+  const slot = more.locator('[data-slot="nav-bottom"]')
   await expect(slot.getByRole('textbox')).toHaveCount(1)
   await expect(slot.getByRole('tab'), 'the single pad shows as one tab').toHaveCount(1)
   const buttons = await slot.getByRole('button').evaluateAll((all) => all.map((b) => b.ariaLabel))
@@ -47,19 +43,22 @@ test('the pad fills the drawer under the sections, saves itself and is there aft
   await expect(pad(await openMenu(page))).toHaveValue('pick up keys')
 })
 
-test('with the keyboard open the pad stays in view and the sections scroll', async ({ page }) => {
+test('with the keyboard open the pad keeps its height in view and More scrolls', async ({ page }) => {
   await page.goto('/')
-  const drawer = await openMenu(page)
-  const field = pad(drawer)
+  const more = await openMenu(page)
+  const field = pad(more)
   await expect(field).toBeEditable()
   await field.tap()
   const size = page.viewportSize() ?? { width: 390, height: 844 }
   await page.setViewportSize({ width: size.width, height: Math.round(size.height / 2) })
   await expect(field).toBeFocused()
+  await expect(page.locator('html')).toHaveAttribute('data-typing', '')
+  await field.evaluate((node) => {
+    node.scrollIntoView({ block: 'nearest' })
+  })
   await expect(field).toBeInViewport({ ratio: 1 })
   expect((await field.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(150)
-  const sections = sectionNav(page)
-  expect(await sections.evaluate((nav) => nav.scrollHeight > nav.clientHeight)).toBe(true)
+  expect(await more.evaluate((region) => region.scrollHeight > region.clientHeight)).toBe(true)
 })
 
 test('a phone keeps the pad in the menu, never as a floating window', async ({ page }) => {

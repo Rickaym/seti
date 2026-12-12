@@ -2,13 +2,13 @@ import { randomUUID } from 'node:crypto'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { expect, test } from './support/fixtures.js'
-import { appHeader } from './support/frame.js'
+import { fromMore } from './support/frame.js'
 import { expectTouchTarget } from './support/phone-layout.js'
 
 test('opens the group chat as a full-height sheet on a phone', async ({ page }) => {
   await page.goto('/#agents')
   const viewport = page.viewportSize() ?? { width: 0, height: 0 }
-  await appHeader(page).getByTestId('team-chat-toggle').click()
+  await (await fromMore(page, 'Group chat')).tap()
   const sheet = page.getByRole('dialog', { name: 'Group chat' })
   await expect(sheet).toBeVisible()
   await expect(sheet.getByRole('combobox', { name: 'Message the group' })).toBeVisible()
@@ -27,7 +27,7 @@ test('opens the group chat as a full-height sheet on a phone', async ({ page }) 
 test('the group chat starts closed after a reload and closes on navigation', async ({ page }) => {
   await page.goto('/#agents')
   const sheet = page.getByRole('dialog', { name: 'Group chat' })
-  await appHeader(page).getByTestId('team-chat-toggle').tap()
+  await (await fromMore(page, 'Group chat')).tap()
   await expect(sheet).toBeVisible()
   expect(await page.evaluate(() => localStorage.getItem('seti.team.open'))).toBe('1')
 
@@ -35,7 +35,7 @@ test('the group chat starts closed after a reload and closes on navigation', asy
   await expect(page.getByRole('main').getByRole('heading').first()).toBeVisible()
   await expect(sheet).toBeHidden()
 
-  await appHeader(page).getByTestId('team-chat-toggle').tap()
+  await (await fromMore(page, 'Group chat')).tap()
   await expect(sheet).toBeVisible()
   await page.evaluate(() => {
     window.location.hash = '#context'
@@ -63,7 +63,7 @@ test('Copy reply shows without hover on a phone and copies the message source', 
   )
   await db.close()
   await page.goto('/#agents')
-  await appHeader(page).getByTestId('team-chat-toggle').tap()
+  await (await fromMore(page, 'Group chat')).tap()
   const sheet = page.getByRole('dialog', { name: 'Group chat' })
   const message = sheet.getByTestId('team-message').filter({ hasText: 'Phone copy' })
   const copy = message.getByRole('button', { name: 'Copy reply' })
