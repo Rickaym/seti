@@ -79,10 +79,10 @@ dump_lines() {
 
 # After a failed start: go back when the old release fits the database, else stop and say how.
 recover() {
-  local tree=$1 target=$2 from
+  local tree=$1 target=$2 why=${3:-did not become healthy} from
   from="$(release_field version "$tree")"
   if schema_fits "$tree"; then
-    warn "Seti ${target} did not become healthy; going back to ${from}"
+    warn "Seti ${target} ${why}; going back to ${from}"
     switch_to "$tree"
     refresh_units
     restart_units || true
@@ -92,7 +92,7 @@ recover() {
   local lines=("It applied database migrations Seti ${from} does not know, so it stays on ${target}."
     'See why it failed with: seti logs')
   while IFS= read -r line; do lines+=("$line"); done < <(dump_lines)
-  die "Seti ${target} did not become healthy." "${lines[@]}"
+  die "Seti ${target} ${why}." "${lines[@]}"
 }
 
 release_check() {
@@ -144,6 +144,7 @@ release_upgrade() {
     return 0
   fi
   health_check 180 || recover "$RELEASE_TREE" "$target"
+  launch_canary upgrade || recover "$RELEASE_TREE" "$target" 'could not start an agent in its sandbox'
   printf '%s\n' "$(basename "$RELEASE_TREE")" >"$PREVIOUS_FILE"
   ok "Seti ${target} runs"
   step 'Tidying old releases'

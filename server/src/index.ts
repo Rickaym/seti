@@ -51,6 +51,7 @@ import { importAgentTokenFile } from './github-token.js'
 import { startHeapWatch } from './heap-watch.js'
 import { wakeWaiting } from './inputs.js'
 import { startKnowledgeSweep } from './knowledge.js'
+import { runLaunchCanary } from './launch-canary.js'
 import { startLimitWaker } from './limit-waker.js'
 import { readLocalTokens } from './local-auth.js'
 import { startLoopWatch } from './loop-watch.js'
@@ -322,6 +323,7 @@ serve(listen, (info) => {
   inBackground('resume', async () => resumeInterrupted(interrupted.resume))
   inBackground('permission timeouts', resumePermissionTimeouts)
   inBackground('away', resumeAway)
+  inBackground('launch canary', async () => runLaunchCanary('start'))
   void audit.record({
     actor: 'system',
     kind: 'system.started',

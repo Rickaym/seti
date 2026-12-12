@@ -79,6 +79,14 @@ async def test_overview_flags_account_limits(tools: EaTools, fake_seti: FakeSeti
     assert "Usage is high: 5-hour window 91 percent used, resets in 1 hour." in result.text
 
 
+async def test_overview_ends_with_the_launch_check(tools: EaTools, fake_seti: FakeSeti) -> None:
+    line = 'Launch check failed after the upgrade: "Docs": bwrap exited 1: Can\'t mkdir parents.'
+    fake_seti.system["canary"] = {"state": "failed", "trigger": "upgrade", "line": line}
+    result = await tools.call("seti_overview", {})
+    assert result.text.splitlines()[-1] == line
+    assert gets(fake_seti, "/api/system") == [{}]
+
+
 async def test_overview_survives_failing_sections(tools: EaTools, fake_seti: FakeSeti) -> None:
     boom = (500, {"error": {"title": "Server error", "detail": "boom"}})
     fake_seti.fail[("GET", "/api/prs")] = boom

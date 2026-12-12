@@ -7,7 +7,6 @@ import {
   SETI_HOSTNAMES,
   SHARE_HASH,
   SHARE_TARGET_PATH,
-  type SystemInfo,
 } from '@seti/shared'
 import { Hono, type Context, type MiddlewareHandler } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
@@ -28,21 +27,18 @@ import { remindWhenAsking } from './asking-reminder.js'
 import { briefOnReturn } from './attention-brief.js'
 import { watchAway } from './away.js'
 import { inBackground } from './background.js'
-import { backupHealth } from './backup-health.js'
 import { setAfterProbe, setProbeLauncher } from './capabilities.js'
 import { compressEventStreams } from './compress-events.js'
-import { EA_URL, PERMISSION_MODE, PUBLIC_ACCESS, UI_DIST } from './config.js'
+import { EA_URL, PUBLIC_ACCESS, UI_DIST } from './config.js'
 import { continuedPreface } from './crew/continue-on.js'
 import { handoverBrief } from './crew/handover.js'
 import { deviceRefused } from './device-scopes.js'
 import { assetLinks } from './devices.js'
-import { diskHealth } from './disk-watch.js'
 import { dreamPreface } from './dreams/preface.js'
 import { watchDroppedPrompts } from './dropped-prompt.js'
 import { watchBlocked, watchTurnEnd } from './ea-turn-watch.js'
 import { jsonEtag } from './etag.js'
-import { githubTokenMode } from './github-token.js'
-import { fail, HttpError, ok } from './http.js'
+import { fail, HttpError } from './http.js'
 import { inputPreface } from './input-preface.js'
 import { wakeAfterTurn, wakeWhenUnblocked } from './inputs.js'
 import { defaultLocalAuth } from './local-auth.js'
@@ -53,7 +49,7 @@ import { connectModLogic } from './mods/logic/service.js'
 import { modLogicHost } from './mods/logic-host.js'
 import { logicOps } from './mods/ops/table.js'
 import { startModTaskEvents } from './mods/task-events.js'
-import { notifyStatusEvent, notifyTurnEnd, pushHealth } from './notifications.js'
+import { notifyStatusEvent, notifyTurnEnd } from './notifications.js'
 import { PAIR_PAGE } from './pair-page.js'
 import { watchPermissionTimeouts } from './permission-timeout.js'
 import { prDiscovery } from './pr-discovery.js'
@@ -125,6 +121,7 @@ import { taskSourceRoutes } from './routes/sources.js'
 import { sshRoutes } from './routes/ssh.js'
 import { stepUpRoutes } from './routes/step-up.js'
 import { storageRoutes } from './routes/storage.js'
+import { systemRoutes } from './routes/system.js'
 import { taskFolderRoutes } from './routes/task-folders.js'
 import { taskRoutes } from './routes/tasks.js'
 import { teamRoutes } from './routes/team.js'
@@ -149,7 +146,6 @@ import { shellPreface } from './shell-context.js'
 import { restartQuietOnAnswer } from './stall-watch.js'
 import { clearStatusLinesWhenIdle, statusLineTurnEnded } from './status-line.js'
 import { installedMods } from './store/mod-installed.js'
-import { sandboxPolicy } from './store/sandbox.js'
 import { subdomainProxy } from './subdomain-proxy.js'
 import { clearStallsOnTurnStart } from './task-blocked.js'
 import { onAnyTaskEvent } from './task-events.js'
@@ -276,18 +272,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
   app.use('/api/*', compressEventStreams)
   app.use('/api/*', jsonEtag)
   app.get('/api/ping', (c) => c.body(null, 204))
-  app.get('/api/system', async (c) => {
-    const sandbox = { enabled: (await sandboxPolicy.get()).enabled, token_mode: await githubTokenMode() }
-    const info = {
-      permission_mode: PERMISSION_MODE,
-      sandbox,
-      build: shell.build(),
-      disk: diskHealth(),
-      push: await pushHealth(),
-      backup: await backupHealth(),
-    }
-    return ok(c, info satisfies SystemInfo)
-  })
+  app.route('/api/system', systemRoutes(shell))
   app.use('/api/tasks/:id', archivedGuard)
   app.use('/api/tasks/:id/*', archivedGuard)
   app.route('/api/access', accessRoutes)

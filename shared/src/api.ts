@@ -1,4 +1,5 @@
 import type { BackupHealth } from './backup.js'
+import type { LaunchCanary } from './canary.js'
 import type { DiskHealth } from './disk.js'
 import type { PushHealth } from './notifications.js'
 import type { GitHubTokenMode } from './sandbox.js'
@@ -15,6 +16,8 @@ export interface SystemInfo {
   push: PushHealth
   /** The last good backup, its age and what to check, for the status bar's health. */
   backup: BackupHealth
+  /** The latest launch canary, which proves agents' sandboxes start; null until one ran. */
+  canary: LaunchCanary | null
 }
 
 export interface Envelope<T> {

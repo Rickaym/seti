@@ -4,6 +4,7 @@ import type {
   CapabilitiesSummary,
   ChannelsSummary,
   DiskLevel,
+  LaunchCanary,
   PushHealth,
   ResourceSummary,
 } from '@seti/shared'
@@ -59,7 +60,13 @@ export const diskTone = (level: DiskLevel): StatusTone => DISK_TONES[level]
 /** Push that has reached no device for a day is amber: the user may be missing what needs them. */
 export const pushTone = (health: PushHealth): StatusTone => (health.level === 'failing' ? 'warning' : 'default')
 
-export const sandboxTone = (enabled: boolean): StatusTone => (enabled ? 'default' : 'warning')
+/** A failed launch canary is red, since agents cannot start; the sandbox off is amber. */
+export function sandboxTone(enabled: boolean, canary: LaunchCanary | null = null): StatusTone {
+  if (canary?.state === 'failed') {
+    return 'danger'
+  }
+  return enabled ? 'default' : 'warning'
+}
 
 const BACKUP_TONES: Record<BackupLevel, StatusTone> = {
   off: 'muted',

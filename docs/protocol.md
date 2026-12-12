@@ -3030,6 +3030,24 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   write to. The change is audited as `system.backup_folder_changed` with both paths and applies from
   the next run; backups in the old folder stay where they are. The settings document shows the
   folder, to the EA too, and a JSON write leaves it to the Storage page.
+- RES-42: The launch canary proves agents can start. It builds the sandbox of each idle
+  sandboxed agent it is given and of one idle sandboxed agent of each other sandbox shape (runtime,
+  own folders or a root, moved or not) exactly as that agent's next turn would get it, but never
+  its Docker engine, holding the agent's lane; starts the runtime's program with `--version` and a
+  no-op through the mounts a turn gets; and stops what the build started. It makes no model call.
+  An agent with a running turn, an open session, a running engine, an open terminal or a move of
+  its folders is left out. It runs when the control room starts, for `seti upgrade` once the new
+  version passed the health check, for `seti roots move` and `move-all` on the agents they moved,
+  and for `seti doctor`, which the installer runs last. A run that names no agent joins one
+  already running. Its outcome is `passed`; `failed`, with the first agent that could not start
+  and its error; `unavailable`, when the sandbox is off, bubblewrap is missing or the host is not
+  Linux; or `skipped`, when no idle sandboxed agent exists. `unavailable` and `skipped` are
+  normal states, never errors. A failed canary makes `seti upgrade` take its rollback path (the
+  previous version returns only when it knows every migration, else Seti stays and the command
+  fails), and makes `seti roots move` and `seti doctor` exit with 1. `/api/system` carries the
+  latest as `canary` with its one line; the status bar's sandbox item shows the line in its hint
+  and, on a failure, reads "Agents cannot start" in the failure colour; the EA's overview ends with
+  the line. Each run is audited as `system.launch_canary` by `system`.
 
 ### 15.1 A separate node
 

@@ -1,8 +1,5 @@
-import fs from 'node:fs'
-import http from 'node:http'
-import os from 'node:os'
-import path from 'node:path'
 import type { RootMoveCheck, RootMoveResult, RootUndoResult, RootVerifyCheck } from '@seti/shared'
+import { callSeti, sayCanary } from './local-api.js'
 
 const STAGING_FLAG = '--before-any-agent-is-verified'
 
@@ -12,7 +9,8 @@ Moves agents made before roots into one root each, through the running Seti, as 
 
 Commands:
   plan [<agent id>]    dry run: what each agent's move would rename, with sizes, or why not
-  move <agent id>      move one idle agent now, after writing a manifest of its old layout
+  move <agent id>      move one idle agent now, after writing a manifest of its old layout,
+                       then start its sandbox with its runtime (the launch canary)
   verify <agent id>    check a moved agent without running a turn; prints a table
   move-all             move every ready agent one after another, stopping at the first failure;
                        refused until a moved agent passed verify, unless given
@@ -20,45 +18,10 @@ Commands:
   undo <agent id>      take one agent's move back to its old layout
 `
 
-const home = process.env.SETI_HOME ?? path.join(os.homedir(), '.seti')
-const envFile = path.join(home, 'seti.env')
-if (fs.existsSync(envFile)) {
-  process.loadEnvFile(envFile)
-}
-const port = Number(process.env.SETI_PORT ?? '3006')
-const tokenFile =
-  process.env.SETI_TOKEN_FILE ??
-  path.join(process.env.SETI_CREDENTIALS_DIR ?? path.join(home, 'credentials'), 'local-token-user')
-
 const say = (line: string) => process.stdout.write(`${line}\n`)
 
-/** One call to the running Seti on loopback with the user's local token; its data or a throw. */
-async function call<T>(method: 'GET' | 'POST', route: string): Promise<T> {
-  const token = fs.readFileSync(tokenFile, 'utf8').trim()
-  const body = method === 'POST' ? '{}' : null
-  const headers = {
-    Authorization: `Bearer ${token}`,
-    Host: `seti.localhost:${String(port)}`,
-    ...(body === null ? {} : { 'Content-Type': 'application/json', 'Content-Length': String(body.length) }),
-  }
-  const answer = await new Promise<{ status: number; text: string }>((resolve, reject) => {
-    const options = { host: '127.0.0.1', port, method, path: `/api/root-moves${route}`, headers }
-    const request = http.request(options, (res) => {
-      const chunks: Buffer[] = []
-      res.on('data', (chunk: Buffer) => chunks.push(chunk))
-      res.on('end', () => {
-        resolve({ status: res.statusCode ?? 0, text: Buffer.concat(chunks).toString('utf8') })
-      })
-    })
-    request.on('error', reject)
-    request.end(body ?? undefined)
-  })
-  const parsed = JSON.parse(answer.text) as { data?: T; error?: { detail?: string } }
-  if (answer.status !== 200 || parsed.data === undefined) {
-    throw new Error(`Seti answered ${String(answer.status)}: ${parsed.error?.detail ?? answer.text}`)
-  }
-  return parsed.data
-}
+/** One call to the roots routes of the running Seti. */
+const call = async <T>(method: 'GET' | 'POST', route: string): Promise<T> => callSeti<T>(method, `/root-moves${route}`)
 
 const mb = (bytes: number, capped: boolean) => `${(bytes / 1024 ** 2).toFixed(1)} MB${capped ? ' or more' : ''}`
 
@@ -90,22 +53,38 @@ async function plan(id: string | undefined): Promise<number> {
   return 0
 }
 
-/** Moves one agent; false when the move was tried and failed. */
-async function move(id: string): Promise<boolean> {
+type Moved = 'moved' | 'left' | 'failed'
+
+/** Moves one agent: moved, left as it was, or tried and failed. */
+async function move(id: string): Promise<Moved> {
   const result = await call<RootMoveResult>('POST', `/${encodeURIComponent(id)}/move`)
   if (result.moved) {
     say(`MOVED ${id}`)
     result.changes.forEach((change) => say(`  ${change}`))
-  } else {
-    say(`${result.failed ? 'FAILED' : 'LEFT'} ${id}: ${result.reason ?? ''}`)
+    return 'moved'
   }
-  return !result.failed
+  say(`${result.failed ? 'FAILED' : 'LEFT'} ${id}: ${result.reason ?? ''}`)
+  return result.failed ? 'failed' : 'left'
+}
+
+/** Starts each moved agent's sandbox with its runtime, as its next turn would; false on a failure. */
+async function canary(moved: readonly string[]): Promise<boolean> {
+  return moved.length === 0 || (await sayCanary('move', moved, say)).state !== 'failed'
+}
+
+async function moveOne(id: string): Promise<number> {
+  const outcome = await move(id)
+  if (outcome === 'failed') {
+    return 1
+  }
+  const started = await canary(outcome === 'moved' ? [id] : [])
+  return started ? 0 : 1
 }
 
 /**
  * Moves every ready agent in turn, after naming each skipped one with its reason; one refused now
  * is left, and the first failure stops the run. Refused until a moved agent passed verify, unless
- * the operator types the flag that overrides it.
+ * the operator types the flag that overrides it. The agents it moved then get the launch canary.
  */
 async function moveAll(flags: readonly string[]): Promise<number> {
   const checks = await call<RootMoveCheck[]>('GET', '')
@@ -117,14 +96,20 @@ async function moveAll(flags: readonly string[]): Promise<number> {
   for (const check of checks.filter((each) => each.state === 'skipped')) {
     say(`SKIPPED ${check.task_id}: ${check.reason ?? ''}`)
   }
+  const moved: string[] = []
   for (const check of ready) {
-    if (!(await move(check.task_id))) {
+    const outcome = await move(check.task_id)
+    if (outcome === 'failed') {
       say('Stopped at the first failure; no later agent was touched.')
+      await canary(moved)
       return 1
+    }
+    if (outcome === 'moved') {
+      moved.push(check.task_id)
     }
   }
   say(`Done: ${String(ready.length)} ready agent(s) gone through.`)
-  return 0
+  return (await canary(moved)) ? 0 : 1
 }
 
 async function verify(id: string): Promise<number> {
@@ -148,7 +133,7 @@ async function undo(id: string): Promise<number> {
 function forAgent(command: string): ((id: string) => Promise<number>) | null {
   switch (command) {
     case 'move':
-      return async (id) => ((await move(id)) ? 0 : 1)
+      return moveOne
     case 'verify':
       return verify
     case 'undo':
