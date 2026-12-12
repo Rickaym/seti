@@ -1,6 +1,6 @@
 import type { AccountHealthState, AccountLimit, AccountStatus, UsageWindow } from '@seti/shared'
 import { Check, KeyRound, Save, Settings, UserRound, UserRoundX, type LucideIcon } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useContext, useEffect, useId, useRef, type ReactNode } from 'react'
 import {
   accountWords,
   clockTime,
@@ -15,11 +15,11 @@ import {
   type UsageFill,
   type UsageMeter,
 } from '@/components/account/format'
-import { setLoginMenu, useLoginMenu } from '@/components/account/login-menu'
+import { closeLoginMenu, registerLoginTrigger, showLoginMenu, useLoginMenu } from '@/components/account/login-menu'
 import { useLoginSwitching } from '@/components/account/useLoginSwitching'
 import { chordLabel, CHORDS } from '@/components/shortcuts/chords'
 import { CalmWord, ItemHint, StatusBarItem } from '@/components/status-bar/StatusBarItem'
-import type { StatusTone } from '@/components/status-bar/tone'
+import { RowContext, type StatusTone } from '@/components/status-bar/tone'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -144,11 +144,31 @@ const openSettings = () => {
 
 /** The saved logins, the one in use ticked; picking another switches Claude Code to it. */
 function LoginMenu({ status, children }: { status: AccountStatus; children: ReactNode }) {
-  const open = useLoginMenu()
+  const id = useId()
+  const trigger = useRef<HTMLButtonElement>(null)
+  const open = useLoginMenu(id)
+  useEffect(() => registerLoginTrigger(id, () => trigger.current), [id])
+  const row = useContext(RowContext)
+  const picked = (run: () => void) => () => {
+    run()
+    row?.onPick()
+  }
   const { accounts, active_id: activeId, unsaved } = status.logins
   return (
-    <DropdownMenu modal={false} open={open} onOpenChange={setLoginMenu}>
-      <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
+    <DropdownMenu
+      modal={false}
+      open={open}
+      onOpenChange={(next) => {
+        if (next) {
+          showLoginMenu(id)
+        } else {
+          closeLoginMenu(id)
+        }
+      }}
+    >
+      <DropdownMenuTrigger asChild ref={trigger}>
+        {children}
+      </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="end" className="min-w-56">
         <p className="flex items-center justify-between gap-3 px-2.5 pt-1 pb-1.5 text-2xs text-muted-foreground">
           Claude login
@@ -161,11 +181,11 @@ function LoginMenu({ status, children }: { status: AccountStatus; children: Reac
               key={login.id}
               aria-label={active ? `${login.name}, in use` : `Switch to ${login.name}`}
               data-active={active}
-              onSelect={() => {
+              onSelect={picked(() => {
                 if (!active) {
                   void switchLogin(login)
                 }
-              }}
+              })}
             >
               <Check className={cn(!active && 'invisible')} />
               <span className="grid min-w-0 flex-1">
@@ -177,13 +197,13 @@ function LoginMenu({ status, children }: { status: AccountStatus; children: Reac
           )
         })}
         {unsaved !== null && (
-          <DropdownMenuItem onSelect={openSettings}>
+          <DropdownMenuItem onSelect={picked(openSettings)}>
             <Save />
             <span className="min-w-0 flex-1 truncate">Save {unsaved.email ?? 'current login'}</span>
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={openSettings}>
+        <DropdownMenuItem onSelect={picked(openSettings)}>
           <Settings />
           Manage
         </DropdownMenuItem>
@@ -293,6 +313,7 @@ export function AccountItem() {
       tone={tone(data.health.state)}
       tooltip={<AccountHint status={data} accounts={accounts ?? []} switchable={switchable} />}
       onClick={switchable ? undefined : openSettings}
+      keepsList={switchable}
     >
       <AccountBadge status={data} other={other} />
     </StatusBarItem>

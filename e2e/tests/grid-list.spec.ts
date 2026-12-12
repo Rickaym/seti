@@ -1,5 +1,6 @@
 import { CHECKS_PROMPT, CHECKS_QUESTION, REPORT_QUESTION } from './support/fake-question.js'
 import { expect, test, unique } from './support/fixtures.js'
+import { agentList } from './support/frame.js'
 import { boxOf, grid, panelOf, startAgent, toolbar, openInGrid } from './support/grid.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { askingAgent } from './support/questions.js'
@@ -45,23 +46,15 @@ test('a question in a grid panel wraps inside the panel', async ({ page, request
   expect(cardBox.x + cardBox.width).toBeLessThanOrEqual(panelBox.x + panelBox.width)
 })
 
-test('the List toggle hides the agents list beside the grid and brings it back', async ({ page, request }) => {
+test('the sidebar holds the agents list beside the grid, so the grid offers no List toggle', async ({
+  page,
+  request,
+}) => {
   const title = unique('Grid list')
   const id = await startAgent(request, title)
   await page.goto(`/#agents/${id}`)
   await openInGrid(page)
-  const list = page.getByRole('heading', { name: 'Agents', level: 1 })
-  const toggle = toolbar(page).getByRole('button', { name: 'List', exact: true })
-  await expect(list).toBeVisible()
-  const before = await boxOf(grid(page))
-
-  await toggle.click()
-  await expect(list).toBeHidden()
-  expect((await boxOf(grid(page))).width).toBeGreaterThan(before.width)
-  await page.reload()
   await expect(grid(page)).toBeVisible()
-  await expect(list).toBeHidden()
-
-  await toggle.click()
-  await expect(list).toBeVisible()
+  await expect(agentList(page).getByText(title, { exact: true }).first()).toBeVisible()
+  await expect(toolbar(page).getByRole('button', { name: 'List', exact: true })).toHaveCount(0)
 })

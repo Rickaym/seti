@@ -120,7 +120,7 @@ export async function expectTwemoji(page: Page, on: boolean): Promise<void> {
   await transcript.getByRole('button', { name: 'Open notes/launch.md in Files' }).click()
   const files = page.getByRole('region', { name: 'Files', exact: true })
   await expectFont(page, 'Markdown note', files.getByRole('heading', { name: /^Launch/ }), on)
-  await files.getByRole('button', { name: 'Close Files' }).click()
+  await page.getByRole('button', { name: /^(Close panel|Back to the chat)$/ }).click()
   await expect(files).toHaveCount(0)
 }
 

@@ -3523,7 +3523,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   answer, the mark says Reconnecting, muted, even when other items warn, since each of them then
   shows only what it last knew. The mark opens Status, a row per
   item the section has no room for and per health item, each linking to its page; the palette's
-  Status command opens it too. Items never overlap or shrink: those a line has no room for fold
+  Status command opens it too. The plan's row opens the login switcher as its item does, and
+  Alt+A, with the plan folded, opens Status and then the switcher on its row. Items never overlap or shrink: those a line has no room for fold
   into Status, mods' items first, then Away, Missed, Update, the plan meter and last the warning
   health items, and the mark counts them. The EA is not among them: its sidebar row shows what it
   is doing as a shape and a word or its inbox count, with the call controls beside it (call
@@ -3550,7 +3551,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   Import) on right-click, long-press and a More button shown on hover or focus; the palette has
   each too. A row's Archive shows on hover or focus over the marks after its name, so the row's
   own hint also says when the agent is unseen. The agent layouts, such as the grid, toggle on
-  Home's header and from the palette. The
+  Home's header and from the palette; the grid has no List toggle, since the sidebar holds the agents. The
   phone's Agents tab keeps its title row, whose title is the workspace switcher (with a chevron
   when there is another workspace), then Filter, New agent and the list menu. Opening
   Settings or Context puts that area's list in the sidebar in place of its content, under a Back row that returns to the page open before,

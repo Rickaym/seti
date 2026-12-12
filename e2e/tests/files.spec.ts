@@ -120,7 +120,7 @@ test('the Files panel shows a recent PDF, edits a note and follows paths from th
   fs.writeFileSync(path.join(dir, 'notes', 'plan.md'), `${NOTE}- Live from the agent\n`)
   await expect(panel.getByText('Live from the agent')).toBeVisible()
 
-  await panel.getByRole('button', { name: 'Close Files' }).click()
+  await page.getByRole('button', { name: 'Close panel' }).click()
   await expect(panel).toHaveCount(0)
   const transcript = page.getByRole('region', { name: 'Transcript' })
   await expect(transcript.getByText('out/missing.pdf')).toBeVisible()

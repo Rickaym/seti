@@ -1,7 +1,7 @@
 import type { ClaudeLogins } from '@seti/shared'
 import { ArrowLeftRight } from 'lucide-react'
 import { useEffect } from 'react'
-import { setLoginMenu } from '@/components/account/login-menu'
+import { openLoginMenu } from '@/components/account/login-menu'
 import { useCommands } from '@/components/palette/useCommands'
 import { CHORDS, useChords } from '@/components/shortcuts/chords'
 import { switchLogin } from '@/hooks/useAccount'
@@ -39,7 +39,7 @@ export function useLoginSwitching(logins: ClaudeLogins | undefined): void {
         if (accounts.length === 0) {
           openAccountSettings()
         } else {
-          setLoginMenu(true)
+          openLoginMenu()
         }
       },
     },
