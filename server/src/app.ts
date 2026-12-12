@@ -2,7 +2,6 @@ import path from 'node:path'
 import { serveStatic } from '@hono/node-server/serve-static'
 import {
   ASSET_LINKS_PATH,
-  DEVICE_PAIR_PATH,
   PAIR_PAGE_PATH,
   SETI_HOSTNAMES,
   SHARE_HASH,
@@ -18,6 +17,8 @@ import {
   currentRequestSource,
   isOpenPath,
   isSameOrigin,
+  needsOrigin,
+  onAccessIdentity,
   onProofRefused,
   type AccessGuardOptions,
 } from './access.js'
@@ -145,6 +146,7 @@ import { setiControlPreface } from './seti-control-note.js'
 import { sessionSetiServers } from './seti-tools/server.js'
 import { noteSetting } from './setting-notes.js'
 import { shellPreface } from './shell-context.js'
+import { accessIdentitySeen } from './sign-in-notices.js'
 import { restartQuietOnAnswer } from './stall-watch.js'
 import { clearStatusLinesWhenIdle, statusLineTurnEnded } from './status-line.js'
 import { installedMods } from './store/mod-installed.js'
@@ -178,15 +180,6 @@ const signInHint = () =>
   currentPublicHost() === null
     ? 'Local requests need the local token or a passkey: sign in, or send Authorization: Bearer'
     : 'Sign in to Seti with a passkey'
-
-/**
- * Cookies ride along on their own, so writes they authenticate must name Seti's page as origin.
- * Pairing sets no cookie and comes from the app, which sends none.
- */
-const needsOrigin = (requestPath: string) => {
-  const source = currentRequestSource()
-  return source === null ? requestPath !== DEVICE_PAIR_PATH : source.via === 'session'
-}
 
 /** A request with no credential: the sign-in hint, or an MCP callback's same-site hop on loopback. */
 const signInFirst = (c: Context) => loopbackHop(c) ?? fail(c, 401, 'Sign in', signInHint())
@@ -262,6 +255,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
   app.use('*', logServerErrors)
   app.use('*', securityHeaders(access.access, knownPublicHosts))
   onProofRefused(auditRefusedProof)
+  onAccessIdentity(accessIdentitySeen)
   onAccessChanged(async (taskId, line) => noteSetting(taskId, 'access', line))
   app.use('*', accessGuard({ ...access, local, surface: access.surface ?? surfaceHost }))
   app.route('/hooks', hookRoutes)

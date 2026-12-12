@@ -172,7 +172,7 @@ export interface NotificationPayload {
   tag: string
   url: string
   /** A mod's own kinds are `<mod>.<kind>`; mod_ask asks the user to allow something. */
-  kind: NotifyKind | 'test' | 'mod_ask' | 'mod_update' | 'disk' | `${string}.${string}`
+  kind: NotifyKind | 'test' | 'mod_ask' | 'mod_update' | 'disk' | 'signin' | `${string}.${string}`
   /** Agents that need the user as it was sent, for the app icon; a test push leaves it out. */
   badge?: number
 }

@@ -27,7 +27,12 @@ export interface SessionRow {
   token_hash: string
   passkey_id: string | null
   host: string
+  /** Empty: only the coarse device label is kept. */
   user_agent: string
+  /** The browser and system families, such as Safari on iPhone. */
+  device: string
+  /** Set for a local-token session: a digest of the token, so a new token ends it. */
+  local_key: string | null
   ip: string | null
   created_at: string
   last_seen_at: string
@@ -96,10 +101,10 @@ export const passkeyRows = {
 
 export const sessionRows = {
   insert: async (row: SessionRow): Promise<void> => {
-    await sql`INSERT INTO auth_session (id, token_hash, passkey_id, host, user_agent, ip, created_at, last_seen_at,
-        expires_at)
-      VALUES (${row.id}, ${row.token_hash}, ${row.passkey_id}, ${row.host}, ${row.user_agent}, ${row.ip},
-        ${row.created_at}, ${row.last_seen_at}, ${row.expires_at})`
+    await sql`INSERT INTO auth_session (id, token_hash, passkey_id, host, user_agent, device, local_key, ip,
+        created_at, last_seen_at, expires_at)
+      VALUES (${row.id}, ${row.token_hash}, ${row.passkey_id}, ${row.host}, ${row.user_agent}, ${row.device},
+        ${row.local_key}, ${row.ip}, ${row.created_at}, ${row.last_seen_at}, ${row.expires_at})`
   },
   byTokenHash: async (hash: string): Promise<SessionListRow | undefined> =>
     (
@@ -124,6 +129,9 @@ export const sessionRows = {
       ?.stepped_up_at ?? null,
   delete: async (id: string): Promise<boolean> =>
     (await sql`DELETE FROM auth_session WHERE id = ${id} RETURNING id`).length > 0,
+  /** Ends every session but `keep`, or all of them when it is null; returns how many ended. */
+  deleteOthers: async (keep: string | null): Promise<number> =>
+    (await sql`DELETE FROM auth_session WHERE id IS DISTINCT FROM ${keep} RETURNING id`).length,
   deleteByTokenHash: async (hash: string): Promise<void> => {
     await sql`DELETE FROM auth_session WHERE token_hash = ${hash}`
   },

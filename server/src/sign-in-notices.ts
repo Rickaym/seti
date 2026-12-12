@@ -1,0 +1,105 @@
+import { deviceLabel, type AuthNotice, type AuthNoticeKind } from '@seti/shared'
+import type { Context } from 'hono'
+import { currentRequestSource } from './access.js'
+import { audit } from './audit.js'
+import { inBackground } from './background.js'
+import { pushToEveryDevice } from './notifications.js'
+import { signInKey, type SignInWho } from './sign-in-keys.js'
+import { noticeRows, seenRows } from './store/auth-notices.js'
+
+/** How long a notice waits for browsers that were away; the audit log keeps the event for good. */
+const KEPT_MS = 7 * 24 * 60 * 60 * 1000
+/** Where a notice opens: the sign-in settings, with the list of browser sessions. */
+const SESSIONS_URL = '/#settings/signin'
+/** Access identities this process already checked, so a request costs no query after the first. */
+const ACCESS_CHECKED_MAX = 1000
+const accessChecked = new Set<string>()
+
+/** The browser session asking, passkey or local token; null for a token, Access or a delegate. */
+export function currentBrowserSession(): string | null {
+  const source = currentRequestSource()
+  if (source?.via === 'session') {
+    return source.sessionId
+  }
+  return source?.via === 'local' ? source.sessionId : null
+}
+
+/** The device the request comes from, as Seti names it: browser and system families only. */
+export const requestDevice = (c: Context): string => deviceLabel(c.req.header('user-agent') ?? '')
+
+interface Announcement {
+  kind: AuthNoticeKind
+  title: string
+  body: string
+  /** The browser session that caused it, which does not show it. */
+  sessionId: string | null
+}
+
+/** Keeps the notice for every other signed-in browser and pushes it to every device. */
+export async function announce(notice: Announcement, at: Date = new Date()): Promise<void> {
+  const when = at.toISOString()
+  await noticeRows.insert({
+    at: when,
+    kind: notice.kind,
+    title: notice.title,
+    body: notice.body,
+    session_id: notice.sessionId,
+  })
+  const tag = `signin-${String(at.getTime())}`
+  inBackground('sign-in notices', async () =>
+    pushToEveryDevice({ title: notice.title, body: notice.body, tag, url: SESSIONS_URL, kind: 'signin' }, 'high'),
+  )
+}
+
+/** Remembers a sign-in; true when nobody signed in this way before, on this kind of device. */
+export const firstSignIn = async (who: SignInWho, at: Date = new Date()): Promise<boolean> =>
+  seenRows.add(signInKey(who), at.toISOString())
+
+/** The notices the asking browser shows: the last week's, without those it caused itself. */
+export async function noticesFor(at: Date = new Date()): Promise<AuthNotice[]> {
+  const since = new Date(at.getTime() - KEPT_MS).toISOString()
+  await noticeRows.prune(since)
+  const rows = await noticeRows.since(since, currentBrowserSession())
+  return rows.map(({ id, kind, title, body, at: when }) => ({ id, kind, title, body, at: when }))
+}
+
+async function announceAccess(identity: string | null, device: string): Promise<void> {
+  if (!(await firstSignIn({ method: 'access', identity }))) {
+    return
+  }
+  const who = identity ?? 'an identity without an email'
+  await audit.record({
+    actor: 'user',
+    kind: 'system.access_identity_seen',
+    subject_type: 'system',
+    summary: `First sign-in through Cloudflare Access as ${who}, on ${device}`,
+    detail: { identity, device },
+  })
+  await announce({
+    kind: 'access',
+    title: 'New Access sign-in',
+    body: `${who} signed in through Cloudflare Access on ${device}`,
+    sessionId: null,
+  })
+}
+
+/** Hears each request Access let in; the first one of an identity is announced and audited. */
+export function accessIdentitySeen(c: Context, identity: string | null): void {
+  const key = signInKey({ method: 'access', identity })
+  if (accessChecked.has(key)) {
+    return
+  }
+  if (accessChecked.size >= ACCESS_CHECKED_MAX) {
+    accessChecked.clear()
+  }
+  accessChecked.add(key)
+  const device = requestDevice(c)
+  inBackground('sign-in notices', async () => {
+    try {
+      await announceAccess(identity, device)
+    } catch (e) {
+      accessChecked.delete(key)
+      throw e
+    }
+  })
+}

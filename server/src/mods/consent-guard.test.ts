@@ -25,7 +25,9 @@ async function session(): Promise<string> {
     token_hash: randomUUID(),
     passkey_id: null,
     host: 'seti.example.com',
-    user_agent: 'test',
+    user_agent: '',
+    device: 'Browser',
+    local_key: null,
     ip: null,
     created_at: at,
     last_seen_at: at,
@@ -73,7 +75,7 @@ describe('who may consent to a mod', () => {
     await expect(requireUserConsent({ stepUp: true }, now)).rejects.toThrow(STEP_UP_REFUSAL)
     await sessionRows.steppedUp(id, new Date(now.getTime() - 60_000).toISOString())
     await expect(requireUserConsent({ stepUp: true }, now)).resolves.toBeUndefined()
-    source.current = { via: 'local' }
+    source.current = { via: 'local', sessionId: null }
     await expect(requireUserConsent({ stepUp: true })).resolves.toBeUndefined()
   })
 })

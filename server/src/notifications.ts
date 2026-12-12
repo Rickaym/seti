@@ -333,9 +333,12 @@ export async function pushEaItem(item: EaInboxItem, at = Date.now()): Promise<nu
   return deliveredCount(await deliverAll(targets, payload, delivery))
 }
 
-/** Pushes a mod's notification to every device; the mod host checked its kind is on. */
-export async function pushToEveryDevice(payload: NotificationPayload): Promise<number> {
-  const delivery: Delivery = { ttl: TURN_TTL_S, urgency: 'normal', topic: topicOf(payload.tag) }
+/** Pushes to every device, whatever the settings: a mod's kind the host checked, disk, sign-in. */
+export async function pushToEveryDevice(
+  payload: NotificationPayload,
+  urgency: Delivery['urgency'] = 'normal',
+): Promise<number> {
+  const delivery: Delivery = { ttl: TURN_TTL_S, urgency, topic: topicOf(payload.tag) }
   const targets = await pushDevices.targets()
   return deliveredCount(await deliverAll(targets, payload, delivery))
 }

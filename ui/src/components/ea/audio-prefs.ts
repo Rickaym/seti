@@ -1,4 +1,4 @@
-import { deviceSystem } from '@/lib/device'
+import { deviceSystem } from '@seti/shared'
 import { isIosAgent } from '@/lib/ios'
 import { isBluetooth } from './device-kind'
 
