@@ -244,6 +244,7 @@ export function TranscriptPane({
   const scroller = useRef<HTMLElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const stick = useRef(true)
+  const lastTop = useRef(0)
   const anchor = useRef<Anchor | null>(null)
   const newest = useRef(0)
   const [unseenAfter, setUnseenAfter] = useState<number | null>(null)
@@ -355,13 +356,17 @@ export function TranscriptPane({
       return
     }
     const atBottom = isNearBottom(el)
+    const up = el.scrollTop < lastTop.current
+    lastTop.current = el.scrollTop
     if (detached) {
       if (el.scrollHeight - el.scrollTop - el.clientHeight <= LOAD_OLDER_PX) {
         void requestNewer()
       }
     } else {
-      stick.current = atBottom
-      setUnseenAfter((prev) => (atBottom ? null : (prev ?? newest.current)))
+      // A pin's scroll event can arrive after rows grew; only a scroll up means reading up.
+      const follows = atBottom || (stick.current && !up)
+      stick.current = follows
+      setUnseenAfter((prev) => (follows ? null : (prev ?? newest.current)))
     }
     // Scrolls at the bottom come from sticking there or from rows hiding, never from reading up.
     if (!covered && !atBottom && el.scrollTop <= LOAD_OLDER_PX) {

@@ -1,4 +1,4 @@
-import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test'
+import { expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test'
 import { chooseClassic, LAYOUT_KEY } from './calm-layout.js'
 
 /** The frame a page draws: classic, or Calm behind the layout switch. */
@@ -16,6 +16,13 @@ export async function startLayout(context: BrowserContext, layout: Layout): Prom
 
 /** Whether the page draws the Calm frame. */
 export const calmFrame = (page: Page) => layouts.get(page.context()) === 'calm'
+
+/** Another browser for the same user, drawing the same frame as the page. */
+export async function otherBrowser(browser: Browser, page: Page): Promise<BrowserContext> {
+  const context = await browser.newContext()
+  await startLayout(context, layouts.get(page.context()) ?? 'calm')
+  return context
+}
 
 /** Reaches a part of the frame the classic way or the Calm way, by the context's layout. */
 function inFrame(page: Page, classic: () => Locator, calm: () => Locator): Locator {
