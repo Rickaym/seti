@@ -48,8 +48,8 @@ async function mcpUse(taskId: string, days: number): Promise<Map<string, ReachUs
   return new Map(rows.map((row) => [row.server, { requests: row.calls, writes: null, last_day: row.day }]))
 }
 
-async function reachFacts(task: Task, days: number): Promise<ReachFacts> {
-  const access = await effectiveAccess(task)
+async function reachFacts(task: Task, days: number, probe: boolean): Promise<ReachFacts> {
+  const access = await effectiveAccess(task, probe)
   const [policy, connections, credential, refused, use, model] = await Promise.all([
     sandboxPolicy.get(),
     taskConnections(task),
@@ -75,9 +75,9 @@ async function reachFacts(task: Task, days: number): Promise<ReachFacts> {
   }
 }
 
-/** The record without the reader check, for Seti's own use such as the agent's prompt. */
-export async function reachOf(task: Task, days = 7): Promise<AgentReach> {
-  const facts = await reachFacts(task, days)
+/** The record without the reader check, for Seti's own use; the prompt starts no MCP probe. */
+export async function reachOf(task: Task, days = 7, probe = true): Promise<AgentReach> {
+  const facts = await reachFacts(task, days, probe)
   return { task_id: task.id, isolation: facts.isolation, days, items: reachItems(facts) }
 }
 

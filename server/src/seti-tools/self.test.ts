@@ -124,6 +124,7 @@ describe('set_status', () => {
       'ask_question',
       'ask_secret',
       'await_agent',
+      'agent_access',
     ]
     for (const level of SETI_CONTROL_LEVELS) {
       const loaded = toolsFor(level).filter((entry) => entry.alwaysLoad === true)
