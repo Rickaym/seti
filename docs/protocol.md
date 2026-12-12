@@ -3508,7 +3508,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   and no form is unsaved, else offers Update (API-20). A failure toast stays until dismissed.
 - API-17: Every flow, full configuration included, MUST work on a phone-sized client.
 - API-24: The web client draws a sky bar across the top of every screen, 48 px tall so the day's
-  band keeps its size. A layout choice an older Seti stored in a browser is ignored. The sky runs the bar's whole width as its background,
+  band keeps its size. A layout choice an older Seti stored in a browser is ignored. The sky
+  runs the bar's whole width as its background,
   under the window's own controls in an installed app; over it, each on a soft translucent pill,
   sit the sidebar button and the wordmark at the left and the time and the weather in words, the
   "N need you" item and, during an EA call, the call's item at the right. The day's path keeps to
@@ -3591,7 +3592,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   order, named in a tooltip, and Up, Down, Home and End move between agents in either form. The
   diamond also marks the needs-you count in the status items, the Requests count, the phone's
   Requests tab and the open agent's state.
-- API-26: An open agent's header is one row in two quiet clusters. On the left: the agent's colour tick; where it works, only when that adds
+- API-26: An open agent's header is one row in two quiet clusters. On the left: the agent's
+  colour tick; where it works, only when that adds
   to the screen (its repo, or its workspace while another one is open); its name; and one quiet
   phrase: the state shape with the state in a word, or its pending requests in words ("1
   request"), which open in the right panel; then the plan's progress (API-27); then, unless the
