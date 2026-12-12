@@ -452,7 +452,9 @@ with it, and backups do not contain it. [Security](security.md) covers rotation.
 ### Executive Assistant
 
 The EA reads its key files first, then its environment, then `SETI_EA_ENV`
-(`~/.seti/ea.env`).
+(`~/.seti/ea.env`). A provider saved in Settings, EA wins over all three for the model settings:
+`EA_MODEL`, `EA_TEXT_MODEL`, `EA_THINK_MODEL`, `EA_REASONING_EFFORT`, `EA_LLM_API`,
+`EA_LLM_BASE_URL` and the model's key ([The provider in Settings](#the-provider-in-settings)).
 
 | Variable                                              | Default                   | Purpose                                                    |
 | ----------------------------------------------------- | ------------------------- | ---------------------------------------------------------- |
@@ -512,6 +514,25 @@ To add a key later, write it to its file and restart both services:
 (umask 077; printf '%s\n' 'sk-...' > ~/.seti/credentials/openai-api-key)
 systemctl --user restart seti.service seti-ea.service
 ```
+
+#### The provider in Settings
+
+Settings, EA, Provider sets the EA's model provider from any device, a phone included: OpenAI or
+another OpenAI-compatible endpoint, the API, the model or deployment name, the reasoning effort and
+the key. Test asks the model for one short answer with those settings and shows its reply or its
+error. Save stores them and restarts the EA, which ends a live call; Host file deletes them and the
+EA goes back to its files.
+
+One rule decides the source: while a provider is saved in Settings, it wins over the host file for
+every model setting, and the EA's voice, chat and think tool all use its one model. Speech, voice
+and TURN keys stay in the host files. An install that never saves a provider keeps working exactly
+as before. The card's In use line shows which source the running EA has.
+
+The key is write-only. Seti seals it in its secret store, never shows it again and sends it only to
+the EA's own port on `127.0.0.1`. A saved key belongs to its host: change the base URL to another
+host, or switch between OpenAI and an endpoint, and the card asks for that host's key. The base URL
+must be https, or plain http on `localhost` for a model served on the same machine. The EA, agents
+and mods can neither see nor change any of it.
 
 #### Another model endpoint
 

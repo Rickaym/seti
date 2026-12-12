@@ -1,3 +1,16 @@
+/** The EA's model provider as the user saved it in Settings, EA; its key is in the secret store. */
+export const EA_PROVIDER = `
+CREATE TABLE ea_provider (
+  id SMALLINT PRIMARY KEY CHECK (id = 1),
+  kind TEXT NOT NULL,
+  api TEXT NOT NULL,
+  base_url TEXT,
+  model TEXT NOT NULL,
+  effort TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+`
+
 /** Urgent items reach a live call at once; a mention keeps the group chat message it came from. */
 export const EA_INBOX_URGENT = `
 ALTER TABLE ea_inbox ADD COLUMN urgent BOOLEAN NOT NULL DEFAULT false;

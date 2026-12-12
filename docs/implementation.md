@@ -574,6 +574,17 @@ does for inbox relays. `GET /api/ea/context-packs/prompt` carries the switch, so
 `ea/src/seti_ea/packs.py` builds the base prompt with `PASS_ON_RULE` or `ASK_FIRST_RULE`, and a chat
 report opens `ACT_TOOLS` while it is on.
 
+### The EA's provider
+
+`server/src/routes/ea-provider.ts` serves EA-27 under `/api/ea/provider`, refused to the EA by
+`notEa` and to agents and mods by `refuseDelegates` in `server/src/ea-provider.ts`. The row is
+`ea_provider` and the key the sealed secret `ea_provider_key`; `ea-provider-probe.ts` makes the
+Test request. `applyToEa` sends the provider to the EA's `PUT /provider` through `eaSend` in
+`routes/ea.ts`. In the EA, `run.py` serves the app and asks for the provider once it listens;
+`provider.py` parses it, `apply_provider` lays it over the host file's settings, and `Supervisor`
+checks it with `check_endpoint` and stops the server, which `serve` starts again on the new settings.
+The inbox pump waits for the first ask to finish.
+
 ## Reference values
 
 Seti uses every value in [Appendix A](protocol.md#appendix-a-reference-constants) of the

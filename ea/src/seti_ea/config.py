@@ -16,6 +16,9 @@ MODEL_DEFAULT_EFFORT = "default"
 DEFAULT_THINK_EFFORT = "medium"
 DEFAULT_SETI_API = "http://127.0.0.1:3006"
 LLM_APIS = ("chat", "responses")
+# Where the model provider comes from: this host's files, or Settings, EA in Seti.
+PROVIDER_HOST = "host"
+PROVIDER_SETI = "seti"
 OPENAI_HOST = "api.openai.com"
 # The ElevenLabs voice the EA speaks with unless ELEVENLABS_VOICE_ID names another.
 DEFAULT_VOICE_ID = "Fahco4VZzobUeiPqni1S"
@@ -65,6 +68,7 @@ class Settings:
     llm_api: str = "chat"
     llm_base_url: str = ""
     llm_api_key: str = ""
+    provider_source: str = PROVIDER_HOST
 
     @property
     def keys_hint(self) -> str:
@@ -80,13 +84,17 @@ class Settings:
 
     @property
     def model_key_name(self) -> str:
-        """The key the model endpoint takes: OpenAI's, or EA_LLM_API_KEY for another endpoint."""
-        return "EA_LLM_API_KEY" if self.llm_base_url else "OPENAI_API_KEY"
+        """The key the model endpoint takes: OpenAI's, or EA_LLM_API_KEY for another or Seti's provider."""
+        return (
+            "EA_LLM_API_KEY"
+            if self.llm_base_url or self.provider_source == PROVIDER_SETI
+            else "OPENAI_API_KEY"
+        )
 
     @property
     def model_api_key(self) -> str:
         """The value of `model_key_name`, never sent to any other host."""
-        return self.llm_api_key if self.llm_base_url else self.openai_api_key
+        return self.llm_api_key if self.model_key_name == "EA_LLM_API_KEY" else self.openai_api_key
 
     @property
     def llm_host(self) -> str:
@@ -145,6 +153,7 @@ class Settings:
             f"Settings(model={self.model!r}, chat_model={self.chat_model!r}, "
             f"reasoning_effort={self.reasoning_effort!r}, think_model={self.think_model!r}, "
             f"think_effort={self.think_effort!r}, llm_api={self.llm_api!r}, llm_host={self.llm_host!r}, "
+            f"provider_source={self.provider_source!r}, "
             f"seti_api={self.seti_api!r}, "
             f"port={self.port}, missing={self.missing!r}, turn={self.turn})"
         )

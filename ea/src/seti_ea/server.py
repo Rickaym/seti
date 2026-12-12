@@ -27,6 +27,7 @@ from seti_ea.conversation import Conversation
 from seti_ea.ice import IceProvider, IceServerDict, peer_servers
 from seti_ea.inbox import InboxPump
 from seti_ea.prompt_view import PromptAnswer, PromptView
+from seti_ea.provider import ProviderError, Supervisor, parse_provider
 from seti_ea.rejoin import RejoinHandler
 from seti_ea.seti import SetiClient
 from seti_ea.spotter import LOCAL_SPOTTER
@@ -286,6 +287,12 @@ async def sse(events: AsyncIterator[dict[str, Any]]) -> AsyncIterator[str]:
         yield f"event: {kind}\ndata: {data}\n\n"
 
 
+async def _after(ready: asyncio.Event | None, run: Callable[[], Awaitable[None]]) -> None:
+    if ready is not None:
+        await ready.wait()
+    await run()
+
+
 def create_app(
     settings: Settings,
     *,
@@ -293,8 +300,14 @@ def create_app(
     chat_llm: "LlmFactory | None" = None,
     cloudflare_transport: httpx.AsyncBaseTransport | None = None,
     seti_transport: httpx.AsyncBaseTransport | None = None,
+    supervisor: Supervisor | None = None,
+    ready: asyncio.Event | None = None,
 ) -> FastAPI:
-    """The EA's FastAPI app; the bot, the chat LLM and the transports are injectable for tests."""
+    """The EA's FastAPI app; the bot, the chat LLM and the transports are injectable for tests.
+
+    The inbox pump waits for `ready`, set once Seti sent any saved provider, so it never calls the
+    host file's model while Settings, EA names another.
+    """
     from seti_ea.chat import TextChat
     from seti_ea.chat import chat_llm as default_chat_llm
 
@@ -315,7 +328,7 @@ def create_app(
 
     @contextlib.asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
-        pumping = asyncio.create_task(pump.run()) if settings.inbox_poll_secs > 0 else None
+        pumping = asyncio.create_task(_after(ready, pump.run)) if settings.inbox_poll_secs > 0 else None
         loading = asyncio.create_task(LOCAL_SPOTTER.load())
         yield
         loading.cancel()
@@ -352,7 +365,18 @@ def create_app(
             "llm_host": settings.llm_host,
             "chat_missing": settings.chat_missing,
             "turn": settings.turn,
+            "provider_source": settings.provider_source,
         }
+
+    @app.put("/provider")
+    async def provider(request: Request) -> dict[str, bool]:
+        if supervisor is None:
+            raise ApiError(404, "Not found")
+        try:
+            restarting = await supervisor.offer(parse_provider(await _json_object(request)))
+        except ProviderError as e:
+            raise ApiError(422, "The EA cannot use this provider", str(e)) from e
+        return {"restarting": restarting}
 
     @app.get("/tools")
     async def tools_list() -> dict[str, Any]:

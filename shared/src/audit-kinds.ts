@@ -216,6 +216,8 @@ export const AUDIT_KINDS = [
   'ea.pass_tasks_on',
   'ea.relay_sent',
   'ea.relay_taken_back',
+  'ea.provider_changed',
+  'ea.provider_removed',
   'team.message_posted',
   'team.direct_posted',
   'team.message_delivered',

@@ -14,6 +14,7 @@ import { EaSwitchSetting } from '@/components/ea/EaSwitchSetting'
 import { LanguageSetting } from '@/components/ea/LanguageSetting'
 import { LiveContextCard } from '@/components/ea/LiveContextCard'
 import { PromptCard } from '@/components/ea/PromptCard'
+import { ProviderCard } from '@/components/ea/ProviderCard'
 import { RelayCheck } from '@/components/ea/RelayCheck'
 import { SetupCard } from '@/components/ea/SetupCard'
 import { ToolsCard } from '@/components/ea/ToolsCard'
@@ -49,6 +50,9 @@ function modelText(health: EaHealth | null): string {
   }
   return `${model}, ${API_NAMES[health.llm_api]} at ${health.llm_host}`
 }
+
+/** How long after a provider change the page asks the restarted EA where its provider comes from. */
+const RESTART_CHECK_MS = 2000
 
 const latencyText = (latency: Latency | null) =>
   latency === null ? '-' : `${String(Math.round(latency.last))} ms, avg ${String(Math.round(latency.average))} ms`
@@ -178,6 +182,12 @@ export function EaPage() {
             />
           </SettingRow>
         </SettingsCard>
+        <ProviderCard
+          running={health?.provider_source ?? null}
+          onApplied={() => {
+            window.setTimeout(refresh, RESTART_CHECK_MS)
+          }}
+        />
         <SettingsCard title="Connection">
           <SettingRow
             label="Voice model"

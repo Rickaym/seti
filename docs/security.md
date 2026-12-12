@@ -220,6 +220,7 @@ value that changed since it was read (CFG-5).
 | Connection values                  | sealed rows per connection and slot    | pollers, the egress proxy   |
 | Secrets an unsandboxed agent asked | 0600 file in the agent's workspace     | that agent                  |
 | Push notification key pair         | sealed row, made on first start        | the push sender             |
+| EA provider key set in Settings    | sealed row                             | `seti.service`, `seti-ea`   |
 
 Key files sit in `~/.seti/credentials` (0600 files in a 0700 directory). Each unit loads only its
 own with systemd's `LoadCredential=`, so none reaches an environment variable or a command line,
@@ -553,6 +554,33 @@ prompt, file and command output the agent sends, so add only a server you would 
   tools; on a window of 64k tokens, one large server can fill it before the first word. Below a
   128k window, Seti gives the agent a lean set of its own tools and starts your servers that are
   on only by default off (RT-18); turn on in the agent's settings only the servers it needs.
+
+## The EA's provider in Settings
+
+The EA's model provider and key can be set in Settings, EA instead of its host files
+([EA-27](protocol.md#14-the-assistant)). It is a credential, so it stays yours:
+
+- The EA, agents and mods are refused every provider route, reading included
+  (`server/src/routes/ea-provider.ts`), and again in the function that saves, removes or tests
+  (`refuseDelegates` in `server/src/ea-provider.ts`). No EA tool or agent tool touches it, and a
+  change request cannot propose one.
+- The key is sealed in the secret store under `ea_provider_key`; no route returns it, and the
+  page shows only Set or Not set. The audit log records each save with the host, model and whether
+  the key changed, and each removal with the host, never the key.
+- Seti hands the provider, key included, to one place: `PUT /provider` on the EA's own loopback
+  port, with the EA's token, which no browser path forwards. It does so when you save or remove it
+  and when the EA asks on start (`POST /api/ea/provider/sync`, which answers nothing about the
+  provider). The EA holds the key in memory only, scrubs it from its logs, and answers no route
+  with it.
+- A saved key serves only the host it was given for. Changing the base URL to another host, or
+  moving between OpenAI and an endpoint, needs that host's key, so an edit cannot send a saved key
+  somewhere new.
+- The base URL is https, or plain http only to `localhost`, so the key never crosses a network
+  in the clear.
+- Test sends one minimal request with the key from Seti's own process and shows the provider's
+  answer with the key and anything credential-shaped scrubbed.
+- While a provider is saved it wins over the host files for the model settings; Settings, EA shows
+  which source the running EA uses. Host file on the card deletes the provider and the key.
 
 ## MCP servers in the sandbox
 
@@ -966,7 +994,8 @@ them holds a backup's contents or a credential.
 - A local token: write a new value to its file
   (`head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n'`), then restart `seti.service`,
   and `seti-ea.service` for the EA's token. Browsers sign in again.
-- A provider key or the tunnel token: replace its file and restart the unit that loads it.
+- A provider key or the tunnel token: replace its file and restart the unit that loads it. The
+  EA's provider key saved in Settings, EA: type the new one in its Key box and Save.
 - A Claude token: set it again in Settings, Credentials. A GitHub token: set it again in its
   credential in Settings, Credentials. A connection's value: set it again in Settings, Connections.
 - A webhook secret: Rotate in Settings, Channels; the old secret stops working at once.

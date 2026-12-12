@@ -29,7 +29,7 @@ class EaUnreachable extends Error {}
 
 class EaTimeout extends Error {}
 
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE'
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 function errorCode(e: unknown): string {
   if (e instanceof Error && 'code' in e && typeof e.code === 'string') {
@@ -110,6 +110,35 @@ export async function eaCall(target: EaTarget, method: 'GET' | 'DELETE'): Promis
   } catch {
     return null
   }
+}
+
+/** Sends the bot one JSON body and reads its answer whole; null when nothing listens. */
+export async function eaSend(
+  target: EaTarget,
+  path: string,
+  body: unknown,
+): Promise<{ status: number; body: unknown } | null> {
+  let res: http.IncomingMessage
+  try {
+    res = await request(target.url, target.token, { method: 'PUT', path, body: JSON.stringify(body) })
+  } catch (e) {
+    if (e instanceof EaUnreachable) {
+      return null
+    }
+    throw e
+  }
+  const chunks: Buffer[] = []
+  for await (const chunk of res) {
+    chunks.push(Buffer.from(chunk as Uint8Array))
+  }
+  const text = Buffer.concat(chunks).toString('utf8')
+  let parsed: unknown = null
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    parsed = null
+  }
+  return { status: res.statusCode ?? 502, body: parsed }
 }
 
 /** Streams the bot's answer back with its status; only the content type crosses over. */
