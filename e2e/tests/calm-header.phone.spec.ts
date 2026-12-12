@@ -44,9 +44,7 @@ test('with the Calm layout off the phone header keeps its arrow, its red badge a
 test.describe('in the Calm layout', () => {
   test.use({ layout: 'calm' })
 
-  test('the header shows Back with the diamond count, the name over its state, panel, cog and More', async ({
-    page,
-  }) => {
+  test('the header shows Back with the one count, the name over its state, panel, cog and More', async ({ page }) => {
     const { taskId } = await seedChangeRequest(
       { kind: 'allow_host', host: '*.phone.example.com', port: 443 },
       'Asks for access to *.phone.example.com:443',
@@ -59,6 +57,7 @@ test.describe('in the Calm layout', () => {
     await expect(header).toContainText('Needs you')
     await expect(header).not.toContainText('Asks for access')
     await expect(header.getByRole('button', { name: 'Agent settings' })).toBeVisible()
+    await expect(header.getByRole('button', { name: 'Answer 1 request' })).toHaveText('')
     await expectFitsPhone(page, 'the Calm phone header')
 
     await header.getByRole('button', { name: 'Answer 1 request' }).tap()
@@ -80,7 +79,8 @@ test.describe('in the Calm layout', () => {
     const id = await agentWithPrs(page, 'Calm phone PRs')
     await page.goto(`/#agents/${id}`)
     const chip = agentHeader(page).locator('[data-pr-chip]')
-    await expect(chip).toHaveText(`many#${String(MANY_PRS)} \u00b7 1 failing`)
+    await expect(chip).toHaveText(`#${String(MANY_PRS)}`)
+    await expect(chip).toHaveAttribute('data-pr-state', '1 failing')
     await expect(chip).toHaveCSS('color', await tokenColour(page, '--destructive'))
     await expectFitsPhone(page, 'the PR line')
     await chip.tap()
@@ -109,7 +109,7 @@ test.describe('in the Calm layout', () => {
     test.setTimeout(120_000)
     const id = await agentWithPrs(page, 'Calm phone header theme')
     const ready = async (shown: Page) => {
-      await expect(agentHeader(shown).locator('[data-pr-chip]')).toContainText('failing')
+      await expect(agentHeader(shown).locator('[data-pr-chip]')).toHaveAttribute('data-pr-state', /failing/)
     }
     try {
       expect(await shootHeader(page, request, info, { id, device: 'phone', ready })).toBe(6)

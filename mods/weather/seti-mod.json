@@ -1,7 +1,7 @@
 {
   "id": "weather",
   "name": "Weather",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "seti": "^1.0",
   "description": "Draws the weather where you are into the day's band: clouds, rain, fog and snow.",
   "author": "Seti",

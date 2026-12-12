@@ -68,3 +68,23 @@ export function reasonOf(options: AskOptions, input: Record<string, unknown>): s
   const text = [reason ?? '', blocked].filter((part) => part !== '').join('. ')
   return text === '' ? null : redactSecrets(text)
 }
+
+/**
+ * A denial of a call a rule holds for the user, telling the agent so: no permission rule lets it
+ * through, so it asks the user or waits for their answer. Any other denial is left as it is.
+ */
+export function heldDenial<T extends { behavior: string; message?: string }>(
+  request: { kind: string; caution: string | null; tool_name: string },
+  result: T,
+): T {
+  const asked = request.caution === 'ask_rule' ? 'An Ask rule holds this call for the user to answer each time' : null
+  const holds =
+    request.kind === 'review'
+      ? `The user's review rule holds every ${request.tool_name} call for them to check first`
+      : asked
+  if (result.behavior !== 'deny' || holds === null) {
+    return result
+  }
+  const held = `${holds}, so no permission rule lets it through: ask the user, or wait for their answer.`
+  return { ...result, message: [result.message ?? '', held].filter((part) => part !== '').join(' ') }
+}

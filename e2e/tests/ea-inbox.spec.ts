@@ -14,6 +14,8 @@ import { openSeedDb } from './support/db.js'
 import { EA_HEADERS, paths } from './support/env.js'
 import { fakeEaChat, type FakeChat } from './support/fake-ea.js'
 import { apiData, expect, test } from './support/fixtures.js'
+import { eaRow } from './support/frame.js'
+import { expectHint } from './support/hint.js'
 
 const READY: EaHealth = {
   ok: true,
@@ -77,10 +79,11 @@ test('an inbox item shows in the EA chat with an unread count that opening the c
 
   await page.route('**/api/ea/health', async (route) => route.fulfill({ json: READY }))
   await page.goto('/#agents')
-  const badge = page.getByTestId('ea-unread')
+  const badge = eaRow(page).locator('[data-slot="ea-state"]')
   await expect(badge).toHaveText('1')
-  await expect(badge).toHaveAccessibleName('1 new in the EA chat')
-  await badge.click()
+  const row = eaRow(page).getByRole('button', { name: /^EA/ })
+  await expectHint(page, row, /1 new in the EA chat$/)
+  await row.click()
   await expect(page).toHaveURL(/#ea$/)
   const notice = transcript(page).locator('[data-kind="notice"]')
   await expect(notice).toHaveAttribute('data-notice', 'reminder')

@@ -60,7 +60,8 @@ export function stepCount(task: Pick<TaskListEntry, 'todos'>): { text: string; l
 
 /** A row's second line: why a Needs you agent cannot go on, or when a waiting agent continues. */
 export function rowReason(
-  task: Pick<TaskListEntry, 'blocked' | 'last_error' | 'status_line' | 'limit_wait'>,
+  task: Pick<TaskListEntry, 'blocked' | 'last_error' | 'status_line' | 'limit_wait'> &
+    Partial<Pick<TaskListEntry, 'disk_wait'>>,
   status: TaskDisplayStatus,
   place: 'list' | 'needsYou',
 ): string | null {

@@ -24,6 +24,8 @@ test.afterEach(async () => {
   await dropLongPlans()
 })
 
+const SHORT_COUNT = `${String(LONG_PLAN.done)}/${String(LONG_PLAN.steps)}`
+
 const OLD_OPEN_KEY = (taskId: string) => `seti.agent.todos-open.${taskId}`
 
 test("a plan's progress sits after the state in the header, and nothing stands over the message box", async ({
@@ -34,10 +36,9 @@ test("a plan's progress sits after the state in the header, and nothing stands o
     localStorage.setItem(key, '1')
   }, OLD_OPEN_KEY(taskId))
   await page.goto(`/#agents/${taskId}`)
-  await expect(headerPlan(page).getByTestId('plan-count')).toHaveText(LONG_COUNT)
+  await expect(headerPlan(page).getByTestId('plan-count')).toHaveText(SHORT_COUNT)
   await expect(headerPlan(page)).toHaveAccessibleName(`${LONG_COUNT} steps done`)
-  await expect(headerPlan(page)).toHaveAttribute('data-form', 'full')
-  await expect(headerPlan(page).getByTestId('plan-progress')).toBeVisible()
+  await expect(headerPlan(page).getByTestId('plan-progress')).toHaveCount(0)
   const [mark, item] = await Promise.all([
     agentHeader(page).locator('[data-status-mark]').boundingBox(),
     headerPlan(page).boundingBox(),
@@ -86,7 +87,7 @@ test('the step under way shows in the tooltip and opens the plan under the heade
   await expect(list).toHaveCount(0)
 })
 
-test('a narrow header shrinks the plan to its bar before the name, and nothing overlaps', async ({ page }) => {
+test('a narrow header keeps the plan count beside the name, and nothing overlaps', async ({ page }) => {
   const long = `Move every module onto the shared retry helper ${'and rerun its tests '.repeat(6)}`.trim()
   const { taskId } = await seedLongPlan(long)
   await linkPrs(taskId, [prUrl(RED, 5)])
@@ -96,8 +97,8 @@ test('a narrow header shrinks the plan to its bar before the name, and nothing o
   await agentHeader(page).getByRole('button', { name: 'Files', exact: true }).click()
   await expect(agentPanel(page)).toBeVisible()
   await expect(agentHeader(page).locator('[data-pr-chip]')).toBeVisible()
-  await expect(headerPlan(page)).toHaveAttribute('data-form', 'bar')
-  await expect(headerPlan(page).getByTestId('plan-progress')).toBeVisible()
+  await expect(headerPlan(page).getByTestId('plan-count')).toHaveText(SHORT_COUNT)
+  await expect(agentHeader(page).getByRole('button', { name: 'Files', exact: true })).toHaveCount(0)
   await expectHeaderApart(page)
   const title = await agentHeader(page).getByRole('heading').boundingBox()
   expect(title?.width ?? 0).toBeGreaterThan(80)

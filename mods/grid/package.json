@@ -1,7 +1,7 @@
 {
   "name": "@seti/mod-grid",
   "private": true,
-  "version": "1.3.1",
+  "version": "1.3.3",
   "type": "module",
   "exports": {
     "./panels.css": "./panels.css",

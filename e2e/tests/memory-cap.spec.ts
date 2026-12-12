@@ -1,6 +1,7 @@
 import type { APIRequestContext } from '@playwright/test'
 import type { AgentProcesses, MemoryCapSettings, TaskMemoryCap } from '@seti/shared'
 import { openAgentSettings } from './support/agent-settings.js'
+import { openProcesses } from './support/calm-panel.js'
 import { apiData, expect, test, toasts } from './support/fixtures.js'
 import { HOSTS, expectExplanationWraps, expectWholeValue, memoryCard, onHost } from './support/memory-cap.js'
 import { FAKE_CLAUDE_ENV, startShellAgent } from './support/processes.js'
@@ -123,8 +124,7 @@ test('the processes panel shows what the agent uses against its memory cap', asy
   const { enforced } = await apiData<MemoryCapSettings>(request, '/resources/memory')
   const id = await startShellAgent(request)
   await page.goto(`/#agents/${id}`)
-  await page.getByRole('button', { name: /^Processes/ }).click()
-  const panel = page.getByRole('dialog', { name: 'Processes' })
+  const panel = await openProcesses(page)
   await expect(panel.getByRole('region', { name: 'Background shells' }).getByTestId('shell-row')).toHaveCount(1)
   const memory = panel.getByRole('region', { name: 'Memory' })
   if (!enforced) {

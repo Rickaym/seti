@@ -1,9 +1,8 @@
-import { listedStatus, failed, type TaskListEntry } from '@seti/shared'
+import { classifyFailure, failed, INTERRUPTED, listedStatus, type TaskListEntry } from '@seti/shared'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { errorText } from '@/api'
 import { useAttention } from '@/hooks/useAttention'
 import { refreshTasks, useTasks } from '@/hooks/useTasks'
-import { classifyFailure, INTERRUPTED } from '@/lib/failure'
 import {
   dismissedFailures,
   dismissFailures,
@@ -18,7 +17,8 @@ import { toast } from '@/lib/toast'
 import { retryTurn } from '@/panels/tasks/retry-turn'
 
 const causeOf = (task: TaskListEntry) =>
-  (task.status === 'interrupted' ? INTERRUPTED : classifyFailure(task.last_error ?? '')).title
+  (task.status === 'interrupted' ? INTERRUPTED : classifyFailure(task.last_error ?? '', { sandboxed: task.sandbox }))
+    .title
 
 function retry(task: TaskListEntry): void {
   retryTurn(task.id)

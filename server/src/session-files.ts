@@ -25,3 +25,12 @@ export function moveSessionTo(claudeHome: string, sessionId: string, cwd: string
     fs.renameSync(subagents, path.join(target, sessionId))
   }
 }
+
+/**
+ * Whether Claude Code's sessions folder is there but holds no transcript of the session under the
+ * project folder of `cwd`, where its start looks once `moveSessionTo` ran.
+ */
+export function sessionFileMissing(claudeHome: string, sessionId: string, cwd: string): boolean {
+  const projects = path.join(claudeHome, 'projects')
+  return fs.existsSync(projects) && !fs.existsSync(path.join(projects, projectSlug(cwd), `${sessionId}.jsonl`))
+}

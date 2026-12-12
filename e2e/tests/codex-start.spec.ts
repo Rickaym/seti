@@ -38,22 +38,24 @@ test('the start page lists Codex models only while Codex is ready with a key', a
   await codexOff(request)
   try {
     let main = await startPage(page)
-    await expect(main.getByRole('combobox', { name: 'Model' })).toHaveText('Default')
+    await expect(main.getByRole('combobox', { name: 'Model' })).toHaveText('Default model')
     expect(await groupsOf(page), 'Codex is off').toEqual(['Claude Code'])
     await expect(main.getByText(CODEX_HINT)).toHaveCount(0)
 
     await request.put('/api/runtimes/codex', { data: { enabled: true, program: codexStandIn(PINNED_CODEX) } })
     main = await startPage(page)
-    await expect(main.getByRole('combobox', { name: 'Model' })).toHaveText('Default')
+    await expect(main.getByRole('combobox', { name: 'Model' })).toHaveText('Default model')
     expect(await groupsOf(page), 'no key in the default credential').toEqual(['Claude Code'])
 
     await codexReady(request)
     main = await startPage(page)
     const model = main.getByRole('combobox', { name: 'Model' })
-    await expect(model).toHaveText('Default')
+    await expect(model).toHaveText('Default model')
     expect(await groupsOf(page)).toEqual(['Claude Code', 'Codex'])
     const list = await openList(model)
-    await expect(list.getByRole('group', { name: 'Claude Code' }).getByRole('option').first()).toHaveText('Default')
+    await expect(list.getByRole('group', { name: 'Claude Code' }).getByRole('option').first()).toHaveText(
+      'Default model',
+    )
     await expect(list.getByRole('group', { name: 'Codex' }).getByRole('option')).toHaveText([...CODEX_MODELS])
     await closeList(page)
     await expect(main.getByRole('combobox', { name: 'Effort' })).toHaveCount(0)
@@ -91,7 +93,7 @@ test('picking a Codex model hides the sandbox toggle and starts the agent on Cod
     await expect.poll(sent).toMatchObject({ runtime: 'codex', model: 'gpt-5.5', effort: 'high' })
     expect(sent()?.sandbox).toBeUndefined()
 
-    await pickOption(model, 'Default')
+    await pickOption(model, 'Default model')
     await expect(sandbox).toBeVisible()
     await expect(effort).toHaveCount(0)
     await expect(main.getByText(CODEX_HINT)).toHaveCount(0)
@@ -109,7 +111,7 @@ test('the untouched selector starts on Claude Code with the same body as before'
   await codexReady(request)
   try {
     const main = await startPage(page)
-    await expect(main.getByRole('combobox', { name: 'Model' })).toHaveText('Default')
+    await expect(main.getByRole('combobox', { name: 'Model' })).toHaveText('Default model')
     const sent = await catchStart(page)
     await main.getByLabel('Message').fill('Tidy the README')
     await main.getByRole('button', { name: 'Start agent' }).click()

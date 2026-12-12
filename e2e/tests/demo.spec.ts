@@ -1,12 +1,12 @@
 import type { Page } from '@playwright/test'
 import { CART_AGENT, DEMO_WORKER, enterDemo, INFRA_AGENT } from './support/demo.js'
 import { expect, test } from './support/fixtures.js'
-import { needsYouList } from './support/frame.js'
+import { agentList, needsYouList } from './support/frame.js'
 
 const main = (page: Page) => page.getByRole('main')
 
 async function openAgent(page: Page, title: string): Promise<void> {
-  await main(page).getByRole('button', { name: title }).first().click()
+  await agentList(page).getByRole('button', { name: title }).first().click()
   await expect(main(page).getByRole('heading', { name: title }).first()).toBeVisible()
 }
 

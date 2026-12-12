@@ -1,5 +1,5 @@
 import type { TaskListEntry } from '@seti/shared'
-import { GitPullRequest, Plus } from 'lucide-react'
+import { GitMerge, GitPullRequest, GitPullRequestClosed, Plus } from 'lucide-react'
 import { useMemo, useRef, useState, type ComponentProps } from 'react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
@@ -29,41 +29,54 @@ interface ChipProps extends Omit<ComponentProps<'button'>, 'onClick'> {
   item: LinkedPr
   open: boolean
   onOpen: () => void
-  /** Leaves the state out in a narrow desktop header, keeping the number. */
-  fold?: boolean
   className?: string
 }
 
-/** The current PR as one chip: its number and its state, red only when its checks fail. */
-function PrChip({ task, item, open, onOpen, fold = false, className, ...rest }: ChipProps) {
+/** A PR's state by its shape: merged and closed have their own, every open PR the plain one. */
+function PrShape({ state }: { state: string }) {
+  const icon = 'size-3.5 shrink-0'
+  if (state === 'merged') {
+    return <GitMerge className={icon} aria-hidden />
+  }
+  return state === 'closed' ? (
+    <GitPullRequestClosed className={icon} aria-hidden />
+  ) : (
+    <GitPullRequest className={icon} aria-hidden />
+  )
+}
+
+/** The current PR as a small mark: its shape and number, red only when its checks fail. */
+function PrChip({ task, item, open, onOpen, className, ...rest }: ChipProps) {
   const meta = prMeta(item.url, task.pr_states.by_url[item.url], item.pr ?? undefined)
   const state = meta?.state ?? ''
+  const name = item.label.replace(/(?<=\S)#/u, ' #')
   return (
     <button
       {...rest}
       type="button"
       data-pr-chip=""
+      data-pr-state={state === '' ? undefined : state}
+      aria-label={state === '' ? `Pull request ${name}` : `Pull request ${name}, ${state}`}
       aria-haspopup="dialog"
       aria-expanded={open}
       onClick={onOpen}
       className={cn(
-        'focus-ring inline-flex max-w-64 min-w-0 items-center gap-1.5 rounded-md px-1 text-xs font-medium whitespace-nowrap hover:text-foreground',
+        'focus-ring inline-flex min-w-0 items-center gap-1 rounded-md px-1.5 text-meta whitespace-nowrap tabular-nums hover:text-foreground',
         meta?.failing === true ? 'text-destructive hover:text-destructive' : 'text-muted-foreground',
         className,
       )}
     >
-      <GitPullRequest className="size-3.5 shrink-0" aria-hidden />
-      <span className="truncate tabular-nums">
-        {item.label}
-        {state !== '' && (
-          <span data-pr-state="" className={cn(fold && '@max-[40rem]/agent:hidden')}>
-            {' '}
-            &middot; {state}
-          </span>
-        )}
-      </span>
+      <PrShape state={state} />
+      {meta === null ? name : `#${meta.number}`}
     </button>
   )
+}
+
+/** What the mark's tooltip says: the PR's name and state, then its title. */
+function chipHint(task: TaskListEntry, item: LinkedPr): string {
+  const meta = prMeta(item.url, task.pr_states.by_url[item.url], item.pr ?? undefined)
+  const name = [item.label.replace(/(?<=\S)#/u, ' #'), meta?.state ?? ''].filter((part) => part !== '').join(', ')
+  return item.pr?.title === undefined ? name : `${name}: ${item.pr.title}`
 }
 
 /** The list the chip and "N more" open: Link PR, then every linked PR with Fix CI first. */
@@ -73,7 +86,7 @@ function PrListBody({ task, prs, onClose }: { task: TaskListEntry; prs: readonly
   return (
     <>
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border py-1 pr-1 pl-3">
-        <span className="text-xs font-medium">Linked PRs ({prs.length})</span>
+        <span className="text-meta font-medium">Linked PRs ({prs.length})</span>
         <Button
           variant="ghost"
           size="sm"
@@ -105,9 +118,9 @@ function PrListBody({ task, prs, onClose }: { task: TaskListEntry; prs: readonly
 }
 
 const MORE =
-  'focus-ring shrink-0 rounded-md px-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums hover:text-foreground'
+  'focus-ring -ml-1 shrink-0 rounded-md px-1 text-meta whitespace-nowrap text-muted-foreground tabular-nums hover:text-foreground'
 
-/** The header's PR chip and "N more", both opening the list of every linked PR. */
+/** The header's PR mark and "+N", both opening the list of every linked PR. */
 export function HeaderPrs({ task }: { task: TaskListEntry }) {
   const { prs, reload } = useOrderedPrs(task)
   const [open, setOpen] = useState(false)
@@ -129,9 +142,9 @@ export function HeaderPrs({ task }: { task: TaskListEntry }) {
   return (
     <Popover open={open} onOpenChange={change}>
       <PopoverAnchor asChild>
-        <div ref={group} role="group" aria-label="Pull requests" className="flex min-w-0 items-center gap-1">
-          <Hint slow text={first.pr?.title ?? 'Every linked PR, to open, fix, link or unlink'}>
-            <PrChip task={task} item={first} open={open} onOpen={toggle} fold className="h-7" />
+        <div ref={group} role="group" aria-label="Pull requests" className="mr-1 flex min-w-0 items-center">
+          <Hint slow text={chipHint(task, first)}>
+            <PrChip task={task} item={first} open={open} onOpen={toggle} className="h-7" />
           </Hint>
           {more > 0 && (
             <button
@@ -142,7 +155,7 @@ export function HeaderPrs({ task }: { task: TaskListEntry }) {
               className={cn(MORE, 'h-7')}
               onClick={toggle}
             >
-              {more} more
+              +{more}
             </button>
           )}
         </div>
@@ -172,7 +185,7 @@ export function HeaderPrs({ task }: { task: TaskListEntry }) {
   )
 }
 
-/** The phone header's second line for an agent with PRs: the chip, opening the PRs sheet. */
+/** The phone header's second line for an agent with PRs: the mark, opening the PRs sheet. */
 export function PhonePrLine({ task }: { task: TaskListEntry }) {
   const { prs } = useOrderedPrs(task)
   const [open, setOpen] = useState(false)
@@ -193,7 +206,7 @@ export function PhonePrLine({ task }: { task: TaskListEntry }) {
             setOpen(true)
           }}
         />
-        {more > 0 && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">+{more}</span>}
+        {more > 0 && <span className="shrink-0 text-meta text-muted-foreground tabular-nums">+{more}</span>}
       </span>
       {open && (
         <LinkedPrs

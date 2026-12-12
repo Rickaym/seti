@@ -68,10 +68,18 @@ test("an agent's More sheet opens a terminal alone on the whole screen, with the
   await expect(screenOf(terminal)).toContainText('second-4')
 
   await terminal.getByRole('button', { name: 'Close terminal', exact: true }).tap()
+  await expect(terminal).toHaveCount(0)
+  await expect(page).toHaveURL(/#agents\/terminal$/u)
+  const left = page
+    .getByRole('main')
+    .getByRole('list', { name: 'Terminals' })
+    .getByRole('button', { name: /^Open / })
+  await expect(left).toHaveCount(1)
+  await left.tap()
   await expect(switcher).toHaveText(title)
   await page.reload()
   await expect(screenOf(terminal)).toContainText('phone-2')
-  await terminal.getByRole('button', { name: 'Back to agents' }).tap()
+  await terminal.getByRole('button', { name: 'Back to terminals' }).tap()
   await expect(terminal).toHaveCount(0)
 })
 
@@ -102,7 +110,7 @@ test('Shift+Enter on the input line sends a new line, and an OSC 52 copy reaches
   const sent = typedInput(page)
   await page.goto('/#agents')
   await menuButton(page).tap()
-  await openTerminalAlone(page)
+  await openTerminalAlone(page, { fresh: true })
   const terminal = terminalIn(page)
   await run(terminal, 'echo ready-$((1+1))')
   await expect(screenOf(terminal)).toContainText('ready-2')

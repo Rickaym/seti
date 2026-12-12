@@ -2,11 +2,12 @@ import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
 import { seedIdleAgent } from './support/agent-chrome.js'
 import { expect, test } from './support/fixtures.js'
-import { sectionButton } from './support/frame.js'
+import { sectionButton, sidebar } from './support/frame.js'
 
 const palette = (page: Page) => page.getByRole('dialog', { name: 'Search Seti' })
 const main = (page: Page) => page.getByRole('main')
 const reply = (page: Page) => main(page).getByRole('combobox', { name: 'Reply' })
+const newAgent = (page: Page) => sidebar(page).getByRole('button', { name: 'New agent', exact: true })
 const message = (page: Page) => main(page).getByRole('combobox', { name: 'Message', exact: true })
 
 async function pick(page: Page, query: string) {
@@ -61,7 +62,7 @@ test('Alt chords land in the page they open', async ({ page }) => {
 
 test('Alt+N focuses the start page message box, which a plain load leaves alone', async ({ page }) => {
   await page.goto('/#agents')
-  await expect(main(page).getByRole('button', { name: 'New agent' })).toHaveAttribute('aria-keyshortcuts', 'Alt+N')
+  await expect(newAgent(page)).toHaveAttribute('aria-keyshortcuts', 'Alt+N')
   await expect(message(page)).not.toBeFocused()
   await page.keyboard.press('Alt+n')
   await expect(page).toHaveURL(/#agents\/new$/)
@@ -83,7 +84,7 @@ test('Ctrl+Shift+L focuses the group chat box, even from another field', async (
 
 test('Alt+1 focuses the EA chat box without starting a call', async ({ page }) => {
   await page.goto('/#agents')
-  await expect(main(page).getByRole('button', { name: 'New agent' })).toHaveAttribute('aria-keyshortcuts', 'Alt+N')
+  await expect(newAgent(page)).toHaveAttribute('aria-keyshortcuts', 'Alt+N')
   await page.keyboard.press('Alt+1')
   await expect(page).toHaveURL(/#ea$/)
   await expect(main(page).getByRole('combobox', { name: 'Message the EA' })).toBeFocused()

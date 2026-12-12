@@ -1,7 +1,7 @@
 import { awayItem, clearAway, started, transcriptText } from './support/away.js'
 import { COMMAND_PROMPT, PERMISSION_PROMPT } from './support/fake-permission.js'
 import { expect, test } from './support/fixtures.js'
-import { statusItem } from './support/frame.js'
+import { reachStatusItem } from './support/frame.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV, ownSeti: 'away-modes' })
@@ -15,21 +15,21 @@ test('Away in Flow allows a low-stakes call once, holds the rest and shows both 
   request,
 }) => {
   await page.goto('/#agents')
-  await awayItem(page, false).click()
+  await (await awayItem(page, false)).click()
   const pick = page.getByRole('dialog')
   await pick.getByRole('radio', { name: 'Flow' }).click()
   await expect(pick.getByRole('radio', { name: 'Flow' })).toHaveAttribute('aria-checked', 'true')
   await page.screenshot({ path: test.info().outputPath('desktop-flow-pick.png') })
   await pick.getByRole('button', { name: 'Turn on' }).click()
-  const on = statusItem(page, /^Away Flow on/)
-  await expect(on).toBeVisible()
+  const on = async () => reachStatusItem(page, /^Away Flow on/)
+  await expect(await on()).toBeVisible()
 
   const reads = await started(request, 'Flow read', `${COMMAND_PROMPT} git log --oneline`)
   const deploys = await started(request, 'Flow deploy', `Please ${PERMISSION_PROMPT}`)
   await expect.poll(async () => transcriptText(request, reads.id)).toContain('Deployed.')
   await expect.poll(async () => transcriptText(request, deploys.id)).toContain('[Away; only low-stakes calls run]')
 
-  await on.click()
+  await (await on()).click()
   await expect(page).toHaveURL(/#requests$/)
   const missed = page.getByRole('main').getByRole('region', { name: 'Missed' })
   await expect(missed.getByRole('button', { name: /^Allowed once while you were away: Bash: git log/ })).toBeVisible()

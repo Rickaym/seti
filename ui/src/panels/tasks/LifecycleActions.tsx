@@ -3,10 +3,10 @@ import { useId } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
-const CONSEQUENCE = 'text-2xs text-muted-foreground calm:text-xs'
+const CONSEQUENCE = 'text-2xs text-muted-foreground calm:text-meta'
 
 /** Calm's lifecycle buttons: equal, roomy and centred over their consequence. */
-const CALM_LIFECYCLE = 'calm:h-9 calm:justify-center calm:rounded-[10px] calm:text-[13px]'
+const CALM_LIFECYCLE = 'calm:h-9 calm:justify-center calm:rounded-[10px] calm:text-ui'
 
 interface LifecycleProps {
   busy: boolean

@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import type { AgentRow } from '@/panels/tasks/agent-list'
 import { archiveWithUndo } from '@/panels/tasks/useArchive'
 
-/** The fact at a row's end steps aside while Archive shows over it. */
+/** The marks at a row's end step aside while Archive shows over them. */
 export const FADES_FOR_ARCHIVE = 'group-hover/row:opacity-0 [@media(hover:hover)]:group-has-focus-visible/row:opacity-0'
 
 /** Archive where a pointer hovers: unseen but in the tab order until the row has it or focus. */

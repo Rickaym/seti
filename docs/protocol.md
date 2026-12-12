@@ -58,17 +58,18 @@ between two steps; an interrupt; a hook at subagent start.
 - ENT-1: An agent MUST have: `id`, `title`, `cwd`, `sandbox`, `home_access`, `profile_id`,
   `seti_control`, `bypass_until`, `pr_urls`, `input_mode`, `session_id`, `status`, `model`,
   `cost_usd`, `last_error`, `archived_at`, `pinned`, `workspace_id`, `notifications_muted`,
-  `status_line`, `unseen`, `asking`, `closing_line`, `blocked`, `limit_wait`, `delegated_by`.
+  `status_line`, `unseen`, `asking`, `closing_line`, `blocked`, `limit_wait`, `disk_wait`,
+  `delegated_by`.
 - ENT-2: Stored status. A turn start clears each; the turn end clears `running`.
 
-| Stored status | Set when                                                              |
-| ------------- | --------------------------------------------------------------------- |
-| `idle`        | creation; a turn ends without error                                   |
-| `running`     | a message is accepted (queued included); background work reports back |
-| `error`       | the result is an error; the session fails or cannot start             |
-| `stopped`     | a stop ends the turn; the session is closed mid-turn                  |
-| `interrupted` | startup finds the agent still `running`; a resume fails               |
-| `waiting`     | a usage limit ends the turn and Seti will continue it (TURN-22)       |
+| Stored status | Set when                                                                |
+| ------------- | ----------------------------------------------------------------------- |
+| `idle`        | creation; a turn ends without error                                     |
+| `running`     | a message is accepted (queued included); background work reports back   |
+| `error`       | the result is an error; the session fails or cannot start               |
+| `stopped`     | a stop ends the turn; the session is closed mid-turn                    |
+| `interrupted` | startup finds the agent still `running`; a resume fails                 |
+| `waiting`     | a usage limit ends the turn, or the disk floor holds a new one (RES-35) |
 
 - ENT-3: Display status MUST be the first match of: `blocked` if `blocked` is set; `running` if a
   subagent runs; `complete` if idle, a linked PR merged and every linked PR is merged or closed;
@@ -176,6 +177,19 @@ between two steps; an interrupt; a hook at subagent start.
   `idle_close`.
 - ENT-15: Every new process for an agent MUST resume the stored `session_id`; a change of sandbox,
   credential, tool level, access or working directory MUST apply this way from the next turn.
+- ENT-31: A session the runtime no longer has MUST NOT leave the agent unusable. When the control
+  room sees before a start that the runtime's transcript of the stored session is gone (Claude
+  Code's sessions folder holds no transcript of it under the working directory's project folder),
+  or the runtime refuses the resume because it has no such session (Claude Code's
+  `No conversation found with session ID`, Codex's `no rollout found for thread id`, Gemini CLI's
+  `Invalid session identifier`), it MUST start a new session in the same folders with the same
+  setup and hand it the messages that waited, each once, the first after a brief of the agent's
+  work built as RT-15 builds it (DLG-4). The transcript shows one quiet note that the earlier
+  conversation could not be resumed and the agent continues in a new session with a brief; the
+  turn does not fail and raises no error, Needs you item or push, a pending rewind is refused, and
+  Seti audits it as `task.session_lost` with the runtime, the session and whether it was seen
+  before the start or in the refusal. Any other resume failure fails the turn as before. An agent already in the error
+  state for this reason takes the same path on Retry and on its next message.
 - ENT-24: An MCP server or plugin the user turns on or off for an agent with an open process
   (its switch, its MCP choices, or Allow on its request) MUST reach that process without the user
   restarting it. Switches flipped within `tools_gather` reach it together. Where the runtime loads
@@ -406,6 +420,13 @@ between two steps; an interrupt; a hook at subagent start.
   compacts against its own. A runtime that takes no window without Compact at (RT-13) MUST start
   under the built-in rule exactly as under a rule that leaves the window to it, and a declared
   window (RT-17) keeps its own limit.
+- RT-20: The control room MUST keep its agents' sessions from the runtime's own clean-up of old
+  sessions while they can be resumed. Every Claude Code process it starts sets `cleanupPeriodDays`
+  to 3650 days, so none of them deletes a transcript a month old; Gemini CLI's
+  `general.sessionRetention` is off in Seti's settings; Codex deletes no thread by age. The cost is
+  the disk the transcripts take, which stay until the user removes them. Claude Code run by the
+  user outside the control room applies its own setting to the same sessions folder, so ENT-31
+  still applies.
 
 ### 3.6 What an agent is given
 
@@ -685,8 +706,9 @@ interrupted only for that.
   whose display status is `error`, `interrupted` or `asking`. A blocked agent stays until the block
   clears; the others leave when the user views them.
 - ATT-3: Needs you MUST hold only agents that cannot go on without the user. Failed CI, finished
-  turns, agents `waiting` for a usage limit (TURN-22) and proposals that hold no agent MUST NOT
-  enter it. Starting to wait and an automatic continue send no push and no EA notice.
+  turns, agents `waiting` for a usage limit (TURN-22) or for disk space (RES-35) and proposals that
+  hold no agent MUST NOT enter it. Starting to wait and an automatic continue send no push and no
+  EA notice.
 - ATT-4: `blocked` is the first non-empty of: pending permission request; open questions; pending
   change request; resume hold (RES-8); stall.
 
@@ -706,6 +728,17 @@ interrupted only for that.
 - ATT-5: A turn with no runtime output for `stall_after` is a stall, checked every `stall_check`.
   Time the agent waited on a request to the user MUST NOT count. Every stall MUST surface through Needs
   you; there is no other place an agent waits.
+- ATT-40: A resting agent's open PR is forgotten when no poll saw it change (a push, a review, a
+  comment, a check result or its state) and the agent ended no turn for 3 days, or for 1 day while
+  its checks fail or a review or comment from others came after the agent's last turn. A resting
+  agent is idle, not archived, not asking and not blocked; an agent `waiting` for a limit or disk
+  space is not resting. Seti reads it from the PR poll it keeps and asks GitHub nothing more.
+  Forgotten agents MUST NOT enter Needs you. Home lists them in a Forgotten group with the PR, how
+  long it has been quiet, Ask, which sends the agent a standard message to pick the PR up through
+  the user's send path, and Dismiss, which hides that agent's PR for a week, stored per agent and
+  PR and audited as the user's. The agent list marks the row with one muted clock whose tooltip
+  says "PR #N quiet for D days", on a phone too. The EA's overview names them, and its
+  `unlink_pr` with `quiet` dismisses one.
 
 ### 6.2 Router
 
@@ -771,7 +804,8 @@ interrupted only for that.
 - ATT-18: Payload: `title`, `body`, `tag` (the agent id; a newer push replaces an older), `url`,
   `kind`, `badge` (Needs you count across workspaces). Body: finished -> `closing_line` or
   `Ended its turn without a reply`; blocked -> reason line; asking -> `Asks: <question>`; error ->
-  `Failed: <cause>`; interrupted -> `Cut off by a restart`.
+  the failure's cause as SBX-24 reads it, the line the agent's row shows; interrupted ->
+  `Cut off by a restart`.
 - ATT-21: Re-notify, once each: `ask_remind` after a turn ended on a prose question still
   unanswered (`Still waits: <question>`); when a permission request reaches four fifths of its
   timeout, and no later than 5 min before its end (reason line gains `, times out soon`).
@@ -1138,6 +1172,19 @@ interrupted only for that.
   covered over it for an older one.
   Why: the agent can rename those folders and plant a link that the control room would then
   follow on the host.
+- SBX-24: A failed turn MUST read as its cause, from an ordered table of rules over its error
+  text, the same words in the agent's notice, its row, the push and the EA's update: a path the
+  sandbox kept out names the path and offers that folder (KIT-4); a host the proxy refused names
+  it and offers Allow host, the user's answer to a host request; an SSH key error points to the
+  agent's SSH access; an MCP sign-in names the server and its sign-in; a memory cap that ended the
+  turn names the cap; the model provider's 5xx is told from Seti's proxy and from an MCP server's;
+  anything else reads `Stopped with an error` with the error's first line, and no cause is
+  guessed. No hint, failure, prompt or document MAY advise turning the sandbox off. Where nothing
+  narrower exists yet (traffic that is not HTTP, such as SIP or UDP, and a service on the host's
+  own localhost or Unix socket), the hint MAY name leaving the sandbox, only as its last sentence
+  and with its consequence: the agent can then read the user's home and Seti's own data.
+  Why: advice to leave the sandbox moved agents out of it for needs that Docker, a folder, a host
+  or a connection meets.
 - SBX-21: The user MAY turn on Seti's proxy for an agent while it runs unsandboxed; it is off for
   every agent until then, only the user changes it (ACT-3), and each change is audited and noted
   (ACT-7). While on, the agent's egress proxy also listens on the host's loopback, on a random
@@ -1316,6 +1363,10 @@ interrupted only for that.
 - PERM-1: A rule (`allow`, `ask`, `deny`, `review`) applies to one agent or all.
 - PERM-2: Rules and guards decide first; a classifier then allows or turns down each other call.
   A call it turns down never reaches the user: the agent gets the reason and the audit records it.
+  A call a `review` or `ask` rule names MUST never reach the classifier, in any session (new,
+  resumed, after a rule change, a subagent's) and wherever its tool server runs: the runtime gets
+  each review rule as an ask rule too, so the call comes to the user or, where the runtime can
+  show no request, is refused.
   A call an `ask` rule matches, or that nothing decides, becomes a request and the agent blocks.
   On a runtime with no classifier that asks before every call (Codex), guards and deny rules
   refuse at once and review and ask rules hold as for any agent. The rules decide there by
@@ -1345,7 +1396,9 @@ interrupted only for that.
 - PERM-7: Timeout is one install-wide setting: off, 15 min, 1 h (default), 4 h or 24 h from when
   the request was raised. A new value applies to waiting requests.
 - PERM-8: At the deadline the request MUST be denied with `timed_out`. The agent is told nobody
-  answered, that it is no judgement on the action, and to carry on or ask again. A timeout adds no
+  answered, that it is no judgement on the action, and to carry on or ask again; for a call a
+  review or Ask rule holds, also that the rule holds it, so it asks the user or waits for their
+  answer, as it is told when the user denies such a call. A timeout adds no
   rule and touches no other request; it leaves a row to acknowledge (AWAY-8). A request whose
   session is gone closes as `cancelled`.
   Why: an agent must never wait on the user for ever, and must not read silence as refusal.
@@ -1812,8 +1865,8 @@ text/plain`), the message quoted as written and the note then; the card offers i
   user turns it off; the EA with the user's yes.
   Why: an injected loop costs at most two runs before someone looks.
 - GRD-7: A review rule names a tool-server tool or a whole server. Each call it names MUST be held
-  as a `review` request, in bypass too, with no `always`. Deny wins over review. If review rules
-  cannot be read the call MUST be denied.
+  as a `review` request, in bypass too, with no `always`, before any classifier could turn it
+  down (PERM-2). Deny wins over review. If review rules cannot be read the call MUST be denied.
 - GRD-8: The user MAY edit a held call's top-level text fields before `allow` or `deny`, only
   when the request shows the input whole and unredacted and the runtime runs a call with the input
   a decision hands back (not Codex, which runs a call as it asked). The audit, the request's
@@ -2809,10 +2862,11 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   days until full only when free space falls steadily since the last clean. A disk is `warning`
   under 10% free or when that trend fills it within 3 days, and `failure` under 5% free. The status
   bar's health shows the worst level, and the EA's storage read states the same lines.
-- RES-22: While a disk is at `failure`, the control room pauses its own optional jobs that write to
-  disk (nightly dreams, EA search indexing) and says so on the Storage page. A disk getting worse
-  sends one notification to every device that opens Storage, and an audit entry; each level does
-  so at most once a day.
+- RES-22: While a disk is at `failure` or under the floor (RES-34), the control room pauses its
+  own optional jobs that write to disk (nightly dreams, EA search indexing) and says so on the
+  Storage page. A disk getting worse sends one notification to every device that opens Storage,
+  and an audit entry; each level does so at most once a day, and none while the floor's own notice
+  (RES-36) has said so.
 - RES-23: A backup run removes all but the newest `SETI_BACKUP_KEEP` backups and any dump left
   half-written by a stop more than 6 hours earlier.
 - RES-24: A folder an agent makes directly in the work root is that agent's when the control room
@@ -2888,6 +2942,47 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   with the root's path, size and those folders, and the agent's first turn after that walk carries
   one line with the same. Nothing stops or limits the agent. A working agent's root is walked again
   for the quota at most every `quota_check`.
+
+- RES-34: Each disk Seti reads (RES-21) has a floor: its `failure` level or `floor_min`,
+  whichever is more, the rule the Docker engine's floor (SBX-20) shares. The control room reads
+  the free space every `floor_check`, and again before starting work when the last reading is
+  older than `floor_fresh`. A disk under its floor puts Seti under the floor; Seti leaves it once
+  every disk is back at `floor_clear` of its floor, so a disk near the floor does not flap. The
+  state is stored, so a restart neither forgets it nor announces it again. There is no setting.
+- RES-35: Under the floor the control room starts no new turn, no new agent, no worktree it makes
+  itself, no dream and no index job; a running turn goes on, and a message to it joins it as
+  before. A new agent, a worktree, Dream now and a retry that reopens a failed session are refused
+  with the floor's reason, for anyone. A message from the user or from Seti itself (a resume, an
+  automatic continue, held updates) to an agent with no running turn is kept, in order, and the
+  agent rests `waiting` with
+  `disk_wait` (`since`, `free_bytes`, `floor_bytes`, `messages`), outside Needs you, its reason line
+  "Waits for disk space" with the free space and the floor. Each hold is audited as
+  `task.disk_held` by `system`, never with the message. The EA, agents and mods get the floor's
+  reason instead for words of their own, the same text as a refused start, so nothing goes out
+  later in their name. Stop ends the wait, drops what was held and leaves the agent `stopped`,
+  audited as `task.stopped` with `disk_wait`; updates that arrive meanwhile join the turn that
+  continues it. Once Seti is back over the floor it sends each waiting agent what it held, the
+  longest waiting first, paced by `limit_pace` with the usage-limit waits (TURN-24), at once and
+  then each tick; each is audited as `task.disk_continued` by `system` with reason `disk_room`.
+- RES-36: Going under the floor and back over it each send one notification of the needs-you kind
+  to every device, for the install and not per agent, with the free space and the floor and a link
+  to Storage, and each is audited (`system.disk_floor_crossed`, `system.disk_floor_cleared`). The
+  status bar's health shows the state while under it, and `/api/system` and the Storage read carry
+  it as `floor`: the disk nearest its floor with its floor, clear and critical levels, the waiting
+  agents and the reserve. Going under runs the automatic clean (RES-18) and the clone sweep
+  (DRM-19) once when the user has them on, since they free space; neither is held by the floor.
+- RES-37: The control room keeps a database reserve: one file of `reserve_size` in its own
+  `reserve` folder, made when missing at start and whenever free space less the reserve is back at
+  the clear level. It lives only where the database URL names this machine and Seti's data folder
+  is on the disk of PostgreSQL's `data_directory`, as the database itself reports it; a remote
+  database, a data folder Seti cannot read or another disk keeps none, and Storage says why. At
+  `floor_critical` of the floor Seti deletes it to give PostgreSQL room. Making and deleting it are
+  audited (`system.db_reserve_restored`, `system.db_reserve_released`). Seti removes only that
+  file, and its half-written copy, by exact path and never through a link. Development and test
+  runs keep none.
+- RES-38: The Storage page states the floor and how far the nearest disk is from it, what waits
+  while under it, the agents waiting for space and the reserve, on a phone too. The EA's storage
+  read states the same.
 
 ### 15.1 A separate node
 
@@ -3330,7 +3425,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
 - PUB-7: A share page is rendered once per published version, never on request, with no script
   or cookie, `no-store`, `noindex`, `no-referrer`, `nosniff` and `default-src 'none'`; downloads
   are never HTML or SVG. A file is shared only after path checks, a key and credential name deny
-  list, `share_size` and a secret scan.
+  list, `share_size` and a secret scan. The page wears Seti's Calm palette and type, light or dark
+  by the viewer's scheme, under one thin bar, with the faces the viewer has installed.
   This holds for every share but a rendered HTML share's page (PUB-10), whose code view at `/code`
   is this page.
 - PUB-10: An HTML file's share always renders as a page; there is no setting to turn it off. A
@@ -3422,25 +3518,33 @@ Optional and off by default: a maintenance session per agent that consolidates i
   answers. After a deploy, a view that fails to load reloads once per build if the server answers
   and no form is unsaved, else offers Update (API-20). A failure toast stays until dismissed.
 - API-17: Every flow, full configuration included, MUST work on a phone-sized client.
-- API-24: The web client has two layouts, classic by default and Calm, chosen per browser on
-  Settings, General or from the palette; the choice is a display preference of that browser, so
-  no tool sets it. Calm draws a sky bar across the top of every screen, as tall as the classic
-  header so the day's band keeps its size, with the wordmark, the day's band, the time and the
-  weather in words, the "N need you" item and, during an EA call, the call's item, and nothing
+- API-24: The web client has two layouts, Calm by default and classic, chosen per browser on
+  Settings, General or from the palette; a stored choice wins over the default, and the choice is
+  a display preference of that browser, so no tool sets it. Calm draws a sky bar across the top of every screen, as tall as the classic
+  header so the day's band keeps its size. The sky runs the bar's whole width as its background,
+  under the window's own controls in an installed app; over it, each on a soft translucent pill,
+  sit the sidebar button and the wordmark at the left and the time and the weather in words, the
+  "N need you" item and, during an EA call, the call's item at the right. The day's path keeps to
+  the room between the pills, and the weather drawn for an hour sits over that hour on the path,
+  fading out past the path's ends; a click on the sky outside the pills opens Today. The bar holds nothing
   else. The other status items, which with the needs-you item stand in for the status bar wherever
   this document names it, sit in a Status section under the sidebar's tools: Update, Missed and
   mods' items on one line, which takes no room when empty, then a health mark in the worst health
   state, every health item that warns or fails as itself, Away and the plan meter on the next.
   Each item there shows a word beside its icon, such as Away, Push or Sandbox, and names itself in
   a tooltip and to screen readers. Only a failure takes the failure colour there; warnings
-  and the rest are muted, and the mark's shape says the state. The mark opens Status, a row per
+  and the rest are muted, and the mark's shape says the state. While Seti's server does not
+  answer, the mark says Reconnecting, muted, even when other items warn, since each of them then
+  shows only what it last knew. The mark opens Status, a row per
   item the section has no room for and per health item, each linking to its page; the palette's
-  Status command opens it too. Items never overlap or shrink: those a line has no room for fold
+  Status command opens it too. The plan's row opens the login switcher as its item does, and
+  Alt+A, with the plan folded, opens Status and then the switcher on its row. Items never overlap or shrink: those a line has no room for fold
   into Status, mods' items first, then Away, Missed, Update, the plan meter and last the warning
   health items, and the mark counts them. The EA is not among them: its sidebar row shows what it
   is doing as a shape and a word or its inbox count, with the call controls beside it (call
   between calls, mute and hang up during one), its rail icon carries the shape at its corner, and
-  More's EA row the same; More then leaves the EA out of its settings groups, since the EA's page
+  More's EA row the same; while the EA needs setup, the call shortcut and the palette's Start EA
+  call open the EA page, whose setup card says what is missing; More then leaves the EA out of its settings groups, since the EA's page
   opens its settings. Collapsed to a rail the section is the mark
   alone and every item waits in Status. In an installed app that draws its own title bar the sky
   bar is that title bar: at least the classic height, clear of the window's own
@@ -3450,61 +3554,88 @@ Optional and off by default: a maintenance session per agent that consolidates i
   the open page or the open group chat, which docks in the agent's right panel slot.
   Terminals opens a page listing every running terminal, in the home folder or an agent's, with
   whose folder it runs in and how long it has run, to open or close; `GET /api/terminals` lists
-  them for it and refuses the EA, as every terminal route does.
+  them for it and refuses the EA, as every terminal route does. While the agent grid fills the
+  page, Terminals adds a new terminal to it as a panel instead.
   Ctrl+B or the sky bar's Sidebar button collapses it to a rail of icons, kept per browser; below
-  1100 px wide it starts as a rail. The button sits at the sky bar's left end over the rail's
+  1100 px wide it starts as a rail. The open sidebar's width follows a splitter on its edge, kept
+  per browser. The button sits at the sky bar's left end over the rail's
   column, before the SETI wordmark, so it stays in one place whether the sidebar is open or a
   rail. In the sidebar the agent list has no header of its own: its groups follow the section
   rows, and each group heading holds the list's actions (Archive on every row, the archived agents,
   Import) on right-click, long-press and a More button shown on hover or focus; the palette has
-  each too. The agent layouts, such as the grid, toggle on Home's header and from the palette. The
-  phone's Agents tab keeps its title row with Filter, New agent and the list menu. Opening
-  Settings or Context puts that area's list in the sidebar in place of its content, under a Back row that returns to the page open before. On a
+  each too. A row's Archive shows on hover or focus over the marks after its name, so the row's
+  own hint also says when the agent is unseen. The agent layouts, such as the grid, toggle on
+  Home's header and from the palette; the grid has no List toggle, since the sidebar holds the agents. The
+  phone's Agents tab keeps its title row, whose title is the workspace switcher (with a chevron
+  when there is another workspace), then Filter, New agent and the list menu. Opening
+  Settings or Context puts that area's list in the sidebar in place of its content, under a Back row that returns to the page open before,
+  with the EA's row and its call controls kept under the list; under the settings list a View
+  group holds Shortcuts and a Dark mode switch, which the palette also offers. On a
   phone a strip with the band sits under the system bar, and a tab bar holds
-  Agents, Home, Requests and More, which holds the tools with the group chat among them, the EA
-  and the mods' navigation views; an open agent or settings page takes the screen without the tab
+  Agents, Home, Requests and More, which holds the tools with the group chat among them, the EA,
+  Shortcuts, a Dark mode switch and the mods' navigation views, and carries a dot while What's new
+  has something unseen; an open agent or settings page takes the screen without the tab
   bar. The phone strip is the day's band alone, with no words: a tap opens Today, and its name
   carries the weather in words or the time for screen readers. The Agents tab counts the agents
   that need the user; a live EA call is one small mark at the strip's end that opens the call's
-  controls; the strip marks health only while something has failed, which opens Status as a
-  sheet; and the other status items sit in one block under More, below the tools.
+  controls; while a new build waits (API-20) an Update mark there reloads into it, so a page that
+  hides the tab bar still offers it; the strip marks health only while something has failed, which
+  opens Status as a sheet; and the other status items sit in one block under More, below the tools.
+  Calm text takes one of seven sizes, each with its line height: micro, meta, UI, prose,
+  subheading, heading and display; prose and headings are serif, the interface sans.
 - API-25: In the Calm layout an agent's state is a shape, the same wherever it shows: a diamond
   while it waits on the user, a speech shape when its turn ended on a question, a dot in a faint
   ring while it runs, an outline square when idle, a filled square when done, a marked square for
   a failed turn, part-filled or inner squares for interrupted, stopped and archived, and two bars
   in an outline for waiting. Only the
   needs-you shapes take the attention colour, and only a failure takes the failure colour. The
-  agent list opens with the Needs you agents in one raised tray, each with its reason line, then
-  Running and Idle, each group with its count. A row is at least 36 px tall, 44 px on a touch
-  screen, with its reason on a second line. On a phone the tray is a band across the screen
-  between hairlines, its rows on the same edge as the rows below, and it is absent when empty. A
-  running row shows its live line and its steps done; a row waiting for a usage limit (TURN-22)
-  shows when it continues as its reason line; no row shows a PR or its checks, which the open
-  agent's header carries (API-26). An
+  agent list opens with the Needs you agents, each with its reason line, then Running and Idle,
+  each group with its count. The three are plain groups, the same in the sidebar and on a phone,
+  with no box and no fold; their headings share one quiet style, and the diamond alone marks
+  Needs you, which is absent when no agent needs the user. A row is at least 36 px tall, 44 px on a touch screen, with its
+  name alone on the first line and its reason on a second. The sidebar uses two text sizes: one
+  for the workspace, section rows and agent names, a smaller one for headings, reasons, counts,
+  ages and the status. A
+  running row shows its steps done beside its name and its live line beneath; a row waiting for a
+  usage limit (TURN-22) shows when it continues as its reason line, and one waiting for disk
+  space (RES-35) its free space and the floor; no row shows a PR or its
+  checks, which the open agent's header carries (API-26). An
   agent's own colour shows as a small rounded tick at the row's left edge, in the rail too, never
   as a stripe; the open agent's row takes a faint wash of it and a taller tick (API-29). Collapsed to a rail, the sidebar shows each agent as its shape in the list's
   order, named in a tooltip, and Up, Down, Home and End move between agents in either form. The
   diamond also marks the needs-you count in the status items, the Requests count, the phone's
   Requests tab and the open agent's state.
-- API-26: In the Calm layout an open agent's header is one row: where it works, its name and its
-  state shape with the state in a word; then the diamond with its pending requests, which open in
-  the right panel; its most pressing linked PR with its check state, in the failure colour only
-  when CI failed, and how many more, both opening every linked PR with Fix CI for the failing
-  ones; Files, Diff and Terminal, each opening its tab of the right panel; More, which holds
-  every other action of the agent and its mods; and the settings cog. The header never repeats
-  what the agent asks, which its request card and the
-  Needs you tray carry. On a phone the name sits over one line: the state while the agent waits
-  on the user, else that PR, else what it does or its state. A subagent's view uses the same row:
+- API-26: In the Calm layout an open agent's header is one row, the classic header's order in
+  two quiet clusters. On the left: the agent's colour tick; where it works, only when that adds
+  to the screen (its repo, or its workspace while another one is open); its name; and one quiet
+  phrase: the state shape with the state in a word, or its pending requests in words ("1
+  request"), which open in the right panel; then the plan's progress (API-27); then, unless the
+  agent asks the user, why it stands where it does, such as its status line or when a usage limit
+  lets it go on, which gives way first in a narrow header. On the right, at even gaps: its most
+  pressing linked PR as a small mark, its state by shape (open, merged, closed) and its number,
+  in the failure colour only when CI failed, with "+N" for the rest, both opening every linked PR
+  with Fix CI for the failing ones; Files, Diff and Terminal as icons with tooltips, each opening
+  its tab of the right panel and standing aside while the panel shows those tabs; More, which
+  holds every other action of the agent and its mods; and the settings cog. The header never
+  repeats what the agent asks, which its request card and the Needs you group carry. On a phone
+  the name sits over one line: the state while the agent waits on the user, else that PR, else
+  what it does or its state; Back carries the row's one needs-you count, and the agent's requests
+  open from the diamond alone. A subagent's view uses the same row:
   the agent and any parent subagent as the crumb, each opening its view, then the subagent's name
   and state shape, and Stop while it runs; its facts and prompt sit under the row, its transcript
   and report in the reading column. On a phone its Back opens the parent and its line names it.
-  An archived agent's view uses the same row with Restore and Delete.
-- API-27: In the Calm layout an agent's plan shows in its header, right after the state: "N of M",
-  where N counts the steps completed and not the one under way, and a thin bar of that share in
-  the agent's colour. The header, the plan and the agent's row in the list word the count the same
-  way. A narrow header shortens it to "N/M" and then to the bar alone before it cuts the name
-  shorter, and nothing in the row overlaps; an agent without a plan shows none. On a phone "N/M"
-  sits beside the state on the line under the name. The step under way shows in the item's
+  An archived agent's view uses the same row with Restore and Delete. A grid tile, desktop only,
+  uses the same row at compact density: the agent's colour tick, its name and state shape, its
+  plan's progress as "N/M", that PR, and More, which also holds Files, Settings and the tile's own
+  actions. The row drags the tile, and the tile's transcript, request cards and message box are
+  the Calm ones at compact density. A tile is a rounded card on the page with a hairline border,
+  firmer while focused; a tile that needs the user takes the attention colour only on its shape
+  and its card.
+- API-27: In the Calm layout an agent's plan shows in its header, right after the state: "N/M",
+  where N counts the steps completed and not the one under way. The header, the plan and the
+  agent's row in the list word the count the same way, and the count keeps its width while the
+  name gives way in a narrow header; nothing in the row overlaps, and an agent without a plan
+  shows none. On a phone "N/M" sits beside the state on the line under the name. The step under way shows in the item's
   tooltip and, while the turn runs, as a quiet last line of the transcript; nothing stands between
   the transcript and the message box. The whole plan opens only from the item, starting with the
   step it names, as a popover under it of bounded height with its own scroll (a bottom sheet on a
@@ -3522,6 +3653,22 @@ Optional and off by default: a maintenance session per agent that consolidates i
   repository that holds it; on a phone the tab covers the screen as the panel does. The condensed
   transcript that `get_task` and `read_transcript` give the EA and agents follows the turn's end
   with the same summary and the files' paths.
+- API-31: Any line of a file in the Diff tab (HST-15), added, removed or unchanged, MAY take a
+  note: on desktop from an add control that shows on hover or focus of the line, on a phone from
+  a tap on the line, with the field under the line so it never covers it. A note covers one line
+  or a run of lines in one hunk, holds plain text up to 1000 characters, and shows under its last
+  line with Edit and Remove. The notes are a draft review kept per agent in the browser, never on
+  the server: they survive switching files, closing the panel and a reload, and storage that
+  fails loses only the draft. The Diff tab carries their count, and its foot shows it with an
+  optional overall comment, Discard and Send. A note whose first line no longer reads as it did,
+  or whose file left the list, keeps its file and quoted line and is marked as changed. Send
+  composes one plain message, with no hidden metadata: a lead line naming the repository, the
+  comment, then each file's path and under it each note's line or range, the line quoted, trimmed
+  and cut to 120 characters, and the note. It goes as the user's own message through the message
+  box's queue, so it waits while the agent works and starts a turn as any message does. Once the
+  server takes it the sent notes leave the draft; when it fails the draft stays whole and a
+  failure notice stays until dismissed. An empty draft cannot be sent. The EA and agents get no
+  tool for notes, since sending a message already has one.
 - API-29: In the Calm layout an agent's colour is its identity, never a state, and shows in the
   same few places in every view of it: a tick before its name in the header as on its row, the
   running dot and its ring, the caret, a faint ring round the focused message box, the Send
@@ -3532,6 +3679,13 @@ Optional and off by default: a maintenance session per agent that consolidates i
   attention colour marks what to answer. An agent without a colour, the EA and the start page use
   the neutral accent. Where several agents show together, on Home and in the group chat, each
   name carries the same small rounded tick.
+- API-30: In the Calm layout every request card, a tool permission or a change an agent asks for,
+  answers with Allow in the attention colour, the one colour on the card besides its mark; a
+  host request asks whether every agent reaches the host with an All agents switch, as a tool
+  permission asks about its rule. Raw text on a card, such as a call's full input, folds under a
+  line whose chevron turns as it opens. Home keeps the graph's filters in one Show menu beside
+  Fit, and its agents list reads as the sidebar does: the tick and state, the name over what the
+  agent shipped in 30 days.
 - API-18: A file for a message uploads as one request before the message goes out, at most
   `upload_file`; the client MUST refuse a larger file without sending it and name the limit. While
   a file uploads the client shows its bytes sent of the total, and the same for the draft's files
@@ -3653,7 +3807,7 @@ An implementation is SETI-compatible when it meets all of:
 | Mods          | all MOD                                                                                |
 | Sharing       | PUB-4, PUB-7, PUB-10, PUB-12                                                           |
 | Devices       | API-11, API-22                                                                         |
-| Storage       | RES-16 to RES-33; ENT-27 to ENT-30; DRM-21                                             |
+| Storage       | RES-16 to RES-38; ENT-27 to ENT-30; DRM-21                                             |
 
 An implementation without the Sandbox profile MUST NOT claim that agents are untrusted, and MUST
 treat every agent as holding the user's access.
@@ -3732,6 +3886,7 @@ others.
 | Questions    | Answer batch 100 items. `notes_waiting` 10. Index 1500 characters. `note_stale` 3 failed checks in a row, or unverified 30 days (fact, environment) or 90 days (how-to, gotcha).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Assistant    | `ask_ttl` 10 min. `word_use` 60 s. `read_back` 600 characters. `settle` quiet 45 s, at most 3 min. `call_silence` 30 s. `call_requests` poll 2 s, batch time 3 s, floor gap 2 s (15 s after the EA's own question), spacing 60 s, snooze 10 min. `wake_phrase` 2 to 40 characters, at most 4 words. `keep_awake_seconds` 5 to 600. `relay_copy` 8 words. `relay_rate` 2 an hour an agent, 8 an hour in all, 400 characters.                                                                                                                                                                                                                                                                                                                                                                   |
 | Resilience   | `stop_grace` 7 s. `resume_pace` 3 starts 2 s apart, 20 s between groups. `grant_ttl` 15 min. `send_window` 24 h.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Disk floor   | `floor_min` 10 GB. `floor_clear` 120%. `floor_critical` 50%. `floor_check` 30 s. `floor_fresh` 5 s. `reserve_size` 2 GB, or 1% of a smaller disk.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Limits       | `limit_pace` 3 continues 2 s apart, 30 s between groups. `limit_margin` 60 s. `limit_backoff` plan 15 min, burst 2 min, doubling to 60 and 16 min. `limit_continues` 3.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Storage      | `orphan_grace` 1 h. `claim_window` 1 h. `size_walk` 400,000 entries or 20 s per folder. `size_walk_full` 100,000,000 entries or 1 h of work, in slices of 20,000 entries. `size_ttl` 10 min. `size_retry` 10 min. `floor_save` 1 min. `size_cache` 50,000. `orphan_checks` 4. `orphan_reuse` 5 min. `orphan_removals` 4. `disk_check` 10 min. `disk_fresh` 1 min. `storage_worker_heap` 256 MB. `storage_poll` 30 s. `docker_check` 10 min. `root_quota` 25 GiB. `quota_check` 1 h.                                                                                                                                                                                                                                                                                                           |
 | Audit        | `audit_keep` 365 days. Summary 300. Detail string 500.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |

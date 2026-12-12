@@ -1,21 +1,28 @@
-import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test'
-import { chooseCalm, LAYOUT_KEY } from './calm-layout.js'
+import { expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test'
+import { chooseClassic, LAYOUT_KEY } from './calm-layout.js'
 
 /** The frame a page draws: classic, or Calm behind the layout switch. */
 export type Layout = 'classic' | 'calm'
 
 const layouts = new WeakMap<BrowserContext, Layout>()
 
-/** Draws the context's pages in the layout; Calm goes through the switch's own entry. */
+/** Draws the context's pages in the layout: Calm by default, classic through the switch's entry. */
 export async function startLayout(context: BrowserContext, layout: Layout): Promise<void> {
   layouts.set(context, layout)
-  if (layout === 'calm') {
-    await context.addInitScript(chooseCalm, LAYOUT_KEY)
+  if (layout === 'classic') {
+    await context.addInitScript(chooseClassic, LAYOUT_KEY)
   }
 }
 
 /** Whether the page draws the Calm frame. */
 export const calmFrame = (page: Page) => layouts.get(page.context()) === 'calm'
+
+/** Another browser for the same user, drawing the same frame as the page. */
+export async function otherBrowser(browser: Browser, page: Page): Promise<BrowserContext> {
+  const context = await browser.newContext()
+  await startLayout(context, layouts.get(page.context()) ?? 'calm')
+  return context
+}
 
 /** Reaches a part of the frame the classic way or the Calm way, by the context's layout. */
 function inFrame(page: Page, classic: () => Locator, calm: () => Locator): Locator {
@@ -48,19 +55,23 @@ export const statusItem = (page: Page, name: string | RegExp, options: NameOptio
     () => calmStatus(page).getByRole('button', { name, ...options }),
   )
 
-/** The EA call's status item, with its state, line and controls; in the sky during a Calm call. */
+/** The EA call's item and controls: in Calm the sky's item while it shows, else the EA's row. */
 export const eaItem = (page: Page) =>
   inFrame(
     page,
     () => statusBar(page).getByRole('group', { name: 'EA', exact: true }),
-    () => appHeader(page).getByRole('group', { name: 'EA', exact: true }),
+    () => appHeader(page).getByRole('group', { name: 'EA', exact: true }).or(eaRow(page)).first(),
   )
 
-/** The count of agents that need the user on the Calm phone: on the Agents tab, not the strip. */
+/** The EA item's element wherever it is mounted, shown or not, for its join state. */
+export const eaJoin = (page: Page) => page.getByTestId('ea-item')
+
+/** The count of agents that need the user on the Calm phone: the Agents tab, or Back in one. */
 export const agentsTabCount = (page: Page) =>
   page
     .getByRole('navigation', { name: 'Tabs' })
     .getByRole('button', { name: /^Agents/ })
+    .or(page.getByRole('button', { name: 'Back to agents' }))
     .locator('[data-section-count]')
 
 /** The words the Calm phone strip shows, which should be none: it is the band alone. */
@@ -94,6 +105,14 @@ export const healthButton = (page: Page, name?: string | RegExp) =>
     () => statusItem(page, name ?? /^Health:/),
     () => statusBar(page).getByRole('button', { name: name ?? /^Status:/ }),
   )
+
+/** The health mark where a phone finds it: in the Calm More page's Status block, opened first. */
+export async function reachHealthButton(page: Page, name?: string | RegExp): Promise<Locator> {
+  if (calmFrame(page) && !(await menu(page).isVisible())) {
+    await menuButton(page).tap()
+  }
+  return healthButton(page, name)
+}
 
 /** The mark the Calm phone strip shows beside the sky only while something has failed. */
 export const failureMark = (page: Page) => appHeader(page).getByRole('button', { name: /^Status:/ })
@@ -135,13 +154,35 @@ export async function reachStatusItem(page: Page, name: string | RegExp): Promis
     await more.click()
     return item
   }
-  await expect(statusBar(page).getByRole('button', { name, includeHidden: true })).toBeAttached()
+  const listed = healthSheet(page).getByRole('button', { name })
+  await expect(async () => {
+    if ((await statusBar(page).getByRole('button', { name, includeHidden: true }).count()) > 0) {
+      return
+    }
+    await openStatusList(page)
+    await expect(listed, 'a health item shows only in the Status list').toBeAttached({ timeout: 1000 })
+  }).toPass()
   await foldSettled(page)
   if (await item.isVisible()) {
     return item
   }
-  await healthButton(page).click()
-  return healthSheet(page).getByRole('button', { name })
+  await openStatusList(page)
+  return listed
+}
+
+async function openStatusList(page: Page): Promise<void> {
+  if (!(await healthSheet(page).isVisible())) {
+    await healthButton(page).click()
+  }
+}
+
+/** What a reached status item says beyond its icon: its hover hint, or its row's own lines. */
+export async function statusItemHint(page: Page, item: Locator): Promise<Locator> {
+  if ((await item.getAttribute('data-slot')) !== 'tooltip-trigger') {
+    return item
+  }
+  await item.hover()
+  return page.getByRole('tooltip')
 }
 
 /** The sections: the sidebar or phone menu in classic; Calm rows, icon grid, tab bar and More. */
@@ -210,6 +251,16 @@ export const menuItem = (page: Page, name: string, options: NameOptions = {}) =>
     () => menu(page).getByRole('button', { name, ...options }),
   )
 
+/** Opens the Calm phone's More page and gives its control by name, such as Search or Group chat. */
+export async function fromMore(page: Page, name: string): Promise<Locator> {
+  if (!(await menu(page).isVisible())) {
+    await menuButton(page).tap()
+  }
+  const control = menu(page).getByRole('button', { name, exact: true })
+  await expect(control).toBeVisible()
+  return control
+}
+
 /** The settings groups and pages: the sidebar takeover under a Back row in Calm, or More. */
 export const settingsNav = (page: Page) =>
   inFrame(
@@ -229,15 +280,18 @@ export const agentList = (page: Page) =>
 /** The agent list's heading: atop the page in classic and on the phone, in the Calm sidebar. */
 export const agentsHeading = (page: Page) => page.getByRole('heading', { name: 'Agents', level: 1, exact: true })
 
+/** The View group under the Calm settings list on a desktop: Shortcuts and Dark mode. */
+export const viewGroup = (page: Page) => sidebar(page).getByRole('group', { name: 'View', exact: true })
+
 /** The button that opens one settings page, such as About or JSON. */
 export const settingsPageButton = (page: Page, name: string) => settingsNav(page).getByRole('button', { name })
 
-/** The Needs you group of the agents: the Calm sidebar tray, the Agents tab on the phone. */
+/** The Needs you group of the agents: in the Calm sidebar, or the Agents tab on the phone. */
 export const needsYouList = (page: Page) =>
   inFrame(
     page,
     () => page.getByRole('main').getByRole('region', { name: 'Needs you' }),
-    () => page.getByRole('region', { name: 'Needs you', exact: true }).and(page.locator('[data-tray]')),
+    () => agentList(page).getByRole('region', { name: 'Needs you', exact: true }),
   )
 
 /** A list of the Context section, Roles, Context packs or Knowledge: the sidebar takeover in Calm. */
@@ -248,9 +302,47 @@ export const contextRegion = (page: Page, name: 'Roles' | 'Context packs' | 'Kno
     () => page.getByRole('region', { name, exact: true }),
   )
 
+/** A section's title: its h1, or the Calm desktop takeover's h2 for Context and Settings. */
+export const sectionHeading = (page: Page, name: string) =>
+  calmFrame(page) && (page.viewportSize()?.width ?? Infinity) >= 768 && (name === 'Context' || name === 'Settings')
+    ? sidebar(page).getByRole('heading', { name, level: 2, exact: true })
+    : page.getByRole('main').getByRole('heading', { name, level: 1, exact: true })
+
 /** The agent list's menu: the Agents header's button, or the first Calm group heading's. */
 export const listMenuButton = (scope: Page | Locator) =>
   scope
     .getByRole('button', { name: 'More list actions' })
     .or(scope.locator('[data-list-heading]').getByRole('button', { name: 'List actions' }))
     .first()
+
+/** A grid tile's header: the classic compact rows, or the Calm header row at compact density. */
+export const tileHeader = (tile: Locator) => tile.getByTestId('agent-header')
+
+/** A grid tile's state: the classic pill, or the Calm state shape whose word only readers get. */
+export const tileState = (page: Page, tile: Locator) =>
+  inFrame(
+    page,
+    () => tileHeader(tile).locator('[data-slot="badge"]'),
+    () => tileHeader(tile).locator('[data-status-mark]'),
+  )
+
+/** Opens a grid tile's agent settings: the tile's cog in classic, More then Settings in Calm. */
+export async function openTileSettings(page: Page, tile: Locator): Promise<void> {
+  if (calmFrame(page)) {
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await tileHeader(tile).getByRole('button', { name: 'More actions' }).click()
+    await page.getByRole('menu').getByRole('menuitem', { name: 'Settings', exact: true }).click()
+  } else {
+    await tile.getByRole('button', { name: 'Agent settings' }).click()
+  }
+  await expect(page.getByRole('dialog').getByRole('group', { name: 'Lifecycle' })).toBeVisible()
+}
+
+/** Runs a palette command by its title, such as Archived agents or Import sessions. */
+export async function runCommand(page: Page, title: string): Promise<void> {
+  await page.keyboard.press('Control+k')
+  const palette = page.getByRole('dialog', { name: 'Search Seti' })
+  await palette.getByRole('combobox').fill(`>${title}`)
+  await palette.getByRole('option', { name: new RegExp(`^${title}`) }).click()
+  await expect(palette).toHaveCount(0)
+}

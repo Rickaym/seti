@@ -1,13 +1,18 @@
 import { seedIdleAgent } from './support/agent-chrome.js'
 import { openAgentSettings, showSection, type SettingsSection } from './support/agent-settings.js'
 import { expect, test } from './support/fixtures.js'
+import { calmFrame } from './support/frame.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 
 test('the Agents header on a phone holds new and the menu, fits, and its menu reaches import', async ({ page }) => {
   await seedIdleAgent('Phone list header')
   await page.goto('/#agents')
   const header = page.getByRole('heading', { name: 'Agents', level: 1 }).locator('..')
-  await expect(header.getByRole('button')).toHaveCount(3)
+  const calm = calmFrame(page)
+  await expect(header.getByRole('button')).toHaveCount(calm ? 4 : 3)
+  if (calm) {
+    await expectTouchTarget(header.getByRole('button', { name: /^Workspace: / }), 'workspace title')
+  }
   for (const name of ['Filter agents', 'New agent', 'More list actions']) {
     await expectTouchTarget(header.getByRole('button', { name }), name, 'both')
   }

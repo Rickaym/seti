@@ -272,6 +272,26 @@ An unsandboxed agent trusts them only with Proxy on, through the same variables 
 files in `~/.seti/sandbox-ca/public`; the host's own browsers never trust them. Firefox keeps its
 own store and does not read the copy.
 
+## When an agent needs something the sandbox leaves out
+
+An agent outside the sandbox can read your home and Seti's own data, so Seti never advises turning
+the sandbox off ([SBX-24](protocol.md#72-sandbox)). A failed turn reads as its cause, and the notice
+offers the narrowest fix:
+
+| Need                                       | Fix inside the sandbox                                                     |
+| ------------------------------------------ | -------------------------------------------------------------------------- |
+| Docker, or a database or service for tests | Docker in the agent's access: a rootless engine of its own                 |
+| A folder outside its own                   | Add folder in its settings, read only unless it must change it             |
+| A web host                                 | Allow host on the refusal, or the agent's `request_change`                 |
+| An API key or token                        | A connection in its credential; the proxy adds the value on its hosts only |
+| SSH to a server                            | The host under SSH in its access; keys stay in Seti's ssh-agent            |
+| A sign-in to an MCP server                 | Sign in on the server's card in Settings, MCP servers                      |
+
+Traffic that is not HTTP, such as SIP or UDP, and a service on the host's own localhost or Unix
+socket have no way into the sandbox yet. For those the notice names leaving the sandbox as the
+last resort, with its consequence, never as the first suggestion. For an agent you do run outside
+it, Proxy below keeps its HTTP on your connections, rules and audit.
+
 ## Seti's proxy outside the sandbox
 
 Proxy, beside Docker in an agent's access, is a switch while the agent runs outside the sandbox and
@@ -731,6 +751,17 @@ storage cap until you turn Docker off, which removes its storage.
 Containers run without an AppArmor profile: an engine in a user namespace cannot load
 docker-default, so their confinement is the user namespace, seccomp, Docker's default
 capabilities and the sandbox, and they can create nested user namespaces as the agent can.
+
+## A full disk pauses new work
+
+Seti starts no new turn, agent, worktree, dream or index job while a disk it uses has less free
+space than 5 percent of the disk or 10 GB, whichever is larger, and starts them again once free
+space is a fifth above that. Running turns go on. Your messages to an agent wait and go in order
+once there is room; the EA and agents are told why instead. On PostgreSQL's disk, when it is on
+this machine and shares a disk with Seti's data folder, Seti keeps a reserve file of up to 2 GB in
+`~/.seti/reserve/` and deletes it when free space falls to half the floor, so the database can
+finish its writes. That file is the only one Seti deletes for this, by its exact path and never
+through a link.
 
 ## Agents can message each other
 

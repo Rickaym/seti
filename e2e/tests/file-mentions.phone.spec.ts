@@ -19,17 +19,17 @@ test('a tap on a file chip or card opens Files, and the chip is a full touch tar
   })
   expect(reach.position).toBe('absolute')
   expect(reach.height).toBeGreaterThanOrEqual(TARGET_PX)
-  expect((await chip.boundingBox())?.height ?? 0).toBeLessThan(TARGET_PX / 2)
+  expect((await chip.boundingBox())?.height ?? 0, 'the chip draws inside its line').toBeLessThan(TARGET_PX * 0.6)
 
   await chip.tap()
   await expect(page.getByRole('region', { name: 'File notes/plan.md' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Launch plan' })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Close Files' }).tap()
+  await page.getByRole('button', { name: 'Back to the chat' }).tap()
   await card.tap()
   await expect(page.getByRole('region', { name: 'File src/greet.ts' })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Close Files' }).tap()
+  await page.getByRole('button', { name: 'Back to the chat' }).tap()
   const own = transcript.locator('[data-own-message]').filter({ hasText: 'Start from' })
   await own.locator('[data-file-card][data-file-link="src/farewell.ts"]').tap()
   await expect(page.getByRole('region', { name: 'File src/farewell.ts' })).toBeVisible()

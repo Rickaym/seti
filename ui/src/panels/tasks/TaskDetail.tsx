@@ -50,8 +50,10 @@ import { HeaderUnseenDot } from '@/panels/tasks/UnseenDot'
 import type { ActionHandlers } from '@/panels/tasks/agent-actions'
 import { useAgentFrame, type AgentFrame } from '@/panels/tasks/agent-frame'
 import { diffOpenerOf, panelOpeners, rightPanel, useAgentPanel } from '@/panels/tasks/agent-panel'
+import { HeaderState } from '@/panels/tasks/calm/HeaderState'
 import type { CommandHost, SettingsRequest } from '@/panels/tasks/commands/types'
 import { planPlaces } from '@/panels/tasks/plan-places'
+import { waitKind } from '@/panels/tasks/status-label'
 import { DiffOpenerContext } from '@/panels/tasks/turn-edits'
 import { useCompactingResync } from '@/panels/tasks/useCompactingResync'
 import { useMarkSeen } from '@/panels/tasks/useMarkSeen'
@@ -71,6 +73,10 @@ function usePanelRows(stream: TaskStream, frame: AgentFrame | null) {
   const turn = useRenderTurn(frame !== null && stream.ready, frame?.focused === true)
   return { rows, pending: !stream.ready || (frame !== null && !turn) }
 }
+
+/** The view's root; alone or in Calm it is the container its header and chat fold by. */
+const rootClass = (calm: boolean, frame: AgentFrame | null) =>
+  cn('flex h-full min-h-0 min-w-0 flex-1 flex-col', (calm || frame === null) && '@container/agent')
 
 interface TaskDetailProps {
   task: TaskListEntry
@@ -256,7 +262,6 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
   const todos = stream.todos ?? task.todos
   const plan = planPlaces({
     calm,
-    tile: frame !== null,
     running: status === 'running',
     taskId: task.id,
     todos,
@@ -265,8 +270,18 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
   const pill = (
     <>
       <HeaderUnseenDot unseen={task.unseen} status={status} />
-      <StatusPill status={shownStatus} subagents={runningSubagents} />
-      {plan.header}
+      {calm ? (
+        <HeaderState
+          task={task}
+          status={shownStatus}
+          subagents={runningSubagents}
+          todos={todos}
+          tile={frame !== null}
+          requests={panel === null ? null : { pressed: panel.shown === 'requests', toggle: requestsPane.toggle }}
+        />
+      ) : (
+        <StatusPill status={shownStatus} subagents={runningSubagents} wait={waitKind(task)} />
+      )}
       {badges}
     </>
   )
@@ -278,6 +293,7 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
         busy={busy || background > 0}
         running={status === 'running'}
         compact={compact}
+        fromMenu={calm && frame !== null}
         request={settingsRequest}
       />
     </ErrorBoundary>
@@ -292,6 +308,9 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
     rename: () => {
       setTitleDraft(task.title)
     },
+    settings: () => {
+      setSettingsRequest({ target: 'general', at: Date.now() })
+    },
     stop: () => void stop(),
     endBackground: () => void endSession(),
   }
@@ -301,7 +320,7 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
         ref={root}
         {...viewMarks(task, shownStatus)}
         {...(frame === null ? PANEL : {})}
-        className={cn('flex h-full min-h-0 min-w-0 flex-1 flex-col', frame === null && '@container/agent')}
+        className={rootClass(calm, frame)}
       >
         <AgentHeader
           task={task}
@@ -321,6 +340,7 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
           processes={processes}
           filesPane={filesPane}
           panel={panel}
+          calm={calm}
           todos={todos}
         />
         {plan.strip}

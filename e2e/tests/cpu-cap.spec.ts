@@ -1,5 +1,7 @@
 import { coresLabel, type AgentProcesses, type CpuCapSettings, type TaskCpuCap } from '@seti/shared'
 import { openAgentSettings } from './support/agent-settings.js'
+import { pickMore } from './support/calm-header.js'
+import { agentPanel, expectTab } from './support/calm-panel.js'
 import { apiData, expect, test, toasts } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV, startShellAgent } from './support/processes.js'
 
@@ -79,8 +81,9 @@ test('the processes panel shows what the agent uses against its CPU cap', async 
   const { enforced, defaults } = await apiData<CpuCapSettings>(request, '/resources/cpu')
   const id = await startShellAgent(request)
   await page.goto(`/#agents/${id}`)
-  await page.getByRole('button', { name: /^Processes/ }).click()
-  const panel = page.getByRole('dialog', { name: 'Processes' })
+  await pickMore(page, 'Processes')
+  await expectTab(page, 'Processes')
+  const panel = agentPanel(page)
   await expect(panel.getByRole('region', { name: 'Background shells' }).getByTestId('shell-row')).toHaveCount(1)
   const cpu = panel.getByRole('region', { name: 'CPU' })
   if (!enforced) {

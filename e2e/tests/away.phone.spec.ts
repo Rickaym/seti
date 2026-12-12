@@ -14,9 +14,9 @@ test('Away is one tap on a phone, answers requests and leaves them in Requests, 
   request,
 }) => {
   await page.goto('/#agents')
-  await awayItem(page, false).tap()
+  await (await awayItem(page, false)).tap()
   await page.getByRole('dialog').getByRole('button', { name: 'Turn on' }).tap()
-  await expect(awayItem(page, true)).toBeVisible()
+  await expect(await awayItem(page, true)).toBeVisible()
 
   const { deploy, ask, change } = await askWhileAway(request)
   expect(await transcriptText(request, deploy.id)).toContain(`Did not deploy: ${AWAY_WORDS}`)
@@ -26,7 +26,8 @@ test('Away is one tap on a phone, answers requests and leaves them in Requests, 
   await expect(page.getByRole('main').getByText('On until you turn it off.')).toBeVisible()
   await expectFitsPhone(page, 'notifications settings with Away on')
 
-  await awayItem(page, true).tap()
+  await page.goto('/#agents')
+  await (await awayItem(page, true)).tap()
   await expect(page).toHaveURL(/#requests$/)
   const missed = page.getByRole('main').getByRole('region', { name: 'Missed' })
   const deployRow = missed.getByRole('button', { name: /^Denied while you were away: Bash: make deploy/ })

@@ -17,6 +17,16 @@ function layoutInView(route: Route, narrow: boolean): AgentsLayout | null {
   return shows ? layout : null
 }
 
+/** Adds a new terminal to the layout filling the main area when it takes them; false otherwise. */
+export function useTerminalToLayout(): () => boolean {
+  const narrow = useNarrow()
+  return () => {
+    const layout = layoutInView(parseHash(), narrow)
+    layout?.newTerminal?.()
+    return layout !== null
+  }
+}
+
 /**
  * The terminal button's action: in a layout that takes terminals it adds one there; anywhere else
  * it shows the terminal used last alone, or a new one where you are. `fresh` always starts one.

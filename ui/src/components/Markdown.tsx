@@ -22,7 +22,7 @@ import { cn } from '@/lib/utils'
 import { useViewTheme } from '@/lib/view-theme'
 
 const HEADING = 'pt-1 font-semibold'
-const MINOR_HEADING = `${HEADING} text-xs tracking-wide text-muted-foreground uppercase`
+const MINOR_HEADING = `${HEADING} text-xs tracking-wide text-muted-foreground uppercase calm:text-ui calm:tracking-normal calm:normal-case`
 const CELL = 'border border-border px-2 py-1 text-left align-top'
 const NO_LIGATURES = '[font-variant-ligatures:none]'
 

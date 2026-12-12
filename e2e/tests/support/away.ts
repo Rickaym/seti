@@ -1,17 +1,17 @@
-import type { APIRequestContext, Page } from '@playwright/test'
+import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import type { ChangeRequest, Envelope, MessagePage, Task } from '@seti/shared'
 import { setiPrompt } from './fake-claude.js'
 import { PERMISSION_PROMPT } from './fake-permission.js'
 import { PUSH_PROMPT } from './fake-question.js'
 import { apiData, expect, unique } from './fixtures.js'
-import { statusBar } from './frame.js'
+import { reachStatusItem } from './frame.js'
 import { acknowledgeMissed } from './requests.js'
 
 export const AWAY_WORDS = '[Away]'
 
-/** The Away switch in the status bar. */
-export const awayItem = (page: Page, on: boolean) =>
-  statusBar(page).getByRole('button', { name: on ? /^Away on/ : 'Away off' })
+/** The Away switch where the user finds it: the status bar, its Status line or the Status list. */
+export const awayItem = async (page: Page, on: boolean): Promise<Locator> =>
+  reachStatusItem(page, on ? /^Away on/ : 'Away off')
 
 const MEMORY_CHANGE = { kind: 'command', line: '/seti:memory 12g' }
 

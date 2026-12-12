@@ -9,7 +9,7 @@ import { SUBTASK_LABEL, type SubagentMark } from '@/lib/subtasks'
 import { cn } from '@/lib/utils'
 import { ModStatusMarker } from './ModStatusMarker'
 import { stateWord } from './calm/header-crumb'
-import { GLYPH_COLOUR, statusLabel, statusLightTitle, subagentsHint } from './status-label'
+import { GLYPH_COLOUR, statusLabel, statusLightTitle, subagentsHint, WAIT_LABELS, type WaitKind } from './status-label'
 
 const STATUS_STYLE: Record<TaskDisplayStatus, { variant: BadgeVariant; strong?: boolean }> = {
   running: { variant: 'running', strong: true },
@@ -30,8 +30,22 @@ const TITLES: Partial<Record<TaskDisplayStatus, string>> = {
   waiting: 'A usage limit stopped its turn; Seti continues it when the limit resets',
 }
 
+/** What a waiting agent's pill says on hover, by what it waits for. */
+const WAIT_TITLES: Readonly<Record<WaitKind, string>> = {
+  limit: 'A usage limit stopped its turn; Seti continues it when the limit resets',
+  disk: "Free disk space is under Seti's floor; Seti continues it once space is back",
+}
+
 /** The Calm layout's state mark: the glyph and the state in plain words, no pill. */
-function CalmStatusMark({ status, hint }: { status: TaskDisplayStatus; hint: string | undefined }) {
+function CalmStatusMark({
+  status,
+  hint,
+  label,
+}: {
+  status: TaskDisplayStatus
+  hint: string | undefined
+  label: string
+}) {
   return (
     <Hint text={hint}>
       <span
@@ -39,29 +53,47 @@ function CalmStatusMark({ status, hint }: { status: TaskDisplayStatus; hint: str
         className="inline-flex shrink-0 items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground"
       >
         <StatusGlyph state={status} size="header" label={null} />
-        {stateWord(status)}
+        <span className="dense:sr-only">{label.charAt(0).toUpperCase() + label.slice(1)}</span>
       </span>
     </Hint>
   )
 }
 
-export function StatusPill({ status, subagents = 0 }: { status: TaskDisplayStatus; subagents?: number }) {
+interface StatusPillProps {
+  status: TaskDisplayStatus
+  subagents?: number
+  /** What a waiting agent waits for, where the agent is known. */
+  wait?: WaitKind
+}
+
+export function StatusPill({ status, subagents = 0, wait = 'limit' }: StatusPillProps) {
   const [calm] = useCalmLayout()
+  const waiting = status === 'waiting'
+  const hint = waiting ? WAIT_TITLES[wait] : (TITLES[status] ?? subagentsHint(subagents))
   if (calm) {
-    return <CalmStatusMark status={status} hint={TITLES[status] ?? subagentsHint(subagents)} />
+    return <CalmStatusMark status={status} hint={hint} label={waiting ? WAIT_LABELS[wait] : stateWord(status)} />
   }
   return (
-    <Hint text={TITLES[status] ?? subagentsHint(subagents)}>
+    <Hint text={hint}>
       <Badge {...STATUS_STYLE[status]} className={cn(status === 'running' && 'animate-pulse')}>
         {status === 'asking' && <MessageCircleQuestion aria-hidden />}
         {status === 'blocked' && <Hand aria-hidden />}
-        {statusLabel(status)}
+        {waiting ? WAIT_LABELS[wait] : statusLabel(status)}
       </Badge>
     </Hint>
   )
 }
 
 export function ArchivedPill() {
+  const [calm] = useCalmLayout()
+  if (calm) {
+    return (
+      <span className="inline-flex shrink-0 items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground">
+        <StatusGlyph state="archived" size="header" label={null} />
+        archived
+      </span>
+    )
+  }
   return <Badge variant="outline">archived</Badge>
 }
 

@@ -2,7 +2,7 @@ import { PanelLeft } from 'lucide-react'
 import { Hint } from '@/components/Hint'
 import { Wordmark } from '@/components/Wordmark'
 import { chordAria, chordLabel, CHORDS } from '@/components/shortcuts/chords'
-import { SkyArea } from '@/components/sky/SkyArea'
+import { SkyArea, WideSkyArea } from '@/components/sky/SkyArea'
 import { SkyStatus } from '@/components/status-bar/SkyStatus'
 import { Button } from '@/components/ui/button'
 import { toggleCalmSidebar, useCalmSidebarOpen } from './sidebar-state'
@@ -26,21 +26,28 @@ function SidebarToggle() {
   )
 }
 
-/** The Calm frame's top edge on wide screens; the toggle stays over the rail in every shape. */
+/**
+ * The Calm frame's top edge on wide screens: the sky runs its whole width, and the sidebar
+ * button, the wordmark, the day in words and needs you sit over it. The button stays over the
+ * rail.
+ */
 export function SkyBar() {
   return (
     <header
       data-slot="app-header"
-      className="flex h-12 shrink-0 items-stretch border-b border-border bg-sidebar text-xs select-none"
+      className="relative flex h-12 shrink-0 items-stretch border-b border-border bg-sidebar text-meta select-none"
     >
-      <div className="flex w-48 shrink-0 items-center">
-        <div className="flex w-16 shrink-0 justify-center">
-          <SidebarToggle />
-        </div>
-        <Wordmark />
-      </div>
-      <SkyArea phone={false} />
-      <SkyStatus phone={false} />
+      <WideSkyArea
+        start={
+          <div className="flex items-center pr-3">
+            <div className="flex w-16 shrink-0 justify-center">
+              <SidebarToggle />
+            </div>
+            <Wordmark />
+          </div>
+        }
+        end={<SkyStatus phone={false} />}
+      />
     </header>
   )
 }
@@ -50,9 +57,9 @@ export function SkyStrip() {
   return (
     <header
       data-slot="app-header"
-      className="flex h-[calc(3rem+env(safe-area-inset-top))] shrink-0 items-stretch border-b border-border bg-sidebar pt-[env(safe-area-inset-top)] text-xs select-none typing:hidden"
+      className="flex h-[calc(3rem+env(safe-area-inset-top))] shrink-0 items-stretch border-b border-border bg-sidebar pt-[env(safe-area-inset-top)] text-meta select-none typing:hidden"
     >
-      <SkyArea phone />
+      <SkyArea />
       <SkyStatus phone />
     </header>
   )

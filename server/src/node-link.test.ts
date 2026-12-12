@@ -11,6 +11,7 @@ function controlEnd(answer: ControlEnd['answer']['prompt.open']) {
   const answers: ControlEnd['answer'] = {
     'prompt.open': open,
     'session.opening': none,
+    'session.lost': none,
     'session.spec': none,
     'setup.key': none,
     'permission.ask': none,

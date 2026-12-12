@@ -24,11 +24,13 @@ test('on a phone the agent settings stack lists under their labels, fade where t
   await expect(access).toHaveAttribute('data-fade-top', '')
   await expectStacked(access, 'Credentials')
   const isolation = access.locator('dt').filter({ hasText: /^Isolation$/ })
-  const [label, value] = [
-    await isolation.boundingBox(),
-    await isolation.locator('xpath=following-sibling::dd[1]').boundingBox(),
-  ]
-  expect(value?.x ?? 0, 'a switch stays beside its label').toBeGreaterThan((label?.x ?? 0) + (label?.width ?? 0))
+  const labelEnd = await isolation.evaluate((dt) => {
+    const range = document.createRange()
+    range.selectNodeContents(dt)
+    return range.getBoundingClientRect().right
+  })
+  const value = await isolation.locator('xpath=following-sibling::dd[1]').boundingBox()
+  expect(value?.x ?? 0, 'a switch stays beside its label').toBeGreaterThan(labelEnd)
 
   const session = await showSection(dialog, 'Session')
   await expectStacked(session, 'Compaction')

@@ -37,7 +37,7 @@ export function Line({
   return (
     <div
       className={cn(
-        'flex items-center gap-2 text-xs text-muted-foreground calm:gap-2.5 calm:text-[13px]',
+        'flex items-center gap-2 text-xs text-muted-foreground calm:gap-2.5 calm:text-ui',
         error && 'text-destructive',
       )}
     >

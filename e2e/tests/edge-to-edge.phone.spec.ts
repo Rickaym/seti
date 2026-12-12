@@ -4,7 +4,7 @@ import type { Locator, Page } from '@playwright/test'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { expect, test } from './support/fixtures.js'
-import { appHeader, statusBar } from './support/frame.js'
+import { appHeader } from './support/frame.js'
 import { safeAreas, type Insets } from './support/ios.js'
 
 /** The status bar and the gesture handle on a Pixel 7, in CSS pixels. */
@@ -23,6 +23,7 @@ async function box(locator: Locator) {
 }
 
 const header = (page: Page) => appHeader(page)
+const tabBar = (page: Page) => page.getByRole('navigation', { name: 'Tabs' })
 
 /** Runs in the page: each control whose visible part reaches under a system bar or cutout. */
 function underSystemBars(insets: Insets): string[] {
@@ -70,15 +71,15 @@ function underSystemBars(insets: Insets): string[] {
   return problems
 }
 
-/** The header and status bar paint behind the system bars and pad their content clear of them. */
+/** The strip and the tab bar paint behind the system bars and pad their content clear of them. */
 async function expectEdgeToEdge(page: Page, insets: Insets): Promise<void> {
   const height = page.viewportSize()?.height ?? 0
   const top = await box(header(page))
   expect(top.y).toBe(0)
   expect(await header(page).evaluate((el) => getComputedStyle(el).paddingTop)).toBe(`${String(insets.top)}px`)
-  const bottom = await box(statusBar(page))
+  const bottom = await box(tabBar(page))
   expect(Math.round(bottom.y + bottom.height)).toBe(height)
-  expect(await statusBar(page).evaluate((el) => getComputedStyle(el).paddingBottom)).toBe(`${String(insets.bottom)}px`)
+  expect(await tabBar(page).evaluate((el) => getComputedStyle(el).paddingBottom)).toBe(`${String(insets.bottom)}px`)
   expect(await page.evaluate(underSystemBars, insets)).toEqual([])
 }
 
@@ -145,7 +146,7 @@ function androidColour(name: string): string {
 }
 
 for (const scheme of ['light', 'dark'] as const) {
-  test(`without edge to edge, the ${scheme} system bars match the header and status bar`, async ({ page }) => {
+  test(`without edge to edge, the ${scheme} system bars match the strip and the tab bar`, async ({ page }) => {
     const suffix = scheme === 'dark' ? '_dark' : ''
     await page.emulateMedia({ colorScheme: scheme })
     await page.goto('/')
@@ -155,6 +156,6 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(meta).toHaveAttribute('content', top)
     }
     expect(androidColour(`seti_status_bar${suffix}`)).toBe(top)
-    expect(androidColour(`seti_navigation_bar${suffix}`)).toBe(await background(statusBar(page)))
+    expect(androidColour(`seti_navigation_bar${suffix}`)).toBe(await background(tabBar(page)))
   })
 }

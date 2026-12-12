@@ -29,6 +29,8 @@ export const WORKTREE_ROOT = path.join(SETI_HOME, 'worktrees')
 /** Where an agent started without a repo or directory gets a fresh working directory. */
 export const SCRATCH_ROOT = env('SETI_SCRATCH_ROOT', path.join(os.homedir(), 'work'))
 export const BACKUP_DIR = path.join(SETI_HOME, 'backups')
+/** The folder of the file Seti deletes to give PostgreSQL room when its disk runs out. */
+export const RESERVE_ROOT = path.join(SETI_HOME, 'reserve')
 /** Archived agents' folders, packed into one bundle per agent. */
 export const ARCHIVE_ROOT = path.join(SETI_HOME, 'archive')
 /** Where allowed clean-ups lie until `trash_keep` passes, one folder per item. */
@@ -122,6 +124,12 @@ export const PROOF_FILE = DEV_MODE ? env('SETI_PROOF_FILE', '') : ''
 
 /** A private Seti `pnpm prove` starts offers every model, since its run is what proves one. */
 export const PROVING = DEV_MODE && process.env.SETI_PROVING === '1'
+
+/** A JSON file `{ "free": bytes, "total": bytes }` test runs read as every disk's space instead. */
+export const TEST_DISK_FILE = DEV_MODE ? env('SETI_TEST_DISK_FILE', '') : ''
+
+/** Development and test runs keep no database reserve; tests that check it place their own. */
+export const DB_RESERVE_ON = !DEV_MODE
 
 /** A pin file that replaces Codex's, so tests install from a registry on this machine. */
 export const CODEX_PIN_FILE = DEV_MODE ? env('SETI_CODEX_PIN', '') : ''

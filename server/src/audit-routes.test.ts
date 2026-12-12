@@ -36,7 +36,8 @@ const signIn = vi.hoisted(() => ({ fail: false }))
 const preview = vi.hoisted(() => ({ relabeled: false }))
 
 vi.mock('./runner.js', () => ({
-  runTurn: (_id: string, _prompt: string, options?: { interrupt?: boolean }) => options?.interrupt === true,
+  runTurn: (_id: string, _prompt: string, options?: { interrupt?: boolean }) =>
+    options?.interrupt === true ? 'interrupted' : 'started',
   stopTurn: async () => Promise.resolve(),
   endSession: async () => Promise.resolve(),
   sessionState: () => ({ open: true, background: 1 }),

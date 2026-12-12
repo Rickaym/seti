@@ -6,7 +6,7 @@ import { focusedPanel, panelOf, rectOf, startAgent, openInGrid } from './support
 import { modToggle, setModEnabled } from './support/mods.js'
 import { ask, seedOwnMessages } from './support/own-messages.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
-import { run, screenOf, tileIn, typedInput, openTerminalAlone } from './support/terminal.js'
+import { run, screenOf, tileIn, typedInput, addTerminalTile } from './support/terminal.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
@@ -45,6 +45,18 @@ async function openLongChat(page: Page, needle: string): Promise<void> {
   const id = await seedLongTranscript(unique('Vim chat'), needle)
   await page.goto(`/#agents/${id}`)
   await expect(transcript(page).getByText('Reply 3000 done')).toBeVisible()
+  let last = -1
+  await expect
+    .poll(
+      async () => {
+        const height = await transcript(page).evaluate((el) => el.scrollHeight)
+        const still = height === last
+        last = height
+        return still
+      },
+      { intervals: [500] },
+    )
+    .toBe(true)
 }
 
 test('with Vim mode off, single keys type or do nothing', async ({ page }) => {
@@ -159,9 +171,9 @@ test('Vim mode moves the active grid panel with h and l and leaves terminals eve
   await page.keyboard.press('l')
   await expect(focusedPanel(page)).toContainText(right)
   await page.keyboard.press('1')
-  await expect(page.locator('[data-panel-active]').getByRole('heading', { name: 'Agents', exact: true })).toBeVisible()
+  await expect(page.locator('[data-panel-active]')).toContainText(left)
 
-  await openTerminalAlone(page)
+  await addTerminalTile(page)
   const tile = tileIn(page)
   await expect(tile).toBeVisible()
   await run(tile, 'echo vim-tile-ready')
@@ -187,7 +199,7 @@ test('Vim mode stops on a terminal panel, i enters its shell and Ctrl+\\ n leave
   await openInGrid(page)
   await expect.poll(async () => rectOf(panelOf(page, title))).toEqual([0, 0, 12, 24])
   const sent = typedInput(page)
-  await openTerminalAlone(page)
+  await addTerminalTile(page)
   const tile = tileIn(page)
   await run(tile, 'echo vim-shell-ready')
   await expect(screenOf(tile)).toContainText('vim-shell-ready')

@@ -122,6 +122,14 @@ def limit_wait(task: Mapping[str, Any], now: datetime) -> str:
     return f"continues by itself {until(wait.get('continues_at'), now)}"
 
 
+def disk_wait(task: Mapping[str, Any]) -> str:
+    """`8.0 GB free, floor 10.0 GB` for a task waiting for disk space, else empty."""
+    wait = task.get("disk_wait")
+    if task.get("status") != "waiting" or not isinstance(wait, dict):
+        return ""
+    return f"{size_words(wait.get('free_bytes'))} free, floor {size_words(wait.get('floor_bytes'))}"
+
+
 def asked(task: dict[str, Any]) -> str:
     """The question a task's last turn ended on, kept short; empty when it asks nothing."""
     question = task.get("question")

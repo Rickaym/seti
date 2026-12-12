@@ -8,7 +8,13 @@ const request = z.looseObject({ id, method: z.string(), params: z.unknown().opti
 const reply = z.looseObject({
   id,
   result: z.unknown().optional(),
-  error: z.looseObject({ code: z.number().optional(), message: z.string() }).optional(),
+  error: z
+    .looseObject({
+      code: z.number().optional(),
+      message: z.string(),
+      data: z.looseObject({ details: z.string().optional() }).optional().catch(undefined),
+    })
+    .optional(),
 })
 const notification = z.looseObject({ method: z.string(), params: z.unknown().optional() })
 
@@ -156,7 +162,9 @@ export class JsonRpc {
     if (answer.error === undefined) {
       waiting.resolve(answer.result)
     } else {
-      waiting.reject(new RpcError(answer.error.message, answer.error.code))
+      const { message, code, data } = answer.error
+      const details = data?.details === undefined ? '' : `: ${data.details}`
+      waiting.reject(new RpcError(`${message}${details}`, code))
     }
   }
 }

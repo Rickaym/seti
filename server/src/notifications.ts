@@ -2,6 +2,7 @@ import {
   agentUrl,
   ASKED_IN_REPLY,
   ATTENTION_TIERS,
+  classifyFailure,
   needsYou,
   NO_CLOSING_LINE,
   type AgentNotifyKind,
@@ -59,8 +60,7 @@ export async function notifyBody(task: Task, kind: AgentNotifyKind): Promise<str
     return question === null ? ASKED_IN_REPLY : `Asks: ${question}`
   }
   if (task.status === 'error') {
-    const cause = firstLine(task.last_error ?? '')
-    return cause === '' ? 'Failed' : `Failed: ${cause}`
+    return classifyFailure(task.last_error ?? '', { sandboxed: task.sandbox }).title
   }
   return task.status === 'interrupted' ? 'Cut off by a restart' : 'Needs you'
 }

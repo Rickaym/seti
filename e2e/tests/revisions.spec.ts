@@ -2,6 +2,7 @@ import type { APIRequestContext } from '@playwright/test'
 import type { ContextPack, Envelope } from '@seti/shared'
 import { openSeedDb } from './support/db.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
+import { contextRegion } from './support/frame.js'
 
 const FEEDBACK = 'User asked to also check the Langfuse traces and skip the ClickUp summary'
 
@@ -38,10 +39,7 @@ test('context pack history shows an agent change and its reason, and opening it 
   await markLatestAsAgent(pack.id, FEEDBACK)
 
   await page.goto('/#context')
-  const item = page
-    .getByRole('main')
-    .getByRole('button', { name: new RegExp(name) })
-    .first()
+  const item = contextRegion(page, 'Context packs').getByRole('button', { name: new RegExp(name) })
   await expect(item.getByText('changed by agent')).toBeVisible()
   await item.click()
   await expect(page).toHaveURL(new RegExp(`#context/pack:${pack.id}$`))

@@ -11,6 +11,7 @@ import { Hint } from '@/components/Hint'
 import { cn } from '@/lib/utils'
 import { bytesLabel } from '@/panels/resources/format'
 import { DockerUsageRow } from './DockerUsageRow'
+import { FloorSection } from './FloorSection'
 
 const LEVEL_TEXT = { ok: '', warning: 'text-warning-text', failure: 'text-destructive' } as const
 
@@ -44,7 +45,10 @@ function DiskRow({ disk, docker }: { disk: DiskWatch; docker: DockerUsage | null
   )
 }
 
-/** The disks Seti depends on with the week's trend, and what pauses while one is nearly full. */
+/**
+ * The disks Seti depends on with the week's trend, what pauses while one is nearly full, the
+ * disk floor and the database reserve.
+ */
 export function DisksSection({ health, docker }: { health: DiskHealth; docker: DockerUsage | null }) {
   if (health.disks.length === 0) {
     return null
@@ -61,6 +65,7 @@ export function DisksSection({ health, docker }: { health: DiskHealth; docker: D
       {health.paused.length > 0 && (
         <p className="text-xs text-destructive">Paused while a disk is nearly full: {health.paused.join(', ')}.</p>
       )}
+      <FloorSection floor={health.floor} />
     </section>
   )
 }

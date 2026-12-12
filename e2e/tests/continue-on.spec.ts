@@ -26,7 +26,7 @@ test('in the classic layout a Codex agent continues on Claude Code from its sett
   await expect(picker).toHaveText('Continue on')
   expect(await groupNames(await openList(picker))).toEqual(['Claude Code'])
   await closeList(page)
-  await pickOption(picker, 'Default')
+  await pickOption(picker, 'Default model')
 
   const dialog = page.getByRole('dialog', { name: 'Continue on Claude Code' })
   await expect(dialog).toContainText('The conversation stays here.')
@@ -77,7 +77,7 @@ test('in the Calm layout the model menu moves a Codex agent to Claude Code, and 
   const picker = runtimeMovePicker(menu)
   expect(await groupNames(await openList(picker))).toEqual(['Claude Code'])
   await closeList(page)
-  await pickOption(picker, 'Default')
+  await pickOption(picker, 'Default model')
   const dialog = page.getByRole('dialog', { name: 'Continue on Claude Code' })
   await expect(dialog).toContainText('Background shells, processes and subagents end, and so does Bypass.')
   await dialog.getByRole('button', { name: 'Move', exact: true }).click()

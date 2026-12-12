@@ -1,15 +1,107 @@
 import { listedStatus, type ArchivedTaskEntry, type HomeAgentStats, type TaskListEntry } from '@seti/shared'
 import { GitMerge, Trophy } from 'lucide-react'
 import { Hint } from '@/components/Hint'
+import { useCalmLayout } from '@/components/theme/layout'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { cn } from '@/lib/utils'
 import { ArchivedLight, StatusLight } from '@/panels/tasks/StatusPill'
+import { AgentTick } from '@/panels/tasks/calm/AgentTick'
 
 const SHOWN = 12
 
 interface Row {
   task: TaskListEntry | ArchivedTaskEntry
   stats: HomeAgentStats
+}
+
+const turns = (count: number) => `${String(count)} ${count === 1 ? 'turn' : 'turns'}`
+
+interface BoardRowProps {
+  task: TaskListEntry | ArchivedTaskEntry
+  stats: HomeAgentStats
+  rank: number
+  onOpen: () => void
+  onHighlight: (on: boolean) => void
+}
+
+/** Marks the row's node on the graph while the pointer or focus is on the row. */
+const highlighting = (onHighlight: (on: boolean) => void) => ({
+  onPointerEnter: () => {
+    onHighlight(true)
+  },
+  onPointerLeave: () => {
+    onHighlight(false)
+  },
+  onFocus: () => {
+    onHighlight(true)
+  },
+  onBlur: () => {
+    onHighlight(false)
+  },
+})
+
+/** The agent's light, as the sidebar draws it, or the archived mark. */
+function Light({ task }: { task: TaskListEntry | ArchivedTaskEntry }) {
+  return 'archive' in task ? <ArchivedLight /> : <StatusLight status={listedStatus(task)} place="home" />
+}
+
+/** Calm's row: the agent's tick and light, its title over what it shipped, as the sidebar reads. */
+function CalmBoardRow({ task, stats, onOpen, onHighlight }: BoardRowProps) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      {...highlighting(onHighlight)}
+      className="focus-ring relative flex w-full items-start gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-accent max-md:min-h-11"
+    >
+      <AgentTick color={task.color} className="top-2.5" />
+      <span className="flex h-5 shrink-0 items-center">
+        <Light task={task} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-ui">{task.title}</span>
+        <span className="block text-meta text-muted-foreground tabular-nums">
+          {stats.merged_30d} merged, {turns(stats.turns_30d)}
+        </span>
+      </span>
+    </button>
+  )
+}
+
+function ClassicBoardRow({ task, stats, rank, onOpen, onHighlight }: BoardRowProps) {
+  return (
+    <button
+      type="button"
+      {...agentColorAttr(task.color)}
+      onClick={onOpen}
+      {...highlighting(onHighlight)}
+      className="focus-ring flex w-full items-center gap-2 py-1.5 text-left text-xs hover:bg-accent max-md:min-h-11"
+    >
+      <span className="w-4 shrink-0 text-right text-muted-foreground tabular-nums">{rank}</span>
+      <span
+        aria-hidden
+        className={cn('size-2.5 shrink-0', task.color === null ? 'bg-muted-foreground' : 'bg-(--agent-stripe)')}
+      />
+      <span className="min-w-0 flex-1 truncate">{task.title}</span>
+      <Light task={task} />
+      <Hint text="PRs merged in 30 days">
+        <span className="flex w-10 shrink-0 items-center justify-end gap-1 tabular-nums">
+          <GitMerge className="size-3 text-muted-foreground" aria-label="merged" />
+          {stats.merged_30d}
+        </span>
+      </Hint>
+      <Hint text="Turns in 30 days">
+        <span className="shrink-0 text-right whitespace-nowrap text-muted-foreground tabular-nums">
+          {turns(stats.turns_30d)}
+        </span>
+      </Hint>
+    </button>
+  )
+}
+
+function BoardRow(props: BoardRowProps) {
+  const [calm] = useCalmLayout()
+  return calm ? <CalmBoardRow {...props} /> : <ClassicBoardRow {...props} />
 }
 
 /** Agents by PRs merged over 30 days, then by turns; each row opens its agent. */
@@ -40,50 +132,17 @@ export function AgentBoard({
         <ol className="flex flex-col">
           {rows.slice(0, SHOWN).map(({ task, stats: entry }, index) => (
             <li key={task.id}>
-              <button
-                type="button"
-                {...agentColorAttr(task.color)}
-                onClick={() => {
+              <BoardRow
+                task={task}
+                stats={entry}
+                rank={index + 1}
+                onOpen={() => {
                   onOpen(task.id)
                 }}
-                onPointerEnter={() => {
-                  onHighlight(`agent:${task.id}`)
+                onHighlight={(on) => {
+                  onHighlight(on ? `agent:${task.id}` : null)
                 }}
-                onPointerLeave={() => {
-                  onHighlight(null)
-                }}
-                onFocus={() => {
-                  onHighlight(`agent:${task.id}`)
-                }}
-                onBlur={() => {
-                  onHighlight(null)
-                }}
-                className="focus-ring flex w-full items-center gap-2 py-1.5 text-left text-xs hover:bg-accent max-md:min-h-11 calm:gap-2.5 calm:rounded-lg calm:px-1.5 calm:text-[13px]"
-              >
-                <span className="w-4 shrink-0 text-right text-muted-foreground tabular-nums calm:hidden">
-                  {index + 1}
-                </span>
-                <span
-                  aria-hidden
-                  className={cn(
-                    'size-2.5 shrink-0 calm:h-3 calm:w-[3px] calm:rounded-full',
-                    task.color === null ? 'bg-muted-foreground calm:bg-transparent' : 'bg-(--agent-stripe)',
-                  )}
-                />
-                <span className="min-w-0 flex-1 truncate">{task.title}</span>
-                {'archive' in task ? <ArchivedLight /> : <StatusLight status={listedStatus(task)} place="home" />}
-                <Hint text="PRs merged in 30 days">
-                  <span className="flex w-10 shrink-0 items-center justify-end gap-1 tabular-nums">
-                    <GitMerge className="size-3 text-muted-foreground" aria-label="merged" />
-                    {entry.merged_30d}
-                  </span>
-                </Hint>
-                <Hint text="Turns in 30 days">
-                  <span className="shrink-0 text-right whitespace-nowrap text-muted-foreground tabular-nums">
-                    {entry.turns_30d} {entry.turns_30d === 1 ? 'turn' : 'turns'}
-                  </span>
-                </Hint>
-              </button>
+              />
             </li>
           ))}
         </ol>

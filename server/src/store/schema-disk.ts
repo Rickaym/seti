@@ -12,3 +12,23 @@ CREATE TABLE disk_alerts (
   notified_at TEXT NOT NULL
 );
 `
+
+/**
+ * Seti's disk floor: since when a disk is under it, kept so a restart neither notifies again nor
+ * forgets; and each agent waiting for space, with the messages Seti holds for it, in order.
+ */
+export const DISK_FLOOR = `
+CREATE TABLE disk_floor (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  under_since TEXT
+);
+INSERT INTO disk_floor (id, under_since) VALUES (1, NULL);
+CREATE TABLE disk_wait (
+  task_id TEXT PRIMARY KEY REFERENCES task(id) ON DELETE CASCADE,
+  since TEXT NOT NULL,
+  held TEXT NOT NULL DEFAULT '[]',
+  free_bytes BIGINT NOT NULL,
+  floor_bytes BIGINT NOT NULL,
+  continued_at TEXT
+);
+`

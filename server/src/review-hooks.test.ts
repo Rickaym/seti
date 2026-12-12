@@ -77,6 +77,9 @@ const app = createApp()
 const { sendRaw } = userApi(app)
 const created: string[] = []
 const SEND = 'mcp__chat__send_message'
+const HELD =
+  ` The user's review rule holds every ${SEND} call for them to check first, so no permission rule` +
+  ' lets it through: ask the user, or wait for their answer.'
 
 async function newTask(): Promise<Task> {
   const id = `review-task-${String(created.length + 1)}`
@@ -228,7 +231,7 @@ describe('review rules', () => {
     await review(task, SEND)
     const answer = { decision: 'deny', message: 'Wrong channel', fields: { text: 'Deploy is done' } }
     expect(await answerHeld(task, 'Deploy is dnoe', answer)).toEqual([
-      `denied: ${editedDenial({ text: 'Deploy is done' }, 'Wrong channel')}`,
+      `denied: ${editedDenial({ text: 'Deploy is done' }, 'Wrong channel')}${HELD}`,
     ])
     expect(editedDenial({ text: 'Deploy is done' }, 'Wrong channel')).toBe(
       'The user edited this call in Seti and then denied it, so nothing ran. ' +
@@ -262,7 +265,7 @@ describe('review rules', () => {
     )
     expect(sdk.answered.at(-1)?.[0]?.additionalContext).toBe(editedRunNote({ channel: 'C2' }))
     expect(await answerHeld(task, forged, { decision: 'deny' })).toEqual([
-      'denied: The user denied this tool call. Do not retry it; ask the user how to go on if you need it.',
+      `denied: The user denied this tool call. Do not retry it; ask the user how to go on if you need it.${HELD}`,
     ])
   })
 
@@ -284,7 +287,9 @@ describe('review rules', () => {
       decision: 'deny',
       message: 'Not in that channel',
     })
-    expect(await outcomes(task)).toEqual(['denied: The user denied this tool call and said: Not in that channel'])
+    expect(await outcomes(task)).toEqual([
+      `denied: The user denied this tool call and said: Not in that channel${HELD}`,
+    ])
   })
 
   it('refuse edits to a field the call does not have as text', async () => {

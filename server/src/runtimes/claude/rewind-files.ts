@@ -2,6 +2,7 @@ import { getSessionMessages, query, type SDKUserMessage, type SessionMessage } f
 import { errorText } from '../../error-text.js'
 import type { Launcher } from '../../launcher.js'
 import { claudeLaunch } from './realise.js'
+import { KEEP_SESSIONS } from './retention.js'
 
 const FILES_TIMEOUT_MS = 60_000
 
@@ -99,6 +100,7 @@ export async function rewindFiles(
       resume: session.id,
       enableFileCheckpointing: true,
       settingSources: [],
+      settings: KEEP_SESSIONS,
       abortController,
       ...launcher,
     },

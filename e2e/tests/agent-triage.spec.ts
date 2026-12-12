@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import type { Locator, Page } from '@playwright/test'
 import { needsYou as needsYouStatus, type TaskStatus } from '@seti/shared'
+import { filterList } from './support/calm-agents.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { expect, test } from './support/fixtures.js'
-import { needsYouItem, needsYouList } from './support/frame.js'
+import { agentList, calmFrame, needsYouItem, needsYouList } from './support/frame.js'
 
 const PREFIX = `Triage ${randomUUID().slice(0, 6)}`
 
@@ -42,28 +43,20 @@ test.beforeAll(async () => {
   await db.close()
 })
 
-const list = (page: Page) => page.getByRole('main')
+const list = (page: Page) => agentList(page)
 const needsYou = (page: Page) => needsYouList(page)
-const others = (page: Page) => list(page).getByRole('region', { name: 'Other agents' })
+const group = (page: Page, name: 'Running' | 'Idle') => list(page).getByRole('region', { name, exact: true })
 const filter = (page: Page) => list(page).getByRole('searchbox', { name: 'Filter agents' })
-const filterButton = (page: Page) => page.getByRole('main').getByRole('button', { name: 'Filter agents' })
-
-async function filterBy(page: Page, query: string): Promise<void> {
-  if (!(await filter(page).isVisible())) {
-    await filterButton(page).click()
-  }
-  await filter(page).fill(query)
-}
+const filterBy = async (page: Page, query: string) => filterList(list(page), query)
 const rowTitles = async (region: Locator) =>
   region
     .locator('[data-task-id]')
-    .evaluateAll((rows) => rows.map((row) => row.querySelector('button .truncate')?.textContent ?? ''))
+    .evaluateAll((rows) => rows.map((row) => row.querySelector('[data-row-title]')?.textContent ?? ''))
 
 test('agents that need you come first, newest failure first, above pinned agents', async ({ page }) => {
   await page.goto('/#agents')
   await expect(needsYou(page)).toBeVisible()
-  const header = needsYou(page).getByRole('button', { name: /^Needs you/ })
-  await expect(header).toHaveAttribute('aria-expanded', 'true')
+  const header = needsYou(page).getByRole('heading')
 
   const bar = needsYouItem(page)
   const barCount = Number((await bar.getAttribute('aria-label'))?.split(' ')[0])
@@ -76,25 +69,8 @@ test('agents that need you come first, newest failure first, above pinned agents
     title({ name: 'cut off' }),
     title({ name: 'old error' }),
   ])
-  expect(await rowTitles(others(page))).toEqual([
-    title({ name: 'pinned idle' }),
-    title({ name: 'running' }),
-    title({ name: 'stopped' }),
-  ])
-
-  await header.click()
-  await expect(header).toHaveAttribute('aria-expanded', 'false')
-  await expect(needsYou(page).getByText(title({ name: 'fresh error' }))).toBeHidden()
-  await page.reload()
-  await expect(needsYou(page).getByRole('button', { name: /^Needs you/ })).toHaveAttribute('aria-expanded', 'false')
-  await needsYou(page)
-    .getByRole('button', { name: /^Needs you/ })
-    .press('Enter')
-  await expect(
-    needsYou(page)
-      .getByText(title({ name: 'fresh error' }))
-      .first(),
-  ).toBeVisible()
+  expect(await rowTitles(group(page, 'Running'))).toEqual([title({ name: 'running' })])
+  expect(await rowTitles(group(page, 'Idle'))).toEqual([title({ name: 'pinned idle' }), title({ name: 'stopped' })])
 })
 
 test('opening an agent that needs you takes it out of Needs you and the status bar count', async ({ page }) => {
@@ -125,15 +101,23 @@ test('opening an agent that needs you takes it out of Needs you and the status b
 
 test('the status bar item opens the Needs you group, unfolded', async ({ page }) => {
   await page.goto('/#agents')
+  const calm = calmFrame(page)
   const header = needsYou(page).getByRole('button', { name: /^Needs you/ })
-  await header.click()
-  await expect(header).toHaveAttribute('aria-expanded', 'false')
+  if (!calm) {
+    await header.click()
+    await expect(header).toHaveAttribute('aria-expanded', 'false')
+  }
 
   await page.goto('/#settings')
   const item = needsYouItem(page)
   await expect(item).toHaveText(/^\d+ need you$/)
   await item.click()
   await expect(page).toHaveURL(/#agents$/)
+  if (calm) {
+    await expect(needsYou(page)).toBeFocused()
+    await expect(needsYou(page)).toBeInViewport()
+    return
+  }
   await expect(header).toHaveAttribute('aria-expanded', 'true')
   await expect(header).toBeFocused()
   await expect(header).toBeInViewport()
@@ -166,7 +150,9 @@ test('each status has its own named shape', async ({ page }) => {
   ])
   expect(shapes.size).toBe(5)
   const colour = async (seed: string, status: string) =>
-    glyph(seed, status).evaluate((node) => getComputedStyle(node).color)
+    glyph(seed, status)
+      .locator('[data-glyph]')
+      .evaluate((node) => getComputedStyle(node).color)
   expect(await colour('cut off', 'interrupted')).not.toBe(await colour('stopped', 'stopped'))
 })
 
@@ -174,7 +160,6 @@ test('filters by title, repo and status words, with Alt+/ to focus and Esc to cl
   await page.goto('/#agents')
   await expect(needsYou(page)).toBeVisible()
   await expect(filter(page), 'the filter waits to be asked for').toHaveCount(0)
-  await expect(filterButton(page)).toHaveAttribute('aria-keyshortcuts', 'Alt+/')
   await page.locator('body').press('/')
   await expect(filter(page)).toHaveCount(0)
   await page.locator('body').press('Alt+Slash')
@@ -185,8 +170,8 @@ test('filters by title, repo and status words, with Alt+/ to focus and Esc to cl
 
   await filter(page).fill(`${PREFIX} pinned`)
   await expect(list(page).locator('[data-task-id]')).toHaveCount(1)
-  await expect(others(page)).toHaveCount(0)
-  await expect(list(page).getByRole('region', { name: 'Agents' })).toContainText(title({ name: 'pinned idle' }))
+  await expect(group(page, 'Running')).toHaveCount(0)
+  await expect(group(page, 'Idle')).toContainText(title({ name: 'pinned idle' }))
 
   await filter(page).fill(`${PREFIX} nothing like this`)
   await expect(list(page)).toContainText(`No agents match "${PREFIX} nothing like this".`)
@@ -198,5 +183,5 @@ test('filters by title, repo and status words, with Alt+/ to focus and Esc to cl
 
   await page.keyboard.press('Control+Slash')
   const guide = page.getByRole('dialog', { name: 'Shortcuts' })
-  await expect(guide.getByRole('region', { name: 'Agents' })).toContainText('Alt+/Filter agents')
+  await expect(guide.getByRole('region', { name: 'Agents' })).toContainText('Alt/Filter agents')
 })

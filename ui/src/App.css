@@ -74,15 +74,63 @@
   }
 }
 
+/* Calm parts at compact density, inside an agent frame such as a grid tile; last so it wins. */
+@custom-variant dense (&:where([data-layout='calm'] [data-density='compact'] *));
+
 /* The one size below text-xs, 11px, for labels and meta; touch screens get 12px. */
 @theme {
   --text-2xs: 0.6875rem;
 }
 
+/* The Calm type scale: seven steps of size and line height; body steps inherit their weight. */
+@theme static {
+  --text-micro: 0.6875rem;
+  --text-micro--line-height: 1rem;
+  --text-micro--font-weight: 500;
+  --text-meta: 0.75rem;
+  --text-meta--line-height: 1rem;
+  --text-ui: 0.875rem;
+  --text-ui--line-height: 1.25rem;
+  --text-prose: 1.03125rem;
+  --text-prose--line-height: 1.625;
+  --text-subheading: 1.125rem;
+  --text-subheading--line-height: 1.5rem;
+  --text-subheading--font-weight: 600;
+  --text-heading: 1.375rem;
+  --text-heading--line-height: 1.75rem;
+  --text-heading--font-weight: 600;
+  --text-display: 2rem;
+  --text-display--line-height: 2.5rem;
+  --text-display--font-weight: 500;
+}
+
 @media (width < 48rem), (pointer: coarse) {
   :root {
     --text-2xs: 0.75rem;
+    --text-micro: 0.75rem;
   }
+}
+
+/* In Calm the classic sizes are the steps too, so inherited text lands on the scale. */
+:root[data-layout='calm'] {
+  --text-2xs: var(--text-micro);
+  --text-2xs--line-height: var(--text-micro--line-height);
+  --text-xs: var(--text-meta);
+  --text-xs--line-height: var(--text-meta--line-height);
+  --text-sm: var(--text-ui);
+  --text-sm--line-height: var(--text-ui--line-height);
+  --text-base: var(--text-prose);
+  --text-base--line-height: var(--text-prose--line-height);
+  --text-lg: var(--text-subheading);
+  --text-lg--line-height: var(--text-subheading--line-height);
+  --text-xl: var(--text-heading);
+  --text-xl--line-height: var(--text-heading--line-height);
+  --text-2xl: var(--text-heading);
+  --text-2xl--line-height: var(--text-heading--line-height);
+  --text-3xl: var(--text-display);
+  --text-3xl--line-height: var(--text-display--line-height);
+  --text-4xl: var(--text-display);
+  --text-4xl--line-height: var(--text-display--line-height);
 }
 
 /* Not inline, so the Calm layout can swap the families below by setting the variables. */
@@ -170,6 +218,33 @@
 
   html[data-layout='calm'] {
     @apply font-sans;
+  }
+
+  /* Calm's radii for the shared controls; in the base layer, so a part's own rounding wins. */
+  [data-layout='calm']
+    :is([data-slot='button'], [data-slot='input'], [data-slot='textarea'], [data-slot='select-trigger']) {
+    border-radius: var(--radius-lg);
+  }
+
+  [data-layout='calm']
+    :is([data-slot='popover-content'], [data-slot='hover-card-content'], [data-slot='select-content']) {
+    border-radius: var(--radius-xl);
+  }
+
+  [data-layout='calm'] [data-slot='card'] {
+    border-radius: 1rem;
+  }
+
+  [data-layout='calm'] :is([data-slot='select-item'], [data-slot='tabs-trigger']) {
+    border-radius: var(--radius-md);
+  }
+
+  [data-layout='calm'] :is([data-slot='tabs-list'], [data-slot='tooltip-content']) {
+    border-radius: var(--radius-lg);
+  }
+
+  [data-layout='calm'] [data-slot='checkbox'] {
+    border-radius: 5px;
   }
 
   /* Ligatures redraw -> and => under the caret while typing; fields show what was typed. */
@@ -326,6 +401,25 @@ html[data-titlebar='overlay']
 
 [data-frame='calm'] .wordmark-backdrop {
   background: var(--sidebar);
+}
+
+/* What the Calm sky bar lays over its sky sits on a soft pill of the page colour, so it reads. */
+.sky-scrim,
+[data-slot='sky-start'] .wordmark-backdrop {
+  background: color-mix(in oklab, var(--background) 90%, transparent);
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .sky-scrim,
+  [data-slot='sky-start'] .wordmark-backdrop {
+    background: color-mix(in oklab, var(--background) 72%, transparent);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+}
+
+[data-slot='sky-start'] .wordmark-backdrop {
+  border-radius: 9999px;
 }
 
 .wordmark-text {

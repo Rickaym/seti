@@ -4,7 +4,6 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { apiGet, apiPost, errorText, SIGN_IN_REQUIRED } from '@/api'
 import { DemoNotice } from '@/components/DemoNotice'
 import { Button } from '@/components/ui/button'
-import { CALM_CONTROLS } from '@/components/ui/calm-overlay'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { demoResetsAt, enterDemo } from '@/lib/demo'
@@ -13,12 +12,10 @@ import { cn } from '@/lib/utils'
 
 /** Calm signs in on the page itself: a column under the wordmark, no card and no sky bar. */
 const CALM_PAGE = 'calm:items-start calm:pt-[max(4rem,16vh)]'
-const CALM_CARD = cn(
-  'calm:max-w-95 calm:bg-transparent calm:ring-0 calm:[&_[data-slot=button]]:h-10 calm:[&_[data-slot=input]]:h-10',
-  CALM_CONTROLS,
-)
-const CALM_TITLE = 'calm:text-center calm:font-heading calm:text-[1.875rem]/tight calm:font-medium'
-const CALM_BIG = 'calm:h-11! calm:rounded-xl! calm:text-[0.9375rem]'
+const CALM_CARD =
+  'calm:max-w-95 calm:bg-transparent calm:ring-0 calm:[&_[data-slot=button]]:h-10 calm:[&_[data-slot=input]]:h-10'
+const CALM_TITLE = 'calm:text-center calm:font-heading calm:text-display'
+const CALM_BIG = 'calm:h-11! calm:rounded-xl! calm:text-ui'
 
 /** The wordmark above the title; the classic card shows none. */
 function CalmWordmark() {

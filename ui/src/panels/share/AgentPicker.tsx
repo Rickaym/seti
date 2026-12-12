@@ -20,7 +20,7 @@ const ROW = cn(
 
 const GROUP_HEADER = cn(
   'sticky top-0 z-10 border-b border-border bg-background px-3 py-1 text-2xs font-semibold text-muted-foreground',
-  'calm:bg-popover calm:px-4 calm:pt-2.5 calm:pb-1.5 calm:text-xs',
+  'calm:bg-popover calm:px-4 calm:pt-2.5 calm:pb-1.5 calm:text-meta',
 )
 
 const newestFirst = (a: AgentRow, b: AgentRow) => b.task.updated_at.localeCompare(a.task.updated_at)
@@ -86,7 +86,7 @@ export function AgentPicker({ tasks, picked, onPick, onNewAgent, newAgentBlocked
   return (
     <section
       aria-label="Send to"
-      className="flex min-h-0 flex-col border border-border bg-card calm:overflow-hidden calm:rounded-[16px] calm:bg-popover"
+      className="flex min-h-60 flex-col border border-border bg-card calm:overflow-hidden calm:rounded-[16px] calm:bg-popover"
     >
       <div className="relative border-b border-border px-3 py-1.5 calm:px-3 calm:py-2.5">
         <Search className="pointer-events-none absolute top-1/2 left-5 size-3.5 -translate-y-1/2 text-muted-foreground calm:left-5.5" />

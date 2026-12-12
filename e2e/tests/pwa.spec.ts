@@ -94,14 +94,14 @@ test('the theme colour follows the chosen scheme', async ({ page }) => {
   await page.goto('/')
   const themeColours = page.locator('meta[name="theme-color"]')
   await expect(themeColours).toHaveCount(2)
-  await expect(themeColours.first()).toHaveAttribute('content', '#ffffff')
+  await expect(themeColours.first()).toHaveAttribute('content', '#f4f2ee')
   await page.evaluate(() => {
     localStorage.setItem('seti-ui-theme', 'dark')
   })
   await page.reload()
   await expect(page.locator('html')).toHaveClass(/\bdark\b/)
   for (const meta of await themeColours.all()) {
-    await expect(meta).toHaveAttribute('content', '#131921')
+    await expect(meta).toHaveAttribute('content', '#13110f')
   }
 })
 

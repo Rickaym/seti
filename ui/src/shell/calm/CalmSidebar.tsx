@@ -1,11 +1,15 @@
 import { ChevronLeft, Plus, Search } from 'lucide-react'
-import { useEffect, useId, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useId, useRef, useSyncExternalStore } from 'react'
 import { Hint } from '@/components/Hint'
 import { openPalette, PALETTE_SHORTCUT } from '@/components/palette/palette-store'
+import { PaneSplitter } from '@/components/resize/ResizablePane'
+import { usePaneResize } from '@/components/resize/usePaneResize'
 import { chordAria, chordLabel, CHORDS } from '@/components/shortcuts/chords'
 import { StatusSection } from '@/components/status-bar/StatusSection'
 import { Button } from '@/components/ui/button'
+import { useScrollEdges } from '@/hooks/useScrollEdges'
 import { mayLeave } from '@/lib/leave-guard'
+import { PANES } from '@/lib/pane-size'
 import { navigate, type Route } from '@/lib/route'
 import { sectionRegistry, type SectionKey, type SidebarItem } from '@/lib/sections'
 import { openStartPage } from '@/lib/start-context'
@@ -51,7 +55,7 @@ function NewAgentButton({ rail }: { rail: boolean }) {
         size={rail ? 'icon-lg' : 'default'}
         aria-label={rail ? 'New agent' : undefined}
         aria-keyshortcuts={chordAria(CHORDS.newAgent)}
-        className={cn('rounded-lg bg-background', !rail && 'h-9 flex-1 justify-start gap-2 px-3 text-sm')}
+        className={cn('rounded-lg bg-background', !rail && 'h-9 flex-1 justify-start gap-2 px-3 text-ui')}
         onClick={() => {
           openStartPage()
         }}
@@ -116,9 +120,22 @@ function TakeoverHead({ title, onBack }: { title: string | null; onBack: () => v
             <ChevronLeft />
           </Button>
         </Hint>
-        <h2 className="min-w-0 flex-1 truncate text-[0.9375rem] font-semibold">{title}</h2>
+        <h2 className="min-w-0 flex-1 truncate font-heading text-subheading">{title}</h2>
         <div ref={lendTakeoverActions} className="flex shrink-0 items-center" />
       </div>
+    </div>
+  )
+}
+
+/** The EA's row under a takeover's list, so its state and call controls stay in reach. */
+function TakeoverEaRow({ route }: { route: Route }) {
+  const item = usePrimarySections().find((section) => section.key === 'ea')
+  if (item === undefined) {
+    return null
+  }
+  return (
+    <div className="shrink-0 border-t border-border px-2 py-1">
+      <EaRow item={item} current={route.section === 'ea'} rail={false} />
     </div>
   )
 }
@@ -128,10 +145,25 @@ function FullSidebar({ route }: { route: Route }) {
   const title = useTakeoverTitle()
   const back = useBackTarget(route)
   const agentsId = useId()
+  const { ref: edgesRef, edges } = useScrollEdges('y')
+  const slotRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      lendTakeoverSlot(node)
+      edgesRef(node)
+    },
+    [edgesRef],
+  )
   return (
     <>
       <TakeoverHead title={title} onBack={back} />
-      <div ref={lendTakeoverSlot} hidden={title === null} className="min-h-0 flex-1 overflow-y-auto" />
+      <div
+        ref={slotRef}
+        hidden={title === null}
+        data-fade-top={edges.start ? '' : undefined}
+        data-fade-bottom={edges.end ? '' : undefined}
+        className="min-h-0 flex-1 overflow-y-auto"
+      />
+      {title !== null && <TakeoverEaRow route={route} />}
       {title === null && (
         <>
           <div ref={lendWorkspaceRow} data-slot="workspace-row" className="shrink-0 empty:hidden" />
@@ -172,17 +204,25 @@ function Rail({ route }: { route: Route }) {
 /** The Calm frame's left side on wide screens, in full or as a rail of icons, over the status. */
 export function CalmSidebar({ route }: { route: Route }) {
   const open = useCalmSidebarOpen()
+  const ref = useRef<HTMLElement>(null)
+  const { style, control } = usePaneResize(ref, PANES.sidebar, 'start')
   return (
     <aside
+      ref={ref}
       aria-label="Sidebar"
       data-shape={open ? 'open' : 'rail'}
-      className={cn('flex min-h-0 shrink-0 flex-col border-r border-border bg-sidebar', open ? 'w-72' : 'w-16')}
+      style={open ? style : undefined}
+      className={cn(
+        'relative flex min-h-0 shrink-0 flex-col border-r border-border bg-sidebar',
+        open ? 'w-(--pane-w) max-w-(--pane-max)' : 'w-16',
+      )}
     >
       {open ? <FullSidebar route={route} /> : <Rail route={route} />}
       <div className="shrink-0 border-t border-border">
         <ToolGrid shape={open ? 'row' : 'column'} route={route} />
         <StatusSection shape={open ? 'lines' : 'rail'} />
       </div>
+      {open && <PaneSplitter label="Resize sidebar" side="start" control={control} />}
     </aside>
   )
 }

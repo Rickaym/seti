@@ -70,14 +70,23 @@ export async function screenRows(scope: Locator): Promise<{ drawn: number; fit: 
   })
 }
 
+/** Adds a terminal tile to the grid in view: the sidebar's Terminal tool, Terminals in Calm. */
+export async function addTerminalTile(page: Page): Promise<void> {
+  await sidebarButton(page, calmFrame(page) ? 'Terminals' : 'Terminal').click()
+}
+
 /**
  * Opens a terminal alone from the sidebar, or from the phone menu once it is open. Calm goes
- * through its Terminals page: the first shell it lists, or a new one when it lists none.
+ * through its Terminals page: the first shell it lists, or a new one when it lists none or when
+ * the test needs a shell no earlier test typed into.
  */
-export async function openTerminalAlone(page: Page): Promise<void> {
+export async function openTerminalAlone(page: Page, { fresh = false }: { fresh?: boolean } = {}): Promise<void> {
   const phone = (page.viewportSize()?.width ?? Infinity) < 768
   if (!calmFrame(page)) {
     await (phone ? menuItem(page, 'Terminal', { exact: true }) : sidebarButton(page, 'Terminal')).click()
+    if (fresh) {
+      await switchTo(page, terminalIn(page), 'New terminal')
+    }
     return
   }
   await (phone ? menuItem(page, 'Terminals', { exact: true }) : sidebarButton(page, 'Terminals')).click()
@@ -85,7 +94,8 @@ export async function openTerminalAlone(page: Page): Promise<void> {
   const listed = main.getByRole('list', { name: 'Terminals' }).getByRole('button', { name: /^Open / })
   const none = main.getByText('No terminals are open.')
   await expect(listed.or(none).first()).toBeVisible()
-  await ((await none.isVisible()) ? main.getByRole('button', { name: 'New terminal' }) : listed.first()).click()
+  const start = main.getByRole('button', { name: 'New terminal' }).first()
+  await (fresh || (await none.isVisible()) ? start : listed.first()).click()
 }
 
 /** Picks a terminal, or a new one, from the alone view's switcher. */

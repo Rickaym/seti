@@ -8,9 +8,12 @@ import {
   type Task,
   type TaskListEntry,
 } from '@seti/shared'
+import { rowOf } from './support/calm-agents.js'
+import { agentHeader } from './support/calm-header.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
+import { agentList } from './support/frame.js'
 import { expectHint } from './support/hint.js'
 import { FANOUT, SEEDS, fetchFresh, seedTask } from './support/subtasks.js'
 
@@ -50,17 +53,15 @@ test('a task shows running while a background subagent runs after its turn, unti
   })
 
   await page.goto(`/#agents/${id}`)
-  const main = page.getByRole('main')
-  const header = main.getByRole('heading', { name: title }).locator('..')
-  const listItem = main.getByRole('button', { name: new RegExp(`^${title}`) })
-  await expectHint(page, header.getByText('running', { exact: true }), '1 subagent running')
-  await expect(listItem.getByRole('img', { name: 'running', exact: true })).toHaveAccessibleDescription(
-    'running: 1 subagent running',
-  )
+  const header = agentHeader(page)
+  const listItem = rowOf(agentList(page), id)
+  await expectHint(page, header.locator('[data-status-mark="running"]'), '1 subagent running')
+  await expect(listItem.getByRole('img', { name: 'running', exact: true })).toBeVisible()
+  await expect(listItem).toHaveAccessibleDescription(/running: 1 subagent running$/)
 
   working = false
-  await expect(header.getByText('idle', { exact: true })).toBeVisible()
-  await expect(header.getByText('running', { exact: true })).toHaveCount(0)
+  await expect(header.locator('[data-status-mark="idle"]')).toHaveText('Idle')
+  await expect(header.locator('[data-status-mark="running"]')).toHaveCount(0)
   await expect(listItem.getByRole('img', { name: 'idle' })).toBeVisible()
   expect((await request.delete(`/api/tasks/${id}`)).ok()).toBe(true)
 })

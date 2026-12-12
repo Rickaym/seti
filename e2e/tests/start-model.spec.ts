@@ -18,7 +18,7 @@ test('a new agent starts on the Claude model picked for it and keeps it across a
   await page.goto('/#agents/new')
   const main = page.getByRole('main')
   const model = main.getByRole('combobox', { name: 'Model' })
-  await expect(model).toHaveText('Default')
+  await expect(model).toHaveText('Default model')
   expect(await groupNames(await openList(model))).toEqual(['Claude Code'])
   await closeList(page)
   await pickOption(model, 'Sonnet')

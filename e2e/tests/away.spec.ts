@@ -15,10 +15,9 @@ test('Away answers every request kind, never grants, and leaves each answer in R
   request,
 }) => {
   await page.goto('/#agents')
-  await expect(awayItem(page, false)).toBeVisible()
-  await awayItem(page, false).click()
+  await (await awayItem(page, false)).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Turn on' }).click()
-  await expect(awayItem(page, true)).toHaveText('Away')
+  await expect(await awayItem(page, true)).toContainText('Away')
 
   const { deploy, ask, change } = await askWhileAway(request)
   expect(await transcriptText(request, deploy.id)).toContain(`Did not deploy: ${AWAY_WORDS}`)
@@ -32,7 +31,7 @@ test('Away answers every request kind, never grants, and leaves each answer in R
   await page.goto(`/#agents/${deploy.id}`)
   await expect(page.getByRole('main').getByText(/^Away denied: Bash: make deploy$/)).toBeVisible()
 
-  await awayItem(page, true).click()
+  await (await awayItem(page, true)).click()
   await expect(page).toHaveURL(/#requests$/)
   const main = page.getByRole('main')
   await expect(main.getByRole('region', { name: `Requests from ${change.title}` })).toBeVisible()
@@ -74,7 +73,7 @@ test('the Away message and the time it lasts are set in Settings, Notifications'
   await pickOption(card.getByRole('combobox', { name: 'Back in' }), '2 hours')
   await card.getByRole('switch', { name: 'Away', exact: true }).click()
   await expect(card.getByText(/^On until .+, then it turns itself off\.$/)).toBeVisible()
-  await expect(awayItem(page, true)).toHaveText(/^Away until /)
+  await expect(await awayItem(page, true)).toContainText(/Away until /)
   const { deploy } = await askWhileAway(request)
   expect(await transcriptText(request, deploy.id)).toContain(`${AWAY_WORDS} Back after lunch; keep to reversible work.`)
 })

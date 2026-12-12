@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test'
 import type { EaHealth } from '@seti/shared'
 import { audioSpy, plugHeadset, spyOnAudio } from './support/audio.js'
+import { openPhoneCallSheet } from './support/calm-ea.js'
 import { fakeEa } from './support/fake-ea.js'
 import { expect, test } from './support/fixtures.js'
-import { eaItem } from './support/frame.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { tapOption } from './support/select.js'
 
@@ -37,9 +37,7 @@ async function expectButtonsInside(page: Page) {
 test('a headset that connects and Audio in the call sheet both move the call without a reconnect', async ({ page }) => {
   await spyOnAudio(page)
   const { offers } = await mockEa(page)
-  await page.goto('/#agents')
-  await eaItem(page).getByRole('button', { name: 'EA', exact: true }).tap()
-  await eaSheet(page).getByRole('button', { name: 'Call', exact: true }).tap()
+  await openPhoneCallSheet(page)
   await expect(eaSheet(page).getByTestId('ea-status')).toHaveText('Listening')
   await expect.poll(async () => sent(page)).toEqual(['default'])
 
@@ -85,8 +83,7 @@ test('on Android a saved phone microphone gives way to a Bluetooth headset', asy
   )
   await expect(mic).toHaveText('System default')
 
-  await eaItem(page).getByRole('button', { name: 'EA', exact: true }).tap()
-  await eaSheet(page).getByRole('button', { name: 'Call', exact: true }).tap()
+  await openPhoneCallSheet(page, 'settings/ea')
   await expect(eaSheet(page).getByTestId('ea-status')).toHaveText('Listening')
   await expect.poll(async () => sent(page)).toEqual(['default'])
   expect((await audioSpy(page)).requests.at(-1)).not.toHaveProperty('deviceId')

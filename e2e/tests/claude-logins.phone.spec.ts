@@ -1,5 +1,4 @@
 import {
-  accountItem,
   activeLoginName,
   fakeToken,
   hostAccessToken,
@@ -8,11 +7,12 @@ import {
   savedLogins,
 } from './support/claude-logins.js'
 import { expect, test, toasts } from './support/fixtures.js'
+import { reachStatusItem } from './support/frame.js'
 import { expectTouchTarget } from './support/phone-layout.js'
 
 test.use({ serverEnv: LOGINS_ENV })
 
-test('switches the Claude login from the status bar on a phone, and the logins fit the screen', async ({
+test('switches the Claude login from the status under More on a phone, and the logins fit the screen', async ({
   page,
   request,
 }) => {
@@ -27,9 +27,11 @@ test('switches the Claude login from the status bar on a phone, and the logins f
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   )
   expect(overflow).toBeLessThanOrEqual(0)
-  await expect(activeLoginName(page)).toHaveText('Personal')
 
-  await accountItem(page).tap()
+  await page.goto('/#agents')
+  const account = await reachStatusItem(page, /^Claude account/)
+  await expect(activeLoginName(page)).toHaveText('Personal')
+  await account.tap()
   const work = page.getByRole('menu').getByRole('menuitem', { name: 'Switch to Work' })
   await expectTouchTarget(work)
   await work.tap()
@@ -37,6 +39,7 @@ test('switches the Claude login from the status bar on a phone, and the logins f
   await expect(activeLoginName(page)).toHaveText('Work')
   expect(hostAccessToken()).toBe(fakeToken('work', 'access'))
 
+  await page.goto('/#settings/runtimes')
   await logins.getByTestId('saved-login').filter({ hasText: 'Personal' }).getByRole('button', { name: 'Use' }).tap()
   await expect(toasts(page).filter({ hasText: 'Using Personal' })).toBeVisible()
   expect(hostAccessToken()).toBe(fakeToken('home', 'access'))

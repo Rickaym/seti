@@ -10,6 +10,7 @@ import type { SessionSpec } from '../../session-spec.js'
 import { sharedToolServer } from '../../shared-tools.js'
 import { WORKSPACE_ENV } from '../../workspace/dir.js'
 import type { SessionHost } from '../adapter.js'
+import { KEEP_SESSIONS } from './retention.js'
 import type { ClaudeShapes } from './session.js'
 
 /** What Seti answers for a Claude Code session. */
@@ -149,6 +150,7 @@ export async function realise(
     settings: {
       ...sandbox.settings,
       ...compact.settings,
+      ...KEEP_SESSIONS,
       ...(spec.setiDreams ? { autoDreamEnabled: false } : {}),
       ...(launcher.sandboxed ? ownMemory(spec.cwd) : {}),
     },

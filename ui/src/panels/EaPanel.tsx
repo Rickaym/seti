@@ -57,11 +57,7 @@ function Empty() {
 function Confirm({ onAnswer }: { onAnswer: (text: string) => void }) {
   return (
     <div className="shrink-0 px-5 pt-2 max-md:px-3 calm:px-8 calm:max-md:px-2.5">
-      <div
-        className="mx-auto flex w-full max-w-3xl items-center gap-2 calm:max-w-180 calm:[&_[data-slot=button]]:rounded-lg"
-        role="group"
-        aria-label="Answer"
-      >
+      <div className="mx-auto flex w-full max-w-3xl items-center gap-2 calm:max-w-180" role="group" aria-label="Answer">
         <Button
           size="sm"
           onClick={() => {
@@ -155,7 +151,7 @@ function Hinted({ text, touch, children }: { text: string; touch: boolean; child
 }
 
 /** Calm header buttons: rounded, a step larger, and a thumb's height on a touch screen. */
-const CALM_ACTION = 'calm:h-8 calm:rounded-lg calm:px-2.5 calm:text-sm calm:pointer-coarse:h-11'
+const CALM_ACTION = 'calm:h-8 calm:rounded-lg calm:px-2.5 calm:text-ui calm:pointer-coarse:h-11'
 
 /** Starts a call from the page; while the EA lacks what calls need, it leads to the settings. */
 function CallButton({ health, touch, calm }: { health: HealthState; touch: boolean; calm: boolean }) {

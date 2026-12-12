@@ -155,6 +155,15 @@ const askSchemas = {
   /** Runs what waits for the agent's process to start; the process starts after the answer. */
   'session.opening': { ask: z.object({}), answer: z.object({}) },
   /**
+   * The runtime no longer has the session the agent's process was to resume, seen before the start
+   * or in the runtime's refusal: the control plane records it and answers the brief of the agent's
+   * work that its new session starts with.
+   */
+  'session.lost': {
+    ask: z.object({ session: z.string().min(1).max(200), seen: z.enum(['before_start', 'on_resume']) }),
+    answer: z.object({ brief: z.string() }),
+  },
+  /**
    * What the agent's process starts from: the spec, the plan it launches from, the key of its
    * setup and the rewind point to resume at. Spec and plan are the control plane's and hold no
    * secret values.

@@ -1,5 +1,5 @@
 import { expect, test } from './support/fixtures.js'
-import { appHeader, settingsPageButton } from './support/frame.js'
+import { settingsPageButton } from './support/frame.js'
 import { modToggle } from './support/mods.js'
 import { pickOption } from './support/select.js'
 import { band, mockWeather, NOW, resetWeatherMod, weatherOn } from './support/weather.js'
@@ -91,27 +91,26 @@ test('a browser that had the weather off moves that choice to the server once', 
   await expect(band(page)).toHaveAccessibleName(/sunset \d\d:\d\d PM$/)
 })
 
-test('turning the Weather mod off takes the band and its route away, and on brings them back', async ({
+test('turning the Weather mod off takes the weather and its route away, and on brings them back', async ({
   page,
   request,
 }) => {
   await mockWeather(page)
   await page.clock.setFixedTime(NOW)
   await page.goto('/#settings/mods')
-  const header = appHeader(page)
   await expect(band(page)).toHaveAccessibleName(/Light rain, 14 C$/)
 
   await modToggle(page, 'Weather').click()
   await expect(modToggle(page, 'Weather')).toHaveAttribute('aria-pressed', 'false')
-  await expect(band(page)).toHaveCount(0)
-  await expect(header.locator('[data-slot="header-gap"]')).toHaveCount(1)
+  await expect(band(page), 'the sky keeps the day').toHaveAccessibleName(/sunset \d\d:\d\d PM$/)
+  await expect(band(page).locator('canvas')).toHaveCount(0)
   expect((await request.get('/api/mods/weather/forecast?lat=1&lon=2')).status()).toBe(404)
   await expect(settingsPageButton(page, 'Weather')).toHaveCount(0)
 
   await modToggle(page, 'Weather').click()
   await expect(modToggle(page, 'Weather')).toHaveAttribute('aria-pressed', 'true')
   await expect(band(page)).toHaveAccessibleName(/Light rain, 14 C$/)
-  await expect(header.locator('[data-slot="header-gap"]')).toHaveCount(0)
+  await expect(band(page).locator('canvas')).toHaveCount(3)
   expect((await request.get('/api/mods/weather/forecast?lat=1&lon=2')).status()).toBe(200)
 })
 

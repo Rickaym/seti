@@ -4,6 +4,7 @@ import { systemAppend } from '../../context-plan.js'
 import { taskLauncher } from '../../launch-plan.js'
 import { permissionSettings, workingDirs } from '../../session-options.js'
 import { claudeLaunch, ownMemory } from './realise.js'
+import { KEEP_SESSIONS } from './retention.js'
 
 /** Tools that only read, which a side chat the user or the EA starts may use. */
 export const SIDE_CHAT_TOOLS = ['Read', 'Glob', 'Grep']
@@ -60,6 +61,7 @@ export async function sideChatOptions(
     settings: {
       permissions: await permissionSettings(task),
       disableAllHooks: true,
+      ...KEEP_SESSIONS,
       ...(launcher.sandboxed ? ownMemory(task.cwd) : {}),
     },
     systemPrompt: { type: 'preset', preset: 'claude_code', append: append.join('\n\n') },

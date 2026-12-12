@@ -35,6 +35,7 @@ import {
 } from './config.js'
 import { openDatabase, sql, tasks } from './db.js'
 import { settleDefaultModels } from './default-models.js'
+import { startDiskFloorWatch } from './disk-floor-start.js'
 import { startDiskWatch } from './disk-watch.js'
 import { collectDockerSlices } from './docker-switch.js'
 import { cutDreamsAtStart } from './dreams/start.js'
@@ -265,6 +266,7 @@ startStorageSchedule()
 inBackground('left removals', finishLeftRemovals)
 inBackground('root moves', recoverAtStart)
 startDiskWatch()
+startDiskFloorWatch()
 startHeapWatch()
 startLoopWatch()
 shareFollower.start()

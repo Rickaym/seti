@@ -1,0 +1,96 @@
+import type { AgentTodo, TaskDisplayStatus, TaskListEntry } from '@seti/shared'
+import { Hint } from '@/components/Hint'
+import { StatusGlyph } from '@/components/StatusGlyph'
+import { useAgentRequestCount } from '@/hooks/useRequests'
+import { requestsText } from '@/panels/requests/label'
+import { StatusPill } from '@/panels/tasks/StatusPill'
+import { reasonLine, WAIT_LABELS, waitKind } from '@/panels/tasks/status-label'
+import { FactDot, HeaderPlan } from './HeaderPlan'
+import { stateWord } from './header-crumb'
+
+/** What the agent asks is its request card's to say, never the header's. */
+const ASKS: ReadonlySet<TaskDisplayStatus> = new Set(['blocked', 'asking'])
+
+/** The agent's Requests in the right panel, which the state phrase opens and closes. */
+interface RequestsToggle {
+  pressed: boolean
+  toggle: () => void
+}
+
+interface HeaderStateProps {
+  task: TaskListEntry
+  status: TaskDisplayStatus
+  subagents: number
+  todos: readonly AgentTodo[]
+  /** A grid tile's header, which keeps the state and the plan and leaves the reason out. */
+  tile: boolean
+  /** Opens the agent's requests; null where the view has no right panel. */
+  requests: RequestsToggle | null
+}
+
+/** The state the phrase names: a waiting agent's says what it waits for. */
+function markWord(task: TaskListEntry, status: TaskDisplayStatus): string {
+  if (status !== 'waiting') {
+    return stateWord(status)
+  }
+  const label = WAIT_LABELS[waitKind(task)]
+  return label.charAt(0).toUpperCase() + label.slice(1)
+}
+
+/** Why the agent stands where it does, less the state the phrase already names. */
+function reasonAfter(word: string, reason: string | null): string | null {
+  const rest =
+    reason?.toLowerCase().startsWith(word.toLowerCase()) === true
+      ? reason.slice(word.length).replace(/^[,:;]?\s*/u, '')
+      : reason
+  return rest === '' ? null : rest
+}
+
+/** The state as its pending requests, "1 request", opening them beside the chat. */
+function RequestsWord({ count, requests }: { count: number; requests: RequestsToggle }) {
+  return (
+    <Hint text="Answer this agent's requests beside it">
+      <button
+        type="button"
+        data-status-mark="blocked"
+        aria-label={`Answer ${requestsText(count)}`}
+        aria-pressed={requests.pressed}
+        className="focus-ring -mx-1 inline-flex shrink-0 items-center gap-1.5 rounded-md px-1 py-1 text-meta whitespace-nowrap text-muted-foreground tabular-nums hover:text-foreground aria-pressed:text-foreground"
+        onClick={requests.toggle}
+      >
+        <StatusGlyph state="blocked" size="header" label={null} />
+        {requestsText(count)}
+      </button>
+    </Hint>
+  )
+}
+
+/**
+ * The Calm header's one quiet phrase after the name: the state, or the requests waiting on you,
+ * then the plan's progress and why the agent stands where it does, unless it asks the user.
+ */
+export function HeaderState({ task, status, subagents, todos, tile, requests }: HeaderStateProps) {
+  const count = useAgentRequestCount(task.id)
+  const asks = count > 0 ? requests : null
+  const reason = tile || ASKS.has(status) ? null : reasonAfter(markWord(task, status), reasonLine(task, status))
+  return (
+    <>
+      {asks !== null ? (
+        <RequestsWord count={count} requests={asks} />
+      ) : (
+        <StatusPill status={status} subagents={subagents} wait={waitKind(task)} />
+      )}
+      <HeaderPlan todos={todos} agent={status} />
+      {reason !== null && (
+        <span className="flex min-w-0 shrink-[1000] items-center gap-2 text-meta text-muted-foreground @max-[48rem]/agent:hidden">
+          <FactDot />
+          <Hint text={reason}>
+            <span data-testid="status-line" className="min-w-0 truncate">
+              {reason}
+            </span>
+          </Hint>
+        </span>
+      )}
+    </>
+  )
+}

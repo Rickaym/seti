@@ -1,6 +1,6 @@
 import type { ChangedFile, ChangeStatus, CloneChanges } from '@seti/shared'
-import { FolderGit2, RotateCw } from 'lucide-react'
-import { useState } from 'react'
+import { FolderGit2, MessageSquareText, RotateCw } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Hint } from '@/components/Hint'
 import { OptionSelect } from '@/components/OptionSelect'
 import { VirtualList } from '@/components/VirtualList'
@@ -9,7 +9,9 @@ import { cn } from '@/lib/utils'
 import type { DiffFocus } from '@/panels/tasks/agent-panel'
 import { ChangeCounts } from './ChangeCounts'
 import { DiffCard } from './DiffCard'
+import { ReviewBar } from './ReviewBar'
 import { useDiffFocus, wantedFile } from './diff-focus'
+import { review, useReview } from './review-draft'
 import type { AgentChangesState } from './useAgentChanges'
 import { useFileChange } from './useFileChange'
 
@@ -71,7 +73,7 @@ function Toolbar({ state, changes }: { state: AgentChangesState; changes: CloneC
           className="max-w-48 min-w-24 rounded-[9px] max-md:h-11"
         />
       )}
-      <span className="ml-auto flex items-center gap-2 text-[13px] text-muted-foreground tabular-nums">
+      <span className="ml-auto flex items-center gap-2 text-ui text-muted-foreground tabular-nums">
         <ChangeCounts added={changes.added} removed={changes.removed} />
         <span>{plural(changes.files.length, 'file')}</span>
       </span>
@@ -79,9 +81,17 @@ function Toolbar({ state, changes }: { state: AgentChangesState; changes: CloneC
   )
 }
 
-function FileRow({ file, picked, onPick }: { file: ChangedFile; picked: boolean; onPick: () => void }) {
+interface FileRowProps {
+  file: ChangedFile
+  picked: boolean
+  notes: number
+  onPick: () => void
+}
+
+function FileRow({ file, picked, notes, onPick }: FileRowProps) {
   const mark = MARK[file.status]
-  const name = `${file.path}, ${mark.word}`
+  const noted = notes > 0 ? `, ${plural(notes, 'note')}` : ''
+  const name = `${file.path}, ${mark.word}${noted}`
   return (
     <Hint text={file.old_path === null ? file.path : `${file.old_path} to ${file.path}`} slow>
       <button
@@ -94,19 +104,52 @@ function FileRow({ file, picked, onPick }: { file: ChangedFile; picked: boolean;
           picked && 'bg-accent text-foreground',
         )}
       >
-        <span aria-hidden className={cn('w-3 shrink-0 font-mono text-[11px] font-semibold', mark.tone)}>
+        <span aria-hidden className={cn('w-3 shrink-0 font-mono text-micro font-semibold', mark.tone)}>
           {mark.letter}
         </span>
-        <span className="min-w-0 flex-1 truncate font-mono text-[13px]">{file.path}</span>
+        <span className="min-w-0 flex-1 truncate font-mono text-ui">{file.path}</span>
+        {notes > 0 && (
+          <span aria-hidden className="flex items-center gap-0.5 text-meta text-muted-foreground tabular-nums">
+            <MessageSquareText className="size-3" />
+            {notes}
+          </span>
+        )}
         <ChangeCounts added={file.added} removed={file.removed} />
       </button>
     </Hint>
   )
 }
 
+/** The notes on each file of the shown repository; a file gone from a full list marks its notes. */
+function useNotesByPath(taskId: string, changes: CloneChanges): ReadonlyMap<string, number> {
+  const { draft } = useReview(taskId)
+  const here = draft.notes.filter((note) => note.clone === changes.clone)
+  const listed = new Set(changes.files.map((file) => file.path))
+  const gone = changes.truncated ? [] : here.filter((note) => !listed.has(note.path)).map((note) => note.id)
+  const key = gone.join(' ')
+  useEffect(() => {
+    if (key !== '') {
+      review.markChanged(taskId, new Map(key.split(' ').map((id) => [id, true])))
+    }
+  }, [taskId, key])
+  const counts = new Map<string, number>()
+  for (const note of here) {
+    counts.set(note.path, (counts.get(note.path) ?? 0) + 1)
+  }
+  return counts
+}
+
+interface ChangesProps {
+  taskId: string
+  changes: CloneChanges
+  root: string
+  want: string | null
+}
+
 /** The changed files, then the picked file's diff; the wanted or first file until one is picked. */
-function Changes({ taskId, changes, want }: { taskId: string; changes: CloneChanges; want: string | null }) {
+function Changes({ taskId, changes, root, want }: ChangesProps) {
   const [picked, setPicked] = useState<string | null>(null)
+  const notes = useNotesByPath(taskId, changes)
   const file =
     changes.files.find((each) => each.path === picked) ?? wantedFile(changes.files, want) ?? changes.files[0] ?? null
   const diff = useFileChange(taskId, { clone: changes.clone, base: changes.base ?? undefined }, file)
@@ -127,6 +170,7 @@ function Changes({ taskId, changes, want }: { taskId: string; changes: CloneChan
           <FileRow
             file={each}
             picked={each.path === file.path}
+            notes={notes.get(each.path) ?? 0}
             onPick={() => {
               setPicked(each.path)
             }}
@@ -139,23 +183,20 @@ function Changes({ taskId, changes, want }: { taskId: string; changes: CloneChan
         </p>
       )}
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
-        <DiffCard file={file} state={diff} />
+        <DiffCard taskId={taskId} clone={{ id: changes.clone, root }} file={file} state={diff} />
       </div>
     </>
   )
 }
 
-/** The Diff tab: what the agent changed against a base branch, one repository at a time. */
-export function DiffBody({
-  taskId,
-  state,
-  focus,
-}: {
+interface DiffBodyProps {
   taskId: string
   state: AgentChangesState
   /** The file the tab was opened on, picked until the user picks another. */
   focus: DiffFocus | null
-}) {
+}
+
+function DiffContent({ taskId, state, focus }: DiffBodyProps) {
   const { data, error, refresh } = state
   const want = useDiffFocus(state, focus)
   if (data === undefined) {
@@ -165,6 +206,7 @@ export function DiffBody({
   if (changes === null) {
     return <Note text="The agent works in no repository yet, so there is nothing to compare." />
   }
+  const root = data.clones.find((clone) => clone.id === changes.clone)?.path ?? changes.clone
   return (
     <div data-testid="diff-body" className="flex min-h-0 flex-1 flex-col">
       <Toolbar state={state} changes={changes} />
@@ -172,8 +214,19 @@ export function DiffBody({
         key={`${changes.clone} ${changes.base ?? ''} ${String(focus?.seq ?? 0)}`}
         taskId={taskId}
         changes={changes}
+        root={root}
         want={want}
       />
+    </div>
+  )
+}
+
+/** The Diff tab: what the agent changed against a base branch, then any notes waiting to be sent. */
+export function DiffBody(props: DiffBodyProps) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <DiffContent {...props} />
+      <ReviewBar taskId={props.taskId} />
     </div>
   )
 }

@@ -85,8 +85,7 @@ test('typing on a phone hands the transcript and reply box the room, then gives 
   await page.goto(`/#agents/${id}`)
   await expect(transcript(page).getByText(`Typing step 29 of ${title}.`)).toBeVisible()
   const header = agentHeader(page)
-  await expect(appHeader(page), 'the agent view keeps the app header').toBeVisible()
-  await expect(statusBar(page), 'and the status bar').toBeVisible()
+  await expect(appHeader(page), 'the agent view keeps the strip').toBeVisible()
   await expect(header).toBeVisible()
 
   await reply(page).tap()
@@ -96,7 +95,6 @@ test('typing on a phone hands the transcript and reply box the room, then gives 
 
   await expect(header, 'the keyboard leaves only the chat and the reply box').toBeHidden()
   await expect(appHeader(page)).toBeHidden()
-  await expect(statusBar(page)).toBeHidden()
   const typingRoom = await height(transcript(page))
 
   await reply(page).fill('Checked from a phone')
@@ -108,8 +106,7 @@ test('typing on a phone hands the transcript and reply box the room, then gives 
 
   await reply(page).blur()
   await expect(header.getByRole('button', { name: 'More actions' })).toBeVisible()
-  await expect(appHeader(page)).toBeVisible()
-  await expect(statusBar(page), 'the status bar comes back with the chrome').toBeVisible()
+  await expect(appHeader(page), 'the strip comes back with the chrome').toBeVisible()
   expect(typingRoom, 'the same viewport gives the transcript more room while typing').toBeGreaterThan(
     (await height(transcript(page))) + 40,
   )
@@ -120,6 +117,30 @@ test('typing on a phone hands the transcript and reply box the room, then gives 
   await page.setViewportSize(full)
   await expect(header, 'closing the keyboard brings the chrome back').toBeVisible()
   await expect(reply(page)).toHaveValue('Checked from a phone')
+  await expect.poll(async () => atLatest(page)).toBe(true)
+})
+
+test('rows that grow as the transcript scrolls to the latest, as when a font loads, keep it there', async ({
+  page,
+}) => {
+  const title = unique('Typing growth')
+  const id = await seedAgent(title)
+  await page.goto(`/#agents/${id}`)
+  await expect(transcript(page).getByText(`Typing step 29 of ${title}.`)).toBeVisible()
+  await expect.poll(async () => atLatest(page)).toBe(true)
+  await transcript(page).evaluate(async (scroller) => {
+    const frame = async () =>
+      new Promise((done) => {
+        requestAnimationFrame(() => setTimeout(done, 0))
+      })
+    scroller.scrollBy({ top: -20, behavior: 'instant' })
+    await frame()
+    scroller.scrollBy({ top: scroller.scrollHeight, behavior: 'instant' })
+    const grown = document.createElement('div')
+    grown.style.height = '200px'
+    scroller.firstElementChild?.append(grown)
+    await frame()
+  })
   await expect.poll(async () => atLatest(page)).toBe(true)
 })
 
@@ -148,10 +169,10 @@ test('a permission request that arrives while typing shows above the keyboard', 
 })
 
 /** Opens the terminal alone from the menu, as a phone has no sidebar or grid. */
-async function openTerminal(page: Page): Promise<Locator> {
+async function openTerminal(page: Page, fresh = false): Promise<Locator> {
   await page.goto('/#agents')
   await menuButton(page).tap()
-  await openTerminalAlone(page)
+  await openTerminalAlone(page, { fresh })
   return terminalIn(page)
 }
 
@@ -166,7 +187,6 @@ async function expectTerminalRoom(page: Page, terminal: Locator): Promise<void> 
 
   const full = await openKeyboard(page)
   await expect(appHeader(page)).toBeHidden()
-  await expect(statusBar(page)).toBeHidden()
   await expect(switcher).toBeHidden()
   await expect(keys).toBeVisible()
   await expect.poll(async () => inViewport(page, keys)).toBe(true)
@@ -178,7 +198,6 @@ async function expectTerminalRoom(page: Page, terminal: Locator): Promise<void> 
 
   await input.blur()
   await expect(appHeader(page)).toBeVisible()
-  await expect(statusBar(page)).toBeVisible()
   await expect(switcher).toBeVisible()
   await expect.poll(async () => (await screenRows(terminal)).drawn).toBeLessThan(typing.drawn - 4)
 
@@ -188,7 +207,7 @@ async function expectTerminalRoom(page: Page, terminal: Locator): Promise<void> 
 }
 
 test('the terminal page gives xterm the room while the keyboard is up', async ({ page }) => {
-  const terminal = await openTerminal(page)
+  const terminal = await openTerminal(page, true)
   await expectTerminalRoom(page, terminal)
 })
 

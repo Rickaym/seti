@@ -172,7 +172,7 @@ test.describe('with nothing to send again', () => {
     await db.close()
 
     await page.goto(`/#agents/${id}`)
-    await expect(notice(page)).toContainText('Claude Code stopped unexpectedly.')
+    await expect(notice(page)).toContainText('Claude Code exited with code 1.')
     await notice(page).getByRole('button', { name: 'Retry turn' }).click()
     await expect(toasts(page).filter({ hasText: 'The agent has no message to send again.' })).toBeVisible()
   })

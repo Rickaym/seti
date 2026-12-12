@@ -85,6 +85,7 @@ export const TASKS_ROUTES: CoverageTable = {
   'POST /api/tasks/:id/processes/stop': ea('stop_process'),
   'DELETE /api/tasks/:id/prs': ea('unlink_pr'),
   'POST /api/tasks/:id/prs': ea('link_pr'),
+  'POST /api/tasks/:id/quiet-pr/dismiss': ea('unlink_pr'),
   'DELETE /api/tasks/:id/queue/:message_id': ea('take_back_message'),
   'POST /api/tasks/:id/seti-commands': ui(
     "The user's own reply box; it runs the settings' own functions, which the EA reaches by its tools",

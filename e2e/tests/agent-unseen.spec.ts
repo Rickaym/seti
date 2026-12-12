@@ -1,5 +1,6 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import type { Task } from '@seti/shared'
+import { filterList } from './support/calm-agents.js'
 import { apiData, expect, test } from './support/fixtures.js'
 import { agentList } from './support/frame.js'
 import { gridStorage } from './support/grid-perf.js'
@@ -11,6 +12,7 @@ test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
 const rowOf = (page: Page, id: string) => agentList(page).locator(`[data-task-id="${id}"]`)
 const dot = (scope: Locator) => scope.getByRole('img', { name: 'unseen' })
+const open = (page: Page, id: string) => rowOf(page, id).locator('[data-row-nav]')
 const unseen = async (request: APIRequestContext, id: string) => (await apiData<Task>(request, `/tasks/${id}`)).unseen
 
 async function send(request: APIRequestContext, id: string, prompt: string): Promise<void> {
@@ -28,20 +30,19 @@ test('an agent that finishes while another is open shows a dot until it is opene
   const second = await startAgent(request, 'Dot second')
   await page.goto(`/#agents/${second.id}`)
   await expect(dot(rowOf(page, first.id))).toBeVisible()
-  await expectHint(page, dot(rowOf(page, first.id)), /finished since you last looked/)
+  await expectHint(page, open(page, first.id), /Unseen: finished since you last looked/)
   await expect.poll(async () => unseen(request, second.id)).toBe(false)
   await expect(dot(rowOf(page, second.id))).toHaveCount(0)
 
-  await rowOf(page, first.id).getByRole('button').click()
+  await open(page, first.id).click()
   await expect(dot(rowOf(page, first.id))).toHaveCount(0)
   await expect.poll(async () => unseen(request, first.id)).toBe(false)
 
-  await rowOf(page, second.id).getByRole('button').click()
+  await open(page, second.id).click()
   await send(request, first.id, 'Please wrap up')
   await expect(dot(rowOf(page, first.id))).toBeVisible()
-  await page.getByRole('main').getByRole('button', { name: 'Filter agents' }).click()
-  const filter = page.getByRole('main').getByRole('searchbox', { name: 'Filter agents' })
-  await filter.fill('unseen dot')
+  await filterList(agentList(page), 'unseen dot')
+  const filter = agentList(page).getByRole('searchbox', { name: 'Filter agents' })
   await expect(rowOf(page, first.id)).toBeVisible()
   await expect(rowOf(page, second.id)).toHaveCount(0)
   await filter.fill('')

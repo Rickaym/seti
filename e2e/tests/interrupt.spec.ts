@@ -76,14 +76,13 @@ test('the composer queues messages while the agent works and interrupts only whe
   const reply = page.getByRole('combobox', { name: 'Reply' })
   const interrupt = page.getByRole('button', { name: 'Interrupt and send' })
   await expect(reply).toBeEnabled()
-  await expect(reply).toHaveAttribute(
-    'placeholder',
-    'Enter queues it for the agent, Alt+Enter interrupts and sends. Esc stops it.',
-  )
+  await expect(reply).toHaveAttribute('placeholder', 'Message the agent; it reads it after this step')
   await expect(composerStatus(page)).toBeEmpty()
-  await expect(interrupt).toHaveText('Interrupt')
+  await expect(interrupt).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Stop the agent' })).toBeVisible()
 
   await reply.fill('/compact')
+  await expect(interrupt).toHaveText('Interrupt')
   await expect(composerStatus(page)).toContainText('Slash commands wait until the agent finishes its turn.')
   await expect(interrupt).toBeDisabled()
   await reply.fill('!git status')

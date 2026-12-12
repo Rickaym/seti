@@ -101,7 +101,7 @@ function RowFallback({ name, error, componentStack, className }: Omit<FallbackPr
 
 /** A crashed panel in the Calm layout: centred under a failure tile, with rounded controls. */
 const CALM_FALLBACK =
-  'calm:items-center calm:text-center calm:[&_[data-slot=button]]:rounded-lg calm:[&_[data-slot=button]]:h-9 calm:[&_[data-slot=button]]:px-3.5 calm:[&_[data-slot=button]]:text-sm'
+  'calm:items-center calm:text-center calm:[&_[data-slot=button]]:h-9 calm:[&_[data-slot=button]]:px-3.5 calm:[&_[data-slot=button]]:text-sm'
 
 /** A status bar slot and a transcript line stay quiet for the moment before the page reloads. */
 const UPDATING_CLASS: Record<FallbackKind, string> = { panel: 'p-6', inline: 'p-3', row: 'sr-only', item: 'sr-only' }
@@ -125,13 +125,13 @@ function PanelFallback({ name, kind, error, componentStack, className, stale, on
       )}
     >
       <div className={cn('flex w-full min-w-0 flex-col gap-2', kind === 'panel' && 'mx-auto max-w-lg', CALM_FALLBACK)}>
-        <p className="flex items-center gap-2 text-sm font-medium calm:flex-col calm:gap-3.5 calm:text-[0.9375rem] calm:font-semibold">
+        <p className="flex items-center gap-2 text-sm font-medium calm:flex-col calm:gap-3.5 calm:font-heading calm:text-subheading">
           <span className="contents calm:grid calm:size-11 calm:place-items-center calm:rounded-xl calm:bg-destructive/15">
             <TriangleAlert className="size-4 shrink-0 text-destructive calm:size-5" aria-hidden />
           </span>
           {name} could not be shown.
         </p>
-        <p className="text-muted-foreground calm:text-sm">
+        <p className="text-muted-foreground calm:text-ui">
           {stale ? STALE_HINT : 'The rest of Seti still works. Reload this panel to try again.'}
         </p>
         <details>

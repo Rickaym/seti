@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test, toasts, unique } from './support/fixtures.js'
-import { appHeader } from './support/frame.js'
+import { fromMore } from './support/frame.js'
 import { refusedPosts, SLOW_POST_MS, slowPosts } from './support/team-send.js'
 
 test.use({ allowedHttpStatuses: [400], failureToasts: true })
@@ -12,7 +12,7 @@ const send = (page: Page) => sheet(page).getByRole('button', { name: 'Send to th
 
 async function openChat(page: Page): Promise<void> {
   await page.goto('/#agents')
-  await appHeader(page).getByTestId('team-chat-toggle').tap()
+  await (await fromMore(page, 'Group chat')).tap()
   await expect(composer(page)).toBeVisible()
 }
 

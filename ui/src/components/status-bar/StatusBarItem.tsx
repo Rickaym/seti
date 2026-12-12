@@ -1,5 +1,6 @@
 import { useContext, type ComponentProps, type ReactNode } from 'react'
 import { RowContext, TONE, type StatusTone } from '@/components/status-bar/tone'
+import { useCalmLayout } from '@/components/theme/layout'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
@@ -16,14 +17,12 @@ export function ItemHint({ title, children }: { title: ReactNode; children?: Rea
 
 /** A word beside an item's icon in the Calm Status section, so its line reads without hovering. */
 export function CalmWord({ children }: { children: ReactNode }) {
-  if (useContext(RowContext) !== null) {
+  const [calm] = useCalmLayout()
+  const row = useContext(RowContext) !== null
+  if (!calm || row) {
     return null
   }
-  return (
-    <span aria-hidden className="hidden calm:inline">
-      {children}
-    </span>
-  )
+  return <span aria-hidden>{children}</span>
 }
 
 const ITEM =
@@ -39,49 +38,10 @@ interface ItemProps {
   tooltip: ReactNode
   tone?: StatusTone
   onClick?: (() => void) | undefined
+  /** A press on its Status list row leaves the list open, for an item that opens a popover. */
+  keepsList?: boolean
   className?: string
   children: ReactNode
-}
-
-function ItemRow({
-  label,
-  name,
-  tooltip,
-  tone = 'default',
-  onClick,
-  children,
-  onPick,
-}: ItemProps & { onPick: () => void }) {
-  const body = (
-    <>
-      <span className={cn('flex min-h-5 items-center gap-1.5', TONE[tone])}>{children}</span>
-      <span className="grid min-w-0 gap-0.5">
-        <span className="font-semibold">{name ?? label}</span>
-        <span className="text-muted-foreground">{tooltip}</span>
-      </span>
-    </>
-  )
-  if (onClick === undefined) {
-    return (
-      <div role="status" aria-label={label} data-tone={tone} className={ROW}>
-        {body}
-      </div>
-    )
-  }
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      data-tone={tone}
-      onClick={() => {
-        onPick()
-        onClick()
-      }}
-      className={cn(ROW, 'min-h-11 hover:bg-accent focus-visible:bg-accent')}
-    >
-      {body}
-    </button>
-  )
 }
 
 /** What a menu trigger wrapping the item hands its button, such as the menu's pointer handlers. */
@@ -93,10 +53,50 @@ const triggerProps = ({
   tooltip: _tooltip,
   tone: _tone,
   onClick: _onClick,
+  keepsList: _keepsList,
   className: _className,
   children: _children,
   ...trigger
 }: ItemProps & TriggerProps): TriggerProps => trigger
+
+/** A row of the Status list; a menu wrapping the item makes the row its trigger. */
+function ItemRow({ onPick, ...props }: ItemProps & TriggerProps & { onPick: () => void }) {
+  const { label, name, tooltip, tone = 'default', onClick, keepsList = false, children } = props
+  const trigger = triggerProps(props)
+  const body = (
+    <>
+      <span className={cn('flex min-h-5 items-center gap-1.5', TONE[tone])}>{children}</span>
+      <span className="grid min-w-0 gap-0.5">
+        <span className="font-semibold">{name ?? label}</span>
+        <span className="text-muted-foreground">{tooltip}</span>
+      </span>
+    </>
+  )
+  if (onClick === undefined && trigger.onPointerDown === undefined) {
+    return (
+      <div role="status" aria-label={label} data-tone={tone} className={ROW}>
+        {body}
+      </div>
+    )
+  }
+  return (
+    <button
+      type="button"
+      {...trigger}
+      aria-label={label}
+      data-tone={tone}
+      onClick={() => {
+        if (!keepsList) {
+          onPick()
+        }
+        onClick?.()
+      }}
+      className={cn(ROW, 'min-h-11 hover:bg-accent focus-visible:bg-accent')}
+    >
+      {body}
+    </button>
+  )
+}
 
 export function StatusBarItem(props: ItemProps & TriggerProps) {
   const row = useContext(RowContext)

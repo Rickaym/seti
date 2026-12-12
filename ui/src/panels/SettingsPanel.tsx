@@ -23,6 +23,7 @@ import { ResourcesPage } from '@/panels/settings/ResourcesPage'
 import { RuntimesPage } from '@/panels/settings/RuntimesPage'
 import { SandboxPage } from '@/panels/settings/SandboxPage'
 import { SettingsGroupsNav } from '@/panels/settings/SettingsGroupsNav'
+import { SettingsViewRows } from '@/panels/settings/SettingsViewRows'
 import { SharedToolsPage } from '@/panels/settings/SharedToolsPage'
 import { SharingPage } from '@/panels/settings/SharingPage'
 import { SignInPage } from '@/panels/settings/SignInPage'
@@ -142,6 +143,7 @@ function CalmSettingsNav({ selected, opened, nested }: { selected: string; opene
         selected={opened || !narrow ? selected : null}
         nested={nested || !opened}
       />
+      {!narrow && <SettingsViewRows />}
     </div>
   )
 }
@@ -165,7 +167,7 @@ export function SettingsPanel({ page, detail }: { page: string | null; detail: s
           className="bg-card calm:bg-sidebar max-md:calm:bg-background"
         >
           <div className="flex h-10 shrink-0 items-center border-b border-border px-3 max-md:calm:h-14 max-md:calm:border-b-0 max-md:calm:px-4.5">
-            <h1 className="text-sm font-semibold max-md:calm:text-xl">Settings</h1>
+            <h1 className="text-sm font-semibold max-md:calm:font-heading max-md:calm:text-heading">Settings</h1>
           </div>
           {nav}
         </ListPane>

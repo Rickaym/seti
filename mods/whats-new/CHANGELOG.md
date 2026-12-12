@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+With the Calm layout on, entry kinds and the Earlier deploys line read in sentence case.
+
 ## 1.1.0
 
 Shows the release version, such as Seti 0.2.0, beside the commit it runs. Needs mod API 1.38.

@@ -151,7 +151,7 @@ export function ShareForm({ share }: { share: Share }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-2 max-md:px-2 calm:min-h-12 calm:pr-3 calm:pl-5 max-md:calm:min-h-14 max-md:calm:pl-4">
-        <h1 className="text-base font-semibold calm:text-sm">Share</h1>
+        <h1 className="text-base font-semibold calm:text-ui">Share</h1>
         <Button variant="ghost" size="sm" onClick={cancel}>
           <X />
           Cancel
@@ -159,7 +159,7 @@ export function ShareForm({ share }: { share: Share }) {
       </div>
       <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col gap-3 overflow-y-auto p-4 max-md:p-2 calm:max-w-[40rem] calm:gap-3.5 calm:pt-10 max-md:calm:px-3 max-md:calm:pt-4">
         <div className="hidden shrink-0 calm:block">
-          <h2 className="font-heading text-[1.75rem]/tight max-md:text-[1.5rem]/tight">Share with an agent</h2>
+          <h2 className="font-heading text-display max-md:text-heading">Share with an agent</h2>
           <p className="mt-1.5 text-sm text-muted-foreground">
             From another app: files, text or a link. Pick an agent, or start a new one.
           </p>

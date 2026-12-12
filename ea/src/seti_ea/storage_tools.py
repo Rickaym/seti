@@ -74,6 +74,46 @@ def disk_line(disk: Mapping[str, Any]) -> str:
     return f"{line}.{_docker_share(disk)}{_LEVELS.get(str(disk.get('level')), '')}"
 
 
+def floor_lines(floor: Mapping[str, Any]) -> list[str]:
+    """Seti's disk floor and how far the nearest disk is from it, the agents waiting for space
+    and the database reserve."""
+    lines: list[str] = []
+    disk = _dict(floor.get("disk"))
+    if disk:
+        holds = and_list([_HOLDS.get(str(hold), str(hold)) for hold in disk.get("holds") or []])
+        free = size_words(disk.get("free_bytes"))
+        under = size_words(disk.get("floor_bytes"))
+        if floor.get("under"):
+            lines.append(
+                f"The disk holding {holds} is under Seti's floor: {free} free, floor {under}. Seti starts "
+                "no new turn, agent, clone, worktree, dream or index job until it is back over "
+                f"{size_words(disk.get('clear_bytes'))}; running turns go on."
+            )
+        else:
+            lines.append(f"Seti's disk floor is {under} on the disk holding {holds}, which has {free} free.")
+    waiting = [title_of(agent) for agent in dicts(floor.get("waiting"))]
+    if waiting:
+        lines.append(
+            f"{plural(len(waiting), 'agent waits', 'agents wait')} for disk space and "
+            f"{'continues by itself' if len(waiting) == 1 else 'continue by themselves'} once it is back: "
+            f"{and_list(waiting)}."
+        )
+    reserve = _dict(floor.get("reserve"))
+    why = str(reserve.get("why") or "")
+    if reserve.get("state") == "kept":
+        lines.append(
+            f"Seti keeps a {size_words(reserve.get('bytes'))} reserve beside PostgreSQL's data and deletes "
+            "it if that disk runs out."
+        )
+    elif reserve.get("state") == "released":
+        lines.append(
+            f"The database reserve is not in place: {why}. Seti makes it again once the disk has room."
+        )
+    elif why:
+        lines.append(f"Seti keeps no database reserve: {why}.")
+    return lines
+
+
 _DOCKER_SHARE = 0.2
 
 
@@ -201,6 +241,7 @@ class StorageTools:
             lines.append(f"Dreams removed {size_words(data.get('dream_freed_week_bytes'))} this week.")
         health = _dict(data.get("health"))
         lines.extend(disk_line(disk) for disk in dicts(health.get("disks")))
+        lines.extend(floor_lines(_dict(health.get("floor"))))
         docker = data.get("docker")
         if isinstance(docker, dict):
             lines.append(docker_line(docker, self._now()))

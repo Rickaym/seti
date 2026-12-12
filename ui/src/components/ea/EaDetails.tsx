@@ -27,9 +27,9 @@ interface EaDetailsProps {
 const POPOVER =
   'absolute bottom-full left-0 z-50 mb-px flex w-80 max-w-[calc(100vw-1rem)] flex-col border border-border bg-popover text-xs text-popover-foreground shadow-md motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1'
 
-/** In Calm the item sits in the sky bar at the top right, so the details open below it. */
+/** In Calm the item sits on a pill of the sky bar, so the details open below the bar's edge. */
 const CALM_POPOVER =
-  'calm:top-full calm:right-0 calm:bottom-auto calm:left-auto calm:mt-1 calm:mb-0 calm:rounded-xl calm:border-input calm:text-[13px] calm:motion-safe:slide-in-from-top-1 calm:[&_[data-slot=button]]:rounded-lg'
+  'calm:top-full calm:right-0 calm:bottom-auto calm:left-auto calm:mt-2.5 calm:mb-0 calm:rounded-xl calm:border-input calm:text-ui calm:motion-safe:slide-in-from-top-1'
 
 /** Touch screens skip the hint: a sheet focuses this button first, which would pop it open. */
 function SettingsButton({ touch, onClose }: { touch: boolean; onClose: () => void }) {
@@ -63,7 +63,10 @@ function DetailsHeader({ call, setup, touch, onClose, closable }: HeaderProps) {
   return (
     <header className="flex items-center gap-2 px-3 py-2">
       <span className={cn('size-2 shrink-0', LIGHT[status.light])} />
-      <span className="font-semibold tracking-wider uppercase" data-testid="ea-status">
+      <span
+        className="font-semibold tracking-wider uppercase calm:font-medium calm:tracking-normal calm:normal-case"
+        data-testid="ea-status"
+      >
         {status.label}
       </span>
       <span className="ml-auto text-muted-foreground">

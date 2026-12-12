@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="seti_night">#FF1A1D2E</color>
-    <color name="seti_status_bar">#FFFFFFFF</color>
-    <color name="seti_status_bar_dark">#FF131921</color>
-    <color name="seti_navigation_bar">#FFEFF2F5</color>
-    <color name="seti_navigation_bar_dark">#FF21272F</color>
+    <color name="seti_status_bar">#FFF4F2EE</color>
+    <color name="seti_status_bar_dark">#FF13110F</color>
+    <color name="seti_navigation_bar">#FFF4F2EE</color>
+    <color name="seti_navigation_bar_dark">#FF13110F</color>
 
     <style name="Theme.Seti" parent="android:Theme.Material.Light.NoActionBar" />
 

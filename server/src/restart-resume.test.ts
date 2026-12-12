@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 import { updateAutoArchive } from './archive.js'
 import { messages, sql, tasks } from './db.js'
+import { saveTranscript } from './fake-sdk.js'
 import {
   BACKGROUND_NOTE,
   HELD_REASON,
@@ -49,6 +50,7 @@ async function cutTask(): Promise<string> {
   const id = `resume-${String(count)}`
   await tasks.insert({ id, title: `Resume ${String(count)}`, repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [] })
   await tasks.setSession(id, { sessionId: `session-${id}`, permissionMode: 'default', model: 'haiku' })
+  saveTranscript('/tmp', `session-${id}`)
   await tasks.setStatus(id, 'running', null)
   return id
 }

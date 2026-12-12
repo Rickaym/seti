@@ -1,9 +1,9 @@
 import {
-  accountItem,
   activeLoginName,
   fakeToken,
   hostAccessToken,
   LOGINS_ENV,
+  reachAccountItem,
   savedLogins,
   signInAs,
 } from './support/claude-logins.js'
@@ -42,7 +42,7 @@ test('saves two logins, switches from the status bar and Ctrl+K, and restarts an
   await page.goto(`/#agents/${id}`)
   await expect(transcript(page)).toContainText(`Session ${session}, resumed none`)
 
-  await accountItem(page).click()
+  await (await reachAccountItem(page)).click()
   const menu = page.getByRole('menu')
   await expect(menu.getByRole('menuitem', { name: 'Personal, in use' })).toBeVisible()
   await menu.getByRole('menuitem', { name: 'Switch to Work' }).click()

@@ -385,11 +385,16 @@ ACTION_SPECS: list[ToolSpec] = [
         "unlink_pr",
         "Unlink a pull request from an agent or one of its subagents; Seti then never links it to that "
         "agent again on its own. Or, with thread instead of pr, stop the agent following a Slack thread "
-        "it posted in, so replies there no longer reach it. Needs the user's yes.",
+        "it posted in, so replies there no longer reach it. Needs the user's yes. Or, with quiet, keep "
+        "the PR linked and take it off the Forgotten list for a week.",
         {
             "task": TASK_REF,
             "pr": PR_REF,
             "thread": {"type": "integer", "description": "A followed thread's id, as get_task lists it."},
+            "quiet": {
+                "type": "boolean",
+                "description": "Dismiss the agent's forgotten PR for a week instead; it stays linked.",
+            },
             "subagent": SUBAGENT_REF,
             "confirmed": CONFIRMED,
         },
@@ -1235,6 +1240,8 @@ class AgentActions:
         if isinstance(thread, int) and not isinstance(thread, bool):
             return await self._stop_thread(args, task, title, thread)
         ref = arg_str(args, "pr")
+        if arg_bool(args, "quiet"):
+            return await self._dismiss_quiet(task, title, ref)
         sub_ref = arg_str(args, "subagent", required=False)
         sub = await self._find.resolve_subtask(task, sub_ref) if sub_ref else None
         if sub is not None:
@@ -1255,6 +1262,15 @@ class AgentActions:
             return ask("unlink_pr", args, effect, f"unlink {label}")
         await self._seti.delete(path, {"url": url})
         return ToolResult(f"Unlinked {label} from {owner}.", clip(f"Unlinked {label} from {title}", 70))
+
+    async def _dismiss_quiet(self, task: Mapping[str, Any], title: str, ref: str) -> ToolResult:
+        url = await self._linked_url([str(u) for u in task.get("pr_urls") or []], ref, title)
+        await self._seti.post(f"/tasks/{task.get('id')}/quiet-pr/dismiss", {"url": url})
+        label = pr_label(url)
+        return ToolResult(
+            f"Took {label} of {title} off the Forgotten list for a week; it stays linked.",
+            clip(f"Dismissed {label} of {title} for a week", 70),
+        )
 
     async def _follow(self, args: Mapping[str, Any], task: Mapping[str, Any], title: str) -> ToolResult:
         lifetime = arg_str(args, "lifetime", required=False) or "kept"

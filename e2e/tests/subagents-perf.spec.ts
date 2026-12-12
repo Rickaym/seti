@@ -1,3 +1,4 @@
+import { agentHeader, pickMore } from './support/calm-header.js'
 import { subagentPrompt } from './support/fake-subagent.js'
 import { expect, test, unique } from './support/fixtures.js'
 import { installProbe, readProbe, startCounting } from './support/grid-perf.js'
@@ -14,6 +15,7 @@ import { FAKE_CLAUDE_ENV } from './support/processes.js'
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
 const POPOVER = '[data-testid="subagents-popover"]'
+const SUBAGENTS_ROW = '[role="menuitem"][aria-label^="Subagents"]'
 
 /** A row's accessible name: its status, its description and its run time. */
 const named = (n: number) => new RegExp(`\\bSubagent ${String(n)}\\b`)
@@ -26,11 +28,12 @@ test('a long subagents list opens and takes one more subagent without freezing',
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: BOUNDS.throttle })
   await page.goto(`/#agents/${id}`)
-  const button = page.getByTestId('subagents-button')
-  await expect(button).toHaveAccessibleName(`${String(LONG_LIST)} subagents`, { timeout: 30_000 })
+  await agentHeader(page).getByRole('button', { name: 'More actions' }).click()
+  const row = page.getByRole('menu').getByRole('menuitem', { name: /^Subagents/ })
+  await expect(row).toHaveAccessibleName(`Subagents, ${String(LONG_LIST)} subagents`, { timeout: 30_000 })
 
   const before = await startCounting(page)
-  const paintMs = await clickUntilRows(page, '[data-testid="subagents-button"]', `${POPOVER} [data-index]`)
+  const paintMs = await clickUntilRows(page, SUBAGENTS_ROW, `${POPOVER} [data-index]`)
   const opened = await readProbe(page, before)
   const popover = page.getByTestId('subagents-popover')
   const mounted = await popover.getByTestId('subagent-row').count()
@@ -60,7 +63,7 @@ test('a long subagents list opens and takes one more subagent without freezing',
 test('keyboard and screen readers reach every row of a long subagents list', async ({ page }) => {
   const id = await seedManySubagents(unique('Many subagents keys'), LONG_LIST)
   await page.goto(`/#agents/${id}`)
-  await page.getByTestId('subagents-button').click()
+  await pickMore(page, /^Subagents/)
   const popover = page.getByTestId('subagents-popover')
   const rows = popover.getByTestId('subagent-row')
   await rows.first().focus()

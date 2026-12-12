@@ -41,7 +41,7 @@ function proposerText(note: KnowledgeNote): string {
 
 function Meta({ note }: { note: KnowledgeNote }) {
   return (
-    <p className="text-2xs text-muted-foreground calm:text-xs">
+    <p className="text-2xs text-muted-foreground calm:text-meta">
       <span className="hidden calm:inline">
         {KNOWLEDGE_KIND_LABELS[note.kind]}, {note.repo_slug ?? 'All repos'}
         {note.corrects_id !== null && ', corrects an earlier note'}.{' '}
@@ -92,13 +92,11 @@ function Action({
 function NoteText({ note }: { note: KnowledgeNote }) {
   return (
     <>
-      <h3 className="text-sm font-semibold wrap-anywhere calm:flex calm:items-start calm:gap-2 calm:text-[0.875rem]">
+      <h3 className="text-sm font-semibold wrap-anywhere calm:flex calm:items-start calm:gap-2 calm:text-ui">
         <Lightbulb aria-hidden className="mt-0.5 hidden size-4 shrink-0 text-muted-foreground calm:block" />
         {note.title}
       </h3>
-      <p className="text-sm whitespace-pre-wrap wrap-anywhere calm:font-prose calm:text-[0.9375rem] calm:leading-relaxed">
-        {note.body}
-      </p>
+      <p className="text-sm whitespace-pre-wrap wrap-anywhere calm:font-prose calm:text-prose">{note.body}</p>
     </>
   )
 }
@@ -141,7 +139,7 @@ export function KnowledgeCard({ note, onChanged }: { note: KnowledgeNote; onChan
       className="space-y-2 border border-border bg-card p-3 calm:rounded-[16px] calm:px-4 calm:py-3.5"
     >
       <div className="flex flex-wrap items-center gap-1.5 text-2xs text-muted-foreground calm:hidden">
-        <span className="border border-border px-1.5 py-0.5 font-semibold uppercase">
+        <span className="border border-border px-1.5 py-0.5 font-semibold uppercase calm:rounded-md calm:font-medium calm:normal-case">
           {KNOWLEDGE_KIND_LABELS[note.kind]}
         </span>
         <span>{note.repo_slug ?? 'All repos'}</span>

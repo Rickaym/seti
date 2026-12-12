@@ -9,8 +9,17 @@ import { toast } from '@/lib/toast'
 import { FOLDERS_APPLY } from '@/panels/tasks/folder-actions'
 
 /** Gives the agent another folder by its absolute path, read only unless the user turns that off. */
-export function AddFolder({ task, onChanged }: { task: Task; onChanged: () => void }) {
-  const [path, setPath] = useState('')
+export function AddFolder({
+  task,
+  onChanged,
+  initialPath = '',
+}: {
+  task: Task
+  onChanged: () => void
+  /** The folder to offer, such as one the sandbox refused. */
+  initialPath?: string
+}) {
+  const [path, setPath] = useState(initialPath)
   const [readOnly, setReadOnly] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)

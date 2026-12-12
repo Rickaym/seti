@@ -14,7 +14,7 @@ export function CalmPhoneBack() {
   return (
     <Button
       variant="ghost"
-      className="h-10 shrink-0 gap-1 px-1.5"
+      className="h-10 min-w-11 shrink-0 gap-1 px-1.5"
       aria-label="Back to agents"
       aria-describedby={count > 0 ? note : undefined}
       onClick={() => {
@@ -22,9 +22,7 @@ export function CalmPhoneBack() {
       }}
     >
       <ChevronLeft className="size-[22px]" />
-      {count > 0 && (
-        <NeedsYouCount count={count} description={needsYouLabel(count)} id={note} className="text-[11px]" />
-      )}
+      {count > 0 && <NeedsYouCount count={count} description={needsYouLabel(count)} id={note} className="text-micro" />}
     </Button>
   )
 }

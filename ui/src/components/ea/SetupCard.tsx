@@ -9,7 +9,9 @@ function Code({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="space-y-1">
       <div className={SECTION_LABEL}>{label}</div>
-      <pre className="overflow-x-auto border border-border bg-code/40 px-2.5 py-1.5 leading-relaxed">{children}</pre>
+      <pre className="overflow-x-auto border border-border bg-code/40 px-2.5 py-1.5 leading-relaxed calm:rounded-[10px] calm:bg-code calm:px-3 calm:py-2.5">
+        {children}
+      </pre>
     </div>
   )
 }

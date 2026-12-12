@@ -5,6 +5,17 @@ import { expect } from './fixtures.js'
 /** The open agent's header. */
 export const agentHeader = (page: Page) => page.getByRole('main').getByTestId('agent-header')
 
+/** A header's PR mark, which opens the list of linked PRs. */
+export const prChip = (header: Locator) => header.locator('[data-pr-chip]')
+
+/** Opens the list of linked PRs from the PR mark of the open agent's header or the given one. */
+export async function openLinkedPrs(page: Page, header: Locator = agentHeader(page)): Promise<Locator> {
+  await prChip(header).click()
+  const list = page.getByRole('dialog', { name: /^Linked PRs/ })
+  await expect(list).toBeVisible()
+  return list
+}
+
 /** Opens the header's More menu and picks a row by its name. */
 export async function pickMore(page: Page, name: string | RegExp): Promise<void> {
   await expect(page.getByRole('menu')).toHaveCount(0)

@@ -14,6 +14,7 @@ export type PaneSide = 'start' | 'end'
 
 export const PANES = {
   agents: { id: 'agents-list', initial: 320, min: 220, max: 560, share: 0.45 },
+  sidebar: { id: 'calm-sidebar', initial: 288, min: 240, max: 448, share: 0.4 },
   context: { id: 'context-list', initial: 288, min: 200, max: 520, share: 0.45 },
   settings: { id: 'settings-list', initial: 224, min: 180, max: 400, share: 0.4 },
   team: { id: 'group-chat', initial: 384, min: 280, max: 640, share: 0.4 },

@@ -44,13 +44,13 @@ interface Mark {
   glyph: GlyphState
 }
 
-/** What the health mark says: all clear, waiting on the server, or how many items want a look. */
+/** The health mark's words: a lost link first, then how many items want a look, else all clear. */
 function useMark(more: number): Mark {
   const waiting = WAITING[useConnection().state]
   const tones = Object.values(useHealthToneMap())
   const flagged = tones.filter(flaggedTone).length
   const extra = more > 0 ? `, ${String(more)} more` : ''
-  if (flagged > 0) {
+  if (flagged > 0 && waiting === undefined) {
     const tone = worstTone(tones)
     const words = `${String(flagged)} to check`
     return { label: `Status: ${words}${extra}`, words, tone, glyph: failedTone(tone) ? 'error' : 'interrupted' }
@@ -160,15 +160,16 @@ export function StatusPopover({ rail, items, more }: PopoverProps) {
 
 /**
  * The Status list as a sheet where no sidebar shows, with every item the sky leaves out. The
- * strip marks health only for a real failure, since nothing else on screen would show one.
+ * strip marks health only for a real failure or while it reconnects, which nothing else shows.
  */
 export function StatusSheet({ items }: { items: readonly StatusItem[] }) {
   const open = useStatusListOpen()
   const mark = useMark(0)
+  const reconnecting = WAITING[useConnection().state] !== undefined
   useStatusCommand()
   return (
     <>
-      {failedTone(mark.tone) &&
+      {(failedTone(mark.tone) || reconnecting) &&
         markButton(mark, 'strip', 0, {
           onClick: () => {
             setStatusListOpen(true)
