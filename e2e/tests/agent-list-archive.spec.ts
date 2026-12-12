@@ -18,6 +18,7 @@ import {
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
 const main = (page: Page) => agentList(page)
+const view = (page: Page) => page.getByRole('main')
 const row = (page: Page, id: string) => main(page).locator(`[data-task-id="${id}"]`)
 const archiveOf = (page: Page, title: string) =>
   main(page).getByRole('button', { name: `Archive ${title}`, exact: true })
@@ -34,7 +35,7 @@ test('a row shows Archive on hover, archives the open agent in one click and Und
   const title = unique('E2E row archive')
   const id = await seedIdleAgent(title)
   await page.goto(`/#agents/${id}`)
-  await expect(main(page).getByRole('heading', { name: title })).toBeVisible()
+  await expect(row(page, id).locator('[data-row-title]')).toHaveText(title)
   const archive = archiveOf(page, title)
   await expect(archive).toHaveCSS('opacity', '0')
   const [before, height] = [await light(page, id).boundingBox(), (await row(page, id).boundingBox())?.height]
@@ -43,10 +44,11 @@ test('a row shows Archive on hover, archives the open agent in one click and Und
   await expect(archive).toHaveCSS('opacity', '1')
   expect(await light(page, id).boundingBox(), 'the status light stays where it was').toEqual(before)
   expect((await row(page, id).boundingBox())?.height).toBe(height)
-  const [button, status] = [await archive.boundingBox(), await light(page, id).boundingBox()]
-  expect(button?.x, "Archive takes the light's place").toBeCloseTo(status?.x ?? 0, 0)
-  expect(button?.width, "Archive takes the light's width").toBeCloseTo(status?.width ?? 0, 0)
-  await expect(light(page, id)).toHaveCSS('opacity', '0')
+  const [button, box] = [await archive.boundingBox(), await row(page, id).boundingBox()]
+  const [end, rowEnd] = [(button?.x ?? 0) + (button?.width ?? 0), (box?.x ?? 0) + (box?.width ?? 0)]
+  expect(rowEnd - end, 'Archive sits at the row end').toBeGreaterThanOrEqual(0)
+  expect(rowEnd - end, 'Archive sits at the row end').toBeLessThan(12)
+  await expect(light(page, id)).toHaveCSS('opacity', '1')
   await archive.hover()
   await expect(page.getByRole('tooltip')).toContainText('Archive: leaves the list until you restore it')
 
@@ -55,13 +57,13 @@ test('a row shows Archive on hover, archives the open agent in one click and Und
   const toast = toasts(page).filter({ hasText: `Archived "${title}"` })
   await expect(toast).toBeVisible()
   await expect(row(page, id)).toHaveCount(0)
-  await expect(main(page).getByRole('status', { name: 'Archived agent' })).toContainText('Read-only until restored')
+  await expect(view(page).getByRole('status', { name: 'Archived agent' })).toContainText('Read-only until restored')
   expect(await archivedIds(request)).toContain(id)
 
   await (await armed(toast.getByRole('button', { name: 'Undo' }))).click()
   await expect(toasts(page).filter({ hasText: `Restored "${title}"` })).toBeVisible()
   await expect(row(page, id)).toBeVisible()
-  await expect(main(page).getByRole('combobox', { name: 'Reply' })).toBeVisible()
+  await expect(view(page).getByRole('combobox', { name: 'Reply' })).toBeVisible()
   expect(await activeIds(request)).toContain(id)
   expect(await archivedIds(request)).not.toContain(id)
 })
@@ -72,7 +74,7 @@ test('Archive on a row is reachable from the keyboard', async ({ page, request }
   const other = await seedIdleAgent(unique('E2E row stays'))
   await page.goto(`/#agents/${other}`)
   const archive = archiveOf(page, title)
-  const open = row(page, id).getByRole('button')
+  const open = row(page, id).locator('[data-row-nav]')
   await open.focus()
   await page.keyboard.press('Shift+Tab')
   await expect(open).not.toBeFocused()
@@ -135,10 +137,7 @@ test('Archive agents in the list menu keeps Archive on every row until Done', as
   await expect(archiveOf(page, titles[1] ?? '')).toHaveCSS('opacity', '0')
 })
 
-const archiveIn = (page: Page, id: string) =>
-  row(page, id)
-    .locator('..')
-    .getByRole('button', { name: /^Archive / })
+const archiveIn = (page: Page, id: string) => row(page, id).getByRole('button', { name: /^Archive / })
 
 for (const blobs of [false, true]) {
   test(`Archive takes the last mark's place, covers nothing and moves nothing, Blobs ${blobs ? 'on' : 'off'}`, async ({
@@ -149,7 +148,7 @@ for (const blobs of [false, true]) {
     try {
       const { id, plain } = await seedEveryMark()
       await page.goto('/#agents')
-      await expect(row(page, id).getByTestId('agent-todo-count')).toBeVisible()
+      await expect(row(page, id).getByRole('img', { name: 'unseen' })).toBeVisible()
       await page.mouse.move(0, 0)
       await expectFlushAtRest(page, id, 'rest')
       const resting = await markPlaces(page, id)
@@ -160,7 +159,7 @@ for (const blobs of [false, true]) {
       expect(await markPlaces(page, id), 'hovering moves no mark').toEqual(resting)
 
       await page.mouse.move(0, 0)
-      const open = row(page, id).getByRole('button')
+      const open = row(page, id).locator('[data-row-nav]')
       await open.focus()
       await page.keyboard.press('Shift+Tab')
       await page.keyboard.press('Tab')
@@ -176,14 +175,14 @@ for (const blobs of [false, true]) {
       await page.mouse.move(0, 0)
       await row(page, plain).hover()
       await expect(archiveIn(page, plain)).toHaveCSS('opacity', '1')
-      await (blobs ? expectArchiveClear(page, plain, 'a row with no mark') : expectArchiveSwapped(page, plain, 'plain'))
+      await expectArchiveClear(page, plain, 'a row with no mark after its name')
 
       await listMenuButton(main(page)).click()
       await page.getByRole('menuitemcheckbox', { name: 'Archive agents' }).click()
       await page.mouse.move(0, 0)
       await expectArchiveClear(page, id, 'on every row')
 
-      const handle = page.getByRole('separator', { name: 'Resize agent list' })
+      const handle = page.getByRole('separator', { name: 'Resize sidebar' })
       await handle.focus()
       await page.keyboard.press('Home')
       await page.mouse.move(0, 0)

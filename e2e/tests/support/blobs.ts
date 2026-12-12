@@ -3,6 +3,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import { openSeedDb } from './db.js'
 import { paths } from './env.js'
 import { expect } from './fixtures.js'
+import { calmFrame } from './frame.js'
 import { expectHint } from './hint.js'
 import { modToggle } from './mods.js'
 import { pickOption } from './select.js'
@@ -65,9 +66,9 @@ export async function seedBlobAgents(): Promise<BlobAgent[]> {
   return agents
 }
 
-/** An agent's row in the list. */
+/** An agent's row in the list: the row's own button, not the Archive beside it. */
 const rowOf = (page: Page, agent: BlobAgent): Locator =>
-  page.locator(`[data-task-id="${agent.id}"]`).getByRole('button')
+  page.locator(`[data-task-id="${agent.id}"]`).getByRole('button').first()
 
 /** An agent's status marker in the list, by its row. */
 const markerOf = (page: Page, agent: BlobAgent): Locator =>
@@ -97,9 +98,19 @@ export async function expectMarkers(page: Page, agents: readonly BlobAgent[], bl
       await expect(marker).toBeVisible()
       await expect(marker.locator('svg')).toHaveCount(1)
       expect((await marker.boundingBox())?.width ?? 0, agent.label).toBeGreaterThan(1)
-      await expect(rowOf(page, agent)).toHaveCSS('background-image', agent.colored ? /linear-gradient/ : 'none')
+      await expectColourMark(page, agent)
     }
   }
+}
+
+/** A coloured agent's mark with Blobs off: the classic gradient bar, or the Calm tick. */
+async function expectColourMark(page: Page, agent: BlobAgent): Promise<void> {
+  if (!calmFrame(page)) {
+    await expect(rowOf(page, agent)).toHaveCSS('background-image', agent.colored ? /linear-gradient/ : 'none')
+    return
+  }
+  await expect(rowOf(page, agent)).toHaveCSS('background-image', 'none')
+  await expect(rowOf(page, agent).locator('[data-agent-tick]'), agent.label).toHaveCount(agent.colored ? 1 : 0)
 }
 
 /** Each seeded row's height and what screen readers get from it, ages aside, to compare. */

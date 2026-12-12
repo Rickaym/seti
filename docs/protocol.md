@@ -3503,7 +3503,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   rail. In the sidebar the agent list has no header of its own: its groups follow the section
   rows, and each group heading holds the list's actions (Archive on every row, the archived agents,
   Import) on right-click, long-press and a More button shown on hover or focus; the palette has
-  each too. The agent layouts, such as the grid, toggle on Home's header and from the palette. The
+  each too. A row's Archive shows on hover or focus over the marks after its name, so the row's
+  own hint also says when the agent is unseen. The agent layouts, such as the grid, toggle on
+  Home's header and from the palette. The
   phone's Agents tab keeps its title row, whose title is the workspace switcher (with a chevron
   when there is another workspace), then Filter, New agent and the list menu. Opening
   Settings or Context puts that area's list in the sidebar in place of its content, under a Back row that returns to the page open before,
