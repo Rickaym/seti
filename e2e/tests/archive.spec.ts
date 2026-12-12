@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import type { APIRequestContext, Page } from '@playwright/test'
 import type { ArchivedTaskEntry, AuditPage, AutoArchiveStatus, MessagePage, TaskListEntry } from '@seti/shared'
+import { agentHeader } from './support/calm-header.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, nextApiResponse, test, toasts, unique } from './support/fixtures.js'
+import { listMenuButton, sidebar } from './support/frame.js'
 
 const ROWS = 240
 const DAY = 24 * 60 * 60 * 1000
@@ -72,7 +74,7 @@ test('archives an agent from its settings, shows it read-only and restores it', 
   const banner = main.getByRole('status', { name: 'Archived agent' })
   await expect(banner).toContainText(`${String(ROWS)} transcript rows`)
   await expect(banner).toContainText('Read-only until restored')
-  await expect(main.getByText('archived', { exact: true }).first()).toBeVisible()
+  await expect(agentHeader(page).getByText('Archived', { exact: true })).toBeVisible()
   await expect(main.getByRole('combobox', { name: 'Reply' })).toHaveCount(0)
   await expect(main.getByRole('button', { name: 'Agent settings' })).toHaveCount(0)
   await expect(transcript(page).getByText(`Archived step ${String(ROWS - 1)} of`)).toBeVisible()
@@ -86,12 +88,12 @@ test('archives an agent from its settings, shows it read-only and restores it', 
   expect(((await (await earlier).json()) as { data: MessagePage }).data.messages.length).toBeGreaterThan(0)
   await expect(transcript(page).getByText(`Start ${title}`)).toBeAttached()
 
-  const list = main.getByRole('button', { name: new RegExp(title) })
-  await expect(list).toHaveCount(0)
-  await main.getByRole('button', { name: 'More list actions' }).click()
+  const list = sidebar(page)
+  await expect(list.getByRole('button', { name: new RegExp(title) })).toHaveCount(0)
+  await listMenuButton(list).click()
   await page.getByRole('menuitemcheckbox', { name: 'Archived' }).click()
-  await expect(main.getByText('Archived, read-only')).toBeVisible()
-  await expect(main.getByRole('button', { name: new RegExp(title) })).toBeVisible()
+  await expect(list.getByText('Archived, read-only')).toBeVisible()
+  await expect(list.getByRole('button', { name: new RegExp(title) })).toBeVisible()
 
   await main.getByRole('button', { name: 'Restore' }).click()
   await expect(
