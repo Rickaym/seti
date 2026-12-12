@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { tokenColour } from './support/calm-layout.js'
 import { agentPanel } from './support/calm-panel.js'
 import { expect, test, unique } from './support/fixtures.js'
-import { sidebarButton, startLayout } from './support/frame.js'
+import { sidebarButton } from './support/frame.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { run, runningTerminals, screenOf, startIdleAgent, stopAllTerminals, terminalIn } from './support/terminal.js'
 
@@ -16,21 +16,10 @@ test.beforeEach(async ({ request }) => {
   await stopAllTerminals(request)
 })
 
-test('with the Calm layout off the terminal shows alone under its classic bar', async ({ page }) => {
-  await page.goto('/#home')
-  await sidebarButton(page, 'Terminal').click()
-  const terminal = terminalIn(page)
-  await expect(terminal.getByRole('button', { name: 'Switch terminal' })).toBeVisible()
-  await expect(terminal.getByRole('button', { name: 'Terminals', exact: true })).toHaveCount(0)
-  await expect(terminal.getByRole('button', { name: 'Close terminal' })).toHaveText('')
-  await expect(main(page).getByRole('heading', { name: 'Terminals' })).toHaveCount(0)
-})
-
 test('the Calm Terminals page lists every terminal with its owner and age, and opens and closes them', async ({
   page,
   request,
 }) => {
-  await startLayout(page.context(), 'calm')
   const title = unique('Calm shells agent')
   const id = await startIdleAgent(request, title)
   await page.goto('/#home')

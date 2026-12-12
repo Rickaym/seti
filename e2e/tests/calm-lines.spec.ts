@@ -3,7 +3,7 @@ import path from 'node:path'
 import type { Page } from '@playwright/test'
 import type { Envelope, Task } from '@seti/shared'
 import { CALM_CHAT, messageBox, seedCalmChat } from './support/calm-chat.js'
-import { startCalm, tokenColour } from './support/calm-layout.js'
+import { tokenColour } from './support/calm-layout.js'
 import { CALM_NOTICES, seedCalmNotices } from './support/calm-notices.js'
 import { headerPlan } from './support/calm-plan.js'
 import { paths } from './support/env.js'
@@ -16,18 +16,7 @@ test.use({ serverEnv: FAKE_CLAUDE_ENV })
 const transcript = (page: Page) => page.getByRole('main').getByRole('region', { name: 'Transcript' })
 const group = (page: Page) => transcript(page).getByTestId('tool-group').first()
 
-test('with the Calm layout off tool calls keep their rule and edits their input', async ({ page }) => {
-  const id = await seedCalmChat(unique('Classic lines'))
-  await page.goto(`/#agents/${id}`)
-  await expect(group(page)).toHaveCSS('border-left-width', '2px')
-  await group(page).getByRole('button').first().click()
-  await expect(transcript(page).getByText('Edited src/routes/orders.ts')).toHaveCount(0)
-  await transcript(page).locator('details').filter({ hasText: 'Edit' }).locator('summary').click()
-  await expect(transcript(page).getByTestId('edit-diff')).toHaveCount(0)
-})
-
 test('Calm tool calls read as quiet sentences that open to their diff', async ({ page }) => {
-  await startCalm(page)
   const id = await seedCalmChat(unique('Calm lines'))
   await page.goto(`/#agents/${id}`)
   await expect(transcript(page).getByText(CALM_CHAT.outro)).toBeVisible()
@@ -48,7 +37,6 @@ test('Calm tool calls read as quiet sentences that open to their diff', async ({
 test('Calm notices are plain lines; only the failed call and the stopped turn take the failure colour', async ({
   page,
 }) => {
-  await startCalm(page)
   const id = await seedCalmNotices(unique('Calm notices'))
   await page.goto(`/#agents/${id}`)
   await expect(transcript(page).getByText(CALM_NOTICES.reply)).toBeVisible()
@@ -75,7 +63,6 @@ test("the Calm plan counts the steps done in the header as the agent's row does,
   page,
   request,
 }) => {
-  await startCalm(page)
   const gate = fs.mkdtempSync(path.join(paths.root, 'calm-plan-gate-'))
   const response = await request.post('/api/tasks', {
     data: { title: unique('Calm plan'), prompt: planPrompt(gate), sandbox: false },

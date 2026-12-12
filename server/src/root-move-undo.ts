@@ -5,8 +5,11 @@ import { tasks } from './db.js'
 import { errorText } from './error-text.js'
 import { makeOwnedDir, removeEmptyDir, removeLink, sandboxDirOf } from './owned-dirs.js'
 import { backOf } from './root-move-back.js'
+import { carried, carryBack, renameLinkProblem } from './root-move-carry.js'
+import { readPointer, restorePointers } from './root-move-git.js'
 import { whileMoving } from './root-move-guard.js'
-import { runActions, type MoveAction } from './root-move-steps.js'
+import { requireNoLinkBelow } from './root-move-pinned.js'
+import { PartialFailure, runActions, type MoveAction } from './root-move-steps.js'
 import { auditMove, folderUser, working } from './root-move.js'
 import { forgetStorage } from './storage-overview.js'
 import { rootMoves, type MoveRecord, type RootMoveRow } from './store/root-moves.js'
@@ -32,11 +35,12 @@ function placedIn(dir: string, steps: readonly RootMoveStep[]): Set<string> {
 
 /**
  * Why a folder the move made cannot go back to not existing: something besides what the move put
- * there lies in it, such as files an agent wrote into a folder made empty for it.
+ * there lies in it, such as files beside a worktree in `rw/work`. The folders the agent fills as
+ * it runs, such as its /tmp, are carried back whatever they hold.
  */
-async function strayIn(steps: readonly RootMoveStep[]): Promise<string | null> {
+async function strayIn(steps: readonly RootMoveStep[], root: string): Promise<string | null> {
   for (const step of steps) {
-    if (step.kind === 'root' || step.kind === 'mkdir') {
+    if ((step.kind === 'root' || step.kind === 'mkdir') && !carried(step.path, root)) {
       const allowed = placedIn(step.path, steps)
       const names = lstat(step.path)?.isDirectory() === true ? await fs.promises.readdir(step.path) : []
       const stray = names.find((name) => !allowed.has(name))
@@ -88,11 +92,14 @@ async function undoRefusal(task: Task, record: MoveRecord): Promise<string | nul
     return busy
   }
   await stopTaskSandbox(task.id)
+  const root = task.root ?? ''
   const targets = record.steps.flatMap((step) => (step.kind === 'rename' ? [step.to] : []))
-  return (await folderUser(targets)) ?? (await strayIn(record.steps))
+  return renameLinkProblem(record.steps, root) ?? (await folderUser(targets)) ?? (await strayIn(record.steps, root))
 }
 
-function renamedBack(from: string, to: string): () => void {
+function renamedBack(from: string, to: string, root: string): () => void {
+  requireNoLinkBelow(to, root)
+  requireNoLinkBelow(path.dirname(from), root)
   if (lstat(from) !== undefined) {
     throw new Error(`${from} exists`)
   }
@@ -127,32 +134,40 @@ function unmadeRoot(root: string): () => void {
 }
 
 /** The change that takes one step of the move back, last step first. */
-function backAction(step: RootMoveStep): MoveAction {
+function backAction(step: RootMoveStep, task: Task & { root: string }): MoveAction {
   switch (step.kind) {
     case 'root':
       return { what: `removed ${step.path}`, make: () => unmadeRoot(step.path) }
     case 'mkdir':
-      return { what: `removed ${step.path}`, make: () => unmade(step.path) }
+      return carried(step.path, task.root)
+        ? { what: `took back ${step.path}`, make: async () => carryBack(step.path, task.root, task.id) }
+        : { what: `removed ${step.path}`, make: () => unmade(step.path) }
     case 'rename':
-      return { what: `moved ${step.to} back to ${step.from}`, make: () => renamedBack(step.from, step.to) }
+      return { what: `moved ${step.to} back to ${step.from}`, make: () => renamedBack(step.from, step.to, task.root) }
     case 'link':
       return { what: `removed the link ${step.path}`, make: () => unlinked(step.path, step.target) }
   }
 }
 
-/** Writes the git pointer files back as they were before the move, while they are in the root. */
-function pointersAction(record: MoveRecord): MoveAction[] {
+/**
+ * Writes the git pointer files back as they were before the move, while they are in the root,
+ * each only as a plain file in its folder, never through a link an agent planted.
+ */
+function pointersAction(root: string, record: MoveRecord): MoveAction[] {
   if (record.pointers.length === 0) {
     return []
   }
+  const place = { root, work: record.work, worktree: record.worktree }
   const make = () => {
-    const now = record.pointers.map(({ file }) => ({ file, text: fs.readFileSync(file, 'utf8') }))
-    for (const { file, before } of record.pointers) {
-      fs.writeFileSync(file, before)
+    const now = record.pointers.map(({ file }) => ({ file, before: readPointer(file, place) }))
+    const left = restorePointers(record.pointers, place)
+    if (left.length > 0) {
+      throw new PartialFailure(`could not write back ${left.join(', ')}`, restorePointers(now, place))
     }
     return () => {
-      for (const { file, text } of now) {
-        fs.writeFileSync(file, text)
+      const back = restorePointers(now, place)
+      if (back.length > 0) {
+        throw new Error(`could not write back ${back.join(', ')}`)
       }
     }
   }
@@ -196,7 +211,9 @@ async function undoNow(taskId: string, before: ((index: number, what: string) =>
   if (!(await rootMoves.undoing(task.id, record))) {
     return { undone: false, reason: 'it has no move to take back' } as const
   }
-  const actions = [...pointersAction(record), ...record.steps.toReversed().map(backAction), database]
+  const rooted = { ...task, root: row.root }
+  const back = record.steps.toReversed().map((step) => backAction(step, rooted))
+  const actions = [...pointersAction(row.root, record), ...back, database]
   const run = await runActions(actions, before)
   forgetStorage(task.id)
   if (!run.ok) {

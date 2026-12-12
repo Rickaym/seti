@@ -6,10 +6,12 @@ import { busyReason } from './busy-dirs.js'
 import { repos, tasks } from './db.js'
 import { refuseUnderFloor } from './disk-hold.js'
 import { errorText } from './error-text.js'
-import { directoryBytes, recreateWorktree, saveUncommitted, worktreeState } from './git.js'
+import { agentGit, directoryBytes, recreateWorktree, saveUncommitted, worktreeState } from './git.js'
 import { HttpError } from './http.js'
 import { removalRefusal, removeWorktree } from './owned-dirs.js'
+import { within } from './path-within.js'
 import { taskArchives } from './store/archive.js'
+import { rootMoves } from './store/root-moves.js'
 import { inLane } from './task-lane.js'
 
 type TaskRepo = Task['repos'][number]
@@ -74,6 +76,37 @@ async function freeWorktree(taskId: string, entry: TaskRepo, others: readonly Ta
   } catch (e) {
     return keptWorktree(entry, `it could not be checked: ${errorText(e)}`)
   }
+}
+
+/** The worktrees Seti made for the agent that a move carried into its root. */
+async function movedWorktrees(task: Task & { root: string }): Promise<string[]> {
+  const record = (await rootMoves.get(task.id))?.record
+  const moved = record?.shape === 'worktree' && record.work !== null ? [record.work.to] : []
+  const rows = task.repos.filter((repo) => repo.worktree && within(repo.dir, task.root)).map((repo) => repo.dir)
+  return [...new Set([...moved, ...rows])].filter((dir) => fs.existsSync(dir))
+}
+
+/**
+ * Why the agent must not be archived now: a worktree a move carried into its root has commits
+ * on no branch and no remote. Archiving packs and removes its folder while its HEAD stays only in
+ * the repository's record of it, which git may prune, and those commits would be lost with it.
+ */
+export async function movedWorktreeRefusal(task: Task): Promise<string | null> {
+  if (task.root === null) {
+    return null
+  }
+  for (const dir of await movedWorktrees({ ...task, root: task.root })) {
+    const refs = await agentGit(dir, 'for-each-ref', '--contains', 'HEAD', '--count=1', 'refs/heads', 'refs/remotes')
+      .then((out) => ({ out, problem: null }))
+      .catch((e: unknown) => ({ out: '', problem: errorText(e) }))
+    if (refs.problem !== null) {
+      return `the worktree ${dir} could not be checked for commits on no branch: ${refs.problem}`
+    }
+    if (refs.out === '') {
+      return `the worktree ${dir} has commits on no branch and no remote; put them on a branch or push them first`
+    }
+  }
+  return null
 }
 
 /** Frees each worktree Seti made for the task, or keeps them all when asked to. */

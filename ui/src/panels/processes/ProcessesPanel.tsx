@@ -7,10 +7,9 @@ import type {
   ShellOutput,
   ShellStopCause,
 } from '@seti/shared'
-import { ChevronRight, SquareTerminal, X } from 'lucide-react'
+import { ChevronRight, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { apiPost, errorText } from '@/api'
-import { CountBadge } from '@/components/CountBadge'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Hint } from '@/components/Hint'
 import { PaneSplitter } from '@/components/resize/ResizablePane'
@@ -23,13 +22,12 @@ import { PANES } from '@/lib/pane-size'
 import { SECTION_LABEL } from '@/lib/section-label'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
-import { WIDE_BUTTON, WIDE_LABEL } from '@/lib/wide-label'
 import { ageLabel, bytesLabel, percentLabel } from '@/panels/resources/format'
 import { CpuRow } from './CpuRow'
 import { MemoryRow } from './MemoryRow'
 import { StopButton } from './StopButton'
 import { TerminalRow } from './TerminalRow'
-import { OPEN_POLL_MS, processesLabel, type AgentProcessesState } from './useAgentProcesses'
+import { OPEN_POLL_MS, type AgentProcessesState } from './useAgentProcesses'
 import { usePolledGet } from './usePolledGet'
 
 const SHELL_VARIANT: Record<BackgroundShellStatus, BadgeVariant> = {
@@ -335,29 +333,6 @@ export function ProcessesBody({ taskId, view, error, refresh }: PanelBodyProps) 
       </Section>
       {error !== null && <p className="text-2xs text-destructive">{error}</p>}
     </div>
-  )
-}
-
-/** The header button that opens the processes panel; its badge counts what runs. */
-export function ProcessesButton({ processes }: { processes: AgentProcessesState }) {
-  const { running } = processes
-  return (
-    <Hint text="Processes: background shells and commands the agent started">
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        className={cn('relative', WIDE_BUTTON)}
-        aria-label={processesLabel(running)}
-        aria-pressed={processes.open}
-        onClick={() => {
-          processes.setOpen(true)
-        }}
-      >
-        <SquareTerminal />
-        <span className={WIDE_LABEL}>Processes</span>
-        {running > 0 && <CountBadge data-testid="processes-badge">{running}</CountBadge>}
-      </Button>
-    </Hint>
   )
 }
 

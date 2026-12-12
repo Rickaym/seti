@@ -100,7 +100,12 @@ describe.skipIf(!bwrap)("a moved agent's old paths inside its own sandbox", () =
         .filter((dir) => !dir.startsWith(`${sandboxContext().home}${path.sep}`))
         .join(path.delimiter)
       try {
-        const checks = await inSandboxChecks(task, { manifest: null, movedFrom: null, run: runInSandbox })
+        const checks = await inSandboxChecks(task, {
+          manifest: null,
+          movedFrom: null,
+          run: runInSandbox,
+          sandboxed: true,
+        })
         expect(checks.filter((each) => each.problem !== null)).toEqual([])
         expect(checks[0]?.check).toContain(program ?? '')
         expect(await inSandbox(task.id, `cat "${sandboxContext().home}/notes/todo.md"`)).toBe('# Todo\n')

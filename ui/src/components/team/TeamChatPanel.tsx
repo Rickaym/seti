@@ -8,7 +8,6 @@ import { Hint } from '@/components/Hint'
 import { ResizablePane } from '@/components/resize/ResizablePane'
 import { FIND_SHORTCUT } from '@/components/shortcuts/find'
 import { useFocusLanding } from '@/components/shortcuts/landing'
-import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useChatFindIn } from '@/hooks/useChatFind'
@@ -166,7 +165,6 @@ function TeamChatBody({ titled }: { titled: boolean }) {
 /** Group chat beside the page, or over it with `overlay`; on phones a sheet navigating closes. */
 export function TeamChatPanel({ overlay = false }: { overlay?: boolean }) {
   const narrow = useNarrow()
-  const [calm] = useCalmLayout()
   const store = useTeamChatStore()
   const { open } = useTeamChat()
   const pane = useRef<HTMLDivElement>(null)
@@ -220,11 +218,7 @@ export function TeamChatPanel({ overlay = false }: { overlay?: boolean }) {
       spec={PANES.team}
       side="end"
       label="Resize group chat"
-      className={cn(
-        'flex flex-col',
-        calm ? 'bg-sidebar' : 'bg-card',
-        overlay && 'absolute inset-y-0 right-0 z-30 shadow-xl',
-      )}
+      className={cn('flex flex-col', 'bg-sidebar', overlay && 'absolute inset-y-0 right-0 z-30 shadow-xl')}
     >
       <aside
         ref={pane}

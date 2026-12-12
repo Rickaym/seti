@@ -52,7 +52,7 @@ export function SkyBar() {
   )
 }
 
-/** The Calm frame's top strip on phones, as tall as the classic header: the sky, then needs you. */
+/** The frame's top strip on phones, 48px tall: the sky, then needs you. */
 export function SkyStrip() {
   return (
     <header

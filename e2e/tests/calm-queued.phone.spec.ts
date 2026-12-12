@@ -1,5 +1,4 @@
 import type { Page } from '@playwright/test'
-import { startCalm } from './support/calm-layout.js'
 import { seedQueuedUpdates } from './support/calm-queued.js'
 import { edgesOf } from './support/calm-spacing.js'
 import { expect, test, unique } from './support/fixtures.js'
@@ -8,7 +7,6 @@ import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 const row = (page: Page) => page.getByRole('main').getByTestId('queued-inputs')
 
 test('the Calm queued line fits the phone with its actions a finger tall', async ({ page }) => {
-  await startCalm(page)
   const id = await seedQueuedUpdates(unique('Phone queued'), 3)
   await page.goto(`/#agents/${id}`)
   await expect(row(page)).toContainText('3 queued')

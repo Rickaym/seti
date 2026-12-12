@@ -1,27 +1,12 @@
 import type { ModAgentPlace } from '@seti/mod-api'
-import type { AgentColor, SubtaskStatus, TaskDisplayStatus, TodoStatus } from '@seti/shared'
-import { Archive, Hand, MessageCircleQuestion } from 'lucide-react'
+import type { AgentColor, TaskDisplayStatus, TodoStatus } from '@seti/shared'
 import { Hint } from '@/components/Hint'
 import { StatusGlyph } from '@/components/StatusGlyph'
-import { useCalmLayout } from '@/components/theme/layout'
-import { Badge, type BadgeVariant } from '@/components/ui/badge'
 import { SUBTASK_LABEL, type SubagentMark } from '@/lib/subtasks'
 import { cn } from '@/lib/utils'
 import { ModStatusMarker } from './ModStatusMarker'
 import { stateWord } from './calm/header-crumb'
 import { GLYPH_COLOUR, statusLabel, statusLightTitle, subagentsHint, WAIT_LABELS, type WaitKind } from './status-label'
-
-const STATUS_STYLE: Record<TaskDisplayStatus, { variant: BadgeVariant; strong?: boolean }> = {
-  running: { variant: 'running', strong: true },
-  idle: { variant: 'success' },
-  complete: { variant: 'success', strong: true },
-  error: { variant: 'destructive' },
-  stopped: { variant: 'muted' },
-  interrupted: { variant: 'warning' },
-  asking: { variant: 'warning' },
-  blocked: { variant: 'warning', strong: true },
-  waiting: { variant: 'muted' },
-}
 
 /** A task's status; running subagents, which keep it running, show in the tooltip. */
 const TITLES: Partial<Record<TaskDisplayStatus, string>> = {
@@ -36,7 +21,7 @@ const WAIT_TITLES: Readonly<Record<WaitKind, string>> = {
   disk: "Free disk space is under Seti's floor; Seti continues it once space is back",
 }
 
-/** The Calm layout's state mark: the glyph and the state in plain words, no pill. */
+/** The state mark: the glyph and the state in plain words, no pill. */
 function CalmStatusMark({
   status,
   hint,
@@ -67,34 +52,18 @@ interface StatusPillProps {
 }
 
 export function StatusPill({ status, subagents = 0, wait = 'limit' }: StatusPillProps) {
-  const [calm] = useCalmLayout()
   const waiting = status === 'waiting'
   const hint = waiting ? WAIT_TITLES[wait] : (TITLES[status] ?? subagentsHint(subagents))
-  if (calm) {
-    return <CalmStatusMark status={status} hint={hint} label={waiting ? WAIT_LABELS[wait] : stateWord(status)} />
-  }
-  return (
-    <Hint text={hint}>
-      <Badge {...STATUS_STYLE[status]} className={cn(status === 'running' && 'animate-pulse')}>
-        {status === 'asking' && <MessageCircleQuestion aria-hidden />}
-        {status === 'blocked' && <Hand aria-hidden />}
-        {waiting ? WAIT_LABELS[wait] : statusLabel(status)}
-      </Badge>
-    </Hint>
-  )
+  return <CalmStatusMark status={status} hint={hint} label={waiting ? WAIT_LABELS[wait] : stateWord(status)} />
 }
 
 export function ArchivedPill() {
-  const [calm] = useCalmLayout()
-  if (calm) {
-    return (
-      <span className="inline-flex shrink-0 items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground">
-        <StatusGlyph state="archived" size="header" label={null} />
-        archived
-      </span>
-    )
-  }
-  return <Badge variant="outline">archived</Badge>
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground">
+      <StatusGlyph state="archived" size="header" label={null} />
+      archived
+    </span>
+  )
 }
 
 const OUTLINE = { x: 0.75, y: 0.75, width: 8.5, height: 8.5, fill: 'none', stroke: 'currentColor', strokeWidth: 1.5 }
@@ -159,27 +128,19 @@ interface StatusLightProps {
 
 /** The status as a small glyph for one-line list rows, named by its label and tooltip. */
 export function StatusLight({ status, place, subagents = 0, agent, className }: StatusLightProps) {
-  const [calm] = useCalmLayout()
-  const glyph = calm ? (
-    <StatusGlyph state={status} label={null} />
-  ) : (
-    <svg viewBox="0 0 10 10" className="size-2.5" aria-hidden>
-      <Glyph status={status} />
-    </svg>
-  )
   return (
     <Hint text={statusLightTitle(status, subagents)}>
       <span
         role="img"
         aria-label={statusLabel(status)}
         data-status-light=""
-        className={cn(LIGHT_SLOT, calm ? 'size-4' : GLYPH_COLOUR[status], className)}
+        className={cn(LIGHT_SLOT, 'size-4', className)}
       >
         <ModStatusMarker
           status={status}
           agent={agent === undefined ? null : { id: agent.id, color: agent.color }}
           place={place}
-          fallback={glyph}
+          fallback={<StatusGlyph state={status} label={null} />}
         />
       </span>
     </Hint>
@@ -187,20 +148,10 @@ export function StatusLight({ status, place, subagents = 0, agent, className }: 
 }
 
 export function ArchivedLight() {
-  const [calm] = useCalmLayout()
-  if (calm) {
-    return (
-      <Hint text="archived">
-        <span className={LIGHT_SLOT}>
-          <StatusGlyph state="archived" />
-        </span>
-      </Hint>
-    )
-  }
   return (
     <Hint text="archived">
-      <span role="img" aria-label="archived" className={cn(LIGHT_SLOT, 'text-muted-foreground')}>
-        <Archive className="size-3" aria-hidden />
+      <span className={LIGHT_SLOT}>
+        <StatusGlyph state="archived" />
       </span>
     </Hint>
   )
@@ -248,29 +199,7 @@ export function TodoLight({ status, agent }: { status: TodoStatus; agent: TaskDi
   )
 }
 
-const SUBTASK_VARIANT: Record<SubtaskStatus, BadgeVariant> = {
-  running: 'running',
-  completed: 'success',
-  failed: 'destructive',
-  stopped: 'muted',
-  unknown: 'outline',
-}
-
 const UNKNOWN_TITLE = 'The transcript ends before this subagent reported how it ended.'
-
-export function SubtaskPill({ status }: { status: SubtaskStatus }) {
-  return (
-    <Hint text={status === 'unknown' ? UNKNOWN_TITLE : undefined}>
-      <Badge
-        variant={SUBTASK_VARIANT[status]}
-        strong={status === 'running'}
-        className={cn(status === 'running' && 'animate-pulse')}
-      >
-        {SUBTASK_LABEL[status]}
-      </Badge>
-    </Hint>
-  )
-}
 
 const SUBTASK_GLYPH: Record<Exclude<SubagentMark, 'unknown'>, TaskDisplayStatus> = {
   running: 'running',

@@ -11,9 +11,6 @@ test('grid panels show their transcripts and reply boxes, with no Calm toggle', 
   const left = unique('Full left')
   const right = unique('Full right')
   const ids = { left: await startAgent(request, left), right: await startAgent(request, right) }
-  await page.addInitScript(() => {
-    localStorage.setItem('seti.agents.grid.prefs', JSON.stringify({ calm: true, listHidden: false }))
-  })
   await page.goto(`/#agents/${ids.left}`)
   await openInGrid(page)
   await expect(page.locator('[data-grid-item]')).toHaveCount(1)

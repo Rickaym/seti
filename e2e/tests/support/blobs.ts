@@ -3,7 +3,6 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import { openSeedDb } from './db.js'
 import { paths } from './env.js'
 import { expect } from './fixtures.js'
-import { calmFrame } from './frame.js'
 import { expectHint } from './hint.js'
 import { modToggle } from './mods.js'
 import { pickOption } from './select.js'
@@ -103,12 +102,8 @@ export async function expectMarkers(page: Page, agents: readonly BlobAgent[], bl
   }
 }
 
-/** A coloured agent's mark with Blobs off: the classic gradient bar, or the Calm tick. */
+/** A coloured agent's mark with Blobs off: the tick, and no gradient bar. */
 async function expectColourMark(page: Page, agent: BlobAgent): Promise<void> {
-  if (!calmFrame(page)) {
-    await expect(rowOf(page, agent)).toHaveCSS('background-image', agent.colored ? /linear-gradient/ : 'none')
-    return
-  }
   await expect(rowOf(page, agent)).toHaveCSS('background-image', 'none')
   await expect(rowOf(page, agent).locator('[data-agent-tick]'), agent.label).toHaveCount(agent.colored ? 1 : 0)
 }

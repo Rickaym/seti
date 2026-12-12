@@ -1,10 +1,8 @@
 import { listedStatus, type TaskListEntry } from '@seti/shared'
 import { Lightbulb } from 'lucide-react'
-import { useCalmLayout } from '@/components/theme/layout'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { navigate } from '@/lib/route'
 import { KnowledgeCard } from '@/panels/knowledge/KnowledgeCard'
-import { AgentQuestions } from '@/panels/questions/QuestionsForm'
 import type { Answers } from '@/panels/questions/useAnswers'
 import { QuestionsCard } from '@/panels/requests/QuestionsCard'
 import { groupSize, type RequestGroup } from '@/panels/requests/groups'
@@ -64,8 +62,6 @@ interface RequestGroupCardProps {
 
 /** One agent's pending requests, each answered in place, from tool calls and plans to notes. */
 export function RequestGroupCard({ group, task, answers, bare = false, onAnswered }: RequestGroupCardProps) {
-  const [calm] = useCalmLayout()
-  const Questions = calm ? QuestionsCard : AgentQuestions
   return (
     <section
       aria-label={`Requests from ${group.title}`}
@@ -92,7 +88,9 @@ export function RequestGroupCard({ group, task, answers, bare = false, onAnswere
             }}
           />
         ))}
-        {group.questions.length > 0 && <Questions title={group.title} questions={group.questions} answers={answers} />}
+        {group.questions.length > 0 && (
+          <QuestionsCard title={group.title} questions={group.questions} answers={answers} />
+        )}
         {group.notes.map((note) => (
           <KnowledgeCard
             key={note.id}

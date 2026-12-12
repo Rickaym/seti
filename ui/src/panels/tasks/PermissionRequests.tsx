@@ -8,7 +8,7 @@ import {
   type PermissionDecision,
   type PermissionRequest,
 } from '@seti/shared'
-import { Check, CheckCheck, Hand, X } from 'lucide-react'
+import { Check, CheckCheck, X } from 'lucide-react'
 import { useId, useState } from 'react'
 import { errorText } from '@/api'
 import { Fold } from '@/components/Fold'
@@ -266,9 +266,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
       className={cn('border border-warning/60 bg-warning/5 px-3 py-2.5 text-xs', CALM_CARD, className)}
     >
       <div className="flex items-start gap-2 calm:gap-2.5">
-        <RequestMark>
-          <Hand className="mt-px size-3.5 shrink-0 text-warning-text" aria-hidden />
-        </RequestMark>
+        <RequestMark />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div className="flex flex-wrap items-baseline gap-x-2">
             <p className="font-medium text-foreground calm:text-ui calm:font-semibold">

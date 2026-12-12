@@ -4,8 +4,6 @@ import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { FANOUT } from './support/subtasks.js'
 
-test.use({ layout: 'calm' })
-
 test("on a phone a subagent's header names its parent and goes Back to it", async ({ page }) => {
   const { id, title } = await seedFanOut()
   await page.goto(`/#agents/${id}/sub/${FANOUT.nested.id}`)

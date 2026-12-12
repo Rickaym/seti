@@ -26,8 +26,6 @@ async function openPage(page: Page, name: string): Promise<void> {
 }
 
 test.describe('in the Calm layout', () => {
-  test.use({ layout: 'calm' })
-
   test('the security and mod pages open from the takeover, each filling the main area', async ({ page }) => {
     await page.goto('/#settings/general')
     await expect(sidebar(page).getByRole('navigation', { name: 'Settings pages' })).toBeVisible()
@@ -76,15 +74,4 @@ test.describe('in the Calm layout', () => {
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
   })
-})
-
-test('with the Calm layout off, a credential keeps its classic header and the chain its colour', async ({ page }) => {
-  await page.goto('/#settings/credentials/default')
-  await expect(page.locator('html')).not.toHaveAttribute('data-layout')
-  await expect(main(page).getByRole('heading', { name: 'Default', level: 2 })).toBeVisible()
-  await expect(main(page).locator('[data-slot="settings-page"]')).toHaveCount(0)
-  await expect(main(page).getByRole('region', { name: 'GitHub tokens' })).toHaveCSS('border-top-left-radius', '0px')
-  await page.goto('/#settings/audit')
-  const chain = main(page).getByRole('status', { name: 'Audit chain intact' })
-  await expect(chain).toHaveCSS('color', await tokenColour(page, '--success'))
 })

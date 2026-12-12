@@ -1,11 +1,11 @@
-import type { ChildProcess } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Task } from '@seti/shared'
 import { codexProgram } from './codex-status.js'
 import { CLAUDE_HOME } from './config.js'
-import { launchPlan } from './launch-plan.js'
-import { sandboxFrom } from './launcher.js'
+import { launchPlan, type LaunchPlan } from './launch-plan.js'
+import { launcherFrom, sandboxFrom } from './launcher.js'
 import type { Manifest } from './root-move-manifest.js'
 import { rewritten } from './root-move-plan.js'
 import { sdkClaude } from './runtimes/claude/bin.js'
@@ -19,15 +19,17 @@ export interface VerifyCheck {
   problem: string | null
 }
 
-/** What a run in the sandbox gave: the script's exit and output, and the turn program's start. */
+/** What a run as a turn gave: the script's exit and output, and the turn program's start. */
 interface SandboxRan {
   code: number | null
   out: string
-  /** The program a turn starts, with why it failed to start in the sandbox, or null when it ran. */
+  /** The program a turn starts, with why it failed to start, or null when it ran. */
   start: { program: string; problem: string | null } | null
+  /** It ran on the host, as an agent outside Seti's sandbox runs. */
+  host?: true
 }
 
-/** Runs a script in the agent's sandbox as its next turn would get it; null without a sandbox. */
+/** Runs a script as the agent's next turn would: in its sandbox, or on the host without one. */
 export type SandboxRun = (task: Task, script: string) => Promise<SandboxRan | null>
 
 const RUN_TIMEOUT_MS = 120_000
@@ -66,28 +68,59 @@ async function finished(child: ChildProcess): Promise<{ code: number | null; out
   return { code, out, err }
 }
 
+/** Starts the program a turn starts with `--version`; why it failed, or null when it ran. */
+async function startOf(program: string | null, run: (program: string) => ChildProcess): Promise<SandboxRan['start']> {
+  if (program === null) {
+    return null
+  }
+  const ran = await finished(run(program))
+  const problem = `exited ${String(ran.code)}: ${ran.err.trim().slice(-OUTPUT_MAX)}`
+  return { program, problem: ran.code === 0 ? null : problem }
+}
+
+/**
+ * Runs the checks as an unsandboxed turn of the agent starts: no bwrap, in its working directory,
+ * with the environment its launcher gives (its /tmp in its root, its proxy when that is on) but
+ * none of its connections, and in its scope when the host has scopes. The model is never asked.
+ */
+async function runOnHost(task: Task, plan: LaunchPlan, script: string): Promise<SandboxRan> {
+  const launcher = await launcherFrom(task, 'agent', false, plan)
+  const signal = AbortSignal.timeout(RUN_TIMEOUT_MS)
+  const start = (command: string, args: string[]): ChildProcess => {
+    const child =
+      launcher.spawn?.({ command, args, cwd: task.cwd, env: launcher.env, signal }) ??
+      spawn(command, args, { cwd: task.cwd, env: launcher.env, stdio: ['pipe', 'pipe', 'pipe'], signal })
+    child.stdin.end()
+    return child
+  }
+  const begun = await startOf(await turnProgram(task), (program) => start(program, ['--version']))
+  const { code, out } = await finished(start('sh', ['-c', script]))
+  return { code, out, start: begun, host: true }
+}
+
 /**
  * Builds the agent's sandbox from the plan its next turn would get, but never its Docker engine,
  * starts the program a turn starts with `--version` through the same mounts, runs the script,
- * and stops the proxy and ssh agent the build started.
+ * and stops the proxy and ssh agent the build started. An agent outside the sandbox runs both on
+ * the host instead, as its turns do.
  */
 export const runInSandbox: SandboxRun = async (task, script) => {
   const plan = await launchPlan(task)
   if (plan.sandbox === null) {
-    return null
+    try {
+      return await runOnHost(task, plan, script)
+    } finally {
+      await stopTaskSandbox(task.id)
+    }
   }
   const sandbox = await sandboxFrom(task, { ...plan, sandbox: { ...plan.sandbox, docker: null } })
   try {
     if (sandbox === null) {
       return null
     }
-    const program = await turnProgram(task)
-    let start: SandboxRan['start'] = null
-    if (program !== null) {
-      const ran = await finished(sandbox.spawn(program, ['--version'], { stdin: 'ignore' }))
-      const problem = `exited ${String(ran.code)}: ${ran.err.trim().slice(-OUTPUT_MAX)}`
-      start = { program, problem: ran.code === 0 ? null : problem }
-    }
+    const start = await startOf(await turnProgram(task), (program) =>
+      sandbox.spawn(program, ['--version'], { stdin: 'ignore' }),
+    )
     const { code, out } = await finished(sandbox.spawn('sh', ['-c', script], { stdin: 'ignore' }))
     return { code, out, start }
   } finally {
@@ -118,10 +151,24 @@ function oldPathTests(movedFrom: MovedFrom | null): [string, string][] {
   return tests
 }
 
+/** The tests run on the host for an agent outside the sandbox, by name: none runs its code. */
+function hostTests(task: Task, movedFrom: MovedFrom | null): [string, string][] {
+  const tmp = path.join(task.root ?? '', 'rw', 'tmp')
+  return [
+    ['a no-op runs as an unsandboxed turn', 'true'],
+    ...oldPathTests(movedFrom),
+    [`its /tmp is ${tmp}`, `test "$TMPDIR" = ${quote(tmp)}`],
+  ]
+}
+
 /** The tests run inside the sandbox, by name. */
 function sandboxTests(task: Task, manifest: Manifest | null, movedFrom: MovedFrom | null): [string, string][] {
   const work = path.join(task.root ?? '', 'rw', 'work')
   const tests: [string, string][] = [['a no-op runs in the sandbox', 'true'], ...oldPathTests(movedFrom)]
+  const worktree = movedFrom?.worktree
+  if (worktree !== undefined) {
+    tests.push([`git works in the moved worktree ${worktree.dir}`, `git -C ${quote(worktree.dir)} status --porcelain`])
+  }
   for (const checkout of manifest?.checkouts ?? []) {
     const venv = path.join(checkout.path, '.venv', 'bin', 'python')
     if (fs.existsSync(rewritten(venv, manifest?.folders ?? []))) {
@@ -135,18 +182,25 @@ function sandboxTests(task: Task, manifest: Manifest | null, movedFrom: MovedFro
   return tests
 }
 
-/** The checks run inside the agent's own sandbox, each a pass or a fail; none unsandboxed. */
+/**
+ * The checks run as the agent's next turn: inside its own sandbox, or on the host for an agent
+ * outside it; each a pass or a fail.
+ */
 export async function inSandboxChecks(
   task: Task,
-  context: { manifest: Manifest | null; movedFrom: MovedFrom | null; run: SandboxRun },
+  context: { manifest: Manifest | null; movedFrom: MovedFrom | null; run: SandboxRun; sandboxed: boolean },
 ): Promise<VerifyCheck[]> {
-  const tests = sandboxTests(task, context.manifest, context.movedFrom)
+  const tests = context.sandboxed
+    ? sandboxTests(task, context.manifest, context.movedFrom)
+    : hostTests(task, context.movedFrom)
   const ran = await context.run(task, tests.map(([name, test]) => probe(name, test)).join('\n'))
   if (ran === null) {
     return [check('the sandbox', null)]
   }
   const lines = new Set(ran.out.split('\n'))
-  const start = ran.start === null ? [] : [check(`a turn's program ${ran.start.program} starts`, ran.start.problem)]
+  const where = ran.host === true ? ' on the host' : ''
+  const start =
+    ran.start === null ? [] : [check(`a turn's program ${ran.start.program} starts${where}`, ran.start.problem)]
   return [...start, ...tests.map(([name]) => check(name, lines.has(`${name} ok`) ? null : 'failed in the sandbox'))]
 }
 

@@ -11,6 +11,30 @@ export type RootMoveStep =
 export const ROOT_MOVE_STATES = ['ready', 'waiting', 'skipped'] as const
 export type RootMoveState = (typeof ROOT_MOVE_STATES)[number]
 
+/**
+ * What an agent's move carries into `rw/work`: the folder Seti made for it, which becomes
+ * `rw/work` (its working directory may be a folder inside it), or a worktree Seti made, which
+ * becomes a folder in `rw/work`.
+ */
+export const ROOT_MOVE_SHAPES = ['folder', 'worktree'] as const
+export type RootMoveShape = (typeof ROOT_MOVE_SHAPES)[number]
+
+/**
+ * What sets one agent's move apart from another's, which one verified move of the same kind
+ * vouches for: an agent with none of the other traits is a sandboxed scratch agent, the only
+ * kind the nightly sweep moves; any other kind is joined from its traits, such as
+ * `linked worktree + unsandboxed`.
+ */
+export const ROOT_MOVE_TRAITS = [
+  'sandboxed scratch',
+  'linked worktree',
+  'nested cwd',
+  'extra folder',
+  'unsandboxed',
+  'former home access',
+] as const
+export type RootMoveTrait = (typeof ROOT_MOVE_TRAITS)[number]
+
 /** A folder the operator's move would rename, where it goes, and its size as last walked. */
 export interface RootMoveFolder {
   from: string
@@ -44,6 +68,21 @@ export interface RootMoveCheck {
   /** Its working directory after the move; null unless it is ready or waiting. */
   cwd_after: string | null
   folders: RootMoveFolder[]
+  /** What its move carries into `rw/work`; null when it has no plan. */
+  shape: RootMoveShape | null
+  /** Its kind of move, such as `nested cwd`; null with no plan or a move recorded before kinds. */
+  kind: string | null
+  /** A move of its kind was made and then passed verify, which `move-all` asks for. */
+  kind_verified: boolean
+  /** Its extra folders outside what moves, kept as they are and mounted by their paths. */
+  kept_folders: string[]
+  /** The top-level home folders its sandbox shows, which it loses with home access. */
+  home_folders: string[]
+  /**
+   * Folders its recent sessions worked in outside its own, from the working directory each
+   * transcript entry records; null unless the dry run was asked for detail.
+   */
+  outside_paths: string[] | null
 }
 
 /** How the operator's move of one agent went; `failed` means it was tried and taken back. */

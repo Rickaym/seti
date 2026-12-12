@@ -1,5 +1,4 @@
 import { NEEDS_YOU_STATUSES, type Task } from '@seti/shared'
-import { startCalm } from './support/calm-layout.js'
 import { DISK_LINE, diskNotice, diskWaitingAgent, floorRegion, setFloor } from './support/disk-wait.js'
 import { apiData, expect, test } from './support/fixtures.js'
 import { healthButton, healthSheet } from './support/frame.js'
@@ -38,7 +37,6 @@ test('in the Calm layout a disk-waiting agent carries the quiet glyph and reason
   page,
   request,
 }) => {
-  await startCalm(page)
   const task = await diskWaitingAgent(request, 'Disk calm', 'Later')
   await page.goto(`/#agents/${task.id}`)
 

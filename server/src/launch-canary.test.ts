@@ -98,6 +98,20 @@ describe('the launch canary', () => {
     expect(canary.line).toBe('Launch check skipped when Seti started: no idle sandboxed agent to start.')
   })
 
+  it('skips, without failing, an agent named that runs outside the sandbox', async () => {
+    const alone = host([agent('off', { sandbox: false })])
+    const canary = await runLaunchCanary('move', ['off'], alone)
+    expect(alone.ran).toEqual([])
+    expect(canary).toMatchObject({ state: 'skipped', launches: [] })
+    expect(canary.line).toBe(
+      'Launch check skipped after the root move: "Agent off" runs outside the sandbox, so there is no sandbox to start.',
+    )
+    const beside = host([agent('off', { sandbox: false }), agent('a1')])
+    const both = await runLaunchCanary('move', ['off'], beside)
+    expect(beside.ran).toEqual(['a1'])
+    expect(both.state).toBe('passed')
+  })
+
   it('joins a run already going when no agent is named', async () => {
     const fake = host([agent('a1')])
     const [first, second] = await Promise.all([

@@ -2,7 +2,6 @@ import type { ModSky, ModSkyReport } from '@seti/mod-api'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it } from 'vitest'
 import { DaylightBand } from './DaylightBand'
-import { SkyBand } from './SkyBand'
 import { skyOf } from './model'
 import { SkyReadingProvider } from './reading'
 import { ReadingContext } from './reading-context'
@@ -45,8 +44,7 @@ function FirstSky() {
 }
 
 describe('the daylight band', () => {
-  it('keeps the classic gap while no sky mod is on, and draws the day in the sky bar regardless', () => {
-    expect(renderToStaticMarkup(<SkyBand />)).toContain('data-slot="header-gap"')
+  it('draws the day in the sky bar while no sky mod is on', () => {
     const html = renderToStaticMarkup(
       <SkyReadingProvider>
         <DaylightBand />
@@ -70,10 +68,9 @@ describe('the daylight band', () => {
     }
   })
 
-  it('draws in the classic header while a sky mod is on, and lets only the first one draw', () => {
+  it('lets only the first sky mod draw', () => {
     disposers.push(skyEntries.register({ key: 'weather.weather', mod: 'weather', name: 'Weather', sky: skyMod({}) }))
     disposers.push(skyEntries.register({ key: 'other.sky', mod: 'other', name: 'Other', sky: skyMod({}) }))
-    expect(renderToStaticMarkup(<SkyBand />)).not.toContain('header-gap')
     expect(renderToStaticMarkup(<FirstSky />)).toContain('data-first="weather.weather"')
   })
 })

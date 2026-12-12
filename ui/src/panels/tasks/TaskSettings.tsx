@@ -2,7 +2,6 @@ import type { Task } from '@seti/shared'
 import { Activity, KeyRound, Settings, SlidersHorizontal, Users, X, type LucideIcon } from 'lucide-react'
 import { memo, useState, type ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
-import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
@@ -11,9 +10,7 @@ import { useCapabilities } from '@/hooks/useCapabilities'
 import { useNarrow } from '@/hooks/useMedia'
 import { useSandboxed } from '@/hooks/useSandboxed'
 import { useScrollEdges } from '@/hooks/useScrollEdges'
-import { WIDE_BUTTON, WIDE_LABEL } from '@/lib/wide-label'
 import { TaskAccessDialog } from '@/panels/access/TaskAccess'
-import { ContinueOn } from '@/panels/tasks/ContinueOn'
 import { LifecycleActions } from '@/panels/tasks/LifecycleActions'
 import { NewRoleDialog, type RoleOwner } from '@/panels/tasks/RolePicker'
 import { SessionFields } from '@/panels/tasks/SessionFields'
@@ -22,7 +19,7 @@ import { HeldBack } from '@/panels/tasks/StartFacts'
 import { TaskLocation } from '@/panels/tasks/TaskLocation'
 import type { SettingsRequest } from '@/panels/tasks/commands/types'
 import { SettingRows, type RowContext } from '@/panels/tasks/settings-rows'
-import { settingsStyle } from '@/panels/tasks/settings-style'
+import { SETTINGS_STYLE } from '@/panels/tasks/settings-style'
 import { useArchive } from '@/panels/tasks/useArchive'
 import { useCogState, type SectionId } from '@/panels/tasks/useCogState'
 import { useRestartAction } from '@/panels/tasks/useSessionRestart'
@@ -57,14 +54,11 @@ interface TaskSettingsProps {
   request?: SettingsRequest | null
 }
 
-/** The cog's size and wide label; framed agents take the smaller size and no label, Calm no label. */
-function cogStyle(compact: boolean | undefined, calm: boolean) {
-  if (compact === true) {
-    return { size: 'icon-xs' as const, button: undefined, label: 'hidden' }
-  }
-  return calm
-    ? { size: 'icon-sm' as const, button: 'text-muted-foreground', label: 'hidden' }
-    : { size: 'icon-sm' as const, button: WIDE_BUTTON, label: WIDE_LABEL }
+/** The cog's size; framed agents take the smaller one. */
+function cogStyle(compact: boolean | undefined) {
+  return compact === true
+    ? { size: 'icon-xs' as const, button: undefined }
+    : { size: 'icon-sm' as const, button: 'text-muted-foreground' }
 }
 
 /** The cog that opens the popover, or a bare anchor where a More menu row opens it instead. */
@@ -81,7 +75,6 @@ function CogTrigger({ fromMenu, cog }: { fromMenu: boolean; cog: ReturnType<type
       <PopoverTrigger asChild>
         <Button variant="ghost" size={cog.size} aria-label="Agent settings" className={cog.button}>
           <Settings />
-          <span className={cog.label}>Settings</span>
         </Button>
       </PopoverTrigger>
     </Hint>
@@ -128,9 +121,8 @@ export const TaskSettings = memo(function TaskSettingsView({
   const { open, setOpen, section, setSection, accessOpen, setAccessOpen, roleFocus, workspaceFocus, onOpenChange } =
     useCogState(task, request)
   const narrow = useNarrow()
-  const [calm] = useCalmLayout()
-  const look = settingsStyle(calm)
-  const cog = cogStyle(compact, calm)
+  const look = SETTINGS_STYLE
+  const cog = cogStyle(compact)
   const [newRole, setNewRole] = useState<string | null>(null)
   const focusContent = (e: Event) => {
     e.preventDefault()
@@ -194,7 +186,7 @@ export const TaskSettings = memo(function TaskSettingsView({
     ),
   }
   const tabs = (
-    <TabsList variant={look.tabsVariant} aria-label="Sections" className={look.tabsList}>
+    <TabsList variant="default" aria-label="Sections" className={look.tabsList}>
       {SECTIONS.map(({ id, label, icon: Icon }) => (
         <TabsTrigger key={id} value={id} className={look.tabsTrigger}>
           <Icon aria-hidden />
@@ -213,7 +205,7 @@ export const TaskSettings = memo(function TaskSettingsView({
       aria-label="Agent details"
       className="min-h-0 flex-1 gap-0"
     >
-      {look.tabsBand === null ? tabs : <div className={look.tabsBand}>{tabs}</div>}
+      <div className={look.tabsBand}>{tabs}</div>
       {SECTIONS.map(({ id }) => (
         <SectionPanel key={id} id={id} className={look.panel}>
           {panels[id]}
@@ -223,16 +215,6 @@ export const TaskSettings = memo(function TaskSettingsView({
   )
   const actions = (
     <div className="grid gap-2">
-      {!calm && (
-        <ContinueOn
-          task={task}
-          running={running}
-          onChanged={() => {
-            setOpen(false)
-            onChanged()
-          }}
-        />
-      )}
       <LifecycleActions
         busy={busy}
         onRestart={() => {
@@ -275,7 +257,7 @@ export const TaskSettings = memo(function TaskSettingsView({
               onFocusOutside={keepForDialogs}
               onPointerDownOutside={keepForDialogs}
             >
-              {calm && <div aria-hidden className="mx-auto mt-2 h-1.25 w-9.5 shrink-0 rounded-full bg-input" />}
+              <div aria-hidden className="mx-auto mt-2 h-1.25 w-9.5 shrink-0 rounded-full bg-input" />
               <div className={look.sheetHead}>
                 <SheetTitle className={look.sheetTitle}>Agent settings</SheetTitle>
                 <Button
@@ -290,7 +272,7 @@ export const TaskSettings = memo(function TaskSettingsView({
                 </Button>
               </div>
               {details}
-              <div className={look.footer(true)}>{actions}</div>
+              <div className={look.footer}>{actions}</div>
             </SheetContent>
           </Sheet>
         </>
@@ -306,7 +288,7 @@ export const TaskSettings = memo(function TaskSettingsView({
             onPointerDownOutside={keepForDialogs}
           >
             {details}
-            <div className={look.footer(false)}>{actions}</div>
+            <div className={look.footer}>{actions}</div>
           </PopoverContent>
         </Popover>
       )}

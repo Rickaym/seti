@@ -87,6 +87,16 @@ export const toolUsage = {
     await addEntries(db, taskId, [...tally.entries.values()])
     await addHours(db, taskId, tally)
   },
+  /** The agent's MCP calls per server name since the day, with the last day it called one. */
+  mcpByServer: async (
+    db: Db,
+    taskId: string,
+    since: string,
+  ): Promise<{ server: string; calls: number; day: string }[]> =>
+    db<{ server: string; calls: number; day: string }[]>`SELECT split_part(name, '/', 1) AS server,
+        sum(calls)::int AS calls, max(day) AS day
+      FROM tool_usage WHERE task_id = ${taskId} AND kind = 'mcp' AND day >= ${since} AND calls > 0
+      GROUP BY 1`,
   /** Drops days older than the roll-up keeps, and calls that never ended. */
   prune: async (db: Db, at: Date = new Date()): Promise<void> => {
     const before = new Date(at.getTime() - USAGE_RETENTION_DAYS * DAY_MS).toISOString().slice(0, 10)

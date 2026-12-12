@@ -8,7 +8,6 @@ import {
   rowOf,
   seedCalmAgents,
 } from './support/calm-agents.js'
-import { startCalm } from './support/calm-layout.js'
 import { openSeedDb } from './support/db.js'
 import { armed, expect, test } from './support/fixtures.js'
 import { agentsHeading, listMenuButton } from './support/frame.js'
@@ -30,7 +29,6 @@ test('the phone Agents tab heads the list with Needs you, then Running and Idle,
   const db = openSeedDb()
   await db.run('UPDATE task SET color = ? WHERE id = ?', '#4eb068', seeded.running)
   await db.close()
-  await startCalm(page)
   await mockCalmPrs(page)
   await page.goto('/#agents')
   await filterList(main(page), seeded.prefix)
@@ -70,7 +68,6 @@ test('the phone Agents tab heads the list with Needs you, then Running and Idle,
 
 test('on the phone the list menu puts Archive on every row and one tap archives', async ({ page }) => {
   const seeded = await seedCalmAgents()
-  await startCalm(page)
   await mockCalmPrs(page)
   await page.goto('/#agents')
   await filterList(main(page), seeded.prefix)
@@ -88,19 +85,9 @@ test('on the phone the list menu puts Archive on every row and one tap archives'
 
 test('the phone tab badge counts requests with the diamond', async ({ page, request }) => {
   await deployingAgent(request, 'Calm phone diamond')
-  await startCalm(page)
   await page.goto('/#home')
   const requests = page.getByRole('navigation', { name: 'Tabs' }).getByRole('button', { name: 'Requests', exact: true })
   await expect(requests.locator('[data-section-count] [data-glyph="blocked"]')).toBeVisible()
   await expect(requests).toHaveAccessibleDescription(/waits? on you$/)
   await expectFitsPhone(page, 'Calm tab bar with a count')
-})
-
-test('with the Calm layout off the phone list keeps its classic groups', async ({ page }) => {
-  const seeded = await seedCalmAgents()
-  await page.goto('/#agents')
-  await filterList(main(page), seeded.prefix)
-  await expect(main(page).getByRole('region', { name: 'Other agents' })).toBeVisible()
-  await expect(main(page).locator('[data-tray]')).toHaveCount(0)
-  await expect(main(page).locator('[data-glyph]')).toHaveCount(0)
 })

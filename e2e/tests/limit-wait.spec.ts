@@ -1,5 +1,4 @@
 import { NEEDS_YOU_STATUSES, type Task } from '@seti/shared'
-import { startCalm } from './support/calm-layout.js'
 import { PLAN_LIMIT_TEXT } from './support/fake-plan-limit.js'
 import { apiData, expect, test } from './support/fixtures.js'
 import { limitedAgent, limitLine, limitNotice } from './support/limit-wait.js'
@@ -36,7 +35,6 @@ test('in the Calm layout a waiting agent carries the quiet glyph, and Stop waiti
   page,
   request,
 }) => {
-  await startCalm(page)
   const task = await limitedAgent(request, 'Limit stop')
   await page.goto(`/#agents/${task.id}`)
 

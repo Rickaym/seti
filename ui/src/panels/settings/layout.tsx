@@ -1,8 +1,7 @@
 import { ArrowLeft } from 'lucide-react'
 import { useContext, type ComponentProps, type ReactNode } from 'react'
 import { BackButton } from '@/components/SplitPane'
-import { PageHeader, PageLayout } from '@/components/crud/PageHeader'
-import { useCalmLayout } from '@/components/theme/layout'
+import { type PageHeader, type PageLayout } from '@/components/crud/PageHeader'
 import { Button } from '@/components/ui/button'
 import { navigate } from '@/lib/route'
 import { cn } from '@/lib/utils'
@@ -38,7 +37,6 @@ function SettingsPageBack({ page, label }: { page: string; label: string }) {
 /** A settings page's header; a page whose settings the JSON page holds gets a way there. */
 export function SettingsHeader({ actions, ...props }: Omit<ComponentProps<typeof PageHeader>, 'back' | 'level'>) {
   const json = jsonCardOf(useContext(SettingsPageContext)) !== null
-  const [calm] = useCalmLayout()
   const all = json ? (
     <>
       {actions}
@@ -47,10 +45,7 @@ export function SettingsHeader({ actions, ...props }: Omit<ComponentProps<typeof
   ) : (
     actions
   )
-  if (calm) {
-    return <CalmSettingsHeader {...props} actions={all} back={<SettingsBack />} />
-  }
-  return <PageHeader {...props} actions={all} level={2} back={<SettingsBack />} />
+  return <CalmSettingsHeader {...props} actions={all} back={<SettingsBack />} />
 }
 
 /** The header of a page under another settings page, such as a credential, with a way back to it. */
@@ -59,21 +54,13 @@ export function SettingsDetailHeader({
   label,
   ...props
 }: Omit<ComponentProps<typeof PageHeader>, 'back' | 'level'> & { parent: string; label: string }) {
-  const [calm] = useCalmLayout()
   const back = <SettingsPageBack page={parent} label={label} />
-  if (calm) {
-    return <CalmSettingsHeader {...props} back={back} trail={[settingsPages.get(parent)?.label ?? label]} />
-  }
-  return <PageHeader {...props} level={2} back={back} />
+  return <CalmSettingsHeader {...props} back={back} trail={[settingsPages.get(parent)?.label ?? label]} />
 }
 
 /** A settings page: its header, then a body that scrolls; `narrow` caps forms. */
 export function SettingsBody(props: ComponentProps<typeof PageLayout>) {
-  const [calm] = useCalmLayout()
-  if (calm) {
-    return <CalmSettingsBody {...props} narrow={props.narrow ?? false} />
-  }
-  return <PageLayout {...props} />
+  return <CalmSettingsBody {...props} narrow={props.narrow ?? false} />
 }
 
 export function SettingsCard({

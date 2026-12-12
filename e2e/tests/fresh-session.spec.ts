@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { startCalm, tokenColour } from './support/calm-layout.js'
+import { tokenColour } from './support/calm-layout.js'
 import { expect, test, unique } from './support/fixtures.js'
 import { FRESH_SESSION, seedFreshSession } from './support/fresh-session.js'
 
@@ -8,7 +8,6 @@ const transcript = (page: Page) => page.getByRole('main').getByRole('region', { 
 test('a session the runtime no longer had leaves one quiet note between the old and new conversation', async ({
   page,
 }) => {
-  await startCalm(page)
   const id = await seedFreshSession(unique('Fresh session'))
   await page.goto(`/#agents/${id}`)
   const note = transcript(page).getByText(FRESH_SESSION.note)

@@ -11,20 +11,7 @@ import {
   type HostScope,
   widensKey,
 } from '@seti/shared'
-import {
-  Check,
-  Eye,
-  EyeOff,
-  Globe,
-  KeyRound,
-  PencilLine,
-  Plug,
-  SlidersHorizontal,
-  TriangleAlert,
-  Wrench,
-  X,
-  type LucideIcon,
-} from 'lucide-react'
+import { Check, Eye, EyeOff, PencilLine, TriangleAlert, X } from 'lucide-react'
 import { useId, useState } from 'react'
 import { apiPost, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
@@ -48,14 +35,6 @@ import { CALM_ANSWER, CALM_BUTTON, CALM_CARD, CALM_CODE, CALM_QUIET } from './ca
 const ACTION = cn('pointer-coarse:h-11', CALM_BUTTON)
 const PRESSED =
   'aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary calm:text-muted-foreground calm:aria-pressed:border-transparent calm:aria-pressed:bg-accent calm:aria-pressed:text-foreground'
-
-const KIND_ICONS: Record<ChangeRequest['change']['kind'], LucideIcon> = {
-  allow_host: Globe,
-  api_key: KeyRound,
-  mcp_server: Plug,
-  shared_tool: Wrench,
-  command: SlidersHorizontal,
-}
 
 function title(request: ChangeRequest, scope: HostScope): string {
   const { change } = request
@@ -215,7 +194,6 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
   const [key, setKey] = useState('')
   const [replacing, setReplacing] = useState(false)
   const edit = useHostEdit(request)
-  const Icon = KIND_ICONS[request.change.kind]
   const label = REQUEST_ASK_LABELS[changeAsk(request)]
 
   const answer = async (input: AnswerChangeInput) => {
@@ -257,11 +235,7 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
       className={cn('border border-warning/60 bg-warning/5 px-3 py-2.5 text-xs', CALM_CARD, className)}
     >
       <div className="flex items-start gap-2 calm:gap-2.5">
-        <RequestMark label={label}>
-          <Icon role="img" aria-label={label} className="mt-px size-3.5 shrink-0 text-warning-text">
-            <title>{label}</title>
-          </Icon>
-        </RequestMark>
+        <RequestMark label={label} />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <p className="font-medium text-foreground calm:text-ui calm:font-semibold">{title(edit.shown, scope)}</p>
           <p className="text-muted-foreground">{request.reason}</p>

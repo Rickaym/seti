@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { seedCalmAgents } from './support/calm-agents.js'
-import { startCalm, tokenColour } from './support/calm-layout.js'
+import { tokenColour } from './support/calm-layout.js'
 import { expect, test } from './support/fixtures.js'
 import { graphFilter, seedShipped } from './support/home.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
@@ -12,23 +12,9 @@ const strip = (page: Page) => main(page).getByRole('region', { name: 'Needs you'
 const toolbar = (page: Page) => page.getByRole('toolbar', { name: 'Graph' })
 const metrics = (page: Page) => page.getByRole('complementary', { name: 'Metrics' })
 
-test('with the Calm layout off Home keeps its alert, stripes and outlined toggles', async ({ page }) => {
-  await seedCalmAgents()
-  await page.goto('/#home')
-  await expect(strip(page).getByRole('button', { name: /need you$/ })).toBeVisible()
-  await expect(strip(page).locator('svg.lucide-circle-alert')).toHaveCount(1)
-  await expect(strip(page).locator('[data-glyph]')).toHaveCount(0)
-  await expect(strip(page).locator('.agent-stripe').first()).toBeVisible()
-  const tools = toolbar(page).getByRole('button', { name: 'Tools' })
-  await expect(tools).toHaveAttribute('aria-pressed', 'true')
-  await expect(tools).toHaveCSS('border-top-left-radius', '0px')
-  await expect(tools).toHaveCSS('border-top-color', await tokenColour(page, '--primary'))
-})
-
 test('Calm Home marks needs-you with the diamond, keeps the graph, metrics and board', async ({ page }) => {
   const shipped = await seedShipped('Calm home')
   await seedCalmAgents()
-  await startCalm(page)
   await page.goto('/#home')
   await expect(main(page).getByRole('heading', { name: 'Home' })).toBeVisible()
 

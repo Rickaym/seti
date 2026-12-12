@@ -1,18 +1,12 @@
 import { INPUT_MODES, type InputMode, type InputPause, type WireRow, type Task } from '@seti/shared'
-import { Forward, Hourglass, Inbox, LoaderCircle, Pause, X, type LucideIcon } from 'lucide-react'
+import { Hourglass, Inbox, LoaderCircle, Pause, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { apiGet, apiPatch, apiPost, errorText } from '@/api'
-import { Hint } from '@/components/Hint'
-import { InfoTip } from '@/components/InfoTip'
-import { clockTime } from '@/components/account/format'
-import { useCalmLayout } from '@/components/theme/layout'
-import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { dismissQuestion, waitingReason, type WaitingKind } from '@/lib/queued-inputs'
 import { toast } from '@/lib/toast'
 import { queuedInputs } from '@/lib/transcript'
-import { cn } from '@/lib/utils'
 import { CalmQueued } from '@/panels/tasks/CalmQueued'
 
 const MODE_LABELS: Record<InputMode, string> = {
@@ -70,11 +64,11 @@ function usePausedUntil(taskId: string, asks: boolean, count: number): string | 
 }
 
 /** Held updates read as a nudge; ones on their way by themselves stay quiet. */
-const WAITING_STYLES: Record<WaitingKind, { icon: LucideIcon; bar: string; iconClass: string }> = {
-  message: { icon: Inbox, bar: 'bg-warning/10', iconClass: 'text-warning-text' },
-  paused: { icon: Pause, bar: 'bg-warning/10', iconClass: 'text-warning-text' },
-  turn: { icon: Hourglass, bar: 'bg-muted/40 text-muted-foreground', iconClass: '' },
-  soon: { icon: LoaderCircle, bar: 'bg-muted/40 text-muted-foreground', iconClass: 'motion-safe:animate-spin' },
+const WAITING_ICONS: Record<WaitingKind, LucideIcon> = {
+  message: Inbox,
+  paused: Pause,
+  turn: Hourglass,
+  soon: LoaderCircle,
 }
 
 /** Updates the agent has not read, with a way to hand them over without writing a message. */
@@ -91,7 +85,6 @@ export function QueuedInputs({
   const count = queued.length
   const [sending, setSending] = useState(false)
   const confirm = useConfirm()
-  const [calm] = useCalmLayout()
   const pausedUntil = usePausedUntil(task.id, count > 0 && task.input_mode === 'wake' && !running, count)
   const newest = queued.at(-1)
   if (newest === undefined) {
@@ -119,52 +112,17 @@ export function QueuedInputs({
   }
   const noun = count === 1 ? 'update waits' : 'updates wait'
   const { kind, text } = waitingReason(task.input_mode, running, pausedUntil, inputs)
-  const style = WAITING_STYLES[kind]
-  const Icon = style.icon
-  if (calm) {
-    return (
-      <CalmQueued
-        updates={queued.map((row) => ({ id: row.id, title: row.payload.title }))}
-        icon={Icon}
-        spinning={kind === 'soon'}
-        until={kind === 'paused' ? pausedUntil : null}
-        reason={`${String(count)} ${noun} for the agent. ${text}`}
-        sending={sending}
-        onDeliver={() => void act('deliver')}
-        onDismiss={() => void dismiss()}
-      />
-    )
-  }
+  const Icon = WAITING_ICONS[kind]
   return (
-    <div
-      className={cn('flex shrink-0 items-center gap-2 border-t border-border px-5 py-1.5 text-xs', style.bar)}
-      data-testid="queued-inputs"
-      data-waiting={kind}
-    >
-      <InfoTip
-        className="min-w-0 gap-1.5 text-current hover:text-current"
-        text={`${String(count)} ${noun} for the agent. ${text}`}
-      >
-        <Icon className={cn('size-3.5 shrink-0', style.iconClass)} aria-hidden />
-        <span className="truncate">
-          {count} queued
-          {kind === 'paused' && pausedUntil !== null && (
-            <span className="text-muted-foreground"> until {clockTime(pausedUntil)}</span>
-          )}
-        </span>
-      </InfoTip>
-      <span className="flex-1" />
-      <Hint text="Give the waiting updates to the agent now, without writing a message" side="top">
-        <Button size="xs" variant="outline" disabled={sending} onClick={() => void act('deliver')}>
-          <Forward />
-          Hand over
-        </Button>
-      </Hint>
-      <Hint text="Dismiss these updates; the agent never gets them" side="top">
-        <Button size="icon-xs" variant="ghost" aria-label="Dismiss" disabled={sending} onClick={() => void dismiss()}>
-          <X />
-        </Button>
-      </Hint>
-    </div>
+    <CalmQueued
+      updates={queued.map((row) => ({ id: row.id, title: row.payload.title }))}
+      icon={Icon}
+      spinning={kind === 'soon'}
+      until={kind === 'paused' ? pausedUntil : null}
+      reason={`${String(count)} ${noun} for the agent. ${text}`}
+      sending={sending}
+      onDeliver={() => void act('deliver')}
+      onDismiss={() => void dismiss()}
+    />
   )
 }

@@ -47,8 +47,6 @@ test('a lost link on a phone turns Status into one Reconnecting item, with no to
 })
 
 test.describe('in the Calm layout', () => {
-  test.use({ layout: 'calm' })
-
   test('a lost link on a phone marks the sky strip while it reconnects, until the link is back', async ({ page }) => {
     const title = await seedListedAgent()
     await page.clock.install()

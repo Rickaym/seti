@@ -1,5 +1,3 @@
-import { useLayoutEffect, useState, type RefObject } from 'react'
-
 /** Placeholder hints by state, as [roomy, compact]; a phone's compact one fits one line. */
 export const HINTS = {
   idle: [
@@ -27,9 +25,6 @@ export const HINTS = {
   shell: ['Esc stops the shell command.', 'Esc stops the shell command.'],
   touchShell: ['Stop ends the shell command.', 'Stop ends it'],
 } as const satisfies Record<string, readonly [string, string]>
-
-/** Below this composer width the roomy hints wrap past two lines, so the compact ones show. */
-export const ROOMY_PX = 600
 
 interface ComposerState {
   agentRunning: boolean
@@ -71,25 +66,4 @@ export function calmPlaceholder({ agentRunning, compacting, shellRunning }: Comp
     return touch ? 'Stop ends the shell command' : 'Esc stops the shell command'
   }
   return 'Message the agent'
-}
-
-/** True while the element is at least `px` wide; re-renders only when that flips. */
-export function useWiderThan(element: RefObject<HTMLElement | null>, px: number): boolean {
-  const [wider, setWider] = useState(false)
-  useLayoutEffect(() => {
-    const target = element.current
-    if (target === null) {
-      return undefined
-    }
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry !== undefined) {
-        setWider(entry.contentRect.width >= px)
-      }
-    })
-    observer.observe(target)
-    return () => {
-      observer.disconnect()
-    }
-  }, [element, px])
-  return wider
 }

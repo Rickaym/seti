@@ -4,6 +4,7 @@ import { rootEntriesProblem } from './agent-root.js'
 import { now as stamp, tasks } from './db.js'
 import { errorText } from './error-text.js'
 import { agentGitAcross } from './git.js'
+import { within } from './path-within.js'
 import { movedFromOf } from './root-move-links.js'
 import { loadManifest, type Manifest } from './root-move-manifest.js'
 import { rewritten } from './root-move-plan.js'
@@ -16,10 +17,12 @@ import {
   type SandboxRun,
   type VerifyCheck,
 } from './root-move-verify-sandbox.js'
+import { realOr, worktreeEntries } from './root-move-worktree.js'
 import { auditMove } from './root-move.js'
 import { fileContext } from './share-content.js'
 import { takeSnapshot } from './share-files.js'
 import { rootMoves, type RootMoveRow } from './store/root-moves.js'
+import { sandboxPolicy } from './store/sandbox.js'
 import { publicShares, shareRows } from './store/shares.js'
 import { inLane } from './task-lane.js'
 
@@ -82,8 +85,9 @@ async function gitChecks(manifest: Manifest, row: RootMoveRow): Promise<VerifyCh
       await agentGitAcross(GIT_TIMEOUT_MS, dir, mount, 'status', '--porcelain')
       const listing = await agentGitAcross(GIT_TIMEOUT_MS, dir, mount, 'worktree', 'list', '--porcelain')
       const head = await agentGitAcross(GIT_TIMEOUT_MS, dir, mount, 'rev-parse', 'HEAD')
-      if (listing.includes('prunable')) {
-        return 'git lost a worktree'
+      const lost = worktreeEntries(listing).find((entry) => entry.lost && within(realOr(entry.at), realOr(work.to)))
+      if (lost !== undefined) {
+        return `git lost the worktree ${lost.at}`
       }
       return head === checkout.git?.head ? null : `HEAD is ${head}, was ${checkout.git?.head ?? 'unknown'}`
     })().catch((e: unknown) => errorText(e))
@@ -126,9 +130,12 @@ async function verifyNow(taskId: string, run: SandboxRun): Promise<VerifyCheck[]
     sessionCheck(task),
     ...(await projectChecks(manifest)),
     ...(await shareChecks(task)),
-    ...(await inSandboxChecks(task, { manifest, movedFrom: (await movedFromOf(task)) ?? null, run }).catch(
-      (e: unknown) => [check('the sandbox', errorText(e))],
-    )),
+    ...(await inSandboxChecks(task, {
+      manifest,
+      movedFrom: (await movedFromOf(task)) ?? null,
+      run,
+      sandboxed: task.sandbox && (await sandboxPolicy.get()).enabled,
+    }).catch((e: unknown) => [check('the sandbox', errorText(e))])),
   ]
   const failed = checks.filter((each) => each.problem !== null)
   if (failed.length === 0) {

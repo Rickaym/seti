@@ -12,6 +12,15 @@ export const refusedHostLines = {
     const row = rows.at(0)
     return row === undefined ? undefined : { id: row.id, count: Number(row.count ?? 1) }
   },
+  /** Every host the task's transcript names as refused, with its count, first refused first. */
+  list: async (taskId: string): Promise<{ host: string; count: number }[]> =>
+    (
+      await sql<{ host: string; count: string | null }[]>`SELECT payload::json ->> 'refused_host' AS host,
+          payload::json ->> 'refused_count' AS count
+        FROM task_message
+        WHERE task_id = ${taskId} AND kind = 'seti' AND (payload::json ->> 'refused_host') IS NOT NULL
+        ORDER BY id`
+    ).map((row) => ({ host: row.host, count: Number(row.count ?? 1) })),
   /** How many refused hosts the task's transcript names. */
   hosts: async (taskId: string): Promise<number> => {
     const rows = await sql<{ n: string }[]>`SELECT count(*) AS n FROM task_message

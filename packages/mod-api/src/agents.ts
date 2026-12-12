@@ -90,7 +90,7 @@ export interface ModAgentsLayout {
   newTerminal?: () => void
   /** The workspace the agent list shows, and the first one, for a layout kept per workspace. */
   showWorkspace?: (workspace: { id: string; first: string | null }) => void
-  /** Whether the agents list hides while the layout shows; its own controls bring the list back. */
+  /** @deprecated Ignored: the sidebar holds the agents list beside every layout. */
   hidesList?: () => boolean
 }
 

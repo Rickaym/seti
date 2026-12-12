@@ -15,8 +15,6 @@ import {
 import { expect, test } from './support/fixtures.js'
 import { expectTouchTarget } from './support/phone-layout.js'
 
-test.use({ layout: 'calm' })
-
 test.afterEach(async () => {
   await dropLongPlans()
 })

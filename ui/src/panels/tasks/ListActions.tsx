@@ -30,7 +30,7 @@ const PARTS = {
   context: { Check: ContextMenuCheckboxItem, Item: ContextMenuItem, Shortcut: ContextMenuShortcut },
 }
 
-/** The agent list's rarer actions as menu items, for the classic header menu or a group heading. */
+/** The agent list's rarer actions as menu items, for the phone header menu or a group heading. */
 export function ListActionItems({ kind }: { kind: keyof typeof PARTS }) {
   const view = useListView()
   const { Check, Item, Shortcut } = PARTS[kind]
