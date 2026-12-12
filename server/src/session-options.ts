@@ -8,6 +8,7 @@ import type { Section } from './context-budget.js'
 import { hostShims, shimmedPath } from './git-shim.js'
 import { projectSettingsRules, userSettingsRules } from './inherited-rules.js'
 import { memoryEnv } from './node-heap.js'
+import { hostPassedEnv } from './passed-env.js'
 import type { GuardScope } from './permission-guard.js'
 import { builtInRules, composeRules, type PermissionSettings } from './permission-policy.js'
 import type { RuleSources } from './policy/sources.js'
@@ -50,14 +51,9 @@ export async function contextSections(taskId: string): Promise<Section[]> {
   )
 }
 
-/** The server's environment for an unsandboxed process tree, sized to its cap, Seti's git first. */
+/** An unsandboxed process tree's environment: none of Seti's settings, its cap, Seti's git first. */
 export function agentEnv(cap: MemoryCap | null): Record<string, string> {
-  const env: Record<string, string> = {}
-  for (const [key, value] of Object.entries(process.env)) {
-    if (value !== undefined && key !== 'ANTHROPIC_API_KEY') {
-      env[key] = value
-    }
-  }
+  const env = hostPassedEnv(process.env)
   return { ...env, PATH: shimmedPath(hostShims(), env.PATH), ...hostLimitsEnv(cap) }
 }
 
