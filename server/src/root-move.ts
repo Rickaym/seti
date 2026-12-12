@@ -14,10 +14,12 @@ import { whileMoving } from './root-move-guard.js'
 import { writeManifest } from './root-move-manifest.js'
 import { MOVE_QUIET_MS, planRootMove, rewritten, type RootMovePlan } from './root-move-plan.js'
 import { PartialFailure, runActions, stepAction, type MoveAction, type MoveRun } from './root-move-steps.js'
+import { repairWorktree, worktreePointers } from './root-move-worktree.js'
 import { isRunning, sessionState } from './runner.js'
 import { forgetStorage } from './storage-overview.js'
 import { rootMoves, type MoveLink, type MoveRecord } from './store/root-moves.js'
 import { shareRows } from './store/shares.js'
+import { taskLocation } from './store/task-location.js'
 import { rootId } from './task-files.js'
 import { inLane } from './task-lane.js'
 import { stopTaskSandbox } from './task-sandbox.js'
@@ -85,17 +87,20 @@ interface Kept {
 }
 
 /** Writes the pointer files back, every one tried; throws naming those it could not. */
-function restoreAll(pointers: MoveRecord['pointers']): void {
-  const left = restorePointers(pointers)
+function restoreAll(pointers: MoveRecord['pointers'], plan: RootMovePlan): void {
+  const left = restorePointers(pointers, plan)
   if (left.length > 0) {
     throw new Error(`could not write back ${left.join(', ')}`)
   }
 }
 
 /**
- * Points the checkouts of the moved working folder at their new paths, after recording what the
- * pointer files held; undone by writing them back. A failure after a partial rewrite that cannot
- * be written back is reported as left over, so the move is marked stuck.
+ * Points the checkouts of the moved working folder at their new paths, and a moved worktree's
+ * repository at the worktree's new place, after recording what the pointer files held; undone by
+ * writing them back. A moved worktree's record is rewritten only by `git worktree repair` in the
+ * jail; Seti writes a pointer file itself only as a plain file in the root. A failure after a
+ * partial rewrite that cannot be written back is reported as left over, so the move is marked
+ * stuck.
  */
 function gitAction(taskId: string, plan: RootMovePlan, kept: Kept): MoveAction[] {
   const { work } = plan
@@ -107,20 +112,26 @@ function gitAction(taskId: string, plan: RootMovePlan, kept: Kept): MoveAction[]
     if (mains === null) {
       throw new Error(`${work.to} holds too many folders to look through for checkouts`)
     }
-    const pointers = await readPointers(mains, work)
+    const own = plan.worktree === null ? [] : worktreePointers(plan.worktree, work, plan.root)
+    const checkouts = await readPointers(mains, work, plan.root)
+    const pointers = [...own, ...checkouts]
     await rootMoves.notePointers(taskId, pointers)
     try {
-      rewritePointers(pointers, work)
+      rewritePointers(checkouts, work, plan.root)
+      if (plan.worktree !== null) {
+        await repairWorktree(work)
+      }
       await repairCheckouts(mains, work.to)
     } catch (e) {
-      throw new PartialFailure(errorText(e), restorePointers(pointers))
+      throw new PartialFailure(errorText(e), restorePointers(pointers, plan))
     }
     kept.pointers.push(...pointers)
     return () => {
-      restoreAll(pointers)
+      restoreAll(pointers, plan)
     }
   }
-  return [{ what: `repaired the git checkouts in ${work.to}`, make }]
+  const what = plan.worktree === null ? `repaired the git checkouts in ${work.to}` : `repaired the worktree ${work.to}`
+  return [{ what, make }]
 }
 
 const linksOf = (plan: RootMovePlan): MoveLink[] =>
@@ -267,6 +278,10 @@ function startRecord(task: Task, plan: RootMovePlan): MoveRecord {
   return {
     steps: [...plan.steps.filter((step) => !project(step)), ...plan.steps.filter(project)],
     work: plan.work,
+    shape: plan.shape,
+    worktree: plan.worktree,
+    sandboxed: plan.sandboxed,
+    kind: plan.kind,
     pointers: [],
     cwd: { from: task.cwd, to: plan.cwd },
     dirs: [],
@@ -280,7 +295,8 @@ function startRecord(task: Task, plan: RootMovePlan): MoveRecord {
 
 /**
  * Why another agent's folders or shares stop the move: one that is not archived works in or was
- * given a folder the move renames, or shares a file in one. They would be left to symlinks.
+ * given a folder the move renames, has a worktree of a repository in one, or shares a file in
+ * one. They would be left to symlinks.
  */
 export async function sharedFolderProblem(task: Task, plan: RootMovePlan): Promise<string | null> {
   const folders = renamedFolders(plan)
@@ -293,6 +309,12 @@ export async function sharedFolderProblem(task: Task, plan: RootMovePlan): Promi
     if (used !== undefined) {
       return `agent "${other.title}" uses ${used}`
     }
+  }
+  const tree = (await taskLocation.liveWorktreeRecords()).find(
+    (row) => row.task_id !== task.id && inside(row.repo_path),
+  )
+  if (tree !== undefined) {
+    return `agent "${tree.title}" works in a worktree of ${tree.repo_path}`
   }
   const share = (await shareRows.list()).find((row) => row.task_id !== task.id && inside(row.real_path))
   return share === undefined ? null : `a share of agent "${share.task_title}" reads ${share.real_path}`

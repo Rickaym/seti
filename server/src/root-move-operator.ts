@@ -3,8 +3,10 @@ import { busyReasons } from './busy-dirs.js'
 import { tasks } from './db.js'
 import { refuseDelegates } from './ea-guard.js'
 import { midMoveReason, movingNow } from './root-move-guard.js'
-import { planRootMove } from './root-move-plan.js'
+import { verifiedKinds } from './root-move-kind.js'
+import { planRootMove, type RootMovePlan } from './root-move-plan.js'
 import { recoverRootMove } from './root-move-recover.js'
+import { homeFoldersOf, keptFolders, outsidePaths } from './root-move-report.js'
 import { undoRootMove } from './root-move-undo.js'
 import type { VerifyCheck } from './root-move-verify-sandbox.js'
 import { verifyRootMove } from './root-move-verify.js'
@@ -28,10 +30,32 @@ async function sizes(steps: Awaited<ReturnType<typeof planRootMove>>['plan']): P
   return folders
 }
 
-/** What every line of the dry run says of the agent, whatever its state. */
-async function headOf(task: Task) {
-  const row = await rootMoves.get(task.id)
+/** What a dry run asks for every agent: detail, and the kinds a verified move vouches for. */
+interface Ask {
+  detail: boolean
+  vouched: ReadonlySet<string>
+}
+
+/** The agent's kind of move and whether a verified move of that kind vouches for it. */
+const kindOf = (kind: string | null, ask: Ask) => ({ kind, kind_verified: kind !== null && ask.vouched.has(kind) })
+
+/** What the dry run says of the agent's folders beyond its move: kept, lost and still used. */
+async function foldersOf(task: Task, plan: RootMovePlan | null, detail: boolean) {
   return {
+    shape: plan?.shape ?? null,
+    kept_folders: keptFolders(task, plan),
+    home_folders: await homeFoldersOf(task),
+    outside_paths: detail ? await outsidePaths(task, plan) : null,
+  }
+}
+
+/** What every line of the dry run says of the agent, whatever its state. */
+async function headOf(task: Task, plan: RootMovePlan | null, ask: Ask) {
+  const row = await rootMoves.get(task.id)
+  const recorded = row?.record?.kind
+  return {
+    ...(await foldersOf(task, plan, ask.detail)),
+    ...kindOf(plan?.kind ?? (typeof recorded === 'string' ? recorded : null), ask),
     task_id: task.id,
     title: task.title,
     cwd: task.cwd,
@@ -46,9 +70,15 @@ async function headOf(task: Task) {
 }
 
 /** Where an agent with a move recorded, or a root, stands; null for one still to move. */
-async function recordedCheck(task: Task): Promise<RootMoveCheck | null> {
-  const head = { ...(await headOf(task)), cwd_after: null, folders: [] }
+async function recordedCheck(task: Task, ask: Ask): Promise<RootMoveCheck | null> {
   const row = await rootMoves.get(task.id)
+  if (row === undefined && task.root === null) {
+    return null
+  }
+  const head = { ...(await headOf(task, null, ask)), cwd_after: null, folders: [] }
+  if (row?.record !== undefined && row.record !== null) {
+    head.shape = row.record.shape ?? 'folder'
+  }
   if (row !== undefined && row.state !== 'moved') {
     const reason = row.state === 'undone' ? null : await midMoveReason(task.id)
     return { ...head, state: row.state, reason, root: row.root }
@@ -66,13 +96,13 @@ async function recordedCheck(task: Task): Promise<RootMoveCheck | null> {
  * quiet the sweep waits for does not hold the operator; a turn, an open session or a process in
  * its folders does.
  */
-async function checkOf(task: Task): Promise<RootMoveCheck> {
-  const recorded = await recordedCheck(task)
+async function checkOf(task: Task, ask: Ask): Promise<RootMoveCheck> {
+  const recorded = await recordedCheck(task, ask)
   if (recorded !== null) {
     return recorded
   }
-  const head = await headOf(task)
   const { plan, refusal } = await planRootMove(task)
+  const head = await headOf(task, plan, ask)
   const shared = plan === null ? null : await sharedFolderProblem(task, plan)
   if (plan === null || shared !== null) {
     const reason = shared ?? refusal?.reason ?? 'it has no plan'
@@ -94,13 +124,17 @@ async function checkOf(task: Task): Promise<RootMoveCheck> {
   }
 }
 
-/** The operator's dry run for one agent or every unarchived one; refused to the EA and agents. */
-export async function operatorChecks(taskId: string | null): Promise<RootMoveCheck[]> {
+/**
+ * The operator's dry run for one agent or every unarchived one; refused to the EA and agents.
+ * With `detail` it also reads the working directories the agents' recent sessions recorded.
+ */
+export async function operatorChecks(taskId: string | null, detail = false): Promise<RootMoveCheck[]> {
   refuseDelegates(WHAT)
   const agents = taskId === null ? await tasks.list() : [await requireTask(taskId)]
+  const ask = { detail, vouched: verifiedKinds(await rootMoves.all()) }
   const checks: RootMoveCheck[] = []
   for (const task of agents) {
-    checks.push(await checkOf(task))
+    checks.push(await checkOf(task, ask))
   }
   return checks
 }

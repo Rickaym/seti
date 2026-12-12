@@ -6,7 +6,7 @@ import { appHeader, eaItem, healthButton, healthSheet, needsYouItem, statusItem 
 import { crowdSky, expectApart, expectClearOf, quietSky, visibleBoxes } from './support/sky-crowd.js'
 import { stubOverlay, windowsStrip } from './support/titlebar.js'
 
-test.use({ layout: 'calm', permissions: ['microphone'] })
+test.use({ permissions: ['microphone'] })
 
 test.afterEach(async ({ request }) => {
   await quietSky(request)
@@ -92,7 +92,7 @@ for (const width of [1280, 1440, 1920]) {
   })
 }
 
-test('in a browser tab the crowded app keeps the bar short and classic height, in every bundled theme', async ({
+test('in a browser tab the crowded app keeps the bar short and 48 px tall, in every bundled theme', async ({
   page,
   request,
 }) => {

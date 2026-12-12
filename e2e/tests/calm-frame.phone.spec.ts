@@ -1,6 +1,5 @@
 import type { Page } from '@playwright/test'
 import { seedIdleAgent } from './support/agent-chrome.js'
-import { startCalm } from './support/calm-layout.js'
 import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 
@@ -12,7 +11,6 @@ const eaRow = (page: Page) =>
 const hashOf = (page: Page) => new URL(page.url()).hash
 
 test('the phone shows the sky strip and four tabs, and an open agent takes the whole screen', async ({ page }) => {
-  await startCalm(page)
   const id = await seedIdleAgent('Phone frame agent')
   await page.goto('/')
   await expect(page.getByRole('banner').locator('[data-slot="sky-status"]')).toBeAttached()
@@ -35,7 +33,6 @@ test('the phone shows the sky strip and four tabs, and an open agent takes the w
 })
 
 test('More holds the tools, the EA and the pad, and opens Settings as a list then a page', async ({ page }) => {
-  await startCalm(page)
   await page.goto('/#home')
   await tab(page, 'More').tap()
   await expect(more(page)).toBeVisible()
@@ -54,7 +51,7 @@ test('More holds the tools, the EA and the pad, and opens Settings as a list the
   await expect(tab(page, 'More')).toHaveAttribute('aria-current', 'page')
   await page.getByRole('navigation', { name: 'Settings pages' }).getByRole('button', { name: 'General' }).tap()
   await expect.poll(() => hashOf(page)).toBe('#settings/general')
-  await expect(page.getByRole('main').getByRole('switch', { name: 'Calm layout' })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('switch', { name: 'Group calls' })).toBeVisible()
   await expect(tabs(page)).toHaveCount(0)
 
   await page.goBack()
@@ -62,10 +59,4 @@ test('More holds the tools, the EA and the pad, and opens Settings as a list the
   await eaRow(page).tap()
   await expect.poll(() => hashOf(page)).toBe('#ea')
   await expect(more(page)).toHaveCount(0)
-})
-
-test('with the Calm layout off the phone keeps its menu and has no tab bar', async ({ page }) => {
-  await page.goto('/')
-  await expect(page.getByRole('button', { name: 'Menu' })).toBeVisible()
-  await expect(tabs(page)).toHaveCount(0)
 })

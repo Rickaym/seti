@@ -32,8 +32,6 @@ async function expectAccountsCard(page: Page): Promise<void> {
 }
 
 test.describe('in the Calm layout', () => {
-  test.use({ layout: 'calm' })
-
   test('Usage opens with every account, nearest a limit first, and Refresh reads them again', async ({ page }) => {
     const served = await serveLimits(page)
     await page.goto('/#settings/usage')
@@ -64,7 +62,7 @@ test.describe('in the Calm layout', () => {
   })
 })
 
-test('the classic layout keeps the Accounts card at the top of Usage', async ({ page }) => {
+test('the Accounts card sits at the top of Usage', async ({ page }) => {
   await serveLimits(page)
   await page.goto('/#settings/usage')
   await expectAccountsCard(page)

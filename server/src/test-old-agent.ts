@@ -32,7 +32,7 @@ export function write(file: string, text: string, mode = 0o644): void {
 }
 
 /** An upstream repository with one commit, which the agent clones. */
-function upstream(name: string): string {
+export function upstream(name: string): string {
   const dir = fs.mkdtempSync(path.join(path.dirname(SETI_HOME), `${name}-`))
   git(dir, 'init', '-q', '--initial-branch=main')
   write(path.join(dir, 'README.md'), `# ${name}\n`)
@@ -77,7 +77,7 @@ function fillProjects(work: string, cwd: string, sessionId: string): void {
   write(path.join(projects, projectSlug(work), 'memory', 'MEMORY.md'), '- started here\n')
 }
 
-function fillWorkspace(id: string): string {
+export function fillWorkspace(id: string): string {
   const workspace = workspaceDir(id)
   write(path.join(workspace, 'chat.md'), '# Chat\n')
   write(path.join(workspace, 'report.md'), '# Report\n\nAll good.\n')
@@ -85,7 +85,7 @@ function fillWorkspace(id: string): string {
   return workspace
 }
 
-function fillSandbox(id: string): string {
+export function fillSandbox(id: string): string {
   const sandbox = sandboxDirOf(id)
   write(path.join(sandbox, 'home', '.bashrc'), 'export EDITOR=vi\n')
   write(path.join(sandbox, 'home', '.cache', 'uv', 'wheel.bin'), 'wheel\n')

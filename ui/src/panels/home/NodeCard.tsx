@@ -7,7 +7,6 @@ import {
 } from '@seti/shared'
 import { ArrowUpRight, X } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { usd } from '@/lib/money'
@@ -131,7 +130,6 @@ export function NodeCard({
   onOpen: (() => void) | null
   onClose: (() => void) | null
 }) {
-  const [calm] = useCalmLayout()
   const task = node.taskId === null ? undefined : ctx.tasks.get(node.taskId)
   const title = node.kind === 'agent' && task !== undefined ? task.title : node.label
   return (
@@ -159,12 +157,7 @@ export function NodeCard({
       </div>
       {body(node, ctx)}
       {onOpen !== null && (
-        <Button
-          size="sm"
-          variant={calm ? 'outline' : 'default'}
-          className="self-start calm:h-8 calm:rounded-lg calm:px-3"
-          onClick={onOpen}
-        >
+        <Button size="sm" variant="outline" className="self-start calm:h-8 calm:rounded-lg calm:px-3" onClick={onOpen}>
           <ArrowUpRight />
           Open
         </Button>

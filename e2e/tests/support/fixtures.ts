@@ -14,10 +14,8 @@ import { markFile } from '../../../server/src/test-leaks.js'
 import { startCodexRegistry, stopCodexRegistry } from './codex-registry.js'
 import { openSeedDb } from './db.js'
 import { paths, USER_HEADERS } from './env.js'
-import { startLayout, type Layout } from './frame.js'
 import { startGeminiRegistry, stopGeminiRegistry } from './gemini-registry.js'
 import { collectsCoverage, recordCoverage } from './impact-coverage.js'
-import { defaultLayout } from './layout-pins.js'
 import { startDemoServer, startWorkerServer, type WorkerServer } from './server.js'
 import { FOLDED_KEYS, openFoldedCards } from './settings-fold.js'
 
@@ -81,9 +79,6 @@ interface Fixtures {
   failureToasts: boolean
   /** Settings cards that fold start folded; otherwise a spec finds every card open. */
   foldedCards: boolean
-  /** The frame the page draws, Calm unless pinned; the helpers in `frame.ts` reach either. */
-  layout: Layout
-  frameLayout: undefined
   openFolds: undefined
   failOnBrowserErrors: undefined
   leaveFocus: undefined
@@ -147,19 +142,6 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
   allowedCspViolations: [[], { option: true }],
   failureToasts: [false, { option: true }],
   foldedCards: [false, { option: true }],
-  layout: [
-    async ({ browserName: _browser }, use, testInfo) => {
-      await use(defaultLayout(testInfo))
-    },
-    { option: true },
-  ],
-  frameLayout: [
-    async ({ context, layout }, use) => {
-      await startLayout(context, layout)
-      await use(undefined)
-    },
-    { auto: true },
-  ],
   assetsOutsideChromium: [
     async ({ context, serviceWorkers, setiServer }, use) => {
       if (serviceWorkers === 'block') {

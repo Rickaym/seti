@@ -18,8 +18,6 @@ async function fromMore(page: Page, name: string): Promise<void> {
 }
 
 test.describe('in the Calm layout', () => {
-  test.use({ layout: 'calm' })
-
   test('More holds the settings groups, and each page is a full screen that fits', async ({ page }) => {
     test.slow()
     await page.goto('/#home')
@@ -68,12 +66,4 @@ test.describe('in the Calm layout', () => {
     await dialog.getByRole('button', { name: 'Close' }).tap()
     await expect(dialog).toBeHidden()
   })
-})
-
-test('with the Calm layout off the phone keeps its settings list and no More groups', async ({ page }) => {
-  await page.goto('/#settings')
-  await expect(page.locator('html')).not.toHaveAttribute('data-layout')
-  await expect(main(page).getByRole('navigation', { name: 'Settings pages' }).getByRole('group')).toHaveCount(5)
-  await expect(tabs(page)).toHaveCount(0)
-  await expect(main(page).locator('[data-slot="settings-page"]')).toHaveCount(0)
 })

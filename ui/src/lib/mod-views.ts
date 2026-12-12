@@ -18,9 +18,6 @@ export const navBottomViews = new Registry<PlacedView>('navigation view', (view)
 export const usePlacedViews = (registry: Registry<PlacedView>): readonly PlacedView[] =>
   useSyncExternalStore(registry.subscribe, registry.list)
 
-/** Whether an enabled mod places a view under the sidebar's sections, so the sections give way. */
-export const useNavBottomViews = () => usePlacedViews(navBottomViews).length > 0
-
 interface NewsEntry {
   key: string
   /** The settings page the news is on. */

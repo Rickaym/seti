@@ -1,5 +1,4 @@
 import { useSyncExternalStore } from 'react'
-import { useCalmLayout } from '@/components/theme/layout'
 import { mediaSignal, useNarrow } from '@/hooks/useMedia'
 import { createLentSlot } from '@/lib/lent-slot'
 
@@ -51,20 +50,17 @@ export const useCalmSidebarOpen = (): boolean => useSyncExternalStore(subscribe,
 
 /**
  * Whether the Calm sidebar holds a page's list, such as the agents or the settings pages, so the
- * page leaves its own list pane out. It does only in Calm, on a wide screen, while open in full.
+ * page leaves its own list pane out. It does on a wide screen while open in full.
  */
 export function useListsInSidebar(): boolean {
-  const [calm] = useCalmLayout()
   const narrow = useNarrow()
   const open = useCalmSidebarOpen()
-  return calm && !narrow && open
+  return !narrow && open
 }
 
 /** Whether the Calm sidebar holds the agents, as a list or, collapsed, as a rail of glyphs. */
 export function useAgentsInSidebar(): boolean {
-  const [calm] = useCalmLayout()
-  const narrow = useNarrow()
-  return calm && !narrow
+  return !useNarrow()
 }
 
 /** The row atop the full sidebar where the agent list puts its workspace switcher. */

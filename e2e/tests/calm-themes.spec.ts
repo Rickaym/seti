@@ -1,4 +1,4 @@
-import { startCalm, tokenColour } from './support/calm-layout.js'
+import { tokenColour } from './support/calm-layout.js'
 import { BUNDLED_THEMES, chooseTheme, tokenContrast } from './support/calm-themes.js'
 import { expect, test } from './support/fixtures.js'
 import { resetThemes } from './support/themes.js'
@@ -13,12 +13,10 @@ for (const id of BUNDLED_THEMES) {
     request,
   }) => {
     await chooseTheme(request, id)
-    await startCalm(page)
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme })
       await page.goto('/#settings/general')
       await expect(page.locator('html')).toHaveAttribute('data-theme', id)
-      await expect(page.locator('html')).toHaveAttribute('data-layout', 'calm')
       await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${scheme}\\b`))
       const attention = await tokenColour(page, '--attention')
       expect(attention, `${scheme} attention apart from running`).not.toBe(await tokenColour(page, '--running'))

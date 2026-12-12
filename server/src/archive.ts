@@ -19,7 +19,7 @@ import { auditArchiveChange } from './archive-audit.js'
 import { freeArchivedClones } from './archive-clones.js'
 import { decodeChunk, type StoredMessage } from './archive-codec.js'
 import { bundleTaskFiles, unpackTaskFiles, type Unpacked } from './archive-files.js'
-import { freeWorktrees, recreateWorktrees } from './archive-worktrees.js'
+import { freeWorktrees, movedWorktreeRefusal, recreateWorktrees } from './archive-worktrees.js'
 import { audit } from './audit.js'
 import { inBackground } from './background.js'
 import { capabilityCache } from './capabilities.js'
@@ -188,7 +188,7 @@ export async function archiveTask(taskId: string, options: ArchiveOptions): Prom
   if (task.archived_at !== null) {
     throw new HttpError(409, `Agent "${task.title}" is already archived`)
   }
-  const busy = busyReason(task.id)
+  const busy = busyReason(task.id) ?? (await movedWorktreeRefusal(task))
   if (busy !== null) {
     throw new HttpError(409, busy)
   }

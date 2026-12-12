@@ -3,16 +3,7 @@ import { agentPanel, expectTab, panelTab } from './support/calm-panel.js'
 import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 
-test('with the Calm layout off a phone agent has no panel tabs', async ({ page }) => {
-  const { id } = await seedDiffAgent()
-  await page.goto(`/#agents/${id}`)
-  await expect(page.getByRole('main').getByRole('button', { name: 'Panel' })).toHaveCount(0)
-  await expect(page.getByRole('tablist', { name: 'Panel tabs' })).toHaveCount(0)
-})
-
 test.describe('in the Calm layout', () => {
-  test.use({ layout: 'calm' })
-
   test('Diff covers the screen with the changed files and the picked diff, and Back returns', async ({ page }) => {
     const { id, title } = await seedDiffAgent()
     await page.goto(`/#agents/${id}`)

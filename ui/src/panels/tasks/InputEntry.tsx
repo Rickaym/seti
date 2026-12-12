@@ -46,7 +46,7 @@ import { cn } from '@/lib/utils'
 
 const Markdown = lazy(async () => import('@/components/Markdown').then((m) => ({ default: m.Markdown })))
 
-/** An update's box: a coloured rule in classic, a hairline rounded card in Calm. */
+/** An update's box: a hairline rounded card. */
 const BOX =
   'border-l-2 bg-muted/40 text-xs calm:rounded-xl calm:border calm:border-border calm:bg-transparent calm:text-ui'
 const HEAD = 'flex items-start gap-2 px-2 py-1.5 calm:gap-2.5 calm:px-3.5 calm:py-2.5'

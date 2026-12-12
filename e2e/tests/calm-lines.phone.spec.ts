@@ -1,20 +1,12 @@
 import type { Page } from '@playwright/test'
 import { CALM_CHAT, seedCalmChat } from './support/calm-chat.js'
-import { startCalm } from './support/calm-layout.js'
 import { CALM_NOTICES, seedCalmNotices } from './support/calm-notices.js'
 import { expect, test, unique } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 
 const transcript = (page: Page) => page.getByRole('main').getByRole('region', { name: 'Transcript' })
 
-test('with the Calm layout off the phone keeps the ruled tool group', async ({ page }) => {
-  const id = await seedCalmChat(unique('Classic phone lines'))
-  await page.goto(`/#agents/${id}`)
-  await expect(transcript(page).getByTestId('tool-group').first()).toHaveCSS('border-left-width', '2px')
-})
-
 test('Calm tool lines on a phone open with a tap and their diff fits the screen', async ({ page }) => {
-  await startCalm(page)
   const id = await seedCalmChat(unique('Calm phone lines'))
   await page.goto(`/#agents/${id}`)
   await expect(transcript(page).getByText(CALM_CHAT.outro)).toBeVisible()
@@ -29,7 +21,6 @@ test('Calm tool lines on a phone open with a tap and their diff fits the screen'
 })
 
 test('Calm notices on a phone keep their actions reachable', async ({ page }) => {
-  await startCalm(page)
   const id = await seedCalmNotices(unique('Calm phone notices'))
   await page.goto(`/#agents/${id}`)
   await expect(transcript(page).getByText(CALM_NOTICES.reply)).toBeVisible()

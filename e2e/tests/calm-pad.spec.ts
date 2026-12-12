@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { tokenColour } from './support/calm-layout.js'
 import { expect, test } from './support/fixtures.js'
-import { sidebarButton, startLayout } from './support/frame.js'
+import { sidebarButton } from './support/frame.js'
 import { clearPad, expectSaved, pad } from './support/text-pad.js'
 
 test.afterEach(async ({ request }) => {
@@ -10,20 +10,10 @@ test.afterEach(async ({ request }) => {
 
 const padWindow = (page: Page) => page.getByRole('region', { name: 'Pad', exact: true })
 
-test('with the Calm layout off the pad window stays square under its 32 px header', async ({ page }) => {
-  await page.goto('/')
-  await sidebarButton(page, 'Pad', { exact: true }).click()
-  await expect(pad(padWindow(page))).toBeEditable()
-  await expect(padWindow(page)).toHaveCSS('border-top-left-radius', '0px')
-  const close = await padWindow(page).getByRole('button', { name: 'Close pad' }).boundingBox()
-  expect(close?.height).toBe(32)
-})
-
 test('in the Calm layout Pad opens from the row of tools as a rounded window that moves and saves', async ({
   page,
   request,
 }) => {
-  await startLayout(page.context(), 'calm')
   await page.goto('/#home')
   const toggle = sidebarButton(page, 'Pad', { exact: true })
   await toggle.click()

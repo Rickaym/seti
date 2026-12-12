@@ -1,4 +1,4 @@
-import { Hand, SquareArrowOutUpRight } from 'lucide-react'
+import { SquareArrowOutUpRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { openRequestsIn } from '@/panels/requests/open-requests'
@@ -15,9 +15,7 @@ export function UnreadRequestCard({ taskId, label }: { taskId: string; label: st
         CALM_CARD,
       )}
     >
-      <RequestMark>
-        <Hand className="size-3.5 shrink-0 text-warning-text" aria-hidden />
-      </RequestMark>
+      <RequestMark />
       <p className="min-w-0 flex-1">
         <span className="font-semibold">{label}</span> waits for you. Open it to see it in full and answer.
       </p>

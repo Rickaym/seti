@@ -1,13 +1,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { canonicalRoot, gitDirs } from './git-dirs.js'
+import { canonicalRoot, gitDirs, repoTop } from './git-dirs.js'
 import { folderIndex, type FolderIndex, withinFolder } from './path-within.js'
 import { codexLocks } from './sandbox-codex.js'
 import { folderSettingsGuards } from './sandbox-folder-settings.js'
 import { geminiLocks } from './sandbox-gemini.js'
 import { homeInside, inHomeInside, privateMounts, sshMounts } from './sandbox-home.js'
 import { mountProblem, type AgentsRule } from './sandbox-mount-rules.js'
-import { movedLinks, type MovedFrom } from './sandbox-moved.js'
+import { inMovedWorktree, movedLinks, type MovedFrom } from './sandbox-moved.js'
 import { readOnlyWork } from './sandbox-read-only.js'
 
 export type Mount =
@@ -244,7 +244,8 @@ const NO_GIT: GitMounts = { writable: [], guards: [], common: null }
  * What a work directory's repository adds to a sandbox without home access. A clone in the
  * agent's own folder is its own: no cover on its config and hooks, which Seti never runs. A
  * `.git` file that points outside the task's folders is honoured only in a worktree Seti made,
- * since the agent could write that pointer itself to reach a folder of the user's.
+ * there or moved into the agent's root, since the agent could write that pointer itself to reach
+ * a folder of the user's.
  */
 function privateGitMounts(dir: string, layout: SandboxLayout, workDirs: readonly string[]): GitMounts {
   const git = gitMounts(dir)
@@ -257,7 +258,8 @@ function privateGitMounts(dir: string, layout: SandboxLayout, workDirs: readonly
   if (mine && own) {
     return { ...git, guards: [] }
   }
-  return mine || withinFolder(dir, layout.worktreeRoot) ? git : NO_GIT
+  const seti = withinFolder(dir, layout.worktreeRoot) || inMovedWorktree(dir, common, layout.movedFrom)
+  return mine || seti ? git : NO_GIT
 }
 
 /** Hidden paths no pinned read-only file may lie in; merely excluded home folders may hold one. */
@@ -317,7 +319,7 @@ function hostBinds(layout: SandboxLayout): HostBinds {
   return { writable, readOnly, homeTools, guards: [...new Set(guards)] }
 }
 
-type Trust = Pick<SandboxLayout, 'cwd' | 'dirs' | 'homeAccess' | 'worktreeRoot'>
+type Trust = Pick<SandboxLayout, 'cwd' | 'dirs' | 'homeAccess' | 'worktreeRoot' | 'movedFrom'>
 
 /**
  * The checkout whose Claude Code state a task directory shares. Without home access one outside
@@ -327,6 +329,9 @@ type Trust = Pick<SandboxLayout, 'cwd' | 'dirs' | 'homeAccess' | 'worktreeRoot'>
 export function checkoutOf(dir: string, layout: Trust): string | null {
   const root = canonicalRoot(dir)
   if (root === null || layout.homeAccess === true || withinFolder(dir, layout.worktreeRoot)) {
+    return root
+  }
+  if (inMovedWorktree(dir, repoTop(dir)?.git.common ?? '', layout.movedFrom)) {
     return root
   }
   return [layout.cwd, ...layout.dirs].some((work) => withinFolder(root, work)) ? root : null

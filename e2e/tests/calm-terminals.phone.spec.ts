@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
-import { menuButton, menuItem, startLayout } from './support/frame.js'
+import { menuButton, menuItem } from './support/frame.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { run, screenOf, stopAllTerminals, terminalIn } from './support/terminal.js'
 
@@ -10,17 +10,7 @@ test.beforeEach(async ({ request }) => {
   await stopAllTerminals(request)
 })
 
-test('with the Calm layout off the phone menu still opens a terminal alone', async ({ page }) => {
-  await page.goto('/#home')
-  await menuButton(page).tap()
-  await menuItem(page, 'Terminal').tap()
-  const terminal = terminalIn(page)
-  await expect(terminal.getByRole('button', { name: 'Back to agents' })).toBeVisible()
-  await expect(terminal.getByRole('toolbar', { name: 'Terminal keys' })).toBeVisible()
-})
-
 test('on a phone More opens the Calm Terminals page, a row opens its terminal with the keys', async ({ page }) => {
-  await startLayout(page.context(), 'calm')
   await page.goto('/#home')
   await menuButton(page).tap()
   await menuItem(page, 'Terminals', { exact: true }).tap()

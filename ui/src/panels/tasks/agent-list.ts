@@ -8,9 +8,6 @@ export const repoLabel = (task: Pick<Task, 'cwd' | 'repos'>) =>
 /** The full place and the age, shown on hover since the row shows neither. */
 export const rowHint = (task: Task, iso: string) => `${repoLabel(task)}\n${relativeTime(iso)}`
 
-export const ROW =
-  'focus-ring-inset flex w-full items-center gap-1.5 border-b border-border px-3 py-2 text-left hover:bg-accent pointer-coarse:min-h-11'
-
 const lastSegment = (path: string) => path.split('/').filter(Boolean).at(-1) ?? path
 
 /** The repo names without their owners, or the folder name, for rows too narrow for `repoLabel`. */

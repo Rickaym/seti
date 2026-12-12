@@ -1,4 +1,3 @@
-import { startCalm } from './support/calm-layout.js'
 import {
   blockWith,
   INLINE_TOKEN,
@@ -14,25 +13,20 @@ test.beforeEach(async ({ context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
 })
 
-for (const calm of [false, true]) {
-  test(`a one-line code block wraps while longer code scrolls${calm ? ', Calm layout' : ''}`, async ({ page }) => {
-    if (calm) {
-      await startCalm(page)
-    }
-    const id = await seedCodeWrap(unique('Code wrap'))
-    await page.goto(`/#agents/${id}`)
-    const pane = page.getByRole('region', { name: 'Transcript' })
-    await expect(pane.getByText(INLINE_TOKEN)).toBeVisible()
+test(`a one-line code block wraps while longer code scrolls`, async ({ page }) => {
+  const id = await seedCodeWrap(unique('Code wrap'))
+  await page.goto(`/#agents/${id}`)
+  const pane = page.getByRole('region', { name: 'Transcript' })
+  await expect(pane.getByText(INLINE_TOKEN)).toBeVisible()
 
-    const one = blockWith(page, ONE_LINE)
-    expect(await overflowOf(one.locator('pre'))).toBe(0)
-    expect((await one.locator('pre').boundingBox())?.height).toBeGreaterThan(40)
-    expect(await textUnderCopy(one)).toBeLessThanOrEqual(0)
-    expect(await overflowOf(blockWith(page, TWO_LINES).locator('pre'))).toBeGreaterThan(0)
-    expect(await overflowOf(pane)).toBe(0)
+  const one = blockWith(page, ONE_LINE)
+  expect(await overflowOf(one.locator('pre'))).toBe(0)
+  expect((await one.locator('pre').boundingBox())?.height).toBeGreaterThan(40)
+  expect(await textUnderCopy(one)).toBeLessThanOrEqual(0)
+  expect(await overflowOf(blockWith(page, TWO_LINES).locator('pre'))).toBeGreaterThan(0)
+  expect(await overflowOf(pane)).toBe(0)
 
-    await one.hover()
-    await one.getByRole('button', { name: 'Copy code' }).click()
-    await expect.poll(async () => page.evaluate(async () => navigator.clipboard.readText())).toBe(ONE_LINE)
-  })
-}
+  await one.hover()
+  await one.getByRole('button', { name: 'Copy code' }).click()
+  await expect.poll(async () => page.evaluate(async () => navigator.clipboard.readText())).toBe(ONE_LINE)
+})

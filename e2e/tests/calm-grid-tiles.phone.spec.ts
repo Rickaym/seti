@@ -1,11 +1,6 @@
 import type { WorkspaceEntry } from '@seti/shared'
 import { seedIdleAgent } from './support/agent-chrome.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
-import { startLayout } from './support/frame.js'
-
-test.beforeEach(async ({ context }) => {
-  await startLayout(context, 'calm')
-})
 
 test('a Calm phone opens an agent alone, with nothing of a stored grid or its compact tiles', async ({
   page,

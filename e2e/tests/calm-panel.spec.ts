@@ -15,23 +15,7 @@ const header = (page: Page) => page.getByRole('main')
 const transcript = (page: Page) => page.getByRole('main').getByRole('region', { name: 'Transcript' })
 const groupChat = (page: Page) => page.getByRole('complementary', { name: 'Group chat' })
 
-test('with the Calm layout off, Files keeps its side pane and Processes its sheet', async ({ page, request }) => {
-  const id = await startShellAgent(request)
-  await page.goto(`/#agents/${id}`)
-  await header(page).getByRole('button', { name: 'Files', exact: true }).click()
-  await expect(filesPanel(page)).toBeVisible()
-  await expect(page.getByRole('separator', { name: 'Resize files' })).toBeVisible()
-  await expect(agentPanel(page)).toHaveCount(0)
-  await header(page)
-    .getByRole('button', { name: /^Processes/ })
-    .click()
-  await expect(page.getByRole('dialog', { name: 'Processes' })).toBeVisible()
-  await expect(page.getByRole('tablist', { name: 'Panel tabs' })).toHaveCount(0)
-})
-
 test.describe('in the Calm layout', () => {
-  test.use({ layout: 'calm' })
-
   test('Files opens in the right panel beside the chat, resizes and closes with Esc', async ({ page }) => {
     const { id, label } = await seedTreeAgent()
     await page.goto(`/#agents/${id}`)

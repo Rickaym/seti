@@ -5,8 +5,6 @@ import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { editedFile, editsLine, seedTurnEdits } from './support/turn-edits.js'
 
 test.describe('in the Calm layout', () => {
-  test.use({ layout: 'calm' })
-
   test("a turn's edit line opens its files, and a file opens the Diff sheet on it", async ({ page }) => {
     const { id } = await seedTurnEdits()
     await page.goto(`/#agents/${id}`)

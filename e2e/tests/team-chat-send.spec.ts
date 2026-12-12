@@ -1,6 +1,5 @@
 import type { Page } from '@playwright/test'
 import { expect, test, toasts, unique } from './support/fixtures.js'
-import { startLayout } from './support/frame.js'
 import { refusedPosts, SLOW_POST_MS, slowPosts } from './support/team-send.js'
 
 test.use({ allowedHttpStatuses: [400], failureToasts: true })
@@ -34,8 +33,7 @@ test('Send clears the box and shows the message at once while the server answers
   expect(posts()).toBe(1)
 })
 
-test('Send in the Calm layout clears the box at once too', async ({ page, context }) => {
-  await startLayout(context, 'calm')
+test('Send in the Calm layout clears the box at once too', async ({ page }) => {
   await slowPosts(page)
   await openChat(page)
   const text = unique('Calm group note')

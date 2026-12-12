@@ -11,8 +11,6 @@ import {
   statusItem,
 } from './support/frame.js'
 
-test.use({ layout: 'calm' })
-
 test('the sky keeps the needs-you count; the work items, the plan and the health mark sit under the tools', async ({
   page,
 }) => {

@@ -1,14 +1,12 @@
 import { type LinkedPrState, type PullRequest, type SubtaskBrief, type TaskListEntry } from '@seti/shared'
-import { GitPullRequest, GitPullRequestCreateArrow, Plus, X } from 'lucide-react'
-import { memo, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { GitPullRequest, Plus, X } from 'lucide-react'
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
 import { ScrollOnHover } from '@/components/ScrollOnHover'
-import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { refreshTasks } from '@/hooks/useTasks'
 import { TOUCH_TARGET } from '@/lib/touch'
 import { cn } from '@/lib/utils'
-import { WIDE_BUTTON, WIDE_LABEL } from '@/lib/wide-label'
 import { AgentFixCi } from '@/panels/tasks/FixCi'
 import { MoreLinkedPrs } from '@/panels/tasks/LinkedPrList'
 import { PrChips } from '@/panels/tasks/PrChips'
@@ -203,73 +201,6 @@ function PrChipRow({ urls, states, homeSlug, path, owner, agent, limit, picker, 
     </div>
   )
 }
-
-/** The popover that links a PR to the task, opened from the given trigger. */
-function TaskPrPicker({ task, children }: { task: TaskListEntry; children: ReactNode }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <Hint text="Link a pull request to this agent">
-        <PopoverTrigger asChild>{children}</PopoverTrigger>
-      </Hint>
-      <PopoverContent align="start" className="w-96">
-        <PrPicker
-          task={task}
-          path={prsPath(task.id)}
-          linked={task.pr_urls}
-          onLinked={() => {
-            setOpen(false)
-            refreshTasks()
-          }}
-        />
-      </PopoverContent>
-    </Popover>
-  )
-}
-
-/** Links a PR from the header's first row, for an agent whose PR row is not shown. */
-export function LinkPrButton({ task, compact = false }: { task: TaskListEntry; compact?: boolean }) {
-  return (
-    <TaskPrPicker task={task}>
-      <Button
-        variant="ghost"
-        size={compact ? 'icon-xs' : 'icon-sm'}
-        aria-label="Link PR"
-        className={compact ? undefined : WIDE_BUTTON}
-      >
-        <GitPullRequestCreateArrow />
-        {!compact && <span className={WIDE_LABEL}>Link PR</span>}
-      </Button>
-    </TaskPrPicker>
-  )
-}
-
-/** The task's PRs with live status on one line and a picker to link more; nothing while none. */
-export const TaskPrs = memo(function TaskPrsView({ task, limit }: { task: TaskListEntry; limit: number }) {
-  if (task.pr_urls.length === 0) {
-    return null
-  }
-  const picker = (
-    <TaskPrPicker task={task}>
-      <button type="button" className={cn(TOUCH_TARGET, 'shrink-0')} aria-label="Link PR">
-        <Plus className="size-3.5" />
-      </button>
-    </TaskPrPicker>
-  )
-  return (
-    <PrChipRow
-      urls={task.pr_urls}
-      states={task.pr_states.by_url}
-      homeSlug={task.repo_slug}
-      path={prsPath(task.id)}
-      owner="this agent"
-      agent={task}
-      limit={limit}
-      picker={picker}
-      className="min-w-[min(50%,16rem)] flex-1"
-    />
-  )
-})
 
 /** The PRs linked to one subagent, and a picker that links one of any PR, the task's included. */
 export function SubtaskPrs({ task, subtask }: { task: TaskListEntry; subtask: SubtaskBrief }) {

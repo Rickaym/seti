@@ -10,8 +10,6 @@ const skyBand = (page: Page) =>
     .locator('[data-slot="sky-band"]')
     .getByRole('img', { name: /^Daylight/ })
 
-test.use({ layout: 'calm' })
-
 test.afterEach(async ({ request }) => {
   await resetWeatherMod(request)
 })
