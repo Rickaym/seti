@@ -41,12 +41,26 @@ const REPORT = {
   hours: Array.from({ length: 48 }, (_, index) => sample(NOW.getTime() + (index - 24) * 3_600_000)),
 }
 
-/** Answers the band's forecast polls with light rain, and lists the queries they sent. */
-export async function mockWeather(page: Page): Promise<string[]> {
+/** A clear day on the hour in Berlin, overcast for the local `hours` it lists. */
+export function overcastAt(hours: readonly number[]) {
+  const midnight = Date.parse('2026-06-21T00:00:00+02:00')
+  const clear = { condition: 'clear', label: 'Clear', cloud_cover: 0, precipitation: 0 }
+  const overcast = { condition: 'cloudy', label: 'Overcast', cloud_cover: 100, precipitation: 0 }
+  return {
+    ...REPORT,
+    current: sample(NOW.getTime(), clear),
+    hours: Array.from({ length: 48 }, (_, hour) =>
+      sample(midnight + (hour - 12) * 3_600_000, hours.includes(hour - 12) ? overcast : clear),
+    ),
+  }
+}
+
+/** Answers the band's forecast polls with light rain or `report`, and lists the queries they sent. */
+export async function mockWeather(page: Page, report: object = REPORT): Promise<string[]> {
   const asked: string[] = []
   await page.route(/\/api\/mods\/weather\/forecast\?/, async (route) => {
     asked.push(new URL(route.request().url()).search)
-    await route.fulfill({ json: { data: REPORT, meta: {} } })
+    await route.fulfill({ json: { data: report, meta: {} } })
   })
   return asked
 }
