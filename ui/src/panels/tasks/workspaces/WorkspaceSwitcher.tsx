@@ -61,6 +61,11 @@ const WRAP: Record<SwitcherShape, string> = {
   title: 'min-w-0',
 }
 
+const MENU: Record<SwitcherShape, string> = {
+  row: 'w-(--radix-dropdown-menu-trigger-width)',
+  title: 'min-w-64',
+}
+
 /** The shown workspace's name, one quiet row like the sections, with the diamond count. */
 function SwitcherButton({ name, elsewhere, shape, choices, className, ...trigger }: SwitcherButtonProps) {
   const countId = useId()
@@ -129,7 +134,7 @@ export function WorkspaceSwitcher({ workspaces, current, inTitle = false }: Work
             <SwitcherButton name={name} elsewhere={elsewhere} shape={shape} choices={workspaces.length > 1} />
           </DropdownMenuTrigger>
         </Hint>
-        <DropdownMenuContent align="start" className="w-(--radix-dropdown-menu-trigger-width) max-w-[min(20rem,90vw)]">
+        <DropdownMenuContent align="start" className={cn(MENU[shape], 'max-w-[min(20rem,90vw)]')}>
           <DropdownMenuRadioGroup
             value={current?.id ?? ''}
             onValueChange={(id) => {
