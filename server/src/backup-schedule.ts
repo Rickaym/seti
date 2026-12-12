@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import type { BackupRun } from '@seti/shared'
+import { oneLine, type BackupRun } from '@seti/shared'
 import { audit } from './audit.js'
 import { backupFolder } from './backup-health.js'
 import { backupDatabase, listBackups, nextBackupDelay, readBackupPublicKey } from './backup.js'
@@ -14,8 +14,7 @@ const HOUR_MS = 60 * 60 * 1000
 const REASON_MAX = 300
 
 /** A failure as one plain line, with anything that looks like a credential taken out. */
-export const failureReason = (e: unknown): string =>
-  redactSecrets(errorText(e)).replace(/\s+/g, ' ').trim().slice(0, REASON_MAX)
+export const failureReason = (e: unknown): string => oneLine(redactSecrets(errorText(e))).slice(0, REASON_MAX)
 
 /** Takes one encrypted backup into `dir`; the outcome becomes a backup run, never a throw. */
 async function takeBackup(url: string, dir: string, config: BackupConfig): Promise<BackupRun> {

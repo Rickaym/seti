@@ -2999,7 +2999,8 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   another folder on the Storage page. Seti takes only an absolute path outside the folders it makes
   and cleans up itself, makes the folder owner-only when it is missing and refuses one it cannot
   write to. The change is audited as `system.backup_folder_changed` with both paths and applies from
-  the next run; backups in the old folder stay where they are.
+  the next run; backups in the old folder stay where they are. The settings document shows the
+  folder, to the EA too, and a JSON write leaves it to the Storage page.
 
 ### 15.1 A separate node
 
