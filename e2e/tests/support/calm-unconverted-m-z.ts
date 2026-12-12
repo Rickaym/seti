@@ -2,62 +2,6 @@ import type { Pins } from './layout-pins.js'
 
 /** Desktop tests, m to z, still written for the classic frame, with what Calm has instead. */
 export const UNCONVERTED_M_Z: Pins = {
-  'shortcut-guide.spec.ts': {
-    'Ctrl+/ opens and closes the guide from anywhere, and ? only types':
-      'Calm guide draws keys as separate kbd caps (CtrlK), so text Ctrl+K does not match',
-    'list rows show the title and the status on one line, the place and age on hover':
-      'Calm row holds the row button and Archive <title>; name: title matches both',
-  },
-  'shortcuts.spec.ts': {
-    'an open dialog keeps the app chords from the page behind it':
-      'Calm desktop New agent is in the sidebar, not in main; #agents shows the start page',
-    'bare letters type or do nothing; Alt chords act from anywhere, a field included':
-      'Calm desktop New agent is in the sidebar, not in main; #agents shows the start page',
-    'icon buttons name their Alt chords and no control draws an access letter':
-      'Calm desktop New agent is in the sidebar, not in main; #agents shows the start page',
-  },
-  'side-chat.spec.ts': {
-    '/btw in the composer asks mid-turn in the side chat and sends nothing to the agent':
-      'Calm has no header Stop; Stop replaces Send in the reply box',
-    "Ask answers from the agent's session in a dock, with follow-ups kept, and leaves its chat alone":
-      'Calm agent header always has More actions; the classic header had none',
-    'a side chat answers mid-turn without stopping the agent, and closing lets the answer finish':
-      'Calm has no header Stop; Stop replaces Send in the reply box',
-  },
-  'stale-build.spec.ts': {
-    'a panel that still fails after the reload offers Reload instead of the raw error':
-      'expects the Context h1 in main; Calm draws the Context list in the sidebar takeover',
-    'a panel whose file a deploy replaced reloads the page once and then shows':
-      'expects the Context h1 in main; Calm draws the Context list in the sidebar takeover',
-  },
-  'start-page.spec.ts': {
-    'an agent starts straight from the agents page, in a preset colour':
-      'Calm row has the row button and Archive; [data-task-id] button needs .first() or data-row-nav',
-    'the agents page opens on the start page, which greets the user':
-      'Calm desktop New agent is in the sidebar, not in main; #agents shows the start page',
-    'the placeholder name "there" greets without a name':
-      'Calm greeting ends with a period (Your move.), so exact Your move misses',
-    'the start button looks off until there is a message, then takes the primary colour':
-      'Calm Start agent button uses its own muted look, not bg-muted text-muted-foreground',
-    'the start page opens from another section, by address and from the sidebar':
-      'Calm Context lists sit in the sidebar takeover (h2 Context there), not an h1 in main',
-  },
-  'status-bar.spec.ts': {
-    'account usage marks a weekly level under the 5-hour fill and keeps a hot model window apart':
-      'Calm folds account usage into the Status list or account slot; reach it with reachStatusItem',
-    'sandbox off is a warning icon and auto permission mode is a plain one, each says its state on hover':
-      'Calm keeps Sandbox and Permission mode in the Status list behind the mark unless flagged',
-    'the API hint measures latency to Seti only while it shows, and reports the live stream':
-      'Calm keeps API up in the Status list behind the health mark; open it via reachStatusItem',
-    'the bar keeps work on the left and health past a hairline, with no per-state agent counts':
-      "asserts the classic bar's work/health groups and hairline; Calm Status section has mark plus list",
-    'warnings colour their item on the bar, only a critical one fills it, and items are 24px tall':
-      'classic bar item colours and 24px height; Calm items live in the Status section lines and list',
-  },
-  'status-line.spec.ts': {
-    'an agent status shows on its row and its headers, whole on hover, and clears when the turn ends':
-      'Calm row has a row button and an Archive button; hint lists title, status and line; use .first()',
-  },
   'stream-resume.spec.ts': {
     'a network drop mid-turn ends with the rows and status the server holds':
       'Calm shows Interrupt only once text is typed, Stop otherwise; use Stop as the running marker',
