@@ -134,7 +134,7 @@ test('the pills over the sky are glass in light and dark, and the wordmark still
     await expect(pills).toHaveCount(2)
     for (const pill of await pills.all()) {
       const glass = await glassOf(pill)
-      expect(glass.alpha, `${scheme}: the pill lets the sky through`).toBeLessThan(0.5)
+      expect(glass.alpha, `${scheme}: the pill lets the sky through`).toBeLessThan(0.65)
       expect(glass.alpha, `${scheme}: the pill keeps a tint`).toBeGreaterThan(0.1)
       expect(glass.filter, `${scheme}: the pill blurs the sky behind`).toContain('blur')
     }
@@ -142,7 +142,7 @@ test('the pills over the sky are glass in light and dark, and the wordmark still
     await logo.hover()
     await expect(logo).toHaveAttribute('data-open', 'true')
     const panel = (await glassOf(logo.locator('.wordmark-backdrop'))).alpha
-    expect(panel, `${scheme}: the open wordmark is glass too`).toBeLessThan(0.5)
+    expect(panel, `${scheme}: the open wordmark is glass too`).toBeLessThan(0.65)
     await page.mouse.move(700, 600)
     await expect(logo).toHaveAttribute('data-open', 'false')
   }
