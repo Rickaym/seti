@@ -1,5 +1,4 @@
 import type { Task } from '@seti/shared'
-import { startCalm } from './support/calm-layout.js'
 import { apiData, expect, test } from './support/fixtures.js'
 import { MEMORY_LINE, memoryNotice, memoryWaitingAgent, setMemoryFloor } from './support/memory-wait.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
@@ -30,11 +29,10 @@ test('a memory-waiting agent on a phone says how far memory is from what a turn 
   await expect(page).toHaveURL(/#settings\/resources$/)
 })
 
-test('in Calm the phone agent list carries the memory reason line, and the agent goes on once memory is back', async ({
+test('the phone agent list carries the memory reason line, and the agent goes on once memory is back', async ({
   page,
   request,
 }) => {
-  await startCalm(page)
   const task = await memoryWaitingAgent(request, 'Phone memory row', 'Go on')
   await page.goto('/#agents')
   const row = page.getByRole('main').locator(`[data-task-id="${task.id}"]`)
