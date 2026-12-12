@@ -6,9 +6,9 @@ import { engineCall } from './docker-engine.js'
 import { errorText } from './error-text.js'
 import { launchPlan } from './launch-plan.js'
 import { sandboxFrom } from './launcher.js'
-import { engineRecords, type EngineRecord } from './root-move-docker-records.js'
+import { engineRecords, type EngineRead, type EngineRecord } from './root-move-docker-records.js'
 import { engineDataOf, shown, type DockerPlan } from './root-move-docker.js'
-import { check, quote, type VerifyCheck } from './root-move-verify-sandbox.js'
+import { check, quote, skipped, type VerifyCheck } from './root-move-verify-sandbox.js'
 import { stopTaskSandbox } from './task-sandbox.js'
 
 /** What the agent's engine listed once started on its moved storage, or why it could not. */
@@ -62,7 +62,7 @@ export const probeEngine: EngineProbe = async (task) => {
 const named = (records: readonly Pick<EngineRecord, 'name'>[]) => records.map((each) => shown(each.name)).join(', ')
 
 /** The records the move carried, read where the agent's next engine reads them. */
-function recordsCheck(task: Task, docker: DockerPlan, now: EngineRecord[] | string): VerifyCheck {
+function recordsCheck(task: Task, docker: DockerPlan, now: EngineRead | string): VerifyCheck {
   const data = engineDataOf(task)
   const name = `the Docker engine's records at ${data}`
   if (typeof now === 'string') {
@@ -71,7 +71,10 @@ function recordsCheck(task: Task, docker: DockerPlan, now: EngineRecord[] | stri
   if (data !== docker.data.to) {
     return check(name, `the move put them at ${docker.data.to}`)
   }
-  const found = new Set(now.map((each) => `${each.kind} ${each.id}`))
+  if (now.unreadable > 0) {
+    return skipped(name, `Seti cannot read ${String(now.unreadable)} entries; the engine's own listing is the proof`)
+  }
+  const found = new Set(now.records.map((each) => `${each.kind} ${each.id}`))
   const lost = docker.items.filter((item) => !found.has(`${item.kind} ${item.id}`))
   return check(name, lost.length === 0 ? null : `missing: ${named(lost)}`)
 }
@@ -87,13 +90,16 @@ async function engineCheck(task: Task, docker: DockerPlan, now: EngineRecord[], 
   if ('problem' in seen) {
     return check(name, seen.problem)
   }
+  const listedName = `${name}: ${String(seen.ids.length)} listed`
   const ids = new Set(seen.ids)
   const lost = docker.items.filter((item) => item.kind === 'container' && !ids.has(item.id))
   if (lost.length > 0) {
-    return check(name, `it does not list ${named(lost)}`)
+    return check(listedName, `it does not list ${named(lost)}`)
   }
-  const ran = now.filter((each) => seen.running.includes(each.id) && !each.running)
-  return check(name, ran.length === 0 ? null : `containers run after its start: ${named(ran)}`)
+  const ranBefore = new Set(now.filter((each) => each.running).map((each) => each.id))
+  const ran = seen.running.filter((id) => !ranBefore.has(id))
+  const shownRan = ran.map((id) => shown(now.find((each) => each.id === id)?.name ?? id.slice(0, 12))).join(', ')
+  return check(listedName, ran.length === 0 ? null : `containers run after its start: ${shownRan}`)
 }
 
 /**
@@ -110,7 +116,7 @@ export async function dockerChecks(
   if (docker === null || docker === undefined) {
     return []
   }
-  let now: EngineRecord[] | string
+  let now: EngineRead | string
   try {
     now = await engineRecords(engineDataOf(task), task.root ?? '')
   } catch (e) {
@@ -123,7 +129,7 @@ export async function dockerChecks(
   if (!sandboxed) {
     return [records, check('its Docker engine: none starts outside the sandbox', null)]
   }
-  return [records, await engineCheck(task, docker, now, probe)]
+  return [records, await engineCheck(task, docker, now.records, probe)]
 }
 
 /**

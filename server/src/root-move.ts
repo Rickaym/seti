@@ -12,7 +12,7 @@ import { within } from './path-within.js'
 import { recreateRefusal, settleEngine, toRecreate } from './root-move-docker.js'
 import { mainCheckouts, readPointers, repairCheckouts, restorePointers, rewritePointers } from './root-move-git.js'
 import { whileMoving } from './root-move-guard.js'
-import { writeManifest } from './root-move-manifest.js'
+import { lostBefore, writeManifest, type Manifest } from './root-move-manifest.js'
 import { MOVE_QUIET_MS, planRootMove, rewritten, type RootMovePlan } from './root-move-plan.js'
 import { PartialFailure, runActions, stepAction, type MoveAction, type MoveRun } from './root-move-steps.js'
 import { repairWorktree, worktreePointers } from './root-move-worktree.js'
@@ -103,15 +103,16 @@ function restoreAll(pointers: MoveRecord['pointers'], plan: RootMovePlan): void 
  * Points the checkouts of the moved working folder at their new paths, and a moved worktree's
  * repository at the worktree's new place, after recording what the pointer files held; undone by
  * writing them back. A moved worktree's record is rewritten only by `git worktree repair` in the
- * jail; Seti writes a pointer file itself only as a plain file in the root. A failure after a
- * partial rewrite that cannot be written back is reported as left over, so the move is marked
- * stuck.
+ * jail; Seti writes a pointer file itself only as a plain file in the root. A worktree git had
+ * lost before the move may stay lost; it is never pruned. A failure after a partial rewrite that
+ * cannot be written back is reported as left over, so the move is marked stuck.
  */
-function gitAction(taskId: string, plan: RootMovePlan, kept: Kept): MoveAction[] {
+function gitAction(taskId: string, plan: RootMovePlan, kept: Kept, manifest: Manifest): MoveAction[] {
   const { work } = plan
   if (work === null) {
     return []
   }
+  const already = new Set(manifest.checkouts.flatMap((checkout) => lostBefore(checkout, work)))
   const make = async () => {
     const mains = await mainCheckouts(work.to)
     if (mains === null) {
@@ -126,7 +127,7 @@ function gitAction(taskId: string, plan: RootMovePlan, kept: Kept): MoveAction[]
       if (plan.worktree !== null) {
         await repairWorktree(work)
       }
-      await repairCheckouts(mains, work.to)
+      await repairCheckouts(mains, work.to, already)
     } catch (e) {
       throw new PartialFailure(errorText(e), restorePointers(pointers, plan))
     }
@@ -200,6 +201,7 @@ async function moved(task: Task, plan: RootMovePlan, run: Extract<MoveRun, { ok:
       session_id: plan.sessionId,
       changes: run.made,
       containers_to_recreate: toRecreate(plan.docker).map((item) => item.id),
+      engine_records_unreadable: plan.docker?.unreadable ?? 0,
     },
   })
   return { moved: true, plan, made: run.made } as const
@@ -260,7 +262,7 @@ async function moveNow(taskId: string, options: MoveOptions): Promise<MoveOutcom
   if (live !== null) {
     return refused(task, actor, { reason: live, lasting: false })
   }
-  await writeManifest(task, plan)
+  const manifest = await writeManifest(task, plan)
   const { wasUndone } = await rootMoves.begin({
     taskId: task.id,
     root: plan.root,
@@ -272,7 +274,7 @@ async function moveNow(taskId: string, options: MoveOptions): Promise<MoveOutcom
   const project = (step: RootMoveStep) => step.kind === 'rename' && within(step.from, PROJECTS)
   const actions = [
     ...plan.steps.filter((step) => !project(step)).map(stepAction),
-    ...gitAction(task.id, plan, kept),
+    ...gitAction(task.id, plan, kept, manifest),
     ...plan.steps.filter(project).map(stepAction),
     commitAction(task, plan, now(), kept),
   ]

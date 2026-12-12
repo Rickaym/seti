@@ -6,7 +6,7 @@ import { codexProgram } from './codex-status.js'
 import { CLAUDE_HOME } from './config.js'
 import { launchPlan, type LaunchPlan } from './launch-plan.js'
 import { launcherFrom, sandboxFrom } from './launcher.js'
-import type { Manifest } from './root-move-manifest.js'
+import { transient, type Manifest } from './root-move-manifest.js'
 import { rewritten } from './root-move-plan.js'
 import { sdkClaude } from './runtimes/claude/bin.js'
 import { projectSlug } from './sandbox-mounts.js'
@@ -17,6 +17,8 @@ import { stopTaskSandbox } from './task-sandbox.js'
 export interface VerifyCheck {
   check: string
   problem: string | null
+  /** Why it did not apply, for a thing the move could not break; it passes. */
+  note?: string
 }
 
 /** What a run as a turn gave: the script's exit and output, and the turn program's start. */
@@ -36,6 +38,8 @@ const RUN_TIMEOUT_MS = 120_000
 const OUTPUT_MAX = 400
 
 export const check = (name: string, problem: string | null): VerifyCheck => ({ check: name, problem })
+
+export const skipped = (name: string, note: string): VerifyCheck => ({ check: name, problem: null, note })
 
 /** The program a turn of the agent starts, which its sandbox mounts read-only at its own path. */
 async function turnProgram(task: Task): Promise<string | null> {
@@ -242,7 +246,7 @@ export async function projectChecks(manifest: Manifest | null): Promise<VerifyCh
   const projects = path.join(CLAUDE_HOME, 'projects')
   const checks: VerifyCheck[] = []
   for (const folder of (manifest?.folders ?? []).filter((each) => each.from.startsWith(`${projects}${path.sep}`))) {
-    const before = folder.entries.length - 1
+    const before = folder.entries.filter((entry) => entry.path !== folder.from && !transient(entry)).length
     const now = fs.existsSync(folder.to) ? (await fs.promises.readdir(folder.to)).length : 0
     let problem: string | null = null
     if (fs.existsSync(folder.from)) {
