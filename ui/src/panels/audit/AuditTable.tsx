@@ -168,7 +168,7 @@ function EventLinks({ event }: { event: AuditEvent }) {
         <Hint slow key={link.href} text={link.label}>
           <a
             href={link.href}
-            className="truncate text-primary hover:underline"
+            className="truncate text-primary hover:underline pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:content-center"
             {...(link.href.startsWith('#') ? {} : { target: '_blank', rel: 'noreferrer' })}
           >
             {link.label}

@@ -131,7 +131,7 @@ function EventLine({ event }: { event: ChannelEvent }) {
           target="_blank"
           rel="noreferrer"
           aria-label={`Open ${event.title}`}
-          className="shrink-0 text-muted-foreground hover:text-foreground"
+          className="relative shrink-0 touch-hit text-muted-foreground hover:text-foreground"
         >
           <ExternalLink className="size-3.5" />
         </a>
@@ -250,7 +250,7 @@ export function Activity({ info }: { info: ChannelInfo }) {
   return (
     <Collapsible className="group/activity border-t border-border">
       <CollapsibleTrigger
-        className="flex min-h-10 w-full items-center gap-2 px-3 py-2 text-left hover:bg-muted"
+        className="flex min-h-10 w-full items-center gap-2 px-3 py-2 text-left hover:bg-muted pointer-coarse:min-h-11"
         aria-label={`${info.name} activity`}
       >
         <History className="size-3.5 shrink-0 text-muted-foreground" />

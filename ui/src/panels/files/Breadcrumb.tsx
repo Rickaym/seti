@@ -49,7 +49,7 @@ export function Breadcrumb({ root, dir, onGo }: BreadcrumbProps) {
               ) : (
                 <button
                   type="button"
-                  className="break-all hover:underline pointer-coarse:min-h-11"
+                  className="break-all hover:underline pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                   onClick={() => {
                     onGo(to)
                   }}

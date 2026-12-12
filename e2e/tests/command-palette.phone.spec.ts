@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
 import { fromMore, menuButton, menuItem } from './support/frame.js'
-import { expectTouchTarget, settled } from './support/phone-layout.js'
+import { expectTouchTarget } from './support/phone-layout.js'
+import { settled } from './support/reach-check.js'
 
 /** Phones have no Ctrl+K: the shortcut guide under More offers the palette too. */
 async function openFromGuide(page: Page) {

@@ -68,7 +68,10 @@ function TaskTitle({ row }: { row: TaskProcess }) {
   }
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-      <a href={`#agents/${task.id}`} className="min-w-0 truncate font-medium text-primary hover:underline">
+      <a
+        href={`#agents/${task.id}`}
+        className="min-w-0 truncate font-medium text-primary hover:underline pointer-coarse:min-h-11 pointer-coarse:content-center"
+      >
         {task.title}
       </a>
       <span className="text-muted-foreground">{task.status}</span>

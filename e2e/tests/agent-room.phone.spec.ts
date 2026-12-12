@@ -7,7 +7,8 @@ import { expect, test, unique } from './support/fixtures.js'
 import { appHeader } from './support/frame.js'
 import { expectClear, PORTRAIT, safeAreas } from './support/ios.js'
 import { moreRow, tapMoreAction } from './support/phone-agent.js'
-import { edgesAtRest, expectFitsPhone, expectTouchTarget, settled } from './support/phone-layout.js'
+import { edgesAtRest, expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
+import { settled } from './support/reach-check.js'
 
 /** The Calm phone header's one row: the name over its second line. */
 const HEADER_MAX_PX = 56

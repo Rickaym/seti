@@ -19,7 +19,7 @@ export function ProfileAgents({ profile }: { profile: CredentialProfile }) {
             <li key={agent.id} className="border-b border-border last:border-b-0">
               <button
                 type="button"
-                className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-accent"
+                className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left hover:bg-accent"
                 onClick={() => {
                   navigate('agents', agent.id)
                 }}

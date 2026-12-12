@@ -38,11 +38,7 @@ interface Group {
 function About({ title, text }: { title: string; text: string }) {
   const coarse = useCoarsePointer()
   const button = (
-    <button
-      type="button"
-      aria-label={`About ${title}`}
-      className="relative hover:text-foreground pointer-coarse:after:absolute pointer-coarse:after:-inset-4"
-    >
+    <button type="button" aria-label={`About ${title}`} className="relative hover:text-foreground touch-hit">
       <Info className="size-3" />
     </button>
   )

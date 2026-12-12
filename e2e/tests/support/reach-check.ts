@@ -1,0 +1,48 @@
+import { expect, type Page } from '@playwright/test'
+import { REACH_EXEMPT } from './reach-allowlist.js'
+import { CONTROLS, reachProblems, type ReachProbe } from './reach-probe.js'
+import { cutOffContent } from './reach-scroll.js'
+
+/** The smallest side a control needs for a finger. */
+export const TARGET_PX = 44
+
+/** How long the end-of-spec check waits for animations, so an endless one cannot stall it. */
+const SETTLE_LIMIT_MS = 3000
+
+/** Waits for fonts and every finite animation, so boxes read where they rest. */
+export const settled = async (page: Page, limitMs = 0) =>
+  page.evaluate(async (limit) => {
+    await document.fonts.ready
+    const finite = document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+    const done = Promise.all(finite.map(async (animation) => animation.finished.catch(() => undefined)))
+    await (limit > 0 ? Promise.race([done, new Promise((resolve) => setTimeout(resolve, limit))]) : done)
+  }, limitMs)
+
+const exemptFor = (rule: keyof ReachProbe['exempt']) =>
+  REACH_EXEMPT.filter((entry) => entry.rules.includes(rule))
+    .map((entry) => entry.selector)
+    .join(',')
+
+async function probe(page: Page, phone: boolean): Promise<string[]> {
+  await settled(page, SETTLE_LIMIT_MS)
+  const exempt = { name: exemptFor('name'), target: exemptFor('target'), scroll: exemptFor('scroll') }
+  const args: ReachProbe = { controls: CONTROLS, targets: phone, minTarget: TARGET_PX, exempt }
+  const named = await page.evaluate(reachProblems, args)
+  const cut = await page.evaluate(cutOffContent, { controls: CONTROLS, exempt: exempt.scroll })
+  return [...named, ...cut]
+}
+
+/**
+ * The page as a spec left it: every control has an accessible name, every control on a phone
+ * takes taps on at least 44 by 44 pixels, and no clipping box hides content no scroll reaches.
+ */
+export async function expectReach(page: Page, phone: boolean): Promise<void> {
+  const problems = await probe(page, phone).catch(async (error: unknown) => {
+    if (!(error instanceof Error) || !/context was destroyed|navigation/i.test(error.message)) {
+      throw error
+    }
+    await page.waitForLoadState()
+    return probe(page, phone)
+  })
+  expect(problems, 'reach check (see CONTRIBUTING.md, Tests)').toEqual([])
+}

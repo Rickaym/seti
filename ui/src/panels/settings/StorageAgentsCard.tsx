@@ -107,7 +107,10 @@ function AgentRow({ agent, onClean }: { agent: AgentStorage; onClean: () => void
     <li className="flex min-h-11 items-center gap-3 px-3 py-2">
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
-          <a href={treeLink(agent.task_id)} className="flex min-w-0 items-center gap-1.5 hover:underline">
+          <a
+            href={treeLink(agent.task_id)}
+            className="flex min-w-0 items-center gap-1.5 hover:underline pointer-coarse:min-h-11"
+          >
             <FolderTree className="size-3.5 shrink-0 text-muted-foreground" />
             <span className="truncate text-sm">{agent.title}</span>
           </a>
