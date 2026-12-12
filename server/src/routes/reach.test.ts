@@ -1,0 +1,89 @@
+import { randomBytes } from 'node:crypto'
+import { connectionCreateInput, type AgentReach, type Task } from '@seti/shared'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type * as Access from '../access.js'
+import { asAgent, asMod } from '../access.js'
+import { createApp } from '../app.js'
+import { createConnection } from '../connections.js'
+import { tasks } from '../db.js'
+import { agentReach } from '../reach.js'
+import { auditEvents } from '../store/audit.js'
+import { userApi } from '../test-api.js'
+import { EA_AUTH } from '../test-auth.js'
+
+const source = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }))
+
+vi.mock('../access.js', async (importOriginal) => {
+  const real = await importOriginal<typeof Access>()
+  return { ...real, currentRequestSource: () => source.current ?? real.currentRequestSource() }
+})
+
+afterEach(() => {
+  source.current = null
+})
+
+const app = createApp()
+const { send } = userApi(app)
+
+async function newTask(id: string): Promise<Task> {
+  await tasks.insert({ id, title: id, repo_id: null, cwd: '/work/reach', worktree: false, pr_urls: [] })
+  const task = await tasks.get(id)
+  if (task === undefined) {
+    throw new Error('the task was not stored')
+  }
+  return task
+}
+
+const one = await newTask('reach-one')
+const other = await newTask('reach-other')
+
+describe('GET /api/tasks/:id/reach', () => {
+  it('answers the user and the EA, and records nothing in the audit log', async () => {
+    const before = (await auditEvents.page({ limit: 1 })).events.at(0)?.id ?? 0
+    const user = await send<AgentReach>('GET', `/tasks/${one.id}/reach`)
+    expect(user.status).toBe(200)
+    expect(user.data).toMatchObject({ task_id: one.id, days: 7 })
+    expect(user.data.items.map((item) => item.key)).toContain('network')
+    const ea = await send<AgentReach>('GET', `/tasks/${one.id}/reach?days=30`, undefined, EA_AUTH)
+    expect(ea.status).toBe(200)
+    expect(ea.data.days).toBe(30)
+    expect((await auditEvents.page({ limit: 1 })).events.at(0)?.id ?? 0).toBe(before)
+  })
+
+  it('refuses a window past 30 days', async () => {
+    expect((await send('GET', `/tasks/${one.id}/reach?days=31`)).status).toBe(400)
+  })
+
+  it('lets an agent read itself at every level and others only at Full', async () => {
+    for (const level of ['off', 'self', 'full'] as const) {
+      const reach = await asAgent({ ...one, seti_control: level }, async () => agentReach(one))
+      expect(reach.task_id).toBe(one.id)
+    }
+    await expect(asAgent(one, async () => agentReach(other))).rejects.toThrow(/Seti control Self/)
+    const full = await asAgent({ ...one, seti_control: 'full' }, async () => agentReach(other))
+    expect(full.task_id).toBe(other.id)
+  })
+
+  it('refuses mods and paired devices', async () => {
+    await expect(asMod({ id: 'sample', grants: [] }, async () => agentReach(one))).rejects.toThrow(/Mods cannot/)
+    source.current = { via: 'device', deviceId: 'd1', name: 'Phone', scopes: ['widget'], showNames: false }
+    expect((await send('GET', `/tasks/${one.id}/reach`)).status).toBe(403)
+  })
+
+  it('names a connection and its hosts, never its value', async () => {
+    const value = `planted${randomBytes(12).toString('hex')}`
+    const input = connectionCreateInput.parse({
+      name: 'reach_api',
+      kind: 'key',
+      env: 'REACH_API_KEY',
+      hosts: ['api.reach.example'],
+      values: { value },
+      profile_ids: [one.profile_id],
+    })
+    await createConnection(input)
+    const reach = await send<AgentReach>('GET', `/tasks/${one.id}/reach`)
+    const keys = reach.data.items.filter((item) => item.group === 'keys').map((item) => item.name)
+    expect(keys).toContain('reach_api')
+    expect(JSON.stringify(reach.data)).not.toContain(value)
+  })
+})

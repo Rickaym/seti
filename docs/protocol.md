@@ -2162,6 +2162,29 @@ text/plain`), the message quoted as written and the note then; the card offers i
 - CAP-5: A cap change reaches running agents at once. Agent processes MUST NOT outlive the control
   room that started them.
 
+### 7.9 Reach
+
+- RCH-1: The control room MUST compute what an agent can reach in one place and serve it as one
+  record: the agent's isolation and its items in six groups, in this order: network (its mode, the
+  allowlists, what the sandbox keeps out and the hosts it refused), keys (the model login,
+  GitHub, its credential's connections, AWS and SSH hosts), tools (MCP servers, plugins and
+  context packs), files (its folders, read-only ones marked), Seti (its control level and
+  Workers) and Docker. Each item has a state (`on`, `off`, `limited` for on but not working, or
+  `host` for this machine's own access outside the sandbox) and its source (every agent's default,
+  its credential, its own choice, or fixed). An `off` item is least privilege, never an error.
+- RCH-2: Every item not plainly on MUST carry a reason from a closed list, with the sentence the
+  control room writes for it, and exactly one lever: a switch, Allow host, a sign-in, a settings
+  page, or none. It also says whether the agent may ask for it, and with which change request
+  kind, and whether the EA may change it on the user's yes (MCP servers, plugins, packs and
+  Workers only). No text an agent wrote enters a reason, and the record names connections, hosts
+  and logins without any value.
+- RCH-3: Reach is a read and is not audited. The user and the EA read any agent's reach; an
+  agent reads its own at every Seti control level and other agents' at Full; mods and paired
+  devices are refused. Pulling a lever stays the user's (ACT-3).
+
+Why: each refusal used to explain itself where it happened, in its own words, so the reason an
+agent could not reach something existed in a place nobody looked.
+
 ## 8. Secrets and connections
 
 - SEC-1: A credential bundles code-host tokens (default and per owner), a cloud role, SSH hosts and

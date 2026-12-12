@@ -90,6 +90,7 @@ export const TASKS_ROUTES: CoverageTable = {
   'POST /api/tasks/:id/seti-commands': ui(
     "The user's own reply box; it runs the settings' own functions, which the EA reaches by its tools",
   ),
+  'GET /api/tasks/:id/reach': same('GET /api/tasks/:id/access'),
   'POST /api/tasks/:id/refused-hosts': user('security', 'Allow a host the sandbox refused. Widening'),
   'POST /api/tasks/:id/retry': ea('retry_agent_turn'),
   'POST /api/tasks/:id/rewind': ea('rewind_agent'),
