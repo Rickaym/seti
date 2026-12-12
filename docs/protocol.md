@@ -3507,9 +3507,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   answers. After a deploy, a view that fails to load reloads once per build if the server answers
   and no form is unsaved, else offers Update (API-20). A failure toast stays until dismissed.
 - API-17: Every flow, full configuration included, MUST work on a phone-sized client.
-- API-24: The web client has two layouts, classic by default and Calm, chosen per browser on
-  Settings, General or from the palette; the choice is a display preference of that browser, so
-  no tool sets it. Calm draws a sky bar across the top of every screen, as tall as the classic
+- API-24: The web client has two layouts, Calm by default and classic, chosen per browser on
+  Settings, General or from the palette; a stored choice wins over the default, and the choice is
+  a display preference of that browser, so no tool sets it. Calm draws a sky bar across the top of every screen, as tall as the classic
   header so the day's band keeps its size. The sky runs the bar's whole width as its background,
   under the window's own controls in an installed app; over it, each on a soft translucent pill,
   sit the sidebar button and the wordmark at the left and the time and the weather in words, the

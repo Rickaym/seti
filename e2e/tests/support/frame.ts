@@ -1,16 +1,16 @@
 import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test'
-import { chooseCalm, LAYOUT_KEY } from './calm-layout.js'
+import { chooseClassic, LAYOUT_KEY } from './calm-layout.js'
 
 /** The frame a page draws: classic, or Calm behind the layout switch. */
 export type Layout = 'classic' | 'calm'
 
 const layouts = new WeakMap<BrowserContext, Layout>()
 
-/** Draws the context's pages in the layout; Calm goes through the switch's own entry. */
+/** Draws the context's pages in the layout: Calm by default, classic through the switch's entry. */
 export async function startLayout(context: BrowserContext, layout: Layout): Promise<void> {
   layouts.set(context, layout)
-  if (layout === 'calm') {
-    await context.addInitScript(chooseCalm, LAYOUT_KEY)
+  if (layout === 'classic') {
+    await context.addInitScript(chooseClassic, LAYOUT_KEY)
   }
 }
 

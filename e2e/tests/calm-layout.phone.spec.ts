@@ -6,23 +6,23 @@ import { expectFitsPhone, expectSwitchTarget } from './support/phone-layout.js'
 const html = (page: Page) => page.locator('html')
 const calmSwitch = (page: Page) => page.getByRole('main').getByRole('switch', { name: 'Calm layout' })
 
-test('the phone turns the Calm layout on and off from Settings, General', async ({ page }) => {
+test('the phone starts in the Calm layout and turns it off and on from Settings, General', async ({ page }) => {
   await page.goto('/#settings/general')
-  await expect(calmSwitch(page)).toHaveAttribute('aria-checked', 'false')
-  await expect(html(page)).not.toHaveAttribute('data-layout')
-  await expectSwitchTarget(calmSwitch(page), 'Calm layout switch')
-
-  await calmSwitch(page).tap()
+  await expect(calmSwitch(page)).toHaveAttribute('aria-checked', 'true')
   await expect(html(page)).toHaveAttribute('data-layout', 'calm')
   expect(await fontOf(html(page))).toMatch(/^"Instrument Sans Variable"/)
   expect(await facesLoaded(page, 'Instrument Sans Variable')).toBeGreaterThan(0)
+  await expectSwitchTarget(calmSwitch(page), 'Calm layout switch')
   await expectFitsPhone(page, 'Settings, General in the Calm layout')
 
-  await page.reload()
-  await expect(calmSwitch(page)).toHaveAttribute('aria-checked', 'true')
   await calmSwitch(page).tap()
   await expect(html(page)).not.toHaveAttribute('data-layout')
   expect(await fontOf(html(page))).toMatch(/^"JetBrains Mono Variable"/)
+
+  await page.reload()
+  await expect(calmSwitch(page)).toHaveAttribute('aria-checked', 'false')
+  await calmSwitch(page).tap()
+  await expect(html(page)).toHaveAttribute('data-layout', 'calm')
 })
 
 test('the phone tab bar marks the current tab and More titles its page in Calm', async ({ page }) => {

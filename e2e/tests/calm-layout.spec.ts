@@ -18,7 +18,12 @@ async function runPalette(page: Page, command: string): Promise<void> {
   await expect(palette).toBeHidden()
 }
 
-test('the Calm layout is off until turned on, brings its palette and type, and stays on', async ({ page, baseURL }) => {
+const storedLayout = async (page: Page) => page.evaluate((key) => localStorage.getItem(key), LAYOUT_KEY)
+
+test('the Calm layout is on with no choice made, brings its palette and type, and a choice stays', async ({
+  page,
+  baseURL,
+}) => {
   const elsewhere: string[] = []
   page.on('request', (request) => {
     if (!request.url().startsWith(baseURL ?? '') && !request.url().startsWith('data:')) {
@@ -26,28 +31,17 @@ test('the Calm layout is off until turned on, brings its palette and type, and s
     }
   })
   await page.goto('/#settings/general')
-  await expect(calmSwitch(page)).toHaveAttribute('aria-checked', 'false')
-  await expect(html(page)).not.toHaveAttribute('data-layout')
-  expect(await fontOf(html(page))).toMatch(/^"JetBrains Mono Variable"/)
-  const classicPrimary = await tokenColour(page, '--primary')
-  expect(await tokenColour(page, '--attention')).toBe(classicPrimary)
-
-  await calmSwitch(page).click()
+  expect(await storedLayout(page)).toBeNull()
   await expect(html(page)).toHaveAttribute('data-layout', 'calm')
   await expect(calmSwitch(page)).toHaveAttribute('aria-checked', 'true')
   expect(await fontOf(html(page))).toMatch(/^"Instrument Sans Variable"/)
   expect(await facesLoaded(page, 'Instrument Sans Variable')).toBeGreaterThan(0)
   const primary = await tokenColour(page, '--primary')
-  expect(primary).not.toBe(classicPrimary)
   const foreground = await tokenColour(page, '--foreground')
   expect(primary).toBe(foreground)
   expect(await tokenColour(page, '--running')).toBe(foreground)
   expect(await tokenColour(page, '--ring')).toBe(foreground)
   expect(await tokenColour(page, '--attention')).not.toBe(foreground)
-
-  await page.reload()
-  await expect(html(page)).toHaveAttribute('data-layout', 'calm')
-  expect(await page.evaluate((key) => localStorage.getItem(key), LAYOUT_KEY)).toBe('calm')
   await page.keyboard.press('Control+Slash')
   await expect(guide(page)).toBeVisible()
   expect(await facesLoaded(page, 'Source Serif 4 Variable')).toBeGreaterThan(0)
@@ -58,7 +52,19 @@ test('the Calm layout is off until turned on, brings its palette and type, and s
   await runPalette(page, 'Calm layout')
   await expect(html(page)).not.toHaveAttribute('data-layout')
   await expect(calmSwitch(page)).toHaveAttribute('aria-checked', 'false')
-  expect(await tokenColour(page, '--primary')).toBe(classicPrimary)
+  expect(await fontOf(html(page))).toMatch(/^"JetBrains Mono Variable"/)
+  const classicPrimary = await tokenColour(page, '--primary')
+  expect(classicPrimary).not.toBe(primary)
+  expect(await tokenColour(page, '--attention')).toBe(classicPrimary)
+  await page.reload()
+  await expect(html(page)).not.toHaveAttribute('data-layout')
+  expect(await storedLayout(page)).toBe('classic')
+
+  await calmSwitch(page).click()
+  await expect(html(page)).toHaveAttribute('data-layout', 'calm')
+  await page.reload()
+  await expect(calmSwitch(page)).toHaveAttribute('aria-checked', 'true')
+  expect(await storedLayout(page)).toBe('calm')
   expect(elsewhere).toEqual([])
 })
 
