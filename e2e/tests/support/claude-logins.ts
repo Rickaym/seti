@@ -1,11 +1,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import type { APIRequestContext, Page } from '@playwright/test'
+import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import type { AccountStatus, ClaudeLogin } from '@seti/shared'
 import { claudeConfigFile, editClaudeConfig } from './config-file.js'
 import { paths } from './env.js'
 import { apiData } from './fixtures.js'
-import { statusBar, statusItem } from './frame.js'
+import { reachStatusItem, statusBar, statusItem } from './frame.js'
 import { FAKE_CLAUDE_ENV } from './processes.js'
 
 const BLACKHOLE = 'http://127.0.0.1:9'
@@ -100,5 +100,10 @@ export async function saveLogin(request: APIRequestContext, who: string, name: s
 }
 
 export const accountItem = (page: Page) => statusItem(page, /^Claude account/)
+
+/** The Claude account item on its Status line, or its row in the Status list once folded. */
+export async function reachAccountItem(page: Page): Promise<Locator> {
+  return reachStatusItem(page, /^Claude account/)
+}
 
 export const activeLoginName = (page: Page) => statusBar(page).getByTestId('active-login')

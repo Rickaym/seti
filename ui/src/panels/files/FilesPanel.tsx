@@ -114,7 +114,34 @@ interface FilesPanelProps {
   request: FilesRequest
   /** An archived agent's files are shown but not saved. */
   readOnly: boolean
-  onClose: () => void
+  /** Closes Files from its own bar; none where the frame around it has its own close. */
+  onClose?: (() => void) | undefined
+}
+
+/** Closes Files once any unsaved edit is kept or let go; nothing where the frame closes it. */
+function CloseFiles({ onClose }: { onClose: (() => void) | undefined }) {
+  if (onClose === undefined) {
+    return null
+  }
+  return (
+    <Hint text="Close Files">
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label="Close Files"
+        className="ml-auto"
+        onClick={() => {
+          void mayLeave().then((ok) => {
+            if (ok) {
+              onClose()
+            }
+          })
+        }}
+      >
+        <X />
+      </Button>
+    </Hint>
+  )
 }
 
 /** The agent's files: what changed lately or a folder of one of its roots, and one open file. */
@@ -300,23 +327,7 @@ export function FilesPanel({ taskId, request, readOnly, onClose }: FilesPanelPro
             <RefreshCw />
           </Button>
         </Hint>
-        <Hint text="Close Files">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Close Files"
-            className="ml-auto"
-            onClick={() => {
-              void mayLeave().then((ok) => {
-                if (ok) {
-                  onClose()
-                }
-              })
-            }}
-          >
-            <X />
-          </Button>
-        </Hint>
+        <CloseFiles onClose={onClose} />
       </div>
       <Breadcrumb
         root={root}

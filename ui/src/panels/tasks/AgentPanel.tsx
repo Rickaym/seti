@@ -243,7 +243,7 @@ export function AgentPanel({ task, panel, files, processes, requests, narrow }: 
           changes={changes}
         />
         <div className={cn('min-h-0 flex-1 flex-col', shown === 'files' ? 'flex' : 'hidden')}>
-          <FilesBody taskId={task.id} pane={files} readOnly={false} />
+          <FilesBody taskId={task.id} pane={files} readOnly={false} framed />
         </div>
       </section>
     </ResizablePane>
