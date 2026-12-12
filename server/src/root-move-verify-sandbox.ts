@@ -128,7 +128,7 @@ export const runInSandbox: SandboxRun = async (task, script) => {
   }
 }
 
-const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`
+export const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`
 
 /** One line of the script: a named test that prints `<name> ok` or `<name> fail`. */
 function probe(name: string, test: string): string {
@@ -151,11 +151,18 @@ function oldPathTests(movedFrom: MovedFrom | null): [string, string][] {
   return tests
 }
 
+/** The test that a turn starts in the agent's working directory, where its session is filed. */
+const cwdTest = (task: Task): [string, string] => [
+  `a turn starts in ${task.cwd}`,
+  `[ "$(pwd -P)" = "$(cd ${quote(task.cwd)} && pwd -P)" ]`,
+]
+
 /** The tests run on the host for an agent outside the sandbox, by name: none runs its code. */
 function hostTests(task: Task, movedFrom: MovedFrom | null): [string, string][] {
   const tmp = path.join(task.root ?? '', 'rw', 'tmp')
   return [
     ['a no-op runs as an unsandboxed turn', 'true'],
+    cwdTest(task),
     ...oldPathTests(movedFrom),
     [`its /tmp is ${tmp}`, `test "$TMPDIR" = ${quote(tmp)}`],
   ]
@@ -164,7 +171,7 @@ function hostTests(task: Task, movedFrom: MovedFrom | null): [string, string][] 
 /** The tests run inside the sandbox, by name. */
 function sandboxTests(task: Task, manifest: Manifest | null, movedFrom: MovedFrom | null): [string, string][] {
   const work = path.join(task.root ?? '', 'rw', 'work')
-  const tests: [string, string][] = [['a no-op runs in the sandbox', 'true'], ...oldPathTests(movedFrom)]
+  const tests: [string, string][] = [['a no-op runs in the sandbox', 'true'], cwdTest(task), ...oldPathTests(movedFrom)]
   const worktree = movedFrom?.worktree
   if (worktree !== undefined) {
     tests.push([`git works in the moved worktree ${worktree.dir}`, `git -C ${quote(worktree.dir)} status --porcelain`])
@@ -188,10 +195,17 @@ function sandboxTests(task: Task, manifest: Manifest | null, movedFrom: MovedFro
  */
 export async function inSandboxChecks(
   task: Task,
-  context: { manifest: Manifest | null; movedFrom: MovedFrom | null; run: SandboxRun; sandboxed: boolean },
+  context: {
+    manifest: Manifest | null
+    movedFrom: MovedFrom | null
+    run: SandboxRun
+    sandboxed: boolean
+    /** More tests for the sandbox only, such as the paths the agent's containers bind. */
+    extra?: [string, string][]
+  },
 ): Promise<VerifyCheck[]> {
   const tests = context.sandboxed
-    ? sandboxTests(task, context.manifest, context.movedFrom)
+    ? [...sandboxTests(task, context.manifest, context.movedFrom), ...(context.extra ?? [])]
     : hostTests(task, context.movedFrom)
   const ran = await context.run(task, tests.map(([name, test]) => probe(name, test)).join('\n'))
   if (ran === null) {

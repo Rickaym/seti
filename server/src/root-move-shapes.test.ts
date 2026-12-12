@@ -129,14 +129,14 @@ describe('the dry run with detail', () => {
 })
 
 describe('agents that stay where they are', () => {
-  it('refuses an agent with Docker on, in the sandbox or not', async () => {
+  it('gives an agent with Docker on a kind of its own, which only the user moves', async () => {
     for (const sandbox of [true, false]) {
       const agent = await worktreeAgent(`Docker ${String(sandbox)}`, { sandbox })
       await dockerOn(agent.task.id)
-      const { plan, refusal } = await planRootMove(await reload(agent.task.id))
-      expect(plan).toBeNull()
-      expect(refusal?.reason).toContain('Docker is on')
-      expect(await moveIntoRoot(agent.task.id, { operator: true })).toMatchObject({ moved: false, lasting: true })
+      const { plan } = await planRootMove(await reload(agent.task.id))
+      const kind = sandbox ? 'linked worktree + own Docker' : 'linked worktree + unsandboxed + own Docker'
+      expect(plan).toMatchObject({ kind, docker: { items: [] } })
+      expect(await previewRootMove(await reload(agent.task.id))).toMatchObject({ state: 'skipped' })
     }
   })
 

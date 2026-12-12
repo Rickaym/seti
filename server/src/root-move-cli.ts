@@ -9,8 +9,10 @@ Commands:
   plan [<agent id>]    dry run: what each agent's move would rename, with sizes, or why not
   plan --all           the dry run for every agent with detail: extra folders kept, home folders
                        it loses, and folders its recent sessions worked in outside its own
-  move <agent id>      move one idle agent now, after writing a manifest of its old layout, then
-                       start its sandbox with its runtime (the launch canary);
+  move <agent id> [--recreate-containers]
+                       move one idle agent now, after writing a manifest of its old layout, then
+                       start its sandbox with its runtime (the launch canary); the flag accepts
+                       that containers of its own Docker engine the plan names need recreating;
                        seti roots move --help prints the checklist to follow first
   verify <agent id>    check a moved agent without running a turn; prints a table
   move-all             move every ready agent of a kind a verified move vouches for, verifying
@@ -18,7 +20,7 @@ Commands:
   undo <agent id>      take one agent's move back to its old layout
 `
 
-const MOVE_HELP = `Usage: seti roots move <agent id>
+const MOVE_HELP = `Usage: seti roots move <agent id> [--recreate-containers]
 
 Checklist before moving agents by hand:
 
@@ -35,11 +37,23 @@ Right before each move, back up
   3. For a worktree, save git worktree list --porcelain and
      git log --branches --not --remotes --oneline from the repository, and
      git status --porcelain=v2 and git stash list from the worktree.
+  4. For a Docker agent, its engine storage in the sandbox's home/.local/share/seti-containers
+     holds files of its subordinate ids that you cannot read; back it up as root with
+     sudo tar --numeric-owner -cpf.
 
 Before each move
   1. Run seti roots plan <agent id> and read the folders it keeps, the home folders it loses
      and the folders its recent sessions worked in.
   2. For a home-access agent, turn Home folders off right before its move, not earlier.
+  3. For a relocated session kind, the plan renames the project folder named after its working
+     directory although its transcripts began in another folder; check that the session it
+     resumes is in that folder.
+  4. For an agent with Docker on, read each container line of the plan. Stop every running
+     container first; the move stops its idle engine and keeps its storage. A container whose
+     line says needs recreating moves only with --recreate-containers and must be made again
+     by the agent afterwards; Seti never removes a container, volume or image. A container that
+     starts with its engine keeps verify from starting the engine, so that check fails; set its
+     restart policy to no first, or check the engine with one real turn.
 
 Order
   1. Move one agent of each kind first with seti roots move, then seti roots verify, then
@@ -50,14 +64,17 @@ Order
 After each move, check
   1. verify passes every check.
   2. readlink <old path> names the new path.
-  3. In the repository of a worktree, git worktree list --porcelain shows the new path, no
+  3. For a Docker agent, run docker ps -a in one real turn and start one container whose
+     paths the plan listed.
+  4. In the repository of a worktree, git worktree list --porcelain shows the new path, no
      prunable entry and not the old path.
-  4. Needs you is empty, and the audit log shows no root move failure or refusal you did not
+  5. Needs you is empty, and the audit log shows no root move failure or refusal you did not
      expect.
 
 Undo
   1. Undo carries what the agent wrote into rw/home, rw/tmp, run or ssh back to its old
      sandbox folder, and refuses while rw/work holds anything beside what the move put there.
+  2. Undo stops an idle Docker engine of the agent and refuses while one of its containers runs.
 
 Afterwards
   1. Run git worktree prune --dry-run in each repository and confirm it lists nothing of a
@@ -90,6 +107,9 @@ function printDetail(check: RootMoveCheck): void {
   }
   for (const dir of check.outside_paths ?? []) {
     say(`  recent sessions worked in: ${dir}`)
+  }
+  for (const line of check.containers) {
+    say(`  ${line}`)
   }
 }
 
@@ -134,8 +154,9 @@ async function plan(id: string | undefined): Promise<number> {
 type Moved = 'moved' | 'left' | 'failed'
 
 /** Moves one agent: moved, left where it is for now, or tried and failed. */
-async function move(id: string): Promise<Moved> {
-  const result = await call<RootMoveResult>('POST', `/${encodeURIComponent(id)}/move`)
+async function move(id: string, recreate = false): Promise<Moved> {
+  const query = recreate ? '?recreate_containers=true' : ''
+  const result = await call<RootMoveResult>('POST', `/${encodeURIComponent(id)}/move${query}`)
   if (result.moved) {
     say(`MOVED ${id}`)
     result.changes.forEach((change) => say(`  ${change}`))
@@ -150,8 +171,8 @@ async function canary(moved: readonly string[]): Promise<boolean> {
   return moved.length === 0 || (await sayCanary('move', moved, say)).state !== 'failed'
 }
 
-async function moveOne(id: string): Promise<number> {
-  const outcome = await move(id)
+async function moveOne(id: string, recreate: boolean): Promise<number> {
+  const outcome = await move(id, recreate)
   if (outcome === 'failed') {
     return 1
   }
@@ -213,7 +234,10 @@ async function moveAll(flags: readonly string[]): Promise<number> {
     const kind = check.kind ?? 'none'
     say(`HELD ${check.task_id}: no move of its kind (${kind}) passed verify yet; move and verify one by hand first`)
   }
-  const vouched = ready.filter((check) => check.kind_verified)
+  for (const check of ready.filter((each) => each.kind_verified && each.held !== null)) {
+    say(`HELD ${check.task_id}: ${check.held ?? ''}`)
+  }
+  const vouched = ready.filter((check) => check.kind_verified && check.held === null)
   const moved: string[] = []
   for (const check of vouched) {
     const outcome = await moveVerified(check.task_id)
@@ -230,11 +254,20 @@ async function moveAll(flags: readonly string[]): Promise<number> {
   return (await canary(moved)) ? 0 : 1
 }
 
+/** `move <id>`, with no flag but `--recreate-containers`, which only that agent's move takes. */
+async function moveCommand(rest: readonly string[]): Promise<number> {
+  const [id, ...flags] = rest
+  const recreate = flags.length === 1 && flags[0] === '--recreate-containers'
+  if (id === undefined || id.startsWith('-') || (flags.length > 0 && !recreate)) {
+    process.stdout.write(USAGE)
+    return 2
+  }
+  return moveOne(id, recreate)
+}
+
 /** The command for one agent, or null for one this command line does not name. */
 function forAgent(command: string): ((id: string) => Promise<number>) | null {
   switch (command) {
-    case 'move':
-      return moveOne
     case 'verify':
       return verify
     case 'undo':
@@ -255,6 +288,9 @@ async function main(args: readonly string[]): Promise<number> {
   }
   if (command === 'move-all') {
     return moveAll(args.slice(1))
+  }
+  if (command === 'move') {
+    return moveCommand(args.slice(1))
   }
   const run = forAgent(command ?? '')
   if (run === null || id === undefined) {

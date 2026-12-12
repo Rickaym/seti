@@ -12,6 +12,10 @@ interface KindOf {
   shape: RootMoveShape | null
   work: { from: string } | null
   sandboxed: boolean
+  /** A project folder that moves holds a session that began in another folder. */
+  relocated: boolean
+  /** The agent has its own Docker engine, whose storage moves with its home. */
+  docker: boolean
 }
 
 /** Whether the user ever took the agent's home folders out of its sandbox, by the audit log. */
@@ -47,12 +51,13 @@ function shapeTraits(task: Task, plan: KindOf): RootMoveTrait[] {
  */
 export async function moveKind(task: Task, plan: KindOf): Promise<string> {
   const traits = new Set<RootMoveTrait>(shapeTraits(task, plan))
-  if (!plan.sandboxed) {
-    traits.add('unsandboxed')
-  }
-  if (await hadHomeAccess(task.id)) {
-    traits.add('former home access')
-  }
+  const flags: [boolean, RootMoveTrait][] = [
+    [plan.relocated, 'relocated session'],
+    [!plan.sandboxed, 'unsandboxed'],
+    [await hadHomeAccess(task.id), 'former home access'],
+    [plan.docker, 'own Docker'],
+  ]
+  flags.filter(([on]) => on).forEach(([, trait]) => traits.add(trait))
   const kind = ROOT_MOVE_TRAITS.filter((trait) => traits.has(trait)).join(' + ')
   return kind === '' ? SWEPT_KIND : kind
 }
