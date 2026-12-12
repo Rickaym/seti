@@ -246,7 +246,9 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
   }
 
   const shownStatus = listedStatus({ ...task, status }, runningSubagents)
-  const light = <StatusLight status={shownStatus} place="header" subagents={runningSubagents} agent={task} />
+  const planet = (
+    <StatusLight status={shownStatus} place="header" size="header" subagents={runningSubagents} agent={task} />
+  )
   const badges = (
     <>
       <BypassBadge until={task.bypass_until} />
@@ -309,7 +311,7 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
           narrow={narrow}
           status={shownStatus}
           pill={pill}
-          light={light}
+          planet={planet}
           subtasks={subtasks}
           titleDraft={titleDraft}
           onTitleDraft={setTitleDraft}

@@ -33,9 +33,9 @@ test('a phone colours an agent with a preset or a typed hex and the header takes
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).color).toBe('#00aa77')
   await expect(pink).toHaveAttribute('aria-pressed', 'false')
   await page.keyboard.press('Escape')
-  const tick = page.getByTestId('agent-header').locator('[data-agent-tick][data-agent-color="#00aa77"]')
-  await expect(tick).toBeVisible()
-  await expect(tick).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  const planet = page.getByTestId('agent-header').locator('[data-planet][data-agent-color="#00aa77"]')
+  await expect(planet).toBeVisible()
+  await expect(planet).not.toHaveCSS('color', 'rgba(0, 0, 0, 0)')
 })
 
 test('a phone opens the subagents from the More sheet with touch-sized rows', async ({ page }) => {

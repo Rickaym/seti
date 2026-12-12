@@ -3,6 +3,7 @@ import { ChevronDown } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { apiPatch, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
+import { Planet } from '@/components/Planet'
 import { Input } from '@/components/ui/input'
 import { refreshTaskLists } from '@/hooks/useTasks'
 import { agentColorLabel, PRESET_SWATCHES } from '@/lib/agent-color'
@@ -210,8 +211,9 @@ export function TaskColor({ task, onChanged }: { task: Task; onChanged: () => vo
           <div
             data-testid="agent-color-preview"
             {...agentColorAttr(preview)}
-            className="agent-stripe agent-tint flex h-7 min-w-0 flex-1 items-center border border-border pr-1.5 pl-2.5 text-2xs pointer-coarse:h-11 calm:overflow-hidden calm:rounded-lg"
+            className="flex h-7 min-w-0 flex-1 items-center gap-1.5 bg-(--agent-faint) pr-1.5 pl-2 text-2xs inset-ring inset-ring-(--agent-hairline) pointer-coarse:h-11 calm:overflow-hidden calm:rounded-lg"
           >
+            <Planet state="idle" color={preview} label={null} />
             <span className="truncate">{task.title}</span>
           </div>
         </div>

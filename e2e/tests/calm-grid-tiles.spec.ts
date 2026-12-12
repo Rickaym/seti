@@ -107,7 +107,7 @@ test.describe('in the Calm layout', () => {
       const tile = await liveTile(page, agent.title)
       const header = tileHeader(tile)
       await expect(header.locator('[data-slot="crumb"] h2')).toHaveText(agent.title)
-      await expect(tileState(tile).locator('[data-glyph]')).toBeVisible()
+      await expect(header.locator('[data-planet]')).toBeVisible()
       await expect(header.getByRole('button', { name: 'More actions' })).toHaveCount(1)
       await expect(header.getByRole('button', { name: 'Agent settings' })).toHaveCount(0)
       await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
@@ -145,7 +145,8 @@ test.describe('in the Calm layout', () => {
     const deployTile = await liveTile(page, deploy.title)
     const cell = deployTile.locator('[data-grid-cell]')
     await expect(cell).toHaveCSS('background-color', await tokenColour(page, '--card'))
-    await expect(tileState(deployTile).locator('[data-glyph="blocked"]')).toBeVisible()
+    await expect(tileState(deployTile)).toHaveAttribute('data-status-mark', 'blocked')
+    await expect(tileHeader(deployTile).locator('[data-planet="blocked"]')).toBeVisible()
     await deployTile.getByRole('button', { name: 'Allow', exact: true }).click()
     await expect(deployTile.getByText(PERMISSION_DONE)).toBeVisible()
 

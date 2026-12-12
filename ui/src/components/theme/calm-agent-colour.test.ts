@@ -130,3 +130,49 @@ describe('agent colours on every surface', () => {
     expect(a?.wash).not.toBe(b?.wash)
   })
 })
+
+/** The share of the agent's mark App.css mixes into the page for the top of its chat. */
+const ROOM_SHARE = (() => {
+  const css = readFileSync(path.join(import.meta.dirname, '../../App.css'), 'utf8')
+  const match = /--agent-room: color-mix\(in oklab, var\(--agent-stripe\) (\d+)%, var\(--background\)\)/.exec(css)
+  return match === null ? Number.NaN : Number(match[1]) / 100
+})()
+
+const labOf = (rgb: Rgb) => {
+  const { l, c, h } = oklch(rgb)
+  const angle = (h * Math.PI) / 180
+  return [l, c * Math.cos(angle), c * Math.sin(angle)] as const
+}
+
+/** CSS `color-mix(in oklab, a share, b)`. */
+function mixed(a: Rgb, share: number, b: Rgb): Rgb {
+  const [x, y] = [labOf(a), labOf(b)]
+  const [l = 0, p = 0, q = 0] = x.map((value, i) => value * share + (y[i] ?? 0) * (1 - share))
+  return fromOklch(l, Math.hypot(p, q), ((Math.atan2(q, p) * 180) / Math.PI + 360) % 360)
+}
+
+describe("an agent's room", () => {
+  it('washes the top of its chat faintly', () => {
+    expect(ROOM_SHARE).toBeGreaterThanOrEqual(0.06)
+    expect(ROOM_SHARE).toBeLessThanOrEqual(0.1)
+  })
+
+  it.each(CASES)('$label: text under the room keeps AA, the icon on Send 3:1', (theme) => {
+    const ink = inkOf(theme)
+    const misses = COLOURS.flatMap((color) => {
+      const derived = deriveAgentColor(color, ink)
+      const room = mixed(rgbOf(derived.stripe), ROOM_SHARE, ink.background)
+      return [
+        ...(['foreground', 'mutedForeground'] as const).map((name) => ({
+          what: `${name} under the room`,
+          value: contrast(ink[name], room),
+          need: TINT_TEXT_CONTRAST,
+        })),
+        { what: 'icon on Send', value: contrast(rgbOf(derived.ink), rgbOf(derived.stripe)), need: STRIPE_CONTRAST },
+      ]
+        .filter(({ value, need }) => value < need)
+        .map(({ what, value }) => `${color} ${what} ${value.toFixed(2)}`)
+    })
+    expect(misses).toEqual([])
+  })
+})

@@ -66,8 +66,10 @@ export interface AgentInk {
   stripe: string
   /** Behind the agent's header and its selected row; text on it keeps AA. */
   tint: string
-  /** The faint wash: the user's messages and the selected row, at the accent's lightness. */
+  /** The wash: the user's messages and the selected row, near the accent's lightness. */
   wash: string
+  /** The icon on a filled mark such as Send: the background or the text colour, whichever reads. */
+  ink: string
 }
 
 /** A stripe is a mark, so it needs 3:1 on every surface it sits on. */
@@ -83,7 +85,7 @@ const STRIPE_BAND = { light: [0.4, 0.62], dark: [0.6, 0.82] } as const
 const STRIPE_CHROMA = { floor: 0.07, light: 0.19, dark: 0.16 } as const
 const TINT_STEP = { light: -0.04, dark: 0.075 } as const
 const TINT_CHROMA = { share: 0.28, floor: 0.012, light: 0.035, dark: 0.04 } as const
-const WASH_CHROMA = { share: 0.22, floor: 0.012, light: 0.03, dark: 0.026 } as const
+const WASH_CHROMA = { share: 0.42, floor: 0.02, light: 0.06, dark: 0.05 } as const
 const STEP = 0.005
 
 /** The colour rounded to the `#rrggbb` it is written as, so checks see what the page shows. */
@@ -168,7 +170,10 @@ export function deriveAgentColor(color: AgentColor, ink: ThemeInk): AgentInk {
   }
   const tint = fitTint(fit)
   const wash = fitWash(fit)
-  return { stripe: hexOf(fitStripe(fit, tint, wash)), tint: hexOf(tint), wash: hexOf(wash) }
+  const stripe = fitStripe(fit, tint, wash)
+  const onStripe =
+    contrast(ink.background, stripe) >= contrast(ink.foreground, stripe) ? ink.background : ink.foreground
+  return { stripe: hexOf(stripe), tint: hexOf(tint), wash: hexOf(wash), ink: hexOf(onStripe) }
 }
 
 const capitalised = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)

@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils'
 import { Line } from '@/panels/tasks/TranscriptLines'
 
 function Spinner({ className }: { className?: string }) {
-  return <Loader2 aria-hidden className={cn(className, 'animate-spin calm:text-running')} />
+  return <Loader2 aria-hidden className={cn(className, 'animate-spin text-(--agent)')} />
 }
 
 /** A quiet tool-style line in the Calm column under the first message while the agent is set up. */

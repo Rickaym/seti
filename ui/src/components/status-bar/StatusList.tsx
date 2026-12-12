@@ -1,8 +1,8 @@
+import type { TaskDisplayStatus } from '@seti/shared'
 import { HeartPulse } from 'lucide-react'
 import type { ReactElement } from 'react'
 import { Hint } from '@/components/Hint'
 import { StatusGlyph } from '@/components/StatusGlyph'
-import type { GlyphState } from '@/components/glyph-name'
 import { useCommands } from '@/components/palette/useCommands'
 import { Item, SlotItems } from '@/components/status-bar/StatusBar'
 import { useConnection, WAITING } from '@/components/status-bar/connection'
@@ -38,7 +38,7 @@ interface Mark {
   label: string
   words: string
   tone: StatusTone
-  glyph: GlyphState
+  glyph: TaskDisplayStatus
 }
 
 /** The health mark's words: a lost link first, then how many items want a look, else all clear. */

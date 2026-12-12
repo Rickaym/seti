@@ -40,7 +40,13 @@ export type SkyPhase = 'night' | 'dawn' | 'day' | 'dusk'
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value))
 
-export const clock = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+/** The local time in 12-hour form, such as "2:42 PM", whatever the browser's locale prefers. */
+export function clock(at: number): string {
+  const time = new Date(at)
+  const hours = time.getHours()
+  const minutes = String(time.getMinutes()).padStart(2, '0')
+  return `${String(hours % 12 === 0 ? 12 : hours % 12)}:${minutes} ${hours < 12 ? 'AM' : 'PM'}`
+}
 
 function standardOffsetMinutes(year: number): number {
   return Math.min(-new Date(year, 0, 1).getTimezoneOffset(), -new Date(year, 6, 1).getTimezoneOffset())

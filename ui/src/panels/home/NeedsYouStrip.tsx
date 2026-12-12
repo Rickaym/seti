@@ -46,7 +46,7 @@ export function NeedsYouStrip({ tasks }: { tasks: readonly TaskListEntry[] }) {
             'rounded-[10px] py-1.5 pr-3 pl-2.5 md:max-w-96 max-md:min-h-11',
           )}
         >
-          <StatusLight status={status} place="home" />
+          <StatusLight status={status} place="home" agent={task} />
           <span className="shrink-0 font-medium calm:font-semibold">{task.title}</span>
           <span className="truncate text-muted-foreground">{reasonLine(task, status)}</span>
         </button>

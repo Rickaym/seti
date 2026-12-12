@@ -23,8 +23,8 @@ export function blobViews(useSettings: UseSettings): {
   }
 
   /**
-   * The blob as a bookmark on an agent row's left edge, in place of its colour bar. Where blobs
-   * are off it leaves a blank of the same width, so titles line up and Seti keeps the bar.
+   * The blob as a bookmark on an agent row's left edge, in place of its planet. Where blobs
+   * are off it leaves a blank of the same width, so titles line up and Seti keeps the planet.
    */
   function BlobBookmark({ status, agent, place }: ModAgentAccentProps) {
     const settings = useSettings()

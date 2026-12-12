@@ -3738,7 +3738,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `header` view place is retired. Beside the band the sky bar names the time and, once a
   reading is ready, the weather in words, and nothing about sunrise, sunset or an unset place; the band or the words open Today (a sheet on a phone) with
   sunrise, sunset, the day's length, the moon, where the day is placed, the sky mod's hours and
-  facts, its settings as its own page saves them, and links to that page.
+  facts, its settings as its own page saves them, and links to that page. The bar, the band,
+  Today and the sky mod's hours give times in 12-hour form, such as 2:42 PM and 3 PM, whatever
+  the browser's language.
 
 ## 18. Public surfaces
 
@@ -3924,12 +3926,20 @@ Optional and off by default: a maintenance session per agent that consolidates i
   opens Status as a sheet; and the other status items sit in one block under More, below the tools.
   Text takes one of seven sizes, each with its line height: micro, meta, UI, prose,
   subheading, heading and display; prose and headings are serif, the interface sans.
-- API-25: An agent's state is a shape, the same wherever it shows: a diamond
-  while it waits on the user, a speech shape when its turn ended on a question, a dot in a faint
-  ring while it runs, an outline square when idle, a filled square when done, a marked square for
-  a failed turn, part-filled or inner squares for interrupted, stopped and archived, and two bars
-  in an outline for waiting. Only the
-  needs-you shapes take the attention colour, and only a failure takes the failure colour. The
+- API-25: An agent's one mark is its planet: a circle in its colour (API-29) that is also its
+  state, the same in the list, the rail, Needs you, the header, a grid tile, Requests, the command
+  palette and on Home's map. The planet is filled while the agent runs, with a thin arc that orbits
+  it (standing still for a reader who asked for less motion), and filled with a ring in the
+  attention colour, apart from it by a gap, while it waits on the user or asks a question. It is
+  hollow, a 1.5 px outline in the colour over a faint tint of it, while it rests: plain when idle,
+  with a dot inside when done, a dashed outline while it waits for a usage limit, disk space or
+  memory, half filled when its turn was cut off, a square inside when stopped, the same faded when
+  archived, and a ring in the failure colour when its turn failed. An agent without a colour
+  draws its planet in the muted text colour. Each keeps its state's name for screen readers and
+  in its tooltip. Only the needs-you ring takes the attention colour, and only a failure takes
+  the failure colour. A subagent's state, the needs-you counts and the notices keep the shapes:
+  a diamond while it waits on the user, a speech shape for a question, a dot in a faint ring while
+  it runs, outline, filled or marked squares for idle, done and failed. The
   agent list opens with the Needs you agents, each with its reason line, then Running and Idle,
   each group with its count. The three are plain groups, the same in the sidebar and on a phone,
   with no box and no fold; their headings share one quiet style, and the diamond alone marks
@@ -3941,16 +3951,19 @@ Optional and off by default: a maintenance session per agent that consolidates i
   usage limit (TURN-22) shows when it continues as its reason line, one waiting for disk
   space (RES-35) its free space and the floor, and one waiting for memory (RES-43) its available
   memory and what a turn needs; no row shows a PR or its
-  checks, which the open agent's header carries (API-26). An
-  agent's own colour shows as a small rounded tick at the row's left edge, in the rail too, never
-  as a stripe; the open agent's row takes a faint wash of it and a taller tick (API-29). Collapsed to a rail, the sidebar shows each agent as its shape in the list's
+  checks, which the open agent's header carries (API-26). A
+  row starts with the agent's planet, never a bar or a second status mark, and keeps its other
+  marks, such as the forgotten PR's clock, where they were; the open agent's row takes a wash of
+  its colour with a hairline of it (API-29). Collapsed to a rail, the sidebar shows each agent as
+  its planet in the list's
   order, named in a tooltip, and Up, Down, Home and End move between agents in either form. The
   diamond also marks the needs-you count in the status items, the Requests count, the phone's
   Requests tab and the open agent's state.
-- API-26: An open agent's header is one row in two quiet clusters. On the left: the agent's
-  colour tick; where it works, only when that adds
-  to the screen (its repo, or its workspace while another one is open); its name; and one quiet
-  phrase: the state shape with the state in a word, or its pending requests in words ("1
+- API-26: An open agent's header is one row in two quiet clusters. On the left: where it works,
+  only when that adds
+  to the screen (its repo, or its workspace while another one is open); its planet at 20 px,
+  whose orbit turns there too; its name; and one quiet
+  phrase: the state in a word, or its pending requests in words ("1
   request"), which open in the right panel; then the plan's progress (API-27); then, unless the
   agent asks the user, why it stands where it does, such as its status line or when a usage limit
   lets it go on, which gives way first in a narrow header. On the right, at even gaps: its most
@@ -3960,18 +3973,18 @@ Optional and off by default: a maintenance session per agent that consolidates i
   its tab of the right panel and standing aside while the panel shows those tabs; More, which
   holds every other action of the agent and its mods; and the settings cog. The header never
   repeats what the agent asks, which its request card and the Needs you group carry. On a phone
-  the name sits over one line: the state while the agent waits on the user, else that PR, else
+  the planet and the name sit over one line: the state while the agent waits on the user, else that PR, else
   what it does or its state; Back carries the row's one needs-you count, and the agent's requests
   open from the diamond alone. A subagent's view uses the same row:
-  the agent and any parent subagent as the crumb, each opening its view, then the subagent's name
+  the agent with its planet and any parent subagent as the crumb, each opening its view, then the subagent's name
   and state shape, and Stop while it runs; its facts and prompt sit under the row, its transcript
   and report in the reading column. On a phone its Back opens the parent and its line names it.
   An archived agent's view uses the same row with Restore and Delete. A grid tile, desktop only,
-  uses the same row at compact density: the agent's colour tick, its name and state shape, its
+  uses the same row at compact density: the agent's planet, its name and state, its
   plan's progress as "N/M", that PR, and More, which also holds Files, Settings and the tile's own
   actions. The row drags the tile, and the tile's transcript, request cards and message box are
-  the agent view's own at compact density. A tile is a rounded card on the page with a hairline border,
-  firmer while focused; a tile that needs the user takes the attention colour only on its shape
+  the agent view's own at compact density, with a shallower room (API-29). A tile is a rounded card on the page with a hairline border,
+  firmer while focused; a tile that needs the user takes the attention colour only on its planet's ring
   and its card.
 - API-27: An agent's plan shows in its header, right after the state: "N/M",
   where N counts the steps completed and not the one under way. The header, the plan and the
@@ -4012,21 +4025,27 @@ Optional and off by default: a maintenance session per agent that consolidates i
   failure notice stays until dismissed. An empty draft cannot be sent. The EA and agents get no
   tool for notes, since sending a message already has one.
 - API-29: An agent's colour is its identity, never a state, and shows in the
-  same few places in every view of it: a tick before its name in the header as on its row, the
-  running dot and its ring, the caret, a faint ring round the focused message box, the Send
-  control, its plan's progress, the mark of its "Edited N files" line, the chevron of a tool line
-  under the pointer, and a faint wash behind the user's own messages and its selected row. Marks take the colour fitted to the theme
-  at 3:1 on every surface they sit on and apart from the attention and failure colours; text on a
-  wash keeps AA. While the agent needs the user the ring and Send turn neutral, so only the
-  attention colour marks what to answer. An agent without a colour, the EA and the start page use
-  the neutral accent. Where several agents show together, on Home and in the group chat, each
-  name carries the same small rounded tick.
+  same places in every view of it: its planet (API-25) wherever it is named; the open agent's row
+  in the list, washed with the colour and edged with a hairline of it; and its chat, which takes
+  the colour as a room. The room is a faint wash of the colour, 8% of it in the page colour, at
+  the top of the transcript under the header that fades into the page within 9rem (4.5rem in a
+  grid tile) and stays put while the transcript scrolls; a wash of the colour behind the user's
+  own messages; the caret, a faint ring round the focused message box and the Send control; and
+  small accents: the spinner of a running tool line, its plan's progress, the mark of its "Edited
+  N files" line and of its turn's result line, and the chevron of a tool line under the pointer.
+  Body text and links never take it. Marks take the colour fitted to the theme at 3:1 on every
+  surface they sit on and apart from the attention and failure colours; text on a wash or under
+  the room keeps AA, and the icon on Send keeps 3:1. While the agent needs the user the ring and
+  Send turn neutral, so only the attention colour marks what to answer, and a disabled Send stays
+  neutral. An agent without a colour, the EA and the start page use the neutral accent. Where an
+  agent is named in running text, in the group chat, a small round dot of its colour comes before
+  its name.
 - API-30: Every request card, a tool permission or a change an agent asks for,
   answers with Allow in the attention colour, the one colour on the card besides its mark; a
   host request asks whether every agent reaches the host with an All agents switch, as a tool
   permission asks about its rule. Raw text on a card, such as a call's full input, folds under a
   line whose chevron turns as it opens. Home keeps the graph's filters in one Show menu beside
-  Fit, and its agents list reads as the sidebar does: the tick and state, the name over what the
+  Fit, and its agents list reads as the sidebar does: the planet, the name over what the
   agent shipped in 30 days.
 - API-18: A file for a message uploads as one request before the message goes out, at most
   `upload_file`; the client MUST refuse a larger file without sending it and name the limit. While

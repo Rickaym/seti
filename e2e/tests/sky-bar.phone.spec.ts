@@ -22,7 +22,7 @@ test('the phone strip draws the day with or without the Weather mod, and the wea
   await mockWeather(page)
   await page.clock.setFixedTime(NOW)
   await page.goto('/')
-  await expect(skyBand(page)).toHaveAccessibleName(/^Daylight, 02:30 PM\. Sunrise .+, sunset .+$/)
+  await expect(skyBand(page)).toHaveAccessibleName(/^Daylight, 2:30 PM\. Sunrise .+, sunset .+$/)
   await expect(skyBand(page)).toHaveAttribute('data-weather', 'absent')
   expect(await stripText(page)).toBe('')
   const box = await skyBand(page).boundingBox()

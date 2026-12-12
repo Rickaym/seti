@@ -13,8 +13,9 @@ function readTheme(): ThemeInk | null {
 }
 
 function rule(color: AgentColor, theme: ThemeInk): string {
-  const { stripe, tint, wash } = deriveAgentColor(color, theme)
-  return `[data-agent-color='${color}'] { --agent-stripe: ${stripe}; --agent-tint: ${tint}; --agent-wash: ${wash}; }\n`
+  const { stripe, tint, wash, ink: onStripe } = deriveAgentColor(color, theme)
+  const tokens = `--agent-stripe: ${stripe}; --agent-tint: ${tint}; --agent-wash: ${wash}; --agent-ink: ${onStripe};`
+  return `[data-agent-color='${color}'] { ${tokens} }\n`
 }
 
 function styleSheet(): HTMLStyleElement {
@@ -52,7 +53,7 @@ export function agentStripe(color: AgentColor): string | null {
   return ink === null ? null : deriveAgentColor(color, ink).stripe
 }
 
-/** Marks an element with an agent's colour: `--agent-stripe`, `--agent-tint` and `--agent-wash`. */
+/** Marks an element with an agent's colour, which sets its fitted `--agent-*` tokens. */
 export function agentColorAttr(color: AgentColor | null): { 'data-agent-color'?: AgentColor } {
   if (color === null) {
     return {}

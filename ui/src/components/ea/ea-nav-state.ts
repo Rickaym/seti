@@ -1,4 +1,4 @@
-import type { GlyphState } from '@/components/glyph-name'
+import type { TaskDisplayStatus } from '@seti/shared'
 import { useAutoJoinStatus, useEaCall } from './call-context'
 import { callActive, type CallState } from './call-state'
 import { barStatus, idleLook } from './call-status'
@@ -7,7 +7,7 @@ import { useEaUnread } from './useEaInbox'
 
 /** What the EA's row says about it: a shape, a word or count, and the detail for its tooltip. */
 export interface EaNavState {
-  glyph: GlyphState | null
+  glyph: TaskDisplayStatus | null
   word: string | null
   detail: string
   live: boolean

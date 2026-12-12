@@ -1,8 +1,8 @@
 import { Pin } from 'lucide-react'
 import { memo } from 'react'
 import { Hint } from '@/components/Hint'
+import { Planet } from '@/components/Planet'
 import { RuntimeBadge } from '@/components/RuntimeBadge'
-import { StatusGlyph } from '@/components/StatusGlyph'
 import { UnsandboxedBadge } from '@/components/UnsandboxedBadge'
 import { glyphName } from '@/components/glyph-name'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
@@ -16,14 +16,13 @@ import { UnseenDot } from '@/panels/tasks/UnseenDot'
 import { AGENT_DRAG_TYPE, rowHint, type AgentRow } from '@/panels/tasks/agent-list'
 import { useRowArrival } from '@/panels/tasks/start/useRowArrival'
 import { statusLightTitle, UNSEEN_HINT } from '@/panels/tasks/status-label'
-import { AgentTick } from './AgentTick'
 import { CalmArchiveButton, FADES_FOR_ARCHIVE } from './CalmArchiveButton'
 import { liveLine, rowReason, stepCount } from './row-meta'
 import { CALM_ROW, CALM_SELECTED } from './row-style'
 
 const QUIET = new Set(['complete', 'stopped'])
 
-/** A mod's accent and the glyph share one cell, so a blank accent keeps titles in line. */
+/** A mod's accent and the planet share one cell, so a blank accent keeps titles in line. */
 const LEAD = 'grid shrink-0 items-start justify-items-center self-stretch *:[grid-area:1/1]'
 
 interface CalmAgentRowProps {
@@ -36,7 +35,7 @@ interface CalmAgentRowProps {
   onOpen: (taskId: string) => void
 }
 
-/** The glyph at the row's start; a mod's marker may draw in its place, and readers keep its name. */
+/** The planet at the row's start; a mod's marker may draw in its place, readers keep its name. */
 function RowGlyph({ row, place }: Pick<CalmAgentRowProps, 'row' | 'place'>) {
   const { task, status, running } = row
   return (
@@ -46,7 +45,7 @@ function RowGlyph({ row, place }: Pick<CalmAgentRowProps, 'row' | 'place'>) {
           status={status}
           agent={{ id: task.id, color: task.color }}
           place={place}
-          fallback={<StatusGlyph state={status} label={null} />}
+          fallback={<Planet state={status} color={task.color} label={null} />}
         />
       </span>
     </Hint>
@@ -105,11 +104,7 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
             onOpen(task.id)
           }}
           aria-current={selected ? 'true' : undefined}
-          className={cn(
-            CALM_ROW,
-            selected && (place === 'needsYou' ? 'bg-accent' : CALM_SELECTED),
-            archiving && 'pr-12 pointer-coarse:pr-13',
-          )}
+          className={cn(CALM_ROW, selected && CALM_SELECTED, archiving && 'pr-12 pointer-coarse:pr-13')}
         >
           <span className={LEAD}>
             <ModAgentAccent
@@ -119,7 +114,6 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
               place={place}
               className="-my-2 -ml-1.5 self-stretch"
             />
-            <AgentTick color={task.color} selected={selected} className="top-3" />
             <RowGlyph row={row} place={place} />
           </span>
           <span className="min-w-0 flex-1">

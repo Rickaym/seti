@@ -1,5 +1,6 @@
 import type { AgentColor } from '@seti/shared'
 import type { ReactNode } from 'react'
+import { Planet } from '@/components/Planet'
 import { useNarrow } from '@/hooks/useMedia'
 import { useCurrentWorkspace } from '@/hooks/useWorkspaces'
 import { fadeIn, typeIn } from '@/lib/motion'
@@ -42,7 +43,7 @@ interface StartHeaderProps {
   launched: boolean
   /** The name Seti gave the agent, once it has one. */
   title: string | null
-  /** The agent's colour once it exists, a tick where its own header has one. */
+  /** The agent's colour once it exists, for the planet its own header shows once it starts. */
   color: AgentColor | null
   /** Tools of the empty page, such as Import, which leave once the message is sent. */
   tools: ReactNode
@@ -57,10 +58,11 @@ export function StartHeader({ launched, title, color, tools }: StartHeaderProps)
   const workspace = useCurrentWorkspace().current?.name ?? null
   const name = <Name launched={launched} title={title} />
   const shownTools = launched ? null : tools
+  const planet = launched && <Planet state="running" color={color} size="header" label={null} />
   if (narrow) {
     return (
       <CalmPhoneRow
-        color={color}
+        planet={planet}
         back={<CalmPhoneBack />}
         title={name}
         line={
@@ -76,7 +78,7 @@ export function StartHeader({ launched, title, color, tools }: StartHeaderProps)
   }
   return (
     <CalmHeaderRow
-      color={color}
+      planet={planet}
       crumbs={
         launched &&
         workspace !== null && (
