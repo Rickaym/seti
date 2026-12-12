@@ -116,6 +116,8 @@ function closedItems(facts: ReachFacts): ReachItem[] {
 const openItems = (facts: ReachFacts): ReachItem[] => [
   reachItem({ ...OPEN, key: 'net:other', name: 'Other protocols' }),
   reachItem({ ...OPEN, key: 'net:machine', name: "This machine's services" }),
+  reachItem({ ...OPEN, key: 'net:cloud', name: "This machine's cloud identity", why: reachWhy('cloud_identity') }),
+  reachItem({ ...OPEN, key: 'net:serve', name: 'Serving ports', state: 'off', why: reachWhy('no_listen') }),
   ...refusedItems(facts),
 ]
 

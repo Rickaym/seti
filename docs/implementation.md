@@ -288,12 +288,15 @@ from that view without touching the disk.
   name-constrained to those hosts (EGR-4). SSH goes through a per-agent `ssh-agent` that holds
   only the keys of the agent's usable logins.
 - **Host network.** For an agent with Host network on (SBX-25), `launchPlan` gives the sandbox
-  plan `network: 'host'`, a grant with `loopback: true` and no container engine; `taskSandbox`
-  then leaves out `--unshare-net` and the socat bridge, reads the proxy's loopback listener
-  (`task-loopback.ts`) for the proxy variables, and writes an ssh config without `ProxyCommand`.
-  `sandbox-resolver.ts` binds the resolver file under `/run`. The switch and its reason live in
-  `host-network.ts` and `store/task-network.ts`; the permission rules read it through
-  `appliesTo`'s `closed` and `outside` scopes and the guard through `GuardScope.hostNetwork`.
+  plan `network: 'host'`, a grant with `loopback: true`, no container engine and no ssh;
+  `taskSandbox` then leaves out `--unshare-net` and the socat bridge, reads the proxy's loopback
+  listener (`task-loopback.ts`) for the proxy variables, and starts bwrap with the seccomp filter
+  of `sandbox-seccomp.ts`, which refuses listen(2) and io_uring; a fixed `/bin/sh` line opens the
+  filter file on fd 3 for `--seccomp 3`, so pseudo-terminals get it too. `sandbox-resolver.ts`
+  binds the resolver file under `/run`. The switch and its reason live in `host-network.ts` and
+  `store/task-network.ts`, with the cloud metadata probe in `tcp-answers.ts`; the permission rules
+  read it through `appliesTo`'s `closed` and `outside` scopes and the guard through
+  `GuardScope.hostNetwork`. `doctor-host-network.ts` holds its doctor lines.
 - **Memory.** A sandboxed Claude Code agent keeps its auto memory in its own project folder,
   `~/.claude/projects/<slug of its folder>/memory`, through the `autoMemoryDirectory` setting Seti
   passes with `--settings` (`ownMemory` in `runtimes/claude/realise.ts`), so its sessions load the

@@ -34,6 +34,7 @@ import {
   sandboxFolders,
   workOf,
 } from './sandbox-prepare.js'
+import { sandboxFilter, withFilter } from './sandbox-seccomp.js'
 import { prepareSandboxSsh } from './sandbox-ssh-files.js'
 import { sandboxView } from './sandbox-view.js'
 import { homeExcluded, type SandboxContext, sandboxHiddenPaths } from './sandbox.js'
@@ -265,15 +266,15 @@ interface ReachAt {
 }
 
 /**
- * The task's ssh files and agent for its usable hosts; none, and no agent, without any. On Host
- * network ssh connects itself, with the same keys in Seti's agent and the same pinned host keys.
+ * The task's ssh files and agent for its usable hosts; none, and no agent, without any. Host
+ * network plans none, since only the proxy holds ssh to the agent's hosts.
  */
 async function sandboxSsh(taskId: string, plan: SshPlan | null, at: ReachAt) {
   if (plan === null) {
     await stopSshAgent(taskId)
     return null
   }
-  const proxy = at.network === 'host' ? null : { socat: at.socat, port: PROXY_PORT }
+  const proxy = { socat: at.socat, port: PROXY_PORT }
   const ssh = prepareSandboxSsh({ taskDir: at.dir, home: at.home, proxy, plan })
   await sshAgentHere(taskId, async () => openTaskSsh(taskId))
   return ssh
@@ -392,11 +393,13 @@ export async function taskSandbox(task: Task, request: SandboxRequest): Promise<
   const engine = await sandboxDocker(task, request, ready, { mounts: sandboxMounts(ready, view), readDirs })
   const env = { ...sandboxEnv(process.env, homeInside(layout), reach.options), ...(engine === null ? {} : DOCKER_ENV) }
   const ownNetwork = engine === null && network === 'own'
+  const filter = sandboxFilter(network, path.join(SETI_HOME, 'run'))
   const command = (program: string, args: readonly string[], options: SandboxCommandOptions = {}) => {
     const mounts = sandboxMounts(ready, view, path.isAbsolute(program) ? [program] : [])
     const init = ['--', '/bin/sh', '-c', initScript(setpriv, socat, ownNetwork), 'seti', program]
     const own = bwrapArgs(mounts, layout.cwd, options.interactive === true, ownNetwork)
-    const [first = bwrap, ...rest] = [...engineEntry(task.id, engine, bwrap), ...own, ...init, ...args]
+    const entry = withFilter(engineEntry(task.id, engine, bwrap), filter)
+    const [first = bwrap, ...rest] = [...entry, ...own, ...init, ...args]
     const scope = options.scope ?? null
     const base = options.env ?? env
     if (scope === null) {

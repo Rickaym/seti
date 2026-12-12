@@ -1,11 +1,15 @@
 import { randomUUID } from 'node:crypto'
-import { auditQuery, type Task } from '@seti/shared'
+import net, { type AddressInfo } from 'node:net'
+import { auditQuery, CLOUD_IDENTITY_ASK, type Task } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import { asAgent, asMod } from './access.js'
 import { createApp } from './app.js'
 import { messages, tasks } from './db.js'
+import { hostNetworkChange } from './host-network.js'
+import { saveSandboxPolicy } from './sandbox-policy.js'
 import { proposedChange } from './seti-commands/propose.js'
 import { auditEvents } from './store/audit.js'
+import { sandboxPolicy } from './store/sandbox.js'
 import { updateTask } from './task-actions.js'
 import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
@@ -112,5 +116,53 @@ describe('Host network', () => {
     expect((await patch(open.id, { sandbox: false })).status).toBe(200)
     expect(await stored(open.id)).toEqual({ on: false, reason: null, note: null })
     expect((await lastChange())?.detail).toMatchObject({ sandbox: false, host_network: false })
+  })
+
+  it('changes nothing when one update turns the sandbox off and Host network on', async () => {
+    const task = await newTask()
+    const both = { sandbox: false, host_network: true, open_reason: 'non_http' }
+    expect((await patch(task.id, both)).status).toBe(400)
+    expect((await tasks.get(task.id))?.sandbox).toBe(true)
+    expect((await stored(task.id)).on).toBe(false)
+  })
+
+  it('refuses an internal caller that turns it on without a reason', () => {
+    expect(() => hostNetworkChange({ host_network: true })).toThrow('Say why the agent needs Host network')
+    expect(hostNetworkChange({ host_network: false })).toEqual({ on: false })
+  })
+
+  it("asks the user's word first where this machine answers on its cloud metadata address", async () => {
+    const metadata = net.createServer((socket) => socket.end())
+    await new Promise<void>((resolve) => metadata.listen(0, '127.0.0.1', resolve))
+    process.env.SETI_TEST_METADATA = `127.0.0.1:${String((metadata.address() as AddressInfo).port)}`
+    try {
+      const task = await newTask()
+      const on = { host_network: true, open_reason: 'host_service' }
+      const asked = await patch(task.id, on)
+      expect(asked.status).toBe(428)
+      expect(await asked.json()).toMatchObject({ error: { detail: CLOUD_IDENTITY_ASK } })
+      expect((await stored(task.id)).on).toBe(false)
+      expect((await patch(task.id, { ...on, cloud_identity_ok: true })).status).toBe(200)
+      expect((await lastChange())?.detail).toMatchObject({ host_network: true, cloud: true })
+    } finally {
+      process.env.SETI_TEST_METADATA = ''
+      metadata.close()
+    }
+  })
+
+  it('goes off for every agent when the sandbox goes off on this install, with a line each', async () => {
+    const task = await newTask()
+    await patch(task.id, { host_network: true, open_reason: 'non_http' })
+    const { allowed_domains, hidden_paths } = await sandboxPolicy.get()
+    const rest = { allowed_domains, hidden_paths }
+    try {
+      await saveSandboxPolicy({ ...rest, enabled: false })
+      expect((await stored(task.id)).on).toBe(false)
+      const notes = (await messages.page(task.id, 5)).messages.map((row) => JSON.stringify(row))
+      expect(notes.some((row) => row.includes('Host network off, since the sandbox went off'))).toBe(true)
+    } finally {
+      await saveSandboxPolicy({ ...rest, enabled: true })
+    }
+    expect((await stored(task.id)).on).toBe(false)
   })
 })

@@ -147,6 +147,12 @@ const CASES: Readonly<Record<ReachReason, [Fixture, string]>> = {
   sandbox_off: [{ facts: { isolation: 'none', proxied: false } }, 'network'],
   sandbox_off_here: [{ facts: { isolation: 'none', proxied: false, sandboxHere: false } }, 'network'],
   host_network: [{ task: { host_network: true }, facts: { isolation: 'open' } }, 'net:other'],
+  ssh_on_host_network: [
+    { task: { host_network: true }, access: { items: [accessItem('ssh', 'db-1')] }, facts: { isolation: 'open' } },
+    'ssh:db-1',
+  ],
+  no_listen: [{ task: { host_network: true }, facts: { isolation: 'open' } }, 'net:serve'],
+  cloud_identity: [{ task: { host_network: true }, facts: { isolation: 'open' } }, 'net:cloud'],
 }
 
 const find = (list: readonly ReachItem[], key: string): ReachItem => {
@@ -221,9 +227,12 @@ describe('the reasons of an agent reach', () => {
       'allowlist',
       'net:other',
       'net:machine',
+      'net:cloud',
+      'net:serve',
       'host:static.example.com:443',
     ])
-    for (const key of ['network', 'net:other', 'net:machine']) {
+    expect(find(open, 'net:serve')).toMatchObject({ state: 'off', lever: { kind: 'switch', key: 'host_network' } })
+    for (const key of ['network', 'net:other', 'net:machine', 'net:cloud']) {
       expect(find(open, key)).toMatchObject({ state: 'host', lever: { kind: 'switch', key: 'host_network' } })
     }
     expect(find(open, 'docker')).toMatchObject({ state: 'off', lever: { kind: 'switch', key: 'host_network' } })

@@ -82,6 +82,9 @@ const STEADY: ReadonlySet<ReachReason> = new Set([
   'sandbox_off',
   'sandbox_off_here',
   'host_network',
+  'ssh_on_host_network',
+  'no_listen',
+  'cloud_identity',
 ])
 
 /** Off and limited items an agent is told about: tools that are only off wait in CHG-11's list. */

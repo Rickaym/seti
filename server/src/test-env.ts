@@ -42,6 +42,8 @@ fs.writeFileSync(
   process.env.SETI_TEST_MEMORY_FILE,
   JSON.stringify({ available: 48 * 1024 ** 3, total: 64 * 1024 ** 3 }),
 )
+/** No cloud metadata address answers; the Host network tests name one of their own. */
+process.env.SETI_TEST_METADATA ??= ''
 /** The sample mod joins the mod host, off until a test turns it on. */
 process.env.SETI_TEST_MODS ??= '1'
 

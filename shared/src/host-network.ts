@@ -22,13 +22,25 @@ export const openReason = z.enum(OPEN_REASONS)
 /** What the Host network switch says; files, keys and Seti's data stay hidden either way. */
 export const HOST_NETWORK_HINT =
   "Off: its own network; only HTTP and HTTPS leave, through Seti's proxy. On: this machine's network, for " +
-  "SIP, UDP and services here. Its files, keys and Seti's data stay hidden either way."
+  'SIP, UDP and services here, but no serving ports, SSH hosts or Docker. Its files, keys and ' +
+  "Seti's data stay hidden either way."
 
 /** What turning it on gives the agent, shown before the user turns it on. */
 export const HOST_NETWORK_CONSEQUENCE =
-  "The agent shares this machine's network: it can reach services on this machine, the local network and " +
-  "any host by protocols other than HTTP. Its HTTP still goes through Seti's proxy and its allowlist, but " +
-  'nothing forces it to. Its home, keys, Seti and other agents stay hidden. Docker is off while it is on.'
+  "The agent shares this machine's network: it can reach services on this machine, the local network, any " +
+  "host by protocols other than HTTP and, on a cloud server, this machine's cloud identity. Its HTTP still " +
+  "goes through Seti's proxy and its allowlist, but nothing forces it to. Its home, keys, Seti and other " +
+  'agents stay hidden.'
+
+/** What the agent loses on Host network, said beside what it gains. */
+export const HOST_NETWORK_LIMITS =
+  'It cannot run a server on this machine: listening on a port or socket is refused, so an agent that ' +
+  'must serve a port stays in the normal sandbox. Its SSH hosts and Docker are off while it is on.'
+
+/** The second question, asked when this machine answers on its cloud metadata address. */
+export const CLOUD_IDENTITY_ASK =
+  "This machine answers on its cloud metadata address, so on Host network this agent can use this machine's " +
+  'cloud identity, including every AWS role Seti assumes with it.'
 
 /** The fields an update turns Host network with: on with a reason, and a note for Other, or off. */
 export const hostNetworkInput = {
@@ -38,12 +50,16 @@ export const hostNetworkInput = {
   open_reason: openReason.optional(),
   /** The note Other carries; only with that reason. */
   open_note: z.string().trim().min(OPEN_NOTE_MIN).max(OPEN_NOTE_MAX).optional(),
+  /** Only true: the user's word that the agent may use this machine's cloud identity. */
+  cloud_identity_ok: z.literal(true).optional(),
 }
 
 interface HostNetworkInput {
+  sandbox?: boolean | undefined
   host_network?: boolean | undefined
   open_reason?: OpenReason | undefined
   open_note?: string | undefined
+  cloud_identity_ok?: true | undefined
 }
 
 /** A reason goes with Host network going on, and only then; a note goes with Other alone. */
@@ -54,6 +70,12 @@ export function checkHostNetwork<T extends HostNetworkInput>(input: T, ctx: z.Re
   }
   if (!on && (input.open_reason !== undefined || input.open_note !== undefined)) {
     issue('A reason goes only with turning Host network on', 'open_reason')
+  }
+  if (!on && input.cloud_identity_ok !== undefined) {
+    issue('The cloud identity answer goes only with turning Host network on', 'cloud_identity_ok')
+  }
+  if (on && input.sandbox === false) {
+    issue('Host network applies to the sandbox, which this change turns off', 'host_network')
   }
   if (on && input.open_reason === undefined) {
     issue('Say why the agent needs Host network', 'open_reason')

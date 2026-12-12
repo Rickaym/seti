@@ -142,6 +142,7 @@ export function serverEnv(): NodeJS.ProcessEnv {
     SETI_DOCKER_SOCKET: 'off',
     SETI_TEST_DISK_FILE: paths.disk,
     SETI_TEST_MEMORY_FILE: paths.memory,
+    SETI_TEST_METADATA: '',
   }
 }
 

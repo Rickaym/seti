@@ -221,14 +221,14 @@ async function hostGrant(task: Task, runtime: RuntimeId) {
 
 /**
  * The open sandbox for an agent with Host network on: this machine's network, its proxy on
- * loopback with a token, and no container engine. Only a runtime that may run outside the sandbox
- * gets it.
+ * loopback with a token, no container engine and no ssh, whose keys only the proxy may route to
+ * the agent's hosts. Only a runtime that may run outside the sandbox gets it.
  */
 function shaped(task: Task, runtime: RuntimeId, plan: SandboxPlan): SandboxPlan {
   if (!task.host_network || !runsUnsandboxed(runtime)) {
     return plan
   }
-  return { ...plan, network: 'host', grant: { ...plan.grant, loopback: true }, docker: null }
+  return { ...plan, network: 'host', grant: { ...plan.grant, loopback: true }, docker: null, ssh: null }
 }
 
 /** The agent's launch plan, read from the store and the host's settings. */

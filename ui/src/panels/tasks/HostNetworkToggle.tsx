@@ -1,6 +1,8 @@
 import {
+  CLOUD_IDENTITY_ASK,
   HOST_NETWORK_CONSEQUENCE,
   HOST_NETWORK_HINT,
+  HOST_NETWORK_LIMITS,
   OPEN_NOTE_MAX,
   OPEN_NOTE_MIN,
   OPEN_REASON_LABELS,
@@ -8,9 +10,9 @@ import {
   type OpenReason,
   type Task,
 } from '@seti/shared'
-import { Check, Globe, X } from 'lucide-react'
+import { Check, Globe, RotateCw, X } from 'lucide-react'
 import { useId, useState } from 'react'
-import { apiPatch, errorText } from '@/api'
+import { apiPatch, errorText, RequestError } from '@/api'
 import { SettingSwitch } from '@/components/SettingSwitch'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -18,25 +20,34 @@ import { Input } from '@/components/ui/input'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { SANDBOX_RESTARTS } from '@/panels/tasks/setting-actions'
+import { useRestartAction } from '@/panels/tasks/useSessionRestart'
 
 const TAP = 'pointer-coarse:h-11'
+
+/** Seti's answer while this machine has a cloud identity the user has not said yes to. */
+const CLOUD_ASK_STATUS = 428
 
 interface Change {
   host_network: boolean
   open_reason?: OpenReason
   open_note?: string
+  cloud_identity_ok?: true
 }
 
-/** Saves the switch from the agent's next turn; false when Seti refused the change. */
-async function save(task: Task, change: Change, running: boolean, onChanged: () => void): Promise<boolean> {
+type Saved = 'done' | 'cloud' | 'failed'
+
+/** Saves the switch; `cloud` when Seti first wants the user's word on the cloud identity. */
+async function save(task: Task, change: Change, onChanged: () => void): Promise<Saved> {
   try {
     await apiPatch<Task>(`/tasks/${task.id}`, change)
-    toast.success(running ? 'Applies from the next turn, or restart now' : 'Applies from the next turn')
     onChanged()
-    return true
+    return 'done'
   } catch (e) {
+    if (e instanceof RequestError && e.status === CLOUD_ASK_STATUS) {
+      return 'cloud'
+    }
     toast.error(errorText(e))
-    return false
+    return 'failed'
   }
 }
 
@@ -62,31 +73,55 @@ function ReasonChips({ reason, onPick }: { reason: OpenReason | null; onPick: (r
   )
 }
 
-interface TurnOnProps {
-  open: boolean
-  onClose: () => void
-  onTurnOn: (pick: { reason: OpenReason; note?: string }) => Promise<boolean>
+interface Pick {
+  reason: OpenReason
+  note?: string
 }
 
-/** Asks why before Host network goes on: SIP or UDP, a service here, or Other with a short note. */
-function TurnOnDialog({ open, onClose, onTurnOn }: TurnOnProps) {
-  const noteId = useId()
+interface TurnOnProps {
+  open: boolean
+  /** This machine answers on its cloud metadata address: the second question is up. */
+  cloud: boolean
+  onClose: () => void
+  onTurnOn: (pick: Pick) => Promise<void>
+}
+
+function NoteField({ note, onNote }: { note: string; onNote: (note: string) => void }) {
+  const id = useId()
+  return (
+    <div className="grid gap-1.5">
+      <label htmlFor={id} className="text-xs text-muted-foreground">
+        {`Why, in ${String(OPEN_NOTE_MIN)} to ${String(OPEN_NOTE_MAX)} characters`}
+      </label>
+      <Input
+        id={id}
+        value={note}
+        maxLength={OPEN_NOTE_MAX}
+        className={TAP}
+        onChange={(e) => {
+          onNote(e.target.value)
+        }}
+      />
+    </div>
+  )
+}
+
+/**
+ * Asks why before Host network goes on: SIP or UDP, a service here, or Other with a short note;
+ * then, where this machine has a cloud identity, whether the agent may use it.
+ */
+function TurnOnDialog({ open, cloud, onClose, onTurnOn }: TurnOnProps) {
   const [reason, setReason] = useState<OpenReason | null>(null)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
-  const noteOk = note.trim().length >= OPEN_NOTE_MIN
-  const ready = reason !== null && (reason !== 'other' || noteOk)
+  const ready = reason !== null && (reason !== 'other' || note.trim().length >= OPEN_NOTE_MIN)
   const turnOn = async () => {
     if (reason === null) {
       return
     }
     setBusy(true)
-    const done = await onTurnOn(reason === 'other' ? { reason, note: note.trim() } : { reason })
+    await onTurnOn(reason === 'other' ? { reason, note: note.trim() } : { reason })
     setBusy(false)
-    if (done) {
-      setReason(null)
-      setNote('')
-    }
   }
   return (
     <Dialog
@@ -99,25 +134,17 @@ function TurnOnDialog({ open, onClose, onTurnOn }: TurnOnProps) {
     >
       <DialogContent className="!max-w-md gap-4" aria-describedby={undefined}>
         <DialogHeader>
-          <DialogTitle>Turn on Host network</DialogTitle>
+          <DialogTitle>{cloud ? "This machine's cloud identity" : 'Turn on Host network'}</DialogTitle>
         </DialogHeader>
-        <p className="text-sm text-muted-foreground">{HOST_NETWORK_CONSEQUENCE}</p>
-        <ReasonChips reason={reason} onPick={setReason} />
-        {reason === 'other' && (
-          <div className="grid gap-1.5">
-            <label htmlFor={noteId} className="text-xs text-muted-foreground">
-              {`Why, in ${String(OPEN_NOTE_MIN)} to ${String(OPEN_NOTE_MAX)} characters`}
-            </label>
-            <Input
-              id={noteId}
-              value={note}
-              maxLength={OPEN_NOTE_MAX}
-              className={TAP}
-              onChange={(e) => {
-                setNote(e.target.value)
-              }}
-            />
-          </div>
+        {cloud ? (
+          <p className="text-sm">{CLOUD_IDENTITY_ASK}</p>
+        ) : (
+          <>
+            <p className="text-sm text-muted-foreground">{HOST_NETWORK_CONSEQUENCE}</p>
+            <p className="text-sm text-muted-foreground">{HOST_NETWORK_LIMITS}</p>
+            <ReasonChips reason={reason} onPick={setReason} />
+            {reason === 'other' && <NoteField note={note} onNote={setNote} />}
+          </>
         )}
         <DialogFooter>
           <Button variant="outline" size="sm" className={TAP} disabled={busy} onClick={onClose}>
@@ -134,22 +161,65 @@ function TurnOnDialog({ open, onClose, onTurnOn }: TurnOnProps) {
   )
 }
 
-/**
- * The agent's Host network switch, off by default and muted while off: on, its sandbox shares
- * this machine's network. Turning it on asks why first; turning it off asks nothing.
- */
-export function HostNetworkToggle({
-  task,
-  running,
-  onChanged,
-}: {
+/** What the switch shows after a change while a turn runs in the old sandbox. */
+function Pending({ on, onRestart }: { on: boolean; onRestart: () => void }) {
+  return (
+    <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+      {on ? 'On from the next turn' : 'Off from the next turn'}
+      <Button variant="outline" size="sm" className={TAP} onClick={onRestart}>
+        <RotateCw />
+        Restart now
+      </Button>
+    </span>
+  )
+}
+
+interface ToggleProps {
   task: Task
   running: boolean
   onChanged: () => void
-}) {
+}
+
+/**
+ * The agent's Host network switch, off by default and muted while off: on, its sandbox shares
+ * this machine's network. Turning it on asks why first; turning it off asks nothing and ends the
+ * open sandbox at once unless a turn runs in it.
+ */
+export function HostNetworkToggle({ task, running, onChanged }: ToggleProps) {
+  const restart = useRestartAction(task, running, onChanged)
   const [asking, setAsking] = useState(false)
+  const [cloud, setCloud] = useState(false)
+  const [pending, setPending] = useState(false)
+  const [wasRunning, setWasRunning] = useState(running)
+  if (running !== wasRunning) {
+    setWasRunning(running)
+    setPending(false)
+  }
+  const finish = (saved: Saved) => {
+    if (saved !== 'done') {
+      return
+    }
+    toast.success(running ? 'Applies from the next turn, or restart now' : 'Applies from the next turn')
+    setPending(running)
+    setAsking(false)
+    setCloud(false)
+  }
+  const turnOn = async (pick: Pick) => {
+    const change: Change = { host_network: true, open_reason: pick.reason }
+    const saved = await save(
+      task,
+      {
+        ...change,
+        ...(pick.note === undefined ? {} : { open_note: pick.note }),
+        ...(cloud ? { cloud_identity_ok: true } : {}),
+      },
+      onChanged,
+    )
+    setCloud(saved === 'cloud' || (cloud && saved === 'failed'))
+    finish(saved)
+  }
   return (
-    <span className="flex items-center gap-1.5">
+    <span className="flex flex-wrap items-center gap-1.5">
       <Globe aria-hidden className={cn('size-3.5', task.host_network ? 'text-foreground' : 'text-muted-foreground')} />
       <SettingSwitch
         showLabel
@@ -158,33 +228,21 @@ export function HostNetworkToggle({
           if (on) {
             setAsking(true)
           } else {
-            void save(task, { host_network: false }, running, onChanged)
+            void save(task, { host_network: false }, onChanged).then(finish)
           }
         }}
         label="Host network"
         hint={`${HOST_NETWORK_HINT} ${SANDBOX_RESTARTS}`}
       />
+      {pending && <Pending on={task.host_network} onRestart={() => void restart()} />}
       <TurnOnDialog
         open={asking}
+        cloud={cloud}
         onClose={() => {
           setAsking(false)
+          setCloud(false)
         }}
-        onTurnOn={async (pick) => {
-          const done = await save(
-            task,
-            {
-              host_network: true,
-              open_reason: pick.reason,
-              ...(pick.note === undefined ? {} : { open_note: pick.note }),
-            },
-            running,
-            onChanged,
-          )
-          if (done) {
-            setAsking(false)
-          }
-          return done
-        }}
+        onTurnOn={turnOn}
       />
     </span>
   )

@@ -208,10 +208,13 @@ function applyGrant(taskId: string, grant: ProxyGrant): void {
   })
 }
 
+const newToken = () => randomBytes(16).toString('hex')
+
 /**
- * Opens the proxy's loopback listener for an agent that runs outside the sandbox with the proxy
- * on, on its last port and token where it can, so its running processes keep their URL; or
- * closes it. Records where it listens for the process that builds the agent's environment.
+ * Opens the proxy's loopback listener for an agent outside the sandbox with the proxy on or on
+ * Host network, on its last port and token where it can, so its running processes keep their
+ * URL; on another port only with a new token; or closes it. Records where it listens for the
+ * process that builds the agent's environment.
  */
 async function matchLoopback(taskId: string, proxy: EgressProxy, on: boolean): Promise<void> {
   if (!on) {
@@ -220,8 +223,13 @@ async function matchLoopback(taskId: string, proxy: EgressProxy, on: boolean): P
     return
   }
   const before = readLoopback(taskId)
-  const token = before?.token ?? randomBytes(16).toString('hex')
-  const port = await proxy.loopback({ token, port: before?.port ?? 0 })
+  let token = before?.token ?? newToken()
+  let port = await proxy.loopback({ token, port: before?.port ?? 0 })
+  if (before !== null && port !== null && port !== before.port) {
+    // Whatever holds the old port gets the old token from running processes; it must not work here.
+    token = newToken()
+    port = await proxy.loopback({ token, port })
+  }
   if (port !== null && (before?.port !== port || before.token !== token)) {
     writeLoopback(taskId, { port, token })
   }

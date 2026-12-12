@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import dgram from 'node:dgram'
 import fs from 'node:fs'
+import net, { type AddressInfo } from 'node:net'
 import path from 'node:path'
 import { SANDBOX_POLICY_DEFAULT, type Task } from '@seti/shared'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -109,9 +110,9 @@ describe.skipIf(!available)('the open sandbox on Host network', () => {
     fs.rmSync(outside, { recursive: true, force: true })
   })
 
-  it('plans the shape: the host network, the proxy on loopback and no engine', async () => {
+  it('plans the shape: the host network, the proxy on loopback, no engine and no ssh', async () => {
     const plan = await launchPlan(open)
-    expect(plan.sandbox).toMatchObject({ network: 'host', grant: { loopback: true }, docker: null })
+    expect(plan.sandbox).toMatchObject({ network: 'host', grant: { loopback: true }, docker: null, ssh: null })
     expect((await launchPlan(closed)).sandbox?.network).toBe('own')
     const codex = await launchPlan({ ...open, runtime: 'codex' })
     expect(codex.sandbox?.network).toBe('own')
@@ -125,6 +126,37 @@ describe.skipIf(!available)('the open sandbox on Host network', () => {
       expect((await inSandbox(closed, script)).out).not.toContain('pong:ping')
     } finally {
       echo.close()
+    }
+  })
+
+  it('refuses to listen, so it serves no port, while UDP binds and outbound TCP connect', async () => {
+    const host = net.createServer((socket) => socket.end('hello'))
+    await new Promise<void>((resolve) => host.listen(0, '127.0.0.1', resolve))
+    const port = (host.address() as AddressInfo).port
+    const script = [
+      "const net = require('node:net'); const dgram = require('node:dgram')",
+      "const server = net.createServer().on('error', (e) => console.log('listen=' + e.code))",
+      "server.listen(0, '127.0.0.1', () => { console.log('LISTENING'); server.close() })",
+      "const udp = dgram.createSocket('udp4'); udp.bind(0, '127.0.0.1', () => { console.log('udp-bound'); udp.close() })",
+      `net.connect(${String(port)}, '127.0.0.1').on('data', (d) => console.log('connected=' + d))`,
+    ].join('\n')
+    try {
+      const plan = (await launchPlan(open)).sandbox
+      if (plan === null) {
+        throw new Error('the agent has no sandbox')
+      }
+      const sandbox = await taskSandbox(open, { ctx: { ...sandboxContext(), home }, plan })
+      const child = sandbox.spawn(process.execPath, ['-e', script], { stdin: 'ignore' })
+      let out = ''
+      child.stdout?.on('data', (chunk: Buffer) => (out += chunk.toString()))
+      child.stderr?.on('data', (chunk: Buffer) => (out += chunk.toString()))
+      await new Promise((resolve) => child.on('exit', resolve))
+      expect(out).toContain('listen=EPERM')
+      expect(out).not.toContain('LISTENING')
+      expect(out).toContain('udp-bound')
+      expect(out).toContain('connected=hello')
+    } finally {
+      host.close()
     }
   })
 

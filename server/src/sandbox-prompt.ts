@@ -47,8 +47,9 @@ const HOST_NETWORK_LINES = [
   "Host network: your sandbox shares this machine's network, so services on this machine, the local network " +
     'and protocols other than HTTP, such as SIP and UDP, reach you directly. Your HTTP and HTTPS still go ' +
     "through Seti's proxy (HTTPS_PROXY) and your allowlist: keep those variables and do not go around the " +
-    "proxy, which holds your credentials. Docker needs the sandbox's own network, so it is off here. Shell " +
-    'commands that are not read-only ask the user first.',
+    'proxy, which holds your credentials. Listening on a port or socket fails with EPERM here, so you cannot ' +
+    "run a server on this machine. SSH keys and Docker are off here. Seti's rules do not allow shell " +
+    'commands here on their own, so each one that is not read-only is checked before it runs.',
 ]
 
 function baseLines(task: Task, hostNetwork: boolean): string[] {
@@ -112,6 +113,5 @@ export async function sandboxPrompt(taskId: string): Promise<string | null> {
   }
   const reach = (await promptReach(task.id))?.reach
   const extra = [...(await headersLine(task)), ...(reach === undefined ? [] : keyLines(reach))]
-  const hostNetwork = reach?.isolation === 'open'
-  return [...homeLines(task), ...baseLines(task, hostNetwork), ...extra, ...sharedMemoryLines(task)].join('\n')
+  return [...homeLines(task), ...baseLines(task, task.host_network), ...extra, ...sharedMemoryLines(task)].join('\n')
 }
