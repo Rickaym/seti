@@ -1,14 +1,13 @@
 import type { ArchivedTaskEntry } from '@seti/shared'
 import { memo } from 'react'
 import { Hint } from '@/components/Hint'
-import { StatusGlyph } from '@/components/StatusGlyph'
+import { Planet } from '@/components/Planet'
 import { VirtualList } from '@/components/VirtualList'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { navigate } from '@/lib/route'
 import { cn } from '@/lib/utils'
 import { bytesLabel } from '@/panels/resources/format'
 import { rowHint } from '@/panels/tasks/agent-list'
-import { AgentTick } from '@/panels/tasks/calm/AgentTick'
 import { CALM_ROW, CALM_SELECTED } from '@/panels/tasks/calm/row-style'
 
 /** An archived row's height before it is measured: one line of text, padding and a border. */
@@ -38,9 +37,8 @@ const ArchivedListItem = memo(function ArchivedListItemView({ task, selected }: 
         }}
         className={cn(CALM_ROW, selected && CALM_SELECTED)}
       >
-        <AgentTick color={task.color} selected={selected} className="top-3" />
         <span className="flex h-5 items-center">
-          <StatusGlyph state="archived" />
+          <Planet state="archived" color={task.color} />
         </span>
         {title}
       </button>

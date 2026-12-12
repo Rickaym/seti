@@ -165,11 +165,6 @@
   background-color: transparent;
 }
 
-/* The picker marks an agent's colour with the Calm list's tick instead of a stripe. */
-:root [data-grid-picker] .agent-stripe {
-  background-image: none;
-}
-
 :root .agent-grid > .react-grid-item > .react-resizable-handle-se::after {
   right: 5px;
   bottom: 5px;

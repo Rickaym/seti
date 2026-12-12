@@ -133,7 +133,7 @@ export function RunningFor({ since }: { since: string }) {
 }
 
 export function Spinner() {
-  return <Loader2 aria-hidden className="size-3 shrink-0 animate-spin motion-reduce:animate-none calm:text-running" />
+  return <Loader2 aria-hidden className="size-3 shrink-0 animate-spin text-(--agent) motion-reduce:animate-none" />
 }
 
 /** Marks a call that acts beyond this machine, which the audit log records. */

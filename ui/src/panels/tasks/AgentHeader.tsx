@@ -17,8 +17,8 @@ interface AgentHeaderProps {
   status: TaskDisplayStatus
   /** The status pill with its unseen dot and badges. */
   pill: ReactNode
-  /** The status as a small light, for the phone's one-row header. */
-  light: ReactNode
+  /** The agent's planet, its colour and state, beside its name. */
+  planet: ReactNode
   subtasks: readonly SubtaskBrief[]
   /** The title as it is being renamed, or null. */
   titleDraft: string | null
@@ -38,6 +38,7 @@ function FrameHeader(props: AgentHeaderProps) {
   return (
     <CalmFrameHeader
       task={task}
+      planet={props.planet}
       title={
         <TaskTitle task={task} onChanged={onChanged} draft={titleDraft} onDraftChange={onTitleDraft} trailing={pill} />
       }
@@ -59,9 +60,9 @@ export function AgentHeader(props: AgentHeaderProps) {
     return (
       <CalmPhoneHeader
         task={task}
+        planet={props.planet}
         title={<TaskTitle task={task} onChanged={onChanged} draft={titleDraft} onDraftChange={onTitleDraft} compact />}
         status={props.status}
-        light={props.light}
         todos={props.todos}
         subtasks={subtasks}
         settings={settings()}
@@ -74,6 +75,7 @@ export function AgentHeader(props: AgentHeaderProps) {
   return (
     <CalmAgentHeader
       task={task}
+      planet={props.planet}
       title={
         <TaskTitle task={task} onChanged={onChanged} draft={titleDraft} onDraftChange={onTitleDraft} trailing={pill} />
       }

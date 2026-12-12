@@ -25,7 +25,7 @@ afterEach(() => {
 })
 
 describe('agent row accents', () => {
-  it('draws nothing while no mod adds one, so the row keeps its bar', () => {
+  it('draws nothing while no mod adds one, so the row keeps its planet', () => {
     expect(renderToStaticMarkup(<ModAgentAccent status="running" subagents={0} agent={agent} place="list" />)).toBe('')
   })
 

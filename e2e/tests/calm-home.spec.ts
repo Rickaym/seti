@@ -23,7 +23,7 @@ test('Calm Home marks needs-you with the diamond, keeps the graph, metrics and b
   await expect(strip(page).locator('svg.lucide-circle-alert')).toHaveCount(0)
   const chip = strip(page).getByRole('button').nth(1)
   await expect(chip).toHaveCSS('border-top-left-radius', '10px')
-  await expect(chip.locator('[data-status-light] [data-glyph]')).toBeVisible()
+  await expect(chip.locator('[data-status-light] [data-planet]')).toBeVisible()
   await expect(strip(page)).toHaveCSS('background-color', await tokenColour(page, '--background'))
 
   for (const name of ['Show', 'Fit']) {
@@ -40,7 +40,7 @@ test('Calm Home marks needs-you with the diamond, keeps the graph, metrics and b
   await expect(page.getByTestId('home-graph')).toBeVisible()
   await expect(metrics(page).getByRole('heading', { name: 'Shipped' })).toBeVisible()
   const row = metrics(page).getByRole('button', { name: new RegExp(shipped.title) })
-  await expect(row.locator('[data-glyph]')).toBeVisible()
+  await expect(row.locator('[data-planet]')).toBeVisible()
   await row.click()
   await expect(page).toHaveURL(new RegExp(`#agents/${shipped.id}$`))
 })

@@ -29,7 +29,7 @@ export const SIZE_PX: Readonly<Record<BlobSize, { fine: number; coarse: number }
 export interface BlobSettings {
   size: BlobSize
   animation: boolean
-  /** Where blobs show; elsewhere Seti's bar and marker stay. */
+  /** Where blobs show; elsewhere Seti's planet stays. */
   places: Readonly<Record<'list' | 'needsYou' | 'grid', boolean>>
 }
 

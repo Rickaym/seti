@@ -694,9 +694,9 @@ two points are open to bundled mods only, and `mods/pr-previews/` uses all three
 
 ### Status markers and agent accents
 
-A bundled mod can draw the status marker beside each agent (in the list, Needs you, the grid, its
-picker, the legend, the phone header and Home), and an accent at the left edge of each agent row
-in place of the colour bar. Declare a `statusMarkers` or `agentAccents` entry, then register the
+A bundled mod can draw the status marker in place of each agent's planet (in the list, Needs you,
+the grid, its picker, the legend, the agent header and Home), and an accent at the left edge of
+each agent row in place of its planet. Declare a `statusMarkers` or `agentAccents` entry, then register the
 component:
 
 ```tsx
@@ -710,9 +710,9 @@ gets `currentColor` as the status colour and `--agent-stripe` as the agent's col
 theme, while `agent.color` is the `#rrggbb` the user chose. The first one registered draws them
 all, and a view that throws or renders nothing, or turning its mod off, brings Seti's own back. An
 accent fills a slot 6 px inside the row's left edge, up to the row's inner height (36 px with a
-mouse, 43 px on touch); while it shows, Seti hides the row's marker from sight but not from screen
+mouse, 43 px on touch); while it shows, Seti hides the row's planet from sight but not from screen
 readers, and a view that renders only an element with `data-accent-blank` keeps its width with
-Seti's bar and marker back. The colour helpers `oklch`, `rgbOfOklch`, `rgbOf`, `hexOf` and
+Seti's planet back. The colour helpers `oklch`, `rgbOfOklch`, `rgbOf`, `hexOf` and
 `contrast` come from `@seti/mod-api`. `mods/blobs/` is the example of both.
 
 ### Channel sources

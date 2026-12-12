@@ -58,7 +58,9 @@ test('the phone Agents tab heads the list with Needs you, then Running and Idle,
   await filterList(main(page), `${seeded.prefix} plain`)
   await expect(tray(page)).toHaveCount(0)
   await filterList(main(page), seeded.prefix)
-  await expect(rowOf(group(page, 'Running'), seeded.running).locator('[data-agent-tick]')).toBeVisible()
+  await expect(
+    rowOf(group(page, 'Running'), seeded.running).locator('[data-planet="running"][data-agent-color]'),
+  ).toBeVisible()
   await expect(rowOf(group(page, 'Running'), seeded.running)).toHaveCSS('background-image', 'none')
   await expectFitsPhone(page, 'Calm agent list')
 
