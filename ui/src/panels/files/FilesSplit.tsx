@@ -29,15 +29,25 @@ type SideProps = Omit<FilesSplitProps, 'children' | 'panelled'>
 
 const requestsOpen = (requests: RequestsPane | undefined) => requests?.open === true
 
-/** The agent's Files panel while it is open. */
-export function FilesBody({ taskId, pane, readOnly }: Omit<SideProps, 'requests'>) {
+/** The agent's Files panel while it is open; `framed` leaves its close to the frame around it. */
+export function FilesBody({
+  taskId,
+  pane,
+  readOnly,
+  framed = false,
+}: Omit<SideProps, 'requests'> & { framed?: boolean }) {
   if (pane.request === null) {
     return null
   }
   return (
     <ErrorBoundary name="Files" resetKey={taskId}>
       <Suspense fallback={<p className="p-4 text-sm text-muted-foreground">Loading files...</p>}>
-        <FilesPanel taskId={taskId} request={pane.request} readOnly={readOnly} onClose={pane.close} />
+        <FilesPanel
+          taskId={taskId}
+          request={pane.request}
+          readOnly={readOnly}
+          onClose={framed ? undefined : pane.close}
+        />
       </Suspense>
     </ErrorBoundary>
   )
