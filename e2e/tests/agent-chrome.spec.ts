@@ -17,7 +17,7 @@ test('agent rules sit one line each, grouped as allow, ask and deny, and a long 
 
   const allow = rules.getByRole('list', { name: 'Allow rules' })
   const long = allow.getByRole('listitem').filter({ hasText: 'gh pr view' })
-  const short = allow.getByRole('listitem').filter({ hasText: /^Read$/ })
+  const short = allow.getByRole('listitem').filter({ has: page.locator('code', { hasText: /^Read$/ }) })
   const toggle = long.getByRole('button', { name: LONG_RULE, exact: true })
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await expectHint(page, toggle, LONG_RULE)

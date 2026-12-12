@@ -120,7 +120,7 @@ const CORE_GROUPS: { group: SettingsGroup; pages: (Omit<SettingsPage, 'group'> &
         key: 'storage',
         label: 'Storage',
         icon: HardDrive,
-        keywords: 'disk space size clean rebuildable node_modules orphans stale folders',
+        keywords: 'disk space size clean rebuildable node_modules orphans stale folders backups',
       },
       { key: 'channels', label: 'Channels', icon: RadioTower, keywords: 'webhooks pollers reminders' },
     ],

@@ -14,6 +14,7 @@ import { FileRefText } from '@/panels/files/FileRefText'
 import { useFileLinks, useResolvedPath } from '@/panels/files/file-links'
 import { rawUrl } from '@/panels/files/files-api'
 import { UploadStatus } from '@/panels/tasks/UploadStatus'
+import { MarkupButton } from '@/panels/tasks/markup/MarkupButton'
 
 const CHIP = 'flex h-8 max-w-80 min-w-0 items-center gap-1.5 border border-border bg-card pr-1 text-2xs'
 /** A finger needs 44px, so a draft chip and its buttons grow on touch screens. */
@@ -83,6 +84,7 @@ function DraftChip({ item, attachments }: { item: DraftAttachment; attachments: 
           </Button>
         </Hint>
       )}
+      <MarkupButton item={item} src={preview} attachments={attachments} className={TOUCH_BUTTON} />
       {item.staged?.source === 'paste' && (
         <Hint text="Put the text back into the message">
           <Button

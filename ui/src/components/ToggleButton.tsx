@@ -21,6 +21,7 @@ export function ToggleButton({
   disabled = false,
   size = 'sm',
   variant = 'outline',
+  className,
 }: {
   pressed: boolean
   onPressedChange: (pressed: boolean) => void
@@ -36,6 +37,8 @@ export function ToggleButton({
   size?: 'sm' | 'xs'
   /** ghost matches the borderless icon buttons of the agent header. */
   variant?: 'outline' | 'ghost'
+  /** Extra classes, such as a taller touch target on a phone. */
+  className?: string
 }) {
   return (
     <Hint text={hint}>
@@ -52,6 +55,7 @@ export function ToggleButton({
           'aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary dark:aria-pressed:border-primary dark:aria-pressed:bg-primary/20',
           CALM_TOGGLE,
           iconOnly && wideLabel && WIDE_BUTTON,
+          className,
         )}
       >
         {isValidElement(Icon) ? Icon : <Icon />}

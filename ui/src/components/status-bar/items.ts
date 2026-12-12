@@ -5,6 +5,7 @@ import { EaRow } from '@/components/ea/EaRow'
 import { AccountItem } from '@/components/status-bar/AccountItem'
 import { ApiStatusItem } from '@/components/status-bar/ApiStatusItem'
 import { AwayItem } from '@/components/status-bar/AwayItem'
+import { BackupItem } from '@/components/status-bar/BackupItem'
 import { ChannelsItem } from '@/components/status-bar/ChannelsItem'
 import { DiskItem } from '@/components/status-bar/DiskItem'
 import { McpItem } from '@/components/status-bar/McpItem'
@@ -42,6 +43,7 @@ for (const item of [
   { key: 'resources', name: 'Resources', slot: 'health', view: ResourcesItem },
   { key: 'disk', name: 'Disk', slot: 'health', view: DiskItem },
   { key: 'push', name: 'Push', slot: 'health', view: PushItem },
+  { key: 'backup', name: 'Backup', slot: 'health', view: BackupItem },
   { key: 'mcp', name: 'MCP servers', slot: 'health', view: McpItem },
   { key: 'channels', name: 'Channels', slot: 'health', view: ChannelsItem },
   { key: 'api', name: 'API status', slot: 'health', view: ApiStatusItem },

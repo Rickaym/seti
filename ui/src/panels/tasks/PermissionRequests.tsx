@@ -33,6 +33,7 @@ import { toolLabel } from '@/lib/tool-label'
 import { cn } from '@/lib/utils'
 import { answerPermission } from '@/panels/requests/answer'
 import { CallFields, EditButton, EditedNote } from '@/panels/tasks/CallFields'
+import { NarrowOffer } from '@/panels/tasks/NarrowOffer'
 import { PermissionCountdown } from '@/panels/tasks/PermissionCountdown'
 import { RequestMark } from '@/panels/tasks/RequestMark'
 import { RequestPrs } from '@/panels/tasks/RequestPrs'
@@ -238,13 +239,14 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
   const alwaysHint = repeat ? REPEAT_ALWAYS : alwaysWords(request.suggestions)
   const words = answerWords(request.plain)
 
-  const answer = async (decision: PermissionDecision, lookUp?: string) =>
+  const answer = async (decision: PermissionDecision, extra: { lookUp?: string; narrow?: boolean } = {}) =>
     flight(async () => {
       const body: AnswerPermissionInput = {
         decision,
         scope: everyAgent ? 'global' : 'agent',
-        ...denial(decision, plain, lookUp ?? note.trim()),
+        ...denial(decision, plain, extra.lookUp ?? note.trim()),
         ...edits.answer(),
+        ...(extra.narrow === true ? { narrow: true } : {}),
       }
       try {
         await answerPermission(request, body)
@@ -315,7 +317,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
               busy={busy}
               noted={plain === null}
               className={ACTION}
-              onLookUp={(lookUp) => void answer('deny', lookUp)}
+              onLookUp={(lookUp) => void answer('deny', { lookUp })}
             />
             <EditButton
               editable={request.editable && request.tool_name.startsWith('mcp__')}
@@ -339,6 +341,12 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
               </span>
             </p>
           )}
+          <NarrowOffer
+            rule={request.narrow}
+            busy={busy}
+            stopped={stopped}
+            onKeep={() => void answer('always', { narrow: true })}
+          />
           {repeat && <p className="text-2xs text-muted-foreground">{REPEAT_ALWAYS}.</p>}
           <EditedNote edited={edited} />
         </div>

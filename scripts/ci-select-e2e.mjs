@@ -19,12 +19,9 @@ const USAGE = `usage:
   node scripts/ci-select-e2e.mjs <base> <head>         the specs a change can affect
   node scripts/ci-select-e2e.mjs --all <reason>        every spec
   node scripts/ci-select-e2e.mjs --missed <failed folder> <head> [commits]
-The impact map is read from SETI_E2E_MAP, else e2e/impact-map.json.`
+The impact map is read from the file SETI_E2E_MAP names; without one every UI change runs everything.`
 
-function mapFile() {
-  const given = process.env.SETI_E2E_MAP ?? ''
-  return given === '' ? path.join(ROOT, 'e2e', 'impact-map.json') : given
-}
+const mapFile = () => process.env.SETI_E2E_MAP ?? ''
 
 /** @returns {Record<string, number>} */
 const times = () => readJson(TIMES)

@@ -16,6 +16,7 @@ const call = (over: Partial<PermissionRequest> = {}): RequestNotice => ({
     reason: 'No rule allows this command',
     caution: null,
     suggestions: ['Bash(pnpm test:*)'],
+    narrow: null,
     editable: false,
     prs: [],
     plain: null,

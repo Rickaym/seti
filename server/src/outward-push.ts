@@ -253,14 +253,17 @@ async function reached(call: Outward, view: AgentGitView): Promise<Reached[]> {
   return 'repo' in where ? [where.repo] : pushedFrom(view, where.dir, where)
 }
 
-/** Owners the user's own `PushTo(owner)` allow rules name, global and the agent's. */
-export async function allowedOwners(taskId: string): Promise<Set<string>> {
+/** Owners the user's own `PushTo(owner)` allow rules name, global and the agent's, with their ids. */
+export async function allowedOwners(taskId: string): Promise<Map<string, number[]>> {
   const rules = [...(await permissionRules.list(null)), ...(await permissionRules.list(taskId))]
-  const owners = rules.flatMap((rule) => {
-    const named = rule.behavior === 'allow' ? pushRuleOwner(rule.rule) : null
-    return named === null ? [] : [named.toLowerCase()]
-  })
-  return new Set(owners)
+  const owners = new Map<string, number[]>()
+  for (const rule of rules) {
+    const named = rule.behavior === 'allow' ? pushRuleOwner(rule.rule)?.toLowerCase() : undefined
+    if (named !== undefined) {
+      owners.set(named, [...(owners.get(named) ?? []), rule.id])
+    }
+  }
+  return owners
 }
 
 /** One reached repository the user is asked about, or null for one of their own. */

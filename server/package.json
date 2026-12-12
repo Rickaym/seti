@@ -12,6 +12,7 @@
     "gemini-bundle": "tsx src/gemini-bundle-cli.ts",
     "doctor": "tsx src/doctor-cli.ts",
     "roots": "tsx src/root-move-cli.ts",
+    "canary": "tsx src/canary-cli.ts",
     "prove": "tsx src/prove/main.ts",
     "ea-index": "tsx src/ea-index-cli.ts",
     "secrets": "tsx src/secrets-cli.ts",

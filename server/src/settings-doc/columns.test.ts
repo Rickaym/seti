@@ -67,6 +67,7 @@ const COLUMNS: Record<string, string | { state: string }> = {
   'storage_settings.idle_days': 'agents.storage.auto_clean.idle_days',
   'storage_settings.last_run_at': state('when the clean last ran'),
   'storage_settings.last_freed_bytes': state('what the clean last freed'),
+  'backup_settings.folder': 'agents.storage.backup_folder',
   'permission_settings.request_timeout_minutes': 'security.permissions.request_timeout_minutes',
   'sandbox_policy.enabled': 'security.sandbox.enabled',
   'sandbox_policy.allowed_domains': 'security.sandbox.allowed_domains',

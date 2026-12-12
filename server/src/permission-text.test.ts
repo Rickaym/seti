@@ -30,6 +30,7 @@ const request = (editable = true): PermissionRequest => ({
   reason: null,
   caution: null,
   suggestions: [],
+  narrow: null,
   editable,
   prs: [],
   plain: plainSlack(TOOL, ORIGINAL, look),

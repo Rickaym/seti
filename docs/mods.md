@@ -760,7 +760,9 @@ midnight, 1 at the next), by which Seti dims the stars and greys the sun. `Layer
 sky and under the sun and moon, inside the band's fade, only while the reading is `ready`; it gets
 the `day`, the band's `plot` (`width`, `height`, `x(offset)`, `y(altitude)` and `horizon`), the
 sun's `altitude(offset)`, the `darkness(offset)` that shows stars, solar `noon`, the `stars` Seti
-drew and `reducedMotion`. `useLocation` returns the place the user set, or null for the time
+drew and `reducedMotion`. The day runs from `x(0)` to `x(1)`, which in the Calm sky bar sit inside
+the band's ends, so a layer places anything bound to a time with `x` and only the sky itself takes
+the full `width`. `useLocation` returns the place the user set, or null for the time
 zone's city. The Calm sky bar names the time and, while the reading is `ready`, its `icon` and `words`
 beside the band, and the band or the words open Today. `Today` draws the mod's part of it
 while the reading is not `off`: with `part: 'hours'` the hours ahead, with `part: 'facts'` rows such

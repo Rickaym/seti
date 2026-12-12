@@ -13,6 +13,7 @@ import { ARCHIVE_FILES, REPEAT_GUARD, RESTART_RESUME, TASK_ARCHIVE } from './sch
 import { TASK_ASIDE } from './schema-asides.js'
 import { SETI_AUTH } from './schema-auth.js'
 import { AWAY, AWAY_MODES, REQUEST_ACKS } from './schema-away.js'
+import { BACKUP_RUNS } from './schema-backup.js'
 import { CHANGE_REQUESTS } from './schema-change-requests.js'
 import { CHANGELOG } from './schema-changelog.js'
 import { COMPACT_RULES } from './schema-compact.js'
@@ -73,7 +74,7 @@ import { NODE_CURSORS, NODE_PROMPTS } from './schema-node.js'
 import { NOTIFY_SCOPE, NOTIFICATIONS, PUSH_DELIVERY } from './schema-notifications.js'
 import { POLICY_SHADOW, STARTER_RULE_DECLINES } from './schema-policy.js'
 import { CHANNEL_EVENT_ROUTING, CHANNEL_RUN_DUE, POLLER_CHANNELS } from './schema-pollers.js'
-import { PR_LIST_CACHE } from './schema-prs.js'
+import { PR_LIST_CACHE, TASK_PR_QUIET_UNTIL } from './schema-prs.js'
 import { QUESTION_SECRETS, QUESTION_SERVER, QUESTIONS } from './schema-questions.js'
 import { DROP_ROUTINES, REMINDER_CHANNELS, REMINDER_CRON } from './schema-reminders.js'
 import { SESSION_RESCRUB } from './schema-rescrub.js'
@@ -90,6 +91,7 @@ import {
   PERMISSION_REQUEST_CAUTION,
   PERMISSION_REQUEST_PLAIN,
   PERMISSION_REVIEW,
+  PERMISSION_RULE_HITS,
   PERMISSION_TIMEOUT,
   PERMISSIONS,
   SANDBOX_AWS,
@@ -377,4 +379,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 196, name: 'limit_waits', sql: LIMIT_WAITS },
   { version: 197, name: 'task_turn_origin', sql: TASK_TURN_ORIGIN },
   { version: 198, name: 'disk_floor', sql: DISK_FLOOR },
+  { version: 199, name: 'task_pr_quiet_until', sql: TASK_PR_QUIET_UNTIL },
+  { version: 200, name: 'permission_rule_hits', sql: PERMISSION_RULE_HITS },
+  { version: 201, name: 'backup_runs', sql: BACKUP_RUNS },
 ]

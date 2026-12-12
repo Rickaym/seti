@@ -988,6 +988,11 @@ Pushes and GitHub writes outside your organisations already ask on their own, so
 them. A chat or mail command-line tool becomes a sender once an Ask rule names it, such as
 `Bash(chat-cli send:*)` (see [Command-line senders](providers.md#command-line-senders)).
 
+Each of your rules shows how often it matched and when it last did. A rule that matched nothing for
+30 days is marked Stale, and the Stale toggle lists only those, so you can remove what no agent
+uses (PERM-34). Once you allow the same exact call of an agent three times, its next request offers
+Just this, which adds only that call's rule (PERM-35).
+
 ### Backups
 
 Seti streams `pg_dump` into encryption to a public key, so the host cannot read its own backups.
@@ -998,9 +1003,19 @@ Create the key pair once, keep the private key off the host, and add the printed
 pnpm --filter @seti/server backup keygen /absolute/path/seti-backup.key
 ```
 
-After a restart Seti writes `~/.seti/backups/seti-<time>.pgdump.enc` every
+After a restart Seti writes `seti-<time>.pgdump.enc` into its backup folder every
 `SETI_BACKUP_INTERVAL_HOURS` and keeps the newest `SETI_BACKUP_KEEP`. `backup now --env-file
-~/.seti/seti.env` takes one on demand. A restore goes into a new database in one transaction, so a
+~/.seti/seti.env` takes one on demand.
+
+The backup folder is `~/.seti/backups` until you pick another in Settings, Storage, Backups. Pick
+a folder on a second disk or a mounted remote target, such as `/mnt/backup/seti`, so the disk that
+holds PostgreSQL's data cannot take its backups with it. Seti makes the folder when it is missing,
+refuses one it cannot write to or one inside its own work folders, and leaves backups in the old
+folder where they are. The status bar's health carries a Backup item with the last good backup's
+age; it turns amber when the last run failed, when the last good backup is older than two
+intervals, or when the folder is on the same disk as the data, and the Backups card says which.
+
+A restore goes into a new database in one transaction, so a
 failed one leaves that database empty, then verifies its audit chain; point `SETI_DATABASE_URL` at
 it, or rename it over `seti` while Seti is stopped:
 
@@ -1351,9 +1366,12 @@ asks something of you, such as a long migration or a setting to flip. Read them 
 5. Restarts `seti.service` and `seti-ea.service`; a separate node restarts only when what it runs
    changed. Seti applies new migrations as it starts.
 6. Runs `deploy/health-check.sh`: ping, a refused call without the token, an accepted one with it.
-7. Keeps the newest three releases for `seti rollback` and removes older ones.
+7. Runs the launch canary: the running Seti starts the runtime with `--version` in the sandbox of
+   one idle agent of each sandbox shape, as its next turn would get it, with no model call. A host
+   without a sandbox and a Seti with no idle sandboxed agent pass; an agent that cannot start fails.
+8. Keeps the newest three releases for `seti rollback` and removes older ones.
 
-When the health check fails, it goes back to the previous release by itself, but only when that
+When the health check or the launch canary fails, it goes back to the previous release by itself, but only when that
 release knows every migration in the database: a migration that ran is never undone. When the new
 release has migrated the database, Seti stays on it and the message shows the `pg_restore` command
 for the dump taken in step 3. To go back then, stop Seti, restore the dump, and run
@@ -1376,8 +1394,8 @@ A clone, from `--channel main` or `git clone`, upgrades with `~/seti/scripts/upg
 About says when main has commits the running version lacks, lists what changed, and shows this
 command. It refuses a checkout with local changes, fetches `origin/main` (`--ref` picks another),
 fast-forwards to the new commit, runs `pnpm install --frozen-lockfile` and `pnpm build` (and
-`uv sync` when the EA is set up), then backs up, restarts and checks health as above. When the
-build or the health check fails, it rebuilds and restarts the previous commit and prints the
+`uv sync` when the EA is set up), then backs up, restarts, checks health and runs the launch
+canary as above. When the build, the health check or the canary fails, it rebuilds and restarts the previous commit and prints the
 `pg_restore` command for the dump. The UI is built beside `ui/dist` and swapped in whole once
 complete, so open pages keep working during the build. It works the same from a separate detached
 worktree, such as a live instance beside a development clone, and
@@ -1403,27 +1421,31 @@ the checkouts older agents made; delete it once nothing there matters.
 
 Start with the doctor. It checks Node, pnpm, uv, the build, the secrets (by size and mode, never
 their values), PostgreSQL and migrations, Redis, the sandbox, memory and CPU caps, Claude Code and its
-login, `gh`, the ports, the units and the EA keys, and prints a fix under each problem. It exits
-with 1 when Seti cannot work.
+login, `gh`, the ports, the units and the EA keys, and prints a fix under each problem. While Seti
+runs, it ends with the launch canary, which the installer runs last too: Seti starts the runtime in
+the sandbox of one idle agent of each sandbox shape and reports whether it started. `seti roots
+move` runs the same check on each agent it moved. It exits with 1 when Seti cannot work or an agent
+cannot start.
 
 ```sh
 seti doctor
 ```
 
-| Symptom                                                                 | Fix                                                                                                           |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Agents fail to start: `bwrap cannot create user namespaces`             | Ubuntu 23.10+ restricts them; run the installer again, which adds the AppArmor profile below                  |
-| `seti.service` restarts in a loop                                       | `journalctl --user -u seti.service -n 100`; a missing credential or a bad setting is named in the first error |
-| `Seti needs the credential ...`                                         | Run `scripts/install.sh` again; it creates missing secrets and never overwrites one                           |
-| `role "<you>" does not exist` or `permission denied to create database` | `sudo -u postgres createuser --createdb "$USER"`                                                              |
-| The browser shows `Unexpected Host header`                              | Open `http://seti.localhost:3006`, or set `SETI_PUBLIC_URL` to the proxy's origin                             |
-| `Cross-origin request` on every save behind a proxy                     | `SETI_PUBLIC_URL` must match the address bar exactly                                                          |
-| Seti stops when you log out                                             | `sudo loginctl enable-linger "$USER"`                                                                         |
-| `No Claude login found`                                                 | `claude`, then `/login`; or `claude setup-token` and paste the token in Settings, Credentials                 |
-| PRs never show up                                                       | `gh auth login`                                                                                               |
-| Port 3006 is taken                                                      | Set `SETI_PORT` in `~/.seti/seti.env`, or run the installer with `--port`                                     |
-| macOS: every agent fails to start                                       | bubblewrap is Linux-only; with the sandbox off, agents can read your home and Seti's data                     |
-| Doctor: `memory caps only: the user manager has no cpu controller`      | Add `Delegate=cpu cpuset io memory pids` in a drop-in for `user@.service`                                     |
+| Symptom                                                                 | Fix                                                                                                                                  |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Agents fail to start: `bwrap cannot create user namespaces`             | Ubuntu 23.10+ restricts them; run the installer again, which adds the AppArmor profile below                                         |
+| The status bar shows `Agents cannot start`                              | Its hint names the agent and the sandbox error; `seti roots verify <id>` checks a moved agent and `seti doctor` runs the check again |
+| `seti.service` restarts in a loop                                       | `journalctl --user -u seti.service -n 100`; a missing credential or a bad setting is named in the first error                        |
+| `Seti needs the credential ...`                                         | Run `scripts/install.sh` again; it creates missing secrets and never overwrites one                                                  |
+| `role "<you>" does not exist` or `permission denied to create database` | `sudo -u postgres createuser --createdb "$USER"`                                                                                     |
+| The browser shows `Unexpected Host header`                              | Open `http://seti.localhost:3006`, or set `SETI_PUBLIC_URL` to the proxy's origin                                                    |
+| `Cross-origin request` on every save behind a proxy                     | `SETI_PUBLIC_URL` must match the address bar exactly                                                                                 |
+| Seti stops when you log out                                             | `sudo loginctl enable-linger "$USER"`                                                                                                |
+| `No Claude login found`                                                 | `claude`, then `/login`; or `claude setup-token` and paste the token in Settings, Credentials                                        |
+| PRs never show up                                                       | `gh auth login`                                                                                                                      |
+| Port 3006 is taken                                                      | Set `SETI_PORT` in `~/.seti/seti.env`, or run the installer with `--port`                                                            |
+| macOS: every agent fails to start                                       | bubblewrap is Linux-only; with the sandbox off, agents can read your home and Seti's data                                            |
+| Doctor: `memory caps only: the user manager has no cpu controller`      | Add `Delegate=cpu cpuset io memory pids` in a drop-in for `user@.service`                                                            |
 
 ### Sandbox
 
@@ -1533,7 +1555,7 @@ NODE_ENV=development SETI_HOME=/tmp/seti-scratch SETI_PORT=3106 SETI_REDIS_URL=o
 | `~/.seti/workspace/<task>/`  | An older agent's workspace of live Markdown files               |
 | `~/.seti/sandbox/`           | Older agents' sandbox homes, /tmp and ssh-agent sockets         |
 | `~/.seti/sandbox-ca/`        | The name-constrained CAs the egress proxy signs with            |
-| `~/.seti/backups/`           | Encrypted database backups                                      |
+| `~/.seti/backups/`           | Encrypted database backups, unless moved in Settings, Storage   |
 | `~/.seti/pre-credentials-*/` | Env files and units as `migrate-secrets.sh` found them          |
 | PostgreSQL database `seti`   | Tasks, transcripts, PRs, channels, the audit log, sealed tokens |
 | `~/.claude/projects/`        | Claude Code sessions, which Seti resumes                        |

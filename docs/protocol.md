@@ -728,6 +728,17 @@ interrupted only for that.
 - ATT-5: A turn with no runtime output for `stall_after` is a stall, checked every `stall_check`.
   Time the agent waited on a request to the user MUST NOT count. Every stall MUST surface through Needs
   you; there is no other place an agent waits.
+- ATT-40: A resting agent's open PR is forgotten when no poll saw it change (a push, a review, a
+  comment, a check result or its state) and the agent ended no turn for 3 days, or for 1 day while
+  its checks fail or a review or comment from others came after the agent's last turn. A resting
+  agent is idle, not archived, not asking and not blocked; an agent `waiting` for a limit or disk
+  space is not resting. Seti reads it from the PR poll it keeps and asks GitHub nothing more.
+  Forgotten agents MUST NOT enter Needs you. Home lists them in a Forgotten group with the PR, how
+  long it has been quiet, Ask, which sends the agent a standard message to pick the PR up through
+  the user's send path, and Dismiss, which hides that agent's PR for a week, stored per agent and
+  PR and audited as the user's. The agent list marks the row with one muted clock whose tooltip
+  says "PR #N quiet for D days", on a phone too. The EA's overview names them, and its
+  `unlink_pr` with `quiet` dismisses one.
 
 ### 6.2 Router
 
@@ -1372,10 +1383,10 @@ interrupted only for that.
 - PERM-5: Request fields: `id`, `task_id`, `tool_name`, `call_id` (the runtime's id of the held
   call, or null where the runtime gives none; GRD-8), `kind`, `summary`, `description` (what
   the agent says the call is for, as one line of plain text of at most 200 characters, or null),
-  `input`, `reason`, `suggestions`, `editable`, `prs` (PERM-16), `plain` (PERM-19), `state`, `edited` (field names,
+  `input`, `reason`, `suggestions`, `narrow` (PERM-35), `editable`, `prs` (PERM-16), `plain` (PERM-19), `state`, `edited` (field names,
   GRD-8), `created_at`, `timeout_at`, `timed_out`. Decisions:
-  `allow` (this call), `always` (adds the suggested allow rules, scope `agent` or `global`),
-  `deny` (optional message to the agent). A call an `ask` rule holds has no suggestions and
+  `allow` (this call), `always` (adds the suggested allow rules, scope `agent` or `global`, or
+  with `narrow` true the request's `narrow` rule instead), `deny` (optional message to the agent). A call an `ask` rule holds has no suggestions and
   offers no `always`, since an allow rule never lifts an ask rule. A card shows the agent's
   description first, cut to two lines with the whole text in a tooltip, then the call, then the
   implementation's own reason line; the agent's reason line reads the description in place of
@@ -1833,6 +1844,35 @@ text/plain`), the message quoted as written and the note then; the card offers i
   The rules list also says, in one muted line, that an Ask rule naming a chat or mail command
   marks it as a sender (PERM-32); Seti does not look for installed programs.
   Why: a fresh install had no rules, so every send and read of a messaging server asked.
+- PERM-34: Each rule the user stores, every agent's and each agent's own, carries `hits`,
+  `last_hit_at` and `hits_since`. A hit is a call the rule decided: the deciding rule of Seti's
+  evaluator where the runtime did the same (PERM-12) or where Seti decides the call itself (Codex,
+  PERM-2, and review rules), the GitHub rule that decides a credentialed write, and the `PushTo`
+  rule that lets one through. A rule made before hits were counted has `hits_since`, the time
+  counting began; any later rule counts from `created_at`. A rule is stale when its last hit, or
+  with none its `hits_since` or `created_at`, is 30 days old or more. A hit MUST NOT be audited,
+  since it would put every tool call in the chain; adding, moving and removing a rule are audited
+  as before, and moving a rule to another behavior starts its count again. The rules list shows,
+  per rule, a muted line such as "12 hits, last 3 days ago" or "Never matched" ("No match since
+  <day>" for a rule older than the count) and a muted Stale mark, never an error colour, and one
+  Stale toggle shows only the stale rules; Remove is the only action on them, one rule at a time.
+  The EA reads the same counts and staleness through `get_security_settings` with `rules`; it and
+  agents still cannot change a rule.
+  Why: Always rules never expired, so a list grew with rules nobody used.
+- PERM-35: A request of kind `tool` whose call has a narrowest rule offers it as `narrow` once the
+  user allowed the same agent's calls with that rule three times, unedited, and the request offers
+  Always with other, broader rules. The narrowest rule is the call's exact command
+  (`Bash(<command>)`), its one absolute file (`Edit(//<path>)` or `Read(//<path>)`), its host
+  (`WebFetch(domain:<host>)`) or its one MCP tool, and only where that text reads back as exactly
+  that: a command with `*`, `?`, parentheses or a line break, a path with a glob character, a
+  relative path, or a parameter rule gets none. No narrow rule is offered for a call an Ask rule
+  holds, a review, a repeat, an egress write, a Codex or Gemini agent's call, a command line that
+  reads as a send (PERM-32), an MCP tool Seti knows sends or deletes (PERM-24), or a tool of Seti's
+  own `seti` and `shared` servers, which reach security settings, credentials and connections.
+  The card offers it as Just this beside the rule's text; only the user's own answer adds it
+  (`always` with `narrow`), at the scope the card's All agents switch sets, and the EA is refused
+  as for any `always` (PERM-17). A `narrow` answer on a request without one is refused (409).
+  Why: approving the same exact call again and again led to broad prefix rules or none.
 
 ### 7.5 Guards
 
@@ -2972,6 +3012,42 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
 - RES-38: The Storage page states the floor and how far the nearest disk is from it, what waits
   while under it, the agents waiting for space and the reserve, on a phone too. The EA's storage
   read states the same.
+- RES-39: Every backup run, scheduled or `backup now`, records its outcome: when it ran, the folder,
+  the file and its size, or the reason it failed as one plain line with anything that looks like a
+  credential taken out. A run holds paths, sizes and reasons only, never a file's contents. A good
+  run is audited as `system.backup_created`, a failed one as `system.backup_failed`.
+- RES-40: Health shows one backup line: the last good backup and its age. It is a warning when the
+  last run failed, when the last good backup is older than twice `SETI_BACKUP_INTERVAL_HOURS`,
+  when none has succeeded an interval after the start, or when the backup folder is on the same
+  filesystem as PostgreSQL's `data_directory` (Seti's data folder when that is unknown), which it
+  states as the same disk as the data. Before the first good backup it reads "No backup yet" for
+  one interval, with no warning unless a run failed. Without `SETI_BACKUP_PUBLIC_KEY` the line is
+  muted and says backups are off. The Storage page shows the same line on a phone too, and the
+  EA's resource read and storage read state it.
+- RES-41: Backups go to `~/.seti/backups` unless the user, or the EA on the user's yes, picks
+  another folder on the Storage page. Seti takes only an absolute path outside the folders it makes
+  and cleans up itself, makes the folder owner-only when it is missing and refuses one it cannot
+  write to. The change is audited as `system.backup_folder_changed` with both paths and applies from
+  the next run; backups in the old folder stay where they are. The settings document shows the
+  folder, to the EA too, and a JSON write leaves it to the Storage page.
+- RES-42: The launch canary proves agents can start. It builds the sandbox of each idle
+  sandboxed agent it is given and of one idle sandboxed agent of each other sandbox shape (runtime,
+  own folders or a root, moved or not) exactly as that agent's next turn would get it, but never
+  its Docker engine, holding the agent's lane; starts the runtime's program with `--version` and a
+  no-op through the mounts a turn gets; and stops what the build started. It makes no model call.
+  An agent with a running turn, an open session, a running engine, an open terminal or a move of
+  its folders is left out. It runs when the control room starts, for `seti upgrade` once the new
+  version passed the health check, for `seti roots move` and `move-all` on the agents they moved,
+  and for `seti doctor`, which the installer runs last. A run that names no agent joins one
+  already running. Its outcome is `passed`; `failed`, with the first agent that could not start
+  and its error; `unavailable`, when the sandbox is off, bubblewrap is missing or the host is not
+  Linux; or `skipped`, when no idle sandboxed agent exists. `unavailable` and `skipped` are
+  normal states, never errors. A failed canary makes `seti upgrade` take its rollback path (the
+  previous version returns only when it knows every migration, else Seti stays and the command
+  fails), and makes `seti roots move` and `seti doctor` exit with 1. `/api/system` carries the
+  latest as `canary` with its one line; the status bar's sandbox item shows the line in its hint
+  and, on a failure, reads "Agents cannot start" in the failure colour; the EA's overview ends with
+  the line. Each run is audited as `system.launch_canary` by `system`.
 
 ### 15.1 A separate node
 
@@ -3513,7 +3589,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   under the window's own controls in an installed app; over it, each on a soft translucent pill,
   sit the sidebar button and the wordmark at the left and the time and the weather in words, the
   "N need you" item and, during an EA call, the call's item at the right. The day's path keeps to
-  the room between the pills, and a click on the sky outside them opens Today. The bar holds nothing
+  the room between the pills, and the weather drawn for an hour sits over that hour on the path,
+  fading out past the path's ends; a click on the sky outside the pills opens Today. The bar holds nothing
   else. The other status items, which with the needs-you item stand in for the status bar wherever
   this document names it, sit in a Status section under the sidebar's tools: Update, Missed and
   mods' items on one line, which takes no room when empty, then a health mark in the worst health
@@ -3640,6 +3717,22 @@ Optional and off by default: a maintenance session per agent that consolidates i
   repository that holds it; on a phone the tab covers the screen as the panel does. The condensed
   transcript that `get_task` and `read_transcript` give the EA and agents follows the turn's end
   with the same summary and the files' paths.
+- API-31: Any line of a file in the Diff tab (HST-15), added, removed or unchanged, MAY take a
+  note: on desktop from an add control that shows on hover or focus of the line, on a phone from
+  a tap on the line, with the field under the line so it never covers it. A note covers one line
+  or a run of lines in one hunk, holds plain text up to 1000 characters, and shows under its last
+  line with Edit and Remove. The notes are a draft review kept per agent in the browser, never on
+  the server: they survive switching files, closing the panel and a reload, and storage that
+  fails loses only the draft. The Diff tab carries their count, and its foot shows it with an
+  optional overall comment, Discard and Send. A note whose first line no longer reads as it did,
+  or whose file left the list, keeps its file and quoted line and is marked as changed. Send
+  composes one plain message, with no hidden metadata: a lead line naming the repository, the
+  comment, then each file's path and under it each note's line or range, the line quoted, trimmed
+  and cut to 120 characters, and the note. It goes as the user's own message through the message
+  box's queue, so it waits while the agent works and starts a turn as any message does. Once the
+  server takes it the sent notes leave the draft; when it fails the draft stays whole and a
+  failure notice stays until dismissed. An empty draft cannot be sent. The EA and agents get no
+  tool for notes, since sending a message already has one.
 - API-29: An agent's colour is its identity, never a state, and shows in the
   same few places in every view of it: a tick before its name in the header as on its row, the
   running dot and its ring, the caret, a faint ring round the focused message box, the Send
@@ -3664,6 +3757,12 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `stalled`, with retry and removal. A failed upload shows its reason (too large, connection lost,
   or the server's refusal) with the file and in a failure toast. The server gives an upload up
   after `upload_idle` without a byte or `upload_time` in all, and keeps nothing of it.
+- API-32: An image in a draft opens from its chip for marking up with numbered pins, boxes and
+  freehand strokes in one theme colour, with undo and clear, by mouse or by touch; drawing never
+  scrolls the page. Done flattens the marks into a PNG at the image's own resolution in the
+  client, and that PNG takes the attachment's place through the API-18 upload, under the same
+  name with a `.png` extension, which the draft's token follows. Marking up types nothing into the
+  message, and Cancel leaves the attachment as it was.
 - API-19: A message in an agent's chat, a group chat or the assistant renders its sources as
   references. An http or https link inside a sentence keeps its text (a bare URL shows its service
   label, with the Slack channel's name when known) and gains a superscript `[n]` mark; `[^n]`
@@ -3778,7 +3877,7 @@ An implementation is SETI-compatible when it meets all of:
 | Mods          | all MOD                                                                                |
 | Sharing       | PUB-4, PUB-7, PUB-10, PUB-12                                                           |
 | Devices       | API-11, API-22                                                                         |
-| Storage       | RES-16 to RES-38; ENT-27 to ENT-30; DRM-21                                             |
+| Storage       | RES-16 to RES-41; ENT-27 to ENT-30; DRM-21                                             |
 
 An implementation without the Sandbox profile MUST NOT claim that agents are untrusted, and MUST
 treat every agent as holding the user's access.

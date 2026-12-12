@@ -367,6 +367,12 @@ def _seconds(ms: Any) -> str:
     return f"{value:.0f} seconds" if value >= 10 else f"{value:.1f} seconds"
 
 
+def canary_line(system: Any) -> str:
+    """The launch canary's line from Seti's system read: whether agents' sandboxes start."""
+    canary = system.get("canary") if isinstance(system, dict) else None
+    return clip(str(canary.get("line", "")), 400) if isinstance(canary, dict) else ""
+
+
 def schedule_health(health: Any) -> str:
     """How a poller or reminder kept its schedule this week; empty when Seti sent no health."""
     if not isinstance(health, dict):

@@ -226,6 +226,12 @@ with another top-level folder.
   and stores the time and bytes of its last run (RES-18). `refuseDelegates` guards orphan removal
   and the schedule; the EA reads the page and trees through `resource_usage` and cleans one agent
   through `run_archive_sweep`'s `clean_agent`, and `cleanAgent` refuses agents.
+- **Backups.** `server/src/backup-schedule.ts` records each run in `backup_run` through
+  `server/src/store/backup.ts`, and `server/src/backup-health.ts` turns the newest run, the newest
+  good run and a device-id comparison with the disk mounts into the backup line `/api/system` and
+  `/api/storage/backup` serve (RES-39, RES-40). `server/src/backup-folder.ts` checks and stores the
+  folder in `backup_settings` (RES-41); the EA reads the line through `resource_usage` and changes
+  the folder through `set_auto_archive`'s `backup_folder`.
 
 ## Sandbox mechanism
 
@@ -304,6 +310,10 @@ from that view without touching the disk.
   counts per day, kind, step and rule ref, with no input, command, path or rule text; it also
   counts decisions that failed or took over 50 ms (PERM-12). `pnpm seti:doctor` shows the last seven
   days, and `GET /permissions/shadow` and `seti_overview` with `permissions` read the counts.
+  The same entry counts a hit on the stored rule it names when Claude Code did what the rule said
+  (`rule-hits.ts`, PERM-34); `codex-decide.ts`, `egress-rules-check.ts` and `egress-write-check.ts`
+  count the rules that decide there. `narrow-rule.ts` gives each request's call its narrowest rule
+  and offers it after three unedited allows (PERM-35).
 - **Runtimes without a classifier.** An adapter declares in `capabilities.gate.classifier` whether
   its runtime has a classifier to defer to. Without one the evaluator asks where it would defer,
   keeps the sandbox's built-in shell allow in auto mode only for a line it fully reads, and lets a

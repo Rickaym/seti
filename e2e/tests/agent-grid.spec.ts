@@ -13,6 +13,7 @@ import {
   status,
   toolbar,
   openInGrid,
+  toggleGrid,
 } from './support/grid.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
@@ -309,7 +310,7 @@ test('a grid arranged in one browser opens the same in another, and changes ther
   const second = await other.newPage()
   await second.goto('/#agents')
   await expect(grid(second)).toHaveCount(0)
-  await second.getByRole('button', { name: 'Grid', exact: true }).click()
+  await toggleGrid(second)
   await expect.poll(async () => rectOf(panelOf(second, right))).toEqual([0, 0, 6, 24])
   await expect.poll(async () => rectOf(panelOf(second, left))).toEqual([6, 0, 6, 24])
 

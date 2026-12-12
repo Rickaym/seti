@@ -144,7 +144,9 @@ Report it privately through GitHub's private vulnerability reporting, never in a
    third-party mod, Developer mode and turning such a mod on also need a passkey check from the
    last five minutes. Set `SETI_ACCESS_EMAILS` to the identities Access may admit.
 3. Keep `secret-key` and the backup private key in a password manager, off the host
-   ([Key custody](#key-custody)), and turn backups on with `SETI_BACKUP_PUBLIC_KEY`.
+   ([Key custody](#key-custody)), turn backups on with `SETI_BACKUP_PUBLIC_KEY`, and point the
+   backup folder at another disk in Settings, Storage, until health stops saying it shares the
+   data's disk.
 4. Encrypt the host volume. Key files are plain owner-only files and the database is not
    encrypted by Seti ([What is not protected](#what-is-not-protected)).
 5. Keep agents sandboxed and Bypass off. Run `seti doctor` after an upgrade: it says when the
@@ -950,6 +952,14 @@ Keep two files off the host, in a password manager:
   open stored tokens and webhook secrets. Without it, set the tokens and rotate the webhooks again.
 - The backup private key from `backup keygen`. The host holds only the public key, so it cannot
   read its own backups.
+
+The backup folder is an ordinary setting: you change it in Settings, Storage, and the EA changes
+it only on your yes. Because every backup is encrypted to your key, a folder on a shared or remote
+disk exposes backup sizes and times, never contents. Seti refuses a folder inside the folders it
+cleans up itself, so a clean or the trash never removes a backup, and its rotation deletes only its
+own `seti-<time>.pgdump.enc` files in the current folder. Each run records its folder, file name,
+size or failure reason, and the audit log records each change of folder with both paths; none of
+them holds a backup's contents or a credential.
 
 ## Rotating
 

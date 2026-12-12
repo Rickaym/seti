@@ -120,6 +120,30 @@ test('typing on a phone hands the transcript and reply box the room, then gives 
   await expect.poll(async () => atLatest(page)).toBe(true)
 })
 
+test('rows that grow as the transcript scrolls to the latest, as when a font loads, keep it there', async ({
+  page,
+}) => {
+  const title = unique('Typing growth')
+  const id = await seedAgent(title)
+  await page.goto(`/#agents/${id}`)
+  await expect(transcript(page).getByText(`Typing step 29 of ${title}.`)).toBeVisible()
+  await expect.poll(async () => atLatest(page)).toBe(true)
+  await transcript(page).evaluate(async (scroller) => {
+    const frame = async () =>
+      new Promise((done) => {
+        requestAnimationFrame(() => setTimeout(done, 0))
+      })
+    scroller.scrollBy({ top: -20, behavior: 'instant' })
+    await frame()
+    scroller.scrollBy({ top: scroller.scrollHeight, behavior: 'instant' })
+    const grown = document.createElement('div')
+    grown.style.height = '200px'
+    scroller.firstElementChild?.append(grown)
+    await frame()
+  })
+  await expect.poll(async () => atLatest(page)).toBe(true)
+})
+
 test('a permission request that arrives while typing shows above the keyboard', async ({ page, request }) => {
   const response = await request.post('/api/tasks', {
     data: {

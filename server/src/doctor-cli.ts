@@ -2,8 +2,10 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
+import type { CanaryState, LaunchCanary } from '@seti/shared'
 import { isLoopback, optionalKeys, report, type Check } from './doctor.js'
 import { errorText } from './error-text.js'
+import { callSeti } from './local-api.js'
 
 const USAGE = `Usage: pnpm seti:doctor [--env-file <file>]
 
@@ -87,6 +89,28 @@ async function nodeChecks(): Promise<Check[]> {
   return [{ section, state: 'ok', label: `the node listens on ${NODE_SOCKET}, which only this user can reach` }]
 }
 
+const CANARY_STATES: Record<CanaryState, Check['state']> = {
+  passed: 'ok',
+  failed: 'fail',
+  unavailable: 'info',
+  skipped: 'info',
+}
+
+/** The launch canary, run by the running Seti: whether agents' sandboxes start their runtime. */
+async function canaryChecks(): Promise<Check[]> {
+  const section = 'Launch canary'
+  try {
+    const canary = await callSeti<LaunchCanary>('POST', '/system/canary', { trigger: 'doctor' })
+    const check: Check = { section, state: CANARY_STATES[canary.state], label: canary.line }
+    return [
+      canary.state === 'failed' ? { ...check, fix: 'seti logs; for a moved agent, seti roots verify <id>' } : check,
+    ]
+  } catch (e) {
+    const label = `Seti does not answer, so no agent's sandbox was started: ${errorText(e)}`
+    return [{ section, state: 'info', label, fix: 'start Seti, then run seti doctor again' }]
+  }
+}
+
 async function main(): Promise<void> {
   const { values } = parseArgs({ options: { 'env-file': { type: 'string' }, help: { type: 'boolean' } } })
   if (values.help === true) {
@@ -120,6 +144,7 @@ async function main(): Promise<void> {
     ...(await nodeChecks()),
     ...(await (await import('./doctor-codex.js')).doctorCodex()),
     ...(await eaChecks()),
+    ...(await canaryChecks()),
   ]
   process.stdout.write(report(found))
   process.exitCode = found.some((check) => check.state === 'fail') ? 1 : 0

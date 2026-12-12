@@ -6,6 +6,7 @@ import {
   type SettingsSectionPath,
   type SettingsSectionValue,
 } from '@seti/shared'
+import { backupFolder } from '../backup-health.js'
 import { listChannels } from '../channels/actions.js'
 import { cpuCapSettings } from '../cpu-cap.js'
 import { repos } from '../db.js'
@@ -99,7 +100,7 @@ export const APP_AGENT_READERS: SectionReaders<Extract<SettingsSectionPath, `app
   },
   'agents.storage': async () => {
     const { enabled, idle_days } = await storageSettings.get()
-    return { auto_clean: { enabled, idle_days } }
+    return { auto_clean: { enabled, idle_days }, backup_folder: await backupFolder() }
   },
   'agents.channels': channels,
 }

@@ -2,6 +2,7 @@ import type { DiskHealth, DiskLevel } from '@seti/shared'
 import { useConnection } from '@/components/status-bar/connection'
 import {
   apiTone,
+  backupTone,
   channelsTone,
   diskTone,
   mcpTone,
@@ -29,9 +30,10 @@ export function useHealthToneMap(): Readonly<Record<string, StatusTone>> {
     mcp: mcp ? mcpTone(mcp) : 'default',
     channels: channels ? channelsTone(channels) : 'default',
     api: apiTone(connection),
-    sandbox: system?.sandbox ? sandboxTone(system.sandbox.enabled) : 'default',
+    sandbox: system?.sandbox ? sandboxTone(system.sandbox.enabled, system.canary) : 'default',
     disk: system ? diskTone(shownLevel(system.disk)) : 'default',
     push: system ? pushTone(system.push) : 'default',
+    backup: system ? backupTone(system.backup) : 'default',
   }
 }
 

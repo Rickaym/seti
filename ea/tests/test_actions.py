@@ -503,6 +503,16 @@ async def test_unlink_pr_resolves_among_linked_prs_and_asks(tools: EaTools, fake
     assert none.text == "Fix the logout button has no linked PRs."
 
 
+async def test_unlink_pr_with_quiet_dismisses_the_forgotten_pr_for_a_week(
+    tools: EaTools, fake_seti: FakeSeti
+) -> None:
+    done = await tools.call("unlink_pr", {"task": "login", "pr": "PR 7", "quiet": True})
+    assert done.text == (
+        "Took seti PR 7 of Fix the login redirect bug off the Forgotten list for a week; it stays linked."
+    )
+    assert fake_seti.writes() == [("POST", f"{LOGIN}/quiet-pr/dismiss", {}, {"url": PR_GONE})]
+
+
 async def test_unlink_pr_from_a_subagent(tools: EaTools, fake_seti: FakeSeti) -> None:
     fake_seti.subtasks[TASK_LOGIN][0]["pr_urls"] = [PR_SETI]
     args = {"task": "login", "pr": "the PR", "subagent": "redirect tests"}
