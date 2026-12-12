@@ -7,6 +7,7 @@ import {
   agentQuestions,
   askingAgent,
   lastReply,
+  nothingWaits,
   requestsSection,
   sectionCount,
   sentLine,
@@ -44,8 +45,10 @@ test('two agents ask through AskUserQuestion and one Submit all answers both', a
   await expect(sentLine(page)).toHaveText('3 of 3 answered')
   await page.getByRole('button', { name: 'Submit all' }).click()
 
-  await expect(page).toHaveURL(new RegExp(`#agents/${checker.id}$`))
-  await expect(page.getByRole('heading', { name: 'Requests' })).toHaveCount(0)
+  await expect(nothingWaits(page)).toBeVisible()
+  await expect(page).toHaveURL(/#requests$/)
+  await expect(push).toHaveCount(0)
+  await expect(checks).toHaveCount(0)
   await expectNoSentToast(page)
   await expect(requestsSection(page)).toBeVisible()
   await expect(sectionCount(requestsSection(page))).toHaveCount(0)
@@ -61,7 +64,7 @@ test('two agents ask through AskUserQuestion and one Submit all answers both', a
   await expect(page.getByRole('button', { name: 'Answer 2 requests' })).toHaveCount(0)
 })
 
-test("Skip dismisses an agent's questions, it goes on, and the page opened directly closes to the list", async ({
+test("Skip dismisses an agent's questions, it goes on, and the emptied page says nothing waits", async ({
   page,
   request,
 }) => {
@@ -70,7 +73,8 @@ test("Skip dismisses an agent's questions, it goes on, and the page opened direc
   const group = agentQuestions(page, skipped)
   await group.getByRole('button', { name: `Skip ${skipped.title}` }).click()
   await expect(group).toHaveCount(0)
-  await expect(page).toHaveURL(/#agents$/)
+  await expect(nothingWaits(page)).toBeVisible()
+  await expect(page).toHaveURL(/#requests$/)
   await expectNoSentToast(page)
   await expect
     .poll(async () => lastReply(request, skipped.id))
@@ -80,7 +84,7 @@ test("Skip dismisses an agent's questions, it goes on, and the page opened direc
     .toBeNull()
 })
 
-test('the page stays while questions remain, and Back returns to where the user came from', async ({
+test('the page stays while questions remain and once they are gone, and Back returns to where the user came from', async ({
   page,
   request,
 }) => {
@@ -96,16 +100,12 @@ test('the page stays while questions remain, and Back returns to where the user 
   await expect(page).toHaveURL(/#requests$/)
   await expect(agentQuestions(page, checker)).toBeVisible()
   await expect(agentQuestions(page, pusher)).toHaveCount(0)
-  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await page.goBack()
   await expect(page).toHaveURL(new RegExp(`#agents/${pusher.id}$`))
 
-  await page.goto('about:blank')
-  await page.goto('/#requests')
-  await page.getByRole('button', { name: 'Back', exact: true }).click()
-  await expect(page).toHaveURL(/#agents$/)
-  await expect(page.getByRole('heading', { name: 'Requests' })).toHaveCount(0)
   await page.goto('/#requests')
   await page.getByRole('button', { name: `Skip ${checker.title}` }).click()
-  await expect(page).toHaveURL(/#agents$/)
+  await expect(nothingWaits(page)).toBeVisible()
+  await expect(page).toHaveURL(/#requests$/)
   expect(await apiData<Question[]>(request, '/questions')).toEqual([])
 })

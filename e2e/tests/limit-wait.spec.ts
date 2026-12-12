@@ -19,7 +19,9 @@ test('an agent a plan limit stopped waits quietly with its reset time, and Conti
   await expect(notice).toContainText(limitLine(task))
   await expect(notice).toContainText(PLAN_LIMIT_TEXT)
   await expect(page.getByRole('main').getByRole('region', { name: 'Turn failed' })).toHaveCount(0)
-  await expect(page.getByText('waiting for limit', { exact: true }).first()).toBeVisible()
+  await expect(page.getByTestId('agent-header').locator('[data-status-mark="waiting"]')).toContainText(
+    'Waiting for limit',
+  )
 
   const go = notice.getByRole('button', { name: 'Continue now' })
   await go.hover()

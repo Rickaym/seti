@@ -3,7 +3,7 @@ import { fakeEa } from './support/fake-ea.js'
 import { expect, test, unique } from './support/fixtures.js'
 import { statusBar } from './support/frame.js'
 import { items, panelOf, startAgent, toolbar, openInGrid } from './support/grid.js'
-import { expectCoversNothing, expectSitsOn, failureShows, gapAbove } from './support/notice-placement.js'
+import { expectCoversNothing, expectSitsLow, expectSitsOn, failureShows, gapAbove } from './support/notice-placement.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { clearScenario } from './support/workspace-notify.js'
 
@@ -40,10 +40,10 @@ test('beside an agent the stack sits just above its reply box and follows a grow
   expect(await gapAbove(page, statusBar(page)), 'the stack rose with the draft').toBeGreaterThan(before)
 })
 
-test('with nothing beneath it the stack sits just above the status bar', async ({ page, request }) => {
+test('with nothing beneath it the stack sits just above the bottom of the page', async ({ page, request }) => {
   await page.goto('/#settings')
   agents = [await failureShows(page, request)]
-  await expectSitsOn(page, statusBar(page))
+  await expectSitsLow(page)
   await expectCoversNothing(page)
 })
 
@@ -54,8 +54,10 @@ test('on the start screen the stack keeps low and clears the centred box only wh
   await page.setViewportSize({ width: 1920, height: 1080 })
   await page.goto('/#agents')
   agents = [await failureShows(page, request)]
-  await expectSitsOn(page, statusBar(page))
+  await expectSitsLow(page)
   await page.setViewportSize({ width: 1440, height: 900 })
+  await expectSitsLow(page)
+  await page.setViewportSize({ width: 1440, height: 520 })
   await expectSitsOn(page, composer(page))
   await expectCoversNothing(page)
 })

@@ -1,11 +1,13 @@
 import type { Page } from '@playwright/test'
 import { listedSubtasks, type Envelope, type SubtaskBrief, type TaskListEntry } from '@seti/shared'
+import { agentHeader, pickMore } from './support/calm-header.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
+import { agentList } from './support/frame.js'
 import { FANOUT, SEEDS, fetchFresh, seedTask } from './support/subtasks.js'
 
 const transcript = (page: Page) => page.getByRole('region', { name: 'Transcript' })
-const rowOf = (page: Page, id: string) => page.locator(`[data-task-id="${id}"] button`)
+const rowOf = (page: Page, id: string) => agentList(page).locator(`[data-task-id="${id}"] [data-row-nav]`)
 
 test.describe('subtasks', () => {
   const titles = {
@@ -48,18 +50,17 @@ test.describe('subtasks', () => {
     for (const row of [fanOut, many, imported, none]) {
       await expect(row.locator('svg.lucide-network')).toHaveCount(0)
     }
-    await expect(fanOut.getByRole('img', { name: 'running', exact: true })).toHaveAccessibleDescription(
-      /: 1 subagent running$/,
-    )
+    await expect(fanOut.getByRole('img', { name: 'running', exact: true })).toBeVisible()
+    await expect(fanOut).toHaveAccessibleDescription(/running: 1 subagent running$/)
   })
 
-  test('the header button lists the subagents, and a subagent view keeps the strip', async ({ page }) => {
+  test('the header More menu lists the subagents and opens one', async ({ page }) => {
     await page.goto(`/#agents/${ids.fanOut}`)
     await expect(page.getByRole('main').getByRole('region', { name: 'Subagents' })).toHaveCount(0)
-    const button = page.getByTestId('subagents-button')
-    await expect(button).toHaveAccessibleName('4 subagents, 1 failed')
-    await expect(button).toHaveText('')
-    await button.click()
+    await agentHeader(page).getByRole('button', { name: 'More actions' }).click()
+    const row = page.getByRole('menu').getByRole('menuitem', { name: /^Subagents/ })
+    await expect(row).toHaveAccessibleName('Subagents, 4 subagents, 1 failed')
+    await row.click()
     const popover = page.getByTestId('subagents-popover')
     const listed = popover.getByTestId('subagent-row')
     await expect(listed).toHaveText([
@@ -74,22 +75,10 @@ test.describe('subtasks', () => {
     await listed.nth(1).click()
     await expect(page).toHaveURL(new RegExp(`#agents/${ids.fanOut}/sub/${FANOUT.nested.id}$`))
     await expect(popover).toHaveCount(0)
-
-    const strip = page.getByRole('main').getByRole('region', { name: 'Subagents' })
-    const toggle = strip.getByRole('button', { name: '4 subagents, 1 failed' })
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    const rows = strip.getByTestId('subagent-row')
-    await expect(rows).toHaveCount(0)
-    await toggle.click()
-    await expect(rows.nth(1)).toHaveAttribute('aria-current', 'page')
-    await page.reload()
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    await toggle.click()
-    await page.reload()
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(agentHeader(page).getByRole('heading', { name: FANOUT.nested.description })).toBeVisible()
 
     await page.goto(`/#agents/${ids.imported}`)
-    await page.getByRole('button', { name: '1 subagent, 1 no report' }).click()
+    await pickMore(page, 'Subagents, 1 subagent, 1 no report')
     const imported = page.getByTestId('subagents-popover').getByTestId('subagent-row')
     await expect(imported).toHaveText(['Map voice-bot LLM seam'])
     await expect(imported.getByRole('img', { name: 'no report' })).toBeVisible()
@@ -136,16 +125,14 @@ test.describe('subtasks', () => {
     await expect(page.getByRole('button', { name: 'Stop subagent' })).toHaveCount(0)
 
     const pane = transcript(page)
-    await expect(pane.getByTestId('tool-summary').getByText(FANOUT.subagentCommand, { exact: true })).toBeVisible()
+    await expect(pane.getByText(`Ran ${FANOUT.subagentCommand}`)).toBeVisible()
     await expect(pane.getByText(FANOUT.nestedCommand)).toHaveCount(0)
     await expect(pane.getByTestId('subtask-report')).toContainText('All 14 checks pass on #42')
     await expect(pane.getByTestId('subtask-card')).toHaveCount(1)
 
     await pane.getByRole('button', { name: `Open subagent ${FANOUT.nested.description}` }).click()
     await expect(page).toHaveURL(new RegExp(`#agents/${ids.fanOut}/sub/${FANOUT.nested.id}$`))
-    await expect(
-      transcript(page).getByTestId('tool-summary').getByText(FANOUT.nestedCommand, { exact: true }),
-    ).toBeVisible()
+    await expect(transcript(page).getByText(`Ran ${FANOUT.nestedCommand}`)).toBeVisible()
     await page.getByRole('button', { name: FANOUT.dashboard.description, exact: true }).click()
     await expect(page).toHaveURL(new RegExp(`#agents/${ids.fanOut}/sub/${FANOUT.dashboard.id}$`))
 

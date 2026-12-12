@@ -99,13 +99,14 @@ function PanelTabs({ panel, counts, narrow }: { panel: Panel; counts: TabCounts;
 
 /** A mod's dock in the panel's slot: its name as the one tab, then its view. */
 function DockSlot({ task, panel }: { task: Pick<Task, 'id' | 'title'>; panel: Panel }) {
+  const escape = useEscapeCloses<HTMLDivElement>(panel.close, true)
   if (panel.dock === null) {
     return null
   }
   const { dock, focus } = panel.dock
   const { icon: Icon, view: View } = dock
   return (
-    <div role="dialog" aria-label={dock.title} className="flex min-h-0 flex-1 flex-col">
+    <div ref={escape} role="dialog" aria-label={dock.title} className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-2 border-b border-border py-2.5 pr-2.5 pl-3">
         <span className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-card px-2.5 text-sm font-medium ring-1 ring-border">
           <Icon className="size-4" />
@@ -148,15 +149,15 @@ interface AgentPanelProps {
   narrow: boolean
 }
 
-/** Esc closes the panel unless the shell or a field inside it, such as Files search, has it. */
-function useEscapeCloses(close: () => void) {
-  const ref = useRef<HTMLElement>(null)
+/** Esc closes the panel; from a shell or a field, such as Files search, only with fromFields. */
+function useEscapeCloses<T extends HTMLElement>(close: () => void, fromFields = false) {
+  const ref = useRef<T>(null)
   const onEscape = useEffectEvent(close)
   useEffect(() => {
     const el = ref.current
     const onKeyDown = (e: globalThis.KeyboardEvent) => {
       const owner = e.target instanceof Element ? e.target.closest('.xterm, input, textarea, [contenteditable]') : null
-      if (e.key === 'Escape' && !e.defaultPrevented && owner === null) {
+      if (e.key === 'Escape' && !e.defaultPrevented && (fromFields || owner === null)) {
         e.preventDefault()
         onEscape()
       }
@@ -211,7 +212,7 @@ function SlotBody({
  */
 export function AgentPanel({ task, panel, files, processes, requests, narrow }: AgentPanelProps) {
   const { shown } = panel
-  const escape = useEscapeCloses(panel.close)
+  const escape = useEscapeCloses<HTMLElement>(panel.close)
   const tabbed = shown === 'files' || shown === 'diff' || shown === 'terminal' || shown === 'processes'
   const changes = useAgentChanges(task.id, tabbed, shown === 'diff')
   if (shown === null && files.request === null) {

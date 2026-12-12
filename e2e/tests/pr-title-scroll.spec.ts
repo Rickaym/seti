@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Locator, Page } from '@playwright/test'
 import type { PrList, PullRequest } from '@seti/shared'
+import { pickMore } from './support/calm-header.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { expect, test } from './support/fixtures.js'
@@ -55,8 +56,8 @@ async function openPicker(page: Page): Promise<{ id: string; picker: Locator }> 
   await db.idleTask(id, 'E2E scrolling PR titles', paths.checkout, new Date().toISOString())
   await db.close()
   await page.goto(`/#agents/${id}`)
-  await page.getByRole('main').getByRole('button', { name: 'Link PR' }).click()
-  const picker = page.getByRole('dialog')
+  await pickMore(page, 'Link PR')
+  const picker = page.getByRole('dialog', { name: 'Link PR' })
   await expect(picker.getByRole('button', { name: LONG })).toBeVisible()
   await expect(picker.getByText('3 more open PRs not listed')).toBeVisible()
   return { id, picker }

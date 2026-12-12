@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { pickMore } from './support/calm-header.js'
 import { NEEDLE_TURNS, seedLongTranscript, seedTeamNotes, TOOL_TURN } from './support/chat-search.js'
 import { expect, test, unique } from './support/fixtures.js'
 
@@ -102,12 +103,12 @@ test('finds messages and replies by default, and tool calls and output far back 
   await expect(count).toHaveText('1 of 3')
 })
 
-test('opens find from the header button, and Back to latest keeps find open', async ({ page }) => {
+test("opens find from the header's More menu, and Back to latest keeps find open", async ({ page }) => {
   const needle = unique('quillwort')
   const id = await seedLongTranscript(unique('Button search'), needle)
   await page.goto(`/#agents/${id}`)
   await expect(transcript(page).getByText('Reply 3000 done')).toBeVisible()
-  await page.getByTestId('chat-find-open').click()
+  await pickMore(page, 'Find in this chat')
   await page.getByTestId('chat-find-input').fill(needle.toUpperCase())
   await expect(page.getByTestId('chat-find-count')).toHaveText('1 of 3')
   await page.getByRole('button', { name: 'Older match' }).click()

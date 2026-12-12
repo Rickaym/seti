@@ -1,8 +1,9 @@
 import type { APIRequestContext, Page } from '@playwright/test'
 import type { Envelope, Task } from '@seti/shared'
+import { rowOf } from './support/calm-agents.js'
 import { setiPrompt } from './support/fake-claude.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
-import { openInGrid } from './support/grid.js'
+import { agentList } from './support/frame.js'
 import { expectHint } from './support/hint.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
@@ -29,7 +30,7 @@ async function setStatus(request: APIRequestContext, id: string): Promise<void> 
 
 const row = (page: Page, id: string) => page.locator(`[data-task-id="${id}"]`)
 
-test('an agent status shows on its row and its headers, whole on hover, and clears when the turn ends', async ({
+test('an agent status shows on its row and its header, whole on hover, and clears when the turn ends', async ({
   page,
   request,
 }) => {
@@ -42,21 +43,14 @@ test('an agent status shows on its row and its headers, whole on hover, and clea
   const inRow = row(page, id).getByTestId('status-line')
   await expect(inRow).toHaveText(STATUS)
   expect(await inRow.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
-  await expectHint(page, row(page, id).getByRole('button'), new RegExp(`${STATUS}$`))
+  await expectHint(page, rowOf(agentList(page), id), new RegExp(`${STATUS}$`))
 
   const inHeader = page.locator('[data-testid="status-line"]:not([data-task-id] *)')
   await expect(inHeader).toHaveText(STATUS)
   await expectHint(page, inHeader, STATUS)
 
-  await openInGrid(page)
-  const panel = page.locator('[data-grid-item]').filter({ has: page.getByRole('heading', { name: title }) })
-  const inCell = panel.getByTestId('agent-header').getByTestId('status-line')
-  await expect(inCell).toHaveText(STATUS)
-  await inCell.hover()
-  await expect(page.getByRole('tooltip')).toHaveText(STATUS)
-
   expect((await request.post(`/api/tasks/${id}/stop`, { data: {} })).ok()).toBe(true)
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).status_line).toBeNull()
   await expect(inRow).toHaveCount(0)
-  await expect(inCell).toHaveCount(0)
+  await expect(inHeader).toHaveCount(0)
 })

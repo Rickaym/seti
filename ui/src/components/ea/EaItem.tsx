@@ -2,6 +2,7 @@ import { Headset, Mic, MicOff, Phone, PhoneOff } from 'lucide-react'
 import { useEffect, useId, useRef } from 'react'
 import { Hint } from '@/components/Hint'
 import { useCommands } from '@/components/palette/useCommands'
+import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
 import { useCoarsePointer, useNarrow } from '@/hooks/useMedia'
 import { navigate } from '@/lib/route'
@@ -241,11 +242,15 @@ export function EaItem() {
   const disclosure = useDisclosure(root, { panel, hover: !narrow })
   const details = useId()
   const active = callActive(call.phase)
+  const [calm] = useCalmLayout()
   useFailureToast(call)
 
   const start = () => {
     if (need === null) {
       void store.connect()
+    } else if (calm) {
+      // Calm hides this item between calls, so the EA page's setup card says what is missing.
+      navigate('ea')
     } else {
       disclosure.pin()
     }

@@ -1,16 +1,24 @@
 import type { Page } from '@playwright/test'
 import type { AuditPage, LinkedPrState, Task } from '@seti/shared'
 import { seedIdleAgent } from './support/agent-chrome.js'
+import { rowOf } from './support/calm-agents.js'
+import { agentHeader, openLinkedPrs, pickMore, prChip } from './support/calm-header.js'
 import { openSeedDb, type SeedValue } from './support/db.js'
 import { apiData, expect, test } from './support/fixtures.js'
-import { expectHint } from './support/hint.js'
+import { agentList } from './support/frame.js'
 
 const API_PR = 'https://github.com/e2e/api/pull/5'
 const WEB_PR = 'https://github.com/e2e/web/pull/9'
 
+const listRow = (page: Page, id: string) => rowOf(agentList(page), id)
+const morePrs = (page: Page) =>
+  agentHeader(page)
+    .getByRole('group', { name: 'Pull requests', exact: true })
+    .getByRole('button', { name: /more pull requests?$/ })
+
 async function linkByUrl(page: Page, url: string): Promise<void> {
-  await page.getByRole('main').getByRole('button', { name: 'Link PR' }).click()
-  const picker = page.getByRole('dialog')
+  await pickMore(page, 'Link PR')
+  const picker = page.getByRole('dialog', { name: 'Link PR' })
   await expect(picker.getByText(/^GitHub gave no PRs: /)).toBeVisible()
   await picker.getByLabel('Pull request URL').fill(url)
   await picker.getByRole('button', { name: 'Link', exact: true }).click()
@@ -25,12 +33,13 @@ test('links two pull requests from different repos to one task and unlinks one',
 
   await linkByUrl(page, API_PR)
   await linkByUrl(page, WEB_PR)
-  const api = main.getByRole('group', { name: 'Pull request api#5' })
-  const web = main.getByRole('group', { name: 'Pull request web#9' })
-  await expectHint(page, api.getByRole('link', { name: 'api#5' }), 'No status from GitHub')
+  const list = await openLinkedPrs(page)
+  const api = list.getByRole('listitem', { name: 'Pull request api#5' })
+  const web = list.getByRole('listitem', { name: 'Pull request web#9' })
+  await expect(api.getByRole('link')).toContainText('No status from GitHub')
   await expect(web).toBeVisible()
-  await expect(web.getByRole('link', { name: 'web#9' })).toHaveAttribute('href', WEB_PR)
-  const listItem = page.locator(`[data-task-id="${id}"]`)
+  await expect(web.getByRole('link')).toHaveAttribute('href', WEB_PR)
+  const listItem = listRow(page, id)
   await expect(listItem).toBeVisible()
   await expect(listItem).not.toContainText('#')
   const linked = async () => (await apiData<Task>(request, `/tasks/${id}`)).pr_urls
@@ -61,17 +70,17 @@ test('folds a long PR list into a list that opens over the header', async ({ pag
   }
   await db.close()
   await page.goto(`/#agents/${id}`)
-  const main = page.getByRole('main')
-  const groups = main.getByRole('group', { name: /^Pull request many#/ })
-  await expect(groups).toHaveCount(4)
-  await main.getByRole('button', { name: '+3 more' }).click()
+  const chip = prChip(agentHeader(page))
+  await expect(chip).toHaveAccessibleName(/^Pull request many #7/)
+  await expect(morePrs(page)).toHaveText('+6')
+  await morePrs(page).click()
   const list = page.getByRole('dialog', { name: 'Linked PRs (7)' })
   await expect(list.getByRole('listitem')).toHaveCount(7)
   const first = list.getByRole('listitem').first()
   await expect(first).toHaveAccessibleName('Pull request many#7')
   await expect(first).toContainText('e2e/many#7')
   expect((await first.innerText()).match(/many/g)).toHaveLength(1)
-  await expect(groups).toHaveCount(4)
+  await expect(chip).toHaveCount(1)
 })
 
 test('brings PRs still in flight in front of merged ones', async ({ page }) => {
@@ -91,12 +100,12 @@ test('brings PRs still in flight in front of merged ones', async ({ page }) => {
   }
   await db.close()
   await page.goto(`/#agents/${id}`)
-  const main = page.getByRole('main')
-  const groups = main.getByRole('group', { name: /^Pull request mixed#/ })
-  await expect(groups).toHaveCount(4)
-  await expect(groups.nth(0)).toHaveAccessibleName('Pull request mixed#6')
-  await expect(groups.nth(1)).toHaveAccessibleName('Pull request mixed#5')
-  await expect(main.getByRole('button', { name: /^E2E mixed PRs/ })).not.toContainText('mixed#')
+  await expect(prChip(agentHeader(page))).toHaveAccessibleName(/^Pull request mixed #6/)
+  const rows = (await openLinkedPrs(page)).getByRole('listitem')
+  await expect(rows).toHaveCount(6)
+  await expect(rows.nth(0)).toHaveAccessibleName('Pull request mixed#6')
+  await expect(rows.nth(1)).toHaveAccessibleName('Pull request mixed#5')
+  await expect(listRow(page, id)).not.toContainText('mixed#')
 })
 
 test('shows complete for an idle task once its linked PRs are merged or closed', async ({ page }) => {
@@ -121,13 +130,9 @@ test('shows complete for an idle task once its linked PRs are merged or closed',
   await db.close()
 
   await page.goto(`/#agents/${done}`)
-  const main = page.getByRole('main')
-  const header = main.getByRole('heading', { name: 'E2E landed PRs' }).locator('..')
-  await expect(header.getByText('complete', { exact: true })).toBeVisible()
-  await expect(
-    main.getByRole('button', { name: /^E2E landed PRs/ }).getByRole('img', { name: 'complete' }),
-  ).toBeVisible()
-  await expect(main.getByRole('button', { name: /^E2E open PR/ }).getByRole('img', { name: 'idle' })).toBeVisible()
+  await expect(agentHeader(page).locator('[data-status-mark="complete"]')).toHaveText('Complete')
+  await expect(listRow(page, done).getByRole('img', { name: 'complete' })).toBeVisible()
+  await expect(listRow(page, waiting).getByRole('img', { name: 'idle' })).toBeVisible()
 })
 
 test('the PR chip row holds one count at every width, with no flicker at the boundaries', async ({ page }) => {
@@ -143,14 +148,21 @@ test('the PR chip row holds one count at every width, with no flicker at the bou
   }
   await db.close()
   await page.goto(`/#agents/${id}`)
-  const main = page.getByRole('main')
-  await expect(main.getByRole('group', { name: /^Pull request voice-bot#/ })).toHaveCount(2)
+  await expect(prChip(agentHeader(page))).toHaveAccessibleName(/^Pull request voice-bot #161[89]/)
+  await expect(morePrs(page)).toHaveText('+1')
 
   const steps = await page.evaluate(async () => {
-    const chips = () => document.querySelectorAll('main [role="group"][aria-label^="Pull request "]:not([inert] *)')
-    const line = chips()[0]?.parentElement?.parentElement?.parentElement
+    const line = document.querySelector<HTMLElement>('main [data-testid="agent-header"]')
     if (!line) {
       return []
+    }
+    const chips = () => {
+      const edge = line.getBoundingClientRect().right
+      const marks = line.querySelectorAll('[role="group"][aria-label="Pull requests"] > *')
+      return [...marks].filter((mark) => {
+        const box = mark.getBoundingClientRect()
+        return box.width > 0 && box.right <= edge + 0.5
+      })
     }
     const frame = async () => new Promise((resolve) => requestAnimationFrame(resolve))
     const watch = async (width: number, frames: number) => {
@@ -177,7 +189,7 @@ test('the PR chip row holds one count at every width, with no flicker at the bou
     }
     return [...coarse, ...fine]
   })
-  expect([...new Set(steps.flatMap((step) => step.counts))].toSorted((a, b) => a - b)).toEqual([0, 1, 2])
+  expect([...new Set(steps.flatMap((step) => step.counts))].toSorted((a, b) => a - b)).toEqual([2])
   expect(steps.filter((step) => new Set(step.counts).size > 1)).toEqual([])
   expect((await page.request.delete(`/api/tasks/${id}`)).ok()).toBe(true)
 })

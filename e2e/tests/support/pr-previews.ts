@@ -27,12 +27,9 @@ export async function seedPreviewAgent(repo: string): Promise<{ id: string; host
   return { id, host: `${repo}-pr-1.seti.localhost`, label: `${repo}#1` }
 }
 
-/** The preview chip's link beside the PR in the agent's PR row. */
-export const previewLink = (page: Page, label: string): Locator =>
-  page
-    .getByRole('main')
-    .getByRole('group', { name: `Pull request ${label}` })
-    .getByRole('link', { name: 'preview', exact: true })
+/** The preview chip's link on the PR's row of the list of linked PRs. */
+export const previewLink = (list: Locator, label: string): Locator =>
+  list.getByRole('listitem', { name: `Pull request ${label}` }).getByRole('link', { name: 'preview', exact: true })
 
 /** Seti's status on a preview host: 502 while it proxies to the unreachable upstream, else 404. */
 export async function previewHostStatus(request: APIRequestContext, baseURL: string, host: string) {

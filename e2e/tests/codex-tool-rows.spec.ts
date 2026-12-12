@@ -7,15 +7,13 @@ test('Codex commands show without their shell wrapper, and edits show the file a
   await page.goto(`/#agents/${id}`)
   const pane = page.getByRole('region', { name: 'Transcript' })
   const command = pane.locator('details').filter({ hasText: "sed -n '1,20p' notes.md" }).first()
-  await expect(command.getByTestId('tool-summary')).toHaveText("sed -n '1,20p' notes.md")
+  await expect(command.locator('summary')).toContainText("Ran sed -n '1,20p' notes.md")
   await expect(pane.getByText('zsh -lc')).toHaveCount(0)
   await command.locator('summary').click()
   await expect(command.getByText(/^cwd:/)).toHaveCount(0)
 
-  const edit = pane
-    .locator('details')
-    .filter({ has: page.getByTestId('tool-summary').filter({ hasText: 'src/notes.md' }) })
-  await expect(edit.getByTestId('tool-summary')).toHaveText('src/notes.md')
+  const edit = pane.locator('details').filter({ hasText: /^Edited src\/notes\.md/ })
+  await expect(edit.locator('summary')).toContainText('Edited src/notes.md')
   await edit.locator('summary').click()
   await expect(edit.getByTestId('edit-change')).toContainText('+new line')
   await expect(edit.getByText('"move_path"')).toHaveCount(0)

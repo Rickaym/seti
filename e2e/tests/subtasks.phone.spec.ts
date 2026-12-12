@@ -1,6 +1,6 @@
 import { paths } from './support/env.js'
 import { expect, test, unique } from './support/fixtures.js'
-import { tapMoreAction } from './support/phone-agent.js'
+import { moreRow } from './support/phone-agent.js'
 import { SEEDS, seedTask } from './support/subtasks.js'
 
 test('subagent cards fit a phone without scrolling the transcript sideways', async ({ page }) => {
@@ -17,13 +17,14 @@ test('subagent cards fit a phone without scrolling the transcript sideways', asy
   }
 })
 
-test('the phone header shows PRs, and the More sheet lists the subagents', async ({ page }) => {
+test('the phone More sheet offers the PRs and lists the subagents', async ({ page }) => {
   const id = await seedTask(unique('Phone subagents'), paths.checkout, SEEDS.fanOut())
   await page.goto(`/#agents/${id}`)
   const header = page.getByTestId('agent-header')
-  await expect(header.getByTestId('prs-button')).toBeVisible()
   await expect(header.getByTestId('subagents-button')).toHaveCount(0)
-  await tapMoreAction(page, 'Subagents')
+  await header.getByRole('button', { name: 'More actions' }).tap()
+  await expect(moreRow(page, 'Pull requests')).toBeVisible()
+  await moreRow(page, 'Subagents').tap()
   const sheet = page.getByTestId('subagents-sheet')
   await expect(sheet).toContainText('4 subagents')
   const rows = sheet.getByTestId('subagent-row')

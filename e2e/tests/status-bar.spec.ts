@@ -1,12 +1,29 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { NO_DISK_HEALTH, NO_LOGINS, PUSH_OK, type AccountStatus, type SystemInfo } from '@seti/shared'
 import { expect, test } from './support/fixtures.js'
-import { healthGroup, reachStatusItem, statusBar, statusItemHint } from './support/frame.js'
+import {
+  eaRow,
+  healthButton,
+  healthGroup,
+  healthSheet,
+  reachStatusItem,
+  statusBar,
+  statusItemHint,
+} from './support/frame.js'
 
 const MINUTE = 60_000
 
 const bar = (page: Page) => statusBar(page)
 const hint = (page: Page) => page.getByRole('tooltip')
+
+/** Opens the Status list behind the health mark, where every health item is a row. */
+async function openStatusList(page: Page) {
+  if (!(await healthSheet(page).isVisible())) {
+    await healthButton(page).click()
+  }
+  await expect(healthSheet(page)).toBeVisible()
+  return healthSheet(page)
+}
 
 /** Radix keeps a hint open until the pointer moves again outside it, so leave in a few steps. */
 async function leave(page: Page): Promise<void> {
@@ -57,23 +74,28 @@ test('sandbox off is a warning icon and auto permission mode is a plain one, eac
   await serve(page, '/system', system)
   await page.goto('/#agents')
 
-  const sandbox = bar(page).getByRole('button', { name: 'Sandbox off' })
-  await expect(sandbox).toHaveText('')
+  const sandbox = await reachStatusItem(page, 'Sandbox off')
   await expect(sandbox).toHaveAttribute('data-tone', 'warning')
   await expect(sandbox).not.toHaveClass(/bg-warning-fill/)
-  await sandbox.hover()
-  await expect(hint(page)).toContainText('Sandbox off')
-  await expect(hint(page)).toContainText('Agent commands run with full access to this machine and the network.')
+  const said = await statusItemHint(page, sandbox)
+  if (said !== sandbox) {
+    await expect(sandbox, 'the line shows the icon and its word').toHaveText('Sandbox')
+  }
+  await expect(said).toContainText('Sandbox off')
+  await expect(said).toContainText('Agent commands run with full access to this machine and the network.')
 
-  await leave(page)
-  const permission = bar(page).getByRole('status', { name: 'Permission mode auto' })
-  await expect(permission).toHaveText('')
+  if (said !== sandbox) {
+    await leave(page)
+  }
+  const list = await openStatusList(page)
+  const permission = list.getByRole('status', { name: 'Permission mode auto' })
   await expect(permission).toHaveAttribute('data-tone', 'default')
-  await permission.hover()
-  await expect(hint(page)).toContainText('Permission mode: auto')
-  await expect(hint(page)).toContainText('A classifier allows or turns down other calls')
+  await expect(permission).toContainText('Permission mode: auto')
+  await expect(permission).toContainText('A classifier allows or turns down other calls')
+  await page.keyboard.press('Escape')
+  await expect(list).toBeHidden()
 
-  await sandbox.click()
+  await (await reachStatusItem(page, 'Sandbox off')).click()
   await expect(page).toHaveURL(/#settings\/sandbox$/)
 })
 
@@ -139,7 +161,7 @@ test('account usage marks a weekly level under the 5-hour fill and keeps a hot m
     ]),
   )
   await page.goto('/#agents')
-  const item = bar(page).getByRole('button', { name: 'Claude account: 5-hour 85%, weekly 30%, weekly Opus 96%' })
+  const item = await reachStatusItem(page, 'Claude account: 5-hour 85%, weekly 30%, weekly Opus 96%')
   const bars = item.getByTestId('usage-bar')
   await expect(bars).toHaveCount(2)
   await expect(bars.first()).toHaveAttribute('data-level', 'warning')
@@ -167,7 +189,9 @@ test('account usage leaves the weekly fill out when the week is unreported', asy
   await expect(bars.getByTestId('usage-weekly-marker')).toHaveCount(0)
 })
 
-test('the API hint measures latency to Seti only while it shows, and reports the live stream', async ({ page }) => {
+test('the API row measures latency to Seti only while the Status list shows, and reports the live stream', async ({
+  page,
+}) => {
   const pings: number[] = []
   page.on('request', (request) => {
     if (new URL(request.url()).pathname === '/api/ping') {
@@ -175,19 +199,18 @@ test('the API hint measures latency to Seti only while it shows, and reports the
     }
   })
   await page.goto('/#agents')
-  const item = bar(page).getByRole('status', { name: 'API up' })
-  await expect(item).toBeVisible()
+  await expect(healthButton(page)).toBeVisible()
   expect(pings).toHaveLength(0)
 
-  await item.hover()
-  await expect(hint(page)).toContainText('Connected to the Seti server.')
-  await expect(hint(page).getByTestId('api-latency')).toHaveText(
-    /^Latency: \d+ ms median, \d+ ms jitter \([5-9] pings\)\.$/,
-  )
-  await expect(hint(page).getByTestId('api-stream')).toHaveText(/^Live stream: connected, last event \d+s ago\.$/)
-  await expect(hint(page)).not.toContainText('Cloudflare')
+  const list = await openStatusList(page)
+  const item = list.getByRole('status', { name: 'API up' })
+  await expect(item).toContainText('Connected to the Seti server.')
+  await expect(item.getByTestId('api-latency')).toHaveText(/^Latency: \d+ ms median, \d+ ms jitter \([5-9] pings\)\.$/)
+  await expect(item.getByTestId('api-stream')).toHaveText(/^Live stream: connected, last event \d+s ago\.$/)
+  await expect(item).not.toContainText('Cloudflare')
 
-  await leave(page)
+  await page.keyboard.press('Escape')
+  await expect(list).toBeHidden()
   const settled = pings.length
   // Two system polls, 5 s apart, outlast the 2 s interval of a watch that failed to stop.
   for (let poll = 0; poll < 2; poll += 1) {
@@ -196,7 +219,7 @@ test('the API hint measures latency to Seti only while it shows, and reports the
   expect(pings).toHaveLength(settled)
 })
 
-test('warnings colour their item on the bar, only a critical one fills it, and items are 24px tall', async ({
+test('a warning leaves its item quiet in the Status section, a critical one takes the failure colour, and items are 24px tall', async ({
   page,
 }) => {
   const summary = (severity: 'warning' | 'critical') => ({
@@ -224,21 +247,21 @@ test('warnings colour their item on the bar, only a critical one fills it, and i
   await page.goto('/#agents')
 
   const resources = bar(page).getByRole('button', { name: 'Resources' })
-  const permission = bar(page).getByRole('status', { name: 'Permission mode auto' })
-  const background = async (item: ReturnType<typeof bar>) =>
-    item.evaluate((element) => getComputedStyle(element).backgroundColor)
+  const background = async (item: Locator) => item.evaluate((element) => getComputedStyle(element).backgroundColor)
+  const colour = async (item: Locator) => item.evaluate((element) => getComputedStyle(element).color)
+  const textOf = async (className: string) =>
+    page.evaluate((name) => {
+      const probe = document.createElement('span')
+      probe.className = name
+      document.body.append(probe)
+      const color = getComputedStyle(probe).color
+      probe.remove()
+      return color
+    }, className)
   await expect(resources).toHaveAttribute('data-tone', 'warning')
   expect(await background(resources)).toBe('rgba(0, 0, 0, 0)')
-  expect(await background(permission)).toBe('rgba(0, 0, 0, 0)')
-  const warningText = await page.evaluate(() => {
-    const probe = document.createElement('span')
-    probe.className = 'text-warning-text'
-    document.body.append(probe)
-    const color = getComputedStyle(probe).color
-    probe.remove()
-    return color
-  })
-  expect(await resources.evaluate((element) => getComputedStyle(element).color)).toBe(warningText)
+  expect(await background(healthButton(page))).toBe('rgba(0, 0, 0, 0)')
+  expect(await colour(resources)).toBe(await textOf('text-muted-foreground'))
 
   for (const item of await bar(page).getByRole('button').all()) {
     const box = await item.boundingBox()
@@ -248,17 +271,22 @@ test('warnings colour their item on the bar, only a critical one fills it, and i
   severity = 'critical'
   await page.reload()
   await expect(resources).toHaveAttribute('data-tone', 'critical')
-  await expect(resources).toHaveClass(/bg-warning-fill/)
+  expect(await background(resources)).toBe('rgba(0, 0, 0, 0)')
+  await expect.poll(async () => colour(resources)).toBe(await textOf('text-destructive'))
 })
 
-test('the bar keeps work on the left and health past a hairline, with no per-state agent counts', async ({ page }) => {
+test('the Status section holds the health mark, its list the health items, and no per-state agent counts', async ({
+  page,
+}) => {
   await page.goto('/#agents')
-  const work = bar(page).getByRole('group', { name: 'Work' })
   const health = healthGroup(page)
-  await expect(work.getByRole('group', { name: 'EA', exact: true })).toBeVisible()
-  await expect(health.getByRole('status', { name: 'API up' })).toBeVisible()
-  await expect(health.getByRole('button', { name: /^Sandbox (on|off)$/ })).toBeVisible()
-  await expect(health.getByRole('status', { name: /^Permission mode / })).toBeVisible()
-  await expect(health).toHaveCSS('border-left-width', '1px')
+  await expect(health.getByRole('button', { name: /^Status: / })).toBeVisible()
+  await expect(bar(page).getByRole('group', { name: 'EA', exact: true })).toHaveCount(0)
+  await expect(eaRow(page)).toBeVisible()
+  const list = await openStatusList(page)
+  await expect(list.getByRole('status', { name: 'API up' })).toBeVisible()
+  await expect(list.getByRole('button', { name: /^Sandbox (on|off)$/ })).toBeVisible()
+  await expect(list.getByRole('status', { name: /^Permission mode / })).toBeVisible()
   await expect(bar(page).getByRole('button', { name: /running agents|idle agents|routines/ })).toHaveCount(0)
+  await expect(list.getByRole('button', { name: /running agents|idle agents|routines/ })).toHaveCount(0)
 })

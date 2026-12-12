@@ -1,6 +1,6 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import { armed, expect, loadAssetsThroughNode, test, unique } from './support/fixtures.js'
-import { openTileSettings } from './support/frame.js'
+import { openTileSettings, sidebar } from './support/frame.js'
 import {
   boxOf,
   focusedPanel,
@@ -18,20 +18,24 @@ import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
-/** Lock, Tidy and Clear sit once, in a bar along the grid level with the list header. */
+/** Lock, Tidy and Clear sit once, in a bar across the top of the grid, none in the sidebar. */
 async function expectGridControlsInGridOnly(page: Page): Promise<void> {
   const bar = toolbar(page)
   for (const name of ['Lock', 'Tidy', 'Clear']) {
     await expect(bar.getByRole('button', { name, exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name, exact: true })).toHaveCount(1)
   }
-  const header = page.getByRole('heading', { name: 'Agents', level: 1 }).locator('..')
-  await expect(header.getByRole('button', { name: /Grid layout|Lock|Tidy|Clear/ })).toHaveCount(0)
-  const [barBox, headerBox, gridBox] = await Promise.all([boxOf(bar), boxOf(header), boxOf(grid(page))])
-  expect(barBox.x).toBeGreaterThanOrEqual(headerBox.x + headerBox.width - 1)
-  expect(Math.abs(barBox.y - headerBox.y)).toBeLessThanOrEqual(1)
-  expect(Math.abs(barBox.height - headerBox.height)).toBeLessThanOrEqual(1)
+  await expect(sidebar(page).getByRole('button', { name: /Grid layout|Lock|Tidy|Clear/ })).toHaveCount(0)
+  const [barBox, gridBox] = await Promise.all([boxOf(bar), boxOf(grid(page))])
+  expect(barBox.x).toBeGreaterThanOrEqual(gridBox.x - 1)
+  expect(barBox.x + barBox.width).toBeLessThanOrEqual(gridBox.x + gridBox.width + 1)
   expect(barBox.y + barBox.height).toBeLessThanOrEqual(gridBox.y + 1)
+}
+
+/** The Grid toggle among Home's agent layouts. */
+async function homeGridToggle(page: Page) {
+  await page.goto('/#home')
+  return page.getByRole('main').getByRole('group', { name: 'Agent layouts' }).getByRole('button', { name: 'Grid' })
 }
 
 async function dragBy(page: Page, handle: Locator, dx: number, dy: number): Promise<void> {
@@ -62,7 +66,7 @@ async function twoSideBySide(page: Page, request: APIRequestContext, label: stri
   return { left, right, leftId, rightId }
 }
 
-test('the grid toggles from the header, Alt+G, the palette and the list, with no presets left', async ({
+test("the grid toggles from the header, Alt+G, the palette and Home's layouts, with no presets left", async ({
   page,
   request,
 }) => {
@@ -74,7 +78,6 @@ test('the grid toggles from the header, Alt+G, the palette and the list, with no
   await openInGrid(page)
   await expect(panelOf(page, title)).toHaveCount(1)
   await expect(focusedPanel(page).getByRole('heading', { name: title })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Grid', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('separator', { name: /^Resize (rows|columns)/ })).toHaveCount(0)
 
   await expectGridControlsInGridOnly(page)
@@ -92,8 +95,16 @@ test('the grid toggles from the header, Alt+G, the palette and the list, with no
   await page.keyboard.press('Enter')
   await expect(panelOf(page, title)).toHaveCount(1)
 
-  await page.getByRole('button', { name: 'Grid', exact: true }).click()
+  const toggle = await homeGridToggle(page)
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  await page.goto(`/#agents/${id}`)
+  await expect(page.getByRole('main').getByRole('heading', { name: title })).toBeVisible()
   await expect(grid(page)).toHaveCount(0)
+  await (await homeGridToggle(page)).click()
+  await expect.poll(() => new URL(page.url()).hash).toBe('#agents')
+  await expect(panelOf(page, title)).toHaveCount(1)
 })
 
 test('panels drag by the header and reflow into new rows, resize by the corner, and persist', async ({
