@@ -55,6 +55,7 @@ test.describe('in the Calm layout', () => {
 
     const restore = await loseLink(page)
     await runClockUntil(page, async () => expect(mark).toBeVisible({ timeout: 1000 }))
+    await expect(mark).toHaveAccessibleName(/^Status: reconnecting/)
     await expect(toasts(page)).toHaveCount(0)
     await expect(agent).toBeVisible()
     await expectFitsPhone(page, 'Calm reconnecting')

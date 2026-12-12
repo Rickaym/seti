@@ -4,6 +4,7 @@ import { needsYou, type Envelope, type TaskStatus, type Workspace } from '@seti/
 import { openSeedDb } from './db.js'
 import { paths } from './env.js'
 import { expect } from './fixtures.js'
+import { calmFrame } from './frame.js'
 
 export async function createWorkspace(request: APIRequestContext, name: string): Promise<Workspace> {
   const response = await request.post('/api/workspaces', { data: { name } })
@@ -41,6 +42,12 @@ export async function seedAgent(title: string, seed: AgentSeed = {}): Promise<st
 
 /** The workspace switcher: under the Agents header, or its title on a Calm phone. */
 export const workspaceSwitcher = (page: Page): Locator => page.getByRole('button', { name: /^Workspace: / })
+
+/** The number the switcher shows for what needs the user in other workspaces, not its description. */
+export const elsewhereCount = (page: Page): Locator => {
+  const count = workspaceSwitcher(page).locator('[data-needs-you-elsewhere]')
+  return calmFrame(page) ? count.locator('[data-section-count] > [aria-hidden="true"]:not([data-glyph])') : count
+}
 
 /** A workspace in the open switcher menu, by the name it shows. */
 export const workspaceItem = (page: Page, name: string): Locator =>

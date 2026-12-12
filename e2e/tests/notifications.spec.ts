@@ -125,8 +125,11 @@ test("a device without push is asked first, and each device shows its push servi
   await expect(devices).toContainText('No push delivered yet')
   await expect(devices).toContainText('Seti last open there')
   await devices.getByRole('button', { name: /^Test / }).click()
-  await expect(toasts(page).filter({ hasText: 'Test sent to' })).toContainText('The push service took it (201)')
+  const sent = toasts(page).filter({ hasText: 'Test sent to' })
+  await expect(sent).toContainText('The push service took it (201)')
   await expect(devices).toContainText('Last push delivered')
+  await sent.getByRole('button', { name: 'Dismiss', exact: true }).click()
+  await expect(sent).toHaveCount(0)
 
   service.status = 403
   await devices.getByRole('button', { name: /^Test / }).click()

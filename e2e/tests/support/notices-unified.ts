@@ -9,7 +9,7 @@ import { needsYouList, agentList } from './frame.js'
 import { askingAgent, lastReply } from './questions.js'
 import { BENIGN_COMMAND, expectClearOfComposers, notice, notices, phoneLayout, showNotices } from './request-notices.js'
 import { startIdleAgent } from './terminal.js'
-import { createWorkspace, switchWorkspace, workspaceSwitcher } from './workspaces.js'
+import { createWorkspace, elsewhereCount, switchWorkspace, workspaceSwitcher } from './workspaces.js'
 
 const needsYou = (page: Page) => needsYouList(page)
 
@@ -41,9 +41,8 @@ export async function requestWaitsInItsWorkspace(page: Page, request: APIRequest
   await switchWorkspace(page, b.name)
   const agent = await askingIn(request, a.id)
 
-  const count = workspaceSwitcher(page).locator('[data-needs-you-elsewhere]')
-  await expect(count).toHaveText(/^\d+$/)
-  await expect(count).not.toHaveClass(/destructive/)
+  await expect(elsewhereCount(page)).toHaveText(/^\d+$/)
+  await expect(workspaceSwitcher(page).locator('[data-needs-you-elsewhere]')).not.toHaveClass(/destructive/)
   await expect(notice(page, 'Permission', agent.title)).toHaveCount(0)
   await expect(agentList(page).locator(`[data-task-id="${agent.id}"]`)).toHaveCount(0)
 
