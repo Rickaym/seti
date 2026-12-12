@@ -9,6 +9,7 @@ import { BackupItem } from '@/components/status-bar/BackupItem'
 import { ChannelsItem } from '@/components/status-bar/ChannelsItem'
 import { DiskItem } from '@/components/status-bar/DiskItem'
 import { McpItem } from '@/components/status-bar/McpItem'
+import { MemoryItem } from '@/components/status-bar/MemoryItem'
 import { MissedItem } from '@/components/status-bar/MissedItem'
 import { NeedsYouItem } from '@/components/status-bar/NeedsYouItem'
 import { PermissionModeItem } from '@/components/status-bar/PermissionModeItem'
@@ -42,6 +43,7 @@ for (const item of [
   { key: 'account', name: 'Account', slot: 'account', view: AccountItem },
   { key: 'resources', name: 'Resources', slot: 'health', view: ResourcesItem },
   { key: 'disk', name: 'Disk', slot: 'health', view: DiskItem },
+  { key: 'memory', name: 'Memory', slot: 'health', view: MemoryItem },
   { key: 'push', name: 'Push', slot: 'health', view: PushItem },
   { key: 'backup', name: 'Backup', slot: 'health', view: BackupItem },
   { key: 'mcp', name: 'MCP servers', slot: 'health', view: McpItem },

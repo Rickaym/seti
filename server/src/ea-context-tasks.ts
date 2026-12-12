@@ -264,8 +264,11 @@ function idleTag(view: TaskView, age: string): string {
     : `IDLE ${age}`
 }
 
-/** A wait on a usage limit or for disk space, with when Seti continues the agent by itself. */
+/** A wait on a usage limit or for room, with when Seti continues the agent by itself. */
 function waitTag(task: Pick<TaskView['task'], 'limit_wait' | 'disk_wait'>): string {
+  if (task.disk_wait?.resource === 'memory') {
+    return 'WAITING FOR MEMORY, continues by itself once the host has memory to start it'
+  }
   if (task.disk_wait !== null) {
     return 'WAITING FOR DISK SPACE, continues by itself once the disk is back over its floor'
   }

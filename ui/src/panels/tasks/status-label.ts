@@ -49,16 +49,16 @@ export function statusLightTitle(status: TaskDisplayStatus, subagents: number): 
   return hint === undefined ? label : `${label}: ${hint}`
 }
 
-/** What a waiting agent waits for: its usage limit, or disk space under Seti's floor. */
-export type WaitKind = 'limit' | 'disk'
+/** What a waiting agent waits for: its usage limit, or disk space or memory under Seti's floors. */
+export type WaitKind = 'limit' | 'disk' | 'memory'
 
-export const waitKind = (task: Partial<Pick<Task, 'disk_wait'>>): WaitKind =>
-  (task.disk_wait ?? null) === null ? 'limit' : 'disk'
+export const waitKind = (task: Partial<Pick<Task, 'disk_wait'>>): WaitKind => task.disk_wait?.resource ?? 'limit'
 
 /** The waiting state in words for one agent, where the agent is known. */
 export const WAIT_LABELS: Readonly<Record<WaitKind, string>> = {
   limit: 'waiting for limit',
   disk: 'waits for disk space',
+  memory: 'waits for memory',
 }
 
 /** A waiting agent's line: when Seti continues it, in the reader's clock. */
@@ -69,8 +69,8 @@ export function limitLine(task: Pick<Task, 'limit_wait'>, now = Date.now()): str
 
 /**
  * The line an agent's row shows after its title: why it waits on the user, why its turn failed,
- * when a usage limit lets it go on, how far the disk is from its floor, or that it asked in its
- * reply, else the status line it set.
+ * when a usage limit lets it go on, how far the disk or memory is from its floor, or that it
+ * asked in its reply, else the status line it set.
  */
 export function reasonLine(
   task: Pick<Task, 'blocked' | 'last_error' | 'status_line'> &

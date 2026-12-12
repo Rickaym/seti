@@ -52,6 +52,7 @@ from seti_ea.format import (
     task_repos,
     threads_word,
     until,
+    wait_room,
     zone_of,
 )
 from seti_ea.gate import (
@@ -482,8 +483,8 @@ TOOL_SPECS: list[ToolSpec] = [
     ),
     ToolSpec(
         "stop_task",
-        "Stop a running task's current turn, or keep a task waiting for its usage limit or for disk space "
-        "from continuing by itself. Ask first unless the user named this one agent to stop.",
+        "Stop a running task's current turn, or keep a task waiting for its usage limit, disk space or "
+        "memory from continuing by itself. Ask first unless the user named this one agent to stop.",
         {"task": TASK_REF},
         ["task"],
     ),
@@ -812,14 +813,15 @@ def wait_note(task: Mapping[str, Any], now: datetime) -> str:
     """`, continues by itself in 2 hours` for a task waiting for its usage limit or for disk
     space, else nothing."""
     if disk_wait(task):
-        return f" ({disk_wait(task)}), continues by itself once the disk has room"
+        room = "memory" if wait_room(task) == "memory" else "the disk"
+        return f" ({disk_wait(task)}), continues by itself once {room} has room"
     words = limit_wait(task, now)
     return f", {words}" if words else ""
 
 
 def state_word(task: Mapping[str, Any]) -> str:
-    """The status in words, naming disk space for a task that waits for it."""
-    return "waiting for disk space" if disk_wait(task) else status_word(shown_status(task))
+    """The status in words, naming disk space or memory for a task that waits for it."""
+    return f"waiting for {wait_room(task)}" if disk_wait(task) else status_word(shown_status(task))
 
 
 def shown_status(task: Mapping[str, Any]) -> str:
@@ -1360,9 +1362,14 @@ class EaTools:
             lines.append(f"A usage limit stopped its turn ({reason}); it {limit_wait(task, now)}.")
         if disk_wait(task):
             held = plural(int((task.get("disk_wait") or {}).get("messages") or 0), "message")
+            short, room = (
+                ("available memory is", "memory")
+                if wait_room(task) == "memory"
+                else ("the disk is", "the disk")
+            )
             lines.append(
-                f"Its turn could not start: the disk is under Seti's floor ({disk_wait(task)}). Seti holds "
-                f"{held} for it and continues it by itself once the disk has room."
+                f"Its turn could not start: {short} under Seti's floor ({disk_wait(task)}). Seti holds "
+                f"{held} for it and continues it by itself once {room} has room."
             )
         outward = task.get("outward_count")
         if isinstance(outward, int) and outward > 0:

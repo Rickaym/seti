@@ -244,12 +244,12 @@ export async function auditTask(
 const SENT_SUMMARY = {
   queued: (title: string) => `Queued a message for the running turn of task "${title}"`,
   interrupted: (title: string) => `Interrupted the agent with a message to task "${title}"`,
-  held: (title: string) => `Sent a message to task "${title}", held until the disk has room`,
+  held: (title: string) => `Sent a message to task "${title}", held until there is room to start it`,
 } as const
 
 /**
  * Records a message the user sent, and whether it was queued for or stopped the running turn, or
- * waits for disk space.
+ * waits for disk space or memory.
  */
 export async function auditMessage(
   task: { id: string; title: string },
