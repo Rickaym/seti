@@ -1,10 +1,15 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import type { Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
-import { menuButton, menuItem, settingsPageButton } from './support/frame.js'
+import { menu, menuButton, settingsPageButton } from './support/frame.js'
 import { resetSampleMod, sampleToggle, setModEnabled } from './support/mods.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { filesPanel, openViewerFile, seedViewerAgent } from './support/viewer-files.js'
+
+/** The Sample mod's section among the tools atop More. */
+const sampleTile = (page: Page) =>
+  menu(page).getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Sample', exact: true })
 
 test.afterEach(async ({ request }) => {
   await resetSampleMod(request)
@@ -26,16 +31,18 @@ test('the phone lists mods, turns one on, opens its section and settings, and tu
   await expect(main.getByRole('textbox', { name: 'Greeting' })).toHaveValue('Hello')
   await expectFitsPhone(page, "a mod's settings tab")
 
+  await page.goto('/#home')
   await menuButton(page).click()
-  await menuItem(page, 'Sample').click()
+  await sampleTile(page).click()
   await expect(main.getByText('Hello')).toBeVisible()
   await expectFitsPhone(page, 'a mod section')
 
   await page.goto('/#settings/mods')
   await sampleToggle(page).click()
   await expect(sampleToggle(page)).toHaveAttribute('aria-pressed', 'false')
+  await page.goto('/#home')
   await menuButton(page).click()
-  await expect(menuItem(page, 'Sample')).toHaveCount(0)
+  await expect(sampleTile(page)).toHaveCount(0)
 })
 
 test("the phone shows a mod's file viewer, and offers to turn the mod on while it is off", async ({

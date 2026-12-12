@@ -29,7 +29,7 @@ test('on a phone the user finds proposals from the menu badge and approves or re
   await expect(card.getByLabel('Note')).toBeVisible()
   await expectFitsPhone(page, 'Knowledge edit')
   await card.getByRole('button', { name: 'Cancel' }).click()
-  await card.getByRole('button', { name: 'Approve' }).click()
+  await card.getByRole('button', { name: 'Approve', exact: true }).click()
   await expect(toasts(page).filter({ hasText: 'Approved' })).toBeVisible()
   await page
     .getByRole('article', { name: `Note: ${dropped}` })

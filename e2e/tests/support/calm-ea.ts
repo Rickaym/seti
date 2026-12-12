@@ -1,7 +1,8 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import type { EaHealth } from '@seti/shared'
 import { botSays, fakeEa } from './fake-ea.js'
 import { expect } from './fixtures.js'
+import { eaItem } from './frame.js'
 
 const READY: EaHealth = { ok: true, configured: true, missing: [], model: 'gpt-4.1-mini', turn: true }
 
@@ -23,4 +24,19 @@ export async function feedTheCall(page: Page): Promise<void> {
     timestamp: '',
   })
   await botSays(page, 'llm-function-call-in-progress', { function_name: 'list_agents', tool_call_id: 'c1' })
+}
+
+/**
+ * Starts an EA call where a Calm phone starts one, on the EA page, then goes to `hash` and opens
+ * the call's sheet from the strip, which shows the EA only while a call is on.
+ */
+export async function openPhoneCallSheet(page: Page, hash = 'agents'): Promise<Locator> {
+  await page.goto('/#ea')
+  await page.getByRole('main').getByRole('button', { name: 'Call', exact: true }).tap()
+  await expect(page.getByTestId('ea-call-status')).toHaveText('Listening')
+  await page.goto(`/#${hash}`)
+  await eaItem(page).getByRole('button', { name: 'EA call controls' }).tap()
+  const sheet = page.getByRole('region', { name: 'EA call' })
+  await expect(sheet).toBeVisible()
+  return sheet
 }

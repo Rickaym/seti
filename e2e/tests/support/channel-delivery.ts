@@ -15,6 +15,7 @@ import { openAgentSettings, settingsDialog } from './agent-settings.js'
 import { paths } from './env.js'
 import { BURST_COMMANDS, BURST_DONE, burstPrompt, JOINED_REPLY, releaseStep } from './fake-steps.js'
 import { apiData, expect } from './fixtures.js'
+import { calmFrame } from './frame.js'
 import { expectFitsPhone } from './phone-layout.js'
 
 /** A click on desktop, a tap on a phone. */
@@ -177,6 +178,19 @@ async function afterTurnWaits(scene: Scene): Promise<void> {
   await idle(scene)
 }
 
+/** The bar says the update waits for a message: its mark in classic, its list's reason in Calm. */
+async function expectWaitsForMessage({ page, press }: Scene, bar: Locator): Promise<void> {
+  if (!calmFrame(page)) {
+    await expect(bar).toHaveAttribute('data-waiting', 'message')
+    return
+  }
+  await press(bar.getByRole('button', { name: /^1 queued: / }))
+  const list = page.getByRole('dialog', { name: 'Queued updates' })
+  await expect(list).toContainText('They go with your next message.')
+  await page.keyboard.press('Escape')
+  await expect(list).toHaveCount(0)
+}
+
 /** With message: the update waits in the bar, starts nothing, and goes with the next message. */
 async function withMessageHolds(scene: Scene): Promise<void> {
   const { page, request, agent } = scene
@@ -184,8 +198,8 @@ async function withMessageHolds(scene: Scene): Promise<void> {
   await fire(scene)
   await page.goto(`/#agents/${agent.id}`)
   const bar = page.getByTestId('queued-inputs')
-  await expect(bar).toHaveAttribute('data-waiting', 'message')
   await expect(bar).toContainText('1 queued')
+  await expectWaitsForMessage(scene, bar)
   await page.waitForTimeout(QUIET_MS + 2_000)
   expect(await said(scene)).toEqual(before)
   await expect(bar.getByRole('button', { name: 'Hand over' })).toBeVisible()
