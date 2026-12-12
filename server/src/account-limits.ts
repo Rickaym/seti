@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import {
   AGENTS_LISTED,
+  CLAUDE_TOKEN_ACCOUNT,
   tightestWindow,
   type AccountLimit,
   type LimitRuntime,
@@ -18,6 +19,8 @@ export interface LimitReading {
 /** A Claude login Seti knows: saved, or the unsaved one Claude Code uses now. */
 export interface ClaudeAccount {
   key: string
+  /** The saved login's id; null for an unsaved one. */
+  login_id: string | null
   /** The saved login's name; null for an unsaved one. */
   name: string | null
   email: string | null
@@ -51,8 +54,6 @@ export interface LimitInputs {
   kept: ReadonlyMap<string, LimitReading>
   agents: LimitAgent[]
 }
-
-export const TOKEN_KEY = 'claude:token'
 
 /** An opaque key for a Claude login: a digest of Claude Code's own account and org ids. */
 export const claudeKey = (identity: string): string =>
@@ -123,6 +124,7 @@ function claudeLimit(login: ClaudeAccount, inputs: LimitInputs): AccountLimit {
     label: login.name === null ? (email ?? 'Claude login') : safeName(login.name),
     detail: detailOf(plan, login.name === null ? null : email),
     in_use: login.in_use,
+    login_id: login.login_id,
     ...withReading(reading),
     note,
     ...usersOf(login.key, inputs.agents),
@@ -130,16 +132,17 @@ function claudeLimit(login: ClaudeAccount, inputs: LimitInputs): AccountLimit {
 }
 
 function tokenLimit(reading: LimitReading | null, inputs: LimitInputs): AccountLimit {
-  const shown = reading ?? inputs.kept.get(TOKEN_KEY) ?? null
+  const shown = reading ?? inputs.kept.get(CLAUDE_TOKEN_ACCOUNT) ?? null
   return {
-    key: TOKEN_KEY,
+    key: CLAUDE_TOKEN_ACCOUNT,
     runtime: 'claude',
     label: 'Claude token',
     detail: 'Long-lived token for sandboxed agents',
     in_use: false,
+    login_id: null,
     ...withReading(shown),
     note: shown === null ? TOKEN_UNREAD : null,
-    ...usersOf(TOKEN_KEY, inputs.agents),
+    ...usersOf(CLAUDE_TOKEN_ACCOUNT, inputs.agents),
   }
 }
 
@@ -149,6 +152,7 @@ const keyLimit = (account: KeyAccount, agents: readonly LimitAgent[]): AccountLi
   label: account.label,
   detail: account.detail,
   in_use: false,
+  login_id: null,
   ...withReading(null),
   note: KEY_NOTES[account.runtime],
   ...usersOf(account.key, agents),

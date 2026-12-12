@@ -176,9 +176,19 @@ Playwright has three projects. `desktop` runs every `*.spec.ts` at 1440 by 900. 
 `pixel-7` run every `*.phone.spec.ts` with the phone's viewport, touch and user agent. A UI change
 gets a phone spec beside its desktop one, because every flow must work on a phone. A phone spec
 checks a 44px touch target with `expectTouchTarget` from `e2e/tests/support/phone-layout.ts`, which
-reads the box once animations end, never with `boundingBox()` directly. Workers default
-to half the cores, at most four; `SETI_E2E_WORKERS` sets them. Failed runs leave traces and the HTML
-report in `e2e/playwright-report` (`pnpm --filter @seti/e2e exec playwright show-report`).
+reads the box once animations end, never with `boundingBox()` directly.
+
+Every spec ends with a reach check that the test fixture runs on the page the spec left
+(`e2e/tests/support/reach-check.ts`): every visible control has an accessible name, every control
+on a phone project takes taps on at least 44 by 44 pixels (padding, a label and an absolutely placed
+`::before` or `::after` count, and a link in running text is exempt), and no clipping box cuts off
+content that no scroll can reach. Give a small control the `touch-hit` utility, which centres a 44
+pixel tap area on it on touch screens. A deliberate exception goes in
+`e2e/tests/support/reach-allowlist.ts` with a one-line reason; keep that list short.
+
+Workers default to half the cores, at most four; `SETI_E2E_WORKERS` sets them. Failed runs leave
+traces and the HTML report in `e2e/playwright-report`
+(`pnpm --filter @seti/e2e exec playwright show-report`).
 
 The README's screenshots come from `e2e/screenshots/`, a separate Playwright config that seeds
 fictional demo data, stops the clock and writes WebP frames to `docs/screenshots/`. After a change

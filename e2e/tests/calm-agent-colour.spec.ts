@@ -12,7 +12,7 @@ import {
 } from './support/agent-colour.js'
 import { CALM_CHAT, messageBox } from './support/calm-chat.js'
 import { agentHeader } from './support/calm-header.js'
-import { startCalm, tokenColour } from './support/calm-layout.js'
+import { tokenColour } from './support/calm-layout.js'
 import { expect, test } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { editsLine, seedTurnEdits } from './support/turn-edits.js'
@@ -23,16 +23,7 @@ const bubble = (page: Page) => page.getByRole('main').locator('[data-own-message
 const sidebarRow = (page: Page, id: string) =>
   page.getByRole('complementary', { name: 'Sidebar' }).locator(`[data-task-id="${id}"] [data-row-nav]`)
 
-test('with the Calm layout off an agent view sets no colour variable and keeps its classic box', async ({ page }) => {
-  const id = await colouredChat('Classic colour', COLOURS.teal)
-  await page.goto(`/#agents/${id}`)
-  await expect(page.getByText(CALM_CHAT.outro)).toBeVisible()
-  expect(await agentVar(page)).toBe('')
-  await expect(page.getByRole('main').locator('[data-agent-tick]')).toHaveCount(0)
-})
-
 test('an agent colour runs through its view: header tick, caret, ring, Send, bubble and its row', async ({ page }) => {
-  await startCalm(page)
   const id = await colouredChat('Teal thread', COLOURS.teal)
   await page.goto(`/#agents/${id}`)
   await expect(bubble(page)).toContainText(CALM_CHAT.prompt)
@@ -61,7 +52,6 @@ test('an agent colour runs through its view: header tick, caret, ring, Send, bub
 })
 
 test('two agents carry different colours, and one without a colour stays neutral', async ({ page }) => {
-  await startCalm(page)
   const teal = await colouredChat('Teal agent', COLOURS.teal)
   const pink = await colouredChat('Pink agent', COLOURS.pink)
   const plain = await colouredChat('Plain agent', null)
@@ -84,7 +74,6 @@ test('two agents carry different colours, and one without a colour stays neutral
 })
 
 test('while an orange agent needs you the card keeps attention and the agent colour steps back', async ({ page }) => {
-  await startCalm(page)
   const id = await colouredAsker(COLOURS.orange)
   await page.goto(`/#agents/${id}`)
   const card = page.getByRole('main').locator('[data-request-card]')
@@ -101,7 +90,6 @@ test('while an orange agent needs you the card keeps attention and the agent col
 })
 
 test("the mark of a turn's Edited line takes the agent colour", async ({ page }) => {
-  await startCalm(page)
   const { id } = await seedTurnEdits()
   await colourAgent(id, COLOURS.pink)
   await page.goto(`/#agents/${id}`)

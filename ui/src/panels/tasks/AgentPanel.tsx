@@ -19,7 +19,7 @@ import { AgentTerminals } from '@/panels/tasks/AgentTerminals'
 import type { AgentPanel as Panel, PanelShown, PanelTab } from '@/panels/tasks/agent-panel'
 
 const TAB =
-  'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-muted-foreground hover:text-foreground aria-selected:bg-card aria-selected:text-foreground aria-selected:ring-1 aria-selected:ring-border [&_svg]:size-4'
+  'inline-flex h-8 shrink-0 items-center pointer-coarse:h-11 gap-1.5 rounded-lg px-2.5 text-sm font-medium text-muted-foreground hover:text-foreground aria-selected:bg-card aria-selected:text-foreground aria-selected:ring-1 aria-selected:ring-border [&_svg]:size-4'
 
 const TABS: readonly { tab: PanelTab; label: string; icon: typeof FolderOpen }[] = [
   { tab: 'files', label: 'Files', icon: FolderOpen },
@@ -81,7 +81,7 @@ interface TabCounts {
 /** Files, Diff, Terminal and Processes as tabs; Diff and Processes carry their counts. */
 function PanelTabs({ panel, counts, narrow }: { panel: Panel; counts: TabCounts; narrow: boolean }) {
   return (
-    <div className="flex shrink-0 items-center gap-0.5 border-b border-border py-2.5 pr-2.5 pl-3">
+    <div className="flex shrink-0 items-center gap-0.5 border-b border-border py-2.5 pr-2.5 pl-3 pointer-coarse:py-1">
       <div role="tablist" aria-label="Panel tabs" className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
         {TABS.map(({ tab, label, icon: Icon }) => {
           const counted = tabCount(tab, counts)

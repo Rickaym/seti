@@ -72,6 +72,8 @@ const PLAIN: Record<'light' | 'dark', ThemeInk> = {
     warningText: rgbOf('#a16207'),
     warning: rgbOf('#f59e0b'),
     destructive: rgbOf('#dc2626'),
+    attention: rgbOf('#b85c26'),
+    sidebar: grey(0.97),
   },
   dark: {
     background: grey(0.04),
@@ -84,6 +86,8 @@ const PLAIN: Record<'light' | 'dark', ThemeInk> = {
     warningText: rgbOf('#facc15'),
     warning: rgbOf('#eab308'),
     destructive: rgbOf('#f87171'),
+    attention: rgbOf('#e9a061'),
+    sidebar: grey(0.03),
   },
 }
 

@@ -4,6 +4,7 @@ import { MEMORY_EVENTS } from './memory.js'
 import { policyShadowCount } from './policy-shadow.js'
 import { cpuScopeSchema, memoryScopeSchema } from './processes.js'
 import { isModelHost } from './providers.js'
+import { reachVia } from './reach.js'
 import { STORED_RUNTIMES } from './runtimes/stored.js'
 import { TASK_STATUSES } from './tasks.js'
 
@@ -52,6 +53,17 @@ const memoryReport = z.object({
   victims: z.object({ root: z.boolean(), names: z.array(z.string()) }).nullable(),
 })
 
+/** The requests a proxy let through to one host, port and route on one UTC day. */
+const reachedCount = z.object({
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  host: z.string().min(1).max(253),
+  port: z.int().min(1).max(65_535),
+  via: reachVia,
+  requests: z.int().positive(),
+  writes: z.int().nonnegative(),
+})
+export type ReachedCount = z.infer<typeof reachedCount>
+
 /**
  * What a node reports about one agent's session, in the order it happened. A runtime's message
  * travels as the runtime wrote it; the control plane decides what it means.
@@ -67,8 +79,15 @@ export const journalEntry = z.discriminatedUnion('type', [
   z.object({ type: z.literal('guard.refused'), command: z.string(), reason: z.string() }),
   /** A request carried connection placeholders toward a host their connections do not allow. */
   z.object({ type: z.literal('egress.blocked'), host: z.string(), names: z.array(z.string()) }),
-  /** The sandbox refused a host off the allowed list, `count` times so far for the agent. */
-  z.object({ type: z.literal('egress.refused'), host: z.string().max(253), count: z.int().positive() }),
+  /** The sandbox refused a host and port off the allowed list, `count` times so far for the agent. */
+  z.object({
+    type: z.literal('egress.refused'),
+    host: z.string().max(253),
+    port: z.int().min(1).max(65_535).default(443),
+    count: z.int().positive(),
+  }),
+  /** Requests the agent's proxy let through since its last report: no path, query or body. */
+  z.object({ type: z.literal('egress.reached'), counts: z.array(reachedCount).max(1000) }),
   z.object({ type: z.literal('memory.event'), report: memoryReport }),
   /** Seti's shadow compared a call with the runtime's outcome; null when its decision failed. */
   z.object({ type: z.literal('policy.compared'), count: policyShadowCount.nullable() }),

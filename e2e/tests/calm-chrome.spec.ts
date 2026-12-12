@@ -1,6 +1,6 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import type { Envelope, Task } from '@seti/shared'
-import { fontOf, startCalm, tokenColour } from './support/calm-layout.js'
+import { fontOf, tokenColour } from './support/calm-layout.js'
 import { FAIL_PROMPT } from './support/fake-claude.js'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
@@ -37,8 +37,6 @@ const brokenContext = async (page: Page) =>
   })
 
 test.describe('in the Calm layout', () => {
-  test.use({ layout: 'calm' })
-
   test('the palette is a rounded card with plain group names and keys drawn as caps', async ({ page }) => {
     await page.goto('/#home')
     await page.keyboard.press('Control+k')
@@ -121,7 +119,6 @@ test.describe('signed out', () => {
   test.use({ extraHTTPHeaders: {}, allowedHttpStatuses: [401] })
 
   test('the Calm sign-in page is a column under the wordmark with a serif title and no sky bar', async ({ page }) => {
-    await startCalm(page)
     await page.goto('/')
     const title = page.getByRole('heading', { name: 'Sign in to Seti' })
     await expect(title).toBeVisible()
@@ -129,36 +126,4 @@ test.describe('signed out', () => {
     await expect(page.getByRole('banner')).toHaveCount(0)
     await expect(page.locator('[data-slot="card"]')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   })
-
-  test('with the Calm layout off the sign-in page keeps its card', async ({ page }) => {
-    await page.goto('/')
-    const title = page.getByRole('heading', { name: 'Sign in to Seti' })
-    await expect(title).toBeVisible()
-    await expect(title).toHaveCSS('font-size', '16px')
-    await expect(page.locator('[data-slot="card"]')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-  })
-})
-
-test('with the Calm layout off the palette, dialogs, guide and crash view keep their square look', async ({ page }) => {
-  await page.goto('/#home')
-  await expect(page.locator('html')).not.toHaveAttribute('data-layout')
-  await page.keyboard.press('Control+k')
-  expect(await radius(palette(page))).toBe('0px')
-  await expect(palette(page).locator('[cmdk-group-heading]').first()).toHaveCSS('text-transform', 'uppercase')
-  await page.keyboard.press('Escape')
-
-  const dialog = await askToArchive(page, unique('Classic archive'))
-  expect(await radius(dialog)).toBe('0px')
-  await expect(dialog.locator('[data-slot="dialog-footer"]')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-  await dialog.getByRole('button', { name: 'Cancel' }).click()
-
-  await page.keyboard.press('Control+Slash')
-  const anywhere = page.getByRole('dialog', { name: 'Shortcuts' }).getByRole('region', { name: 'Anywhere' })
-  await expect(anywhere.locator('kbd').first()).toHaveText('Ctrl+K')
-  await page.keyboard.press('Escape')
-
-  await brokenContext(page)
-  await page.goto('/#context')
-  const alert = page.getByRole('main').getByRole('alert')
-  await expect(alert.locator('p').first()).toHaveCSS('text-align', 'start')
 })

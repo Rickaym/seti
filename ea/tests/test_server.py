@@ -80,6 +80,9 @@ async def test_health_reports_missing_keys() -> None:
         "llm_host": "api.openai.com",
         "chat_missing": ["OPENAI_API_KEY"],
         "turn": False,
+        "provider_source": "host",
+        "provider_socket": None,
+        "provider_problem": None,
     }
 
 
@@ -97,6 +100,9 @@ async def test_health_when_configured() -> None:
         "llm_host": "api.openai.com",
         "chat_missing": [],
         "turn": True,
+        "provider_source": "host",
+        "provider_socket": None,
+        "provider_problem": None,
     }
 
 

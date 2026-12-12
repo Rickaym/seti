@@ -1,13 +1,6 @@
 import path from 'node:path'
 import { serveStatic } from '@hono/node-server/serve-static'
-import {
-  ASSET_LINKS_PATH,
-  PAIR_PAGE_PATH,
-  SETI_HOSTNAMES,
-  SHARE_HASH,
-  SHARE_TARGET_PATH,
-  type SystemInfo,
-} from '@seti/shared'
+import { ASSET_LINKS_PATH, PAIR_PAGE_PATH, SETI_HOSTNAMES, SHARE_HASH, SHARE_TARGET_PATH } from '@seti/shared'
 import { Hono, type Context, type MiddlewareHandler } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import {
@@ -29,21 +22,18 @@ import { remindWhenAsking } from './asking-reminder.js'
 import { briefOnReturn } from './attention-brief.js'
 import { watchAway } from './away.js'
 import { inBackground } from './background.js'
-import { backupHealth } from './backup-health.js'
 import { setAfterProbe, setProbeLauncher } from './capabilities.js'
 import { compressEventStreams } from './compress-events.js'
-import { EA_URL, PERMISSION_MODE, PUBLIC_ACCESS, UI_DIST } from './config.js'
+import { EA_SOCKET, EA_URL, PUBLIC_ACCESS, UI_DIST } from './config.js'
 import { continuedPreface } from './crew/continue-on.js'
 import { handoverBrief } from './crew/handover.js'
 import { deviceRefused } from './device-scopes.js'
 import { assetLinks } from './devices.js'
-import { diskHealth } from './disk-watch.js'
 import { dreamPreface } from './dreams/preface.js'
 import { watchDroppedPrompts } from './dropped-prompt.js'
 import { watchBlocked, watchTurnEnd } from './ea-turn-watch.js'
 import { jsonEtag } from './etag.js'
-import { githubTokenMode } from './github-token.js'
-import { fail, HttpError, ok } from './http.js'
+import { fail, HttpError } from './http.js'
 import { inputPreface } from './input-preface.js'
 import { wakeAfterTurn, wakeWhenUnblocked } from './inputs.js'
 import { defaultLocalAuth } from './local-auth.js'
@@ -54,7 +44,7 @@ import { connectModLogic } from './mods/logic/service.js'
 import { modLogicHost } from './mods/logic-host.js'
 import { logicOps } from './mods/ops/table.js'
 import { startModTaskEvents } from './mods/task-events.js'
-import { notifyStatusEvent, notifyTurnEnd, pushHealth } from './notifications.js'
+import { notifyStatusEvent, notifyTurnEnd } from './notifications.js'
 import { PAIR_PAGE } from './pair-page.js'
 import { watchPermissionTimeouts } from './permission-timeout.js'
 import { prDiscovery } from './pr-discovery.js'
@@ -83,6 +73,7 @@ import { deviceCallRoutes } from './routes/device-call.js'
 import { auditRefusedProof, deviceRoutes } from './routes/devices.js'
 import { dreamRoutes, taskDreamRoutes, trashRoutes, workspaceDreamRoutes } from './routes/dreams.js'
 import { eaContextRoutes } from './routes/ea-context.js'
+import { eaProviderRoutes } from './routes/ea-provider.js'
 import { eaRelayRoutes } from './routes/ea-relays.js'
 import { eaReplyRoutes } from './routes/ea-replies.js'
 import { eaStateRoutes } from './routes/ea-state.js'
@@ -108,6 +99,7 @@ import { taskProcessRoutes } from './routes/processes.js'
 import { prRoutes } from './routes/prs.js'
 import { publicAddressRoutes } from './routes/public-addresses.js'
 import { questionRoutes } from './routes/questions.js'
+import { taskReachRoutes } from './routes/reach.js'
 import { repoRoutes } from './routes/repos.js'
 import { requestRoutes } from './routes/requests.js'
 import { resourceRoutes } from './routes/resources.js'
@@ -126,6 +118,7 @@ import { taskSourceRoutes } from './routes/sources.js'
 import { sshRoutes } from './routes/ssh.js'
 import { stepUpRoutes } from './routes/step-up.js'
 import { storageRoutes } from './routes/storage.js'
+import { systemRoutes } from './routes/system.js'
 import { taskFolderRoutes } from './routes/task-folders.js'
 import { taskRoutes } from './routes/tasks.js'
 import { teamRoutes } from './routes/team.js'
@@ -151,7 +144,6 @@ import { accessIdentitySeen } from './sign-in-notices.js'
 import { restartQuietOnAnswer } from './stall-watch.js'
 import { clearStatusLinesWhenIdle, statusLineTurnEnded } from './status-line.js'
 import { installedMods } from './store/mod-installed.js'
-import { sandboxPolicy } from './store/sandbox.js'
 import { subdomainProxy } from './subdomain-proxy.js'
 import { clearStallsOnTurnStart } from './task-blocked.js'
 import { onAnyTaskEvent } from './task-events.js'
@@ -246,7 +238,11 @@ const defaultAccess = (): AccessGuardOptions => ({
   verify: PUBLIC_ACCESS?.cloudflare ? createAccessVerifier(PUBLIC_ACCESS.cloudflare) : null,
 })
 
-export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: string = EA_URL): Hono {
+export function createApp(
+  access: AccessGuardOptions = defaultAccess(),
+  eaUrl: string = EA_URL,
+  eaSocket: string = EA_SOCKET,
+): Hono {
   const local = access.local ?? defaultLocalAuth()
   const app = new Hono()
   const shell = createUiShell(UI_DIST)
@@ -270,18 +266,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
   app.use('/api/*', compressEventStreams)
   app.use('/api/*', jsonEtag)
   app.get('/api/ping', (c) => c.body(null, 204))
-  app.get('/api/system', async (c) => {
-    const sandbox = { enabled: (await sandboxPolicy.get()).enabled, token_mode: await githubTokenMode() }
-    const info = {
-      permission_mode: PERMISSION_MODE,
-      sandbox,
-      build: shell.build(),
-      disk: diskHealth(),
-      push: await pushHealth(),
-      backup: await backupHealth(),
-    }
-    return ok(c, info satisfies SystemInfo)
-  })
+  app.route('/api/system', systemRoutes(shell))
   app.use('/api/tasks/:id', archivedGuard)
   app.use('/api/tasks/:id/*', archivedGuard)
   app.route('/api/access', accessRoutes)
@@ -314,6 +299,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
   app.route('/api/tasks', taskCompactRoutes)
   app.route('/api/tasks', taskDreamRoutes)
   app.route('/api/tasks', taskSourceRoutes)
+  app.route('/api/tasks', taskReachRoutes)
   app.route('/api/dreams', dreamRoutes)
   app.route('/api/runtimes', runtimeRoutes)
   app.route('/api/trash', trashRoutes)
@@ -345,6 +331,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
   app.route('/api/ea', eaInboxRoutes)
   app.route('/api/ea', eaReplyRoutes)
   app.route('/api/ea', eaRelayRoutes)
+  app.route('/api/ea', eaProviderRoutes(eaSocket))
   app.route('/api/ea', eaRoutes(eaUrl))
   app.route('/api/local-session', localSessionRoutes(local))
   app.route('/api/auth/step-up', stepUpRoutes)

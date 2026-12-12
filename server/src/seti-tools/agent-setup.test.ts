@@ -105,8 +105,11 @@ describe('agent setup tools', () => {
     expect(packs.some((pack) => pack.kind === 'role' && pack.name === 'Careful reviewer')).toBe(true)
     expect((await call(caller, 'set_agent_role', { task: target })).isError).toBe(true)
 
-    const access = await data<{ task_id: string; items: unknown[] }>(caller, 'agent_access', { task: target })
+    const access = await data<{ task_id: string; groups: { group: string }[] }>(caller, 'agent_access', {
+      task: target,
+    })
     expect(access.task_id).toBe(target)
+    expect(access.groups.map((entry) => entry.group)).toEqual(['network', 'keys', 'tools', 'files', 'seti', 'docker'])
     expect(await data<unknown>(caller, 'list_subtasks', { task: target })).toEqual({
       total: 0,
       counts: {},

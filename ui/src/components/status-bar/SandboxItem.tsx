@@ -1,5 +1,5 @@
-import type { GitHubTokenMode } from '@seti/shared'
-import { ShieldCheck, ShieldOff } from 'lucide-react'
+import type { GitHubTokenMode, LaunchCanary } from '@seti/shared'
+import { ShieldAlert, ShieldCheck, ShieldOff } from 'lucide-react'
 import { CalmWord, ItemHint, StatusBarItem } from '@/components/status-bar/StatusBarItem'
 import { sandboxTone } from '@/components/status-bar/tone'
 import { useSystem } from '@/hooks/useSystem'
@@ -10,26 +10,41 @@ const TOKEN: Record<GitHubTokenMode, string> = {
   none: 'GitHub: no token.',
 }
 
+const FAILED = { title: 'Agents cannot start', Icon: ShieldAlert }
+const ON = { title: 'Sandbox on', Icon: ShieldCheck }
+const OFF = { title: 'Sandbox off', Icon: ShieldOff }
+
+function look(enabled: boolean, canary: LaunchCanary | null) {
+  if (canary?.state === 'failed') {
+    return FAILED
+  }
+  return enabled ? ON : OFF
+}
+
+/** The sandbox setting, and the launch canary's line: whether agents' sandboxes start. */
 export function SandboxItem() {
-  const sandbox = useSystem().data?.sandbox
+  const system = useSystem().data
+  const sandbox = system?.sandbox
   if (sandbox === undefined) {
     return null
   }
+  const canary = system?.canary ?? null
   const { enabled } = sandbox
-  const Icon = enabled ? ShieldCheck : ShieldOff
+  const { title, Icon } = look(enabled, canary)
   return (
     <StatusBarItem
-      label={enabled ? 'Sandbox on' : 'Sandbox off'}
+      label={title}
       name="Sandbox"
-      tone={sandboxTone(enabled)}
+      tone={sandboxTone(enabled, canary)}
       tooltip={
-        <ItemHint title={enabled ? 'Sandbox on' : 'Sandbox off'}>
+        <ItemHint title={title}>
           <span>
             {enabled
               ? 'Agents run sandboxed: no writes outside their directories, no credentials, only allowed hosts.'
               : 'Agent commands run with full access to this machine and the network.'}
           </span>
           {enabled && <span>{TOKEN[sandbox.token_mode]}</span>}
+          {canary !== null && <span>{canary.line}</span>}
           <span>{enabled ? 'Click to change.' : 'Click to turn the sandbox on.'}</span>
         </ItemHint>
       }

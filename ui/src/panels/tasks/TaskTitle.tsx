@@ -17,9 +17,7 @@ interface TaskTitleProps {
   onDraftChange: (draft: string | null) => void
   /** One truncated line and no pencil, for the phone header whose actions menu offers Rename. */
   compact?: boolean
-  /** One truncated line in the Calm header's crumb, the pencil showing on hover or focus. */
-  calm?: boolean
-  /** What follows the name before the pencil in Calm, such as the state mark. */
+  /** What follows the name before the pencil, such as the state mark. */
   trailing?: ReactNode
 }
 
@@ -36,9 +34,9 @@ function RenameButton({ className, onClick }: { className: string; onClick: () =
 const CALM_PENCIL =
   'shrink-0 text-muted-foreground opacity-0 group-hover/title:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100'
 
-/** The agent's name in its header; the pencil edits it in place. */
+/** The agent's name in its header on one truncated line; the pencil, on hover or focus, edits it. */
 export function TaskTitle(props: TaskTitleProps) {
-  const { task, onChanged, draft, onDraftChange: setDraft, compact = false, calm = false, trailing } = props
+  const { task, onChanged, draft, onDraftChange: setDraft, compact = false, trailing } = props
   const rename = () => {
     setDraft(task.title)
   }
@@ -57,32 +55,22 @@ export function TaskTitle(props: TaskTitleProps) {
         }}
       />
     )
-    return calm ? (
+    return (
       <>
         {field}
         {trailing}
       </>
-    ) : (
-      field
     )
   }
 
   if (compact) {
     return <DetailTitle oneLine>{task.title}</DetailTitle>
   }
-  if (calm) {
-    return (
-      <>
-        <h2 className="min-w-0 truncate font-heading text-subheading dense:text-ui">{task.title}</h2>
-        {trailing}
-        <RenameButton className={CALM_PENCIL} onClick={rename} />
-      </>
-    )
-  }
   return (
     <>
-      <DetailTitle>{task.title}</DetailTitle>
-      <RenameButton className="-ml-1 shrink-0 text-muted-foreground" onClick={rename} />
+      <h2 className="min-w-0 truncate font-heading text-subheading dense:text-ui">{task.title}</h2>
+      {trailing}
+      <RenameButton className={CALM_PENCIL} onClick={rename} />
     </>
   )
 }

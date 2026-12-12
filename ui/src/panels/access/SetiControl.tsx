@@ -56,6 +56,7 @@ export function SetiControlRow({
   return (
     <section
       aria-label="Seti control"
+      data-reach-key="seti_control"
       className="flex min-w-0 flex-wrap items-center gap-2 border border-input px-2.5 py-1.5 text-xs"
     >
       <Joystick className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />

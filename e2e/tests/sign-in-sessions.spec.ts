@@ -44,7 +44,7 @@ test.describe('browser sessions', () => {
     const origin = baseURL ?? ''
     await signInWithToken(context.request, origin)
     await loadWithNotices(page, '/')
-    const name = await pairDevice(context.request, origin)
+    const { name, remove } = await pairDevice(context.request, origin)
     await loadWithNotices(page)
     const notice = await signInNotice(page, name)
     await expect(notice).toContainText('New paired device')
@@ -56,5 +56,6 @@ test.describe('browser sessions', () => {
     await loadWithNotices(page)
     await expect(sessionsCard(page)).toBeVisible()
     await expect(notices(page).getByRole('region', { name: 'Sign-in' })).toHaveCount(0)
+    await remove()
   })
 })

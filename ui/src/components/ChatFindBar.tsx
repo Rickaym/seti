@@ -8,7 +8,6 @@ import { Input } from '@/components/ui/input'
 import { findCount, type ChatFind } from '@/hooks/useChatFind'
 import { hookTakesFindEnter } from '@/lib/input-hooks'
 import { cn } from '@/lib/utils'
-import { WIDE_BUTTON, WIDE_LABEL } from '@/lib/wide-label'
 
 /** Stepping by mouse leaves focus in the field, so Enter keeps stepping and typing keeps editing. */
 const keepTyping = (e: MouseEvent) => {
@@ -131,24 +130,5 @@ function FindBar({ find, onClose, className }: FindBarProps) {
         </Button>
       </Hint>
     </div>
-  )
-}
-
-/** The header button that opens find, which phones need in place of Ctrl+F. */
-export function FindButton({ onClick }: { onClick: () => void }) {
-  return (
-    <Hint text={`Find in this chat (${FIND_SHORTCUT})`}>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label="Find in this chat"
-        data-testid="chat-find-open"
-        className={WIDE_BUTTON}
-        onClick={onClick}
-      >
-        <Search />
-        <span className={WIDE_LABEL}>Find</span>
-      </Button>
-    </Hint>
   )
 }

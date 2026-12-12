@@ -13,7 +13,7 @@ import { reasonLine } from '@/panels/tasks/status-label'
 
 const INDENT_PX = 12
 
-export const LINE = 'px-5 max-md:px-3 in-data-agent-frame:px-2'
+const LINE = 'px-5 max-md:px-3 in-data-agent-frame:px-2'
 
 const ROW = cn(
   LINE,

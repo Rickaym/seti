@@ -4,7 +4,7 @@ import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
-test.use({ serverEnv: FAKE_CLAUDE_ENV, layout: 'calm' })
+test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
 const main = (page: Page) => page.getByRole('main')
 

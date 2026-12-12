@@ -27,7 +27,7 @@ import {
 } from './schema-cost.js'
 import { CPU_CAPS } from './schema-cpu.js'
 import { ANDROID_OVERRIDE, DEVICE_SHOW_NAMES, DEVICES, dropOfficialAndroidRow } from './schema-devices.js'
-import { DISK_FLOOR, DISK_WATCH } from './schema-disk.js'
+import { DISK_FLOOR, DISK_WATCH, ROOM_WAIT_RESOURCE } from './schema-disk.js'
 import {
   DREAM_CLONE_SWEEP,
   DREAM_MEMORY_MEASURES,
@@ -47,6 +47,7 @@ import {
   EA_INBOX_COALESCE,
   EA_INBOX_RELAYS,
   EA_PASS_TASKS_ON,
+  EA_PROVIDER,
   EA_INBOX_URGENT,
   EA_INDEX,
   EA_JOIN_ON_OPEN,
@@ -76,6 +77,7 @@ import { POLICY_SHADOW, STARTER_RULE_DECLINES } from './schema-policy.js'
 import { CHANNEL_EVENT_ROUTING, CHANNEL_RUN_DUE, POLLER_CHANNELS } from './schema-pollers.js'
 import { PR_LIST_CACHE, TASK_PR_QUIET_UNTIL } from './schema-prs.js'
 import { QUESTION_SECRETS, QUESTION_SERVER, QUESTIONS } from './schema-questions.js'
+import { EGRESS_DAYS } from './schema-reach.js'
 import { DROP_ROUTINES, REMINDER_CHANNELS, REMINDER_CRON } from './schema-reminders.js'
 import { SESSION_RESCRUB } from './schema-rescrub.js'
 import { RESTART_CUTS } from './schema-restart.js'
@@ -382,5 +384,8 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 199, name: 'task_pr_quiet_until', sql: TASK_PR_QUIET_UNTIL },
   { version: 200, name: 'permission_rule_hits', sql: PERMISSION_RULE_HITS },
   { version: 201, name: 'backup_runs', sql: BACKUP_RUNS },
-  { version: 202, name: 'auth_notices', sql: AUTH_NOTICES, run: seedAuthSeen },
+  { version: 202, name: 'room_wait_resource', sql: ROOM_WAIT_RESOURCE },
+  { version: 203, name: 'ea_provider', sql: EA_PROVIDER },
+  { version: 204, name: 'egress_days', sql: EGRESS_DAYS },
+  { version: 205, name: 'auth_notices', sql: AUTH_NOTICES, run: seedAuthSeen },
 ]

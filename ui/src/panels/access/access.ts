@@ -3,6 +3,7 @@ import type {
   AccessDefaultInput,
   AccessItem,
   AccessKind,
+  AgentReach,
   McpSessionState,
   TaskAccessView,
 } from '@seti/shared'
@@ -16,6 +17,17 @@ const KIND_WORD: Record<AccessKind, string> = { ssh: 'SSH', aws: 'AWS', mcp: 'MC
 /** An item named with its kind, as a preview lists it: "SSH db-bastion", "AWS". */
 export const accessLabel = (item: { kind: AccessKind; name: string }) =>
   item.kind === 'aws' ? 'AWS' : `${KIND_WORD[item.kind]} ${item.name}`
+
+/** The key the agent's reach gives an access item: `aws`, or its kind and id. */
+export const reachKey = (item: Pick<AccessItem, 'kind' | 'id'>) =>
+  item.kind === 'aws' ? 'aws' : `${item.kind}:${item.id}`
+
+/** Scrolls the control with this reach key into view and focuses it. */
+export function showControl(root: Element | null, key: string): void {
+  const target = root?.querySelector<HTMLElement>(`[data-reach-key="${CSS.escape(key)}"]`)
+  target?.scrollIntoView({ block: 'center' })
+  target?.querySelector<HTMLElement>('[role="switch"], button, input')?.focus({ preventScroll: true })
+}
 
 /** Every item agents may reach with its default, or null while loading. */
 export function useAccessCatalog() {
@@ -80,4 +92,18 @@ export function useTaskAccess(taskId: string, profileId: string | null = null) {
   }, [taskId])
   useEffect(load, [load, profileId, mcpReports, changed])
   return { view, setView, load }
+}
+
+/** The agent's reach record, read again whenever its access view changes. */
+export function useTaskReach(taskId: string, view: TaskAccessView | null): AgentReach | null {
+  const [reach, setReach] = useState<AgentReach | null>(null)
+  useEffect(() => {
+    if (view === null) {
+      return
+    }
+    apiGet<AgentReach>(`/tasks/${taskId}/reach`).then(setReach, (e: unknown) => {
+      toast.error(errorText(e))
+    })
+  }, [taskId, view])
+  return reach
 }

@@ -1,6 +1,5 @@
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { DetailPane, ListPane } from '@/components/SplitPane'
-import { useCalmLayout } from '@/components/theme/layout'
 import { useNarrow } from '@/hooks/useMedia'
 import { useArchivedTasks, useTasks } from '@/hooks/useTasks'
 import { PANES } from '@/lib/pane-size'
@@ -32,16 +31,15 @@ export function TasksPanel(props: { selectedId: string | null; subId: string | n
   const layout = useActiveLayout(narrow)
   const { archived } = useArchivedTasks()
   const listInSidebar = useAgentsInSidebar()
-  const [calm] = useCalmLayout()
 
   const selected = tasks.find((t) => t.id === selectedId)
   const selectedArchived = selected === undefined ? archived.find((t) => t.id === selectedId) : undefined
   const view = useShownWorkspace(selected ?? selectedArchived, tasks, archived)
   const listed = view.shownId !== null
   const place = useLayoutPlace(layout, { selectedId, terminalId, listed: selected !== undefined, loaded })
-  const terminalsPage = calm && selectedId === TERMINAL_ROUTE && terminalId === null
+  const terminalsPage = selectedId === TERMINAL_ROUTE && terminalId === null
   const handoff = useHandoff()
-  const handing = calm && layout === null && handoff !== null && handoff === selectedId
+  const handing = layout === null && handoff !== null && handoff === selectedId
 
   const detail = () => {
     if (selectedId === NEW || (selectedId === null && layout === null) || handing) {
@@ -73,12 +71,7 @@ export function TasksPanel(props: { selectedId: string | null; subId: string | n
   return (
     <div className="flex h-full min-h-0">
       {!listInSidebar && (
-        <ListPane
-          detailOpen={selectedId !== null}
-          pane={PANES.agents}
-          label="Resize agent list"
-          className={place.listHidden ? 'md:hidden' : ''}
-        >
+        <ListPane detailOpen={selectedId !== null} pane={PANES.agents} label="Resize agent list">
           <AgentList selectedId={selectedId} />
         </ListPane>
       )}

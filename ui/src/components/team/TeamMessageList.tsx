@@ -45,7 +45,11 @@ function AuthorChip({ message, handles, colorOf }: ChipProps) {
     <a
       href={`#agents/${id}`}
       {...agentColorAttr(colorOf(id))}
-      className={cn(CHIP, 'agent-mark bg-actor-agent/20 text-foreground hover:underline')}
+      className={cn(
+        CHIP,
+        'agent-mark relative bg-actor-agent/20 text-foreground hover:underline',
+        'pointer-coarse:after:absolute pointer-coarse:after:inset-[calc(50%-22px)]',
+      )}
       data-author-task={id}
     >
       @{handle}

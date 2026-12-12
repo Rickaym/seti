@@ -38,7 +38,7 @@ export function FailingChecks({ pr, agent, onSent }: FailingChecksProps) {
               <span className="text-destructive">{checkOutcome(check)}</span>
               {check.url !== null && (
                 <a
-                  className="inline-flex items-center gap-1 text-primary hover:underline pointer-coarse:min-h-11"
+                  className="inline-flex items-center gap-1 text-primary hover:underline pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                   href={check.url}
                   target="_blank"
                   rel="noreferrer"

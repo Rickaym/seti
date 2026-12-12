@@ -6,32 +6,46 @@ import { errorText } from './error-text.js'
 import { removeEmptyDir, removeLink } from './owned-dirs.js'
 import { within } from './path-within.js'
 import { backOf } from './root-move-back.js'
+import { carried, carryBack } from './root-move-carry.js'
+import { restorePointers } from './root-move-git.js'
 import { clearMoveStall, showMoveStall, whileMoving } from './root-move-guard.js'
+import { requireNoLinkBelow } from './root-move-pinned.js'
 import { auditMove } from './root-move.js'
 import { rootMoves, type MoveRecord, type RootMoveRow } from './store/root-moves.js'
 import { inLane } from './task-lane.js'
 
 const lstat = (target: string) => fs.lstatSync(target, { throwIfNoEntry: false })
 
+/** Renames a folder back as far as the disk shows it moved, never through a link; why not. */
+function renameBack(step: { from: string; to: string }, root: string): string | null {
+  const there = lstat(step.to) !== undefined
+  const here = lstat(step.from) !== undefined
+  if (there && !here) {
+    requireNoLinkBelow(step.to, root)
+    requireNoLinkBelow(path.dirname(step.from), root)
+    fs.renameSync(step.to, step.from)
+    return null
+  }
+  if (here && !there) {
+    return null
+  }
+  return here ? `${step.from} and ${step.to} both exist` : `${step.from} and ${step.to} are both missing`
+}
+
 /** Takes one step back as far as the disk shows it was made; why not, when it cannot. */
-async function stepBack(step: RootMoveStep): Promise<string | null> {
+async function stepBack(step: RootMoveStep, row: RootMoveRow): Promise<string | null> {
   if (step.kind === 'link') {
     const link = lstat(step.path)
     return link?.isSymbolicLink() === true ? removeLink(step.path, step.target) : null
   }
   if (step.kind === 'rename') {
-    const there = lstat(step.to) !== undefined
-    const here = lstat(step.from) !== undefined
-    if (there && !here) {
-      fs.renameSync(step.to, step.from)
-      return null
-    }
-    if (here && !there) {
-      return null
-    }
-    return here ? `${step.from} and ${step.to} both exist` : `${step.from} and ${step.to} are both missing`
+    return renameBack(step, row.root)
   }
   if (lstat(step.path) === undefined) {
+    return null
+  }
+  if (step.kind === 'mkdir' && carried(step.path, row.root)) {
+    await carryBack(step.path, row.root, row.task_id)
     return null
   }
   if ((await fs.promises.readdir(step.path)).length > 0) {
@@ -50,18 +64,19 @@ function pointerNow(file: string, record: MoveRecord): string {
   return path.join(work.from, path.relative(work.to, file))
 }
 
-/** Writes each git pointer file back as it was, wherever it lies now; those it could not. */
-function pointersBack(record: MoveRecord): string[] {
+/**
+ * Writes each git pointer file back as it was, wherever it lies now, only as a plain file in the
+ * folder it belongs to; those it could not.
+ */
+function pointersBack(record: MoveRecord, root: string): string[] {
+  const place = { root, work: record.work, worktree: record.worktree }
   return record.pointers.flatMap(({ file, before }) => {
     const now = pointerNow(file, record)
-    try {
-      if (lstat(now) !== undefined && fs.readFileSync(now, 'utf8') !== before) {
-        fs.writeFileSync(now, before)
-      }
+    if (lstat(now) === undefined) {
       return []
-    } catch (e) {
-      return [`${now}: ${errorText(e)}`]
     }
+    const left = restorePointers([{ file: now, before }], place)
+    return left.map((each) => `${each}: not written back as a plain file in its folder`)
   })
 }
 
@@ -70,10 +85,10 @@ function pointersBack(record: MoveRecord): string[] {
  * written back, then each step last first, each only as far as it was made. Returns what it
  * could not take back; nothing when the agent is in its old folders again.
  */
-async function rollBack(record: MoveRecord): Promise<string[]> {
-  const problems = pointersBack(record)
+async function rollBack(record: MoveRecord, row: RootMoveRow): Promise<string[]> {
+  const problems = pointersBack(record, row.root)
   for (const step of record.steps.toReversed()) {
-    const problem = await stepBack(step).catch((e: unknown) => errorText(e))
+    const problem = await stepBack(step, row).catch((e: unknown) => errorText(e))
     if (problem !== null) {
       problems.push(problem)
     }
@@ -82,7 +97,7 @@ async function rollBack(record: MoveRecord): Promise<string[]> {
 }
 
 async function recoverOne(row: RootMoveRow, task: Task): Promise<boolean> {
-  const problems = row.record === null ? ['the move left no record'] : await rollBack(row.record)
+  const problems = row.record === null ? ['the move left no record'] : await rollBack(row.record, row)
   if (problems.length === 0 && row.record !== null) {
     await rootMoves.rolledBack(task.id, row.record, backOf(task, row.record))
   } else {

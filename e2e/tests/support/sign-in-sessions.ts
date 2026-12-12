@@ -1,6 +1,6 @@
 import { generateKeyPairSync } from 'node:crypto'
 import type { APIRequestContext, Browser, BrowserContext, Locator, Page } from '@playwright/test'
-import type { Envelope, PairingCode } from '@seti/shared'
+import type { DevicePaired, Envelope, PairingCode } from '@seti/shared'
 import { LOCAL_TOKENS } from './env.js'
 import { expect, unique } from './fixtures.js'
 import { notices, phoneLayout, showNotices } from './request-notices.js'
@@ -34,8 +34,13 @@ export const apiStatus = async (context: BrowserContext): Promise<number> =>
 /** The Sessions card of the sign-in settings. */
 export const sessionsCard = (page: Page): Locator => page.getByRole('main').getByRole('region', { name: 'Sessions' })
 
-/** Pairs a device through the API, as the Android app does; returns its name. */
-export async function pairDevice(request: APIRequestContext, baseURL: string): Promise<string> {
+/** A device paired through the API, as the Android app pairs; `remove` revokes it again. */
+export interface PairedDevice {
+  name: string
+  remove: () => Promise<void>
+}
+
+export async function pairDevice(request: APIRequestContext, baseURL: string): Promise<PairedDevice> {
   const made = await request.post('/api/devices/pairing', { data: {}, headers: { origin: baseURL } })
   expect(made.ok(), await made.text()).toBe(true)
   const { code } = ((await made.json()) as Envelope<PairingCode>).data
@@ -47,7 +52,12 @@ export async function pairDevice(request: APIRequestContext, baseURL: string): P
     headers: { origin: baseURL },
   })
   expect(paired.ok(), await paired.text()).toBe(true)
-  return name
+  const { device_id } = ((await paired.json()) as Envelope<DevicePaired>).data
+  const remove = async () => {
+    const res = await request.delete(`/api/devices/${device_id}`, { headers: { origin: baseURL } })
+    expect(res.ok(), await res.text()).toBe(true)
+  }
+  return { name, remove }
 }
 
 /** Opens `path`, or reloads the page without one, and waits for its first read of the notices. */

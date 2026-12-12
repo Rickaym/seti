@@ -184,18 +184,18 @@ them every sign-in route (`userOnly` in `server/src/ea-guard.ts`).
 
 ## What runs and listens where
 
-| Process                          | Runs as                            | Listens                                         |
-| -------------------------------- | ---------------------------------- | ----------------------------------------------- |
-| `seti.service`                   | the Seti user (systemd user unit)  | `127.0.0.1:3006`; refuses a `Host` not its own  |
-| `seti-ea.service`                | the Seti user                      | `127.0.0.1:3007`; its token only, but `/health` |
-| Agents, terminals, `!` commands  | the Seti user, in bubblewrap       | nothing; loopback to their own egress proxy     |
-| Proxy of an unsandboxed agent    | the Seti user, with Proxy on       | `127.0.0.1:<random>`; the agent's token only    |
-| Converters, reminders, mod logic | the Seti user, in bubblewrap       | nothing                                         |
-| Dreams                           | the Seti user, in bubblewrap       | nothing; loopback to a model-only proxy         |
-| Agents' container engines        | the Seti user, in its subuid range | a unix socket in the agent's sandbox only       |
-| `seti-redis@<user>` (optional)   | a system unit, `--with-redis`      | a unix socket only the Seti user opens; no TCP  |
-| PostgreSQL                       | the system service                 | its unix socket, peer authentication            |
-| `cloudflared.service` (optional) | the Seti user                      | nothing; outbound to Cloudflare                 |
+| Process                          | Runs as                            | Listens                                                                                          |
+| -------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `seti.service`                   | the Seti user (systemd user unit)  | `127.0.0.1:3006`; refuses a `Host` not its own                                                   |
+| `seti-ea.service`                | the Seti user                      | `127.0.0.1:3007`; its token only, but `/health`; `run/ea.sock` in the Seti home for its provider |
+| Agents, terminals, `!` commands  | the Seti user, in bubblewrap       | nothing; loopback to their own egress proxy                                                      |
+| Proxy of an unsandboxed agent    | the Seti user, with Proxy on       | `127.0.0.1:<random>`; the agent's token only                                                     |
+| Converters, reminders, mod logic | the Seti user, in bubblewrap       | nothing                                                                                          |
+| Dreams                           | the Seti user, in bubblewrap       | nothing; loopback to a model-only proxy                                                          |
+| Agents' container engines        | the Seti user, in its subuid range | a unix socket in the agent's sandbox only                                                        |
+| `seti-redis@<user>` (optional)   | a system unit, `--with-redis`      | a unix socket only the Seti user opens; no TCP                                                   |
+| PostgreSQL                       | the system service                 | its unix socket, peer authentication                                                             |
+| `cloudflared.service` (optional) | the Seti user                      | nothing; outbound to Cloudflare                                                                  |
 
 These paths answer without a token, a session or Access, each with its own check: `/api/ping`;
 `/api/local-session` (the local token, on loopback); `/api/auth` sign-in and setup calls (rate
@@ -243,6 +243,7 @@ value that changed since it was read (CFG-5).
 | Connection values                  | sealed rows per connection and slot    | pollers, the egress proxy   |
 | Secrets an unsandboxed agent asked | 0600 file in the agent's workspace     | that agent                  |
 | Push notification key pair         | sealed row, made on first start        | the push sender             |
+| EA provider key set in Settings    | sealed row                             | `seti.service`, `seti-ea`   |
 
 Key files sit in `~/.seti/credentials` (0600 files in a 0700 directory). Each unit loads only its
 own with systemd's `LoadCredential=`, so none reaches an environment variable or a command line,
@@ -265,6 +266,23 @@ unchanged ([KIT-5](protocol.md#36-what-an-agent-is-given)); it reads no credenti
 clone fetches old file versions from the remote when a command needs them, so `git checkout` of
 an old commit, `git log -p` and `git blame` need the agent's access to that host, as later fetches
 do.
+
+## The environment of an agent outside the sandbox
+
+An unsandboxed agent does not inherit Seti's own environment. Its runtime process, everything that
+process starts (tools, hooks, MCP servers), its `!` commands and its side question and rewind
+helpers start from the variables a sandbox passes (`PATH`, locale, `TZ`, terminal, editor and
+toolchain variables), the account's `HOME`, `USER`, `LOGNAME` and `SHELL`, the session's
+`XDG_RUNTIME_DIR` and XDG base folders, and `CLAUDE_CONFIG_DIR` where it is set. Seti then adds
+what it sets for the agent: the git shim, the agent's `TMPDIR`, heap size and workspace, its
+connections' placeholders, and with Proxy on the proxy variables. Nothing else of `seti.env` or
+the service's environment reaches them: no `SETI_` setting, no database or Redis address, no API
+key and no variable of your own. A variable an agent needs belongs in its credential, as a
+connection or through `ask_secret`. A terminal for the agent is your login shell, which starts
+from the session's variables alone and then reads your profile and rc files.
+
+This keeps Seti's settings out of the agent's environment, not out of its reach: the agent still
+runs as the Seti user and can read the files they come from (What is not protected).
 
 ## One root per agent
 
@@ -577,6 +595,51 @@ prompt, file and command output the agent sends, so add only a server you would 
   128k window, Seti gives the agent a lean set of its own tools and starts your servers that are
   on only by default off (RT-18); turn on in the agent's settings only the servers it needs.
 
+## The EA's provider in Settings
+
+The EA's model provider and key can be set in Settings, EA instead of its host files
+([EA-27](protocol.md#14-the-assistant)). It is a credential, so it stays yours:
+
+- The EA, agents and mods are refused every provider route, reading included
+  (`server/src/routes/ea-provider.ts`), and again in the function that saves, removes or tests
+  (`refuseDelegates` in `server/src/ea-provider.ts`). No EA tool or agent tool touches it, and a
+  change request cannot propose one.
+- The key is sealed in the secret store under `ea_provider_key`; no route returns it, and the
+  page shows only Set or Not set. The audit log records each save with the host, model and whether
+  the key changed, and each removal with the host, never the key.
+- Seti hands the provider, key included, to one place: `PUT /provider` on the EA's unix socket,
+  `run/ea.sock` in the Seti home, with the EA's token. The EA keeps the folder at mode 0700 and the
+  socket at 0600, and clears only a socket nothing listens on, so a second EA never takes over a
+  live one's. Before it connects, Seti checks that the Seti user alone owns and can reach both,
+  as it does for the node's socket, and sends nothing otherwise or without the EA's token. The
+  key never goes to the EA's TCP port, which Seti's proxy forwards browser calls to, so a process
+  that takes that port while the EA is down does not receive it. Keep the socket under the Seti
+  home, never in a folder a sandbox mounts. Seti sends the provider when you save or remove it and
+  when the EA asks after a start (`POST /api/ea/provider/sync`, which answers only what the EA did
+  with it), each under one lock, so a save, a removal and an ask never interleave. The EA holds
+  the key in memory only, scrubs it from its logs, and answers no route with it.
+- When a save fails after the EA took it, or the EA does not answer in time and may yet apply it,
+  Seti sends the EA what it holds, so the EA never keeps a provider Seti has no record of.
+- The EA refuses a provider whose base URL its own HTTP client would send to another host than the
+  one Seti checked, and Seti refuses a base URL with a backslash, a space or a control character
+  and stores the URL as its parser read it, so the host you see and the audit names is the host the
+  EA calls.
+- A saved key serves only the host it was given for. A different host needs that host's key, so an
+  edit cannot send a saved key somewhere new.
+- The base URL is https, or plain http only to `localhost`, so the key never crosses a network in
+  the clear.
+- A provider the EA refuses is not saved. Removing one is never refused: the EA drops the key and
+  reports a problem its host file has.
+- Test sends one minimal request with the key from Seti's own process, follows no redirect, reads
+  at most 8 KB of the answer, and shows it with the key and anything credential-shaped scrubbed.
+- While a provider is saved it wins over the host files for the model settings; Settings, EA shows
+  which source the running EA uses. Host file on the card deletes the provider and the key.
+
+The EA's TCP port has a weakness this does not change: while the EA is down, a local process that
+takes `127.0.0.1:3007` receives the EA's token from the calls Seti's proxy forwards. The token
+reaches no provider key, since Seti sends the key only to the socket, but that process can act as
+the EA until the EA is back. On a machine shared with other users, keep the EA running.
+
 ## MCP servers in the sandbox
 
 A sandboxed agent's Claude Code config holds only the MCP servers that carry no value of their
@@ -861,6 +924,20 @@ The counts are kept 365 days, like the audit log, and stay after an agent is del
 name it had. The page and `GET /api/usage` read only the counts, and the EA reads the same through
 `seti_overview`.
 
+## What Seti keeps about egress
+
+Each agent's egress proxy counts the requests it lets through
+([EGR-22](protocol.md#73-egress)), so an agent's reach can say which hosts it used and which keys
+went unused. A count holds the agent, the UTC day, the host, the port, the route that allowed it
+(the model provider, GitHub, AWS, ssh, an MCP sign-in, the allowlist, or a connection by its id)
+and the numbers of requests and writes. It never holds a path, a query string, a header, a body
+or a value, and a host that is not a plain name or address counts as `other`, as do hosts past 200
+per agent and day. Counts are kept 35 days, also after an agent is deleted, and are not audited.
+The proxy keeps them in memory and reports them at most a minute apart, so a crash loses at most
+that minute and a clean stop loses nothing. Refused hosts stay transcript lines with their port
+and count ([EGR-16](protocol.md#73-egress)). The user and the EA read the counts in an agent's
+reach, and an agent reads its own ([RCH-4](protocol.md#79-reach)).
+
 ## Redaction of what agents print
 
 Seti redacts credentials in what agents print before it stores a transcript row, a permission
@@ -989,7 +1066,8 @@ them holds a backup's contents or a credential.
 - A local token: write a new value to its file
   (`head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n'`), then restart `seti.service`,
   and `seti-ea.service` for the EA's token. Browsers sign in again.
-- A provider key or the tunnel token: replace its file and restart the unit that loads it.
+- A provider key or the tunnel token: replace its file and restart the unit that loads it. The
+  EA's provider key saved in Settings, EA: type the new one in its Key box and Save.
 - A Claude token: set it again in Settings, Credentials. A GitHub token: set it again in its
   credential in Settings, Credentials. A connection's value: set it again in Settings, Connections.
 - A webhook secret: Rotate in Settings, Channels; the old secret stops working at once.

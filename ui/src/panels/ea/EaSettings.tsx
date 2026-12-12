@@ -45,7 +45,7 @@ const keepForPopovers = (e: Event) => {
 }
 
 /** The EA's role, packs and channels behind one cog: a popover, or a bottom sheet on phones. */
-export function EaSettings({ touch, labelled = false }: { touch: boolean; labelled?: boolean }) {
+export function EaSettings({ touch }: { touch: boolean }) {
   const [open, setOpen] = useState(false)
   const [version, setVersion] = useState(0)
   const [packsOpen, setPacksOpen] = useState(false)
@@ -177,21 +177,15 @@ export function EaSettings({ touch, labelled = false }: { touch: boolean; labell
       <Popover open={open} onOpenChange={setOpen}>
         <Hint text="EA settings: its role, context packs and the channels it takes events from">
           <PopoverTrigger asChild>
-            {labelled ? (
-              <Button
-                size="xs"
-                variant="ghost"
-                aria-label="EA settings"
-                className="text-muted-foreground calm:h-8 calm:rounded-lg calm:px-2.5 calm:text-ui calm:pointer-coarse:h-11"
-              >
-                <Settings className="size-4" />
-                Settings
-              </Button>
-            ) : (
-              <Button size={touch ? 'icon-sm' : 'icon-xs'} variant="ghost" aria-label="EA settings">
-                <Settings className="size-4" />
-              </Button>
-            )}
+            <Button
+              size="xs"
+              variant="ghost"
+              aria-label="EA settings"
+              className="text-muted-foreground calm:h-8 calm:rounded-lg calm:px-2.5 calm:text-ui calm:pointer-coarse:h-11"
+            >
+              <Settings className="size-4" />
+              Settings
+            </Button>
           </PopoverTrigger>
         </Hint>
         <PopoverContent

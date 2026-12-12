@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createClient } from '@redis/client'
-import { OUTSIDE_SANDBOX } from '@seti/shared'
+import { OUTSIDE_SANDBOX, type EaHealth } from '@seti/shared'
 import { binaryPath } from './binaries.js'
 import { CLAUDE_BIN, CLAUDE_HOME, CREDENTIALS, DATABASE_URL, PORT, REDIS_URL, UI_DIST } from './config.js'
 import {
@@ -264,29 +264,40 @@ export async function claudeChecks(claudeToken: boolean): Promise<Check[]> {
       ? check(s, 'ok', `${version.stdout} at ${CLAUDE_BIN}`)
       : check(s, 'fail', `cannot run ${CLAUDE_BIN}`, 'curl -fsSL https://claude.ai/install.sh | bash'),
   ]
-  if (claudeToken) {
-    checks.push(check(s, 'ok', 'long-lived token stored in Settings, Credentials'))
-  } else if (hostLogin()) {
-    checks.push(check(s, 'ok', `signed in (${CLAUDE_HOME})`))
-  } else {
-    const state = process.platform === 'darwin' ? 'info' : 'warn'
-    const fix = 'Next: run `claude` and /login, or `claude setup-token` and paste the token in Settings, Credentials'
-    checks.push(check(s, state, 'no Claude login found', fix))
-  }
+  checks.push({ ...claudeLogin(claudeToken), key: 'runtime' })
   return checks
+}
+
+function claudeLogin(claudeToken: boolean): Check {
+  const s = 'Claude Code'
+  if (claudeToken) {
+    return check(s, 'ok', 'long-lived token stored in Settings, Credentials')
+  }
+  if (hostLogin()) {
+    return check(s, 'ok', `signed in (${CLAUDE_HOME})`)
+  }
+  const state = process.platform === 'darwin' ? 'info' : 'warn'
+  const fix = 'Next: run `claude` and /login, or `claude setup-token` and paste the token in Settings, Credentials'
+  return check(s, state, 'no Claude login found', fix)
 }
 
 export async function githubChecks(): Promise<Check[]> {
   const s = 'GitHub'
   if (binaryPath('gh') === null) {
-    return [check(s, 'warn', 'gh not found; Seti watches PRs with it', 'sudo apt-get install gh && gh auth login')]
+    const missing = check(
+      s,
+      'warn',
+      'gh not found; Seti watches PRs with it',
+      'sudo apt-get install gh && gh auth login',
+    )
+    return [{ ...missing, key: 'github' }]
   }
   const status = await runQuiet('gh', ['auth', 'status', '--hostname', 'github.com'])
-  return [
+  const found =
     status.code === 0
       ? check(s, 'ok', 'gh signed in to github.com')
-      : check(s, 'warn', 'gh is not signed in; PR watching stays off', 'gh auth login'),
-  ]
+      : check(s, 'warn', 'gh is not signed in; PR watching stays off', 'gh auth login')
+  return [{ ...found, key: 'github' }]
 }
 
 /** Whether Seti answers on its port, and otherwise whether something else holds it. */
@@ -308,6 +319,33 @@ export async function portChecks(host: string, eaUrl: string): Promise<Check[]> 
       : check(s, 'ok', `the EA answers on ${eaUrl}`),
   )
   return checks
+}
+
+/** The running EA's health, or null when it does not answer. */
+async function eaHealth(eaUrl: string): Promise<EaHealth | null> {
+  try {
+    const res = await fetch(`${eaUrl}/health`, { signal: AbortSignal.timeout(3000) })
+    return res.ok ? ((await res.json()) as EaHealth) : null
+  } catch {
+    return null
+  }
+}
+
+/** Whether the running EA takes its provider on the socket Seti sends it to, and can. */
+export async function eaSocketChecks(eaUrl: string, socket: string): Promise<Check[]> {
+  const s = 'Executive Assistant (optional)'
+  const health = await eaHealth(eaUrl)
+  if (health?.provider_socket === undefined) {
+    return []
+  }
+  if (health.provider_socket !== socket) {
+    const label = `the EA takes its provider on ${health.provider_socket ?? 'no socket'}, but Seti sends it to ${socket}`
+    return [check(s, 'warn', label, 'give seti.service and seti-ea.service the same SETI_HOME or SETI_EA_SOCKET')]
+  }
+  const problem = health.provider_problem ?? null
+  return problem === null
+    ? [check(s, 'ok', `the EA takes its provider on ${socket}`)]
+    : [check(s, 'warn', `the EA cannot take provider changes: ${problem}`, 'restart seti-ea.service once it is fixed')]
 }
 
 export async function serviceChecks(): Promise<Check[]> {

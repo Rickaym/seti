@@ -1,5 +1,5 @@
-import { customEndpointName, endpointHost, type AccountStatus, type Task } from '@seti/shared'
-import { claudeKey, TOKEN_KEY, type ClaudeAccount, type KeyAccount, type LimitAgent } from './account-limits.js'
+import { CLAUDE_TOKEN_ACCOUNT, customEndpointName, endpointHost, type AccountStatus, type Task } from '@seti/shared'
+import { claudeKey, type ClaudeAccount, type KeyAccount, type LimitAgent } from './account-limits.js'
 import { hostLoginKey } from './claude-logins.js'
 import { tasks } from './db.js'
 import { providerKeyConnection, providerKeyConnections } from './provider-key.js'
@@ -19,6 +19,7 @@ export function hostAccountKey(): string | null {
 export async function claudeAccounts(status: AccountStatus, hostKey: string | null): Promise<ClaudeAccount[]> {
   const saved = (await loginRows.list()).map((row) => ({
     key: claudeKey(row.identity),
+    login_id: row.id,
     name: row.name,
     email: row.email,
     plan: row.plan,
@@ -29,6 +30,7 @@ export async function claudeAccounts(status: AccountStatus, hostKey: string | nu
   }
   const unsaved = {
     key: hostKey,
+    login_id: null,
     name: null,
     email: status.logins.unsaved?.email ?? status.account?.email ?? null,
     plan: status.account?.subscription_type ?? null,
@@ -47,7 +49,7 @@ interface Signing {
 async function accountOf(task: Task, signing: Signing): Promise<string | null> {
   if (task.runtime === 'claude') {
     const sandboxed = task.sandbox && signing.sandboxOn
-    return sandboxed && signing.tokenSince !== null ? TOKEN_KEY : signing.hostKey
+    return sandboxed && signing.tokenSince !== null ? CLAUDE_TOKEN_ACCOUNT : signing.hostKey
   }
   const endpoint = task.runtime === 'codex' ? customEndpointName(task.requested_model) : null
   if (endpoint !== null) {

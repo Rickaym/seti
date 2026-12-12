@@ -1,12 +1,12 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import type { Envelope, Task, WorkspaceEntry } from '@seti/shared'
 import { expectNoOverlap } from './support/calm-header.js'
-import { LAYOUT_KEY, tokenColour } from './support/calm-layout.js'
+import { tokenColour } from './support/calm-layout.js'
 import { dropLongPlans, LONG_SHORT, oldPlanStrip, seedLongPlan } from './support/calm-plan.js'
 import { FAIL_PROMPT, HOLD_PROMPT } from './support/fake-claude.js'
 import { PERMISSION_DONE } from './support/fake-permission.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
-import { openTileSettings, startLayout, tileHeader, tileState } from './support/frame.js'
+import { openTileSettings, tileHeader, tileState } from './support/frame.js'
 import { grid, items, panelOf, toolbar } from './support/grid.js'
 import { limitedAgent } from './support/limit-wait.js'
 import { linkManyPrs, mockManyStatuses, startAgent } from './support/many-prs.js'
@@ -43,22 +43,15 @@ async function sixAgents(page: Page, request: APIRequestContext): Promise<Agent[
   return [prs, { id: deploy.id, title: deploy.title }, failed, running, { id: limited.id, title: limited.title }, idle]
 }
 
-/** Turns the grid on: Calm's toggle is on Home, the classic one in the agent's header. */
-async function showGrid(page: Page, first: string, calm: boolean): Promise<void> {
-  if (calm) {
-    await page.goto('/#home')
-    const layouts = page.getByRole('main').getByRole('group', { name: 'Agent layouts' })
-    await layouts.getByRole('button', { name: 'Grid', exact: true }).click()
-    return
-  }
-  await page.goto(`/#agents/${first}`)
-  if ((await grid(page).count()) === 0) {
-    await page.getByRole('button', { name: 'Grid', exact: true }).click()
-  }
+/** Turns the grid on from its toggle on Home. */
+async function showGrid(page: Page): Promise<void> {
+  await page.goto('/#home')
+  const layouts = page.getByRole('main').getByRole('group', { name: 'Agent layouts' })
+  await layouts.getByRole('button', { name: 'Grid', exact: true }).click()
 }
 
 /** Lays the agents out in the main workspace's grid, three to a row, and opens it. */
-async function openGrid(page: Page, request: APIRequestContext, agents: readonly Agent[], calm = true): Promise<void> {
+async function openGrid(page: Page, request: APIRequestContext, agents: readonly Agent[]): Promise<void> {
   const across = agents.length <= 2 ? 2 : 3
   const w = 12 / across
   const panels = agents.map((agent, n) => ({
@@ -73,7 +66,7 @@ async function openGrid(page: Page, request: APIRequestContext, agents: readonly
   const layout = { panels, locked: false }
   const put = await request.put(`/api/mods/grid/layouts/${main?.id ?? ''}`, { data: { layout } })
   expect(put.ok(), 'PUT the grid layout').toBe(true)
-  await showGrid(page, agents[0]?.id ?? '', calm)
+  await showGrid(page)
   await expect(items(page)).toHaveCount(agents.length)
 }
 
@@ -96,10 +89,6 @@ async function removeTile(page: Page, title: string): Promise<void> {
 }
 
 test.describe('in the Calm layout', () => {
-  test.beforeEach(async ({ context }) => {
-    await startLayout(context, 'calm')
-  })
-
   test.afterEach(async () => {
     await dropLongPlans()
   })
@@ -118,7 +107,7 @@ test.describe('in the Calm layout', () => {
       const tile = await liveTile(page, agent.title)
       const header = tileHeader(tile)
       await expect(header.locator('[data-slot="crumb"] h2')).toHaveText(agent.title)
-      await expect(tileState(page, tile).locator('[data-glyph]')).toBeVisible()
+      await expect(tileState(tile).locator('[data-glyph]')).toBeVisible()
       await expect(header.getByRole('button', { name: 'More actions' })).toHaveCount(1)
       await expect(header.getByRole('button', { name: 'Agent settings' })).toHaveCount(0)
       await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
@@ -156,7 +145,7 @@ test.describe('in the Calm layout', () => {
     const deployTile = await liveTile(page, deploy.title)
     const cell = deployTile.locator('[data-grid-cell]')
     await expect(cell).toHaveCSS('background-color', await tokenColour(page, '--card'))
-    await expect(tileState(page, deployTile).locator('[data-glyph="blocked"]')).toBeVisible()
+    await expect(tileState(deployTile).locator('[data-glyph="blocked"]')).toBeVisible()
     await deployTile.getByRole('button', { name: 'Allow', exact: true }).click()
     await expect(deployTile.getByText(PERMISSION_DONE)).toBeVisible()
 
@@ -203,18 +192,4 @@ test.describe('in the Calm layout', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await page.screenshot({ path: test.info().outputPath('four-tiles.png') })
   })
-})
-
-test('with the Calm layout off a grid tile keeps its classic header', async ({ page, request, context }) => {
-  await startLayout(context, 'classic')
-  await page.addInitScript((key) => {
-    localStorage.setItem(key, 'classic')
-  }, LAYOUT_KEY)
-  const agent = await startAgent(request, 'Classic tile')
-  await openGrid(page, request, [agent], false)
-  const tile = await liveTile(page, agent.title)
-  await expect(tileState(page, tile)).toBeVisible()
-  await expect(tileHeader(tile).locator('[data-slot="crumb"]')).toHaveCount(0)
-  await expect(tileHeader(tile).getByRole('button', { name: 'Agent settings' })).toBeVisible()
-  await expect(tile.locator('[data-density="compact"] [data-testid="message-box"]')).toHaveCount(0)
 })

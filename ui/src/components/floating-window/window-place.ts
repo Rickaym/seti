@@ -17,11 +17,8 @@ function read(key: string): WindowState {
 
 const viewport = (): Viewport => ({ width: window.innerWidth, height: window.innerHeight })
 
-/** The right edge of the Calm sidebar, whose tools and status a new window must leave in view. */
+/** The right edge of the sidebar, whose tools and status a new window must leave in view. */
 function calmSidebarEdge(): number | undefined {
-  if (document.documentElement.dataset.layout !== 'calm') {
-    return undefined
-  }
   return document.querySelector('[data-frame="calm"] aside[aria-label="Sidebar"]')?.getBoundingClientRect().right
 }
 

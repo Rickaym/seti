@@ -1,8 +1,4 @@
 import type { TaskListEntry } from '@seti/shared'
-import { GitPullRequest } from 'lucide-react'
-import { useState } from 'react'
-import { CountBadge } from '@/components/CountBadge'
-import { Button } from '@/components/ui/button'
 import { refreshTasks } from '@/hooks/useTasks'
 import { AgentPrsSheet } from '@/panels/tasks/LinkedPrList'
 import { PrPicker } from '@/panels/tasks/PrPicker'
@@ -38,38 +34,5 @@ export function LinkedPrs({ task, onClose }: { task: TaskListEntry; onClose: () 
         />
       )}
     />
-  )
-}
-
-/** The phone header's PR button, badged with how many are linked; it also links one. */
-export function PhonePrsButton({ task }: { task: TaskListEntry }) {
-  const [open, setOpen] = useState(false)
-  const linked = task.pr_urls.length
-  return (
-    <>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        className="relative shrink-0"
-        aria-label={linked > 0 ? `Pull requests, ${String(linked)} linked` : 'Pull requests'}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        data-testid="prs-button"
-        onClick={() => {
-          setOpen(true)
-        }}
-      >
-        <GitPullRequest />
-        {linked > 0 && <CountBadge aria-hidden>{linked}</CountBadge>}
-      </Button>
-      {open && (
-        <LinkedPrs
-          task={task}
-          onClose={() => {
-            setOpen(false)
-          }}
-        />
-      )}
-    </>
   )
 }

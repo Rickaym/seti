@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect } from './fixtures.js'
-import { expectTouchTarget, settled } from './phone-layout.js'
+import { expectTouchTarget } from './phone-layout.js'
+import { settled } from './reach-check.js'
 
 /** The open list of a themed select, which renders outside the trigger's subtree. */
 export const listOf = (page: Page): Locator => page.getByRole('listbox')

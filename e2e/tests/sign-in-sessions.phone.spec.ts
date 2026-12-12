@@ -49,7 +49,7 @@ test.describe('browser sessions on a phone', () => {
     const origin = baseURL ?? ''
     await signInWithToken(context.request, origin)
     await loadWithNotices(page, '/')
-    const name = await pairDevice(context.request, origin)
+    const { name, remove } = await pairDevice(context.request, origin)
     await loadWithNotices(page)
     const notice = await signInNotice(page, name)
     await expect(notice).toContainText(`"${name}" (Android) was paired as a device`)
@@ -58,5 +58,6 @@ test.describe('browser sessions on a phone', () => {
     await open.tap()
     await expect(page).toHaveURL(/#settings\/signin$/)
     await expect(sessionsCard(page)).toBeVisible()
+    await remove()
   })
 })

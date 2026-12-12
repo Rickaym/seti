@@ -289,6 +289,26 @@ describe('the terminal socket', () => {
     }
   })
 
+  it("gives an unsandboxed agent's terminal none of Seti's settings or secrets", async () => {
+    const own = ['SETI_REDIS_URL', 'SETI_EA_ENV', 'SETI_BACKUP_PUBLIC_KEY', 'OPENAI_API_KEY', 'ACME_DEPLOY_TOKEN']
+    for (const name of own) {
+      vi.stubEnv(name, 'not-a-secret')
+    }
+    spawned.length = 0
+    try {
+      const session = await open({ task: await newTask() })
+      const names = Object.keys(spawned[0]?.env ?? {})
+      expect(names).toEqual(expect.arrayContaining(['HOME', 'PATH']))
+      for (const name of [...own, 'SETI_DATABASE_URL', 'SETI_HOME', 'NODE_ENV', 'ANTHROPIC_API_KEY']) {
+        expect(names).not.toContain(name)
+      }
+      expect(names.filter((name) => name.startsWith('SETI_'))).toEqual([])
+      session.ws.close()
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('opens a shell outside any agent in the home folder, audited as the system', async () => {
     const session = await open()
     expect(session.messages[0]).toEqual({

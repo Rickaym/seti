@@ -41,7 +41,7 @@ export function ModelFallbackNotice({ taskId, change }: { taskId: string; change
                     href={verify}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-muted-foreground underline hover:text-foreground"
+                    className="inline-flex items-center gap-1 text-muted-foreground underline hover:text-foreground pointer-coarse:min-h-11"
                   >
                     <ShieldCheck className="size-3.5" aria-hidden />
                     Verification

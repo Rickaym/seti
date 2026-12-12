@@ -32,3 +32,12 @@ CREATE TABLE disk_wait (
   continued_at TEXT
 );
 `
+
+/**
+ * A wait for room says what it waits for, disk space or memory, and whether the user started the
+ * turn, since user-started turns start first when memory returns.
+ */
+export const ROOM_WAIT_RESOURCE = `
+ALTER TABLE disk_wait ADD COLUMN resource TEXT NOT NULL DEFAULT 'disk';
+ALTER TABLE disk_wait ADD COLUMN user_turn BOOLEAN NOT NULL DEFAULT false;
+`

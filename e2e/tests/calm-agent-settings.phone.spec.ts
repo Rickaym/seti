@@ -1,7 +1,6 @@
 import { agentWithManyHosts, MANY_HOSTS, openAccessEdit, scrollersAbove } from './support/access-scroll.js'
 import { expectGroupedSettings, expectStacked, openAgentSettings, showSection } from './support/agent-settings.js'
 import { expectSidebarFooter, sectionTabs, shootSettings } from './support/calm-agent-settings.js'
-import { startCalm } from './support/calm-layout.js'
 import { idleAgent } from './support/dreams.js'
 import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
@@ -14,21 +13,10 @@ test.afterEach(async ({ request }) => {
   await resetThemes(request)
 })
 
-test('with the Calm layout off the phone settings sheet keeps its square corners and underlined tabs', async ({
-  page,
-  request,
-}) => {
-  await page.goto(`/#agents/${await idleAgent(request)}`)
-  const dialog = await openAgentSettings(page)
-  await expect(sectionTabs(dialog)).toHaveAttribute('data-variant', 'line')
-  expect(await dialog.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe('0px')
-})
-
 test('the Calm settings sheet on a phone has a segmented control, touch-sized tabs and the lifecycle in reach', async ({
   page,
   request,
 }) => {
-  await startCalm(page)
   await page.goto(`/#agents/${await idleAgent(request)}`)
   const dialog = await openAgentSettings(page)
   await expect(sectionTabs(dialog)).toHaveAttribute('data-variant', 'default')
@@ -46,7 +34,6 @@ test('the Calm settings sheet on a phone has a segmented control, touch-sized ta
 })
 
 test('the Calm access edit view fills the phone and keeps one scroll with Show all hosts', async ({ page }) => {
-  await startCalm(page)
   const id = await agentWithManyHosts('Calm phone hosts')
   const access = await openAccessEdit(page, id)
   const viewport = page.viewportSize()
@@ -66,7 +53,6 @@ test('the Calm access edit view fills the phone and keeps one scroll with Show a
 
 test('the Calm agent settings on a phone in each bundled theme, dark and light', async ({ page, request }, info) => {
   test.setTimeout(180_000)
-  await startCalm(page)
   const id = await idleAgent(request)
   expect(await shootSettings(page, request, info, { id, device: 'phone' })).toBe(30)
 })

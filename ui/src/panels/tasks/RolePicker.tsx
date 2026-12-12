@@ -142,7 +142,7 @@ export function RolePicker({ owner, focus, onChanged, onNew, onLeave }: RolePick
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-1">
+    <div className="flex w-full min-w-0 flex-col gap-1 calm:items-end">
       <div className="flex min-w-0 items-center gap-1">
         <RoleSelect
           ref={select}
@@ -160,7 +160,7 @@ export function RolePicker({ owner, focus, onChanged, onNew, onLeave }: RolePick
         )}
       </div>
       {pack !== null && (
-        <span data-testid="task-role" className="truncate text-2xs text-muted-foreground">
+        <span data-testid="task-role" className="max-w-full truncate text-2xs text-muted-foreground">
           {roleLabel(pack.name, pack.body)}
         </span>
       )}

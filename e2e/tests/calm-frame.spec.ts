@@ -1,6 +1,5 @@
 import type { Page } from '@playwright/test'
 import { seedIdleAgent } from './support/agent-chrome.js'
-import { startCalm } from './support/calm-layout.js'
 import { expect, test } from './support/fixtures.js'
 import { resetSampleMod, setModEnabled } from './support/mods.js'
 
@@ -14,19 +13,7 @@ test.afterEach(async ({ request }) => {
   await resetSampleMod(request)
 })
 
-test('with the Calm layout off the classic frame stays as it was', async ({ page }) => {
-  await page.goto('/')
-  await expect(page.locator('html')).not.toHaveAttribute('data-layout')
-  await expect(
-    sidebar(page).getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Agents' }),
-  ).toBeVisible()
-  await expect(page.getByRole('contentinfo')).toBeVisible()
-  await expect(page.locator('[data-frame="calm"]')).toHaveCount(0)
-  await expect(tools(page)).toHaveCount(0)
-})
-
 test('the Calm frame has the sky bar, the primary rows and the agent list in the sidebar', async ({ page }) => {
-  await startCalm(page)
   const id = await seedIdleAgent('Calm frame agent')
   await page.goto('/')
   const bar = page.getByRole('banner')
@@ -69,7 +56,6 @@ test('the icon grid opens Terminals, Pad, Context, mod sections and Settings, an
   request,
 }) => {
   await setModEnabled(request, 'sample', true)
-  await startCalm(page)
   await page.goto('/#home')
   await expect(tool(page, 'Sample')).toBeVisible()
   await expect(tool(page, 'Pad')).toBeVisible()
@@ -103,7 +89,6 @@ test('the icon grid opens Terminals, Pad, Context, mod sections and Settings, an
 })
 
 test('Settings and Context take over the sidebar under a Back row', async ({ page }) => {
-  await startCalm(page)
   const id = await seedIdleAgent('Agent before settings')
   await page.goto(`/#agents/${id}`)
   await tool(page, 'Settings').click()
@@ -112,7 +97,7 @@ test('Settings and Context take over the sidebar under a Back row', async ({ pag
   const pages = sidebar(page).getByRole('navigation', { name: 'Settings pages' })
   await expect(pages.getByRole('button', { name: 'General' })).toHaveAttribute('aria-current', 'page')
   await expect(sections(page)).toBeHidden()
-  await expect(page.getByRole('main').getByRole('switch', { name: 'Calm layout' })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('switch', { name: 'Group calls' })).toBeVisible()
   await expect(tool(page, 'Settings')).toHaveAttribute('aria-current', 'page')
 
   await pages.getByRole('button', { name: 'Mods' }).click()
@@ -131,7 +116,6 @@ test('Settings and Context take over the sidebar under a Back row', async ({ pag
 })
 
 test('Ctrl+B collapses the sidebar to a rail and back, kept after a reload', async ({ page }) => {
-  await startCalm(page)
   const id = await seedIdleAgent('Agent beside the rail')
   await page.goto('/#home')
   await expect(sidebar(page)).toHaveAttribute('data-shape', 'open')
@@ -165,7 +149,6 @@ test('Ctrl+B collapses the sidebar to a rail and back, kept after a reload', asy
 
 test('below 1100 pixels the Calm sidebar starts as a rail', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 })
-  await startCalm(page)
   await page.goto('/#home')
   await expect(sidebar(page)).toHaveAttribute('data-shape', 'rail')
   await expect(page.getByRole('banner').getByRole('button', { name: 'Sidebar' })).toHaveAttribute(

@@ -80,8 +80,11 @@ function mcpDetail(server: TaskMcpServer): string {
   return server.kind === null ? 'not configured' : MCP_KIND[server.kind]
 }
 
-/** The user's MCP servers as access items, each with why the agent's runtime cannot use it. */
-export async function mcpItems(task: Task | null): Promise<AccessItem[]> {
+/**
+ * The user's MCP servers as access items, each with why the agent's runtime cannot use it;
+ * `probe` false lists only what is probed already, without starting a probe.
+ */
+export async function mcpItems(task: Task | null, probe = true): Promise<AccessItem[]> {
   const servers: TaskMcpServer[] =
     task === null
       ? (await mcpCatalog()).map((entry) => ({
@@ -91,7 +94,7 @@ export async function mcpItems(task: Task | null): Promise<AccessItem[]> {
           enabled: entry.default_enabled,
           borrowed: entry.local_to.length > 0,
         }))
-      : await taskMcpServers(task.id)
+      : await taskMcpServers(task.id, probe)
   const stateOf = task === null || !loadsUserServers(task.runtime) ? () => null : await sessionStates(task)
   const problem = task === null ? () => null : serverProblems(task.runtime)
   return servers

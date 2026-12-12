@@ -1,4 +1,4 @@
-import { planRootMove } from '../root-move-plan.js'
+import { nightlyMove, planRootMove } from '../root-move-plan.js'
 import { moveIntoRoot } from '../root-move.js'
 import { rootMoves, type RootMoveRow } from '../store/root-moves.js'
 import { sweptAgents } from './clone-places.js'
@@ -35,7 +35,9 @@ export interface RootMoveNight {
  * Moves idle agents of the older layout into their roots at the nightly sweep, as many as
  * movesAllowed lets, the most recently active first. The first agent to move must have a session
  * to carry on, so that its first turn after the move proves or disproves the move. An agent whose
- * move the operator took back stays where it is. Returns the ids of the agents moved.
+ * move the operator took back stays where it is. Only a sandboxed agent whose working folder is
+ * the one Seti made moves here; a worktree or an agent outside the sandbox moves only by the
+ * operator's hand. Returns the ids of the agents moved.
  */
 export async function moveIdleAgents(night: RootMoveNight): Promise<string[]> {
   const now = night.now ?? Date.now
@@ -54,8 +56,8 @@ export async function moveIdleAgents(night: RootMoveNight): Promise<string[]> {
     if (moved.length >= allowed || now() >= night.deadline) {
       break
     }
-    const ready = (await planRootMove(task, now())).refusal === null
-    if (ready && (await moveIntoRoot(task.id)).moved) {
+    const { plan, refusal } = await planRootMove(task, now())
+    if (refusal === null && plan !== null && nightlyMove(plan) && (await moveIntoRoot(task.id)).moved) {
       moved.push(task.id)
     }
   }

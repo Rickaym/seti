@@ -7,6 +7,7 @@ import { mcpOffContext } from './mcp-off-context.js'
 import { memoryPrompt } from './memory-cap.js'
 import { modContextPrompt } from './mods/ops/context.js'
 import { questionsContext } from './questions.js'
+import { reachContext, reachCountContext } from './reach-prompt.js'
 import { sandboxPrompt } from './sandbox-prompt.js'
 import { registerContextProvider } from './session-options.js'
 import { importedContext } from './sessions.js'
@@ -25,6 +26,7 @@ export function registerAgentContext(): void {
   registerContextProvider(taskFolderContext)
   registerContextProvider(importedContext, { trim: 2 })
   registerContextProvider(sandboxPrompt)
+  registerContextProvider(reachContext, { trim: 0, lean: reachCountContext })
   registerContextProvider(connectionContext)
   registerContextProvider(memoryPrompt, { trim: 5 })
   registerContextProvider(cpuPrompt, { trim: 5 })

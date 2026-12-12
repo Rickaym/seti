@@ -3,7 +3,7 @@ import { expect } from './fixtures.js'
 
 /** The app settings pages and the on/off settings each shows as a switch. */
 const PAGES: [hash: string, switches: string[]][] = [
-  ['#settings/general', ['Calm layout', 'Group calls']],
+  ['#settings/general', ['Group calls']],
   ['#settings/notifications', ['Away', 'Push', 'Sound', 'Workspace only']],
   ['#settings/ea', ['Mute EA', 'Relays', 'Pass on']],
 ]

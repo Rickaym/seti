@@ -44,6 +44,8 @@ export const paths = {
   credentials: path.join(root, 'credentials'),
   /** The free space the server reads for every disk, in place of the host's. */
   disk: path.join(root, 'disk.json'),
+  /** The memory the server reads for the host, in place of its own. */
+  memory: path.join(root, 'memory.json'),
 }
 
 const GB = 1024 ** 3
@@ -55,6 +57,15 @@ export const ROOMY_DISK = { free: 400 * GB, total: 500 * GB }
 export function writeDisk(reading: { free: number; total: number }): void {
   fs.mkdirSync(path.dirname(paths.disk), { recursive: true })
   fs.writeFileSync(paths.disk, JSON.stringify(reading))
+}
+
+/** The host reads as one with memory to spare, whatever it has; the memory specs write their own. */
+export const ROOMY_MEMORY = { available: 24 * GB, total: 32 * GB }
+
+/** Writes the memory reading the server sees; it reads it again within seconds. */
+export function writeMemory(reading: { available: number; total: number }): void {
+  fs.mkdirSync(path.dirname(paths.memory), { recursive: true })
+  fs.writeFileSync(paths.memory, JSON.stringify(reading))
 }
 
 /** Local API tokens of this run, the same in the runner and every worker. */
@@ -103,6 +114,9 @@ export function serverEnv(): NodeJS.ProcessEnv {
   if (!fs.existsSync(paths.disk)) {
     writeDisk(ROOMY_DISK)
   }
+  if (!fs.existsSync(paths.memory)) {
+    writeMemory(ROOMY_MEMORY)
+  }
   const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !DROPPED_ENV.test(key)))
   return {
     ...inherited,
@@ -127,6 +141,7 @@ export function serverEnv(): NodeJS.ProcessEnv {
     AWS_EC2_METADATA_DISABLED: 'true',
     SETI_DOCKER_SOCKET: 'off',
     SETI_TEST_DISK_FILE: paths.disk,
+    SETI_TEST_MEMORY_FILE: paths.memory,
   }
 }
 

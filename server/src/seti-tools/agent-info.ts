@@ -1,7 +1,5 @@
 import {
-  awsOutcomeLine,
   chatSearchQuery,
-  githubOutcomeLine,
   shellParams,
   SUBTASK_STATUSES,
   todoSummary,
@@ -13,13 +11,15 @@ import {
   type TaskCpuCap,
 } from '@seti/shared'
 import { z } from 'zod'
-import { accessCatalog, effectiveAccess } from '../agent-access.js'
+import { accessCatalog } from '../agent-access.js'
 import { agentProcesses } from '../agent-processes.js'
 import { changesSummary } from '../changes/agent-changes.js'
 import { cpuCapSettings, taskCpuCap } from '../cpu-cap.js'
 import { tasks } from '../db.js'
 import { memoryCapSettings, taskMemoryCap } from '../memory-cap.js'
 import { readShellOutput, stopProcess, stopShell } from '../process-stop.js'
+import { reachForAgent } from '../reach-text.js'
+import { agentReach } from '../reach.js'
 import { openQuerySince } from '../runner.js'
 import { taskInputs } from '../store/inputs.js'
 import { rewinds } from '../store/rewinds.js'
@@ -156,32 +156,19 @@ const getMemoryCap = setiTool({
 
 const agentAccess = setiTool({
   name: 'agent_access',
+  alwaysLoad: true,
   description:
-    'Say what one agent may reach: its SSH hosts, AWS (the role it gets, or why none), MCP servers, context packs, Seti plugins and credentials, each marked as the default for every agent, its own choice, or from its credential. Without task, what every agent gets by default.',
+    'Say what one agent can reach, in groups (network, keys, tools, files, Seti, Docker): each item on, off, ' +
+    "not working (limited) or this machine's own outside the sandbox, where it comes from, Seti's reason " +
+    'when it is not on, who changes it and how the agent asks for it, and its use in the last seven days. ' +
+    'Without task, what every agent gets by default.',
   input: { task: taskRef.optional() },
   run: async ({ task: ref }) => {
     if (ref === undefined) {
       return accessCatalog()
     }
-    const view = await effectiveAccess(await anyTask(ref))
-    return {
-      ...view,
-      aws: awsOutcomeLine(view.aws),
-      github: githubOutcomeLine(view.github),
-      items: view.items.map(
-        ({ kind, id, name, detail, enabled, override, default_enabled, missing_key, credential }) => ({
-          kind,
-          id,
-          name,
-          ...(detail === null ? {} : { detail }),
-          enabled,
-          own_choice: override !== null,
-          default_enabled,
-          ...(missing_key.length === 0 ? {} : { missing_key }),
-          ...(override === null && credential !== null ? { from_credential_set: true } : {}),
-        }),
-      ),
-    }
+    const task = await anyTask(ref)
+    return reachForAgent(await agentReach(task), task.seti_control)
   },
 })
 

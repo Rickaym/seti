@@ -718,6 +718,8 @@ class FakeSeti:
     shared_tools: list[dict[str, Any]] = field(default_factory=list)
     account: dict[str, Any] = field(default_factory=default_account)
     account_limits: dict[str, Any] = field(default_factory=default_account_limits)
+    system: dict[str, Any] = field(default_factory=lambda: {"canary": None})
+    doctor: dict[str, Any] | None = None
     runtimes: dict[str, Any] = field(default_factory=default_runtimes)
     runtime_capabilities: dict[str, Any] = field(default_factory=default_runtime_capabilities)
     changelog: dict[str, Any] = field(default_factory=default_changelog)
@@ -819,6 +821,7 @@ class FakeSeti:
     shell_output: dict[str, dict[str, Any]] = field(default_factory=dict)
     task_access: dict[str, dict[str, bool]] = field(default_factory=dict)
     aws_outcomes: dict[str, dict[str, Any]] = field(default_factory=dict)
+    reach_used: dict[str, dict[str, Any]] = field(default_factory=dict)
     profiles: list[dict[str, Any]] = field(
         default_factory=lambda: [
             {"id": "default", "name": "Default", "builtin": True, "agents": 2},
@@ -1277,6 +1280,104 @@ class FakeSeti:
             "aws": self.aws_outcomes.get(task_id, {"state": "no_role", "profile": "Default"}),
         }
 
+    def _reach_item(self, item: dict[str, Any], group: str) -> dict[str, Any]:
+        """An access item as GET /tasks/:id/reach states it, with Seti's reason when it is off."""
+        kind = item["kind"]
+        key = "aws" if kind == "aws" else f"{kind}:{item['id']}"
+        own = item["override"] is not None
+        entry = {
+            "key": key,
+            "group": group,
+            "name": item["name"],
+            "detail": item["detail"],
+            "state": "on" if item["enabled"] else "off",
+            "source": "own" if own else "default",
+            "why": None,
+            "lever": {"kind": "switch", "key": key},
+            "agent_ask": None,
+            "ea_may": kind in ("mcp", "plugin", "pack"),
+            "used": None,
+        }
+        if not item["enabled"]:
+            code = "own_off" if own else "default_off"
+            text = "Turned off for this agent" if own else "Off by default for every agent"
+            entry["why"] = {"code": code, "text": text}
+        elif item["missing_key"]:
+            entry["state"] = "limited"
+            entry["why"] = {"code": "missing_key", "text": f"No key for {', '.join(item['missing_key'])}"}
+            entry["lever"] = {"kind": "page", "page": "credentials"}
+        elif item.get("unusable"):
+            entry["state"] = "limited"
+            entry["why"] = {"code": "runtime_lacks", "text": item["unusable"]}
+            entry["lever"] = {"kind": "none"}
+        return entry
+
+    def reach_view(self, task_id: str) -> dict[str, Any]:
+        """What GET /tasks/:id/reach returns for a task, from the same state as its access view."""
+        task = self._task(task_id) or {}
+        items = self.access_items(task_id)
+        sandboxed = task.get("sandbox", True)
+        network = {
+            "key": "network",
+            "group": "network",
+            "name": "Network",
+            "detail": "Sandbox: its allowlist only" if sandboxed else "No sandbox",
+            "state": "on" if sandboxed else "host",
+            "source": "fixed",
+            "why": None
+            if sandboxed
+            else {"code": "sandbox_off", "text": "Its sandbox is off, so it has this machine's own access"},
+            "lever": {"kind": "switch", "key": "sandbox"},
+            "agent_ask": None,
+            "ea_may": False,
+            "used": None,
+        }
+        groups = {"ssh": "keys", "aws": "keys", "mcp": "tools", "plugin": "tools", "pack": "tools"}
+        workers = task.get("workers", False)
+        seti = [
+            {
+                "key": "seti_control",
+                "group": "seti",
+                "name": "Seti control",
+                "detail": task.get("seti_control", "self"),
+                "state": "off" if task.get("seti_control") == "off" else "on",
+                "source": "default",
+                "why": None,
+                "lever": {"kind": "switch", "key": "seti_control"},
+                "agent_ask": None,
+                "ea_may": False,
+                "used": self.reach_used.get(f"{task_id}:seti_control"),
+            },
+            {
+                "key": "workers",
+                "group": "seti",
+                "name": "Workers",
+                "detail": None,
+                "state": "on" if workers else "off",
+                "source": "own" if workers else "default",
+                "why": None if workers else {"code": "default_off", "text": "Off by default for every agent"},
+                "lever": {"kind": "switch", "key": "workers"},
+                "agent_ask": None,
+                "ea_may": True,
+                "used": None,
+            },
+        ]
+        reach_items = [self._reach_item(i, groups[i["kind"]]) for i in items]
+        for entry in reach_items:
+            entry["used"] = self.reach_used.get(f"{task_id}:{entry['key']}")
+        ordered = [
+            network,
+            *[e for e in reach_items if e["group"] == "keys"],
+            *[e for e in reach_items if e["group"] == "tools"],
+            *seti,
+        ]
+        return {
+            "task_id": task_id,
+            "isolation": "closed" if sandboxed else "none",
+            "days": 7,
+            "items": ordered,
+        }
+
     def task_mcp_servers(self, task_id: str) -> list[dict[str, Any]]:
         choices = self.task_mcp.get(task_id, {})
         return [
@@ -1360,6 +1461,8 @@ class FakeSeti:
                 return ok(connector_list(params.get("q", "")))
             case ["tasks", task_id, "access"]:
                 return ok(self.access_view(task_id)) if self._task(task_id) else err(404, "Task not found")
+            case ["tasks", task_id, "reach"]:
+                return ok(self.reach_view(task_id)) if self._task(task_id) else err(404, "Task not found")
             case ["credential-profiles"]:
                 return ok(self.profiles)
             case ["ssh"]:
@@ -1419,6 +1522,10 @@ class FakeSeti:
                 return ok(self.shared_tools)
             case ["account"]:
                 return ok(self.account)
+            case ["system"]:
+                return ok(self.system)
+            case ["system", "doctor"]:
+                return ok(self.doctor) if self.doctor is not None else err(404, "Not found")
             case ["account", "limits"]:
                 return ok(self.account_limits)
             case ["runtimes"]:

@@ -5,8 +5,6 @@ import { expect, test } from './support/fixtures.js'
 import { FANOUT } from './support/subtasks.js'
 
 test.describe('in the Calm layout', () => {
-  test.use({ layout: 'calm' })
-
   test('a subagent opens in the agent header row, its parents as the crumb and its state a shape', async ({ page }) => {
     const { id, title } = await seedFanOut()
     await page.goto(`/#agents/${id}/sub/${FANOUT.nested.id}`)
@@ -53,12 +51,4 @@ test.describe('in the Calm layout', () => {
     await expect(header.getByRole('button', { name: 'Delete agent' })).toBeVisible()
     expect((await header.boundingBox())?.height).toBe(54)
   })
-})
-
-test('with the Calm layout off a subagent keeps the classic header and strip', async ({ page }) => {
-  const { id } = await seedFanOut()
-  await page.goto(`/#agents/${id}/sub/${FANOUT.nested.id}`)
-  await expect(page.getByRole('main').getByRole('region', { name: 'Subagents' })).toBeVisible()
-  await expect(page.getByRole('main').locator('[data-slot="badge"]').filter({ hasText: 'done' })).toBeVisible()
-  await expect(page.getByTestId('agent-header')).toHaveCount(0)
 })

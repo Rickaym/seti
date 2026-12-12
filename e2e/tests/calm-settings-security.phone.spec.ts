@@ -16,8 +16,6 @@ async function fromMore(page: Page, name: string): Promise<void> {
 }
 
 test.describe('in the Calm layout', () => {
-  test.use({ layout: 'calm' })
-
   test('every security and mod page opens from More as a full screen that fits', async ({ page }) => {
     test.slow()
     for (const name of ['Sign-in', 'Sandbox', 'Permissions', 'Connections', 'Credentials']) {
@@ -48,11 +46,4 @@ test.describe('in the Calm layout', () => {
     await main(page).getByRole('button', { name: 'Back to mods' }).tap()
     await expect(main(page).getByRole('heading', { name: 'Mods', level: 2 })).toBeVisible()
   })
-})
-
-test('with the Calm layout off a credential keeps its classic phone header', async ({ page }) => {
-  await page.goto('/#settings/credentials/default')
-  await expect(page.locator('html')).not.toHaveAttribute('data-layout')
-  await expect(main(page).getByRole('heading', { name: 'Default', level: 2 })).toBeVisible()
-  await expect(main(page).locator('[data-slot="settings-page"]')).toHaveCount(0)
 })

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { startCalm, tokenColour } from './support/calm-layout.js'
+import { tokenColour } from './support/calm-layout.js'
 import { seedChangeRequest } from './support/change-requests.js'
 import { expect, test, unique } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
@@ -16,22 +16,10 @@ const seedHost = async () => {
   return seedChangeRequest({ kind: 'allow_host', host, port: 443 }, `Asks for access to ${host}:443`)
 }
 
-test('with the Calm layout off the Requests page keeps one framed group per agent', async ({ page, request }) => {
-  const deployer = await deployingAgent(request, 'Classic page deployer')
-  await page.goto('/#requests')
-  const group = requestsGroup(page, deployer.title)
-  await expect(group.getByRole('region', { name: bash })).toBeVisible()
-  await expect(group).toHaveCSS('border-top-style', 'solid')
-  await expect(group.getByRole('region', { name: bash })).toHaveCSS('border-top-left-radius', '0px')
-  await expect(kindSection(page, 'Tools')).toHaveCount(0)
-  await expect(group.getByRole('button', { name: `Open ${deployer.title}` })).toBeVisible()
-})
-
 test('Calm Requests lists asks by kind with the filter in the header, each answered in place', async ({
   page,
   request,
 }) => {
-  await startCalm(page)
   const deployer = await deployingAgent(request, 'Calm page deployer')
   const access = await seedHost()
   await page.goto('/#requests')
@@ -70,7 +58,6 @@ test('Calm Requests lists asks by kind with the filter in the header, each answe
 })
 
 test('Calm Requests says in one line that nothing waits, and stays open', async ({ page, request }) => {
-  await startCalm(page)
   await settleOthers(request, [])
   await acknowledgeMissed(request)
   await page.goto('/#requests')

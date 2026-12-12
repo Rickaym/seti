@@ -1,5 +1,5 @@
 import type { IncomingHttpHeaders } from 'node:http'
-import { hostMatches } from '@seti/shared'
+import { hostMatches, type ReachVia } from '@seti/shared'
 import { noValue } from './egress-answers.js'
 
 /** A connection the agent holds as a placeholder; the proxy swaps the value in on its hosts only. */
@@ -12,6 +12,8 @@ export interface EgressPlaceholder {
   value: () => Promise<string | null>
   /** Whether the user lets the proxy swap the key into request bodies on its hosts too. */
   body: boolean
+  /** The route requests on its hosts count under: `connection:<id>`. */
+  via: ReachVia
 }
 
 export type Swapped =

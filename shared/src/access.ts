@@ -102,19 +102,6 @@ export function awsOutcomeLine(aws: AwsOutcome): string {
   }
 }
 
-export function githubOutcomeLine(github: GitHubOutcome): string {
-  switch (github.state) {
-    case 'set': {
-      const owners = github.owners.length === 0 ? [] : [`for ${github.owners.join(', ')}`]
-      return `GitHub: ${[...(github.default ? ['token for every owner'] : []), ...owners].join('; ')}`
-    }
-    case 'none':
-      return 'GitHub: no token in this credential'
-    case 'host':
-      return "GitHub: this machine's own login, not the credential"
-  }
-}
-
 /** Everything an agent may reach and where each state comes from. */
 export interface TaskAccessView {
   task_id: string

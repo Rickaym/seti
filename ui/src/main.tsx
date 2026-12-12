@@ -5,20 +5,20 @@ import { EaCallProvider } from '@/components/ea/EaCallProvider'
 import { ShortcutProvider } from '@/components/shortcuts/ShortcutProvider'
 import { watchStaleBuild } from '@/components/stale-build-recovery'
 import { TeamChatProvider } from '@/components/team/TeamChatProvider'
-import { installLayout } from '@/components/theme/layout'
 import { ThemeProvider } from '@/components/theme/theme-provider'
 import { ConfirmProvider } from '@/components/ui/confirm-dialog'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { startUpdates } from '@/lib/app-update'
 import { routeLaunches } from '@/lib/launch-queue'
 import { installLinkPillCopy } from '@/lib/links/pill-copy'
+import { forgetRetiredKeys } from '@/lib/retired-keys'
 import { registerServiceWorker } from '@/lib/service-worker'
 import { installThemeTokens } from '@/mods/themes'
 import { App } from './App'
 import './App.css'
 
-installLayout()
 installThemeTokens()
+forgetRetiredKeys()
 watchStaleBuild()
 installLinkPillCopy()
 

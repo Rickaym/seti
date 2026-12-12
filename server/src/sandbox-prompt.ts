@@ -1,11 +1,8 @@
-import { CONTAINER_PROXY_URL, type Task } from '@seti/shared'
-import { taskSsh } from './agent-access.js'
+import { CONTAINER_PROXY_URL, type AgentReach, type Task } from '@seti/shared'
 import { sharedMemoryLines } from './agent-memory.js'
-import { taskAws } from './aws-access.js'
 import { tasks } from './db.js'
-import type { SshReach } from './ssh-config.js'
+import { promptReach } from './reach-prompt.js'
 import { connectionRows } from './store/connections.js'
-import { profiles } from './store/credentials.js'
 import { sandboxPolicy } from './store/sandbox.js'
 
 const PRIVATE_HOME = "You run in Seti's sandbox, in a private home that holds none of the user's files or checkouts."
@@ -47,47 +44,26 @@ const DOCKER_LINES = [
 
 const baseLines = (task: Task) => (task.docker ? [...DOCKER_LINES, ...SANDBOX_LINES.slice(1)] : SANDBOX_LINES)
 
-async function awsLine(task: Task): Promise<string> {
-  const profile = await profiles.get(task.profile_id)
-  const role = profile?.aws.role_arn ?? null
-  const region = profile?.aws.region ?? ''
-  if (role === null) {
-    return (
-      'AWS is on for this task, but its credentials have no role yet, so AWS calls fail until the user ' + 'sets one.'
-    )
-  }
-  return (
-    `AWS: the AWS CLI and SDKs get short-lived credentials of ${role} from Seti on their own, in ${region}. ` +
-    'The role decides what you may do; do not look for other AWS credentials.'
-  )
-}
-
-function sshLine(aliases: readonly string[]): string {
-  return (
-    `SSH reaches only these hosts: ${aliases.join(', ')} (ssh <alias>), and the jump hosts on their way. ` +
-    "Users and keys are set per host; keys stay in Seti's ssh-agent and host keys are pinned; other hosts " +
-    'are refused. GitHub remotes stay on https. Only the user gives you more hosts.'
-  )
-}
-
-const OFF_LIST_MAX = 8
-
-const ASK_USER =
-  'If your task needs one, say in your message which one and why; the user turns it on, ' +
-  'with /seti:access ssh <alias> on, /seti:access aws on or your access dialog.'
-
-/** SSH hosts with a login and the AWS role that are off for the agent, and how to get them. */
-async function offLines(task: Task, ssh: SshReach, aws: boolean): Promise<string[]> {
-  const hosts = [...ssh.missing].flatMap(([alias, gaps]) =>
-    gaps.length === 0 && !ssh.enabled.includes(alias) ? [alias] : [],
-  )
-  const role = !aws && ((await profiles.get(task.profile_id))?.aws.role_arn ?? null) !== null
-  const more = hosts.length > OFF_LIST_MAX ? [`${String(hosts.length - OFF_LIST_MAX)} more`] : []
-  const off = [
-    ...(hosts.length === 0 ? [] : [`SSH hosts ${[...hosts.slice(0, OFF_LIST_MAX), ...more].join(', ')}`]),
-    ...(role ? ['AWS'] : []),
+/** What the agent's AWS role and SSH hosts give it, as its reach says; reach's lines say the rest. */
+function keyLines(reach: AgentReach): string[] {
+  const on = reach.items.filter((item) => item.state === 'on')
+  const aws = on.find((item) => item.key === 'aws')
+  const ssh = on.filter((item) => item.key.startsWith('ssh:')).map((item) => item.name)
+  return [
+    ...(aws === undefined
+      ? []
+      : [
+          `AWS: the AWS CLI and SDKs get short-lived credentials of the role ${aws.detail ?? aws.name} from Seti ` +
+            'on their own. The role decides what you may do; do not look for other AWS credentials.',
+        ]),
+    ...(ssh.length === 0
+      ? []
+      : [
+          `SSH reaches only these hosts: ${ssh.join(', ')} (ssh <alias>), and the jump hosts on their way. ` +
+            "Users and keys are set per host; keys stay in Seti's ssh-agent and host keys are pinned; other " +
+            'hosts are refused. GitHub remotes stay on https. Only the user gives you more hosts.',
+        ]),
   ]
-  return off.length === 0 ? [] : [`Off for you: ${off.join('; ')}. ${ASK_USER}`]
 }
 
 /** Names the hosts Seti adds a connection's header on, so the agent calls them without a token. */
@@ -122,13 +98,7 @@ export async function sandboxPrompt(taskId: string): Promise<string | null> {
   if (!task.sandbox || !(await sandboxPolicy.get()).enabled) {
     return task.unsandboxed_proxy ? hostProxyPrompt(task) : null
   }
-  const ssh = await taskSsh(task.id)
-  const aws = await taskAws(task.id)
-  const extra = [
-    ...(await headersLine(task)),
-    ...(aws ? [await awsLine(task)] : []),
-    ...(ssh.usable.length === 0 ? [] : [sshLine(ssh.usable)]),
-    ...(await offLines(task, ssh, aws)),
-  ]
+  const reach = (await promptReach(task.id))?.reach
+  const extra = [...(await headersLine(task)), ...(reach === undefined ? [] : keyLines(reach))]
   return [...homeLines(task), ...baseLines(task), ...extra, ...sharedMemoryLines(task)].join('\n')
 }

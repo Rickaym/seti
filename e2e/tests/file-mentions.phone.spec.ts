@@ -1,6 +1,7 @@
 import { seedMentions } from './support/file-mentions.js'
 import { expect, test, unique } from './support/fixtures.js'
-import { expectFitsPhone, TARGET_PX } from './support/phone-layout.js'
+import { expectFitsPhone } from './support/phone-layout.js'
+import { TARGET_PX } from './support/reach-check.js'
 
 test('a tap on a file chip or card opens Files, and the chip is a full touch target', async ({ page }) => {
   const { id } = await seedMentions(unique('Mentions phone'))

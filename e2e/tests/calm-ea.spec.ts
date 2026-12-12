@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { feedTheCall, openReadyEa } from './support/calm-ea.js'
 import { tokenColour } from './support/calm-layout.js'
 import { expect, test } from './support/fixtures.js'
-import { eaItem, startLayout } from './support/frame.js'
+import { eaItem } from './support/frame.js'
 
 test.use({ permissions: ['microphone'] })
 
@@ -13,20 +13,7 @@ test.beforeEach(async ({ request }) => {
   expect((await request.delete('/api/ea/history')).ok()).toBe(true)
 })
 
-test('with the Calm layout off the EA page keeps Call under the message box and a square call card', async ({
-  page,
-}) => {
-  await openReadyEa(page)
-  await expect(main(page).getByRole('heading', { name: 'EA', level: 1 })).toHaveClass(/sr-only/)
-  await expect(main(page).getByTestId('message-box')).toHaveCount(0)
-  await main(page).getByRole('button', { name: 'Call', exact: true }).click()
-  await expect(card(page).getByTestId('ea-call-status')).toHaveText('Listening')
-  await expect(card(page)).toHaveCSS('border-top-left-radius', '0px')
-  await expect(eaItem(page).getByTestId('ea-light')).toHaveCSS('border-top-left-radius', '0px')
-})
-
 test('the Calm EA page heads its column with Watch, Settings and Call, and types in the chat box', async ({ page }) => {
-  await startLayout(page.context(), 'calm')
   await openReadyEa(page)
   const header = main(page).getByRole('heading', { name: 'EA', level: 1 })
   await expect(header).toBeVisible()
@@ -43,7 +30,6 @@ test('the Calm EA page heads its column with Watch, Settings and Call, and types
 })
 
 test('a Calm call keeps its card above the box with round neutral light and a red Hang up', async ({ page }) => {
-  await startLayout(page.context(), 'calm')
   await openReadyEa(page)
   const call = main(page).getByRole('button', { name: 'Call', exact: true })
   await call.click()
@@ -70,7 +56,6 @@ test('a Calm call keeps its card above the box with round neutral light and a re
 })
 
 test('away from the EA page a Calm call is the sky bar item, whose controls open below the bar', async ({ page }) => {
-  await startLayout(page.context(), 'calm')
   await openReadyEa(page)
   await main(page).getByRole('button', { name: 'Call', exact: true }).click()
   await expect(card(page)).toBeVisible()

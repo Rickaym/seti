@@ -24,8 +24,10 @@ export interface ThemeInk {
   warningText: Rgb
   warning: Rgb
   destructive: Rgb
-  /** Calm only: the needs-you colour a stripe stays clear of, and the sidebar its ticks sit on. */
-  calm?: { attention: Rgb; sidebar: Rgb }
+  /** The needs-you colour a stripe stays clear of. */
+  attention: Rgb
+  /** The sidebar the agent ticks sit on. */
+  sidebar: Rgb
 }
 
 export const THEME_INK_TOKENS = [
@@ -43,7 +45,7 @@ export const THEME_INK_TOKENS = [
   '--sidebar',
 ] as const
 
-export const themeInk = (read: (token: (typeof THEME_INK_TOKENS)[number]) => Rgb, calm = false): ThemeInk => ({
+export const themeInk = (read: (token: (typeof THEME_INK_TOKENS)[number]) => Rgb): ThemeInk => ({
   background: read('--background'),
   card: read('--card'),
   popover: read('--popover'),
@@ -54,7 +56,8 @@ export const themeInk = (read: (token: (typeof THEME_INK_TOKENS)[number]) => Rgb
   warningText: read('--warning-text'),
   warning: read('--warning'),
   destructive: read('--destructive'),
-  ...(calm ? { calm: { attention: read('--attention'), sidebar: read('--sidebar') } } : {}),
+  attention: read('--attention'),
+  sidebar: read('--sidebar'),
 })
 
 /** An agent colour fitted to one theme, both as `#rrggbb`. */
@@ -63,7 +66,7 @@ export interface AgentInk {
   stripe: string
   /** Behind the agent's header and its selected row; text on it keeps AA. */
   tint: string
-  /** Calm's faint wash: the user's messages and the selected row, at the accent's lightness. */
+  /** The faint wash: the user's messages and the selected row, at the accent's lightness. */
   wash: string
 }
 
@@ -135,10 +138,8 @@ function fitWash({ input, neutral, ink, scheme }: Fit): Rgb {
 }
 
 function fitStripe({ input, neutral, ink, scheme }: Fit, tint: Rgb, wash: Rgb): Rgb {
-  const calm =
-    ink.calm === undefined ? { on: [], off: [] } : { on: [ink.calm.sidebar, wash], off: [ink.calm.attention] }
-  const surfaces = [ink.background, ink.card, ink.popover, ink.accent, tint, ...calm.on]
-  const statuses = [ink.destructive, ink.warning, ink.warningText, ...calm.off]
+  const surfaces = [ink.background, ink.card, ink.popover, ink.accent, tint, ink.sidebar, wash]
+  const statuses = [ink.destructive, ink.warning, ink.warningText, ink.attention]
   const [lo, hi] = STRIPE_BAND[scheme]
   const start = lo + (hi - lo) * clamp(input.l, 0, 1)
   const fits = (stripe: Rgb) =>

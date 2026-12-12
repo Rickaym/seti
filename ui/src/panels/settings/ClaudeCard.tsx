@@ -1,10 +1,10 @@
-import type { AccountHealthState, AccountIdentity, AccountStatus, PlanUsage, UsageWindow } from '@seti/shared'
+import type { AccountHealthState, AccountIdentity, AccountStatus, PlanUsage } from '@seti/shared'
 import { CircleAlert, CircleCheck, CircleDashed, RefreshCw } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { errorText } from '@/api'
 import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
-import { authSource, clockTime, level, percent, resetText, type Level } from '@/components/account/format'
+import { authSource, clockTime } from '@/components/account/format'
 import { Button } from '@/components/ui/button'
 import { recheckAccount, useAccount } from '@/hooks/useAccount'
 import { navigate } from '@/lib/route'
@@ -16,8 +16,6 @@ import { ClaudeRuntimeRows } from './ClaudeRuntimeRows'
 import { LoginsCard } from './LoginsCard'
 import { SettingRow, SettingsCard } from './layout'
 import { useMovedCard } from './use-moved-card'
-
-const BAR: Record<Level, string> = { normal: 'bg-primary', warning: 'bg-warning-fill', danger: 'bg-destructive' }
 
 /** A titled part of the card, a region named by its title. */
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -52,61 +50,23 @@ function Identity({ account }: { account: AccountIdentity }) {
   )
 }
 
-function WindowRow({ window }: { window: UsageWindow }) {
-  const value = window.utilization
-  return (
-    <div className="grid grid-cols-[5.5rem_minmax(0,1fr)_3rem] items-center gap-3">
-      <Hint slow text={window.label}>
-        <span className="truncate">{window.label}</span>
-      </Hint>
-      <div className="grid gap-0.5">
-        <div
-          className="h-1.5 bg-muted"
-          role="meter"
-          aria-label={`${window.label} usage`}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={value ?? 0}
-        >
-          <div className={cn('h-full', BAR[level(value)])} style={{ width: `${String(Math.min(100, value ?? 0))}%` }} />
-        </div>
-        <span className="text-2xs text-muted-foreground">{resetText(window.resets_at)}</span>
-      </div>
-      <span className="text-right tabular-nums">{percent(value)}</span>
-    </div>
-  )
-}
-
 const SOURCE: Record<PlanUsage['source'], (ago: string) => string> = {
   usage_api: () => 'From the Claude Code usage API.',
   task_stream: (ago) => `From the latest rate limit events of agents, ${ago}.`,
   mixed: (ago) => `From the Claude Code usage API and a rate limit event of an agent, ${ago}.`,
 }
 
-function Usage({ status }: { status: AccountStatus }) {
-  const { usage, usage_note: note, rate_limit_event: event } = status
-  const source = usage && SOURCE[usage.source](relativeTime(usage.observed_at))
-  return (
-    <Section title="Plan usage">
-      {usage ? (
-        <div className="grid gap-2">
-          {usage.windows.map((w) => (
-            <WindowRow key={w.key} window={w} />
-          ))}
-          <p className="text-2xs text-muted-foreground">{source}</p>
-        </div>
-      ) : (
-        <p className="text-muted-foreground">{note ?? 'No plan usage reported.'}</p>
-      )}
-      {event && (
-        <p className="text-2xs text-muted-foreground">
-          Last agent rate limit event: {event.status}
-          {event.rate_limit_type === null ? '' : ` on ${event.rate_limit_type}`} in &quot;{event.task_title}&quot;,{' '}
-          {relativeTime(event.at)}.
-        </p>
-      )}
-    </Section>
-  )
+/** Where the in-use login's reading came from and the last agent rate limit event, in a line. */
+function readingLine({ usage, rate_limit_event: event }: AccountStatus): string | null {
+  const parts: string[] = []
+  if (usage) {
+    parts.push(SOURCE[usage.source](relativeTime(usage.observed_at)))
+  }
+  if (event) {
+    const on = event.rate_limit_type === null ? '' : ` on ${event.rate_limit_type}`
+    parts.push(`Last agent rate limit event: ${event.status}${on} in "${event.task_title}", ${relativeTime(event.at)}.`)
+  }
+  return parts.length === 0 ? null : parts.join(' ')
 }
 
 function TaskFailure({ status, onOpenTask }: { status: AccountStatus; onOpenTask: (id: string) => void }) {
@@ -229,12 +189,18 @@ function LoginRow({ status }: { status: AccountStatus }) {
 }
 
 function ClaudeDetails({ status }: { status: AccountStatus }) {
-  const { health, account } = status
+  const { health, account, logins } = status
+  const reading = readingLine(status)
+  const inUseRow = logins.active_id !== null || logins.unsaved !== null
   return (
     <>
       <LoginRow status={status} />
-      <Usage status={status} />
-      <LoginsCard logins={status.logins} />
+      {!inUseRow && reading !== null && (
+        <p className="border-b border-border px-3 py-2 text-micro text-muted-foreground" data-testid="usage-source">
+          {reading}
+        </p>
+      )}
+      <LoginsCard logins={logins} reading={reading} />
       {account && (
         <Section title="Current login">
           <Identity account={account} />
@@ -254,7 +220,7 @@ function ClaudeDetails({ status }: { status: AccountStatus }) {
   )
 }
 
-/** Claude Code: the login every agent runs on, the saved logins, and the plan's usage. */
+/** Claude Code: the login every agent runs on, and the saved logins with their usage. */
 export function ClaudeCard() {
   const { data, error } = useAccount()
   useMovedCard(data !== undefined)

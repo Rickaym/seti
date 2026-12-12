@@ -22,6 +22,7 @@ export const connectionPlaceholders = (
     placeholder: connection.placeholder,
     hosts: connection.hosts,
     body: connection.body,
+    via: `connection:${connection.id}`,
     value: async () => value(connection, null),
   }))
 
@@ -48,6 +49,7 @@ export function connectionRule(
     port: HTTPS_PORT,
     header: header.name.toLowerCase(),
     source: `the connection ${connection.name}`,
+    via: `connection:${connection.id}` as const,
   }
   if (!connection.minted) {
     return { ...base, value: async () => fill(await value(connection, null)) }
@@ -82,6 +84,7 @@ export const mcpLoginRules = (targets: readonly string[], mint: (url: URL) => Pr
       port: Number(target.slice(at + 1)),
       header: 'authorization',
       source: "the host's sign-in to an MCP server on this host",
+      via: 'mcp',
       value: async (url) => {
         const found = await mint(url)
         if (found.token !== null) {

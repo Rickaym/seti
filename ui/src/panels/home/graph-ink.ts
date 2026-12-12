@@ -1,5 +1,4 @@
 import { hexOf, type AgentColor } from '@seti/shared'
-import { isCalmLayout } from '@/components/theme/layout'
 import { agentStripe } from '@/lib/agent-color-sheet'
 import { readTokens } from '@/lib/theme-tokens'
 
@@ -9,12 +8,9 @@ const TOKENS = [
   '--muted-foreground',
   '--border',
   '--card',
-  '--primary',
   '--running',
   '--attention',
-  '--warning',
   '--destructive',
-  '--success',
 ] as const
 
 /** The theme's colours as `#rrggbb`, which a canvas draws with. */
@@ -25,10 +21,10 @@ export interface GraphInk {
   border: string
   card: string
   running: string
-  /** The ring of an agent that needs the user: attention in Calm, the warning colour in classic. */
+  /** The ring of an agent that needs the user, in the attention colour. */
   needsYou: string
   destructive: string
-  /** The ring of a finished agent: muted in Calm, where colour marks only what needs the user. */
+  /** The ring of a finished agent: muted, since colour marks only what needs the user. */
   done: string
   /** An agent's stripe, or the muted colour for an agent without one. */
   agent: (color: AgentColor | null) => string
@@ -41,7 +37,6 @@ export function readGraphInk(): GraphInk | null {
     return null
   }
   const muted = hexOf(tokens['--muted-foreground'])
-  const calm = isCalmLayout()
   const stripes = new Map<AgentColor, string>()
   return {
     background: hexOf(tokens['--background']),
@@ -49,10 +44,10 @@ export function readGraphInk(): GraphInk | null {
     muted,
     border: hexOf(tokens['--border']),
     card: hexOf(tokens['--card']),
-    running: hexOf(tokens[calm ? '--running' : '--primary']),
-    needsYou: hexOf(tokens[calm ? '--attention' : '--warning']),
+    running: hexOf(tokens['--running']),
+    needsYou: hexOf(tokens['--attention']),
     destructive: hexOf(tokens['--destructive']),
-    done: calm ? muted : hexOf(tokens['--success']),
+    done: muted,
     agent: (color) => {
       if (color === null) {
         return muted

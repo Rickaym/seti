@@ -9,15 +9,18 @@ import { lastUses } from './dreams/idle.js'
 import { errorText } from './error-text.js'
 import { usedDirs } from './owned-dirs.js'
 import { within } from './path-within.js'
+import { recreateRefusal, settleEngine, toRecreate } from './root-move-docker.js'
 import { mainCheckouts, readPointers, repairCheckouts, restorePointers, rewritePointers } from './root-move-git.js'
 import { whileMoving } from './root-move-guard.js'
 import { writeManifest } from './root-move-manifest.js'
 import { MOVE_QUIET_MS, planRootMove, rewritten, type RootMovePlan } from './root-move-plan.js'
 import { PartialFailure, runActions, stepAction, type MoveAction, type MoveRun } from './root-move-steps.js'
+import { repairWorktree, worktreePointers } from './root-move-worktree.js'
 import { isRunning, sessionState } from './runner.js'
 import { forgetStorage } from './storage-overview.js'
 import { rootMoves, type MoveLink, type MoveRecord } from './store/root-moves.js'
 import { shareRows } from './store/shares.js'
+import { taskLocation } from './store/task-location.js'
 import { rootId } from './task-files.js'
 import { inLane } from './task-lane.js'
 import { stopTaskSandbox } from './task-sandbox.js'
@@ -37,6 +40,8 @@ type BeforeChange = (index: number, what: string) => void | Promise<void>
 export interface MoveOptions {
   operator?: boolean
   before?: BeforeChange
+  /** The operator moves it although containers of its own Docker engine need recreating after. */
+  recreateContainers?: boolean
 }
 
 const PROJECTS = path.join(CLAUDE_HOME, 'projects')
@@ -45,16 +50,18 @@ const PROJECTS = path.join(CLAUDE_HOME, 'projects')
 export const renamedFolders = (plan: Pick<RootMovePlan, 'steps'>) =>
   plan.steps.flatMap((step) => (step.kind === 'rename' ? [step.from] : []))
 
-/** Why the agent is in use by Seti now: a turn, background work, an open session or its engine. */
-export function working(task: Task): string | null {
+/** Why the agent works now: a turn, background work or an open session. */
+export function sessionWork(task: Task): string | null {
   const session = sessionState(task.id)
   if (task.status === 'running' || isRunning(task.id)) {
     return 'it is running a turn'
   }
-  if (session.background > 0 || session.open) {
-    return 'its session is open'
-  }
-  return engineTarget(task.id) === null ? null : 'its Docker engine runs'
+  return session.background > 0 || session.open ? 'its session is open' : null
+}
+
+/** Why the agent is in use by Seti now: a turn, background work, an open session or its engine. */
+export function working(task: Task): string | null {
+  return sessionWork(task) ?? (engineTarget(task.id) === null ? null : 'its Docker engine runs')
 }
 
 /** The first process that works in one of the folders or names one on its command line. */
@@ -64,7 +71,7 @@ export async function folderUser(folders: readonly string[]): Promise<string | n
 
 /** Why the agent must not move now although its plan holds: it works, or its folders are in use. */
 async function liveRefusal(task: Task, plan: RootMovePlan, at: number, operator: boolean): Promise<string | null> {
-  const busyTask = working(task)
+  const busyTask = sessionWork(task) ?? (await settleEngine(task))
   if (busyTask !== null) {
     return busyTask
   }
@@ -85,17 +92,20 @@ interface Kept {
 }
 
 /** Writes the pointer files back, every one tried; throws naming those it could not. */
-function restoreAll(pointers: MoveRecord['pointers']): void {
-  const left = restorePointers(pointers)
+function restoreAll(pointers: MoveRecord['pointers'], plan: RootMovePlan): void {
+  const left = restorePointers(pointers, plan)
   if (left.length > 0) {
     throw new Error(`could not write back ${left.join(', ')}`)
   }
 }
 
 /**
- * Points the checkouts of the moved working folder at their new paths, after recording what the
- * pointer files held; undone by writing them back. A failure after a partial rewrite that cannot
- * be written back is reported as left over, so the move is marked stuck.
+ * Points the checkouts of the moved working folder at their new paths, and a moved worktree's
+ * repository at the worktree's new place, after recording what the pointer files held; undone by
+ * writing them back. A moved worktree's record is rewritten only by `git worktree repair` in the
+ * jail; Seti writes a pointer file itself only as a plain file in the root. A failure after a
+ * partial rewrite that cannot be written back is reported as left over, so the move is marked
+ * stuck.
  */
 function gitAction(taskId: string, plan: RootMovePlan, kept: Kept): MoveAction[] {
   const { work } = plan
@@ -107,20 +117,26 @@ function gitAction(taskId: string, plan: RootMovePlan, kept: Kept): MoveAction[]
     if (mains === null) {
       throw new Error(`${work.to} holds too many folders to look through for checkouts`)
     }
-    const pointers = await readPointers(mains, work)
+    const own = plan.worktree === null ? [] : worktreePointers(plan.worktree, work, plan.root)
+    const checkouts = await readPointers(mains, work, plan.root)
+    const pointers = [...own, ...checkouts]
     await rootMoves.notePointers(taskId, pointers)
     try {
-      rewritePointers(pointers, work)
+      rewritePointers(checkouts, work, plan.root)
+      if (plan.worktree !== null) {
+        await repairWorktree(work)
+      }
       await repairCheckouts(mains, work.to)
     } catch (e) {
-      throw new PartialFailure(errorText(e), restorePointers(pointers))
+      throw new PartialFailure(errorText(e), restorePointers(pointers, plan))
     }
     kept.pointers.push(...pointers)
     return () => {
-      restoreAll(pointers)
+      restoreAll(pointers, plan)
     }
   }
-  return [{ what: `repaired the git checkouts in ${work.to}`, make }]
+  const what = plan.worktree === null ? `repaired the git checkouts in ${work.to}` : `repaired the worktree ${work.to}`
+  return [{ what, make }]
 }
 
 const linksOf = (plan: RootMovePlan): MoveLink[] =>
@@ -177,7 +193,14 @@ async function moved(task: Task, plan: RootMovePlan, run: Extract<MoveRun, { ok:
   await auditMove(task, actor, {
     kind: 'task.root_moved',
     summary: `Moved the folders of task "${task.title}" into its root ${plan.root}`,
-    detail: { root: plan.root, cwd: plan.cwd, previous_cwd: task.cwd, session_id: plan.sessionId, changes: run.made },
+    detail: {
+      root: plan.root,
+      cwd: plan.cwd,
+      previous_cwd: task.cwd,
+      session_id: plan.sessionId,
+      changes: run.made,
+      containers_to_recreate: toRecreate(plan.docker).map((item) => item.id),
+    },
   })
   return { moved: true, plan, made: run.made } as const
 }
@@ -227,7 +250,9 @@ async function moveNow(taskId: string, options: MoveOptions): Promise<MoveOutcom
   if (plan === null || (refusal !== null && (refusal.lasting || !operator))) {
     return refused(task, actor, refusal ?? { reason: 'it has no plan', lasting: true })
   }
-  const shared = await sharedFolderProblem(task, plan)
+  const shared =
+    (await sharedFolderProblem(task, plan)) ??
+    recreateRefusal(task.id, plan.docker, options.recreateContainers === true)
   if (shared !== null) {
     return refused(task, actor, { reason: shared, lasting: true })
   }
@@ -267,6 +292,11 @@ function startRecord(task: Task, plan: RootMovePlan): MoveRecord {
   return {
     steps: [...plan.steps.filter((step) => !project(step)), ...plan.steps.filter(project)],
     work: plan.work,
+    shape: plan.shape,
+    worktree: plan.worktree,
+    sandboxed: plan.sandboxed,
+    kind: plan.kind,
+    docker: plan.docker,
     pointers: [],
     cwd: { from: task.cwd, to: plan.cwd },
     dirs: [],
@@ -280,7 +310,8 @@ function startRecord(task: Task, plan: RootMovePlan): MoveRecord {
 
 /**
  * Why another agent's folders or shares stop the move: one that is not archived works in or was
- * given a folder the move renames, or shares a file in one. They would be left to symlinks.
+ * given a folder the move renames, has a worktree of a repository in one, or shares a file in
+ * one. They would be left to symlinks.
  */
 export async function sharedFolderProblem(task: Task, plan: RootMovePlan): Promise<string | null> {
   const folders = renamedFolders(plan)
@@ -293,6 +324,12 @@ export async function sharedFolderProblem(task: Task, plan: RootMovePlan): Promi
     if (used !== undefined) {
       return `agent "${other.title}" uses ${used}`
     }
+  }
+  const tree = (await taskLocation.liveWorktreeRecords()).find(
+    (row) => row.task_id !== task.id && inside(row.repo_path),
+  )
+  if (tree !== undefined) {
+    return `agent "${tree.title}" works in a worktree of ${tree.repo_path}`
   }
   const share = (await shareRows.list()).find((row) => row.task_id !== task.id && inside(row.real_path))
   return share === undefined ? null : `a share of agent "${share.task_title}" reads ${share.real_path}`

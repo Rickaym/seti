@@ -10,7 +10,7 @@ import {
 import { expect, test, toasts } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
-test.use({ serverEnv: FAKE_CLAUDE_ENV, layout: 'calm', allowedHttpStatuses: [409], failureToasts: true })
+test.use({ serverEnv: FAKE_CLAUDE_ENV, allowedHttpStatuses: [409], failureToasts: true })
 
 const main = (page: Page) => page.getByRole('main')
 const field = (page: Page) => main(page).getByLabel('Message')

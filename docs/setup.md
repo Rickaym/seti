@@ -375,6 +375,7 @@ Seti would refuse.
 | `SETI_BACKUP_KEEP`, `SETI_BACKUP_INTERVAL_HOURS`   | `14`, `24`                   | Backups kept and hours between them                               |
 | `SETI_EA_URL`                                      | `http://127.0.0.1:3007`      | Where `/api/ea` forwards to                                       |
 | `SETI_EA_ENV`                                      | `SETI_HOME/ea.env`           | Env file Seti reads `OPENAI_API_KEY` from, as a fallback          |
+| `SETI_EA_SOCKET`                                   | `SETI_HOME/run/ea.sock`      | The EA's socket Seti sends the provider saved in Settings to      |
 | `OPENAI_API_KEY`                                   | unset                        | Embeddings for EA search, when the `openai-api-key` file is empty |
 | `SETI_WEATHER_URL`                                 | Open-Meteo                   | Weather mod's forecast, on api.open-meteo.com; `off` disables     |
 | `SETI_MCP_REGISTRY_URL`                            | MCP Registry                 | Where Add server searches, registry.modelcontextprotocol.io       |
@@ -405,14 +406,34 @@ To move agents yourself instead of waiting for the sweep, use `seti roots` while
 seti roots plan [<agent id>]   # dry run: what each move renames, with sizes, or why it waits
 seti roots move <agent id>     # move one idle agent now
 seti roots verify <agent id>   # check a moved agent without running a turn
-seti roots move-all            # move every ready agent without Docker, stopping at the first failure
+seti roots move-all            # move and verify every ready agent of a verified kind, stopping at the first failure
 seti roots undo <agent id>     # take one agent's move back to its old folders
 ```
 
-`move-all` is refused until one moved agent passed `verify`; type
-`--before-any-agent-is-verified` to move without that. Verify never starts an agent's Docker
-engine. A moved agent's sandbox keeps its old paths working through links, so venvs and tools
-that name an old path run.
+Each move has a kind, such as `nested cwd` or `linked worktree + unsandboxed`, shown by
+`seti roots plan`. The nightly sweep moves only `sandboxed scratch` agents. `move-all` takes only
+agents of a kind that a move made by this version passed `verify` for, so move and verify one agent
+of each kind by hand first; it verifies each agent right after its move, and takes back and stops
+at the first that fails. `seti roots move --help` prints the checklist to follow before moving
+agents by hand. A moved agent's sandbox keeps its old paths working through links, so venvs and
+tools that name an old path run.
+
+An agent with Docker on moves as the `own Docker` kind. Its engine's storage moves with its home,
+and `seti roots plan <id>` reads every container and bind volume from that storage and lists each
+with the paths it binds: kept through the links at the old paths, or "needs recreating" when it
+binds the old home itself or a folder above a moved one. Stop its running containers first; the
+move stops an idle engine and keeps its storage. A move whose containers need recreating needs
+`seti roots move <id> --recreate-containers`, and the agent makes those containers again
+afterwards; Seti never removes a container, volume or image. Verify proves that each bound path
+is the file or folder it was, then starts the engine on the moved storage, lists its containers
+and stops it, starting none. When a container would start with the engine by its restart policy,
+verify does not start the engine and that check fails; `move-all` holds such an agent and one
+whose containers need recreating, so move and check them by hand.
+
+An agent whose session Seti moved into the folder of its new working directory, when its
+working directory changed to a subfolder, moves as the `relocated session` kind: the session's
+project folder moves to the slug of the new working directory, and verify checks that the next
+turn finds the session there and starts in that directory.
 
 Before each move Seti writes a manifest of the agent's old layout to
 `SETI_HOME/root-moves/<id>.json`. A move a stop cut off is taken back when Seti starts again; an
@@ -452,7 +473,10 @@ with it, and backups do not contain it. [Security](security.md) covers rotation.
 ### Executive Assistant
 
 The EA reads its key files first, then its environment, then `SETI_EA_ENV`
-(`~/.seti/ea.env`).
+(`~/.seti/ea.env`). A provider saved in Settings, EA wins over all three for the model settings:
+`EA_MODEL`, `EA_TEXT_MODEL`, `EA_THINK_MODEL`, `EA_REASONING_EFFORT`, `EA_THINK_EFFORT`,
+`EA_LLM_API`, `EA_LLM_BASE_URL` and the model's key
+([The provider in Settings](#the-provider-in-settings)).
 
 | Variable                                              | Default                   | Purpose                                                    |
 | ----------------------------------------------------- | ------------------------- | ---------------------------------------------------------- |
@@ -472,6 +496,7 @@ The EA reads its key files first, then its environment, then `SETI_EA_ENV`
 | `EA_HISTORY_MAX_TOKENS`                               | `8000`                    | Conversation kept per call, at least 200                   |
 | `EA_INBOX_POLL_SECS`                                  | `5`                       | How often the EA checks its inbox                          |
 | `SETI_EA_MODEL_DIR`                                   | `~/.cache/seti-ea/models` | Wake word model; `XDG_CACHE_HOME` moves the default        |
+| `SETI_EA_SOCKET`                                      | `SETI_HOME/run/ea.sock`   | Where Seti sends the provider saved in Settings            |
 
 The default voice comes from the ElevenLabs Voice Library. ElevenLabs serves library voices through
 the API on paid plans only, so on a free plan set `ELEVENLABS_VOICE_ID` to a voice in your own My
@@ -512,6 +537,35 @@ To add a key later, write it to its file and restart both services:
 (umask 077; printf '%s\n' 'sk-...' > ~/.seti/credentials/openai-api-key)
 systemctl --user restart seti.service seti-ea.service
 ```
+
+#### The provider in Settings
+
+Settings, EA, Provider sets the EA's model provider from any device, a phone included: OpenAI or
+another OpenAI-compatible endpoint, the API, the model or deployment name, the reasoning effort and
+the key. Test asks the model for one short answer with those settings and shows its reply or its
+error. Save hands them to the EA, which checks them and restarts, ending a live call; Seti keeps
+them only once the EA took them, or when the EA is not running. Host file deletes them and the EA
+goes back to its files.
+
+One rule decides the source: while a provider is saved in Settings, it wins over the host file for
+every model setting, and the EA's voice, chat and think tool all use its one model at its one
+effort. Speech, voice and TURN keys stay in the host files. An install that never saves a provider
+keeps working as before. The card's In use line shows which source the running EA has.
+
+The key is write-only. Seti seals it in its secret store, never shows it again and sends it only to
+the EA's unix socket, `run/ea.sock` in the Seti home, in a folder only the Seti user may enter.
+Both sides derive the path from `SETI_HOME`, so give `seti.service` and `seti-ea.service` the same
+`SETI_HOME`, or the same `SETI_EA_SOCKET`; `seti doctor` flags an EA on another path. Keep the
+socket under the Seti home, never in a folder a sandbox mounts. When the EA cannot set the socket
+up, it runs without it and Settings, EA shows why. A saved key belongs to its host: change the base URL to a different
+host, or switch to OpenAI from an endpoint elsewhere, and the card asks for that host's key. The
+base URL must be https, or plain http on `localhost` for a model served on the same machine. The
+EA, agents and mods can neither see nor change any of it.
+
+When the EA starts it asks Seti for a saved provider before it checks its host file, so a broken
+host file does not stop an EA that Settings configures. Until Seti answers, or for two minutes when
+Seti does not, the EA's inbox makes no model call; a chat or a call in those first moments uses the
+host file.
 
 #### Another model endpoint
 
@@ -844,9 +898,8 @@ such as `start_task` with `role: "Release lead"`, then runs on that model unless
 while that runtime is off the agent runs on your default and its setup says why. A Codex agent's
 Seti guide sends it to helper agents, since Codex has no subagents of its own.
 
-An agent can move to the other runtime and keep its work: in the Calm layout open the model in its
-message box and pick a model under Move to another runtime; in the classic layout open its
-settings and pick one under Continue on, beside Restart session. It keeps its title, folders, PR links,
+An agent can move to the other runtime and keep its work: open the model in its message box and
+pick a model under Move to another runtime. It keeps its title, folders, PR links,
 transcript and cost; it starts a new session on that runtime, or resumes the one it had there
 before, and its next message brings a brief of its work. Background work and Bypass end. A move
 to Codex needs the agent sandboxed and an OpenAI key in its credential. The EA does the same with
@@ -1367,9 +1420,12 @@ asks something of you, such as a long migration or a setting to flip. Read them 
 5. Restarts `seti.service` and `seti-ea.service`; a separate node restarts only when what it runs
    changed. Seti applies new migrations as it starts.
 6. Runs `deploy/health-check.sh`: ping, a refused call without the token, an accepted one with it.
-7. Keeps the newest three releases for `seti rollback` and removes older ones.
+7. Runs the launch canary: the running Seti starts the runtime with `--version` in the sandbox of
+   one idle agent of each sandbox shape, as its next turn would get it, with no model call. A host
+   without a sandbox and a Seti with no idle sandboxed agent pass; an agent that cannot start fails.
+8. Keeps the newest three releases for `seti rollback` and removes older ones.
 
-When the health check fails, it goes back to the previous release by itself, but only when that
+When the health check or the launch canary fails, it goes back to the previous release by itself, but only when that
 release knows every migration in the database: a migration that ran is never undone. When the new
 release has migrated the database, Seti stays on it and the message shows the `pg_restore` command
 for the dump taken in step 3. To go back then, stop Seti, restore the dump, and run
@@ -1392,8 +1448,8 @@ A clone, from `--channel main` or `git clone`, upgrades with `~/seti/scripts/upg
 About says when main has commits the running version lacks, lists what changed, and shows this
 command. It refuses a checkout with local changes, fetches `origin/main` (`--ref` picks another),
 fast-forwards to the new commit, runs `pnpm install --frozen-lockfile` and `pnpm build` (and
-`uv sync` when the EA is set up), then backs up, restarts and checks health as above. When the
-build or the health check fails, it rebuilds and restarts the previous commit and prints the
+`uv sync` when the EA is set up), then backs up, restarts, checks health and runs the launch
+canary as above. When the build, the health check or the canary fails, it rebuilds and restarts the previous commit and prints the
 `pg_restore` command for the dump. The UI is built beside `ui/dist` and swapped in whole once
 complete, so open pages keep working during the build. It works the same from a separate detached
 worktree, such as a live instance beside a development clone, and
@@ -1419,27 +1475,38 @@ the checkouts older agents made; delete it once nothing there matters.
 
 Start with the doctor. It checks Node, pnpm, uv, the build, the secrets (by size and mode, never
 their values), PostgreSQL and migrations, Redis, the sandbox, memory and CPU caps, Claude Code and its
-login, `gh`, the ports, the units and the EA keys, and prints a fix under each problem. It exits
-with 1 when Seti cannot work.
+login, `gh`, the ports, the units and the EA keys, and prints a fix under each problem. While Seti
+runs, it ends with the launch canary, which the installer runs last too: Seti starts the runtime in
+the sandbox of one idle agent of each sandbox shape and reports whether it started. `seti roots
+move` runs the same check on each agent it moved. It exits with 1 when Seti cannot work or an agent
+cannot start.
 
 ```sh
 seti doctor
 ```
 
-| Symptom                                                                 | Fix                                                                                                           |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Agents fail to start: `bwrap cannot create user namespaces`             | Ubuntu 23.10+ restricts them; run the installer again, which adds the AppArmor profile below                  |
-| `seti.service` restarts in a loop                                       | `journalctl --user -u seti.service -n 100`; a missing credential or a bad setting is named in the first error |
-| `Seti needs the credential ...`                                         | Run `scripts/install.sh` again; it creates missing secrets and never overwrites one                           |
-| `role "<you>" does not exist` or `permission denied to create database` | `sudo -u postgres createuser --createdb "$USER"`                                                              |
-| The browser shows `Unexpected Host header`                              | Open `http://seti.localhost:3006`, or set `SETI_PUBLIC_URL` to the proxy's origin                             |
-| `Cross-origin request` on every save behind a proxy                     | `SETI_PUBLIC_URL` must match the address bar exactly                                                          |
-| Seti stops when you log out                                             | `sudo loginctl enable-linger "$USER"`                                                                         |
-| `No Claude login found`                                                 | `claude`, then `/login`; or `claude setup-token` and paste the token in Settings, Credentials                 |
-| PRs never show up                                                       | `gh auth login`                                                                                               |
-| Port 3006 is taken                                                      | Set `SETI_PORT` in `~/.seti/seti.env`, or run the installer with `--port`                                     |
-| macOS: every agent fails to start                                       | bubblewrap is Linux-only; with the sandbox off, agents can read your home and Seti's data                     |
-| Doctor: `memory caps only: the user manager has no cpu controller`      | Add `Delegate=cpu cpuset io memory pids` in a drop-in for `user@.service`                                     |
+The running Seti makes the same checks, so a phone needs no shell: Home shows a card with only
+what the install still needs, such as a Claude login, push on a device or the first agent, each
+with a button to the page that fixes it, and Health lists Doctor with every check and its fix
+(RES-44 in [the protocol](protocol.md#15-resilience)). The card goes away once nothing is
+missing, or when you dismiss it, until something new is missing. Fixes that need the host open a
+terminal from Doctor.
+
+| Symptom                                                                 | Fix                                                                                                                                  |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Agents fail to start: `bwrap cannot create user namespaces`             | Ubuntu 23.10+ restricts them; run the installer again, which adds the AppArmor profile below                                         |
+| The status bar shows `Agents cannot start`                              | Its hint names the agent and the sandbox error; `seti roots verify <id>` checks a moved agent and `seti doctor` runs the check again |
+| `seti.service` restarts in a loop                                       | `journalctl --user -u seti.service -n 100`; a missing credential or a bad setting is named in the first error                        |
+| `Seti needs the credential ...`                                         | Run `scripts/install.sh` again; it creates missing secrets and never overwrites one                                                  |
+| `role "<you>" does not exist` or `permission denied to create database` | `sudo -u postgres createuser --createdb "$USER"`                                                                                     |
+| The browser shows `Unexpected Host header`                              | Open `http://seti.localhost:3006`, or set `SETI_PUBLIC_URL` to the proxy's origin                                                    |
+| `Cross-origin request` on every save behind a proxy                     | `SETI_PUBLIC_URL` must match the address bar exactly                                                                                 |
+| Seti stops when you log out                                             | `sudo loginctl enable-linger "$USER"`                                                                                                |
+| `No Claude login found`                                                 | `claude`, then `/login`; or `claude setup-token` and paste the token in Settings, Credentials                                        |
+| PRs never show up                                                       | `gh auth login`                                                                                                                      |
+| Port 3006 is taken                                                      | Set `SETI_PORT` in `~/.seti/seti.env`, or run the installer with `--port`                                                            |
+| macOS: every agent fails to start                                       | bubblewrap is Linux-only; with the sandbox off, agents can read your home and Seti's data                                            |
+| Doctor: `memory caps only: the user manager has no cpu controller`      | Add `Delegate=cpu cpuset io memory pids` in a drop-in for `user@.service`                                                            |
 
 ### Sandbox
 

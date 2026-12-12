@@ -1,6 +1,5 @@
 import { useContext, type ComponentProps, type ReactNode } from 'react'
 import { RowContext, TONE, type StatusTone } from '@/components/status-bar/tone'
-import { useCalmLayout } from '@/components/theme/layout'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
@@ -17,9 +16,8 @@ export function ItemHint({ title, children }: { title: ReactNode; children?: Rea
 
 /** A word beside an item's icon in the Calm Status section, so its line reads without hovering. */
 export function CalmWord({ children }: { children: ReactNode }) {
-  const [calm] = useCalmLayout()
   const row = useContext(RowContext) !== null
-  if (!calm || row) {
+  if (row) {
     return null
   }
   return <span aria-hidden>{children}</span>

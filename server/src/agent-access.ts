@@ -148,12 +148,13 @@ export async function accessCatalog(): Promise<AccessDefault[]> {
 /**
  * Everything the agent may reach: each item's default, the agent's override, stored only while it
  * differs, and the outcome. Routes, the sandbox and its proxy, setupKey and task.md read this.
+ * With `probe` false it starts no MCP probe, as the agent's prompt needs.
  */
-export async function effectiveAccess(task: Task): Promise<TaskAccessView> {
+export async function effectiveAccess(task: Task, probe = true): Promise<TaskAccessView> {
   const items = [
     ...(await sshItems(await taskAccess.all(task.id, 'ssh'), task.profile_id)),
     await awsItem(await taskAccess.all(task.id, 'aws'), task.profile_id),
-    ...(await mcpItems(task)),
+    ...(await mcpItems(task, probe)),
     ...(await packItems(await taskContextPacks.choices(task.id), await credentialAccess.of(task.profile_id, 'pack'))),
     ...(await pluginItems(await taskPluginChoices.get(task.id), await credentialAccess.of(task.profile_id, 'plugin'))),
   ]

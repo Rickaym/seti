@@ -2,7 +2,6 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import type { Envelope, Task, WorkspaceEntry, WorkspaceGrid } from '@seti/shared'
 import { pickMore } from './calm-header.js'
 import { apiData, expect } from './fixtures.js'
-import { calmFrame } from './frame.js'
 
 /** Starts an agent on the fake Claude Code, which answers each message with "Done.". */
 export async function startAgent(request: APIRequestContext, title: string): Promise<string> {
@@ -15,44 +14,32 @@ export async function startAgent(request: APIRequestContext, title: string): Pro
   return id
 }
 
-/** Puts the open agent in the grid: its header's button, or the header's More menu in Calm. */
+/** Puts the open agent in the grid from its header's More menu. */
 export async function openInGrid(page: Page): Promise<void> {
-  if (calmFrame(page)) {
-    await pickMore(page, 'Open in grid')
-    return
-  }
-  await page.getByRole('button', { name: 'Open in grid' }).click()
+  await pickMore(page, 'Open in grid')
 }
 
 export const grid = (page: Page) => page.getByTestId('agent-grid')
 
-/** Turns the grid on or off from the Agents page: its header toggle, or Alt+G in Calm. */
+/** Turns the grid on or off from the Agents page with Alt+G. */
 export async function toggleGrid(page: Page): Promise<void> {
-  if (calmFrame(page)) {
-    const want = (await grid(page).count()) === 0 ? 1 : 0
-    await expect(async () => {
-      if ((await grid(page).count()) !== want) {
-        await page.evaluate(() => {
-          if (document.activeElement instanceof HTMLElement) {
-            document.activeElement.blur()
-          }
-        })
-        await page.keyboard.press('Alt+g')
-      }
-      await expect(grid(page)).toHaveCount(want, { timeout: 2000 })
-    }).toPass()
-    return
-  }
-  await page.getByRole('button', { name: 'Grid', exact: true }).click()
+  const want = (await grid(page).count()) === 0 ? 1 : 0
+  await expect(async () => {
+    if ((await grid(page).count()) !== want) {
+      await page.evaluate(() => {
+        if (document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur()
+        }
+      })
+      await page.keyboard.press('Alt+g')
+    }
+    await expect(grid(page)).toHaveCount(want, { timeout: 2000 })
+  }).toPass()
 }
 
-/** Whether the grid is on: the header toggle's state, or the grid on screen in Calm. */
+/** Whether the grid is on screen. */
 export async function expectGridOn(page: Page, on: boolean): Promise<void> {
-  if (calmFrame(page)) {
-    await expect(grid(page)).toHaveCount(on ? 1 : 0)
-    return
-  }
-  await expect(page.getByRole('button', { name: 'Grid', exact: true })).toHaveAttribute('aria-pressed', String(on))
+  await expect(grid(page)).toHaveCount(on ? 1 : 0)
 }
 export const items = (page: Page) => page.locator('[data-grid-item]')
 export const panelOf = (page: Page, title: string) =>

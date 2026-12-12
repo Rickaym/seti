@@ -1,6 +1,6 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import type { Envelope, Task } from '@seti/shared'
-import { startCalm, tokenColour } from './support/calm-layout.js'
+import { tokenColour } from './support/calm-layout.js'
 import { seedChangeRequest } from './support/change-requests.js'
 import { PERMISSION_COMMAND, PERMISSION_DONE, PERMISSION_PROMPT } from './support/fake-permission.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
@@ -32,20 +32,10 @@ async function expectCalmCard(page: Page, card: Locator): Promise<void> {
   await expect(card).not.toHaveCSS('border-top-color', await tokenColour(page, '--destructive'))
 }
 
-test('with the Calm layout off the permission card keeps its hand and its warning frame', async ({ page, request }) => {
-  const id = await startBlocked(request)
-  await page.goto(`/#agents/${id}`)
-  await expect(permission(page)).toContainText(PERMISSION_COMMAND)
-  await expect(permission(page).locator('[data-glyph]')).toHaveCount(0)
-  await expect(permission(page)).toHaveCSS('border-top-left-radius', '0px')
-  await expect(permission(page).locator('svg.lucide-hand')).toHaveCount(1)
-})
-
 test('the Calm permission card spends attention on its mark and Allow only, and answers as before', async ({
   page,
   request,
 }) => {
-  await startCalm(page)
   const id = await startBlocked(request)
   await page.goto(`/#agents/${id}`)
   const card = permission(page)
@@ -67,7 +57,6 @@ test('the Calm permission card spends attention on its mark and Allow only, and 
 test('a Calm host request is the same card, with Allow in the attention colour as on every request', async ({
   page,
 }) => {
-  await startCalm(page)
   const change = { kind: 'allow_host', host: '*.fixtures.example.com', port: 443 }
   const { taskId, title } = await seedChangeRequest(change, 'Asks for access to *.fixtures.example.com:443')
   await page.goto(`/#agents/${taskId}`)
@@ -81,7 +70,6 @@ test('a Calm host request is the same card, with Allow in the attention colour a
 })
 
 test('Calm questions sit in the same card with options to pick and Submit as the answer', async ({ page, request }) => {
-  await startCalm(page)
   const asker = await setiAsker(request, 'Calm asker')
   await page.goto(`/#agents/${asker.id}`)
   const form = agentQuestions(page, asker)

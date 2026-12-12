@@ -51,10 +51,12 @@ import { importAgentTokenFile } from './github-token.js'
 import { startHeapWatch } from './heap-watch.js'
 import { wakeWaiting } from './inputs.js'
 import { startKnowledgeSweep } from './knowledge.js'
-import { startLimitWaker } from './limit-waker.js'
+import { runLaunchCanary } from './launch-canary.js'
+import { continueNow, startLimitWaker } from './limit-waker.js'
 import { readLocalTokens } from './local-auth.js'
 import { startLoopWatch } from './loop-watch.js'
 import { startMcpLoginKeeper } from './mcp-login-keeper.js'
+import { startMemoryFloor } from './memory-floor.js'
 import { modHost } from './mods/bundled.js'
 import { watchDevMods } from './mods/dev.js'
 import { startModUpdates } from './mods/updates.js'
@@ -94,6 +96,7 @@ import { fillEventColumns } from './store/event-columns.js'
 import { rescrubStoredRows } from './store/rescrub.js'
 import { backfillMessageSearch } from './store/search.js'
 import { relayTaskEvents } from './task-events.js'
+import { flushReached } from './task-proxy.js'
 import { relayTeamEvents } from './team-events.js'
 import { stopTerminals } from './terminal.js'
 import { startThreadRouting } from './threads/route.js'
@@ -217,7 +220,7 @@ function stopOn(signal: 'SIGTERM' | 'SIGINT'): void {
   process.once(signal, () => {
     stopTerminals()
     const turns = NODE_SPLIT ? Promise.resolve() : cutTurns()
-    void Promise.all([stopChannelRuns(), turns]).finally(() => {
+    void Promise.all([stopChannelRuns(), turns, flushReached()]).finally(() => {
       killSshAgents()
       process.kill(process.pid, signal)
     })
@@ -267,6 +270,9 @@ inBackground('left removals', finishLeftRemovals)
 inBackground('root moves', recoverAtStart)
 startDiskWatch()
 startDiskFloorWatch()
+startMemoryFloor(() => {
+  continueNow()
+})
 startHeapWatch()
 startLoopWatch()
 shareFollower.start()
@@ -322,6 +328,7 @@ serve(listen, (info) => {
   inBackground('resume', async () => resumeInterrupted(interrupted.resume))
   inBackground('permission timeouts', resumePermissionTimeouts)
   inBackground('away', resumeAway)
+  inBackground('launch canary', async () => runLaunchCanary('start'))
   void audit.record({
     actor: 'system',
     kind: 'system.started',

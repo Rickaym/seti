@@ -53,21 +53,3 @@ export function onRevealNeedsYou(reveal: () => void): () => void {
     listeners.delete(run)
   }
 }
-
-const COLLAPSED_KEY = 'seti.agents.needs-you.collapsed'
-
-export function storedCollapsed(): boolean {
-  try {
-    return localStorage.getItem(COLLAPSED_KEY) === '1'
-  } catch {
-    return false
-  }
-}
-
-export function storeCollapsed(collapsed: boolean): void {
-  try {
-    localStorage.setItem(COLLAPSED_KEY, collapsed ? '1' : '0')
-  } catch {
-    // Storage can be blocked; the choice then lasts for this visit only.
-  }
-}

@@ -11,8 +11,6 @@ test.use({ serverEnv: FAKE_CLAUDE_ENV })
 const main = (page: Page) => page.getByRole('main')
 
 test.describe('in the Calm layout', () => {
-  test.use({ layout: 'calm' })
-
   test('a phone opens Context, a pack and Knowledge as full screens that fit', async ({ page, request }) => {
     const title = unique('Phone note')
     await proposeAsAgent(request, title)
@@ -51,12 +49,4 @@ test.describe('in the Calm layout', () => {
     expect(third?.y ?? 0).toBeGreaterThan(first?.y ?? 0)
     await expectFitsPhone(page, 'the Dreams log')
   })
-})
-
-test('with the Calm layout off a phone keeps the classic knowledge card', async ({ page, request }) => {
-  await proposeAsAgent(request, unique('Classic phone note'))
-  await page.goto('/#context/knowledge:proposed')
-  const card = main(page).getByRole('article').first()
-  await expect(card).toHaveCSS('border-top-left-radius', '0px')
-  await expect(card.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
 })

@@ -2,7 +2,7 @@ import type { ModViewTheme } from '@seti/mod-api'
 import { useMemo, useSyncExternalStore } from 'react'
 
 /** The attributes on <html> whose change recolours Seti. */
-export const THEME_ATTRIBUTES = ['class', 'data-theme', 'data-flavour', 'data-accent', 'data-layout']
+export const THEME_ATTRIBUTES = ['class', 'data-theme', 'data-flavour', 'data-accent']
 
 /** Calls back whenever the theme on <html> changes. */
 function subscribeTheme(notify: () => void): () => void {

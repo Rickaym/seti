@@ -31,7 +31,7 @@ export interface Manifest {
   cwd: string
   /** Each folder the move renames, where it goes, and the paths directly in it. */
   folders: { from: string; to: string; entries: ManifestEntry[] }[]
-  /** Every main checkout in the working folder, wherever it lies below it. */
+  /** Every main checkout in the working folder, wherever it lies below it, and a moved worktree. */
   checkouts: ManifestEntry[]
 }
 
@@ -77,7 +77,8 @@ async function readManifest(task: Task, plan: RootMovePlan): Promise<Manifest> {
       folders.push(await folderOf(step.from, step.to))
     }
   }
-  const mains = plan.work === null ? [] : ((await mainCheckouts(plan.work.from)) ?? [])
+  const nested = plan.work === null ? [] : ((await mainCheckouts(plan.work.from)) ?? [])
+  const mains = plan.worktree === null || plan.work === null ? nested : [plan.work.from, ...nested]
   const checkouts: ManifestEntry[] = []
   for (const main of mains) {
     checkouts.push({ path: main, kind: 'dir', bytes: 0, capped: false, git: await gitPlace(main) })

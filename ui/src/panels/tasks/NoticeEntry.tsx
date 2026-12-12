@@ -43,7 +43,7 @@ export function NoticeEntry({ notice }: { notice: EaNotice }) {
             target="_blank"
             rel="noreferrer"
             aria-label={`Open ${notice.title}`}
-            className="shrink-0 text-muted-foreground hover:text-foreground"
+            className="relative shrink-0 touch-hit text-muted-foreground hover:text-foreground"
           >
             <ExternalLink className="size-3.5" />
           </a>

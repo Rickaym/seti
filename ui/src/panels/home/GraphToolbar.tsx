@@ -9,8 +9,6 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { Hint } from '@/components/Hint'
-import { ToggleButton } from '@/components/ToggleButton'
-import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -25,12 +23,12 @@ import type { GraphFilters } from './graph-model'
 const CALM_FIT =
   'calm:border-transparent calm:bg-transparent calm:text-muted-foreground calm:shadow-none calm:hover:bg-accent calm:hover:text-foreground calm:dark:border-transparent calm:dark:bg-transparent calm:dark:hover:bg-accent'
 
-const TOGGLES: [key: keyof GraphFilters, label: string, icon: LucideIcon, hint: string][] = [
-  ['repos', 'Repos', FolderGit2, 'Show the repos agents work in'],
-  ['tools', 'Tools', Plug, 'Show the tool calls running now'],
-  ['subagents', 'Subagents', Workflow, 'Show the subagents running now'],
-  ['archived', 'Archived', Archive, 'Show archived agents'],
-  ['cost', 'Cost', CircleDollarSign, 'Size agents by cost over 30 days instead of turns'],
+const TOGGLES: [key: keyof GraphFilters, label: string, icon: LucideIcon][] = [
+  ['repos', 'Repos', FolderGit2],
+  ['tools', 'Tools', Plug],
+  ['subagents', 'Subagents', Workflow],
+  ['archived', 'Archived', Archive],
+  ['cost', 'Size by cost', CircleDollarSign],
 ]
 
 interface FilterProps {
@@ -39,7 +37,7 @@ interface FilterProps {
   narrow: boolean
 }
 
-/** Calm keeps the filters in one Show menu, so the header holds quiet buttons only. */
+/** The filters in one Show menu, so the header holds quiet buttons only. */
 function ShowMenu({ filters, onChange, narrow }: FilterProps) {
   return (
     <DropdownMenu modal={false}>
@@ -69,7 +67,7 @@ function ShowMenu({ filters, onChange, narrow }: FilterProps) {
             }}
           >
             <Icon />
-            {key === 'cost' ? 'Size by cost' : label}
+            {label}
           </DropdownMenuCheckboxItem>
         ))}
       </DropdownMenuContent>
@@ -77,23 +75,7 @@ function ShowMenu({ filters, onChange, narrow }: FilterProps) {
   )
 }
 
-function FilterToggles({ filters, onChange, narrow }: FilterProps) {
-  return TOGGLES.map(([key, label, icon, hint]) => (
-    <ToggleButton
-      key={key}
-      pressed={filters[key]}
-      onPressedChange={(on) => {
-        onChange(key, on)
-      }}
-      icon={icon}
-      label={label}
-      hint={hint}
-      iconOnly={narrow}
-    />
-  ))
-}
-
-/** The graph's filters, as toggles or Calm's Show menu, and a button that frames every node. */
+/** The graph's Show menu of filters and a button that frames every node. */
 export function GraphToolbar({
   filters,
   onChange,
@@ -104,11 +86,9 @@ export function GraphToolbar({
   onFit: () => void
 }) {
   const narrow = useNarrow()
-  const [calm] = useCalmLayout()
-  const Filters = calm ? ShowMenu : FilterToggles
   return (
     <div role="toolbar" aria-label="Graph" className="flex items-center gap-1">
-      <Filters filters={filters} onChange={onChange} narrow={narrow} />
+      <ShowMenu filters={filters} onChange={onChange} narrow={narrow} />
       <Hint text="Frame every node">
         <Button
           variant="outline"

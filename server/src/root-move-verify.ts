@@ -4,6 +4,8 @@ import { rootEntriesProblem } from './agent-root.js'
 import { now as stamp, tasks } from './db.js'
 import { errorText } from './error-text.js'
 import { agentGitAcross } from './git.js'
+import { within } from './path-within.js'
+import { bindTests, dockerChecks, probeEngine, type EngineProbe } from './root-move-docker-verify.js'
 import { movedFromOf } from './root-move-links.js'
 import { loadManifest, type Manifest } from './root-move-manifest.js'
 import { rewritten } from './root-move-plan.js'
@@ -16,10 +18,12 @@ import {
   type SandboxRun,
   type VerifyCheck,
 } from './root-move-verify-sandbox.js'
+import { realOr, worktreeEntries } from './root-move-worktree.js'
 import { auditMove } from './root-move.js'
 import { fileContext } from './share-content.js'
 import { takeSnapshot } from './share-files.js'
 import { rootMoves, type RootMoveRow } from './store/root-moves.js'
+import { sandboxPolicy } from './store/sandbox.js'
 import { publicShares, shareRows } from './store/shares.js'
 import { inLane } from './task-lane.js'
 
@@ -82,8 +86,9 @@ async function gitChecks(manifest: Manifest, row: RootMoveRow): Promise<VerifyCh
       await agentGitAcross(GIT_TIMEOUT_MS, dir, mount, 'status', '--porcelain')
       const listing = await agentGitAcross(GIT_TIMEOUT_MS, dir, mount, 'worktree', 'list', '--porcelain')
       const head = await agentGitAcross(GIT_TIMEOUT_MS, dir, mount, 'rev-parse', 'HEAD')
-      if (listing.includes('prunable')) {
-        return 'git lost a worktree'
+      const lost = worktreeEntries(listing).find((entry) => entry.lost && within(realOr(entry.at), realOr(work.to)))
+      if (lost !== undefined) {
+        return `git lost the worktree ${lost.at}`
       }
       return head === checkout.git?.head ? null : `HEAD is ${head}, was ${checkout.git?.head ?? 'unknown'}`
     })().catch((e: unknown) => errorText(e))
@@ -110,13 +115,15 @@ async function shareChecks(task: Task): Promise<VerifyCheck[]> {
   return checks
 }
 
-async function verifyNow(taskId: string, run: SandboxRun): Promise<VerifyCheck[]> {
+async function verifyNow(taskId: string, run: SandboxRun, engine: EngineProbe): Promise<VerifyCheck[]> {
   const task = await tasks.get(taskId)
   const row = await rootMoves.get(taskId)
   if (task === undefined || row?.state !== 'moved' || task.root === null) {
     return [check('the move', 'the agent has no move recorded')]
   }
   const manifest = loadManifest(taskId)
+  const sandboxed = task.sandbox && (await sandboxPolicy.get()).enabled
+  const docker = row.record?.docker
   const checks = [
     check('the root', rootEntriesProblem(task)),
     ...linkChecks(row),
@@ -126,9 +133,14 @@ async function verifyNow(taskId: string, run: SandboxRun): Promise<VerifyCheck[]
     sessionCheck(task),
     ...(await projectChecks(manifest)),
     ...(await shareChecks(task)),
-    ...(await inSandboxChecks(task, { manifest, movedFrom: (await movedFromOf(task)) ?? null, run }).catch(
-      (e: unknown) => [check('the sandbox', errorText(e))],
-    )),
+    ...(await inSandboxChecks(task, {
+      manifest,
+      movedFrom: (await movedFromOf(task)) ?? null,
+      run,
+      sandboxed,
+      extra: bindTests(docker),
+    }).catch((e: unknown) => [check('the sandbox', errorText(e))])),
+    ...(await dockerChecks(task, docker, engine, sandboxed)),
   ]
   const failed = checks.filter((each) => each.problem !== null)
   if (failed.length === 0) {
@@ -154,8 +166,15 @@ async function verifyNow(taskId: string, run: SandboxRun): Promise<VerifyCheck[]
  * the next turn resumes is where the runner looks, every project folder moved, each share reads
  * its file, and in its own sandbox, built without its Docker engine, a turn's program starts
  * with a turn's mounts, the old paths resolve, its venvs run and a hard link from its home cache
- * into its working folder works. A pass of every check is recorded, which `move-all` asks for.
+ * into its working folder works, a turn starts in its working directory, and each path its
+ * containers bind is what it was. With Docker on, its engine then starts on the moved storage
+ * and lists its containers, starting none. A pass of every check is recorded, which `move-all`
+ * asks for.
  */
-export async function verifyRootMove(taskId: string, run: SandboxRun = runInSandbox): Promise<VerifyCheck[]> {
-  return inLane(taskId, async () => verifyNow(taskId, run))
+export async function verifyRootMove(
+  taskId: string,
+  run: SandboxRun = runInSandbox,
+  engine: EngineProbe = probeEngine,
+): Promise<VerifyCheck[]> {
+  return inLane(taskId, async () => verifyNow(taskId, run, engine))
 }

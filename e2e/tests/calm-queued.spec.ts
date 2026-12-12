@@ -1,5 +1,4 @@
 import type { Page } from '@playwright/test'
-import { startCalm } from './support/calm-layout.js'
 import { LONG_TITLE, seedQueuedUpdates } from './support/calm-queued.js'
 import { edgesOf } from './support/calm-spacing.js'
 import { expect, test, unique } from './support/fixtures.js'
@@ -16,15 +15,7 @@ async function expectInsideMessageBox(page: Page): Promise<void> {
   expect(await row(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
 }
 
-test('with the Calm layout off waiting updates keep the classic band', async ({ page }) => {
-  const id = await seedQueuedUpdates(unique('Classic queued'), 1)
-  await page.goto(`/#agents/${id}`)
-  await expect(row(page)).toContainText('1 queued')
-  await expect(row(page)).toHaveCSS('border-top-width', '1px')
-})
-
 test('the Calm queued line stays inside the message box, with the right panel open too', async ({ page }) => {
-  await startCalm(page)
   await page.setViewportSize({ width: 1280, height: 800 })
   const id = await seedQueuedUpdates(unique('Calm queued'), 1)
   await page.goto(`/#agents/${id}`)
@@ -40,7 +31,6 @@ test('the Calm queued line stays inside the message box, with the right panel op
 })
 
 test('several queued updates fold to a count that opens a bounded list, and hand over as before', async ({ page }) => {
-  await startCalm(page)
   const id = await seedQueuedUpdates(unique('Calm queued three'), 3)
   await page.goto(`/#agents/${id}`)
   await expect(row(page)).toContainText('3 queued')

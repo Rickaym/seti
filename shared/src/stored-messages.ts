@@ -110,8 +110,9 @@ const setiPayload = z.looseObject({
   resumed: z.boolean().optional(),
   timed_out: text.optional(),
   away: z.enum(AWAY_OUTCOMES).optional(),
-  /** A host the agent's sandbox refused, and how many times so far. */
+  /** A host the agent's sandbox refused, on which port (443 when absent), and how many times. */
   refused_host: text.optional(),
+  refused_port: z.number().optional(),
   refused_count: z.number().optional(),
   edited: z
     .looseObject({ fields: z.array(text), denied: z.boolean(), tool: text.optional(), call: text.optional() })
