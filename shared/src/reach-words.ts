@@ -1,3 +1,4 @@
+import type { ReachPage } from './reach.js'
 import { WORKER_STARTS_NONE, WORKERS_NEED_CONTROL } from './seti-control.js'
 
 /** Why an item an agent could reach is off, limited or this machine's own: a closed list. */
@@ -68,3 +69,11 @@ export const reachWhy = (code: ReachReason, detail = ''): ReachWhy => ({ code, t
 
 /** "once" or "14 times", for a refusal count. */
 export const reachTimes = (count: number): string => (count === 1 ? 'once' : `${String(count)} times`)
+
+/** A settings page a lever opens, by the name the settings list gives it. */
+export const REACH_PAGE_LABELS: Readonly<Record<ReachPage, string>> = {
+  sandbox: 'Sandbox',
+  credentials: 'Credentials',
+  mcp: 'MCP servers',
+  runtimes: 'Runtimes',
+}

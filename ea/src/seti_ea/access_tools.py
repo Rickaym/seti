@@ -6,6 +6,7 @@ from urllib.parse import quote
 
 from seti_ea.format import and_list, clip, plural
 from seti_ea.gate import CONFIRMED, Confirmations, ask, gate_key
+from seti_ea.reach_text import reach_text
 from seti_ea.seti import SetiClient, SetiError
 from seti_ea.toolkit import (
     TASK_REF,
@@ -40,11 +41,6 @@ KIND_WORDS = {
     "pack": "context packs",
     "plugin": "Seti plugins",
 }
-# What the access summary adds by Seti control level; Self, the default, needs no word.
-SETI_CONTROL_NOTES = {
-    "full": " It has Full Seti control, which only the user grants.",
-    "off": " Its Seti control is off, so it has no seti tools beyond its status line and file handoffs.",
-}
 USER_ONLY = (
     "Only the user gives an agent SSH hosts or AWS, or changes their defaults: in the agent's "
     "details under Access, or in Settings under Credentials. You cannot."
@@ -63,10 +59,11 @@ SSH_HOSTS_SPEC = ToolSpec(
 
 AGENT_ACCESS_SPEC = ToolSpec(
     "agent_access",
-    "Say what one agent may reach: its SSH hosts, AWS and its role, MCP servers, context packs, Seti "
-    "plugins and credentials, each marked as the default for every agent, the agent's own choice "
-    "or from its credential, and whether it has Seti control. Without task, what every agent "
-    "gets by default instead.",
+    "Say what one agent can reach, group by group: its network and allowlists, keys (model login, "
+    "GitHub, connections, AWS, SSH hosts), MCP servers, plugins and context packs, folders, Seti "
+    "control and Workers, and Docker. Also why each item that is not on is off, its lever, and "
+    "what the agent used in the last seven days. Without task, what every agent gets by default "
+    "instead.",
     {"task": TASK_REF},
 )
 
@@ -146,46 +143,6 @@ def _pick_item(items: list[dict[str, Any]], ref: str, kind: str) -> dict[str, An
     return only(found, ref, KIND_WORDS[kind].removesuffix("s"), name_of, "Call agent_access to see them.")
 
 
-def _local_note(item: Mapping[str, Any]) -> str | None:
-    """Where a local MCP server of another directory comes from, as Seti words it."""
-    detail = str(item.get("detail") or "")
-    if item.get("kind") != "mcp" or not detail.startswith("From "):
-        return None
-    return detail[0].lower() + detail[1:]
-
-
-def _named(item: Mapping[str, Any], profile: str) -> str:
-    notes = ["its own choice"] if item.get("override") is not None else []
-    if item.get("override") is None and item.get("credential") is not None:
-        notes = [f"from {profile}"]
-    if (local := _local_note(item)) is not None:
-        notes.append(local)
-    missing = [str(m) for m in item.get("missing_key") or []]
-    if item.get("enabled") is True and missing:
-        where = "" if missing[0] == item.get("id") else f" for its jump host {missing[0]}"
-        notes.append(f"no key{where}, so it cannot connect")
-    if isinstance(unusable := item.get("unusable"), str):
-        notes.append(unusable.rstrip("."))
-    return f"{name_of(item)} ({'; '.join(notes)})" if notes else name_of(item)
-
-
-def _group_line(kind: str, items: list[dict[str, Any]], profile: str) -> str | None:
-    rows = [i for i in items if i.get("kind") == kind]
-    if not rows:
-        return None
-    if kind == "aws":
-        row = rows[0]
-        notes = [str(row["detail"])] if row.get("detail") else []
-        if row.get("override") is not None:
-            notes.append("its own choice")
-        state = "on" if row.get("enabled") is True else "off"
-        return f"AWS {state}: {', '.join(notes)}" if notes else f"AWS {state}"
-    on = [_named(i, profile) for i in rows if i.get("enabled") is True]
-    off = [_named(i, profile) for i in rows if i.get("enabled") is not True]
-    parts = [f"on: {and_list(on)}" if on else "none on", f"off: {and_list(off)}" if off else ""]
-    return f"{KIND_WORDS[kind]} {'; '.join(p for p in parts if p)}"
-
-
 def _host_line(host: Mapping[str, Any]) -> str:
     alias = str(host.get("alias", ""))
     route = str(host.get("route", ""))
@@ -220,23 +177,6 @@ def defaults_text(items: list[dict[str, Any]]) -> str:
     if not parts:
         return "Seti offers agents nothing to choose by default yet."
     return "By default every agent without its own choice gets: " + ". ".join(parts) + "."
-
-
-def access_text(title: str, view: Mapping[str, Any]) -> str:
-    """One agent's access as a spoken summary, each item marked when it is the agent's own choice."""
-    items = dicts(view.get("items"))
-    profile = view.get("profile")
-    name = name_of(profile) if isinstance(profile, dict) else "Default"
-    lines = [line for kind in KIND_WORDS if (line := _group_line(kind, items, name)) is not None]
-    unsandboxed = view.get("sandboxed") is False
-    note = (
-        " It runs unsandboxed, so SSH hosts, AWS and the credentials apply once its sandbox is on."
-        if unsandboxed
-        else ""
-    )
-    control = SETI_CONTROL_NOTES.get(str(view.get("seti_control")), "")
-    workers = " It may start its own Seti agents." if view.get("workers") is True else ""
-    return f"{title}: {'. '.join(lines)}. Credentials {name}.{note}{control}{workers}"
 
 
 class AccessTools:
@@ -295,11 +235,12 @@ class AccessTools:
         if not args.get("task"):
             return ToolResult(defaults_text(await self._defaults()), "Read access defaults")
         task = await self._resolve(arg_str(args, "task"))
-        view = await self._seti.get(f"/tasks/{task.get('id')}/access")
         title = title_of(task)
-        return ToolResult(
-            access_text(title, view if isinstance(view, dict) else {}), clip(f"Access of {title}", 70)
-        )
+        return ToolResult(await self._reach_text(task), clip(f"Access of {title}", 70))
+
+    async def _reach_text(self, task: Mapping[str, Any]) -> str:
+        reach = await self._seti.get(f"/tasks/{task.get('id')}/reach")
+        return reach_text(title_of(task), reach if isinstance(reach, dict) else {})
 
     async def ssh_hosts(self, _args: Mapping[str, Any]) -> ToolResult:
         status = await self._seti.get("/ssh")
@@ -335,8 +276,7 @@ class AccessTools:
             )
         }
         if not changes:
-            view = await self._seti.get(path)
-            return ToolResult(f"No change. {access_text(title, view)}", "Already so")
+            return ToolResult(f"No change. {await self._reach_text(task)}", "Already so")
         words = [
             f"{name_of(by_id[i])} {'back to its default' if on is None else 'on' if on else 'off'}"
             for i, on in sorted(changes.items(), key=lambda entry: name_of(by_id[entry[0]]))
@@ -346,12 +286,11 @@ class AccessTools:
                 f"This turns {and_list(words)} for {title}; its session restarts with them at its next turn."
             )
             return ask("set_agent_access", args, effect, f"change the {KIND_WORDS[kind]} of {title}")
-        view: Any = None
         for item_id, on in changes.items():
             body = {"kind": kind, "id": item_id, "enabled": on}
-            view = await self._call("change it", lambda body=body: self._seti.put(path, body))
+            await self._call("change it", lambda body=body: self._seti.put(path, body))
         return ToolResult(
-            f"Turned {and_list(words)} for {title} from its next turn. {access_text(title, view)}",
+            f"Turned {and_list(words)} for {title} from its next turn. {await self._reach_text(task)}",
             clip(f"Changed the {KIND_WORDS[kind]} of {title}", 70),
         )
 
@@ -430,9 +369,12 @@ class AccessTools:
         if profile.get("id") == task.get("profile_id"):
             return ToolResult(f"{title} already uses the credentials {name}.", "Already so")
         if not await self._cleared(args, gate_key("set_agent_profile", task.get("id"), profile.get("id"))):
-            sandboxed = task.get("sandbox") is not False
+            direct = task.get("sandbox") is False and task.get("unsandboxed_proxy") is not True
             note = (
-                "" if sandboxed else " It runs unsandboxed, so the credentials apply once its sandbox is on."
+                " It runs outside the sandbox without Seti's proxy, so the credentials apply once "
+                "its sandbox or its proxy is on."
+                if direct
+                else ""
             )
             effect = (
                 f"This gives {title} the credentials {name} in place of {current}: its sandbox proxy "

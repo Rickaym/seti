@@ -29,20 +29,17 @@ import { AccessFooter } from './AccessFooter'
 import { AccessList, KIND_ICONS } from './AccessList'
 import { DockerRow } from './DockerSwitch'
 import { ProxyRow } from './ProxySwitch'
+import { ReachGroups, type SettingsTab } from './ReachGroups'
 import { SETI_CONTROL_ICONS, SetiControlRow } from './SetiControl'
 import { TaskHostsRow } from './TaskHosts'
 import { WorkersRow } from './WorkersSwitch'
-import { mcpBroken, noteAccessChange, useTaskAccess } from './access'
+import { mcpBroken, noteAccessChange, useTaskAccess, useTaskReach } from './access'
 import { unavailableKinds } from './unavailable'
 
 const APPLIES = 'Applies from the next turn'
 /** MCP servers and plugins reach a running agent between its turns, so they say so. */
 const appliesFor = (kinds: readonly AccessItem['kind'][]) =>
   kinds.every((kind) => kind === 'mcp' || kind === 'plugin') ? 'Loads once the agent is idle' : APPLIES
-
-/** What an unsandboxed agent lacks; Seti's proxy gives it its credentials' tokens and connections. */
-const sandboxNeeds = (proxy: boolean) =>
-  proxy ? ' SSH and AWS need the sandbox.' : ' SSH, AWS and credentials need the sandbox.'
 
 /** Off is least privilege, so it reads muted; broken means on but not working, as without a key. */
 type ChipState = 'on' | 'off' | 'broken'
@@ -223,10 +220,13 @@ export function TaskAccessDialog({
   task,
   onChanged,
   onClose,
+  onSettings,
 }: {
   task: Task
   onChanged: () => void
   onClose: () => void
+  /** Closes the dialog on a tab of the agent's settings, for a lever kept there. */
+  onSettings: (tab: SettingsTab) => void
 }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [query, setQuery] = useState('')
@@ -237,6 +237,7 @@ export function TaskAccessDialog({
 
   const [bulk, setBulk] = useState(false)
   const { ref: scroller, edges } = useScrollEdges('y')
+  const reach = useTaskReach(task.id, view)
 
   const setAll = async (items: readonly AccessItem[], enabled: boolean) => {
     setBulk(true)
@@ -297,12 +298,24 @@ export function TaskAccessDialog({
         >
           <p className="flex flex-wrap items-center gap-1.5 text-2xs text-muted-foreground">
             Applies next turn.
-            {view?.sandboxed === false && sandboxNeeds(task.unsandboxed_proxy)}
             <InfoTip
               label="About access"
               text="Each item follows its default unless this agent has its own choice. Changes apply from the next turn; MCP servers and plugins load as soon as the agent is idle, keeping the conversation."
             />
           </p>
+          {reach !== null && view !== null && (
+            <ReachGroups
+              reach={reach}
+              act={{
+                taskId: task.id,
+                items: view.items,
+                turnOn: (item) => void change(item, true),
+                close: onClose,
+                settings: onSettings,
+                signIn: setSignIn,
+              }}
+            />
+          )}
           <CredentialsRow task={task} onChanged={onChanged} />
           {view !== null && (
             <SetiControlRow

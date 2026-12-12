@@ -236,9 +236,8 @@ test.describe('credentials', () => {
     const hostDetails = await openAgentSettings(page, 'Access')
     await expect(hostDetails.getByRole('list', { name: 'What this agent gets' })).toHaveCount(0)
     await page.getByRole('button', { name: 'Edit access' }).click()
-    await expect(page.getByRole('dialog', { name: /^Access of / })).toContainText(
-      'SSH, AWS and credentials need the sandbox.',
-    )
+    const reach = page.getByRole('dialog', { name: /^Access of / }).getByRole('region', { name: 'Reach' })
+    await expect(reach.getByRole('button', { name: /^Network, 1 this machine's/ })).toBeVisible()
   })
 
   test('a running agent switches credentials from its details without waiting for the turn', async ({

@@ -2097,10 +2097,6 @@ text/plain`), the message quoted as written and the note then; the card offers i
   `allow_host` or `mcp_server` request also shows its line. Allow reads the line again against the
   agent's state and runs it as the user would (409 when it no longer applies). Only the tool call
   files one: a line in a reason, a message, a tool result or a transcript never does.
-- CHG-14: While SSH hosts whose whole chain has a key, or the credential's AWS role, are off for a
-  sandboxed agent, its prompt names them, at most eight hosts and the rest as a count, and tells it
-  to say in its message which one it needs and why, for the user to turn on. The line is absent
-  when nothing is off.
 - CHG-18: The card of an `allow_host` request offers Edit host, by which the user changes the host
   in place before Allow, to another host or a pattern (EGR-20), with the scope the card offers. A
   live preview under the field says whether the typed host matches the asked one, or why it cannot
@@ -2225,6 +2221,26 @@ text/plain`), the message quoted as written and the note then; the card offers i
   counting covers (the later of the agent's start and the day counting began on the install). The
   model login, GitHub, AWS and each connection carry their route's use. A refused host's item
   names its port in its key (`host:<host>:<port>`) and its Allow host lever.
+- RCH-5: An agent's prompt MUST take what it says of the agent's access from its reach. A
+  sandboxed agent's prompt names the SSH hosts it reaches and its AWS role. Every agent's prompt
+  lists its items that are off or not working, at most eight with the rest as a count: each
+  with the reason's sentence, and how to get it: the change request kind it files where the agent
+  may ask and its Seti control is not Off, or else what the user does. Only reasons that change
+  with settings enter it, never a refusal, a sign-in or a session's state, so the prompt stays
+  the same from turn to turn; MCP servers that are only off stay in CHG-11's list. It names only
+  the agent's own items, spells out only plain names and counts the rest, and is absent when
+  nothing is off. On a small model window it shrinks first to the count. No line advises a
+  sandboxed agent to leave the sandbox (SBX-24).
+- RCH-6: The EA's and the agents' `agent_access` MUST render the agent's reach: every group and
+  item with its state, the reason's sentence and its lever for each item not plainly on, and its
+  counted use. The EA's says which levers it may pull on the user's yes; the agents' says how
+  the agent asks. Neither changes anything.
+- RCH-7: The agent's access dialog MUST show its reach in the six groups, each closed to a
+  one-line summary of its states until opened. Each item not plainly on shows its reason's
+  sentence and its lever as one button: Allow host, Sign in, the settings page, the item's
+  switch in the dialog, or the agent settings tab that holds the switch. The dialog offers no
+  lever that takes a sandboxed agent out of the sandbox. An off item reads muted and a limited
+  one in the warning tone, never as an error.
 
 Why: each refusal used to explain itself where it happened, in its own words, so the reason an
 agent could not reach something existed in a place nobody looked.
@@ -4170,11 +4186,12 @@ ENT-5, ENT-6, ENT-9, ENT-12, ENT-16, ENT-18, ENT-19, TURN-2, TURN-4, TURN-6, TUR
 TURN-16, UPD-6, UPD-7, UPD-10, UPD-12, ATT-2, ATT-6, ATT-12, ATT-15, ATT-17, ATT-19, ATT-20, ATT-22,
 ATT-24, ATT-26, ATT-27, ATT-28, ACT-2, ACT-4, SBX-3, SBX-4, SBX-5, SBX-6, SBX-8, SBX-10, EGR-2,
 EGR-3, EGR-6, EGR-8, EGR-9, EGR-11, PERM-3, PERM-6, PERM-9, PERM-11, GRD-3, GRD-5, GRD-6, GRD-9,
-GRD-11, CHG-4, CHG-6, CHG-8, CHG-9, HST-3, HST-6, HST-7, CAP-3, CAP-4, SEC-3, SEC-4, SEC-6, SEC-7,
-SEC-9, SEC-12, SEC-13, TOOL-3, TOOL-4, TOOL-6, TOOL-8, TOOL-9, TOOL-11, TOOL-12, CHN-2, CHN-3,
-CHN-4, CHN-5, CHN-8, CHN-9, CHN-10, CHN-11, CHN-13, CHN-14, CHN-15, CHN-16, CHN-18, CHN-21, CHN-22,
-CHN-23, CHN-24, CHN-26, CHN-27, CHN-28, CHN-30, CHN-34, PR-3, PR-5, PR-7, PR-11, CHAT-2, CHAT-4,
-CHAT-5, CHAT-7, LVL-2, LVL-7, LVL-9, LVL-11, LVL-12, LVL-14, EA-2, EA-5, EA-6, EA-9, EA-11, EA-13,
-EA-14, EA-15, RES-2, RES-5, RES-7, RES-13, AUD-3, AUD-4, AUD-6, AUD-9, AUD-11, AUD-13, MOD-2, MOD-4,
-MOD-5, MOD-7, MOD-9, MOD-10, MOD-11, MOD-13, MOD-14, MOD-16, MOD-17, MOD-18, MOD-19, MOD-20, MOD-21,
-MOD-22, MOD-24, PUB-5, PUB-6, PUB-8, PUB-9, API-3, API-5, API-10, API-12, API-13, API-14, API-16.
+GRD-11, CHG-4, CHG-6, CHG-8, CHG-9, CHG-14, HST-3, HST-6, HST-7, CAP-3, CAP-4, SEC-3, SEC-4, SEC-6,
+SEC-7, SEC-9, SEC-12, SEC-13, TOOL-3, TOOL-4, TOOL-6, TOOL-8, TOOL-9, TOOL-11, TOOL-12, CHN-2,
+CHN-3, CHN-4, CHN-5, CHN-8, CHN-9, CHN-10, CHN-11, CHN-13, CHN-14, CHN-15, CHN-16, CHN-18, CHN-21,
+CHN-22, CHN-23, CHN-24, CHN-26, CHN-27, CHN-28, CHN-30, CHN-34, PR-3, PR-5, PR-7, PR-11, CHAT-2,
+CHAT-4, CHAT-5, CHAT-7, LVL-2, LVL-7, LVL-9, LVL-11, LVL-12, LVL-14, EA-2, EA-5, EA-6, EA-9, EA-11,
+EA-13, EA-14, EA-15, RES-2, RES-5, RES-7, RES-13, AUD-3, AUD-4, AUD-6, AUD-9, AUD-11, AUD-13, MOD-2,
+MOD-4, MOD-5, MOD-7, MOD-9, MOD-10, MOD-11, MOD-13, MOD-14, MOD-16, MOD-17, MOD-18, MOD-19, MOD-20,
+MOD-21, MOD-22, MOD-24, PUB-5, PUB-6, PUB-8, PUB-9, API-3, API-5, API-10, API-12, API-13, API-14,
+API-16.

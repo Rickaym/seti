@@ -82,7 +82,11 @@ export function DockerRow({
   const reason = dockerReason(docker)
   const hint = [reason === null ? '' : `${reason}.`, DOCKER_HINT, docker.on ? `${DOCKER_ACCESS_RESTART}.` : '']
   return (
-    <section aria-label="Docker" className="flex min-w-0 items-center gap-2 border border-input px-2.5 py-1.5 text-xs">
+    <section
+      aria-label="Docker"
+      data-reach-key="docker"
+      className="flex min-w-0 items-center gap-2 border border-input px-2.5 py-1.5 text-xs"
+    >
       <Container className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
       <Hint text={hint.filter((part) => part !== '').join(' ')}>
         <label htmlFor={id} className="min-w-0 flex-1">

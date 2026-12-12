@@ -51,8 +51,8 @@ async function mcpUse(taskId: string, since: string): Promise<Map<string, ReachU
   return new Map(rows.map((row) => [row.server, { requests: row.calls, writes: null, last_day: row.day }]))
 }
 
-async function reachFacts(task: Task, since: string): Promise<ReachFacts> {
-  const access = await effectiveAccess(task)
+async function reachFacts(task: Task, since: string, probe: boolean): Promise<ReachFacts> {
+  const access = await effectiveAccess(task, probe)
   const [policy, connections, credential, refused, use, routes, model] = await Promise.all([
     sandboxPolicy.get(),
     taskConnections(task),
@@ -87,18 +87,25 @@ async function countingSince(task: Task): Promise<string> {
   return created > counting ? created : counting
 }
 
+async function buildReach(task: Task, days: number, probe: boolean): Promise<AgentReach> {
+  const since = windowStart(days)
+  const [facts, reached, counting] = await Promise.all([
+    reachFacts(task, since, probe),
+    egressDays.forTask(task.id, since),
+    countingSince(task),
+  ])
+  const base = { task_id: task.id, isolation: facts.isolation, days, counting_since: counting }
+  return { ...base, items: reachItems(facts), reached }
+}
+
+/** The record without the reader check, for the agent's prompt; it starts no MCP probe. */
+export const reachOf = async (task: Task): Promise<AgentReach> => buildReach(task, 7, false)
+
 /**
  * Everything the agent can reach in six groups, each item not plainly on with Seti's reason and
  * the one lever that changes it. It reads and never changes; no value enters it.
  */
 export async function agentReach(task: Task, days = 7): Promise<AgentReach> {
   refuseReader(task.id)
-  const since = windowStart(days)
-  const [facts, reached, counting] = await Promise.all([
-    reachFacts(task, since),
-    egressDays.forTask(task.id, since),
-    countingSince(task),
-  ])
-  const base = { task_id: task.id, isolation: facts.isolation, days, counting_since: counting }
-  return { ...base, items: reachItems(facts), reached }
+  return buildReach(task, days, true)
 }

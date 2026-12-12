@@ -309,6 +309,11 @@ export const TaskSettings = memo(function TaskSettingsView({
           onClose={() => {
             setAccessOpen(false)
           }}
+          onSettings={(tab) => {
+            setAccessOpen(false)
+            setSection(tab)
+            setOpen(true)
+          }}
         />
       )}
     </>
