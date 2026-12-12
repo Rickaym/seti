@@ -5,10 +5,7 @@ import { expect, test } from './support/fixtures.js'
 const html = (page: Page) => page.locator('html')
 const guide = (page: Page) => page.getByRole('dialog', { name: 'Shortcuts' })
 
-test('Seti draws its palette and type, and a layout choice an older Seti stored changes nothing', async ({
-  page,
-  baseURL,
-}) => {
+test('Seti draws its palette and type, and forgets a layout choice an older Seti stored', async ({ page, baseURL }) => {
   const elsewhere: string[] = []
   page.on('request', (request) => {
     if (!request.url().startsWith(baseURL ?? '') && !request.url().startsWith('data:')) {
@@ -17,11 +14,17 @@ test('Seti draws its palette and type, and a layout choice an older Seti stored 
   })
   await page.addInitScript(() => {
     localStorage.setItem('seti.layout', 'classic')
+    localStorage.setItem('seti.agents.grid.prefs', '{"listHidden":true}')
   })
   await page.goto('/#settings/general')
   await expect(page.getByRole('main').getByRole('heading', { name: 'General' })).toBeVisible()
   await expect(page.getByRole('switch', { name: 'Calm layout' })).toHaveCount(0)
   await expect(html(page)).not.toHaveAttribute('data-layout')
+  const stored = await page.evaluate(() => [
+    localStorage.getItem('seti.layout'),
+    localStorage.getItem('seti.agents.grid.prefs'),
+  ])
+  expect(stored).toEqual([null, null])
   expect(await fontOf(html(page))).toMatch(/^"Instrument Sans Variable"/)
   expect(await facesLoaded(page, 'Instrument Sans Variable')).toBeGreaterThan(0)
   const foreground = await tokenColour(page, '--foreground')

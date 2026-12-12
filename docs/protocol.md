@@ -3584,9 +3584,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   and no form is unsaved, else offers Update (API-20). A failure toast stays until dismissed.
 - API-17: Every flow, full configuration included, MUST work on a phone-sized client.
 - API-24: The web client draws a sky bar across the top of every screen, 48 px tall so the day's
-  band keeps its size. A layout choice an older Seti stored in a browser is ignored. The sky
-  runs the bar's whole width as its background,
-  under the window's own controls in an installed app; over it, each on a soft translucent pill,
+  band keeps its size. A layout or grid list choice an older Seti stored in a browser is ignored
+  and forgotten on the next load. The sky runs the bar's whole width as its background, under
+  the window's own controls in an installed app; over it, each on a soft translucent pill,
   sit the sidebar button and the wordmark at the left and the time and the weather in words, the
   "N need you" item and, during an EA call, the call's item at the right. The day's path keeps to
   the room between the pills, and the weather drawn for an hour sits over that hour on the path,

@@ -11,12 +11,14 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { startUpdates } from '@/lib/app-update'
 import { routeLaunches } from '@/lib/launch-queue'
 import { installLinkPillCopy } from '@/lib/links/pill-copy'
+import { forgetRetiredKeys } from '@/lib/retired-keys'
 import { registerServiceWorker } from '@/lib/service-worker'
 import { installThemeTokens } from '@/mods/themes'
 import { App } from './App'
 import './App.css'
 
 installThemeTokens()
+forgetRetiredKeys()
 watchStaleBuild()
 installLinkPillCopy()
 
