@@ -30,7 +30,6 @@ const SMOKE = [
   'calm-settings.spec.ts',
 ]
 
-const GLOBAL_SHARE = 0.5
 const CODE = /\.(ts|tsx)$/
 
 /**
@@ -145,7 +144,7 @@ function graphOf(files) {
  * @param {Date} now
  * @returns {string | null}
  */
-function staleness(map, base, now) {
+export function staleness(map, base, now) {
   const days = (now.getTime() - Date.parse(map.builtAt)) / 86_400_000
   if (Number.isNaN(days) || days > MAX_AGE_DAYS) {
     return `the impact map is ${days.toFixed(1)} days old (most ${String(MAX_AGE_DAYS)})`
@@ -197,6 +196,5 @@ export function context(map, base) {
     e2eSources: new Map([...e2e.sources].map(([file, code]) => [file, code.split('\n')])),
     overrides,
     smoke: SMOKE,
-    globalShare: GLOBAL_SHARE,
   }
 }

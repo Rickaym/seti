@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
-import { describe, it } from 'node:test'
+import fs from 'node:fs'
+import os from 'node:os'
+import { join } from 'node:path'
+import { after, describe, it } from 'node:test'
 import { changedLines, importersOf } from './lib/e2e-graph.mjs'
-import { planShards, selectSpecs } from './lib/e2e-select.mjs'
+import { readMap, staleness } from './lib/e2e-inputs.mjs'
+import { GLOBAL_SHARE, planShards, selectSpecs } from './lib/e2e-select.mjs'
 import { decodeMap, encodeMap } from './lib/impact-map.mjs'
 
 /** @typedef {import('./lib/e2e-select.mjs').Inputs} Inputs */
@@ -9,9 +13,9 @@ import { decodeMap, encodeMap } from './lib/impact-map.mjs'
 
 const SPECS = ['card.spec.ts', 'card.phone.spec.ts', 'chat.spec.ts', 'settings.spec.ts', 'smoke.spec.ts', 'new.spec.ts']
 
-/** Ten mapped specs so a file run by five of them is global. */
+/** Twenty mapped specs, so 15 of them is exactly the global share and 14 is just below it. */
 const MAPPED = ['card.spec.ts', 'card.phone.spec.ts', 'chat.spec.ts', 'settings.spec.ts', 'smoke.spec.ts'].concat(
-  ['a', 'b', 'c', 'd', 'e'].map((name) => `${name}.spec.ts`),
+  Array.from({ length: 15 }, (_, i) => `extra-${String(i)}.spec.ts`),
 )
 
 /**
@@ -28,7 +32,8 @@ function inputs(overrides = {}) {
       files: new Map([
         ['ui/src/Card.tsx', new Set(['card.spec.ts', 'card.phone.spec.ts'])],
         ['ui/src/Chat.tsx', new Set(['chat.spec.ts'])],
-        ['ui/src/Shell.tsx', new Set(MAPPED.slice(0, 5))],
+        ['ui/src/Shell.tsx', new Set(MAPPED.slice(0, 15))],
+        ['ui/src/Panel.tsx', new Set(MAPPED.slice(0, 14))],
         ['ui/src/labels.ts', new Set(['settings.spec.ts'])],
       ]),
     },
@@ -51,7 +56,6 @@ function inputs(overrides = {}) {
     ]),
     overrides: {},
     smoke: ['smoke.spec.ts'],
-    globalShare: 0.5,
     ...overrides,
   }
 }
@@ -70,10 +74,17 @@ describe('selectSpecs', () => {
     assert.deepEqual(picked.specs, ['card.phone.spec.ts', 'card.spec.ts', 'new.spec.ts', 'smoke.spec.ts'])
   })
 
-  it('runs everything for a file most specs run', () => {
-    const picked = selectSpecs(inputs({ changes: [change('ui/src/Shell.tsx')] }))
-    assert.equal(picked.all, true)
-    assert.match(picked.reasons[0]?.rule ?? '', /global: 5 of 10/)
+  it('treats a file as global from three quarters of the mapped specs', () => {
+    assert.equal(GLOBAL_SHARE, 0.75)
+    const at = selectSpecs(inputs({ changes: [change('ui/src/Shell.tsx')] }))
+    assert.equal(at.all, true)
+    assert.match(at.reasons[0]?.rule ?? '', /global: 15 of 20/)
+  })
+
+  it('runs only the specs that reach a file just below the global share', () => {
+    const below = selectSpecs(inputs({ changes: [change('ui/src/Panel.tsx')] }))
+    assert.equal(below.all, false)
+    assert.deepEqual(below.reasons[0]?.specs, MAPPED.slice(0, 14))
   })
 
   it('runs everything for server, shared, mods, packages, workflows, lockfiles and styles', () => {
@@ -89,7 +100,14 @@ describe('selectSpecs', () => {
       'ui/src/components/theme/themes/calm.css',
       'ui/src/components/ui/button.tsx',
       'e2e/playwright.config.ts',
+      'e2e/package.json',
+      'mods/vim/package.json',
+      'site/package.json',
+      'ea/uv.lock',
+      '.github/actions/setup/action.yml',
       'scripts/ci-select-e2e.mjs',
+      'scripts/lib/e2e-select.mjs',
+      'scripts/e2e-impact.mjs',
     ]) {
       assert.equal(selectSpecs(inputs({ changes: [change(path)] })).all, true, path)
     }
@@ -134,8 +152,9 @@ describe('selectSpecs', () => {
     assert.ok(!picked.specs.includes('chat.spec.ts'))
   })
 
-  it('a new UI file nothing imports runs everything', () => {
+  it('a UI file the map has not seen, with no importer it has, runs everything', () => {
     assert.equal(selectSpecs(inputs({ changes: [change('ui/src/orphan.ts', { status: 'added' })] })).all, true)
+    assert.equal(selectSpecs(inputs({ changes: [change('ui/src/orphan.ts')] })).all, true)
   })
 
   it('a top-level change also runs the specs of its importers', () => {
@@ -194,6 +213,28 @@ describe('selectSpecs', () => {
   })
 })
 
+describe('the impact map on disk', () => {
+  const dir = fs.mkdtempSync(join(os.tmpdir(), 'impact-map-'))
+  after(() => {
+    fs.rmSync(dir, { recursive: true })
+  })
+
+  it('reads as no map when the file is missing, unnamed or from another version', () => {
+    assert.equal(readMap(join(dir, 'missing.json')), null)
+    assert.equal(readMap(''), null)
+    const old = join(dir, 'old.json')
+    fs.writeFileSync(old, JSON.stringify({ commit: 'abc', builtAt: '2026-12-11T00:00:00Z', specs: [], files: {} }))
+    assert.equal(readMap(old), null)
+  })
+
+  it('is stale when older than four days or built on a commit this clone lacks', () => {
+    const map = { commit: 'abc', builtAt: '2026-12-01T00:00:00Z', specs: MAPPED, files: new Map() }
+    assert.match(staleness(map, 'HEAD', new Date('2026-12-06T00:00:00Z')) ?? '', /5\.0 days old/)
+    const lost = { ...map, commit: '0'.repeat(40) }
+    assert.match(staleness(lost, 'HEAD', new Date('2026-12-02T00:00:00Z')) ?? '', /not in this clone/)
+  })
+})
+
 describe('planShards', () => {
   const times = { 'desktop card.spec.ts': 300, 'iphone-15 card.phone.spec.ts': 100, 'pixel-7 card.phone.spec.ts': 100 }
 
@@ -248,7 +289,7 @@ describe('impact map', () => {
       commit: 'abc',
       builtAt: '2026-12-11T00:00:00Z',
       specs: MAPPED,
-      files: new Map([['ui/src/Card.tsx', new Set(['card.spec.ts', 'e.spec.ts'])]]),
+      files: new Map([['ui/src/Card.tsx', new Set(['card.spec.ts', 'extra-4.spec.ts'])]]),
     }
     assert.deepEqual(decodeMap(encodeMap(map)), map)
   })

@@ -24,7 +24,6 @@ import { specsUsing } from './e2e-support.mjs'
  * @property {Map<string, string[]>} e2eSources each e2e file's lines
  * @property {Record<string, string[]>} overrides changed path, or folder ending in /, to specs
  * @property {string[]} smoke
- * @property {number} globalShare a file run by at least this share of specs selects everything
  */
 
 /**
@@ -36,6 +35,16 @@ import { specsUsing } from './e2e-support.mjs'
  */
 
 /** @typedef {{ all: boolean, specs: string[], reasons: Reason[] }} Selection */
+
+/** A file at least this share of the specs reach is global: its change runs every spec. */
+export const GLOBAL_SHARE = 0.75
+
+/**
+ * @param {number} count specs that reach a file
+ * @param {number} total specs in the map or on disk
+ * @returns {boolean}
+ */
+export const isGlobal = (count, total) => count >= GLOBAL_SHARE * total
 
 /** Paths no browser spec reaches: they leave the selection as it is. */
 const OUTSIDE = [
@@ -61,6 +70,9 @@ const EVERYWHERE = [
   [/^e2e\/(playwright\.config\.ts|package\.json|tsconfig\.json|fixtures\/)/, 'suite config and fixtures'],
   [/^e2e\/tests\/support\/media\//, 'media the fakes play'],
 ]
+
+/** A manifest or lockfile anywhere, even in a folder no spec reaches, runs every spec. */
+const MANIFEST = /(^|\/)(package\.json|pnpm-lock\.yaml|[^/]+\.lock)$/
 
 /** e2e files no browser spec runs. */
 const NOT_IN_SUITE = /^e2e\/(screenshots\/|pilot\/|screenshots\.config\.ts$|shard-times\.json$|impact-[^/]+\.json$)/
@@ -92,13 +104,12 @@ const everything = (file, rule) => ({ file, rule, specs: [], everything: true })
  * @returns {Reason}
  */
 function byImporters(file, inputs, map) {
-  const limit = inputs.globalShare * map.specs.length
   for (const level of importerLevels(file, inputs.uiImporters)) {
     const ran = level.flatMap((importer) => {
       const specs = map.files.get(importer)
       return specs === undefined || specs.size === 0 ? [] : [{ importer, specs }]
     })
-    const global = ran.find(({ specs }) => specs.size >= limit)
+    const global = ran.find(({ specs }) => isGlobal(specs.size, map.specs.length))
     if (global !== undefined) {
       const share = `${String(global.specs.size)} of ${String(map.specs.length)}`
       return everything(file, `imported by ${global.importer}, which ${share} specs run`)
@@ -130,7 +141,7 @@ function withMovedImporters(own, inputs, map) {
   if (moved.length === 0) {
     return own
   }
-  const global = moved.find((importer) => (map.files.get(importer)?.size ?? 0) >= inputs.globalShare * map.specs.length)
+  const global = moved.find((importer) => isGlobal(map.files.get(importer)?.size ?? 0, map.specs.length))
   if (global !== undefined) {
     return everything(own.file, `its importer ${global} changed since the map was built, and most specs run it`)
   }
@@ -152,7 +163,7 @@ function uiReason(change, inputs) {
   if (change.status === 'deleted') {
     return reason(change.path, 'deleted; the specs that ran it', [...(ran ?? [])])
   }
-  if (ran !== undefined && ran.size >= inputs.globalShare * map.specs.length) {
+  if (ran !== undefined && isGlobal(ran.size, map.specs.length)) {
     return everything(change.path, `global: ${String(ran.size)} of ${String(map.specs.length)} specs run it`)
   }
   if (ran === undefined || ran.size === 0) {
@@ -204,7 +215,7 @@ function driftReason(inputs) {
     return null
   }
   const why = 'specs or the helpers they import changed since the map was built'
-  if (specs.size >= inputs.globalShare * inputs.specs.length) {
+  if (isGlobal(specs.size, inputs.specs.length)) {
     return everything('(map)', `${String(specs.size)} ${why}`)
   }
   return reason('(map)', why, [...specs])
@@ -225,7 +236,7 @@ function supportReason(change, inputs) {
   }
   const specs = specsOfSupport(change, inputs)
   const what = change.reach === null ? 'import it' : 'use what it changed'
-  if (specs.length >= inputs.globalShare * inputs.specs.length) {
+  if (isGlobal(specs.length, inputs.specs.length)) {
     return everything(change.path, `global: ${String(specs.length)} of ${String(inputs.specs.length)} specs ${what}`)
   }
   return reason(change.path, `the specs that ${what}`, specs)
@@ -245,6 +256,9 @@ function reasonFor(change, inputs) {
       change.status === 'deleted' ? 'a deleted spec' : 'a changed spec runs itself',
       change.status === 'deleted' ? [] : [spec],
     )
+  }
+  if (MANIFEST.test(file)) {
+    return everything(file, 'a package manifest or lockfile')
   }
   if (NOT_IN_SUITE.test(file) || UI_TEST.test(file) || OUTSIDE.some((pattern) => pattern.test(file))) {
     return null
