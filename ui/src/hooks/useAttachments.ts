@@ -29,6 +29,8 @@ export interface Attachments {
   addFiles: (files: readonly File[]) => string[]
   /** Drops the file and its token from the draft, and stops its upload. */
   drop: (key: string) => void
+  /** Puts a new file in an attachment's place, such as an image after marking it up. */
+  replace: (key: string, file: File) => void
   /** Sends a stalled or failed file again. */
   retry: (key: string) => void
   /** Puts pasted text back into the draft in place of its token. */
@@ -159,6 +161,24 @@ export function useAttachments(storeKey: string | null, draft: string, setDraft:
     setDraft(withoutToken(draft, item.token))
   }
 
+  const replace = (key: string, file: File) => {
+    const at = items.findIndex((other) => other.key === key)
+    const old = items[at]
+    if (old === undefined) {
+      return
+    }
+    const item = fileAttachment(
+      file,
+      items.filter((other) => other.key !== key).map((other) => other.name),
+    )
+    release(old)
+    setItems((prev) => [...prev.slice(0, at), item, ...prev.slice(at)])
+    upload(item, file, 'file')
+    if (item.token !== old.token) {
+      setDraft(draft.replace(old.token, item.token))
+    }
+  }
+
   const retry = (key: string) => {
     toast.dismiss(failureToast(key))
     uploader.retry(key)
@@ -195,6 +215,7 @@ export function useAttachments(storeKey: string | null, draft: string, setDraft:
     addText,
     addFiles,
     drop,
+    replace,
     retry,
     inline,
     message: (text) => outgoing(text, items),
