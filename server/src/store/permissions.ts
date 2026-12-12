@@ -30,6 +30,10 @@ export type NewPermissionRequest = Pick<
   PermissionRequest,
   'id' | 'task_id' | 'tool_name' | 'kind' | 'summary' | 'input' | 'reason' | 'suggestions' | 'editable'
 > & {
+  /** The narrowest rule of the call, which counts its allows; none by default. */
+  shape?: string | null
+  /** The narrow rule the request offers; none by default. */
+  narrow?: string | null
   /** The runtime's id of the call; none by default. */
   call_id?: string | null
   /** What the agent says the call is for; none by default. */
@@ -50,6 +54,7 @@ type RequestRecord = Omit<PermissionRequest, 'suggestions' | 'edited' | 'prs' | 
   prs: string
   plain: string | null
   input_hash: string | null
+  shape: string | null
 }
 
 function readStrings(text: string): string[] {
@@ -79,7 +84,7 @@ function readPlain(text: string | null): RequestPlain | null {
   }
 }
 
-const toRequest = ({ input_hash: _hash, ...row }: RequestRecord): PermissionRequest => ({
+const toRequest = ({ input_hash: _hash, shape: _shape, ...row }: RequestRecord): PermissionRequest => ({
   ...row,
   suggestions: readStrings(row.suggestions),
   edited: readStrings(row.edited),
@@ -193,6 +198,10 @@ export const permissionRules = {
         WHERE id = ANY(${[...remove]}::bigint[]) AND COALESCE(task_id, '') = ${taskId ?? ''} RETURNING *`
       return putRules(tx, taskId, restore, { rules: [], added: [], replaced: [...removed] })
     }),
+  /** Counts a call the rule decided at `at`; hits are not audited, as every call would be. */
+  hit: async (ids: readonly number[], at: string): Promise<void> => {
+    await sql`UPDATE permission_rule SET hits = hits + 1, last_hit_at = ${at} WHERE id = ANY(${[...ids]}::bigint[])`
+  },
   /** Removes the rule of that scope; returns it, or undefined when there was none. */
   remove: async (taskId: string | null, id: number): Promise<PermissionRule | undefined> =>
     (
@@ -206,10 +215,11 @@ export const permissionRequests = {
     const at = now()
     const [row] = await sql<RequestRecord[]>`INSERT INTO permission_request
       (id, task_id, tool_name, call_id, kind, summary, description, input, reason, caution, suggestions, editable,
-        plain, state, created_at, timeout_at, input_hash)
+        plain, state, created_at, timeout_at, input_hash, shape, narrow)
       VALUES (${request.id}, ${request.task_id}, ${request.tool_name}, ${request.call_id ?? null}, ${request.kind}, ${request.summary},
         ${request.description ?? null}, ${request.input}, ${request.reason}, ${request.caution ?? null}, ${JSON.stringify(request.suggestions)}, ${request.editable},
-        ${plainText(request.plain)}, 'pending', ${at}, ${timeoutAt(at, request.timeout_minutes)}, ${request.input_hash ?? null}) RETURNING *`
+        ${plainText(request.plain)}, 'pending', ${at}, ${timeoutAt(at, request.timeout_minutes)}, ${request.input_hash ?? null},
+        ${request.shape ?? null}, ${request.narrow ?? null}) RETURNING *`
     if (row === undefined) {
       throw new Error('The permission request was not recorded')
     }
@@ -289,6 +299,12 @@ export const permissionRequests = {
       await sql<{ id: string; task_id: string }[]>`UPDATE permission_request SET editable = false
         WHERE state = 'pending' AND id <> ALL(${waited}::text[]) RETURNING id, task_id`
     ).map((row) => ({ ...row })),
+  /** How many of the agent's calls with this narrowest rule the user allowed as they were. */
+  allowedLike: async (taskId: string, shape: string): Promise<number> =>
+    (
+      await sql<{ count: number }[]>`SELECT COUNT(*)::int AS count FROM permission_request
+        WHERE task_id = ${taskId} AND shape = ${shape} AND state = 'allowed' AND edited = '[]'`
+    ).at(0)?.count ?? 0,
   /** The hash of the request's exact call; null for one recorded before hashes. */
   hashOf: async (id: string): Promise<string | null> =>
     (await sql<{ input_hash: string | null }[]>`SELECT input_hash FROM permission_request WHERE id = ${id}`).at(0)

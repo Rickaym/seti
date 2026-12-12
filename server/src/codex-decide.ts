@@ -23,6 +23,7 @@ import { pushReason } from './push-asks.js'
 import { QUESTION_TOOL } from './question-tool.js'
 import { askQuestions } from './questions.js'
 import { resolvePaths } from './resolve-paths.js'
+import { countRefHit } from './rule-hits.js'
 import { redactSecrets } from './scrub.js'
 import { guardScope, ruleSources, workingDirs } from './session-options.js'
 import { countShadow } from './shadow-counts.js'
@@ -227,6 +228,7 @@ export async function decideCodexCall(
   const started = performance.now()
   const decision = decideWithin(read, ctx)
   const slow = performance.now() - started > 50
+  countRefHit(decision.rule)
   if (decision.verdict === 'deny') {
     await auditRefused(task, read, decision)
     return { allow: false, message: decision.reason }
@@ -330,6 +332,7 @@ async function redecide(id: string, waits: WaitingCall): Promise<void> {
   if ((await answerByRules(id, answer, won)) === undefined) {
     return
   }
+  countRefHit(decision.rule)
   await auditByRules(task, read, decision)
 }
 

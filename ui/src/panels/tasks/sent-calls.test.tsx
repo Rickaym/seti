@@ -21,6 +21,7 @@ const request = (over: Partial<PermissionRequest>): PermissionRequest => ({
   reason: null,
   caution: null,
   suggestions: [],
+  narrow: null,
   editable: true,
   prs: [],
   plain: null,

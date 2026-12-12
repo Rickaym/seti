@@ -51,6 +51,12 @@ export interface PermissionRule {
   behavior: PermissionBehavior
   rule: string
   created_at: string
+  /** How many calls the rule decided since `hits_since`, or since it was made. */
+  hits: number
+  /** When the rule last decided a call; null when it never has. */
+  last_hit_at: string | null
+  /** When Seti began counting a rule made before hits were counted; null for any later rule. */
+  hits_since: string | null
 }
 
 /** Which agents a built-in rule applies to. */
@@ -188,6 +194,11 @@ export interface PermissionRequest {
   caution: PermissionCaution | null
   /** The rules Always allow adds; empty when the call has none or must not get one, as a repeat. */
   suggestions: string[]
+  /**
+   * The narrowest allow rule for this exact call, offered once the user allowed the same call of
+   * the agent three times and it is narrower than `suggestions`; null otherwise.
+   */
+  narrow: string | null
   /** Whether the user may edit the call's text fields before allowing it: unredacted MCP calls. */
   editable: boolean
   /** The pull requests the call's command names; empty for any other call. */
@@ -240,6 +251,8 @@ export const answerPermissionInput = z.object({
   keep_breaks: z.boolean().default(false),
   /** The user saw the edited send's careful state, as its card shows it; a notification never does. */
   careful: z.boolean().default(false),
+  /** With `always`, adds the request's `narrow` rule in place of its suggestions. */
+  narrow: z.boolean().default(false),
 })
 export type AnswerPermissionInput = z.input<typeof answerPermissionInput>
 
@@ -271,6 +284,7 @@ export const permissionRequestSchema = z.object({
   reason: maybeText('reason'),
   caution: orDefault<PermissionCaution | null>('caution', z.enum(PERMISSION_CAUTIONS).nullable(), null),
   suggestions: orDefault('suggestions', z.array(z.string()), []),
+  narrow: maybeText('narrow'),
   editable: orDefault('editable', z.boolean(), false),
   prs: orDefault('prs', requestPrsSchema, []),
   plain: orDefault<RequestPlain | null>('plain', requestPlainSchema.nullable(), null),
@@ -291,6 +305,9 @@ const ruleSchema = z.object({
   behavior: z.enum(PERMISSION_BEHAVIORS),
   rule: z.string(),
   created_at: z.string(),
+  hits: orDefault('hits', z.number(), 0),
+  last_hit_at: maybeText('last_hit_at'),
+  hits_since: maybeText('hits_since'),
 }) satisfies ResponseSchema<PermissionRule>
 
 export const CLAUDE_BEHAVIORS = ['allow', 'ask', 'deny'] as const satisfies readonly ClaudeBehavior[]

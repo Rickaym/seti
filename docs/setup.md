@@ -989,6 +989,11 @@ Pushes and GitHub writes outside your organisations already ask on their own, so
 them. A chat or mail command-line tool becomes a sender once an Ask rule names it, such as
 `Bash(chat-cli send:*)` (see [Command-line senders](providers.md#command-line-senders)).
 
+Each of your rules shows how often it matched and when it last did. A rule that matched nothing for
+30 days is marked Stale, and the Stale toggle lists only those, so you can remove what no agent
+uses (PERM-34). Once you allow the same exact call of an agent three times, its next request offers
+Just this, which adds only that call's rule (PERM-35).
+
 ### Backups
 
 Seti streams `pg_dump` into encryption to a public key, so the host cannot read its own backups.
