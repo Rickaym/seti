@@ -29,7 +29,7 @@ function loadSettings(file: string | undefined): string | null {
 }
 
 async function exposureChecks(): Promise<Check[]> {
-  const { CREDENTIALS, EA_URL, HOST, PORT, PUBLIC_ACCESS } = await import('./config.js')
+  const { CREDENTIALS, EA_SOCKET, EA_URL, HOST, PORT, PUBLIC_ACCESS } = await import('./config.js')
   const s = 'Network'
   const checks: Check[] = []
   if (!isLoopback(HOST)) {
@@ -43,8 +43,8 @@ async function exposureChecks(): Promise<Check[]> {
   const token = path.join(CREDENTIALS.dir, 'local-token-user')
   const label = `open http://seti.localhost:${String(PORT)} and sign in with the token in ${token}`
   checks.push({ section: s, state: 'info', label })
-  const { portChecks } = await import('./doctor-checks.js')
-  return [...checks, ...(await portChecks(HOST, EA_URL))]
+  const { eaSocketChecks, portChecks } = await import('./doctor-checks.js')
+  return [...checks, ...(await portChecks(HOST, EA_URL)), ...(await eaSocketChecks(EA_URL, EA_SOCKET))]
 }
 
 async function eaChecks(): Promise<Check[]> {
@@ -79,9 +79,9 @@ async function nodeChecks(): Promise<Check[]> {
     const fix = 'systemctl --user start seti-node.service, or scripts/start.sh node'
     return [{ section, state: 'fail', label: `no node listens on ${NODE_SOCKET}`, fix }]
   }
-  const { checkNodeSocket } = await import('./node/socket.js')
+  const { checkOwnSocket } = await import('./node/socket.js')
   try {
-    checkNodeSocket(NODE_SOCKET, process.getuid?.() ?? -1)
+    checkOwnSocket(NODE_SOCKET, process.getuid?.() ?? -1)
   } catch (e) {
     const label = errorText(e)
     return [{ section, state: 'fail', label, fix: `chmod 700 ${path.dirname(NODE_SOCKET)}, then restart the node` }]

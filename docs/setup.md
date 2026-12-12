@@ -375,6 +375,7 @@ Seti would refuse.
 | `SETI_BACKUP_KEEP`, `SETI_BACKUP_INTERVAL_HOURS`   | `14`, `24`                   | Backups kept and hours between them                               |
 | `SETI_EA_URL`                                      | `http://127.0.0.1:3007`      | Where `/api/ea` forwards to                                       |
 | `SETI_EA_ENV`                                      | `SETI_HOME/ea.env`           | Env file Seti reads `OPENAI_API_KEY` from, as a fallback          |
+| `SETI_EA_SOCKET`                                   | `SETI_HOME/run/ea.sock`      | The EA's socket Seti sends the provider saved in Settings to      |
 | `OPENAI_API_KEY`                                   | unset                        | Embeddings for EA search, when the `openai-api-key` file is empty |
 | `SETI_WEATHER_URL`                                 | Open-Meteo                   | Weather mod's forecast, on api.open-meteo.com; `off` disables     |
 | `SETI_MCP_REGISTRY_URL`                            | MCP Registry                 | Where Add server searches, registry.modelcontextprotocol.io       |
@@ -455,7 +456,10 @@ with it, and backups do not contain it. [Security](security.md) covers rotation.
 ### Executive Assistant
 
 The EA reads its key files first, then its environment, then `SETI_EA_ENV`
-(`~/.seti/ea.env`).
+(`~/.seti/ea.env`). A provider saved in Settings, EA wins over all three for the model settings:
+`EA_MODEL`, `EA_TEXT_MODEL`, `EA_THINK_MODEL`, `EA_REASONING_EFFORT`, `EA_THINK_EFFORT`,
+`EA_LLM_API`, `EA_LLM_BASE_URL` and the model's key
+([The provider in Settings](#the-provider-in-settings)).
 
 | Variable                                              | Default                   | Purpose                                                    |
 | ----------------------------------------------------- | ------------------------- | ---------------------------------------------------------- |
@@ -475,6 +479,7 @@ The EA reads its key files first, then its environment, then `SETI_EA_ENV`
 | `EA_HISTORY_MAX_TOKENS`                               | `8000`                    | Conversation kept per call, at least 200                   |
 | `EA_INBOX_POLL_SECS`                                  | `5`                       | How often the EA checks its inbox                          |
 | `SETI_EA_MODEL_DIR`                                   | `~/.cache/seti-ea/models` | Wake word model; `XDG_CACHE_HOME` moves the default        |
+| `SETI_EA_SOCKET`                                      | `SETI_HOME/run/ea.sock`   | Where Seti sends the provider saved in Settings            |
 
 The default voice comes from the ElevenLabs Voice Library. ElevenLabs serves library voices through
 the API on paid plans only, so on a free plan set `ELEVENLABS_VOICE_ID` to a voice in your own My
@@ -515,6 +520,35 @@ To add a key later, write it to its file and restart both services:
 (umask 077; printf '%s\n' 'sk-...' > ~/.seti/credentials/openai-api-key)
 systemctl --user restart seti.service seti-ea.service
 ```
+
+#### The provider in Settings
+
+Settings, EA, Provider sets the EA's model provider from any device, a phone included: OpenAI or
+another OpenAI-compatible endpoint, the API, the model or deployment name, the reasoning effort and
+the key. Test asks the model for one short answer with those settings and shows its reply or its
+error. Save hands them to the EA, which checks them and restarts, ending a live call; Seti keeps
+them only once the EA took them, or when the EA is not running. Host file deletes them and the EA
+goes back to its files.
+
+One rule decides the source: while a provider is saved in Settings, it wins over the host file for
+every model setting, and the EA's voice, chat and think tool all use its one model at its one
+effort. Speech, voice and TURN keys stay in the host files. An install that never saves a provider
+keeps working as before. The card's In use line shows which source the running EA has.
+
+The key is write-only. Seti seals it in its secret store, never shows it again and sends it only to
+the EA's unix socket, `run/ea.sock` in the Seti home, in a folder only the Seti user may enter.
+Both sides derive the path from `SETI_HOME`, so give `seti.service` and `seti-ea.service` the same
+`SETI_HOME`, or the same `SETI_EA_SOCKET`; `seti doctor` flags an EA on another path. Keep the
+socket under the Seti home, never in a folder a sandbox mounts. When the EA cannot set the socket
+up, it runs without it and Settings, EA shows why. A saved key belongs to its host: change the base URL to a different
+host, or switch to OpenAI from an endpoint elsewhere, and the card asks for that host's key. The
+base URL must be https, or plain http on `localhost` for a model served on the same machine. The
+EA, agents and mods can neither see nor change any of it.
+
+When the EA starts it asks Seti for a saved provider before it checks its host file, so a broken
+host file does not stop an EA that Settings configures. Until Seti answers, or for two minutes when
+Seti does not, the EA's inbox makes no model call; a chat or a call in those first moments uses the
+host file.
 
 #### Another model endpoint
 

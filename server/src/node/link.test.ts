@@ -11,7 +11,7 @@ import { NodeClient, type NodeClientEnd } from '../node-client.js'
 import { nodeLink, reachControl, serveNode, type ControlEnd } from '../node-link.js'
 import type { NodeCursor } from '../store/node-cursors.js'
 import { NodeService, type NodeSessions } from './service.js'
-import { checkNodeSocket, listenNode } from './socket.js'
+import { checkOwnSocket, listenNode } from './socket.js'
 
 const AGENT = 'task-1'
 const note = (error: string): JournalEntry => ({ type: 'note', error })
@@ -63,7 +63,7 @@ function controlPlane(
   const client = new NodeClient({
     socket,
     check: (at) => {
-      checkNodeSocket(at, uid)
+      checkOwnSocket(at, uid)
     },
     local: true,
     journal: async (agent, entry) => {

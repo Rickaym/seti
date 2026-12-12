@@ -1,5 +1,4 @@
 import { NEEDS_YOU_STATUSES, type Task } from '@seti/shared'
-import { startCalm } from './support/calm-layout.js'
 import { apiData, expect, test } from './support/fixtures.js'
 import { healthButton, healthSheet } from './support/frame.js'
 import { MEMORY_LINE, memoryNotice, memoryWaitingAgent, setMemoryFloor } from './support/memory-wait.js'
@@ -39,7 +38,6 @@ test('in the Calm layout a memory-waiting agent carries the reason line, and Sto
   page,
   request,
 }) => {
-  await startCalm(page)
   const task = await memoryWaitingAgent(request, 'Memory calm', 'Later')
   await page.goto(`/#agents/${task.id}`)
 

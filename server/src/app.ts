@@ -29,7 +29,7 @@ import { watchAway } from './away.js'
 import { inBackground } from './background.js'
 import { setAfterProbe, setProbeLauncher } from './capabilities.js'
 import { compressEventStreams } from './compress-events.js'
-import { EA_URL, PUBLIC_ACCESS, UI_DIST } from './config.js'
+import { EA_SOCKET, EA_URL, PUBLIC_ACCESS, UI_DIST } from './config.js'
 import { continuedPreface } from './crew/continue-on.js'
 import { handoverBrief } from './crew/handover.js'
 import { deviceRefused } from './device-scopes.js'
@@ -78,6 +78,7 @@ import { deviceCallRoutes } from './routes/device-call.js'
 import { auditRefusedProof, deviceRoutes } from './routes/devices.js'
 import { dreamRoutes, taskDreamRoutes, trashRoutes, workspaceDreamRoutes } from './routes/dreams.js'
 import { eaContextRoutes } from './routes/ea-context.js'
+import { eaProviderRoutes } from './routes/ea-provider.js'
 import { eaRelayRoutes } from './routes/ea-relays.js'
 import { eaReplyRoutes } from './routes/ea-replies.js'
 import { eaStateRoutes } from './routes/ea-state.js'
@@ -250,7 +251,11 @@ const defaultAccess = (): AccessGuardOptions => ({
   verify: PUBLIC_ACCESS?.cloudflare ? createAccessVerifier(PUBLIC_ACCESS.cloudflare) : null,
 })
 
-export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: string = EA_URL): Hono {
+export function createApp(
+  access: AccessGuardOptions = defaultAccess(),
+  eaUrl: string = EA_URL,
+  eaSocket: string = EA_SOCKET,
+): Hono {
   const local = access.local ?? defaultLocalAuth()
   const app = new Hono()
   const shell = createUiShell(UI_DIST)
@@ -338,6 +343,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
   app.route('/api/ea', eaInboxRoutes)
   app.route('/api/ea', eaReplyRoutes)
   app.route('/api/ea', eaRelayRoutes)
+  app.route('/api/ea', eaProviderRoutes(eaSocket))
   app.route('/api/ea', eaRoutes(eaUrl))
   app.route('/api/local-session', localSessionRoutes(local))
   app.route('/api/auth/step-up', stepUpRoutes)

@@ -1,12 +1,14 @@
 """Settings from systemd credentials, the process environment and the EA env file."""
 
 import os
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse
 
 DEFAULT_ENV_FILE = "~/.seti/ea.env"
+# Seti's home, whose run folder holds the socket Seti hands the EA its provider on.
+DEFAULT_SETI_HOME = "~/.seti"
 DEFAULT_PORT = 3007
 DEFAULT_MODEL = "gpt-6-sol"
 # GPT-6 Sol and Luna take function tools on Chat Completions only at reasoning effort none.
@@ -16,6 +18,9 @@ MODEL_DEFAULT_EFFORT = "default"
 DEFAULT_THINK_EFFORT = "medium"
 DEFAULT_SETI_API = "http://127.0.0.1:3006"
 LLM_APIS = ("chat", "responses")
+# Where the model provider comes from: this host's files, or Settings, EA in Seti.
+PROVIDER_HOST = "host"
+PROVIDER_SETI = "seti"
 OPENAI_HOST = "api.openai.com"
 # The ElevenLabs voice the EA speaks with unless ELEVENLABS_VOICE_ID names another.
 DEFAULT_VOICE_ID = "Fahco4VZzobUeiPqni1S"
@@ -65,6 +70,8 @@ class Settings:
     llm_api: str = "chat"
     llm_base_url: str = ""
     llm_api_key: str = ""
+    provider_source: str = PROVIDER_HOST
+    provider_socket: Path | None = None
 
     @property
     def keys_hint(self) -> str:
@@ -80,13 +87,17 @@ class Settings:
 
     @property
     def model_key_name(self) -> str:
-        """The key the model endpoint takes: OpenAI's, or EA_LLM_API_KEY for another endpoint."""
-        return "EA_LLM_API_KEY" if self.llm_base_url else "OPENAI_API_KEY"
+        """The key the model endpoint takes: OpenAI's, or EA_LLM_API_KEY for another or Seti's provider."""
+        return (
+            "EA_LLM_API_KEY"
+            if self.llm_base_url or self.provider_source == PROVIDER_SETI
+            else "OPENAI_API_KEY"
+        )
 
     @property
     def model_api_key(self) -> str:
         """The value of `model_key_name`, never sent to any other host."""
-        return self.llm_api_key if self.llm_base_url else self.openai_api_key
+        return self.llm_api_key if self.model_key_name == "EA_LLM_API_KEY" else self.openai_api_key
 
     @property
     def llm_host(self) -> str:
@@ -145,6 +156,7 @@ class Settings:
             f"Settings(model={self.model!r}, chat_model={self.chat_model!r}, "
             f"reasoning_effort={self.reasoning_effort!r}, think_model={self.think_model!r}, "
             f"think_effort={self.think_effort!r}, llm_api={self.llm_api!r}, llm_host={self.llm_host!r}, "
+            f"provider_source={self.provider_source!r}, "
             f"seti_api={self.seti_api!r}, "
             f"port={self.port}, missing={self.missing!r}, turn={self.turn})"
         )
@@ -190,6 +202,14 @@ def read_credentials(directory: Path | None) -> dict[str, str]:
         if value != "":
             values[name] = value
     return values
+
+
+def provider_socket(get: Callable[[str, str], str]) -> Path:
+    """SETI_EA_SOCKET, else run/ea.sock in SETI_HOME, as Seti derives it."""
+    named = get("SETI_EA_SOCKET", "")
+    if named != "":
+        return Path(named).expanduser()
+    return Path(get("SETI_HOME", DEFAULT_SETI_HOME)).expanduser() / "run" / "ea.sock"
 
 
 def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
@@ -238,4 +258,5 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
         inbox_poll_secs=inbox_poll_secs,
         seti_api_token=get("SETI_API_TOKEN"),
         credentials_dir=credentials_dir,
+        provider_socket=provider_socket(get),
     )

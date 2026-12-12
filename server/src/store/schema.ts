@@ -47,6 +47,7 @@ import {
   EA_INBOX_COALESCE,
   EA_INBOX_RELAYS,
   EA_PASS_TASKS_ON,
+  EA_PROVIDER,
   EA_INBOX_URGENT,
   EA_INDEX,
   EA_JOIN_ON_OPEN,
@@ -383,4 +384,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 200, name: 'permission_rule_hits', sql: PERMISSION_RULE_HITS },
   { version: 201, name: 'backup_runs', sql: BACKUP_RUNS },
   { version: 202, name: 'room_wait_resource', sql: ROOM_WAIT_RESOURCE },
+  { version: 203, name: 'ea_provider', sql: EA_PROVIDER },
 ]

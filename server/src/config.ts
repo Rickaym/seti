@@ -56,6 +56,8 @@ export const GEMINI_ROOT = path.join(SETI_HOME, 'gemini')
 export const NODE_SPLIT = process.env.SETI_NODE === 'split'
 /** The unix socket the node listens on, in a folder only this user may enter. */
 export const NODE_SOCKET = path.join(SETI_HOME, 'run', 'node.sock')
+/** The unix socket the EA takes its provider on, in the same folder only this user may enter. */
+export const EA_SOCKET = env('SETI_EA_SOCKET', path.join(SETI_HOME, 'run', 'ea.sock'))
 
 /** Development and test runs make their own credentials; production only reads them. */
 const DEV_MODE =
