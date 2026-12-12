@@ -3068,7 +3068,8 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   longest waiting, each audited as `task.memory_continued` with reason `memory_room`. Before each
   it reads memory and counts each turn it continued within `turn_settle` as `turn_memory`, or the
   agent's memory cap (CAP-1) where the host holds one and it is smaller; when what is left is under
-  the clear level the rest wait for the next tick. Dreams wait while memory is under the floor or
+  the clear level the rest wait for the next tick, and what they need reads as the clear level plus
+  those turns. Going under the floor forgets those counts, since the reading then shows them. Dreams wait while memory is under the floor or
   turns still wait for it. `/api/system` carries the floor as `memory`: the available and total
   memory, the floor and clear levels and the waiting agents. Health shows one memory line while
   Seti is under the floor or agents wait, with their count, linking to Resources; the EA's

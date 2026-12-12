@@ -170,7 +170,11 @@ describe('a turn under the memory floor', () => {
     expect(await continueAll()).toBe(1)
     expect(await prompts(user)).toEqual(['from the user'])
     expect(await prompts(automatic)).toEqual([])
-    expect((await task(automatic)).disk_wait).toMatchObject({ resource: 'memory', free_bytes: CLEAR - 0.5 * GB })
+    expect((await task(automatic)).disk_wait).toMatchObject({
+      resource: 'memory',
+      free_bytes: CLEAR + 0.5 * GB,
+      floor_bytes: CLEAR + TURN_BYTES,
+    })
     expect(memoryDreamRefusal()).toBe('Turns that wait for memory start first.')
 
     resetMemory()

@@ -120,11 +120,11 @@ const reserved = (at: number): number => {
   return continued.reduce((sum, turn) => sum + turn.bytes, 0)
 }
 
-/** What a memory wait shows: what is free less what turns continued just now take. */
+/** What a memory wait shows: what is free, and the clear level plus what new turns take. */
 export const memoryRoom = (at = Date.now()): WaitRoom => ({
   resource: 'memory',
-  free: Math.max(0, (reading?.available ?? 0) - reserved(at)),
-  floor: levels().clear,
+  free: reading?.available ?? 0,
+  floor: levels().clear + reserved(at),
 })
 
 /** Keeps the waiting list current after a hold or a release, for health and the EA. */
@@ -158,6 +158,10 @@ async function settle(at: number): Promise<void> {
   if (next !== under) {
     under = next
     since = next ? new Date(at).toISOString() : null
+    if (next) {
+      // Under the floor the reading already shows what the continued turns took.
+      continued = []
+    }
     await announce(next, at)
     if (!next) {
       for (const listener of clearedListeners) {
