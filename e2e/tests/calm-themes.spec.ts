@@ -17,7 +17,6 @@ for (const id of BUNDLED_THEMES) {
       await page.emulateMedia({ colorScheme: scheme })
       await page.goto('/#settings/general')
       await expect(page.locator('html')).toHaveAttribute('data-theme', id)
-      await expect(page.locator('html')).toHaveAttribute('data-layout', 'calm')
       await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${scheme}\\b`))
       const attention = await tokenColour(page, '--attention')
       expect(attention, `${scheme} attention apart from running`).not.toBe(await tokenColour(page, '--running'))

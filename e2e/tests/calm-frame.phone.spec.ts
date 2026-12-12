@@ -51,7 +51,7 @@ test('More holds the tools, the EA and the pad, and opens Settings as a list the
   await expect(tab(page, 'More')).toHaveAttribute('aria-current', 'page')
   await page.getByRole('navigation', { name: 'Settings pages' }).getByRole('button', { name: 'General' }).tap()
   await expect.poll(() => hashOf(page)).toBe('#settings/general')
-  await expect(page.getByRole('main').getByRole('switch', { name: 'Calm layout' })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('switch', { name: 'Group calls' })).toBeVisible()
   await expect(tabs(page)).toHaveCount(0)
 
   await page.goBack()

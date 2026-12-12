@@ -831,8 +831,8 @@ show, unless it runs inside the user's own click or key press (`gesture`), names
 (`lines`). A timer, a stream event, an agent or the EA therefore never types into a shell; only
 the user does, and the runbook in `mods/text-pad/` copies the text when a paste is refused. `api.agents` and
 `api.terminals` give a layout Seti's agent view, frame, Files dock, list pieces, terminal
-views and the `terminalBar` icons for a terminal panel's header (`Actions`); `api.panels.markers` mark its panels for the focus API. A layout's
-`hidesList` hides the agents list while it shows. The server half's
+views and the `terminalBar` icons for a terminal panel's header (`Actions`); `api.panels.markers` mark its panels for the focus API. The sidebar holds the agents list beside a
+layout, so a layout's `hidesList` is ignored. The server half's
 `api.workspaces.grids` keeps a layout per workspace with the bundled-only `workspaces.layout`
 capability, and a route's `request.caller` says whether the user, the EA or an agent sent it.
 `mods/grid/` is the example: a core mod, on by default, that shows agents and terminals side by

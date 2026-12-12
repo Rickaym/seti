@@ -97,7 +97,7 @@ test('Settings and Context take over the sidebar under a Back row', async ({ pag
   const pages = sidebar(page).getByRole('navigation', { name: 'Settings pages' })
   await expect(pages.getByRole('button', { name: 'General' })).toHaveAttribute('aria-current', 'page')
   await expect(sections(page)).toBeHidden()
-  await expect(page.getByRole('main').getByRole('switch', { name: 'Calm layout' })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('switch', { name: 'Group calls' })).toBeVisible()
   await expect(tool(page, 'Settings')).toHaveAttribute('aria-current', 'page')
 
   await pages.getByRole('button', { name: 'Mods' }).click()

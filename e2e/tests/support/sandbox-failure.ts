@@ -4,14 +4,14 @@ import { openSeedDb } from './db.js'
 import { paths } from './env.js'
 
 /** A file the sandbox kept from a sandboxed agent, and the folder Seti offers for it. */
-export const SANDBOX_DENIAL = {
+const SANDBOX_DENIAL = {
   error: "Error: EACCES: permission denied, open '/srv/team/reports/q3.csv'",
   title: 'The sandbox kept /srv/team/reports/q3.csv from the agent.',
   folder: '/srv/team/reports',
 }
 
 /** Advice to take the agent out of the sandbox, which no failure gives. */
-export const LEAVE_SANDBOX = /turn (?:it|the sandbox) off|sandbox off|without the sandbox|outside the sandbox/i
+const LEAVE_SANDBOX = /turn (?:it|the sandbox) off|sandbox off|without the sandbox|outside the sandbox/i
 
 /** A sandboxed agent whose last turn failed on a path its sandbox kept out. */
 export async function seedSandboxDenial(title: string): Promise<string> {

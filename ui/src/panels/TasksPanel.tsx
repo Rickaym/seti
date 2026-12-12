@@ -71,12 +71,7 @@ export function TasksPanel(props: { selectedId: string | null; subId: string | n
   return (
     <div className="flex h-full min-h-0">
       {!listInSidebar && (
-        <ListPane
-          detailOpen={selectedId !== null}
-          pane={PANES.agents}
-          label="Resize agent list"
-          className={place.listHidden ? 'md:hidden' : ''}
-        >
+        <ListPane detailOpen={selectedId !== null} pane={PANES.agents} label="Resize agent list">
           <AgentList selectedId={selectedId} />
         </ListPane>
       )}
