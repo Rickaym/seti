@@ -1,10 +1,7 @@
 import type { TerminalRef } from '@seti/shared'
-import { Plus, RotateCcw, Search, Terminal as TerminalIcon, X } from 'lucide-react'
+import { Plus, RotateCcw, Search, X } from 'lucide-react'
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
-import { DetailBar, DetailBarActions } from '@/components/DetailBar'
 import { Hint } from '@/components/Hint'
-import { BackButton } from '@/components/SplitPane'
-import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
 import { useNarrow } from '@/hooks/useMedia'
 import { PANEL } from '@/lib/panels'
@@ -20,8 +17,6 @@ import { HOME_PLACE } from './terminal-list'
 import {
   closeTerminal,
   openNewTerminal,
-  openTerminalAlone,
-  recentTerminal,
   refreshTerminalSources,
   renameTerminal,
   useTerminals,
@@ -50,16 +45,9 @@ function AdoptButton({ layout, terminal }: { layout: AgentsLayout; terminal: Ter
   )
 }
 
-/** After a close: the Terminals page in Calm, else the terminal shown last or the Agents page. */
-function showNext(calm: boolean): void {
-  const next = recentTerminal()
-  if (calm) {
-    navigate('agents', TERMINAL_ROUTE)
-  } else if (next === null) {
-    navigate('agents')
-  } else {
-    openTerminalAlone(next)
-  }
+/** After a close: the Terminals page. */
+function showNext(): void {
+  navigate('agents', TERMINAL_ROUTE)
 }
 
 function ClosedTerminal() {
@@ -152,7 +140,6 @@ function TerminalActions({ terminal, layouts, words, onFind, onRestart, onClose 
 /** One terminal as the whole detail view, the way an agent opens alone; phones get soft keys. */
 function TerminalAlone({ id }: { id: string }) {
   const narrow = useNarrow()
-  const [calm] = useCalmLayout()
   const layouts = useLayouts(narrow).filter((layout) => layout.adoptTerminal !== undefined)
   const known = useTerminals()
   const terminal = known.find((entry) => entry.terminal.id === id)?.terminal
@@ -199,38 +186,22 @@ function TerminalAlone({ id }: { id: string }) {
     <TerminalActions
       terminal={terminal}
       layouts={layouts}
-      words={calm && !narrow}
+      words={!narrow}
       onFind={() => {
         setFinds((n) => n + 1)
       }}
       onRestart={() => void restart()}
       onClose={() => {
         closeTerminal(terminal.id)
-        showNext(calm)
+        showNext()
       }}
     />
   )
   return (
     <section aria-label="Terminal" {...PANEL} className="flex h-full min-h-0 flex-col bg-background">
-      {calm ? (
-        <div className="typing:not-focus-within:hidden">
-          <CalmTerminalBar terminal={terminal} narrow={narrow} where={where} name={name} actions={actions} />
-        </div>
-      ) : (
-        <DetailBar className="typing:not-focus-within:hidden">
-          <BackButton section="agents" label="agents" />
-          <TerminalIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-          {name}
-          {where !== null && (
-            <Hint slow text={where.cwd}>
-              <span className="min-w-0 truncate text-2xs text-muted-foreground max-md:hidden">
-                {where.sandboxed ? 'in the sandbox' : 'on this machine'} <span className="font-mono">{where.cwd}</span>
-              </span>
-            </Hint>
-          )}
-          <DetailBarActions>{actions}</DetailBarActions>
-        </DetailBar>
-      )}
+      <div className="typing:not-focus-within:hidden">
+        <CalmTerminalBar terminal={terminal} narrow={narrow} where={where} name={name} actions={actions} />
+      </div>
       <div className="relative min-h-0 flex-1">
         <TerminalView
           key={run}

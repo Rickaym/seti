@@ -1,9 +1,8 @@
 import { Save } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
-import { BackButton, DetailHeader, DetailTitle } from '@/components/SplitPane'
+import { BackButton } from '@/components/SplitPane'
 import { FindableTextarea } from '@/components/find/FindableTextarea'
-import { useCalmLayout } from '@/components/theme/layout'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -81,7 +80,6 @@ export function EditorFrame({
   aside?: ReactNode
   children: ReactNode
 }) {
-  const [calm] = useCalmLayout()
   useSaveShortcut(() => {
     if (canSave && !saving && !readOnly) {
       onSave()
@@ -96,50 +94,23 @@ export function EditorFrame({
     </Hint>
   )
 
-  if (calm) {
-    return (
-      <CalmContextPage
-        title={title}
-        description={subtitle}
-        fill
-        aside={aside}
-        tools={
-          <>
-            {dirty && <Badge variant="outline">unsaved</Badge>}
-            {actions}
-            {save}
-          </>
-        }
-      >
-        {banner}
-        {children}
-      </CalmContextPage>
-    )
-  }
-
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <DetailHeader
-        actions={
-          <>
-            {actions}
-            {save}
-          </>
-        }
-      >
-        <div className="flex items-center gap-2">
-          <ContextBack />
-          <DetailTitle>{title}</DetailTitle>
-          {dirty && <Badge variant="warning">unsaved</Badge>}
-        </div>
-        <div className="truncate text-xs text-muted-foreground">{subtitle}</div>
-      </DetailHeader>
+    <CalmContextPage
+      title={title}
+      description={subtitle}
+      fill
+      aside={aside}
+      tools={
+        <>
+          {dirty && <Badge variant="outline">unsaved</Badge>}
+          {actions}
+          {save}
+        </>
+      }
+    >
       {banner}
-      <div className="flex min-h-0 flex-1">
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-5 py-4 max-md:px-3 max-md:py-3">{children}</div>
-        {aside}
-      </div>
-    </div>
+      {children}
+    </CalmContextPage>
   )
 }
 

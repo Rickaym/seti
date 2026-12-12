@@ -36,8 +36,7 @@ export interface DiffFocus {
 }
 
 interface PanelParts {
-  /** Only the Calm layout has the panel, and only for an agent outside a frame. */
-  calm: boolean
+  /** Only an agent outside a frame has the panel. */
   frame: AgentFrame | null
   taskId: string
   files: FilesPane
@@ -68,8 +67,8 @@ function shownOf(parts: PanelParts, dockOpen: boolean, tab: 'terminal' | 'diff' 
  * covers the panel while open; closing it shows the panel again.
  */
 export function useAgentPanel(parts: PanelParts): AgentPanel | null {
-  const { calm, frame, taskId, files, processes, requests } = parts
-  const on = calm && frame === null
+  const { frame, taskId, files, processes, requests } = parts
+  const on = frame === null
   useHoldTeamSlot(on)
   const dock = useAgentDock(taskId)
   const team = useTeamChatStore()
@@ -164,7 +163,7 @@ export function useAgentPanel(parts: PanelParts): AgentPanel | null {
   }
 }
 
-/** Opens Files and Processes in the Calm panel when there is one, else as the classic layout does. */
+/** Opens Files and Processes in the right panel when there is one, else in the frame's own pane. */
 export function panelOpeners(panel: AgentPanel | null, files: FilesPane, processes: AgentProcessesState) {
   return {
     files: () => {
@@ -191,7 +190,7 @@ export function panelOpeners(panel: AgentPanel | null, files: FilesPane, process
   }
 }
 
-/** The Calm right panel for the agent's side pane, or undefined where the classic pane stays. */
+/** The right panel for the agent's side pane, or undefined in a frame, which keeps its own pane. */
 export function rightPanel({
   panel,
   ...props

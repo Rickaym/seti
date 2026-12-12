@@ -14,10 +14,8 @@ import { markFile } from '../../../server/src/test-leaks.js'
 import { startCodexRegistry, stopCodexRegistry } from './codex-registry.js'
 import { openSeedDb } from './db.js'
 import { paths, USER_HEADERS } from './env.js'
-import { startLayout, type Layout } from './frame.js'
 import { startGeminiRegistry, stopGeminiRegistry } from './gemini-registry.js'
 import { collectsCoverage, recordCoverage } from './impact-coverage.js'
-import { defaultLayout } from './layout-pins.js'
 import { startDemoServer, startWorkerServer, type WorkerServer } from './server.js'
 import { FOLDED_KEYS, openFoldedCards } from './settings-fold.js'
 
@@ -81,12 +79,9 @@ interface Fixtures {
   failureToasts: boolean
   /** Settings cards that fold start folded; otherwise a spec finds every card open. */
   foldedCards: boolean
-  /** The frame the page draws, Calm unless pinned; the helpers in `frame.ts` reach either. */
-  layout: Layout
   /** The doctor's report the browser reads: nothing missing, a spec's own, or the server's. */
   doctorReport: DoctorReport | 'live'
   serveDoctor: undefined
-  frameLayout: undefined
   openFolds: undefined
   failOnBrowserErrors: undefined
   leaveFocus: undefined
@@ -150,12 +145,6 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
   allowedCspViolations: [[], { option: true }],
   failureToasts: [false, { option: true }],
   foldedCards: [false, { option: true }],
-  layout: [
-    async ({ browserName: _browser }, use, testInfo) => {
-      await use(defaultLayout(testInfo))
-    },
-    { option: true },
-  ],
   doctorReport: [{ checked_at: new Date(0).toISOString(), checks: [], missing: [] }, { option: true }],
   /** The host checks differ per machine, so Home's first-day card stays away unless a spec asks. */
   serveDoctor: [
@@ -163,13 +152,6 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
       if (doctorReport !== 'live') {
         await context.route('**/api/system/doctor', async (route) => route.fulfill({ json: { data: doctorReport } }))
       }
-      await use(undefined)
-    },
-    { auto: true },
-  ],
-  frameLayout: [
-    async ({ context, layout }, use) => {
-      await startLayout(context, layout)
       await use(undefined)
     },
     { auto: true },

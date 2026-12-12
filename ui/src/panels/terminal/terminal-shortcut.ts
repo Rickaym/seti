@@ -4,8 +4,6 @@ import { terminalTakesChord } from '@/mods/mod-chords'
 /** Ctrl+` does what the terminal button does, as in VS Code; xterm never gets it. */
 export const TERMINAL_SHORTCUT = 'Ctrl+`'
 
-export const TERMINAL_SHORTCUT_ARIA = 'Control+`'
-
 export const isTerminalShortcut = (
   e: Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'metaKey'>,
 ): boolean => e.code === 'Backquote' && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey

@@ -1,5 +1,4 @@
 import type { Task } from '@seti/shared'
-import { startCalm } from './support/calm-layout.js'
 import { DISK_LINE, diskNotice, diskWaitingAgent, floorRegion, setFloor } from './support/disk-wait.js'
 import { apiData, expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
@@ -36,7 +35,6 @@ test('in Calm the phone agent list carries the disk reason line, and the agent g
   page,
   request,
 }) => {
-  await startCalm(page)
   const task = await diskWaitingAgent(request, 'Phone disk row', 'Go on')
   await page.goto('/#agents')
   const row = page.getByRole('main').locator(`[data-task-id="${task.id}"]`)

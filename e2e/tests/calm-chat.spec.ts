@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { settingsDialog } from './support/agent-settings.js'
 import { CALM_CHAT, messageBox, seedCalmChat } from './support/calm-chat.js'
 import { pickMore } from './support/calm-header.js'
-import { fontOf, startCalm } from './support/calm-layout.js'
+import { fontOf } from './support/calm-layout.js'
 import { expect, test, unique } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { expectStopped, heldAgent } from './support/queued-stop.js'
@@ -29,20 +29,7 @@ async function expectCentred(page: Page): Promise<void> {
   expect(bubble.width).toBeLessThan(box.width * 0.8)
 }
 
-test('with the Calm layout off the chat keeps its full width, its box and no Send on a keyboard', async ({ page }) => {
-  const id = await seedCalmChat(unique('Classic chat'))
-  await page.goto(`/#agents/${id}`)
-  await expect(page.getByText(CALM_CHAT.outro)).toBeVisible()
-  await expect(column(page)).toHaveCSS('max-width', 'none')
-  expect(await fontOf(transcript(page).locator('p').filter({ hasText: CALM_CHAT.outro }))).not.toContain('Source Serif')
-  await expect(messageBox(page).getByRole('button', { name: /^Model: / })).toHaveCount(0)
-  await expect(messageBox(page).getByRole('button', { name: 'Send', exact: true })).toHaveCount(0)
-  await expect(messageBox(page)).toHaveCSS('border-top-width', '1px')
-  await expect(page.getByRole('main').getByRole('button', { name: 'Terminal', exact: true })).toHaveCount(0)
-})
-
 test('the Calm chat reads in one centred column with the prose in the reading typeface', async ({ page }) => {
-  await startCalm(page)
   const id = await seedCalmChat(unique('Calm column'))
   await page.goto(`/#agents/${id}`)
   const outro = transcript(page).locator('p').filter({ hasText: CALM_CHAT.outro })
@@ -57,7 +44,6 @@ test('the Calm chat reads in one centred column with the prose in the reading ty
 })
 
 test('the Calm message box holds attach, model and mode, which open their settings', async ({ page }) => {
-  await startCalm(page)
   const id = await seedCalmChat(unique('Calm box'))
   await page.goto(`/#agents/${id}`)
   const composer = messageBox(page)
@@ -81,7 +67,6 @@ test('the Calm message box holds attach, model and mode, which open their settin
 })
 
 test('Stop replaces Send while the agent works and stops the turn', async ({ page }) => {
-  await startCalm(page)
   await heldAgent(page, 'Calm stop')
   const composer = messageBox(page)
   const stop = composer.getByRole('button', { name: 'Stop the agent' })
@@ -101,7 +86,6 @@ test('Stop replaces Send while the agent works and stops the turn', async ({ pag
 })
 
 test('find floats over the Calm column without moving it, and the Calm skeleton fills the column', async ({ page }) => {
-  await startCalm(page)
   const id = await seedCalmChat(unique('Calm find'))
   await page.goto(`/#agents/${id}`)
   await expect(transcript(page).getByText(CALM_CHAT.outro)).toBeVisible()

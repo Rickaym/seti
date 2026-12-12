@@ -3,6 +3,7 @@ import path from 'node:path'
 import { REBUILDABLE_DIRS, REBUILDABLE_IF_IGNORED } from '@seti/shared'
 import { agentGitAcross } from './git.js'
 import { within } from './path-within.js'
+import { pointerBase, readPinned, writePinned } from './root-move-pinned.js'
 import type { Move } from './root-move-plan.js'
 
 /** How deep below the working folder main checkouts are looked for. */
@@ -91,30 +92,54 @@ async function pointersOf(main: string, move: Move): Promise<string[]> {
 
 /**
  * Every pointer file of the checkouts in the moved working folder, read before the move changes
- * them, so that undoing the move writes each back as it was.
+ * them, so that undoing the move writes each back as it was; each must be a plain file in the
+ * root.
  */
-export async function readPointers(mains: readonly string[], move: Move): Promise<Pointer[]> {
+export async function readPointers(mains: readonly string[], move: Move, root: string): Promise<Pointer[]> {
   const files = [...new Set((await Promise.all(mains.map(async (main) => pointersOf(main, move)))).flat())]
-  return files.map((file) => ({ file, before: fs.readFileSync(file, 'utf8') }))
+  return files.map((file) => ({ file, before: readPinned(file, root) }))
 }
 
 /** Points each file that named a path in the old working folder at that path's new place. */
-export function rewritePointers(pointers: readonly Pointer[], move: Move): void {
+export function rewritePointers(pointers: readonly Pointer[], move: Move, root: string): void {
   for (const { file, before } of pointers) {
     const named = namedPath(before)
     if (named !== null && within(named, move.from)) {
-      fs.writeFileSync(file, before.replace(named, movedPath(named, move)))
+      writePinned(file, root, before.replace(named, movedPath(named, move)))
     }
   }
 }
 
+/** Where the git pointer files of one move lie: its root, working folder and worktree. */
+export type PointerPlace = Parameters<typeof pointerBase>[1]
+
+function baseOf(file: string, place: PointerPlace): string {
+  const base = pointerBase(file, place)
+  if (base === null) {
+    throw new Error(`${file} is in no folder of the move`)
+  }
+  return base
+}
+
+/** Reads one pointer file of a move only as a plain file in the folder it belongs to. */
+export const readPointer = (file: string, place: PointerPlace): string => readPinned(file, baseOf(file, place))
+
+/**
+ * Writes one pointer file back as it was, when it changed, only as a plain file in the folder
+ * it belongs to; throws when it is not one.
+ */
+function restorePointer(file: string, before: string, place: PointerPlace): void {
+  const base = baseOf(file, place)
+  if (readPinned(file, base) !== before) {
+    writePinned(file, base, before)
+  }
+}
+
 /** Writes every pointer file back as it was before the move, each tried; those it could not. */
-export function restorePointers(pointers: readonly Pointer[]): string[] {
+export function restorePointers(pointers: readonly Pointer[], place: PointerPlace): string[] {
   return pointers.flatMap(({ file, before }) => {
     try {
-      if (fs.readFileSync(file, 'utf8') !== before) {
-        fs.writeFileSync(file, before)
-      }
+      restorePointer(file, before, place)
       return []
     } catch {
       return [file]

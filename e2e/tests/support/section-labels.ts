@@ -1,6 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect } from './fixtures.js'
-import { calmFrame } from './frame.js'
 
 /** How a section label looks: size, weight, letter spacing, case and colour. */
 async function labelStyle(label: Locator): Promise<string> {
@@ -17,7 +16,7 @@ export async function expectOneLabelStyle(page: Page): Promise<void> {
   const used = main.locator('dt', { hasText: /^Used by$/ }).first()
   await expect(used).toBeVisible()
   const first = await labelStyle(used)
-  expect(first).toContain(calmFrame(page) ? 'normal | none' : 'uppercase')
+  expect(first).toContain('normal | none')
   await page.goto('/#settings/mods/draw')
   const version = main.locator('dl[aria-label="About this mod"] dt', { hasText: /^Version$/ })
   await expect(version).toBeVisible()

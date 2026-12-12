@@ -355,9 +355,8 @@ so does a page that navigates away. Seti sends its theme as custom properties, s
 A `statusBar` entry is `{ id, title, icon?, command? }`. Its logic sets the text with
 `seti.statusBar.set(id, { text })`, at most 40 characters and once a second; Seti draws the text
 itself, never markup, and pressing the item runs the named command. A bundled mod's
-`registerStatusBarItem` view joins the same row. In the classic layout the items sit in the
-status bar; in the Calm layout they sit on the work line of the Status section under the sidebar's
-tools (in one block under More on a phone), and they are the first to fold into the Status list
+`registerStatusBarItem` view joins the same row. The items sit on the work line of the Status
+section under the sidebar's tools (in one block under More on a phone), and they are the first to fold into the Status list
 when the line has no room, where the list draws the view again as a row.
 
 A `contextProviders` entry has fixed `text` of at most 2000 characters, shown verbatim at consent.
@@ -769,8 +768,7 @@ beside the band, and the band or the words open Today. `Today` draws the mod's p
 while the reading is not `off`: with `part: 'hours'` the hours ahead, with `part: 'facts'` rows such
 as the wind, each drawn with the `Fact` Seti passes. `settings` names the mod's own settings Today
 offers, drawn and saved as its settings page does; Today also links to that page. The first sky mod registered draws; Seti's registry is `skyEntries` in
-`ui/src/components/sky/sky-entries.ts`. The classic header draws the band only while a sky mod is
-on; the Calm sky bar draws it always.
+`ui/src/components/sky/sky-entries.ts`. The sky bar draws the band always.
 
 ### The UI half
 
@@ -797,9 +795,8 @@ button. A rail view may float a window of its own over the page with fixed posit
 `z-50`, which is above the page's docks and panels and under Seti's dialogs, menus and toasts.
 `mods/text-pad/` is the example. `registerNews` puts a dot on
 the way to an `about` view while its signal is on. `registerDock` draws a view the manifest places
-in `agentDock` over an agent's chat: a panel on a wide screen and in a layout's panel, a bottom
-sheet on a phone; in the Calm layout it takes the agent's right panel, the slot Files, Terminal
-and Processes share, which covers the screen on a phone. Seti draws its frame, with the view's icon, title, `description` and a close
+in `agentDock` over an agent's chat: it takes the agent's right panel, the slot Files, Terminal
+and Processes share, which covers the screen on a phone, and a layout's panel in a layout. Seti draws its frame, with the view's icon, title, `description` and a close
 button, and Esc closes it; `api.agents.openDock(agent, id)` opens it, again to focus it, and
 `onClose` runs when it closes or the agent's view goes away. A dock whose view lists `needs` never
 opens over an agent whose runtime lacks one. `api.agents.send(agent, prompt, files?)` messages an
@@ -812,17 +809,17 @@ shows the agent with the file open in its Files, and `api.agents.useList()` is t
 shows, for a view that asks which agent.
 `api.kit.windowPlace(key, size)` and `api.kit.FloatingWindow` give a view the pad's kind of window
 over the page, which the user drags and resizes and each device keeps by `key`; `mods/text-pad/`
-opens its pad in one, with its tabs as the window's `header` in place of the title. In the Calm
-layout the window is rounded on the card surface, and a `navBottom` view sits in the sidebar's row
+opens its pad in one, with its tabs as the window's `header` in place of the title. The window is
+rounded on the card surface, and a `navBottom` view sits in the sidebar's row
 of tools on a wide screen and under More on a phone. Both are the user's own file writes and opens,
 audited as Files' are. `api.stream` reads one of the mod's `stream` routes. `mods/side-chat/` is the example. `registerSettingsPage` replaces the page Seti
 draws from the mod's settings. `api.request` calls the mod's own routes, `api.poll` polls one
 while a view reads it, `api.useSettings` and `api.saveSettings` read and save its settings on the
 server, `api.kit` holds Seti's buttons, fields, toggles, dialog (which gives focus back to where it was when
 it closes), status item, markdown, transcript lines and failure toast, and `Page`, which draws a
-section as Seti draws its own: the title with its icon and actions over one scrolling column, the
-Calm layout's page when that is on. A view's classes may use the `calm:` variant, which applies
-only while the Calm layout is on; `mods/dreaming/` uses both. `api.onDispose` takes anything else
+section as Seti draws its own: the title and its actions over one scrolling column, as a settings
+page reads; `mods/dreaming/` uses it. The `calm:` class variant is an alias that always applies,
+kept so classes written while the Calm layout was a switch still work; new classes leave it out. `api.onDispose` takes anything else
 to undo. `registerAgentsLayout` adds a way to show several
 agents at once for a view in `agentsLayout`: the Agents section shows it instead of one agent while
 it is on, at most one layout is on, and a view with `phone: false` never shows on a narrow screen.
@@ -836,8 +833,8 @@ show, unless it runs inside the user's own click or key press (`gesture`), names
 (`lines`). A timer, a stream event, an agent or the EA therefore never types into a shell; only
 the user does, and the runbook in `mods/text-pad/` copies the text when a paste is refused. `api.agents` and
 `api.terminals` give a layout Seti's agent view, frame, Files dock, list pieces, terminal
-views and the `terminalBar` icons for a terminal panel's header (`Actions`); `api.panels.markers` mark its panels for the focus API. A layout's
-`hidesList` hides the agents list while it shows. The server half's
+views and the `terminalBar` icons for a terminal panel's header (`Actions`); `api.panels.markers` mark its panels for the focus API. The sidebar holds the agents list beside a
+layout, so a layout's `hidesList` is ignored. The server half's
 `api.workspaces.grids` keeps a layout per workspace with the bundled-only `workspaces.layout`
 capability, and a route's `request.caller` says whether the user, the EA or an agent sent it.
 `mods/grid/` is the example: a core mod, on by default, that shows agents and terminals side by

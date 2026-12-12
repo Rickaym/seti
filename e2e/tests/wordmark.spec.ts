@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
-import { appHeader, calmFrame } from './support/frame.js'
+import { appHeader } from './support/frame.js'
 
 const PHRASE = 'Swarms of Extra Tactical Individuals'
 
@@ -61,10 +61,8 @@ test('keyboard focus spells out SETI and Escape folds it back', async ({ page })
   await page.goto('/')
   await expect(logo(page)).toBeVisible()
   await page.keyboard.press('Tab')
-  if (calmFrame(page)) {
-    await expect(header(page).getByRole('button', { name: 'Sidebar' })).toBeFocused()
-    await page.keyboard.press('Tab')
-  }
+  await expect(header(page).getByRole('button', { name: 'Sidebar' })).toBeFocused()
+  await page.keyboard.press('Tab')
   await expect(logo(page)).toBeFocused()
   await expect(phrase(page)).toBeVisible()
   await page.keyboard.press('Escape')

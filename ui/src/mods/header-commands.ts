@@ -9,7 +9,7 @@ import { commandContext, runModCommand, uiCommands } from './commands'
 import { parseModChord } from './mod-chords'
 
 /** The commands running mods put in an agent's header, by mod and command. */
-export const headerCommands = (mods: readonly ModInfo[]) =>
+const headerCommands = (mods: readonly ModInfo[]) =>
   mods.flatMap((mod) =>
     mod.running
       ? (mod.manifest?.contributes.commands ?? [])

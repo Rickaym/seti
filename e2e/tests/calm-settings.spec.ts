@@ -21,8 +21,6 @@ async function openPage(page: Page, name: string): Promise<void> {
 }
 
 test.describe('in the Calm layout', () => {
-  test.use({ layout: 'calm' })
-
   test('Settings takes over the sidebar under a Back row, and each page fills the main area', async ({ page }) => {
     test.slow()
     await page.goto('/#home')
@@ -84,14 +82,4 @@ test.describe('in the Calm layout', () => {
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
   })
-})
-
-test('with the Calm layout off, settings keep their own list and square cards', async ({ page }) => {
-  await page.goto('/#settings/general')
-  await expect(page.locator('html')).not.toHaveAttribute('data-layout')
-  await expect(main(page).getByRole('navigation', { name: 'Settings pages' })).toBeVisible()
-  await expect(sidebar(page).getByRole('button', { name: 'Back', exact: true })).toHaveCount(0)
-  await expect(card(page, 'Transcripts')).toHaveCSS('border-top-left-radius', '0px')
-  await expect(main(page).getByRole('heading', { name: 'General', level: 2 })).toHaveCSS('font-size', '18px')
-  await expect(main(page).locator('[data-slot="settings-page"]')).toHaveCount(0)
 })

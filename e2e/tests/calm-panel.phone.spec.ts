@@ -14,17 +14,7 @@ async function openAction(page: Page, name: string | RegExp): Promise<void> {
   await page.getByRole('dialog', { name: 'Agent actions' }).getByRole('button', { name }).tap()
 }
 
-test('with the Calm layout off, Processes on a phone keeps its sheet', async ({ page, request }) => {
-  const id = await startShellAgent(request)
-  await page.goto(`/#agents/${id}`)
-  await openAction(page, /^Processes/)
-  await expect(page.getByRole('dialog', { name: 'Processes' })).toBeVisible()
-  await expect(agentPanel(page)).toHaveCount(0)
-})
-
 test.describe('in the Calm layout', () => {
-  test.use({ layout: 'calm' })
-
   test('the right panel is a full-screen sheet with its tabs, and Back returns to the chat', async ({ page }) => {
     const { id, label } = await seedTreeAgent()
     await page.goto(`/#agents/${id}`)

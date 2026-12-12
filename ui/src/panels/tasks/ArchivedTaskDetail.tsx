@@ -3,8 +3,6 @@ import { Archive, ArchiveRestore, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { apiDelete, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
-import { BackButton, DetailHeader, DetailTitle } from '@/components/SplitPane'
-import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { useArchivedTranscript } from '@/hooks/useArchivedTranscript'
@@ -18,7 +16,6 @@ import { toast } from '@/lib/toast'
 import { FilesSplit, FilesToggle } from '@/panels/files/FilesSplit'
 import { useFilesPane } from '@/panels/files/useFilesPane'
 import { bytesLabel } from '@/panels/resources/format'
-import { ArchivedPill } from '@/panels/tasks/StatusPill'
 import { TranscriptPane } from '@/panels/tasks/TranscriptPane'
 import { CalmArchivedHeader } from '@/panels/tasks/calm/CalmArchivedHeader'
 import { CALM_COLUMN } from '@/panels/tasks/calm-classes'
@@ -67,7 +64,6 @@ export function ArchivedTaskDetail({ task }: { task: ArchivedTaskEntry }) {
   const [restoring, setRestoring] = useState(false)
   const note = [worktreeNote(task), filesNote(task)].filter((part) => part !== null).join(' ')
   const files = useFilesPane(task.id)
-  const [calm] = useCalmLayout()
 
   const restore = async () => {
     setRestoring(true)
@@ -137,22 +133,9 @@ export function ArchivedTaskDetail({ task }: { task: ArchivedTaskEntry }) {
   )
   return (
     <FilesSplit taskId={task.id} pane={files} readOnly>
-      <div {...(calm ? agentColorAttr(task.color) : {})} className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
-        {calm ? (
-          <>
-            <CalmArchivedHeader task={task} actions={actions} />
-            <div className="shrink-0 border-b border-border px-[1.375rem] py-2 max-md:px-3">{meta}</div>
-          </>
-        ) : (
-          <DetailHeader actions={actions}>
-            <div className="flex items-center gap-2">
-              <BackButton section="agents" label="agents" />
-              <DetailTitle>{task.title}</DetailTitle>
-              <ArchivedPill />
-            </div>
-            {meta}
-          </DetailHeader>
-        )}
+      <div {...agentColorAttr(task.color)} className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
+        <CalmArchivedHeader task={task} actions={actions} />
+        <div className="shrink-0 border-b border-border px-[1.375rem] py-2 max-md:px-3">{meta}</div>
         <div
           role="status"
           aria-label="Archived agent"

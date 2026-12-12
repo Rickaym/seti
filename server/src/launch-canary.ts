@@ -56,8 +56,8 @@ const defaultHost: CanaryHost = {
 }
 
 /** The idle sandboxed agents to start: every one asked for, then one of each other shape. */
-async function pick(host: CanaryHost, wanted: readonly string[]): Promise<Task[]> {
-  const sandboxed = (await host.agents()).filter((task) => task.sandbox)
+async function pick(host: CanaryHost, agents: readonly Task[], wanted: readonly string[]): Promise<Task[]> {
+  const sandboxed = agents.filter((task) => task.sandbox)
   const order = [
     ...wanted.flatMap((id) => sandboxed.filter((task) => task.id === id)),
     ...sandboxed.filter((task) => !wanted.includes(task.id)),
@@ -101,7 +101,17 @@ async function launch(task: Task, host: CanaryHost): Promise<CanaryLaunch | null
 /** A canary before its line is written. */
 type Found = Omit<LaunchCanary, 'line'>
 
-function verdict(trigger: CanaryTrigger, launches: readonly CanaryLaunch[]): Found {
+/** Why nothing started: the agents named run outside the sandbox, or none is idle. */
+function nothingStarted(outside: readonly Task[]): string {
+  const [only] = outside
+  if (only === undefined) {
+    return 'no idle sandboxed agent to start'
+  }
+  const who = outside.length === 1 ? `"${only.title}" runs` : `the ${String(outside.length)} agents named run`
+  return `${who} outside the sandbox, so there is no sandbox to start`
+}
+
+function verdict(trigger: CanaryTrigger, launches: readonly CanaryLaunch[], outside: readonly Task[]): Found {
   const at = stamp()
   const failed = launches.filter((each) => each.problem !== null)
   const [first] = failed
@@ -111,7 +121,7 @@ function verdict(trigger: CanaryTrigger, launches: readonly CanaryLaunch[]): Fou
     return { state: 'failed', trigger, at, reason, launches: [...launches] }
   }
   if (launches.length === 0) {
-    return { state: 'skipped', trigger, at, reason: 'no idle sandboxed agent to start', launches: [] }
+    return { state: 'skipped', trigger, at, reason: nothingStarted(outside), launches: [] }
   }
   return { state: 'passed', trigger, at, reason: null, launches: [...launches] }
 }
@@ -122,14 +132,16 @@ async function canaryNow(trigger: CanaryTrigger, wanted: readonly string[], host
     if (unavailable !== null) {
       return { state: 'unavailable', trigger, at: stamp(), reason: unavailable, launches: [] }
     }
+    const agents = await host.agents()
     const launches: CanaryLaunch[] = []
-    for (const task of await pick(host, wanted)) {
+    for (const task of await pick(host, agents, wanted)) {
       const done = await launch(task, host)
       if (done !== null) {
         launches.push(done)
       }
     }
-    return verdict(trigger, launches)
+    const outside = agents.filter((task) => !task.sandbox && wanted.includes(task.id))
+    return verdict(trigger, launches, outside)
   } catch (e) {
     return { state: 'failed', trigger, at: stamp(), reason: clip(errorText(e), REASON_MAX), launches: [] }
   }
@@ -162,8 +174,9 @@ async function finish(found: Found): Promise<LaunchCanary> {
 /**
  * Proves agents can start: in the sandbox of every idle agent named and of one idle agent of
  * each other sandbox shape, starts the runtime's program with `--version` as a turn would, with
- * no model call. A run with no agents named joins one already running; one that names agents
- * waits for it and runs after.
+ * no model call. An agent named that runs outside the sandbox has none to start, which is no
+ * failure. A run with no agents named joins one already running; one that names agents waits
+ * for it and runs after.
  */
 export async function runLaunchCanary(
   trigger: CanaryTrigger,

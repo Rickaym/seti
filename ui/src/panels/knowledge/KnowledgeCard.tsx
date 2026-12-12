@@ -10,7 +10,6 @@ import { useState, type ReactNode } from 'react'
 import { apiPost, apiPut, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { RelativeTime } from '@/components/RelativeTime'
-import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
@@ -132,7 +131,6 @@ export function KnowledgeCard({ note, onChanged }: { note: KnowledgeNote; onChan
     void act(async () => apiPut(`/knowledge/${note.id}`, fields), 'Saved')
   }
   const proposal = note.status === 'proposed'
-  const [calm] = useCalmLayout()
   return (
     <article
       aria-label={`Note: ${note.title}`}
@@ -204,7 +202,7 @@ export function KnowledgeCard({ note, onChanged }: { note: KnowledgeNote; onChan
               </Action>
             )}
             <Action
-              label={calm && proposal ? 'Edit, then approve' : 'Edit'}
+              label={proposal ? 'Edit, then approve' : 'Edit'}
               hint={proposal ? 'Edit, then approve' : 'Edit what agents read'}
               onClick={() => {
                 setEditing(true)

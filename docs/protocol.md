@@ -86,23 +86,43 @@ between two steps; an interrupt; a hook at subagent start.
   the agents root is an agent's id. The root holds `rw/` with the agent's `home/`, `tmp/` and
   `work/`, and beside it `files/` (its workspace), `run/`, `ssh/` and `secrets/`. The agent
   starts in `rw/work`. An agent without a root keeps the folders it had until it moves (ENT-27).
-- ENT-27: An idle Claude Code agent without a root, sandboxed, with Docker off and working in the
-  folder the control room made for it, moves into one once (DRM-21), only by rename on one mount:
-  the working folder the control room made to `rw/work`, the sandbox folder's `home/` and `tmp/` to
-  `rw/`, its other entries (`run/`, `ssh/` and the rest) beside `rw/`, the workspace's `secrets/` to
-  `secrets/` and the workspace to `files/`; a folder the older layout lacks is made empty. An agent
-  working in a folder the user gave it or in a worktree the control room made, a Codex or Gemini
-  agent, one outside the sandbox and one with Docker on stay where they are, listed with the reason.
-  The working directory, extra folders and repos inside the moved working folder take their new
+- ENT-27: An idle Claude Code agent without a root, with Docker off, moves into one once, only by
+  rename on one mount, when its working directory lies in the folder the control room made for it
+  (at any depth, that folder listed as an extra folder or not) or in a worktree the control room
+  made, or an extra folder lies in that folder: the folder the control room made to `rw/work`, its
+  working directory staying the same subfolder, or the worktree to `rw/work/<its name>`; the
+  sandbox folder's `home/` and `tmp/` to `rw/`, its other entries (`run/`, `ssh/` and the rest)
+  beside `rw/`, the workspace's `secrets/` to `secrets/` and the workspace to `files/`; a folder the
+  older layout lacks is made empty. An agent outside the sandbox moves the same way and keeps the
+  user's home; its `rw/home` and `rw/tmp` are made empty when it had none. Each move has a kind,
+  joined from its traits in this order: `linked worktree`, `nested cwd` (the working directory lies
+  below the folder the control room made, which is neither it nor a writable extra folder),
+  `extra folder` (only an extra folder lies in that folder, at any depth or read-only),
+  `unsandboxed` and `former home access` (the audit log records the user turning its home access
+  off); a move with none of them is `sandboxed scratch`. The nightly sweep (DRM-21) moves only a
+  `sandboxed scratch` agent; every other kind moves only by the user's hand (ENT-28). An agent
+  working in a folder the user gave it, a Codex or Gemini agent, one with Docker on and a worktree
+  with submodules or a relative git pointer (the rename would break them) stay where they are,
+  listed with the reason. Extra folders outside what moves stay where they are and are mounted by their paths as
+  before. The working directory, extra folders and repos inside the moved folder take their new
   paths. A symlink is left at each old path, so paths written into files resolve on the host, and
   goes when the agent is archived or deleted. Each main checkout in the working folder and its
   worktrees there are pointed at their new paths, then `git worktree repair` runs and git must still
-  find every worktree there; only then does every Claude Code project folder of the working folder
+  find every worktree there; for a moved worktree, its repository's record (a plain file in the
+  repository's `worktrees` folder, never through a link) and its `.git` file are read for the
+  record, the control room writes neither, `git worktree repair` runs in the worktree in the jail
+  (HST-2) and points the record at the new place, and git must list the worktree at its new
+  place, not lost, and no longer at its old one. Every git pointer file the control room reads or
+  writes, at a move, an undo or a recovery, is opened without following a link and must be, on
+  the open descriptor, a regular file with one name at its own path below the root, the
+  repository's git folder or the older layout's folder, with no link on the way; otherwise
+  nothing is written and the move or undo fails. Only then does every Claude Code project folder of the working folder
   and the folders below it, with transcripts and auto memory, move to the slug of its folder's new
   path; a folder is told by the `cwd` its transcripts record, or with none by one of the agent's own
   folders, and one that cannot be told refuses the move. The database then records, in one
   transaction, the root and every stored path in the moved folders: the working directory, extra
-  folders, repos, shares (real paths and root ids), the clone sweep's records, the folder settings
+  folders, repos, the worktrees the control room made, shares (real paths and root ids), the clone
+  sweep's records, the folder settings
   files a sandboxed session could have written (so they stay held back) and dream trash items.
   Before the first change the control room writes a manifest of the old layout to
   `<data>/root-moves/<id>.json` (each renamed folder's entries with kind and size, each checkout's
@@ -114,41 +134,62 @@ between two steps; an interrupt; a hook at subagent start.
   is open, its engine runs, a process works in or names one of its folders, or something in them
   changed within `move_quiet`; it is skipped, listed with the reason, when a folder is missing, a
   symlink, another user's or on another mount than the agents root, a destination exists, another
-  agent that is not archived uses a folder it renames or shares a file in one, the root would be too
+  agent that is not archived uses a folder it renames, has a worktree of a repository in one or
+  shares a file in one, the root would be too
   deep for the agent's sockets, the user's `~/.claude.json` keeps MCP servers of its own for a
-  folder that moves, the agent is archived or its sandbox shows the home folders. A change that
+  folder that moves, the agent is archived or its sandbox shows the home folders (until the user,
+  never the EA or an agent, turns home access off, ENT-8). A change that
   fails takes back every change before it, last first, so the agent is as it was; a move that cannot
   be taken back is recorded as stuck. Each move, refusal and failure is audited with paths, never
   contents. The agent's first turn after the move carries one line saying where its folders are now,
   that the old paths do not resolve inside its sandbox, and until when its `/tmp` and caches are
-  kept.
+  kept; for an agent outside the sandbox, that its old paths link to the new ones, its home is
+  unchanged and where its `/tmp` is now.
 - ENT-28: The user, and never the EA or an agent (refused on the server), moves agents through
   `/api/root-moves` and `seti roots`. The dry run changes nothing and lists, per agent, moved,
   ready, waiting, skipped, stuck or undone with the reason; its runtime, whether it runs sandboxed,
-  has Docker on, keeps its working directory and passed the check; and each folder's source,
-  destination and size. A move of one agent waits for no quiet day but is refused while the agent
-  runs, its session is open or a process uses its folders; it runs to its end on the server whatever
-  the client does. `move-all` moves the ready agents without Docker one after another and stops at
-  the first failure; it is refused until a moved agent passed the check, unless the user types
-  `--before-any-agent-is-verified`. An undo, while the agent is not archived, is recorded as
+  has Docker on, keeps its working directory, what it carries into `rw/work` (its folder or a
+  worktree) and passed the check; its kind (ENT-27) and whether a move of that kind made since kinds
+  were recorded passed the check; each folder's source, destination and size; its extra folders
+  that stay mounted by their paths; and, while it has home access, the top-level home folders its
+  sandbox shows and would lose. With detail (`seti roots plan --all`, or `plan <id>`) it also lists
+  the folders outside the agent's own that its recent sessions worked in, read only from the
+  working directory each transcript entry records, never from a message. A move of one agent waits
+  for no quiet day but is refused while the agent runs, its session is open or a process uses its
+  folders; it runs to its end on the server whatever the client does. `seti roots move --help`
+  prints the checklist to follow before moving agents by hand. `move-all` takes only ready agents
+  without Docker whose kind a move made since kinds were recorded passed the check, holding every
+  other ready agent with the reason; there is no override. It moves them one after another and
+  runs the check on each right after its move; the first failed move, or failed check, whose move
+  it then takes back, stops the run. An undo, while the agent is not archived, is recorded as
   `undoing` before its first change; it writes the git pointers back, renames the sandbox state a
   start wrote beside `rw/` back into the old sandbox folder, reverses every step last first and, in
   one transaction, gives every row of the agent that names a path in its root its old path again,
-  rows written after the move included. It is refused while a move or an undo of the agent runs,
-  when the working directory changed, or when the root holds anything else. A stuck, cut-off move or
+  rows written after the move included. A `rw/home`, `rw/tmp`, `run/` or `ssh/` the move made
+  empty is removed when still empty, else renamed with what the agent wrote there into the old
+  sandbox folder, made when missing. Before a rename back, its source and its destination's folder
+  must be reached with no link but the move's own. It is refused while a move or an undo of the
+  agent runs, when the working directory changed, when a rename back would follow a link, or when
+  the root holds anything else. A stuck, cut-off move or
   undo is taken back from its record and the disk. The check runs no turn and never starts the
   agent's Docker engine: the root's folders, every link, every manifest path at its new place
   (transcripts no smaller), every project folder at its new slug with its entries, the transcript
   the next turn resumes (the stored session under the working directory's slug) with its size, git
   in each clone at its old HEAD with no lost worktree, each share's file, and in the agent's own
   sandbox that the program a turn starts runs (`--version`) through the mounts a turn gets, a no-op
-  runs, the old working folder and workspace resolve, each venv runs by its old path and a hard link
-  from the home cache into the working folder works; a pass is recorded. The
+  runs, the old working folder and workspace resolve, git works in a moved worktree, each venv runs
+  by its old path and a hard link from the home cache into the working folder works. For an agent
+  outside the sandbox those checks run on the host as its turns start, without bwrap, in its
+  working directory with its launcher's environment and none of its connections: the program a
+  turn starts runs (`--version`), a no-op runs, the old paths resolve and `TMPDIR` is `rw/tmp`; the
+  model is never asked and none of the agent's code runs on the host. A pass is recorded. The
   session check fails for a runtime whose session the control room cannot check. Every move, by the
   sweep, by `move-all` or by id, takes only an agent ENT-27 allows; there is no override. An undone
   agent stays where it is at the sweep. Each is audited.
 - ENT-29: A moved agent's sandbox, until the agent is archived, shows its old working folder and
-  workspace as links to `rw/work` and `files`, and the old home path (the user's home, where the
+  workspace as links to their new places (`rw/work` or the worktree's folder in it, and `files`),
+  and honours a moved worktree's `.git` pointer as it does in the control room's worktree folder,
+  only toward the repository its move recorded. The old home path (the user's home, where the
   old sandbox showed the agent's home) holds a link to each entry of `rw/home` that the sandbox
   does not mount from the host (toolchains, PATH folders and ssh files stay the host's, as in the
   old sandbox). No link sits at or above the destination of any other mount of the sandbox, the
@@ -2838,7 +2879,11 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   (RES-25), then packs `rw/work` and `files/`, leaving out its home, `/tmp`, secrets and
   rebuildable folders, and removes the whole root; restore makes the root again and unpacks both;
   delete removes the root. Each acts only on a root whose folders pass SBX-23, that no other agent
-  uses and no process works in.
+  uses and no process works in. Archive is refused, with the reason, while a worktree a move
+  carried into the root (ENT-27) has a HEAD on no branch and no remote, since its HEAD lives in
+  the repository's record of it, which git may prune while the agent is archived. Pruning that
+  record while the agent is archived leaves the restored worktree without it; the commits stay on
+  their branch or remote.
 - RES-33: Storage marks each agent without a root and says what its move (ENT-27) would do,
   worked out without changing anything: ready with its steps and its working directory after the
   move, waiting with the reason, or skipped with the reason.
@@ -3041,8 +3086,9 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   and for `seti doctor`, which the installer runs last. A run that names no agent joins one
   already running. Its outcome is `passed`; `failed`, with the first agent that could not start
   and its error; `unavailable`, when the sandbox is off, bubblewrap is missing or the host is not
-  Linux; or `skipped`, when no idle sandboxed agent exists. `unavailable` and `skipped` are
-  normal states, never errors. A failed canary makes `seti upgrade` take its rollback path (the
+  Linux; or `skipped`, when no idle sandboxed agent exists. An agent it is given that runs outside
+  the sandbox has no sandbox to start: it is left out, and when nothing else started the reason
+  names it. `unavailable` and `skipped` are normal states, never errors. A failed canary makes `seti upgrade` take its rollback path (the
   previous version returns only when it knows every migration, else Seti stays and the command
   fails), and makes `seti roots move` and `seti doctor` exit with 1. `/api/system` carries the
   latest as `canary` with its one line; the status bar's sandbox item shows the line in its hint
@@ -3302,7 +3348,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   dream log says so; on the night before the grace period ends the log names each `/tmp` entry
   the next night would remove, and from then on the root is swept as any other.
 - DRM-21: The nightly sweep first moves covered agents without a root into one (ENT-27), the most
-  recently active first, each only when its plan holds and its last activity is `move_quiet` old.
+  recently active first, each only when its plan holds, its move is of the `sandboxed scratch`
+  kind, and its last activity is `move_quiet` old.
   The moves are staged by evidence, with no setting: no agent moves while a move is recorded as
   `moving` or `stuck`, or after a moved agent's first turn ended well in another session than it
   had; until a moved agent's first turn after its move ends well in the session it had, at most one
@@ -3489,7 +3536,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   MAY draw the weather into it through the `sky` point, at most one entry per mod and one sky mod
   drawing at a time; third-party mods MUST NOT. The band shows the mod's reading only once it is
   ready, so a reading that is off, loading or missing leaves the day drawn and says nothing. The
-  `header` view place is retired. Beside the band the Calm sky bar names the time and, once a
+  `header` view place is retired. Beside the band the sky bar names the time and, once a
   reading is ready, the weather in words, and nothing about sunrise, sunset or an unset place; the band or the words open Today (a sheet on a phone) with
   sunrise, sunset, the day's length, the moon, where the day is placed, the sky mod's hours and
   facts, its settings as its own page saves them, and links to that page.
@@ -3601,11 +3648,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   answers. After a deploy, a view that fails to load reloads once per build if the server answers
   and no form is unsaved, else offers Update (API-20). A failure toast stays until dismissed.
 - API-17: Every flow, full configuration included, MUST work on a phone-sized client.
-- API-24: The web client has two layouts, Calm by default and classic, chosen per browser on
-  Settings, General or from the palette; a stored choice wins over the default, and the choice is
-  a display preference of that browser, so no tool sets it. Calm draws a sky bar across the top of every screen, as tall as the classic
-  header so the day's band keeps its size. The sky runs the bar's whole width as its background,
-  under the window's own controls in an installed app; over it, each on a soft translucent pill,
+- API-24: The web client draws a sky bar across the top of every screen, 48 px tall so the day's
+  band keeps its size. A layout or grid list choice an older Seti stored in a browser is ignored
+  and forgotten on the next load. The sky runs the bar's whole width as its background, under
+  the window's own controls in an installed app; over it, each on a soft translucent pill,
   sit the sidebar button and the wordmark at the left and the time and the weather in words, the
   "N need you" item and, during an EA call, the call's item at the right. The day's path keeps to
   the room between the pills, and the weather drawn for an hour sits over that hour on the path,
@@ -3630,7 +3676,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   call open the EA page, whose setup card says what is missing; More then leaves the EA out of its settings groups, since the EA's page
   opens its settings. Collapsed to a rail the section is the mark
   alone and every item waits in Status. In an installed app that draws its own title bar the sky
-  bar is that title bar: at least the classic height, clear of the window's own
+  bar is that title bar: at least 48 px tall, clear of the window's own
   controls, draggable where it holds no control. Under it a sidebar holds the shown workspace as one row that switches it, New agent, search, Home, Requests and the EA, the agent list, and at
   its foot one row of tools: Terminals, the views mods place in the navigation (such as Pad),
   Context, the sections mods add, the group chat and Settings, each with its count and a mark on
@@ -3664,9 +3710,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   controls; while a new build waits (API-20) an Update mark there reloads into it, so a page that
   hides the tab bar still offers it; the strip marks health only while something has failed, which
   opens Status as a sheet; and the other status items sit in one block under More, below the tools.
-  Calm text takes one of seven sizes, each with its line height: micro, meta, UI, prose,
+  Text takes one of seven sizes, each with its line height: micro, meta, UI, prose,
   subheading, heading and display; prose and headings are serif, the interface sans.
-- API-25: In the Calm layout an agent's state is a shape, the same wherever it shows: a diamond
+- API-25: An agent's state is a shape, the same wherever it shows: a diamond
   while it waits on the user, a speech shape when its turn ended on a question, a dot in a faint
   ring while it runs, an outline square when idle, a filled square when done, a marked square for
   a failed turn, part-filled or inner squares for interrupted, stopped and archived, and two bars
@@ -3688,8 +3734,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   order, named in a tooltip, and Up, Down, Home and End move between agents in either form. The
   diamond also marks the needs-you count in the status items, the Requests count, the phone's
   Requests tab and the open agent's state.
-- API-26: In the Calm layout an open agent's header is one row, the classic header's order in
-  two quiet clusters. On the left: the agent's colour tick; where it works, only when that adds
+- API-26: An open agent's header is one row in two quiet clusters. On the left: the agent's
+  colour tick; where it works, only when that adds
   to the screen (its repo, or its workspace while another one is open); its name; and one quiet
   phrase: the state shape with the state in a word, or its pending requests in words ("1
   request"), which open in the right panel; then the plan's progress (API-27); then, unless the
@@ -3711,10 +3757,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   uses the same row at compact density: the agent's colour tick, its name and state shape, its
   plan's progress as "N/M", that PR, and More, which also holds Files, Settings and the tile's own
   actions. The row drags the tile, and the tile's transcript, request cards and message box are
-  the Calm ones at compact density. A tile is a rounded card on the page with a hairline border,
+  the agent view's own at compact density. A tile is a rounded card on the page with a hairline border,
   firmer while focused; a tile that needs the user takes the attention colour only on its shape
   and its card.
-- API-27: In the Calm layout an agent's plan shows in its header, right after the state: "N/M",
+- API-27: An agent's plan shows in its header, right after the state: "N/M",
   where N counts the steps completed and not the one under way. The header, the plan and the
   agent's row in the list word the count the same way, and the count keeps its width while the
   name gives way in a narrow header; nothing in the row overlaps, and an agent without a plan
@@ -3723,7 +3769,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   the transcript and the message box. The whole plan opens only from the item, starting with the
   step it names, as a popover under it of bounded height with its own scroll (a bottom sheet on a
   phone) that Esc, a click outside or the item closes, and it starts closed on every visit
-  whatever the classic layout remembered. A pending request has one frame, its card, in the chat
+  whatever an older Seti remembered. A pending request has one frame, its card, in the chat
   column, the agent's right panel and the Requests page alike.
 - API-28: A turn that edited files ends, before its result line, with one quiet line: "Edited N
   files" and the lines added and removed. The figures come from the turn's own edit and write
@@ -3731,7 +3777,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   turn ended; a command that changes files, such as a formatter, is not an edit call and is not
   counted, and a call whose counts are not on record leaves the totals out rather than guess. A
   turn whose start is not among the rows read, and a turn that edited nothing, get no line.
-  Opening the line lists the files with their status and counts. In the Calm layout its Diff
+  Opening the line lists the files with their status and counts. Its Diff
   button opens the agent's Diff tab (HST-15), and a listed file opens that tab on the file in the
   repository that holds it; on a phone the tab covers the screen as the panel does. The condensed
   transcript that `get_task` and `read_transcript` give the EA and agents follows the turn's end
@@ -3752,7 +3798,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   server takes it the sent notes leave the draft; when it fails the draft stays whole and a
   failure notice stays until dismissed. An empty draft cannot be sent. The EA and agents get no
   tool for notes, since sending a message already has one.
-- API-29: In the Calm layout an agent's colour is its identity, never a state, and shows in the
+- API-29: An agent's colour is its identity, never a state, and shows in the
   same few places in every view of it: a tick before its name in the header as on its row, the
   running dot and its ring, the caret, a faint ring round the focused message box, the Send
   control, its plan's progress, the mark of its "Edited N files" line, the chevron of a tool line
@@ -3762,7 +3808,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   attention colour marks what to answer. An agent without a colour, the EA and the start page use
   the neutral accent. Where several agents show together, on Home and in the group chat, each
   name carries the same small rounded tick.
-- API-30: In the Calm layout every request card, a tool permission or a change an agent asks for,
+- API-30: Every request card, a tool permission or a change an agent asks for,
   answers with Allow in the attention colour, the one colour on the card besides its mark; a
   host request asks whether every agent reaches the host with an All agents switch, as a tool
   permission asks about its rule. Raw text on a card, such as a call's full input, folds under a

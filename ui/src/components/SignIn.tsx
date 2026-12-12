@@ -17,7 +17,7 @@ const CALM_CARD =
 const CALM_TITLE = 'calm:text-center calm:font-heading calm:text-display'
 const CALM_BIG = 'calm:h-11! calm:rounded-xl! calm:text-ui'
 
-/** The wordmark above the title; the classic card shows none. */
+/** The wordmark above the title. */
 function CalmWordmark() {
   return (
     <p aria-hidden className="hidden text-center text-xl font-semibold tracking-tight calm:block">

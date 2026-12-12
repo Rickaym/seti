@@ -1,5 +1,4 @@
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
-import { useCalmLayout } from '@/components/theme/layout'
 import { useTheme } from '@/components/theme/theme-context'
 import { useCoarsePointer, usePrefersReducedMotion } from '@/hooks/useMedia'
 import { cn } from '@/lib/utils'
@@ -55,7 +54,6 @@ export function GraphView({
   const reduced = usePrefersReducedMotion()
   const coarse = useCoarsePointer()
   const { scheme, themeId, flavour, accent } = useTheme()
-  const [calm] = useCalmLayout()
   const node = shown === null ? undefined : model.nodes.find((candidate) => candidate.id === shown.id)
   const pinned = node !== undefined && shown?.pinned === true
   const docked = pinned && coarse
@@ -105,7 +103,7 @@ export function GraphView({
     return () => {
       cancelAnimationFrame(frame)
     }
-  }, [scheme, themeId, flavour, accent, calm])
+  }, [scheme, themeId, flavour, accent])
 
   useEffect(() => {
     graphRef.current?.setModel(model)

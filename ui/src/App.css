@@ -28,28 +28,24 @@
 
 /* The Calm chat's rhythm: turns 16px apart, a turn's own output 8px, tool lines touching. */
 @utility calm-turns {
-  [data-layout='calm'] & {
-    & > * + * {
-      margin-top: --spacing(4);
-    }
-    & > [data-ends] + [data-starts] {
-      margin-top: --spacing(2);
-    }
-    & > [data-ends='tool'] + [data-starts='tool'] {
-      margin-top: 0;
-    }
+  & > * + * {
+    margin-top: --spacing(4);
+  }
+  & > [data-ends] + [data-starts] {
+    margin-top: --spacing(2);
+  }
+  & > [data-ends='tool'] + [data-starts='tool'] {
+    margin-top: 0;
   }
 }
 
 /* Inside one agent message: its words and cards 8px apart, its tool lines touching. */
 @utility calm-message {
-  [data-layout='calm'] & {
-    & > * + * {
-      margin-top: --spacing(2);
-    }
-    & > [data-ends='tool'] + [data-starts='tool'] {
-      margin-top: 0;
-    }
+  & > * + * {
+    margin-top: --spacing(2);
+  }
+  & > [data-ends='tool'] + [data-starts='tool'] {
+    margin-top: 0;
   }
 }
 
@@ -62,8 +58,8 @@
   }
 }
 
-/* The Calm layout switch on Settings, General; the cutover keeps only these classes. */
-@custom-variant calm (&:where([data-layout='calm'] *));
+/* Applies always: Calm is the only layout; a later pass folds these classes into the plain ones. */
+@custom-variant calm (&:where(:root *));
 
 /* Set on <html> while a phone's keyboard is up for the agent view; see useTypingMode. */
 @custom-variant typing (&:where([data-typing] *));
@@ -74,8 +70,8 @@
   }
 }
 
-/* Calm parts at compact density, inside an agent frame such as a grid tile; last so it wins. */
-@custom-variant dense (&:where([data-layout='calm'] [data-density='compact'] *));
+/* Parts at compact density, inside an agent frame such as a grid tile; last so it wins. */
+@custom-variant dense (&:where([data-density='compact'] *));
 
 /* The one size below text-xs, 11px, for labels and meta; touch screens get 12px. */
 @theme {
@@ -111,8 +107,8 @@
   }
 }
 
-/* In Calm the classic sizes are the steps too, so inherited text lands on the scale. */
-:root[data-layout='calm'] {
+/* The Tailwind sizes are the steps too, so inherited text lands on the scale. */
+:root {
   --text-2xs: var(--text-micro);
   --text-2xs--line-height: var(--text-micro--line-height);
   --text-xs: var(--text-meta);
@@ -133,7 +129,7 @@
   --text-4xl--line-height: var(--text-display--line-height);
 }
 
-/* Not inline, so the Calm layout can swap the families below by setting the variables. */
+/* Not inline, so the rule below can swap the families by setting the variables. */
 @theme static {
   --font-heading: var(--font-mono);
   /* Seti Emoji is the family a mod's style may declare to draw emoji; without it the platform's do. */
@@ -144,7 +140,7 @@
   --font-prose: 'Source Serif 4 Variable', Georgia, 'Seti Emoji', serif;
 }
 
-:root[data-layout='calm'] {
+:root {
   --font-heading: var(--font-prose);
   --font-sans:
     'Instrument Sans Variable', ui-sans-serif, system-ui, 'Seti Emoji', sans-serif, 'Apple Color Emoji',
@@ -212,38 +208,32 @@
   }
 
   html {
-    @apply font-mono;
+    @apply font-sans;
     overflow-wrap: break-word;
   }
 
-  html[data-layout='calm'] {
-    @apply font-sans;
-  }
-
-  /* Calm's radii for the shared controls; in the base layer, so a part's own rounding wins. */
-  [data-layout='calm']
-    :is([data-slot='button'], [data-slot='input'], [data-slot='textarea'], [data-slot='select-trigger']) {
+  /* The radii of the shared controls; in the base layer, so a part's own rounding wins. */
+  :is([data-slot='button'], [data-slot='input'], [data-slot='textarea'], [data-slot='select-trigger']) {
     border-radius: var(--radius-lg);
   }
 
-  [data-layout='calm']
-    :is([data-slot='popover-content'], [data-slot='hover-card-content'], [data-slot='select-content']) {
+  :is([data-slot='popover-content'], [data-slot='hover-card-content'], [data-slot='select-content']) {
     border-radius: var(--radius-xl);
   }
 
-  [data-layout='calm'] [data-slot='card'] {
+  [data-slot='card'] {
     border-radius: 1rem;
   }
 
-  [data-layout='calm'] :is([data-slot='select-item'], [data-slot='tabs-trigger']) {
+  :is([data-slot='select-item'], [data-slot='tabs-trigger']) {
     border-radius: var(--radius-md);
   }
 
-  [data-layout='calm'] :is([data-slot='tabs-list'], [data-slot='tooltip-content']) {
+  :is([data-slot='tabs-list'], [data-slot='tooltip-content']) {
     border-radius: var(--radius-lg);
   }
 
-  [data-layout='calm'] [data-slot='checkbox'] {
+  [data-slot='checkbox'] {
     border-radius: 5px;
   }
 
@@ -306,14 +296,9 @@ html[data-titlebar='overlay'] {
 html[data-titlebar='overlay'] [data-slot='app-header'] {
   box-sizing: border-box;
   height: max(3rem, calc(var(--titlebar-top) + var(--titlebar-height) + 0.75rem));
-  padding: var(--titlebar-top) calc(var(--titlebar-right) + 0.5rem) 0 calc(var(--titlebar-left) + 1rem);
+  padding: var(--titlebar-top) var(--titlebar-right) 0 var(--titlebar-left);
   -webkit-app-region: drag;
   app-region: drag;
-}
-
-/* The Calm sky bar is the title bar at the classic header's height, beside the window's controls. */
-html[data-titlebar='overlay'][data-layout='calm'] [data-slot='app-header'] {
-  padding: var(--titlebar-top) var(--titlebar-right) 0 var(--titlebar-left);
 }
 
 html[data-titlebar='overlay']
@@ -574,8 +559,8 @@ html[data-titlebar='overlay']
   background: var(--agent-stripe);
 }
 
-/* Calm's agent colour thread, tuned here: neutral defaults, then the agent's own where it has one. */
-:root[data-layout='calm'] {
+/* The agent colour thread, tuned here: neutral defaults, then the agent's own where it has one. */
+:root {
   --agent: var(--running);
   --agent-faint: var(--accent);
   --agent-ring: var(--accent);
@@ -583,7 +568,7 @@ html[data-titlebar='overlay']
   --agent-send-ink: var(--primary-foreground);
 }
 
-:root[data-layout='calm'] [data-agent-color] {
+[data-agent-color] {
   --agent: var(--agent-stripe);
   --agent-faint: var(--agent-wash);
   --agent-ring: color-mix(in oklab, var(--agent-stripe) 40%, transparent);
@@ -592,19 +577,19 @@ html[data-titlebar='overlay']
 }
 
 /* While the agent needs the user, attention wins and its controls go back to neutral. */
-:root[data-layout='calm'] [data-agent-color][data-needs-you] {
+[data-agent-color][data-needs-you] {
   --agent-ring: var(--accent);
   --agent-send: var(--primary);
   --agent-send-ink: var(--primary-foreground);
 }
 
-:root[data-layout='calm'] [data-agent-color] [data-glyph='running'],
-:root[data-layout='calm'] [data-agent-color] [data-edits-mark],
-:root[data-layout='calm'] [data-agent-color] :hover > [data-tool-chevron] {
+[data-agent-color] [data-glyph='running'],
+[data-agent-color] [data-edits-mark],
+[data-agent-color] :hover > [data-tool-chevron] {
   color: var(--agent);
 }
 
-:root[data-layout='calm'] .agent-mark[data-agent-color]::before {
+.agent-mark[data-agent-color]::before {
   border-radius: 9999px;
 }
 

@@ -55,20 +55,25 @@ const refusedWith = async (taskId: string, reason: RegExp | string) => {
 }
 
 describe('agents a move is not proven for, left to stay by the sweep, move-all and a move by id', () => {
-  const owns = 'it keeps a working directory of its own, which moves are not proven for'
+  const owns = (cwd: string) =>
+    `it works in ${cwd}, a folder of yours; set its working directory to a folder of its own first`
 
-  it("skips an agent working in the user's folder or a Seti worktree", async () => {
+  it("skips an agent working in the user's folder, or in Seti's worktree folder without a worktree", async () => {
     const users = fs.mkdtempSync(path.join(path.dirname(SETI_HOME), 'users-repo-'))
     const given = await givenFolderAgent(users)
-    expect((await planRootMove(await reload(given))).refusal).toEqual({ reason: owns, lasting: true })
+    expect((await planRootMove(await reload(given))).refusal).toEqual({ reason: owns(users), lasting: true })
     const before = await listing()
-    expect(await moveIntoRoot(given, { operator: true })).toMatchObject({ moved: false, reason: owns })
+    expect(await moveIntoRoot(given, { operator: true })).toMatchObject({ moved: false, reason: owns(users) })
     expect(await listing()).toEqual(before)
-    const worktree = await givenFolderAgent(path.join(WORKTREE_ROOT, `widget-${randomUUID().slice(0, 8)}`))
-    expect((await planRootMove(await reload(worktree))).refusal?.reason).toBe(owns)
+    const plain = path.join(WORKTREE_ROOT, `widget-${randomUUID().slice(0, 8)}`)
+    const worktree = await givenFolderAgent(plain)
+    expect((await planRootMove(await reload(worktree))).refusal?.reason).toBe(
+      `${plain} is not a git worktree its repository records`,
+    )
   })
 
-  it('skips a Codex agent, an unsandboxed one and one with Docker on, the nightly sweep too', async () => {
+  it('skips a Codex agent and one with Docker on; the nightly sweep leaves an unsandboxed one to the user', async () => {
+    await sql`UPDATE task SET archived_at = ${new Date().toISOString()} WHERE archived_at IS NULL`
     const codex = await oldAgent('On codex')
     await sql`UPDATE task SET runtime = 'codex' WHERE id = ${codex.task.id}`
     const loose = await oldAgent('Unsandboxed')
@@ -80,11 +85,10 @@ describe('agents a move is not proven for, left to stay by the sweep, move-all a
     )
     expect(reasons).toEqual([
       { reason: 'it runs on codex, whose session Seti does not check after a move', lasting: true },
-      { reason: "it runs without Seti's sandbox, which moves are not proven for", lasting: true },
+      null,
       { reason: 'Docker is on, and its containers name the old paths', lasting: true },
     ])
-    const moved = await moveIdleAgents({ deadline: Date.now() + 60_000 })
-    expect(moved).not.toEqual(expect.arrayContaining([codex.task.id]))
+    expect(await moveIdleAgents({ deadline: Date.now() + 60_000 })).toEqual([])
     for (const agent of [codex, loose, docker]) {
       expect((await reload(agent.task.id)).root).toBeNull()
     }
@@ -150,7 +154,7 @@ describe('agents that stay where they are, with the reason listed', () => {
     const wide = await oldAgent('Home access')
     await sql`UPDATE task SET home_access = TRUE WHERE id = ${wide.task.id}`
     expect((await planRootMove(await reload(wide.task.id))).refusal).toEqual({
-      reason: 'its sandbox shows your home folders, which a root does not hold',
+      reason: 'its sandbox shows your home folders, which a root does not hold; turn Home folders off in its access',
       lasting: true,
     })
   })

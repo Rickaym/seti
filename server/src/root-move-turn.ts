@@ -18,12 +18,17 @@ export async function rootMovePreface(taskId: string): Promise<TurnPreface | nul
     return null
   }
   const until = graceDay(Date.parse(row.at) + MOVE_GRACE_MS)
-  const text =
+  const where =
     `Seti moved your folders into your root ${row.root} while you were idle: your working directory is ` +
-    `${task.cwd} and your files are in ${path.join(row.root, 'files')}. Your old paths link to the new ` +
-    'ones on the host but not inside your sandbox, so rebuild a venv or a script that names an old path. ' +
-    `Your /tmp and caches stay as they are until ${until}; after that the nightly sweep empties /tmp ` +
-    'entries nobody touched for two days.'
+    `${task.cwd} and your files are in ${path.join(row.root, 'files')}. `
+  const text =
+    row.record?.sandboxed === false
+      ? `${where}Your old paths link to the new ones, your home is unchanged, and your /tmp is now ` +
+        `${path.join(row.root, 'rw', 'tmp')}.`
+      : `${where}Your old paths link to the new ` +
+        'ones on the host but not inside your sandbox, so rebuild a venv or a script that names an old path. ' +
+        `Your /tmp and caches stay as they are until ${until}; after that the nightly sweep empties /tmp ` +
+        'entries nobody touched for two days.'
   return { text, count: 0 }
 }
 

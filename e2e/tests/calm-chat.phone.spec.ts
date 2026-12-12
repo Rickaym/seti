@@ -1,6 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
 import { CALM_CHAT, messageBox, seedCalmChat } from './support/calm-chat.js'
-import { startCalm } from './support/calm-layout.js'
 import { expect, test, unique } from './support/fixtures.js'
 import { expectTouchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
@@ -21,17 +20,7 @@ async function expectInside(inner: Locator, outer: Locator): Promise<void> {
   }
 }
 
-test('with the Calm layout off the phone keeps its reply box without model or mode', async ({ page }) => {
-  const id = await seedCalmChat(unique('Classic phone chat'))
-  await page.goto(`/#agents/${id}`)
-  await expect(transcript(page).getByText(CALM_CHAT.outro)).toBeVisible()
-  await expect(messageBox(page).getByRole('button', { name: 'Send', exact: true })).toBeVisible()
-  await expect(messageBox(page).getByRole('button', { name: /^Model: / })).toHaveCount(0)
-  await expect(messageBox(page).getByRole('button', { name: /^Mode: / })).toHaveCount(0)
-})
-
 test('the Calm box on a phone keeps every control inside it and big enough to tap', async ({ page }) => {
-  await startCalm(page)
   const id = await seedCalmChat(unique('Calm phone box'))
   await page.goto(`/#agents/${id}`)
   await expect(transcript(page).getByText(CALM_CHAT.outro)).toBeVisible()
@@ -52,7 +41,6 @@ test('the Calm box on a phone keeps every control inside it and big enough to ta
 })
 
 test('Stop in the Calm box on a phone stops the turn', async ({ page }) => {
-  await startCalm(page)
   await heldAgent(page, 'Calm phone stop')
   const stop = messageBox(page).getByRole('button', { name: 'Stop the agent' })
   await expectTouchTarget(stop)

@@ -16,7 +16,7 @@ interface PlanRowsProps {
   agent: TaskDisplayStatus
   id?: string
   className?: string
-  /** The padding of each row, which the classic strip lines up with its own line. */
+  /** The padding of each row. */
   rowClassName: string
 }
 

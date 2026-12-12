@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { feedTheCall, openReadyEa } from './support/calm-ea.js'
 import { tokenColour } from './support/calm-layout.js'
 import { expect, test } from './support/fixtures.js'
-import { eaItem, fromMore, startLayout } from './support/frame.js'
+import { eaItem, fromMore } from './support/frame.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 
 test.use({ permissions: ['microphone'] })
@@ -14,15 +14,7 @@ test.beforeEach(async ({ request }) => {
   expect((await request.delete('/api/ea/history')).ok()).toBe(true)
 })
 
-test('with the Calm layout off the phone EA page keeps its classic reply box', async ({ page }) => {
-  await openReadyEa(page)
-  await expect(main(page).getByRole('heading', { name: 'EA', level: 1 })).toHaveClass(/sr-only/)
-  await expect(main(page).getByTestId('message-box')).toHaveCount(0)
-  await expect(main(page).getByRole('button', { name: 'Call', exact: true })).toBeVisible()
-})
-
 test('the Calm EA page on a phone fits, with Call and the settings in reach', async ({ page }) => {
-  await startLayout(page.context(), 'calm')
   await openReadyEa(page)
   await expect(main(page).getByRole('heading', { name: 'EA', level: 1 })).toBeVisible()
   const call = main(page).getByRole('button', { name: 'Call', exact: true })
@@ -45,7 +37,6 @@ test('the Calm EA page on a phone fits, with Call and the settings in reach', as
 })
 
 test('away from the EA page a Calm call shows in the phone strip without a frame of its own', async ({ page }) => {
-  await startLayout(page.context(), 'calm')
   await openReadyEa(page)
   await main(page).getByRole('button', { name: 'Call', exact: true }).tap()
   await expect(card(page)).toBeVisible()

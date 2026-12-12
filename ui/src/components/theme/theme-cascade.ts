@@ -6,8 +6,6 @@ export interface ThemeState {
   dark: boolean
   flavour: string | null
   accent: string | null
-  /** The Calm layout switch, which `data-layout` marks; off when left out. */
-  calm?: boolean
 }
 
 interface Rule {
@@ -39,7 +37,7 @@ export function blocks(css: string): Map<string, Set<string>> {
   return new Map(rules(css).map((rule) => [rule.selector, new Set(rule.declarations.keys())]))
 }
 
-const CONDITION = /:root|:not\(\.dark\)|\.dark|\[data-(theme|flavour|accent|layout)='([\w.-]+)'\]/g
+const CONDITION = /:root|:not\(\.dark\)|\.dark|\[data-(theme|flavour|accent)='([\w.-]+)'\]/g
 
 function holds(state: ThemeState, [whole, key, value]: RegExpMatchArray): boolean {
   switch (whole) {
@@ -57,7 +55,6 @@ function holds(state: ThemeState, [whole, key, value]: RegExpMatchArray): boolea
         ['theme', state.theme],
         ['flavour', state.flavour],
         ['accent', state.accent],
-        ['layout', state.calm === true ? 'calm' : null],
       ])
       return value !== undefined && attributes.get(key ?? '') === value
     }
