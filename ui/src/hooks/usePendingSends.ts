@@ -67,6 +67,17 @@ export async function sendAsUser(taskId: string, text: string): Promise<string |
   return settled(store, store.add({ text, prompt: text, attachments: [], files: [], interrupt: false }))
 }
 
+/** As sendAsUser, but a message that fails leaves the transcript, for a caller that keeps a draft. */
+export async function sendDraftAsUser(taskId: string, text: string): Promise<string | null> {
+  const store = pendingStore(taskId)
+  const clientId = store.add({ text, prompt: text, attachments: [], files: [], interrupt: false })
+  const error = await settled(store, clientId)
+  if (error !== null) {
+    store.discard(clientId)
+  }
+  return error
+}
+
 /** Sends a message from the Share page as the user's own, through the reply box's queue. */
 export function sendShared(taskId: string, send: Omit<NewSend, 'interrupt' | 'via'>): void {
   pendingStore(taskId).add({ ...send, interrupt: false, via: 'share' })
