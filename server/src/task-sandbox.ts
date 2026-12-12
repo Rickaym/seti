@@ -13,6 +13,7 @@ import { SANDBOX_SHIMS, shimmedPath } from './git-shim.js'
 import type { SandboxPlan, SshPlan } from './launch-plan.js'
 import { launch, type ScopePlan } from './memory-scope.js'
 import { memoryEnv } from './node-heap.js'
+import { sandboxPassedEnv } from './passed-env.js'
 import { modelProxyHere, proxyAwsToken, proxyGone, proxyHere, sshAgentHere } from './proxy-owner.js'
 import { GEMINI_KEY_ENV } from './runtimes/gemini/launch.js'
 import { awsToken } from './sandbox-aws-token.js'
@@ -47,26 +48,6 @@ const PROXY_URL = `http://127.0.0.1:${String(PROXY_PORT)}`
 /** What sandboxed processes hold instead of credentials; the proxy swaps in the real ones. */
 export const CLAUDE_PLACEHOLDER = 'sk-ant-oat01-seti-sandbox-placeholder'
 export const GITHUB_PLACEHOLDER = 'seti-sandbox-placeholder'
-
-/** Variables a sandbox inherits from the server; the rest, secrets among them, stay outside. */
-const PASSED_ENV = [
-  'PATH',
-  'LANG',
-  'LANGUAGE',
-  'TZ',
-  'TERM',
-  'COLORTERM',
-  'EDITOR',
-  'VISUAL',
-  'PAGER',
-  'NVM_DIR',
-  'NVM_BIN',
-  'NVM_INC',
-
-  'RUSTUP_HOME',
-  'GOROOT',
-  'JAVA_HOME',
-]
 
 const portHex = PROXY_PORT.toString(16).toUpperCase().padStart(4, '0')
 
@@ -150,12 +131,7 @@ export function sandboxEnv(
   home: string,
   options: SandboxEnvOptions,
 ): Record<string, string> {
-  const env: Record<string, string> = {}
-  for (const [key, value] of Object.entries(source)) {
-    if (value !== undefined && (PASSED_ENV.includes(key) || key.startsWith('LC_'))) {
-      env[key] = value
-    }
-  }
+  const env = sandboxPassedEnv(source)
   const user = os.userInfo().username
   const bundle = `${SANDBOX_CA}/bundle.pem`
   return {

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { clientSendId } from './client-send.js'
 import { EA_LANGUAGE_DEFAULT, eaLanguage, type EaLanguage } from './ea-language.js'
+import type { EaProviderSource } from './ea-provider.js'
 import type { EaRelay } from './ea-relays.js'
 
 /** Where the EA's keys live, one file per key, passed to it as systemd credentials. */
@@ -70,6 +71,12 @@ export interface EaHealth {
   chat_missing?: string[]
   /** Whether the bot has TURN keys, so its ICE servers include a relay. */
   turn: boolean
+  /** Where its model provider comes from; absent from bots older than Settings, EA's provider. */
+  provider_source?: EaProviderSource
+  /** The unix socket the EA takes its provider on, which must be the one Seti sends to. */
+  provider_socket?: string | null
+  /** Why the EA cannot take provider changes from Seti; null when it can. */
+  provider_problem?: string | null
 }
 
 /** What /api/ea/health answers in place of the bot's health when nothing listens there. */

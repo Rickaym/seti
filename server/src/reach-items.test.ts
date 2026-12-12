@@ -1,0 +1,204 @@
+import {
+  REACH_REASONS,
+  type AccessItem,
+  type McpSessionState,
+  type ReachItem,
+  type ReachReason,
+  type Task,
+  type TaskAccessView,
+} from '@seti/shared'
+import { describe, expect, it } from 'vitest'
+import { tasks } from './db.js'
+import type { ReachFacts } from './reach-facts.js'
+import { reachItems } from './reach-groups.js'
+
+const ID = 'reach-fixture'
+await tasks.insert({ id: ID, title: 'Fixture', repo_id: null, cwd: '/work/app', worktree: false, pr_urls: [] })
+const stored = await tasks.get(ID)
+if (stored === undefined) {
+  throw new Error('the task was not stored')
+}
+const TASK: Task = { ...stored, sandbox: true, docker: false, seti_control: 'self', workers: false }
+
+/** Text an agent could have written; no reason may carry it. */
+const PLANTED = 'planted-agent-text'
+
+const accessItem = (kind: AccessItem['kind'], id: string, fields: Partial<AccessItem> = {}): AccessItem => ({
+  kind,
+  id,
+  name: id,
+  detail: null,
+  default_enabled: false,
+  credential: null,
+  override: null,
+  enabled: true,
+  jump_for: [],
+  missing_key: [],
+  session: null,
+  unusable: null,
+  ...fields,
+})
+
+const session = (fields: Partial<McpSessionState>): McpSessionState => ({
+  status: 'connected',
+  reason: PLANTED,
+  sign_in: 'none',
+  at: '2026-12-12T00:00:00.000Z',
+  ...fields,
+})
+
+const ACCESS: TaskAccessView = {
+  task_id: ID,
+  sandboxed: true,
+  items: [],
+  profile: { id: 'ops', name: 'Ops' },
+  seti_control: 'self',
+  workers: false,
+  hosts: [],
+  docker: { on: false, unavailable: null, holders: [], stopped: null },
+  aws: { state: 'off', role: 'arn:aws:iam::123456789012:role/ops', region: 'eu-central-1' },
+  github: { state: 'set', default: true, owners: [] },
+}
+
+interface Fixture {
+  task?: Partial<Task>
+  access?: Partial<TaskAccessView>
+  facts?: Partial<ReachFacts>
+}
+
+function factsOf({ task = {}, access = {}, facts = {} }: Fixture = {}): ReachFacts {
+  return {
+    task: { ...TASK, ...task },
+    access: { ...ACCESS, ...access },
+    isolation: 'closed',
+    sandboxHere: true,
+    proxied: true,
+    provider: 'Anthropic',
+    model: { kind: 'login' },
+    connections: [],
+    sharedHosts: 12,
+    credentialHosts: 0,
+    refused: [],
+    files: '/agents/reach-fixture/files',
+    mcpUse: new Map(),
+    ...facts,
+  }
+}
+
+const items = (fixture: Fixture) => reachItems(factsOf(fixture))
+
+function emptySetup(): NonNullable<Task['setup']> {
+  return {
+    planner: 'model',
+    fallback_reason: null,
+    packs_linked: [],
+    packs_unlinked: [],
+    mcp_disabled: [],
+    withheld: [],
+    ms: 0,
+  }
+}
+
+const mcp = (fields: Partial<AccessItem>): Fixture => ({ access: { items: [accessItem('mcp', 'linear', fields)] } })
+
+/** One fixture agent per reason, and the key of the item that must carry it. */
+const CASES: Readonly<Record<ReachReason, [Fixture, string]>> = {
+  default_off: [{ access: { items: [accessItem('ssh', 'db-1', { enabled: false })] } }, 'ssh:db-1'],
+  credential_off: [
+    { access: { items: [accessItem('ssh', 'db-1', { enabled: false, credential: false })] } },
+    'ssh:db-1',
+  ],
+  own_off: [{ access: { items: [accessItem('pack', 'notes', { enabled: false, override: false })] } }, 'pack:notes'],
+  held_by_starter: [
+    {
+      task: { delegated_by: 'starter', setup: { ...emptySetup(), withheld: ['MCP linear: beyond what Lead has'] } },
+      access: { items: [accessItem('mcp', 'linear', { enabled: false, override: false })] },
+    },
+    'mcp:linear',
+  ],
+  no_token: [{ access: { github: { state: 'none' } } }, 'github'],
+  no_role: [{ access: { aws: { state: 'no_role', profile: 'Ops' }, items: [accessItem('aws', 'aws')] } }, 'aws'],
+  missing_key: [{ access: { items: [accessItem('ssh', 'db-1', { missing_key: ['db-1', 'jump'] })] } }, 'ssh:db-1'],
+  no_login: [{ facts: { model: { kind: 'key', connection: null }, provider: 'OpenAI' } }, 'model'],
+  sign_in: [mcp({ session: session({ status: 'needs-auth', sign_in: 'required' }) }), 'mcp:linear'],
+  sign_in_expired: [mcp({ session: session({ status: 'failed', sign_in: 'again' }) }), 'mcp:linear'],
+  not_connected: [mcp({ session: session({ status: 'failed' }) }), 'mcp:linear'],
+  plugin_off: [
+    mcp({ session: session({ status: 'not_loaded', plugin_off: { id: 'p1', name: 'Tracker' } }) }),
+    'mcp:linear',
+  ],
+  runtime_lacks: [mcp({ unusable: 'Codex cannot use a server of this transport' }), 'mcp:linear'],
+  values_outside: [mcp({ session: session({ status: 'not_in_sandbox' }) }), 'mcp:linear'],
+  not_allowed: [{ facts: { refused: [{ host: 'static.example.com', count: 14 }] } }, 'host:static.example.com:443'],
+  not_http: [{}, 'net:other'],
+  host_service: [{}, 'net:machine'],
+  read_only: [{ task: { read_dirs: ['/work/skills'] } }, 'folder:/work/skills'],
+  docker_unavailable: [
+    { task: { docker: true }, access: { docker: { on: true, unavailable: 'no_engine', holders: [], stopped: null } } },
+    'docker',
+  ],
+  control_level: [{ task: { workers: true, seti_control: 'off' } }, 'workers'],
+  worker_starts_none: [{ task: { delegated_by: 'starter' } }, 'workers'],
+  sandbox_off: [{ facts: { isolation: 'none', proxied: false } }, 'network'],
+  sandbox_off_here: [{ facts: { isolation: 'none', proxied: false, sandboxHere: false } }, 'network'],
+}
+
+const find = (list: readonly ReachItem[], key: string): ReachItem => {
+  const found = list.find((item) => item.key === key)
+  if (found === undefined) {
+    throw new Error(`no item ${key} in ${list.map((item) => item.key).join(', ')}`)
+  }
+  return found
+}
+
+describe('the reasons of an agent reach', () => {
+  it.each(REACH_REASONS.map((code) => [code, ...CASES[code]] as const))('%s', (code, fixture, key) => {
+    const item = find(items(fixture), key)
+    expect(item.why?.code).toBe(code)
+    expect(item.why?.text).not.toBe('')
+    expect(item.state === 'on' && code !== 'read_only', 'only a read-only folder is on with a reason').toBe(false)
+  })
+
+  it('gives every item not plainly on one reason and exactly one lever, and no agent text', () => {
+    for (const [fixture] of Object.values(CASES)) {
+      for (const item of items(fixture)) {
+        expect(item.state === 'on' || item.why !== null, item.key).toBe(true)
+        expect(typeof item.lever.kind, item.key).toBe('string')
+        expect(Array.isArray(item.lever), item.key).toBe(false)
+        expect(JSON.stringify(item), item.key).not.toContain(PLANTED)
+      }
+    }
+  })
+
+  it('names the count, the hosts and the credential in the sentence', () => {
+    expect(find(items(CASES.not_allowed[0]), 'host:static.example.com:443').why?.text).toBe(
+      'Refused 14 times: not on its allowlist',
+    )
+    expect(find(items(CASES.missing_key[0]), 'ssh:db-1').why?.text).toBe('No key for db-1, jump')
+    expect(find(items(CASES.credential_off[0]), 'ssh:db-1').why?.text).toBe('Off in its credential, Ops')
+  })
+
+  it('marks what the agent may ask for and what the EA may change', () => {
+    const refused = find(items(CASES.not_allowed[0]), 'host:static.example.com:443')
+    expect(refused).toMatchObject({ agent_ask: 'allow_host', lever: { kind: 'allow_host', port: 443 } })
+    expect(find(items(CASES.default_off[0]), 'ssh:db-1')).toMatchObject({ agent_ask: null, ea_may: false })
+    expect(find(items(CASES.own_off[0]), 'pack:notes')).toMatchObject({ agent_ask: 'command', ea_may: true })
+    expect(find(items({}), 'workers').ea_may).toBe(true)
+    expect(find(items({}), 'seti_control').ea_may).toBe(false)
+  })
+
+  it('puts every group in order and leaves the sandbox items out of an agent outside it', () => {
+    const groups = items({}).map((item) => item.group)
+    expect([...new Set(groups)]).toEqual(['network', 'keys', 'files', 'seti', 'docker'])
+    const outside = items({ facts: { isolation: 'none', proxied: false } })
+    expect(outside.filter((item) => item.group === 'network').map((item) => item.key)).toEqual(['network'])
+    expect(find(outside, 'model').state).toBe('host')
+    expect(find(outside, 'folder:/').state).toBe('host')
+  })
+
+  it('counts MCP use by server and leaves writes untold', () => {
+    const used = { requests: 38, writes: null, last_day: '2026-12-12' }
+    const list = items({ ...mcp({}), facts: { mcpUse: new Map([['linear', used]]) } })
+    expect(find(list, 'mcp:linear')).toMatchObject({ state: 'on', why: null, used })
+  })
+})

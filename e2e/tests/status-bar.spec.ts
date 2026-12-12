@@ -1,5 +1,13 @@
 import type { Locator, Page } from '@playwright/test'
-import { BACKUP_OFF, NO_DISK_HEALTH, NO_LOGINS, PUSH_OK, type AccountStatus, type SystemInfo } from '@seti/shared'
+import {
+  BACKUP_OFF,
+  NO_DISK_HEALTH,
+  NO_LOGINS,
+  NO_MEMORY_FLOOR,
+  PUSH_OK,
+  type AccountStatus,
+  type SystemInfo,
+} from '@seti/shared'
 import { expect, test } from './support/fixtures.js'
 import {
   eaRow,
@@ -69,6 +77,7 @@ test('sandbox off is a warning icon and auto permission mode is a plain one, eac
     sandbox: { enabled: false, token_mode: 'none' },
     build: null,
     disk: NO_DISK_HEALTH,
+    memory: NO_MEMORY_FLOOR,
     push: PUSH_OK,
     backup: BACKUP_OFF,
     canary: null,
@@ -243,6 +252,7 @@ test('a warning leaves its item quiet in the Status section, a critical one take
     sandbox: { enabled: true, token_mode: 'agent' },
     build: null,
     disk: NO_DISK_HEALTH,
+    memory: NO_MEMORY_FLOOR,
     push: PUSH_OK,
     backup: BACKUP_OFF,
     canary: null,

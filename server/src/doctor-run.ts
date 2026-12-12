@@ -1,11 +1,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { CanaryState, LaunchCanary } from '@seti/shared'
-import { CREDENTIALS, EA_URL, HOST, NODE_SOCKET, NODE_SPLIT, PORT, PUBLIC_ACCESS } from './config.js'
+import { CREDENTIALS, EA_SOCKET, EA_URL, HOST, NODE_SOCKET, NODE_SPLIT, PORT, PUBLIC_ACCESS } from './config.js'
 import {
   claudeChecks,
   credentialsChecks,
   databaseChecks,
+  eaSocketChecks,
   githubChecks,
   portChecks,
   redisChecks,
@@ -17,7 +18,7 @@ import { doctorCodex } from './doctor-codex.js'
 import { containerChecks } from './doctor-containers.js'
 import { isLoopback, optionalKeys, type Check } from './doctor.js'
 import { errorText } from './error-text.js'
-import { checkNodeSocket } from './node/socket.js'
+import { checkOwnSocket } from './node/socket.js'
 
 const EA_KEYS = ['openai-api-key', 'deepgram-api-key', 'elevenlabs-api-key']
 const TURN_KEYS = ['cloudflare-turn-key-id', 'cloudflare-turn-api-token']
@@ -36,7 +37,7 @@ async function exposureChecks(): Promise<Check[]> {
   const token = path.join(CREDENTIALS.dir, 'local-token-user')
   const label = `open http://seti.localhost:${String(PORT)} and sign in with the token in ${token}`
   checks.push({ section: s, state: 'info', label })
-  return [...checks, ...(await portChecks(HOST, EA_URL))]
+  return [...checks, ...(await portChecks(HOST, EA_URL)), ...(await eaSocketChecks(EA_URL, EA_SOCKET))]
 }
 
 function eaChecks(): Check[] {
@@ -70,7 +71,7 @@ function nodeChecks(): Check[] {
     return [{ section, state: 'fail', label: `no node listens on ${NODE_SOCKET}`, fix }]
   }
   try {
-    checkNodeSocket(NODE_SOCKET, process.getuid?.() ?? -1)
+    checkOwnSocket(NODE_SOCKET, process.getuid?.() ?? -1)
   } catch (e) {
     const label = errorText(e)
     return [{ section, state: 'fail', label, fix: `chmod 700 ${path.dirname(NODE_SOCKET)}, then restart the node` }]

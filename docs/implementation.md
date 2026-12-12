@@ -74,6 +74,7 @@ with another top-level folder.
 | 7.6 Changes    | `change-requests.ts`, `change-request-notes.ts`, `mcp-off-context.ts`, `shared/src/change-requests.ts`                                                                                                                                                                                                                                                                                                                                                                        |
 | 7.7 Hostile    | `git.ts`, `git-jail.ts`, `runtimes/claude/probe-launch.ts`, `task-files.ts`, `html-preview.ts`, `uploads.ts`                                                                                                                                                                                                                                                                                                                                                                  |
 | 7.8 Caps       | `launcher.ts`, `memory-scope.ts`, `scope-cpu.ts`, `scope-limits.ts`, `scope-control.ts`, `oom-guard.ts`                                                                                                                                                                                                                                                                                                                                                                       |
+| 7.9 Reach      | `reach.ts` (reads), `reach-groups.ts` and `reach-items.ts` (one builder per group), `shared/src/reach.ts`, `shared/src/reach-words.ts` (the reasons and their sentences)                                                                                                                                                                                                                                                                                                      |
 | 8 Secrets      | `secret-box.ts`, `connections.ts`, `scrub.ts`, `secret-questions.ts`, `secret-delivery.ts`                                                                                                                                                                                                                                                                                                                                                                                    |
 | 9 Shared tools | `shared/src/shared-tools.ts`, `shared-tool-proposals.ts`, `shared-tool-files.ts`, `shared-tool-server.ts`                                                                                                                                                                                                                                                                                                                                                                     |
 | 10 Events      | `shared/src/webhook-senders.ts`, `shared/src/webhook-sender-catalog.ts`, `channels/`, `pollers/`, `reminders/`, `quickjs/`                                                                                                                                                                                                                                                                                                                                                    |
@@ -83,7 +84,7 @@ with another top-level folder.
 | 14 Assistant   | `ea/src/seti_ea/` (`gate.py`, `asks.py`, `inbox.py`, `settle.py`, `held.py`, `promises.py`), `ea-deliver.ts`, `routes/ea-replies.ts`                                                                                                                                                                                                                                                                                                                                          |
 | 15 Resilience  | `restart-cut.ts`, `restart-resume.ts`, `restart-waits.ts`, `permission-grants.ts`, `client-sends.ts`, `model-fallback.ts`, `archive-files.ts`, `owned-dirs.ts`                                                                                                                                                                                                                                                                                                                |
 | 15 Storage     | `storage-overview.ts`, `storage-clean.ts`, `storage-orphans.ts`, `storage-schedule.ts`, `rebuildable.ts`, `dir-size.ts`, `size-cache.ts`                                                                                                                                                                                                                                                                                                                                      |
-| 15 Disk floor  | `disk-floor.ts`, `disk-floor-start.ts`, `disk-hold.ts`, `disk-release.ts`, `disk-room.ts`, `disk-mounts.ts`, `db-reserve.ts`, `owned-files.ts`, `store/disk-waits.ts`, `shared/src/disk-wait.ts`                                                                                                                                                                                                                                                                              |
+| 15 Disk floor  | `disk-floor.ts`, `disk-floor-start.ts`, `memory-floor.ts`, `disk-hold.ts`, `disk-release.ts`, `disk-room.ts`, `disk-mounts.ts`, `db-reserve.ts`, `owned-files.ts`, `store/disk-waits.ts`, `shared/src/disk-wait.ts`                                                                                                                                                                                                                                                           |
 | 15.2 Dreams    | `dreams/` (planner, ticker, settings, brief, now, tidy, idle, proposals, proposal checks, trash), `routes/dreams.ts`, `store/dreams.ts`, `store/dream-nights.ts`, `store/dream-proposals.ts`, `runtimes/claude/dream.ts`, `revert.ts`, `mods/dreaming/`, `mods/dreams.ts`                                                                                                                                                                                                     |
 | 16 Audit       | `audit.ts`, `store/audit.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | 17 Mods        | `mods/`, `shared/src/mods.ts`, `packages/mod-api/`; [Mods](mods.md) is the authoring guide                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -235,7 +236,7 @@ with another top-level folder.
 - **Doctor.** `server/src/doctor-run.ts` lists the host checks in `seti doctor`'s order, which
   `doctor-cli.ts` prints and `doctor-report.ts` runs inside the server at most every ten minutes.
   `setup-checks.ts` adds the checks only the server can make, and `doctor-map.ts` gives each check
-  its id and picks what the Home card lists, with the page that fixes it (RES-43). The UI reads it
+  its id and picks what the Home card lists, with the page that fixes it (RES-44). The UI reads it
   through `ui/src/hooks/useDoctor.ts`; the card's dismissal lives in this browser
   (`ui/src/lib/first-day.ts`).
 
@@ -587,6 +588,22 @@ user; `setEaSwitch` in `server/src/ea-settings.ts` refuses delegates and audits 
 does for inbox relays. `GET /api/ea/context-packs/prompt` carries the switch, so `PackPrompt` in
 `ea/src/seti_ea/packs.py` builds the base prompt with `PASS_ON_RULE` or `ASK_FIRST_RULE`, and a chat
 report opens `ACT_TOOLS` while it is on.
+
+### The EA's provider
+
+`server/src/routes/ea-provider.ts` serves EA-27 under `/api/ea/provider`, refused to the EA by
+`notEa` and to agents and mods by `refuseDelegates` in `server/src/ea-provider.ts`. The row is
+`ea_provider` and the key the sealed secret `ea_provider_key`; `ea-provider-probe.ts` makes the
+Test request. Every save, removal and EA ask takes one advisory lock and hands the EA its provider
+through `eaSocketPut` (`server/src/ea-socket.ts`) on `EA_SOCKET`, after `checkOwnSocket`
+(`server/src/node/socket.ts`). A save is stored only when the EA took it or is not running, and
+`aligned` sends the EA what Seti holds when a change fails after the EA may have taken it.
+`eaSocketChecks` in the doctor compares the EA's socket with Seti's. In the EA, `run.py` serves the TCP app, restarting it in place, and
+`provider_socket.py` serves `PUT /provider` on the unix socket for the life of the process.
+`provider.py` parses a provider and checks its base URL against the host Seti sent,
+`apply_provider` lays it over the host file's settings, and `Supervisor` checks it (`check_provider`
+in `llm.py`) one offer at a time and stops the server, which `serve` starts again on the new
+settings and which asks Seti again after each start. The inbox pump waits for that ask.
 
 ## Reference values
 

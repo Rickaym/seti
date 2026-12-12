@@ -142,7 +142,7 @@ async function settle(disks: readonly FloorDisk[], at: number): Promise<void> {
     under = next
     since = next ? new Date(at).toISOString() : null
     await diskWaits.setUnder(since)
-    waiting = await diskWaits.waiters()
+    waiting = await diskWaits.waiters('disk')
     const change = next ? 'crossed' : 'cleared'
     const notice = await announce(change, closest, at)
     for (const listener of listeners) {
@@ -150,7 +150,7 @@ async function settle(disks: readonly FloorDisk[], at: number): Promise<void> {
     }
   }
   if (under) {
-    await diskWaits.room(closest.free_bytes, closest.floor_bytes)
+    await diskWaits.room({ resource: 'disk', free: closest.free_bytes, floor: closest.floor_bytes })
   }
 }
 
@@ -183,7 +183,7 @@ async function readFloor(options: FloorRead): Promise<DiskFloor> {
     await settle(disks, at)
   }
   await keepReserve(reserveRoom, options.waitReserve === true)
-  waiting = await diskWaits.waiters()
+  waiting = await diskWaits.waiters('disk')
   return diskFloor()
 }
 
@@ -208,7 +208,7 @@ export async function freshFloorRefusal(at = Date.now()): Promise<string | null>
 
 /** Keeps the waiting list current after a hold or a release, for health and the EA. */
 export async function refreshWaiting(): Promise<void> {
-  waiting = await diskWaits.waiters()
+  waiting = await diskWaits.waiters('disk')
 }
 
 /** Reads the floor now and then every `floor_check`. */
