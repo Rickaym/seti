@@ -221,6 +221,8 @@ export const PLATFORM_ROUTES: CoverageTable = {
     "Check a moved agent. Server refuses delegates: part of the operator's own migration",
   ),
   'GET /api/storage': ea('resource_usage'),
+  'GET /api/storage/backup': ea('resource_usage'),
+  'PUT /api/storage/backup': ea('set_auto_archive'),
   'GET /api/storage/agents/:id/clean': ea('resource_usage'),
   'POST /api/storage/agents/:id/clean': ea('resource_usage'),
   'POST /api/storage/orphans/remove': user(

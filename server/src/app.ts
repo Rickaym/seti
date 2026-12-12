@@ -29,6 +29,7 @@ import { remindWhenAsking } from './asking-reminder.js'
 import { briefOnReturn } from './attention-brief.js'
 import { watchAway } from './away.js'
 import { inBackground } from './background.js'
+import { backupHealth } from './backup-health.js'
 import { setAfterProbe, setProbeLauncher } from './capabilities.js'
 import { compressEventStreams } from './compress-events.js'
 import { EA_URL, PERMISSION_MODE, PUBLIC_ACCESS, UI_DIST } from './config.js'
@@ -277,6 +278,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaUrl: s
       build: shell.build(),
       disk: diskHealth(),
       push: await pushHealth(),
+      backup: await backupHealth(),
     }
     return ok(c, info satisfies SystemInfo)
   })

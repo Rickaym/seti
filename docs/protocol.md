@@ -1383,10 +1383,10 @@ interrupted only for that.
 - PERM-5: Request fields: `id`, `task_id`, `tool_name`, `call_id` (the runtime's id of the held
   call, or null where the runtime gives none; GRD-8), `kind`, `summary`, `description` (what
   the agent says the call is for, as one line of plain text of at most 200 characters, or null),
-  `input`, `reason`, `suggestions`, `editable`, `prs` (PERM-16), `plain` (PERM-19), `state`, `edited` (field names,
+  `input`, `reason`, `suggestions`, `narrow` (PERM-35), `editable`, `prs` (PERM-16), `plain` (PERM-19), `state`, `edited` (field names,
   GRD-8), `created_at`, `timeout_at`, `timed_out`. Decisions:
-  `allow` (this call), `always` (adds the suggested allow rules, scope `agent` or `global`),
-  `deny` (optional message to the agent). A call an `ask` rule holds has no suggestions and
+  `allow` (this call), `always` (adds the suggested allow rules, scope `agent` or `global`, or
+  with `narrow` true the request's `narrow` rule instead), `deny` (optional message to the agent). A call an `ask` rule holds has no suggestions and
   offers no `always`, since an allow rule never lifts an ask rule. A card shows the agent's
   description first, cut to two lines with the whole text in a tooltip, then the call, then the
   implementation's own reason line; the agent's reason line reads the description in place of
@@ -1844,6 +1844,35 @@ text/plain`), the message quoted as written and the note then; the card offers i
   The rules list also says, in one muted line, that an Ask rule naming a chat or mail command
   marks it as a sender (PERM-32); Seti does not look for installed programs.
   Why: a fresh install had no rules, so every send and read of a messaging server asked.
+- PERM-34: Each rule the user stores, every agent's and each agent's own, carries `hits`,
+  `last_hit_at` and `hits_since`. A hit is a call the rule decided: the deciding rule of Seti's
+  evaluator where the runtime did the same (PERM-12) or where Seti decides the call itself (Codex,
+  PERM-2, and review rules), the GitHub rule that decides a credentialed write, and the `PushTo`
+  rule that lets one through. A rule made before hits were counted has `hits_since`, the time
+  counting began; any later rule counts from `created_at`. A rule is stale when its last hit, or
+  with none its `hits_since` or `created_at`, is 30 days old or more. A hit MUST NOT be audited,
+  since it would put every tool call in the chain; adding, moving and removing a rule are audited
+  as before, and moving a rule to another behavior starts its count again. The rules list shows,
+  per rule, a muted line such as "12 hits, last 3 days ago" or "Never matched" ("No match since
+  <day>" for a rule older than the count) and a muted Stale mark, never an error colour, and one
+  Stale toggle shows only the stale rules; Remove is the only action on them, one rule at a time.
+  The EA reads the same counts and staleness through `get_security_settings` with `rules`; it and
+  agents still cannot change a rule.
+  Why: Always rules never expired, so a list grew with rules nobody used.
+- PERM-35: A request of kind `tool` whose call has a narrowest rule offers it as `narrow` once the
+  user allowed the same agent's calls with that rule three times, unedited, and the request offers
+  Always with other, broader rules. The narrowest rule is the call's exact command
+  (`Bash(<command>)`), its one absolute file (`Edit(//<path>)` or `Read(//<path>)`), its host
+  (`WebFetch(domain:<host>)`) or its one MCP tool, and only where that text reads back as exactly
+  that: a command with `*`, `?`, parentheses or a line break, a path with a glob character, a
+  relative path, or a parameter rule gets none. No narrow rule is offered for a call an Ask rule
+  holds, a review, a repeat, an egress write, a Codex or Gemini agent's call, a command line that
+  reads as a send (PERM-32), an MCP tool Seti knows sends or deletes (PERM-24), or a tool of Seti's
+  own `seti` and `shared` servers, which reach security settings, credentials and connections.
+  The card offers it as Just this beside the rule's text; only the user's own answer adds it
+  (`always` with `narrow`), at the scope the card's All agents switch sets, and the EA is refused
+  as for any `always` (PERM-17). A `narrow` answer on a request without one is refused (409).
+  Why: approving the same exact call again and again led to broad prefix rules or none.
 
 ### 7.5 Guards
 
@@ -2983,6 +3012,24 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
 - RES-38: The Storage page states the floor and how far the nearest disk is from it, what waits
   while under it, the agents waiting for space and the reserve, on a phone too. The EA's storage
   read states the same.
+- RES-39: Every backup run, scheduled or `backup now`, records its outcome: when it ran, the folder,
+  the file and its size, or the reason it failed as one plain line with anything that looks like a
+  credential taken out. A run holds paths, sizes and reasons only, never a file's contents. A good
+  run is audited as `system.backup_created`, a failed one as `system.backup_failed`.
+- RES-40: Health shows one backup line: the last good backup and its age. It is a warning when the
+  last run failed, when the last good backup is older than twice `SETI_BACKUP_INTERVAL_HOURS`,
+  when none has succeeded an interval after the start, or when the backup folder is on the same
+  filesystem as PostgreSQL's `data_directory` (Seti's data folder when that is unknown), which it
+  states as the same disk as the data. Before the first good backup it reads "No backup yet" for
+  one interval, with no warning unless a run failed. Without `SETI_BACKUP_PUBLIC_KEY` the line is
+  muted and says backups are off. The Storage page shows the same line on a phone too, and the
+  EA's resource read and storage read state it.
+- RES-41: Backups go to `~/.seti/backups` unless the user, or the EA on the user's yes, picks
+  another folder on the Storage page. Seti takes only an absolute path outside the folders it makes
+  and cleans up itself, makes the folder owner-only when it is missing and refuses one it cannot
+  write to. The change is audited as `system.backup_folder_changed` with both paths and applies from
+  the next run; backups in the old folder stay where they are. The settings document shows the
+  folder, to the EA too, and a JSON write leaves it to the Storage page.
 
 ### 15.1 A separate node
 
@@ -3833,7 +3880,7 @@ An implementation is SETI-compatible when it meets all of:
 | Mods          | all MOD                                                                                |
 | Sharing       | PUB-4, PUB-7, PUB-10, PUB-12                                                           |
 | Devices       | API-11, API-22                                                                         |
-| Storage       | RES-16 to RES-38; ENT-27 to ENT-30; DRM-21                                             |
+| Storage       | RES-16 to RES-41; ENT-27 to ENT-30; DRM-21                                             |
 
 An implementation without the Sandbox profile MUST NOT claim that agents are untrusted, and MUST
 treat every agent as holding the user's access.

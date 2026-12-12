@@ -27,6 +27,7 @@ function request(command = COMMAND): PermissionRequest {
     reason: null,
     caution: 'ask_rule',
     suggestions: [],
+    narrow: null,
     editable: true,
     prs: [],
     plain: plainCliSend(command, sender),

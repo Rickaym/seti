@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { autoArchiveInput } from './archive.js'
 import { attentionTiersInput } from './attention.js'
+import { backupFolderInput } from './backup.js'
 import { compactRuleInput } from './compact.js'
 import { cpuCapInput } from './cpu.js'
 import { dreamSettingsInput } from './dreams.js'
@@ -231,7 +232,7 @@ const runtimes = settingsSection({
 
 const storageSection = settingsSection({
   page: 'storage',
-  description: "Cleaning agents' rebuildable folders",
+  description: "Cleaning agents' rebuildable folders, and where backups go",
   schema: documented(
     {
       auto_clean: documented(
@@ -241,10 +242,14 @@ const storageSection = settingsSection({
           idle_days: 'Days idle before an agent is cleaned: 7, 14 or 30',
         },
       ),
+      backup_folder: backupFolderInput.shape.folder,
     },
-    { auto_clean: 'The automatic clean, which only you turn on' },
+    {
+      auto_clean: 'The automatic clean, which only you turn on',
+      backup_folder: 'The folder the next database backups go to, best on another disk',
+    },
   ),
-  security: 'all',
+  security: ['auto_clean'],
 })
 
 const repos = settingsSection({

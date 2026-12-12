@@ -13,6 +13,7 @@ import { ARCHIVE_FILES, REPEAT_GUARD, RESTART_RESUME, TASK_ARCHIVE } from './sch
 import { TASK_ASIDE } from './schema-asides.js'
 import { AUTH_NOTICES, SETI_AUTH, seedAuthSeen } from './schema-auth.js'
 import { AWAY, AWAY_MODES, REQUEST_ACKS } from './schema-away.js'
+import { BACKUP_RUNS } from './schema-backup.js'
 import { CHANGE_REQUESTS } from './schema-change-requests.js'
 import { CHANGELOG } from './schema-changelog.js'
 import { COMPACT_RULES } from './schema-compact.js'
@@ -90,6 +91,7 @@ import {
   PERMISSION_REQUEST_CAUTION,
   PERMISSION_REQUEST_PLAIN,
   PERMISSION_REVIEW,
+  PERMISSION_RULE_HITS,
   PERMISSION_TIMEOUT,
   PERMISSIONS,
   SANDBOX_AWS,
@@ -378,5 +380,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 197, name: 'task_turn_origin', sql: TASK_TURN_ORIGIN },
   { version: 198, name: 'disk_floor', sql: DISK_FLOOR },
   { version: 199, name: 'task_pr_quiet_until', sql: TASK_PR_QUIET_UNTIL },
-  { version: 200, name: 'auth_notices', sql: AUTH_NOTICES, run: seedAuthSeen },
+  { version: 200, name: 'permission_rule_hits', sql: PERMISSION_RULE_HITS },
+  { version: 201, name: 'backup_runs', sql: BACKUP_RUNS },
+  { version: 202, name: 'auth_notices', sql: AUTH_NOTICES, run: seedAuthSeen },
 ]
