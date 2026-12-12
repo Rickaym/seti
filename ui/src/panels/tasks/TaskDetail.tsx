@@ -53,6 +53,7 @@ import { diffOpenerOf, panelOpeners, rightPanel, useAgentPanel } from '@/panels/
 import { HeaderState } from '@/panels/tasks/calm/HeaderState'
 import type { CommandHost, SettingsRequest } from '@/panels/tasks/commands/types'
 import { planPlaces } from '@/panels/tasks/plan-places'
+import { waitKind } from '@/panels/tasks/status-label'
 import { DiffOpenerContext } from '@/panels/tasks/turn-edits'
 import { useCompactingResync } from '@/panels/tasks/useCompactingResync'
 import { useMarkSeen } from '@/panels/tasks/useMarkSeen'
@@ -279,7 +280,7 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
           requests={panel === null ? null : { pressed: panel.shown === 'requests', toggle: requestsPane.toggle }}
         />
       ) : (
-        <StatusPill status={shownStatus} subagents={runningSubagents} />
+        <StatusPill status={shownStatus} subagents={runningSubagents} wait={waitKind(task)} />
       )}
       {badges}
     </>

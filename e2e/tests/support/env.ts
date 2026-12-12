@@ -42,6 +42,19 @@ export const paths = {
   userClaudeMd: path.join(home, '.claude', 'CLAUDE.md'),
   plugin: path.join(root, 'e2e-plugin'),
   credentials: path.join(root, 'credentials'),
+  /** The free space the server reads for every disk, in place of the host's. */
+  disk: path.join(root, 'disk.json'),
+}
+
+const GB = 1024 ** 3
+
+/** Every disk reads as one with room, whatever the host has free; the disk specs write their own. */
+export const ROOMY_DISK = { free: 400 * GB, total: 500 * GB }
+
+/** Writes the disk reading the server sees; it reads it again within seconds. */
+export function writeDisk(reading: { free: number; total: number }): void {
+  fs.mkdirSync(path.dirname(paths.disk), { recursive: true })
+  fs.writeFileSync(paths.disk, JSON.stringify(reading))
 }
 
 /** Local API tokens of this run, the same in the runner and every worker. */
@@ -87,6 +100,9 @@ const DROPPED_ENV = /^(ANTHROPIC_|AWS_|CLAUDE|GH_|GITHUB_TOKEN$|SETI_|CREDENTIAL
  * offers every model its scripted runtimes stand in for.
  */
 export function serverEnv(): NodeJS.ProcessEnv {
+  if (!fs.existsSync(paths.disk)) {
+    writeDisk(ROOMY_DISK)
+  }
   const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !DROPPED_ENV.test(key)))
   return {
     ...inherited,
@@ -110,6 +126,7 @@ export function serverEnv(): NodeJS.ProcessEnv {
     SETI_DEV_CREDENTIALS_DIR: paths.credentials,
     AWS_EC2_METADATA_DISABLED: 'true',
     SETI_DOCKER_SOCKET: 'off',
+    SETI_TEST_DISK_FILE: paths.disk,
   }
 }
 

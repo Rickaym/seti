@@ -4,6 +4,7 @@ import type { ArchivedWorktree, RestoredWorktree, Task } from '@seti/shared'
 import { ensureBundleDir, patchesDir } from './archive-files.js'
 import { busyReason } from './busy-dirs.js'
 import { repos, tasks } from './db.js'
+import { refuseUnderFloor } from './disk-hold.js'
 import { errorText } from './error-text.js'
 import { directoryBytes, recreateWorktree, saveUncommitted, worktreeState } from './git.js'
 import { HttpError } from './http.js'
@@ -111,8 +112,14 @@ interface Recreated {
   undo: () => Promise<void>
 }
 
-/** Checks removed worktrees out again; on a failure removes those it made and refuses. */
+/**
+ * Checks removed worktrees out again; on a failure removes those it made and refuses. Under the
+ * disk floor Seti makes none.
+ */
 export async function recreateWorktrees(worktrees: readonly ArchivedWorktree[]): Promise<Recreated> {
+  if (worktrees.some((worktree) => worktree.removed && !fs.existsSync(worktree.dir))) {
+    await refuseUnderFloor()
+  }
   const restored: RestoredWorktree[] = []
   const made: { repoPath: string; dir: string }[] = []
   const undo = async () => {

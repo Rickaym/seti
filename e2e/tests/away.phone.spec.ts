@@ -26,6 +26,7 @@ test('Away is one tap on a phone, answers requests and leaves them in Requests, 
   await expect(page.getByRole('main').getByText('On until you turn it off.')).toBeVisible()
   await expectFitsPhone(page, 'notifications settings with Away on')
 
+  await page.goto('/#agents')
   await (await awayItem(page, true)).tap()
   await expect(page).toHaveURL(/#requests$/)
   const missed = page.getByRole('main').getByRole('region', { name: 'Missed' })

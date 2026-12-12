@@ -101,7 +101,7 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
           className={cn(
             CALM_ROW,
             selected && (place === 'needsYou' ? 'bg-accent' : CALM_SELECTED),
-            archiving && 'pr-12',
+            archiving && 'pr-12 pointer-coarse:pr-13',
           )}
         >
           <span className={LEAD}>

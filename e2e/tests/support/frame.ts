@@ -99,6 +99,14 @@ export const healthButton = (page: Page, name?: string | RegExp) =>
     () => statusBar(page).getByRole('button', { name: name ?? /^Status:/ }),
   )
 
+/** The health mark where a phone finds it: in the Calm More page's Status block, opened first. */
+export async function reachHealthButton(page: Page, name?: string | RegExp): Promise<Locator> {
+  if (calmFrame(page) && !(await menu(page).isVisible())) {
+    await menuButton(page).tap()
+  }
+  return healthButton(page, name)
+}
+
 /** The mark the Calm phone strip shows beside the sky only while something has failed. */
 export const failureMark = (page: Page) => appHeader(page).getByRole('button', { name: /^Status:/ })
 

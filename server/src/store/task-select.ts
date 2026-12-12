@@ -2,7 +2,7 @@ import type { Pool } from '../pg.js'
 
 /**
  * Every column a task response reads: the row with its repos, PRs, folders and warm caches, and
- * while it waits for a usage limit, that wait.
+ * while it waits for a usage limit or for disk space, that wait.
  */
 // eslint-disable-next-line @typescript-eslint/promise-function-async -- a fragment, never awaited
 export const taskSelect = (sql: Pool) =>
@@ -18,5 +18,8 @@ export const taskSelect = (sql: Pool) =>
   ARRAY(SELECT d.dir FROM task_dir d WHERE d.task_id = t.id AND d.read_only ORDER BY d.seq) AS read_dirs,
   (SELECT json_build_object('kind', l.kind, 'resets_at', l.resets_at, 'continues_at', l.continue_at,
       'reason', l.reason, 'continues', l.continues)
-    FROM limit_wait l WHERE l.task_id = t.id AND t.status = 'waiting') AS limit_wait
+    FROM limit_wait l WHERE l.task_id = t.id AND t.status = 'waiting') AS limit_wait,
+  (SELECT json_build_object('since', d.since, 'free_bytes', d.free_bytes, 'floor_bytes', d.floor_bytes,
+      'messages', json_array_length(d.held::json))
+    FROM disk_wait d WHERE d.task_id = t.id AND t.status = 'waiting') AS disk_wait
   FROM task t LEFT JOIN repo r ON r.id = t.repo_id`

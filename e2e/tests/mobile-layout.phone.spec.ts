@@ -3,11 +3,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { APIRequestContext, Page } from '@playwright/test'
 import type { CapabilitiesSnapshot, EaHealth, McpServer, PullRequest } from '@seti/shared'
+import { openPhoneCallSheet } from './support/calm-ea.js'
 import { openSeedDb } from './support/db.js'
 import { EA_HEADERS, paths } from './support/env.js'
 import { botSays, fakeEa } from './support/fake-ea.js'
 import { addScratchRepos, expect, test as base } from './support/fixtures.js'
-import { appHeader, menu, menuButton, sidebar, statusBar } from './support/frame.js'
+import { fromMore, menu, menuButton, sidebar } from './support/frame.js'
 import { openAgentPrs } from './support/phone-agent.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { mockResources } from './support/resources.js'
@@ -284,14 +285,13 @@ test('context and the EA fit a phone', async ({ page, data: _data }) => {
   await card.getByRole('button', { name: 'Hang up', exact: true }).click()
 })
 
-test('the drawer, group chat and EA sheet fit a phone', async ({ page, data: _data }) => {
+test('More, the group chat and the EA call sheet fit a phone', async ({ page, data: _data }) => {
   await open(page, 'agents')
   await menuButton(page).click()
   await expect(menu(page)).toBeVisible()
-  await expectFitsPhone(page, 'nav drawer')
-  await page.keyboard.press('Escape')
+  await expectFitsPhone(page, 'More')
 
-  await appHeader(page).getByTestId('team-chat-toggle').click()
+  await (await fromMore(page, 'Group chat')).click()
   const chat = page.getByRole('dialog', { name: 'Group chat' })
   const linked = chat
     .getByRole('link')
@@ -301,10 +301,9 @@ test('the drawer, group chat and EA sheet fit a phone', async ({ page, data: _da
   await expectFitsPhone(page, 'group chat')
   await chat.getByRole('button', { name: 'Close group chat' }).click()
 
-  const bar = statusBar(page)
-  await bar.getByRole('group', { name: 'EA', exact: true }).getByRole('button', { name: 'EA', exact: true }).click()
-  await expect(page.getByRole('region', { name: 'EA call' })).toBeVisible()
+  const sheet = await openPhoneCallSheet(page)
   await expectFitsPhone(page, 'EA sheet')
+  await sheet.getByRole('button', { name: 'Hang up', exact: true }).click()
 })
 
 const SETTINGS = [

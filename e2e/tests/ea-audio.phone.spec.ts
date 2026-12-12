@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import type { EaHealth } from '@seti/shared'
 import { audioSpy, deviceId, spyOnAudio } from './support/audio.js'
+import { openPhoneCallSheet } from './support/calm-ea.js'
 import { fakeEa } from './support/fake-ea.js'
 import { expect, test } from './support/fixtures.js'
 import { eaItem } from './support/frame.js'
@@ -23,9 +24,7 @@ test('the call sheet holds only the call buttons, and the settings switch the mi
   await page.route('**/api/ea/health', async (route) => route.fulfill({ json: READY }))
   await page.route('**/api/ea/ice', async (route) => route.fulfill({ json: { iceServers: [] } }))
   const { offers } = await fakeEa(page)
-  await page.goto('/#agents')
-  await eaItem(page).getByRole('button', { name: 'EA', exact: true }).tap()
-  await eaSheet(page).getByRole('button', { name: 'Call', exact: true }).tap()
+  await openPhoneCallSheet(page)
   await expect(eaSheet(page).getByTestId('ea-status')).toHaveText('Listening')
   const names = async () =>
     eaSheet(page)

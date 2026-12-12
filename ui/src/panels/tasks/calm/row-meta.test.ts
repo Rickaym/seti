@@ -83,4 +83,16 @@ describe('rowReason', () => {
     expect(rowReason(quiet, 'idle', 'list')).toBeNull()
     expect(rowReason({ ...quiet, blocked: 'Asks to use Bash' }, 'blocked', 'needsYou')).toBe('Asks to use Bash')
   })
+
+  it('gives an agent waiting for disk space the free space and the floor', () => {
+    const disk = {
+      since: '2026-12-11T13:00:00.000Z',
+      free_bytes: 8 * 1024 ** 3,
+      floor_bytes: 25 * 1024 ** 3,
+      messages: 1,
+    }
+    expect(rowReason({ ...quiet, disk_wait: disk }, 'waiting', 'list')).toBe(
+      'Waits for disk space: 8.0 GB free, floor 25 GB',
+    )
+  })
 })

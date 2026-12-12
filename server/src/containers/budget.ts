@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { DOCKER_CAP_LEVER, DOCKER_FLOOR_LEVER, type DockerStop } from '@seti/shared'
-import { FAILURE_FREE_SHARE } from '../disk-trend.js'
+import { diskFloorBytes, FAILURE_FREE_SHARE } from '../disk-trend.js'
 
 const run = promisify(execFile)
 const FLOOR_MS = 15_000
@@ -25,7 +25,7 @@ export const FLOOR_PERCENT = Math.round(100 * FAILURE_FREE_SHARE)
 export const wholeGb = (bytes: number) => String(Math.floor(bytes / GB))
 
 /** Free space under which the engine neither starts nor pulls on a disk of `total` bytes. */
-const floorBytes = (total: number) => Math.max((total * FLOOR_PERCENT) / 100, FLOOR_MIN_BYTES)
+const floorBytes = (total: number) => diskFloorBytes(total, FLOOR_MIN_BYTES)
 
 const UNITS: Readonly<Record<string, number>> = { B: 1, kB: 1e3, KB: 1e3, MB: 1e6, GB: 1e9, TB: 1e12 }
 

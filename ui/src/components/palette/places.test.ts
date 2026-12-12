@@ -60,6 +60,7 @@ function task(id: string, extra: Partial<TaskListEntry> = {}): TaskListEntry {
     turn_origin: null,
     blocked: null,
     limit_wait: null,
+    disk_wait: null,
     delegated_by: null,
     root: null,
     ...listedSubtasks([]),

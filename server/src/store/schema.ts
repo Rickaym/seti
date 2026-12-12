@@ -26,7 +26,7 @@ import {
 } from './schema-cost.js'
 import { CPU_CAPS } from './schema-cpu.js'
 import { ANDROID_OVERRIDE, DEVICE_SHOW_NAMES, DEVICES, dropOfficialAndroidRow } from './schema-devices.js'
-import { DISK_WATCH } from './schema-disk.js'
+import { DISK_FLOOR, DISK_WATCH } from './schema-disk.js'
 import {
   DREAM_CLONE_SWEEP,
   DREAM_MEMORY_MEASURES,
@@ -376,4 +376,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 195, name: 'account_readings', sql: ACCOUNT_READINGS },
   { version: 196, name: 'limit_waits', sql: LIMIT_WAITS },
   { version: 197, name: 'task_turn_origin', sql: TASK_TURN_ORIGIN },
+  { version: 198, name: 'disk_floor', sql: DISK_FLOOR },
 ]

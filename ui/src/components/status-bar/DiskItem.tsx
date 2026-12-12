@@ -1,4 +1,4 @@
-import { diskDockerText, diskHoldsText, diskTrendText } from '@seti/shared'
+import { diskDockerText, diskHoldsText, diskTrendText, floorDistanceText, type DiskHealth } from '@seti/shared'
 import { HardDrive } from 'lucide-react'
 import { ItemHint, StatusBarItem } from '@/components/status-bar/StatusBarItem'
 import { diskTone } from '@/components/status-bar/tone'
@@ -7,22 +7,47 @@ import { navigate } from '@/lib/route'
 import { bytesLabel } from '@/panels/resources/format'
 
 const TITLE = { warning: 'Disk filling up', failure: 'Disk nearly full' } as const
+const FLOOR_TITLE = 'New work waits for disk space'
 
-/** Shows only while a disk Seti uses fills within days or is nearly full; opens Storage. */
-export function DiskItem() {
-  const disk = useSystem().data?.disk
-  if (disk === undefined || disk.level === 'ok') {
+/** The floor's line on hover: how far the disk is from it and the agents that wait. */
+function FloorHint({ floor }: { floor: DiskHealth['floor'] }) {
+  if (!floor.under || floor.disk === null) {
     return null
   }
+  const waiting = floor.waiting.length
+  return (
+    <span>
+      {diskHoldsText(floor.disk.holds)}: {floorDistanceText(floor.disk)}.
+      {waiting > 0 && ` ${String(waiting)} ${waiting === 1 ? 'agent waits' : 'agents wait'} for space.`}
+    </span>
+  )
+}
+
+/**
+ * Shows only while a disk Seti uses fills within days, is nearly full or is under Seti's floor,
+ * where new work waits; opens Storage.
+ */
+export function DiskItem() {
+  const disk = useSystem().data?.disk
+  const under = disk?.floor.under === true
+  if (disk === undefined || (disk.level === 'ok' && !under)) {
+    return null
+  }
+  const level = disk.level === 'ok' ? 'warning' : disk.level
+  const title = under ? FLOOR_TITLE : TITLE[level]
   const worst = disk.disks.filter((entry) => entry.level !== 'ok')
-  const least = Math.min(...worst.map((entry) => entry.free_bytes / Math.max(1, entry.total_bytes)))
+  const shares = (worst.length > 0 ? worst : disk.disks).map(
+    (entry) => entry.free_bytes / Math.max(1, entry.total_bytes),
+  )
+  const least = Math.min(...shares)
   return (
     <StatusBarItem
-      label={TITLE[disk.level]}
+      label={title}
       name="Disk"
-      tone={diskTone(disk.level)}
+      tone={diskTone(level)}
       tooltip={
-        <ItemHint title={TITLE[disk.level]}>
+        <ItemHint title={title}>
+          <FloorHint floor={disk.floor} />
           {worst.map((entry) => {
             const trend = diskTrendText(entry)
             const docker = diskDockerText(entry)

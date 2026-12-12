@@ -1,6 +1,5 @@
 import type { TestInfo } from '@playwright/test'
 import { CALM_GAPS } from './calm-gaps.js'
-import { UNCONVERTED_PHONE } from './calm-unconverted-phone.js'
 import type { Layout } from './frame.js'
 
 /** Tests by spec file, then by title, each with why it runs classic. */
@@ -80,7 +79,7 @@ const CLASSIC_ONLY: Readonly<Record<string, readonly string[]>> = {
   'turn-edits.spec.ts': ['with the Calm layout off the line lists the edited files without a Diff button'],
 }
 
-const PINNED: readonly Pins[] = [CALM_GAPS, UNCONVERTED_PHONE]
+const PINNED: readonly Pins[] = [CALM_GAPS]
 
 /** The layout a test runs in unless it chooses one: Calm, or classic for the tests listed. */
 export function defaultLayout(testInfo: TestInfo): Layout {

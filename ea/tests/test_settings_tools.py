@@ -1587,6 +1587,61 @@ async def test_storage_overview_is_read_from_resource_usage(tools: EaTools) -> N
     ]
 
 
+def storage_with_floor(floor: dict[str, Any]) -> dict[str, Any]:
+    """The storage overview with the disk floor in its health."""
+    health = STORAGE["health"]
+    assert isinstance(health, dict)
+    return {**STORAGE, "health": {**health, "floor": floor}}
+
+
+async def test_the_storage_read_states_the_disk_floor_the_waiting_agents_and_the_reserve(
+    tools: EaTools, fake: SettingsFake
+) -> None:
+    disk = {
+        "path": "/srv",
+        "holds": ["data", "work"],
+        "free_bytes": 8_000_000_000,
+        "floor_bytes": 25_000_000_000,
+        "clear_bytes": 30_000_000_000,
+        "critical_bytes": 12_500_000_000,
+    }
+    floor = {
+        "under": True,
+        "since": "2026-09-27T11:00:00.000Z",
+        "disk": disk,
+        "waiting": [{"id": TASK_LOGOUT, "title": "Fix the logout button"}],
+        "reserve": {
+            "state": "released",
+            "bytes": 2_000_000_000,
+            "path": "/r",
+            "why": "Free space fell to 4 GB",
+        },
+    }
+    fake.storage = storage_with_floor(floor)
+    lines = (await tools.call("resource_usage", {"storage": True})).text.splitlines()
+    assert (
+        "The disk holding Seti's data and the agents' work is under Seti's floor: 8 GB free, floor 25 GB. "
+        "Seti starts no new turn, agent, clone, worktree, dream or index job until it is back over 30 GB; "
+        "running turns go on."
+    ) in lines
+    assert (
+        "1 agent waits for disk space and continues by itself once it is back: Fix the logout button."
+        in lines
+    )
+    assert (
+        "The database reserve is not in place: Free space fell to 4 GB. Seti makes it again once the "
+        "disk has room."
+    ) in lines
+    kept = {**floor, "under": False, "waiting": [], "reserve": {"state": "kept", "bytes": 2_000_000_000}}
+    fake.storage = storage_with_floor({**kept, "disk": {**disk, "free_bytes": 60_000_000_000}})
+    calm = (await tools.call("resource_usage", {"storage": True})).text.splitlines()
+    assert (
+        "Seti's disk floor is 25 GB on the disk holding Seti's data and the agents' work, which has "
+        "60 GB free." in calm
+    )
+    assert "Seti keeps a 2 GB reserve beside PostgreSQL's data and deletes it if that disk runs out." in calm
+
+
 async def test_an_agent_root_is_read_as_one_row_with_its_split_and_quota(
     tools: EaTools, fake: SettingsFake
 ) -> None:
