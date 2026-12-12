@@ -20,7 +20,7 @@ export function SettingsLink({
     <a
       href={`#settings/${to}`}
       aria-label={label}
-      className="text-primary underline underline-offset-2 hover:text-foreground"
+      className="relative touch-hit text-primary underline underline-offset-2 hover:text-foreground"
       onClick={(e) => {
         if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
           e.preventDefault()

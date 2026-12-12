@@ -4,7 +4,7 @@ import type { AccessItem, TaskAccessInput, TaskAccessView } from '@seti/shared'
 import { openSeedDb, type TaskSeed } from './db.js'
 import { paths } from './env.js'
 import { expect } from './fixtures.js'
-import { settled } from './phone-layout.js'
+import { settled } from './reach-check.js'
 
 /** A rule as long as the ones Always allow saves for a shell loop. */
 export const LONG_RULE = `Bash(for n in 2255 2784 2238 2412; do gh pr view $n -R example/dashboard --json title,state; done${' && echo checked'.repeat(12)})`

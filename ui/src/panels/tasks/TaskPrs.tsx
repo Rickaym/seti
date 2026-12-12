@@ -281,7 +281,7 @@ export function SubtaskPrs({ task, subtask }: { task: TaskListEntry; subtask: Su
         <PopoverTrigger asChild>
           <button
             type="button"
-            className="-my-1 flex min-h-6 shrink-0 items-center gap-0.5 hover:text-foreground pointer-coarse:-my-2.5 pointer-coarse:py-2.5"
+            className="-my-1 flex min-h-6 shrink-0 items-center gap-0.5 hover:text-foreground pointer-coarse:-my-2.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center"
             aria-label="Link PR"
           >
             <Plus className="size-3.5" />

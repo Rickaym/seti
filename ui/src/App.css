@@ -26,6 +26,21 @@
   }
 }
 
+/* On a touch screen a small control takes taps on a 44px box centred on it; it must be positioned. */
+@utility touch-hit {
+  @media (pointer: coarse) {
+    &::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 2.75rem);
+      height: max(100%, 2.75rem);
+      transform: translate(-50%, -50%);
+    }
+  }
+}
+
 /* The Calm chat's rhythm: turns 16px apart, a turn's own output 8px, tool lines touching. */
 @utility calm-turns {
   [data-layout='calm'] & {
@@ -670,12 +685,18 @@ html[data-titlebar='overlay']
   [data-variant][data-size],
   button[role='combobox'],
   select,
+  textarea,
   input:not([type='checkbox'], [type='radio'], [type='range']) {
     min-height: 2.75rem;
   }
 
-  [data-variant][data-size^='icon'] {
+  [data-variant][data-size] {
     min-width: 2.75rem;
+  }
+
+  summary {
+    min-height: 2.75rem;
+    align-content: center;
   }
 
   /* A long press opens the control's hint, not the system's callout or a text selection. */

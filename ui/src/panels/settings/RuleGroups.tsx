@@ -50,12 +50,15 @@ function RuleRow({ entry }: { entry: RuleEntry }) {
   const { behavior, rule, note, usage, onRemove } = entry
   return (
     <li className="flex min-h-7 items-center gap-2 border-b border-border px-3 last:border-b-0 pointer-coarse:min-h-11">
-      <div className="min-w-0 flex-1 py-1">
+      <div className="min-w-0 flex-1 py-1 pointer-coarse:py-0">
         <Hint text={open ? undefined : rule}>
           <button
             type="button"
             aria-expanded={open}
-            className={cn('focus-ring block w-full text-left', usage?.stale === true && 'text-muted-foreground')}
+            className={cn(
+              'focus-ring block w-full text-left pointer-coarse:min-h-11 pointer-coarse:content-center',
+              usage?.stale === true && 'text-muted-foreground',
+            )}
             onClick={() => {
               setOpen(!open)
             }}

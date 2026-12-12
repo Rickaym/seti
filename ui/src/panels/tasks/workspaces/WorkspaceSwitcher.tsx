@@ -93,7 +93,7 @@ function SwitcherButton({ name, elsewhere, shape, choices, className, ...trigger
       aria-description={elsewhere > 0 ? elsewhereLabel(elsewhere) : undefined}
       data-workspace-switcher=""
       className={cn(
-        'focus-ring flex min-w-0 items-center text-left font-medium pointer-coarse:min-h-11',
+        'focus-ring flex min-w-0 items-center text-left font-medium pointer-coarse:min-h-11 pointer-coarse:min-w-11',
         shape === 'title' ? 'max-w-full' : 'w-full',
         BUTTON[shape],
         className,

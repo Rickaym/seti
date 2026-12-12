@@ -75,7 +75,7 @@ export function RowLifetime({
       <Hint text={`${when}. Change how long it lasts`}>
         <DropdownMenuTrigger
           aria-label={`How long ${where} stays followed`}
-          className="relative inline-flex items-center gap-0.5 tabular-nums hover:text-foreground pointer-coarse:after:absolute pointer-coarse:after:-inset-3"
+          className="relative inline-flex items-center gap-0.5 tabular-nums hover:text-foreground touch-hit"
         >
           {thread.ends_at === null ? ends : <time dateTime={thread.ends_at}>{ends}</time>}
           <ChevronDown className="size-3" aria-hidden />

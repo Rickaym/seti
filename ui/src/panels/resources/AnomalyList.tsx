@@ -36,7 +36,7 @@ export function AnomalyList({ anomalies }: { anomalies: readonly Anomaly[] }) {
               {anomaly.task_id === null ? (
                 <span className="min-w-0">{anomaly.message}</span>
               ) : (
-                <a href={`#agents/${anomaly.task_id}`} className="min-w-0 hover:underline">
+                <a href={`#agents/${anomaly.task_id}`} className="min-w-0 hover:underline pointer-coarse:min-h-11">
                   {anomaly.message}
                 </a>
               )}

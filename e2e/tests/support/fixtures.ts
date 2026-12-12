@@ -18,6 +18,7 @@ import { startLayout, type Layout } from './frame.js'
 import { startGeminiRegistry, stopGeminiRegistry } from './gemini-registry.js'
 import { collectsCoverage, recordCoverage } from './impact-coverage.js'
 import { defaultLayout } from './layout-pins.js'
+import { expectReach } from './reach-check.js'
 import { startDemoServer, startWorkerServer, type WorkerServer } from './server.js'
 import { FOLDED_KEYS, openFoldedCards } from './settings-fold.js'
 
@@ -92,6 +93,7 @@ interface Fixtures {
   leakGuardFile: undefined
   quietEa: undefined
   impactCoverage: undefined
+  reachCheck: undefined
 }
 
 interface WorkerFixtures {
@@ -270,6 +272,17 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
       await page.addInitScript(reportCspViolations, CSP_BINDING)
       await use(undefined)
       expect(errors, 'browser errors').toEqual([])
+    },
+    { auto: true },
+  ],
+  /** A passing spec's last page names its controls, fits fingers on phones and scrolls to its end. */
+  reachCheck: [
+    async ({ page, isMobile, baseURL }, use, testInfo) => {
+      await use(undefined)
+      const passed = testInfo.status === testInfo.expectedStatus && testInfo.status === 'passed'
+      if (passed && !page.isClosed() && baseURL !== undefined && page.url().startsWith(baseURL)) {
+        await expectReach(page, isMobile)
+      }
     },
     { auto: true },
   ],

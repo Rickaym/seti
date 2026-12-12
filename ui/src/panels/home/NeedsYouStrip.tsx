@@ -31,7 +31,7 @@ export function NeedsYouStrip({ tasks }: { tasks: readonly TaskListEntry[] }) {
       <button
         type="button"
         onClick={open}
-        className="focus-ring flex shrink-0 items-center gap-1.5 font-semibold text-destructive hover:underline calm:mr-1 calm:text-foreground"
+        className="focus-ring flex shrink-0 items-center gap-1.5 font-semibold text-destructive hover:underline calm:mr-1 calm:text-foreground pointer-coarse:min-h-11"
       >
         {calm ? (
           <StatusGlyph state="blocked" size="count" label={null} />
@@ -59,7 +59,11 @@ export function NeedsYouStrip({ tasks }: { tasks: readonly TaskListEntry[] }) {
         </button>
       ))}
       {waiting.length > SHOWN && (
-        <button type="button" onClick={open} className="focus-ring shrink-0 text-muted-foreground hover:underline">
+        <button
+          type="button"
+          onClick={open}
+          className="focus-ring shrink-0 text-left text-muted-foreground hover:underline pointer-coarse:min-h-11"
+        >
           and {waiting.length - SHOWN} more
         </button>
       )}

@@ -299,7 +299,7 @@ export function Markdown({
     ...(references ? [remarkReferences(set)] : []),
   ]
   return (
-    <div className={cn(PROSE, className)}>
+    <div data-prose="" className={cn(PROSE, className)}>
       <ReferencesContext value={references ? set : null}>
         <MarkdownRoot remarkPlugins={remark} rehypePlugins={html ? githubHtml : []} components={rendered}>
           {text}

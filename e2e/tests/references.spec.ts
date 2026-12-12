@@ -1,5 +1,5 @@
 import { expect, test, unique } from './support/fixtures.js'
-import { settled } from './support/phone-layout.js'
+import { settled } from './support/reach-check.js'
 import {
   bareReply,
   markOf,

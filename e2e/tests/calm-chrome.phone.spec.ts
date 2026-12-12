@@ -1,8 +1,9 @@
 import type { Locator, Page } from '@playwright/test'
 import { startCalm } from './support/calm-layout.js'
 import { expect, test, unique } from './support/fixtures.js'
-import { expectFitsPhone, expectTouchTarget, settled } from './support/phone-layout.js'
+import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
+import { settled } from './support/reach-check.js'
 import { seedAgent } from './support/share-target.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
