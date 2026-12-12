@@ -1306,15 +1306,16 @@ interrupted only for that.
   It carries the agent's model hosts (EGR-17), and audits each request it refuses for a
   placeholder as the agent's own proxy does (EGR-5).
 - EGR-16: A host the proxy refuses as off the allowlist answers 403 with a body that tells the
-  agent retrying will not help and to ask with `request_change` (`allow_host`) or tell the user,
-  and a reason phrase that names the host, since some clients show the agent only the status
-  line. Each refusal is reported with its running count (the first at once, then at most every
-  few seconds) as a service log line that names the agent and the host and nothing else.
-  The first refusal of each host for an agent MUST add one quiet transcript line naming it,
-  audited once; later refusals raise the count that line shows and add nothing else, in a separate
-  node as in one process. Only a single host name or address the user could allow gets a line,
-  never a wildcard or any other text, at most 20 hosts per agent, and nothing of the request but
-  the host is recorded. The line's Allow host files the host request and answers it with the
+  agent retrying will not help and to ask with `request_change` (`allow_host`, with the port when
+  it is not 443) or tell the user, and a reason phrase that names the host, since some clients
+  show the agent only the status line; the body and the phrase name `host:port` when the port is
+  not 443. Each refusal is reported with its running count (the first at once, then at most every
+  few seconds) as a service log line that names the agent, the host and the port and nothing else.
+  The first refusal of each host and port for an agent MUST add one quiet transcript line naming
+  them, audited once; later refusals raise the count that line shows and add nothing else, in a
+  separate node as in one process. Only a single host name or address the user could allow gets a
+  line, never a wildcard or any other text, at most 20 hosts and ports per agent, and nothing of
+  the request but the host and port is recorded; a line recorded without a port is port 443. The line's Allow host files the host request and answers it with the
   user's own Allow (for the agent, or every agent), refused to the EA and agents (403) and to a
   host the agent was not refused (404). A refusal alone never puts the agent in Needs you.
 - EGR-17: An agent's model hosts are the hosts of the provider its runtime calls, as the provider
@@ -1401,6 +1402,16 @@ interrupted only for that.
   listed host fits a listed pattern) offers one row, "N hosts match PATTERN: replace with one
   pattern". Replace, by the user only, swaps those hosts for the pattern in their place, audited as
   any sandbox change, with Undo.
+- EGR-22: The proxy MUST count the requests it lets through per agent, UTC day, host, port and
+  route (`model`, `github`, `aws`, `ssh`, `mcp` for a host's MCP sign-in, `allowlist`, or
+  `connection:<id>`), with writes apart, and record no path, query, header or body. A tunnel the
+  proxy does not read counts once; each request it reads counts once, as a write when EGR-19
+  reads it as one on GitHub's hosts and when its method is not GET, HEAD or OPTIONS elsewhere. A
+  refused request counts nothing. The node keeps the counts in memory and reports them at most a
+  minute apart and when it stops cleanly, so a request never waits on a database write and a crash
+  loses at most that minute. Past 200 hosts per agent and day, and for a host that is not a plain
+  name or address, the requests count under `other`. Counts are kept 35 days, are not audited, and
+  change nothing an agent can reach.
 
 ### 7.4 Permission rules and requests
 
@@ -2184,6 +2195,11 @@ text/plain`), the message quoted as written and the note then; the card offers i
 - RCH-3: Reach is a read and is not audited. The user and the EA read any agent's reach; an
   agent reads its own at every Seti control level and other agents' at Full; mods and paired
   devices are refused. Pulling a lever stays the user's (ACT-3).
+- RCH-4: The record lists the hosts the agent's proxy reached in its window (EGR-22), by host,
+  port and route with requests, writes and the last day, at most 50 by requests, and the first day
+  counting covers (the later of the agent's start and the day counting began on the install). The
+  model login, GitHub, AWS and each connection carry their route's use. A refused host's item
+  names its port in its key (`host:<host>:<port>`) and its Allow host lever.
 
 Why: each refusal used to explain itself where it happened, in its own words, so the reason an
 agent could not reach something existed in a place nobody looked.

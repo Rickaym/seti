@@ -95,6 +95,7 @@ import { fillEventColumns } from './store/event-columns.js'
 import { rescrubStoredRows } from './store/rescrub.js'
 import { backfillMessageSearch } from './store/search.js'
 import { relayTaskEvents } from './task-events.js'
+import { flushReached } from './task-proxy.js'
 import { relayTeamEvents } from './team-events.js'
 import { stopTerminals } from './terminal.js'
 import { startThreadRouting } from './threads/route.js'
@@ -218,7 +219,7 @@ function stopOn(signal: 'SIGTERM' | 'SIGINT'): void {
   process.once(signal, () => {
     stopTerminals()
     const turns = NODE_SPLIT ? Promise.resolve() : cutTurns()
-    void Promise.all([stopChannelRuns(), turns]).finally(() => {
+    void Promise.all([stopChannelRuns(), turns, flushReached()]).finally(() => {
       killSshAgents()
       process.kill(process.pid, signal)
     })

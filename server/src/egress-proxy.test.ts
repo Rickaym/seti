@@ -447,7 +447,8 @@ describe('egress proxy', () => {
     socket.destroy()
     expect(refused).toContain('example.com')
     const plain = await viaSocket(running.socketPath, { path: 'http://example.com/', headers: { host: 'example.com' } })
-    expect(plain).toEqual({ status: 403, body: refusalText('example.com') })
+    expect(plain).toEqual({ status: 403, body: refusalText('example.com', 80) })
+    expect(plain.body).toContain('{kind: "allow_host", host: "example.com", port: 80}')
     await running.close()
   })
 
@@ -647,6 +648,7 @@ describe('egress proxy', () => {
       port: 443,
       header: 'x-api-key',
       source: 'a test rule',
+      via: 'connection:test',
       value: async () => Promise.resolve('rule-key-123'),
     }
     const running = await proxy(async () => Promise.resolve([]), both, [rule])
@@ -666,6 +668,7 @@ describe('egress proxy', () => {
       port: 443,
       header: 'authorization',
       source: 'a test rule',
+      via: 'connection:test',
       value: async () => Promise.resolve(null),
     }
     const listed = await proxy(async () => Promise.resolve(['api.rules.test']), both, [rule])
@@ -726,6 +729,7 @@ describe('egress proxy', () => {
       port: 443,
       header: 'authorization',
       source: 'a test rule',
+      via: 'connection:test',
       value: async () => Promise.resolve('Bearer stale-token'),
     }
     const running = await proxy(async () => Promise.resolve([]), both, [rule])
@@ -743,6 +747,7 @@ describe('egress proxy', () => {
       {
         name: 'voice_key',
         placeholder: HOLDER,
+        via: 'connection:test',
         hosts: ['keys.rules.test'],
         body: false,
         value: async () => Promise.resolve(KEY),
@@ -750,6 +755,7 @@ describe('egress proxy', () => {
       {
         name: 'other_key',
         placeholder: OTHER_HOLDER,
+        via: 'connection:test',
         hosts: ['other.rules.test'],
         body: false,
         value: async () => Promise.resolve(OTHER_KEY),
@@ -832,6 +838,7 @@ describe('egress proxy', () => {
       const eleven: EgressPlaceholder = {
         name: 'eleven',
         placeholder: HOLDER,
+        via: 'connection:test',
         hosts: ['api.elevenlabs.io', '*.elevenlabs.io'],
         body: false,
         value: async () => Promise.resolve(KEY),

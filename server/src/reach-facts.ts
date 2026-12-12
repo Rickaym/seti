@@ -26,12 +26,14 @@ export interface ReachFacts {
   connections: { id: string; name: string; hosts: string[] }[]
   sharedHosts: number
   credentialHosts: number
-  /** Hosts its sandbox refused that no allowlist entry lets through now. */
-  refused: { host: string; count: number }[]
+  /** Hosts and ports its sandbox refused that no allowlist entry lets through now. */
+  refused: { host: string; port: number; count: number }[]
   /** Its folder of files and documents. */
   files: string
   /** MCP use per server name as the usage roll-up counts it. */
   mcpUse: ReadonlyMap<string, ReachUse>
+  /** What its proxy let through per route, such as `github` or `connection:<id>`. */
+  routeUse: ReadonlyMap<string, ReachUse>
 }
 
 type ItemBase = Pick<ReachItem, 'key' | 'group' | 'name' | 'state' | 'source' | 'lever'>

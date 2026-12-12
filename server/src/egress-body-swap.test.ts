@@ -53,6 +53,7 @@ describe('swapBody', () => {
   const entry = (value: string | null): EgressPlaceholder => ({
     name: 'site_login',
     placeholder: HOLDER,
+    via: 'connection:test',
     hosts: ['app.login.test'],
     body: true,
     value: async () => Promise.resolve(value),

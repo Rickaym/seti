@@ -1,5 +1,5 @@
 import type { OutgoingHttpHeaders } from 'node:http'
-import { hostMatches } from '@seti/shared'
+import { hostMatches, type ReachVia } from '@seti/shared'
 import { noValue } from './egress-answers.js'
 
 /**
@@ -15,6 +15,8 @@ export interface EgressRule {
   header: string
   /** Where the value comes from, as the agent is told; never the value. */
   source: string
+  /** The route requests on its hosts count under: its connection, or an MCP sign-in. */
+  via: ReachVia
   /** The header value for a request, null when the rule has none, or the sign-in that expired. */
   value: (url: URL) => Promise<string | null | SignInExpired>
   /** A fresh value after the upstream answered 401 to `refused`; absent when it cannot renew. */
