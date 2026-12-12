@@ -2,8 +2,10 @@ import fs from 'node:fs'
 import type { Locator, Page } from '@playwright/test'
 import type { AuditPage, Repo, Task } from '@seti/shared'
 import { openAgentSettings } from './support/agent-settings.js'
+import { agentHeader } from './support/calm-header.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
+import { agentList, runCommand } from './support/frame.js'
 import { projectDir, SEEDED } from './support/sessions.js'
 
 const SEEDED_DOCS_PR = 'https://github.com/e2e/docs/pull/4'
@@ -28,8 +30,7 @@ test.afterAll(async ({ request }) => {
 
 async function openImport(page: Page): Promise<Locator> {
   await page.goto('/#agents')
-  await page.getByRole('main').getByRole('button', { name: 'More list actions' }).click()
-  await page.getByRole('menuitem', { name: 'Import sessions' }).click()
+  await runCommand(page, 'Import sessions')
   const dialog = page.getByRole('dialog', { name: 'Import sessions' })
   await expect(dialog).toBeVisible()
   return dialog
@@ -92,13 +93,16 @@ test('imports one terminal session with its history, PR and an imported marker',
   const pane = page.getByRole('region', { name: 'Transcript' })
   await expect(pane.getByText(login.prompt)).toBeVisible()
   await expect(pane.getByText(login.reply)).toBeVisible()
-  await expect(pane.getByTestId('tool-summary').getByText('gh pr create --fill', { exact: true })).toBeVisible()
+  await expect(pane.locator('details summary').filter({ hasText: 'Ran gh pr create --fill' })).toBeVisible()
   await openAgentSettings(page, 'Session')
   await expect(page.getByRole('definition').filter({ hasText: login.id })).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(main.getByRole('group', { name: 'Pull request app#12' })).toBeVisible()
-  await expect(main.getByRole('group', { name: 'Pull request docs#4' })).toBeVisible()
-  await expect(main.getByRole('button', { name: /^E2E imported login/ })).not.toContainText('#')
+  await agentHeader(page).locator('[data-pr-chip]').click()
+  const linked = page.getByRole('dialog', { name: 'Linked PRs (2)' })
+  await expect(linked.getByRole('listitem', { name: /app#12/ })).toBeVisible()
+  await expect(linked.getByRole('listitem', { name: /docs#4/ })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(agentList(page).locator(`[data-task-id="${task.id}"]`)).not.toContainText('#')
 
   const audit = await apiData<AuditPage>(page.request, '/audit?kind=task.imported&limit=5')
   expect(audit.events.find((e) => e.subject_id === task.id)?.detail).toMatchObject({
@@ -143,7 +147,7 @@ test('imports a few ticked sessions together after reviewing each one', async ({
   expect(notesTask).toMatchObject({ title: 'E2E notes, continued', cwd: paths.checkout, pr_urls: [] })
   expect(laptopTask).toMatchObject({ title: laptop.title, cwd: paths.checkout, repo_id: repo?.id })
 
-  const list = page.getByRole('main').getByRole('button', { name: new RegExp(`^${laptop.title}`) })
+  const list = agentList(page).locator(`[data-task-id="${laptopTask.id}"]`).getByRole('button').first()
   await list.click()
   await expect(page.getByRole('region', { name: 'Transcript' }).getByText(laptop.reply)).toBeVisible()
 })

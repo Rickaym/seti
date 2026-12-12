@@ -305,3 +305,12 @@ export async function openTileSettings(page: Page, tile: Locator): Promise<void>
   }
   await expect(page.getByRole('dialog').getByRole('group', { name: 'Lifecycle' })).toBeVisible()
 }
+
+/** Runs a palette command by its title, such as Archived agents or Import sessions. */
+export async function runCommand(page: Page, title: string): Promise<void> {
+  await page.keyboard.press('Control+k')
+  const palette = page.getByRole('dialog', { name: 'Search Seti' })
+  await palette.getByRole('combobox').fill(`>${title}`)
+  await palette.getByRole('option', { name: new RegExp(`^${title}`) }).click()
+  await expect(palette).toHaveCount(0)
+}
