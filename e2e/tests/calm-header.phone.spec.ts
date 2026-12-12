@@ -28,22 +28,7 @@ async function agentWithPrs(page: Page, title: string): Promise<string> {
   return id
 }
 
-test('with the Calm layout off the phone header keeps its arrow, its red badge and its PR button', async ({ page }) => {
-  const { taskId } = await seedChangeRequest(
-    { kind: 'allow_host', host: '*.phone.example.com', port: 443 },
-    'Asks for access to *.phone.example.com:443',
-  )
-  await page.goto(`/#agents/${taskId}`)
-  const header = agentHeader(page)
-  await expect(header.getByRole('button', { name: 'Back to agents' })).toBeVisible()
-  await expect(header.getByTestId('needs-you-badge')).toBeVisible()
-  await expect(header.getByTestId('prs-button')).toBeVisible()
-  await expect(header.getByRole('button', { name: 'Panel' })).toHaveCount(0)
-})
-
 test.describe('in the Calm layout', () => {
-  test.use({ layout: 'calm' })
-
   test('the header shows Back with the one count, the name over its state, panel, cog and More', async ({ page }) => {
     const { taskId } = await seedChangeRequest(
       { kind: 'allow_host', host: '*.phone.example.com', port: 443 },

@@ -45,13 +45,11 @@ describe('theme tokens', () => {
     expect(sorted(defaults.get('.dark'))).toEqual(colours)
   })
 
-  it('gives the Calm layout values for colour tokens only, the same ones in each scheme', () => {
+  it('gives the default theme values for colour tokens only, the same ones in each scheme', () => {
     const calm = blocks(calmCss)
-    const light = sorted(calm.get(":root[data-layout='calm'][data-theme='default']:not(.dark)"))
+    const light = sorted(calm.get(":root[data-theme='default']:not(.dark)"))
     expect(light.filter((name) => !colours.includes(name))).toEqual([])
-    expect(sorted(calm.get(":root[data-layout='calm'][data-theme='default'].dark"))).toEqual(
-      sorted([...light, '--card', '--popover']),
-    )
+    expect(sorted(calm.get(":root[data-theme='default'].dark"))).toEqual(sorted([...light, '--card', '--popover']))
   })
 
   it.each([false, true])(
@@ -62,15 +60,13 @@ describe('theme tokens', () => {
       const declarations = own.map(declaration).join(' ')
       const theme = `:root[data-theme='other.theme'] { ${declarations} }`
       const state = { theme: 'other.theme', dark, flavour: null, accent: null }
-      for (const calm of [false, true]) {
-        const values = cascade([defaultCss, calmCss, theme].join('\n'), { ...state, calm })
-        const shown = (name: string) => resolve(values, `var(${name})`)
-        expect(shown('--attention')).toBe(shown('--primary'))
-        expect(shown('--attention-foreground')).toBe(shown('--primary-foreground'))
-        expect(shown('--running')).toBe(shown('--foreground'))
-        expect(shown('--sidebar')).toBe(shown('--card'))
-        expect(shown('--destructive-foreground')).toBe(shown('--success-foreground'))
-      }
+      const values = cascade([defaultCss, calmCss, theme].join('\n'), state)
+      const shown = (name: string) => resolve(values, `var(${name})`)
+      expect(shown('--attention')).toBe(shown('--primary'))
+      expect(shown('--attention-foreground')).toBe(shown('--primary-foreground'))
+      expect(shown('--running')).toBe(shown('--foreground'))
+      expect(shown('--sidebar')).toBe(shown('--card'))
+      expect(shown('--destructive-foreground')).toBe(shown('--success-foreground'))
     },
   )
 
@@ -119,10 +115,10 @@ describe('theme swatches', () => {
     }
   })
 
-  it.each([false, true])('show the Calm colours in the Calm layout, dark %s', (dark) => {
+  it.each([false, true])('show the colours of the default theme, dark %s', (dark) => {
     const css = [defaultCss, read('themes/swatches.css'), calmCss].join('\n')
-    const values = cascade(css, { theme: DEFAULT_THEME, dark, flavour: null, accent: null, calm: true })
-    const other = cascade(css, { theme: 'other.theme', dark, flavour: null, accent: null, calm: true })
+    const values = cascade(css, { theme: DEFAULT_THEME, dark, flavour: null, accent: null })
+    const other = cascade(css, { theme: 'other.theme', dark, flavour: null, accent: null })
     for (const part of PARTS) {
       const shown = resolve(other, `var(--swatch-default-${part})`)
       expect(shown, part).toBe(resolve(values, `var(--${part})`))
@@ -259,13 +255,11 @@ function casesOf({ definition, css }: ThemeModFile): Case[] {
 }
 
 const CASES: Case[] = [
-  ...[false, true].flatMap((dark) =>
-    [false, true].map((calm) => ({
-      label: `default${calm ? ' calm' : ''} ${dark ? 'dark' : 'light'}`,
-      css: calm ? `${defaultCss}\n${calmCss}` : defaultCss,
-      state: { theme: DEFAULT_THEME, dark, flavour: null, accent: null, calm },
-    })),
-  ),
+  ...[false, true].map((dark) => ({
+    label: `default ${dark ? 'dark' : 'light'}`,
+    css: `${defaultCss}\n${calmCss}`,
+    state: { theme: DEFAULT_THEME, dark, flavour: null, accent: null },
+  })),
   ...MOD_THEMES.flatMap(casesOf),
 ]
 
@@ -376,7 +370,7 @@ describe('agent colours', () => {
     ['light', false],
     ['dark', true],
   ] as const)('keeps the shipped %s stripes of the first seven presets', (scheme, dark) => {
-    const values = cascade(defaultCss, { theme: 'default', dark, flavour: null, accent: null })
+    const values = cascade(`${defaultCss}\n${calmCss}`, { theme: 'default', dark, flavour: null, accent: null })
     const ink = themeInk((token) => srgbOf(resolve(values, `var(${token})`)))
     for (const [name, shipped] of Object.entries(SHIPPED[scheme])) {
       const hex = AGENT_COLOR_PRESETS.find((preset) => preset.name === name)?.hex ?? ''

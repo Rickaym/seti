@@ -6,11 +6,10 @@ const fitted = new Set<AgentColor>()
 let ink: ThemeInk | null = null
 let sheet: HTMLStyleElement | null = null
 
-/** The active theme's colours, with Calm's own surfaces and attention colour while it shows. */
+/** The active theme's colours, its sidebar and attention colour included. */
 function readTheme(): ThemeInk | null {
   const colours = readTokens(THEME_INK_TOKENS)
-  const calm = document.documentElement.dataset.layout === 'calm'
-  return colours === null ? null : themeInk((token) => colours[token], calm)
+  return colours === null ? null : themeInk((token) => colours[token])
 }
 
 function rule(color: AgentColor, theme: ThemeInk): string {

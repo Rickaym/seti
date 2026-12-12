@@ -7,18 +7,7 @@ import { pickOption } from './support/select.js'
 
 const header = (page: Page) => page.getByRole('main').getByTestId('agent-header')
 
-test('with the Calm layout off the agent header has no Diff and no panel', async ({ page }) => {
-  const { id } = await seedDiffAgent()
-  await page.goto(`/#agents/${id}`)
-  const main = page.getByRole('main')
-  await expect(main.getByRole('button', { name: 'Files', exact: true })).toBeVisible()
-  await expect(main.getByRole('button', { name: 'Diff', exact: true })).toHaveCount(0)
-  await expect(agentPanel(page)).toHaveCount(0)
-})
-
 test.describe('in the Calm layout', () => {
-  test.use({ layout: 'calm' })
-
   test('Diff sits between Files and Terminal and shows what the agent changed', async ({ page }) => {
     const { id } = await seedDiffAgent()
     await page.goto(`/#agents/${id}`)

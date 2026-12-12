@@ -1,6 +1,5 @@
-import { Package, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
-import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { ModFrame } from './ModFrame'
@@ -64,23 +63,4 @@ export function ModViewSheet() {
       </SheetContent>
     </Sheet>
   )
-}
-
-/** A button per mod view placed beside agents, which opens it with this agent as its context. */
-export function AgentModTabs({ taskId }: { taskId: string }) {
-  const tabs = useAgentTabs(taskId)
-  return tabs.map((tab) => (
-    <Hint key={tab.key} text={`${tab.title}, a view of the ${tab.modName} mod`}>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={tab.title}
-        onClick={() => {
-          showFrame({ key: tab.key, agentId: taskId })
-        }}
-      >
-        <Package />
-      </Button>
-    </Hint>
-  ))
 }

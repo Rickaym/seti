@@ -7,8 +7,6 @@ import { mockWeather, NOW, resetWeatherMod, weatherOn } from './support/weather.
 
 const today = (page: Page) => page.getByRole('dialog', { name: 'Today' })
 
-test.use({ layout: 'calm' })
-
 test.afterEach(async ({ request }) => {
   await resetWeatherMod(request)
 })

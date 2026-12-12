@@ -26,24 +26,7 @@ async function busyAgent(page: Page, prs = MANY_PRS): Promise<string> {
   return taskId
 }
 
-test('with the Calm layout off the agent header keeps its rows, its tint and its buttons', async ({ page }) => {
-  const id = await busyAgent(page)
-  await page.goto(`/#agents/${id}`)
-  const main = page.getByRole('main')
-  await expect(main.getByRole('button', { name: 'Find in this chat' })).toBeVisible()
-  await expect(main.getByRole('button', { name: 'Pin', exact: true })).toBeVisible()
-  await expect(main.getByRole('button', { name: 'Rename agent' })).toBeVisible()
-  await expect(main.getByRole('button', { name: /^Answer 1 request/ })).toContainText('1 request')
-  await expect(main.getByRole('button', { name: /^\+\d+ more$/ })).toBeVisible()
-  await expect(main.getByTestId('fix-ci-all')).toBeVisible()
-  await expect(main.locator('.agent-tint').first()).toBeVisible()
-  await expect(main.locator('[data-pr-chip]')).toHaveCount(0)
-  await expect(main.getByRole('button', { name: 'More actions' })).toHaveCount(0)
-})
-
 test.describe('in the Calm layout', () => {
-  test.use({ layout: 'calm' })
-
   test('the header is one row: name and state phrase, then the PR, tools and the cog', async ({ page }) => {
     const id = await busyAgent(page)
     await page.goto(`/#agents/${id}`)
@@ -101,7 +84,7 @@ test.describe('in the Calm layout', () => {
     await expect(list.getByRole('textbox').first()).toBeVisible()
   })
 
-  test('every other classic header control is in More: find, processes, pin, rename, link and mods', async ({
+  test('every other header control is in More: find, processes, pin, rename, link and mods', async ({
     page,
     request,
   }) => {

@@ -15,8 +15,6 @@ const main = (page: Page) => page.getByRole('main')
 const note = (page: Page, title: string) => main(page).getByRole('article', { name: `Note: ${title}` })
 
 test.describe('in the Calm layout', () => {
-  test.use({ layout: 'calm' })
-
   test('Context lists roles, packs and knowledge in the sidebar, and a role is written in the page', async ({
     page,
     request,
@@ -104,7 +102,7 @@ test.describe('in the Calm layout', () => {
 })
 
 test.describe('sharing into Seti in the Calm layout', () => {
-  test.use({ layout: 'calm', serviceWorkers: 'allow' })
+  test.use({ serviceWorkers: 'allow' })
 
   test('the share page reads as a page and sends to the picked agent', async ({ page }) => {
     const title = unique('Calm share agent')
@@ -118,28 +116,4 @@ test.describe('sharing into Seti in the Calm layout', () => {
     await main(page).getByRole('button', { name: 'Send', exact: true }).click()
     await expect(page).toHaveURL(new RegExp(`#agents/${id}$`))
   })
-})
-
-test('with the Calm layout off, Context, Knowledge and Dreams keep their classic look', async ({ page, request }) => {
-  test.slow()
-  const id = await idleAgent(request)
-  await dreamNow(request)
-  await dreamt(request, id)
-  await proposeAsAgent(request, unique('Classic note'))
-  await page.goto('/#context/knowledge:proposed')
-  await expect(page.locator('html')).not.toHaveAttribute('data-layout')
-  await expect(sidebar(page).getByRole('button', { name: 'Back', exact: true })).toHaveCount(0)
-  await expect(main(page).getByRole('region', { name: 'Roles' })).toBeVisible()
-  const card = main(page).getByRole('article').first()
-  await expect(card).toHaveCSS('border-top-left-radius', '0px')
-  await expect(card.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
-  await expect(main(page).locator('[data-slot="settings-page"]')).toHaveCount(0)
-
-  await openDreams(page)
-  await expect(main(page).getByRole('heading', { name: 'Dreams', level: 1 })).toBeVisible()
-  await expect(main(page).getByRole('region', { name: 'Results' }).locator(':scope > div').first()).toHaveCSS(
-    'border-top-left-radius',
-    '8px',
-  )
-  await expect(main(page).locator('[data-slot="settings-page"]')).toHaveCount(0)
 })

@@ -11,7 +11,6 @@ import type { ReactNode } from 'react'
 import { AgentChangedMark } from '@/components/AgentChangedMark'
 import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
-import { useCalmLayout } from '@/components/theme/layout'
 import { Button } from '@/components/ui/button'
 import { useKnowledgeWaiting } from '@/hooks/useKnowledgeWaiting'
 import { SECTION_LABEL } from '@/lib/section-label'
@@ -19,7 +18,7 @@ import { cn } from '@/lib/utils'
 import { ExampleRoleButtons, ExampleRolesMenu } from '@/panels/context/ExampleRoles'
 import { knowledgeSelection, NEW_PACK, NEW_ROLE, packSelection } from '@/panels/context/selection'
 
-/** A row of the list: a rule under each in classic, a rounded row with its icon in Calm. */
+/** A row of the list: a rounded row with its icon. */
 const ROW = cn(
   'block w-full border-b border-border px-3 py-2 text-left hover:bg-accent',
   'calm:flex calm:items-center calm:gap-2.5 calm:rounded-[10px] calm:border-b-0 calm:px-2.5 calm:hover:bg-accent/60',
@@ -242,7 +241,6 @@ export function ContextList({
   packs: readonly ContextPack[]
   onAddExample: (id: ExampleRoleId) => void
 }) {
-  const [calm] = useCalmLayout()
   const examples = examplesToAdd(packs)
   const references = packs.filter((pack) => pack.kind === 'reference')
   const roles = packs.filter((pack) => pack.kind === 'role')
@@ -298,7 +296,7 @@ export function ContextList({
   )
   return (
     <div className="min-h-0 flex-1 overflow-y-auto calm:px-2 calm:pb-3">
-      {calm ? [roleSection, packSection, knowledge, fileGroups] : [knowledge, fileGroups, packSection, roleSection]}
+      {[roleSection, packSection, knowledge, fileGroups]}
     </div>
   )
 }

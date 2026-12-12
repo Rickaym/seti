@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
 import { appHeader } from './support/frame.js'
 import { setModEnabled } from './support/mods.js'
-import { band, mockWeather, NOW, resetWeatherMod, weatherOn } from './support/weather.js'
+import { mockWeather, NOW, resetWeatherMod, weatherOn } from './support/weather.js'
 
 const CONDITIONS = [
   ['clear', 'Clear, 17 C'],
@@ -23,8 +23,6 @@ const skyBand = (page: Page) =>
     .getByRole('img', { name: /^Daylight/ })
 const stars = (page: Page) => skyBand(page).locator('g[fill="var(--daylight-star)"] circle')
 const sunBelow = (page: Page) => skyBand(page).locator('circle[fill="none"][stroke="var(--daylight-path-past)"]')
-
-test.use({ layout: 'calm' })
 
 /** The words beside the band name no sunrise or sunset, and no location left unset. */
 async function expectQuietReadout(page: Page, state: string): Promise<void> {
@@ -112,19 +110,4 @@ test('while the forecast loads or is missing the band keeps the day and says not
   await expect(skyBand(page)).toHaveAttribute('data-weather', 'none')
   await expect(skyBand(page)).toHaveAccessibleName(/sunset \d\d:\d\d PM$/)
   await expect(skyBand(page).locator('canvas')).toHaveCount(0)
-})
-
-test.describe('with the Calm layout off', () => {
-  test.use({ layout: 'classic' })
-
-  test('the header draws the band only while the Weather mod is on', async ({ page, request }) => {
-    await page.clock.setFixedTime(NOW)
-    await page.goto('/')
-    await expect(band(page)).toHaveAccessibleName(/^Daylight, 02:30 PM\./)
-    await expect(page.locator('[data-slot="sky-band"]')).toHaveCount(0)
-    await setModEnabled(request, 'weather', false)
-    await page.reload()
-    await expect(appHeader(page).locator('[data-slot="header-gap"]')).toHaveCount(1)
-    await expect(band(page)).toHaveCount(0)
-  })
 })

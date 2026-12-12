@@ -12,7 +12,7 @@ export const CALM_DETAIL = 'calm:font-mono calm:text-meta calm:text-muted-foregr
 export const CALM_CARD =
   'calm:rounded-[16px] calm:border-input calm:bg-card calm:px-4.5 calm:pt-4 calm:pb-3.5 calm:text-ui calm:shadow-md dense:rounded-xl dense:px-3.5 dense:pt-3 dense:pb-3 dense:shadow-none'
 
-/** A button on that card: rounded and roomy, the classic size kept elsewhere. */
+/** A button on that card: rounded and roomy. */
 export const CALM_BUTTON = 'calm:h-9 calm:rounded-[10px] calm:px-3.5 calm:text-ui dense:h-8 dense:px-3'
 
 /** The card's answer, the one place besides the mark that takes the attention colour. */

@@ -18,8 +18,6 @@ import {
 import { expect, test } from './support/fixtures.js'
 import { linkPrs, mockStatuses, prUrl, RED } from './support/pr-ci.js'
 
-test.use({ layout: 'calm' })
-
 test.afterEach(async () => {
   await dropLongPlans()
 })
@@ -121,21 +119,4 @@ test('a request has one frame in the chat column and in the right panel', async 
   const panelCard = agentPanel(page).locator('[data-request-card]').first()
   await expect(panelCard).toBeVisible()
   expect(await framesBetween(panelCard.locator('> *').first(), agentPanel(page))).toBe(1)
-})
-
-test.describe('with the Calm layout off', () => {
-  test.use({ layout: 'classic' })
-
-  test('the plan keeps its classic strip and the list it remembers open', async ({ page }) => {
-    const { taskId } = await seedLongPlan()
-    await page.addInitScript((key) => {
-      localStorage.setItem(key, '1')
-    }, OLD_OPEN_KEY(taskId))
-    await page.goto(`/#agents/${taskId}`)
-    await expect(page.getByTestId('todo-counts')).toHaveText(
-      `${String(LONG_PLAN.done)}/${String(LONG_PLAN.steps)} done`,
-    )
-    await expect(page.getByTestId('todo-row')).toHaveCount(LONG_PLAN.steps)
-    await expect(page.getByTestId('header-plan')).toHaveCount(0)
-  })
 })

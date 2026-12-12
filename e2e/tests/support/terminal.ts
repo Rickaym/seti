@@ -1,7 +1,7 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import type { Envelope, Task, TerminalStatus } from '@seti/shared'
 import { apiData, expect } from './fixtures.js'
-import { calmFrame, menuItem, sidebarButton } from './frame.js'
+import { menuItem, sidebarButton } from './frame.js'
 
 /** Starts an unsandboxed agent on the fake Claude Code and waits for its first turn to end. */
 export async function startIdleAgent(request: APIRequestContext, title: string): Promise<string> {
@@ -70,25 +70,18 @@ export async function screenRows(scope: Locator): Promise<{ drawn: number; fit: 
   })
 }
 
-/** Adds a terminal tile to the grid in view: the sidebar's Terminal tool, Terminals in Calm. */
+/** Adds a terminal tile to the grid in view from the sidebar's Terminals tool. */
 export async function addTerminalTile(page: Page): Promise<void> {
-  await sidebarButton(page, calmFrame(page) ? 'Terminals' : 'Terminal').click()
+  await sidebarButton(page, 'Terminals').click()
 }
 
 /**
- * Opens a terminal alone from the sidebar, or from the phone menu once it is open. Calm goes
- * through its Terminals page: the first shell it lists, or a new one when it lists none or when
- * the test needs a shell no earlier test typed into.
+ * Opens a terminal alone through the Terminals page, from the sidebar or the phone's More page:
+ * the first shell it lists, or a new one when it lists none or when the test needs a shell no
+ * earlier test typed into.
  */
 export async function openTerminalAlone(page: Page, { fresh = false }: { fresh?: boolean } = {}): Promise<void> {
   const phone = (page.viewportSize()?.width ?? Infinity) < 768
-  if (!calmFrame(page)) {
-    await (phone ? menuItem(page, 'Terminal', { exact: true }) : sidebarButton(page, 'Terminal')).click()
-    if (fresh) {
-      await switchTo(page, terminalIn(page), 'New terminal')
-    }
-    return
-  }
   await (phone ? menuItem(page, 'Terminals', { exact: true }) : sidebarButton(page, 'Terminals')).click()
   const main = page.getByRole('main')
   const listed = main.getByRole('list', { name: 'Terminals' }).getByRole('button', { name: /^Open / })

@@ -3395,7 +3395,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   MAY draw the weather into it through the `sky` point, at most one entry per mod and one sky mod
   drawing at a time; third-party mods MUST NOT. The band shows the mod's reading only once it is
   ready, so a reading that is off, loading or missing leaves the day drawn and says nothing. The
-  `header` view place is retired. Beside the band the Calm sky bar names the time and, once a
+  `header` view place is retired. Beside the band the sky bar names the time and, once a
   reading is ready, the weather in words, and nothing about sunrise, sunset or an unset place; the band or the words open Today (a sheet on a phone) with
   sunrise, sunset, the day's length, the moon, where the day is placed, the sky mod's hours and
   facts, its settings as its own page saves them, and links to that page.
@@ -3507,10 +3507,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   answers. After a deploy, a view that fails to load reloads once per build if the server answers
   and no form is unsaved, else offers Update (API-20). A failure toast stays until dismissed.
 - API-17: Every flow, full configuration included, MUST work on a phone-sized client.
-- API-24: The web client has two layouts, classic by default and Calm, chosen per browser on
-  Settings, General or from the palette; the choice is a display preference of that browser, so
-  no tool sets it. Calm draws a sky bar across the top of every screen, as tall as the classic
-  header so the day's band keeps its size. The sky runs the bar's whole width as its background,
+- API-24: The web client draws a sky bar across the top of every screen, 48 px tall so the day's
+  band keeps its size. A layout choice an older Seti stored in a browser is ignored. The sky runs the bar's whole width as its background,
   under the window's own controls in an installed app; over it, each on a soft translucent pill,
   sit the sidebar button and the wordmark at the left and the time and the weather in words, the
   "N need you" item and, during an EA call, the call's item at the right. The day's path keeps to
@@ -3534,7 +3532,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   call open the EA page, whose setup card says what is missing; More then leaves the EA out of its settings groups, since the EA's page
   opens its settings. Collapsed to a rail the section is the mark
   alone and every item waits in Status. In an installed app that draws its own title bar the sky
-  bar is that title bar: at least the classic height, clear of the window's own
+  bar is that title bar: at least 48 px tall, clear of the window's own
   controls, draggable where it holds no control. Under it a sidebar holds the shown workspace as one row that switches it, New agent, search, Home, Requests and the EA, the agent list, and at
   its foot one row of tools: Terminals, the views mods place in the navigation (such as Pad),
   Context, the sections mods add, the group chat and Settings, each with its count and a mark on
@@ -3568,9 +3566,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   controls; while a new build waits (API-20) an Update mark there reloads into it, so a page that
   hides the tab bar still offers it; the strip marks health only while something has failed, which
   opens Status as a sheet; and the other status items sit in one block under More, below the tools.
-  Calm text takes one of seven sizes, each with its line height: micro, meta, UI, prose,
+  Text takes one of seven sizes, each with its line height: micro, meta, UI, prose,
   subheading, heading and display; prose and headings are serif, the interface sans.
-- API-25: In the Calm layout an agent's state is a shape, the same wherever it shows: a diamond
+- API-25: An agent's state is a shape, the same wherever it shows: a diamond
   while it waits on the user, a speech shape when its turn ended on a question, a dot in a faint
   ring while it runs, an outline square when idle, a filled square when done, a marked square for
   a failed turn, part-filled or inner squares for interrupted, stopped and archived, and two bars
@@ -3592,8 +3590,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   order, named in a tooltip, and Up, Down, Home and End move between agents in either form. The
   diamond also marks the needs-you count in the status items, the Requests count, the phone's
   Requests tab and the open agent's state.
-- API-26: In the Calm layout an open agent's header is one row, the classic header's order in
-  two quiet clusters. On the left: the agent's colour tick; where it works, only when that adds
+- API-26: An open agent's header is one row in two quiet clusters. On the left: the agent's colour tick; where it works, only when that adds
   to the screen (its repo, or its workspace while another one is open); its name; and one quiet
   phrase: the state shape with the state in a word, or its pending requests in words ("1
   request"), which open in the right panel; then the plan's progress (API-27); then, unless the
@@ -3615,10 +3612,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   uses the same row at compact density: the agent's colour tick, its name and state shape, its
   plan's progress as "N/M", that PR, and More, which also holds Files, Settings and the tile's own
   actions. The row drags the tile, and the tile's transcript, request cards and message box are
-  the Calm ones at compact density. A tile is a rounded card on the page with a hairline border,
+  the agent view's own at compact density. A tile is a rounded card on the page with a hairline border,
   firmer while focused; a tile that needs the user takes the attention colour only on its shape
   and its card.
-- API-27: In the Calm layout an agent's plan shows in its header, right after the state: "N/M",
+- API-27: An agent's plan shows in its header, right after the state: "N/M",
   where N counts the steps completed and not the one under way. The header, the plan and the
   agent's row in the list word the count the same way, and the count keeps its width while the
   name gives way in a narrow header; nothing in the row overlaps, and an agent without a plan
@@ -3627,7 +3624,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   the transcript and the message box. The whole plan opens only from the item, starting with the
   step it names, as a popover under it of bounded height with its own scroll (a bottom sheet on a
   phone) that Esc, a click outside or the item closes, and it starts closed on every visit
-  whatever the classic layout remembered. A pending request has one frame, its card, in the chat
+  whatever an older Seti remembered. A pending request has one frame, its card, in the chat
   column, the agent's right panel and the Requests page alike.
 - API-28: A turn that edited files ends, before its result line, with one quiet line: "Edited N
   files" and the lines added and removed. The figures come from the turn's own edit and write
@@ -3635,12 +3632,12 @@ Optional and off by default: a maintenance session per agent that consolidates i
   turn ended; a command that changes files, such as a formatter, is not an edit call and is not
   counted, and a call whose counts are not on record leaves the totals out rather than guess. A
   turn whose start is not among the rows read, and a turn that edited nothing, get no line.
-  Opening the line lists the files with their status and counts. In the Calm layout its Diff
+  Opening the line lists the files with their status and counts. Its Diff
   button opens the agent's Diff tab (HST-15), and a listed file opens that tab on the file in the
   repository that holds it; on a phone the tab covers the screen as the panel does. The condensed
   transcript that `get_task` and `read_transcript` give the EA and agents follows the turn's end
   with the same summary and the files' paths.
-- API-29: In the Calm layout an agent's colour is its identity, never a state, and shows in the
+- API-29: An agent's colour is its identity, never a state, and shows in the
   same few places in every view of it: a tick before its name in the header as on its row, the
   running dot and its ring, the caret, a faint ring round the focused message box, the Send
   control, its plan's progress, the mark of its "Edited N files" line, the chevron of a tool line
@@ -3650,7 +3647,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   attention colour marks what to answer. An agent without a colour, the EA and the start page use
   the neutral accent. Where several agents show together, on Home and in the group chat, each
   name carries the same small rounded tick.
-- API-30: In the Calm layout every request card, a tool permission or a change an agent asks for,
+- API-30: Every request card, a tool permission or a change an agent asks for,
   answers with Allow in the attention colour, the one colour on the card besides its mark; a
   host request asks whether every agent reaches the host with an All agents switch, as a tool
   permission asks about its rule. Raw text on a card, such as a call's full input, folds under a

@@ -9,7 +9,6 @@ import {
   rowOf,
   seedCalmAgents,
 } from './support/calm-agents.js'
-import { startCalm } from './support/calm-layout.js'
 import { openSeedDb } from './support/db.js'
 import { apiData, armed, expect, test, toasts } from './support/fixtures.js'
 import { listMenuButton } from './support/frame.js'
@@ -30,7 +29,6 @@ test('the Calm sidebar lists agents in Needs you, then Running and Idle, as plai
 }) => {
   const seeded = await seedCalmAgents()
   const name = (title: string) => `${seeded.prefix} ${title}`
-  await startCalm(page)
   await mockCalmPrs(page)
   await page.goto('/#home')
   await filterList(sidebar(page), seeded.prefix)
@@ -72,7 +70,6 @@ test('the Calm sidebar lists agents in Needs you, then Running and Idle, as plai
 
 test('the diamond marks needs you in the sky bar, the Requests row and the open agent', async ({ page, request }) => {
   const agent = await deployingAgent(request, 'Calm diamond')
-  await startCalm(page)
   await page.goto(`/#agents/${agent.id}`)
   const needsYou = page.getByRole('banner').getByRole('button', { name: /needs? you$/ })
   await expect(needsYou.locator('[data-glyph="blocked"]')).toBeVisible()
@@ -90,7 +87,6 @@ test('the diamond marks needs you in the sky bar, the Requests row and the open 
 
 test("Archive shows on a row on hover and on every row from a group heading's menu", async ({ page, request }) => {
   const seeded = await seedCalmAgents()
-  await startCalm(page)
   await mockCalmPrs(page)
   await page.goto('/#home')
   await filterList(sidebar(page), seeded.prefix)
@@ -125,7 +121,6 @@ test("Archive shows on a row on hover and on every row from a group heading's me
 
 test('Up and Down move through the groups, and the rail shows each agent as its glyph', async ({ page }) => {
   const seeded = await seedCalmAgents()
-  await startCalm(page)
   await mockCalmPrs(page)
   await page.goto('/#home')
   await filterList(sidebar(page), seeded.prefix)
@@ -168,7 +163,6 @@ test('the workspace row heads the sidebar, and an agent colour is a rounded tick
   const db = openSeedDb()
   await db.run('UPDATE task SET color = ? WHERE id IN (?, ?)', '#5488ec', seeded.plain, seeded.blocked)
   await db.close()
-  await startCalm(page)
   await mockCalmPrs(page)
   await page.goto(`/#agents/${seeded.plain}`)
   await filterList(sidebar(page), seeded.prefix)
@@ -206,16 +200,3 @@ async function expectTicks(page: Page, seeded: Awaited<ReturnType<typeof seedCal
   await expect(rail.locator(`[data-task-id="${seeded.plain}"] [data-agent-tick]`)).toBeVisible()
   await page.keyboard.press('Control+b')
 }
-
-test('with the Calm layout off the agent list keeps its classic groups', async ({ page }) => {
-  const seeded = await seedCalmAgents()
-  await page.goto('/#agents')
-  const main = page.getByRole('main')
-  await filterList(main, seeded.prefix)
-  await expect(main.getByRole('region', { name: 'Needs you' })).toBeVisible()
-  await expect(main.getByRole('region', { name: 'Other agents' })).toBeVisible()
-  await expect(main.locator('[data-tray]')).toHaveCount(0)
-  await expect(main.locator('[data-glyph]')).toHaveCount(0)
-  await expect(main.locator(`[data-task-id="${seeded.plain}"] button`).first()).toHaveCSS('border-bottom-width', '1px')
-  await expect(page.getByRole('main').getByRole('button', { name: 'New agent', exact: true })).toBeVisible()
-})

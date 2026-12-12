@@ -4,8 +4,6 @@ import { agentsTabCount, appHeader, failureMark, healthSheet, needsYouItem, stri
 import { expectTouchTarget } from './support/phone-layout.js'
 import { crowdSky, expectApart, quietSky, visibleBoxes } from './support/sky-crowd.js'
 
-test.use({ layout: 'calm' })
-
 test.afterEach(async ({ request }) => {
   await quietSky(request)
   await chooseTheme(request, 'default')

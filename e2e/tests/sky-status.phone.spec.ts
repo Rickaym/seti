@@ -14,8 +14,6 @@ import {
 } from './support/frame.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 
-test.use({ layout: 'calm' })
-
 test('on a phone the Agents tab counts needs you, and the rest is one block under More', async ({ page }) => {
   await seedCalmAgents()
   await serveDiskHealth(page, diskHealth('warning'))

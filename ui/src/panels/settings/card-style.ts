@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils'
 
-/** Calm's rounded card, whose rows and notes keep the header's inset instead of the classic 12px. */
+/** The rounded card, whose rows and notes keep the header's inset. */
 export const CALM_FRAME =
   'calm:rounded-[1rem] calm:bg-popover calm:text-ui calm:[&_.p-3]:px-4.5 calm:[&_.px-3:not([class*=pl-])]:px-4.5'
 

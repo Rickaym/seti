@@ -19,8 +19,6 @@ async function archived(page: Page, title: string): Promise<string> {
 }
 
 test.describe('in the Calm layout', () => {
-  test.use({ layout: 'calm' })
-
   test('the start page is the chat box under a greeting, with its facts as chips and a role', async ({
     page,
     request,
@@ -77,19 +75,4 @@ test.describe('in the Calm layout', () => {
     await main(page).getByRole('button', { name: 'Restore' }).click()
     await expect(main(page).getByRole('status', { name: 'Archived agent' })).toHaveCount(0)
   })
-})
-
-test('with the Calm layout off the start page and an archived agent keep their classic look', async ({ page }) => {
-  await page.goto('/#agents/new')
-  await expect(page.locator('html')).not.toHaveAttribute('data-layout')
-  await expect(main(page).getByRole('heading', { name: /^Your move/, level: 1 })).toBeVisible()
-  await expect(box(page)).toHaveCount(0)
-  await expect(main(page).getByRole('button', { name: 'Sandbox', exact: true })).toHaveText('')
-  await expect(main(page).getByRole('combobox', { name: 'Role' })).toHaveCount(0)
-
-  const id = await archived(page, unique('Classic archived'))
-  await page.goto(`/#agents/${id}`)
-  await page.reload()
-  await expect(main(page).getByText('archived', { exact: true })).toBeVisible()
-  await expect(main(page).getByText(/^Restore to continue/)).toBeHidden()
 })

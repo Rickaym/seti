@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
-import { agentsTabCount, appHeader, calmFrame, menu, menuButton, needsYouList } from './support/frame.js'
+import { agentsTabCount, appHeader, menu, menuButton, needsYouList } from './support/frame.js'
 import { expectClear, homeScreenApp, PORTRAIT, recordBadges, safeAreas } from './support/ios.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
@@ -137,9 +137,6 @@ test('the Needs you shortcut opens Seti on the Needs you group', async ({ page }
     })
     await page.goto('/?view=needs-you')
     const group = needsYouList(page)
-    if (!calmFrame(page)) {
-      await expect(group.getByRole('button', { name: /^Needs you/ })).toHaveAttribute('aria-expanded', 'true')
-    }
     await expect(group.locator(`[data-task-id="${id}"]`)).toBeVisible()
     expect(new URL(page.url()).search).toBe('')
   } finally {
