@@ -54,6 +54,6 @@ describe('agent row accents', () => {
       /data-mod-marker="[^"]*"[^>]*><i data-marker=""><\/i><\/span><span class="contents" data-marker-fallback="">/,
     )
     const list = renderToStaticMarkup(<StatusLight status="idle" place="list" agent={agent} />)
-    expect(list).toMatch(/data-mod-marker="[^"]*"[^>]*><\/span><span class="contents" data-marker-fallback=""><svg/)
+    expect(list).toMatch(/data-mod-marker="[^"]*"[^>]*><\/span><span class="contents" data-marker-fallback=""><span/)
   })
 })
