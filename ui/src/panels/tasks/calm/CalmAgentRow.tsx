@@ -6,10 +6,12 @@ import { StatusGlyph } from '@/components/StatusGlyph'
 import { UnsandboxedBadge } from '@/components/UnsandboxedBadge'
 import { glyphName } from '@/components/glyph-name'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
+import { quietText } from '@/lib/quiet-pr'
 import { ageLabel } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { ModAgentAccent } from '@/panels/tasks/ModAgentAccent'
 import { ModStatusMarker } from '@/panels/tasks/ModStatusMarker'
+import { QuietPrMark } from '@/panels/tasks/QuietPrMark'
 import { UnseenDot } from '@/panels/tasks/UnseenDot'
 import { AGENT_DRAG_TYPE, rowHint, type AgentRow } from '@/panels/tasks/agent-list'
 import { useRowArrival } from '@/panels/tasks/start/useRowArrival'
@@ -75,12 +77,17 @@ function ReasonLine({ text }: { text: string | null }) {
   )
 }
 
+/** The forgotten PR in the list row's tooltip, since Archive covers its mark under a pointer. */
+const quietHint = ({ task }: AgentRow, place: CalmAgentRowProps['place']) =>
+  place === 'list' && task.quiet_pr !== null ? quietText(task.quiet_pr) : null
+
 function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }: CalmAgentRowProps) {
   const { task, running, status } = row
   const reason = rowReason(task, status, place)
   const live = status === 'running' ? liveLine(task, status) : null
   const unseen = task.unseen ? UNSEEN_HINT : null
-  const hint = [rowHint(task, task.updated_at), statusLightTitle(status, running), unseen, reason ?? live]
+  const light = statusLightTitle(status, running)
+  const hint = [rowHint(task, task.updated_at), light, unseen, quietHint(row, place), reason ?? live]
   const arrival = useRowArrival(task.id)
   return (
     <div ref={arrival} className="group/row relative" data-task-id={task.id}>
@@ -131,6 +138,7 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
                 <UnsandboxedBadge task={task} />
                 <RuntimeBadge task={task} />
                 {task.unseen && <UnseenDot />}
+                {place === 'list' && <QuietPrMark quiet={task.quiet_pr} />}
                 <RowFact row={row} place={place} />
               </span>
             </span>

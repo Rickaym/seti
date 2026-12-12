@@ -43,6 +43,15 @@ async def test_overview_covers_every_area(tools: EaTools, fake_seti: FakeSeti) -
     assert not fake_seti.posts()
 
 
+async def test_overview_names_forgotten_agents(tools: EaTools, fake_seti: FakeSeti) -> None:
+    fake_seti.tasks[1]["quiet_pr"] = {"url": PR_SETI, "since": "2026-09-23T09:00:00.000Z", "cause": "review"}
+    result = await tools.call("seti_overview", {})
+    assert result.text.splitlines()[1] == (
+        "Forgotten: 1 resting agent with a quiet PR: Fix the logout button "
+        "(seti PR 28 quiet for 4 days, a review or comment waits on it)."
+    )
+
+
 async def test_overview_names_agents_asking_the_user(tools: EaTools, fake_seti: FakeSeti) -> None:
     fake_seti.tasks[1]["asking"] = True
     result = await tools.call("seti_overview", {})

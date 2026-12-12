@@ -1622,6 +1622,8 @@ class FakeSeti:
                 return ok({**task, "status": "stopped"}) if task else err(404, "Task not found")
             case ["tasks", task_id, "prs"] | ["tasks", task_id, "subtasks", _, "prs"]:
                 return ok(self._task(task_id))
+            case ["tasks", _, "quiet-pr", "dismiss"]:
+                return ok({"dismissed": True})
             case ["tasks", task_id, "shells", shell_id, "stop"]:
                 view = self.processes.get(task_id, {"shells": []})
                 shell = next((s for s in view["shells"] if s["id"] == shell_id), None)

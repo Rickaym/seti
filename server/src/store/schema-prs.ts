@@ -6,3 +6,8 @@ CREATE TABLE pr_list_cache (
   fetched_at TEXT NOT NULL
 );
 `
+
+/** Until when the user dismissed an agent's forgotten PR from Home and the agent list. */
+export const TASK_PR_QUIET_UNTIL = `
+ALTER TABLE task_pr ADD COLUMN quiet_until TEXT;
+`

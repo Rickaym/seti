@@ -67,6 +67,7 @@ function task(id: string, extra: Partial<TaskListEntry> = {}): TaskListEntry {
     todos: [],
     pr_states: prStates({}),
     question: null,
+    quiet_pr: null,
     ...extra,
   }
 }
