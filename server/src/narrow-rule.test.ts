@@ -13,7 +13,7 @@ import { waitIdle } from './wait-idle.js'
 /** Asks for the command its prompt names, with Claude Code's broader prefix rule as suggestion. */
 const sdk = await vi.hoisted(async () => {
   const { FakeSdk, fakeAssistant, fakeResult } = await import('./fake-sdk.js')
-  const ask = async (canUseTool: CanUseTool, command: string, signal: AbortSignal): Promise<PermissionResult> =>
+  const ask = async (canUseTool: CanUseTool, command: string, signal: AbortSignal): Promise<PermissionResult | null> =>
     canUseTool(
       'Bash',
       { command },
