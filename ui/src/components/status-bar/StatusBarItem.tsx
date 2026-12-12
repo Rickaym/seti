@@ -44,50 +44,6 @@ interface ItemProps {
   children: ReactNode
 }
 
-function ItemRow({
-  label,
-  name,
-  tooltip,
-  tone = 'default',
-  onClick,
-  keepsList = false,
-  children,
-  onPick,
-}: ItemProps & { onPick: () => void }) {
-  const body = (
-    <>
-      <span className={cn('flex min-h-5 items-center gap-1.5', TONE[tone])}>{children}</span>
-      <span className="grid min-w-0 gap-0.5">
-        <span className="font-semibold">{name ?? label}</span>
-        <span className="text-muted-foreground">{tooltip}</span>
-      </span>
-    </>
-  )
-  if (onClick === undefined) {
-    return (
-      <div role="status" aria-label={label} data-tone={tone} className={ROW}>
-        {body}
-      </div>
-    )
-  }
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      data-tone={tone}
-      onClick={() => {
-        if (!keepsList) {
-          onPick()
-        }
-        onClick()
-      }}
-      className={cn(ROW, 'min-h-11 hover:bg-accent focus-visible:bg-accent')}
-    >
-      {body}
-    </button>
-  )
-}
-
 /** What a menu trigger wrapping the item hands its button, such as the menu's pointer handlers. */
 type TriggerProps = Omit<ComponentProps<'button'>, keyof ItemProps | 'children'>
 
@@ -102,6 +58,45 @@ const triggerProps = ({
   children: _children,
   ...trigger
 }: ItemProps & TriggerProps): TriggerProps => trigger
+
+/** A row of the Status list; a menu wrapping the item makes the row its trigger. */
+function ItemRow({ onPick, ...props }: ItemProps & TriggerProps & { onPick: () => void }) {
+  const { label, name, tooltip, tone = 'default', onClick, keepsList = false, children } = props
+  const trigger = triggerProps(props)
+  const body = (
+    <>
+      <span className={cn('flex min-h-5 items-center gap-1.5', TONE[tone])}>{children}</span>
+      <span className="grid min-w-0 gap-0.5">
+        <span className="font-semibold">{name ?? label}</span>
+        <span className="text-muted-foreground">{tooltip}</span>
+      </span>
+    </>
+  )
+  if (onClick === undefined && trigger.onPointerDown === undefined) {
+    return (
+      <div role="status" aria-label={label} data-tone={tone} className={ROW}>
+        {body}
+      </div>
+    )
+  }
+  return (
+    <button
+      type="button"
+      {...trigger}
+      aria-label={label}
+      data-tone={tone}
+      onClick={() => {
+        if (!keepsList) {
+          onPick()
+        }
+        onClick?.()
+      }}
+      className={cn(ROW, 'min-h-11 hover:bg-accent focus-visible:bg-accent')}
+    >
+      {body}
+    </button>
+  )
+}
 
 export function StatusBarItem(props: ItemProps & TriggerProps) {
   const row = useContext(RowContext)
