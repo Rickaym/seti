@@ -1,10 +1,10 @@
 import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
-import { connectionCreateInput, NO_LOGINS, type AccountStatus } from '@seti/shared'
+import { CLAUDE_TOKEN_ACCOUNT, connectionCreateInput, NO_LOGINS, type AccountStatus } from '@seti/shared'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accountLimits, createLimitsGate, readFailed, refreshAccountLimits } from './account-limits-read.js'
-import { claudeKey, TOKEN_KEY } from './account-limits.js'
+import { claudeKey } from './account-limits.js'
 import { NO_PLAN_LIMITS } from './account-usage.js'
 import type * as Account from './account.js'
 import { createApp } from './app.js'
@@ -230,17 +230,19 @@ describe('accountLimits', () => {
     const work = claudeKey('acct-work/org-1')
     const byKey = new Map(limits.accounts.map((a) => [a.key, a]))
     expect(byKey.size).toBe(4)
-    expect([...byKey.keys()]).toEqual(expect.arrayContaining([TOKEN_KEY, work, claudeKey('acct-home/')]))
-    expect(byKey.get(TOKEN_KEY)).toMatchObject({ source: 'task_stream', agent_count: 1 })
-    expect(byKey.get(TOKEN_KEY)?.windows[0]?.utilization).toBe(81)
+    expect([...byKey.keys()]).toEqual(expect.arrayContaining([CLAUDE_TOKEN_ACCOUNT, work, claudeKey('acct-home/')]))
+    expect(byKey.get(CLAUDE_TOKEN_ACCOUNT)).toMatchObject({ source: 'task_stream', agent_count: 1 })
+    expect(byKey.get(CLAUDE_TOKEN_ACCOUNT)?.windows[0]?.utilization).toBe(81)
     expect(byKey.get(work)).toMatchObject({ label: 'ri...@work.example', in_use: true, source: 'usage_api' })
     expect(byKey.get(work)?.agents).toEqual([{ id: unsandboxed, title: 'Host Claude' }])
     expect(byKey.get(claudeKey('acct-home/'))).toMatchObject({ label: 'ho...@example.com', in_use: false })
     const codex = limits.accounts.find((a) => a.runtime === 'codex')
     expect(codex).toMatchObject({ label: 'openai', windows: [], agents: [{ id: codexAgent, title: 'Codex agent' }] })
-    expect(limits.accounts[0]?.key).toBe(TOKEN_KEY)
+    expect(limits.accounts[0]?.key).toBe(CLAUDE_TOKEN_ACCOUNT)
     expect(failing.retry_at).not.toBeNull()
-    expect((await accountReadings.list()).map((r) => r.key)).toEqual(expect.arrayContaining([work, TOKEN_KEY]))
+    expect((await accountReadings.list()).map((r) => r.key)).toEqual(
+      expect.arrayContaining([work, CLAUDE_TOKEN_ACCOUNT]),
+    )
 
     const audit = JSON.stringify((await auditEvents.page({ limit: 200 })).events)
     const outputs = [JSON.stringify(failing), JSON.stringify(limits), writes.join(''), audit]

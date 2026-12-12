@@ -1,9 +1,11 @@
-import type { ClaudeCredentialMode, ClaudeStatus } from '@seti/shared'
+import { CLAUDE_TOKEN_ACCOUNT, type ClaudeCredentialMode, type ClaudeStatus } from '@seti/shared'
 import { KeyRound } from 'lucide-react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
+import { useAccountLimits } from '@/hooks/useAccountLimits'
 import { useRuntimes } from '@/hooks/useRuntimes'
 import { openSettingsCard } from '@/lib/route'
+import { AccountUsage } from './AccountUsage'
 import { ModelProofRow } from './ModelProofRow'
 import { SettingRow } from './layout'
 
@@ -19,6 +21,17 @@ function modelLine({ default_model: model, default_effort: effort }: ClaudeStatu
   return `${named}${level}, from Claude Code's settings. A new agent may pick another on the start page.`
 }
 
+/** The stored Claude token's sign-in line, with its usage while it is stored. */
+function TokenLine({ mode }: { mode: ClaudeCredentialMode }) {
+  const token = useAccountLimits().data?.accounts.find((account) => account.key === CLAUDE_TOKEN_ACCOUNT)
+  return (
+    <div className="grid gap-1.5">
+      <span>{SIGN_IN[mode]}</span>
+      {token !== undefined && <AccountUsage name={token.label} loaded account={token} />}
+    </div>
+  )
+}
+
 /** Claude Code's token, program and default model: read here, changed where they live. */
 export function ClaudeRuntimeRows() {
   const claude = useRuntimes().data?.claude
@@ -27,7 +40,7 @@ export function ClaudeRuntimeRows() {
   }
   return (
     <>
-      <SettingRow label="Token" stack description={SIGN_IN[claude.sign_in]}>
+      <SettingRow label="Token" stack description={<TokenLine mode={claude.sign_in} />}>
         <Hint text="Tokens live in Credentials; this page never changes them">
           <Button
             variant="ghost"

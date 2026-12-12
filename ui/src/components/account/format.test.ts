@@ -133,6 +133,7 @@ const limit = (key: string, inUse: boolean, windows: ReturnType<typeof window>[]
   label: key,
   detail: null,
   in_use: inUse,
+  login_id: null,
   windows,
   source: windows.length === 0 ? null : 'usage_api',
   read_at: windows.length === 0 ? null : new Date(NOW).toISOString(),

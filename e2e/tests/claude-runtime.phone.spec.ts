@@ -14,11 +14,9 @@ test('a phone reads the Claude Code card on Runtimes, from an old Account link t
   await expect(claude).toBeInViewport()
   await expectTouchTarget(claude.getByRole('button', { name: 'Recheck' }))
   await expect(
-    claude.getByRole('region', { name: 'Plan usage' }),
-    'state, login and usage on the first screen',
-  ).toBeInViewport({
-    ratio: 1,
-  })
+    claude.getByRole('region', { name: 'Saved logins' }).getByRole('button', { name: 'Log in' }),
+    'state, login and the saved logins on the first screen',
+  ).toBeInViewport({ ratio: 1 })
   await claude.getByRole('button', { name: 'About saved logins' }).tap()
   await expect(page.getByText('Agent credentials hold no Claude login')).toBeVisible()
   await page.keyboard.press('Escape')

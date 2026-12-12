@@ -150,10 +150,7 @@ test('account usage dims the weekly fill behind the 5-hour one, past it when the
   await item.click()
   await expect(page).toHaveURL(/#settings\/runtimes$/)
   const details = page.getByRole('main')
-  await expect(details.getByRole('meter', { name: '5-hour usage' })).toHaveAttribute('aria-valuenow', '24')
-  await expect(details.getByRole('meter', { name: 'Weekly usage' })).toHaveAttribute('aria-valuenow', '61')
-  const weekday = new Date(weeklyReset).toLocaleString('en-US', { weekday: 'short', timeZone: 'Europe/Berlin' })
-  await expect(details).toContainText(new RegExp(`resets in .+ \\(${weekday} \\d\\d:\\d\\d [AP]M\\)`))
+  await expect(details.getByTestId('usage-source')).toHaveText('From the Claude Code usage API.')
   await expect(details).toContainText('e2e@seti.invalid')
   await expect(details).toContainText('Seti E2E')
 })
@@ -180,13 +177,6 @@ test('account usage marks a weekly level under the 5-hour fill and keeps a hot m
   await expect(bars.first().getByTestId('usage-weekly-marker')).toHaveAttribute('data-position', 'under')
   await expect(bars.last()).toHaveAttribute('data-window', 'seven_day_opus')
   await expect(bars.last()).toHaveAttribute('data-level', 'danger')
-
-  await item.click()
-  const details = page.getByRole('main')
-  const used = { '5-hour': '85', Weekly: '30', 'Weekly Opus': '96', 'Weekly Fable': '12' }
-  for (const [name, percent] of Object.entries(used)) {
-    await expect(details.getByRole('meter', { name: `${name} usage` })).toHaveAttribute('aria-valuenow', percent)
-  }
 })
 
 test('account usage leaves the weekly fill out when the week is unreported', async ({ page }) => {

@@ -14,7 +14,8 @@ test('Runtimes holds Claude Code above Codex: its state, login, saved logins and
   await expect(claude.getByRole('button', { name: 'Recheck' })).toBeVisible()
   const logins = claude.getByRole('region', { name: 'Saved logins' })
   await expect(logins.getByRole('button', { name: 'Log in' })).toBeVisible()
-  await expect(claude.getByRole('region', { name: 'Plan usage' })).toBeVisible()
+  await expect(logins.getByTestId('unsaved-login').getByTestId('account-usage')).toBeVisible()
+  await expect(claude.getByRole('region', { name: 'Plan usage' }), 'usage lives on the login rows').toHaveCount(0)
 
   const codex = main.getByRole('region', { name: 'Codex' })
   const [above, below] = await Promise.all([claude.boundingBox(), codex.boundingBox()])

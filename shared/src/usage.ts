@@ -99,7 +99,7 @@ export interface UsageReport {
   asks: UsageRow[]
 }
 
-/** The runtimes whose accounts Settings, Usage lists; `endpoint` is a custom endpoint's key. */
+/** The runtimes whose accounts have limits to list; `endpoint` is a custom endpoint's key. */
 export const LIMIT_RUNTIMES = ['claude', 'codex', 'gemini', 'endpoint'] as const
 export type LimitRuntime = (typeof LIMIT_RUNTIMES)[number]
 
@@ -123,6 +123,8 @@ export interface AccountLimit {
   detail: string | null
   /** For a Claude login: whether Claude Code on this machine uses it now. */
   in_use: boolean
+  /** The saved Claude login it is; null for any other account. */
+  login_id: string | null
   /** Empty when the runtime reports no limits for the account; `note` says why. */
   windows: UsageWindow[]
   source: LimitSource | null
@@ -136,6 +138,9 @@ export interface AccountLimit {
 }
 
 export const AGENTS_LISTED = 20
+
+/** The key of the stored Claude token that signs sandboxed agents in. */
+export const CLAUDE_TOKEN_ACCOUNT = 'claude:token'
 
 /** Every account agents sign in with, those nearest a limit first. */
 export interface AccountLimits {
@@ -156,6 +161,7 @@ const accountLimitSchema = z.object({
   label: z.string(),
   detail: orDefault('account detail', z.string().nullable(), null),
   in_use: orDefault('account in use', z.boolean(), false),
+  login_id: orDefault('saved login', z.string().nullable(), null),
   windows: usageWindows,
   source: orDefault('reading source', z.enum(LIMIT_SOURCES).nullable(), null),
   read_at: orDefault('reading time', z.string().nullable(), null),
