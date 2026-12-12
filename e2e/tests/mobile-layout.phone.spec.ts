@@ -8,7 +8,7 @@ import { openSeedDb } from './support/db.js'
 import { EA_HEADERS, paths } from './support/env.js'
 import { botSays, fakeEa } from './support/fake-ea.js'
 import { addScratchRepos, expect, test as base } from './support/fixtures.js'
-import { fromMore, menu, menuButton, sidebar } from './support/frame.js'
+import { fromMore, menu, menuButton, newAgentButton, sidebar } from './support/frame.js'
 import { openAgentPrs } from './support/phone-agent.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { mockResources } from './support/resources.js'
@@ -207,7 +207,7 @@ test('agents fit a phone: list, detail, details, files, dialogs and subagents', 
   const { task, files, fanout } = data
   await open(page, 'agents')
   await expectFitsPhone(page, 'agents list')
-  await main(page).getByRole('button', { name: 'New agent' }).click()
+  await newAgentButton(page).click()
   await expect(main(page).getByRole('heading', { name: /^Your move/ })).toBeVisible()
   await page.getByLabel('Message').fill(WORD)
   await expectFitsPhone(page, 'start page')

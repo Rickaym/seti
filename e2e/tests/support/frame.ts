@@ -148,6 +148,10 @@ export const sidebarButton = (page: Page, name: string, options: NameOptions = {
 export const menuButton = (page: Page) =>
   page.getByRole('navigation', { name: 'Tabs' }).getByRole('button', { name: 'More', exact: true })
 
+/** The phone tab bar's New agent button, which opens the start page. */
+export const newAgentButton = (page: Page) =>
+  page.getByRole('navigation', { name: 'Tabs' }).getByRole('button', { name: 'New agent', exact: true })
+
 /** The page the More tab opens. */
 export const menu = (page: Page) => page.getByRole('region', { name: 'More' })
 

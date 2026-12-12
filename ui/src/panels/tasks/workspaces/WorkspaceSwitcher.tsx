@@ -48,12 +48,12 @@ interface SwitcherButtonProps extends ComponentProps<'button'> {
   choices: boolean
 }
 
-/** A sidebar row, or the title of the phone's Agents header. */
+/** A sidebar row, or the heading-sized title of the phone's Agents page. */
 type SwitcherShape = 'row' | 'title'
 
 const BUTTON: Record<SwitcherShape, string> = {
-  row: 'h-9 gap-3 rounded-lg px-2.5 text-ui hover:bg-accent',
-  title: 'h-9 gap-1 rounded-md text-ui font-semibold',
+  row: 'h-9 gap-3 rounded-lg px-2.5 text-ui font-medium hover:bg-accent',
+  title: 'h-10 gap-1.5 rounded-md font-heading text-heading font-semibold',
 }
 
 const WRAP: Record<SwitcherShape, string> = {
@@ -77,7 +77,7 @@ function SwitcherButton({ name, elsewhere, shape, choices, className, ...trigger
       aria-description={elsewhere > 0 ? elsewhereLabel(elsewhere) : undefined}
       data-workspace-switcher=""
       className={cn(
-        'focus-ring flex min-w-0 items-center text-left font-medium pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+        'focus-ring flex min-w-0 items-center text-left pointer-coarse:min-h-11 pointer-coarse:min-w-11',
         shape === 'title' ? 'max-w-full' : 'w-full',
         BUTTON[shape],
         className,
