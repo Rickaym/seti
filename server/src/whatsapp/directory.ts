@@ -1,16 +1,17 @@
+import { adapterCallKind } from '../messaging/registry.js'
+import { WHATSAPP_ADAPTER } from '../messaging/whatsapp.js'
 import { pendingInput } from '../pending-input.js'
 import { announce } from '../permission-requests.js'
-import { whatsappSends } from '../policy/plain-whatsapp.js'
 import { plainCall } from '../request-plain-call.js'
 import { permissionRequests } from '../store/permissions.js'
 import { whatsappNames, type WhatsappSighting } from '../store/whatsapp-names.js'
-import { sendJids } from './jid.js'
 
 /** Words again each pending WhatsApp send that names one of these chats. */
 async function rewordPendingSends(jids: ReadonlySet<string>): Promise<void> {
   for (const request of await permissionRequests.allPending()) {
     const input = pendingInput(request)
-    if (!whatsappSends(request.tool_name) || !sendJids(input).some((jid) => jids.has(jid))) {
+    const sends = adapterCallKind(WHATSAPP_ADAPTER, request.tool_name) === 'send'
+    if (!sends || !WHATSAPP_ADAPTER.namesIn(input).some((jid) => jids.has(jid))) {
       continue
     }
     const plain = await plainCall(request.task_id, request.tool_name, input)

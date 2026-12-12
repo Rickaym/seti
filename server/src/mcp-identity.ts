@@ -1,11 +1,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { isRecord, type CapabilitiesSnapshot, type MessagingService } from '@seti/shared'
+import { isRecord, provesProgram, type CapabilitiesSnapshot, type MessagingService } from '@seti/shared'
 import { CLAUDE_HOME } from './config.js'
 import { readHostConfig } from './mcp-borrowed.js'
 import { hostedEntries, userStdioServers, type HostEntry } from './mcp-host.js'
 import { mcpToolPrefix } from './mcp-off-context.js'
 import { isMarkedSlackClient } from './mcp-slack-client.js'
+import { MESSAGING_PROFILES } from './messaging/profiles.js'
 
 export type { MessagingService } from '@seti/shared'
 
@@ -98,7 +99,7 @@ async function identify(server: string, { host, home, hosted }: Facts): Promise<
   }
   const bridge = (await hosted()).find((entry) => mcpToolPrefix(entry.name) === `mcp__${server}__`)
   const program = bridge === undefined ? '' : [bridge.command, ...bridge.args].join(' ')
-  return /whatsapp/i.test(program) ? 'whatsapp' : null
+  return MESSAGING_PROFILES.find((profile) => provesProgram(profile.proof, program))?.service ?? null
 }
 
 /**

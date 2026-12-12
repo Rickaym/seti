@@ -1,4 +1,5 @@
-import type { RequestPlain } from '@seti/shared'
+import { mcpToolName, type MessagingTools, type RequestPlain, type SendFields } from '@seti/shared'
+import { whatsappSendFields } from '../whatsapp/fields.js'
 import { oneLineName, shownMessage } from './plain-message.js'
 import { chatOf, type Chat, type WhatsappLookup } from './plain-whatsapp-chat.js'
 import { sendTitle } from './plain-whatsapp-words.js'
@@ -27,6 +28,9 @@ const SENDS: Readonly<Record<string, readonly string[]>> = {
   send_reaction: ['recipient', 'message_id', 'emoji', 'from_me', 'sender_jid'],
 }
 
+/** The WhatsApp bridge's tools by what they do; it has no tool that fetches one thread. */
+export const WHATSAPP_TOOLS: MessagingTools = { send: Object.keys(SENDS), read: Object.keys(READS), thread: [] }
+
 /** The longest text WhatsApp takes: a message, or a file's caption. */
 const MESSAGE_MAX = 65_536
 const CAPTION_MAX = 1024
@@ -35,11 +39,16 @@ const CAPTION_MAX = 1024
 const ONLY_TEXT = { subject: null, html: null, simplifies: false }
 
 /** The argument holding the text a send carries, which the user may edit in place. */
-function editOf(input: Record<string, unknown>) {
-  if (textOf(input.message) !== null) {
-    return { field: 'message', max: MESSAGE_MAX, broadcasts: false, ...ONLY_TEXT }
+function editOf(body: SendFields['body']) {
+  if (body === null) {
+    return null
   }
-  return textOf(input.caption) === null ? null : { field: 'caption', max: CAPTION_MAX, broadcasts: false, ...ONLY_TEXT }
+  return {
+    field: body.field,
+    max: body.field === 'message' ? MESSAGE_MAX : CAPTION_MAX,
+    broadcasts: false,
+    ...ONLY_TEXT,
+  }
 }
 
 /** Whether an argument has the type the tool takes; a wrong type shows the call as written. */
@@ -48,12 +57,6 @@ function typed(key: string, value: unknown): boolean {
     return value === null || (Array.isArray(value) && value.every((one) => typeof one === 'string'))
   }
   return key === 'from_me' ? typeof value === 'boolean' : typeof value === 'string'
-}
-
-/** The tool a call names on its server; its server's identity is checked apart. */
-function whatsappTool(tool: string): string | undefined {
-  const [prefix, server, ...rest] = tool.split('__')
-  return prefix === 'mcp' && server !== undefined ? rest.join('__') : undefined
 }
 
 const plainOf = (text: string, detail: string | null, rest: Partial<RequestPlain>): RequestPlain => ({
@@ -124,14 +127,14 @@ function sendOf(
   input: Record<string, unknown>,
   look: WhatsappLookup,
 ): RequestPlain | null {
-  const chat = chatOf(input.recipient, look)
+  const fields = whatsappSendFields(input)
+  const chat = chatOf(fields.recipient, look)
   const known = Object.entries(input).every(([key, value]) => keys.includes(key) && typed(key, value))
   const title = chat === null || !known ? null : sendTitle(name, input, chat, look)
   if (chat === null || title === null) {
     return null
   }
-  const body = textOf(input.message) ?? textOf(input.caption)
-  const message = body === null ? null : shownMessage(body)
+  const message = fields.body === null ? null : shownMessage(fields.body.text)
   const facts = sendFacts(name, input, chat, message?.hid === true)
   return plainOf(title, chat.detail, {
     note: facts.note,
@@ -139,20 +142,8 @@ function sendOf(
     quick: !facts.careful,
     message: message?.text ?? null,
     sends: name !== 'send_reaction',
-    edit: editOf(input),
+    edit: editOf(fields.body),
   })
-}
-
-/** Whether the WhatsApp entries know this tool, so its words come from them or it shows raw. */
-export function whatsappKnows(tool: string): boolean {
-  const name = whatsappTool(tool)
-  return name !== undefined && (name in READS || name in SENDS)
-}
-
-/** Whether the WhatsApp entries know this tool as a send. */
-export function whatsappSends(tool: string): boolean {
-  const name = whatsappTool(tool)
-  return name !== undefined && name in SENDS
 }
 
 /**
@@ -165,7 +156,7 @@ export function plainWhatsapp(
   input: Record<string, unknown>,
   look: WhatsappLookup = new Map(),
 ): RequestPlain | null {
-  const name = whatsappTool(tool)
+  const name = mcpToolName(tool)
   if (name === undefined) {
     return null
   }

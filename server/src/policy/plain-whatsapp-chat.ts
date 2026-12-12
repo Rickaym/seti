@@ -1,3 +1,4 @@
+import { whatsappDisplay } from '../whatsapp/fields.js'
 import { whatsappJid } from '../whatsapp/jid.js'
 import { oneLineName } from './plain-message.js'
 
@@ -35,7 +36,7 @@ export interface Chat {
 }
 
 const unnamed = (id: NonNullable<ReturnType<typeof whatsappJid>>, chatted: boolean): Chat => ({
-  who: id.phone ?? (id.group ? 'a group (name not known)' : 'a contact (name not known)'),
+  who: whatsappDisplay(id.jid, null),
   detail: id.phone === null && !id.group ? `ID ending ${id.tail}` : null,
   group: id.group,
   named: false,
@@ -55,7 +56,7 @@ export function chatOf(value: unknown, look: WhatsappLookup): Chat | null {
   if (facts?.name === null || facts === undefined) {
     return unnamed(id, facts?.chatted === true)
   }
-  const who = oneLineName(facts.name, 60)
+  const who = whatsappDisplay(id.jid, facts.name)
   const flagged = facts.renamed !== null || facts.shared
   const notes = [
     facts.renamed === null ? '' : `Named "${oneLineName(facts.renamed.from, 60)}" until ${facts.renamed.on}`,
