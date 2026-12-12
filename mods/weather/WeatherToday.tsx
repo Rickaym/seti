@@ -1,10 +1,8 @@
 import type { ModSkyTodayProps } from '@seti/mod-api'
-import { degrees, nextHours, windText } from './hours'
+import { degrees, hourOf, nextHours, windText } from './hours'
 import { conditionIcon } from './icons'
 import type { WeatherReport } from './report.js'
 import type { TemperatureUnit } from './weather'
-
-const hourOf = (at: string) => new Date(at).toLocaleTimeString(undefined, { hour: 'numeric' })
 
 interface WeatherTodayProps extends Omit<ModSkyTodayProps, 'day'> {
   report: WeatherReport

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1
+
+Today names the hours ahead in 12-hour form, such as "2 PM", whatever the browser's language.
+
 ## 1.4.0
 
 Clouds, rain and snow sit over their hour on the day's path when the path keeps clear of the bar's ends, and fade out past them.

@@ -33,7 +33,7 @@ test('on a phone the Weather mod draws the weather on the band, sets it up, and 
   await modToggle(page, 'Weather').scrollIntoViewIfNeeded()
   await modToggle(page, 'Weather').click()
   await expect(modToggle(page, 'Weather')).toHaveAttribute('aria-pressed', 'false')
-  await expect(band(page)).toHaveAccessibleName(/sunset \d\d:\d\d PM$/)
+  await expect(band(page)).toHaveAccessibleName(/sunset \d{1,2}:\d\d PM$/)
   await expect(band(page).locator('canvas')).toHaveCount(0)
 
   await modToggle(page, 'Weather').click()

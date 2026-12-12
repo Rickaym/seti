@@ -403,23 +403,66 @@ html[data-titlebar='overlay']
   background: var(--sidebar);
 }
 
-/* What the Calm sky bar lays over its sky sits on a soft pill of the page colour, so it reads. */
+/* What the sky bar lays over its sky sits on glass: a faint tint and a blur, so the sky shows. */
 .sky-scrim,
 [data-slot='sky-start'] .wordmark-backdrop {
-  background: color-mix(in oklab, var(--background) 90%, transparent);
+  --sky-glass: 62%;
+  border: 1px solid color-mix(in oklab, var(--foreground) 12%, transparent);
+  background: color-mix(in oklab, var(--background) var(--sky-glass), transparent);
+}
+
+/* A pale sky sits closer to dark text, so light mode tints the glass a little more. */
+:root:not(.dark) :is(.sky-scrim, [data-slot='sky-start'] .wordmark-backdrop) {
+  --sky-glass: 72%;
 }
 
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .sky-scrim,
   [data-slot='sky-start'] .wordmark-backdrop {
-    background: color-mix(in oklab, var(--background) 72%, transparent);
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
+    --sky-glass: 45%;
+    -webkit-backdrop-filter: blur(6px) saturate(1.3);
+    backdrop-filter: blur(6px) saturate(1.3);
+  }
+
+  :root:not(.dark) :is(.sky-scrim, [data-slot='sky-start'] .wordmark-backdrop) {
+    --sky-glass: 58%;
   }
 }
 
 [data-slot='sky-start'] .wordmark-backdrop {
   border-radius: 9999px;
+}
+
+.sky-scrim {
+  transition: opacity 160ms ease-out;
+}
+
+/* Open, the phrase's glass reaches back over the sidebar button and stands in for the pill. */
+[data-slot='sky-start'] .wordmark-panel {
+  left: -3.5rem;
+  max-width: calc(100vw - 4.5rem);
+  padding-left: 3.5rem;
+}
+
+[data-slot='sky-start']:has(.wordmark[data-open='true']) .sky-scrim {
+  opacity: 0;
+}
+
+/* A soft halo of the page colour keeps text and icons on the glass clear of any sky behind. */
+:is([data-slot='sky-start'], [data-slot='sky-end']) {
+  text-shadow:
+    0 0 1px var(--background),
+    0 0 2px var(--background),
+    0 0 4px var(--background),
+    0 0 8px var(--background);
+}
+
+:is([data-slot='sky-start'], [data-slot='sky-end']) svg:not(.bg-popover svg) {
+  filter: drop-shadow(0 0 3px var(--background));
+}
+
+:is([data-slot='sky-start'], [data-slot='sky-end']) .bg-popover {
+  text-shadow: none;
 }
 
 .wordmark-text {
