@@ -21,6 +21,8 @@ export interface WeatherScene {
   width: number
   height: number
   horizon: number
+  /** Where the day's path starts and ends, in CSS pixels; it may sit inside the band's ends. */
+  day: { left: number; right: number }
   field: WeatherField
   /** Sun altitude in degrees at a day offset. */
   altitude: (offset: number) => number
@@ -39,6 +41,21 @@ export const COLUMN = 4
 const DENSITY: Record<Precipitation, number> = { drizzle: 0.07, rain: 0.08, heavy: 0.15, snow: 0.075, sleet: 0.08 }
 
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value))
+
+/** How far in CSS pixels past the day's path the weather fades out. */
+export const FADE = 48
+
+/** The day offset drawn at `x`, held at the path's ends beyond them. */
+export function offsetAt(scene: WeatherScene, x: number): number {
+  const { left, right } = scene.day
+  return right > left ? clamp((x - left) / (right - left), 0, 1) : 0
+}
+
+/** How much weather shows at `x`: all of it along the path, fading to none `FADE` pixels past it. */
+export function presenceAt(scene: WeatherScene, x: number): number {
+  const outside = Math.max(scene.day.left - x, x - scene.day.right, 0)
+  return 1 - smoothstep(0, FADE, outside)
+}
 
 function intensity(kind: Precipitation, mmPerHour: number): number {
   switch (kind) {
@@ -89,19 +106,21 @@ export function columnsOf(scene: WeatherScene): Columns {
     meteor: new Float32Array(count),
   }
   for (let index = 0; index < count; index += 1) {
-    const offset = Math.min(1, (index * COLUMN) / Math.max(1, scene.width))
+    const x = index * COLUMN
+    const offset = offsetAt(scene, x)
+    const presence = presenceAt(scene, x)
     const point = scene.field.at(offset)
     const altitude = scene.altitude(offset)
     const kind = precipitationOf(point.condition)
-    columns.cover[index] = point.cover
+    columns.cover[index] = point.cover * presence
     columns.storm[index] = storminess(point.condition)
-    columns.haze[index] = haze(point)
+    columns.haze[index] = haze(point) * presence
     columns.night[index] = smoothstep(-2, -9, altitude)
     columns.glow[index] = Math.max(0, 1 - Math.abs(altitude - 1) / 7)
     columns.evening[index] = offset > scene.noon ? 1 : 0
     columns.kind.push(kind)
-    columns.density[index] = kind === null ? 0 : DENSITY[kind] * intensity(kind, point.precipitation)
-    columns.thunder[index] = point.condition === 'thunderstorm' ? 1 : 0
+    columns.density[index] = kind === null ? 0 : DENSITY[kind] * intensity(kind, point.precipitation) * presence
+    columns.thunder[index] = point.condition === 'thunderstorm' ? presence : 0
     columns.meteor[index] = scene.darkness(offset) * clearness(point)
   }
   return columns

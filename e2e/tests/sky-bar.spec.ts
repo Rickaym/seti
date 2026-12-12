@@ -1,8 +1,8 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
 import { appHeader } from './support/frame.js'
 import { setModEnabled } from './support/mods.js'
-import { band, mockWeather, NOW, resetWeatherMod, weatherOn } from './support/weather.js'
+import { band, mockWeather, NOW, overcastAt, resetWeatherMod, weatherOn } from './support/weather.js'
 
 const CONDITIONS = [
   ['clear', 'Clear, 17 C'],
@@ -127,4 +127,35 @@ test.describe('with the Calm layout off', () => {
     await expect(appHeader(page).locator('[data-slot="header-gap"]')).toHaveCount(1)
     await expect(band(page)).toHaveCount(0)
   })
+})
+
+/** The page x of the middle of what a canvas draws, weighted by its opacity. */
+const drawnCentre = async (canvas: Locator) =>
+  canvas.evaluate((node: HTMLCanvasElement) => {
+    const { data, width } = node.getContext('2d')?.getImageData(0, 0, node.width, node.height) ?? {
+      data: [],
+      width: 1,
+    }
+    let weight = 0
+    let sum = 0
+    for (let index = 3; index < data.length; index += 4) {
+      const alpha = data[index] ?? 0
+      weight += alpha
+      sum += alpha * (((index - 3) / 4) % width)
+    }
+    const box = node.getBoundingClientRect()
+    return weight === 0 ? Number.NaN : box.left + ((sum / weight + 0.5) * box.width) / width
+  })
+
+test("at 1440 px an hour's cloud sits over that hour on the day's path", async ({ page, request }) => {
+  await weatherOn(request)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await mockWeather(page, overcastAt([6, 7, 8, 9, 10]))
+  await page.clock.setFixedTime(NOW)
+  await page.goto('/')
+  await expect(skyBand(page)).toHaveAccessibleName(/Clear, 14 C$/)
+  const eight = await skyBand(page).locator('g[stroke="var(--daylight-line)"] line').nth(8).boundingBox()
+  const tick = (eight?.x ?? 0) + (eight?.width ?? 0) / 2
+  const clouds = skyBand(page).locator('canvas').nth(1)
+  await expect.poll(async () => Math.abs((await drawnCentre(clouds)) - tick)).toBeLessThan(6)
 })

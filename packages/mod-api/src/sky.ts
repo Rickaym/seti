@@ -11,6 +11,7 @@ export interface ModGeoPoint {
 export interface ModSkyPlot {
   width: number
   height: number
+  /** The day runs from `x(0)` to `x(1)`, which may sit inside the band's ends. */
   x: (offset: number) => number
   /** The height in the band of a sun altitude in degrees. */
   y: (altitude: number) => number

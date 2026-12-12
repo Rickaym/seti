@@ -3514,7 +3514,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   under the window's own controls in an installed app; over it, each on a soft translucent pill,
   sit the sidebar button and the wordmark at the left and the time and the weather in words, the
   "N need you" item and, during an EA call, the call's item at the right. The day's path keeps to
-  the room between the pills, and a click on the sky outside them opens Today. The bar holds nothing
+  the room between the pills, and the weather drawn for an hour sits over that hour on the path,
+  fading out past the path's ends; a click on the sky outside the pills opens Today. The bar holds nothing
   else. The other status items, which with the needs-you item stand in for the status bar wherever
   this document names it, sit in a Status section under the sidebar's tools: Update, Missed and
   mods' items on one line, which takes no room when empty, then a health mark in the worst health
