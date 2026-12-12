@@ -1,4 +1,6 @@
+import fs from 'node:fs'
 import net from 'node:net'
+import path from 'node:path'
 
 /** A host and port to try a TCP connection to; nothing is sent once it connects. */
 export interface TcpTarget {
@@ -6,41 +8,68 @@ export interface TcpTarget {
   port: number
 }
 
-/** The cloud metadata addresses, IPv4 and AWS's IPv6, on HTTP. */
+/** The cloud metadata addresses on HTTP: the common one, AWS's and GCP's IPv6, and Alibaba's. */
 const METADATA: readonly TcpTarget[] = [
   // eslint-disable-next-line sonarjs/no-hardcoded-ip -- the clouds fix this address
   { host: '169.254.169.254', port: 80 },
   // eslint-disable-next-line sonarjs/no-hardcoded-ip -- AWS fixes this address
   { host: 'fd00:ec2::254', port: 80 },
+  // eslint-disable-next-line sonarjs/no-hardcoded-ip -- GCP fixes this address
+  { host: 'fd20:ce::254', port: 80 },
+  // eslint-disable-next-line sonarjs/no-hardcoded-ip -- Alibaba Cloud fixes this address
+  { host: '100.100.100.200', port: 80 },
 ]
 
 const PROBE_MS = 500
 
-/** Whether a TCP connection to the target opens within the timeout; it closes at once. */
-export async function tcpAnswers(target: TcpTarget, timeoutMs = PROBE_MS): Promise<boolean> {
+/** A connection opened, was refused or failed at once, or neither within the timeout. */
+type Probe = 'open' | 'closed' | 'timeout'
+
+/** Tries a TCP connection to the target and closes it at once; nothing is sent. */
+export async function tcpProbe(target: TcpTarget, timeoutMs = PROBE_MS): Promise<Probe> {
   return new Promise((resolve) => {
     const socket = net.connect({ host: target.host, port: target.port })
-    const done = (answered: boolean) => {
+    const done = (probe: Probe) => {
       socket.destroy()
-      resolve(answered)
+      resolve(probe)
     }
     socket.setTimeout(timeoutMs, () => {
-      done(false)
+      done('timeout')
     })
     socket.once('connect', () => {
-      done(true)
+      done('open')
     })
     socket.once('error', () => {
-      done(false)
+      done('closed')
     })
   })
 }
 
-/** The addresses to probe: the cloud's, or the ones a test names as `host:port,host:port`. */
-function metadataTargets(): readonly TcpTarget[] {
+/** Whether a TCP connection to the target opens within the timeout. */
+export const tcpAnswers = async (target: TcpTarget, timeoutMs = PROBE_MS): Promise<boolean> =>
+  (await tcpProbe(target, timeoutMs)) === 'open'
+
+const DMI_DIR = '/sys/class/dmi/id'
+const DMI_FILES = ['sys_vendor', 'board_vendor', 'product_name', 'chassis_asset_tag']
+const CLOUD_VENDORS =
+  /amazon|google|microsoft corporation|alibaba|digitalocean|oraclecloud|hetzner|tencent|huawei|openstack|scaleway|linode|akamai|vultr|exoscale/i
+
+/** Whether the firmware names a cloud vendor, which needs no network to read. */
+function firmwareNamesCloud(): boolean {
+  return DMI_FILES.some((name) => {
+    try {
+      return CLOUD_VENDORS.test(fs.readFileSync(path.join(DMI_DIR, name), 'utf8'))
+    } catch {
+      return false
+    }
+  })
+}
+
+/** A test names the addresses to probe as `host:port,host:port`, and the firmware is not read. */
+function testTargets(): readonly TcpTarget[] | null {
   const named = process.env.SETI_TEST_METADATA
   if (named === undefined) {
-    return METADATA
+    return null
   }
   return named
     .split(',')
@@ -52,10 +81,15 @@ function metadataTargets(): readonly TcpTarget[] {
 }
 
 /**
- * Whether this machine's cloud metadata address answers, so a process on its network can use the
- * machine's cloud identity. Only a connection is tried: no credential is asked for or kept.
+ * Whether this machine may have a cloud identity a process on its network can use: its firmware
+ * names a cloud vendor, or a metadata address opens a connection or neither opens nor refuses
+ * one in time. Only a connection is tried: no credential is asked for or kept.
  */
 export async function metadataAnswers(): Promise<boolean> {
-  const answers = await Promise.all(metadataTargets().map(async (target) => tcpAnswers(target)))
-  return answers.some(Boolean)
+  const named = testTargets()
+  if (named === null && firmwareNamesCloud()) {
+    return true
+  }
+  const probes = await Promise.all((named ?? METADATA).map(async (target) => tcpProbe(target)))
+  return probes.some((probe) => probe !== 'closed')
 }

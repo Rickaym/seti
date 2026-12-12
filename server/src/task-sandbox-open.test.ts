@@ -129,35 +129,78 @@ describe.skipIf(!available)('the open sandbox on Host network', () => {
     }
   })
 
-  it('refuses to listen, so it serves no port, while UDP binds and outbound TCP connect', async () => {
+  /** Runs a Node script in the open sandbox and returns what it printed. */
+  async function nodeInOpen(script: string): Promise<string> {
+    const plan = (await launchPlan(open)).sandbox
+    if (plan === null) {
+      throw new Error('the agent has no sandbox')
+    }
+    const sandbox = await taskSandbox(open, { ctx: { ...sandboxContext(), home }, plan })
+    const child = sandbox.spawn(process.execPath, ['-e', script], { stdin: 'ignore' })
+    let out = ''
+    child.stdout?.on('data', (chunk: Buffer) => (out += chunk.toString()))
+    child.stderr?.on('data', (chunk: Buffer) => (out += chunk.toString()))
+    await new Promise((resolve) => child.on('exit', resolve))
+    return out
+  }
+
+  it('binds no TCP port, while outbound TCP, UDP binds and its own unix sockets work', async () => {
     const host = net.createServer((socket) => socket.end('hello'))
     await new Promise<void>((resolve) => host.listen(0, '127.0.0.1', resolve))
     const port = (host.address() as AddressInfo).port
     const script = [
       "const net = require('node:net'); const dgram = require('node:dgram')",
-      "const server = net.createServer().on('error', (e) => console.log('listen=' + e.code))",
-      "server.listen(0, '127.0.0.1', () => { console.log('LISTENING'); server.close() })",
+      "const tcp = net.createServer().on('error', (e) => console.log('tcp=' + e.code))",
+      "tcp.listen(0, '127.0.0.1', () => { console.log('TCP-LISTENING'); tcp.close() })",
       "const udp = dgram.createSocket('udp4'); udp.bind(0, '127.0.0.1', () => { console.log('udp-bound'); udp.close() })",
       `net.connect(${String(port)}, '127.0.0.1').on('data', (d) => console.log('connected=' + d))`,
+      "const unix = net.createServer((s) => s.end('unix-ok')).listen('/tmp/seti-open.sock', () => {",
+      "  net.connect('/tmp/seti-open.sock').on('data', (d) => { console.log('unix=' + d); unix.close() })",
+      '})',
     ].join('\n')
     try {
-      const plan = (await launchPlan(open)).sandbox
-      if (plan === null) {
-        throw new Error('the agent has no sandbox')
-      }
-      const sandbox = await taskSandbox(open, { ctx: { ...sandboxContext(), home }, plan })
-      const child = sandbox.spawn(process.execPath, ['-e', script], { stdin: 'ignore' })
-      let out = ''
-      child.stdout?.on('data', (chunk: Buffer) => (out += chunk.toString()))
-      child.stderr?.on('data', (chunk: Buffer) => (out += chunk.toString()))
-      await new Promise((resolve) => child.on('exit', resolve))
-      expect(out).toContain('listen=EPERM')
-      expect(out).not.toContain('LISTENING')
+      const out = await nodeInOpen(script)
+      expect(out).toContain('tcp=EACCES')
+      expect(out).not.toContain('TCP-LISTENING')
       expect(out).toContain('udp-bound')
       expect(out).toContain('connected=hello')
+      expect(out).toContain('unix=unix-ok')
     } finally {
       host.close()
     }
+  })
+
+  it("cannot reach this machine's abstract unix sockets where the kernel scopes them", async () => {
+    const name = `\0seti-open-${String(Date.now())}`
+    const host = net.createServer((socket) => socket.end('host-abstract'))
+    await new Promise<void>((resolve) => host.listen(name, resolve))
+    const python = findBinary('python3')
+    const probe = 'import ctypes;l=ctypes.CDLL(None);l.syscall.restype=ctypes.c_long;print(l.syscall(444,None,0,1))'
+    const abi = Number(execFileSync(python, ['-I', '-S', '-c', probe], { encoding: 'utf8' }).trim())
+    const script = [
+      "const net = require('node:net')",
+      `net.connect(${JSON.stringify(name)}).on('data', (d) => console.log('got=' + d)).on('error', (e) => console.log('abstract=' + e.code))`,
+    ].join('\n')
+    try {
+      const out = await nodeInOpen(script)
+      if (abi >= 6) {
+        expect(out).toMatch(/abstract=E(PERM|ACCES)/)
+        expect(out).not.toContain('got=host-abstract')
+      } else {
+        expect(out).toContain('got=host-abstract')
+      }
+    } finally {
+      host.close()
+    }
+  })
+
+  it('starts tmux, which serves its own unix socket, where tmux is installed', async () => {
+    const { code, out } = await inSandbox(
+      open,
+      'command -v tmux >/dev/null || { echo no-tmux; exit 0; }; tmux -S /tmp/seti-tmux new-session -d sleep 1 && echo tmux-started; tmux -S /tmp/seti-tmux kill-server 2>/dev/null; true',
+    )
+    expect(out).toMatch(/tmux-started|no-tmux/)
+    expect(code).toBe(0)
   })
 
   it('resolves names as this machine does', async () => {

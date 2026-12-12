@@ -151,7 +151,7 @@ const CASES: Readonly<Record<ReachReason, [Fixture, string]>> = {
     { task: { host_network: true }, access: { items: [accessItem('ssh', 'db-1')] }, facts: { isolation: 'open' } },
     'ssh:db-1',
   ],
-  no_listen: [{ task: { host_network: true }, facts: { isolation: 'open' } }, 'net:serve'],
+  no_tcp_bind: [{ task: { host_network: true }, facts: { isolation: 'open' } }, 'net:serve'],
   cloud_identity: [{ task: { host_network: true }, facts: { isolation: 'open' } }, 'net:cloud'],
 }
 

@@ -54,29 +54,30 @@ describe('the open sandbox seccomp filter', () => {
   const x64 = hostNetworkFilter('x64')
   const arm64 = hostNetworkFilter('arm64')
 
-  it('refuses listen and io_uring with EPERM and lets every other call through', () => {
+  it('refuses io_uring and x32 with EPERM and lets listen, bind and every other call through', () => {
     if (x64 === null || arm64 === null) {
       throw new Error('no filter')
     }
     const x86 = 0xc000003e
-    expect(run(x64, { arch: x86, nr: 50 })).toBe(RET_EPERM)
-    expect(run(x64, { arch: x86, nr: 425 })).toBe(RET_EPERM)
-    expect(run(x64, { arch: x86, nr: 49 })).toBe(RET_ALLOW)
-    expect(run(x64, { arch: x86, nr: 42 })).toBe(RET_ALLOW)
-    expect(run(x64, { arch: x86, nr: 0x40000000 | 50 })).toBe(RET_EPERM)
-    expect(run(arm64, { arch: 0xc00000b7, nr: 201 })).toBe(RET_EPERM)
-    expect(run(arm64, { arch: 0xc00000b7, nr: 200 })).toBe(RET_ALLOW)
+    for (const nr of [425, 426, 427, 0x40000000 | 50]) {
+      expect(run(x64, { arch: x86, nr })).toBe(RET_EPERM)
+    }
+    for (const nr of [50, 49, 42]) {
+      expect(run(x64, { arch: x86, nr })).toBe(RET_ALLOW)
+    }
+    expect(run(arm64, { arch: 0xc00000b7, nr: 425 })).toBe(RET_EPERM)
+    expect(run(arm64, { arch: 0xc00000b7, nr: 201 })).toBe(RET_ALLOW)
   })
 
-  it("refuses the 32-bit calls too, socketcall's listen included", () => {
+  it('refuses the 32-bit io_uring too, and every call of an architecture it does not know', () => {
     if (x64 === null || arm64 === null) {
       throw new Error('no filter')
     }
-    const i386 = 0x40000003
-    expect(run(x64, { arch: i386, nr: 363 })).toBe(RET_EPERM)
-    expect(run(x64, { arch: i386, nr: 102, arg0: 4 })).toBe(RET_EPERM)
-    expect(run(x64, { arch: i386, nr: 102, arg0: 3 })).toBe(RET_ALLOW)
-    expect(run(arm64, { arch: 0x40000028, nr: 284 })).toBe(RET_EPERM)
+    expect(run(x64, { arch: 0x40000003, nr: 425 })).toBe(RET_EPERM)
+    expect(run(x64, { arch: 0x40000003, nr: 102, arg0: 4 })).toBe(RET_ALLOW)
+    expect(run(arm64, { arch: 0x40000028, nr: 427 })).toBe(RET_EPERM)
+    expect(run(x64, { arch: 0xc00000b7, nr: 1 })).toBe(RET_EPERM)
+    expect(run(arm64, { arch: 0xc000003e, nr: 1 })).toBe(RET_EPERM)
   })
 
   it('has none for an architecture it does not know, and hands bwrap the filter on fd 3', () => {

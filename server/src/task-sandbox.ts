@@ -23,6 +23,7 @@ import { DOCKER_ENV, endSandboxEngine, engineEntry, sandboxDocker } from './sand
 import { SANDBOX_ENV_FILE, writeSandboxEnv } from './sandbox-env-file.js'
 import { gitEnv } from './sandbox-git.js'
 import { homeInside, SANDBOX_SSH_AGENT } from './sandbox-home.js'
+import { landlockFor, landlockInit } from './sandbox-landlock.js'
 import { SANDBOX_CA, SANDBOX_RUN, sandboxMounts, type Maintenance, type SandboxLayout } from './sandbox-mounts.js'
 import { sandboxBrowserDb } from './sandbox-nssdb.js'
 import { sandboxDirs, type SandboxDirs } from './sandbox-own-dirs.js'
@@ -71,6 +72,20 @@ const initScript = (setpriv: string, socat: string, bridged: boolean) =>
         'done',
         'exec "$@"',
       ].join('\n')
+
+interface Start {
+  /** On Host network, the Python that applies Landlock before the command. */
+  python: string | null
+  setpriv: string
+  socat: string
+  bridged: boolean
+}
+
+/** What bwrap runs first: Landlock's step on Host network, else the script that bridges the proxy. */
+const initFor = (program: string, start: Start): string[] =>
+  start.python === null
+    ? ['--', '/bin/sh', '-c', initScript(start.setpriv, start.socat, start.bridged), 'seti', program]
+    : landlockInit(start.python, program)
 
 export interface SandboxEnvOptions {
   github: boolean
@@ -394,9 +409,10 @@ export async function taskSandbox(task: Task, request: SandboxRequest): Promise<
   const env = { ...sandboxEnv(process.env, homeInside(layout), reach.options), ...(engine === null ? {} : DOCKER_ENV) }
   const ownNetwork = engine === null && network === 'own'
   const filter = sandboxFilter(network, path.join(SETI_HOME, 'run'))
+  const start = { python: landlockFor(network), setpriv, socat, bridged: ownNetwork }
   const command = (program: string, args: readonly string[], options: SandboxCommandOptions = {}) => {
     const mounts = sandboxMounts(ready, view, path.isAbsolute(program) ? [program] : [])
-    const init = ['--', '/bin/sh', '-c', initScript(setpriv, socat, ownNetwork), 'seti', program]
+    const init = initFor(program, start)
     const own = bwrapArgs(mounts, layout.cwd, options.interactive === true, ownNetwork)
     const entry = withFilter(engineEntry(task.id, engine, bwrap), filter)
     const [first = bwrap, ...rest] = [...entry, ...own, ...init, ...args]

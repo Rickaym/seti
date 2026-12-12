@@ -38,6 +38,7 @@ import { dreamPreface } from './dreams/preface.js'
 import { watchDroppedPrompts } from './dropped-prompt.js'
 import { watchBlocked, watchTurnEnd } from './ea-turn-watch.js'
 import { jsonEtag } from './etag.js'
+import { endOpenSandboxAfterTurn } from './host-network.js'
 import { fail, HttpError } from './http.js'
 import { inputPreface } from './input-preface.js'
 import { wakeAfterTurn, wakeWhenUnblocked } from './inputs.js'
@@ -405,6 +406,7 @@ export function createApp(
   clearStallsOnTurnStart()
   settleLeftoversOnTurnStart()
   onTurnEnd(noteTurnFinished)
+  onTurnEnd(endOpenSandboxAfterTurn)
   watchPermissionTimeouts()
   watchAway()
   restartQuietOnAnswer()

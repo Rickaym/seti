@@ -27,6 +27,6 @@ describe('the doctor lines for Host network', () => {
     process.env.SETI_TEST_METADATA = `127.0.0.1:${String((metadata.address() as AddressInfo).port)}`
     const [cloud] = await hostNetworkChecks()
     expect(cloud).toMatchObject({ section: 'Host network', state: 'warn' })
-    expect(cloud?.label).toContain("the agent on Host network can use this machine's cloud identity")
+    expect(cloud?.label).toContain(`which "${id}" on Host network can use`)
   })
 })

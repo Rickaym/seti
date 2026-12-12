@@ -22,7 +22,7 @@ export const openReason = z.enum(OPEN_REASONS)
 /** What the Host network switch says; files, keys and Seti's data stay hidden either way. */
 export const HOST_NETWORK_HINT =
   "Off: its own network; only HTTP and HTTPS leave, through Seti's proxy. On: this machine's network, for " +
-  'SIP, UDP and services here, but no serving ports, SSH hosts or Docker. Its files, keys and ' +
+  'SIP, UDP and services here, but no TCP ports of its own, SSH hosts or Docker. Its files, keys and ' +
   "Seti's data stay hidden either way."
 
 /** What turning it on gives the agent, shown before the user turns it on. */
@@ -34,13 +34,15 @@ export const HOST_NETWORK_CONSEQUENCE =
 
 /** What the agent loses on Host network, said beside what it gains. */
 export const HOST_NETWORK_LIMITS =
-  'It cannot run a server on this machine: listening on a port or socket is refused, so an agent that ' +
-  'must serve a port stays in the normal sandbox. Its SSH hosts and Docker are off while it is on.'
+  'It cannot bind a TCP port on this machine, so it serves no TCP port there; an agent that must serve ' +
+  'one stays in the normal sandbox. It can bind UDP ports and listen on its own unix sockets. Its SSH ' +
+  'hosts and Docker are off while it is on.'
 
-/** The second question, asked when this machine answers on its cloud metadata address. */
+/** The second question, asked when this machine may have a cloud identity. */
 export const CLOUD_IDENTITY_ASK =
-  "This machine answers on its cloud metadata address, so on Host network this agent can use this machine's " +
-  'cloud identity, including every AWS role Seti assumes with it.'
+  'This machine looks like a cloud server, or its cloud metadata address did not refuse a connection, so on ' +
+  "Host network this agent may use this machine's cloud identity, including every AWS role Seti assumes " +
+  'with it.'
 
 /** The fields an update turns Host network with: on with a reason, and a note for Other, or off. */
 export const hostNetworkInput = {

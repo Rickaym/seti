@@ -1297,27 +1297,35 @@ interrupted only for that.
   that listener's URL with the token in the proxy variables and the AWS credentials address
   without it, and no model base URL, so the runtime's model calls take the proxy as a proxy;
   `AWS_EC2_METADATA_DISABLED` is set; the file `/etc/resolv.conf` names is bound read-only where
-  it lies under `/run`. A seccomp filter MUST refuse listen(2) and io_uring with EPERM, so
-  nothing in the sandbox serves a TCP port or a socket on this machine and nothing can pose as
-  one of its services; UDP and outbound connections keep working. Its SSH hosts are off and its
+  it lies under `/run`. Before the command runs, a Landlock domain MUST handle TCP bind with no
+  port allowed, so nothing in the sandbox binds a TCP port, neither to serve one nor to meet a
+  client on a port Seti or another service leaves free; outbound TCP, UDP bind and unix path
+  sockets keep working, and from Landlock ABI 6 the domain is also scoped from the host's
+  abstract unix sockets. A seccomp filter refuses io_uring, and every call of an ABI it does not
+  know, with EPERM. Where the kernel lacks Landlock TCP rules (before Linux 6.7, or Landlock
+  off), Host network is refused for the install with that reason, in the UI and the doctor, and
+  an open sandbox that cannot apply them does not start. Its SSH hosts are off and its
   ssh-agent socket is not mounted, since only the proxy may carry ssh to them; Docker is off
   too. The proxy refuses hosts off its allowlist as in the sandbox; nothing forces the agent's
   traffic through it, and its prompt and the sheet that turns it on say so. Its shell commands
   that are not read-only are not allowed by the built-in rules (PERM-4) and GRD-2 applies, while
   its file tools count as sandboxed. Its runtime, terminals and `!` commands run in that sandbox;
   its maintenance sessions, one-off calls and the agents it starts run in the sandbox on its own
-  network. Turning it off ends its terminals and, unless a turn runs, its session with its
-  background work; a running turn keeps the open sandbox until it ends. Host network goes off
+  network. Turning it off ends its terminals at once, and its session with its background work
+  at once or, while a turn runs, as that turn ends. Host network goes off
   with the agent's sandbox, and for every agent when the sandbox goes off on the install, each
   with its transcript line.
   Why: traffic that is not HTTP, such as SIP or UDP, and services on this machine need the
   host's network, not the user's home, keys or Seti's data.
 - SBX-26: Turning Host network on MUST carry the user's reason: SIP or UDP, Service here, or
   Other with a note of 10 to 200 characters, refused (422) when it looks like a credential.
-  Before it goes on, the control room tries a TCP connection to the cloud metadata addresses
-  (`169.254.169.254` and `fd00:ec2::254`, port 80, half a second, nothing sent); when one
-  answers, the change is refused (428) until the user also confirms that the agent may use this
-  machine's cloud identity, including every role the control room assumes with it. The reason is
+  Before it goes on, the control room reads whether the firmware (`/sys/class/dmi/id`) names a
+  cloud vendor and tries a TCP connection to the cloud metadata addresses (`169.254.169.254`,
+  `fd00:ec2::254`, `fd20:ce::254` and `100.100.100.200`, port 80, half a second, nothing sent).
+  When the firmware names a cloud or an address opens or does not refuse in time, the change is
+  refused (428) until the user also confirms that the agent may use this machine's cloud
+  identity, including every role the control room assumes with it. The doctor names the agents
+  already on Host network when it finds the same, so the user asks each again. The reason is
   stored on the agent until Host network goes off, and audited with the change and whether the
   metadata address answered; the transcript line (ACT-7) names the reason, never the note.
 
@@ -4195,14 +4203,16 @@ treat every agent as holding the user's access.
 - An unsandboxed agent can read every secret on the host. Seti's proxy for it (SBX-21) is a
   route its processes follow, not a boundary: it can unset the variables, open sockets directly
   and use the host's own logins, ssh and Docker.
-- An agent on Host network (SBX-25) shares the host's network. It cannot listen, so it cannot
-  pose as Seti, the EA, PostgreSQL or Redis on their ports, but it connects to whatever the
-  host's network reaches: services on loopback by TCP (Seti's API and the EA need tokens it does
-  not have; PostgreSQL over TCP takes it in without a password where `pg_hba.conf` trusts local
-  TCP; Redis over TCP takes it in unless it requires a password), the local network and any host
+- An agent on Host network (SBX-25) shares the host's network. It cannot bind a TCP port, so it
+  cannot pose as Seti, the EA, PostgreSQL or Redis on their ports, but it can bind UDP ports and
+  it connects to whatever the host's network reaches: services on loopback by TCP (Seti's API and
+  the EA need tokens it does not have; PostgreSQL over TCP takes it in without a password where
+  `pg_hba.conf` trusts local TCP; Redis over TCP takes it in unless it requires a password), the
+  local network and any host
   without the allowlist for traffic that skips its proxy, the cloud metadata address and the
   machine's cloud identity by raw HTTP (which is why SBX-26 asks), the host's abstract Unix
-  sockets, and other agents' TCP services on loopback. Its files, keys, SSH keys, the database's
+  sockets where the kernel is older than Landlock ABI 6, and other agents' TCP services on
+  loopback. Its files, keys, SSH keys, the database's
   Unix socket and Seti's data stay hidden as in the sandbox.
 - Where the sandbox cannot start on the host, no agent runs sandboxed and version control in an
   agent's folder runs on the host with only the settings of HST-2.

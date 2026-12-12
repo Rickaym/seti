@@ -15,7 +15,7 @@ test('Host network starts off, asks why before it goes on, shows in reach and tu
   const ask = page.getByRole('dialog', { name: 'Turn on Host network' })
   await expect(ask).toContainText('Its home, keys, Seti and other agents stay hidden')
   await expect(ask).toContainText("this machine's cloud identity")
-  await expect(ask).toContainText('It cannot run a server on this machine')
+  await expect(ask).toContainText('It cannot bind a TCP port on this machine')
   const turnOn = ask.getByRole('button', { name: 'Turn on' })
   await expect(turnOn).toBeDisabled()
   await ask.getByRole('button', { name: 'Other' }).click()

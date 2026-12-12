@@ -83,7 +83,7 @@ const STEADY: ReadonlySet<ReachReason> = new Set([
   'sandbox_off_here',
   'host_network',
   'ssh_on_host_network',
-  'no_listen',
+  'no_tcp_bind',
   'cloud_identity',
 ])
 

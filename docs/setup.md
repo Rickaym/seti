@@ -1538,6 +1538,11 @@ Without it those pages fail with `ERR_CERT_AUTHORITY_INVALID`; `seti doctor` say
 certutil is missing. [Security](security.md#the-egress-ca-inside-a-sandbox) has what the sandbox
 sees.
 
+Host network, a per-agent switch that runs the sandbox on this machine's network, needs Landlock
+network rules (Linux 6.7 or later, with `landlock` in the kernel's `lsm=` list) and `python3` in
+`/usr/bin`. Without them the switch reads "Not on this machine" and `seti doctor` names what is
+missing; see [Security](security.md#host-network).
+
 An agent fails to start when the sandbox does not work; it never falls back to running
 unsandboxed. An older agent with home folders may keep worktrees in its private home that the host
 cannot see, so run `git worktree prune` in a main checkout only when no such agent works on it.

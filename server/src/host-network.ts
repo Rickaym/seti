@@ -11,9 +11,10 @@ import { audit } from './audit.js'
 import { tasks } from './db.js'
 import { refuseDelegates } from './ea-guard.js'
 import { HttpError } from './http.js'
-import { endSession } from './runner.js'
+import { endSession, isRunning } from './runner.js'
 import { refuseUndeclared } from './runtime-features.js'
 import { runsUnsandboxed } from './runtimes/capabilities.js'
+import { hostNetworkUnavailable } from './sandbox-landlock.js'
 import { credentialFindings } from './scrub.js'
 import { noteSetting } from './setting-notes.js'
 import { setHostNetwork } from './store/task-network.js'
@@ -51,14 +52,30 @@ function refuseOn(task: Task, change: HostNetworkChange & { on: true }): void {
   }
 }
 
+/** Agents whose open sandbox a running turn still holds after Host network went off. */
+const endAfterTurn = new Set<string>()
+
 /**
- * Ends what still runs in the agent's old sandbox: its terminals, and its session with its
- * background work unless a turn runs, which then restarts at its next turn.
+ * Ends what still runs in the agent's old sandbox: its terminals now, and its session with its
+ * background work now, or as the running turn ends.
  */
 async function endOldSandbox(task: Task): Promise<void> {
   endAgentTerminals(task.id, 'settings')
-  if (task.status !== 'running') {
-    await endSession(task.id)
+  if (isRunning(task.id)) {
+    endAfterTurn.add(task.id)
+    return
+  }
+  await endSession(task.id)
+}
+
+/** At a turn's end, ends the open sandbox it held if Host network went off while it ran. */
+export async function endOpenSandboxAfterTurn(taskId: string): Promise<void> {
+  if (!endAfterTurn.delete(taskId)) {
+    return
+  }
+  const task = await tasks.get(taskId)
+  if (task !== undefined && !task.host_network && !isRunning(taskId)) {
+    await endSession(taskId)
   }
 }
 
@@ -88,8 +105,8 @@ async function record(task: Task, change: HostNetworkChange, cloud: boolean): Pr
 /**
  * Turns the open sandbox on or off for the agent; only the user, and on only with a reason and,
  * where this machine answers on its cloud metadata address, the user's word that the agent may
- * use that identity. On applies from the next turn; off ends the open sandbox now unless a turn
- * runs in it.
+ * use that identity. On applies from the next turn; off ends the open sandbox now, or as the
+ * running turn ends.
  */
 export async function setTaskHostNetwork(task: Task, change: HostNetworkChange): Promise<void> {
   refuseDelegates("change an agent's Host network")
@@ -101,6 +118,10 @@ export async function setTaskHostNetwork(task: Task, change: HostNetworkChange):
     : !task.host_network
   if (unchanged) {
     return
+  }
+  const missing = change.on ? await hostNetworkUnavailable() : null
+  if (missing !== null) {
+    throw new HttpError(409, missing)
   }
   const cloud = change.on && (await metadataAnswers())
   if (change.on && cloud && !change.cloudOk) {

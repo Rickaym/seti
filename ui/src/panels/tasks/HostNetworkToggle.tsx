@@ -17,6 +17,7 @@ import { SettingSwitch } from '@/components/SettingSwitch'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { useSystem } from '@/hooks/useSystem'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { SANDBOX_RESTARTS } from '@/panels/tasks/setting-actions'
@@ -165,13 +166,21 @@ function TurnOnDialog({ open, cloud, onClose, onTurnOn }: TurnOnProps) {
 function Pending({ on, onRestart }: { on: boolean; onRestart: () => void }) {
   return (
     <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-      {on ? 'On from the next turn' : 'Off from the next turn'}
+      {on ? 'On from the next turn' : 'Off when this turn ends'}
       <Button variant="outline" size="sm" className={TAP} onClick={onRestart}>
         <RotateCw />
         Restart now
       </Button>
     </span>
   )
+}
+
+/** What the toast says once the change is saved; off ends an idle agent's open sandbox at once. */
+function doneText(on: boolean, running: boolean): string {
+  if (on) {
+    return running ? 'Applies from the next turn, or restart now' : 'Applies from the next turn'
+  }
+  return running ? 'Off when this turn ends, or restart now' : 'Host network off'
 }
 
 interface ToggleProps {
@@ -183,10 +192,12 @@ interface ToggleProps {
 /**
  * The agent's Host network switch, off by default and muted while off: on, its sandbox shares
  * this machine's network. Turning it on asks why first; turning it off asks nothing and ends the
- * open sandbox at once unless a turn runs in it.
+ * open sandbox at once, or as the running turn ends. Disabled, with the reason, where the kernel
+ * cannot keep TCP ports from the agent.
  */
 export function HostNetworkToggle({ task, running, onChanged }: ToggleProps) {
   const restart = useRestartAction(task, running, onChanged)
+  const unavailable = useSystem().data?.sandbox.host_network ?? null
   const [asking, setAsking] = useState(false)
   const [cloud, setCloud] = useState(false)
   const [pending, setPending] = useState(false)
@@ -195,11 +206,11 @@ export function HostNetworkToggle({ task, running, onChanged }: ToggleProps) {
     setWasRunning(running)
     setPending(false)
   }
-  const finish = (saved: Saved) => {
+  const finish = (saved: Saved, on: boolean) => {
     if (saved !== 'done') {
       return
     }
-    toast.success(running ? 'Applies from the next turn, or restart now' : 'Applies from the next turn')
+    toast.success(doneText(on, running))
     setPending(running)
     setAsking(false)
     setCloud(false)
@@ -216,7 +227,7 @@ export function HostNetworkToggle({ task, running, onChanged }: ToggleProps) {
       onChanged,
     )
     setCloud(saved === 'cloud' || (cloud && saved === 'failed'))
-    finish(saved)
+    finish(saved, true)
   }
   return (
     <span className="flex flex-wrap items-center gap-1.5">
@@ -228,12 +239,18 @@ export function HostNetworkToggle({ task, running, onChanged }: ToggleProps) {
           if (on) {
             setAsking(true)
           } else {
-            void save(task, { host_network: false }, onChanged).then(finish)
+            void save(task, { host_network: false }, onChanged).then((saved) => {
+              finish(saved, false)
+            })
           }
         }}
         label="Host network"
-        hint={`${HOST_NETWORK_HINT} ${SANDBOX_RESTARTS}`}
+        disabled={unavailable !== null && !task.host_network}
+        hint={unavailable !== null && !task.host_network ? unavailable : `${HOST_NETWORK_HINT} ${SANDBOX_RESTARTS}`}
       />
+      {unavailable !== null && !task.host_network && (
+        <span className="text-xs text-muted-foreground">Not on this machine</span>
+      )}
       {pending && <Pending on={task.host_network} onRestart={() => void restart()} />}
       <TurnOnDialog
         open={asking}
