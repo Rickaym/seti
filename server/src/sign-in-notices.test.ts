@@ -155,9 +155,10 @@ describe('sign-in notices', () => {
   it('announces the first request of an Access identity, once, and audits it', async () => {
     expect((await call(app, 'GET /api/system', browser(MAC, 'other'))).status).toBe(200)
     await vi.waitFor(async () => {
-      expect(await auditEvents.latest('system.access_identity_seen')).toMatchObject({
-        detail: { identity: 'stranger@example.com', device: 'Safari on Mac' },
-      })
+      expect(about(await noticesOf(LOCAL), 'stranger@example.com')).toHaveLength(1)
+    })
+    expect(await auditEvents.latest('system.access_identity_seen')).toMatchObject({
+      detail: { identity: 'stranger@example.com', device: 'Safari on Mac' },
     })
     await call(app, 'GET /api/system', browser(PIXEL, 'other'))
     const seen = about(await noticesOf(LOCAL), 'stranger@example.com')
