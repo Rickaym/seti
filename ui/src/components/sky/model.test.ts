@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { phaseOf, plotOf, skyGradient, skyOf, sunAlong, visibleStars } from './model'
+import { clock, phaseOf, plotOf, skyGradient, skyOf, sunAlong, visibleStars } from './model'
 
 const HOUR = 3_600_000
 const START = Date.parse('2026-06-20T22:00:00Z')
@@ -60,5 +60,17 @@ describe('the sky of a day', () => {
     expect(visibleStars(sky, plot, () => 0)).toEqual([])
     const half = visibleStars(sky, plot, () => 0.5)
     expect(half.length).toBeLessThanOrEqual(clear.length)
+  })
+})
+
+describe('the clock', () => {
+  const local = (hour: number, minute: number) => new Date(2026, 5, 21, hour, minute).getTime()
+
+  it('reads in 12-hour form with no leading zero, midnight and noon as 12', () => {
+    expect(clock(local(14, 42))).toBe('2:42 PM')
+    expect(clock(local(9, 5))).toBe('9:05 AM')
+    expect(clock(local(0, 7))).toBe('12:07 AM')
+    expect(clock(local(12, 0))).toBe('12:00 PM')
+    expect(clock(local(23, 59))).toBe('11:59 PM')
   })
 })

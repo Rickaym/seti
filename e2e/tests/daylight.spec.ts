@@ -14,7 +14,7 @@ test('the sky band runs under the whole bar, behind the logo, and names the day 
   const header = appHeader(page)
   const band = header
     .locator('[data-slot="sky-band"]')
-    .getByRole('img', { name: /^Daylight, 02:30 PM\. Sunrise 04:4\d AM, sunset 09:3\d PM$/ })
+    .getByRole('img', { name: /^Daylight, 2:30 PM\. Sunrise 4:4\d AM, sunset 9:3\d PM$/ })
   await expect(band).toBeVisible()
 
   const logo = await rect(header.getByText('SETI', { exact: true }))

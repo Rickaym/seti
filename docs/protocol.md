@@ -3694,7 +3694,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `header` view place is retired. Beside the band the sky bar names the time and, once a
   reading is ready, the weather in words, and nothing about sunrise, sunset or an unset place; the band or the words open Today (a sheet on a phone) with
   sunrise, sunset, the day's length, the moon, where the day is placed, the sky mod's hours and
-  facts, its settings as its own page saves them, and links to that page.
+  facts, its settings as its own page saves them, and links to that page. The bar, the band,
+  Today and the sky mod's hours give times in 12-hour form, such as 2:42 PM and 3 PM, whatever
+  the browser's language.
 
 ## 18. Public surfaces
 

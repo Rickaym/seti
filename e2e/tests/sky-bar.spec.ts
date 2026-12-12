@@ -40,7 +40,7 @@ test('the sky bar draws the day with the Weather mod off, at the time zone city'
   const asked = await mockWeather(page)
   await page.clock.setFixedTime(NOW)
   await page.goto('/')
-  await expect(skyBand(page)).toHaveAccessibleName(/^Daylight, 02:30 PM\. Sunrise 04:4\d AM, sunset 09:3\d PM$/)
+  await expect(skyBand(page)).toHaveAccessibleName(/^Daylight, 2:30 PM\. Sunrise 4:4\d AM, sunset 9:3\d PM$/)
   await expect(skyBand(page)).toHaveAttribute('data-weather', 'absent')
   await expect(skyBand(page).locator('canvas')).toHaveCount(0)
   const box = await skyBand(page).boundingBox()
@@ -54,7 +54,7 @@ test('a new install draws the sun and moon and looks nothing up until Weather is
   await page.clock.setFixedTime(NOW)
   await page.goto('/')
   await expect(skyBand(page)).toHaveAttribute('data-weather', 'off')
-  await expect(skyBand(page)).toHaveAccessibleName(/sunset \d\d:\d\d PM$/)
+  await expect(skyBand(page)).toHaveAccessibleName(/sunset \d{1,2}:\d\d PM$/)
   await expectQuietReadout(page, 'weather off')
   expect(asked).toEqual([])
 })
@@ -78,8 +78,8 @@ test('with Weather on the band draws each condition and names it', async ({ page
 test('the sun stands below the horizon at night, dawn and dusk, and lit at midday', async ({ page }) => {
   const times = [
     ['2026-12-21T23:30:00+01:00', '11:30 PM', 1],
-    ['2026-12-21T07:50:00+01:00', '07:50 AM', 1],
-    ['2026-12-21T16:30:00+01:00', '04:30 PM', 1],
+    ['2026-12-21T07:50:00+01:00', '7:50 AM', 1],
+    ['2026-12-21T16:30:00+01:00', '4:30 PM', 1],
     ['2026-12-21T12:00:00+01:00', '12:00 PM', 0],
   ] as const
   for (const [at, time, below] of times) {
@@ -100,7 +100,7 @@ test('while the forecast loads or is missing the band keeps the day and says not
   await page.clock.setFixedTime(NOW)
   await page.goto('/')
   await expect(skyBand(page)).toHaveAttribute('data-weather', 'loading')
-  await expect(skyBand(page)).toHaveAccessibleName(/sunset \d\d:\d\d PM$/)
+  await expect(skyBand(page)).toHaveAccessibleName(/sunset \d{1,2}:\d\d PM$/)
 
   await page.unrouteAll({ behavior: 'ignoreErrors' })
   await page.route(/\/api\/mods\/weather\/forecast\?/, async (route) => {
@@ -108,8 +108,44 @@ test('while the forecast loads or is missing the band keeps the day and says not
   })
   await page.reload()
   await expect(skyBand(page)).toHaveAttribute('data-weather', 'none')
-  await expect(skyBand(page)).toHaveAccessibleName(/sunset \d\d:\d\d PM$/)
+  await expect(skyBand(page)).toHaveAccessibleName(/sunset \d{1,2}:\d\d PM$/)
   await expect(skyBand(page).locator('canvas')).toHaveCount(0)
+})
+
+/** A glass pill's background alpha and backdrop filter as the page computes them. */
+const glassOf = async (pill: Locator) =>
+  pill.evaluate((node) => {
+    const style = getComputedStyle(node)
+    const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+    if (context === null) {
+      return { alpha: 1, filter: style.backdropFilter }
+    }
+    context.fillStyle = style.backgroundColor
+    context.fillRect(0, 0, 1, 1)
+    return { alpha: (context.getImageData(0, 0, 1, 1).data[3] ?? 255) / 255, filter: style.backdropFilter }
+  })
+
+test('the pills over the sky are glass in light and dark, and the wordmark still opens', async ({ page }) => {
+  await page.clock.setFixedTime(NOW)
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme })
+    await page.goto('/')
+    const pills = appHeader(page).locator('[data-slot="sky-glass"]')
+    await expect(pills).toHaveCount(2)
+    for (const pill of await pills.all()) {
+      const glass = await glassOf(pill)
+      expect(glass.alpha, `${scheme}: the pill lets the sky through`).toBeLessThan(0.65)
+      expect(glass.alpha, `${scheme}: the pill keeps a tint`).toBeGreaterThan(0.1)
+      expect(glass.filter, `${scheme}: the pill blurs the sky behind`).toContain('blur')
+    }
+    const logo = appHeader(page).getByRole('img', { name: 'SETI' })
+    await logo.hover()
+    await expect(logo).toHaveAttribute('data-open', 'true')
+    const panel = (await glassOf(logo.locator('.wordmark-backdrop'))).alpha
+    expect(panel, `${scheme}: the open wordmark is glass too`).toBeLessThan(0.65)
+    await page.mouse.move(700, 600)
+    await expect(logo).toHaveAttribute('data-open', 'false')
+  }
 })
 
 /** The page x of the middle of what a canvas draws, weighted by its opacity. */
