@@ -30,7 +30,7 @@ test('an app that resumes its old page moves to the new build once it is back in
   await expectOnNewBuild(page, deploy)
 })
 
-test('a phone with a draft gets Update in the status bar and keeps the draft', async ({ page, context, request }) => {
+test('a phone with a draft gets Update in the strip and keeps the draft', async ({ page, context, request }) => {
   const id = await seedIdleAgent('E2E phone update draft')
   const deploy = await serveOldBuild(context, request)
   await openControlled(page, `#agents/${id}`)
@@ -43,7 +43,7 @@ test('a phone with a draft gets Update in the status bar and keeps the draft', a
   const update = statusItem(page, 'Update', { exact: true })
   await expect(update).toBeVisible({ timeout: 20_000 })
   expect(loads()).toBe(0)
-  await expectFitsPhone(page, 'Update in the status bar')
+  await expectFitsPhone(page, 'Update in the strip')
   await expectTouchTarget(update, 'Update', 'both')
 
   await update.tap()
