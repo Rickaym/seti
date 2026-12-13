@@ -21,7 +21,7 @@ describe('chipLook', () => {
       tone: 'quiet',
       light: 'off',
       word: 'Ready',
-      line: 'Call with Ctrl+Shift+E',
+      line: '',
       caption: false,
       name: 'EA, ready',
     })
