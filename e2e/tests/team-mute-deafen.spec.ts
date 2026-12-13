@@ -38,7 +38,7 @@ test('the user deafens and mutes an agent apart, each with its own mark, and a m
   const hello = chat.getByTestId('team-message').filter({ hasText: agent.hello })
   await expect(hello.getByRole('img', { name: 'deafened', exact: true })).toBeVisible()
   await expect(hello.getByRole('img', { name: 'muted', exact: true })).toBeVisible()
-  await expectHint(page, hello.getByRole('img', { name: 'muted', exact: true }), MUTED_HINT)
+  await expectHint(page, hello.getByRole('img', { name: 'muted', exact: true }), `${DEAFENED_HINT}\n${MUTED_HINT}`)
 
   const composer = chat.getByRole('combobox', { name: 'Message the group' })
   await composer.fill(`@${agent.handle}`)

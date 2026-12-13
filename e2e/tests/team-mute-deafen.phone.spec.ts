@@ -38,7 +38,8 @@ test('a phone deafens and mutes an agent with two toggles, and the chat sheet sh
   await expect(deafMark).toBeVisible()
   await expect(hello.getByRole('img', { name: 'muted', exact: true })).toBeVisible()
   await holdDown(page, deafMark)
-  await expect(openHint(page)).toHaveText(DEAFENED_HINT)
+  await expect(openHint(page)).toContainText(DEAFENED_HINT)
+  await expect(openHint(page)).toContainText(MUTED_HINT)
 
   await expectPostRefused(request, agent, sheet)
   const scroll = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
