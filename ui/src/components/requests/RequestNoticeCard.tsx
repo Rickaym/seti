@@ -26,7 +26,6 @@ import { NoticeCard } from '@/components/notices/NoticeCard'
 import { Button } from '@/components/ui/button'
 import { useArming } from '@/hooks/useArming'
 import { useMessageEdit, type MessageDraft } from '@/hooks/useMessageEdit'
-import { useReworded } from '@/hooks/useReworded'
 import { keptPlain } from '@/lib/message-edit'
 import { messageClamps } from '@/lib/plain-message'
 import { middleTruncate, noticeText, type NoticeItem } from '@/lib/request-notices'
@@ -36,7 +35,6 @@ import { EmailView } from './EmailView'
 import { MessageEditor } from './MessageEditor'
 import { NoticeActions } from './NoticeActions'
 import { PlainMessage, PlainWords } from './PlainWords'
-import { RewordedMark } from './RewordedMark'
 import type { Settled } from './use-answer'
 
 export const ASK_ICONS: Record<RequestAsk, LucideIcon> = {
@@ -218,14 +216,12 @@ function useNoticeMessage(item: NoticeItem, light: boolean) {
 /** One request as a calm notification: who asks, what, when, and the buttons its weight allows. */
 export function RequestNoticeCard({ item, layout, settled, onSettled, onOpen, onDismiss }: CardProps) {
   const answers = quickAnswers(item.notice)
-  const { request, plain, draft, unread, setRead } = useNoticeMessage(item, answers.weight === 'light')
-  const words = request === null ? null : JSON.stringify(request.plain)
-  const reworded = useReworded(words)
-  const gate = useArming(`${String(layout)}:${answers.weight}:${words ?? ''}`)
+  const gate = useArming(`${String(layout)}:${answers.weight}`)
   const textId = useId()
   const ask = noticeAsk(item.notice)
   const label = REQUEST_ASK_LABELS[ask]
   const full = noticeText(item.notice)
+  const { request, plain, draft, unread, setRead } = useNoticeMessage(item, answers.weight === 'light')
   const sendRef = useRef<HTMLButtonElement>(null)
   const done = settled?.ok === true
   const text = { id: textId, agent: item.agent, full, onOpen }
@@ -255,7 +251,6 @@ export function RequestNoticeCard({ item, layout, settled, onSettled, onOpen, on
           }}
         />
       )}
-      <RewordedMark updated={reworded.updated} />
       {settled !== null && <Outcome settled={settled} />}
       {!done && (
         <NoticeActions
