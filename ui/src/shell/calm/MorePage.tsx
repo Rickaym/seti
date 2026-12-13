@@ -79,7 +79,7 @@ export function MorePage({ route, onPick }: { route: Route; onPick: () => void }
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto" aria-label="More" role="region">
       <div className="flex h-14 shrink-0 items-center justify-between pr-2 pl-4">
-        <h1 className="text-heading font-semibold">More</h1>
+        <h1 className="font-heading text-subheading">More</h1>
         <Button
           variant="ghost"
           size="icon-lg"
