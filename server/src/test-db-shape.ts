@@ -183,21 +183,22 @@ async function insertRow(db: Tx, insert: Insert, checks: Map<string, Check>, sta
 /** Inserts rows `from` to `to` into every table that takes them, adversarial text everywhere. */
 export async function seedAdversarial(pool: Pool, from: number, to: number): Promise<Set<string>> {
   const filled = new Set<string>()
-  await pool.begin(async (tx) => {
-    const skipped = await generatedColumns(tx)
-    const checks = await readChecks(tx)
-    for (const table of ordered(await readCatalog(tx))) {
-      const columns = table.columns.filter((column) => !skipped.has(`${table.name}.${column.name}`))
+  const skipped = await generatedColumns(pool)
+  const checks = await readChecks(pool)
+  for (const table of ordered(await readCatalog(pool))) {
+    const columns = table.columns.filter((column) => !skipped.has(`${table.name}.${column.name}`))
+    const keys = new Set(table.foreignKeys.flatMap((key) => key.columns))
+    // One transaction per table keeps the locks it holds to that table and its indexes.
+    await pool.begin(async (tx) => {
       let plan: Plan = { override: {}, jsonText: false }
       for (let row = from; row < to; row++) {
-        const keys = new Set(table.foreignKeys.flatMap((key) => key.columns))
         const used = await insertRow(tx, { table: table.name, columns, keys, row }, checks, plan)
         if (used !== null) {
           plan = used
           filled.add(table.name)
         }
       }
-    }
-  })
+    })
+  }
   return filled
 }
