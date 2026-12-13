@@ -1,6 +1,6 @@
 import {
   mcpToolName,
-  messagingCallKind,
+  profileCallKind,
   type MessagingAdapter,
   type MessagingCallKind,
   type MessagingService,
@@ -18,8 +18,11 @@ export const messagingAdapters = (): readonly MessagingAdapter[] => ADAPTERS
 export const messagingAdapter = (service: MessagingService | null): MessagingAdapter | null =>
   ADAPTERS.find((adapter) => adapter.service === service) ?? null
 
-/** What a full MCP tool name such as mcp__chat__send_message does by the adapter's patterns. */
+/**
+ * What a full MCP tool name such as mcp__chat__send_message does by the adapter's patterns; a
+ * tool the user left unsorted on a server they marked is a send.
+ */
 export function adapterCallKind(adapter: MessagingAdapter, tool: string): MessagingCallKind | null {
   const name = mcpToolName(tool)
-  return name === undefined ? null : messagingCallKind(adapter.tools, name)
+  return name === undefined ? null : profileCallKind(adapter, name)
 }

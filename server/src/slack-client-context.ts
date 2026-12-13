@@ -1,6 +1,6 @@
 import { tasks } from './db.js'
+import { markedSlackClients } from './mcp-marks.js'
 import { taskMcpServers } from './mcp-selection.js'
-import { slackClientStates } from './mcp-slack-client.js'
 import { loadsUserServers } from './runtimes/capabilities.js'
 
 export const SLACK_CLIENT_NOTE =
@@ -15,7 +15,7 @@ export async function slackClientContext(taskId: string): Promise<string | null>
   if (task === undefined || !loadsUserServers(task.runtime)) {
     return null
   }
-  const marked = new Set((await slackClientStates()).filter((s) => s.state === 'on').map((s) => s.name))
+  const marked = new Set(await markedSlackClients())
   if (marked.size === 0) {
     return null
   }

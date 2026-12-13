@@ -1,8 +1,11 @@
-import type { FollowedThread, RuntimeEvent } from '@seti/shared'
+import { isMarkedService, isRecord, type FollowedThread, type MessagingAdapter, type RuntimeEvent } from '@seti/shared'
 import { audit } from '../audit.js'
 import { now, tasks } from '../db.js'
-import { messagingService, type MessagingService } from '../mcp-identity.js'
+import { shadowedFor } from '../mcp-folder-servers.js'
+import { messagingService, serviceAdapter, type MessagingService } from '../mcp-identity.js'
+import { mcpToolPrefix } from '../mcp-off-context.js'
 import { messagingAdapters } from '../messaging/registry.js'
+import { mcpMarks } from '../store/mcp-host.js'
 import { threadFollows, type SentMessage } from '../store/threads.js'
 import { adapterSendReader, createMcpSendWatcher } from './mcp-sends.js'
 import { createSlackSendWatcher } from './slack-send.js'
@@ -16,6 +19,22 @@ const ADAPTER_SENDS = messagingAdapters().map((adapter) => ({
   service: adapter.service,
   watch: createMcpSendWatcher(adapterSendReader(adapter)),
 }))
+
+/** An MCP call that ended well, kept until Seti knows whether the user marked its server. */
+interface EndedCall {
+  server: string
+  tool: string
+  input: Record<string, unknown>
+  result: string
+}
+
+const watchEndedCalls = createMcpSendWatcher<EndedCall>({
+  sends: () => true,
+  sentIn: (call, result) =>
+    call.mcp === undefined
+      ? null
+      : { server: call.mcp.server, tool: call.mcp.tool, input: isRecord(call.input) ? call.input : {}, result },
+})
 
 /** Where a thread is, as the audit log names it, such as `slack C123 thread 1700000000.000100`. */
 const threadPlace = (follow: FollowedThread) =>
@@ -71,6 +90,37 @@ async function adapterSends(
   return sent
 }
 
+/** The server names of the user's marks, as tool calls carry them; empty with no mark. */
+async function markedServers(): Promise<Set<string>> {
+  return new Set((await mcpMarks.all()).map((row) => mcpToolPrefix(row.name).slice('mcp__'.length, -'__'.length)))
+}
+
+/** The sends of servers the user marked, placed by the target service's own answer. */
+async function markedSends(
+  taskId: string,
+  events: readonly RuntimeEvent[],
+  identify: Identify,
+): Promise<SentMessage[]> {
+  const ended = watchEndedCalls(taskId, events)
+  const marked = ended.length === 0 ? new Set<string>() : await markedServers()
+  const adapters = new Map<string, MessagingAdapter | null>()
+  const sent: SentMessage[] = []
+  for (const call of ended.filter((one) => marked.has(one.server))) {
+    if (!adapters.has(call.server)) {
+      const service = await identify(call.server)
+      adapters.set(call.server, isMarkedService(service) ? await serviceAdapter(call.server, service) : null)
+    }
+    const adapter = adapters.get(call.server) ?? null
+    const thread = adapter?.threadService ?? null
+    const place = adapter === null || thread === null ? null : adapter.sentIn(call.tool, call.input, call.result)
+    if (thread !== null && place !== null) {
+      const { space = '', ...rest } = place
+      sent.push({ service: thread, space, ...rest })
+    }
+  }
+  return sent
+}
+
 /** Each message once, though a proven server's adapter and the watch by tool name both report it. */
 function once(sent: readonly SentMessage[]): SentMessage[] {
   const seen = new Set<string>()
@@ -92,7 +142,12 @@ export async function followSentThreads(
   events: readonly RuntimeEvent[],
   identify: Identify = messagingService,
 ): Promise<void> {
-  const sent = once([...watchSlackSends(taskId, events), ...(await adapterSends(taskId, events, identify))])
+  const own: Identify = async (server) => ((await shadowedFor(taskId, server)) ? null : identify(server))
+  const sent = once([
+    ...watchSlackSends(taskId, events),
+    ...(await adapterSends(taskId, events, own)),
+    ...(await markedSends(taskId, events, own)),
+  ])
   if (sent.length === 0) {
     return
   }

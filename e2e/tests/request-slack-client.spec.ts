@@ -1,7 +1,7 @@
 import {
   MCP_SLACK_CLIENT_NOTE,
   type AuditPage,
-  type McpSlackClient,
+  type McpMark,
   type MessagePage,
   type PermissionRequest,
 } from '@seti/shared'
@@ -167,7 +167,7 @@ test('an unmarked server with the same tools stays in the generic form', async (
 
 const PROBE_TIMEOUT_MS = 60_000
 
-test('the Slack switch marks a server as your Slack once you read what it means', async ({ page, request }) => {
+test('Treat as marks a server as your Slack client once you read what it means', async ({ page, request }) => {
   test.setTimeout(PROBE_TIMEOUT_MS * 3)
   const server = addSlackClient()
   servers.push(server)
@@ -176,24 +176,24 @@ test('the Slack switch marks a server as your Slack once you read what it means'
       async () => {
         server.ensure()
         await request.post('/api/capabilities/refresh', { data: {}, timeout: PROBE_TIMEOUT_MS })
-        const clients = await apiData<McpSlackClient[]>(request, '/mcp/slack-clients')
-        return clients.find((client) => client.name === server.name)?.state
+        const marks = await apiData<McpMark[]>(request, '/mcp/marks')
+        return marks.find((mark) => mark.name === server.name)?.client
       },
       { timeout: PROBE_TIMEOUT_MS * 2 },
     )
-    .toBe('off')
+    .toBe(true)
   await page.goto('/#settings/mcp')
   const main = page.getByRole('main')
-  const mark = main.getByRole('switch', { name: `${server.name} is your Slack` })
-  await expect(mark).not.toBeChecked({ timeout: PROBE_TIMEOUT_MS })
-  await mark.click()
-  const dialog = page.getByRole('dialog', { name: 'Mark as your Slack' })
-  await expect(dialog).toContainText(MCP_SLACK_CLIENT_NOTE)
+  await main.getByRole('button', { name: `Treat ${server.name} as` }).click({ timeout: PROBE_TIMEOUT_MS })
+  const dialog = page.getByRole('dialog', { name: `Treat ${server.name} as` })
+  await dialog.getByRole('combobox', { name: 'Service' }).click()
+  await page.getByRole('option', { name: 'Slack client' }).click()
+  await expect(dialog.getByTestId('treat-as-note')).toHaveText(MCP_SLACK_CLIENT_NOTE)
   await dialog.screenshot({ path: test.info().outputPath('mark-dialog.png') })
-  await dialog.getByRole('button', { name: 'Mark' }).click()
-  await expect(toasts(page).filter({ hasText: `${server.name} is your Slack` })).toBeVisible()
-  await expect(mark).toBeChecked()
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(toasts(page).filter({ hasText: `${server.name} is treated as your Slack` })).toBeVisible()
+  await expect(dialog).toHaveCount(0)
   await main.screenshot({ path: test.info().outputPath('mcp-settings.png') })
-  const audit = await apiData<AuditPage>(request, `/audit?kind=mcp.slack_client_changed&q=${server.name}&limit=5`)
+  const audit = await apiData<AuditPage>(request, `/audit?kind=mcp.mark_changed&q=${server.name}&limit=5`)
   expect(audit.events.map((event) => event.summary)).toContain(`Marked MCP server ${server.name} as your Slack`)
 })

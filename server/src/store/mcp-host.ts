@@ -1,3 +1,4 @@
+import type { MarkChoice, MarkFields, MessagingTools } from '@seti/shared'
 import { now, sql } from '../db.js'
 
 /** A server the user runs on the host, pinned to the config entry it was turned on for. */
@@ -18,14 +19,42 @@ export const mcpHostServers = {
     (await sql`DELETE FROM mcp_host_server WHERE name = ${name}`).count > 0,
 }
 
-/** The stdio servers the user marked as their Slack, each pinned to the entry it was marked for. */
-export const mcpSlackClients = {
-  all: async (): Promise<HostServerRow[]> =>
-    sql<HostServerRow[]>`SELECT name, fingerprint FROM mcp_slack_client ORDER BY name`,
-  set: async (name: string, fingerprint: string): Promise<void> => {
-    await sql`INSERT INTO mcp_slack_client (name, fingerprint, marked_at) VALUES (${name}, ${fingerprint}, ${now()})
-      ON CONFLICT (name) DO UPDATE SET fingerprint = excluded.fingerprint, marked_at = excluded.marked_at`
+/** A server the user treats as a messaging service, pinned to the entry it was marked for. */
+export interface MarkRow {
+  name: string
+  fingerprint: string
+  service: MarkChoice
+  /** The tools the user sorted; null for the Slack client, whose tools Seti knows. */
+  tools: MessagingTools | null
+  fields: MarkFields
+}
+
+/**
+ * The user's marks of MCP servers, one per server of their own config. A Slack client mark is
+ * also kept in the old `mcp_slack_client` table, in the same transaction, so a release rolled
+ * back to reads exactly the Slack client marks the user has now.
+ */
+export const mcpMarks = {
+  all: async (): Promise<MarkRow[]> =>
+    sql<MarkRow[]>`SELECT name, fingerprint, service, tools, fields FROM mcp_mark ORDER BY name`,
+  set: async (row: MarkRow): Promise<void> => {
+    const tools = row.tools === null ? null : sql.json({ ...row.tools })
+    const fields = sql.json({ ...row.fields })
+    await sql.begin(async (tx) => {
+      await tx`INSERT INTO mcp_mark (name, fingerprint, service, tools, fields, marked_at)
+        VALUES (${row.name}, ${row.fingerprint}, ${row.service}, ${tools}, ${fields}, ${now()})
+        ON CONFLICT (name) DO UPDATE SET fingerprint = excluded.fingerprint, service = excluded.service,
+          tools = excluded.tools, fields = excluded.fields, marked_at = excluded.marked_at`
+      await tx`DELETE FROM mcp_slack_client WHERE name = ${row.name}`
+      if (row.service === 'slack-client') {
+        await tx`INSERT INTO mcp_slack_client (name, fingerprint, marked_at)
+          VALUES (${row.name}, ${row.fingerprint}, ${now()})`
+      }
+    })
   },
   remove: async (name: string): Promise<boolean> =>
-    (await sql`DELETE FROM mcp_slack_client WHERE name = ${name}`).count > 0,
+    sql.begin(async (tx) => {
+      await tx`DELETE FROM mcp_slack_client WHERE name = ${name}`
+      return (await tx`DELETE FROM mcp_mark WHERE name = ${name}`).count > 0
+    }),
 }

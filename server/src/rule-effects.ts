@@ -1,16 +1,21 @@
-import type { McpServer, RuleEffect, RuleEffectOf } from '@seti/shared'
-import { messagingService, type MessagingService } from './mcp-identity.js'
-import { adapterCallKind, messagingAdapter } from './messaging/registry.js'
-import { declaresSend } from './policy/send-reading.js'
+import type { McpServer, MessagingAdapter, RuleEffect, RuleEffectOf } from '@seti/shared'
+import { messagingService, serviceAdapter, type MessagingService } from './mcp-identity.js'
+import { adapterCallKind } from './messaging/registry.js'
+import { declaresSend, type ToolDeclaration } from './policy/send-reading.js'
 import { declarationOf } from './tool-declarations.js'
 import { toolServers } from './tool-servers.js'
 
 type Identify = (server: string) => Promise<MessagingService | null>
 
-/** Whether the service's adapter names the rule's tool as a send. */
-function sendsBy(service: MessagingService, rule: string): boolean {
-  const adapter = messagingAdapter(service)
-  return adapter !== null && adapterCallKind(adapter, rule) === 'send'
+/**
+ * Whether the adapter names the rule's tool as a send; on a server the user sorted, also any tool
+ * that declares a send, so their sorting never takes a send away.
+ */
+function sendsBy(adapter: MessagingAdapter | null, rule: string, declaration: () => ToolDeclaration): boolean {
+  if (adapter === null) {
+    return false
+  }
+  return adapterCallKind(adapter, rule) === 'send' || (adapter.sortedBy === 'user' && declaresSend(declaration()))
 }
 
 /** The tool's own MCP annotations mark it destructive, and not read-only. */
@@ -27,16 +32,16 @@ function effectOf(sends: boolean, destructive: boolean): RuleEffect | null {
 
 /**
  * What Seti already knows each MCP tool rule does: a send from its adapter's patterns when the
- * server is known as that service, a send a listed tool of any
- * other server declares, or a delete from the server's own annotations. A rule for a tool no
- * probe or listing named gets no entry.
+ * server is known as that service (any tool the user left unsorted or that declares a send, on a
+ * server they marked), a send a listed tool of any other server declares, or a delete from the
+ * server's own annotations. A rule for a tool no probe or listing named gets no entry.
  */
 export async function ruleEffects(
   rules: readonly string[],
   identify: Identify = messagingService,
   servers: ReadonlyMap<string, McpServer> = toolServers(),
 ): Promise<RuleEffectOf[]> {
-  const services = new Map<string, MessagingService | null>()
+  const adapters = new Map<string, MessagingAdapter | null>()
   const found: RuleEffectOf[] = []
   for (const rule of rules) {
     const [prefix, server = '', ...rest] = rule.split('__')
@@ -44,9 +49,12 @@ export async function ruleEffects(
     if (prefix !== 'mcp' || server === '' || tool === '' || rule.includes('(')) {
       continue
     }
-    const service = services.has(server) ? (services.get(server) ?? null) : await identify(server)
-    services.set(server, service)
-    const sends = service === null ? declaresSend(declarationOf(rule, servers)) : sendsBy(service, rule)
+    const adapter = adapters.has(server)
+      ? (adapters.get(server) ?? null)
+      : await serviceAdapter(server, await identify(server))
+    adapters.set(server, adapter)
+    const declaration = () => declarationOf(rule, servers)
+    const sends = adapter === null ? declaresSend(declaration()) : sendsBy(adapter, rule, declaration)
     const effect = effectOf(sends, deletes(servers, server, tool))
     if (effect !== null) {
       found.push({ rule, effect })

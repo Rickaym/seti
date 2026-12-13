@@ -19,7 +19,8 @@ const addressesOf = (value: unknown): string[] =>
     .map((text) => text.trim())
     .filter((text) => text !== '')
 
-function factOf(key: string, value: unknown): string {
+function factOf(rawKey: string, value: unknown): string {
+  const key = oneLineName(rawKey, 40)
   const text = textsOf(value).join(', ')
   return typeof value === 'boolean' ? `${key}: ${String(value)}` : `${key}: "${oneLineName(text, 40)}"`
 }
@@ -65,7 +66,8 @@ export function plainReadSend(tool: string, input: Record<string, unknown>, read
   const who = whoOf(reading.recipients, input)
   const message = shownMessage(String(input[reading.body]))
   const subject = reading.subject === null ? '' : textsOf(input[reading.subject]).join('')
-  const hid = who.hid || message.hid || visible(subject).hid
+  const keysHid = Object.keys(input).some((key) => visible(key).hid)
+  const hid = who.hid || message.hid || visible(subject).hid || keysHid
   const email = emailOf(reading, input)
   const titled = email === null && reading.subject !== null && reading.subject in input ? [reading.subject] : []
   const facts = [...titled, ...reading.others].map((key) => factOf(key, input[key])).join(', ')
@@ -115,7 +117,7 @@ export function plainUnknown(
   if (generic === null) {
     return null
   }
-  const why = reading.why === null ? {} : { reading: `${UNREAD}${reading.why}` }
+  const why = reading.why === null ? {} : { reading: `${UNREAD}${oneLineName(reading.why, 300)}` }
   return { ...generic, unrecognised: true, ...why }
 }
 

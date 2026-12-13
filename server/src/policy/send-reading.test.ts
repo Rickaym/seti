@@ -200,6 +200,16 @@ describe('reading a call of an unknown server as a message', () => {
     expect(readSend(declaration, { to: '+10000000001', body: 'a' })).toMatchObject({ read: true, max: 160 })
   })
 
+  it('counts invitees, participants, members, attendees and an audience as recipients', () => {
+    for (const key of ['invitees', 'participants', 'members', 'attendees', 'audience']) {
+      const declaration = tool('send_message', { [key]: list(), text: text() })
+      expect(readSend(declaration, { [key]: ['a@example.com'], text: 'Hi' })).toMatchObject({
+        read: true,
+        recipients: [{ field: key, role: 'to' }],
+      })
+    }
+  })
+
   it('never reads an empty message as one', () => {
     expect(readSend(tool('send_message', null), { channel: 'C1', text: '  ' })).toMatchObject({ read: false })
   })

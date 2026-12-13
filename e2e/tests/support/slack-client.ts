@@ -4,7 +4,7 @@ import { openSeedDb } from './db.js'
 import { addHostServer, type HostServer } from './host-mcp.js'
 import { seedSlackNames } from './slack-names.js'
 
-/** The tools slack-mcp-server offers, which the Slack switch looks for. */
+/** The tools slack-mcp-server offers, which Treat as looks for to offer the Slack client. */
 const CLIENT_TOOLS = [
   'channels_list',
   'conversations_history',
@@ -28,14 +28,14 @@ const pinOf = (server: HostServer) =>
     .update(JSON.stringify([process.execPath, server.args, [], null]))
     .digest('hex')
 
-/** A Slack server the user marked as theirs, as if they had turned its Slack switch on. */
+/** A Slack server the user marked as theirs, as if they had treated it as their Slack client. */
 export async function markedSlackClient(): Promise<HostServer> {
   await seedSlackNames({ [TEAM_CORE]: 'team-core' })
   const server = addSlackClient()
   const db = openSeedDb()
   try {
     await db.run(
-      'INSERT INTO mcp_slack_client (name, fingerprint, marked_at) VALUES (?, ?, ?)',
+      "INSERT INTO mcp_mark (name, fingerprint, service, marked_at) VALUES (?, ?, 'slack-client', ?)",
       server.name,
       pinOf(server),
       new Date().toISOString(),
@@ -51,6 +51,6 @@ export const clientTool = (server: HostServer, tool: string) => `mcp__${server.n
 
 /** Clears the mark and takes the server out of the user's config. */
 export async function removeSlackClient(request: APIRequestContext, server: HostServer): Promise<void> {
-  await request.put(`/api/mcp/slack-clients/${server.name}`, { data: { on: false } })
+  await request.delete(`/api/mcp/marks/${server.name}`)
   await server.remove(request)
 }
