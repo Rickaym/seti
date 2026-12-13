@@ -43,26 +43,29 @@ const ARG2 = 32
 
 const AF_INET = 2
 const AF_INET6 = 10
-/** Families no agent on Host network needs, whose sockets Landlock does not see. */
-const REFUSED_FAMILIES = [40, 43]
+/** The families an agent on Host network may open besides inet: unix and netlink; no other. */
+const OTHER_FAMILIES = [1, 16]
 /** The protocols an inet socket may name: the default, TCP, UDP and ICMP; MPTCP, SMC and SCTP not. */
 const INET_PROTOCOLS = [0, 6, 17, 1, 58]
+const SOL_IP = 0
 const SOL_TCP = 6
+/** IP_LOCAL_PORT_RANGE narrows the ephemeral range one socket draws from, to a guarded port. */
+const IP_LOCAL_PORT_RANGE = 51
 /** TCP_ULP turns a TCP socket into another kind, such as SMC, which Landlock does not see. */
 const TCP_ULP = 31
 const SYS_SOCKET = 1
 const SYS_SETSOCKOPT = 14
 
-/** socket(2): refused families, and inet sockets of any protocol but the allowed ones. */
+/** socket(2): unix and netlink sockets, and inet ones of the allowed protocols; no other family. */
 function socketCheck(index: number): Insn[] {
   const inet = `inet-${String(index)}`
   return [
     { op: 'label', name: `socket-${String(index)}` },
     { op: 'ld', offset: ARG0 },
-    ...REFUSED_FAMILIES.map((k): Insn => ({ op: 'jeq', k, to: 'deny' })),
     { op: 'jeq', k: AF_INET, to: inet },
     { op: 'jeq', k: AF_INET6, to: inet },
-    { op: 'ret', k: RET_ALLOW },
+    ...OTHER_FAMILIES.map((k): Insn => ({ op: 'jeq', k, to: 'allow' })),
+    { op: 'ret', k: RET_ERRNO | EPERM },
     { op: 'label', name: inet },
     { op: 'ld', offset: ARG2 },
     ...INET_PROTOCOLS.map((k): Insn => ({ op: 'jeq', k, to: 'allow' })),
@@ -70,17 +73,23 @@ function socketCheck(index: number): Insn[] {
   ]
 }
 
-/** setsockopt(2): TCP_ULP at SOL_TCP is refused. */
+/** setsockopt(2): TCP_ULP at SOL_TCP and IP_LOCAL_PORT_RANGE at SOL_IP are refused. */
 function setsockoptCheck(index: number): Insn[] {
   const tcp = `tcp-${String(index)}`
+  const ip = `ip-${String(index)}`
   return [
     { op: 'label', name: `setsockopt-${String(index)}` },
     { op: 'ld', offset: ARG1 },
     { op: 'jeq', k: SOL_TCP, to: tcp },
+    { op: 'jeq', k: SOL_IP, to: ip },
     { op: 'ret', k: RET_ALLOW },
     { op: 'label', name: tcp },
     { op: 'ld', offset: ARG2 },
     { op: 'jeq', k: TCP_ULP, to: 'deny' },
+    { op: 'ret', k: RET_ALLOW },
+    { op: 'label', name: ip },
+    { op: 'ld', offset: ARG2 },
+    { op: 'jeq', k: IP_LOCAL_PORT_RANGE, to: 'deny' },
     { op: 'ret', k: RET_ALLOW },
   ]
 }
@@ -159,9 +168,9 @@ function assemble(insns: readonly Insn[]): Buffer {
 /**
  * The seccomp filter of the open sandbox, or null on an architecture it does not know. Landlock
  * (sandbox-landlock.ts) keeps TCP ports from the agent but sees only TCP sockets, so this filter
- * refuses, with EPERM, inet sockets of any other stream protocol (MPTCP, SMC, SCTP), the SMC and
- * vsock families, turning a TCP socket into another kind with TCP_ULP, io_uring, and every call
- * of an ABI it does not name.
+ * refuses, with EPERM, inet sockets of any other protocol (MPTCP, SMC, SCTP), every family but
+ * inet, unix and netlink, TCP_ULP, IP_LOCAL_PORT_RANGE, io_uring, and every call of an ABI it
+ * does not name.
  */
 export function hostNetworkFilter(arch: NodeJS.Architecture = process.arch): Buffer | null {
   const arches = ARCHES[arch]

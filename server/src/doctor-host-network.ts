@@ -77,9 +77,16 @@ function listed(titles: readonly string[]): string {
 }
 
 /** Why this install cannot offer Host network, as a line of its own; none while it can. */
-async function unavailableChecks(): Promise<Check[]> {
+async function unavailableChecks(agents: readonly string[]): Promise<Check[]> {
   const missing = await hostNetworkUnavailable()
-  return missing === null ? [] : [{ section: SECTION, state: 'info', label: missing }]
+  if (missing === null) {
+    return []
+  }
+  if (agents.length === 0) {
+    return [{ section: SECTION, state: 'info', label: missing }]
+  }
+  const label = `${missing}; ${listed(agents)} on Host network will not start until then`
+  return [{ section: SECTION, state: 'warn', label, fix: 'fix that, or turn Host network off for them' }]
 }
 
 /**
@@ -89,7 +96,7 @@ async function unavailableChecks(): Promise<Check[]> {
  */
 export async function hostNetworkChecks(): Promise<Check[]> {
   const agents = await hostNetworkAgents()
-  const missing = await unavailableChecks()
+  const missing = await unavailableChecks(agents)
   if (agents.length === 0) {
     return missing
   }

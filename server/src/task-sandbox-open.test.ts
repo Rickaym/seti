@@ -215,6 +215,13 @@ describe.skipIf(!available)('the open sandbox on Host network', () => {
       "attempt('vsock', 40, socket.SOCK_STREAM, 0)",
       "attempt('netlink', socket.AF_NETLINK, socket.SOCK_RAW, 0)",
       "attempt('unix', socket.AF_UNIX, socket.SOCK_STREAM, 0)",
+      "attempt('alg', 38, socket.SOCK_SEQPACKET, 0)",
+      "attempt('kcm', 41, socket.SOCK_DGRAM, 0)",
+      's = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)',
+      'try:',
+      "    s.setsockopt(socket.SOL_IP, 51, 0); print('portrange=OPEN')",
+      'except OSError as e:',
+      "    print('portrange=' + str(e.errno))",
       's = socket.socket(socket.AF_INET, socket.SOCK_STREAM)',
       'try:',
       "    s.setsockopt(socket.SOL_TCP, 31, b'smc'); print('ulp=OPEN')",
@@ -222,7 +229,7 @@ describe.skipIf(!available)('the open sandbox on Host network', () => {
       "    print('ulp=' + str(e.errno))",
     ].join('\n')
     const out = await runInOpen(findBinary('python3'), ['-I', '-S', '-c', script])
-    for (const name of ['mptcp', 'mptcp6', 'smc', 'sctp', 'af_smc', 'vsock', 'ulp']) {
+    for (const name of ['mptcp', 'mptcp6', 'smc', 'sctp', 'af_smc', 'vsock', 'alg', 'kcm', 'ulp', 'portrange']) {
       expect(out, name).toContain(`${name}=1\n`)
     }
     expect(out).toContain('netlink=OPEN')
@@ -245,6 +252,21 @@ describe.skipIf(!available)('the open sandbox on Host network', () => {
     ].join('\n')
     const out = await runInOpen(findBinary('python3'), ['-I', '-S', '-c', script])
     expect(out).toContain(gid >= low && gid <= high ? 'icmp=OPEN' : 'icmp=13')
+  })
+
+  it('runs git over https through its proxy, where this machine reaches the code host', async () => {
+    const remote = 'https://github.com/git/git'
+    let reachable = true
+    try {
+      execFileSync(findBinary('git'), ['ls-remote', remote, 'HEAD'], { timeout: 20_000, stdio: 'ignore' })
+    } catch {
+      reachable = false
+    }
+    const { out } = await inSandbox(
+      open,
+      `timeout 30 git ls-remote ${remote} HEAD >/dev/null 2>&1 && echo git-ok; true`,
+    )
+    expect(out.includes('git-ok')).toBe(reachable)
   })
 
   it('starts tmux, which serves its own unix socket, where tmux is installed', async () => {

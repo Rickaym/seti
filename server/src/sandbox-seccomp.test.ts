@@ -80,11 +80,13 @@ describe('the open sandbox seccomp filter', () => {
     }
   })
 
-  it('refuses the SMC and vsock families and keeps unix, netlink and packet sockets', () => {
-    expect(run(x64, { arch: X86, nr: 41, args: [43, 1, 0] })).toBe(RET_EPERM)
-    expect(run(x64, { arch: X86, nr: 41, args: [40, 1, 0] })).toBe(RET_EPERM)
-    for (const family of [1, 16, 17]) {
+  it('keeps unix and netlink sockets and refuses every other family', () => {
+    for (const family of [1, 16]) {
       expect(run(x64, { arch: X86, nr: 41, args: [family, 1, 0] })).toBe(RET_ALLOW)
+      expect(run(arm64, { arch: AARCH64, nr: 198, args: [family, 1, 0] })).toBe(RET_ALLOW)
+    }
+    for (const family of [17, 38, 40, 41, 42, 43, 24, 45]) {
+      expect(run(x64, { arch: X86, nr: 41, args: [family, 1, 0] }), String(family)).toBe(RET_EPERM)
     }
   })
 
@@ -93,6 +95,12 @@ describe('the open sandbox seccomp filter', () => {
     expect(run(x64, { arch: X86, nr: 54, args: [3, 6, 1] })).toBe(RET_ALLOW)
     expect(run(x64, { arch: X86, nr: 54, args: [3, 1, 31] })).toBe(RET_ALLOW)
     expect(run(arm64, { arch: AARCH64, nr: 208, args: [3, 6, 31] })).toBe(RET_EPERM)
+  })
+
+  it('refuses IP_LOCAL_PORT_RANGE and lets other IP options through', () => {
+    expect(run(x64, { arch: X86, nr: 54, args: [3, 0, 51] })).toBe(RET_EPERM)
+    expect(run(x64, { arch: X86, nr: 54, args: [3, 0, 1] })).toBe(RET_ALLOW)
+    expect(run(arm64, { arch: AARCH64, nr: 208, args: [3, 0, 51] })).toBe(RET_EPERM)
   })
 
   it('refuses io_uring and x32, and lets listen, bind and other calls through', () => {

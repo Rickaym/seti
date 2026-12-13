@@ -73,7 +73,10 @@ const LANDLOCK_STEP = [
   'os.execvp(sys.argv[1], sys.argv[1:])',
 ].join('\n')
 
-/** The Python for the step on Host network, null on its own; throws, naming what is missing. */
+/**
+ * The Python for the step on Host network, null on its own; throws, naming what is missing or the
+ * guarded port the machine's ephemeral range now covers, so such a sandbox never starts.
+ */
 export function landlockFor(network: 'own' | 'host'): string | null {
   if (network === 'own') {
     return null
@@ -81,6 +84,10 @@ export function landlockFor(network: 'own' | 'host'): string | null {
   const python = landlockPython()
   if (python === null) {
     throw new Error(NO_PYTHON)
+  }
+  const clash = ephemeralClash()
+  if (clash !== null) {
+    throw new Error(clash)
   }
   return python
 }

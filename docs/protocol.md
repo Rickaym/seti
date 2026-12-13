@@ -1306,13 +1306,14 @@ interrupted only for that.
   sockets keep working, and from Landlock ABI 6 the domain is also scoped from the host's
   abstract unix sockets. Since Landlock sees only TCP sockets, a seccomp filter MUST refuse with
   EPERM inet sockets of any protocol but the default, TCP, UDP and ICMP (so no MPTCP, SMC or
-  SCTP), the SMC and vsock families, TCP_ULP, i386's socketcall for socket and setsockopt,
-  io_uring, and every call of an ABI it does not know. Host network is refused for the install,
-  with the reason in the UI and the doctor, where the kernel lacks Landlock TCP rules (before
-  Linux 6.7, or Landlock off), where a default stream socket is not plain TCP, or where the
-  machine's ephemeral port range covers Seti's, the EA's, PostgreSQL's or Redis's port without
-  reserving it; an open sandbox that cannot apply its rules, or finds stream sockets are not
-  TCP, does not start. Its SSH hosts are off and its
+  SCTP), every family but inet, unix and netlink, TCP_ULP, IP_LOCAL_PORT_RANGE, i386's
+  socketcall for socket and setsockopt, io_uring, and every call of an ABI it does not know.
+  Host network is refused for the install, with the reason in the UI and the doctor, where the
+  kernel lacks Landlock TCP rules (before Linux 6.7, or Landlock off), where a default stream
+  socket is not plain TCP, or where the machine's ephemeral port range covers Seti's, the EA's,
+  PostgreSQL's or Redis's port without reserving it. An open sandbox that cannot apply its
+  rules, finds stream sockets are not TCP, or finds the range now covers one of those ports does
+  not start, and the doctor names the agents it holds back. Its SSH hosts are off and its
   ssh-agent socket is not mounted, since only the proxy may carry ssh to them; Docker is off
   too. The proxy refuses hosts off its allowlist as in the sandbox; nothing forces the agent's
   traffic through it, and its prompt and the sheet that turns it on say so. Its shell commands

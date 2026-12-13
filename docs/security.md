@@ -363,12 +363,16 @@ on Host network therefore cannot bind a chosen TCP port on this machine, and can
 Seti, the EA, PostgreSQL or Redis leave free while they restart, either to listen there or to meet
 a client's connection on it. A listener on an unbound socket still gets a random port from the
 ephemeral range, which is why that range must leave their ports out. Landlock sees only TCP
-sockets, so a seccomp filter refuses inet sockets of any other protocol (MPTCP, SMC, SCTP), the SMC
-and vsock families, turning a TCP socket into another kind with TCP_ULP, and io_uring. Outbound
-TCP works, DNS and ping work, it can bind UDP ports (SIP needs them), and its own unix sockets in
-its private folders work, so tmux, gpg-agent and Python's forkserver keep working. An agent that
-must serve a known TCP port, such as a dev server, stays in the normal sandbox, where it serves its
-own localhost. SIP over TCP that must accept calls does not work on Host network.
+sockets, so a seccomp filter refuses inet sockets of any other protocol (MPTCP, SMC, SCTP), every
+family but inet, unix and netlink, turning a TCP socket into another kind with TCP_ULP, narrowing
+a socket's ephemeral range with IP_LOCAL_PORT_RANGE, and io_uring. The range is checked again at
+every start of an open sandbox, so widening it later holds the agent back with the reason, and the
+doctor names it. Outbound TCP and git over https work, DNS works, ping works where
+`net.ipv4.ping_group_range` lets you ping without root, it can bind UDP ports (SIP needs them), and
+its own unix sockets in its private folders work, so tmux, gpg-agent and Python's forkserver keep
+working. An agent that must serve a known TCP port, such as a dev server, stays in the normal
+sandbox, where it serves its own localhost. SIP over TCP that must accept calls does not work on
+Host network.
 
 On every kernel the agent can bind and listen on an abstract unix name in the host's network
 namespace, so a program on this machine that connects to an abstract name whose real service is
