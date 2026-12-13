@@ -19,6 +19,7 @@ import {
   type McpTransport,
 } from '@seti/shared'
 import { PROBE_DELAY_MS } from './config.js'
+import { hostPassedEnv } from './passed-env.js'
 import { cache } from './redis.js'
 import { pluginPaths, probeSetup, sameInputs, type ProbeSetup } from './runtimes/claude/probe-plugins.js'
 import { openFolderProbe } from './runtimes/claude/probes.js'
@@ -219,15 +220,12 @@ export function idlePrompt(signal: AbortSignal): AsyncIterable<SDKUserMessage> {
   return { [Symbol.asyncIterator]: () => ({ next: async () => done }) }
 }
 
-export function probeEnv(): Record<string, string> {
-  const env: Record<string, string> = {}
-  for (const [key, value] of Object.entries(process.env)) {
-    if (value !== undefined && key !== 'ANTHROPIC_API_KEY') {
-      env[key] = value
-    }
-  }
-  return env
-}
+/**
+ * The environment of Seti's own Claude Code helpers on the host (probes, the planner, account
+ * reads, MCP config and sign-ins), which start the user's MCP servers: what an agent outside the
+ * sandbox starts from, so none of Seti's settings, keys or addresses reach those servers.
+ */
+export const probeEnv = (): Record<string, string> => hostPassedEnv(process.env)
 
 let afterProbe: () => void = () => undefined
 

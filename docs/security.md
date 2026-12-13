@@ -257,7 +257,10 @@ connections' placeholders, and with Proxy on the proxy variables. Nothing else o
 the service's environment reaches them: no `SETI_` setting, no database or Redis address, no API
 key and no variable of your own. A variable an agent needs belongs in its credential, as a
 connection or through `ask_secret`. A terminal for the agent is your login shell, which starts
-from the session's variables alone and then reads your profile and rc files.
+from the session's variables alone and then reads your profile and rc files. Seti's own Claude
+Code helpers on the host (folder probes, the planner, account reads, plugin commands, MCP
+configuration and sign-ins), which start your MCP servers, start from the same variables, plus
+only what a helper passes for its one command, such as an MCP client secret.
 
 This keeps Seti's settings out of the agent's environment, not out of its reach: the agent still
 runs as the Seti user and can read the files they come from (What is not protected).
@@ -1055,6 +1058,34 @@ The proxy keeps them in memory and reports them at most a minute apart, so a cra
 that minute and a clean stop loses nothing. Refused hosts stay transcript lines with their port
 and count ([EGR-16](protocol.md#73-egress)). The user and the EA read the counts in an agent's
 reach, and an agent reads its own ([RCH-4](protocol.md#79-reach)).
+
+## Sockets of agents on Host network
+
+Seti samples the sockets of each agent on Host network every 30 seconds
+([SBX-27](protocol.md#72-sandbox)), since the traffic that is the reason it is on this machine's
+network skips its proxy. The resource sampler already walks each agent's process tree, the
+processes below the one Seti started with the agent's id; the sandbox's own PID namespace keeps a
+process that detaches inside that tree. For those processes Seti reads only their fd links, to
+find socket inodes, and the kernel's TCP and UDP tables of their network namespace. A sample adds
+one per day to each protocol, peer address class (this machine, private, the cloud metadata
+address, public, or a UDP port it holds with no peer) and port. No address beyond its class, no
+packet, no payload and no process name is read or stored; past 200 ports per agent and day the
+rest count as port 0. Rows are kept 35 days and are not audited. Every reader of an agent's reach
+sees them, as protocols, classes and ports only.
+
+## What an agent outside the sandbox would lose in it
+
+For an agent whose sandbox is off, the Access dialog lists what would change for it in the
+sandbox, with a fix for each ([RCH-8](protocol.md#79-reach)). Seti builds the list in its own
+process when you or the EA open the agent's reach: it reads the agent's tool calls of the last 30
+days from the database, only the rows that start calls, never a tool's result, and never opens a
+file in any folder. It reads shell lines with the policy's shell parser and keeps, in memory and
+only until Seti restarts, kinds of findings with folders, hosts, ports and program names, their
+counts and last days. Nothing of it is written to the database, a log or the audit chain, and a
+command line, a file's path inside a folder or a value it read is never kept. Folders are named
+to the depth of two below the home or three elsewhere, so the list can offer Add folder without
+naming files. The list is yours and the EA's: agents reading reach, even their own, get none, and
+mods and paired devices are refused. It changes nothing; moving the agent is a later step.
 
 ## Redaction of what agents print
 

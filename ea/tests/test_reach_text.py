@@ -131,3 +131,62 @@ def test_it_names_the_hosts_the_agent_reached_most() -> None:
         "Reached in its last 7 days, counted since 2026-12-12: h0.test (10 requests), h1.test "
         "(9 requests), h2.test (8 requests), h3.test (7 requests), h4.test (6 requests) and 2 more."
     ) in reach_text("Billing", reach)
+
+
+def moving_item(**fields: Any) -> dict[str, Any]:
+    base = {"key": "x", "kind": "folder", "name": "x", "count": 1, "last_day": "2026-12-10", "write": False}
+    return {**base, "why": "w", "fix": "f", "lever": {"kind": "none"}, **fields}
+
+
+def test_an_agent_outside_the_sandbox_lists_what_would_change_with_each_fix() -> None:
+    reach = {
+        "isolation": "none",
+        "items": [item(name="Network")],
+        "moving": {
+            "days": 30,
+            "since": "2026-11-14",
+            "items": [
+                moving_item(
+                    name="/srv/data",
+                    write=True,
+                    why="It wrote here; the sandbox opens only its own folders and the ones you add",
+                    fix="Add folder, read-write",
+                    lever={"kind": "add_folder", "path": "/srv/data", "read_only": False},
+                ),
+                moving_item(
+                    kind="network",
+                    name="sipp",
+                    why="Only HTTP and HTTPS leave the sandbox",
+                    fix="Host network, for SIP or UDP",
+                    lever={"kind": "switch", "key": "host_network"},
+                ),
+            ],
+        },
+    }
+    assert (
+        "Would change in the sandbox, from its tool calls since 2026-11-14: /srv/data (It wrote here; the "
+        "sandbox opens only its own folders and the ones you add; fix: Add folder, read-write); sipp (Only "
+        "HTTP and HTTPS leave the sandbox; fix: Host network, for SIP or UDP)."
+    ) in reach_text("Billing", reach)
+
+
+def test_an_agent_with_nothing_to_change_hears_so() -> None:
+    reach = {"isolation": "none", "items": [], "moving": {"days": 30, "since": "2026-11-14", "items": []}}
+    assert "Nothing it used since 2026-11-14 would stop working in the sandbox." in reach_text(
+        "Billing", reach
+    )
+
+
+def test_an_open_agent_names_its_sockets_by_class_and_port_only() -> None:
+    reach = {
+        "isolation": "open",
+        "items": [],
+        "sockets": [
+            {"proto": "udp", "class": "private", "port": 5060, "samples": 12, "last_day": "2026-12-12"},
+            {"proto": "tcp", "class": "loopback", "port": 0, "samples": 1, "last_day": "2026-12-12"},
+        ],
+    }
+    assert (
+        "Its sockets on Host network, sampled every 30 seconds: UDP to private hosts, port 5060 "
+        "(12 samples), TCP to this machine, other ports (1 sample)."
+    ) in reach_text("Billing", reach)

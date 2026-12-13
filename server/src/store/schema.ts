@@ -78,7 +78,7 @@ import { POLICY_SHADOW, STARTER_RULE_DECLINES } from './schema-policy.js'
 import { CHANNEL_EVENT_ROUTING, CHANNEL_RUN_DUE, POLLER_CHANNELS } from './schema-pollers.js'
 import { PR_LIST_CACHE, TASK_PR_QUIET_UNTIL } from './schema-prs.js'
 import { QUESTION_SECRETS, QUESTION_SERVER, QUESTIONS } from './schema-questions.js'
-import { EGRESS_DAYS } from './schema-reach.js'
+import { EGRESS_DAYS, SOCKET_DAYS } from './schema-reach.js'
 import { DROP_ROUTINES, REMINDER_CHANNELS, REMINDER_CRON } from './schema-reminders.js'
 import { SESSION_RESCRUB } from './schema-rescrub.js'
 import { RESTART_CUTS } from './schema-restart.js'
@@ -391,4 +391,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 204, name: 'egress_days', sql: EGRESS_DAYS },
   { version: 205, name: 'task_host_network', sql: TASK_HOST_NETWORK },
   { version: 206, name: 'mcp_marks', sql: MCP_MARKS },
+  { version: 207, name: 'socket_days', sql: SOCKET_DAYS },
 ]

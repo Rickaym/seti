@@ -1152,7 +1152,10 @@ interrupted only for that.
   the allowlist do not apply to it, except through Seti's proxy (SBX-21). Its processes (runtime,
   tools, shell, terminal and helpers) MUST NOT inherit the control room's own environment: they
   start from the variables a sandbox passes, the account's names, home and session folders, and
-  the runtime's config folder, plus what Seti sets for the agent.
+  the runtime's config folder, plus what Seti sets for the agent. The control room's own runtime
+  helpers on the host (folder probes, the planner, account reads, plugin commands, MCP
+  configuration and sign-ins), which start the user's MCP servers, MUST start from the same
+  variables, plus only what one helper passes for its own command.
 - SBX-11: An agent MUST start another sandboxed, at level `self`, with at most its own access and
   approvals no looser than its own (PERM-13); what was withheld is recorded. Every item outside its
   starter's access is the new agent's own off choice, so no default or credential set lifts it.
@@ -1341,6 +1344,19 @@ interrupted only for that.
   already on Host network when it finds the same, so the user asks each again. The reason is
   stored on the agent until Host network goes off, and audited with the change and whether the
   metadata address answered; the transcript line (ACT-7) names the reason, never the note.
+- SBX-27: While an agent runs on Host network, the control plane MUST sample its sockets every
+  30 seconds: the socket inodes its processes hold, found as the process tree below the one the
+  control room started with the agent's id (the sandbox's PID namespace keeps that tree whole),
+  matched in the kernel's TCP and UDP tables of their network namespace. Each sample adds one to
+  the agent's UTC day row for each distinct protocol, peer address class (`loopback`, `private`,
+  `metadata` for the addresses SBX-26 names, `public`, or `bound` for a UDP port it holds with no
+  peer) and port (the peer's, or the one it bound). Listening TCP sockets, the connections they
+  accepted and those to its own proxy are left out. No address beyond its class, no payload and
+  no process is stored; past 200 keys per agent and day further ports count as port 0. Rows are
+  kept 35 days and are not audited. It reads only the tables and the processes' fd links, never a
+  packet, and nothing it reads changes what the agent can reach.
+  Why: the traffic that is the reason an agent is on Host network goes around its proxy, so
+  without this nothing could say later whether the agent still needs this machine's network.
 
 ### 7.3 Egress
 
@@ -2313,11 +2329,34 @@ text/plain`), the message quoted as written and the note then; the card offers i
 - RCH-7: The agent's access dialog MUST show its reach in the six groups, each closed to a
   one-line summary of its states until opened. Each item not plainly on shows its reason's
   sentence and its lever as one button: Allow host, Sign in, the settings page, the item's
-  switch in the dialog, or the agent settings tab that holds the switch. The dialog offers no
-  lever that takes a sandboxed agent out of the sandbox. Other protocols, off in the sandbox,
-  name Host network as their lever for a Claude Code agent; on Host network the network mode,
-  other protocols and this machine's services read `host` with Host network as their lever. An
-  off item reads muted and a limited one in the warning tone, never as an error.
+  switch in the dialog, or the agent settings tab that holds the switch. For an agent outside
+  the sandbox a Moving heading comes first, closed to how many items would change in the sandbox,
+  listing each item of RCH-8 with its uses, what changes, its fix and that fix's lever. The
+  dialog offers no lever that takes a sandboxed agent out of the sandbox. Other protocols, off in
+  the sandbox, name Host network as their lever for a Claude Code agent; on Host network the
+  network mode, other protocols and this machine's services read `host` with Host network as
+  their lever. An off item reads muted and a limited one in the warning tone, never as an error.
+- RCH-8: For an agent outside the sandbox on an install whose sandbox is on, the record MUST say
+  what would change for it in the sandbox, from its last 30 days (from its first day when it is
+  younger): folders outside its own that its tool calls read or wrote, the user's logins they used
+  (the GitHub CLI login, git over SSH to GitHub, SSH keys, AWS, Google Cloud, Azure, Kubernetes,
+  package and registry tokens, stored passwords and tokens), SSH hosts, this machine's Docker,
+  chosen TCP ports it served, services on this machine by port, programs whose traffic is not
+  HTTP, web hosts off its allowlist (from its calls and from the hosts its proxy counted), Seti's
+  own data, its MCP servers whose config holds keys, and a working folder no sandbox opens. Each
+  item has the control room's sentence for what changes, a plain fix and that fix's one lever:
+  Add folder (read-write only where it wrote), the credentials page, Allow host, Host network
+  with its reason, the sandbox with Docker, the MCP servers page, or none where nothing replaces
+  it. What keeps working is left out: a login its credential covers, an SSH host its access
+  reaches, a host its allowlist holds. The scan runs in the control plane's own process, reads only
+  the transcript rows that start tool calls (shell lines with the policy's shell parser, file
+  tools' paths and fetched addresses), never a tool's result or a file, and keeps in memory only
+  kinds, folders, hosts, ports and program names with their counts and last days; it stores
+  nothing, and a path, command line or value it read is never kept. Only the user and the EA get
+  the list; agents' reads of reach carry none, and mods and devices are refused (RCH-3). It
+  changes nothing about the agent. On Host network the record lists the agent's sampled sockets
+  (SBX-27) and counts them as the use of other protocols, this machine's services and its cloud
+  identity.
 
 Why: each refusal used to explain itself where it happened, in its own words, so the reason an
 agent could not reach something existed in a place nobody looked.

@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import type { ShellResult, Task, TaskEvent } from '@seti/shared'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from './app.js'
+import { probeEnv } from './capabilities.js'
 import { tasks } from './db.js'
 import { taskLauncher } from './launch-plan.js'
 import { endSession, runTurn, subscribe } from './runner.js'
@@ -85,6 +86,15 @@ describe('agentEnv', () => {
     expect(leaked(Object.keys(env))).toEqual([])
     expect(Object.keys(env)).toEqual(expect.arrayContaining(['PATH', 'HOME', 'LC_TIME', 'CLAUDE_CONFIG_DIR']))
     expect(env.HOME).toBe(process.env.HOME)
+  })
+})
+
+describe("Seti's own Claude Code helpers", () => {
+  it("start the user's MCP servers with the account and Claude's config, and none of Seti's settings", () => {
+    const env = probeEnv()
+    expect(leaked(Object.keys(env))).toEqual([])
+    expect(Object.keys(env)).toEqual(expect.arrayContaining(['PATH', 'HOME', 'LC_TIME', 'CLAUDE_CONFIG_DIR']))
+    expect(env.ANTHROPIC_API_KEY).toBeUndefined()
   })
 })
 
