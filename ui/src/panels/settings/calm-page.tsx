@@ -1,5 +1,6 @@
 import { ChevronRight } from 'lucide-react'
 import { createContext, useContext, type ReactNode, type Ref } from 'react'
+import { PAGE_TITLE } from '@/components/CalmPageBar'
 import { useNarrow } from '@/hooks/useMedia'
 import { cn } from '@/lib/utils'
 
@@ -95,13 +96,14 @@ export function CalmSettingsHeader({
   const narrow = useContext(NarrowColumn)
   const phone = useNarrow()
   const name = heading ?? (
-    <h2 className={phone ? 'min-w-0 flex-auto truncate font-heading text-subheading' : 'font-heading text-heading'}>
-      {title}
-    </h2>
+    <h2 className={phone ? cn('min-w-0 flex-auto', PAGE_TITLE) : 'font-heading text-heading'}>{title}</h2>
   )
   return (
     <>
-      <div className="sticky top-0 z-10 flex min-h-12 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border bg-background px-5 max-md:min-h-14 max-md:py-2 max-md:pr-2 max-md:pl-3">
+      <div
+        data-slot="page-bar"
+        className="sticky top-0 z-10 flex min-h-12 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border bg-background px-5 max-md:min-h-14 max-md:py-1 max-md:pr-3 max-md:pl-3"
+      >
         {back}
         {phone ? name : <Crumbs root={root} title={title} trail={trail} />}
         {actions !== undefined && <div className="ml-auto flex shrink-0 flex-wrap items-center gap-1.5">{actions}</div>}

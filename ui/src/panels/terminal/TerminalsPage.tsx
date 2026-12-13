@@ -1,4 +1,3 @@
-import type { TerminalRef, TerminalStatus } from '@seti/shared'
 import { ArrowLeft, ChevronRight, Plus, SquareArrowOutUpRight, SquareTerminal, X } from 'lucide-react'
 import { useEffect } from 'react'
 import { CalmPageBar } from '@/components/CalmPageBar'
@@ -6,72 +5,27 @@ import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { useNarrow } from '@/hooks/useMedia'
 import { useNow } from '@/hooks/useNow'
-import { usePolled } from '@/hooks/usePolled'
-import { useTasks } from '@/hooks/useTasks'
-import { createPolledResource } from '@/lib/polled'
 import { goBack } from '@/lib/route'
 import { ageLabel } from '@/panels/resources/format'
-import { stopShell } from './shells'
+import { runningShells, stopShell } from './shells'
+import { adoptEntry, useTerminalEntries, type TerminalEntry as Entry } from './terminal-entries'
 import { HOME_PLACE } from './terminal-list'
 import { useTerminalOwner } from './terminal-owner'
-import {
-  closeTerminal,
-  openNewTerminal,
-  openTerminalAlone,
-  refreshTerminalSources,
-  useTerminals,
-} from './terminal-sources'
-import { terminalStore } from './terminal-store'
+import { closeTerminal, openNewTerminal, openTerminalAlone, refreshTerminalSources } from './terminal-sources'
 
-const POLL_MS = 15_000
 const TICK_MS = 30_000
 
-/** Every shell the server runs for the user, with when it started. */
-const running = createPolledResource<TerminalStatus[]>('/terminals', POLL_MS)
-
-interface Entry {
-  terminal: TerminalRef
-  status: TerminalStatus | null
-  /** This browser does not list it, as when another device opened it. */
-  elsewhere: boolean
-}
-
-/** This browser's terminals and its layouts', then the shells other devices opened. */
-function useEntries(): Entry[] {
-  const known = useTerminals()
-  const statuses = usePolled(running).data ?? []
-  const { tasks } = useTasks()
-  const byId = new Map(statuses.map((status) => [status.id, status]))
-  const listed = known.map(({ terminal }) => ({ terminal, status: byId.get(terminal.id) ?? null, elsewhere: false }))
-  const seen = new Set(known.map(({ terminal }) => terminal.id))
-  const others = statuses
-    .filter((status) => !seen.has(status.id))
-    .map((status) => ({
-      terminal: {
-        id: status.id,
-        name: tasks.find((task) => task.id === status.task_id)?.title ?? HOME_PLACE.name,
-        task: status.task_id,
-      },
-      status,
-      elsewhere: true,
-    }))
-  return [...listed, ...others]
-}
-
 function open(entry: Entry): void {
-  if (entry.elsewhere) {
-    terminalStore.adopt(entry.terminal)
-  }
+  adoptEntry(entry)
   openTerminalAlone(entry.terminal.id)
 }
 
-async function close(entry: Entry): Promise<void> {
+function close(entry: Entry): void {
   if (entry.elsewhere) {
-    await stopShell(entry.terminal.id)
+    void stopShell(entry.terminal.id)
   } else {
     closeTerminal(entry.terminal.id)
   }
-  running.refresh()
 }
 
 /** Whose folder the shell runs in, and how long it has run. */
@@ -139,7 +93,9 @@ function TerminalEntry({ entry, narrow }: { entry: Entry; narrow: boolean }) {
           size="icon-sm"
           className="rounded-lg text-muted-foreground"
           aria-label={`Close ${name}`}
-          onClick={() => void close(entry)}
+          onClick={() => {
+            close(entry)
+          }}
         >
           <X />
         </Button>
@@ -186,10 +142,10 @@ function Back() {
 /** Every terminal, in the home folder or an agent's, with its owner and age, to open or close. */
 export function TerminalsPage() {
   const narrow = useNarrow()
-  const entries = useEntries()
+  const entries = useTerminalEntries()
   useEffect(() => {
     void refreshTerminalSources()
-    running.refresh()
+    runningShells.refresh()
   }, [])
   return (
     <section aria-label="Terminals" className="flex h-full min-h-0 flex-col">

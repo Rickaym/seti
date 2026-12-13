@@ -45,7 +45,7 @@ export function RenameTitle({
           value={name}
           label="New name"
           readOnly={saving}
-          className="w-80 text-lg font-semibold max-md:w-full max-md:text-base md:text-lg"
+          className="w-80 font-heading text-heading max-md:w-full max-md:text-subheading"
           onDone={(next) => void save(next)}
         />
         {note !== undefined && <p className="text-xs text-muted-foreground">{note}</p>}
@@ -55,7 +55,7 @@ export function RenameTitle({
   return (
     <div className="flex min-w-0 items-center gap-2">
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- pencil is the keyboard way */}
-      <h2 className="min-w-0 truncate text-lg font-semibold max-md:text-base" onDoubleClick={start}>
+      <h2 className="min-w-0 truncate font-heading text-heading max-md:text-subheading" onDoubleClick={start}>
         {name}
       </h2>
       <Hint text={`${label}; Enter saves, Escape cancels`}>

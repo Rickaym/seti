@@ -1,15 +1,17 @@
-import type { Task } from '@seti/shared'
-import { Plus, Terminal as TerminalIcon, X } from 'lucide-react'
+import type { Task, TerminalRef } from '@seti/shared'
 import { useEffect, useEffectEvent, useState } from 'react'
-import { Hint } from '@/components/Hint'
-import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { AgentTerminalBar, TerminalPlaceLine } from '@/panels/tasks/AgentTerminalBar'
+import { drawerHome, useDrawerHome } from '@/panels/tasks/drawer-home'
 import { TerminalView } from '@/panels/terminal/TerminalView'
+import { runningShells } from '@/panels/terminal/shells'
+import { adoptEntry, useTerminalEntries } from '@/panels/terminal/terminal-entries'
+import type { TerminalPlace } from '@/panels/terminal/terminal-list'
 import { closeTerminal, newTerminal, refreshTerminalSources, useTerminals } from '@/panels/terminal/terminal-sources'
 import { terminalStore } from '@/panels/terminal/terminal-store'
+import type { ShellWhere } from '@/panels/terminal/useTerminalSocket'
 
-const SUB_TAB =
-  'inline-flex h-7 max-w-44 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground aria-selected:bg-accent aria-selected:text-foreground aria-selected:ring-1 aria-selected:ring-border [&_svg]:size-3.5'
+const HOME_TAB: TerminalPlace = { taskId: null, name: 'Home' }
 
 interface AgentTerminalsProps {
   task: Pick<Task, 'id' | 'title'>
@@ -18,26 +20,52 @@ interface AgentTerminalsProps {
   narrow: boolean
 }
 
-/** The terminals opened in the agent's folder as sub-tabs, with the picked one's shell below. */
+/** The home folder's terminals, as the Terminals page lists them; a pick adopts another device's. */
+function useHomeTerminals() {
+  const entries = useTerminalEntries().filter((entry) => entry.terminal.task === null)
+  const pick = (terminal: TerminalRef) => {
+    const entry = entries.find((e) => e.terminal.id === terminal.id)
+    if (entry !== undefined) {
+      adoptEntry(entry)
+    }
+    drawerHome.set(terminal.id)
+  }
+  return { homes: entries.map((entry) => entry.terminal), pick }
+}
+
+/**
+ * The terminals opened in the agent's folder as sub-tabs, then the home folder's, with the picked
+ * one's shell below. A home terminal is the user's, so it stays picked from agent to agent.
+ */
 export function AgentTerminals({ task, ask, narrow }: AgentTerminalsProps) {
   const mine = useTerminals()
     .map(({ terminal }) => terminal)
     .filter((terminal) => terminal.task === task.id)
+  const { homes, pick: pickHome } = useHomeTerminals()
+  const homePick = useDrawerHome()
   const [picked, setPicked] = useState<string | null>(null)
-  const current = mine.find((terminal) => terminal.id === picked) ?? mine.at(-1) ?? null
-  const start = () => {
-    const terminal = newTerminal({ taskId: task.id, name: task.title })
-    if (terminal !== null) {
-      setPicked(terminal.id)
+  const [where, setWhere] = useState<{ id: string; where: ShellWhere } | null>(null)
+  const current =
+    homes.find((terminal) => terminal.id === homePick) ??
+    mine.find((terminal) => terminal.id === picked) ??
+    mine.at(-1) ??
+    null
+  const start = (place: TerminalPlace) => {
+    const terminal = newTerminal(place)
+    if (terminal === null) {
+      return
     }
+    drawerHome.set(place.taskId === null ? terminal.id : null)
+    setPicked(terminal.id)
   }
   const startWhenNone = useEffectEvent(() => {
     if (current === null) {
-      start()
+      start({ taskId: task.id, name: task.title })
     }
   })
   useEffect(() => {
     if (ask > 0) {
+      runningShells.refresh()
       void refreshTerminalSources().then(startWhenNone)
     }
   }, [ask])
@@ -49,48 +77,50 @@ export function AgentTerminals({ task, ask, narrow }: AgentTerminalsProps) {
   }, [currentId])
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border px-3 py-2">
-        <div role="tablist" aria-label="Terminals" className="flex min-w-0 items-center gap-1">
-          {mine.map((terminal) => (
-            <button
-              key={terminal.id}
-              type="button"
-              role="tab"
-              aria-selected={terminal.id === current?.id}
-              className={SUB_TAB}
-              title={terminal.name}
-              onClick={() => {
-                setPicked(terminal.id)
-              }}
-            >
-              <TerminalIcon aria-hidden />
-              <span className="truncate">{terminal.name}</span>
-            </button>
-          ))}
-        </div>
-        <Button variant="ghost" size="sm" className="h-7 shrink-0 gap-1 px-2 text-xs" onClick={start}>
-          <Plus />
-          New
-        </Button>
-        {current !== null && (
-          <Hint text="Close and end the shell">
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              aria-label="Close terminal"
-              className="ml-auto shrink-0"
-              onClick={() => {
-                closeTerminal(current.id)
-              }}
-            >
-              <X />
-            </Button>
-          </Hint>
-        )}
-      </div>
+      <AgentTerminalBar
+        agent={task.title}
+        mine={mine}
+        homes={homes}
+        current={current}
+        onPick={(terminal) => {
+          if (terminal.task === null) {
+            pickHome(terminal)
+          } else {
+            drawerHome.set(null)
+            setPicked(terminal.id)
+          }
+        }}
+        onNew={() => {
+          start({ taskId: task.id, name: task.title })
+        }}
+        onHome={() => {
+          start(HOME_TAB)
+        }}
+        onClose={(terminal) => {
+          if (terminal.task === null) {
+            drawerHome.set(null)
+          }
+          closeTerminal(terminal.id)
+        }}
+      />
+      {current !== null && (
+        <TerminalPlaceLine
+          terminal={current}
+          agent={task.title}
+          where={where?.id === current.id ? where.where : null}
+        />
+      )}
       <div className={cn('relative min-h-0 flex-1', current === null && 'hidden')}>
         {current !== null && (
-          <TerminalView key={current.id} tab={{ id: current.id, taskId: task.id }} active softKeys={narrow} />
+          <TerminalView
+            key={current.id}
+            tab={{ id: current.id, taskId: current.task }}
+            active
+            softKeys={narrow}
+            onReady={(shell) => {
+              setWhere({ id: current.id, where: shell })
+            }}
+          />
         )}
       </div>
       {current === null && (

@@ -48,3 +48,12 @@ test('Stop in the message box on a phone stops the turn', async ({ page }) => {
   await stop.tap()
   await expectStopped(page)
 })
+
+test('your message on a phone is set in the same size as the reply', async ({ page }) => {
+  const id = await seedCalmChat(unique('Calm phone type'))
+  await page.goto(`/#agents/${id}`)
+  const outro = transcript(page).locator('p').filter({ hasText: CALM_CHAT.outro })
+  await expect(outro).toBeVisible()
+  const size = await outro.evaluate((node) => getComputedStyle(node).fontSize)
+  await expect(transcript(page).locator('[data-own-message] [data-find-text]').first()).toHaveCSS('font-size', size)
+})

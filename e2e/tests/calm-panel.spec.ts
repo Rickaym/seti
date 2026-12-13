@@ -6,7 +6,7 @@ import { startAgent } from './support/grid.js'
 import { FAKE_CLAUDE_ENV, startShellAgent } from './support/processes.js'
 import { pickOption } from './support/select.js'
 import { seedSession, sideChat } from './support/side-chat.js'
-import { run, screenOf, startIdleAgent } from './support/terminal.js'
+import { run, screenOf, startIdleAgent, stopAllTerminals } from './support/terminal.js'
 import { filesPanel } from './support/viewer-files.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
@@ -48,6 +48,7 @@ test('Files opens in the right panel beside the chat, resizes and closes with Es
 })
 
 test("Terminal holds the agent's terminals as sub-tabs, each a working shell", async ({ page, request }) => {
+  await stopAllTerminals(request)
   const title = unique('Panel terminal')
   const id = await startIdleAgent(request, title)
   await page.goto(`/#agents/${id}`)
@@ -67,6 +68,8 @@ test("Terminal holds the agent's terminals as sub-tabs, each a working shell", a
   await expect(screenOf(shell)).toContainText('seti-in-panel')
   await shell.getByRole('button', { name: 'Close terminal' }).click()
   await expect(terminalTabs(page)).toHaveCount(1)
+  await shell.getByRole('button', { name: 'Close terminal' }).click()
+  await expect(terminalTabs(page)).toHaveCount(0)
 })
 
 test('Processes, from More, lists what the agent runs, with Stop, in the same panel', async ({ page, request }) => {

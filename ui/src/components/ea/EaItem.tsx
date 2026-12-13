@@ -26,7 +26,7 @@ export function EaItem() {
   const root = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const touch = useCoarsePointer()
-  const disclosure = useDisclosure(root, { panel, hover: false })
+  const disclosure = useDisclosure(root, panel)
   const details = useId()
   const active = callActive(call.phase)
   const start = () => {
@@ -78,7 +78,7 @@ export function EaItem() {
       <AutoJoinPrompt />
       <UnreadBadge className="relative touch-hit" />
       {disclosure.open && (
-        <EaDetails id={details} call={call} need={need} touch={touch} sheet panel={panel} onClose={disclosure.close} />
+        <EaDetails id={details} call={call} need={need} touch={touch} panel={panel} onClose={disclosure.close} />
       )}
     </div>
   )
