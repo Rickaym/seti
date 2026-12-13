@@ -37,13 +37,20 @@ test('hovering the logo spells out SETI over the band without moving it, and lea
   await expect(header(page).getByText('SETI', { exact: true })).toBeVisible()
 })
 
-test('the spelled-out phrase keeps the logo ink, with no accent colour or glow', async ({ page }) => {
+test('the spelled-out phrase keeps the logo ink and its halo of the page colour, with no accent or glow', async ({
+  page,
+}) => {
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme })
     await page.goto('/')
-    const ink = await header(page)
+    const { ink, halo, paper } = await header(page)
       .getByText('SETI', { exact: true })
-      .evaluate((node) => getComputedStyle(node).color)
+      .evaluate((node) => ({
+        ink: getComputedStyle(node).color,
+        halo: getComputedStyle(node).textShadow,
+        paper: getComputedStyle(document.body).backgroundColor,
+      }))
+    expect(halo).toBe([1, 2, 4, 8].map((blur) => `${paper} 0px 0px ${String(blur)}px`).join(', '))
     await logo(page).hover()
     await expect(phrase(page)).toBeVisible()
     await expect(header(page).locator('[data-state="wait"], [data-state="noise"]')).toHaveCount(0)
@@ -52,7 +59,7 @@ test('the spelled-out phrase keeps the logo ink, with no accent colour or glow',
       .evaluateAll((nodes) =>
         nodes.map((node) => `${getComputedStyle(node).color} ${getComputedStyle(node).textShadow}`),
       )
-    expect(new Set(inks)).toEqual(new Set([`${ink} none`]))
+    expect(new Set(inks)).toEqual(new Set([`${ink} ${halo}`]))
     await page.mouse.move(700, 600)
   }
 })

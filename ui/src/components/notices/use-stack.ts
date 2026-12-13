@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
 import { holdToasts } from '@/lib/toast'
-import { type Edges, STACK_GAP, STACK_OBSTACLES, STACK_RIGHT, stackEdge } from './stack-place'
+import { type Edges, STACK_GAP, STACK_OBSTACLES, STACK_RIGHT, stackPlace } from './stack-place'
 
 /** How often the stack looks again for composers that moved, opened or closed. */
 const LOOK_MS = 400
 
-/** Where the stack stands: its distance from the viewport's bottom and right edges. */
+/** Where the stack stands: its distance from the viewport's bottom and right edges, and its room. */
 interface Spot {
   bottom: number
   right: number
+  /** The most height it may take before it scrolls; unknown until it is first placed. */
+  maxHeight: number | undefined
 }
 
 function shown(el: Element): Edges[] {
@@ -18,16 +20,18 @@ function shown(el: Element): Edges[] {
 
 /** Beside a mouse: low in the main area's bottom right corner, clear of composers and calls. */
 function cornerSpot(stack: HTMLElement, main: HTMLElement | null, obstacles: Element[]): Spot {
-  const area = main?.getBoundingClientRect() ?? { right: window.innerWidth, bottom: window.innerHeight }
-  const edge = stackEdge({
+  const area = main?.getBoundingClientRect() ?? { top: 0, right: window.innerWidth, bottom: window.innerHeight }
+  const { edge, room } = stackPlace({
     corner: { x: area.right, y: area.bottom },
+    top: Math.max(area.top, 0) + STACK_GAP,
     width: stack.offsetWidth,
-    height: stack.offsetHeight,
+    height: Math.max(stack.offsetHeight, stack.scrollHeight),
     obstacles: obstacles.flatMap(shown),
   })
   return {
     bottom: Math.round(window.innerHeight - edge),
     right: Math.round(window.innerWidth - area.right + STACK_RIGHT),
+    maxHeight: Math.floor(room),
   }
 }
 
@@ -65,7 +69,7 @@ function sizeWatch(stack: HTMLElement | null, change: () => void) {
  * changes when a move carries the stack under or away from the mouse.
  */
 function useSpot(stack: RefObject<HTMLElement | null>, anchor: RefObject<HTMLElement | null> | null, avoid: string) {
-  const [spot, setSpot] = useState<Spot>({ bottom: STACK_GAP, right: STACK_RIGHT })
+  const [spot, setSpot] = useState<Spot>({ bottom: STACK_GAP, right: STACK_RIGHT, maxHeight: undefined })
   const [shifts, setShifts] = useState(0)
   const last = useRef(spot)
   useEffect(() => {
@@ -81,7 +85,7 @@ function useSpot(stack: RefObject<HTMLElement | null>, anchor: RefObject<HTMLEle
       sizes.watch(obstacles)
       const next = cornerSpot(el, anchor?.current ?? null, obstacles)
       const was = last.current
-      if (was.bottom === next.bottom && was.right === next.right) {
+      if (was.bottom === next.bottom && was.right === next.right && was.maxHeight === next.maxHeight) {
         return
       }
       if (under(pointer, el.getBoundingClientRect(), was.bottom - next.bottom)) {

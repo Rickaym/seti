@@ -944,7 +944,9 @@ interrupted only for that.
   when a hidden one is a request or an agent's failure, and otherwise shows them all. Beside a
   mouse they stack in the main area's bottom right corner, a card gap above the status bar, or
   that gap above a composer or live call controls their column would touch, and above dialogs;
-  they move with a growing draft and ignore composers elsewhere on the page; a phone shows them
+  they move with a growing draft and ignore composers elsewhere on the page. They never reach
+  past the top of the main area: where neither side of such an obstacle holds all of them, they
+  take the side with more room and scroll there. A phone shows them
   as ATT-37 says instead. Each is reachable by Tab,
   Esc dismisses the one holding the focus, buttons are named with the action and the agent, and a
   polite live region announces a new one. No single-key shortcut acts on them.
