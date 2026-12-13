@@ -1,0 +1,8395 @@
+{
+  "format": 1,
+  "migration": 206,
+  "taken": "2026-12",
+  "tables": {
+    "access_default": {
+      "rows": 0,
+      "columns": {
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "item": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "enabled": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "account_reading": {
+      "rows": 0,
+      "columns": {
+        "key": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "windows": {
+          "type": "jsonb",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "source": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "read_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "agent_root_move": {
+      "rows": 0,
+      "columns": {
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "state": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "root": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "session_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "links": {
+          "type": "jsonb",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "first_turn_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "resumed": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "record": {
+          "type": "jsonb",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "verified_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "agent_wait": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "waiter_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "target_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "android_app": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "package_name": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "cert_sha256": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "replace_official": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "archive_settings": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "auto_enabled": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "auto_days": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "delete_after_days": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "resume_after_restart": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "repeat_guard": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "audit_chain": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "anchor_id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "anchor_hash": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "head_id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "head_hash": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "audit_event": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "actor": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "subject_type": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "subject_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "summary": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "detail": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "prev_hash": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "hash": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "auth_session": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "token_hash": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "passkey_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "host": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "user_agent": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "ip": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "last_seen_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "expires_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "stepped_up_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "auth_settings": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "enforced": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "user_handle": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "auth_setup_code": {
+      "rows": 0,
+      "columns": {
+        "code_hash": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "expires_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "away_item": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "away_since": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "outcome": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "ask_key": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "what": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "repeats": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "told_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "away_settings": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "since": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "until": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "message": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "ended_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "last_since": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "mode": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "backup_run": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "ok": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "folder": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "file": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "bytes": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "reason": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "backup_settings": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "folder": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "change_request": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "change": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "change_key": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "reason": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "profile_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "state": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "scope": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "expires_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "answered_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "changelog_seen": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "sha": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "seen_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "channel": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "name": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "preset": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "secret": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "mapping": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "secret_rotated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "secret_pending": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "source": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "sender": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "thread_replies": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "thread_dms": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "message_seen_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "thread_service": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "channel_delivery": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "channel": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "received_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "status": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "http_status": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "reason": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "delivery_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "event_id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "excerpt": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "routes": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "filter": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "filter_error": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "event_kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "event_title": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "sample": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "channel_delivery_seen": {
+      "rows": 0,
+      "columns": {
+        "channel": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "delivery_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "seen_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "channel_event": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "channel": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "dedupe_key": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "source": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "severity": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "title": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "detail": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "url": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "subject": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "state": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "occurred_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "routed_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "route_attempts": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "route_error": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "retry_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "channel_event_delivery": {
+      "rows": 0,
+      "columns": {
+        "event_id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "subscription_id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "delivered_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "channel_poller": {
+      "rows": 0,
+      "columns": {
+        "channel_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "script": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "preset": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "interval_s": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "timeout_s": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "extra_hosts": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "secrets": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "fingerprint_fields": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "detect_gone": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "enabled": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "state": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "failures": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "failing": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "baseline_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "last_run_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "last_ok_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "next_run_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "channel_poller_item": {
+      "rows": 0,
+      "columns": {
+        "channel_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "key": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "fingerprint": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "title": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "url": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "fields": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "first_seen": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "last_seen": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "channel_poller_run": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "channel_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "trigger": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "started_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "duration_ms": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "ok": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "items": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "emitted": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "invalid": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "error": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "logs": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "due_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "channel_reminder": {
+      "rows": 0,
+      "columns": {
+        "channel_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "script": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "interval_s": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "enabled": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "state": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "last_output": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "failures": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "failing": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "last_run_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "last_ok_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "next_run_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "cron": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "timezone": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "channel_reminder_run": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "channel_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "trigger": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "started_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "duration_ms": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "outcome": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "message": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "error": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "logs": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "due_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "channel_subject": {
+      "rows": 0,
+      "columns": {
+        "channel": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "subject": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "state": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "changed_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "channel_subscription": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "channel_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "target": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "events": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "mode": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "delivery": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "claude_login": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "name": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "identity": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "email": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "organization": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "plan": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "client_send": {
+      "rows": 0,
+      "columns": {
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "target": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "client_id": {
+          "type": "uuid",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "owner": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "result": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "done": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "clone_sweep": {
+      "rows": 0,
+      "columns": {
+        "path": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "checked_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "finished_night": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "own_change_ms": {
+          "type": "double precision",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "clone_sweep_result": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "night": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "path": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "action": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "why": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "bytes": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "folders": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "reason": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "codex_settings": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "enabled": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "program": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "evaluator_decides": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "default_model": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "default_effort": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "compact_settings": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "auto": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "window_k": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "threshold_pct": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "instructions": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "connection": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "name": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "env": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "placeholder": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "hosts": {
+          "type": "text[]",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "header": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "template": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "mint": {
+          "type": "jsonb",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "mint_error": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "mint_checked_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "body": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "connection_secret": {
+      "rows": 0,
+      "columns": {
+        "connection_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "slot": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "secret": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "context_pack": {
+      "rows": 1,
+      "columns": {
+        "id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 1,
+          "other_values": 1,
+          "bytes": {
+            "p50": 36,
+            "p95": 36,
+            "max": 36
+          }
+        },
+        "name": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 1,
+          "other_values": 1,
+          "bytes": {
+            "p50": 10,
+            "p95": 10,
+            "max": 10
+          }
+        },
+        "description": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 1,
+          "other_values": 1,
+          "bytes": {
+            "p50": 68,
+            "p95": 68,
+            "max": 68
+          }
+        },
+        "body": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 1,
+          "other_values": 1,
+          "bytes": {
+            "p50": 0,
+            "p95": 0,
+            "max": 0
+          }
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 1,
+          "other_values": 1,
+          "bytes": {
+            "p50": 24,
+            "p95": 24,
+            "max": 24
+          },
+          "formats": {
+            "iso_ms_z": 1
+          }
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 1,
+          "other_values": 1,
+          "bytes": {
+            "p50": 24,
+            "p95": 24,
+            "max": 24
+          },
+          "formats": {
+            "iso_ms_z": 1
+          }
+        },
+        "builtin": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 1,
+          "true_share": 1
+        },
+        "linked_by_default": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 1,
+          "true_share": 1
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 1,
+          "values": {
+            "reference": 1
+          },
+          "other_values": 0,
+          "bytes": {
+            "p50": 9,
+            "p95": 9,
+            "max": 9
+          }
+        },
+        "runtime": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        },
+        "model": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        }
+      }
+    },
+    "cpu_settings": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "quota_percent": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "credential_access": {
+      "rows": 0,
+      "columns": {
+        "profile_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "item": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "enabled": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "credential_host": {
+      "rows": 0,
+      "columns": {
+        "profile_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "host": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "credential_profile": {
+      "rows": 1,
+      "columns": {
+        "id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 1,
+          "other_values": 1,
+          "bytes": {
+            "p50": 7,
+            "p95": 7,
+            "max": 7
+          }
+        },
+        "name": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 1,
+          "other_values": 1,
+          "bytes": {
+            "p50": 7,
+            "p95": 7,
+            "max": 7
+          }
+        },
+        "aws_role_arn": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        },
+        "aws_external_id": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        },
+        "aws_region": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 1,
+          "values": {
+            "us-east-1": 1
+          },
+          "other_values": 0,
+          "bytes": {
+            "p50": 9,
+            "p95": 9,
+            "max": 9
+          }
+        },
+        "aws_session_minutes": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 1,
+          "range": {
+            "min": 10,
+            "max": 100
+          }
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 1,
+          "other_values": 1,
+          "bytes": {
+            "p50": 24,
+            "p95": 24,
+            "max": 24
+          },
+          "formats": {
+            "iso_ms_z": 1
+          }
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 1,
+          "other_values": 1,
+          "bytes": {
+            "p50": 24,
+            "p95": 24,
+            "max": 24
+          },
+          "formats": {
+            "iso_ms_z": 1
+          }
+        }
+      }
+    },
+    "credential_profile_connection": {
+      "rows": 0,
+      "columns": {
+        "profile_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "connection_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "credential_profile_secret": {
+      "rows": 0,
+      "columns": {
+        "profile_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "secret": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "credential_rule": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "profile_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "position": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "hosts": {
+          "type": "text[]",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "header": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "template": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "secret": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "minter": {
+          "type": "jsonb",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "mint_error": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "mint_checked_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "device": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "name": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "platform": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "public_key": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "scopes": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "last_seen_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "show_names": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "device_pairing_code": {
+      "rows": 0,
+      "columns": {
+        "code_hash": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "expires_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "disk_alerts": {
+      "rows": 0,
+      "columns": {
+        "level": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "notified_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "disk_floor": {
+      "rows": 1,
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 1,
+          "range": {
+            "min": 1,
+            "max": 1
+          }
+        },
+        "under_since": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        }
+      }
+    },
+    "disk_samples": {
+      "rows": 0,
+      "columns": {
+        "disk": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "free_bytes": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "total_bytes": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "disk_wait": {
+      "rows": 0,
+      "columns": {
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "since": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "held": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "free_bytes": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "floor_bytes": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "continued_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "resource": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "user_turn": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "dream_night": {
+      "rows": 0,
+      "columns": {
+        "night": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "zone": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "window_start": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "window_end": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "state": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "skipped": {
+          "type": "jsonb",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "ended_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "clones_until": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "clones_ended_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "clones_cut": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "dream_opt_out": {
+      "rows": 0,
+      "columns": {
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "workspace_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "dream_proposal": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "run_id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "target": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "reason": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "bytes": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "state": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "detail": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "decided_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "subject": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "dream_run": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "night": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "state": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "reason": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "model": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "started_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "ended_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "cost_usd": {
+          "type": "double precision",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "steps": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "denials": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "memory_changes": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "report": {
+          "type": "jsonb",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "attempt": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "not_before": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "prompt_version": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "memory_before": {
+          "type": "jsonb",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "memory_after": {
+          "type": "jsonb",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "dream_settings": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "enabled": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "window_start": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "window_end": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "zone": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "model": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "dream_budget_usd": {
+          "type": "double precision",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "night_budget_usd": {
+          "type": "double precision",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "at_once": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "cleanups": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "dream_tidy": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "run_id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "subject": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "label": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "reason": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "before": {
+          "type": "jsonb",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "state": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "applied_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "undone_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "ea_ask": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "tool": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "args": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "summary": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "gate_key": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "ask_epoch": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "ask_turn": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "entry_id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "expires_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "decision": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "decided_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "taken_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "outcome": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "detail": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "confirm_epoch": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "confirm_turn": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "used_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "ea_context_pack": {
+      "rows": 0,
+      "columns": {
+        "pack_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "role": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "linked_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "ea_doc": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "key": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "scope": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "message_id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "pr_url": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "repo": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "title": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "body": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "hash": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "tsv": {
+          "type": "tsvector",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "embedding": {
+          "type": "float4[]",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "archived": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "ea_history": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "message": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "through_id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "unseen": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "ea_inbox": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "event": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "title": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "body": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "url": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "severity": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "source": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "timezone": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "depth": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "due_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "delivered_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "delivered_via": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "acknowledged_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "cancelled_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "entry_id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "urgent": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "message_id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "act": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "coalesce_key": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "route": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "channel_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "ea_index_cursor": {
+      "rows": 0,
+      "columns": {
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "message_id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "ea_provider": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "smallint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "api": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "base_url": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "model": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "effort": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "ea_relay": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "item_id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "message_id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "taken_back_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "ea_settings": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "wake_enabled": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "wake_phrase": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "keep_awake_seconds": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "join_on_open": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "form_of_address": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "language": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "inbox_relays": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "pass_tasks_on": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "ea_usage": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "channel": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "model": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "ttfb_ms": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "prompt_tokens": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "cached_tokens": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "completion_tokens": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "tool_calls": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "ea_watch": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "note": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "egress_day": {
+      "rows": 0,
+      "columns": {
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "day": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "host": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "port": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "via": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "requests": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "writes": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "folder_settings_watch": {
+      "rows": 0,
+      "columns": {
+        "path": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "appeared_hash": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "watched_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "folder_sizes": {
+      "rows": 0,
+      "columns": {
+        "dir": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "bytes": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "files": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "capped": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "measured_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "at_ms": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "ttl_ms": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "gemini_settings": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "enabled": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "evaluator_decides": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "default_model": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "knowledge_note": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "title": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "body": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "verify": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "sources": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "repo_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "status": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "proposer": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "proposer_task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "proposer_title": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "corrects_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "failures": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "verified_count": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "last_verified_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "decided_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "status_reason": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "tsv": {
+          "type": "tsvector",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "limit_wait": {
+      "rows": 0,
+      "columns": {
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "resets_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "continue_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "reason": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "continues": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "since": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "continued_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "mcp_host_server": {
+      "rows": 0,
+      "columns": {
+        "name": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "fingerprint": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "enabled_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "mcp_mark": {
+      "rows": 0,
+      "columns": {
+        "name": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "fingerprint": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "service": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "tools": {
+          "type": "jsonb",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "fields": {
+          "type": "jsonb",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "marked_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "mcp_server_default": {
+      "rows": 0,
+      "columns": {
+        "name": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "enabled": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "mcp_slack_client": {
+      "rows": 0,
+      "columns": {
+        "name": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "fingerprint": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "marked_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "memory_settings": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "high_mb": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "max_mb": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "swap_max_mb": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "message_search": {
+      "rows": 320,
+      "columns": {
+        "message_id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 320,
+          "range": {
+            "min": 1,
+            "max": 1000
+          }
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 11,
+          "other_values": 11,
+          "bytes": {
+            "p50": 36,
+            "p95": 36,
+            "max": 36
+          }
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 2,
+          "values": {
+            "sdk": 0.78,
+            "prompt": 0.22
+          },
+          "other_values": 0,
+          "bytes": {
+            "p50": 3,
+            "p95": 6,
+            "max": 6
+          }
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 320,
+          "bytes": {
+            "p50": 24,
+            "p95": 24,
+            "max": 24
+          },
+          "formats": {
+            "iso_ms_z": 1
+          }
+        },
+        "body": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 120,
+          "bytes": {
+            "p50": 34,
+            "p95": 75,
+            "max": 680
+          }
+        },
+        "talk": {
+          "type": "text",
+          "nulls": 0.55,
+          "distinct": 46,
+          "other_values": 46,
+          "bytes": {
+            "p50": 31,
+            "p95": 74,
+            "max": 560
+          }
+        }
+      },
+      "references": [
+        {
+          "columns": ["message_id"],
+          "table": "task_message",
+          "per_parent": {
+            "p50": 1,
+            "p95": 1,
+            "max": 1
+          },
+          "parents": 0.82
+        }
+      ]
+    },
+    "message_search_backfill": {
+      "rows": 1,
+      "columns": {
+        "below": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 1,
+          "range": {
+            "min": 1,
+            "max": 1
+          }
+        }
+      }
+    },
+    "mod_ask": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "mod_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "op": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "args": {
+          "type": "jsonb",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "summary": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "expires_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "decision": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "decided_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "outcome": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "detail": {
+          "type": "jsonb",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "mod_bisect": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "original": {
+          "type": "jsonb",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "suspects": {
+          "type": "jsonb",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "step": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "started_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "mod_data": {
+      "rows": 0,
+      "columns": {
+        "mod_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "key": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "value": {
+          "type": "jsonb",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "bytes": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "mod_document": {
+      "rows": 0,
+      "columns": {
+        "mod_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "key": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "body": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "bytes": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "hash": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "mod_grant": {
+      "rows": 0,
+      "columns": {
+        "mod_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "hash": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "idx": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "capability": {
+          "type": "jsonb",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "connection_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "granted_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "mod_host": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "safe_mode": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "dev_mode": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "mod_install": {
+      "rows": 0,
+      "columns": {
+        "mod_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "source_kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "source": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "track": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "current_hash": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "pending_hash": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "pending_reason": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "pending_since": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "update_delay_hours": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "installed_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "mod_log": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "mod_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "event_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "level": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "line": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "mod_notification": {
+      "rows": 0,
+      "columns": {
+        "mod_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "enabled": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "mod_settings": {
+      "rows": 0,
+      "columns": {
+        "mod_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "key": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "value": {
+          "type": "jsonb",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "mod_state": {
+      "rows": 0,
+      "columns": {
+        "mod_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "enabled": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "mod_usage": {
+      "rows": 0,
+      "columns": {
+        "mod_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "day": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "cpu_ms": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "events": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "failures": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "mod_version": {
+      "rows": 0,
+      "columns": {
+        "mod_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "hash": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "version": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "manifest": {
+          "type": "jsonb",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "files": {
+          "type": "bytea",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "script_hashes": {
+          "type": "jsonb",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "size": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "source_ref": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "fetched_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "model_endpoint": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "name": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "base_url": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "model": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "context_k": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "images": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "connection_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "node_cursor": {
+      "rows": 0,
+      "columns": {
+        "agent": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "epoch": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "seq": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "node_prompt": {
+      "rows": 0,
+      "columns": {
+        "ask_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "prompt_id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "text": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "notification_settings": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "finished": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "needs_you": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "ea_replies": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "tiers": {
+          "type": "jsonb",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "notify_scope": {
+      "rows": 0,
+      "columns": {
+        "device_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "workspace_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "workspace_only": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "passkey": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "credential_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "public_key": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "counter": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "transports": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "rp_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "name": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "synced": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "last_used_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "permission_request": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "tool_name": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "summary": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "input": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "reason": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "suggestions": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "state": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "message": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "decided_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "editable": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "timeout_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "timed_out": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "input_hash": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "edited": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "prs": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "description": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "call_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "caution": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "plain": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "shape": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "narrow": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "permission_rule": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "behavior": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "rule": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "hits": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "last_hit_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "hits_since": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "permission_settings": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "request_timeout_minutes": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "policy_shadow": {
+      "rows": 0,
+      "columns": {
+        "day": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "tool": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "mode": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "sandboxed": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "slow": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "verdict": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "step": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "rule": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "runtime": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "result": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "calls": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "pr_discovery_cursor": {
+      "rows": 0,
+      "columns": {
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "message_id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "pr_held_input": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "tool_use_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "payload": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "held_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "pr_list_cache": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "payload": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "fetched_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "pr_watch": {
+      "rows": 24,
+      "columns": {
+        "pr_url": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 24,
+          "other_values": 24,
+          "bytes": {
+            "p50": 43,
+            "p95": 43,
+            "max": 43
+          }
+        },
+        "snapshot": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 1,
+          "other_values": 1,
+          "bytes": {
+            "p50": 81,
+            "p95": 81,
+            "max": 81
+          },
+          "json": {
+            "share": 1,
+            "keys": {
+              "*": 1
+            },
+            "depth_p95": 2,
+            "array_p95": 0
+          }
+        },
+        "open": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 1,
+          "range": {
+            "min": 0,
+            "max": 0
+          }
+        },
+        "checked_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 19,
+          "other_values": 19,
+          "bytes": {
+            "p50": 24,
+            "p95": 24,
+            "max": 24
+          },
+          "formats": {
+            "iso_ms_z": 1
+          }
+        }
+      }
+    },
+    "public_address": {
+      "rows": 0,
+      "columns": {
+        "surface": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "origin": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "push_device": {
+      "rows": 0,
+      "columns": {
+        "device_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "endpoint": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "p256dh": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "auth": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "label": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "delivered_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "failed_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "failing_since": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "last_error": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "seen_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "question": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "group_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "subagent_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "tool_use_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "position": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "header": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "prompt": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "multi": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "options": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "status": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "answer": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "answered_by": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "settled_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "secret": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "server": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "repo": {
+      "rows": 4,
+      "columns": {
+        "id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 4,
+          "other_values": 4,
+          "bytes": {
+            "p50": 36,
+            "p95": 36,
+            "max": 36
+          }
+        },
+        "slug": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 4,
+          "other_values": 4,
+          "bytes": {
+            "p50": 9,
+            "p95": 15,
+            "max": 15
+          }
+        },
+        "path": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 4,
+          "other_values": 4,
+          "bytes": {
+            "p50": 19,
+            "p95": 25,
+            "max": 25
+          }
+        },
+        "base_branch": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 1,
+          "other_values": 1,
+          "bytes": {
+            "p50": 4,
+            "p95": 4,
+            "max": 4
+          }
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 4,
+          "other_values": 4,
+          "bytes": {
+            "p50": 24,
+            "p95": 24,
+            "max": 24
+          },
+          "formats": {
+            "iso_ms_z": 1
+          }
+        }
+      }
+    },
+    "repo_warm_cache": {
+      "rows": 0,
+      "columns": {
+        "repo_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "enabled": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "patterns": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "max_mb": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "request_ack": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "reason": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "outcome": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "ask_key": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "what": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "count": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "first_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "last_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "acked_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "restart_cut": {
+      "rows": 0,
+      "columns": {
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "cut_kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "cut_background": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "cut_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "resumes": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "window_start": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "held": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "revision": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "actor": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "object_type": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "object_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "before": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "after": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "reason": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "revision_seen": {
+      "rows": 0,
+      "columns": {
+        "object_type": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "object_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "revision_id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "root_sizes": {
+      "rows": 0,
+      "columns": {
+        "root": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "bytes": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "files": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "capped": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "measured_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "rebuildable_bytes": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "biggest": {
+          "type": "jsonb",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "at_ms": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "ttl_ms": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "sandbox_policy": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "enabled": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "allowed_domains": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "hidden_paths": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "schema_migration": {
+      "rows": 200,
+      "columns": {
+        "version": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 200,
+          "range": {
+            "min": 1,
+            "max": 1000
+          }
+        },
+        "name": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 200,
+          "bytes": {
+            "p50": 15,
+            "p95": 23,
+            "max": 30
+          }
+        },
+        "applied_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 150,
+          "bytes": {
+            "p50": 24,
+            "p95": 24,
+            "max": 24
+          },
+          "formats": {
+            "iso_ms_z": 1
+          }
+        }
+      }
+    },
+    "scrub_backfill": {
+      "rows": 2,
+      "columns": {
+        "target": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 2,
+          "values": {
+            "task_message": 0.5,
+            "permission_request": 0.5
+          },
+          "other_values": 0,
+          "bytes": {
+            "p50": 12,
+            "p95": 18,
+            "max": 18
+          }
+        },
+        "below": {
+          "type": "bigint",
+          "nulls": 0.5,
+          "distinct": 1,
+          "range": {
+            "min": 1,
+            "max": 1
+          }
+        },
+        "after_id": {
+          "type": "text",
+          "nulls": 0.5,
+          "distinct": 1,
+          "other_values": 1,
+          "bytes": {
+            "p50": 0,
+            "p95": 0,
+            "max": 0
+          }
+        },
+        "checked": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 1,
+          "range": {
+            "min": 0,
+            "max": 0
+          }
+        },
+        "changed": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 1,
+          "range": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      }
+    },
+    "secret": {
+      "rows": 0,
+      "columns": {
+        "name": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "sealed": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "source": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "env": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "hosts": {
+          "type": "text[]",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "placeholder": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "seti_deploy": {
+      "rows": 0,
+      "columns": {
+        "sha": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "started_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "seti_plugin": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "name": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "path": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "version": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "description": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "enabled": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "share": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "token_hash": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "root": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "path": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "real_path": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "name": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "mime": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "expires_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "revoked_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "version": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "view_count": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "scan_override": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "link_preview": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "unfurl_count": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "render": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "follow": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "published_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "held_reason": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "held_sha256": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "held_findings": {
+          "type": "jsonb",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "held_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "share_asset": {
+      "rows": 0,
+      "columns": {
+        "share_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "ref": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "mime": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "size": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "share_blob": {
+      "rows": 0,
+      "columns": {
+        "share_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "content": {
+          "type": "bytea",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "page": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "size": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "sha256": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "preview_label": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "preview_note": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "preview_error": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "image_key": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "card": {
+          "type": "bytea",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "preview_bytes": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "share_image": {
+      "rows": 0,
+      "columns": {
+        "share_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "n": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "mime": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "bytes": {
+          "type": "bytea",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "share_settings": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "enabled": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "share_view": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "share_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "country": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "user_agent": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "unfurler": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "shared_tool": {
+      "rows": 0,
+      "columns": {
+        "name": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "description": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "file": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "content": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "sha256": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "needs": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "input": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "writes": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "timeout_seconds": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "enabled": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "proposer_task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "proposer_title": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "slack_name": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "name": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "source": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "learned_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "source_item": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "message_id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "call_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "container": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "ref": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "permalink": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "item_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "spans": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "branches": {
+          "type": "text[]",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "ssh_host": {
+      "rows": 0,
+      "columns": {
+        "alias": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "hostname": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "port": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "jump": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "options": {
+          "type": "jsonb",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "username": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "key_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "ssh_key": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "name": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "type": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "public_key": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "fingerprint": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "source": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "path": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "ssh_known_host": {
+      "rows": 0,
+      "columns": {
+        "host": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "key_type": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "public_key": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "fingerprint": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "accepted_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "ssh_settings": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "config": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "starter_rule_decline": {
+      "rows": 0,
+      "columns": {
+        "server": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "declined_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "storage_settings": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "auto_clean": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "idle_days": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "last_run_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "last_freed_bytes": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "subtask_pr": {
+      "rows": 0,
+      "columns": {
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "pr_url": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "tool_use_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "linked_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "source": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "task": {
+      "rows": 11,
+      "columns": {
+        "id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 11,
+          "other_values": 11,
+          "bytes": {
+            "p50": 36,
+            "p95": 36,
+            "max": 36
+          }
+        },
+        "title": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 11,
+          "other_values": 11,
+          "bytes": {
+            "p50": 28,
+            "p95": 39,
+            "max": 39
+          }
+        },
+        "repo_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 4,
+          "other_values": 4,
+          "bytes": {
+            "p50": 36,
+            "p95": 36,
+            "max": 36
+          }
+        },
+        "cwd": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 4,
+          "other_values": 4,
+          "bytes": {
+            "p50": 20,
+            "p95": 25,
+            "max": 25
+          }
+        },
+        "worktree": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 1,
+          "range": {
+            "min": 0,
+            "max": 0
+          }
+        },
+        "session_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 11,
+          "other_values": 11,
+          "bytes": {
+            "p50": 16,
+            "p95": 16,
+            "max": 16
+          }
+        },
+        "status": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 2,
+          "values": {
+            "idle": 0.64,
+            "running": 0.36
+          },
+          "other_values": 0,
+          "bytes": {
+            "p50": 4,
+            "p95": 7,
+            "max": 7
+          }
+        },
+        "permission_mode": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        },
+        "model": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        },
+        "cost_usd": {
+          "type": "double precision",
+          "nulls": 0,
+          "distinct": 1,
+          "range": {
+            "min": 0,
+            "max": 0
+          }
+        },
+        "outward_count": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 1,
+          "range": {
+            "min": 0,
+            "max": 0
+          }
+        },
+        "last_error": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 11,
+          "other_values": 11,
+          "bytes": {
+            "p50": 24,
+            "p95": 24,
+            "max": 24
+          },
+          "formats": {
+            "iso_ms_z": 1
+          }
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 10,
+          "other_values": 10,
+          "bytes": {
+            "p50": 24,
+            "p95": 24,
+            "max": 24
+          },
+          "formats": {
+            "iso_ms_z": 1
+          }
+        },
+        "source_session_id": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        },
+        "input_mode": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 1,
+          "values": {
+            "wake": 1
+          },
+          "other_values": 0,
+          "bytes": {
+            "p50": 4,
+            "p95": 4,
+            "max": 4
+          }
+        },
+        "sandbox": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 1,
+          "range": {
+            "min": 1,
+            "max": 1
+          }
+        },
+        "archived_at": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        },
+        "pinned": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 1,
+          "true_share": 0
+        },
+        "profile_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 1,
+          "other_values": 1,
+          "bytes": {
+            "p50": 7,
+            "p95": 7,
+            "max": 7
+          }
+        },
+        "setup": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        },
+        "seti_control": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 1,
+          "true_share": 0
+        },
+        "color": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 11,
+          "other_values": 11,
+          "bytes": {
+            "p50": 7,
+            "p95": 7,
+            "max": 7
+          }
+        },
+        "workspace_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 2,
+          "other_values": 2,
+          "bytes": {
+            "p50": 36,
+            "p95": 36,
+            "max": 36
+          }
+        },
+        "notifications_muted": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 1,
+          "true_share": 0
+        },
+        "status_line": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        },
+        "status_line_at": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        },
+        "unseen": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 2,
+          "true_share": 0.091
+        },
+        "asking": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 2,
+          "true_share": 0.091
+        },
+        "blocked": {
+          "type": "text",
+          "nulls": 0.91,
+          "distinct": 1,
+          "other_values": 1,
+          "bytes": {
+            "p50": 82,
+            "p95": 82,
+            "max": 82
+          }
+        },
+        "bypass_until": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        },
+        "seti_level": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 1,
+          "values": {
+            "self": 1
+          },
+          "other_values": 0,
+          "bytes": {
+            "p50": 4,
+            "p95": 4,
+            "max": 4
+          }
+        },
+        "closing_line": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        },
+        "model_fallback": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        },
+        "home_access": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 1,
+          "true_share": 0
+        },
+        "turn_ended_at": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        },
+        "runtime": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 1,
+          "values": {
+            "claude": 1
+          },
+          "other_values": 0,
+          "bytes": {
+            "p50": 6,
+            "p95": 6,
+            "max": 6
+          }
+        },
+        "requested_model": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        },
+        "requested_effort": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        },
+        "approval_ceiling": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        },
+        "delegated_by": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        },
+        "workers": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 1,
+          "true_share": 0
+        },
+        "docker": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 1,
+          "true_share": 0
+        },
+        "unsandboxed_proxy": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 1,
+          "true_share": 0
+        },
+        "root": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        },
+        "turn_origin": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        },
+        "host_network": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 1,
+          "true_share": 0
+        },
+        "open_reason": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        },
+        "open_note": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        },
+        "cloud_identity_ok": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 1,
+          "true_share": 0
+        }
+      },
+      "references": [
+        {
+          "columns": ["profile_id"],
+          "table": "credential_profile",
+          "per_parent": {
+            "p50": 11,
+            "p95": 11,
+            "max": 11
+          },
+          "parents": 1
+        },
+        {
+          "columns": ["repo_id"],
+          "table": "repo",
+          "per_parent": {
+            "p50": 2,
+            "p95": 4,
+            "max": 4
+          },
+          "parents": 1
+        },
+        {
+          "columns": ["workspace_id"],
+          "table": "workspace",
+          "per_parent": {
+            "p50": 5,
+            "p95": 6,
+            "max": 6
+          },
+          "parents": 1
+        }
+      ]
+    },
+    "task_access": {
+      "rows": 0,
+      "columns": {
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "item": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "enabled": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "task_allowed_host": {
+      "rows": 0,
+      "columns": {
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "entry": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "added_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "task_archive": {
+      "rows": 0,
+      "columns": {
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "codec": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "blob": {
+          "type": "bytea",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "chunks": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "row_count": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "raw_bytes": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "stored_bytes": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "table_bytes": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "sha256": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "worktrees": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "actor": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "archived_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "files": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "task_aside": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "chat_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "question": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "answer": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "asked_by": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "asker_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "asker_title": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "cost_usd": {
+          "type": "double precision",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "asked_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "answered_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "task_compact": {
+      "rows": 0,
+      "columns": {
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "auto": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "window_k": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "threshold_pct": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "instructions": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "task_context_pack": {
+      "rows": 0,
+      "columns": {
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "pack_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "linked": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "task_cost_session": {
+      "rows": 0,
+      "columns": {
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "session_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "total_usd": {
+          "type": "double precision",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "task_cpu_cap": {
+      "rows": 0,
+      "columns": {
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "quota_percent": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "task_dir": {
+      "rows": 0,
+      "columns": {
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "dir": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "seq": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "read_only": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "task_mcp_server": {
+      "rows": 0,
+      "columns": {
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "name": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "enabled": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "task_memory_cap": {
+      "rows": 0,
+      "columns": {
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "high_mb": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "max_mb": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "swap_max_mb": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "task_message": {
+      "rows": 400,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 400,
+          "range": {
+            "min": 1,
+            "max": 1000
+          }
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 11,
+          "other_values": 11,
+          "bytes": {
+            "p50": 36,
+            "p95": 36,
+            "max": 36
+          }
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 2,
+          "values": {
+            "sdk": 0.82,
+            "prompt": 0.18
+          },
+          "other_values": 0,
+          "bytes": {
+            "p50": 3,
+            "p95": 6,
+            "max": 6
+          }
+        },
+        "payload": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 350,
+          "bytes": {
+            "p50": 200,
+            "p95": 360,
+            "max": 920
+          },
+          "json": {
+            "share": 1,
+            "keys": {
+              "*": 1
+            },
+            "depth_p95": 5,
+            "array_p95": 1
+          }
+        },
+        "outward": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 1,
+          "other_values": 1,
+          "bytes": {
+            "p50": 2,
+            "p95": 2,
+            "max": 2
+          },
+          "json": {
+            "share": 1,
+            "keys": {},
+            "depth_p95": 1,
+            "array_p95": 0
+          }
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 390,
+          "bytes": {
+            "p50": 24,
+            "p95": 24,
+            "max": 24
+          },
+          "formats": {
+            "iso_ms_z": 1
+          }
+        },
+        "runtime": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 1,
+          "values": {
+            "claude": 1
+          },
+          "other_values": 0,
+          "bytes": {
+            "p50": 6,
+            "p95": 6,
+            "max": 6
+          }
+        },
+        "thread": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 1,
+          "other_values": 1,
+          "bytes": {
+            "p50": 0,
+            "p95": 0,
+            "max": 0
+          }
+        },
+        "event": {
+          "type": "text",
+          "nulls": 0.18,
+          "distinct": 7,
+          "values": {
+            "tool.started": 0.28,
+            "tool.ended": 0.27,
+            "job.started": 0.0031,
+            "turn.ended": 0.21,
+            "message": 0.23,
+            "job.progress": 0.0031,
+            "job.ended": 0.0031
+          },
+          "other_values": 0,
+          "bytes": {
+            "p50": 10,
+            "p95": 12,
+            "max": 12
+          }
+        },
+        "agent": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 2,
+          "true_share": 0.42
+        },
+        "turn_usd": {
+          "type": "double precision",
+          "nulls": 0.83,
+          "distinct": 5,
+          "range": {
+            "min": 0.1,
+            "max": 10
+          }
+        },
+        "turn_ms": {
+          "type": "double precision",
+          "nulls": 0.83,
+          "distinct": 7,
+          "range": {
+            "min": 10000,
+            "max": 1000000
+          }
+        },
+        "turn_steps": {
+          "type": "integer",
+          "nulls": 0.83,
+          "distinct": 4,
+          "range": {
+            "min": 1,
+            "max": 10
+          }
+        },
+        "turn_reply": {
+          "type": "boolean",
+          "nulls": 0.83,
+          "distinct": 1,
+          "true_share": 1
+        }
+      },
+      "references": [
+        {
+          "columns": ["task_id"],
+          "table": "task",
+          "per_parent": {
+            "p50": 25,
+            "p95": 110,
+            "max": 110
+          },
+          "parents": 1
+        }
+      ]
+    },
+    "task_plugin_optin": {
+      "rows": 0,
+      "columns": {
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "plugin_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "task_plugin_optout": {
+      "rows": 0,
+      "columns": {
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "plugin_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "task_pr": {
+      "rows": 1,
+      "columns": {
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 1,
+          "other_values": 1,
+          "bytes": {
+            "p50": 36,
+            "p95": 36,
+            "max": 36
+          }
+        },
+        "pr_url": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 1,
+          "other_values": 1,
+          "bytes": {
+            "p50": 43,
+            "p95": 43,
+            "max": 43
+          }
+        },
+        "linked_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 1,
+          "other_values": 1,
+          "bytes": {
+            "p50": 24,
+            "p95": 24,
+            "max": 24
+          },
+          "formats": {
+            "iso_ms_z": 1
+          }
+        },
+        "source": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 1,
+          "values": {
+            "agent": 1
+          },
+          "other_values": 0,
+          "bytes": {
+            "p50": 5,
+            "p95": 5,
+            "max": 5
+          }
+        },
+        "seq": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 1,
+          "range": {
+            "min": 1,
+            "max": 1
+          }
+        },
+        "quiet_until": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        }
+      },
+      "references": [
+        {
+          "columns": ["task_id"],
+          "table": "task",
+          "per_parent": {
+            "p50": 1,
+            "p95": 1,
+            "max": 1
+          },
+          "parents": 0.091
+        }
+      ]
+    },
+    "task_pr_dismissed": {
+      "rows": 24,
+      "columns": {
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 5,
+          "other_values": 5,
+          "bytes": {
+            "p50": 36,
+            "p95": 36,
+            "max": 36
+          }
+        },
+        "pr_url": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 24,
+          "other_values": 24,
+          "bytes": {
+            "p50": 43,
+            "p95": 43,
+            "max": 43
+          }
+        },
+        "at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 19,
+          "other_values": 19,
+          "bytes": {
+            "p50": 24,
+            "p95": 24,
+            "max": 24
+          },
+          "formats": {
+            "iso_ms_z": 1
+          }
+        }
+      },
+      "references": [
+        {
+          "columns": ["task_id"],
+          "table": "task",
+          "per_parent": {
+            "p50": 4,
+            "p95": 10,
+            "max": 10
+          },
+          "parents": 0.45
+        }
+      ]
+    },
+    "task_repo": {
+      "rows": 0,
+      "columns": {
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "repo_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "position": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "dir": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "task_rewind": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "prompt_message_id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "last_message_id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "message_count": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "prompt_text": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "restore": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "state": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "resume_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "drops_turn": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "reason": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "files_changed": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "task_second_opinion": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "runtime": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "model": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "outcome": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "cost_usd": {
+          "type": "double precision",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "estimated": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "pr_url": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "answer": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "task_session": {
+      "rows": 0,
+      "columns": {
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "runtime": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "session_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "task_side_chat_cost": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "cost_usd": {
+          "type": "double precision",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "task_worktree": {
+      "rows": 0,
+      "columns": {
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "repo_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "dir": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "warm_cache": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "team_delivery": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "message_id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "author_kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "mode": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "reason": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "team_member": {
+      "rows": 4,
+      "columns": {
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 4,
+          "other_values": 4,
+          "bytes": {
+            "p50": 36,
+            "p95": 36,
+            "max": 36
+          }
+        },
+        "handle": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 4,
+          "other_values": 4,
+          "bytes": {
+            "p50": 5,
+            "p95": 8,
+            "max": 8
+          }
+        },
+        "muted": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 1,
+          "range": {
+            "min": 0,
+            "max": 0
+          }
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 1,
+          "other_values": 1,
+          "bytes": {
+            "p50": 24,
+            "p95": 24,
+            "max": 24
+          },
+          "formats": {
+            "iso_ms_z": 1
+          }
+        }
+      },
+      "references": [
+        {
+          "columns": ["task_id"],
+          "table": "task",
+          "per_parent": {
+            "p50": 1,
+            "p95": 1,
+            "max": 1
+          },
+          "parents": 0.36
+        }
+      ]
+    },
+    "team_message": {
+      "rows": 5,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 5,
+          "range": {
+            "min": 1,
+            "max": 10
+          }
+        },
+        "author_kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 3,
+          "values": {
+            "user": 0.2,
+            "task": 0.6,
+            "ea": 0.2
+          },
+          "other_values": 0,
+          "bytes": {
+            "p50": 4,
+            "p95": 4,
+            "max": 4
+          }
+        },
+        "author_task_id": {
+          "type": "text",
+          "nulls": 0.4,
+          "distinct": 2,
+          "other_values": 2,
+          "bytes": {
+            "p50": 36,
+            "p95": 36,
+            "max": 36
+          }
+        },
+        "author_handle": {
+          "type": "text",
+          "nulls": 0.4,
+          "distinct": 2,
+          "other_values": 2,
+          "bytes": {
+            "p50": 6,
+            "p95": 8,
+            "max": 8
+          }
+        },
+        "text": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 5,
+          "other_values": 5,
+          "bytes": {
+            "p50": 75,
+            "p95": 86,
+            "max": 86
+          }
+        },
+        "mentions": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 3,
+          "other_values": 3,
+          "bytes": {
+            "p50": 70,
+            "p95": 72,
+            "max": 72
+          },
+          "json": {
+            "share": 1,
+            "keys": {},
+            "depth_p95": 2,
+            "array_p95": 1
+          }
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 5,
+          "other_values": 5,
+          "bytes": {
+            "p50": 24,
+            "p95": 24,
+            "max": 24
+          },
+          "formats": {
+            "iso_ms_z": 1
+          }
+        },
+        "to_kind": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        },
+        "to_task_id": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        },
+        "to_handle": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        },
+        "author_mod_id": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        },
+        "client_id": {
+          "type": "text",
+          "nulls": 1,
+          "distinct": 0
+        }
+      },
+      "references": [
+        {
+          "columns": ["author_task_id"],
+          "table": "task",
+          "per_parent": {
+            "p50": 1,
+            "p95": 2,
+            "max": 2
+          },
+          "parents": 0.18
+        }
+      ]
+    },
+    "thread_follow": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "service": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "space": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "container": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "thread": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "since": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "url": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "last_sent_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "last_activity_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "replies": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "stopped_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "stop_reason": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "read_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "lifetime": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "every": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "addressees": {
+          "type": "text[]",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "read_error": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "open_until": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "thread_reader": {
+      "rows": 0,
+      "columns": {
+        "service": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "enabled": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "read_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "ran_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "error": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "thread_reply": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "follow_id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "message": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "author": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "author_name": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "bot": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "text": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "url": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "bytes": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "received_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "routed_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "outcome": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "thread_send": {
+      "rows": 0,
+      "columns": {
+        "service": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "container": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "message": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "sent_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "tool_usage": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "day": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "workspace_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "agent": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "runtime": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "model": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "name": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "calls": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "errors": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "asks": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "asks_denied": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "refused": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "tool_usage_backfill": {
+      "rows": 1,
+      "columns": {
+        "cut": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 1,
+          "range": {
+            "min": 0,
+            "max": 0
+          }
+        },
+        "audit_cut": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 1,
+          "range": {
+            "min": 0,
+            "max": 0
+          }
+        },
+        "after_task": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 1,
+          "other_values": 1,
+          "bytes": {
+            "p50": 0,
+            "p95": 0,
+            "max": 0
+          }
+        },
+        "audit_after": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 1,
+          "range": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      }
+    },
+    "tool_usage_hour": {
+      "rows": 0,
+      "columns": {
+        "day": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "workspace_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "hour": {
+          "type": "smallint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "calls": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "tool_usage_open": {
+      "rows": 0,
+      "columns": {
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "call_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "usage_id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "started_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "trash_item": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "proposal_id": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "kind": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "original_path": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "trash_path": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "bytes": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "meta": {
+          "type": "jsonb",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "purge_after": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "restored_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "purged_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "user_settings": {
+      "rows": 0,
+      "columns": {
+        "id": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "name": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "theme": {
+          "type": "jsonb",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "webhook_filter": {
+      "rows": 0,
+      "columns": {
+        "channel": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "script": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "enabled": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "failures": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "last_error": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "last_error_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "webhook_filter_hour": {
+      "rows": 0,
+      "columns": {
+        "channel": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "hour": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "kept": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "changed": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "dropped": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "failed": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "whatsapp_name": {
+      "rows": 0,
+      "columns": {
+        "jid": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "is_group": {
+          "type": "boolean",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "name": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "name_key": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "previous_name": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "renamed_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "source": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "first_seen": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "last_seen": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "chatted_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "work_folder_claim": {
+      "rows": 0,
+      "columns": {
+        "dir": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "task_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "born_ms": {
+          "type": "bigint",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "seen_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    },
+    "workspace": {
+      "rows": 2,
+      "columns": {
+        "id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 2,
+          "other_values": 2,
+          "bytes": {
+            "p50": 36,
+            "p95": 36,
+            "max": 36
+          }
+        },
+        "name": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 2,
+          "other_values": 2,
+          "bytes": {
+            "p50": 4,
+            "p95": 8,
+            "max": 8
+          }
+        },
+        "position": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 2,
+          "range": {
+            "min": 0,
+            "max": 1
+          }
+        },
+        "created_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 2,
+          "other_values": 2,
+          "bytes": {
+            "p50": 24,
+            "p95": 24,
+            "max": 24
+          },
+          "formats": {
+            "iso_ms_z": 1
+          }
+        }
+      }
+    },
+    "workspace_grid": {
+      "rows": 0,
+      "columns": {
+        "workspace_id": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "layout": {
+          "type": "jsonb",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "revision": {
+          "type": "integer",
+          "nulls": 0,
+          "distinct": 0
+        },
+        "updated_at": {
+          "type": "text",
+          "nulls": 0,
+          "distinct": 0
+        }
+      }
+    }
+  }
+}
