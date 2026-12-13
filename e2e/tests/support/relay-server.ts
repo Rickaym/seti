@@ -98,8 +98,9 @@ export async function tapWhenUpdated(page: Page): Promise<void> {
       const no = [...(card?.querySelectorAll('button') ?? [])].find((one) => /^(No|Deny)$/.test(one.textContent.trim()))
       if (no !== undefined) {
         seen.disconnect()
+        const settling = card?.getAttribute('data-settling') === 'true' ? 'settling' : 'settled'
         no.click()
-        document.documentElement.dataset.updatedTap = no.textContent.trim()
+        document.documentElement.dataset.updatedTap = `${no.textContent.trim()} ${settling}`
       }
     })
     seen.observe(document, { subtree: true, childList: true, characterData: true })

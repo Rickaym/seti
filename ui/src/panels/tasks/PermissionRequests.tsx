@@ -241,30 +241,31 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
   const reworded = useReworded(JSON.stringify(request.plain))
 
   const answer = async (decision: PermissionDecision, extra: { lookUp?: string; narrow?: boolean } = {}) =>
-    reworded.settling
-      ? false
-      : flight(async () => {
-          const body: AnswerPermissionInput = {
-            decision,
-            scope: everyAgent ? 'global' : 'agent',
-            ...denial(decision, plain, extra.lookUp ?? note.trim()),
-            ...edits.answer(),
-            ...(extra.narrow === true ? { narrow: true } : {}),
-          }
-          try {
-            await answerPermission(request, body)
-            onAnswered()
-            return true
-          } catch (e) {
-            toast.error(errorText(e))
-            return false
-          }
-        })
+    reworded.guard(async () =>
+      flight(async () => {
+        const body: AnswerPermissionInput = {
+          decision,
+          scope: everyAgent ? 'global' : 'agent',
+          ...denial(decision, plain, extra.lookUp ?? note.trim()),
+          ...edits.answer(),
+          ...(extra.narrow === true ? { narrow: true } : {}),
+        }
+        try {
+          await answerPermission(request, body)
+          onAnswered()
+          return true
+        } catch (e) {
+          toast.error(errorText(e))
+          return false
+        }
+      }),
+    )
 
   return (
     <section
       ref={seen}
       data-request-card
+      data-settling={reworded.marker}
       aria-label={plan ? 'Plan approval' : `Permission request for ${toolLabel(request.tool_name)}`}
       className={cn('border', CALM_CARD, className)}
     >

@@ -13,12 +13,20 @@ interface Reworded {
   settling: boolean
 }
 
+/** What a card does with its words' changes: says so, and holds back an answer meant for the old. */
+interface RewordGuard extends Reworded {
+  /** Runs an answer unless the words just changed; then the tap does nothing and it gives false. */
+  guard: <T>(act: () => Promise<T>) => Promise<T | false>
+  /** The card's `data-settling` while a tap would do nothing. */
+  marker: 'true' | undefined
+}
+
 /**
  * Whether a shown card was worded again: `key` is its words, null while they are not loaded,
  * and a change from one set of words to another marks it Updated and holds its answers back
  * briefly, so a tap meant for the old words never answers the new ones.
  */
-export function useReworded(key: string | null): Reworded {
+export function useReworded(key: string | null): RewordGuard {
   const [seen, setSeen] = useState(key)
   const [state, setState] = useState<Reworded>({ updated: false, settling: false })
   if (seen !== key) {
@@ -49,5 +57,6 @@ export function useReworded(key: string | null): Reworded {
       window.clearTimeout(timer)
     }
   }, [state.updated, seen])
-  return state
+  const guard = async <T>(act: () => Promise<T>): Promise<T | false> => (state.settling ? false : act())
+  return { ...state, guard, marker: state.settling ? 'true' : undefined }
 }
