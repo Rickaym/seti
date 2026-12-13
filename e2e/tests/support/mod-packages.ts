@@ -54,7 +54,7 @@ export async function openModsInDevMode(page: Page): Promise<void> {
   await expect(main.getByRole('button', { name: 'Developer mode' })).toHaveAttribute('aria-pressed', 'true')
 }
 
-const LONG_LINE = `  const banner = '${'=-'.repeat(180)}'`
+const LONG_LINE = `  banner: '${'=-'.repeat(180)}',`
 
 /**
  * Writes a package whose 1.1.0 changes logic.js (with a hidden bidi mark and a long line), adds

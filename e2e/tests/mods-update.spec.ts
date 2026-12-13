@@ -26,7 +26,7 @@ test("an update's card lists the files it changes, opens each diff, and shows th
   await expect(files.getByRole('listitem', { name: 'LICENSE' })).toContainText('removed, was 12 B')
   await expect(files.getByRole('listitem', { name: 'CHANGELOG.md' })).toContainText('new')
 
-  const changelog = pending.getByRole('region', { name: 'Changelog' })
+  const changelog = pending.getByRole('region', { name: 'Changelog', exact: true })
   await expect(changelog).toContainText("The changelog, in the author's words. Seti has not checked it")
   await expect(changelog.locator('strong')).toHaveText('small')
 
