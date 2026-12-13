@@ -69,7 +69,7 @@ test('a tool the user did not sort waits as a send until they sort it', async ({
   )
   await expect(chat.getByRole('button', { name: 'Send', exact: true })).toBeVisible()
   await chat.screenshot({ path: test.info().outputPath('unsorted-send.png') })
-  await chat.getByRole('button', { name: 'Deny', exact: true }).click()
+  await chat.getByRole('button', { name: 'No', exact: true }).click()
   await expect(chat).toHaveCount(0)
 })
 

@@ -59,7 +59,7 @@ test('on a phone a tool the user did not sort waits as a send', async ({ page, r
   await page.goto(`/#agents/${task.id}`)
   const chat = sendCard(page)
   await expect(chat.getByTestId('plain-reading')).toContainText('You have not sorted this tool yet')
-  await chat.getByRole('button', { name: 'Deny', exact: true }).tap()
+  await chat.getByRole('button', { name: 'No', exact: true }).tap()
   await expect(chat).toHaveCount(0)
 })
 
