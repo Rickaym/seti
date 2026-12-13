@@ -16,6 +16,9 @@ const LINE =
   'Two agents wait on you: the release branch needs a review of its migration, and the docs agent asks ' +
   'whether the new setup page should replace the old one or sit beside it until the next release.'
 
+/** The height of the chip's line. */
+const LINE_PX = 24
+
 const tools = (page: Page) => sidebar(page).getByRole('navigation', { name: 'Tools' })
 const chip = (page: Page) => eaRow(page).locator('[data-slot="ea-chip"]')
 const live = (page: Page) => eaRow(page).getByTestId('ea-bar')
@@ -39,14 +42,34 @@ async function boxOf(locator: Locator): Promise<Box> {
   return { x: Math.round(box.x), y: Math.round(box.y), width: Math.round(box.width), height: Math.round(box.height) }
 }
 
-/** The chip's box and its neighbours', which no state may move. */
+/** The chip's box and its neighbours'; the tools never move, and the chip only grows a line. */
 async function frame(page: Page): Promise<Box[]> {
   return Promise.all([boxOf(chip(page)), boxOf(eaRow(page)), boxOf(tools(page))])
 }
 
 async function expectState(page: Page, name: string, text: string): Promise<void> {
   await expect(rowButton(page)).toHaveAccessibleName(name)
-  await expect(line(page)).toHaveText(text)
+  if (text === '') {
+    await expect(line(page)).toHaveCount(0)
+  } else {
+    await expect(line(page)).toHaveText(text)
+  }
+}
+
+/** With a line the chip grows upward by that line: same edges and foot, and the tools stay put. */
+function expectGrown(now: Box[], rest: Box[]): void {
+  const [chipNow, , toolsNow] = now
+  const [chipRest, , toolsRest] = rest
+  if (chipNow === undefined || chipRest === undefined) {
+    throw new Error('the chip is not laid out')
+  }
+  expect(toolsNow).toEqual(toolsRest)
+  expect({ x: chipNow.x, width: chipNow.width, foot: chipNow.y + chipNow.height }).toEqual({
+    x: chipRest.x,
+    width: chipRest.width,
+    foot: chipRest.y + chipRest.height,
+  })
+  expect(chipNow.height - chipRest.height).toBe(LINE_PX)
 }
 
 test.beforeEach(async ({ request }) => {
@@ -84,7 +107,9 @@ test('the sidebar has one EA chip, directly above the icon grid, and it opens th
   await expect(rowButton(page)).toHaveAttribute('aria-keyshortcuts', 'Alt+1')
 })
 
-test('the chip keeps one box in every state, and its name and line say the state', async ({ page }) => {
+test('the chip is one row at rest and grows one line upward to speak, and its name says the state', async ({
+  page,
+}) => {
   for (const n of Array.from({ length: 24 }, (_, i) => i + 1)) {
     await seedIdleAgent(`EA row neighbour ${String(n)}`)
   }
@@ -100,7 +125,8 @@ test('the chip keeps one box in every state, and its name and line say the state
   await expectState(page, 'EA, listening', 'Hang up with Ctrl+Shift+E')
   await expect(chip(page)).toHaveAttribute('data-tone', 'live')
   await expect(eaRow(page).getByRole('status')).toHaveText('EA Listening')
-  expect(await frame(page)).toEqual(rest)
+  const talking = await frame(page)
+  expectGrown(talking, rest)
   const hangUp = await boxOf(hangUpButton(page))
   expect(hangUp.x + hangUp.width).toBe(start.x + start.width)
   await expect(eaRow(page).getByRole('button', { name: 'Mute microphone' })).toBeVisible()
@@ -116,7 +142,7 @@ test('the chip keeps one box in every state, and its name and line say the state
   await expect(live(page).getByTestId('ea-bar-status')).toHaveText('EA speaking')
   await expectState(page, 'EA, speaking', `EA: ${LINE}`)
   await expect(eaRow(page).getByRole('status')).toHaveText('EA Listening')
-  expect(await frame(page)).toEqual(rest)
+  expect(await frame(page)).toEqual(talking)
   await expectHint(page, chip(page).getByTestId('ea-bar-caption'), `EA: ${LINE}`)
   expect(await list.evaluate((element) => element.scrollTop)).toBe(120)
   await botSays(page, 'bot-stopped-speaking')
@@ -176,7 +202,7 @@ test('the chip changes colour gently, and at once with reduced motion', async ({
 test.describe('with the bot gone after the health check', () => {
   test.use({ allowedHttpStatuses: [503] })
 
-  test('setup reads as an off state and a failed call as a fault, in the same box', async ({ page }) => {
+  test('setup reads as an off state and a failed call as a fault, each with its line', async ({ page }) => {
     let health: EaHealth = READY
     await page.route('**/api/ea/health', async (route) => route.fulfill({ json: health }))
     await page.route('**/api/ea/ice', async (route) =>
@@ -193,7 +219,7 @@ test.describe('with the bot gone after the health check', () => {
     await expect(chip(page)).toHaveAttribute('data-tone', 'fault')
     await expect(chip(page).getByTestId('ea-row-word')).toHaveCSS('color', await tokenColour(page, '--destructive'))
     await expect(startButton(page)).toBeVisible()
-    expect(await frame(page)).toEqual(rest)
+    expectGrown(await frame(page), rest)
 
     health = { ...READY, configured: false, missing: ['OPENAI_API_KEY'] }
     await page.reload()
@@ -201,7 +227,7 @@ test.describe('with the bot gone after the health check', () => {
     await expect(chip(page)).toHaveAttribute('data-tone', 'quiet')
     await expect(chip(page).getByTestId('ea-row-word')).toHaveCSS('color', muted)
     await expect(startButton(page)).toHaveCount(0)
-    expect(await frame(page)).toEqual(rest)
+    expectGrown(await frame(page), rest)
   })
 })
 
