@@ -82,7 +82,7 @@ interface TabCounts {
 /** Files, Diff, Terminal and Processes as tabs; Diff and Processes carry their counts. */
 function PanelTabs({ panel, counts, narrow }: { panel: Panel; counts: TabCounts; narrow: boolean }) {
   return (
-    <div className="flex shrink-0 items-center gap-0.5 border-b border-border py-2.5 pr-2.5 pl-3 pointer-coarse:py-1">
+    <div className="flex h-[3.375rem] shrink-0 items-center gap-0.5 border-b border-border pr-2.5 pl-3 dense:h-10">
       <div role="tablist" aria-label="Panel tabs" className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
         {TABS.map(({ tab, label, icon: Icon }) => {
           const counted = tabCount(tab, counts)
