@@ -1,6 +1,6 @@
-import { SHARED_TOOL_SERVER, type RequestPlain } from '@seti/shared'
-import { messagingService, type MessagingService } from './mcp-identity.js'
-import { adapterCallKind, messagingAdapter } from './messaging/registry.js'
+import { isMarkedService, SHARED_TOOL_SERVER, type RequestPlain } from '@seti/shared'
+import { messagingService, serviceAdapter, type MessagingService } from './mcp-identity.js'
+import { adapterCallKind } from './messaging/registry.js'
 import { plainMcp } from './policy/plain-mcp.js'
 import { plainUnknown } from './policy/plain-read-send.js'
 import type { ToolDeclaration } from './policy/send-reading.js'
@@ -18,11 +18,11 @@ interface Known {
 /** A call in its service adapter's words; undefined when the adapter's patterns lack the tool. */
 async function serviceWords(
   taskId: string,
-  service: MessagingService,
+  { server, service }: { server: string; service: MessagingService },
   tool: string,
   input: Record<string, unknown>,
 ): Promise<RequestPlain | null | undefined> {
-  const adapter = messagingAdapter(service)
+  const adapter = await serviceAdapter(server, service)
   if (adapter === null || adapterCallKind(adapter, tool) === null) {
     return undefined
   }
@@ -35,7 +35,8 @@ async function serviceWords(
  * WhatsApp or Gmail send with the names Seti learned (null, so it shows as written, when the
  * adapter cannot account for it); a call of a server Seti does not recognise read as a message
  * where it can be; any other call, a look-alike server's included, in the tidy generic form,
- * marked unrecognised when Seti does not know its server as a messaging service.
+ * marked unrecognised when Seti does not know its server as a messaging service. A server the
+ * user marked reads every tool through its adapter, a tool they left unsorted as a send.
  */
 export async function plainCall(
   taskId: string,
@@ -46,11 +47,11 @@ export async function plainCall(
   try {
     const [prefix, server = ''] = tool.split('__')
     const service = prefix === 'mcp' ? await identify(server) : null
-    const known = service === null ? undefined : await serviceWords(taskId, service, tool, input)
+    const known = service === null ? undefined : await serviceWords(taskId, { server, service }, tool, input)
     if (known !== undefined) {
       return known
     }
-    if (service !== null) {
+    if (service !== null && !isMarkedService(service)) {
       return plainMcp(tool, input)
     }
     if (prefix === 'mcp' && !OWN_SERVERS.has(server)) {

@@ -791,6 +791,30 @@ tools read or write files or run commands hands that reach to every agent you gi
 account's permissions. A path a tool answers with stays text in the transcript, and Seti does not
 mount it into the sandbox.
 
+## Treating an MCP server as Slack, mail or WhatsApp
+
+Seti knows a messaging server by where it connects or what it runs, never by its name. For any
+other server of the user scope of your Claude Code config, Treat as beside it under Settings, MCP
+servers tells Seti to read it as Slack, mail or WhatsApp
+([TOOL-18](protocol.md#9-shared-tools)). Only you set or remove it: the EA, agents, mods and
+paired devices are refused, no EA tool sets it, and an agent's change request has no kind for it.
+The EA sees only the label `list_mcp_servers` already reports. Each change is audited with the
+service and the server's name, never a tool's arguments.
+
+A mark can only add review ([TOOL-19](protocol.md#9-shared-tools)). Every tool you sorted as a
+send waits for you, every tool you did not sort counts as a send, and a tool you sorted as a read
+still counts as a send when the server declares it sends. No call of a marked server gets a
+one-tap answer on a notification, Away in Flow never treats the server as identified, and your
+rules decide its calls exactly as before: a Deny still refuses. A server Seti already recognises
+by host or program keeps that recognition, mark or not. The mark is pinned to a hash of the
+entry's command, arguments, variable names and folder, or of a remote entry's URL and header
+names; once any of them changes, the server reads as any unrecognised server until you choose
+again. Removing the mark has the same effect at once.
+
+What a mark trusts is your reading of the server's tools, not the server: Seti words a send by
+the arguments you named and follows a thread only where the target service's own answer, such as
+a Slack message link, places a send you sorted as one. A mail server's sends are never followed.
+
 ## WhatsApp names on requests
 
 To name the chat a WhatsApp send goes to, Seti keeps a small directory in its own database: each

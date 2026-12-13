@@ -1,0 +1,147 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import type { McpMarkInput, McpServer, McpTool, Task } from '@seti/shared'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flowContext, flowKind } from './away-flow.js'
+import { messagingService } from './mcp-identity.js'
+import { clearMark, setMark } from './mcp-marks.js'
+import { decide } from './policy/evaluate.js'
+import { plainCall } from './request-plain-call.js'
+import { ruleEffects } from './rule-effects.js'
+import { starterOffers } from './starter-rules.js'
+import { mcpMarks } from './store/mcp-host.js'
+
+const scratch = await vi.hoisted(async () => {
+  const { mkdtempSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const nodePath = await import('node:path')
+  const root = mkdtempSync(nodePath.join(tmpdir(), 'seti-mark-safety-'))
+  process.env.SETI_HOME = nodePath.join(root, 'seti')
+  process.env.SETI_CLAUDE_HOME = nodePath.join(root, 'claude')
+  return root
+})
+
+afterAll(() => {
+  fs.rmSync(scratch, { recursive: true, force: true })
+})
+
+const tool = (name: string, description = '', readOnly = false): McpTool => ({
+  name,
+  description,
+  read_only: readOnly,
+  destructive: false,
+  open_world: false,
+})
+const CHAT_TOOLS = [
+  tool('post_note', 'Posts a note to a room'),
+  tool('list_rooms', 'Lists rooms', true),
+  tool('notify_room', 'Sends a notice to everyone in a room'),
+  tool('do_thing'),
+]
+const CLIENT_TOOLS = ['channels_list', 'conversations_history', 'conversations_add_message'].map((name) =>
+  tool(name, '', name !== 'conversations_add_message'),
+)
+const server = (name: string, tools: McpTool[]): McpServer => ({
+  name,
+  status: 'connected',
+  scope: 'user',
+  source: null,
+  transport: null,
+  connector_id: null,
+  server_version: null,
+  error: null,
+  tools,
+  sign_in: 'none',
+})
+const SERVERS = new Map([['mcp__chat', server('chat', CHAT_TOOLS)]])
+const offered = (name: string) => (name === 'slack-user' ? CLIENT_TOOLS : CHAT_TOOLS)
+
+const MARK: McpMarkInput = {
+  service: 'slack',
+  tools: { send: ['post_note'], read: ['list_rooms', 'notify_room'], thread: [], manage: [] },
+  fields: { recipient: 'room', body: 'body' },
+}
+const RULES = CHAT_TOOLS.map((one) => `mcp__chat__${one.name}`)
+const NOTE = { room: 'room-1', body: 'Release 91 is live.' }
+
+beforeEach(async () => {
+  for (const row of await mcpMarks.all()) {
+    await mcpMarks.remove(row.name)
+  }
+  const client = { command: '/opt/slack-mcp/run.sh', args: [], env: {} }
+  const servers = { chat: { type: 'http', url: 'https://chat.example.com/mcp' }, 'slack-user': client }
+  fs.writeFileSync(path.join(scratch, '.claude.json'), JSON.stringify({ mcpServers: servers }))
+})
+
+const effects = async () => ruleEffects(RULES, messagingService, SERVERS)
+const sendsOf = async () => (await effects()).filter((one) => one.effect === 'sends').map((one) => one.rule)
+
+describe('a mark only adds review', () => {
+  it('reads every sorted send and every unsorted tool as a send, and keeps a declared send', async () => {
+    const before = await sendsOf()
+    expect(before).toEqual(['mcp__chat__post_note', 'mcp__chat__notify_room'])
+    await setMark('chat', MARK, offered)
+    const after = await sendsOf()
+    expect(after).toEqual(['mcp__chat__post_note', 'mcp__chat__notify_room', 'mcp__chat__do_thing'])
+    expect(before.every((rule) => after.includes(rule))).toBe(true)
+  })
+
+  it('offers a starter set that reviews at least what an unmarked server reviews, and allows no more', async () => {
+    const offer = async () =>
+      (await starterOffers({ servers: SERVERS, identify: messagingService, rules: [], declined: [] }))[0]
+    const before = await offer()
+    await setMark('chat', MARK, offered)
+    const after = await offer()
+    expect(after?.recognised_as).toBe('marked-slack')
+    expect(after?.review).toEqual(expect.arrayContaining(before?.review ?? []))
+    expect(after?.review).toContain('mcp__chat__do_thing')
+    expect((after?.allow ?? []).every((rule) => before?.allow.includes(rule) === true)).toBe(true)
+  })
+
+  it('never makes a call quick, where the same call of an unmarked server would be', async () => {
+    expect((await plainCall('t', 'mcp__chat__list_rooms', {}))?.quick).toBe(true)
+    await setMark('chat', MARK, offered)
+    expect((await plainCall('t', 'mcp__chat__list_rooms', {}))?.quick).toBe(false)
+    const send = await plainCall('t', 'mcp__chat__post_note', NOTE)
+    expect(send).toMatchObject({ sends: true, quick: false, message: NOTE.body })
+    const unsorted = await plainCall('t', 'mcp__chat__do_thing', NOTE)
+    expect(unsorted).toMatchObject({ sends: true, quick: false })
+  })
+
+  it('never lets Flow take the marked server as identified, while the Slack client keeps its standing', async () => {
+    await setMark('chat', MARK, offered)
+    await setMark('slack-user', { service: 'slack-client' }, offered)
+    const task = {
+      id: 'flow-task',
+      cwd: path.join(scratch, 'flow-task'),
+      root: null,
+      dirs: [],
+      repos: [],
+    } as unknown as Task
+    const ctx = { ...flowContext(task, true), readOnlyTool: () => true }
+    expect(await ctx.identify('chat')).toBeNull()
+    expect(await ctx.identify('slack-user')).toBe('slack-client')
+    const call = (name: string) => ({ tool: name, input: {}, kind: 'tool' as const })
+    expect(await flowKind(call('mcp__chat__list_rooms'), ctx)).toBe('mcp_other')
+    expect(await flowKind(call('mcp__chat__do_thing'), ctx)).toBe('sends')
+    expect(await flowKind(call('mcp__slack-user__channels_list'), ctx)).toBe('mcp_read')
+  })
+
+  it('cannot allow a call a deny rule refuses', async () => {
+    await setMark('chat', MARK, offered)
+    const call = { name: 'mcp__chat__post_note', kind: 'mcp' as const, reads: [], writes: [], params: NOTE }
+    const rules = [{ behavior: 'deny' as const, text: 'mcp__chat__post_note', ref: 'r1', anchor: '/tmp' }]
+    const ctx = { mode: 'auto' as const, rules, cwd: '/tmp', dirs: ['/tmp'], home: '/tmp', classifier: false }
+    expect(decide({ ...call, mcp: { server: 'chat', tool: 'post_note' } }, ctx).verdict).toBe('deny')
+  })
+
+  it('returns the server to how unmarked servers read once the mark is removed', async () => {
+    const effectsBefore = await effects()
+    const wordsBefore = await plainCall('t', 'mcp__chat__list_rooms', {})
+    await setMark('chat', MARK, offered)
+    await clearMark('chat', offered)
+    expect(await messagingService('chat')).toBeNull()
+    expect(await effects()).toEqual(effectsBefore)
+    expect(await plainCall('t', 'mcp__chat__list_rooms', {})).toEqual(wordsBefore)
+  })
+})

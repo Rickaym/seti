@@ -568,6 +568,29 @@ and a draft never, and a send is always held: its rules read
 as `sends` (`rule-effects.ts`), a starter set reviews it, and Flow never allows it. No part of an
 adapter can approve a call or mark a send as anything else.
 
+### User marks
+
+Treat as in MCP settings stores one mark per server of the user's own config in `mcp_mark`
+(`store/mcp-host.ts`): the server's name, a pin of its entry (`mcp-mark-entries.ts`: the stdio
+fingerprint Runs on the host uses, or a hash of a remote entry's transport, URL and header names),
+the choice, the tools the user sorted and the send's field map (TOOL-18). `mcp-marks.ts` lists
+the markable servers with Seti's suggestions (`messaging/suggest.ts`, fixed word matching over
+each probed tool's name, description and annotations, and `roleOf` over the arguments Seti saw
+declared), and sets and clears marks behind `refuseDelegates`. The Slack client choice is the
+built-in `SLACK_CLIENT_ADAPTER`; any other choice becomes `markedAdapter` (`messaging/marked.ts`),
+whose profile says `sortedBy: 'user'` and whose service is `marked-slack`, `marked-mail` or
+`marked-whatsapp`.
+
+`mcp-identity.ts` tries Seti's own proofs first, host then program, and reads a mark only when
+neither applies, so a mark never changes a proved server. `serviceAdapter` finds a built-in
+adapter in the registry and builds a marked one from the current mark. `sortedBy: 'user'` is the
+one switch for TOOL-19: `profileCallKind` reads an unsorted tool as a send, `rule-effects.ts` also
+counts a declared send, `away-flow.ts` gives Flow no marked service, and `markedAdapter` never
+returns a `quick` request. A send it words goes through `plainReadSend` with a `ReadMessage` built
+from the field map. `threads/follow.ts` follows a marked server's sends by the target service's
+answer parser (`slackAnswerPlace`, `whatsappChatPlace`) only after it finds a mark, and only for a
+tool the user sorted as a send.
+
 ## The EA
 
 The EA is a pipecat process: OpenAI models for chat and voice, Deepgram for speech to text and

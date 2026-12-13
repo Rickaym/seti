@@ -268,6 +268,9 @@ RECOGNISED_WORDS = {
     "slack-client": "marked as the user's Slack",
     "gmail": "recognised as Gmail",
     "whatsapp": "recognised as WhatsApp",
+    "marked-slack": "treated as Slack by the user's choice",
+    "marked-mail": "treated as mail by the user's choice",
+    "marked-whatsapp": "treated as WhatsApp by the user's choice",
 }
 MERGEABLE_WORDS = {"mergeable": "no merge conflicts", "conflicting": "has merge conflicts"}
 

@@ -7,6 +7,9 @@ const ICONS: Record<MessagingService | 'generic', LucideIcon> = {
   'slack-client': Hash,
   gmail: Mail,
   whatsapp: MessageCircle,
+  'marked-slack': Hash,
+  'marked-mail': Mail,
+  'marked-whatsapp': MessageCircle,
   generic: Blocks,
 }
 

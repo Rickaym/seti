@@ -10,7 +10,8 @@ const SOURCE = `
 const fs = require('node:fs')
 const log = process.argv[2]
 const named = process.argv[3] === undefined ? ['echo'] : JSON.parse(process.argv[3])
-const tools = named.map((name) => ({ name, inputSchema: { type: 'object', properties: { text: { type: 'string' } } } }))
+const plain = { type: 'object', properties: { text: { type: 'string' } } }
+const tools = named.map((one) => (typeof one === 'string' ? { name: one, inputSchema: plain } : one))
 const reply = (id, result) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result }) + '\\n')
 let buffer = ''
 process.stdin.on('data', (chunk) => {
@@ -49,8 +50,19 @@ export interface HostServer {
   remove: (request: APIRequestContext) => Promise<void>
 }
 
+/** A tool the fake server lists with its own description, schema and annotations. */
+export interface ListedTool {
+  name: string
+  description: string
+  inputSchema: Record<string, unknown>
+  annotations?: Record<string, boolean>
+}
+
 /** Adds the fake server to the user's config under a name of its own, or the one given. */
-export function addHostServer(name = `e2e-host-${randomUUID().slice(0, 8)}`, tools?: readonly string[]): HostServer {
+export function addHostServer(
+  name = `e2e-host-${randomUUID().slice(0, 8)}`,
+  tools?: readonly (string | ListedTool)[],
+): HostServer {
   const dir = path.join(paths.root, name)
   fs.mkdirSync(dir, { recursive: true })
   const file = path.join(dir, 'server.cjs')

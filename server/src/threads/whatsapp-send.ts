@@ -26,11 +26,20 @@ function addresseesOf(input: Record<string, unknown>): string[] {
   return [...new Set([input.quoted_sender_jid, ...mentions].flatMap(personOf))]
 }
 
-/** The chat a successful send wrote in; with no message id answered, the chat is the thread. */
-export function whatsappSentIn(tool: string, input: Record<string, unknown>, result: string): SentPlace | null {
-  const chat = whatsappJid(whatsappSendFields(input).recipient)?.jid ?? null
-  if (!MESSAGE_SENDS.has(tool) || chat === null || !succeeded(result)) {
+/** The chat a send to this recipient wrote in when its answer reports success; null otherwise. */
+export function whatsappChatPlace(
+  recipient: unknown,
+  input: Record<string, unknown>,
+  result: string,
+): SentPlace | null {
+  const chat = whatsappJid(recipient)?.jid ?? null
+  if (chat === null || !succeeded(result)) {
     return null
   }
   return { container: chat, thread: chat, message: null, url: null, addressees: addresseesOf(input) }
+}
+
+/** The chat a successful send wrote in; with no message id answered, the chat is the thread. */
+export function whatsappSentIn(tool: string, input: Record<string, unknown>, result: string): SentPlace | null {
+  return MESSAGE_SENDS.has(tool) ? whatsappChatPlace(whatsappSendFields(input).recipient, input, result) : null
 }

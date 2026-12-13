@@ -2421,27 +2421,74 @@ agent could not reach something existed in a place nobody looked.
   holds a request the user MAY edit; the arguments run are the arguments decided. The runtime's
   own ask MUST let such a call through, so it is asked once. Results pass the secret scrubber,
   and a host path a result names is text: it MUST NOT be mounted or exposed to the sandbox.
-- TOOL-16: The Slack switch marks a stdio MCP server of the user scope of the user's Claude Code
-  config as the user's own Slack server, off by default. It shows only for a server that is marked
-  or whose probed tools include `channels_list`, `conversations_history` and
-  `conversations_add_message` (the slack-mcp-server package), and the server MUST refuse to mark
-  any other. Only the user changes it; the EA, agents and mods MUST be refused. Marking pins a
-  SHA-256 of the command, arguments, variable names and folder, as TOOL-13 does; once the entry
+- TOOL-16: Treat as (TOOL-18) offers Slack client for a stdio MCP server of the user scope of the
+  user's Claude Code config whose probed tools include `channels_list`, `conversations_history`
+  and `conversations_add_message` (the slack-mcp-server package), and marks it as the user's own
+  Slack server, whose calls Seti words in full (PERM-26); the server MUST refuse that choice for
+  any other server. Only the user changes it; the EA, agents and mods MUST be refused. Marking pins
+  a SHA-256 of the command, arguments, variable names and folder, as TOOL-13 does; once the entry
   differs the mark no longer counts until the user marks it again. A server's name never counts.
-  Each change is audited ("Marked MCP server slack-user as your Slack").
+  Each change is audited ("Marked MCP server slack-user as your Slack"). Each mark of the earlier
+  Slack switch carries over as this choice, pinned the same.
   Why: a third-party Slack server proves nothing by its name or host, so only the user can vouch
   for the program the entry runs.
 - TOOL-17: Each MCP server of a probe that `GET /api/capabilities` and its refresh return carries
-  `recognised_as`: the messaging service Seti knows it as by the identity of PERM-20, PERM-25 and
-  TOOL-16 (`slack`, `slack-client`, `gmail` or `whatsapp`), or null for any other server. Settings,
-  MCP servers shows it on the server's row as a quiet one- or two-word label with an icon (Slack,
-  Slack client, Gmail, WhatsApp or Generic), and its tooltip says what that brings: names, the
-  message editor and thread or mail reply following for a messaging service, and the call's own
-  fields with no thread following for Generic. Generic is a normal state, never styled as an
-  error. The EA's `list_mcp_servers` reports the same field for each server. No setting changes
-  it.
+  `recognised_as`: the messaging service Seti knows it as by the identity of PERM-20, PERM-25,
+  TOOL-16 and TOOL-18 (`slack`, `slack-client`, `gmail`, `whatsapp`, `marked-slack`, `marked-mail`
+  or `marked-whatsapp`), or null for any other server. Settings, MCP servers shows it on the
+  server's row as a quiet one- or two-word label with an icon (Slack, Slack client, Gmail,
+  WhatsApp, As Slack, As mail, As WhatsApp or Generic), and its tooltip says what that brings:
+  names, the message editor and thread or mail reply following for a messaging service, that every
+  send and every unsorted tool waits for a marked one, and the call's own fields with no thread
+  following for Generic. Generic is a normal state, never styled as an error. The EA's
+  `list_mcp_servers` reports the same field for each server. Only Treat as (TOOL-18) changes it.
   Why: a server Seti does not recognise loses thread following and the message editor without
   any other signal.
+- TOOL-18: Treat as, on the row of each MCP server of the user scope of the user's Claude Code
+  config (stdio, or remote over http or sse) that no host or program proves (PERM-20, PERM-25),
+  sets one mark per server: Generic (none, the default), Slack, Mail or WhatsApp, or Slack client
+  where TOOL-16 offers it. Picking a service lists the tools the newest probe names, each set to
+  Send, Read, Thread or Manage as Seti suggests by fixed matching of its name, description and
+  annotations, with no model call: a send verb in its name, else words of a draft, label, trash,
+  archive, pin or mark, else a name or description that says it sends, else a read-only name or
+  annotation (Thread for a thread, replies or history), and Send for anything else. The user
+  confirms or changes each, then names which argument of a send holds the recipient, the thread
+  it answers, the message and, for Mail, the subject and the copies: a choice of the argument names
+  Seti saw the tools declare, else a typed name. Tools and arguments are exact names
+  (`[A-Za-z0-9_.-]`), never patterns. The server MUST refuse a mark of a server outside the user
+  config or one Seti already proves. Only the user sets or removes a mark: `PUT` and `DELETE
+/api/mcp/marks/:name` MUST refuse the EA, agents at every level, mods and paired devices, no EA
+  tool sets one, and `request_change` has no kind for it. A mark pins a SHA-256 of the stdio
+  entry as TOOL-13 does, or of a remote entry's transport, URL and header names; once the entry
+  differs the mark no longer counts until the user chooses again, and the row's tooltip says so.
+  Each change is audited as the service and the server's name ("Treated MCP server chat as
+  mail", "Stopped treating MCP server chat as mail"), never a tool's arguments. Every flow works
+  at phone width.
+  Why: a chat or mail server Seti has no adapter for got neither the send card nor threads, and
+  only the user can say what a third-party server's tools do.
+- TOOL-19: A mark (TOOL-18) only adds review. Every tool the mark sorts as a send, and every tool
+  it does not sort, is a send: its rule reads as `sends` (PERM-24), a starter set reviews it, and
+  Away in Flow holds it. A tool it sorts as a read, thread or manage call still reads as `sends`
+  when its listing declares a send (PERM-31). No call of a marked server is `quick`, so no
+  notification answers it with one tap, and Flow never takes a marked server as identified, so it
+  allows none of its tools as a proved MCP read. Rules decide a marked server's calls exactly as
+  any other's: a Deny refuses. A server a host or program proves (PERM-20, PERM-25) keeps that
+  service whatever its mark. Without a mark, or once its entry differs, the server reads exactly as
+  an unrecognised server does (PERM-31).
+  Why: the user's sorting of a server they do not control must never let a call through that
+  would otherwise wait.
+- TOOL-20: A send of a marked server (TOOL-18), sorted or unsorted, carries `plain` (PERM-19) with
+  `sends`: who it goes to by the recipient argument (the copies too for Mail, else the thread it
+  answers), the message argument quoted and editable in place, a Mail send's header with its
+  subject, every other argument as a fact, and a `reading` line saying whether the user sorted it
+  or it waits unsorted. A send whose message argument is missing, that names no recipient or
+  thread, or that has an argument holding more than plain values or more than six others shows in
+  the generic form with `sends` and a `reading` that says why. Its other calls show in the generic
+  form. Seti follows the thread of a send the user sorted as one that ended well only by the
+  target service's own answer: a Slack message link or Web API answer for Slack (THR-1), a
+  WhatsApp chat id in the recipient argument with a successful answer for WhatsApp; never for Mail
+  or an unsorted tool.
+  Why: the send card is what lets the user check a send of a server Seti does not know.
 
 ## 10. Inbound events
 
