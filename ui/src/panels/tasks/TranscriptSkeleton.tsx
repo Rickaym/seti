@@ -17,13 +17,13 @@ const SHAPES: readonly Shape[] = [
   { kind: 'reply', lines: ['w-3/4'] },
 ]
 
-/** The open agent's faint wash, which is the neutral accent where no agent colours the view. */
-const TINT = 'bg-(--agent-faint)'
+/** The placeholder grey with a hint of the open agent's colour; plain grey where none colours it. */
+const TINT = 'bg-(--agent-bone)'
 
 function Block({ shape }: { shape: Shape }) {
   if (shape.kind === 'prompt') {
     return (
-      <div className="border-primary/20 px-3 ml-auto w-1/2 rounded-[18px_18px_6px_18px] border-0 bg-(--agent-faint) py-3.5">
+      <div className="border-primary/20 px-3 ml-auto w-1/2 rounded-[18px_18px_6px_18px] border-0 bg-(--agent-bone) py-3.5">
         <Skeleton className={`h-4 ${shape.width} rounded-md bg-transparent`} />
       </div>
     )
