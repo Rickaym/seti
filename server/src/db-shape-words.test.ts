@@ -1,6 +1,7 @@
 import { AUDIT_KINDS } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
-import { schemaNames, setiWords, wordShaped } from './db-shape-words.js'
+import type { CatalogTable } from './db-catalog.js'
+import { namesValues, schemaNames, setiWords, wordShaped } from './db-shape-words.js'
 import { ADVERSARIAL } from './test-db-shape.js'
 
 const words = await setiWords()
@@ -26,6 +27,13 @@ describe("Seti's words", () => {
     for (const value of [...ADVERSARIAL, 'Dana']) {
       expect(words.has(value)).toBe(false)
     }
+  })
+
+  it('are named only in a column a CHECK limits or one named like a kind', () => {
+    const check = { name: 'scope_check', columns: ['scope'], expression: "(scope = 'all'::text)", literals: ['all'] }
+    const table: CatalogTable = { name: 't', columns: [], foreignKeys: [], checks: [check], uniques: [] }
+    const named = ['scope', 'kind', 'author_kind', 'status', 'handle', 'name', 'base_branch', 'title', 'kindness']
+    expect(named.filter((column) => namesValues(table, column))).toEqual(['scope', 'kind', 'author_kind', 'status'])
   })
 
   it('name every table of the schema, the migration ledger included', () => {
