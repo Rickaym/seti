@@ -5,6 +5,7 @@ import {
   type ReachLever,
   type ReachUse,
   type ReachWhy,
+  type SocketUse,
   type Task,
   type TaskAccessView,
 } from '@seti/shared'
@@ -34,6 +35,8 @@ export interface ReachFacts {
   mcpUse: ReadonlyMap<string, ReachUse>
   /** What its proxy let through per route, such as `github` or `connection:<id>`. */
   routeUse: ReadonlyMap<string, ReachUse>
+  /** On Host network: its sockets' samples in the window by protocol, class and port. */
+  sockets: readonly SocketUse[]
 }
 
 type ItemBase = Pick<ReachItem, 'key' | 'group' | 'name' | 'state' | 'source' | 'lever'>

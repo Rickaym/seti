@@ -247,6 +247,15 @@ export class Proc {
     return text === '' ? [] : text.replace(/\0$/, '').split('\0')
   }
 
+  /** Where a link under the process points, such as `ns/net`; null when it is not ours to read. */
+  link(pid: number, ...parts: string[]): string | null {
+    try {
+      return fs.readlinkSync(path.join(this.root, String(pid), ...parts))
+    } catch {
+      return null
+    }
+  }
+
   /** Where the process's open file descriptors point; empty when they are not ours to read. */
   fdTargets(pid: number): string[] {
     const dir = path.join(this.root, String(pid), 'fd')

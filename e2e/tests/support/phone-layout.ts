@@ -69,7 +69,7 @@ function layoutProblems({ minFont, ignore }: Probe): string[] {
   return problems
 }
 
-/** The control reaches the touch target at rest; a box read mid-slide can lose a float step. */
+/** The control reaches the touch target at rest; a transformed box can lose a float step. */
 export async function expectTouchTarget(
   locator: Locator,
   name = 'touch target',
@@ -78,7 +78,7 @@ export async function expectTouchTarget(
   await settled(locator.page())
   const { width = 0, height = 0 } = (await locator.boundingBox()) ?? {}
   const reach = { height, width, both: Math.min(width, height) }[side]
-  expect(reach, name).toBeGreaterThanOrEqual(TARGET_PX)
+  expect(Math.round(reach * 100) / 100, name).toBeGreaterThanOrEqual(TARGET_PX)
 }
 
 interface Edges {

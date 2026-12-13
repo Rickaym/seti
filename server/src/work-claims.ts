@@ -17,6 +17,8 @@ const SEEN_MAX = 5000
 export interface AgentTree {
   taskId: string
   pids: readonly number[]
+  /** Each pid's start time in clock ticks, as the walk saw it, to tell a reused pid apart. */
+  starts?: readonly number[]
 }
 
 /** Where a process works and the arguments it was started with, read from /proc. */

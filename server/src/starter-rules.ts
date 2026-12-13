@@ -1,5 +1,5 @@
 import {
-  isMarkedService,
+  addsHoldsOnly,
   serverDisplayName,
   SHARED_TOOL_SERVER,
   STARTER_BEHAVIORS,
@@ -96,7 +96,7 @@ async function starterSetOf(
   if (set.review.length === 0) {
     return null
   }
-  if (isMarkedService(service)) {
+  if (addsHoldsOnly(service)) {
     const plain = await placeTools(server, found, null, servers)
     const cap = new Set(plain.review.length === 0 ? [] : plain.allow)
     set.allow = set.allow.filter((rule) => cap.has(rule))

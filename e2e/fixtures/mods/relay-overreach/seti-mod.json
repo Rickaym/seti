@@ -1,0 +1,27 @@
+{
+  "id": "relay-overreach",
+  "name": "Relay overreach",
+  "version": "1.0.0",
+  "seti": "^1.43",
+  "author": "Seti tests",
+  "description": "Tries to read servers Seti or the user already chose for, so Seti's tests can watch it refused.",
+  "main": "logic.js",
+  "capabilities": [{ "name": "messaging.adapter", "hosts": ["chat.slack.com", "marked.example.com"] }],
+  "activation": ["onMessaging"],
+  "contributes": {
+    "messagingAdapters": [
+      {
+        "id": "slack",
+        "label": "Team chat",
+        "proof": { "kind": "remote", "hosts": ["chat.slack.com"] },
+        "tools": { "send": ["post_*"], "read": [], "thread": [], "manage": [] }
+      },
+      {
+        "id": "marked",
+        "label": "Marked chat",
+        "proof": { "kind": "remote", "hosts": ["marked.example.com"] },
+        "tools": { "send": ["post_*"], "read": [], "thread": [], "manage": [] }
+      }
+    ]
+  }
+}

@@ -1,11 +1,12 @@
 import { isolationOf, PROVIDERS, providerOf, urlAllowed, type AgentReach, type ReachUse, type Task } from '@seti/shared'
 import { currentRequestSource } from './access.js'
 import { effectiveAccess } from './agent-access.js'
+import { agentMoving } from './agent-moving.js'
 import { agentPaths } from './agent-paths.js'
 import { claudeCredentialMode } from './claude-credential.js'
 import { taskConnections } from './connection-egress.js'
 import { sql } from './db.js'
-import { refuseMod, refuseOtherAgent } from './ea-guard.js'
+import { fromAgent, refuseMod, refuseOtherAgent } from './ea-guard.js'
 import { HttpError } from './http.js'
 import { providerKeyConnection } from './provider-key.js'
 import type { ModelLogin, ReachFacts } from './reach-facts.js'
@@ -15,6 +16,7 @@ import { credentialHosts } from './store/credential-access.js'
 import { egressDays } from './store/egress-days.js'
 import { refusedHostLines } from './store/refused-hosts.js'
 import { sandboxPolicy } from './store/sandbox.js'
+import { socketDays } from './store/socket-days.js'
 import { toolUsage } from './store/usage.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -53,7 +55,7 @@ async function mcpUse(taskId: string, since: string): Promise<Map<string, ReachU
 
 async function reachFacts(task: Task, since: string, probe: boolean): Promise<ReachFacts> {
   const access = await effectiveAccess(task, probe)
-  const [policy, connections, credential, refused, use, routes, model] = await Promise.all([
+  const [policy, connections, credential, refused, use, routes, model, sockets] = await Promise.all([
     sandboxPolicy.get(),
     taskConnections(task),
     credentialHosts.forTask(task.id),
@@ -61,6 +63,7 @@ async function reachFacts(task: Task, since: string, probe: boolean): Promise<Re
     mcpUse(task.id, since),
     egressDays.byRoute(task.id, since),
     modelLogin(task),
+    socketDays.forTask(task.id, since),
   ])
   return {
     task,
@@ -77,6 +80,7 @@ async function reachFacts(task: Task, since: string, probe: boolean): Promise<Re
     files: agentPaths(task).files,
     mcpUse: use,
     routeUse: routes,
+    sockets: isolationOf(task, policy.enabled) === 'open' ? sockets : [],
   }
 }
 
@@ -87,19 +91,24 @@ async function countingSince(task: Task): Promise<string> {
   return created > counting ? created : counting
 }
 
-async function buildReach(task: Task, days: number, probe: boolean): Promise<AgentReach> {
+/** Whether the record carries what would change in the sandbox: for the user and the EA only. */
+const movingShown = (facts: ReachFacts, read: 'prompt' | 'route') =>
+  read === 'route' && facts.isolation === 'none' && facts.sandboxHere && !fromAgent()
+
+async function buildReach(task: Task, days: number, read: 'prompt' | 'route'): Promise<AgentReach> {
   const since = windowStart(days)
   const [facts, reached, counting] = await Promise.all([
-    reachFacts(task, since, probe),
+    reachFacts(task, since, read === 'route'),
     egressDays.forTask(task.id, since),
     countingSince(task),
   ])
   const base = { task_id: task.id, isolation: facts.isolation, days, counting_since: counting }
-  return { ...base, items: reachItems(facts), reached }
+  const moving = movingShown(facts, read) ? await agentMoving(task, facts.access) : null
+  return { ...base, items: reachItems(facts), reached, sockets: [...facts.sockets], moving }
 }
 
 /** The record without the reader check, for the agent's prompt; it starts no MCP probe. */
-export const reachOf = async (task: Task): Promise<AgentReach> => buildReach(task, 7, false)
+export const reachOf = async (task: Task): Promise<AgentReach> => buildReach(task, 7, 'prompt')
 
 /**
  * Everything the agent can reach in six groups, each item not plainly on with Seti's reason and
@@ -107,5 +116,5 @@ export const reachOf = async (task: Task): Promise<AgentReach> => buildReach(tas
  */
 export async function agentReach(task: Task, days = 7): Promise<AgentReach> {
   refuseReader(task.id)
-  return buildReach(task, days, true)
+  return buildReach(task, days, 'route')
 }

@@ -17,9 +17,9 @@ call it makes into Seti is checked against what the user granted at install. Ins
 Developer mode in Settings, Mods until third-party mods have had an independent security review.
 
 The worked example is `e2e/fixtures/mods/kitchen-sink/`, which uses every capability and every
-point a third-party mod may use. `e2e/fixtures/mods/hostile-view/` and
-`e2e/fixtures/mods/hostile-logic/` try every way out of the sandbox, and Seti's tests check that
-each one fails.
+point a third-party mod may use but messaging adapters, which `e2e/fixtures/mods/relay-adapter/`
+shows. `e2e/fixtures/mods/hostile-view/` and `e2e/fixtures/mods/hostile-logic/` try every way out
+of the sandbox, and Seti's tests check that each one fails.
 
 ### Start from the template
 
@@ -86,21 +86,22 @@ changed stays off.
 Everything a mod adds is named `<mod>.<name>`, so it never shadows Seti or another mod. A
 third-party mod may use these contribution points:
 
-| Point              | What it adds                                                                     |
-| ------------------ | -------------------------------------------------------------------------------- |
-| `settings`         | A settings page Seti draws from the schema; logic reads the values               |
-| `commands`         | Actions with typed arguments for the palette, the EA, agents and the mod's views |
-| `slashCommands`    | Composer commands that run one of its commands                                   |
-| `channelSources`   | Webhook sources whose deliveries its logic reads; poller templates are not open  |
-| `views`            | A sandboxed page in a `section`, an `agentTab` or the `sidePanel`                |
-| `fileViewers`      | A sandboxed page for file extensions Seti does not know                          |
-| `statusBar`        | Status bar items whose text its logic sets                                       |
-| `notifications`    | Notification kinds, each with the user's own switch                              |
-| `contextProviders` | Fixed text added to agents' instructions, with the `agents.context` capability   |
-| `themes`           | Token sets, under the token rules below                                          |
-| `auditKinds`       | Audit records of its own, as `mod.<id>.<kind>`                                   |
-| `schedules`        | Runs every 5 minutes to 1 day                                                    |
-| `taskEvents`       | Agent events it hears, with the `tasks.read` capability                          |
+| Point               | What it adds                                                                     |
+| ------------------- | -------------------------------------------------------------------------------- |
+| `settings`          | A settings page Seti draws from the schema; logic reads the values               |
+| `commands`          | Actions with typed arguments for the palette, the EA, agents and the mod's views |
+| `slashCommands`     | Composer commands that run one of its commands                                   |
+| `channelSources`    | Webhook sources whose deliveries its logic reads; poller templates are not open  |
+| `views`             | A sandboxed page in a `section`, an `agentTab` or the `sidePanel`                |
+| `fileViewers`       | A sandboxed page for file extensions Seti does not know                          |
+| `statusBar`         | Status bar items whose text its logic sets                                       |
+| `notifications`     | Notification kinds, each with the user's own switch                              |
+| `contextProviders`  | Fixed text added to agents' instructions, with the `agents.context` capability   |
+| `themes`            | Token sets, under the token rules below                                          |
+| `auditKinds`        | Audit records of its own, as `mod.<id>.<kind>`                                   |
+| `schedules`         | Runs every 5 minutes to 1 day                                                    |
+| `taskEvents`        | Agent events it hears, with the `tasks.read` capability                          |
+| `messagingAdapters` | The sends of a messaging service, with `messaging.adapter`; see below            |
 
 Routes, public paths, input hooks, shortcuts, status markers, agent accents, styles, host proxies,
 PR decorators, fence renderers, transcript blocks and PR chips stay with the mods Seti ships. A third-party command binds no key
@@ -115,27 +116,29 @@ settings switch. Seti also refuses a third-party manifest that:
 - asks for `seti.version`, `tasks.ask` or `workspaces.layout`, which are for bundled mods;
 - names an `activation` event with nothing to fire it, or declares something without its event:
   `onCommand` goes with `commands`, `onWebhook` with webhook `channelSources`, `onSchedule` with
-  `schedules` and `onTaskEvent` with `taskEvents`, and each needs `main`.
+  `schedules`, `onTaskEvent` with `taskEvents` and `onMessaging` with `messagingAdapters`, and
+  each needs `main`.
 
-Hosts in `net.fetch` and `connection` are names, never IP addresses, local names or Seti's own
-hostnames. A wildcard is allowed only as `*.<registrable domain>`, so `*.example.com` passes while
-`*.github.io` and `*.co.uk` are refused.
+Hosts in `net.fetch`, `connection` and `messaging.adapter` are names, never IP addresses, local
+names or Seti's own hostnames. A wildcard is allowed only as `*.<registrable domain>`, so
+`*.example.com` passes while `*.github.io` and `*.co.uk` are refused.
 
 ### Capabilities
 
 The user grants every capability at install, and Seti writes the consent copy, never the mod.
 
-| Capability       | Scope                                                                                | What the user reads, for example                                                                                     |
-| ---------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| `tasks.read`     | `agents`: handles or `role:<name>`; none means every agent                           | Reads @builder: status, PRs and transcripts. Direct messages stay hidden.                                            |
-| `tasks.manage`   | `actions` from `rename`, `pin`, `set_color`, `link_pr`, `unlink_pr`, `start`, `stop` | Renames and pins agents and links their PRs. Asks you before it starts an agent.                                     |
-| `chat.post`      | `public`, `direct` or both                                                           | Posts in the group chat as Linear, and messages one agent directly.                                                  |
-| `files.read`     | `agents` and relative `paths` globs                                                  | Reads files matching notes/\*\*/\*.md in the folders of @builder. Never keys, credentials or .env files.             |
-| `net.fetch`      | `hosts`, on HTTPS port 443                                                           | Sends and receives data with api.linear.app. It can send what it reads there.                                        |
-| `connection`     | `variable` and `hosts`, bound to one of the user's connections                       | Uses your LINEAR_API_KEY connection with api.linear.app. It never sees the key, and it can send what it reads there. |
-| `storage`        | its own data                                                                         | Keeps up to 1 MB of its own data in Seti.                                                                            |
-| `notify`         | its declared notification kinds                                                      | Sends you notifications: Issue updated.                                                                              |
-| `agents.context` | `agents`                                                                             | Adds text of its own to the instructions of @builder, with the exact text quoted.                                    |
+| Capability          | Scope                                                                                | What the user reads, for example                                                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tasks.read`        | `agents`: handles or `role:<name>`; none means every agent                           | Reads @builder: status, PRs and transcripts. Direct messages stay hidden.                                                                       |
+| `tasks.manage`      | `actions` from `rename`, `pin`, `set_color`, `link_pr`, `unlink_pr`, `start`, `stop` | Renames and pins agents and links their PRs. Asks you before it starts an agent.                                                                |
+| `chat.post`         | `public`, `direct` or both                                                           | Posts in the group chat as Linear, and messages one agent directly.                                                                             |
+| `files.read`        | `agents` and relative `paths` globs                                                  | Reads files matching notes/\*\*/\*.md in the folders of @builder. Never keys, credentials or .env files.                                        |
+| `net.fetch`         | `hosts`, on HTTPS port 443                                                           | Sends and receives data with api.linear.app. It can send what it reads there.                                                                   |
+| `connection`        | `variable` and `hosts`, bound to one of the user's connections                       | Uses your LINEAR_API_KEY connection with api.linear.app. It never sees the key, and it can send what it reads there.                            |
+| `storage`           | its own data                                                                         | Keeps up to 1 MB of its own data in Seti.                                                                                                       |
+| `notify`            | its declared notification kinds                                                      | Sends you notifications: Issue updated.                                                                                                         |
+| `agents.context`    | `agents`                                                                             | Adds text of its own to the instructions of @builder, with the exact text quoted.                                                               |
+| `messaging.adapter` | `hosts` its remote adapters may claim; none for adapters only you choose             | Describes the sends of MCP servers at chat.example.com, and of any server you choose for it, on their requests. Every send still waits for you. |
 
 `files.read` globs use only `*`, `**` and `?`, and never cover `.env`, `.git` or key files; `**`
 alone is refused, so name the files, such as `notes/**/*.md`. A `connection` capability works only
@@ -170,8 +173,8 @@ export default defineLogic({
 ```
 
 Each handler gets its input, a frozen `ctx` of `{ eventId, mod: { id, version }, caller, agentId? }`
-and the `seti` object. `caller` is `user`, `ea`, `agent`, `view`, `webhook`, `schedule`, `task` or
-`user-allowed`; it is for the mod's own information, and grants never depend on it.
+and the `seti` object. `caller` is `user`, `ea`, `agent`, `view`, `webhook`, `schedule`, `task`,
+`messaging` or `user-allowed`; it is for the mod's own information, and grants never depend on it.
 
 | Event        | Fired by                                                                | Input                                       | Output                                    |
 | ------------ | ----------------------------------------------------------------------- | ------------------------------------------- | ----------------------------------------- |
@@ -179,6 +182,7 @@ and the `seti` object. `caller` is `user`, `ea`, `agent`, `view`, `webhook`, `sc
 | `webhooks`   | A delivery to a channel of the source, after Seti checked its signature | `{ sourceId, headers, body, receivedAt }`   | One event, or `null` to ignore it         |
 | `schedules`  | Every `every` (`5m` to `1d`), started up to 10% late                    | `{ scheduleId, since, now }`                | Ignored                                   |
 | `taskEvents` | An agent the `tasks.read` filter covers                                 | `{ type, taskId, at }`                      | Ignored                                   |
+| `messaging`  | A call of a server its adapter covers, to word its request              | `{ tool, input }`                           | Which arguments are the send's parts      |
 
 A webhook's `body` is the delivery's JSON as text, and its `headers` hold only `content-type`,
 `user-agent` and `x-` headers, never the signature header or one whose name mentions a signature,
@@ -245,6 +249,70 @@ constructors are gone. The engine limits are `mod_limits` in
 | Failures                 | 5 in a row back off                                |
 
 Storage, posts and notifications are capped per operation, below.
+
+### Messaging adapters
+
+A messaging adapter describes the sends of a chat or mail service Seti has no adapter of its own
+for, so their requests show who a send goes to and its message. It decides nothing: Seti holds
+every send of the service whatever the mod says, and a mod cannot make a call quick, set or
+satisfy a rule, or answer a request ([MOD-36](protocol.md#17-mods)). The manifest declares the
+service as data, and the mod's logic reads each call:
+
+```json
+{
+  "main": "logic.js",
+  "capabilities": [{ "name": "messaging.adapter", "hosts": ["chat.example.com"] }],
+  "activation": ["onMessaging"],
+  "contributes": {
+    "messagingAdapters": [
+      {
+        "id": "chat",
+        "label": "Chat",
+        "proof": { "kind": "remote", "hosts": ["chat.example.com"] },
+        "threads": null,
+        "tools": { "send": ["post_*"], "read": ["list_rooms"], "thread": [], "manage": [] }
+      }
+    ]
+  }
+}
+```
+
+```ts
+export default defineLogic({
+  messaging: {
+    chat: async ({ tool, input }) => ({ recipient: String(input.room), message: String(input.text) }),
+  },
+})
+```
+
+`proof` is `remote`, https hosts each within the capability's grant, or `marked`, which covers a
+server only when you choose the mod's service for it under Treat as in Settings, MCP servers.
+Nothing else proves a server: never its name and never a program on the host. `tools` are name
+patterns matched against the tool's own name, `*` standing for any run; a `send` pattern with `*`
+names at least 4 other characters, so `*` alone is refused. Only a call of a tool the `send`
+patterns name reaches the handler; a tool in no list is still a send and waits, shown as written,
+and the mod never sees it. The consent line lists the send patterns and says the mod's code
+receives the full arguments of each such call, from every agent, before the user decides, and
+where it could send them when it also holds `net.fetch` or `connection`. `threads` is `slack` or `whatsapp` when the service posts there, so Seti follows a send's
+thread by the arguments the reading names, as it does for a server you treat as Slack or
+WhatsApp, or null.
+
+The handler returns `{ recipient, copies, thread, subject, message }`, each part the value of one
+argument of the call, or null for a call it cannot read. Seti finds each part's argument by its
+value and shows the card from the arguments themselves. A reading that throws, takes over 5
+seconds, returns anything but text, names a value no argument holds or names one argument for two
+parts shows the call as written, still held, with a line in Seti's words saying why. A request
+waits at most 750 ms: after that it shows the call as written and Seti words it again when the
+reading arrives. A reading that throws is a failed event, so 5 in a row back off and 20 in an
+hour turn the mod off. The request's summary is the recipient and message the reading checked out
+to, and Seti follows a thread only when the reading passes the card's checks and its recipient
+argument reads as a recipient.
+
+Seti refuses an adapter whose host its own Slack or Gmail adapters read, the host of a server you
+marked for anything else, or a host another mod's adapter reads, and writes the reason to the mod's
+log; the rest of the mod runs ([MOD-35](protocol.md#17-mods)). A server you mark later wins over
+the mod too. `e2e/fixtures/mods/relay-adapter/` is a working example and
+`e2e/fixtures/mods/relay-overreach/` one Seti refuses.
 
 ### Operations
 
@@ -390,13 +458,13 @@ version that runs keeps running until the user presses Update on its card in Set
 Require passkey on, Update asks for a fresh passkey check in the app, as Install does; the local
 token alone is refused, though it can enroll a passkey of its own (audited). The card lists what the
 new version asks for beyond the old one, in Seti's words: a new host, wildcard, agent, glob,
-action, notification kind, view, schedule, task event, channel source, context text or any new or
-changed command. Below that it lists each file of the package the version adds, removes or changes,
-with its size before and after, and View diff opens a read-only diff of each one, full screen on a
-phone. The new `CHANGELOG.md`, when the package has one, shows as the author's own words. Nothing
-applies on its own, however long it waits. Skip drops the waiting
-version. Seti keeps the two newest earlier versions that ran, to roll back to; a skipped version
-or one replaced while it waited is dropped. Rolling back asks nothing new unless the version
+action, notification kind, view, schedule, task event, channel source, context text, any new or
+changed command or any new or changed messaging adapter. Below that it lists each file of the
+package the version adds, removes or changes, with its size before and after, and View diff opens a
+read-only diff of each one, full screen on a phone. The new `CHANGELOG.md`, when the package has
+one, shows as the author's own words. Nothing applies on its own, however long it waits. Skip drops
+the waiting version. Seti keeps the two newest earlier versions that ran, to roll back to; a
+skipped version or one replaced while it waited is dropped. Rolling back asks nothing new unless the version
 reaches further than what runs. Uninstalling asks whether to delete the
 mod's data. Storage survives updates and rollbacks, so read old data shapes as well as new ones.
 
@@ -493,8 +561,9 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.42.0, which adds the kit's `Page`, the page Seti draws its own sections
-with; 1.41.0 added `Today` and `settings` to the `sky` point; 1.40.0 added
+This Seti offers mod API 1.43.0, which adds messaging adapters (`messaging.adapter`,
+`messagingAdapters`, `onMessaging` and the server half's `registerMessagingAdapter`); 1.42.0 added
+the kit's `Page`, the page Seti draws its own sections with; 1.41.0 added `Today` and `settings` to the `sky` point; 1.40.0 added
 the bundled-only `sky` point (`registerSky`) and retired the `header` view place, whose one user was the Weather mod; 1.39.0 let the kit's
 `FloatingWindow` take `header`, content such as tabs drawn in its header in place of the title; 1.38.0 added `release`, the release version
 such as 0.2.0, to the version `api.version` reports; 1.37.0 dropped `api.app.useTheme` and `api.agents.shown`, which no
@@ -619,6 +688,18 @@ limit throws with the size and the limit in plain words. Storage values stay for
 `scanCredentials(text, standIn)` runs Seti's share secret scan: it names each credential by line
 and kind, never its value, and gives the text with each one replaced by the stand-in, such as
 `<token>`.
+`registerMessagingAdapter(id, { read })` reads the sends of a messaging adapter the manifest
+declares, with the `messaging.adapter` capability, under the same rules as a third-party mod's
+(see Messaging adapters above): `read({ tool, input })` answers which arguments are the send's
+parts, Seti checks them against the call, and a refused adapter is logged while the rest of the
+mod runs.
+
+```ts
+await api.registerMessagingAdapter('chat', {
+  read: async ({ input }) => ({ recipient: String(input.room), message: String(input.text) }),
+})
+```
+
 Registrations are undone when the mod is turned off; `api.onDispose` takes anything else to undo,
 such as a timer. A route marked `"demo": true` answers in the public demo, so a mod lists there
 exactly the routes the demo may use.

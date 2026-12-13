@@ -372,6 +372,28 @@ describe('probeAccount', () => {
     expect(hanging.usage).toMatchObject({ ok: false, reason: expect.stringMatching(/Timed out/) as unknown })
   })
 
+  it('names a login Seti holds back when Claude Code finds none, instead of a quiet signed out', async () => {
+    const signedOut = { ...INIT, account: {} } as SDKControlInitializeResponse
+    const start = () => fakeSession(undefined, async () => Promise.resolve(signedOut))
+    vi.stubEnv('ANTHROPIC_AUTH_TOKEN', 'not-a-gateway-token')
+    try {
+      const probe = await probeAccount(start, FAST)
+      expect(probe.error).toMatch(/ANTHROPIC_AUTH_TOKEN in Seti's environment is not passed to Claude Code/)
+      expect(probe.error).not.toContain('not-a-gateway-token')
+    } finally {
+      vi.unstubAllEnvs()
+    }
+    const held = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY']
+    for (const name of [...held, 'AWS_SESSION_TOKEN', 'AWS_BEARER_TOKEN_BEDROCK']) {
+      vi.stubEnv(name, undefined)
+    }
+    try {
+      expect((await probeAccount(start, FAST)).error).toBeNull()
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('turns a stuck start into an error probe and still closes', async () => {
     const session = fakeSession(undefined, never)
     const probe = await probeAccount(() => session, { ...FAST, initTimeoutMs: 10 })

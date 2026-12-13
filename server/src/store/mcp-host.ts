@@ -32,20 +32,27 @@ export interface MarkRow {
 /**
  * The user's marks of MCP servers, one per server of their own config. A Slack client mark is
  * also kept in the old `mcp_slack_client` table, in the same transaction, so a release rolled
- * back to reads exactly the Slack client marks the user has now.
+ * back to reads exactly the Slack client marks the user has now; a mark for a mod's service lives
+ * in `mcp_mod_mark`, which such a release does not read.
  */
 export const mcpMarks = {
   all: async (): Promise<MarkRow[]> =>
-    sql<MarkRow[]>`SELECT name, fingerprint, service, tools, fields FROM mcp_mark ORDER BY name`,
+    sql<MarkRow[]>`SELECT name, fingerprint, service, tools, fields FROM mcp_mark
+      UNION ALL SELECT name, fingerprint, service, NULL, '{}'::jsonb FROM mcp_mod_mark ORDER BY name`,
   set: async (row: MarkRow): Promise<void> => {
     const tools = row.tools === null ? null : sql.json({ ...row.tools })
     const fields = sql.json({ ...row.fields })
     await sql.begin(async (tx) => {
-      await tx`INSERT INTO mcp_mark (name, fingerprint, service, tools, fields, marked_at)
-        VALUES (${row.name}, ${row.fingerprint}, ${row.service}, ${tools}, ${fields}, ${now()})
-        ON CONFLICT (name) DO UPDATE SET fingerprint = excluded.fingerprint, service = excluded.service,
-          tools = excluded.tools, fields = excluded.fields, marked_at = excluded.marked_at`
       await tx`DELETE FROM mcp_slack_client WHERE name = ${row.name}`
+      await tx`DELETE FROM mcp_mark WHERE name = ${row.name}`
+      await tx`DELETE FROM mcp_mod_mark WHERE name = ${row.name}`
+      if (row.service.startsWith('mod:')) {
+        await tx`INSERT INTO mcp_mod_mark (name, fingerprint, service, marked_at)
+          VALUES (${row.name}, ${row.fingerprint}, ${row.service}, ${now()})`
+        return
+      }
+      await tx`INSERT INTO mcp_mark (name, fingerprint, service, tools, fields, marked_at)
+        VALUES (${row.name}, ${row.fingerprint}, ${row.service}, ${tools}, ${fields}, ${now()})`
       if (row.service === 'slack-client') {
         await tx`INSERT INTO mcp_slack_client (name, fingerprint, marked_at)
           VALUES (${row.name}, ${row.fingerprint}, ${now()})`
@@ -55,6 +62,7 @@ export const mcpMarks = {
   remove: async (name: string): Promise<boolean> =>
     sql.begin(async (tx) => {
       await tx`DELETE FROM mcp_slack_client WHERE name = ${name}`
-      return (await tx`DELETE FROM mcp_mark WHERE name = ${name}`).count > 0
+      const mod = (await tx`DELETE FROM mcp_mod_mark WHERE name = ${name}`).count
+      return (await tx`DELETE FROM mcp_mark WHERE name = ${name}`).count + mod > 0
     }),
 }

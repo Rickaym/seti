@@ -25,7 +25,7 @@ export function PageHeader({
     <DetailHeader actions={actions}>
       <div className="flex min-w-0 items-center gap-2">
         {back}
-        {heading ?? <Heading className="truncate text-lg font-semibold max-md:text-base font-heading">{title}</Heading>}
+        {heading ?? <Heading className="truncate font-heading text-subheading">{title}</Heading>}
       </div>
       {description !== undefined && <p className="text-xs text-muted-foreground">{description}</p>}
     </DetailHeader>

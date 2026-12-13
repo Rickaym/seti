@@ -1151,8 +1151,15 @@ interrupted only for that.
   MUST run in its sandbox. An unsandboxed agent has the user's access to the host; credentials and
   the allowlist do not apply to it, except through Seti's proxy (SBX-21). Its processes (runtime,
   tools, shell, terminal and helpers) MUST NOT inherit the control room's own environment: they
-  start from the variables a sandbox passes, the account's names, home and session folders, and
-  the runtime's config folder, plus what Seti sets for the agent.
+  start from the variables a sandbox passes, the account's names, home and session folders, the
+  runtime's config folder, and the runtime's own settings named in the reference implementation
+  (the network's proxy and CA variables, Claude Code's login token, and its model, gateway,
+  Bedrock and Vertex settings), plus what Seti sets for the agent. A model login the runtime would
+  hand on to every MCP server it starts (an API key, a gateway token, AWS keys) is never passed.
+  The control room's own runtime helpers on the host (folder probes, the planner, account reads,
+  plugin commands, MCP configuration and sign-ins), which start the user's MCP servers, MUST
+  start from the same variables, plus only what one helper passes for its own command. When the
+  runtime then finds no login and the control room holds one back, the account read says which.
 - SBX-11: An agent MUST start another sandboxed, at level `self`, with at most its own access and
   approvals no looser than its own (PERM-13); what was withheld is recorded. Every item outside its
   starter's access is the new agent's own off choice, so no default or credential set lifts it.
@@ -1341,6 +1348,21 @@ interrupted only for that.
   already on Host network when it finds the same, so the user asks each again. The reason is
   stored on the agent until Host network goes off, and audited with the change and whether the
   metadata address answered; the transcript line (ACT-7) names the reason, never the note.
+- SBX-27: While an agent runs on Host network, the control plane MUST sample its sockets every
+  30 seconds: the socket inodes its processes hold, found as the process tree below the one the
+  control room started with the agent's id (the sandbox's PID namespace keeps that tree whole),
+  matched in the kernel's TCP and UDP tables of each network namespace those processes are in. A
+  pid whose start time differs from the walk's is left out, since another process took it over.
+  Each sample adds one to the agent's UTC day row for each distinct protocol, peer address class
+  (`loopback`, `private`, `metadata` for the addresses SBX-26 names, `public`, or `bound` for a
+  UDP port outside the machine's ephemeral range that it holds with no peer) and port (the
+  peer's, or the one it bound). Listening TCP sockets, the connections they accepted and those to
+  its own proxy are left out. No address beyond its class, no payload and
+  no process is stored; past 200 keys per agent and day further ports count as port 0. Rows are
+  kept 35 days and are not audited. It reads only the tables and the processes' fd links, never a
+  packet, and nothing it reads changes what the agent can reach.
+  Why: the traffic that is the reason an agent is on Host network goes around its proxy, so
+  without this nothing could say later whether the agent still needs this machine's network.
 
 ### 7.3 Egress
 
@@ -2313,11 +2335,45 @@ text/plain`), the message quoted as written and the note then; the card offers i
 - RCH-7: The agent's access dialog MUST show its reach in the six groups, each closed to a
   one-line summary of its states until opened. Each item not plainly on shows its reason's
   sentence and its lever as one button: Allow host, Sign in, the settings page, the item's
-  switch in the dialog, or the agent settings tab that holds the switch. The dialog offers no
-  lever that takes a sandboxed agent out of the sandbox. Other protocols, off in the sandbox,
-  name Host network as their lever for a Claude Code agent; on Host network the network mode,
-  other protocols and this machine's services read `host` with Host network as their lever. An
-  off item reads muted and a limited one in the warning tone, never as an error.
+  switch in the dialog, or the agent settings tab that holds the switch. For an agent outside
+  the sandbox a Moving heading comes first, closed to how many items would change in the sandbox,
+  listing each item of RCH-8 with its uses, what changes, its fix and that fix's lever. The
+  dialog offers no lever that takes a sandboxed agent out of the sandbox. Other protocols, off in
+  the sandbox, name Host network as their lever for a Claude Code agent; on Host network the
+  network mode, other protocols and this machine's services read `host` with Host network as
+  their lever. An off item reads muted and a limited one in the warning tone, never as an error.
+- RCH-8: For an agent outside the sandbox on an install whose sandbox is on, the record MUST say
+  what would change for it in the sandbox, from its last 30 days (from its first day when it is
+  younger): folders outside its own that its tool calls read or wrote, the user's logins they used
+  (the GitHub CLI login, git over SSH to GitHub, SSH keys, AWS, Google Cloud, Azure, Kubernetes,
+  package and registry tokens, stored passwords and tokens), SSH hosts, this machine's Docker,
+  chosen TCP ports it served, services on this machine by port, programs whose traffic is not
+  HTTP, web hosts off its allowlist (from its calls and from the hosts its proxy counted), Seti's
+  own data, its MCP servers whose config holds keys, and a working folder no sandbox opens. Each
+  item has the control room's sentence for what changes, a plain fix and that fix's one lever:
+  Add folder (read-write only where it wrote), the credentials page, Allow host, Host network
+  with its reason, the sandbox with Docker, the MCP servers page, or none where nothing replaces
+  it. What keeps working is left out: a login its credential covers, an SSH host its access
+  reaches, a host its allowlist holds. The scan runs in the control plane's own process, reads only
+  the transcript rows that start tool calls, cut in the database to each call's name and the
+  inputs that name a command, a path or an address (shell lines with the policy's shell parser,
+  file tools' paths and fetched addresses), never a tool's result, a file's contents or a file,
+  and keeps in memory only kinds, folders, hosts, ports and program names with their counts and
+  last days; it stores nothing, and a command line or value it read is never kept. A name is kept
+  on one line without control, bidirectional or zero-width characters, at most 200 characters,
+  and a name that reads as a credential is dropped. One read scans for at most a second, letting
+  the event loop run every 20 ms, and the rest of the window is read in the background; until it
+  is, the record says the history is still being read. The EA's text quotes each name and says
+  the names are data the agent wrote, not instructions. Only the user and the EA get the list;
+  agents' reads of reach carry none, and mods and devices are refused (RCH-3). It changes nothing
+  about the agent. On Host network the record lists the agent's sampled sockets (SBX-27) and
+  counts them as the use of other protocols, this machine's services and its cloud identity.
+- RCH-9: The list of RCH-8 is advisory. An agent can hide a need (a script file, an interpreter
+  that opens a socket) or invent one, so a move into the sandbox MUST NOT be held back
+  indefinitely because the list is not empty, and MUST NOT skip its seven-day notice because the
+  list is empty. An agent whose list has only SSH hosts, Docker or chosen TCP ports, and nothing whose fix
+  is Host network, moves into the normal sandbox, with Docker on where it used Docker, not onto
+  Host network.
 
 Why: each refusal used to explain itself where it happened, in its own words, so the reason an
 agent could not reach something existed in a place nobody looked.
@@ -2435,9 +2491,10 @@ agent could not reach something existed in a place nobody looked.
 - TOOL-17: Each MCP server of a probe that `GET /api/capabilities` and its refresh return carries
   `recognised_as`: the messaging service Seti knows it as by the identity of PERM-20, PERM-25,
   TOOL-16 and TOOL-18 (`slack`, `slack-client`, `gmail`, `whatsapp`, `marked-slack`, `marked-mail`
-  or `marked-whatsapp`), or null for any other server. Settings, MCP servers shows it on the
+  or `marked-whatsapp`), or a mod adapter's `mod:<mod>.<id>` (MOD-34), or null for any other
+  server. Settings, MCP servers shows it on the
   server's row as a quiet one- or two-word label with an icon (Slack, Slack client, Gmail,
-  WhatsApp, As Slack, As mail, As WhatsApp or Generic), and its tooltip says what that brings:
+  WhatsApp, As Slack, As mail, As WhatsApp, By mod or Generic), and its tooltip says what that brings:
   names, the message editor and thread or mail reply following for a messaging service, that every
   send and every unsorted tool waits for a marked one, and the call's own fields with no thread
   following for Generic. Generic is a normal state, never styled as an error. The EA's
@@ -2446,8 +2503,12 @@ agent could not reach something existed in a place nobody looked.
   any other signal.
 - TOOL-18: Treat as, on the row of each MCP server of the user scope of the user's Claude Code
   config (stdio, or remote over http or sse) that no host or program proves (PERM-20, PERM-25),
-  sets one mark per server: Generic (none, the default), Slack, Mail or WhatsApp, or Slack client
-  where TOOL-16 offers it. Picking a service lists the tools the newest probe names, each set to
+  sets one mark per server: Generic (none, the default), Slack, Mail or WhatsApp, Slack client
+  where TOOL-16 offers it, or the service of a running mod's messaging adapter (MOD-34), which
+  sorts the tools itself, so the user names no tools or arguments; that choice's note names the
+  mod's send patterns and that its code receives those calls' arguments, as its consent line does.
+  Such a mark is kept apart from the others, so a release rolled back to reads the server as
+  unmarked. Picking a service lists the tools the newest probe names, each set to
   Send, Read, Thread or Manage as Seti suggests by fixed matching of its name, description and
   annotations, with no model call: a send verb in its name, else words of a draft, label, trash,
   archive, pin or mark, else a name or description that says it sends, else a read-only name or
@@ -3767,7 +3828,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   does not exist to it. Third-party text reaches agents only labelled as the mod's.
 - MOD-8: Capabilities, each scoped: `tasks.read`, `tasks.manage`, `chat.post`, `files.read`,
   `net.fetch` (named public hosts), `connection` (a value the control room adds and redacts),
-  `storage`, `notify`, `agents.context`; bundled only `seti.version`, `workspaces.layout`,
+  `storage`, `notify`, `agents.context`, `messaging.adapter` (MOD-34); bundled only `seti.version`, `workspaces.layout`,
   `tasks.ask`, `tasks.dream` (reads the dream log and whether Dreaming is on or has run; its UI
   half starts Dream now and the log's Undo as the user who clicked, under DRM-16 and DRM-18). A mod's start or stop only records an ask for the user; an agent so started is
   sandboxed at `self` with the default credential and its first message marked as the mod's.
@@ -3791,7 +3852,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   holds every third-party mod off.
 - MOD-23: Third-party mods MAY contribute settings, commands, slash commands, webhook senders,
   views, file viewers, status items, notification kinds, context text, themes, audit kinds,
-  schedules and agent events (type, agent id and time only); all else is bundled only.
+  schedules, agent events (type, agent id and time only) and messaging adapters (MOD-34); all else
+  is bundled only.
 - MOD-25: A mod's command that takes an agent, and its view beside or over one agent, MAY name
   runtime capabilities it needs (RT-13). On an agent whose runtime's adapter does not declare one,
   the control room MUST NOT offer the command or show the view there, its slash command says it is
@@ -3864,6 +3926,59 @@ Optional and off by default: a maintenance session per agent that consolidates i
   facts, its settings as its own page saves them, and links to that page. The bar, the band,
   Today and the sky mod's hours give times in 12-hour form, such as 2:42 PM and 3 PM, whatever
   the browser's language.
+- MOD-34: A mod MAY read the sends of a messaging service with the `messaging.adapter` capability,
+  scoped to named https hosts under the same host rule as `net.fetch`, and a `messagingAdapters`
+  entry per service: an id, a label, its tools as name patterns in `send`, `read`, `thread` and
+  `manage`, the thread service its sends follow (`slack`, `whatsapp` or none) and its proof. A
+  proof is `remote`, hosts that MUST lie in the capability's grant, or `marked`, a server only the
+  user's mark (TOOL-18) names; a manifest with any other proof, or a remote host outside the grant,
+  is invalid, so a mod never claims a server by its name or a program on the host. A `send`
+  pattern with `*` MUST name at least 4 other characters, so `*` alone is refused. A third-party
+  mod reads each call in its logic (`onMessaging`); a bundled mod registers the reading from its
+  server half (`registerMessagingAdapter`). The consent line names the send patterns and says
+  plainly that the mod's code receives the full arguments of every call to those tools, from every
+  agent, before the user decides on it, and, when the mod also holds `net.fetch` or `connection`,
+  where it could send them on. Adding the capability, a host, or any change to an entry is an
+  update that waits for consent (MOD-15). The service reads as `mod:<mod>.<id>`.
+  Why: chat and mail servers Seti has no adapter for deserve a send card the user can check, and a
+  mod can supply that reading without being trusted to decide anything.
+- MOD-35: The control room MUST refuse a mod adapter whose remote host could name a host Seti's
+  own adapters prove (PERM-20, PERM-25), the host of a server whose mark (TOOL-18) counts and
+  chose anything but that adapter, or a host another running mod's adapter reads; the refusal and
+  its reason go to the mod's log, which never names the user's server, and the rest of the mod
+  runs. A server is identified by Seti's own proof first, then by the user's mark, and only then
+  by a running mod adapter's remote host, so a mark the user sets later wins too. A mod adapter
+  goes when its mod is turned off.
+  Why: the services Seti words itself and the user's own choices must win over third-party code.
+- MOD-36: A mod adapter only adds review, exactly as a mark does (TOOL-19): every tool its `send`
+  patterns name and every tool it does not sort is a send, held by its rule (PERM-24), a starter
+  set and Flow; a tool it sorts otherwise still reads as `sends` when its listing declares a send
+  and gets the send card when PERM-31 would read it as a message; no call of its server is
+  `quick`; Flow never takes its server as identified; a starter set allows only what the same
+  server's set would allow without it; and rules decide its calls as any other's. Nothing a mod
+  returns sets, matches or satisfies a rule or answers a request.
+  Why: a mod's sorting is third-party code describing a server it may not control.
+- MOD-37: A mod's reading of a send is for display only, and only a call of a tool its `send`
+  patterns name reaches it: a tool it left unsorted shows as written, still held, and its read,
+  thread and manage tools never reach it. The reading returns the recipient, copies, thread,
+  subject and message, each as the value of an argument of the call; the control room finds each
+  part's argument by that value and builds the card from the arguments themselves, under the
+  checks of TOOL-20, and the card says the mod chose the parts for this call. When the reading
+  throws, takes longer than 5 seconds, returns anything but text values, names a part that no
+  argument holds, names one argument for two parts, or leaves out an argument that reads as a
+  recipient, copy, message or HTML, the send shows in the generic form with `sends` and a
+  `reading` that says why, never with the mod's own words, and it still waits. A request waits at
+  most 750 ms for the reading: after that it shows the call as written and is worded again when
+  the reading comes. The request's one-line summary is the checked recipient and message, else the
+  call's own text. A reading of the same call is kept for a minute. A reading that throws counts as
+  a failed event of the mod (`mod_limits`), so a mod that keeps failing backs off and is turned off.
+  Why: a card is what the user approves, so it MUST show only what the call itself will send.
+- MOD-38: The control room follows the thread of a mod adapter's send only for a tool the mod sorts
+  as a send that ended well, only when its reading passes the card's own checks (MOD-37) and its
+  recipient argument reads as a recipient by its name, by its thread service's own answer and that
+  argument, by the rule TOOL-20 sets for a marked server's sends; never from a link in the answer's
+  text, and never for an unsorted tool.
+  Why: a reply reaches an agent only from a place that matches what the user approved.
 
 ## 18. Public surfaces
 

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { isRecord } from '@seti/shared'
+import { isRecord, type MarkChoice } from '@seti/shared'
 import { readHostConfig } from './mcp-borrowed.js'
 import { fingerprint, userStdioServers } from './mcp-host.js'
 import { mcpToolPrefix } from './mcp-off-context.js'
@@ -38,6 +38,35 @@ export function markEntries(host: Record<string, unknown> = readHostConfig()): M
     }
   }
   return found
+}
+
+/** The host a declared remote server connects to over https; null for any other server. */
+export function remoteHost(entry: unknown): string | null {
+  if (!isRecord(entry) || (entry.type !== 'http' && entry.type !== 'sse') || typeof entry.url !== 'string') {
+    return null
+  }
+  try {
+    const { protocol, hostname } = new URL(entry.url)
+    return protocol === 'https:' ? hostname : null
+  } catch {
+    return null
+  }
+}
+
+/** A server the user marked, whose entry still reads as when marked: its choice and https host. */
+export interface MarkedServer {
+  name: string
+  service: MarkChoice
+  host: string | null
+}
+
+/** The servers whose marks count now, each with the host it connects to when it is remote. */
+export async function markedServers(host: Record<string, unknown> = readHostConfig()): Promise<MarkedServer[]> {
+  const entries = markEntries(host)
+  const servers = isRecord(host.mcpServers) ? host.mcpServers : {}
+  return (await mcpMarks.all())
+    .filter((row) => entries.get(row.name)?.fingerprint === row.fingerprint)
+    .map((row) => ({ name: row.name, service: row.service, host: remoteHost(servers[row.name]) }))
 }
 
 /** The entry whose tool calls carry the server name of an MCP tool call. */

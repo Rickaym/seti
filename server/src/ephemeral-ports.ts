@@ -65,6 +65,12 @@ function reservedIn(list: string, port: number): boolean {
     })
 }
 
+/** This machine's ephemeral port range, or null where it cannot be read. */
+export function ephemeralRange(read: Read = readProc): { low: number; high: number } | null {
+  const [low, high] = read(RANGE_FILE)?.trim().split(/\s+/).map(Number) ?? []
+  return low === undefined || high === undefined || Number.isNaN(low) || Number.isNaN(high) ? null : { low, high }
+}
+
 /**
  * Why Host network would let an agent's listener take the port of Seti, the EA, PostgreSQL or
  * Redis: listen(2) on an unbound socket picks a free port from this machine's ephemeral range
@@ -72,11 +78,11 @@ function reservedIn(list: string, port: number): boolean {
  * when it does not, or when the range cannot be read.
  */
 export function ephemeralClash(read: Read = readProc): string | null {
-  const range = read(RANGE_FILE)?.trim().split(/\s+/).map(Number)
-  const [low, high] = range ?? []
-  if (low === undefined || high === undefined || Number.isNaN(low) || Number.isNaN(high)) {
+  const range = ephemeralRange(read)
+  if (range === null) {
     return null
   }
+  const { low, high } = range
   const reserved = read(RESERVED_FILE) ?? ''
   const clash = [...guarded()].find(([port]) => port >= low && port <= high && !reservedIn(reserved, port))
   if (clash === undefined) {

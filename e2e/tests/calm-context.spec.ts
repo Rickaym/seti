@@ -44,6 +44,7 @@ test('Context lists roles, packs and knowledge in the sidebar, and a role is wri
   await expect(contextRegion(page, 'Roles').getByRole('button', { name: new RegExp(`^${name}`) })).toBeVisible()
   const saved = (await apiData<ContextPack[]>(request, '/context/packs')).find((pack) => pack.name === name)
   expect(saved?.kind).toBe('role')
+  await page.goto('about:blank')
   if (saved !== undefined) {
     expect((await request.delete(`/api/context/packs/${saved.id}`)).ok()).toBe(true)
   }

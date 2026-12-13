@@ -17,6 +17,7 @@ import { idlePrompt, probeEnv, withTimeout } from './capabilities.js'
 import { claudeTokenSetAt } from './claude-credential.js'
 import { hostLoginKey, loginsView } from './claude-logins.js'
 import { errorText } from './error-text.js'
+import { heldLogins } from './passed-env.js'
 import { cache } from './redis.js'
 import { openAccountProbe } from './runtimes/claude/probes.js'
 import { accountSignals, type StoredTaskMessage } from './store/account.js'
@@ -66,6 +67,19 @@ async function readUsage(session: AccountSession, timing: AccountTiming): Promis
   }
 }
 
+/**
+ * Why Claude Code found no login, when Seti's environment holds one it does not pass on; null
+ * otherwise, so a plain signed-out machine reads as signed out.
+ */
+function noLogin(): string | null {
+  const held = heldLogins(process.env)
+  return held.length === 0
+    ? null
+    : `Claude Code found no login. ${held.join(', ')} in Seti's environment is not passed to Claude Code, ` +
+        'which would hand it to every MCP server it starts; sign Claude Code in, or give Seti a ' +
+        'long-lived token in Settings, Runtimes'
+}
+
 /** Opens a session whose prompt never yields, so no message is sent, and reads login and usage. */
 export async function probeAccount(start: StartAccountSession, timing: AccountTiming): Promise<AccountProbe> {
   const abort = new AbortController()
@@ -74,7 +88,9 @@ export async function probeAccount(start: StartAccountSession, timing: AccountTi
     session = start(abort.signal)
     const init = await withTimeout(session.initializationResult(), timing.initTimeoutMs, 'Claude Code to start')
     const usage = await readUsage(session, timing)
-    return { fetched_at: new Date().toISOString(), account: toIdentity(init.account), usage, error: null }
+    const account = toIdentity(init.account)
+    const signedOut = account.email === null && account.token_source === null && account.api_key_source === null
+    return { fetched_at: new Date().toISOString(), account, usage, error: signedOut ? noLogin() : null }
   } catch (e) {
     const usage = { ok: false, reason: 'Claude Code did not start' } as const
     return { fetched_at: new Date().toISOString(), account: null, usage, error: messageOf(e) }

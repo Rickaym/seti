@@ -8,6 +8,8 @@ import type {
   DreamLog,
   EaNoticeSeverity,
   ModManifest,
+  ModMessagingCall,
+  ModSendReadingInput,
   Preview,
   PullRequest,
   SetiUpdate,
@@ -116,6 +118,16 @@ export interface WebhookSourceHandler {
   parse: (payload: unknown, headers: Headers) => WebhookParsed
   /** A delivery for the Test button; Seti adds the signature and delivery id headers. */
   sample: () => WebhookSample
+}
+
+/**
+ * The code half of a messaging adapter the manifest declares: which arguments of a call are its
+ * recipient, copies, thread, subject and message, each given as that argument's value. Seti shows
+ * a part only when it is literally an argument of the call, holds every send whatever this says,
+ * and shows the call as written when the reading throws, takes over 5 s or does not check out.
+ */
+export interface MessagingAdapterHandler {
+  read: (call: ModMessagingCall) => Promise<ModSendReadingInput>
 }
 
 /** An issue comment on a PR, as Seti fetched it with the PR. */
@@ -332,6 +344,12 @@ export interface ServerModApi {
   registerHostProxy: (id: string, resolve: HostResolver) => Disposer
   /** Reads the payloads of a webhook source its manifest declares. */
   registerWebhookSource: (id: string, handler: WebhookSourceHandler) => Disposer
+  /**
+   * Reads the sends of a messaging adapter its manifest declares; needs messaging.adapter. Seti
+   * refuses one over a host its own adapters, a server the user marked or another mod reads, and
+   * says why in the mod's log; the rest of the mod runs on.
+   */
+  registerMessagingAdapter: (id: string, handler: MessagingAdapterHandler) => Promise<Disposer>
   /** Gives the script of a poller template its manifest declares. */
   registerPollerTemplate: (id: string, template: { script: string }) => Disposer
   /** Runs Seti's share secret scan on text, replacing each credential with `standIn`. */

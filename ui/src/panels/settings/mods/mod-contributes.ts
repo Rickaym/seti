@@ -89,6 +89,16 @@ export function contributionGroups(contributes: ModContributions): ContributionG
         detail: `${source.kind === 'webhook' ? 'Webhook' : 'Poller'}: ${source.description}`,
       })),
     },
+    {
+      title: 'Messaging adapters',
+      items: contributes.messagingAdapters.map((adapter) => ({
+        name: adapter.label,
+        detail:
+          adapter.proof.kind === 'remote'
+            ? `Describes the sends of servers at ${listOf(adapter.proof.hosts)}; each still waits for you.`
+            : 'Describes the sends of servers you choose for it; each still waits for you.',
+      })),
+    },
     { title: 'Themes', items: titled(contributes.themes) },
     { title: 'Notifications', items: titled(contributes.notifications) },
     { title: 'Agent instructions', items: titled(contributes.contextProviders) },

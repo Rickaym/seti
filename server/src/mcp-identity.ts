@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {
   isMarkedService,
+  isModService,
   isRecord,
   provesHost,
   provesProgram,
@@ -14,9 +15,10 @@ import {
 import { CLAUDE_HOME } from './config.js'
 import { readHostConfig } from './mcp-borrowed.js'
 import { hostedEntries, userStdioServers, type HostEntry } from './mcp-host.js'
-import { currentMark, markEntries } from './mcp-mark-entries.js'
+import { currentMark, markEntries, remoteHost } from './mcp-mark-entries.js'
 import { mcpToolPrefix } from './mcp-off-context.js'
 import { markedAdapter } from './messaging/marked.js'
+import { modServiceAt } from './messaging/mod-adapters.js'
 import { MESSAGING_PROFILES } from './messaging/profiles.js'
 import { messagingAdapter } from './messaging/registry.js'
 
@@ -65,19 +67,6 @@ function pluginEntry(server: string, home: string): unknown {
   return undefined
 }
 
-/** The host a declared remote server connects to over https; null for any other server. */
-function remoteHost(entry: unknown): string | null {
-  if (!isRecord(entry) || (entry.type !== 'http' && entry.type !== 'sse') || typeof entry.url !== 'string') {
-    return null
-  }
-  try {
-    const { protocol, hostname } = new URL(entry.url)
-    return protocol === 'https:' ? hostname : null
-  } catch {
-    return null
-  }
-}
-
 /** What identifying a server reads: the host's config, the Claude home and the hosted servers. */
 interface Facts {
   host: Json
@@ -93,9 +82,13 @@ const factsOf = (home: string): Facts => {
 const proved = (test: (profile: MessagingProfile) => boolean): MessagingService | null =>
   MESSAGING_PROFILES.find(test)?.service ?? null
 
+/** The https host a server of the user's config or an installed plugin connects to; else null. */
+const remoteOf = (server: string, { host, home }: Facts) =>
+  remoteHost(userEntry(server, host) ?? pluginEntry(server, home))
+
 /** The service Seti itself proves a server is: by its remote host, else by its program. */
-async function provedBySeti(server: string, { host, home, hosted }: Facts): Promise<MessagingService | null> {
-  const remote = remoteHost(userEntry(server, host) ?? pluginEntry(server, home))
+async function provedBySeti(server: string, facts: Facts, remote = remoteOf(server, facts)) {
+  const { hosted } = facts
   const byHost = proved((profile) => provesHost(profile.proof, remote))
   if (byHost !== null) {
     return byHost
@@ -111,12 +104,19 @@ async function markedAs(server: string, host: Json): Promise<MessagingService | 
   if (mark === null) {
     return null
   }
-  return mark.service === 'slack-client' ? 'slack-client' : `marked-${mark.service}`
+  if (mark.service === 'slack-client' || isModService(mark.service)) {
+    return mark.service
+  }
+  return `marked-${mark.service}`
 }
 
-/** The service a server is: as Seti proves it, which no mark overrides, else by the user's mark. */
+/**
+ * The service a server is: as Seti proves it, which no mark overrides; else by the user's mark,
+ * which no mod overrides; else by the remote host a running mod's adapter names.
+ */
 async function identify(server: string, facts: Facts): Promise<MessagingService | null> {
-  return (await provedBySeti(server, facts)) ?? (await markedAs(server, facts.host))
+  const remote = remoteOf(server, facts)
+  return (await provedBySeti(server, facts, remote)) ?? (await markedAs(server, facts.host)) ?? modServiceAt(remote)
 }
 
 /**
@@ -125,8 +125,9 @@ async function identify(server: string, facts: Facts): Promise<MessagingService 
  * declares at an https URL on slack.com, Gmail for one at Google's Gmail MCP host; WhatsApp for a
  * stdio server of the user's own config whose program is a WhatsApp bridge and which the user
  * switched on to run on the host, pinned to that program. Only for a server none of those prove,
- * the user's mark of a server of their own config, pinned to its entry: a Slack client, or a
- * server treated as Slack, mail or WhatsApp. Null for any other.
+ * the user's mark of a server of their own config, pinned to its entry: a Slack client, a server
+ * treated as Slack, mail or WhatsApp, or one treated as a mod's service. Only for a server none
+ * of those cover, a running mod adapter's remote host. Null for any other.
  */
 export async function messagingService(server: string, home: string = CLAUDE_HOME): Promise<MessagingService | null> {
   return identify(server, factsOf(home))
@@ -149,7 +150,7 @@ export async function serviceAdapter(
     return messagingAdapter(service)
   }
   const mark = await currentMark(server, markEntries())
-  return mark === null || mark.service === 'slack-client' || mark.tools === null
+  return mark === null || mark.service === 'slack-client' || isModService(mark.service) || mark.tools === null
     ? null
     : markedAdapter(mark.service, mark.tools, mark.fields)
 }

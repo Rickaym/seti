@@ -1,8 +1,8 @@
-import { recognitionOf, type MessagingService, type RecognisedAs } from '@seti/shared'
-import { Blocks, Hash, Mail, MessageCircle, type LucideIcon } from 'lucide-react'
+import { isModService, recognitionOf, type MessagingService, type ModService, type RecognisedAs } from '@seti/shared'
+import { Blocks, Hash, Mail, MessageCircle, Puzzle, type LucideIcon } from 'lucide-react'
 import { Hint } from '@/components/Hint'
 
-const ICONS: Record<MessagingService | 'generic', LucideIcon> = {
+const ICONS: Record<Exclude<MessagingService, ModService> | 'generic', LucideIcon> = {
   slack: Hash,
   'slack-client': Hash,
   gmail: Mail,
@@ -25,7 +25,7 @@ export function RecognisedTag({
     return null
   }
   const { label, brings } = recognitionOf(recognised)
-  const Icon = ICONS[recognised ?? 'generic']
+  const Icon = isModService(recognised) ? Puzzle : ICONS[recognised ?? 'generic']
   return (
     <Hint text={note ?? brings}>
       <span
