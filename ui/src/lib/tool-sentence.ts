@@ -71,7 +71,7 @@ function subjectOf(call: ToolCall, kind: ToolKind, summary: string): string {
   return isShell(kind) ? (commandLine(call) ?? summary) : summary
 }
 
-/** "Ran pnpm test" or "Edited src/app.ts" and its quiet detail, for a Calm tool line. */
+/** "Ran pnpm test" or "Edited src/app.ts" and its quiet detail, for a tool line. */
 export function toolSentence(call: ToolCall, live: boolean): ToolSentence {
   const kind = toolKind(call)
   const summary = toolSummary(call)

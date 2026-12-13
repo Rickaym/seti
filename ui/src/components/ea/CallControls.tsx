@@ -12,7 +12,7 @@ import type { EaCallStore } from './call-store'
 
 const PRESSED = 'aria-pressed:border-foreground aria-pressed:bg-accent aria-pressed:text-foreground'
 
-/** Hang up keeps a red fill in Calm, the one destructive control on the call. */
+/** Hang up keeps a red fill, the one destructive control on the call. */
 const HANG_UP = 'bg-destructive text-destructive-foreground hover:bg-destructive/90'
 
 /** Touch screens have no hover, so their buttons skip the hint and grow to a thumb's size. */

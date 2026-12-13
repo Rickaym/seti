@@ -72,7 +72,7 @@ function ClosedTerminal() {
 interface ActionProps {
   label: string
   hint: string
-  /** Its name in the Calm bar on a wide screen, where actions show their words. */
+  /** Its name in the terminal bar on a wide screen, where actions show their words. */
   word: string | null
   icon: ReactNode
   onClick: () => void
@@ -98,7 +98,7 @@ function Action({ label, hint, word, icon, onClick }: ActionProps) {
 interface ActionsProps {
   terminal: TerminalRef
   layouts: readonly AgentsLayout[]
-  /** Calm on a wide screen, where Find, Restart and Close show their words. */
+  /** On a wide screen, where Find, Restart and Close show their words. */
   words: boolean
   onFind: () => void
   onRestart: () => void

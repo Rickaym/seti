@@ -58,7 +58,7 @@ function GroupRows({ group }: { group: Group }) {
   )
 }
 
-/** The guide in the Calm layout: touch gestures, then the keys in two columns, then the legend. */
+/** The guide: touch gestures, then the keys in two columns, then the legend. */
 export function CalmGuideList({ groups, touch }: { groups: readonly Group[]; touch: boolean }) {
   return (
     <div className="flex flex-col gap-1 font-sans text-sm">
@@ -82,7 +82,7 @@ export function CalmGuideList({ groups, touch }: { groups: readonly Group[]; tou
   )
 }
 
-/** The guide as a Calm dialog on a desktop, since the Calm frame has no rail to open it beside. */
+/** The guide as a dialog on a desktop, since the frame has no rail to open it beside. */
 export function CalmGuideDialog({
   open,
   title,

@@ -18,7 +18,7 @@ interface ModelMenuProps {
 }
 
 /**
- * The model pill's menu in the Calm message box: the model this runtime runs, with its session
+ * The model pill's menu in the message box: the model this runtime runs, with its session
  * settings, and the other runtimes' models, any of which moves the agent there.
  */
 export function ModelMenu({ host, model, label, move, children }: ModelMenuProps) {

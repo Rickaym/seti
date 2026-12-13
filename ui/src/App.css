@@ -41,7 +41,7 @@
   }
 }
 
-/* The Calm chat's rhythm: turns 16px apart, a turn's own output 8px, tool lines touching. */
+/* The chat's rhythm: turns 16px apart, a turn's own output 8px, tool lines touching. */
 @utility calm-turns {
   & > * + * {
     margin-top: --spacing(4);
@@ -90,7 +90,7 @@
   --text-2xs: 0.6875rem;
 }
 
-/* The Calm type scale: seven steps of size and line height; body steps inherit their weight. */
+/* The type scale: seven steps of size and line height; body steps inherit their weight. */
 @theme static {
   --text-micro: 0.6875rem;
   --text-micro--line-height: 1rem;

@@ -27,7 +27,7 @@ function SidebarToggle() {
 }
 
 /**
- * The Calm frame's top edge on wide screens: the sky runs its whole width, and the sidebar
+ * The frame's top edge on wide screens: the sky runs its whole width, and the sidebar
  * button, the wordmark, the day in words and needs you sit over it. The button stays over the
  * rail.
  */

@@ -41,7 +41,7 @@ test('the tabs, New pad and the tab menu sit in the window header, one row high'
       .filter({ has: page.getByRole('tablist', { name: 'Pads' }) })
       .last(),
   )
-  expect(row.height, 'the Calm window header is 40 px').toBe(40)
+  expect(row.height, 'the window header is 40 px').toBe(40)
   for (const part of [
     open.getByRole('tablist', { name: 'Pads' }),
     open.getByRole('button', { name: 'New pad' }),

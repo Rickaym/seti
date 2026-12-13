@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
-/** A Calm row: label left, control at the right, a hairline above every row but the first. */
+/** A settings row: label left, control at the right, a hairline above every row but the first. */
 const CALM_DT = 'min-h-11 border-t border-border py-2.5 pl-4 text-ui font-medium text-foreground'
 const CALM_DD = 'min-h-11 border-t border-border py-2.5 pr-4 pl-3 [&>*]:justify-self-end [&>button]:justify-self-end'
 

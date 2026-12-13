@@ -68,7 +68,7 @@ import { sameRow, type LinkedBackground, type LinkedSubtasks, type RowProps } fr
 
 const Markdown = lazy(async () => import('@/components/Markdown').then((m) => ({ default: m.Markdown })))
 
-/** The reading typeface for the agent's own words in the Calm layout. */
+/** The reading typeface for the agent's own words. */
 const CALM_PROSE = 'font-prose text-prose dense:text-ui dense:leading-relaxed'
 
 const NONE: readonly ToolResultRef[] = []

@@ -57,7 +57,7 @@ export async function openSetup(page: Page): Promise<Locator> {
 }
 
 /**
- * Starts an EA call where a Calm phone starts one, on the EA page, then goes to `hash` and opens
+ * Starts an EA call where a phone starts one, on the EA page, then goes to `hash` and opens
  * the call's sheet from the strip, which shows the EA only while a call is on.
  */
 export async function openPhoneCallSheet(page: Page, hash = 'agents'): Promise<Locator> {

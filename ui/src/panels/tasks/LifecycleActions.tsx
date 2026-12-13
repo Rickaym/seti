@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 
 const CONSEQUENCE = 'text-muted-foreground text-meta'
 
-/** Calm's lifecycle buttons: equal, roomy and centred over their consequence. */
+/** The lifecycle buttons: equal, roomy and centred over their consequence. */
 const CALM_LIFECYCLE = 'h-9 justify-center rounded-[10px] text-ui'
 
 interface LifecycleProps {

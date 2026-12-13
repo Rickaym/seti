@@ -76,11 +76,11 @@ interface RowLayout {
   contentRight: number
   /** Where the row ends, padding included. */
   right: number
-  /** The marks after the name, which fade together while Archive shows in Calm. */
+  /** The marks after the name, which fade together while Archive shows. */
   trailing: string[]
 }
 
-/** A Calm row's glyph, pin and name text, then the marks after the name, and its Archive. */
+/** A row's glyph, pin and name text, then the marks after the name, and its Archive. */
 async function calmRowLayout(page: Page, id: string): Promise<RowLayout> {
   return agentList(page)
     .locator(`[data-task-id="${id}"]`)

@@ -2,10 +2,7 @@ import type { WorkspaceEntry } from '@seti/shared'
 import { seedIdleAgent } from './support/agent-chrome.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
 
-test('a Calm phone opens an agent alone, with nothing of a stored grid or its compact tiles', async ({
-  page,
-  request,
-}) => {
+test('a phone opens an agent alone, with nothing of a stored grid or its compact tiles', async ({ page, request }) => {
   const title = unique('Calm phone grid')
   const id = await seedIdleAgent(title)
   const [main] = await apiData<WorkspaceEntry[]>(request, '/workspaces')

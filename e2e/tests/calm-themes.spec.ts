@@ -8,10 +8,7 @@ test.afterEach(async ({ request }) => {
 })
 
 for (const id of BUNDLED_THEMES) {
-  test(`${id} keeps attention, running and failures apart and readable in the Calm layout`, async ({
-    page,
-    request,
-  }) => {
+  test(`${id} keeps attention, running and failures apart and readable`, async ({ page, request }) => {
     await chooseTheme(request, id)
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme })

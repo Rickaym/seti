@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 
 const CloseButtonContext = React.createContext(true)
 
-/** On a Calm phone a dialog rises from the bottom edge as a sheet with a rounded top. */
+/** On a phone a dialog rises from the bottom edge as a sheet with a rounded top. */
 const CALM_PHONE_SHEET = cn(
   'max-md:top-auto max-md:bottom-0 max-md:max-w-full max-md:translate-y-0',
   'max-md:max-h-[calc(100dvh-3rem)] max-md:rounded-t-[22px] max-md:rounded-b-none',
@@ -47,7 +47,7 @@ function DialogContent({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
-  /** Whether a Calm phone shows it as a sheet from the bottom; off for a dialog placed its own way. */
+  /** Whether a phone shows it as a sheet from the bottom; off for a dialog placed its own way. */
   sheet?: boolean
 }) {
   return (

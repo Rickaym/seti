@@ -12,7 +12,7 @@ import { CalmSettingsBody, CalmSettingsHeader } from '@/panels/settings/calm-pag
 /** Back to the Context list, on a phone where the list and the page do not share the screen. */
 const ContextBack = () => <BackButton section="context" label="context" />
 
-/** A Context page in the Calm layout: the shared page scaffold, its body filling the height. */
+/** A Context page: the shared page scaffold, its body filling the height. */
 export function CalmContextPage({
   title,
   description,
@@ -114,7 +114,7 @@ export function EditorFrame({
   )
 }
 
-/** A line across the editor; in Calm a rounded note in the column, quiet unless it is a conflict. */
+/** A line across the editor: a rounded note in the column, quiet unless it is a conflict. */
 export function Banner({ tone, children }: { tone: 'info' | 'danger'; children: ReactNode }) {
   const style =
     tone === 'danger'

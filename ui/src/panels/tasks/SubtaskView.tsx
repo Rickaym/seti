@@ -150,7 +150,7 @@ function SubtaskTop({ task, subtask, parent, taskStatus, prompt }: HeaderProps) 
   )
 }
 
-/** The subagent's report as the parent got it: a card in the Calm layout. */
+/** The subagent's report as the parent got it, in a card. */
 function ReportCard({ text }: { text: string }) {
   return (
     <div

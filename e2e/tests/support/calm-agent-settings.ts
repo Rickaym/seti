@@ -9,7 +9,7 @@ const TABS: readonly SettingsSection[] = ['General', 'Access', 'Team', 'Session'
 /** The settings' tab row, drawn segmented. */
 export const sectionTabs = (dialog: Locator): Locator => dialog.getByRole('tablist', { name: 'Sections' })
 
-/** The lifecycle footer sits on the sidebar surface in Calm. */
+/** The lifecycle footer sits on the sidebar surface. */
 export async function expectSidebarFooter(page: Page, dialog: Locator): Promise<void> {
   const footer = dialog.getByRole('group', { name: 'Lifecycle' }).locator('xpath=../..')
   const fill = await footer.evaluate((el) => getComputedStyle(el).backgroundColor)

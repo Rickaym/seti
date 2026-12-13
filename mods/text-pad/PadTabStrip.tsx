@@ -3,7 +3,7 @@ import { useEffect, useRef, type KeyboardEvent, type RefObject } from 'react'
 import type { PadTab } from './pad-index.js'
 import { NAME_MAX } from './pad-text.js'
 
-/** In the Calm layout a tab is a rounded chip, the open one framed; on touch it stays 44 px tall. */
+/** A tab is a rounded chip, the open one framed; on touch it stays 44 px tall. */
 const CALM_TAB = 'rounded-md border px-2.5'
 
 export interface StripProps {

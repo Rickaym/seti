@@ -66,7 +66,7 @@ function progressOf(launch: Launch, retrying: string | null): string {
 }
 
 /**
- * The start page in the Calm layout: the chat's own message box under a greeting, facts as
+ * The start page: the chat's own message box under a greeting, facts as
  * chips. Sending turns it into the new agent's chat in place, and the agent's view takes over.
  */
 export function CalmStartPage({ start, greeting, idle, retryingLabel, routeId }: CalmStartProps) {

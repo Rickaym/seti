@@ -32,7 +32,7 @@ async function expectCalmCard(page: Page, card: Locator): Promise<void> {
   await expect(card).not.toHaveCSS('border-top-color', await tokenColour(page, '--destructive'))
 }
 
-test('the Calm permission card spends attention on its mark and Allow only, and answers as before', async ({
+test('the permission card spends attention on its mark and Allow only, and answers as before', async ({
   page,
   request,
 }) => {
@@ -54,9 +54,7 @@ test('the Calm permission card spends attention on its mark and Allow only, and 
   await expect(card).toHaveCount(0)
 })
 
-test('a Calm host request is the same card, with Allow in the attention colour as on every request', async ({
-  page,
-}) => {
+test('a host request is the same card, with Allow in the attention colour as on every request', async ({ page }) => {
   const change = { kind: 'allow_host', host: '*.fixtures.example.com', port: 443 }
   const { taskId, title } = await seedChangeRequest(change, 'Asks for access to *.fixtures.example.com:443')
   await page.goto(`/#agents/${taskId}`)
@@ -69,7 +67,7 @@ test('a Calm host request is the same card, with Allow in the attention colour a
   expect(title).not.toBe('')
 })
 
-test('Calm questions sit in the same card with options to pick and Submit as the answer', async ({ page, request }) => {
+test('questions sit in the same card with options to pick and Submit as the answer', async ({ page, request }) => {
   const asker = await setiAsker(request, 'Calm asker')
   await page.goto(`/#agents/${asker.id}`)
   const form = agentQuestions(page, asker)

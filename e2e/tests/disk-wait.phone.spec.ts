@@ -31,7 +31,7 @@ test('a disk-waiting agent on a phone says how far the disk is from the floor an
   await expectFitsPhone(page, 'the Storage page under the floor')
 })
 
-test('in Calm the phone agent list carries the disk reason line, and the agent goes on once there is room', async ({
+test('the phone agent list carries the disk reason line, and the agent goes on once there is room', async ({
   page,
   request,
 }) => {

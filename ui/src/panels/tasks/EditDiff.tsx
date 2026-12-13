@@ -24,7 +24,7 @@ function sides(call: ToolCall): { before: string; after: string } | null {
   return { before: inputString(call.input, 'old_string') ?? '', after }
 }
 
-/** An edit as a diff card in the Calm column: the file and its count, then the changed lines. */
+/** An edit as a diff card in the reading column: the file and its count, then the changed lines. */
 export function EditDiff({
   call,
   path,

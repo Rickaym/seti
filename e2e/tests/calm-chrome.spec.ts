@@ -36,89 +36,84 @@ const brokenContext = async (page: Page) =>
     await route.fulfill({ json: { data: [pack] } })
   })
 
-test.describe('in the Calm layout', () => {
-  test('the palette is a rounded card with plain group names and keys drawn as caps', async ({ page }) => {
-    await page.goto('/#home')
-    await page.keyboard.press('Control+k')
-    await expect(palette(page)).toBeVisible()
-    expect(await radius(palette(page))).toBe('18px')
-    const heading = palette(page).locator('[cmdk-group-heading]').first()
-    await expect(heading).toHaveCSS('text-transform', 'none')
-    const key = palette(page).locator('kbd').filter({ hasText: 'Enter' })
-    expect(await radius(key)).toBe('5px')
-    await page.keyboard.type('Settings')
-    await page.keyboard.press('Enter')
-    await expect(palette(page)).toHaveCount(0)
-    await expect(page).toHaveURL(/#settings/)
-  })
+test('the palette is a rounded card with plain group names and keys drawn as caps', async ({ page }) => {
+  await page.goto('/#home')
+  await page.keyboard.press('Control+k')
+  await expect(palette(page)).toBeVisible()
+  expect(await radius(palette(page))).toBe('18px')
+  const heading = palette(page).locator('[cmdk-group-heading]').first()
+  await expect(heading).toHaveCSS('text-transform', 'none')
+  const key = palette(page).locator('kbd').filter({ hasText: 'Enter' })
+  expect(await radius(key)).toBe('5px')
+  await page.keyboard.type('Settings')
+  await page.keyboard.press('Enter')
+  await expect(palette(page)).toHaveCount(0)
+  await expect(page).toHaveURL(/#settings/)
+})
 
-  test('a confirm dialog names its consequence, keeps Archive neutral and sits its buttons on a strip', async ({
-    page,
-  }) => {
-    const dialog = await askToArchive(page, unique('Calm archive'))
-    expect(await radius(dialog)).toBe('18px')
-    await expect(dialog).toContainText('leaves the agent list')
-    const footer = dialog.locator('[data-slot="dialog-footer"]')
-    await expect(footer).toHaveCSS('background-color', await tokenColour(page, '--sidebar'))
-    const archive = dialog.getByRole('button', { name: 'Archive', exact: true })
-    await expect(archive).toHaveCSS('background-color', await tokenColour(page, '--primary'))
-    expect(await radius(archive)).toBe('10px')
-    expect(await fontOf(dialog.getByRole('heading', { name: 'Archive agent' }))).toContain('Instrument Sans')
-    await dialog.getByRole('button', { name: 'Cancel' }).click()
-    await expect(dialog).toHaveCount(0)
-  })
+test('a confirm dialog names its consequence, keeps Archive neutral and sits its buttons on a strip', async ({
+  page,
+}) => {
+  const dialog = await askToArchive(page, unique('Calm archive'))
+  expect(await radius(dialog)).toBe('18px')
+  await expect(dialog).toContainText('leaves the agent list')
+  const footer = dialog.locator('[data-slot="dialog-footer"]')
+  await expect(footer).toHaveCSS('background-color', await tokenColour(page, '--sidebar'))
+  const archive = dialog.getByRole('button', { name: 'Archive', exact: true })
+  await expect(archive).toHaveCSS('background-color', await tokenColour(page, '--primary'))
+  expect(await radius(archive)).toBe('10px')
+  expect(await fontOf(dialog.getByRole('heading', { name: 'Archive agent' }))).toContain('Instrument Sans')
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(dialog).toHaveCount(0)
+})
 
-  test('the shortcuts guide opens as a dialog with each key as its own cap', async ({ page }) => {
-    await page.goto('/#home')
-    await page.keyboard.press('Control+Slash')
-    await expect(guide(page)).toBeVisible()
-    const anywhere = guide(page).getByRole('region', { name: 'Anywhere' })
-    const palettePair = anywhere.locator('div').filter({ hasText: 'Command palette' })
-    await expect(palettePair.locator('kbd')).toHaveText(['Ctrl', 'K'])
-    expect(await radius(palettePair.locator('kbd').first())).toBe('5px')
-    expect(await fontOf(anywhere)).toContain('Instrument Sans')
-    await page.keyboard.press('Escape')
-    await expect(guide(page)).toHaveCount(0)
-  })
+test('the shortcuts guide opens as a dialog with each key as its own cap', async ({ page }) => {
+  await page.goto('/#home')
+  await page.keyboard.press('Control+Slash')
+  await expect(guide(page)).toBeVisible()
+  const anywhere = guide(page).getByRole('region', { name: 'Anywhere' })
+  const palettePair = anywhere.locator('div').filter({ hasText: 'Command palette' })
+  await expect(palettePair.locator('kbd')).toHaveText(['Ctrl', 'K'])
+  expect(await radius(palettePair.locator('kbd').first())).toBe('5px')
+  expect(await fontOf(anywhere)).toContain('Instrument Sans')
+  await page.keyboard.press('Escape')
+  await expect(guide(page)).toHaveCount(0)
+})
 
-  test.describe('with failure toasts on', () => {
-    test.use({ failureToasts: true })
+test.describe('with failure toasts on', () => {
+  test.use({ failureToasts: true })
 
-    test('a failure toast is a rounded card with a failure edge and stays until dismissed', async ({
-      page,
-      request,
-    }) => {
-      await page.clock.install()
-      await page.goto('/#context')
-      const title = unique('Calm toast')
-      await failAgent(request, title)
-      const toast = toasts(page).filter({ hasText: title })
-      await expect(toast).toBeVisible()
-      expect(await radius(toast)).toBe('14px')
-      const edge = await toast.evaluate((el) => getComputedStyle(el).borderTopColor)
-      expect(edge).not.toBe(await tokenColour(page, '--input'))
-      await page.clock.fastForward(6000)
-      await expect(toast).toBeVisible()
-      await toast.getByRole('button', { name: 'Dismiss' }).click()
-      await expect(toast).toHaveCount(0)
-    })
-  })
-
-  test('a crashed view is centred under a failure tile with a way to reload it', async ({ page }) => {
-    await brokenContext(page)
+  test('a failure toast is a rounded card with a failure edge and stays until dismissed', async ({ page, request }) => {
+    await page.clock.install()
     await page.goto('/#context')
-    const alert = page.getByRole('main').getByRole('alert')
-    await expect(alert).toContainText('Context could not be shown.')
-    const reload = alert.getByRole('button', { name: 'Reload this panel' })
-    expect(await radius(reload)).toBe('10px')
-    await expect(alert.locator('p').first()).toHaveCSS('text-align', 'center')
+    const title = unique('Calm toast')
+    await failAgent(request, title)
+    const toast = toasts(page).filter({ hasText: title })
+    await expect(toast).toBeVisible()
+    expect(await radius(toast)).toBe('14px')
+    const edge = await toast.evaluate((el) => getComputedStyle(el).borderTopColor)
+    expect(edge).not.toBe(await tokenColour(page, '--input'))
+    await page.clock.fastForward(6000)
+    await expect(toast).toBeVisible()
+    await toast.getByRole('button', { name: 'Dismiss' }).click()
+    await expect(toast).toHaveCount(0)
   })
+})
+
+test('a crashed view is centred under a failure tile with a way to reload it', async ({ page }) => {
+  await brokenContext(page)
+  await page.goto('/#context')
+  const alert = page.getByRole('main').getByRole('alert')
+  await expect(alert).toContainText('Context could not be shown.')
+  const reload = alert.getByRole('button', { name: 'Reload this panel' })
+  expect(await radius(reload)).toBe('10px')
+  await expect(alert.locator('p').first()).toHaveCSS('text-align', 'center')
 })
 
 test.describe('signed out', () => {
   test.use({ extraHTTPHeaders: {}, allowedHttpStatuses: [401] })
 
-  test('the Calm sign-in page is a column under the wordmark with a serif title and no sky bar', async ({ page }) => {
+  test('the sign-in page is a column under the wordmark with a serif title and no sky bar', async ({ page }) => {
     await page.goto('/')
     const title = page.getByRole('heading', { name: 'Sign in to Seti' })
     await expect(title).toBeVisible()

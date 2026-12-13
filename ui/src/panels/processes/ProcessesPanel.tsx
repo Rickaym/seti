@@ -333,7 +333,7 @@ export function ProcessesBody({ taskId, view, error, refresh }: PanelBodyProps) 
   )
 }
 
-/** The agent's background shells and live processes; `held` while the Calm panel shows them. */
+/** The agent's background shells and live processes; `held` while the right panel shows them. */
 export function ProcessesSheet({
   taskId,
   processes,

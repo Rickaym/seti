@@ -24,9 +24,7 @@ const hashOf = (page: Page) => new URL(page.url()).hash
 const archivedIds = async (request: APIRequestContext) =>
   (await apiData<ArchivedTaskEntry[]>(request, '/tasks/archived')).map((task) => task.id)
 
-test('the Calm sidebar lists agents in Needs you, then Running and Idle, as plain groups with counts', async ({
-  page,
-}) => {
+test('the sidebar lists agents in Needs you, then Running and Idle, as plain groups with counts', async ({ page }) => {
   const seeded = await seedCalmAgents()
   const name = (title: string) => `${seeded.prefix} ${title}`
   await mockCalmPrs(page)

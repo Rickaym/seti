@@ -217,7 +217,7 @@ export function CallStatus({ block, startedAt, result, running, background }: St
   )
 }
 
-/** The call as a sentence with its quiet detail, as the Calm column reads it. */
+/** The call as a sentence with its quiet detail, as the reading column shows it. */
 function CallSentence({ block, live, failed }: { block: ToolUseBlock; live: boolean; failed: boolean }) {
   const { text, detail } = toolSentence(block, live)
   return (

@@ -32,7 +32,7 @@ function PanelButton({ panel, tab, label, hint, icon: Icon }: PanelButtonProps) 
 }
 
 /**
- * The Calm header's way into the right panel: Files, Diff and Terminal as icons; Processes is a
+ * The agent header's way into the right panel: Files, Diff and Terminal as icons; Processes is a
  * tab there. While the panel shows its tabs, they stand in for these.
  */
 export function PanelButtons({ panel }: { panel: AgentPanel }) {

@@ -1,4 +1,4 @@
-/** A row of the Calm list: rounded, no rule under it, with hover, focus, selected and pressed. */
+/** A row of the agent list: rounded, no rule under it, with hover, focus, selected and pressed. */
 export const CALM_ROW =
   'focus-ring-inset relative flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-accent active:bg-accent/70 pointer-coarse:min-h-11'
 

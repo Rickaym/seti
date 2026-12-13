@@ -99,7 +99,7 @@ function RowFallback({ name, error, componentStack, className }: Omit<FallbackPr
   )
 }
 
-/** A crashed panel in the Calm layout: centred under a failure tile, with rounded controls. */
+/** A crashed panel: centred under a failure tile, with rounded controls. */
 const CALM_FALLBACK =
   'items-center text-center [&_[data-slot=button]]:h-9 [&_[data-slot=button]]:px-3.5 [&_[data-slot=button]]:text-sm'
 

@@ -12,8 +12,8 @@ import { createContext } from 'react'
 import type { Connection } from '@/components/status-bar/connection'
 
 /**
- * Warning colours the item on the bar; only critical fills it, so it outranks a failed agent. In
- * Calm colour is spent once: a failure takes the failure colour and everything else is muted.
+ * Warning colours the item on the bar; only critical fills it, so it outranks a failed agent.
+ * Colour is spent once: a failure takes the failure colour and everything else is muted.
  */
 export type StatusTone = 'default' | 'muted' | 'warning' | 'critical' | 'danger'
 
@@ -25,7 +25,7 @@ export const TONE: Record<StatusTone, string> = {
   danger: 'text-destructive',
 }
 
-/** Whether a tone is a real failure, the one state Calm marks in the failure colour. */
+/** Whether a tone is a real failure, the one state marked in the failure colour. */
 export const failedTone = (tone: StatusTone): boolean => tone === 'danger' || tone === 'critical'
 
 const RANK: Record<StatusTone, number> = { muted: 0, default: 1, warning: 2, danger: 3, critical: 4 }

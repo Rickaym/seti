@@ -10,7 +10,7 @@ import { moreRow, tapMoreAction } from './support/phone-agent.js'
 import { edgesAtRest, expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { settled } from './support/reach-check.js'
 
-/** The Calm phone header's one row: the name over its second line. */
+/** The phone header's one row: the name over its second line. */
 const HEADER_MAX_PX = 56
 /** One line of reply box over its row of controls, with its padding. */
 const COMPOSER_MAX_PX = 112

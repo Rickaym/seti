@@ -25,7 +25,7 @@ const ROW: Record<GroupsShape, string> = {
 }
 
 /**
- * The settings groups of the Calm layout: the sidebar's list while Settings holds it, and the
+ * The settings groups: the sidebar's list while Settings holds it, and the
  * phone's groups under More and on the settings list. `selected` marks the page shown beside it.
  */
 export function SettingsGroupsNav({

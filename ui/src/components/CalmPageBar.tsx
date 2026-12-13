@@ -10,7 +10,7 @@ interface CalmPageBarProps {
   actions?: ReactNode
 }
 
-/** A Calm page's head: one row with the way back, the title and the page's actions at the end. */
+/** A page's head: one row with the way back, the title and the page's actions at the end. */
 export function CalmPageBar({ title, heading, back, actions }: CalmPageBarProps) {
   return (
     <div

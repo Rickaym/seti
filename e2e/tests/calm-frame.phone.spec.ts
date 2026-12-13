@@ -20,7 +20,7 @@ test('the phone shows the sky strip and four tabs, and an open agent takes the w
   for (const name of ['Agents', 'Home', 'Requests', 'More']) {
     await expectTouchTarget(tab(page, name), `${name} tab`, 'both')
   }
-  await expectFitsPhone(page, 'Home in the Calm frame')
+  await expectFitsPhone(page, 'Home')
 
   await tab(page, 'Agents').tap()
   await expect.poll(() => hashOf(page)).toBe('#agents')
@@ -60,7 +60,7 @@ test('More holds the tools, the EA and the pad, and opens Settings as a list the
   }
   await expect(more(page).getByRole('textbox', { name: 'Pad' })).toBeVisible()
   await expect(eaRow(page)).toBeVisible()
-  await expectFitsPhone(page, 'More in the Calm frame')
+  await expectFitsPhone(page, 'More')
 
   await grid.getByRole('button', { name: 'Settings', exact: true }).tap()
   await expect.poll(() => hashOf(page)).toBe('#settings')

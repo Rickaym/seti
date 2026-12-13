@@ -12,7 +12,7 @@ export const NOTICE_BUTTON = 'pointer-coarse:h-11 pointer-coarse:px-3'
 /** Buttons that act look quiet until armed, and ignore clicks and keys until then. */
 export const ARMING = 'transition-opacity duration-300 aria-disabled:opacity-50'
 
-/** A Calm notification: a rounded card with a soft shadow; a failure keeps a faint failure edge. */
+/** A notification: a rounded card with a soft shadow; a failure keeps a faint failure edge. */
 const CALM_NOTICE = cn(
   'gap-2 rounded-[14px] border-input px-3.5 py-3 shadow-xl',
   'data-[notice-tone=failure]:border-destructive/45',

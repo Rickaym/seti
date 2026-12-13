@@ -9,7 +9,7 @@ test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
 const strip = (page: Page) => page.getByRole('main').getByRole('region', { name: 'Needs you' })
 
-test('a phone reads Calm Home as today: strip, graph, then metrics, nothing sideways', async ({ page }) => {
+test('a phone reads Home as today: strip, graph, then metrics, nothing sideways', async ({ page }) => {
   const shipped = await seedShipped('Calm phone home')
   await seedCalmAgents()
   await page.goto('/#home')
