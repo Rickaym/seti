@@ -2,7 +2,7 @@ import { DB_SHAPE_FORMAT, dbShapeSchema, type DbShape, type DbShapeFanOut, type 
 import { ident, readCatalog, type CatalogForeignKey, type CatalogTable } from './db-catalog.js'
 import { describeColumn } from './db-shape-columns.js'
 import { rounded } from './db-shape-numbers.js'
-import { schemaNames, setiWords } from './db-shape-words.js'
+import { namesValues, schemaNames, setiWords } from './db-shape-words.js'
 import type { Db, Pool } from './pg.js'
 
 /** A shape and what its summary line says. */
@@ -40,9 +40,12 @@ async function fanOut(
   }
 }
 
+/** The vocabulary of a column that may not name values, such as a name or a handle. */
+const NO_WORDS: ReadonlySet<string> = new Set()
+
 interface Context {
   db: Db
-  words: Set<string>
+  words: ReadonlySet<string>
   names: Set<string>
   counts: Map<string, number>
 }
@@ -57,7 +60,8 @@ async function describeTable(ctx: Context, table: CatalogTable): Promise<{ shape
       otherColumns += 1
       continue
     }
-    const described = await describeColumn(ctx.db, { table: table.name, column, rows }, ctx.words)
+    const words = namesValues(table, column.name) ? ctx.words : NO_WORDS
+    const described = await describeColumn(ctx.db, { table: table.name, column, rows }, words)
     shape.columns[column.name] = described.shape
     outside += described.others
   }
@@ -78,7 +82,7 @@ async function describeTable(ctx: Context, table: CatalogTable): Promise<{ shape
   return { shape, outside }
 }
 
-async function describe(db: Db, words: Set<string>, now: Date): Promise<TakenShape> {
+async function describe(db: Db, words: ReadonlySet<string>, now: Date): Promise<TakenShape> {
   const [head] = await db<{ version: number | null }[]>`SELECT max(version) AS version FROM schema_migration`
   const names = schemaNames()
   const catalog = await readCatalog(db)
