@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 /** How long a card's answer buttons ignore taps after Seti words the card again. */
-export const REWORD_SETTLE_MS = 500
+const REWORD_SETTLE_MS = 500
 
 /** How long a card worded again says so. */
 const REWORD_SHOWN_MS = 4000
