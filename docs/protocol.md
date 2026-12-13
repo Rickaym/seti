@@ -3965,7 +3965,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   recipient, copy, message or HTML, the send shows in the generic form with `sends` and a
   `reading` that says why, never with the mod's own words, and it still waits. A request waits at
   most 750 ms for the reading: after that it shows the call as written and is worded again, once,
-  when the reading comes. A request card in an agent's chat worded again while shown says Updated
+  when the reading comes. A request card in an agent's chat whose answers or message change while shown says Updated
   with an icon, announced politely to screen readers, keeps its buttons in their order, and ignores
   taps on its answer buttons for half a second after the change; no notification of a mod's send
   has a one-tap answer. The request's one-line summary is the checked recipient and message, else the

@@ -22,9 +22,10 @@ interface RewordGuard extends Reworded {
 }
 
 /**
- * Whether a shown card was worded again: `key` is its words, null while they are not loaded,
- * and a change from one set of words to another marks it Updated and holds its answers back
- * briefly, so a tap meant for the old words never answers the new ones.
+ * Whether a shown card was worded again: `key` is what a tap could act on, such as its answer
+ * words and its message, null while they are not loaded, and a change of it marks the card
+ * Updated and holds its answers back briefly, so a tap meant for the old words never answers the
+ * new ones.
  */
 export function useReworded(key: string | null): RewordGuard {
   const [seen, setSeen] = useState(key)
