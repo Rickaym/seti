@@ -722,6 +722,23 @@ html[data-titlebar='overlay']
   animation: own-flash 1.6s ease-out forwards;
 }
 
+/* A message just sent settles from its faded look to full strength, not in one step. */
+.own-settle {
+  animation: own-settle 0.9s ease-out;
+}
+
+@keyframes own-settle {
+  from {
+    opacity: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .own-settle {
+    animation: none;
+  }
+}
+
 @keyframes own-flash {
   70% {
     outline-color: var(--primary);
