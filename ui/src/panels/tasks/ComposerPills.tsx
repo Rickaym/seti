@@ -58,7 +58,7 @@ export function ModelPill({ host }: { host: CommandHost }) {
   const hint = model === null ? 'The runtime picks its default model' : `Runs on ${model}`
   if (move.groups.length > 0) {
     return (
-      <ModelMenu host={host} model={model} label={label} move={move}>
+      <ModelMenu host={host} move={move}>
         <Pill icon={Sparkles} label={label} aria-label={`Model: ${label}`} />
       </ModelMenu>
     )

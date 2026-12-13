@@ -245,7 +245,7 @@ export function AgentPanel({ task, panel, files, processes, requests, narrow }: 
       spec={PANES.files}
       side="end"
       label="Resize panel"
-      className={cn('flex flex-col border-l border-border bg-sidebar', PHONE, shown === null && 'hidden')}
+      className={cn('flex flex-col border-l border-border bg-background', PHONE, shown === null && 'hidden')}
     >
       <section ref={escape} aria-label="Agent panel" data-agent-panel={shown} className="flex min-h-0 flex-1 flex-col">
         {narrow && <PhoneBar title={task.title} what={shownLabel(panel)} onClose={panel.close} />}
