@@ -24,6 +24,8 @@ export interface LocalAuth {
    * HMAC of the token, never the token. Null without a user token.
    */
   sessionKey: string | null
+  /** Whether a cookie is the stateless one this token signed browsers in with before sessions. */
+  signedInBefore: (cookie: string | undefined) => boolean
 }
 
 const digest = (value: string) => createHash('sha256').update(value).digest()
@@ -58,6 +60,13 @@ export function localAuth(tokens: LocalTokens): LocalAuth {
     },
     caller,
     sessionKey,
+    signedInBefore: (cookie) => {
+      if (sessionKey === null || cookie === undefined) {
+        return false
+      }
+      const presented = createHash('sha256').update(Buffer.from(cookie, 'base64url')).digest('base64url')
+      return presented.length === sessionKey.length && timingSafeEqual(Buffer.from(presented), Buffer.from(sessionKey))
+    },
   }
 }
 

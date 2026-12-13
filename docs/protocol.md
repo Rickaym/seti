@@ -3949,21 +3949,29 @@ Optional and off by default: a maintenance session per agent that consolidates i
   local token started it. Settings, Sign-in lists each live one with its device (the browser and
   system families only, such as Safari on iPhone; no fuller user agent is kept), how it signed in,
   when it signed in and was last used, and marks This device. Revoke ends one session and Revoke
-  others every session but the one asking, at once on the server, so the next request of a
-  revoked browser answers 401. A local-token session holds only on loopback and ends once the
-  local token changes. `GET /api/auth/sessions`, `DELETE /api/auth/sessions` and
-  `DELETE /api/auth/sessions/:id` refuse the EA, agents' Seti tools and mods, and each revocation
-  is audited.
-- API-34: A new passkey, a newly paired device, the first sign-in with a passkey or the local
-  token on a kind of device it never signed in on, and the first request of an identity proxy's
-  identity are each announced: one audit line, a push to every device with push whatever the
-  notification settings, and a notice every other signed-in browser shows until it is dismissed
-  there. The notice names what was added, when and on which device, and its Sessions button opens
-  the list (API-33); the browser session that caused it shows none. A browser shows only notices
-  newer than its first read of them, from `GET /api/auth/notices`, which keeps 7 days and refuses
-  the EA, agents and mods. Seti looks nothing up about an address or a device to describe it.
-  Why: a copied passkey, a pairing code someone else used or an identity the proxy admits by
-  mistake would otherwise go unseen.
+  others every live session but the one asking. Ending a session, by Revoke, sign-out, expiry,
+  removing its passkey or a new local token, ends at once everything it holds: its next request
+  answers 401, the terminal sockets and event streams it opened close, and the push subscription
+  its browser turned on is dropped. Paired devices keep their own keys. While Require passkey is
+  on, ending another browser's session, Revoke others, and adding or removing a passkey need a
+  passkey check from the last five minutes in a passkey session; the local token on loopback needs
+  none, so the host stays the way back in. A local-token session holds only on loopback.
+  `GET /api/auth/sessions`, `DELETE /api/auth/sessions` and `DELETE /api/auth/sessions/:id` refuse
+  the EA, agents' Seti tools and mods, and each revocation is audited.
+- API-34: A new passkey, a removed passkey, a newly paired device, another browser signed out, the
+  first sign-in with a passkey or the local token on a kind of device it never signed in on, and
+  the first request of an identity proxy's identity are each announced: one audit line, a push to
+  every device with push whatever the notification settings, and a notice every other signed-in
+  browser shows until it is dismissed there. The notice names what changed, when and on which
+  device, and its Sessions button opens the list (API-33); the browser session that caused it shows
+  none. A browser shows only notices newer than its first read of them, from
+  `GET /api/auth/notices`, which keeps 7 days and refuses the EA, agents and mods. Passkey and
+  device names hold no control, direction or invisible characters, and a notice quotes a name so
+  that nothing in it can end the quote. "Never signed in on" is a coarse signal: Seti keeps one
+  browser-and-system label per passkey or for the local token, so a second device with the same
+  label or a forged user agent signs in silently; the Sessions list is the control. Seti looks
+  nothing up about an address or a device to describe it. Why: a copied passkey, a pairing code
+  someone else used or an identity the proxy admits by mistake would otherwise go unseen.
 - API-11: Pairing takes a single-use 128-bit code (`pair_ttl`): the device posts
   `{code, name, platform, public_key}` (P-256) and gets `{device_id, scopes}`. Its proof is
   `Authorization: SetiDevice <JWS>`, header `{alg: ES256, typ: seti-device+jwt, kid: <device_id>}`,

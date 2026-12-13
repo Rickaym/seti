@@ -16,7 +16,7 @@ import { androidAppSettings, createPairingCode, deviceInfo, pairDevice } from '.
 import { notEa, refuseAgent } from '../ea-guard.js'
 import { fail, HttpError, ok, validJson } from '../http.js'
 import { clientAddress, clientKey, mayAuditRefusal, rateLimiter } from '../rate-limit.js'
-import { announce } from '../sign-in-notices.js'
+import { announce, quoted } from '../sign-in-notices.js'
 import { androidAppRows, deviceRows, type DeviceRow } from '../store/devices.js'
 
 const WINDOW_MS = 10 * 60_000
@@ -82,7 +82,7 @@ export function deviceRoutes(access: PublicAccess | null): Hono {
       await announce({
         kind: 'device',
         title: 'New paired device',
-        body: `"${row.name}" (${PLATFORM_NAMES[device.platform]}) was paired as a device`,
+        body: `${quoted(row.name)} (${PLATFORM_NAMES[device.platform]}) was paired as a device`,
         sessionId: null,
       })
       return ok(c, { device_id: row.id, scopes: device.scopes } satisfies DevicePaired)

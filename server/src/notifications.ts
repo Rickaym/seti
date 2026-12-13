@@ -235,7 +235,11 @@ export async function changeNotificationSettings(
 }
 
 /** Saves a device's subscription after checking Seti can encrypt to it and may reach it. */
-export async function savePushDevice(deviceId: string, input: PushDeviceInput): Promise<NotificationStatus> {
+export async function savePushDevice(
+  deviceId: string,
+  input: PushDeviceInput,
+  sessionId: string | null = null,
+): Promise<NotificationStatus> {
   const problem = endpointProblem(input.subscription.endpoint)
   if (problem !== null) {
     throw new HttpError(400, problem)
@@ -256,7 +260,7 @@ export async function savePushDevice(deviceId: string, input: PushDeviceInput): 
   } catch (e) {
     throw new HttpError(400, `The subscription keys do not work: ${errorText(e)}`)
   }
-  await pushDevices.put(target)
+  await pushDevices.put(target, sessionId)
   await audit.record({
     actor: 'user',
     kind: 'system.notifications_changed',

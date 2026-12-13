@@ -1,11 +1,18 @@
 import { generateKeyPairSync } from 'node:crypto'
-import type { AuthNotice, NotificationPayload, PairingCode, PasskeyInfo } from '@seti/shared'
+import {
+  STEP_UP_REFUSAL,
+  type AuthNotice,
+  type NotificationPayload,
+  type PairingCode,
+  type PasskeyInfo,
+} from '@seti/shared'
 import type { Hono } from 'hono'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { asAgent, type AccessVerifier } from './access.js'
 import { createApp } from './app.js'
 import type { PublicAccess } from './config.js'
 import type * as Notifications from './notifications.js'
+import { storeEnforced } from './seti-auth.js'
 import { auditEvents } from './store/audit.js'
 import { passkeyRows } from './store/auth.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
@@ -203,5 +210,87 @@ describe("sessions and notices stay the user's", () => {
       expect(res.status, route).toBe(403)
       expect(((await res.json()) as { error: { detail: string } }).error.detail).toMatch(/^Agents cannot/)
     }
+  })
+})
+
+afterEach(async () => {
+  await storeEnforced(false)
+})
+
+async function stepUp(headers: Headers, key: SoftAuthenticator) {
+  const start = await data<Started>(await call(app, 'POST /api/auth/step-up/options', headers, {}))
+  const res = await call(app, 'POST /api/auth/step-up', headers, {
+    ceremony: start.ceremony,
+    response: key.assert(start.options.challenge),
+  })
+  expect(res.status).toBe(200)
+}
+
+const refusal = async (res: Response) => ((await res.json()) as { error: { detail: string } }).error.detail
+
+describe('ending sessions and changing passkeys while Require passkey is on', () => {
+  it('needs a fresh passkey check, and announces what a stolen session would do', async () => {
+    const key = new SoftAuthenticator(ACCESS.origin, ACCESS.hostname)
+    const owner = await enroll(browser(), key, 'Owner key')
+    const other = await signIn(browser(PIXEL), key)
+    await storeEnforced(true)
+    const mine = { host: ACCESS.hostname, 'user-agent': MAC, cookie: owner.cookie, origin: ACCESS.origin }
+
+    const refused = await call(app, 'DELETE /api/auth/sessions', mine)
+    expect(refused.status).toBe(403)
+    expect(await refusal(refused)).toBe(STEP_UP_REFUSAL)
+    expect((await call(app, 'POST /api/auth/passkeys/options', mine, {})).status).toBe(403)
+    expect((await call(app, `DELETE /api/auth/passkeys/${owner.passkey.id}`, mine)).status).toBe(403)
+
+    await stepUp(mine, key)
+    expect((await call(app, 'DELETE /api/auth/sessions', mine)).status).toBe(200)
+    expect((await call(app, 'GET /api/system', { host: ACCESS.hostname, cookie: other })).status).toBe(401)
+    const seen = await noticesOf(LOCAL)
+    expect(seen.some((notice) => notice.kind === 'signout' && notice.title === 'Browsers signed out')).toBe(true)
+    await vi.waitFor(() => {
+      expect(pushes.some((push) => push.payload.title === 'Browsers signed out')).toBe(true)
+    })
+  })
+
+  it('lets the local token on this machine end sessions and remove passkeys without a check', async () => {
+    const spare = await enroll(browser(), new SoftAuthenticator(ACCESS.origin, ACCESS.hostname), 'Spare key')
+    await enroll(browser(), new SoftAuthenticator(ACCESS.origin, ACCESS.hostname), 'Kept key')
+    await storeEnforced(true)
+    expect((await call(app, 'DELETE /api/auth/sessions', LOCAL)).status).toBe(200)
+    expect((await call(app, `DELETE /api/auth/passkeys/${spare.passkey.id}`, LOCAL)).status).toBe(200)
+    const removed = about(await noticesOf(LOCAL), '"Spare key"')
+    expect(removed.map((notice) => notice.kind)).toContain('passkey_removed')
+  })
+})
+
+describe('names in notices', () => {
+  const NAMES = ['Desk\nkey', 'Desk \u202Ekey', 'Desk\u200Bkey']
+  const local = { ...LOCAL, origin: 'http://localhost' }
+
+  it('refuses control, direction and invisible characters in passkey and device names', async () => {
+    for (const name of NAMES) {
+      const start = await data<Started>(await call(app, 'POST /api/auth/passkeys/options', local, {}))
+      const key = new SoftAuthenticator('http://localhost', 'localhost')
+      const res = await call(app, 'POST /api/auth/passkeys', local, {
+        ceremony: start.ceremony,
+        name,
+        response: key.register(start.options.challenge),
+      })
+      expect(res.status, JSON.stringify(name)).toBe(400)
+      const { code } = await data<PairingCode>(await call(app, 'POST /api/devices/pairing', LOCAL, {}))
+      const public_key = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+        .publicKey.export({ type: 'spki', format: 'der' })
+        .toString('base64url')
+      const pair = { code, name, platform: 'android', public_key }
+      expect((await call(app, 'POST /api/devices/pair', { host: ACCESS.hostname }, pair)).status).toBe(400)
+    }
+  })
+
+  it('quotes a name so a quote inside it cannot end the quote', async () => {
+    await enroll(browser(), new SoftAuthenticator(ACCESS.origin, ACCESS.hostname), 'Desk" was removed by "you')
+    const seen = about(await noticesOf(LOCAL), 'Desk')
+    expect(seen.map((notice) => notice.body)).toContain(
+      `The passkey "Desk' was removed by 'you" for seti.example.com was added from Safari on Mac`,
+    )
   })
 })

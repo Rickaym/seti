@@ -1,9 +1,10 @@
 import { deviceLabel, type AuthNotice, type AuthNoticeKind } from '@seti/shared'
 import type { Context } from 'hono'
-import { currentRequestSource } from './access.js'
 import { audit } from './audit.js'
 import { inBackground } from './background.js'
+import { currentBrowserSession } from './browser-session.js'
 import { pushToEveryDevice } from './notifications.js'
+import { oneLineName } from './policy/plain-message.js'
 import { signInKey, type SignInWho } from './sign-in-keys.js'
 import { noticeRows, seenRows } from './store/auth-notices.js'
 
@@ -15,14 +16,8 @@ const SESSIONS_URL = '/#settings/signin'
 const ACCESS_CHECKED_MAX = 1000
 const accessChecked = new Set<string>()
 
-/** The browser session asking, passkey or local token; null for a token, Access or a delegate. */
-export function currentBrowserSession(): string | null {
-  const source = currentRequestSource()
-  if (source?.via === 'session') {
-    return source.sessionId
-  }
-  return source?.via === 'local' ? source.sessionId : null
-}
+/** A name as a notice quotes it: one line, nothing hidden, and no quote that could end the quote. */
+export const quoted = (name: string): string => `"${oneLineName(name, 60).replace(/"/g, "'")}"`
 
 /** The device the request comes from, as Seti names it: browser and system families only. */
 export const requestDevice = (c: Context): string => deviceLabel(c.req.header('user-agent') ?? '')
@@ -38,6 +33,7 @@ interface Announcement {
 /** Keeps the notice for every other signed-in browser and pushes it to every device. */
 export async function announce(notice: Announcement, at: Date = new Date()): Promise<void> {
   const when = at.toISOString()
+  await noticeRows.prune(new Date(at.getTime() - KEPT_MS).toISOString())
   await noticeRows.insert({
     at: when,
     kind: notice.kind,
@@ -58,7 +54,6 @@ export const firstSignIn = async (who: SignInWho, at: Date = new Date()): Promis
 /** The notices the asking browser shows: the last week's, without those it caused itself. */
 export async function noticesFor(at: Date = new Date()): Promise<AuthNotice[]> {
   const since = new Date(at.getTime() - KEPT_MS).toISOString()
-  await noticeRows.prune(since)
   const rows = await noticeRows.since(since, currentBrowserSession())
   return rows.map(({ id, kind, title, body, at: when }) => ({ id, kind, title, body, at: when }))
 }
@@ -67,7 +62,7 @@ async function announceAccess(identity: string | null, device: string): Promise<
   if (!(await firstSignIn({ method: 'access', identity }))) {
     return
   }
-  const who = identity ?? 'an identity without an email'
+  const who = identity === null ? 'an identity without an email' : oneLineName(identity)
   await audit.record({
     actor: 'user',
     kind: 'system.access_identity_seen',

@@ -6,6 +6,7 @@ import { RelativeTime } from '@/components/RelativeTime'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { useBusy } from '@/hooks/useBusy'
+import { withStepUp } from '@/lib/passkeys'
 import { toast } from '@/lib/toast'
 import { SettingsCard } from './layout'
 
@@ -23,7 +24,7 @@ function SessionRow({ session, onChange }: { session: AuthSessionInfo; onChange:
       }
       return
     }
-    if (await run(async () => apiDelete(`/auth/sessions/${session.id}`))) {
+    if (await run(async () => withStepUp(async () => apiDelete(`/auth/sessions/${session.id}`)))) {
       toast.success(`Signed out ${session.device}`)
       onChange()
     }
@@ -67,7 +68,7 @@ export function SessionsCard({ sessions, onChange }: { sessions: AuthSessionInfo
     if (!(await confirm({ message, detail, confirmLabel: 'Revoke', variant: 'destructive' }))) {
       return
     }
-    if (await run(async () => apiDelete('/auth/sessions'))) {
+    if (await run(async () => withStepUp(async () => apiDelete('/auth/sessions')))) {
       toast.success('Signed out the other browsers')
       onChange()
     }
@@ -89,6 +90,7 @@ export function SessionsCard({ sessions, onChange }: { sessions: AuthSessionInfo
       ) : (
         sessions.map((session) => <SessionRow key={session.id} session={session} onChange={onChange} />)
       )}
+      <CardNote>Paired phones sign in with their own keys; revoke one under Phones.</CardNote>
     </SettingsCard>
   )
 }

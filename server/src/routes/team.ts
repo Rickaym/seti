@@ -12,6 +12,7 @@ import { Hono, type Context } from 'hono'
 import { streamSSE } from 'hono/streaming'
 import { z } from 'zod'
 import { currentRequestSource } from '../access.js'
+import { holdForRequest } from '../browser-session.js'
 import { sendKey, sendOnce } from '../client-sends.js'
 import { sendFiles } from '../file-handoff.js'
 import { HttpError, ok, valid, validJson } from '../http.js'
@@ -61,7 +62,11 @@ const streamTeam = (c: Context, after: number | undefined) =>
       queue.push(event)
       wake?.()
     })
+    const release = holdForRequest(() => {
+      sse.abort()
+    })
     sse.onAbort(() => {
+      release()
       unsubscribe()
       wake?.()
     })

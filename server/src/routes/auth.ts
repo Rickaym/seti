@@ -13,9 +13,11 @@ import {
 import { Hono, type Context } from 'hono'
 import { currentPublicHost, currentRequestSource } from '../access.js'
 import { audit } from '../audit.js'
+import { currentBrowserSession } from '../browser-session.js'
 import type { PublicAccess } from '../config.js'
 import { userOnly } from '../ea-guard.js'
 import { fail, HttpError, ok, validJson } from '../http.js'
+import { requireStepUpWhileEnforced } from '../mods/consent-guard.js'
 import {
   ceremonySetupHash,
   registerPasskey,
@@ -30,13 +32,14 @@ import {
   authEnforced,
   consumeSetupCode,
   endSession,
+  sessionsGone,
   setupCodeHash,
   setupCodeValid,
   startSession,
   storeEnforced,
 } from '../seti-auth.js'
-import { announce, currentBrowserSession, firstSignIn, noticesFor, requestDevice } from '../sign-in-notices.js'
-import { passkeyRows, type PasskeyRow } from '../store/auth.js'
+import { announce, firstSignIn, noticesFor, quoted, requestDevice } from '../sign-in-notices.js'
+import { passkeyRows, sessionRows, type PasskeyRow } from '../store/auth.js'
 import { authSessionRoutes } from './auth-sessions.js'
 
 const WINDOW_MS = 10 * 60_000
@@ -120,7 +123,7 @@ async function signInWith(c: Context, row: PasskeyRow, { announce: tell }: { ann
     await announce({
       kind: 'signin',
       title: 'New sign-in',
-      body: `${device} signed in with the passkey "${row.name}" on ${host}`,
+      body: `${device} signed in with the passkey ${quoted(row.name)} on ${host}`,
       sessionId,
     })
   }
@@ -141,7 +144,7 @@ async function recordAdded(c: Context, row: PasskeyRow, how: string, sessionId: 
   await announce({
     kind: 'passkey',
     title: 'New passkey',
-    body: `The passkey "${row.name}" for ${row.rp_id} was added${how} from ${device}`,
+    body: `The passkey ${quoted(row.name)} for ${row.rp_id} was added${how} from ${device}`,
     sessionId,
   })
 }
@@ -278,8 +281,12 @@ export function authRoutes(access: PublicAccess | null): Hono {
       return ok(c, await settingsOf(access))
     })
     .get('/passkeys', async (c) => ok(c, (await passkeyRows.list()).map(passkeyInfo)))
-    .post('/passkeys/options', async (c) => ok(c, await registrationOptions(relyingParty(c), 'register')))
+    .post('/passkeys/options', async (c) => {
+      await requireStepUpWhileEnforced()
+      return ok(c, await registrationOptions(relyingParty(c), 'register'))
+    })
     .post('/passkeys', validJson(passkeyRegisterInput), async (c) => {
+      await requireStepUpWhileEnforced()
       const row = await registerPasskey(c.req.valid('json'), relyingParty(c), 'register')
       const signedIn = currentBrowserSession() ?? (await signInWith(c, row, { announce: false }))
       await recordAdded(c, row, '', signedIn)
@@ -300,7 +307,9 @@ export function authRoutes(access: PublicAccess | null): Hono {
       return ok(c, passkeyInfo({ ...row, name }))
     })
     .delete('/passkeys/:id', async (c) => {
+      await requireStepUpWhileEnforced()
       const row = await passkeyOf(c)
+      const signedIn = await sessionRows.idsForPasskey(row.id)
       const outcome = await passkeyRows.deleteUnlessLast(row.id, await gatedHost(access))
       if (outcome === 'last') {
         return fail(
@@ -320,6 +329,13 @@ export function authRoutes(access: PublicAccess | null): Hono {
         subject_id: row.id,
         summary: `Removed the passkey "${row.name}" and signed out its sessions`,
         detail: { name: row.name, rp_id: row.rp_id },
+      })
+      await sessionsGone(signedIn)
+      await announce({
+        kind: 'passkey_removed',
+        title: 'Passkey removed',
+        body: `The passkey ${quoted(row.name)} for ${row.rp_id} was removed from ${requestDevice(c)}`,
+        sessionId: currentBrowserSession(),
       })
       return ok(c, { removed: true })
     })

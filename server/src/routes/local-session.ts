@@ -1,18 +1,31 @@
 import { localSessionInput, type LocalSession } from '@seti/shared'
 import { Hono, type Context } from 'hono'
+import { deleteCookie, getCookie } from 'hono/cookie'
 import { currentPublicHost } from '../access.js'
 import { audit } from '../audit.js'
+import { currentBrowserSession } from '../browser-session.js'
 import { notEa } from '../ea-guard.js'
 import { fail, ok, validJson } from '../http.js'
 import type { LocalAuth } from '../local-auth.js'
 import { endSession, startSession } from '../seti-auth.js'
-import { announce, currentBrowserSession, firstSignIn, requestDevice } from '../sign-in-notices.js'
+import { announce, firstSignIn, requestDevice } from '../sign-in-notices.js'
 
 const hostOf = (c: Context) => (c.req.header('host') ?? '').replace(/:\d+$/, '').toLowerCase()
 
-/** Starts a local-token browser session; its first sign-in on this kind of device is announced. */
-async function signIn(c: Context, sessionKey: string): Promise<void> {
+/** The stateless cookie local sign-in set before browser sessions were kept on the server. */
+const OLD_COOKIE = 'seti_local'
+
+/**
+ * Starts a local-token browser session. Its first sign-in on this kind of device is announced,
+ * unless the browser still holds the old cookie, which shows it was signed in before the upgrade.
+ */
+async function signIn(c: Context, local: LocalAuth, sessionKey: string): Promise<void> {
   const device = requestDevice(c)
+  const old = getCookie(c, OLD_COOKIE)
+  const before = local.signedInBefore(old)
+  if (old !== undefined) {
+    deleteCookie(c, OLD_COOKIE, { path: '/' })
+  }
   const sessionId = await startSession(c, {
     passkeyId: null,
     localKey: sessionKey,
@@ -27,9 +40,9 @@ async function signIn(c: Context, sessionKey: string): Promise<void> {
     subject_type: 'system',
     subject_id: sessionId,
     summary: `Signed in a local browser, ${device}`,
-    detail: { ok: true, device, first },
+    detail: { ok: true, device, first, signed_in_before: before },
   })
-  if (first) {
+  if (first && !before) {
     await announce({
       kind: 'signin',
       title: 'New sign-in',
@@ -59,7 +72,7 @@ export function localSessionRoutes(local: LocalAuth): Hono {
         })
         return fail(c, 401, 'Wrong token', 'That is not the local token of this Seti')
       }
-      await signIn(c, local.sessionKey)
+      await signIn(c, local, local.sessionKey)
       return ok(c, { required: false } satisfies LocalSession)
     })
     .delete('/', async (c) => {

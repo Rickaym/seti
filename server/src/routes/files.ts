@@ -20,6 +20,7 @@ import { Hono, type Context } from 'hono'
 import { streamSSE } from 'hono/streaming'
 import type { z } from 'zod'
 import { audit } from '../audit.js'
+import { holdForRequest } from '../browser-session.js'
 import { parseRange } from '../byte-range.js'
 import { tasks } from '../db.js'
 import { refuseDelegateSecretFile, searchForReader, textForReader } from '../ea-files.js'
@@ -168,7 +169,11 @@ function watchFile(c: Context, files: FileContext, query: FileQuery) {
     watcher.on('error', () => {
       stream.abort()
     })
+    const release = holdForRequest(() => {
+      stream.abort()
+    })
     stream.onAbort(() => {
+      release()
       clearTimeout(timer)
       watcher.close()
       wake?.()

@@ -9,7 +9,7 @@ import { useConfirm } from '@/components/ui/confirm-context'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { useBusy } from '@/hooks/useBusy'
-import { addPasskey, defaultPasskeyName, passkeysWork } from '@/lib/passkeys'
+import { addPasskey, defaultPasskeyName, passkeysWork, withStepUp } from '@/lib/passkeys'
 import { toast } from '@/lib/toast'
 import { DeviceCards } from './DeviceCards'
 import { SessionsCard } from './SessionsCard'
@@ -121,7 +121,7 @@ function PasskeyRow({ passkey, onChange }: { passkey: PasskeyInfo; onChange: () 
     const message = `Remove the passkey ${passkey.name}?`
     const detail = 'Browsers it signed in are signed out. Delete it from the device or password manager too.'
     if (await confirm({ message, detail, confirmLabel: 'Remove', variant: 'destructive' })) {
-      if (await run(async () => apiDelete(`/auth/passkeys/${passkey.id}`))) {
+      if (await run(async () => withStepUp(async () => apiDelete(`/auth/passkeys/${passkey.id}`)))) {
         onChange()
       }
     }
@@ -185,7 +185,7 @@ function PasskeyRow({ passkey, onChange }: { passkey: PasskeyInfo; onChange: () 
 function PasskeysCard({ passkeys, onChange }: { passkeys: PasskeyInfo[]; onChange: () => void }) {
   const { busy, run } = useBusy()
   const add = async () => {
-    if (await run(async () => addPasskey(defaultPasskeyName()))) {
+    if (await run(async () => withStepUp(async () => addPasskey(defaultPasskeyName())))) {
       toast.success('Passkey added')
       onChange()
     }

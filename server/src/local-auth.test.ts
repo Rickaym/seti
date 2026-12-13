@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto'
 import type { AuthNotice, AuthSessionInfo } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import { createApp } from './app.js'
@@ -140,5 +141,22 @@ describe('local browser sign-in', () => {
       await sendRaw('GET', '/auth/notices', undefined, { ...HOST, cookie: watcher }),
     )
     expect(again.filter((each) => each.body.includes('Firefox on Windows'))).toHaveLength(1)
+  })
+
+  it('signs a browser that held the old cookie in again without announcing it', async () => {
+    const agent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0; rv:131.0) Gecko/20100101 Firefox/131.0'
+    const old = createHmac('sha256', userToken).update('seti-local-session').digest('base64url')
+    const watcher = await browser()
+    const headers = { ...HOST, 'content-type': 'application/json', 'user-agent': agent, cookie: `seti_local=${old}` }
+    const res = await sendRaw('POST', '/local-session', { token: userToken }, headers)
+    expect(res.status).toBe(200)
+    expect(res.headers.get('set-cookie')).toMatch(/seti_local=;/)
+    expect(await auditEvents.latest('system.local_signin')).toMatchObject({
+      detail: { first: true, signed_in_before: true },
+    })
+    const seen = await data<AuthNotice[]>(
+      await sendRaw('GET', '/auth/notices', undefined, { ...HOST, cookie: watcher }),
+    )
+    expect(seen.filter((each) => each.body.includes('Firefox on Mac'))).toEqual([])
   })
 })

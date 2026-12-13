@@ -1,6 +1,4 @@
-import { deviceLabel } from '@seti/shared'
 import type { Db } from '../pg.js'
-import { signInKey } from '../sign-in-keys.js'
 
 /** Seti's own sign-in: the enforcement switch, passkeys, browser sessions and host setup codes. */
 export const SETI_AUTH = `
@@ -51,6 +49,7 @@ CREATE TABLE auth_setup_code (
 export const AUTH_NOTICES = `
 ALTER TABLE auth_session ADD COLUMN local_key TEXT;
 ALTER TABLE auth_session ADD COLUMN device TEXT NOT NULL DEFAULT '';
+ALTER TABLE push_device ADD COLUMN session_id TEXT;
 
 CREATE TABLE auth_seen (
   key TEXT PRIMARY KEY,
@@ -68,6 +67,29 @@ CREATE TABLE auth_notice (
 CREATE INDEX auth_notice_at ON auth_notice(at);
 `
 
+/** Device labels as Seti named them when this migration shipped, frozen here with it. */
+const SEED_BROWSERS: readonly [RegExp, string][] = [
+  [/Edg\//, 'Edge'],
+  [/Firefox\/|FxiOS\//, 'Firefox'],
+  [/CriOS\/|Chrome\//, 'Chrome'],
+  [/Safari\//, 'Safari'],
+  [/AppleWebKit\/.*Mobile\//, 'Web app'],
+]
+const SEED_SYSTEMS: readonly [RegExp, string][] = [
+  [/iPhone/, 'iPhone'],
+  [/iPad/, 'iPad'],
+  [/Android/, 'Android'],
+  [/Mac OS X|Macintosh/, 'Mac'],
+  [/Windows/, 'Windows'],
+  [/Linux|X11/, 'Linux'],
+]
+
+function seedLabel(ua: string): string {
+  const browser = SEED_BROWSERS.find(([test]) => test.test(ua))?.[1] ?? 'Browser'
+  const system = SEED_SYSTEMS.find(([test]) => test.test(ua))?.[1]
+  return system === undefined ? browser : `${browser} on ${system}`
+}
+
 /**
  * Names each live session's device and drops its full user agent, and counts the passkey sessions
  * and Access identities from before as seen, so an upgrade announces no first sign-in.
@@ -77,10 +99,10 @@ export async function seedAuthSeen(tx: Db): Promise<void> {
   const sessions = await tx<{ id: string; passkey_id: string | null; user_agent: string }[]>`
     SELECT id, passkey_id, user_agent FROM auth_session`
   for (const row of sessions) {
-    const device = deviceLabel(row.user_agent)
+    const device = seedLabel(row.user_agent)
     await tx`UPDATE auth_session SET device = ${device}, user_agent = '' WHERE id = ${row.id}`
     if (row.passkey_id !== null) {
-      const key = signInKey({ method: 'passkey', passkeyId: row.passkey_id, device })
+      const key = `passkey:${row.passkey_id}:${device}`
       await tx`INSERT INTO auth_seen (key, first_at) VALUES (${key}, ${at}) ON CONFLICT (key) DO NOTHING`
     }
   }
@@ -88,7 +110,7 @@ export async function seedAuthSeen(tx: Db): Promise<void> {
     SELECT DISTINCT substring(detail from '"access_identity":"([^"]*)"') AS identity FROM audit_event
     WHERE detail LIKE '%"access_identity":"%'`
   for (const { identity } of identities) {
-    const key = signInKey({ method: 'access', identity })
+    const key = `access:${(identity ?? '').toLowerCase()}`
     await tx`INSERT INTO auth_seen (key, first_at) VALUES (${key}, ${at}) ON CONFLICT (key) DO NOTHING`
   }
 }

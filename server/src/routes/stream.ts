@@ -2,6 +2,7 @@ import { TASK_STREAM_CURSOR, type MessageRow, type SubtaskBrief, type TaskEvent 
 import type { Context } from 'hono'
 import { streamSSE, type SSEStreamingApi } from 'hono/streaming'
 import { archivedPage } from '../archive.js'
+import { holdForRequest } from '../browser-session.js'
 import { messages, tasks } from '../db.js'
 import { openQuerySince, sessionState, subscribe } from '../runner.js'
 import { SentSubtasks } from '../stream-subtasks.js'
@@ -141,7 +142,11 @@ export const streamTask = (c: Context, taskId: string, start: StreamStart) =>
       queue.push({ event, seq })
       wake?.()
     })
+    const release = holdForRequest(() => {
+      stream.abort()
+    })
     stream.onAbort(() => {
+      release()
       unsubscribe()
       wake?.()
     })

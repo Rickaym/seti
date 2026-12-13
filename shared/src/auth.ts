@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isPlainName, PLAIN_NAME_REFUSAL } from './plain-name.js'
 
 /** How a browser is signed in: a passkey session, the local token, or Cloudflare Access. */
 export type SignInMethod = 'passkey' | 'local' | 'access'
@@ -61,8 +62,8 @@ export interface SessionsRevoked {
   removed: number
 }
 
-/** What a sign-in notice announces: a new passkey, a paired device, or a first sign-in. */
-export type AuthNoticeKind = 'passkey' | 'device' | 'signin' | 'access'
+/** What a sign-in notice announces: a passkey added or removed, a device, a sign-in or sign-out. */
+export type AuthNoticeKind = 'passkey' | 'passkey_removed' | 'device' | 'signin' | 'signout' | 'access'
 
 /** A notice every other signed-in browser shows until it is dismissed there. */
 export interface AuthNotice {
@@ -80,7 +81,8 @@ export const passkeyNameInput = z.object({
     .string()
     .trim()
     .min(1, 'Type a name')
-    .max(PASSKEY_NAME_MAX, `Keep it under ${String(PASSKEY_NAME_MAX)} characters`),
+    .max(PASSKEY_NAME_MAX, `Keep it under ${String(PASSKEY_NAME_MAX)} characters`)
+    .refine(isPlainName, PLAIN_NAME_REFUSAL),
 })
 export type PasskeyNameInput = z.input<typeof passkeyNameInput>
 

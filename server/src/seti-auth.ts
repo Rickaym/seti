@@ -3,7 +3,9 @@ import { deviceLabel, normalizeSetupCode } from '@seti/shared'
 import type { Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { AUTH_IDLE_DAYS, AUTH_MAX_DAYS, type PublicAccess } from './config.js'
+import { closeSessionHolds } from './session-holds.js'
 import { authSettingsRows, passkeyRows, sessionRows, setupCodeRows, type SessionListRow } from './store/auth.js'
+import { pushDevices } from './store/notifications.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 /** Seen times are written at most this often, so polling does not write on every request. */
@@ -50,7 +52,7 @@ export async function requestSession(
     return null
   }
   if (!live(row, at, limits)) {
-    await sessionRows.delete(row.id)
+    await endSessions([row.id])
     return null
   }
   if (at.getTime() - Date.parse(row.last_seen_at) >= SEEN_EVERY_MS) {
@@ -74,7 +76,7 @@ export async function startSession(c: Context, session: NewSession, at: Date = n
   const name = cookieName(session.secure)
   const previous = getCookie(c, name)
   if (previous !== undefined && TOKEN.test(previous)) {
-    await sessionRows.deleteByTokenHash(hashToken(previous))
+    await sessionsGone([await sessionRows.deleteByTokenHash(hashToken(previous))])
   }
   const token = randomBytes(TOKEN_BYTES).toString('base64url')
   const id = randomBytes(12).toString('base64url')
@@ -106,19 +108,46 @@ export async function endSession(c: Context, secure: boolean): Promise<void> {
   const name = cookieName(secure)
   const token = getCookie(c, name)
   if (token !== undefined && TOKEN.test(token)) {
-    await sessionRows.deleteByTokenHash(hashToken(token))
+    await sessionsGone([await sessionRows.deleteByTokenHash(hashToken(token))])
   }
   deleteCookie(c, name, { path: '/', secure })
 }
 
-export const revokeSession = async (id: string): Promise<boolean> => sessionRows.delete(id)
+/** What ending browser sessions took away: the sessions, and the push their browsers turned on. */
+export interface EndedSessions {
+  ids: string[]
+  /** Labels of the push subscriptions dropped with them. */
+  push: string[]
+}
 
-/** Ends every browser session but `keep`, or all of them when it is null. */
-export const revokeOtherSessions = async (keep: string | null): Promise<number> => sessionRows.deleteOthers(keep)
+/**
+ * After sessions are gone from the store: closes the terminals and streams they hold open and
+ * drops the push subscriptions their browsers turned on, so nothing they started outlives them.
+ */
+export async function sessionsGone(ids: readonly (string | null)[]): Promise<EndedSessions> {
+  const gone = ids.filter((id): id is string => id !== null)
+  if (gone.length === 0) {
+    return { ids: [], push: [] }
+  }
+  closeSessionHolds(gone)
+  return { ids: gone, push: await pushDevices.removeForSessions(gone) }
+}
+
+/** Ends the sessions named, and everything they hold open. */
+const endSessions = async (ids: readonly string[]): Promise<EndedSessions> =>
+  sessionsGone(await sessionRows.deleteIds(ids))
+
+export const revokeSession = async (id: string): Promise<EndedSessions> => endSessions([id])
+
+/** Ends every live browser session but `keep`, or all of them when it is null. */
+export async function revokeOtherSessions(keep: string | null): Promise<EndedSessions> {
+  const others = (await liveSessions()).filter((row) => row.id !== keep)
+  return endSessions(others.map((row) => row.id))
+}
 
 export async function liveSessions(at: Date = new Date(), limits: SessionLimits = LIMITS): Promise<SessionListRow[]> {
   const idleSince = new Date(at.getTime() - limits.idleMs).toISOString()
-  await sessionRows.prune(at.toISOString(), idleSince)
+  await sessionsGone(await sessionRows.prune(at.toISOString(), idleSince))
   return sessionRows.list(at.toISOString(), idleSince)
 }
 

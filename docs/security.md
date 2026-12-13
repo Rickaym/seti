@@ -164,20 +164,30 @@ Report it privately through GitHub's private vulnerability reporting, never in a
 ## Sign-in notices and sessions
 
 Every browser that signs in, with a passkey or with the local token on loopback, gets a session
-the server keeps, and Settings, Sign-in lists them with their device, how they signed in and
-when they were last used ([API-33](protocol.md#19-client-contract)). Revoke ends one at once, and Revoke
-others ends every session but yours; a browser signed out this way needs a passkey or the local
-token to come back. Paired devices keep their keys until you revoke them in the same settings.
-Writing a new local token ends every local-token session on its next request.
+the server keeps, and Settings, Sign-in lists them with their device, how they signed in and when
+they were last used ([API-33](protocol.md#19-client-contract)). Revoke ends one, and Revoke others
+ends every session but yours. Ending a session takes everything it holds with it at once: its next
+request answers 401, its terminals and event streams close, and the push subscription its browser
+turned on is dropped. Paired phones sign in with their own keys and stay until you revoke them
+under Phones. Writing a new local token ends every local-token session.
 
-A new passkey, a paired device, the first sign-in with a passkey or the local token on a kind of
-device it never signed in on, and the first request of a Cloudflare Access identity are each
-announced on every device and in the audit log ([API-34](protocol.md#19-client-contract)). Seti names a
-device only by its browser and system families, such as Safari on iPhone, keeps no fuller user
-agent, and looks nothing up about an address. Notices, pushes and audit lines carry no token,
-cookie or passkey key. With Access and no `SETI_ACCESS_EMAILS`, every identity Access admits is
-you, so the notice of an identity you do not know is the sign to set that list and revoke the
-sessions you do not recognise.
+While Require passkey is on, a stolen browser session cannot sign you out or swap your passkeys
+quietly: ending another session, Revoke others, and adding or removing a passkey need a passkey
+check from the last five minutes. The local token on this machine needs none, so `seti
+setup-code` on the host stays the way back in.
+
+A new or removed passkey, a paired device, browsers signed out, the first sign-in with a passkey
+or the local token on a kind of device it never signed in on, and the first request of a
+Cloudflare Access identity are each announced on every device and in the audit log
+([API-34](protocol.md#19-client-contract)). Turn push on for a phone, so the news reaches you even
+after a browser was signed out. "Never signed in on" is a coarse signal: Seti keeps one browser and
+system label, such as Safari on iPhone, per passkey and for the local token, so a second device
+with the same label or a forged user agent signs in without a notice. The Sessions list is the real
+control; check it when a notice surprises you. Seti keeps no fuller user agent and looks nothing up
+about an address. Notices, pushes and audit lines carry no token, cookie or passkey key, and names
+in them are cleaned and quoted. With Access and no `SETI_ACCESS_EMAILS`, every identity Access
+admits is you, so the notice of an identity you do not know is the sign to set that list and
+revoke the sessions you do not recognise.
 
 The EA, agents' Seti tools and mods get no tool for sessions or notices, and the server refuses
 them every sign-in route (`userOnly` in `server/src/ea-guard.ts`).
