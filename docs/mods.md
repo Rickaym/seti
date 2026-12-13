@@ -289,11 +289,14 @@ export default defineLogic({
 server only when you choose the mod's service for it under Treat as in Settings, MCP servers.
 Nothing else proves a server: never its name and never a program on the host. `tools` are name
 patterns matched against the tool's own name, `*` standing for any run; a `send` pattern with `*`
-names at least 4 other characters, so `*` alone is refused. Only a call of a tool the `send`
+names at least 4 other characters, so `*` alone is refused. A pattern such as `get_*` makes the
+mod receive the arguments of read tools whose names match too, so name sends as narrowly as you
+can. Only a call of a tool the `send`
 patterns name reaches the handler; a tool in no list is still a send and waits, shown as written,
 and the mod never sees it. The consent line lists the send patterns and says the mod's code
 receives the full arguments of each such call, from every agent, before the user decides, and
-where it could send them when it also holds `net.fetch` or `connection`. `threads` is `slack` or `whatsapp` when the service posts there, so Seti follows a send's
+where it could send them when it also holds `net.fetch` or `connection`, or post them where
+agents read them with `chat.post`. Context text cannot carry them: it is fixed at install. `threads` is `slack` or `whatsapp` when the service posts there, so Seti follows a send's
 thread by the arguments the reading names, as it does for a server you treat as Slack or
 WhatsApp, or null.
 
@@ -302,8 +305,8 @@ argument of the call, or null for a call it cannot read. Seti finds each part's 
 value and shows the card from the arguments themselves. A reading that throws, takes over 5
 seconds, returns anything but text, names a value no argument holds or names one argument for two
 parts shows the call as written, still held, with a line in Seti's words saying why. A request
-waits at most 750 ms: after that it shows the call as written and Seti words it again when the
-reading arrives. A reading that throws is a failed event, so 5 in a row back off and 20 in an
+waits at most 750 ms: after that it shows the call as written and Seti words it again, once, when
+the reading arrives; the card then says Updated and ignores taps on its answers for half a second. A reading that throws is a failed event, so 5 in a row back off and 20 in an
 hour turn the mod off. The request's summary is the recipient and message the reading checked out
 to, and Seti follows a thread only when the reading passes the card's checks and its recipient
 argument reads as a recipient.

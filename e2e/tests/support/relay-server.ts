@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto'
-import type { APIRequestContext } from '@playwright/test'
+import type { APIRequestContext, Page } from '@playwright/test'
+import type { Envelope, Task } from '@seti/shared'
+import { stopAndArchive } from './archive-agents.js'
 import { editClaudeConfig } from './config-file.js'
-import { expect } from './fixtures.js'
+import { TOOL_CALL_PROMPT } from './fake-permission.js'
+import { expect, unique } from './fixtures.js'
 import { removeMod } from './mod-fixtures.js'
 
 /** The fixture mod whose adapter reads the made-up Relay service at relay.example.com. */
@@ -13,6 +16,9 @@ export const OVERREACH_MOD = 'relay-overreach'
 /** A send to a room of the Relay service, and one to the room whose reading names someone else. */
 export const RELAY_NOTE = { room: 'room-1', text: 'Release 91 is live for everyone.' }
 export const ANNOUNCEMENT = { room: 'room-9', text: 'Lunch is in the kitchen at noon.' }
+
+/** A send to the room whose reading comes only after the request already shows it as written. */
+export const SLOW_NOTE = { room: 'room-slow', text: 'Standup moves to ten tomorrow.' }
 
 /** The recipient the fixture's reading names for the announcements room, which no call holds. */
 export const NAMED_ELSEWHERE = 'everyone@example.com'
@@ -61,3 +67,41 @@ export const REFUSALS = [
   'Seti did not register the messaging adapter Marked chat: marked.example.com is where a server you marked ' +
     'connects, and your choice for it wins',
 ]
+
+const senders: string[] = []
+
+/** Starts an agent that asks for `tool` with `input`, without waiting for its request. */
+export async function startSender(request: APIRequestContext, tool: string, input: Record<string, unknown>) {
+  const prompt = `Please ${TOOL_CALL_PROMPT}${JSON.stringify({ tool, input })}`
+  const response = await request.post('/api/tasks', { data: { title: unique('Sender'), prompt, sandbox: false } })
+  expect(response.ok(), 'POST /api/tasks').toBe(true)
+  const { id } = ((await response.json()) as Envelope<Task>).data
+  senders.push(id)
+  return id
+}
+
+export async function archiveStarted(request: APIRequestContext): Promise<void> {
+  await stopAndArchive(request, senders.splice(0))
+}
+
+/**
+ * Taps the answer that says no on a request card in the same moment it starts to say Updated, as
+ * a finger already on its way would, and notes which button it tapped.
+ */
+export async function tapWhenUpdated(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const seen = new MutationObserver(() => {
+      const mark = [...document.querySelectorAll('[data-testid="request-updated"]')].find((one) =>
+        one.textContent.includes('Updated'),
+      )
+      const card = mark?.closest('[data-request-card]')
+      const no = [...(card?.querySelectorAll('button') ?? [])].find((one) => /^(No|Deny)$/.test(one.textContent.trim()))
+      if (no !== undefined) {
+        seen.disconnect()
+        no.click()
+        document.documentElement.dataset.updatedTap = no.textContent.trim()
+      }
+    })
+    seen.observe(document, { subtree: true, childList: true, characterData: true })
+  })
+}

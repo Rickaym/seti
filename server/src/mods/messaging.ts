@@ -21,14 +21,24 @@ export interface AdapterRegistration {
 
 const nothing: Disposer = () => undefined
 
-/** Words again each pending request of this call, once a mod's reading came after its card. */
-async function rewordPending(tool: string, input: Record<string, unknown>): Promise<void> {
+/** The requests already worded again, so a reading read twice never changes a card twice. */
+const reworded = new Set<string>()
+
+/** How many request ids `reworded` keeps before it starts again; old ones are long answered. */
+const REWORDED_KEPT = 1000
+
+/** Words again each pending request of this call, once, after a mod's reading came after its card. */
+export async function rewordPending(tool: string, input: Record<string, unknown>): Promise<void> {
   const call = canonical(input)
   for (const request of await permissionRequests.allPending()) {
     const pending = pendingInput(request)
-    if (request.tool_name !== tool || canonical(pending) !== call) {
+    if (request.tool_name !== tool || reworded.has(request.id) || canonical(pending) !== call) {
       continue
     }
+    if (reworded.size >= REWORDED_KEPT) {
+      reworded.clear()
+    }
+    reworded.add(request.id)
     const plain = await plainCall(request.task_id, request.tool_name, pending)
     const shown = plain === null ? undefined : await permissionRequests.setPlain(request.id, plain)
     if (shown !== undefined) {
@@ -59,7 +69,17 @@ export async function registerModAdapter(registration: AdapterRegistration): Pro
   }
   const reaches = granted.flatMap((one) => (one.name === 'net.fetch' || one.name === 'connection' ? one.hosts : []))
   const service = modServiceOf(manifest.id, id)
-  const entry = { service, mod: manifest.id, modName: manifest.name, declared, read, reaches, late: rewordPending }
+  const posts = granted.some((one) => one.name === 'chat.post')
+  const entry = {
+    service,
+    mod: manifest.id,
+    modName: manifest.name,
+    declared,
+    read,
+    reaches,
+    posts,
+    late: rewordPending,
+  }
   const marked = (await markedServers()).filter((server) => server.service !== entry.service)
   const refusal = modAdapterRefusal(entry, capability.hosts, marked)
   if (refusal !== null) {

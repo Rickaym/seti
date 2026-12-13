@@ -315,6 +315,8 @@ export interface CapabilityAbout {
   sends?: readonly string[]
   /** The hosts its net.fetch and connection capabilities reach, where it could send them on. */
   reaches?: readonly string[]
+  /** Whether it posts in the group chat or to agents directly, where agents read what it writes. */
+  posts?: boolean
 }
 
 type Describer<K extends ModCapabilityName> = (
@@ -333,10 +335,14 @@ function messagingWords(granted: readonly string[], about: CapabilityAbout): str
       ? `on MCP servers at ${hostList(granted)} and on any server you choose for it`
       : 'on MCP servers you choose for it'
   const reaches = about.reaches ?? []
-  const onward = reaches.length > 0 ? `, and it can send them on to ${hostList(reaches)}` : ''
+  const onward = [
+    ...(reaches.length > 0 ? [`send them on to ${hostList(reaches)}`] : []),
+    ...(about.posts === true ? ['post them where agents read them'] : []),
+  ]
+  const passes = onward.length > 0 ? `, and it can ${listOf(onward)}` : ''
   return (
     `Its code receives the full arguments of every call to ${tools} ${where}, from every agent, ` +
-    `before you decide on it${onward}. Every send still waits for you.`
+    `before you decide on it${passes}. Every send still waits for you.`
   )
 }
 
@@ -380,6 +386,7 @@ export function capabilityAbout(manifest: Pick<ModManifest, 'capabilities' | 'co
         ),
       ),
     ],
+    posts: manifest.capabilities.some((capability) => capability.name === 'chat.post'),
   }
   return manifest.name === undefined ? about : { ...about, mod: manifest.name }
 }

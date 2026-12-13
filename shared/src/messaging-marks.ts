@@ -99,15 +99,22 @@ export interface McpModChoice {
   mod: string
   sends: string[]
   reaches: string[]
+  /** Whether the mod posts where agents read what it writes. */
+  posts: boolean
 }
 
 /** What treating a server as a mod's service means, as the user reads it before saving. */
 export function modMarkNote(choice: McpModChoice): string {
   const tools = choice.sends.length > 0 ? `tools matching ${choice.sends.join(', ')}` : 'no tools'
-  const onward = choice.reaches.length > 0 ? `, and it can send them on to ${choice.reaches.join(', ')}` : ''
+  const onward = [
+    ...(choice.reaches.length > 0 ? [`send them on to ${choice.reaches.join(', ')}`] : []),
+    ...(choice.posts ? ['post them where agents read them'] : []),
+  ]
+  const passes = onward.length > 0 ? `, and it can ${onward.join(' and ')}` : ''
   return (
     `The ${choice.mod} mod's code receives the full arguments of every call to ${tools}, from every agent, ` +
-    `before you decide on it${onward}. Every send and every tool it did not sort waits for you. ` +
+    `before you decide on it${passes}. A pattern such as get_* also hands it the arguments of read tools ` +
+    'whose names match. Every send and every tool it did not sort waits for you. ' +
     'A change to its command or URL ends the mark.'
   )
 }
