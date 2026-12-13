@@ -6,7 +6,7 @@ import { apiData, expect, unique } from './fixtures.js'
 export const DEAFENED_HINT = 'Deafened: no group chat message reaches this agent on its own; it still reads and posts'
 export const MUTED_HINT =
   'Muted: this agent cannot post, send direct messages or hand over files; it still reads and receives'
-export const MUTED_REPLY = 'The user has muted you in the group chat'
+const MUTED_REPLY = 'The user has muted you in the group chat'
 
 export interface ChatAgent {
   id: string
@@ -15,7 +15,7 @@ export interface ChatAgent {
 }
 
 /** Sends the fake agent a prompt and waits for its turn to end. */
-export async function agentSays(request: APIRequestContext, id: string, prompt: string): Promise<void> {
+async function agentSays(request: APIRequestContext, id: string, prompt: string): Promise<void> {
   expect((await request.post(`/api/tasks/${id}/messages`, { data: { prompt } })).ok()).toBe(true)
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).status).toBe('idle')
 }
