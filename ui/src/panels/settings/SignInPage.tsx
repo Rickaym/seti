@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { useBusy } from '@/hooks/useBusy'
 import { deviceLabel } from '@/lib/device'
-import { addPasskey, defaultPasskeyName, passkeysWork } from '@/lib/passkeys'
+import { addPasskey, defaultPasskeyName, passkeysWork, withStepUp } from '@/lib/passkeys'
 import { toast } from '@/lib/toast'
 import { DeviceCards } from './DeviceCards'
 import { SettingRow, SettingsBody, SettingsCard, SettingsHeader } from './layout'
@@ -44,7 +44,7 @@ function EnforcementCard({ settings, onChange }: { settings: AuthSettings; onCha
       }
     }
     await run(async () => {
-      onChange(await apiPut<AuthSettings>('/auth/enforcement', { enforced }))
+      onChange(await withStepUp(async () => apiPut<AuthSettings>('/auth/enforcement', { enforced })))
     })
   }
 

@@ -91,7 +91,8 @@ async def test_overview_says_how_a_third_party_mod_was_installed(tools: EaTools,
     result = await tools.call("seti_overview", {"mods": True})
     assert result.text.splitlines()[1] == (
         '- "Linear" 1.0.0 (off): a third-party mod that says "The Linear mod.". '
-        "Installed from https://example.com/linear.git. Version 1.1.0 waits for the user's consent. "
+        "Installed from https://example.com/linear.git. Version 1.1.0 waits for the user's consent "
+        "in Settings, Mods; only the user can apply or skip it. "
         'Its last error, in its log: "Linear was not granted net.fetch for evil.example"'
     )
 

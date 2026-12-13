@@ -29,11 +29,11 @@ export function stopWatching(modId: string): void {
 }
 
 /** A dev mod's new files: the same grants apply at once; anything wider waits for consent. */
-async function reloadDev(row: ModInstallRow, pkg: ValidPackage): Promise<string> {
+async function reloadDev(row: ModInstallRow, pkg: ValidPackage, actor: 'user' | 'system'): Promise<string> {
   if (pkg.hash === row.current_hash || pkg.hash === row.pending_hash) {
     return `${pkg.manifest.name} (dev) has not changed`
   }
-  return stageUpdate(row, pkg, 'user')
+  return stageUpdate(row, pkg, actor)
 }
 
 function reload(modId: string): void {
@@ -46,7 +46,7 @@ function reload(modId: string): void {
     try {
       const { pkg } = await readFrom({ kind: 'dev', path: row.source }, modHost.bundledIds)
       lastProblem.delete(modId)
-      await reloadDev(row, pkg)
+      await reloadDev(row, pkg, 'system')
     } catch (e) {
       const problem = errorText(e)
       if (lastProblem.get(modId) !== problem) {
@@ -149,5 +149,5 @@ export async function loadDev(path: string): Promise<{ message: string; preview:
     rememberOrigin(pkg.manifest.id, pkg.hash, origin)
     return { message: `Approve ${name} (dev) in Seti, Settings, Mods`, preview }
   }
-  return { message: await reloadDev(row, pkg), preview: null }
+  return { message: await reloadDev(row, pkg, 'user'), preview: null }
 }

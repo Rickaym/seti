@@ -32,7 +32,6 @@ const REFUSED_AFTER_VALIDATION = new Set([
   'POST /api/mod-admin/bisect',
   'POST /api/mod-admin/bisect/answer',
   'POST /api/mod-admin/bisect/keep',
-  'PATCH /api/mod-admin/mods/:id',
   'POST /api/mod-admin/dev',
   'POST /api/mod-admin/install',
   'POST /api/mod-admin/mods/:id/rollback',
@@ -71,7 +70,7 @@ describe('user-only routes', () => {
       const { method, path } = split(route)
       return WRITES.has(method) && SECURITY_PATH.test(path)
     })
-    expect(security.length).toBeGreaterThan(80)
+    expect(security.length).toBeGreaterThan(79)
     const open = security.filter((route) => ROUTES[route]?.kind !== 'user' && !(route in EA_NARROWS))
     expect(open, 'Declare it user() and guard it, or list why the EA may make it in EA_NARROWS').toEqual([])
     expect(Object.keys(EA_NARROWS).filter((route) => !security.includes(route))).toEqual([])

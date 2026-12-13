@@ -62,7 +62,7 @@ import { INITIAL } from './schema-initial.js'
 import { KNOWLEDGE } from './schema-knowledge.js'
 import { MEMORY_CAPS } from './schema-memory.js'
 import { MODEL_ENDPOINTS } from './schema-model-endpoints.js'
-import { MODS_RUNTIME } from './schema-mods-runtime.js'
+import { MOD_UPDATES_WAIT, MODS_RUNTIME } from './schema-mods-runtime.js'
 import {
   BLOBS_ONE_STYLE,
   MOD_DOCUMENTS,
@@ -391,4 +391,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 204, name: 'egress_days', sql: EGRESS_DAYS },
   { version: 205, name: 'task_host_network', sql: TASK_HOST_NETWORK },
   { version: 206, name: 'mcp_marks', sql: MCP_MARKS },
+  { version: 207, name: 'mod_updates_wait', sql: MOD_UPDATES_WAIT },
 ]

@@ -427,17 +427,25 @@ describe('enforcement', () => {
       new SoftAuthenticator('https://last.example.com', 'last.example.com'),
       'One',
     )
-    const second = await enroll(
-      app,
-      client,
-      new SoftAuthenticator('https://last.example.com', 'last.example.com'),
-      'Two',
-    )
+    const secondKey = new SoftAuthenticator('https://last.example.com', 'last.example.com')
+    const second = await enroll(app, client, secondKey, 'Two')
     await data(await call(app, 'PUT /api/auth/enforcement', writes, { enforced: true }))
     const cookie = second.cookie
     expect((await call(app, `DELETE /api/auth/passkeys/${first.passkey.id}`, { ...writes, cookie })).status).toBe(200)
     const last = await call(app, `DELETE /api/auth/passkeys/${second.passkey.id}`, { ...writes, cookie })
     expect(last.status).toBe(409)
+    const check = await data<Started>(await call(app, 'POST /api/auth/step-up/options', { ...writes, cookie }, {}))
+    await data(
+      await call(
+        app,
+        'POST /api/auth/step-up',
+        { ...writes, cookie },
+        {
+          ceremony: check.ceremony,
+          response: secondKey.assert(check.options.challenge),
+        },
+      ),
+    )
     await data(await call(app, 'PUT /api/auth/enforcement', { ...writes, cookie }, { enforced: false }))
     expect((await call(app, `DELETE /api/auth/passkeys/${second.passkey.id}`, writes)).status).toBe(200)
     expect(await system(app, { ...client, cookie })).toBe(200)
