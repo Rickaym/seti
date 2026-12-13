@@ -1,8 +1,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import type { McpMarkInput, McpServer, McpTool, Task } from '@seti/shared'
+import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
+import { projectClaude, type McpMarkInput, type McpServer, type McpTool, type Task } from '@seti/shared'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flowContext, flowKind } from './away-flow.js'
+import { tasks } from './db.js'
 import { messagingService } from './mcp-identity.js'
 import { clearMark, setMark } from './mcp-marks.js'
 import { decide } from './policy/evaluate.js'
@@ -10,6 +12,8 @@ import { plainCall } from './request-plain-call.js'
 import { ruleEffects } from './rule-effects.js'
 import { starterOffers } from './starter-rules.js'
 import { mcpMarks } from './store/mcp-host.js'
+import { threadFollows } from './store/threads.js'
+import { followSentThreads } from './threads/follow.js'
 
 const scratch = await vi.hoisted(async () => {
   const { mkdtempSync } = await import('node:fs')
@@ -143,5 +147,30 @@ describe('a mark only adds review', () => {
     expect(await messagingService('chat')).toBeNull()
     expect(await effects()).toEqual(effectsBefore)
     expect(await plainCall('t', 'mcp__chat__list_rooms', {})).toEqual(wordsBefore)
+  })
+
+  it('follows a thread only for a send the user sorted, by the Slack answer, never for an unsorted tool', async () => {
+    await setMark('chat', MARK, offered)
+    const task = 'mark-follow-task'
+    await tasks.insert({ id: task, title: task, repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [] })
+    const call = async (id: string, name: string, answer: string) => {
+      const use = {
+        type: 'assistant',
+        parent_tool_use_id: null,
+        message: { content: [{ type: 'tool_use', id, name: `mcp__chat__${name}`, input: NOTE }] },
+      }
+      const result = {
+        type: 'user',
+        parent_tool_use_id: null,
+        message: { content: [{ type: 'tool_result', tool_use_id: id, content: answer }] },
+      }
+      await followSentThreads(task, projectClaude(use as unknown as SDKMessage))
+      await followSentThreads(task, projectClaude(result as unknown as SDKMessage))
+    }
+    await call('c1', 'do_thing', 'Done: https://acme.slack.com/archives/C0E2EOTHER1/p1796235700000100')
+    await call('c2', 'post_note', 'Posted: https://acme.slack.com/archives/C0E2ETEAMCR/p1796235705689969')
+    expect(await threadFollows.forTask(task)).toMatchObject([
+      { service: 'slack', channel: 'C0E2ETEAMCR', thread: '1796235705.689969' },
+    ])
   })
 })
