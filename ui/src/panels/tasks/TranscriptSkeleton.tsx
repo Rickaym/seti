@@ -17,10 +17,13 @@ const SHAPES: readonly Shape[] = [
   { kind: 'reply', lines: ['w-3/4'] },
 ]
 
+/** The open agent's faint wash, which is the neutral accent where no agent colours the view. */
+const TINT = 'bg-(--agent-faint)'
+
 function Block({ shape }: { shape: Shape }) {
   if (shape.kind === 'prompt') {
     return (
-      <div className="border-primary/20 px-3 ml-auto w-1/2 rounded-[18px_18px_6px_18px] border-0 bg-accent py-3.5">
+      <div className="border-primary/20 px-3 ml-auto w-1/2 rounded-[18px_18px_6px_18px] border-0 bg-(--agent-faint) py-3.5">
         <Skeleton className={`h-4 ${shape.width} rounded-md bg-transparent`} />
       </div>
     )
@@ -28,16 +31,16 @@ function Block({ shape }: { shape: Shape }) {
   if (shape.kind === 'tool') {
     return (
       <div className="flex items-center gap-2 border-border py-2 rounded-lg border-l-0 bg-transparent px-0">
-        <Skeleton className="size-3 rounded-sm" />
-        <Skeleton className="h-3 w-10 rounded-md" />
-        <Skeleton className="h-3 w-full max-w-64 rounded-md" />
+        <Skeleton className={`size-3 rounded-sm ${TINT}`} />
+        <Skeleton className={`h-3 w-10 rounded-md ${TINT}`} />
+        <Skeleton className={`h-3 w-full max-w-64 rounded-md ${TINT}`} />
       </div>
     )
   }
   return (
     <div className="space-y-2 py-0.5">
       {shape.lines.map((width, index) => (
-        <Skeleton key={`${width}-${String(index)}`} className={`h-3.5 ${width} rounded-md`} />
+        <Skeleton key={`${width}-${String(index)}`} className={`h-3.5 ${width} rounded-md ${TINT}`} />
       ))}
     </div>
   )
