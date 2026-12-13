@@ -228,87 +228,87 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
       aria-label={`Change request: ${title(edit.shown, scope)}`}
       className={cn('border', CALM_CARD, className)}
     >
-      <div className="flex items-start gap-2.5">
-        <RequestMark label={label} />
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <p className="text-foreground text-ui font-semibold">{title(edit.shown, scope)}</p>
-          <p className="text-muted-foreground">{request.reason}</p>
-          <ChangeDetail request={edit.shown} scope={scope} />
-          <HostEditor
-            edit={edit}
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <div className="flex items-start gap-2.5">
+          <RequestMark label={label} />
+          <p className="min-w-0 flex-1 text-foreground text-ui font-semibold">{title(edit.shown, scope)}</p>
+        </div>
+        <p className="text-muted-foreground">{request.reason}</p>
+        <ChangeDetail request={edit.shown} scope={scope} />
+        <HostEditor
+          edit={edit}
+          disabled={busy}
+          onAllow={(pattern) => void answer({ decision: 'allow', scope, host: pattern })}
+        />
+        {edit.flags.map((flag) => (
+          <p key={flag} className="flex items-center gap-1 text-muted-foreground">
+            <TriangleAlert className="size-3 shrink-0" aria-hidden />
+            {flag}
+          </p>
+        ))}
+        {request.change.kind === 'api_key' && keyed && (
+          <KeyField
+            env={request.change.env}
+            value={key}
+            hint={existing === null ? null : REPLACE_HINT}
             disabled={busy}
-            onAllow={(pattern) => void answer({ decision: 'allow', scope, host: pattern })}
+            onChange={setKey}
           />
-          {edit.flags.map((flag) => (
-            <p key={flag} className="flex items-center gap-1 text-muted-foreground">
-              <TriangleAlert className="size-3 shrink-0" aria-hidden />
-              {flag}
-            </p>
-          ))}
-          {request.change.kind === 'api_key' && keyed && (
-            <KeyField
-              env={request.change.env}
-              value={key}
-              hint={existing === null ? null : REPLACE_HINT}
-              disabled={busy}
-              onChange={setKey}
-            />
+        )}
+        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+          <Button
+            size="sm"
+            className={cn(CALM_BUTTON, CALM_ANSWER)}
+            disabled={busy || edit.invalid}
+            onClick={() => void answer(allow())}
+          >
+            <Check />
+            Allow
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className={cn(CALM_BUTTON, CALM_QUIET)}
+            disabled={busy}
+            onClick={() => void answer({ decision: 'deny' })}
+          >
+            <X />
+            Deny
+          </Button>
+          {host && (
+            <Hint text="Change the host or make it a pattern before Allow">
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-pressed={edit.text !== null}
+                className={`${CALM_BUTTON} ${PRESSED}`}
+                disabled={busy}
+                onClick={edit.toggle}
+              >
+                <PencilLine />
+                Edit host
+              </Button>
+            </Hint>
           )}
-          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <Button
-              size="sm"
-              className={cn(CALM_BUTTON, CALM_ANSWER)}
-              disabled={busy || edit.invalid}
-              onClick={() => void answer(allow())}
-            >
-              <Check />
-              Allow
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className={cn(CALM_BUTTON, CALM_QUIET)}
-              disabled={busy}
-              onClick={() => void answer({ decision: 'deny' })}
-            >
-              <X />
-              Deny
-            </Button>
-            {host && (
-              <Hint text="Change the host or make it a pattern before Allow">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-pressed={edit.text !== null}
-                  className={`${CALM_BUTTON} ${PRESSED}`}
-                  disabled={busy}
-                  onClick={edit.toggle}
-                >
-                  <PencilLine />
-                  Edit host
-                </Button>
-              </Hint>
-            )}
-            {existing?.replaceable === true && (
-              <Hint text="Paste a new value for this connection">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-pressed={replacing}
-                  className={`${CALM_BUTTON} ${PRESSED}`}
-                  disabled={busy}
-                  onClick={() => {
-                    setReplacing((prev) => !prev)
-                    setKey('')
-                  }}
-                >
-                  <PencilLine />
-                  Replace value
-                </Button>
-              </Hint>
-            )}
-            {host && <ScopeSwitch scope={scope} onChange={setScope} />}
-          </div>
+          {existing?.replaceable === true && (
+            <Hint text="Paste a new value for this connection">
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-pressed={replacing}
+                className={`${CALM_BUTTON} ${PRESSED}`}
+                disabled={busy}
+                onClick={() => {
+                  setReplacing((prev) => !prev)
+                  setKey('')
+                }}
+              >
+                <PencilLine />
+                Replace value
+              </Button>
+            </Hint>
+          )}
+          {host && <ScopeSwitch scope={scope} onChange={setScope} />}
         </div>
       </div>
     </section>
