@@ -21,7 +21,7 @@ const SECTIONS = [
   { label: 'Settings', hash: '#settings' },
 ] as const
 
-/** The EA's row, whose name also carries the EA's state, such as Setup. */
+/** The EA chip's button, whose name also carries the EA's state, such as "EA, ready". */
 const eaButton = (page: Page) => eaRow(page).getByRole('button', { name: /^EA/ })
 
 const opener = (page: Page, label: string) =>
