@@ -146,7 +146,7 @@ export async function seedAgents(plan: SeedPlan): Promise<void> {
 export async function seedTeamChat(plan: SeedPlan): Promise<void> {
   for (const [key, handle] of Object.entries(TEAM_HANDLES)) {
     await plan.run(
-      `INSERT INTO team_member (task_id, handle, muted, updated_at) VALUES (?, ?, 0, ?)`,
+      `INSERT INTO team_member (task_id, handle, deafened, updated_at) VALUES (?, ?, 0, ?)`,
       AGENTS[key as keyof typeof TEAM_HANDLES],
       handle,
       ago(plan, 30),

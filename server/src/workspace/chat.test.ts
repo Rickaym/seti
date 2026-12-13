@@ -1,7 +1,7 @@
 import type { MessageRow, TeamMessage } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import { endsDirect, readChatEdit, readChatPost, renderChat, type ChatBase, type ChatView } from './chat.js'
-import { latestLine } from './members.js'
+import { latestLine, workingOn } from './members.js'
 
 const message = (id: number, fields: Partial<TeamMessage>): TeamMessage => ({
   id,
@@ -219,5 +219,21 @@ describe('members.md', () => {
       'Wiring the retry queue',
     )
     expect(latestLine([])).toBeNull()
+  })
+
+  it('shows only the title of a muted agent, never its words', () => {
+    const rows = [
+      {
+        kind: 'sdk',
+        payload: {
+          type: 'assistant',
+          parent_tool_use_id: null,
+          message: { content: [{ type: 'text', text: 'Leak' }] },
+        },
+      } as unknown as MessageRow,
+    ]
+    expect(workingOn({ title: 'Retry queue', muted: false }, rows)).toBe('Leak')
+    expect(workingOn({ title: 'Retry queue', muted: true }, rows)).toBe('Retry queue')
+    expect(workingOn({ title: 'Retry queue', muted: false }, [])).toBe('Retry queue')
   })
 })

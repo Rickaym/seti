@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 
 export const DEAFENED_HINT = 'Deafened: no group chat message reaches this agent on its own; it still reads and posts'
 export const MUTED_HINT =
-  'Muted: this agent cannot post, send direct messages or hand over files; it still reads and receives'
+  'Muted: this agent and its workers cannot post, send direct messages or hand over files in the group chat; it still reads, receives and works'
 
 function Mark({ icon: Icon, name }: { icon: LucideIcon; name: string }) {
   return (

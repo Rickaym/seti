@@ -11,7 +11,7 @@ import { HANDOFF_TOOLS } from './seti-tools/team.js'
 import { auditEvents } from './store/audit.js'
 import { teamMembers, teamMessages, USER_READER } from './store/team.js'
 import { subscribeTeam } from './team-events.js'
-import { MUTED_TEXT, MutedRefusal } from './team-mute.js'
+import { LEAD_MUTED_TEXT, MUTED_TEXT, MutedRefusal } from './team-mute.js'
 import { ensureMember, postTeamMessage } from './team.js'
 import { userApi } from './test-api.js'
 import { waitIdle } from './wait-idle.js'
@@ -54,12 +54,22 @@ interface Agent {
   cwd: string
 }
 
-async function newAgent(title: string, control: Task['seti_control'] = 'full'): Promise<Agent> {
+async function newAgent(title: string, control: Task['seti_control'] = 'full', lead?: Agent): Promise<Agent> {
   count += 1
   const id = `mute-${String(count)}`
   const cwd = path.join(scratch, 'work', id)
   fs.mkdirSync(cwd, { recursive: true })
-  await tasks.insert({ id, title, repo_id: null, cwd, worktree: false, pr_urls: [], seti_control: control })
+  const delegated = lead === undefined ? {} : { delegated_by: lead.task.id }
+  await tasks.insert({
+    id,
+    title,
+    repo_id: null,
+    cwd,
+    worktree: false,
+    pr_urls: [],
+    seti_control: control,
+    ...delegated,
+  })
   const task = await tasks.get(id)
   if (task === undefined) {
     throw new Error('task was not stored')
@@ -147,6 +157,25 @@ describe('a muted agent', () => {
     expect(of(deaf.task.id)).toMatchObject({ mode: 'skipped', reason: 'deafened' })
     expect(of(muted.task.id)?.mode).not.toBe('skipped')
     await waitIdle(muted.task.id)
+  })
+
+  it('covers the workers it started and theirs, which hear why', async () => {
+    const worker = await newAgent('Muted worker', 'self', muted)
+    const nested = await newAgent('Nested worker', 'full', worker)
+    const before = await newestId()
+    expect(await tool(nested, 'post_team_chat', { text: 'relay for the lead' })).toEqual({
+      text: LEAD_MUTED_TEXT,
+      isError: false,
+    })
+    await expect(postTeamMessage({ kind: 'task', taskId: worker.task.id }, 'psst')).rejects.toThrow(LEAD_MUTED_TEXT)
+    expect(await newestId()).toBe(before)
+    const refused = await latestRefusal()
+    expect(refused).toMatchObject({ subject_id: worker.task.id })
+    expect(refused?.detail).toMatchObject({ channel: 'post', muted_lead: muted.handle, handle: worker.handle })
+    await teamMembers.setMuted(muted.task.id, false)
+    expect((await postTeamMessage({ kind: 'task', taskId: nested.task.id }, 'free again')).message.text).toBe(
+      'free again',
+    )
   })
 
   it('posts again once the user unmutes it', async () => {

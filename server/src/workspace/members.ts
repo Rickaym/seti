@@ -42,8 +42,13 @@ export function latestLine(rows: readonly MessageRow[]): string | null {
   return null
 }
 
+/** What a member works on: its latest words, or only its title while the user has it muted. */
+export function workingOn(member: Pick<TeamMember, 'title' | 'muted'>, rows: readonly MessageRow[]): string {
+  return member.muted ? member.title : (latestLine(rows) ?? member.title)
+}
+
 async function lineOf(member: TeamMember, roles: ReadonlyMap<string, string>): Promise<MemberLine> {
-  const rows = (await messages.page(member.task_id, RECENT_ROWS)).messages
+  const rows = member.muted ? [] : (await messages.page(member.task_id, RECENT_ROWS)).messages
   return {
     task_id: member.task_id,
     handle: member.handle,
@@ -52,7 +57,7 @@ async function lineOf(member: TeamMember, roles: ReadonlyMap<string, string>): P
     deafened: member.deafened,
     muted: member.muted,
     role: roles.get(member.task_id) ?? null,
-    working_on: latestLine(rows) ?? member.title,
+    working_on: workingOn(member, rows),
   }
 }
 

@@ -408,7 +408,7 @@ async def test_group_chat_deafen_mute_and_handle(tools: EaTools, fake_seti: Fake
     assert "muted" not in deafened.text
     assert deafened.summary == "Deafened Fix the login redirect bug in the group chat"
     muted = await tools.call("set_agent_group_chat", {"task": "login", "muted": True})
-    assert "it is muted: it can no longer post" in muted.text
+    assert "it is muted: it and its workers can no longer post" in muted.text
     assert muted.summary == "Muted Fix the login redirect bug in the group chat"
     both = await tools.call("set_agent_group_chat", {"task": "login", "deafened": False, "muted": False})
     assert "it is undeafened" in both.text

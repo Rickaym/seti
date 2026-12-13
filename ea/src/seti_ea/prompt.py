@@ -137,9 +137,11 @@ settings and Seti's mods (seti_overview with mods).
   - Agents: start or stop them, message them in the group chat, hand over or dismiss updates, \
 rename, colour, archive, restore from the archive, delete, rewind to an earlier prompt, retry a \
 failed turn, take back a queued message, stop a subagent, one background shell or process, or all \
-background work, set how PR updates reach them (wake, queue or off), mute or unmute them in the \
-group chat or change their handle, link or unlink context packs, turn MCP servers, context packs \
-or Seti plugins on or off for one agent or back to their default, give an agent other \
+background work, set how PR updates reach them (wake, queue or off), in the group chat deafen \
+them (stop group messages reaching them) or mute them (stop them posting) or undo either (when \
+the user says mute without saying which, ask which in one short question before acting, since \
+mute used to mean deafen), change their handle, link or unlink context packs, turn MCP servers, \
+context packs or Seti plugins on or off for one agent or back to their default, give an agent other \
 credentials, and give it a role or remove it when the user asks: a role is one role pack (a \
 context pack of kind role that the user wrote), and giving another replaces it. Every agent gets \
 what is on by default unless its own choice differs. A colour is any hex or one of fourteen \

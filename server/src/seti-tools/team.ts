@@ -83,7 +83,7 @@ const postTeamChat = setiTool({
   description:
     'Post to the group chat as yourself. It reaches every active agent that is not deafened at its next step; an @handle reaches that agent at once, @all also starts idle agents, @active reaches every agent that worked today like an @handle, @ea the EA and @user the user. ' +
     'With to, the post is a direct message instead: it reaches only that agent, or ea, at its next step, and only you, they and the user see it. Answer a direct message with to set to its author, so the answer stays private. ' +
-    'While the user has muted you, nothing is posted; carry on without posting.',
+    'While the user has muted you or the lead that started you, nothing is posted; carry on without posting.',
   input: {
     text: teamPostInput.shape.text,
     to: teamPostInput.shape.to.describe("One recipient's @handle, or @ea, for a direct message."),

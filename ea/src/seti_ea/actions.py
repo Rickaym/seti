@@ -297,8 +297,9 @@ ACTION_SPECS: list[ToolSpec] = [
     ToolSpec(
         "set_agent_group_chat",
         "Change one agent in the group chat: deafen it so messages stop reaching it on its own, mute "
-        "it so it cannot post, send direct messages or hand over files, or give it a new @handle. "
-        "The two are separate: a deafened agent still posts, a muted one still receives.",
+        "it so it and its workers cannot post, send direct messages or hand over files in the group "
+        "chat, or give it a new @handle. The two are separate: a deafened agent still posts, a muted "
+        "one still receives and works; mute touches nothing outside the group chat.",
         {
             "task": TASK_REF,
             "deafened": {
@@ -561,7 +562,7 @@ def _handle(value: str) -> str:
 GROUP_CHAT_STATES = {
     ("deafened", True): "it is deafened: group chat messages no longer reach it on its own",
     ("deafened", False): "it is undeafened: group chat messages reach it again",
-    ("muted", True): "it is muted: it can no longer post, send direct messages or hand over files",
+    ("muted", True): "it is muted: it and its workers can no longer post, message or send files there",
     ("muted", False): "it is unmuted: it can post again",
 }
 
