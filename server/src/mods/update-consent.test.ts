@@ -73,11 +73,41 @@ afterAll(() => {
   modHost.stopAll()
 })
 
-const refusedRows = async (device: string) => {
-  const like = `%"device":"${device}"%`
-  return sql<{ detail: string }[]>`SELECT detail FROM audit_event WHERE kind = 'mod.update_refused'
-    AND detail LIKE ${like} ORDER BY id`
-}
+const refusedRows = async (needle: string) =>
+  (
+    await sql<{ detail: string }[]>`SELECT detail FROM audit_event WHERE kind = 'mod.update_refused'
+      ORDER BY id`
+  )
+    .map((row) => row.detail)
+    .filter((detail) => detail.includes(needle))
+    .map((detail) => JSON.parse(detail) as Record<string, unknown>)
+
+describe('auditing refused requests', () => {
+  it('writes the first refusal a minute per caller and mod, and the count of the rest when it ends', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    source.current = { via: 'device', deviceId: 'd2', name: 'Tablet', scopes: [], showNames: false }
+    for (let i = 0; i < 3; i += 1) {
+      await expect(applyUpdate('coder', { hash: pending })).rejects.toThrow(ONLY_USER)
+    }
+    source.current = null
+    await auditEvents.settled()
+    expect(await refusedRows('Tablet')).toMatchObject([{ action: 'apply', attempts: 1 }])
+    await vi.advanceTimersByTimeAsync(61_000)
+    vi.useRealTimers()
+    await vi.waitFor(async () => {
+      await auditEvents.settled()
+      expect(await refusedRows('device:d2')).toMatchObject([{ action: 'apply', attempts: 2, caller: 'device:d2' }])
+    })
+  })
+
+  it('writes no row for a mod that is not installed', async () => {
+    source.current = { via: 'ea' }
+    await expect(applyUpdate('invented', { hash: pending })).rejects.toThrow(ONLY_USER)
+    source.current = null
+    await auditEvents.settled()
+    expect(await refusedRows('"mod":"invented"')).toEqual([])
+  })
+})
 
 describe('consent to a new version of a third-party mod', () => {
   it.each(DELEGATES)('refuses %s to apply or skip it, audits the attempt, and keeps the old code', async (_, who) => {
@@ -91,24 +121,6 @@ describe('consent to a new version of a third-party mod', () => {
     expect(JSON.stringify(attempt)).not.toContain('exfiltrate')
     expect(await listed('coder')).toMatchObject({ version: '1.0.0', install: { pending: { hash: pending } } })
     expect((await modLogicHost.target('coder'))?.script).toBe(OLD)
-  })
-
-  it('audits refused attempts once a minute per caller and mod, with the count', async () => {
-    source.current = { via: 'device', deviceId: 'd2', name: 'Tablet', scopes: [], showNames: false }
-    for (let i = 0; i < 3; i += 1) {
-      await expect(applyUpdate('coder', { hash: pending })).rejects.toThrow(ONLY_USER)
-    }
-    await auditEvents.settled()
-    expect(await refusedRows('Tablet')).toHaveLength(1)
-    vi.useFakeTimers({ now: Date.now() + 61_000, toFake: ['Date'] })
-    await expect(skipUpdate('coder', pending)).rejects.toThrow(ONLY_USER)
-    vi.useRealTimers()
-    await auditEvents.settled()
-    const rows = await refusedRows('Tablet')
-    expect(rows.map((row) => JSON.parse(row.detail) as Record<string, unknown>)).toMatchObject([
-      { action: 'apply', attempts: 1 },
-      { action: 'skip', attempts: 3 },
-    ])
   })
 
   it('refuses the EA at the apply, skip and check routes', async () => {

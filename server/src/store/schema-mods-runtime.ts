@@ -108,7 +108,7 @@ UPDATE mod_version v SET ran_at = i.installed_at FROM mod_install i
 UPDATE mod_version v SET ran_at = (SELECT MIN(a.at) FROM audit_event a
     WHERE a.subject_type = 'mod' AND a.subject_id = v.mod_id
       AND a.kind IN ('mod.installed', 'mod.updated', 'mod.rolled_back')
-      AND a.detail::jsonb->>'hash' = v.hash)
+      AND CASE WHEN pg_input_is_valid(a.detail, 'jsonb') THEN a.detail::jsonb->>'hash' END = v.hash)
   WHERE v.ran_at IS NULL;
 `
 

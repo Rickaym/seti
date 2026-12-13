@@ -70,6 +70,9 @@ describe('mod_updates_wait migration', () => {
     await version('idle', earlier, '0.9.0')
     await sql`INSERT INTO audit_event (at, actor, kind, subject_type, subject_id, summary, detail)
       VALUES (${now()}, 'user', 'mod.updated', 'mod', 'idle', 'Updated', ${JSON.stringify({ hash: earlier })})`
+    const broken = `{not json "hash":"${idle}`
+    await sql`INSERT INTO audit_event (at, actor, kind, subject_type, subject_id, summary, detail)
+      VALUES (${now()}, 'user', 'mod.updated', 'mod', 'idle', 'Imported', ${broken})`
     await migrate()
 
     const rows = await sql<{ mod_id: string; pending_reason: string | null; pending_unannounced: boolean }[]>`

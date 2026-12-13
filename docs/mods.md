@@ -387,8 +387,8 @@ An installed mod starts on. Only the user installs, grants, updates, rolls back 
 follows its branch or tag and is checked once a day; a folder install is read again when the user
 presses Check. Every new version waits for the user's consent, with a notification, and the
 version that runs keeps running until the user presses Update on its card in Settings, Mods; with
-Require passkey on, Update asks for a fresh passkey check in the app, as Install does, and the
-local token alone is refused. The card lists what the
+Require passkey on, Update asks for a fresh passkey check in the app, as Install does; the local
+token alone is refused, though it can enroll a passkey of its own (audited). The card lists what the
 new version asks for beyond the old one, in Seti's words: a new host, wildcard, agent, glob,
 action, notification kind, view, schedule, task event, channel source, context text or any new or
 changed command. Nothing applies on its own, however long it waits. Skip drops the waiting

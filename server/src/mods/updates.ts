@@ -10,7 +10,6 @@ import {
   type ModPendingUpdate,
   type ModUpdateApplyInput,
 } from '@seti/shared'
-import { currentRequestSource } from '../access.js'
 import { audit } from '../audit.js'
 import { inBackground } from '../background.js'
 import { HttpError } from '../http.js'
@@ -32,6 +31,7 @@ import {
 import { storedGrants } from './installed.js'
 import { readOrigin } from './package/read.js'
 import type { ValidPackage } from './package/validate.js'
+import { auditUpdateRefusal } from './update-refusals.js'
 
 const HOUR_MS = 3_600_000
 
@@ -49,65 +49,17 @@ async function changesOf(modId: string, next: ModManifest): Promise<{ changes: s
   return { changes: diffChanges(diff), widens: diff.added.length + diff.widened.length > 0 }
 }
 
-const REFUSAL_AUDIT_MS = 60_000
-/** When each caller's refusal for a mod was last audited, and how many came since. */
-const refusals = new Map<string, { at: number; since: number }>()
-
-const callerKey = (): string => {
-  const source = currentRequestSource()
-  switch (source?.via) {
-    case 'agent':
-      return `agent:${source.taskId}`
-    case 'mod':
-      return `mod:${source.modId}`
-    case 'device':
-      return `device:${source.deviceId}`
-    case 'session':
-      return `session:${source.sessionId}`
-    case 'ea':
-    case 'local':
-    case 'public':
-      return source.via
-    case undefined:
-      return 'none'
-  }
-}
-
-/** Audits a refused attempt once a minute per caller and mod, with the count of those between. */
-async function auditRefusal(modId: string, hash: string, action: 'apply' | 'skip'): Promise<void> {
-  const key = `${callerKey()}|${modId}`
-  const last = refusals.get(key)
-  if (last !== undefined && Date.now() - last.at < REFUSAL_AUDIT_MS) {
-    last.since += 1
-    return
-  }
-  for (const [old, entry] of refusals) {
-    if (entry.since === 0 && Date.now() - entry.at >= REFUSAL_AUDIT_MS) {
-      refusals.delete(old)
-    }
-  }
-  refusals.set(key, { at: Date.now(), since: 0 })
-  await audit.record({
-    actor: 'user',
-    kind: 'mod.update_refused',
-    subject_type: 'mod',
-    subject_id: modId,
-    summary: `Refused a request to ${action} an update of the ${modId} mod: only the user does that`,
-    detail: { mod: modId, hash, action, attempts: (last?.since ?? 0) + 1 },
-  })
-}
-
 /**
  * The user's own consent to apply or skip a pending update. Anyone else (the EA, an agent, a mod,
  * a paired device, or the local token while Require passkey is on) is refused and the attempt
- * audited; a browser session that only lacks a fresh step-up is refused without an audit row.
+ * audited when the mod is installed; a session that only lacks a fresh step-up is not audited.
  */
 async function updateConsent(modId: string, hash: string, stepUp: boolean): Promise<void> {
   try {
     await requireUserConsent({ stepUp })
   } catch (e) {
-    if (e instanceof HttpError && e.message !== STEP_UP_REFUSAL) {
-      await auditRefusal(modId, hash, stepUp ? 'apply' : 'skip')
+    if (e instanceof HttpError && e.message !== STEP_UP_REFUSAL && (await modInstalls.get(modId)) !== undefined) {
+      await auditUpdateRefusal(modId, hash, stepUp ? 'apply' : 'skip')
     }
     throw e
   }

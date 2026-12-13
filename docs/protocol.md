@@ -3714,9 +3714,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   alone; consent copy comes from the manifest. No new version runs until the user consents, behind
   the same passkey step-up as install; until then the running version stays, and an update can be
   skipped or rolled back to a kept version, which is one that ran. While Require passkey is on,
-  every step-up action needs a passkey session and the local token alone is refused. The EA MAY
+  every step-up action needs a passkey session and the local token alone is refused (API-33). The EA MAY
   read that a version waits; the EA, agents, mods and paired devices are refused applying or
-  skipping it, and refused attempts are audited, at most once a minute per caller and mod. The EA and
+  skipping it, and refused attempts for an installed mod are audited, the rest counted per minute. The EA and
   agents at `full` MAY switch bundled and theme mods, never a `required` one off; safe mode holds
   every third-party mod off.
 - MOD-23: Third-party mods MAY contribute settings, commands, slash commands, webhook senders,
@@ -3883,6 +3883,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   session (HttpOnly, SameSite cookie, `session_life`, user verification); an identity proxy's
   signed assertion, verified; a paired device proof. The first passkey needs a browser already let
   in or a single-use setup code printed on the host. Sign-in, setup and pairing are rate limited.
+- API-33: While passkey sign-in is required, turning it off MUST come from a passkey session with
+  a passkey check from the last five minutes; the local token alone is refused and pointed at the
+  setup code. Turning it on and enrolling a passkey with the local token stay open, so the host
+  alone can always get back in, and each change is audited.
 - API-11: Pairing takes a single-use 128-bit code (`pair_ttl`): the device posts
   `{code, name, platform, public_key}` (P-256) and gets `{device_id, scopes}`. Its proof is
   `Authorization: SetiDevice <JWS>`, header `{alg: ES256, typ: seti-device+jwt, kid: <device_id>}`,

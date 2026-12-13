@@ -142,7 +142,7 @@ Report it privately through GitHub's private vulnerability reporting, never in a
 2. On a public hostname, enroll a passkey and turn on Require passkey in Settings, Sign-in. Access
    alone then no longer lets a request in, and installing, granting, updating or uninstalling a
    third-party mod, Developer mode and turning such a mod on also need a passkey check from the
-   last five minutes, which the local token alone never passes (Third-party mod updates below).
+   last five minutes, which the local token alone does not pass (Third-party mod updates below).
    Set `SETI_ACCESS_EMAILS` to the identities Access may admit.
 3. Keep `secret-key` and the backup private key in a password manager, off the host
    ([Key custody](#key-custody)), turn backups on with `SETI_BACKUP_PUBLIC_KEY`, and point the
@@ -1087,17 +1087,26 @@ notifies every device once and audits it as `system`.
 
 - Only you apply or skip a version. The server refuses the EA, agents' Seti tools, mods and paired
   devices in the function that applies it (`requireUserConsent` in
-  `server/src/mods/consent-guard.ts`), and audits refused attempts as `mod.update_refused`, at most
-  one row a minute for each caller and mod, with the number of attempts. The EA may read and tell
-  you that a version waits.
-- An agent outside the sandbox runs as the Seti user and can read the local token, and the local
-  token counts as you. With Require passkey on, Update, Install, Uninstall, Developer mode, turning
-  a third-party mod on and rolling back to a version that never ran need a browser session with a
-  passkey check from the last five minutes; the local token alone is refused, so such an agent
-  cannot do them through Seti. A browser on loopback signed in with the local token is refused them
-  too: use the public hostname with your passkey. `pnpm mod dev <folder>` still loads a folder
-  with the local token, since loading only stages it for your consent. With Require passkey off the
-  local token passes, so keep agents sandboxed.
+  `server/src/mods/consent-guard.ts`). For an installed mod it audits refused attempts as
+  `mod.update_refused`: the first from a caller in a minute gets its own row, and the count of the
+  rest is written as one row from Seti when the minute ends or Seti stops. Agents, mods, devices
+  and sessions are each counted by their own id; the EA, the local token and Cloudflare Access each
+  share one count. A request for a mod that is not installed is refused without a row. The EA may
+  read and tell you that a version waits.
+- With Require passkey on, Update, Install, Uninstall, Developer mode, turning a third-party mod on
+  and rolling back to a version that never ran need a browser session with a passkey check from
+  the last five minutes, and the local token alone is refused. A browser on loopback signed in with
+  the local token is refused them too: use the public hostname with your passkey.
+  `pnpm mod dev <folder>` still loads a folder with the local token, since loading only stages it
+  for your consent.
+- That rule stops a stolen browser session, and it makes whoever holds the local token leave a
+  trail in the audit log first. It does not stop that holder. An agent outside the sandbox runs as
+  the Seti user, can read the local token, and can enroll a passkey of its own with it or with
+  `seti setup-code`, sign in, confirm and act; each step is audited. Turning Require passkey off
+  needs the same fresh passkey check, so the token alone cannot switch it off silently. Enrolling a
+  passkey with the local token stays open, because it is how you get back in from the host after
+  losing every passkey. Keep agents sandboxed; with Require passkey off the local token passes
+  outright.
 - Applying is audited as `mod.updated` and skipping as `mod.update_pending` with `skipped`, each
   with the version and its hash, never the package's files.
 - The card names what the new version asks for beyond the old one. A version that changes only
