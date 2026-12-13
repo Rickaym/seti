@@ -4133,7 +4133,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   the light, EA and its state in a word, which open the EA page and are marked while it is open;
   then the inbox count and the call buttons; under them one line, cut off with the whole of it in
   a tooltip. At rest the chip is quiet, on the muted surface with a still light and no level: it
-  says Ready with the call shortcut on its line and the call button at its end; Not running or
+  says Ready with an empty line and the call button at its end; Not running or
   Not set up with where to fix it, as an off state; or, only for a call the user started, Call
   failed with the error, in the error colour. While the EA is live (a call is on or starting, or
   the browser waits for a click before the EA can listen) the chip takes the card surface: the
