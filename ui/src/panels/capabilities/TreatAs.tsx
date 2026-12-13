@@ -155,7 +155,7 @@ export function TreatAsButton({
           type="button"
           variant="outline"
           size="xs"
-          className="mr-2 touch-hit"
+          className="mr-2"
           aria-label={`Treat ${mark.name} as`}
           onClick={() => {
             setOpen(true)
