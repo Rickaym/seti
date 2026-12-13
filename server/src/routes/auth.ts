@@ -39,8 +39,14 @@ import {
   storeEnforced,
 } from '../seti-auth.js'
 import { announce, firstSignIn, noticesFor, quoted, requestDevice } from '../sign-in-notices.js'
+import { requireSteppedUpSession } from '../step-up-guard.js'
 import { passkeyRows, sessionRows, type PasskeyRow } from '../store/auth.js'
 import { authSessionRoutes } from './auth-sessions.js'
+
+/** Why turning Require passkey off was refused to anything but a session that just confirmed. */
+export const RELAX_REFUSAL =
+  'Only a browser that just confirmed with a passkey turns Require passkey off; lost every passkey? ' +
+  'Run seti setup-code on the host to enroll a new one'
 
 const WINDOW_MS = 10 * 60_000
 /** Sign-in and setup attempts per client per ten minutes; no shared cap anyone could drain. */
@@ -147,6 +153,16 @@ async function recordAdded(c: Context, row: PasskeyRow, how: string, sessionId: 
     body: `The passkey ${quoted(row.name)} for ${row.rp_id} was added${how} from ${device}`,
     sessionId,
   })
+}
+
+/**
+ * Enrolling from a passkey session takes a fresh check while Require passkey is on, so a stolen
+ * session cannot add its own passkey; the local token on this machine may always enroll (API-33).
+ */
+async function stepUpToEnroll(): Promise<void> {
+  if (currentRequestSource()?.via !== 'local') {
+    await requireStepUpWhileEnforced()
+  }
 }
 
 /** Why enforcement cannot be turned on: no public host, or no passkey that signs in to it. */
@@ -270,6 +286,9 @@ export function authRoutes(access: PublicAccess | null): Hono {
       if (blocked !== null) {
         return fail(c, 409, 'Not yet', blocked)
       }
+      if (!enforced && (await authEnforced())) {
+        await requireSteppedUpSession(RELAX_REFUSAL)
+      }
       await storeEnforced(enforced)
       await audit.record({
         actor: 'user',
@@ -282,11 +301,11 @@ export function authRoutes(access: PublicAccess | null): Hono {
     })
     .get('/passkeys', async (c) => ok(c, (await passkeyRows.list()).map(passkeyInfo)))
     .post('/passkeys/options', async (c) => {
-      await requireStepUpWhileEnforced()
+      await stepUpToEnroll()
       return ok(c, await registrationOptions(relyingParty(c), 'register'))
     })
     .post('/passkeys', validJson(passkeyRegisterInput), async (c) => {
-      await requireStepUpWhileEnforced()
+      await stepUpToEnroll()
       const row = await registerPasskey(c.req.valid('json'), relyingParty(c), 'register')
       const signedIn = currentBrowserSession() ?? (await signInWith(c, row, { announce: false }))
       await recordAdded(c, row, '', signedIn)

@@ -44,7 +44,7 @@ function EnforcementCard({ settings, onChange }: { settings: AuthSettings; onCha
       }
     }
     await run(async () => {
-      onChange(await apiPut<AuthSettings>('/auth/enforcement', { enforced }))
+      onChange(await withStepUp(async () => apiPut<AuthSettings>('/auth/enforcement', { enforced })))
     })
   }
 

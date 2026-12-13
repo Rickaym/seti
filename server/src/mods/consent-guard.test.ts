@@ -6,7 +6,7 @@ import { storeEnforced } from '../seti-auth.js'
 import { sessionRows } from '../store/auth.js'
 import { USER_AUTH } from '../test-auth.js'
 import { app } from '../test-mod-packages.js'
-import { requireUserConsent } from './consent-guard.js'
+import { LOCAL_STEP_UP_REFUSAL, requireUserConsent } from './consent-guard.js'
 
 const source = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }))
 
@@ -76,6 +76,9 @@ describe('who may consent to a mod', () => {
     await sessionRows.steppedUp(id, new Date(now.getTime() - 60_000).toISOString())
     await expect(requireUserConsent({ stepUp: true }, now)).resolves.toBeUndefined()
     source.current = { via: 'local', sessionId: null }
+    await expect(requireUserConsent({ stepUp: true })).rejects.toThrow(LOCAL_STEP_UP_REFUSAL)
+    await expect(requireUserConsent({ stepUp: false })).resolves.toBeUndefined()
+    await storeEnforced(false)
     await expect(requireUserConsent({ stepUp: true })).resolves.toBeUndefined()
   })
 })

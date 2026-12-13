@@ -3775,11 +3775,16 @@ Optional and off by default: a maintenance session per agent that consolidates i
   with no network, files, environment or children (`mod_limits`), and repeated failures turn it
   off. Its package is pinned by a SHA-256 checked before each start; its views run in an
   opaque-origin frame with hash-pinned scripts and no network.
-- MOD-15: Install, grant, consent to an update that adds or widens anything (shown as a
-  difference), enabling a third-party or security-sensitive mod, and safe mode are the user's
-  alone; consent copy comes from the manifest. Other updates apply after a delay and can be rolled
-  back. The EA and agents at `full` MAY switch bundled and theme mods, never a `required` one off;
-  safe mode holds every third-party mod off.
+- MOD-15: Install, grant, consent to every update of a third-party mod (shown as a difference of
+  capabilities), enabling a third-party or security-sensitive mod, and safe mode are the user's
+  alone; consent copy comes from the manifest. No new version runs until the user consents, behind
+  the same passkey step-up as install; until then the running version stays, and an update can be
+  skipped or rolled back to a kept version, which is one that ran. While Require passkey is on,
+  every step-up action needs a passkey session and the local token alone is refused (API-33). The EA MAY
+  read that a version waits; the EA, agents, mods and paired devices are refused applying or
+  skipping it, and refused attempts for an installed mod are audited, the rest counted per minute. The EA and
+  agents at `full` MAY switch bundled and theme mods, never a `required` one off; safe mode holds
+  every third-party mod off.
 - MOD-23: Third-party mods MAY contribute settings, commands, slash commands, webhook senders,
   views, file viewers, status items, notification kinds, context text, themes, audit kinds,
   schedules and agent events (type, agent id and time only); all else is bundled only.
@@ -3945,7 +3950,11 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `session_life`, user verification for a passkey); an identity proxy's signed assertion,
   verified; a paired device proof. The first passkey needs a browser already let
   in or a single-use setup code printed on the host. Sign-in, setup and pairing are rate limited.
-- API-33: Every browser session is a record on the server, whether a passkey or, on loopback, the
+- API-33: While passkey sign-in is required, turning it off MUST come from a passkey session with
+  a passkey check from the last five minutes; the local token alone is refused and pointed at the
+  setup code. Turning it on and enrolling a passkey with the local token stay open, so the host
+  alone can always get back in, and each change is audited.
+- API-34: Every browser session is a record on the server, whether a passkey or, on loopback, the
   local token started it. Settings, Sign-in lists each live one with its device (the browser and
   system families only, such as Safari on iPhone; no fuller user agent is kept), how it signed in,
   when it signed in and was last used, and marks This device. Revoke ends one session and Revoke
@@ -3953,17 +3962,18 @@ Optional and off by default: a maintenance session per agent that consolidates i
   removing its passkey or a new local token, ends at once everything it holds: its next request
   answers 401, the terminal sockets and event streams it opened close, and the push subscription
   its browser turned on is dropped. Paired devices keep their own keys. While Require passkey is
-  on, ending another browser's session, Revoke others, and adding or removing a passkey need a
-  passkey check from the last five minutes in a passkey session; the local token on loopback needs
-  none, so the host stays the way back in. A local-token session holds only on loopback.
+  on, ending another browser's session, Revoke others and removing a passkey need a passkey
+  session with a passkey check from the last five minutes, and so does adding a passkey from a
+  passkey session; the local token alone may still enroll a passkey (API-33), so the host stays
+  the way back in. A local-token session holds only on loopback.
   `GET /api/auth/sessions`, `DELETE /api/auth/sessions` and `DELETE /api/auth/sessions/:id` refuse
   the EA, agents' Seti tools and mods, and each revocation is audited.
-- API-34: A new passkey, a removed passkey, a newly paired device, another browser signed out, the
+- API-35: A new passkey, a removed passkey, a newly paired device, another browser signed out, the
   first sign-in with a passkey or the local token on a kind of device it never signed in on, and
   the first request of an identity proxy's identity are each announced: one audit line, a push to
   every device with push whatever the notification settings, and a notice every other signed-in
   browser shows until it is dismissed there. The notice names what changed, when and on which
-  device, and its Sessions button opens the list (API-33); the browser session that caused it shows
+  device, and its Sessions button opens the list (API-34); the browser session that caused it shows
   none. A browser shows only notices newer than its first read of them, from
   `GET /api/auth/notices`, which keeps 7 days and refuses the EA, agents and mods. Passkey and
   device names hold no control, direction or invisible characters, and a notice quotes a name so
@@ -4413,7 +4423,7 @@ others.
 | Storage      | `orphan_grace` 1 h. `claim_window` 1 h. `size_walk` 400,000 entries or 20 s per folder. `size_walk_full` 100,000,000 entries or 1 h of work, in slices of 20,000 entries. `size_ttl` 10 min. `size_retry` 10 min. `floor_save` 1 min. `size_cache` 50,000. `orphan_checks` 4. `orphan_reuse` 5 min. `orphan_removals` 4. `disk_check` 10 min. `disk_fresh` 1 min. `storage_worker_heap` 256 MB. `storage_poll` 30 s. `docker_check` 10 min. `root_quota` 25 GiB. `quota_check` 1 h.                                                                                                                                                                                                                                                                                                           |
 | Audit        | `audit_keep` 365 days. Summary 300. Detail string 500.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Tool usage   | `usage_keep` 365 days. Name 64.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| Mods         | Storage 64 KB a value, 1 MB a mod. Ask 10 min, 3 open a mod. Update delay 24 h. Command timeout 1 to 600 s. Schedule 5 min to 1 day.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Mods         | Storage 64 KB a value, 1 MB a mod. Ask 10 min, 3 open a mod. Command timeout 1 to 600 s. Schedule 5 min to 1 day.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Mod engine   | `mod_limits`: 32 MB; compute 5 s; wall 10 s (schedule 30 s); 50 calls; 10 fetches; queue 20; 60 events a minute; 20 failures an hour turn the mod off.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Sharing      | Preview pages 1 to 50. `share_rate` a minute per client: 30 misses, 120 pages or downloads, 600 images. `share_size` 10 MB. Expiry 1, 7 or 30 days.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Client       | `sse_keepalive` 15 s. `body_max` 8 MB. `session_life` idle 7 days, absolute 30 days. Setup code 15 min. Sign-in notices 7 days. Attempts per 10 min: 20 sign-in, 20 setup, 10 pairing. `pair_ttl` 5 min.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |

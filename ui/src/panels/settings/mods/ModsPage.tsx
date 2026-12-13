@@ -38,7 +38,7 @@ function ModsActions({ data, busy, change }: { data: ModListData | undefined; bu
         onPressedChange={(on) => void change(async () => apiPut<ModListData>('/mod-admin/dev-mode', { on }))}
         icon={Code}
         label="Developer mode"
-        hint="Install third-party mods and load dev mods from a folder; off by default"
+        hint="Install third-party mods and load dev mods from a folder; off by default. A dev folder an agent can write is unreviewed code with the mod's grants"
       />
       <Hint text="Turn half of the mods off at a time to find the one behind a problem">
         <Button

@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { asAgent, type AccessVerifier } from './access.js'
 import { createApp } from './app.js'
 import type { PublicAccess } from './config.js'
+import { LOCAL_STEP_UP_REFUSAL } from './mods/consent-guard.js'
 import type * as Notifications from './notifications.js'
 import { storeEnforced } from './seti-auth.js'
 import { auditEvents } from './store/audit.js'
@@ -252,12 +253,19 @@ describe('ending sessions and changing passkeys while Require passkey is on', ()
     })
   })
 
-  it('lets the local token on this machine end sessions and remove passkeys without a check', async () => {
+  it('refuses the local token alone to end sessions or remove passkeys, but lets it enroll', async () => {
+    const keptKey = new SoftAuthenticator(ACCESS.origin, ACCESS.hostname)
     const spare = await enroll(browser(), new SoftAuthenticator(ACCESS.origin, ACCESS.hostname), 'Spare key')
-    await enroll(browser(), new SoftAuthenticator(ACCESS.origin, ACCESS.hostname), 'Kept key')
+    const kept = await enroll(browser(), keptKey, 'Kept key')
     await storeEnforced(true)
-    expect((await call(app, 'DELETE /api/auth/sessions', LOCAL)).status).toBe(200)
-    expect((await call(app, `DELETE /api/auth/passkeys/${spare.passkey.id}`, LOCAL)).status).toBe(200)
+    const local = { ...LOCAL, origin: 'http://localhost' }
+    expect(await refusal(await call(app, 'DELETE /api/auth/sessions', local))).toBe(LOCAL_STEP_UP_REFUSAL)
+    expect((await call(app, `DELETE /api/auth/passkeys/${spare.passkey.id}`, local)).status).toBe(403)
+    expect((await call(app, 'POST /api/auth/passkeys/options', local, {})).status).toBe(200)
+
+    const mine = { host: ACCESS.hostname, 'user-agent': MAC, cookie: kept.cookie, origin: ACCESS.origin }
+    await stepUp(mine, keptKey)
+    expect((await call(app, `DELETE /api/auth/passkeys/${spare.passkey.id}`, mine)).status).toBe(200)
     const removed = about(await noticesOf(LOCAL), '"Spare key"')
     expect(removed.map((notice) => notice.kind)).toContain('passkey_removed')
   })
