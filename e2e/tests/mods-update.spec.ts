@@ -77,7 +77,9 @@ test.describe('a newer version staged while the user reviews one', () => {
     writeUpdatingMod(ID, folder, '1.2.0')
     await check()
     await dialog.getByRole('tab', { name: 'views/panel.html' }).click()
-    await expect(page.getByText('A newer version is waiting now; review it again before you decide')).toBeVisible()
+    await expect(
+      page.getByText('A newer version is waiting now; review it again before you decide').first(),
+    ).toBeVisible()
     await expect(dialog).toHaveCount(0)
     await expect(pending).toContainText('1.2.0 asks for more and waits for you.')
 
