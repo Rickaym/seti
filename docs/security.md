@@ -1110,6 +1110,26 @@ notifies every device once and audits it as `system`.
   that asks for nothing new, with the mod's grants. A dev folder an agent can write is unreviewed
   code with the mod's grants.
 
+## Database shapes
+
+`seti db shape` describes your database for testing migrations, without any of its data (RES-45).
+Only you run it, on the host: no route serves it and neither the EA nor agents have a tool for it,
+since it describes your data, however abstractly. It reads the database in one read-only snapshot,
+writes one file readable only by the Seti user, and sends nothing anywhere; sharing the file is a
+separate act of yours.
+
+The file names Seti's own tables and columns, and gives row counts and shares rounded to two
+significant figures, byte lengths, time formats without any time, number ranges as powers of ten
+and the month it was taken. A value appears only in a column with at most 64 distinct values, and
+only when it is a string literal in the installed Seti's code or schema and shaped like a word; a
+literal that could be a host or address never passes, and literals that only tests, demos or
+comments hold do not count. Every other value is counted, never written, so a title, name, host,
+path, message, token, id or timestamp cannot reach the file. JSON keys pass the same test, and
+tables or columns a mod added are counted, not named.
+
+What remains still says how you use Seti in outline, such as how many agents and messages you
+keep and how long your messages run. Read the file before you share it; it is plain JSON.
+
 ## What is not protected
 
 - Redaction knows secrets by shape and name, so a secret in a format it does not know reaches the

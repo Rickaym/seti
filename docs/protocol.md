@@ -3340,6 +3340,21 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   one that opens a terminal for a fix the host needs. The EA's overview ends with a setup line, and
   its `doctor` argument, like agents' `seti_overview` at Full, reads the whole report; neither
   changes a security setting. The public demo runs no programs and serves no doctor.
+- RES-45: `seti db shape` describes the control room's database without its data, so migrations
+  can be tested on databases of real shapes. It reads the database in one read-only snapshot,
+  writes one JSON file on the host (`db-shape-<yyyy-mm>.json` in Seti's home, or the file `--out`
+  names) readable only by the Seti user, and sends nothing anywhere. The file holds its format,
+  the newest applied migration, the month it was taken, and for each table of Seti's schema its row
+  count, each column's type, share of nulls, distinct count, byte length percentiles, the share of
+  each time format in text that holds times, number range as powers of ten and share of true, a
+  JSON column's top-level keys, depth and array lengths, and for each foreign key how many rows
+  point at each parent row. Counts, shares and lengths are rounded to two significant figures. A
+  value is written only in a text column of at most 64 distinct values, and only when it is a
+  string literal of the installed Seti's code or schema outside tests, demos and comments and is
+  shaped like a word, never like a host or address; every other value of such a column is counted
+  in `other_values`. JSON keys pass the same test and other keys count as `*`. Tables and columns
+  outside Seti's schema are counted, not named. Neither the EA nor agents get a tool for it, and no
+  route serves it.
 
 ### 15.1 A separate node
 
