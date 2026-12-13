@@ -4,8 +4,8 @@ import { useLayoutEffect, type RefObject } from 'react'
 const NAV_GAP_PX = 8
 
 /**
- * Publishes the height of `nav`, while `shown`, as `--own-nav-room` on `scroller`, whose bottom
- * padding takes it, so the transcript's last bubble and line scroll clear of the control.
+ * Publishes the height of `nav`, while `shown`, as `--own-nav-room` on `scroller`, which a spacer
+ * at the transcript's end takes, so its last bubble and line scroll clear of the control.
  */
 export function useNavRoom(
   nav: RefObject<HTMLElement | null>,
