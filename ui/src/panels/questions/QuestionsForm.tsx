@@ -1,11 +1,12 @@
 import type { Question } from '@seti/shared'
-import { Send, SkipForward } from 'lucide-react'
+import { Pause, Send, SkipForward } from 'lucide-react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { QuestionField } from '@/panels/questions/QuestionField'
 import { SecretField } from '@/panels/questions/SecretField'
 import { draftOf } from '@/panels/questions/drafts'
 import type { Answers } from '@/panels/questions/useAnswers'
+import { useAutoSubmit } from '@/panels/questions/useAutoSubmit'
 import { RequestMark } from '@/panels/tasks/RequestMark'
 
 /** A question with the field its kind takes: a masked one for a secret, else options. */
@@ -84,12 +85,16 @@ export function SubmitBar({
   answers,
   label,
   buttonClassName,
+  auto = false,
 }: {
   answers: Answers
   label: string
   /** Classes for Submit, such as the request card's answer colour. */
   buttonClassName?: string
+  /** Submit by itself a few seconds after every question has its answer. */
+  auto?: boolean
 }) {
+  const count = useAutoSubmit(answers, auto)
   if (answers.ownAnswer && answers.summary === null) {
     return null
   }
@@ -97,7 +102,16 @@ export function SubmitBar({
     <div className="flex shrink-0 items-center gap-3 border-t border-border px-5 py-2 max-md:px-3">
       <p role="status" className="min-w-0 flex-1 text-xs text-muted-foreground">
         {answers.summary ?? `${String(answers.ready)} of ${String(answers.total)} answered`}
+        {count !== null && `, sends in ${String(count.left)}s`}
       </p>
+      {count !== null && (
+        <Hint text="Do not send by itself; Submit still sends">
+          <Button variant="ghost" size="sm" onClick={count.hold}>
+            <Pause />
+            Hold
+          </Button>
+        </Hint>
+      )}
       <Hint text="Send every answered question; agents with all their answers go on">
         <Button
           disabled={answers.ready === 0 || answers.sending}

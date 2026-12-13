@@ -42,7 +42,7 @@ test('two agents ask through AskUserQuestion and one Submit all answers both', a
   await checks.getByRole('checkbox', { name: /Lint/ }).click()
   await checks.getByRole('textbox', { name: 'Other answer to Checks' }).fill('and the build')
   await checks.getByRole('textbox', { name: 'Other answer to Report' }).fill('Email me')
-  await expect(sentLine(page)).toHaveText('3 of 3 answered')
+  await expect(sentLine(page)).toHaveText(/^3 of 3 answered/)
   await page.getByRole('button', { name: 'Submit all' }).click()
 
   await expect(nothingWaits(page)).toBeVisible()
@@ -108,4 +108,24 @@ test('the page stays while questions remain and once they are gone, and Back ret
   await expect(nothingWaits(page)).toBeVisible()
   await expect(page).toHaveURL(/#requests$/)
   expect(await apiData<Question[]>(request, '/questions')).toEqual([])
+})
+
+test('with every answer picked Submit all runs by itself after five seconds, and Hold stops it', async ({
+  page,
+  request,
+}) => {
+  const pusher = await askingAgent(request, 'Counter', PUSH_PROMPT)
+  await page.goto('/#requests')
+  const push = agentQuestions(page, pusher)
+  await push.getByRole('radio', { name: 'Yes' }).click()
+  await expect(sentLine(page)).toHaveText(/^1 of 1 answered, sends in [45]s$/)
+  await page.getByRole('button', { name: 'Hold', exact: true }).click()
+  await expect(sentLine(page)).toHaveText(/^1 of 1 answered/)
+  await expect(page.getByRole('button', { name: 'Hold', exact: true })).toHaveCount(0)
+  await expect(push, 'held, nothing counts or is sent').toBeVisible()
+
+  await push.getByRole('radio', { name: 'No' }).click()
+  await expect(sentLine(page)).toHaveText(/sends in \ds$/)
+  await expect(nothingWaits(page)).toBeVisible({ timeout: 10_000 })
+  await expect.poll(async () => lastReply(request, pusher.id)).toBe(`Got your answers. ${PUSH_QUESTION} No`)
 })

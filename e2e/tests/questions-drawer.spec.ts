@@ -39,7 +39,7 @@ test("an agent's header opens a drawer with only its questions, which takes turn
   const checks = agentQuestions(page, checker)
   await checks.getByRole('checkbox', { name: /Unit/ }).click()
   await checks.getByRole('textbox', { name: 'Other answer to Report' }).fill('Email me')
-  await expect(drawer.getByRole('status')).toHaveText('2 of 2 answered')
+  await expect(drawer.getByRole('status')).toHaveText(/^2 of 2 answered/)
   await drawer.getByRole('button', { name: 'Submit', exact: true }).click()
 
   await expect(drawer).toHaveCount(0)

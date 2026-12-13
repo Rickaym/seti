@@ -40,7 +40,7 @@ test('an agent asks for a secret and gets only the path of the file the user fil
   const merge = agentQuestions(page, merger)
   await expect(merge.getByRole('radio', { name: /^Squash/ })).toHaveAttribute('aria-checked', 'true')
   await expect(merge.getByRole('radio', { name: /^Squash/ })).toContainText('Recommended')
-  await expect(sentLine(page)).toHaveText('2 of 2 answered')
+  await expect(sentLine(page)).toHaveText(/^2 of 2 answered/)
   await page.getByRole('button', { name: 'Submit all' }).click()
 
   await expect(nothingWaits(page)).toBeVisible()
