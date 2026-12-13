@@ -3415,10 +3415,12 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   each time format in text that holds times, number range as powers of ten and share of true, a
   JSON column's top-level keys, depth and array lengths, and for each foreign key how many rows
   point at each parent row. Counts, shares and lengths are rounded to two significant figures. A
-  value is written only in a text column of at most 64 distinct values, and only when it is a
-  string literal of the installed Seti's code or schema outside tests, demos and comments and is
-  shaped like a word, never like a host or address; every other value of such a column is counted
-  in `other_values`. JSON keys pass the same test and other keys count as `*`. Tables and columns
+  value is written only in a text column of at most 64 distinct values that a CHECK limits to
+  literals or whose name ends in a word such as `kind`, `status`, `source` or `mode`, and only
+  when it is a string literal of the installed Seti's code or schema outside tests, demos and
+  comments and is shaped like a word, never like a host or address; every other value of such a
+  column is counted in `other_values`, and a name, handle, branch or title is never written even
+  when it is a common word the code also holds. JSON keys pass the same test and other keys count as `*`. Tables and columns
   outside Seti's schema are counted, not named. Neither the EA nor agents get a tool for it, and no
   route serves it.
 

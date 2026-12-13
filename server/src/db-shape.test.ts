@@ -61,6 +61,13 @@ describe('seti db shape', () => {
     expect(scope?.other_values).toBe(0)
   })
 
+  it("never names a value of a name column, even one of Seti's words", () => {
+    const name = low.shape.tables.credential_profile?.columns.name
+    expect(words.has('Default')).toBe(true)
+    expect(name?.values).toBeUndefined()
+    expect(name?.other_values).toBe(ADVERSARIAL.length + 1)
+  })
+
   it('states the version, the month and rounded counts, and parses as a shape file', () => {
     expect(high.shape.migration).toBe(MIGRATIONS.at(-1)?.version)
     expect(high.shape.taken).toBe('2026-12')
