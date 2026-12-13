@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Answers } from '@/panels/questions/useAnswers'
 
 /** How long every answer stands, untouched, before Submit runs by itself. */
-export const AUTO_SUBMIT_SECONDS = 5
+const AUTO_SUBMIT_SECONDS = 5
 
 /** Whether the user is writing in a text field, where a pause is not an answer. */
 const writing = (): boolean =>
