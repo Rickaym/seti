@@ -8,7 +8,7 @@ test("a phone shows a Codex agent's request with Allow and Deny only", async ({ 
   const card = page.getByRole('main').getByRole('region', { name: 'Permission request for Bash' })
   await expect(card).toContainText(CODEX_COMMAND)
   await expect(card.getByRole('button', { name: 'Always' })).toHaveCount(0)
-  await expect(card.getByPlaceholder('Note if you deny (optional)'), 'Codex cannot pass a note on').toHaveCount(0)
+  await expect(card.getByPlaceholder('Note if you deny'), 'Codex cannot pass a note on').toHaveCount(0)
   await expectFitsPhone(page, "a Codex agent's permission request")
   await expect(card.getByRole('button', { name: 'Allow', exact: true })).toBeInViewport()
   await expect(card.getByRole('button', { name: 'Deny' })).toBeInViewport()
