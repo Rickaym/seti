@@ -3698,8 +3698,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   capabilities), enabling a third-party or security-sensitive mod, and safe mode are the user's
   alone; consent copy comes from the manifest. No new version runs until the user consents, behind
   the same passkey step-up as install; until then the running version stays, and an update can be
-  skipped or rolled back. The EA MAY read that a version waits; the EA, agents, mods and paired
-  devices are refused applying or skipping it, and each refused attempt is audited. The EA and
+  skipped or rolled back to a kept version, which is one that ran. While Require passkey is on,
+  every step-up action needs a passkey session and the local token alone is refused. The EA MAY
+  read that a version waits; the EA, agents, mods and paired devices are refused applying or
+  skipping it, and refused attempts are audited, at most once a minute per caller and mod. The EA and
   agents at `full` MAY switch bundled and theme mods, never a `required` one off; safe mode holds
   every third-party mod off.
 - MOD-23: Third-party mods MAY contribute settings, commands, slash commands, webhook senders,

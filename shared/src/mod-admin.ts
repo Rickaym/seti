@@ -86,11 +86,6 @@ export type ModUpdateApplyInput = z.input<typeof modUpdateApplyInput>
 export const modHashInput = z.strictObject({ hash: modHash })
 export type ModHashInput = z.input<typeof modHashInput>
 
-export const modInstallChangeInput = z.strictObject({
-  track: gitRef,
-})
-export type ModInstallChangeInput = z.input<typeof modInstallChangeInput>
-
 export const modUninstallInput = z.strictObject({ delete_data: z.boolean() })
 export type ModUninstallInput = z.input<typeof modUninstallInput>
 
@@ -154,7 +149,7 @@ export interface ModInstallInfo {
   track: string | null
   hash: string
   pending: ModPendingUpdate | null
-  /** Kept versions besides the current one, newest first, to roll back to. */
+  /** Versions that ran before, besides the current one, newest first, to roll back to. */
   versions: { hash: string; version: string; fetched_at: string }[]
   /** Its newest error line from its log, or null. */
   last_error: string | null

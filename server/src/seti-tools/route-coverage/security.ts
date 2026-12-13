@@ -89,7 +89,6 @@ export const SECURITY_ROUTES: CoverageTable = {
   'POST /api/mod-admin/dev': user('installs', 'Load a mod from a folder. Runs code'),
   'PUT /api/mod-admin/dev-mode': user('installs', 'Developer mode. Runs unreviewed code'),
   'POST /api/mod-admin/install': user('installs', "Install a mod. Runs code; needs the user's consent"),
-  'PATCH /api/mod-admin/mods/:id': user('installs', 'The branch or tag a git mod follows. Install source'),
   'GET /api/mod-admin/mods/:id/log': gap(
     "A mod's log. Mod admin asks the user's consent (requireUserConsent); the EA's mod list has its newest error",
   ),

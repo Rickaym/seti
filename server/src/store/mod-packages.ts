@@ -12,6 +12,8 @@ export interface ModInstallRow {
   pending_hash: string | null
   pending_reason: ModUpdateReason | null
   pending_since: string | null
+  /** The pending version came from the upgrade that ended the update delay and is not announced yet. */
+  pending_unannounced: boolean
   installed_at: string
   updated_at: string
 }
@@ -25,6 +27,8 @@ export interface ModVersionRow {
   size: number
   source_ref: string | null
   fetched_at: string
+  /** When it first became the running version; null for one that never ran. */
+  ran_at: string | null
 }
 
 /** A kept version with its files, as Seti verifies and serves it. */
@@ -62,7 +66,7 @@ function decodeFiles(stored: Buffer): Map<string, Buffer> {
   return new Map(Object.entries(map).map(([file, text]) => [file, Buffer.from(text, 'base64')]))
 }
 
-const VERSION_COLUMNS = sql`mod_id, hash, version, manifest, size, source_ref, fetched_at`
+const VERSION_COLUMNS = sql`mod_id, hash, version, manifest, size, source_ref, fetched_at, ran_at`
 
 export const modVersions = {
   /** Keeps a version Seti read and checked; the same hash is the same files, so it is kept once. */
@@ -94,15 +98,18 @@ export const modInstalls = {
     (await sql<ModInstallRow[]>`SELECT * FROM mod_install WHERE mod_id = ${modId}`).at(0),
   setPending: async (modId: string, hash: string, reason: ModUpdateReason): Promise<void> => {
     await sql`UPDATE mod_install SET pending_hash = ${hash}, pending_reason = ${reason}, pending_since = ${now()},
+      pending_unannounced = false,
       updated_at = ${now()} WHERE mod_id = ${modId}`
   },
   clearPending: async (modId: string): Promise<void> => {
     await sql`UPDATE mod_install SET pending_hash = NULL, pending_reason = NULL, pending_since = NULL,
+      pending_unannounced = false,
       updated_at = ${now()} WHERE mod_id = ${modId}`
   },
-  setTrack: async (modId: string, track: string): Promise<void> => {
-    await sql`UPDATE mod_install SET track = ${track}, updated_at = ${now()} WHERE mod_id = ${modId}`
-  },
+  /** Pending versions the upgrade made wait for consent, marked announced as they are read. */
+  takeUnannounced: async (): Promise<ModInstallRow[]> =>
+    sql<ModInstallRow[]>`UPDATE mod_install SET pending_unannounced = false WHERE pending_unannounced
+      RETURNING *`,
 }
 
 async function putGrants(tx: Db, modId: string, hash: string, grants: readonly ModGrantRow[]): Promise<void> {
@@ -129,6 +136,10 @@ export interface InstallWrite {
   grants: readonly ModGrantRow[]
 }
 
+async function markRan(tx: Db, modId: string, hash: string, at: string): Promise<void> {
+  await tx`UPDATE mod_version SET ran_at = COALESCE(ran_at, ${at}) WHERE mod_id = ${modId} AND hash = ${hash}`
+}
+
 /** Installs, or reinstalls over an earlier install of the same id, and turns the mod on. */
 export async function writeInstall(write: InstallWrite): Promise<void> {
   const at = now()
@@ -137,8 +148,10 @@ export async function writeInstall(write: InstallWrite): Promise<void> {
       VALUES (${write.modId}, ${write.kind}, ${write.source}, ${write.track}, ${write.hash}, ${at}, ${at})
       ON CONFLICT (mod_id) DO UPDATE SET source_kind = excluded.source_kind, source = excluded.source,
         track = excluded.track, current_hash = excluded.current_hash, pending_hash = NULL, pending_reason = NULL,
+        pending_unannounced = false,
         pending_since = NULL, updated_at = excluded.updated_at`
     await putGrants(tx, write.modId, write.hash, write.grants)
+    await markRan(tx, write.modId, write.hash, at)
     await tx`INSERT INTO mod_state (mod_id, enabled, updated_at) VALUES (${write.modId}, true, ${at})
       ON CONFLICT (mod_id) DO UPDATE SET enabled = true, updated_at = excluded.updated_at`
   })
@@ -148,8 +161,10 @@ export async function writeInstall(write: InstallWrite): Promise<void> {
 export async function switchVersion(modId: string, hash: string, grants: readonly ModGrantRow[]): Promise<void> {
   await transaction(async (tx) => {
     await tx`UPDATE mod_install SET current_hash = ${hash}, pending_hash = NULL, pending_reason = NULL,
+      pending_unannounced = false,
       pending_since = NULL, updated_at = ${now()} WHERE mod_id = ${modId}`
     await putGrants(tx, modId, hash, grants)
+    await markRan(tx, modId, hash, now())
   })
 }
 

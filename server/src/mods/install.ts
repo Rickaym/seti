@@ -67,7 +67,10 @@ export async function stageVersion(pkg: ValidPackage, origin: PackageOrigin): Pr
   })
 }
 
-/** Keeps the running and pending versions and the two newest others; drops the rest. */
+/**
+ * Keeps the running and pending versions and the two newest others that ran. A version that never
+ * ran, such as one skipped, replaced while it waited or checked but not installed, is dropped.
+ */
 export async function pruneVersions(modId: string): Promise<void> {
   const install = await modInstalls.get(modId)
   const pinned = [install?.current_hash, install?.pending_hash].filter(
@@ -75,7 +78,8 @@ export async function pruneVersions(modId: string): Promise<void> {
   )
   const others = (await modVersions.list(modId)).filter((row) => !pinned.includes(row.hash))
   const kept = install?.source_kind === 'dev' ? 0 : MOD_PACKAGE_LIMITS.previousKept
-  await modVersions.prune(modId, [...pinned, ...others.slice(0, kept).map((row) => row.hash)])
+  const ran = others.filter((row) => row.ran_at !== null).slice(0, kept)
+  await modVersions.prune(modId, [...pinned, ...ran.map((row) => row.hash)])
 }
 
 /** A stored version, checked again against its hash and against the manifest rules of now. */
@@ -197,16 +201,22 @@ export async function regrant(
   return { grants, widens }
 }
 
-/** Rolls back to a kept version; one that would reach further needs the same consent as install. */
+/**
+ * Rolls back to a kept version that ran before. One that never ran, or that would reach further,
+ * needs the same consent and passkey step-up as install.
+ */
 export async function rollbackMod(modId: string, hash: string): Promise<void> {
   await requireUserConsent({ stepUp: false })
   const { install } = await installedVersion(modId)
   if (install.current_hash === hash) {
     throw new HttpError(409, 'That version runs already')
   }
-  const { manifest } = await checkedVersion(modId, hash)
+  if (install.pending_hash === hash) {
+    throw new HttpError(409, 'That version waits for your consent; press Update to run it')
+  }
+  const { version, manifest } = await checkedVersion(modId, hash)
   const { grants, widens } = await regrant(manifest)
-  if (widens) {
+  if (widens || version.ran_at === null) {
     await requireUserConsent({ stepUp: true })
   }
   await switchVersion(modId, hash, grants)
@@ -218,7 +228,12 @@ export async function rollbackMod(modId: string, hash: string): Promise<void> {
     subject_type: 'mod',
     subject_id: modId,
     summary: `Rolled the ${manifest.name} mod back to ${manifest.version} (${shortModHash(hash)})`,
-    detail: { ...versionDetail(manifest, hash), from: install.current_hash, widened: widens },
+    detail: {
+      ...versionDetail(manifest, hash),
+      from: install.current_hash,
+      widened: widens,
+      ran_before: version.ran_at !== null,
+    },
   })
 }
 
