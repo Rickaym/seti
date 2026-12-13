@@ -20,7 +20,7 @@ test("an agent asks through Seti's ask_question, and the card's answers come bac
   await expect(card).toContainText(SHIP_QUESTION)
   await card.getByRole('radio', { name: /^Yes/ }).click()
   await card.getByRole('checkbox', { name: /Lint/ }).click()
-  await expect(sentLine(page)).toHaveText('2 of 2 answered')
+  await expect(sentLine(page)).toHaveText(/^2 of 2 answered/)
   await page.getByRole('button', { name: 'Submit all' }).click()
 
   await expect

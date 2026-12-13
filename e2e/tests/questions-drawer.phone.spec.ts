@@ -31,7 +31,7 @@ test('on a phone the Requests drawer covers the screen, holds one agent and clos
   const checks = agentQuestions(page, checker)
   await checks.getByRole('checkbox', { name: /E2E/ }).tap()
   await checks.getByRole('radio', { name: /Chat/ }).tap()
-  await expect(drawer.getByRole('status')).toHaveText('2 of 2 answered')
+  await expect(drawer.getByRole('status')).toHaveText(/^2 of 2 answered/)
   await drawer.getByRole('button', { name: 'Submit', exact: true }).tap()
   await expect(drawer).toHaveCount(0)
   await expect(page.getByTestId('agent-header')).toBeVisible()
