@@ -1,5 +1,5 @@
 import type { TerminalRef } from '@seti/shared'
-import { Check, ChevronDown, Pencil, Plus, Terminal as TerminalIcon } from 'lucide-react'
+import { Check, ChevronDown, House, Pencil, Plus, Terminal as TerminalIcon } from 'lucide-react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import {
@@ -11,6 +11,14 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { HOME_PLACE } from './terminal-list'
 import { openNewTerminal, openTerminalAlone, type KnownTerminal } from './terminal-sources'
+
+/** A check on the shown terminal, else a house on the home folder's and a prompt on an agent's. */
+function EntryIcon({ terminal, current }: { terminal: TerminalRef; current: boolean }) {
+  if (current) {
+    return <Check />
+  }
+  return terminal.task === null ? <House className="text-warning-text" /> : <TerminalIcon />
+}
 
 /** Lists every terminal to switch to, then a new one and a rename for this one. */
 export function TerminalSwitcher({
@@ -41,7 +49,7 @@ export function TerminalSwitcher({
               openTerminalAlone(terminal.id)
             }}
           >
-            {terminal.id === current.id ? <Check /> : <TerminalIcon />}
+            <EntryIcon terminal={terminal} current={terminal.id === current.id} />
             <span className="min-w-0 flex-1 truncate">{terminal.name}</span>
             {label !== null && <span className="shrink-0 text-2xs text-muted-foreground">{label}</span>}
           </DropdownMenuItem>

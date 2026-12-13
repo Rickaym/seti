@@ -298,7 +298,11 @@ export function TerminalSession({
   }, [primary, lined, term])
 
   return (
-    <div ref={root} className="flex h-full min-h-0 min-w-0 flex-col bg-background">
+    <div
+      ref={root}
+      data-terminal-place={tab.taskId === null ? 'home' : 'agent'}
+      className="flex h-full min-h-0 min-w-0 flex-col bg-background"
+    >
       <div className="relative min-h-0 flex-1">
         <div className="absolute inset-0 py-1 pl-2">
           <div ref={ref} className="size-full font-mono" />

@@ -4,10 +4,14 @@ import { agentLacks } from './agent-needs'
 import { commandContext, runModCommand, uiCommands } from './commands'
 import { parseModChord, registerModChord } from './mod-chords'
 
-/** The agent the page shows, which a chord's command acts on; null elsewhere. */
+/** True while focus is in a home-folder terminal, which runs for the user and for no agent. */
+const inHomeTerminal = (): boolean => (document.activeElement?.closest('[data-terminal-place="home"]') ?? null) !== null
+
+/** The agent the page shows, which a chord's command acts on; null elsewhere or in a home shell. */
 function shownAgent(): string | null {
   const route = parseHash()
-  return route.section === 'agents' && route.terminal === null && route.id !== 'new' ? route.id : null
+  const agentPage = route.section === 'agents' && route.terminal === null && route.id !== 'new'
+  return agentPage && !inHomeTerminal() ? route.id : null
 }
 
 /** Runs the command its chord names, where its `when` allows and it has the agent it needs. */
