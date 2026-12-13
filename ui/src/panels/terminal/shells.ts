@@ -1,5 +1,12 @@
+import type { TerminalStatus } from '@seti/shared'
 import { apiPost, errorText, RequestError } from '@/api'
+import { createPolledResource } from '@/lib/polled'
 import { toast } from '@/lib/toast'
+
+const POLL_MS = 15_000
+
+/** Every shell the server runs for the user, with when it started. */
+export const runningShells = createPolledResource<TerminalStatus[]>('/terminals', POLL_MS)
 
 /** Terminals that may start a shell as they connect: new ones, or ones asked for a new shell. */
 const fresh = new Set<string>()
@@ -16,7 +23,7 @@ export const shellStarts = {
   },
 }
 
-/** Ends terminal `id`'s shell; a shell that already ended needs no stop. */
+/** Ends terminal `id`'s shell, then lists the running shells again; an ended one needs no stop. */
 export async function stopShell(id: string): Promise<void> {
   shellStarts.done(id)
   try {
@@ -25,5 +32,7 @@ export async function stopShell(id: string): Promise<void> {
     if (!(e instanceof RequestError && e.status === 404)) {
       toast.error(errorText(e))
     }
+  } finally {
+    runningShells.refresh()
   }
 }

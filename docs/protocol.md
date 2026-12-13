@@ -3885,9 +3885,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   dialogs, menus and toasts. A third-party mod MUST NOT place a view there.
 - MOD-29: A bundled mod MAY put a command in the bar of a terminal (`terminalBar`), shown alone or
   as a layout's panel, whose header MUST then offer it too; the command's chord MUST work with focus
-  in a terminal, and the shell MUST NOT get it. The mod MAY paste text at the prompt of the
-  terminal the user works in: the one the user last focused or used the bar of while it shows,
-  else the only one showing. A paste MUST run only inside the user's own click or key press, MUST
+  in a terminal, and the shell MUST NOT get it. A chord pressed in a home-folder terminal (API-34)
+  MUST run its command with no agent, as in a terminal shown alone, even on an agent's page. The
+  mod MAY paste text at the prompt of the terminal the user works in: the one the user last
+  focused or used the bar of while it shows, else the only one showing. A paste MUST run only inside the user's own click or key press, MUST
   NOT press Enter or send control characters, and MUST refuse several lines unless the shell
   turned on bracketed paste. No route, agent, EA tool or background code of a mod pastes into a
   terminal.
@@ -4157,7 +4158,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   the open page or the open group chat, which docks in the agent's right panel slot.
   Terminals opens a page listing every running terminal, in the home folder or an agent's, with
   whose folder it runs in and how long it has run, to open or close; `GET /api/terminals` lists
-  them for it and refuses the EA, as every terminal route does. While the agent grid fills the
+  them for it and for an agent's Terminal tab (API-34), and refuses the EA, as every terminal
+  route does. While the agent grid fills the
   page, Terminals adds a new terminal to it as a panel instead.
   Ctrl+B or the sidebar's Sidebar button collapses it to a rail of icons, kept per browser; below
   1100 px wide it starts as a rail. The open sidebar's width follows a splitter on its edge, kept
@@ -4248,6 +4250,19 @@ Optional and off by default: a maintenance session per agent that consolidates i
   the agent view's own at compact density, with a shallower room (API-29). A tile is a rounded card on the page with a hairline border,
   firmer while focused; a tile that needs the user takes the attention colour only on its planet's ring
   and its card.
+- API-34: An agent's Terminal tab (API-26), a full-screen sheet on a phone, lists the terminals
+  opened in the agent's folder as sub-tabs, then, set apart from them, the home folder's running
+  terminals, the same ones Terminals lists (API-24). New starts a shell in the agent's folder,
+  inside its sandbox when it has one; Home starts one in the user's home folder, on the host as
+  the user and outside every sandbox. A home terminal's sub-tab carries a house, and the line under
+  the sub-tabs names where the shown shell runs: Home folder and the folder for a home shell, never
+  the agent's name, or the agent's name and its folder for the agent's own. The house takes the
+  warning colour, since a home shell reaches more than any agent; the agent's shell stays plain.
+  A home terminal is the user's: it stays picked as the user moves to another agent's Terminal
+  tab, and archiving, restarting or deleting an agent or changing its sandbox leaves it running.
+  Nothing about a home terminal reaches an agent: not its prompt, its reach record, its Processes
+  or its tools. On a touch screen every sub-tab and button takes a 44 px tap, and the terminal
+  keys show under the shell.
 - API-27: An agent's plan shows in its header, right after the state: "N/M",
   where N counts the steps completed and not the one under way. The header, the plan and the
   agent's row in the list word the count the same way, and the count keeps its width while the

@@ -5,6 +5,7 @@ import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV, startShellAgent } from './support/processes.js'
 import { pickOption } from './support/select.js'
+import { screenOf, stopAllTerminals } from './support/terminal.js'
 import { filesPanel } from './support/viewer-files.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
@@ -14,7 +15,11 @@ async function openAction(page: Page, name: string | RegExp): Promise<void> {
   await page.getByRole('dialog', { name: 'Agent actions' }).getByRole('button', { name }).tap()
 }
 
-test('the right panel is a full-screen sheet with its tabs, and Back returns to the chat', async ({ page }) => {
+test('the right panel is a full-screen sheet with its tabs, and Back returns to the chat', async ({
+  page,
+  request,
+}) => {
+  await stopAllTerminals(request)
   const { id, label } = await seedTreeAgent()
   await page.goto(`/#agents/${id}`)
   await openAction(page, 'Files')
@@ -39,6 +44,9 @@ test('the right panel is a full-screen sheet with its tabs, and Back returns to 
   await expect(terminalTabs(page)).toHaveCount(1)
   await expect(panel.getByRole('toolbar', { name: 'Terminal keys' })).toBeVisible()
   await expect(panel.getByRole('textbox', { name: 'Shell input', exact: true })).toBeVisible()
+  await expect(screenOf(panel)).toContainText('$ ')
+  await panel.getByRole('button', { name: 'Close terminal' }).tap()
+  await expect(terminalTabs(page)).toHaveCount(0)
 
   await panel.getByRole('button', { name: 'Back to the chat' }).tap()
   await expect(agentPanel(page)).toHaveCount(0)
