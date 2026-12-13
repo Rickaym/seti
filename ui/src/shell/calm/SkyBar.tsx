@@ -24,12 +24,12 @@ export function SkyBar() {
   )
 }
 
-/** The frame's top strip on phones, 48px tall: the sky, then needs you. */
+/** The frame's top strip on phones, 48px tall: the sky, then needs you; gone while sideways. */
 export function SkyStrip() {
   return (
     <header
       data-slot="app-header"
-      className="flex h-[calc(3rem+env(safe-area-inset-top))] shrink-0 items-stretch border-b border-border bg-sidebar pt-[env(safe-area-inset-top)] text-meta select-none typing:hidden"
+      className="flex h-[calc(3rem+env(safe-area-inset-top))] shrink-0 items-stretch border-b border-border bg-sidebar pt-[env(safe-area-inset-top)] text-meta select-none typing:hidden sideways:hidden"
     >
       <SkyArea />
       <SkyStatus phone />

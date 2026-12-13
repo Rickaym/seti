@@ -3,6 +3,7 @@ import { diffCard, seedDiffAgent } from './support/calm-diff.js'
 import { agentPanel, expectTab, panelTab } from './support/calm-panel.js'
 import { addControl, noteOn, openFile, ownMessages, reviewBar, writeNote } from './support/diff-notes.js'
 import { expect, test, toasts } from './support/fixtures.js'
+import { tapMoreAction } from './support/phone-agent.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
@@ -13,7 +14,7 @@ const TEST = 'test/orders.test.ts'
 
 async function openDiff(page: Page, id: string): Promise<void> {
   await page.goto(`/#agents/${id}`)
-  await page.getByRole('main').getByRole('button', { name: 'Panel' }).tap()
+  await tapMoreAction(page, 'Files')
   await panelTab(page, 'Diff').tap()
   await expectTab(page, 'Diff')
 }

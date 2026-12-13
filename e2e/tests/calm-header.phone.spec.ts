@@ -28,7 +28,9 @@ async function agentWithPrs(page: Page, title: string): Promise<string> {
   return id
 }
 
-test('the header shows Back with the one count, the name over its state, panel, cog and More', async ({ page }) => {
+test('the header shows Back with the one count, the name over its state, cog and More, with the panel in More', async ({
+  page,
+}) => {
   const { taskId } = await seedChangeRequest(
     { kind: 'allow_host', host: '*.phone.example.com', port: 443 },
     'Asks for access to *.phone.example.com:443',
@@ -41,6 +43,7 @@ test('the header shows Back with the one count, the name over its state, panel, 
   await expect(header).toContainText('Needs you')
   await expect(header).not.toContainText('Asks for access')
   await expect(header.getByRole('button', { name: 'Agent settings' })).toBeVisible()
+  await expect(header.getByRole('button', { name: 'Panel' })).toHaveCount(0)
   await expect(header.getByRole('button', { name: 'Answer 1 request' })).toHaveText('')
   await expectFitsPhone(page, 'the phone header')
 
@@ -49,7 +52,8 @@ test('the header shows Back with the one count, the name over its state, panel, 
   await agentPanel(page).getByRole('button', { name: 'Back to the chat' }).tap()
   await expect(agentPanel(page)).toHaveCount(0)
 
-  await header.getByRole('button', { name: 'Panel' }).tap()
+  await openActions(page)
+  await actions(page).getByRole('button', { name: 'Files', exact: true }).tap()
   await expectTab(page, 'Files')
   await agentPanel(page).getByRole('button', { name: 'Back to the chat' }).tap()
 
