@@ -101,3 +101,16 @@ test("the mark of a turn's Edited line takes the agent colour", async ({ page })
   await expect(mark).toBeVisible()
   await expect(mark).toHaveCSS('color', await colourIn(messageBox(page), '--agent'))
 })
+
+test("selected text on an agent's page takes the agent's colour, each agent its own", async ({ page }) => {
+  const teal = await colouredChat('Teal selection', COLOURS.teal)
+  const pink = await colouredChat('Pink selection', COLOURS.pink)
+  await page.goto(`/#agents/${teal}`)
+  await expect(bubble(page)).toContainText(CALM_CHAT.prompt)
+  const first = await colourIn(bubble(page), '--agent-select')
+  expect(first).not.toBe(await tokenColour(page, '--agent-select'))
+
+  await page.goto(`/#agents/${pink}`)
+  await expect(bubble(page)).toContainText(CALM_CHAT.prompt)
+  expect(await colourIn(bubble(page), '--agent-select')).not.toBe(first)
+})
