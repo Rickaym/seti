@@ -222,6 +222,12 @@ const alwaysWords = (rules: readonly string[]) =>
     ? rules.map((rule) => githubRuleWords('allow', rule)).join('; ')
     : `Adds ${rules.join(', ')}`
 
+/** What a tap on the card could act on: its answers and its message. */
+function tapKey(request: PermissionRequest): string {
+  const words = answerWords(request.plain)
+  return `${words.allow}/${words.deny}/${request.plain?.message ?? ''}`
+}
+
 /** One tool call the agent waits on, with Allow, Always and Deny. */
 export function PermissionCard({ request, onAnswered, className }: CardProps) {
   const seen = useSeenCard<HTMLElement>(permissionCardKey(request.id))
@@ -238,7 +244,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
   const always = rules || repeat
   const alwaysHint = repeat ? REPEAT_ALWAYS : alwaysWords(request.suggestions)
   const words = answerWords(request.plain)
-  const reworded = useReworded(JSON.stringify(request.plain))
+  const reworded = useReworded(tapKey(request))
 
   const answer = async (decision: PermissionDecision, extra: { lookUp?: string; narrow?: boolean } = {}) =>
     reworded.guard(async () =>
