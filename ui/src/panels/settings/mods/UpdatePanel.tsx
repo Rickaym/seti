@@ -72,7 +72,12 @@ export function PendingUpdate({ mod, install }: { mod: ModInfo; install: ModInst
           ))}
         </ul>
       )}
-      <UpdateFiles modId={mod.id} title={`${mod.display_name} ${pending.version}`} pending={pending} />
+      <UpdateFiles
+        key={pending.hash}
+        modId={mod.id}
+        title={`${mod.display_name} ${pending.version}`}
+        pending={pending}
+      />
       <UpdateChangelog modId={mod.id} hash={pending.hash} />
       <div className="flex flex-wrap gap-2">
         <Button
