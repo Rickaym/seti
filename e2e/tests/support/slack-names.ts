@@ -67,6 +67,7 @@ export async function expectSendRequestAndRow(page: Page, id: string, tap: boole
   await card.scrollIntoViewIfNeeded()
   await shot(page, `slack-request-${named ? 'named' : 'unnamed'}`)
   const allow = card.getByRole('button', { name: 'Send', exact: true })
+  await expect(card).not.toHaveAttribute('data-settling')
   await (tap ? allow.tap() : allow.click())
   await expect(main.getByText(SLACK_POSTED, { exact: true })).toBeVisible()
   await expect(main.getByTestId('tool-summary').filter({ hasText: shown(named) })).toHaveText(

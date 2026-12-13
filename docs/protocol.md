@@ -3965,9 +3965,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   recipient, copy, message or HTML, the send shows in the generic form with `sends` and a
   `reading` that says why, never with the mod's own words, and it still waits. A request waits at
   most 750 ms for the reading: after that it shows the call as written and is worded again, once,
-  when the reading comes. A shown card worded again says Updated with an icon, announced politely
-  to screen readers, keeps its buttons in their order, and ignores taps on its answer buttons for
-  half a second after the change (a notification re-arms, as a moved one does). The request's one-line summary is the checked recipient and message, else the
+  when the reading comes. A request card in an agent's chat worded again while shown says Updated
+  with an icon, announced politely to screen readers, keeps its buttons in their order, and ignores
+  taps on its answer buttons for half a second after the change; no notification of a mod's send
+  has a one-tap answer. The request's one-line summary is the checked recipient and message, else the
   call's own text. A reading of the same call is kept for a minute. A reading that throws counts as
   a failed event of the mod (`mod_limits`), so a mod that keeps failing backs off and is turned off.
   Why: a card is what the user approves, so it MUST show only what the call itself will send.
