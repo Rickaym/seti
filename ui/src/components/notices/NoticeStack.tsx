@@ -48,10 +48,10 @@ export function NoticeStackView({ route, anchor }: ViewProps) {
       aria-relevant="additions"
       data-notice-stack
       className={cn(
-        'pointer-events-none fixed flex max-h-[calc(100dvh-4rem)] w-96 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto transition-[bottom] duration-150 motion-reduce:transition-none',
+        'pointer-events-none fixed flex w-96 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto transition-[bottom] duration-150 motion-reduce:transition-none',
         visible.length === 0 && 'hidden',
       )}
-      style={{ bottom: spot.bottom, right: spot.right, zIndex: Z_NOTICES }}
+      style={{ bottom: spot.bottom, right: spot.right, maxHeight: spot.maxHeight, zIndex: Z_NOTICES }}
       {...pause}
     >
       {hidden.length > 0 && (

@@ -11,14 +11,14 @@ import {
   seedRootOrphan,
   seedStorageAgent,
   showRunningRemoval,
+  storageRow,
 } from './support/storage.js'
 
 test('Clean shows what it frees and removes only the rebuildable folder', async ({ page }) => {
   const title = unique('Storage clean')
   const { dir } = await seedStorageAgent(title)
   await page.goto('/#settings/storage')
-  const agents = page.getByRole('main').getByRole('list', { name: 'Agents by size' })
-  await agents.getByRole('button', { name: `Clean ${title}` }).click()
+  await (await storageRow(page, title)).getByRole('button', { name: `Clean ${title}` }).click()
 
   const dialog = page.getByRole('dialog', { name: `Clean ${title}` })
   const folders = dialog.getByRole('list', { name: 'Folders to remove' })
@@ -150,8 +150,7 @@ test('an agent in the older layout is marked, its hint saying when it moves into
   const title = unique('Older layout')
   await seedStorageAgent(title)
   await page.goto('/#settings/storage')
-  const agents = page.getByRole('main').getByRole('list', { name: 'Agents by size' })
-  const mark = agents.getByRole('listitem').filter({ hasText: title }).getByText('Old layout')
+  const mark = (await storageRow(page, title)).getByText('Old layout')
   await mark.hover()
   await expect(page.getByRole('tooltip')).toContainText(
     'Moves into a root of its own at a nightly sweep, not yet: it was active in the last day',

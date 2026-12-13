@@ -5,6 +5,7 @@ import { chordAria, chordLabel, CHORDS, type Chord } from '@/components/shortcut
 import { Button } from '@/components/ui/button'
 import type { OwnDirection, OwnNav } from '@/lib/own-messages'
 import { cn } from '@/lib/utils'
+import { useNavRoom } from './use-nav-room'
 import { useOverRequestCard } from './use-over-request-card'
 
 const STEPS: Record<OwnDirection, { label: string; chord: Chord }> = {
@@ -63,6 +64,7 @@ export function OwnMessageNav({
   const box = useRef<HTMLDivElement>(null)
   const shown = nav.show || seeking !== null
   const overCard = useOverRequestCard(box, scroller, shown)
+  useNavRoom(box, scroller, shown)
   if (!shown) {
     return null
   }
