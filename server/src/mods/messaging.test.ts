@@ -9,7 +9,7 @@ import { ModHost } from './host.js'
 const RELAY = {
   id: 'relay',
   label: 'Relay',
-  proof: { kind: 'remote', hosts: ['relay.example.com'] },
+  proof: { kind: 'remote' as const, hosts: ['relay.example.com'] },
   tools: { send: ['post'], read: [], thread: [], manage: [] },
 }
 
@@ -35,14 +35,15 @@ afterEach(() => {
 async function run(definition: ModDefinition): Promise<ModHost> {
   const host = new ModHost([{ definition, tier: 'bundled' }])
   hosts.push(host)
-  await host.setEnabled(String(definition.manifest.id), true)
+  await host.setEnabled('probe', true)
   return host
 }
 
-const reads = async (api: ServerModApi, id = 'relay') =>
-  api.registerMessagingAdapter(id, {
+const reads = async (api: ServerModApi, id = 'relay'): Promise<void> => {
+  await api.registerMessagingAdapter(id, {
     read: async ({ input }) => Promise.resolve({ recipient: String(input.room), message: String(input.text) }),
   })
+}
 
 describe("a bundled mod's messaging adapter", () => {
   it('reads sends through its server half while it runs, and goes when it is turned off', async () => {
@@ -57,7 +58,7 @@ describe("a bundled mod's messaging adapter", () => {
   })
 
   it("is refused over Slack's host, with the reason in its log, and the rest of the mod runs", async () => {
-    const slack = { ...RELAY, proof: { kind: 'remote', hosts: ['team.slack.com'] } }
+    const slack = { ...RELAY, proof: { kind: 'remote' as const, hosts: ['team.slack.com'] } }
     const capabilities = [{ name: 'messaging.adapter' as const, hosts: ['team.slack.com'] }]
     const host = await run({
       manifest: manifest({ capabilities, contributes: { messagingAdapters: [slack] } }),
