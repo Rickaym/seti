@@ -73,7 +73,6 @@ function WideSky({ start, end }: Overlay) {
         </ErrorBoundary>
       </div>
       <div ref={left} data-slot="sky-start" className={GROUP}>
-        <span aria-hidden data-slot="sky-glass" className={`${SCRIM} right-0 left-2`} />
         <div className={ON_SCRIM}>{start}</div>
       </div>
       <div className="min-w-0 flex-1" />
