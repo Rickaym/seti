@@ -151,11 +151,13 @@ function RestoreChoice({
 
   return (
     <>
-      <div className="space-y-2">
+      <div className="min-w-0 space-y-2">
         <p className="text-muted-foreground">Rewind to just before this prompt:</p>
-        <blockquote className="max-h-32 overflow-y-auto whitespace-pre-wrap rounded-[10px] border border-border bg-accent px-3.5 py-2.5">
-          {target.text}
-        </blockquote>
+        <div className="overflow-hidden rounded-lg border border-border bg-accent">
+          <blockquote className="max-h-32 overflow-y-auto px-3.5 py-2.5 wrap-anywhere whitespace-pre-wrap">
+            {target.text}
+          </blockquote>
+        </div>
         <p className="text-muted-foreground">
           Restoring the conversation drops this prompt and everything after it ({messages(target.message_count)}) from
           the agent&apos;s context; the transcript keeps them, folded. The prompt goes back into the reply box.

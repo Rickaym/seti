@@ -90,6 +90,9 @@ export function SubmitBar({
   /** Classes for Submit, such as the request card's answer colour. */
   buttonClassName?: string
 }) {
+  if (answers.ownAnswer && answers.summary === null) {
+    return null
+  }
   return (
     <div className="flex shrink-0 items-center gap-3 border-t border-border px-5 py-2 max-md:px-3">
       <p role="status" className="min-w-0 flex-1 text-xs text-muted-foreground">
