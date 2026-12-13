@@ -273,7 +273,7 @@
   }
 
   ::selection {
-    background-color: color-mix(in oklch, var(--primary) 28%, transparent);
+    background-color: var(--agent-select);
   }
 
   .bg-primary::selection,
@@ -619,6 +619,7 @@ html[data-titlebar='overlay']
   --agent-faint: var(--accent);
   --agent-hairline: transparent;
   --agent-room: var(--background);
+  --agent-select: color-mix(in oklch, var(--primary) 28%, transparent);
   --agent-ring: var(--accent);
   --agent-send: var(--primary);
   --agent-send-ink: var(--primary-foreground);
@@ -629,6 +630,7 @@ html[data-titlebar='overlay']
   --agent-faint: var(--agent-wash);
   --agent-hairline: color-mix(in oklab, var(--agent-stripe) 45%, transparent);
   --agent-room: color-mix(in oklab, var(--agent-stripe) 8%, var(--background));
+  --agent-select: color-mix(in oklab, var(--agent-stripe) 32%, transparent);
   --agent-ring: color-mix(in oklab, var(--agent-stripe) 40%, transparent);
   --agent-send: var(--agent-stripe);
   --agent-send-ink: var(--agent-ink);

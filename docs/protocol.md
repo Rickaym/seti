@@ -4309,7 +4309,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   the colour as a room. The room is a faint wash of the colour, 8% of it in the page colour, at
   the top of the transcript under the header that fades into the page within 9rem (4.5rem in a
   grid tile) and stays put while the transcript scrolls; a wash of the colour behind the user's
-  own messages; the caret, a faint ring round the focused message box and the Send control; and
+  own messages; the caret, a faint ring round the focused message box and the Send control; the
+  highlight of selected text, 32% of the colour over what it covers, with the text unchanged; and
   small accents: the spinner of a running tool line, its plan's progress, the mark of its "Edited
   N files" line and of its turn's result line, and the chevron of a tool line under the pointer.
   Body text and links never take it. Marks take the colour fitted to the theme at 3:1 on every
