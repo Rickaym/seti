@@ -1,4 +1,4 @@
-import { isRecord } from '@seti/shared'
+import { isRecord, type MessagingTools } from '@seti/shared'
 
 /** What a Gmail call does, which decides its headline and whether it sends. */
 export type GmailVerb =
@@ -136,9 +136,15 @@ export function accountedGmail(fields: Readonly<Record<string, GmailField>>, inp
   })
 }
 
-/** Whether a call of this Gmail tool puts mail in front of people: a send, reply or forward. */
-export function gmailSends(tool: string): boolean {
-  const name = gmailTool(tool)
-  const verb = name === undefined ? undefined : GMAIL_TOOLS[name]?.verb
-  return verb === 'send' || verb === 'reply' || verb === 'forward'
+const SENDS: ReadonlySet<GmailVerb> = new Set(['send', 'reply', 'forward'])
+
+const named = (sends: boolean) =>
+  Object.entries(GMAIL_TOOLS).flatMap(([name, spec]) => (SENDS.has(spec.verb) === sends ? [name] : []))
+
+/** Gmail's tools by what they do: a send, reply or forward puts mail before people. */
+export const GMAIL_PATTERNS: MessagingTools = {
+  send: named(true),
+  read: ['search_threads', 'get_message', 'list_labels', 'list_drafts', 'get_draft', 'list_filters'],
+  thread: ['get_thread'],
+  manage: named(false),
 }

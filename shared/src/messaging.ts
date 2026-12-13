@@ -24,6 +24,8 @@ export interface MessagingTools {
   read: readonly string[]
   /** Tools that fetch the messages of one thread or chat. */
   thread: readonly string[]
+  /** Tools that change only the user's own account, such as a draft, a label or the trash. */
+  manage: readonly string[]
 }
 
 export type MessagingCallKind = keyof MessagingTools
@@ -36,10 +38,18 @@ export interface SendFields {
   thread: string | null
   /** The argument holding the text the user may edit before it sends, and that text. */
   body: { field: string; text: string } | null
+  /** A mail's subject line, for a service whose sends have one. */
+  subject?: string
+  /** Who else a mail goes to, Cc and Bcc, for a service whose sends have copies. */
+  copies?: readonly string[]
+  /** When a scheduled send posts, in seconds since 1970; absent for a send that posts now. */
+  postAt?: number
 }
 
 /** Where a send that ended well put its message, so Seti follows the thread for replies. */
 export interface SentPlace {
+  /** The workspace the container is in, such as a Slack team's subdomain, for a service with one. */
+  space?: string
   container: string
   thread: string
   message: string | null
@@ -48,11 +58,16 @@ export interface SentPlace {
   addressees: readonly string[]
 }
 
+/** The service whose threads a send starts, which Seti's reply sources watch. */
+export type ThreadService = Exclude<MessagingService, 'slack-client'>
+
 /** What a messaging service is to Seti, as data: an install may give its own patterns. */
 export interface MessagingProfile {
   service: MessagingService
   /** The service as people name it, such as WhatsApp. */
   label: string
+  /** Where its sends' threads live: Slack for any server that posts to Slack. */
+  threadService: ThreadService
   proof: ServerProof
   tools: MessagingTools
 }
@@ -78,6 +93,8 @@ export interface MessagingAdapter extends MessagingProfile {
   display: (id: string, name: string | null) => string
   /** A call of a tool the patterns name in plain words, the send card included; null as written. */
   words: (call: MessagingCall) => Promise<RequestPlain | null>
+  /** One line of a send for the request's summary, by the full tool name; null for its own text. */
+  summary: (tool: string, input: Record<string, unknown>) => Promise<string | null>
   /** Where a send that ended well put its message; null when the result proves none. */
   sentIn: (tool: string, input: Record<string, unknown>, result: string) => SentPlace | null
 }
@@ -110,9 +127,9 @@ export function mcpToolName(tool: string): string | undefined {
   return prefix === 'mcp' && server !== undefined ? rest.join('__') : undefined
 }
 
-/** What a tool of the service does by its patterns; a send wins over a read that also matches. */
+/** What a tool of the service does by its patterns; a send wins over any other that also matches. */
 export function messagingCallKind(tools: MessagingTools, tool: string): MessagingCallKind | null {
-  const kinds: readonly MessagingCallKind[] = ['send', 'thread', 'read']
+  const kinds: readonly MessagingCallKind[] = ['send', 'thread', 'read', 'manage']
   return kinds.find((kind) => tools[kind].some((pattern) => toolMatches(pattern, tool))) ?? null
 }
 
@@ -120,4 +137,14 @@ export function messagingCallKind(tools: MessagingTools, tool: string): Messagin
 export function provesProgram(proof: ServerProof, commandLine: string): boolean {
   const line = commandLine.toLowerCase()
   return proof.kind === 'host_program' && proof.words.some((word) => word !== '' && line.includes(word.toLowerCase()))
+}
+
+/** Whether a remote server's https host proves it is the service. */
+export function provesHost(proof: ServerProof, host: string | null): boolean {
+  const name = host?.toLowerCase() ?? ''
+  return (
+    proof.kind === 'remote' &&
+    name !== '' &&
+    proof.hosts.some((one) => (one.startsWith('.') ? name.endsWith(one.toLowerCase()) : name === one.toLowerCase()))
+  )
 }

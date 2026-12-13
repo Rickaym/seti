@@ -14,4 +14,5 @@ export const WHATSAPP_ADAPTER: MessagingAdapter = {
   display: whatsappDisplay,
   words: async ({ tool, input }) => plainWhatsapp(tool, input, await whatsappLookup(input)),
   sentIn: whatsappSentIn,
+  summary: async () => Promise.resolve(null),
 }

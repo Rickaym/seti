@@ -1,4 +1,4 @@
-import type { McpHostState, McpSlackClient } from '@seti/shared'
+import type { McpHostState, McpSlackClient, MessagingService } from '@seti/shared'
 import { audit } from './audit.js'
 import { refuseDelegates } from './ea-guard.js'
 import { HttpError } from './http.js'
@@ -48,6 +48,14 @@ export async function isMarkedSlackClient(
   }
   const mark = (await mcpSlackClients.all()).find((row) => row.name === entry.name)
   return mark?.fingerprint === fingerprint(entry)
+}
+
+/** The service the user marked a server as, for its config entry as it reads now; null for none. */
+export async function markedAs(
+  server: string,
+  entries: ReadonlyMap<string, HostEntry> = userStdioServers(),
+): Promise<MessagingService | null> {
+  return (await isMarkedSlackClient(server, entries)) ? 'slack-client' : null
 }
 
 /**
