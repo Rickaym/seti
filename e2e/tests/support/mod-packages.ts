@@ -53,3 +53,40 @@ export async function openModsInDevMode(page: Page): Promise<void> {
   await main.getByRole('button', { name: 'Developer mode' }).click()
   await expect(main.getByRole('button', { name: 'Developer mode' })).toHaveAttribute('aria-pressed', 'true')
 }
+
+const LONG_LINE = `  const banner = '${'=-'.repeat(180)}'`
+
+/**
+ * Writes a package whose 1.1.0 changes logic.js (with a hidden bidi mark and a long line), adds
+ * views/panel.html and CHANGELOG.md, and removes LICENSE; 1.0.0 when `dir` is not given.
+ */
+export function writeUpdatingMod(id: string, dir?: string): string {
+  const next = dir !== undefined
+  const folder = dir ?? fs.mkdtempSync(path.join(os.tmpdir(), `e2e-mod-${id}-`))
+  const views = next ? [{ id: 'panel', title: 'Panel', where: 'section', phone: true, entry: 'views/panel.html' }] : []
+  const manifest = {
+    id,
+    name: id.charAt(0).toUpperCase() + id.slice(1),
+    version: next ? '1.1.0' : '1.0.0',
+    seti: '^1.10',
+    author: 'Someone',
+    description: 'Shows what an update changes.',
+    main: 'logic.js',
+    capabilities: [{ name: 'storage' }],
+    contributes: { views },
+  }
+  fs.writeFileSync(path.join(folder, 'seti-mod.json'), JSON.stringify(manifest))
+  const logic = next
+    ? `export default {\n  commands: {},\n  // admin only\u202E\n${LONG_LINE}\n}\n`
+    : 'export default {\n  commands: {},\n}\n'
+  fs.writeFileSync(path.join(folder, 'logic.js'), logic)
+  if (next) {
+    fs.mkdirSync(path.join(folder, 'views'), { recursive: true })
+    fs.writeFileSync(path.join(folder, 'views', 'panel.html'), '<p>A new panel</p>\n')
+    fs.writeFileSync(path.join(folder, 'CHANGELOG.md'), '# Changelog\n\n## 1.1.0\n\nOnly a **small** fix.\n')
+    fs.rmSync(path.join(folder, 'LICENSE'), { force: true })
+  } else {
+    fs.writeFileSync(path.join(folder, 'LICENSE'), 'MIT License\n')
+  }
+  return folder
+}

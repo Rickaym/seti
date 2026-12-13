@@ -3776,15 +3776,19 @@ Optional and off by default: a maintenance session per agent that consolidates i
   off. Its package is pinned by a SHA-256 checked before each start; its views run in an
   opaque-origin frame with hash-pinned scripts and no network.
 - MOD-15: Install, grant, consent to every update of a third-party mod (shown as a difference of
-  capabilities), enabling a third-party or security-sensitive mod, and safe mode are the user's
-  alone; consent copy comes from the manifest. No new version runs until the user consents, behind
-  the same passkey step-up as install; until then the running version stays, and an update can be
-  skipped or rolled back to a kept version, which is one that ran. While Require passkey is on,
-  every step-up action needs a passkey session and the local token alone is refused (API-33). The EA MAY
-  read that a version waits; the EA, agents, mods and paired devices are refused applying or
-  skipping it, and refused attempts for an installed mod are audited, the rest counted per minute. The EA and
-  agents at `full` MAY switch bundled and theme mods, never a `required` one off; safe mode holds
-  every third-party mod off.
+  capabilities and files), enabling a third-party or security-sensitive mod, and safe mode are the
+  user's alone; consent copy comes from the manifest. No new version runs until the user consents,
+  behind the same passkey step-up as install; until then the running version stays, and an update
+  can be skipped or rolled back to a kept version, which is one that ran. While Require passkey is
+  on, every step-up action needs a passkey session and the local token alone is refused (API-33).
+  The update's card lists each file it adds, removes or changes with its sizes, and the user alone
+  MAY read a file's diff, computed from the two stored versions Seti pinned, and the new changelog
+  as the author's words; both are third-party text, shown as text with hidden characters marked. The
+  EA MAY read that a version waits and which files change, never their contents; the EA, agents,
+  mods and paired devices are refused applying, skipping or reading its diff or changelog, and
+  refused applies and skips for an installed mod are audited, the rest counted per minute. The EA
+  and agents at `full` MAY switch bundled and theme mods, never a `required` one off; safe mode
+  holds every third-party mod off.
 - MOD-23: Third-party mods MAY contribute settings, commands, slash commands, webhook senders,
   views, file viewers, status items, notification kinds, context text, themes, audit kinds,
   schedules and agent events (type, agent id and time only); all else is bundled only.
