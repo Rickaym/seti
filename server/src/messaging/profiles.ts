@@ -14,6 +14,7 @@ export const WHATSAPP_PROFILE: MessagingProfile = {
   threadService: 'whatsapp',
   proof: { kind: 'host_program', words: ['whatsapp'] },
   tools: WHATSAPP_TOOLS,
+  sortedBy: 'seti',
 }
 
 /** Slack's own MCP server, as its plugin or the user's config declares it on slack.com. */
@@ -23,6 +24,7 @@ export const SLACK_PROFILE: MessagingProfile = {
   threadService: 'slack',
   proof: { kind: 'remote', hosts: ['slack.com', '.slack.com'] },
   tools: SLACK_PATTERNS,
+  sortedBy: 'seti',
 }
 
 /** A stdio Slack server the user marked as theirs, such as slack-mcp-server with their own token. */
@@ -32,6 +34,7 @@ export const SLACK_CLIENT_PROFILE: MessagingProfile = {
   threadService: 'slack',
   proof: { kind: 'marked' },
   tools: SLACK_CLIENT_PATTERNS,
+  sortedBy: 'seti',
 }
 
 /** Google's own Gmail MCP server. */
@@ -41,6 +44,7 @@ export const GMAIL_PROFILE: MessagingProfile = {
   threadService: 'gmail',
   proof: { kind: 'remote', hosts: [GMAIL_HOST] },
   tools: GMAIL_PATTERNS,
+  sortedBy: 'seti',
 }
 
 /** The services Seti recognises through an adapter, by what proves a server is each. */

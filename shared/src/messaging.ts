@@ -59,17 +59,25 @@ export interface SentPlace {
 }
 
 /** The service whose threads a send starts, which Seti's reply sources watch. */
-export type ThreadService = Exclude<MessagingService, 'slack-client'>
+export type ThreadService = 'slack' | 'whatsapp' | 'gmail'
+
+/**
+ * Who sorted a service's tools. Seti's own tables may read a tool as a read; the user's sorting
+ * only adds holds: a tool it names nowhere is a send, a read it names still counts as a send when
+ * the tool declares one, Flow never takes its server as identified, and no call of it is quick.
+ */
+export type SortedBy = 'seti' | 'user'
 
 /** What a messaging service is to Seti, as data: an install may give its own patterns. */
 export interface MessagingProfile {
   service: MessagingService
   /** The service as people name it, such as WhatsApp. */
   label: string
-  /** Where its sends' threads live: Slack for any server that posts to Slack. */
-  threadService: ThreadService
+  /** Where its sends' threads live: Slack for any server that posts to Slack; null for none. */
+  threadService: ThreadService | null
   proof: ServerProof
   tools: MessagingTools
+  sortedBy: SortedBy
 }
 
 /** A call as an adapter words it: the agent it came from, the full tool name and its arguments. */
@@ -131,6 +139,11 @@ export function mcpToolName(tool: string): string | undefined {
 export function messagingCallKind(tools: MessagingTools, tool: string): MessagingCallKind | null {
   const kinds: readonly MessagingCallKind[] = ['send', 'thread', 'read', 'manage']
   return kinds.find((kind) => tools[kind].some((pattern) => toolMatches(pattern, tool))) ?? null
+}
+
+/** What a tool does to the service: by its patterns, and a send when the user left it unsorted. */
+export function profileCallKind(profile: MessagingProfile, tool: string): MessagingCallKind | null {
+  return messagingCallKind(profile.tools, tool) ?? (profile.sortedBy === 'user' ? 'send' : null)
 }
 
 /** Whether a server's command line proves it runs the service's program. */

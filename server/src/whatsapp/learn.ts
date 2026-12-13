@@ -1,5 +1,6 @@
 import { isRecord, type RuntimeEvent, type ToolCall } from '@seti/shared'
 import { now } from '../db.js'
+import { shadowedFor } from '../mcp-folder-servers.js'
 import { messagingService, type MessagingService } from '../mcp-identity.js'
 import type { WhatsappSighting } from '../store/whatsapp-names.js'
 import { rememberWhatsappChats } from './directory.js'
@@ -112,7 +113,8 @@ export async function learnWhatsappChats(
 ): Promise<void> {
   for (const answer of watchListings(taskId, events)) {
     const chats = chatsInAnswer(answer.tool, answer.text)
-    if (chats.length > 0 && (await identify(answer.server)) === 'whatsapp') {
+    const own = chats.length > 0 && !(await shadowedFor(taskId, answer.server))
+    if (own && (await identify(answer.server)) === 'whatsapp') {
       await rememberWhatsappChats(chats, 'agent tool result', now())
     }
   }

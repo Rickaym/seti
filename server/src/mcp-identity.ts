@@ -1,19 +1,24 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {
+  isMarkedService,
   isRecord,
   provesHost,
   provesProgram,
+  shadowNote,
   type CapabilitiesSnapshot,
+  type MessagingAdapter,
   type MessagingProfile,
   type MessagingService,
 } from '@seti/shared'
 import { CLAUDE_HOME } from './config.js'
 import { readHostConfig } from './mcp-borrowed.js'
 import { hostedEntries, userStdioServers, type HostEntry } from './mcp-host.js'
+import { currentMark, markEntries } from './mcp-mark-entries.js'
 import { mcpToolPrefix } from './mcp-off-context.js'
-import { markedAs } from './mcp-slack-client.js'
+import { markedAdapter } from './messaging/marked.js'
 import { MESSAGING_PROFILES } from './messaging/profiles.js'
+import { messagingAdapter } from './messaging/registry.js'
 
 export type { MessagingService } from '@seti/shared'
 
@@ -88,47 +93,86 @@ const factsOf = (home: string): Facts => {
 const proved = (test: (profile: MessagingProfile) => boolean): MessagingService | null =>
   MESSAGING_PROFILES.find(test)?.service ?? null
 
-/** The service a server proves to be: by its remote host, the user's mark, or its program. */
-async function identify(server: string, { host, home, hosted }: Facts): Promise<MessagingService | null> {
+/** The service Seti itself proves a server is: by its remote host, else by its program. */
+async function provedBySeti(server: string, { host, home, hosted }: Facts): Promise<MessagingService | null> {
   const remote = remoteHost(userEntry(server, host) ?? pluginEntry(server, home))
   const byHost = proved((profile) => provesHost(profile.proof, remote))
   if (byHost !== null) {
     return byHost
-  }
-  const marked = await markedAs(server, userStdioServers(host))
-  const byMark = proved((profile) => profile.proof.kind === 'marked' && profile.service === marked)
-  if (byMark !== null) {
-    return byMark
   }
   const bridge = (await hosted()).find((entry) => mcpToolPrefix(entry.name) === `mcp__${server}__`)
   const program = bridge === undefined ? '' : [bridge.command, ...bridge.args].join(' ')
   return proved((profile) => provesProgram(profile.proof, program))
 }
 
+/** The service the user's mark of a server stands for, for its entry as it reads now. */
+async function markedAs(server: string, host: Json): Promise<MessagingService | null> {
+  const mark = await currentMark(server, markEntries(host))
+  if (mark === null) {
+    return null
+  }
+  return mark.service === 'slack-client' ? 'slack-client' : `marked-${mark.service}`
+}
+
+/** The service a server is: as Seti proves it, which no mark overrides, else by the user's mark. */
+async function identify(server: string, facts: Facts): Promise<MessagingService | null> {
+  return (await provedBySeti(server, facts)) ?? (await markedAs(server, facts.host))
+}
+
 /**
  * The messaging service a tool call's server is, by its identity rather than its name, as the
  * adapters' profiles prove it: Slack for a server the user's config or an installed plugin
- * declares at an https URL on slack.com, Gmail for one at Google's Gmail MCP host; a Slack
- * client for a stdio server of the user's own config the user marked as their Slack, pinned to
- * its entry; WhatsApp for a stdio server of the user's own config whose program is a WhatsApp
- * bridge and which the user switched on to run on the host, pinned to that program. Null for
- * any other.
+ * declares at an https URL on slack.com, Gmail for one at Google's Gmail MCP host; WhatsApp for a
+ * stdio server of the user's own config whose program is a WhatsApp bridge and which the user
+ * switched on to run on the host, pinned to that program. Only for a server none of those prove,
+ * the user's mark of a server of their own config, pinned to its entry: a Slack client, or a
+ * server treated as Slack, mail or WhatsApp. Null for any other.
  */
 export async function messagingService(server: string, home: string = CLAUDE_HOME): Promise<MessagingService | null> {
   return identify(server, factsOf(home))
 }
 
-/** A probe's servers, each with what Seti recognises it as by messagingService; null for none. */
+/** The service Seti itself proves a server is, any mark aside; for checks a mark cannot pass. */
+export async function provedService(server: string, home: string = CLAUDE_HOME): Promise<MessagingService | null> {
+  return provedBySeti(server, factsOf(home))
+}
+
+/**
+ * The adapter of a server identified as this service: a built-in one from the registry, or one
+ * built from the user's mark of the server as it reads now.
+ */
+export async function serviceAdapter(
+  server: string,
+  service: MessagingService | null,
+): Promise<MessagingAdapter | null> {
+  if (!isMarkedService(service)) {
+    return messagingAdapter(service)
+  }
+  const mark = await currentMark(server, markEntries())
+  return mark === null || mark.service === 'slack-client' || mark.tools === null
+    ? null
+    : markedAdapter(mark.service, mark.tools, mark.fields)
+}
+
+/**
+ * A probe's servers, each with what Seti recognises it as by messagingService, null for none; a
+ * project or local server of the probed folder is none, with a note when a user server shares its
+ * name, since it runs in that server's place there.
+ */
 export async function withRecognised(
   snapshot: CapabilitiesSnapshot,
   home: string = CLAUDE_HOME,
 ): Promise<CapabilitiesSnapshot> {
   const facts = factsOf(home)
   const servers = await Promise.all(
-    snapshot.servers.map(async (server) => ({
-      ...server,
-      recognised_as: await identify(mcpToolPrefix(server.name).slice('mcp__'.length, -'__'.length), facts),
-    })),
+    snapshot.servers.map(async (server) => {
+      const found = await identify(mcpToolPrefix(server.name).slice('mcp__'.length, -'__'.length), facts)
+      const folder = server.scope === 'project' || server.scope === 'local'
+      if (!folder || found === null) {
+        return { ...server, recognised_as: found }
+      }
+      return { ...server, recognised_as: null, recognised_note: shadowNote(found) }
+    }),
   )
   return { ...snapshot, servers }
 }

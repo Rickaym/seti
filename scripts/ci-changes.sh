@@ -15,6 +15,7 @@ declare -A AREAS=(
   [android]='^android/'
   [archive]='^(server|ui|packages|mods|scripts|deploy|ea|docs)/|^(CHANGELOG|README|SECURITY)\.md$|^LICENSE$'
   [install]='^(server|packages|mods|scripts|deploy|ea)/|^CHANGELOG\.md$'
+  [shapes]='^server/src/(store/|pg\.ts$|db-catalog\.ts$|db-shape|migrations-on-shapes)|^server/test/db-shapes/|^server/vitest\.config\.ts$'
 )
 VERSIONED=(server archive install)
 
@@ -55,7 +56,7 @@ if [[ -n $files && -n $(grep -vE "$known" <<<"$files" || true) ]]; then
   everything=true
 fi
 
-for group in node server e2e ea android archive install; do
+for group in node server e2e ea android archive install shapes; do
   on=$everything
   if [[ -n $files && -n $(matches "${AREAS[$group]}") ]]; then
     on=true

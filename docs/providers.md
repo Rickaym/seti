@@ -152,8 +152,10 @@ file or uses flags Seti does not read shows as written with a line that says why
 ### Slack
 
 Install the official Slack plugin in Settings, Plugins, or add a Slack client server in the user
-scope and turn on its Slack switch in Settings, MCP servers. Replies to agents' messages reach them
-only through a Slack webhook, so you also need:
+scope and pick Slack client under Treat as beside it in Settings, MCP servers. Any other Slack,
+mail or chat server of the user scope can be treated as Slack, mail or WhatsApp there too: you
+confirm what each of its tools does and which arguments hold a send's recipient and message.
+Replies to agents' messages reach them only through a Slack webhook, so you also need:
 
 1. A Slack app of your own with the history scopes and its signing secret.
 2. A Slack webhook in Settings, Channels, at a URL Slack can reach from the internet.

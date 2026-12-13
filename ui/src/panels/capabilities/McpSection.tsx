@@ -6,8 +6,8 @@ import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/lib/toast'
 import { DefaultSwitch } from '@/panels/access/DefaultSwitch'
+import { useMarks } from '@/panels/mcp/marks'
 import { useMcpSelection } from '@/panels/mcp/selection'
-import { useSlackClients } from '@/panels/mcp/slack-clients'
 import { ClientSecretNote } from './ClientSecretNote'
 import { ConnectorCatalogDialog } from './ConnectorCatalogDialog'
 import { HostSwitch } from './HostSwitch'
@@ -16,7 +16,7 @@ import { McpServerDialog } from './McpServerDialog'
 import { Section } from './Section'
 import { ServerActions } from './ServerActions'
 import { ServerList } from './ServerList'
-import { SlackClientSwitch } from './SlackClientSwitch'
+import { TreatAsButton } from './TreatAs'
 import type { ServerView } from './filter'
 
 export function McpSection({
@@ -36,7 +36,7 @@ export function McpSection({
   const [adding, setAdding] = useState<'catalog' | { preset: McpConnector | undefined } | null>(null)
   const [signingIn, setSigningIn] = useState<McpServer | null>(null)
   const selection = useMcpSelection()
-  const slack = useSlackClients()
+  const marking = useMarks()
   const entries = new Map((selection.entries ?? []).map((entry) => [entry.name, entry]))
 
   const toggle = (name: string) => {
@@ -82,7 +82,7 @@ export function McpSection({
               const entry = entries.get(server.name)
               const localTo = entry?.local_to ?? []
               const host = entry?.host ?? null
-              const marked = slack.clients.get(server.name)
+              const mark = marking.marks.get(server.name)
               return (
                 <>
                   {localTo.length > 0 && (
@@ -90,11 +90,16 @@ export function McpSection({
                       {localServerNote(localTo, entry?.default_enabled ?? false)}
                     </span>
                   )}
-                  {marked !== undefined && (
-                    <SlackClientSwitch
-                      name={server.name}
-                      state={marked}
-                      onChange={(on) => void slack.save(server.name, on)}
+                  {mark !== undefined && (
+                    <TreatAsButton
+                      mark={mark}
+                      onSave={async (input) => {
+                        const saved = await marking.save(server.name, input)
+                        if (saved) {
+                          onReload()
+                        }
+                        return saved
+                      }}
                     />
                   )}
                   {host !== null && (

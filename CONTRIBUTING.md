@@ -302,6 +302,33 @@ shares or publishes anything; `parity.test.ts` fails on such names.
 4. Prefer additive changes (new tables, nullable or defaulted columns), so the previous release
    still runs on the new schema when an upgrade rolls back.
 5. Test a migration that moves data with a `*-migration.test.ts` that seeds the old shape.
+6. CI's `migrations on real shapes` job runs every new migration on databases filled to the shapes
+   in `server/test/db-shapes/`, and fails when one breaks on their rows, would take over 60
+   seconds at a shape's full size, breaks the audit chain or leaves rows a store reader cannot
+   parse. Run it locally with
+   `SETI_SHAPE_JOB=1 pnpm --filter @seti/server exec vitest run src/migrations-on-shapes.test.ts`.
+
+### Add a database shape
+
+The `migrations on real shapes` job is only as good as the shapes in `server/test/db-shapes/`, so
+an install that has run for a while is worth a shape at each minor release.
+
+1. On the install, run `seti db shape --out ./db-shape.json`. It reads the database in one
+   read-only snapshot and writes the file; it sends nothing.
+2. Read the file. It holds Seti's table and column names, rounded counts and shares, lengths,
+   time formats, number ranges as powers of ten, JSON key skeletons and only Seti's own words as
+   values ([Security](docs/security.md#database-shapes) states the rule). If anything reads like
+   your data, do not share the file; open an issue about the column instead.
+3. Name it `<yyyy-mm>-<name>.json` after its `taken` month and add it to `server/test/db-shapes/`
+   in a pull request. The job fills a database to it and runs every later migration.
+4. Keep the newest three shapes taken on installs, plus `large.json`, and drop the oldest in the
+   same pull request. The job refuses only an invalid shape, such as one taken at a migration no
+   entry has, so an old shape never blocks a merge.
+
+`large.json` is synthetic: `syntheticShape` in `server/src/db-shape-synthetic.ts` made it from the
+schema at migration 180 with large row counts. `2026-12-demo.json` was taken by
+the code behind `seti db shape` on a test database seeded with Seti's demo content, not on an
+install.
 
 ### Add a share preview type
 

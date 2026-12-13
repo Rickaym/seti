@@ -65,6 +65,8 @@ export interface ToolServerState {
   transport: string | null
   /** The names of its tools once connected, where the runtime lists them. */
   tools?: string[]
+  /** The config scope it came from, such as user, project or local, where the runtime says. */
+  scope?: string
 }
 
 /**

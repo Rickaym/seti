@@ -169,6 +169,27 @@ CREATE TABLE mcp_slack_client (
 `
 
 /**
+ * One mark per MCP server of the user's own config, which only the user sets: the service it is
+ * treated as, pinned to the entry it was set for, with the tools the user sorted and the send's
+ * arguments. Each mark of the Slack switch carries over as the Slack client Seti words in full;
+ * the old table stays, kept in step for the Slack client, so a release rolled back to reads it.
+ */
+export const MCP_MARKS = `
+CREATE TABLE mcp_mark (
+  name TEXT PRIMARY KEY,
+  fingerprint TEXT NOT NULL,
+  service TEXT NOT NULL CHECK (service IN ('slack-client', 'slack', 'mail', 'whatsapp')),
+  tools JSONB,
+  fields JSONB NOT NULL DEFAULT '{}',
+  marked_at TEXT NOT NULL,
+  CHECK ((service = 'slack-client') = (tools IS NULL))
+);
+
+INSERT INTO mcp_mark (name, fingerprint, service, marked_at)
+SELECT name, fingerprint, 'slack-client', marked_at FROM mcp_slack_client;
+`
+
+/**
  * A fresh install's Default credential takes the AWS region new credentials take. Only a Default
  * created in this same migration run, with no role, still on CREDENTIAL_PROFILES' fallback and
  * never saved, changes; a region an existing install stored stays as it is.
