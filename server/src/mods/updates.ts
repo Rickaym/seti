@@ -32,6 +32,7 @@ import {
 import { storedGrants } from './installed.js'
 import { readOrigin } from './package/read.js'
 import type { ValidPackage } from './package/validate.js'
+import { requireWaiting } from './update-files.js'
 import { auditUpdateRefusal } from './update-refusals.js'
 
 const HOUR_MS = 3_600_000
@@ -164,9 +165,7 @@ async function applyVersion(
 export async function applyUpdate(modId: string, input: ModUpdateApplyInput): Promise<void> {
   await updateConsent(modId, input.hash, true)
   const { install } = await installedVersion(modId)
-  if (install.pending_hash !== input.hash) {
-    throw new HttpError(409, 'That update is no longer pending')
-  }
+  requireWaiting(install, input.hash)
   await applyVersion(install, input.hash, input.connections ?? {}, 'user')
 }
 
@@ -174,9 +173,7 @@ export async function applyUpdate(modId: string, input: ModUpdateApplyInput): Pr
 export async function skipUpdate(modId: string, hash: string): Promise<void> {
   await updateConsent(modId, hash, false)
   const { install, manifest } = await installedVersion(modId)
-  if (install.pending_hash !== hash) {
-    throw new HttpError(409, 'That update is no longer pending')
-  }
+  requireWaiting(install, hash)
   await modInstalls.clearPending(modId)
   await pruneVersions(modId)
   await modLogs.system(modId, `You skipped the update ${shortModHash(hash)}`)

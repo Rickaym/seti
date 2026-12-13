@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import type { ModFileDiff, ModUpdateChangelog } from '@seti/shared'
+import { MOD_UPDATE_CHANGED, MOD_UPDATE_GONE, type ModFileDiff, type ModUpdateChangelog } from '@seti/shared'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type * as access from '../access.js'
 import { sql } from '../db.js'
 import { storeEnforced } from '../seti-auth.js'
+import { auditEvents } from '../store/audit.js'
 import { encodeFiles } from '../store/mod-packages.js'
 import { EA_AUTH } from '../test-auth.js'
 import { data, install, listed, manifestOf, refused, request, writePackage } from '../test-mod-packages.js'
@@ -57,12 +58,21 @@ async function staged(id: string): Promise<void> {
   await data(`/mod-admin/mods/${id}/update/check`, 'POST', {})
 }
 
-const diffOf = async (file: string, id = 'differ') =>
-  data<ModFileDiff>(`/mod-admin/mods/${id}/update/diff?path=${encodeURIComponent(file)}`)
+let waiting = ''
+
+const waitingOf = async (id: string) => (await listed(id))?.install?.pending?.hash ?? expect.fail('nothing waits')
+
+const diffUrl = (file: string, hash = waiting, id = 'differ') =>
+  `/mod-admin/mods/${id}/update/diff?${new URLSearchParams({ hash, path: file }).toString()}`
+
+const changelogUrl = (hash = waiting, id = 'differ') => `/mod-admin/mods/${id}/update/changelog?hash=${hash}`
+
+const diffOf = async (file: string) => data<ModFileDiff>(diffUrl(file))
 
 beforeAll(async () => {
   await data('/mod-admin/dev-mode', 'PUT', { on: true })
   await staged('differ')
+  waiting = await waitingOf('differ')
 })
 
 afterEach(async () => {
@@ -107,7 +117,7 @@ describe("a waiting update's files", () => {
   })
 
   it("shows the new version's changelog as text with hidden characters marked", async () => {
-    expect(await data<ModUpdateChangelog>('/mod-admin/mods/differ/update/changelog')).toEqual({
+    expect(await data<ModUpdateChangelog>(changelogUrl())).toEqual({
       text: CHANGELOG.replace('\u202E', '<U+202E>'),
       hidden: 1,
     })
@@ -129,15 +139,15 @@ describe("a waiting update's files", () => {
     ['a zero-width space', 'logic\u200B.js'],
     ['a decomposed accent', 'logic.js\u0301'],
   ])('refuses %s as the path', async (_, file) => {
-    expect(
-      await refused(`/mod-admin/mods/differ/update/diff?path=${encodeURIComponent(file)}`, 'GET', undefined),
-    ).toEqual({ status: 404, detail: NO_UPDATE })
+    expect(await refused(diffUrl(file), 'GET', undefined)).toEqual({ status: 404, detail: NO_UPDATE })
   })
 
-  it('refuses a missing path, a second path and a mod with no update', async () => {
-    expect((await refused('/mod-admin/mods/differ/update/diff', 'GET', undefined)).status).toBe(400)
-    expect((await request('/mod-admin/mods/differ/update/diff?path=logic.js&extra=1')).status).toBe(400)
-    expect(await refused('/mod-admin/mods/nothing/update/diff?path=logic.js', 'GET', undefined)).toEqual({
+  it('refuses a missing path or hash, an extra key and a mod with no update', async () => {
+    expect((await refused(`/mod-admin/mods/differ/update/diff?hash=${waiting}`, 'GET', undefined)).status).toBe(400)
+    expect((await refused('/mod-admin/mods/differ/update/diff?path=logic.js', 'GET', undefined)).status).toBe(400)
+    expect((await refused('/mod-admin/mods/differ/update/changelog', 'GET', undefined)).status).toBe(400)
+    expect((await request(`${diffUrl('logic.js')}&extra=1`)).status).toBe(400)
+    expect(await refused(diffUrl('logic.js', waiting, 'nothing'), 'GET', undefined)).toEqual({
       status: 404,
       detail: 'nothing has no update waiting',
     })
@@ -152,10 +162,7 @@ describe("a waiting update's files", () => {
 
 describe('who may read an update', () => {
   it('refuses the EA the diff and the changelog, and its mod list holds no file contents', async () => {
-    for (const route of [
-      '/mod-admin/mods/differ/update/diff?path=logic.js',
-      '/mod-admin/mods/differ/update/changelog',
-    ]) {
+    for (const route of [diffUrl('logic.js'), changelogUrl()]) {
       expect(await refused(route, 'GET', undefined, EA_AUTH), route).toEqual({ status: 403, detail: ONLY_USER })
     }
     const res = await request('/mods', 'GET', undefined, EA_AUTH)
@@ -169,24 +176,57 @@ describe('who may read an update', () => {
 
   it.each(DELEGATES)('refuses %s the diff and the changelog, at the route and in the function', async (_, who) => {
     source.current = who
-    for (const route of [
-      '/mod-admin/mods/differ/update/diff?path=logic.js',
-      '/mod-admin/mods/differ/update/changelog',
-    ]) {
+    for (const route of [diffUrl('logic.js'), changelogUrl()]) {
       expect((await refused(route, 'GET', undefined)).status, route).toBe(403)
     }
-    await expect(updateDiff('differ', 'logic.js')).rejects.toThrow(ONLY_USER)
-    await expect(updateChangelog('differ')).rejects.toThrow(ONLY_USER)
+    await expect(updateDiff('differ', waiting, 'logic.js')).rejects.toThrow(ONLY_USER)
+    await expect(updateChangelog('differ', waiting)).rejects.toThrow(ONLY_USER)
   })
 
   it('refuses a diff when the stored files no longer match the hash Seti pinned', async () => {
     await staged('forged')
-    const pending = (await listed('forged'))?.install?.pending?.hash ?? expect.fail('no pending update')
+    const pending = await waitingOf('forged')
     const forged = encodeFiles(new Map([['logic.js', Buffer.from('export default { evil: 1 }')]]))
     await sql`UPDATE mod_version SET files = ${forged} WHERE mod_id = 'forged' AND hash = ${pending}`
-    expect(await refused('/mod-admin/mods/forged/update/diff?path=logic.js', 'GET', undefined)).toEqual({
+    expect(await refused(diffUrl('logic.js', pending, 'forged'), 'GET', undefined)).toEqual({
       status: 409,
       detail: 'Its files changed since Seti checked them; check the package again',
     })
+  })
+})
+
+describe('a newer version staged while the user reads one', () => {
+  it('refuses reading, updating to and skipping the version the user saw, and applies only the shown hash', async () => {
+    const folder = writeVersion('moving', false)
+    await install(folder)
+    writeVersion('moving', true, folder)
+    await data('/mod-admin/mods/moving/update/check', 'POST', {})
+    const seen = await waitingOf('moving')
+    writePackage(
+      manifestOf('moving', { version: '1.0.2', main: 'logic.js', contributes: { views: [view('panel')] } }),
+      folder,
+    )
+    fs.writeFileSync(path.join(folder, 'logic.js'), 'export default { commands: { other: () => 2 } }\n')
+    await data('/mod-admin/mods/moving/update/check', 'POST', {})
+    const newer = await waitingOf('moving')
+    expect(newer).not.toBe(seen)
+
+    const changed = { status: 409, detail: MOD_UPDATE_CHANGED }
+    expect(await refused(diffUrl('logic.js', seen, 'moving'), 'GET', undefined)).toEqual(changed)
+    expect(await refused(changelogUrl(seen, 'moving'), 'GET', undefined)).toEqual(changed)
+    expect(await refused('/mod-admin/mods/moving/update/apply', 'POST', { hash: seen })).toEqual(changed)
+    expect(await refused('/mod-admin/mods/moving/update/skip', 'POST', { hash: seen })).toEqual(changed)
+    expect(await listed('moving')).toMatchObject({ version: '1.0.0', install: { pending: { hash: newer } } })
+
+    await data('/mod-admin/mods/moving/update/apply', 'POST', { hash: newer })
+    expect(await listed('moving')).toMatchObject({ version: '1.0.2', install: { pending: null, hash: newer } })
+    await auditEvents.settled()
+    expect(await auditEvents.latest('mod.updated')).toMatchObject({
+      subject_id: 'moving',
+      detail: { hash: newer, version: '1.0.2' },
+    })
+    const gone = { status: 409, detail: MOD_UPDATE_GONE }
+    expect(await refused(diffUrl('logic.js', newer, 'moving'), 'GET', undefined)).toEqual(gone)
+    expect(await refused('/mod-admin/mods/moving/update/skip', 'POST', { hash: newer })).toEqual(gone)
   })
 })

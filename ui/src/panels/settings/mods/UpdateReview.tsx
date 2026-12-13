@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 import { CALM_FRAME } from '@/panels/settings/card-style'
 import { ModMarkdown } from './ModMarkdown'
 import { UpdateDiffDialog } from './UpdateDiff'
-import { fileChange, hiddenCount } from './install-state'
+import { fileChange, hiddenCount, reviewMoved } from './install-state'
 
 /** Each file the waiting version adds, removes or changes, with its sizes and its diff. */
 export function UpdateFiles({ modId, title, pending }: { modId: string; title: string; pending: ModPendingUpdate }) {
@@ -45,6 +45,7 @@ export function UpdateFiles({ modId, title, pending }: { modId: string; title: s
       {open !== null && (
         <UpdateDiffDialog
           modId={modId}
+          hash={pending.hash}
           title={title}
           files={pending.files}
           first={open}
@@ -62,14 +63,14 @@ export function UpdateChangelog({ modId, hash }: { modId: string; hash: string }
   const [notes, setNotes] = useState<ModUpdateChangelog | string | null>(null)
   useEffect(() => {
     const abort = new AbortController()
-    apiGet<ModUpdateChangelog>(`/mod-admin/mods/${modId}/update/changelog`, abort.signal).then(
-      setNotes,
-      (e: unknown) => {
-        if (!abort.signal.aborted) {
-          setNotes(`Seti did not read the changelog: ${errorText(e)}`)
-        }
-      },
-    )
+    const url = `/mod-admin/mods/${modId}/update/changelog?hash=${encodeURIComponent(hash)}`
+    apiGet<ModUpdateChangelog>(url, abort.signal).then(setNotes, (e: unknown) => {
+      if (abort.signal.aborted) {
+        return
+      }
+      setNotes(`Seti did not read the changelog: ${errorText(e)}`)
+      reviewMoved(e)
+    })
     return () => {
       abort.abort()
     }

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { DiffRow } from './line-diff.js'
+import { modHash } from './mod-admin.js'
 
 const KB = 1024
 
@@ -24,7 +25,16 @@ export const MOD_DIFF_LIMITS = {
   context: 3,
 } as const
 
-export const modDiffQuery = z.strictObject({ path: z.string().min(1).max(512) })
+/** Which waiting version the user reads, by the package hash the card showed. */
+export const modUpdateQuery = z.strictObject({ hash: modHash })
+
+export const modDiffQuery = z.strictObject({ hash: modHash, path: z.string().min(1).max(512) })
+
+/** The answer when the waiting version is no longer the one the user saw. */
+export const MOD_UPDATE_CHANGED = 'A newer version is waiting now; review it again before you decide'
+
+/** The answer when no version waits any more. */
+export const MOD_UPDATE_GONE = 'That update is no longer pending'
 
 interface ModFileDiffBase {
   path: string

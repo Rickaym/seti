@@ -3,6 +3,7 @@ import {
   modDevModeInput,
   modBisectAnswerInput,
   modDiffQuery,
+  modUpdateQuery,
   modHashInput,
   modInstallInput,
   modParams,
@@ -53,10 +54,13 @@ export const modAdminRoutes = new Hono()
     await requireUserConsent({ stepUp: false })
     return ok(c, await modLogs.newest(c.req.valid('param').id, 200))
   })
-  .get('/mods/:id/update/diff', param, valid('query', modDiffQuery), async (c) =>
-    ok(c, await updateDiff(c.req.valid('param').id, c.req.valid('query').path)),
+  .get('/mods/:id/update/diff', param, valid('query', modDiffQuery), async (c) => {
+    const { hash, path } = c.req.valid('query')
+    return ok(c, await updateDiff(c.req.valid('param').id, hash, path))
+  })
+  .get('/mods/:id/update/changelog', param, valid('query', modUpdateQuery), async (c) =>
+    ok(c, await updateChangelog(c.req.valid('param').id, c.req.valid('query').hash)),
   )
-  .get('/mods/:id/update/changelog', param, async (c) => ok(c, await updateChangelog(c.req.valid('param').id)))
   .post('/mods/:id/update/check', param, async (c) => ok(c, { message: await checkForUpdate(c.req.valid('param').id) }))
   .post('/mods/:id/update/apply', param, validJson(modUpdateApplyInput), async (c) => {
     await applyUpdate(c.req.valid('param').id, c.req.valid('json'))
