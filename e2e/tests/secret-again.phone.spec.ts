@@ -13,6 +13,10 @@ test('on a phone the user saves a new value an agent asked for, and the agent go
   const held = await heldInDefault(request, env)
   try {
     const asker = await askAgainAgent(request, 'Phone renter', env)
+    await page.goto(`/#agents/${asker.id}`)
+    const asked = page.getByRole('main').getByRole('heading', { name: `${asker.title} asks for a new value of ${env}` })
+    await expect(asked).toBeVisible()
+    await expect(page.getByRole('main').getByRole('button', { name: 'Submit', exact: true })).toHaveCount(0)
     await page.goto('/#agents')
     await openRequestsFromMenu(page)
     const card = agentQuestions(page, asker)

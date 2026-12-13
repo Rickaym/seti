@@ -49,6 +49,8 @@ export function useAnswers(questions: readonly Question[]) {
     submit,
     ready: ready.length,
     total: questions.length,
+    /** One ask for a new value waits alone: its own Save and Deny answer it, so Submit adds nothing. */
+    ownAnswer: questions.length === 1 && questions[0]?.secret?.replaces !== undefined,
     sending,
     summary,
   }
