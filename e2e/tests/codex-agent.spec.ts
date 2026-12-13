@@ -17,7 +17,7 @@ test("a Codex agent's request offers Allow and Deny only, and its settings say w
   await expect(card.getByRole('button', { name: 'Allow', exact: true })).toBeVisible()
   await expect(card.getByRole('button', { name: 'Deny' })).toBeVisible()
   await expect(card.getByRole('button', { name: 'Always' })).toHaveCount(0)
-  await expect(card.getByPlaceholder('Note if you deny (optional)'), 'Codex cannot pass a note on').toHaveCount(0)
+  await expect(card.getByPlaceholder('Note if you deny'), 'Codex cannot pass a note on').toHaveCount(0)
   await expect(main.getByRole('img', { name: 'Codex, gpt-5.5' }).first(), 'shown while runtimes mix').toBeVisible()
 
   const reply = main.getByRole('combobox', { name: 'Reply' })

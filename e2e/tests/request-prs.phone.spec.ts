@@ -29,12 +29,12 @@ test.afterEach(async ({ request }) => {
   await archiveStarted(request)
 })
 
-test('on a phone the PR line stays on one line with its title cut, and fits the screen', async ({ page, request }) => {
+test('on a phone the PR line stays on one line with its CI, and fits the screen', async ({ page, request }) => {
   const id = await startAsking(request, MERGE)
   await page.goto(`/#agents/${id}`)
   const chip = requestCard(page).getByRole('group', { name: 'Pull request tool#2136' })
-  await expect(chip).toContainText(LEASE_TITLE)
-  await expect(chip).toContainText('CI pass')
+  await expect(requestCard(page)).toContainText(LEASE_TITLE)
+  await expect(chip).toContainText('CI passing')
   await expect(chip.getByRole('link', { name: 'Open tool#2136 on GitHub' })).toHaveAttribute('href', LEASE_URL)
   const box = await chip.boundingBox()
   expect(box?.height ?? 0, 'one line, the 44px link included').toBeLessThanOrEqual(46)
@@ -81,7 +81,8 @@ test("on a phone the agent's description reads above the command and the PR line
   expect(box?.y ?? 0).toBeLessThan(code?.y ?? 0)
   expect(box?.height ?? 0, 'two lines at most').toBeLessThanOrEqual(48)
   await expect(card.getByText(long, { exact: true }), 'the description shows once, never as the reason').toHaveCount(1)
-  await expect(card.getByRole('group', { name: 'Pull request tool#2136' })).toContainText(LEASE_TITLE)
+  await expect(card).toContainText(LEASE_TITLE)
+  await expect(card.getByRole('group', { name: 'Pull request tool#2136' })).toContainText('CI passing')
   await expectFitsPhone(page, 'request with a description')
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme })

@@ -33,15 +33,16 @@ test.afterEach(async ({ request }) => {
   await archiveStarted(request)
 })
 
-test('a request whose command merges a PR shows the PR with its title, CI and a GitHub link', async ({
+test('a request whose command merges a PR names it once, with its CI and a GitHub link on one line', async ({
   page,
   request,
 }) => {
   const id = await startAsking(request, MERGE)
   await page.goto(`/#agents/${id}`)
   const chip = requestCard(page).getByRole('group', { name: 'Pull request tool#2136' })
-  await expect(chip).toContainText(LEASE_TITLE)
-  await expect(chip).toContainText('CI pass')
+  await expect(requestCard(page).getByText(LEASE_TITLE), 'the title shows once, in the heading').toHaveCount(1)
+  await expect(chip).not.toContainText(LEASE_TITLE)
+  await expect(chip).toContainText('CI passing')
   const link = chip.getByRole('link', { name: 'Open tool#2136 on GitHub' })
   await expect(link).toHaveAttribute('href', LEASE_URL)
   await expect(link).toHaveAttribute('target', '_blank')

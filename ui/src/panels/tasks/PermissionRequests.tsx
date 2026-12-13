@@ -7,6 +7,7 @@ import {
   type AnswerPermissionInput,
   type PermissionDecision,
   type PermissionRequest,
+  type RequestPlain,
 } from '@seti/shared'
 import { Check, CheckCheck, X } from 'lucide-react'
 import { useId, useState } from 'react'
@@ -38,7 +39,7 @@ import { CallFields, EditButton, EditedNote } from '@/panels/tasks/CallFields'
 import { NarrowOffer } from '@/panels/tasks/NarrowOffer'
 import { PermissionCountdown } from '@/panels/tasks/PermissionCountdown'
 import { RequestMark } from '@/panels/tasks/RequestMark'
-import { RequestPrs } from '@/panels/tasks/RequestPrs'
+import { RequestPrs, type PrFacts } from '@/panels/tasks/RequestPrs'
 import { SlackLookUp } from '@/panels/tasks/SlackLookUp'
 import { CALM_ANSWER, CALM_BUTTON, CALM_CARD, CALM_CODE, CALM_QUIET } from '@/panels/tasks/calm-classes'
 import { useCardEdits } from '@/panels/tasks/use-card-edits'
@@ -84,12 +85,15 @@ function Details({ request }: { request: PermissionRequest }) {
   )
 }
 
+/** Whether the command shows folded, under Seti's words for it, and so beside the full input. */
+const foldsCommand = (request: PermissionRequest) => request.plain !== null && request.plain.steps === null
+
 const COMMAND = cn('font-mono break-all whitespace-pre-wrap', CALM_CODE)
 
 /** The command as written, under Command when Seti words it above; a worded tool call has Details. */
-function Command({ request }: { request: PermissionRequest }) {
+function Command({ request, folded }: { request: PermissionRequest; folded: boolean }) {
   const worded = request.plain !== null && (request.tool_name.startsWith('mcp__') || request.kind === 'egress')
-  if (request.summary === '' || worded) {
+  if (request.summary === '' || worded || foldsCommand(request) !== folded) {
     return null
   }
   const steps = request.plain?.steps ?? null
@@ -123,9 +127,7 @@ function CallLines({ request, draft, onSend }: LinesProps) {
   const email = plain?.email ?? null
   return (
     <>
-      {plain !== null && (
-        <PlainWords plain={{ ...plain, actions: plain.actions.slice(1) }} bare={draft !== null} className="text-sm" />
-      )}
+      {plain !== null && <PlainWords plain={restOf(plain, request)} bare={draft !== null} className="text-sm" />}
       {email !== null && request.plain !== null && (
         <EmailView plain={request.plain} email={email} tool={request.tool_name} draft={draft} onSubmit={onSend} />
       )}
@@ -137,9 +139,22 @@ function CallLines({ request, draft, onSend }: LinesProps) {
           <p className="line-clamp-2 break-words text-foreground">{request.description}</p>
         </Hint>
       )}
-      <Command request={request} />
+      <Command request={request} folded={false} />
     </>
   )
+}
+
+/** The words under the title: every action but the first, and no note its PR line carries. */
+const restOf = (plain: RequestPlain, request: PermissionRequest): RequestPlain => ({
+  ...plain,
+  actions: plain.actions.slice(1),
+  note: prFacts(request) === undefined ? plain.note : null,
+})
+
+/** The note of the one PR a worded command names, which its PR line carries in place of a repeat. */
+function prFacts(request: PermissionRequest): PrFacts | undefined {
+  const note = request.plain?.note ?? null
+  return note === null || request.prs.length !== 1 ? undefined : { text: note, warn: request.plain?.warn === true }
 }
 
 /** Why Seti asks, never a repeat of the agent's description, then the PRs its command names. */
@@ -149,8 +164,18 @@ function Reason({ request }: { request: PermissionRequest }) {
       {request.reason !== null && request.reason !== request.description && (
         <p className="text-muted-foreground">{request.reason}</p>
       )}
-      <RequestPrs prs={request.prs} />
+      <RequestPrs prs={request.prs} facts={prFacts(request)} />
     </>
+  )
+}
+
+/** The command as written and the call's full input, folded side by side. */
+function Raw({ request }: { request: PermissionRequest }) {
+  return (
+    <div className="flex flex-wrap items-start gap-x-4 [&>details[open]]:basis-full">
+      <Command request={request} folded />
+      <Details request={request} />
+    </div>
   )
 }
 
@@ -165,8 +190,8 @@ function DenyNote({ note, onChange }: { note: string; onChange: (note: string) =
         id={noteId}
         value={note}
         maxLength={2000}
-        placeholder="Note if you deny (optional)"
-        className="h-9 rounded-[10px] text-ui md:text-ui"
+        placeholder="Note if you deny"
+        className="h-9 min-w-40 flex-1 basis-40 rounded-[10px] text-ui md:text-ui dense:h-8"
         onChange={(e) => {
           onChange(e.target.value)
         }}
@@ -296,8 +321,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
           />
           <Reason request={request} />
           <CallFields tool={request.tool_name} fields={fields} editing={editing} />
-          <Details request={request} />
-          {plain === null && <DenyNote note={note} onChange={setNote} />}
+          <Raw request={request} />
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
             <Button
               size="sm"
@@ -343,6 +367,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
                 <label htmlFor={scopeId}>All agents</label>
               </span>
             )}
+            {plain === null && <DenyNote note={note} onChange={setNote} />}
           </div>
           {rules && (
             <p className="text-muted-foreground text-meta">
