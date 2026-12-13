@@ -6,7 +6,9 @@ import type { Locator, Page } from '@playwright/test'
 import type { WorkspaceEntry } from '@seti/shared'
 import { paths } from '../tests/support/env.js'
 import { apiData, expect } from '../tests/support/fixtures.js'
-import { run, screenOf, terminalIn, tileIn } from '../tests/support/terminal.js'
+import { menuButton } from '../tests/support/frame.js'
+import { toggleGrid } from '../tests/support/grid.js'
+import { openTerminalAlone, run, screenOf, terminalIn, tileIn } from '../tests/support/terminal.js'
 import { NOW } from './clock.js'
 import { AGENTS } from './seed.js'
 
@@ -94,7 +96,7 @@ export async function gridTerminal(page: Page): Promise<void> {
     panel('d', AGENTS.cart, 6, 12),
   ])
   await page.goto('/#agents')
-  await page.getByRole('button', { name: 'Grid', exact: true }).click()
+  await toggleGrid(page)
   await expect(page.locator('[data-grid-item]')).toHaveCount(4)
   const tile = tileIn(page, 'storefront')
   await enterRepo(tile)
@@ -109,8 +111,8 @@ export async function gridTerminal(page: Page): Promise<void> {
 export async function phoneTerminal(page: Page): Promise<void> {
   await putGrid(page, [])
   await page.goto('/#agents')
-  await page.getByRole('button', { name: 'Menu' }).tap()
-  await page.getByRole('dialog').getByRole('button', { name: 'Terminal' }).tap()
+  await menuButton(page).tap()
+  await openTerminalAlone(page)
   const terminal = terminalIn(page)
   await enterRepo(terminal)
   await run(terminal, 'git status -sb')
