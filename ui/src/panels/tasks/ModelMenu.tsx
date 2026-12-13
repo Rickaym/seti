@@ -1,6 +1,7 @@
 import { RUNTIME_NAMES } from '@seti/shared'
 import { ArrowRightLeft, Settings2 } from 'lucide-react'
 import { useState, type ReactElement } from 'react'
+import { Hint } from '@/components/Hint'
 import { ModelSelect } from '@/components/ModelSelect'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -27,25 +28,29 @@ export function ModelMenu({ host, model, label, move, children }: ModelMenuProps
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent side="top" align="start" aria-label="Model" className="w-80 space-y-3 rounded-xl p-3">
-        <div className="space-y-1">
-          <p className="text-sm font-medium">{label}</p>
-          <p className="text-xs text-muted-foreground">
-            {RUNTIME_NAMES[host.task.runtime]}, {model ?? 'its default model'}
-          </p>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="-ml-2 text-muted-foreground pointer-coarse:min-h-11"
-            onClick={() => {
-              setOpen(false)
-              host.openSettings('session')
-            }}
-          >
-            <Settings2 />
-            Session settings
-          </Button>
+        <div className="flex items-center gap-2">
+          <Hint text={model === null ? 'The runtime picks its default model' : `Runs on ${model}`}>
+            <p className="min-w-0 flex-1 truncate text-sm">
+              <span className="font-medium">{label}</span>
+              <span className="ml-1.5 text-muted-foreground">{RUNTIME_NAMES[host.task.runtime]}</span>
+            </p>
+          </Hint>
+          <Hint text="Session settings">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Session settings"
+              className="shrink-0 text-muted-foreground pointer-coarse:size-11"
+              onClick={() => {
+                setOpen(false)
+                host.openSettings('session')
+              }}
+            >
+              <Settings2 />
+            </Button>
+          </Hint>
         </div>
-        <div className="space-y-1 border-t border-border pt-3" data-testid="runtime-move">
+        <div className="border-t border-border pt-3" data-testid="runtime-move">
           <ModelSelect
             icon={<ArrowRightLeft className="size-3.5" />}
             label="Move to another runtime"
@@ -63,7 +68,6 @@ export function ModelMenu({ host, model, label, move, children }: ModelMenuProps
               })
             }}
           />
-          <p className="text-2xs text-muted-foreground">Moves the agent, with a brief of its work</p>
         </div>
       </PopoverContent>
     </Popover>
