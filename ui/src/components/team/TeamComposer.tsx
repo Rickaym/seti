@@ -140,7 +140,7 @@ export function TeamComposer({ members }: { members: readonly TeamMember[] }) {
             aria-controls={listId}
             aria-autocomplete="list"
             aria-activedescendant={open ? `${listId}-${String(current)}` : undefined}
-            className="max-h-[30dvh] overflow-y-auto"
+            className="max-h-[30dvh] resize-none overflow-y-auto"
             onChange={(e) => {
               setDraft(e.target.value)
               setCaret(e.target.selectionStart)

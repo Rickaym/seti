@@ -1,7 +1,6 @@
 import { ArrowLeft } from 'lucide-react'
 import { useContext, type ComponentProps, type ReactNode } from 'react'
 import { BackButton } from '@/components/SplitPane'
-import { type PageHeader, type PageLayout } from '@/components/crud/PageHeader'
 import { Button } from '@/components/ui/button'
 import { navigate } from '@/lib/route'
 import { cn } from '@/lib/utils'
@@ -11,6 +10,8 @@ import { FoldedCard } from './fold'
 import { OpenAsJson } from './json/OpenAsJson'
 import { jsonCardOf, SettingsPageContext } from './json/json-card'
 import { settingsPages } from './pages'
+
+type HeaderProps = Omit<ComponentProps<typeof CalmSettingsHeader>, 'back' | 'root' | 'trail' | 'tools'>
 
 /** Back to the list of settings pages, on phones where a page fills the screen. */
 function SettingsBack() {
@@ -35,7 +36,7 @@ function SettingsPageBack({ page, label }: { page: string; label: string }) {
 }
 
 /** A settings page's header; a page whose settings the JSON page holds gets a way there. */
-export function SettingsHeader({ actions, ...props }: Omit<ComponentProps<typeof PageHeader>, 'back' | 'level'>) {
+export function SettingsHeader({ actions, ...props }: HeaderProps) {
   const json = jsonCardOf(useContext(SettingsPageContext)) !== null
   const all = json ? (
     <>
@@ -49,17 +50,15 @@ export function SettingsHeader({ actions, ...props }: Omit<ComponentProps<typeof
 }
 
 /** The header of a page under another settings page, such as a credential, with a way back to it. */
-export function SettingsDetailHeader({
-  parent,
-  label,
-  ...props
-}: Omit<ComponentProps<typeof PageHeader>, 'back' | 'level'> & { parent: string; label: string }) {
+export function SettingsDetailHeader({ parent, label, ...props }: HeaderProps & { parent: string; label: string }) {
   const back = <SettingsPageBack page={parent} label={label} />
   return <CalmSettingsHeader {...props} back={back} trail={[settingsPages.get(parent)?.label ?? label]} />
 }
 
 /** A settings page: its header, then a body that scrolls; `narrow` caps forms. */
-export function SettingsBody(props: ComponentProps<typeof PageLayout>) {
+export function SettingsBody(
+  props: Omit<ComponentProps<typeof CalmSettingsBody>, 'narrow' | 'fill'> & { narrow?: boolean },
+) {
   return <CalmSettingsBody {...props} narrow={props.narrow ?? false} />
 }
 

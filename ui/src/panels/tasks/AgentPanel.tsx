@@ -1,6 +1,7 @@
 import type { Task } from '@seti/shared'
 import { ChevronLeft, Cpu, FileDiff, FolderOpen, MessageSquareText, SquareTerminal, X } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef } from 'react'
+import { PAGE_TITLE } from '@/components/CalmPageBar'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { ResizablePane } from '@/components/resize/ResizablePane'
 import { Button } from '@/components/ui/button'
@@ -144,13 +145,13 @@ function DockSlot({ task, panel }: { task: Pick<Task, 'id' | 'title'>; panel: Pa
 
 function PhoneBar({ title, what, onClose }: { title: string; what: string; onClose: () => void }) {
   return (
-    <div className="flex shrink-0 items-center gap-2 border-b border-border px-2 py-2">
-      <Button variant="ghost" size="icon" aria-label="Back to the chat" onClick={onClose}>
-        <ChevronLeft />
+    <div data-slot="page-bar" className="flex h-14 shrink-0 items-center gap-0.5 border-b border-border pr-3 pl-1">
+      <Button variant="ghost" size="icon" className="size-11" aria-label="Back to the chat" onClick={onClose}>
+        <ChevronLeft className="size-5" />
       </Button>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-base font-semibold">{title}</p>
-        <p className="text-sm text-muted-foreground">{what}</p>
+      <div className="flex min-w-0 flex-1 flex-col justify-center px-1">
+        <p className={PAGE_TITLE}>{title}</p>
+        <p className="truncate text-meta text-muted-foreground">{what}</p>
       </div>
     </div>
   )

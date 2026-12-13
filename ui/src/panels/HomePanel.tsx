@@ -1,6 +1,6 @@
 import { Orbit, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { PageHeader } from '@/components/crud/PageHeader'
+import { CalmPageBar } from '@/components/CalmPageBar'
 import { Button } from '@/components/ui/button'
 import { useArchivedTasks, useTasks } from '@/hooks/useTasks'
 import { navigate } from '@/lib/route'
@@ -82,7 +82,7 @@ export function HomePanel() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <PageHeader
+      <CalmPageBar
         title="Home"
         actions={
           <div className="flex items-center">

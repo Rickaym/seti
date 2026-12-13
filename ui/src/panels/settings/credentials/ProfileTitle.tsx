@@ -53,14 +53,14 @@ export function ProfileTitle({ profile, onRenamed }: { profile: CredentialProfil
         label="Name"
         readOnly={saving}
         maxLength={40}
-        className="w-80 text-lg font-semibold max-md:w-full max-md:text-base md:text-lg"
+        className="w-80 font-heading text-heading max-md:w-full max-md:text-subheading"
         onDone={(next) => void commit(next)}
       />
     )
   }
   return (
     <div className="flex min-w-0 items-center gap-2">
-      <h2 className="min-w-0 truncate text-lg font-semibold max-md:text-base">{profile.name}</h2>
+      <h2 className="min-w-0 truncate font-heading text-heading max-md:text-subheading">{profile.name}</h2>
       {profile.builtin ? (
         <BuiltinBadge />
       ) : (
