@@ -18,9 +18,8 @@ Developer mode in Settings, Mods until third-party mods have had an independent 
 
 The worked example is `e2e/fixtures/mods/kitchen-sink/`, which uses every capability and every
 point a third-party mod may use but messaging adapters, which `e2e/fixtures/mods/relay-adapter/`
-shows. `e2e/fixtures/mods/hostile-view/` and
-`e2e/fixtures/mods/hostile-logic/` try every way out of the sandbox, and Seti's tests check that
-each one fails.
+shows. `e2e/fixtures/mods/hostile-view/` and `e2e/fixtures/mods/hostile-logic/` try every way out
+of the sandbox, and Seti's tests check that each one fails.
 
 ### Start from the template
 
@@ -120,9 +119,9 @@ settings switch. Seti also refuses a third-party manifest that:
   `schedules`, `onTaskEvent` with `taskEvents` and `onMessaging` with `messagingAdapters`, and
   each needs `main`.
 
-Hosts in `net.fetch`, `connection` and `messaging.adapter` are names, never IP addresses, local names or Seti's own
-hostnames. A wildcard is allowed only as `*.<registrable domain>`, so `*.example.com` passes while
-`*.github.io` and `*.co.uk` are refused.
+Hosts in `net.fetch`, `connection` and `messaging.adapter` are names, never IP addresses, local
+names or Seti's own hostnames. A wildcard is allowed only as `*.<registrable domain>`, so
+`*.example.com` passes while `*.github.io` and `*.co.uk` are refused.
 
 ### Capabilities
 
