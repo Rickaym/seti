@@ -88,108 +88,107 @@ async function removeTile(page: Page, title: string): Promise<void> {
   await expect(panelOf(page, title)).toHaveCount(0)
 }
 
-test.describe('in the Calm layout', () => {
-  test.afterEach(async () => {
-    await dropLongPlans()
-  })
+test.afterEach(async () => {
+  await dropLongPlans()
+})
 
-  test('Calm grid tiles carry the compact Calm header, chat and message box', async ({ page, request }) => {
-    test.setTimeout(120_000)
-    await page.setViewportSize({ width: 1920, height: 1080 })
-    const agents = await sixAgents(page, request)
-    await openGrid(page, request, agents)
-    const [prs, deploy] = agents
-    if (prs === undefined || deploy === undefined) {
-      throw new Error('the agents did not start')
+test('grid tiles carry the compact agent header, chat and message box', async ({ page, request }) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  const agents = await sixAgents(page, request)
+  await openGrid(page, request, agents)
+  const [prs, deploy] = agents
+  if (prs === undefined || deploy === undefined) {
+    throw new Error('the agents did not start')
+  }
+
+  for (const agent of agents) {
+    const tile = await liveTile(page, agent.title)
+    const header = tileHeader(tile)
+    await expect(header.locator('[data-slot="crumb"] h2')).toHaveText(agent.title)
+    await expect(header.locator('[data-planet]')).toBeVisible()
+    await expect(header.getByRole('button', { name: 'More actions' })).toHaveCount(1)
+    await expect(header.getByRole('button', { name: 'Agent settings' })).toHaveCount(0)
+    await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    expect((await header.boundingBox())?.height).toBeLessThanOrEqual(41)
+  }
+  await expect(grid(page).locator('[data-slot="badge"]')).toHaveCount(0)
+  await expect(grid(page).getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0)
+  const bars = grid(page).locator('[data-panel-bar]')
+  await expect(bars.first()).toBeVisible()
+  for (const bar of await bars.all()) {
+    await expect(bar).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  }
+
+  const prTile = await liveTile(page, prs.title)
+  await expect(tileHeader(prTile).locator('[data-pr-chip]')).toHaveCount(1)
+  await expect(tileHeader(prTile).getByRole('button', { name: '2 more pull requests' })).toBeVisible()
+
+  await tileHeader(prTile).getByRole('button', { name: 'More actions' }).click()
+  const menu = page.getByRole('menu')
+  for (const row of ['Files', 'Settings', 'Swap agent', 'Open alone', 'Remove from grid']) {
+    await expect(menu.getByRole('menuitem', { name: row, exact: true })).toBeVisible()
+  }
+  await expect(menu.getByRole('separator')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await openTileSettings(page, prTile)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  const reply = `Tile reply ${unique('m')}`
+  await prTile.getByRole('combobox', { name: 'Reply' }).fill(reply)
+  await prTile.getByRole('combobox', { name: 'Reply' }).press('Enter')
+  await expect(prTile.getByText(reply)).toBeVisible()
+  await expect(prTile.getByText('Done.', { exact: true })).toHaveCount(2)
+
+  const deployTile = await liveTile(page, deploy.title)
+  const cell = deployTile.locator('[data-grid-cell]')
+  await expect(cell).toHaveCSS('background-color', await tokenColour(page, '--card'))
+  await expect(tileState(deployTile)).toHaveAttribute('data-status-mark', 'blocked')
+  await expect(tileHeader(deployTile).locator('[data-planet="blocked"]')).toBeVisible()
+  await deployTile.getByRole('button', { name: 'Allow', exact: true }).click()
+  await expect(deployTile.getByText(PERMISSION_DONE)).toBeVisible()
+
+  await removeTile(page, prs.title)
+  await expect(items(page)).toHaveCount(agents.length - 1)
+})
+
+test('a tile header never overlaps itself with six, four or two tiles', async ({ page, request }) => {
+  test.setTimeout(180_000)
+  const agents = await sixAgents(page, request)
+  await openGrid(page, request, agents)
+  for (const count of [6, 4, 2]) {
+    for (const gone of agents.slice(count, count + 2)) {
+      await removeTile(page, gone.title)
     }
-
-    for (const agent of agents) {
-      const tile = await liveTile(page, agent.title)
-      const header = tileHeader(tile)
-      await expect(header.locator('[data-slot="crumb"] h2')).toHaveText(agent.title)
-      await expect(tileState(tile).locator('[data-glyph]')).toBeVisible()
-      await expect(header.getByRole('button', { name: 'More actions' })).toHaveCount(1)
-      await expect(header.getByRole('button', { name: 'Agent settings' })).toHaveCount(0)
-      await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-      expect((await header.boundingBox())?.height).toBeLessThanOrEqual(41)
-    }
-    await expect(grid(page).locator('[data-slot="badge"]')).toHaveCount(0)
-    await expect(grid(page).getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0)
-    const bars = grid(page).locator('[data-panel-bar]')
-    await expect(bars.first()).toBeVisible()
-    for (const bar of await bars.all()) {
-      await expect(bar).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
-    }
-
-    const prTile = await liveTile(page, prs.title)
-    await expect(tileHeader(prTile).locator('[data-pr-chip]')).toHaveCount(1)
-    await expect(tileHeader(prTile).getByRole('button', { name: '2 more pull requests' })).toBeVisible()
-
-    await tileHeader(prTile).getByRole('button', { name: 'More actions' }).click()
-    const menu = page.getByRole('menu')
-    for (const row of ['Files', 'Settings', 'Swap agent', 'Open alone', 'Remove from grid']) {
-      await expect(menu.getByRole('menuitem', { name: row, exact: true })).toBeVisible()
-    }
-    await expect(menu.getByRole('separator')).toHaveCount(1)
-    await page.keyboard.press('Escape')
-    await openTileSettings(page, prTile)
-    await page.keyboard.press('Escape')
-    await expect(page.getByRole('dialog')).toHaveCount(0)
-
-    const reply = `Tile reply ${unique('m')}`
-    await prTile.getByRole('combobox', { name: 'Reply' }).fill(reply)
-    await prTile.getByRole('combobox', { name: 'Reply' }).press('Enter')
-    await expect(prTile.getByText(reply)).toBeVisible()
-    await expect(prTile.getByText('Done.', { exact: true })).toHaveCount(2)
-
-    const deployTile = await liveTile(page, deploy.title)
-    const cell = deployTile.locator('[data-grid-cell]')
-    await expect(cell).toHaveCSS('background-color', await tokenColour(page, '--card'))
-    await expect(tileState(deployTile).locator('[data-glyph="blocked"]')).toBeVisible()
-    await deployTile.getByRole('button', { name: 'Allow', exact: true }).click()
-    await expect(deployTile.getByText(PERMISSION_DONE)).toBeVisible()
-
-    await removeTile(page, prs.title)
-    await expect(items(page)).toHaveCount(agents.length - 1)
-  })
-
-  test('a Calm tile header never overlaps itself with six, four or two tiles', async ({ page, request }) => {
-    test.setTimeout(180_000)
-    const agents = await sixAgents(page, request)
-    await openGrid(page, request, agents)
-    for (const count of [6, 4, 2]) {
-      for (const gone of agents.slice(count, count + 2)) {
-        await removeTile(page, gone.title)
+    await toolbar(page).getByRole('button', { name: 'Tidy', exact: true }).click()
+    await expect(items(page)).toHaveCount(count)
+    for (const width of [1280, 1920]) {
+      await page.setViewportSize({ width, height: 1000 })
+      for (const agent of agents.slice(0, Math.min(count, 3))) {
+        const tile = await liveTile(page, agent.title)
+        await expectNoOverlap(tileHeader(tile), `${String(count)} tiles at ${String(width)}px, ${agent.title}`)
       }
-      await toolbar(page).getByRole('button', { name: 'Tidy', exact: true }).click()
-      await expect(items(page)).toHaveCount(count)
-      for (const width of [1280, 1920]) {
-        await page.setViewportSize({ width, height: 1000 })
-        for (const agent of agents.slice(0, Math.min(count, 3))) {
-          const tile = await liveTile(page, agent.title)
-          await expectNoOverlap(tileHeader(tile), `${String(count)} tiles at ${String(width)}px, ${agent.title}`)
-        }
-      }
     }
-  })
-  test('a Calm tile shows its plan as "N/M" in its header and no strip over its box', async ({ page, request }) => {
-    test.setTimeout(120_000)
-    await page.setViewportSize({ width: 1280, height: 900 })
-    const planned = await seedLongPlan(unique('Tile plan'))
-    const others = await Promise.all(
-      ['Tile one', 'Tile two', 'Tile three'].map(async (name) => startAgent(request, name)),
-    )
-    await openGrid(page, request, [{ id: planned.taskId, title: planned.title }, ...others])
-    const tile = await liveTile(page, planned.title)
-    const item = tileHeader(tile).getByTestId('header-plan')
-    await expect(item.getByTestId('plan-count')).toHaveText(LONG_SHORT)
-    await expect(item.getByTestId('plan-progress')).toHaveCount(0)
-    await expect(oldPlanStrip(page)).toHaveCount(0)
-    await expectNoOverlap(tileHeader(tile), 'four tiles at 1280px with a plan')
-    await item.click()
-    await expect(page.getByRole('dialog', { name: 'Plan' })).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(page.getByRole('dialog')).toHaveCount(0)
-    await page.screenshot({ path: test.info().outputPath('four-tiles.png') })
-  })
+  }
+})
+test('a tile shows its plan as "N/M" in its header and no strip over its box', async ({ page, request }) => {
+  test.setTimeout(120_000)
+  await page.setViewportSize({ width: 1280, height: 900 })
+  const planned = await seedLongPlan(unique('Tile plan'))
+  const others = await Promise.all(
+    ['Tile one', 'Tile two', 'Tile three'].map(async (name) => startAgent(request, name)),
+  )
+  await openGrid(page, request, [{ id: planned.taskId, title: planned.title }, ...others])
+  const tile = await liveTile(page, planned.title)
+  const item = tileHeader(tile).getByTestId('header-plan')
+  await expect(item.getByTestId('plan-count')).toHaveText(LONG_SHORT)
+  await expect(item.getByTestId('plan-progress')).toHaveCount(0)
+  await expect(oldPlanStrip(page)).toHaveCount(0)
+  await expectNoOverlap(tileHeader(tile), 'four tiles at 1280px with a plan')
+  await item.click()
+  await expect(page.getByRole('dialog', { name: 'Plan' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.screenshot({ path: test.info().outputPath('four-tiles.png') })
 })

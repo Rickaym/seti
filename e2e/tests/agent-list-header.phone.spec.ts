@@ -1,22 +1,26 @@
 import { seedIdleAgent } from './support/agent-chrome.js'
 import { openAgentSettings, showSection, type SettingsSection } from './support/agent-settings.js'
+import { fontOf } from './support/calm-layout.js'
 import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 
-test('the Agents header on a phone holds new and the menu, fits, and its menu reaches import', async ({ page }) => {
+test('the phone Agents page is titled by its workspace, with the list menu as its one control', async ({ page }) => {
   await seedIdleAgent('Phone list header')
   await page.goto('/#agents')
   const header = page.getByRole('heading', { name: 'Agents', level: 1 }).locator('..')
-  await expect(header.getByRole('button')).toHaveCount(4)
-  await expectTouchTarget(header.getByRole('button', { name: /^Workspace: / }), 'workspace title')
-  for (const name of ['Filter agents', 'New agent', 'More list actions']) {
-    await expectTouchTarget(header.getByRole('button', { name }), name, 'both')
-  }
+  await expect(header.getByRole('button')).toHaveCount(2)
+  const title = header.getByRole('button', { name: /^Workspace: / })
+  await expectTouchTarget(title, 'workspace title')
+  await expect(title).toHaveCSS('font-size', '22px')
+  expect(await fontOf(title)).toContain('Source Serif 4')
+  await expectTouchTarget(header.getByRole('button', { name: 'More list actions' }), 'More list actions', 'both')
+  await expect(page.getByRole('main').getByRole('button', { name: /^(New agent|Filter agents)$/ })).toHaveCount(0)
   expect(await header.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0)
   await expectFitsPhone(page, 'agent list header')
 
   await header.getByRole('button', { name: 'More list actions' }).tap()
   for (const item of [
+    page.getByRole('menuitemcheckbox', { name: 'Filter agents' }),
     page.getByRole('menuitemcheckbox', { name: 'Archive agents' }),
     page.getByRole('menuitemcheckbox', { name: 'Archived' }),
     page.getByRole('menuitem', { name: 'Import sessions' }),
@@ -45,7 +49,7 @@ test('every settings tab is reachable on a phone with touch-sized tabs and the a
   }
 })
 
-test('the agent filter on a phone hides behind the search button until opened', async ({ page }) => {
+test('the agent filter on a phone opens and closes from the list menu', async ({ page }) => {
   await seedIdleAgent('Phone filter alpha')
   await seedIdleAgent('Phone filter beta')
   await page.goto('/#agents')
@@ -53,16 +57,20 @@ test('the agent filter on a phone hides behind the search button until opened', 
   const field = main.getByRole('searchbox', { name: 'Filter agents' })
   await expect(field).toHaveCount(0)
 
-  const header = page.getByRole('heading', { name: 'Agents', level: 1 }).locator('..')
-  const toggle = header.getByRole('button', { name: 'Filter agents' })
-  await toggle.tap()
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  const menuButton = main.getByRole('button', { name: 'More list actions' })
+  const item = page.getByRole('menuitemcheckbox', { name: 'Filter agents' })
+  await menuButton.tap()
+  await item.tap()
   await expect(field).toBeFocused()
   await field.fill('alpha')
   await expect(main.getByText('Phone filter alpha')).toBeVisible()
   await expect(main.getByText('Phone filter beta')).toHaveCount(0)
+  // A tap during the menu's fade-out is dropped; no person taps that fast after choosing.
+  await expect(page.getByRole('menu')).toHaveCount(0)
 
-  await toggle.tap()
+  await menuButton.tap()
+  await expect(item).toHaveAttribute('aria-checked', 'true')
+  await item.tap()
   await expect(field).toHaveCount(0)
   await expect(main.getByText('Phone filter beta')).toBeVisible()
 })

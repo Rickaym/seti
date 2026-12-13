@@ -5,10 +5,7 @@ import { deployingAgent, requestsGroup } from './support/requests.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
-test('a phone answers a Calm request in place, with thumb-sized buttons and nothing sideways', async ({
-  page,
-  request,
-}) => {
+test('a phone answers a request in place, with thumb-sized buttons and nothing sideways', async ({ page, request }) => {
   const deployer = await deployingAgent(request, 'Calm phone deployer')
   await page.goto('/#requests')
   const tools = page.getByRole('main').getByRole('region', { name: 'Tools', exact: true })

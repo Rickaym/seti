@@ -3,6 +3,7 @@ import { Archive } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useNarrow } from '@/hooks/useMedia'
 import { CalmPhoneBack } from '@/panels/tasks/PhoneBack'
+import { ArchivedLight } from '@/panels/tasks/StatusPill'
 import { CalmHeaderRow, Crumb } from './CalmAgentHeader'
 import { CalmPhoneRow } from './CalmPhoneHeader'
 import { useCrumb } from './header-crumb'
@@ -16,7 +17,7 @@ function ArchivedMark() {
   )
 }
 
-/** An archived agent's header in the Calm layout: the agent's header row with Restore and Delete. */
+/** An archived agent's header: the agent's header row with Restore and Delete. */
 export function CalmArchivedHeader({ task, actions }: { task: Task; actions: ReactNode }) {
   const narrow = useNarrow()
   const crumb = useCrumb(task)
@@ -24,7 +25,7 @@ export function CalmArchivedHeader({ task, actions }: { task: Task; actions: Rea
   if (narrow) {
     return (
       <CalmPhoneRow
-        color={task.color}
+        planet={<ArchivedLight color={task.color} size="header" />}
         back={<CalmPhoneBack />}
         title={name}
         line={
@@ -39,7 +40,7 @@ export function CalmArchivedHeader({ task, actions }: { task: Task; actions: Rea
   }
   return (
     <CalmHeaderRow
-      color={task.color}
+      planet={<ArchivedLight color={task.color} size="header" />}
       crumbs={crumb === null ? null : <Crumb>{crumb}</Crumb>}
       title={
         <>

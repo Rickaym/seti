@@ -54,7 +54,7 @@ export function hintKey(
   return rewind ? 'idle' : 'noRewindIdle'
 }
 
-/** The Calm box's placeholder by state, short because the keys show under the box. */
+/** The message box's placeholder by state, short because the keys show under the box. */
 export function calmPlaceholder({ agentRunning, compacting, shellRunning }: ComposerState, touch: boolean): string {
   if (compacting) {
     return 'Message the agent; it reads it after compacting'

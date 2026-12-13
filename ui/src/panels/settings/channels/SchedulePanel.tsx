@@ -96,7 +96,7 @@ function Day({ day, onOpen }: { day: AgendaDay; onOpen: (entry: AgendaEntry) => 
   return (
     <section aria-label={day.label}>
       <h3 className={cn('mb-1.5', SECTION_LABEL)}>{day.label}</h3>
-      <ul className={cn('border border-border bg-card text-xs', CALM_FRAME)}>
+      <ul className={cn('border border-border', CALM_FRAME)}>
         {day.entries.map((entry) => (
           <Entry key={entry.key} entry={entry} onOpen={onOpen} />
         ))}

@@ -3,7 +3,7 @@ import { createContext, useContext, type ReactNode, type Ref } from 'react'
 import { useNarrow } from '@/hooks/useMedia'
 import { cn } from '@/lib/utils'
 
-/** A Calm page's tables read at the interface size and its cards on the raised surface. */
+/** A page's tables read at the interface size and its cards on the raised surface. */
 const PAGE_PARTS = '[&_[data-slot=table]]:text-ui [&_[data-slot=card]]:bg-popover'
 
 /** Whether the page caps its column at a form's width; the header's title lines up with it. */
@@ -12,7 +12,7 @@ const NarrowColumn = createContext(false)
 const column = (narrow: boolean) => cn('mx-auto w-full px-8 max-md:px-3', narrow ? 'max-w-180' : 'max-w-5xl')
 
 /**
- * A Calm page, as Settings, Context and the Dreams log draw it: one scrolling column under a
+ * A page, as Settings, Context and the Dreams log draw it: one scrolling column under a
  * sticky strip, the title above the cards; `fill` lets the column's last child take the height
  * left, as an editor does.
  */
@@ -68,7 +68,7 @@ function Crumbs({ root, title, trail }: { root: string | null; title: string; tr
 }
 
 /**
- * A Calm page's head: a strip with the way back, where the page sits and its actions, then the
+ * A page's head: a strip with the way back, where the page sits and its actions, then the
  * title with its `tools` and its one-line purpose; on a phone the title sits in the strip.
  */
 export function CalmSettingsHeader({

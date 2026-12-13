@@ -5,7 +5,7 @@ import { HttpError } from './http.js'
 import { fileContext, findingsDetail, renderShare } from './share-content.js'
 import { takeSnapshot, type Snapshot } from './share-files.js'
 import { shareSignal } from './share-signal.js'
-import { heldOf, openShare, requireSharing, shareDetail, shareOf, sharingEnabled } from './shares.js'
+import { heldOf, openShare, requireSharing, shareDetail, shareEnded, shareOf, sharingEnabled } from './shares.js'
 import { shareRows, type ShareListRow } from './store/shares.js'
 
 /** What one check of a followed file did. */
@@ -96,7 +96,7 @@ async function settle(row: ShareListRow, read: Read): Promise<RefreshOutcome> {
 }
 
 const followed = (row: ShareListRow | undefined, at: string): row is ShareListRow =>
-  row !== undefined && row.follow && row.revoked_at === null && row.expires_at > at
+  row !== undefined && row.follow && shareEnded(row, at) === null
 
 /**
  * Checks a followed file once: a clean change replaces what the link serves; findings, a failed

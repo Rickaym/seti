@@ -66,7 +66,7 @@ function RequestsWord({ count, requests }: { count: number; requests: RequestsTo
 }
 
 /**
- * The Calm header's one quiet phrase after the name: the state, or the requests waiting on you,
+ * The agent header's one quiet phrase after the name: the state, or the requests waiting on you,
  * then the plan's progress and why the agent stands where it does, unless it asks the user.
  */
 export function HeaderState({ task, status, subagents, todos, tile, requests }: HeaderStateProps) {

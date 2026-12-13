@@ -46,7 +46,7 @@ test('a long press on an agent row shows its hint and opens nothing; a tap opens
 test('a long press on a menu button explains it without selecting or opening; a tap opens it', async ({ page }) => {
   await page.goto('/#agents')
   const more = page.getByRole('button', { name: 'More list actions' })
-  const meaning = 'Archive agents, archived agents and import'
+  const meaning = 'Filter, archive agents, archived agents and import'
   await expect(more, 'a screen reader hears the hint without the gesture').toHaveAccessibleDescription(meaning)
   expect(await more.evaluate((element) => getComputedStyle(element).userSelect)).toBe('none')
   const menus = await watchContextMenus(page)

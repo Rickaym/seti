@@ -23,12 +23,12 @@ export function NeedsYouStrip({ tasks }: { tasks: readonly TaskListEntry[] }) {
   return (
     <section
       aria-label="Needs you"
-      className="flex shrink-0 items-center gap-3 overflow-x-auto border-b border-border bg-card px-4 py-2 text-xs max-md:flex-col max-md:items-stretch max-md:gap-1 max-md:px-3 calm:gap-2 calm:bg-background calm:px-5 calm:py-2.5 calm:text-ui calm:max-md:px-3"
+      className="flex shrink-0 items-center overflow-x-auto border-b border-border max-md:flex-col max-md:items-stretch gap-2 bg-background px-5 py-2.5 text-ui max-md:px-3"
     >
       <button
         type="button"
         onClick={open}
-        className="focus-ring flex shrink-0 items-center gap-1.5 font-semibold text-destructive hover:underline calm:mr-1 calm:text-foreground pointer-coarse:min-h-11"
+        className="focus-ring flex shrink-0 items-center gap-1.5 font-semibold hover:underline mr-1 text-foreground pointer-coarse:min-h-11"
       >
         <StatusGlyph state="blocked" size="count" label={null} />
         {waiting.length} need you
@@ -46,8 +46,8 @@ export function NeedsYouStrip({ tasks }: { tasks: readonly TaskListEntry[] }) {
             'rounded-[10px] py-1.5 pr-3 pl-2.5 md:max-w-96 max-md:min-h-11',
           )}
         >
-          <StatusLight status={status} place="home" />
-          <span className="shrink-0 font-medium calm:font-semibold">{task.title}</span>
+          <StatusLight status={status} place="home" agent={task} />
+          <span className="shrink-0 font-semibold">{task.title}</span>
           <span className="truncate text-muted-foreground">{reasonLine(task, status)}</span>
         </button>
       ))}

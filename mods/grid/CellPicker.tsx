@@ -56,7 +56,7 @@ export function CellPicker({ tasks, placed, onPick, onCancel, focusOnMount = fal
       loop
       label="Pick an agent"
       data-grid-picker=""
-      className="h-auto min-h-0 w-full max-w-80 shrink border border-border bg-background calm:rounded-xl calm:border-input calm:bg-card calm:p-1 calm:shadow-md"
+      className="h-auto min-h-0 w-full max-w-80 shrink border rounded-xl border-input bg-card p-1 shadow-md"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && onCancel !== undefined) {
           event.preventDefault()
@@ -93,19 +93,16 @@ export function CellPicker({ tasks, placed, onPick, onCancel, focusOnMount = fal
             key={task.id}
             value={task.id}
             {...seti().agents.colorAttr(task.color)}
-            className="agent-stripe calm:rounded-lg"
+            className="rounded-lg"
             onSelect={() => {
               onPick(task.id)
             }}
           >
-            {task.color !== null && (
-              <span aria-hidden className="hidden h-3 w-[3px] shrink-0 rounded-full bg-(--agent-stripe) calm:block" />
-            )}
+            <StatusLight status={status} place="grid" subagents={running} agent={task} />
             <span className="min-w-0 flex-1 truncate">{task.title}</span>
             <span className="max-w-[40%] shrink-0 truncate text-2xs text-muted-foreground">
               {placed.has(task.id) ? 'in grid' : seti().agents.placeLabel(task)}
             </span>
-            <StatusLight status={status} place="grid" subagents={running} agent={task} />
           </CommandItem>
         ))}
         {onTerminal !== undefined &&

@@ -46,14 +46,12 @@ export function DiskWaitNotice({ taskId, wait, onChanged }: { taskId: string; wa
     <section
       aria-label={waitLabel(wait)}
       data-disk-wait=""
-      className="mt-3 border border-border px-3 py-2.5 text-xs calm:mt-4 calm:rounded-[16px] dense:mt-3 dense:rounded-xl dense:px-3.5 dense:py-3 calm:px-4 calm:py-3.5 calm:text-ui"
+      className="border border-border mt-4 rounded-[16px] dense:mt-3 dense:rounded-xl dense:px-3.5 dense:py-3 px-4 py-3.5 text-ui"
     >
       <div className="flex items-start gap-2">
         <StatusGlyph state="waiting" size="header" label={null} className="mt-px" />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <p className="font-medium text-foreground calm:font-heading calm:text-subheading dense:text-ui">
-            {diskWaitLine(wait)}
-          </p>
+          <p className="font-medium text-foreground font-heading text-subheading dense:text-ui">{diskWaitLine(wait)}</p>
           {wait.messages > 0 && (
             <p className="break-words text-muted-foreground">{heldText(wait.messages, room.back)}</p>
           )}

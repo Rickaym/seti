@@ -1,7 +1,9 @@
+import fs from 'node:fs'
 import http from 'node:http'
-import type { AddressInfo } from 'node:net'
+import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { eaChatInput, type EaChatEvent, type EaHealth } from '@seti/shared'
+import { EA_SOCKET } from '../config.js'
 import { eaHistory } from '../store/ea.js'
 
 const HEALTH: EaHealth = {
@@ -71,11 +73,15 @@ function handle(req: http.IncomingMessage, res: http.ServerResponse): void {
   }
 }
 
-/** A stand-in for the EA voice bot on a loopback port; it answers health and typed chat only. */
-export async function startDemoEa(): Promise<string> {
+/** A stand-in for the EA on its unix socket, as the real one sets it up; health and chat only. */
+export async function startDemoEa(socket: string = EA_SOCKET): Promise<string> {
+  fs.mkdirSync(path.dirname(socket), { recursive: true, mode: 0o700 })
+  fs.chmodSync(path.dirname(socket), 0o700)
+  fs.rmSync(socket, { force: true })
   const server = http.createServer(handle)
   await new Promise<void>((resolve) => {
-    server.listen(0, '127.0.0.1', resolve)
+    server.listen(socket, resolve)
   })
-  return `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`
+  fs.chmodSync(socket, 0o600)
+  return socket
 }

@@ -13,7 +13,7 @@ test.beforeEach(async ({ request }) => {
   expect((await request.delete('/api/ea/history')).ok()).toBe(true)
 })
 
-test('the Calm EA page heads its column with Watch, Settings and Call, and types in the chat box', async ({ page }) => {
+test('the EA page heads its column with Watch, Settings and Call, and types in the chat box', async ({ page }) => {
   await openReadyEa(page)
   const header = main(page).getByRole('heading', { name: 'EA', level: 1 })
   await expect(header).toBeVisible()
@@ -29,7 +29,7 @@ test('the Calm EA page heads its column with Watch, Settings and Call, and types
   await expect(box.getByRole('button', { name: 'Send' })).toBeDisabled()
 })
 
-test('a Calm call keeps its card above the box with round neutral light and a red Hang up', async ({ page }) => {
+test('a call keeps its card above the box with round neutral light and a red Hang up', async ({ page }) => {
   await openReadyEa(page)
   const call = main(page).getByRole('button', { name: 'Call', exact: true })
   await call.click()
@@ -55,7 +55,7 @@ test('a Calm call keeps its card above the box with round neutral light and a re
   await expect(call).toBeVisible()
 })
 
-test('away from the EA page a Calm call is the sky bar item, whose controls open below the bar', async ({ page }) => {
+test('away from the EA page a call is the EA row, whose controls open above the row', async ({ page }) => {
   await openReadyEa(page)
   await main(page).getByRole('button', { name: 'Call', exact: true }).click()
   await expect(card(page)).toBeVisible()
@@ -67,9 +67,9 @@ test('away from the EA page a Calm call is the sky bar item, whose controls open
   await item.getByRole('button', { name: 'EA call controls' }).click()
   const details = page.getByRole('region', { name: 'EA call' })
   await expect(details).toBeVisible()
-  const bar = await page.getByRole('banner').boundingBox()
+  const row = await item.getByTestId('ea-bar').boundingBox()
   const opened = await details.boundingBox()
-  expect(bar !== null && opened !== null && opened.y >= bar.y + bar.height - 1).toBe(true)
+  expect(row !== null && opened !== null && opened.y + opened.height <= row.y + 1).toBe(true)
   expect(opened !== null && opened.x + opened.width <= (page.viewportSize()?.width ?? 0)).toBe(true)
   await item.getByRole('button', { name: 'Hang up the EA call' }).click()
   await expect(item.getByTestId('ea-bar')).toHaveCount(0)

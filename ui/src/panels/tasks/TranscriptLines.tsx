@@ -35,15 +35,10 @@ export function Line({
   children: ReactNode
 }) {
   return (
-    <div
-      className={cn(
-        'flex items-center gap-2 text-xs text-muted-foreground calm:gap-2.5 calm:text-ui',
-        error && 'text-destructive',
-      )}
-    >
-      <Icon className={cn('size-3.5 shrink-0', !error && 'calm:text-muted-foreground/70')} />
+    <div className={cn('flex items-center text-muted-foreground gap-2.5 text-ui', error && 'text-destructive')}>
+      <Icon className={cn('size-3.5 shrink-0', !error && 'text-muted-foreground/70')} />
       <span className="min-w-0">{children}</span>
-      {action !== undefined && <span className="contents calm:ml-auto calm:flex calm:shrink-0">{action}</span>}
+      {action !== undefined && <span className="ml-auto flex shrink-0">{action}</span>}
     </div>
   )
 }
@@ -157,6 +152,11 @@ function costParts(end: EventOf<'turn.ended'>): string[] {
   return [`${kiloTokens(tokens)} tokens`, `${usd(end.costUsd)} estimated`]
 }
 
+/** The turn-done mark, which takes the agent's colour in its view. */
+function TurnMark({ className }: { className?: string }) {
+  return <Play data-turn-mark="" className={className} />
+}
+
 function ResultLine({
   end,
   interrupted,
@@ -175,7 +175,7 @@ function ResultLine({
   ].join(DOT)
   return (
     <Line
-      icon={Play}
+      icon={TurnMark}
       error={end.status === 'error' && !interrupted}
       action={reply !== undefined && <CopyButton text={reply} label="Copy reply" className={TURN_COPY} />}
     >

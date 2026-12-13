@@ -5,7 +5,7 @@ import { paths } from './env.js'
 
 const SESSION = 'calm-chat-session'
 
-/** What the seeded Calm chat says, in transcript order. */
+/** What the seeded chat says, in transcript order. */
 export const CALM_CHAT = {
   prompt: 'Add cursor pagination to GET /orders. Keep the old page parameter working for one release.',
   reply:
@@ -61,7 +61,7 @@ function chatRows(): [string, unknown][] {
   ]
 }
 
-/** An idle agent whose chat is the one the Calm mock-ups draw: a prompt, a reply and tool calls. */
+/** An idle agent whose chat is the one the mock-ups draw: a prompt, a reply and tool calls. */
 export async function seedCalmChat(title: string): Promise<string> {
   const db = openSeedDb()
   const id = randomUUID()

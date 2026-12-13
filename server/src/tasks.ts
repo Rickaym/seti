@@ -37,6 +37,7 @@ import { profiles } from './store/credentials.js'
 import { taskMcpChoices } from './store/mcp.js'
 import { setiPlugins, taskPluginChoices } from './store/plugins.js'
 import { prDismissals } from './store/pr-discovery.js'
+import { setHostNetwork } from './store/task-network.js'
 import { rehandleAfterRename } from './team-rename.js'
 import { placeAttachments } from './uploads.js'
 import { startWorkspace } from './workspaces.js'
@@ -256,13 +257,17 @@ export async function setTaskSandbox(task: Task, on: boolean): Promise<void> {
     return
   }
   await tasks.setSandbox(task.id, on)
+  const dropsHostNetwork = !on && task.host_network
+  if (dropsHostNetwork) {
+    await setHostNetwork(task.id, null)
+  }
   await audit.record({
     actor: 'user',
     kind: 'task.access_changed',
     subject_type: 'task',
     subject_id: task.id,
     summary: `Turned the sandbox ${on ? 'on' : 'off'} for task "${task.title}"`,
-    detail: { title: task.title, sandbox: on },
+    detail: { title: task.title, sandbox: on, ...(dropsHostNetwork ? { host_network: false } : {}) },
   })
   await noteSetting(
     task.id,

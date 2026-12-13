@@ -33,7 +33,7 @@ export interface RequestGroup extends Owner {
   since: string
 }
 
-/** What each kind is called, in the filter and in the Calm page's sections. */
+/** What each kind is called, in the filter and in the page's sections. */
 export const KIND_LABEL: Readonly<Record<RequestKind, string>> = {
   questions: 'Questions',
   access: 'Access',

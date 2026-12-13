@@ -1,8 +1,8 @@
+import type { TaskDisplayStatus } from '@seti/shared'
 import { HeartPulse } from 'lucide-react'
 import type { ReactElement } from 'react'
 import { Hint } from '@/components/Hint'
 import { StatusGlyph } from '@/components/StatusGlyph'
-import type { GlyphState } from '@/components/glyph-name'
 import { useCommands } from '@/components/palette/useCommands'
 import { Item, SlotItems } from '@/components/status-bar/StatusBar'
 import { useConnection, WAITING } from '@/components/status-bar/connection'
@@ -23,14 +23,11 @@ function StatusRows({ items }: { items: readonly StatusItem[] }) {
   return (
     <RowContext value={{ onPick: close }}>
       <div className="grid">
-        {items.map(({ key, name, view, row }) => {
-          const Row = row ?? view
-          return (
-            <Item key={key} name={name}>
-              <Row />
-            </Item>
-          )
-        })}
+        {items.map(({ key, name, view: Row }) => (
+          <Item key={key} name={name}>
+            <Row />
+          </Item>
+        ))}
         <SlotItems slot="health" />
       </div>
     </RowContext>
@@ -41,7 +38,7 @@ interface Mark {
   label: string
   words: string
   tone: StatusTone
-  glyph: GlyphState
+  glyph: TaskDisplayStatus
 }
 
 /** The health mark's words: a lost link first, then how many items want a look, else all clear. */
@@ -111,7 +108,7 @@ function useStatusCommand(): void {
       title: 'Status',
       icon: HeartPulse,
       group: 'View',
-      keywords: 'health disk push sandbox mcp channels api resources cpu memory plan usage account update away missed',
+      keywords: 'health disk push sandbox mcp channels api resources cpu memory plan usage account update away',
       run: () => {
         setStatusListOpen(true)
       },

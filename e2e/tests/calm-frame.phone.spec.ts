@@ -15,12 +15,12 @@ test('the phone shows the sky strip and four tabs, and an open agent takes the w
   await page.goto('/')
   await expect(page.getByRole('banner').locator('[data-slot="sky-status"]')).toBeAttached()
   await expect(page.getByRole('button', { name: 'Menu' })).toHaveCount(0)
-  await expect(tabs(page).getByRole('button')).toHaveText(['Agents', 'Home', 'Requests', 'More'])
+  await expect(tabs(page).getByRole('button')).toHaveText(['Agents', 'Home', 'New agent', 'Requests', 'More'])
   await expect(tab(page, 'Home')).toHaveAttribute('aria-current', 'page')
   for (const name of ['Agents', 'Home', 'Requests', 'More']) {
     await expectTouchTarget(tab(page, name), `${name} tab`, 'both')
   }
-  await expectFitsPhone(page, 'Home in the Calm frame')
+  await expectFitsPhone(page, 'Home')
 
   await tab(page, 'Agents').tap()
   await expect.poll(() => hashOf(page)).toBe('#agents')
@@ -30,6 +30,23 @@ test('the phone shows the sky strip and four tabs, and an open agent takes the w
   await expect(tabs(page)).toHaveCount(0)
   await page.goBack()
   await expect(tab(page, 'Agents')).toHaveAttribute('aria-current', 'page')
+})
+
+test('New agent sits between the tabs, filled and never current, and opens the start page', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 })
+  await page.goto('/#agents')
+  const button = tab(page, 'New agent')
+  await expectTouchTarget(button, 'New agent', 'both')
+  await expect(button).not.toHaveAttribute('aria-current')
+  expect(await button.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)')
+  for (const name of ['Agents', 'Home', 'Requests', 'More']) {
+    expect(await tab(page, name).evaluate((el) => el.scrollWidth - el.clientWidth), `${name} fits`).toBe(0)
+  }
+  await expectFitsPhone(page, 'tab bar at 360 px')
+
+  await button.tap()
+  await expect.poll(() => hashOf(page)).toBe('#agents/new')
+  await expect(page.getByRole('main').getByRole('heading', { name: /^Your move/ })).toBeVisible()
 })
 
 test('More holds the tools, the EA and the pad, and opens Settings as a list then a page', async ({ page }) => {
@@ -43,7 +60,7 @@ test('More holds the tools, the EA and the pad, and opens Settings as a list the
   }
   await expect(more(page).getByRole('textbox', { name: 'Pad' })).toBeVisible()
   await expect(eaRow(page)).toBeVisible()
-  await expectFitsPhone(page, 'More in the Calm frame')
+  await expectFitsPhone(page, 'More')
 
   await grid.getByRole('button', { name: 'Settings', exact: true }).tap()
   await expect.poll(() => hashOf(page)).toBe('#settings')

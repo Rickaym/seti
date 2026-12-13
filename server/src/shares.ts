@@ -112,11 +112,20 @@ export async function shareOf(id: string): Promise<Share> {
 
 const linkOf = (origin: string, token: string) => `${origin}/share/${token}`
 
-const isOpen = (row: ShareListRow, at: string) => row.revoked_at === null && row.expires_at > at
+/** Why a share serves nothing, whatever its file holds; null while it is open. */
+export function shareEnded(
+  row: Pick<ShareListRow, 'revoked_at' | 'expires_at'>,
+  at: string,
+): 'revoked' | 'expired' | null {
+  if (row.revoked_at !== null) {
+    return 'revoked'
+  }
+  return row.expires_at > at ? null : 'expired'
+}
 
 export async function openShare(id: string): Promise<ShareListRow> {
   const row = await shareRows.get(id)
-  if (row === undefined || !isOpen(row, now())) {
+  if (row === undefined || shareEnded(row, now()) !== null) {
     throw new HttpError(404, 'This share has ended; share the file again')
   }
   return row

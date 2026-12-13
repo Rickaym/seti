@@ -9,10 +9,7 @@ export function AnomalyList({ anomalies }: { anomalies: readonly Anomaly[] }) {
     return null
   }
   return (
-    <section
-      aria-label="Anomalies"
-      className={cn('border border-border bg-card text-xs', CALM_FRAME, 'calm:overflow-hidden')}
-    >
+    <section aria-label="Anomalies" className={cn('border border-border', CALM_FRAME, 'overflow-hidden')}>
       <h3 className="border-b border-border px-3 py-2 text-sm font-semibold">
         {anomalies.length} {anomalies.length === 1 ? 'anomaly' : 'anomalies'}
       </h3>

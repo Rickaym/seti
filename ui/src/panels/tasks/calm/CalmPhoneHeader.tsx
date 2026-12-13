@@ -1,4 +1,4 @@
-import type { AgentColor, AgentTodo, SubtaskBrief, TaskDisplayStatus, TaskListEntry } from '@seti/shared'
+import type { AgentTodo, SubtaskBrief, TaskDisplayStatus, TaskListEntry } from '@seti/shared'
 import { GitPullRequest, PanelRight } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
@@ -9,7 +9,6 @@ import { CalmPhoneBack } from '@/panels/tasks/PhoneBack'
 import { LinkedPrs } from '@/panels/tasks/PhonePrs'
 import type { ActionHandlers, AgentAction, Running } from '@/panels/tasks/agent-actions'
 import type { AgentPanel } from '@/panels/tasks/agent-panel'
-import { AgentTick } from './AgentTick'
 import { FactDot, PhonePlan } from './HeaderPlan'
 import { PhonePrLine } from './HeaderPrs'
 import { stateWord, useCrumb } from './header-crumb'
@@ -21,18 +20,16 @@ const NEEDS_YOU: ReadonlySet<TaskDisplayStatus> = new Set(['blocked', 'asking'])
 interface LineProps {
   task: TaskListEntry
   status: TaskDisplayStatus
-  light: ReactNode
   todos: readonly AgentTodo[]
 }
 
 const LINE = 'flex min-w-0 items-center gap-1.5 text-meta text-muted-foreground'
 
 /** The line of an agent with a plan: its state, the plan's progress and where it works. */
-function PlanLine({ task, status, light, todos }: LineProps) {
+function PlanLine({ task, status, todos }: LineProps) {
   const crumb = useCrumb(task)
   return (
     <span className={LINE}>
-      {light}
       <span className="shrink-0">{stateWord(status)}</span>
       <PhonePlan todos={todos} agent={status} />
       {crumb !== null && (
@@ -46,7 +43,7 @@ function PlanLine({ task, status, light, todos }: LineProps) {
 }
 
 /** The line under the name: what needs you, else the current PR, else the plan or what it does. */
-function SecondLine({ task, status, light, todos }: LineProps) {
+function SecondLine({ task, status, todos }: LineProps) {
   const crumb = useCrumb(task)
   const planned = todos.length > 0
   if (!NEEDS_YOU.has(status) && task.pr_urls.length > 0) {
@@ -60,21 +57,20 @@ function SecondLine({ task, status, light, todos }: LineProps) {
     )
   }
   if (planned) {
-    return <PlanLine task={task} status={status} light={light} todos={todos} />
+    return <PlanLine task={task} status={status} todos={todos} />
   }
   const doing = status === 'running' ? liveLine(task, status) : null
   const words = doing ?? [stateWord(status), crumb].filter((part) => part !== null).join(' \u00b7 ')
   return (
     <span className={LINE}>
-      {light}
       <span className="truncate">{words}</span>
     </span>
   )
 }
 
 interface PhoneRowProps {
-  /** The agent's colour, a tick just before the name. */
-  color: AgentColor | null
+  /** The agent's planet, just before the name. */
+  planet: ReactNode
   back: ReactNode
   /** The name with its marks, over `line`. */
   title: ReactNode
@@ -82,8 +78,8 @@ interface PhoneRowProps {
   tools: ReactNode
 }
 
-/** The Calm phone header row every view of an open agent shares: Back, a name over a line, tools. */
-export function CalmPhoneRow({ color, back, title, line, tools }: PhoneRowProps) {
+/** The phone header row every view of an open agent shares: Back, a name over a line, tools. */
+export function CalmPhoneRow({ planet, back, title, line, tools }: PhoneRowProps) {
   return (
     <div
       data-testid="agent-header"
@@ -91,8 +87,8 @@ export function CalmPhoneRow({ color, back, title, line, tools }: PhoneRowProps)
     >
       {back}
       <div data-slot="crumb" className="flex min-w-0 flex-1 flex-col justify-center px-1">
-        <div className="relative flex min-w-0 items-center gap-1.5 [&>h2]:text-subheading">
-          <AgentTick color={color} selected className="top-1/2 -left-1.5 -translate-y-1/2" />
+        <div className="flex min-w-0 items-center gap-1.5 [&>h2]:text-subheading">
+          {planet}
           {title}
         </div>
         {line}
@@ -105,6 +101,7 @@ export function CalmPhoneRow({ color, back, title, line, tools }: PhoneRowProps)
 }
 
 interface CalmPhoneHeaderProps extends LineProps {
+  planet: ReactNode
   title: ReactNode
   subtasks: readonly SubtaskBrief[]
   settings: ReactNode
@@ -113,9 +110,10 @@ interface CalmPhoneHeaderProps extends LineProps {
   panel: AgentPanel
 }
 
-/** The Calm phone's agent header: Back with the needs-you count, the name over one line, tools. */
+/** The phone's agent header: Back with the needs-you count, the name over one line, tools. */
 export function CalmPhoneHeader({
   task,
+  planet,
   title,
   subtasks,
   settings,
@@ -139,7 +137,7 @@ export function CalmPhoneHeader({
   return (
     <>
       <CalmPhoneRow
-        color={task.color}
+        planet={planet}
         back={<CalmPhoneBack />}
         title={
           <>

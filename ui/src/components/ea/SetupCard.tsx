@@ -5,11 +5,12 @@ import { Button } from '@/components/ui/button'
 import { SECTION_LABEL } from '@/lib/section-label'
 import type { SetupNeed } from './useEaHealth'
 
+// ps and pe, not px: a settings card's frame widens descendants that carry px-3.
 function Code({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="space-y-1">
       <div className={SECTION_LABEL}>{label}</div>
-      <pre className="overflow-x-auto border border-border bg-code/40 px-2.5 py-1.5 leading-relaxed calm:rounded-[10px] calm:bg-code calm:px-3 calm:py-2.5">
+      <pre className="overflow-x-auto border border-border leading-relaxed rounded-[10px] bg-code ps-3 pe-3 py-2.5">
         {children}
       </pre>
     </div>

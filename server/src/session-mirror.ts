@@ -28,9 +28,21 @@ export function watchSessionIdle(listener: (taskId: string) => void): void {
   idleWatchers.add(listener)
 }
 
+/** Who wants to hear when an open sandbox's session has no turn running in it. */
+const openIdleWatchers = new Set<(taskId: string) => void>()
+
+export function watchOpenSandboxIdle(listener: (taskId: string) => void): void {
+  openIdleWatchers.add(listener)
+}
+
 /** Takes the state a node reported for the agent's session. */
 export function mirrorSession(taskId: string, state: SessionChanged): void {
   const started = state.running && mirror.get(taskId)?.running !== true
+  if (state.open && !state.running && state.hostNetwork === true) {
+    openIdleWatchers.forEach((listener) => {
+      listener(taskId)
+    })
+  }
   if (state.open && !state.running && state.background === 0) {
     idleWatchers.forEach((listener) => {
       listener(taskId)

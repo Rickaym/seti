@@ -130,7 +130,7 @@ const STATE_WORDS: Record<AccountHealthState, string> = {
   error: 'login unreadable',
 }
 
-/** The Calm Status line's word for an account that needs a look; its meters speak when it is fine. */
+/** The Status line's word for an account that needs a look; its meters speak when it is fine. */
 const BADGE_WORDS: Record<AccountHealthState, string | null> = {
   ok: null,
   api_key: 'API key',

@@ -26,7 +26,7 @@ function Speech({ item }: { item: SpeechItem }) {
     <li className="grid grid-cols-[2rem_minmax(0,1fr)] gap-2 py-1" data-kind={item.kind}>
       <span
         className={cn(
-          'pt-0.5 text-2xs font-semibold tracking-wider uppercase calm:font-medium calm:tracking-normal calm:normal-case',
+          'pt-0.5 text-2xs font-medium tracking-normal normal-case',
           item.kind === 'bot' ? 'text-primary' : 'text-muted-foreground',
         )}
       >
@@ -42,7 +42,7 @@ function ActionState({ item }: { item: ActionItem }) {
     return <LoaderCircle className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-label="Running" />
   }
   if (item.ok === true) {
-    return <Check className="size-3.5 shrink-0 text-success calm:text-muted-foreground" aria-label="Done" />
+    return <Check className="size-3.5 shrink-0 text-muted-foreground" aria-label="Done" />
   }
   if (item.ok === false) {
     return <X className="size-3.5 shrink-0 text-destructive" aria-label="Failed" />
@@ -56,11 +56,9 @@ function Action({ item }: { item: ActionItem }) {
       <span />
       <div
         className={cn(
-          'flex min-w-0 items-center gap-2 border-l-2 bg-muted/50 px-2 py-1',
-          'calm:rounded-lg calm:border calm:bg-sidebar calm:px-2.5 calm:py-1.5',
-          item.ok === false
-            ? 'border-l-destructive calm:border-destructive/50'
-            : 'border-l-primary/60 calm:border-border',
+          'flex min-w-0 items-center gap-2',
+          'rounded-lg border bg-sidebar px-2.5 py-1.5',
+          item.ok === false ? 'border-destructive/50' : 'border-border',
         )}
       >
         <Wrench className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -86,11 +84,7 @@ function Feed({ items }: { items: readonly FeedItem[] }) {
     }
   }, [items])
   return (
-    <ol
-      ref={box}
-      aria-label="Live"
-      className="max-h-44 overflow-y-auto border-t border-border px-3 py-1.5 calm:px-3.5 calm:pb-2"
-    >
+    <ol ref={box} aria-label="Live" className="max-h-44 overflow-y-auto border-t border-border py-1.5 px-3.5 pb-2">
       {items.map((item) =>
         item.kind === 'action' ? <Action key={item.id} item={item} /> : <Speech key={item.id} item={item} />,
       )}
@@ -126,14 +120,11 @@ export function CallCard({ call, touch }: { call: CallState; touch: boolean }) {
     <section
       aria-label="Live call"
       data-call-controls
-      className="border border-primary/30 bg-card text-xs text-card-foreground shadow-sm select-text calm:overflow-hidden calm:rounded-[16px] calm:border-input calm:text-ui calm:shadow-none"
+      className="border bg-card text-card-foreground select-text overflow-hidden rounded-[16px] border-input text-ui shadow-none"
     >
-      <div className="flex min-h-11 items-center gap-2.5 px-3 py-1.5 calm:min-h-11.5 calm:pr-2 calm:pl-3.5">
+      <div className="flex items-center gap-2.5 py-1.5 min-h-11.5 pr-2 pl-3.5">
         <span className={cn('size-2 shrink-0', LIGHT[status.light])} aria-hidden="true" />
-        <span
-          className="font-semibold tracking-wider uppercase calm:text-meta calm:font-medium calm:tracking-normal calm:normal-case"
-          data-testid="ea-call-status"
-        >
+        <span className="text-meta font-medium tracking-normal normal-case" data-testid="ea-call-status">
           {status.label}
         </span>
         <MeterBars

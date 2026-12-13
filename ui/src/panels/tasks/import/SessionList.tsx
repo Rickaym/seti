@@ -25,9 +25,9 @@ function SessionRow({
     <li
       data-session-id={row.id}
       className={cn(
-        'flex items-start gap-2.5 border-b border-border px-3 py-2',
-        'calm:mx-2 calm:rounded-[10px] calm:border-b-0 calm:px-2.5 calm:py-2.5 calm:hover:bg-accent/60',
-        focused && 'bg-accent calm:hover:bg-accent',
+        'flex items-start gap-2.5 border-border',
+        'mx-2 rounded-[10px] border-b-0 px-2.5 py-2.5 hover:bg-accent/60',
+        focused && 'bg-accent hover:bg-accent',
       )}
     >
       <Checkbox
@@ -93,7 +93,7 @@ export function SessionList({
   onCheck: (row: ClaudeSession, checked: boolean) => void
 }) {
   return (
-    <ul aria-label="Sessions" className="calm:py-1.5">
+    <ul aria-label="Sessions" className="py-1.5">
       {rows.map((row) => (
         <SessionRow
           key={row.id}

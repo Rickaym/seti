@@ -41,7 +41,7 @@
   }
 }
 
-/* The Calm chat's rhythm: turns 16px apart, a turn's own output 8px, tool lines touching. */
+/* The chat's rhythm: turns 16px apart, a turn's own output 8px, tool lines touching. */
 @utility calm-turns {
   & > * + * {
     margin-top: --spacing(4);
@@ -73,9 +73,6 @@
   }
 }
 
-/* Applies always: Calm is the only layout; a later pass folds these classes into the plain ones. */
-@custom-variant calm (&:where(:root *));
-
 /* Set on <html> while a phone's keyboard is up for the agent view; see useTypingMode. */
 @custom-variant typing (&:where([data-typing] *));
 
@@ -93,7 +90,7 @@
   --text-2xs: 0.6875rem;
 }
 
-/* The Calm type scale: seven steps of size and line height; body steps inherit their weight. */
+/* The type scale: seven steps of size and line height; body steps inherit their weight. */
 @theme static {
   --text-micro: 0.6875rem;
   --text-micro--line-height: 1rem;
@@ -403,23 +400,62 @@ html[data-titlebar='overlay']
   background: var(--sidebar);
 }
 
-/* What the Calm sky bar lays over its sky sits on a soft pill of the page colour, so it reads. */
+/* What the sky bar lays over its sky sits on glass: a faint tint and a blur, so the sky shows. */
 .sky-scrim,
 [data-slot='sky-start'] .wordmark-backdrop {
-  background: color-mix(in oklab, var(--background) 90%, transparent);
+  --sky-glass: 62%;
+  border: 1px solid color-mix(in oklab, var(--foreground) 12%, transparent);
+  background: color-mix(in oklab, var(--background) var(--sky-glass), transparent);
+}
+
+/* A pale sky sits closer to dark text, so light mode tints the glass a little more. */
+:root:not(.dark) :is(.sky-scrim, [data-slot='sky-start'] .wordmark-backdrop) {
+  --sky-glass: 72%;
 }
 
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .sky-scrim,
   [data-slot='sky-start'] .wordmark-backdrop {
-    background: color-mix(in oklab, var(--background) 72%, transparent);
-    -webkit-backdrop-filter: blur(8px);
-    backdrop-filter: blur(8px);
+    --sky-glass: 45%;
+    -webkit-backdrop-filter: blur(6px) saturate(1.3);
+    backdrop-filter: blur(6px) saturate(1.3);
+  }
+
+  :root:not(.dark) :is(.sky-scrim, [data-slot='sky-start'] .wordmark-backdrop) {
+    --sky-glass: 58%;
   }
 }
 
 [data-slot='sky-start'] .wordmark-backdrop {
   border-radius: 9999px;
+}
+
+.sky-scrim {
+  transition: opacity 160ms ease-out;
+}
+
+/* Open, the phrase's glass reaches back over the sidebar button and stands in for the pill. */
+[data-slot='sky-start'] .wordmark-panel {
+  left: -3.5rem;
+  max-width: calc(100vw - 4.5rem);
+  padding-left: 3.5rem;
+}
+
+[data-slot='sky-start']:has(.wordmark[data-open='true']) .sky-scrim {
+  opacity: 0;
+}
+
+/* A soft halo of the page colour keeps text and icons on the glass clear of any sky behind. */
+:is([data-slot='sky-start'], [data-slot='sky-end']) {
+  text-shadow:
+    0 0 1px var(--background),
+    0 0 2px var(--background),
+    0 0 4px var(--background),
+    0 0 8px var(--background);
+}
+
+:is([data-slot='sky-start'], [data-slot='sky-end']) svg {
+  filter: drop-shadow(0 0 3px var(--background));
 }
 
 .wordmark-text {
@@ -512,20 +548,7 @@ html[data-titlebar='overlay']
   }
 }
 
-/* An agent's colour; lib/agent-color-sheet.ts sets --agent-stripe and --agent-tint per theme. */
-.agent-stripe[data-agent-color] {
-  background-image: linear-gradient(to right, var(--agent-stripe) 4px, transparent 4px);
-}
-
-/* A mod's agent accent stands in for the bar and the status marker; the marker stays for readers. */
-.agent-stripe:has(> [data-agent-accent] > :not([data-accent-blank])) {
-  background-image: none;
-}
-
-[data-agent-accent]:has(> :not([data-accent-blank])) ~ [data-agent-tick] {
-  display: none;
-}
-
+/* A mod's agent accent stands in for the planet; the planet's name stays for screen readers. */
 [data-agent-accent]:empty {
   display: none;
 }
@@ -549,6 +572,7 @@ html[data-titlebar='overlay']
   display: none;
 }
 
+/* An agent's colour; lib/agent-color-sheet.ts fits --agent-stripe and the rest to each theme. */
 .agent-tint[data-agent-color],
 [data-agent-color] .agent-tint {
   background-color: var(--agent-tint);
@@ -564,13 +588,15 @@ html[data-titlebar='overlay']
   caret-color: var(--agent-stripe);
 }
 
+/* An agent named in running text: a small planet before its name. */
 .agent-mark[data-agent-color]::before {
   content: '';
   display: inline-block;
-  width: 3px;
-  height: 0.8em;
+  width: 0.55em;
+  height: 0.55em;
   margin-right: 0.3em;
-  vertical-align: -0.05em;
+  border-radius: 9999px;
+  vertical-align: 0.05em;
   background: var(--agent-stripe);
 }
 
@@ -578,6 +604,8 @@ html[data-titlebar='overlay']
 :root {
   --agent: var(--running);
   --agent-faint: var(--accent);
+  --agent-hairline: transparent;
+  --agent-room: var(--background);
   --agent-ring: var(--accent);
   --agent-send: var(--primary);
   --agent-send-ink: var(--primary-foreground);
@@ -586,9 +614,11 @@ html[data-titlebar='overlay']
 [data-agent-color] {
   --agent: var(--agent-stripe);
   --agent-faint: var(--agent-wash);
+  --agent-hairline: color-mix(in oklab, var(--agent-stripe) 45%, transparent);
+  --agent-room: color-mix(in oklab, var(--agent-stripe) 8%, var(--background));
   --agent-ring: color-mix(in oklab, var(--agent-stripe) 40%, transparent);
   --agent-send: var(--agent-stripe);
-  --agent-send-ink: var(--background);
+  --agent-send-ink: var(--agent-ink);
 }
 
 /* While the agent needs the user, attention wins and its controls go back to neutral. */
@@ -598,14 +628,59 @@ html[data-titlebar='overlay']
   --agent-send-ink: var(--primary-foreground);
 }
 
-[data-agent-color] [data-glyph='running'],
+[data-agent-color] [data-turn-mark],
 [data-agent-color] [data-edits-mark],
 [data-agent-color] :hover > [data-tool-chevron] {
   color: var(--agent);
 }
 
-.agent-mark[data-agent-color]::before {
-  border-radius: 9999px;
+/* The room: the agent's colour washes the top of its chat and fades into the page. */
+[data-room] {
+  background-image: linear-gradient(to bottom, var(--agent-room), var(--background) var(--room-depth));
+  --room-depth: 9rem;
+}
+
+[data-agent-frame] [data-room] {
+  --room-depth: 4.5rem;
+}
+
+/* The planet: an agent's colour and state in one mark. */
+.planet {
+  --planet: var(--muted-foreground);
+  color: var(--planet);
+}
+
+.planet[data-agent-color] {
+  --planet: var(--agent-stripe);
+}
+
+.planet[data-planet='archived'] {
+  color: color-mix(in oklab, var(--planet) 55%, var(--muted-foreground));
+}
+
+.planet-tint {
+  fill: color-mix(in oklab, currentColor 18%, transparent);
+}
+
+.planet-track {
+  opacity: 0.25;
+}
+
+.planet-orbit {
+  transform-box: view-box;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .planet-orbit {
+    animation: planet-orbit 2.4s linear infinite;
+  }
+}
+
+@keyframes planet-orbit {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* Find in a chat: every match, the matches in the current hit, and a ring round that hit. */

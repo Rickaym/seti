@@ -200,7 +200,7 @@ function LinkedPrsSheet({ title, open, onOpenChange, action, children }: SheetPr
         onFocusOutside={keepForToasts}
       >
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border py-1 pr-1 pl-4">
-          <SheetTitle className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</SheetTitle>
+          <SheetTitle className="min-w-0 flex-1 truncate">{title}</SheetTitle>
           {action}
           <Button
             variant="ghost"

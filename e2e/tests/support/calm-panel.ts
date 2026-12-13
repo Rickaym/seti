@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { pickMore } from './calm-header.js'
 import { expect } from './fixtures.js'
 
-/** The Calm right panel beside an agent's chat. */
+/** The right panel beside an agent's chat. */
 export const agentPanel = (page: Page) => page.getByRole('region', { name: 'Agent panel', exact: true })
 
 type TabName = 'Files' | 'Diff' | 'Terminal' | 'Processes'

@@ -27,7 +27,7 @@ async function placeAgentAndEmpty(page: Page, title: string): Promise<void> {
   await expect(panelOf(page, title)).toHaveCount(1)
 }
 
-test('Calm grid panels are rounded columns with their own reply box beside a dashed empty panel', async ({ page }) => {
+test('grid panels are rounded columns with their own reply box beside a dashed empty panel', async ({ page }) => {
   const title = unique('Calm grid')
   await placeAgentAndEmpty(page, title)
   const panel = panelOf(page, title).locator('[data-grid-cell]')

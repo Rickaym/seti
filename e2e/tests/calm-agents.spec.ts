@@ -24,9 +24,7 @@ const hashOf = (page: Page) => new URL(page.url()).hash
 const archivedIds = async (request: APIRequestContext) =>
   (await apiData<ArchivedTaskEntry[]>(request, '/tasks/archived')).map((task) => task.id)
 
-test('the Calm sidebar lists agents in Needs you, then Running and Idle, as plain groups with counts', async ({
-  page,
-}) => {
+test('the sidebar lists agents in Needs you, then Running and Idle, as plain groups with counts', async ({ page }) => {
   const seeded = await seedCalmAgents()
   const name = (title: string) => `${seeded.prefix} ${title}`
   await mockCalmPrs(page)
@@ -37,21 +35,21 @@ test('the Calm sidebar lists agents in Needs you, then Running and Idle, as plai
   expect(await groupTitles(tray(page))).toEqual([name('upgrade Postgres'), name('flaky cart test')])
   await expect(rowOf(tray(page), seeded.blocked)).toContainText('Asks to run terraform apply')
   await expect(rowOf(tray(page), seeded.asking)).toContainText('Asked in its reply')
-  await expect(rowOf(tray(page), seeded.blocked).locator('[data-glyph="blocked"]')).toBeVisible()
-  await expect(rowOf(tray(page), seeded.asking).locator('[data-glyph="asking"]')).toBeVisible()
+  await expect(rowOf(tray(page), seeded.blocked).locator('[data-planet="blocked"]')).toBeVisible()
+  await expect(rowOf(tray(page), seeded.asking).locator('[data-planet="asking"]')).toBeVisible()
 
   await expect(group(page, 'Running').getByRole('heading')).toHaveText(/Running\s*1/)
   const running = rowOf(group(page, 'Running'), seeded.running)
   await expect(running.getByLabel('1 of 2 steps done')).toHaveText('1/2')
   await expect(running).toContainText('Editing orders')
-  await expect(running.locator('[data-glyph="running"]')).toBeVisible()
+  await expect(running.locator('[data-planet="running"]')).toBeVisible()
 
   await expect(group(page, 'Idle').getByRole('heading')).toHaveText(/Idle\s*4/)
   const idle = group(page, 'Idle')
   await expect(rowOf(idle, seeded.passing)).toContainText('retry captures')
   await expectNoPrText(sidebar(page))
-  await expect(rowOf(idle, seeded.merged).locator('[data-glyph="complete"]')).toBeVisible()
-  await expect(rowOf(idle, seeded.plain).locator('[data-glyph="idle"]')).toBeVisible()
+  await expect(rowOf(idle, seeded.merged).locator('[data-planet="complete"]')).toBeVisible()
+  await expect(rowOf(idle, seeded.plain).locator('[data-planet="idle"]')).toBeVisible()
 
   const plain = rowOf(idle, seeded.plain)
   await expect(plain).toHaveCSS('border-bottom-width', '0px')
@@ -116,10 +114,10 @@ test("Archive shows on a row on hover and on every row from a group heading's me
   await group(page, 'Idle').locator('[data-list-heading]').click({ button: 'right' })
   await page.getByRole('menuitemcheckbox', { name: 'Archived' }).click()
   const archived = sidebar(page).getByRole('list', { name: 'Archived agents' })
-  await expect(archived.locator(`[data-task-id="${seeded.plain}"] [data-glyph="archived"]`)).toBeVisible()
+  await expect(archived.locator(`[data-task-id="${seeded.plain}"] [data-planet="archived"]`)).toBeVisible()
 })
 
-test('Up and Down move through the groups, and the rail shows each agent as its glyph', async ({ page }) => {
+test('Up and Down move through the groups, and the rail shows each agent as its planet', async ({ page }) => {
   const seeded = await seedCalmAgents()
   await mockCalmPrs(page)
   await page.goto('/#home')
@@ -142,7 +140,7 @@ test('Up and Down move through the groups, and the rail shows each agent as its 
   const rail = sidebar(page).getByRole('navigation', { name: 'Agents' })
   const blocked = rail.getByRole('button', { name: `${seeded.prefix} upgrade Postgres, waits on you` })
   await expect(blocked).toHaveAttribute('aria-current', 'true')
-  await expect(blocked.locator('[data-glyph="blocked"]')).toBeVisible()
+  await expect(blocked.locator('[data-planet="blocked"]')).toBeVisible()
   await expect(page.getByRole('main').getByRole('heading', { name: 'Agents' })).toHaveCount(0)
   await expect(rail.getByRole('button', { name: `${seeded.prefix} paginate orders, running` })).toBeVisible()
   const plain = rail.getByRole('button', { name: `${seeded.prefix} plain idle, idle` })
@@ -158,7 +156,7 @@ test('Up and Down move through the groups, and the rail shows each agent as its 
   await expect(rail.getByRole('button', { name: next, exact: true })).toBeFocused()
 })
 
-test('the workspace row heads the sidebar, and an agent colour is a rounded tick by its glyph', async ({ page }) => {
+test('the workspace row heads the sidebar, and an agent colour is its planet', async ({ page }) => {
   const seeded = await seedCalmAgents()
   const db = openSeedDb()
   await db.run('UPDATE task SET color = ? WHERE id IN (?, ?)', '#5488ec', seeded.plain, seeded.blocked)
@@ -179,24 +177,26 @@ test('the workspace row heads the sidebar, and an agent colour is a rounded tick
   await expect(menu.getByRole('menuitemradio', { checked: true })).toHaveCount(1)
   expect(Number.parseFloat(await menu.evaluate(radius))).toBeGreaterThan(8)
   await page.keyboard.press('Escape')
-  await expectTicks(page, seeded)
+  await expectPlanets(page, seeded)
 })
 
-async function expectTicks(page: Page, seeded: Awaited<ReturnType<typeof seedCalmAgents>>): Promise<void> {
+async function expectPlanets(page: Page, seeded: Awaited<ReturnType<typeof seedCalmAgents>>): Promise<void> {
   for (const row of [rowOf(group(page, 'Idle'), seeded.plain), rowOf(tray(page), seeded.blocked)]) {
-    const tick = row.locator('[data-agent-tick]')
-    await expect(tick).toBeVisible()
+    const planet = row.locator('[data-planet]')
+    await expect(planet).toHaveCount(1)
+    await expect(planet).toHaveAttribute('data-agent-color', '#5488ec')
+    await expect(row.locator('[data-glyph]')).toHaveCount(0)
     await expect(row).toHaveCSS('background-image', 'none')
-    const tickBox = await tick.boundingBox()
-    const glyphBox = await row.locator('[data-glyph]').boundingBox()
-    expect((tickBox?.x ?? 0) + (tickBox?.width ?? 0)).toBeLessThan(glyphBox?.x ?? 0)
-    expect(tickBox?.height ?? 0).toBeLessThanOrEqual(16)
+    const box = await planet.boundingBox()
+    expect([box?.width, box?.height]).toEqual([16, 16])
   }
   await expect(rowOf(group(page, 'Idle'), seeded.plain)).toHaveAttribute('aria-current', 'true')
-  await expect(rowOf(group(page, 'Idle'), seeded.passing).locator('[data-agent-tick]')).toHaveCount(0)
+  const plain = rowOf(group(page, 'Idle'), seeded.passing).locator('[data-planet]')
+  await expect(plain).toBeVisible()
+  await expect(plain).not.toHaveAttribute('data-agent-color')
 
   await page.keyboard.press('Control+b')
   const rail = sidebar(page).getByRole('navigation', { name: 'Agents' })
-  await expect(rail.locator(`[data-task-id="${seeded.plain}"] [data-agent-tick]`)).toBeVisible()
+  await expect(rail.locator(`[data-task-id="${seeded.plain}"] [data-planet][data-agent-color="#5488ec"]`)).toBeVisible()
   await page.keyboard.press('Control+b')
 }

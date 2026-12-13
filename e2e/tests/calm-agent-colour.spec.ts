@@ -23,16 +23,18 @@ const bubble = (page: Page) => page.getByRole('main').locator('[data-own-message
 const sidebarRow = (page: Page, id: string) =>
   page.getByRole('complementary', { name: 'Sidebar' }).locator(`[data-task-id="${id}"] [data-row-nav]`)
 
-test('an agent colour runs through its view: header tick, caret, ring, Send, bubble and its row', async ({ page }) => {
+test('an agent colour runs through its view: header planet, caret, ring, Send, bubble and its row', async ({
+  page,
+}) => {
   const id = await colouredChat('Teal thread', COLOURS.teal)
   await page.goto(`/#agents/${id}`)
   await expect(bubble(page)).toContainText(CALM_CHAT.prompt)
   const agent = await colourIn(messageBox(page), '--agent')
   expect(agent).not.toBe(await tokenColour(page, '--running'))
 
-  const tick = agentHeader(page).locator('[data-agent-tick]')
-  await expect(tick).toBeVisible()
-  await expect(tick).toHaveCSS('background-color', agent)
+  const planet = agentHeader(page).locator('[data-planet]')
+  await expect(planet).toBeVisible()
+  await expect(planet).toHaveCSS('color', agent)
 
   const faint = await colourIn(messageBox(page), '--agent-faint')
   expect(faint).not.toBe(await tokenColour(page, '--accent'))
@@ -41,7 +43,7 @@ test('an agent colour runs through its view: header tick, caret, ring, Send, bub
   const row = sidebarRow(page, id)
   await expect(row).toHaveAttribute('aria-current', 'true')
   await expect(row).toHaveCSS('background-color', faint)
-  expect((await row.locator('[data-agent-tick]').boundingBox())?.height).toBe(16)
+  expect((await row.locator('[data-planet]').boundingBox())?.height).toBe(16)
 
   await reply(page).click()
   await expect(reply(page)).toHaveCSS('caret-color', agent)
@@ -67,7 +69,9 @@ test('two agents carry different colours, and one without a colour stays neutral
 
   await page.goto(`/#agents/${plain}`)
   await expect(bubble(page)).toBeVisible()
-  await expect(agentHeader(page).locator('[data-agent-tick]')).toHaveCount(0)
+  const planet = agentHeader(page).locator('[data-planet]')
+  await expect(planet).not.toHaveAttribute('data-agent-color')
+  await expect(planet).toHaveCSS('color', await tokenColour(page, '--muted-foreground'))
   await expect(bubble(page)).toHaveCSS('background-color', await tokenColour(page, '--accent'))
   await reply(page).fill('A neutral draft')
   await expect(sendButton(page)).toHaveCSS('background-color', await tokenColour(page, '--primary'))
@@ -83,7 +87,7 @@ test('while an orange agent needs you the card keeps attention and the agent col
 
   const agent = await colourIn(messageBox(page), '--agent')
   expect(agent).not.toBe(attention)
-  await expect(agentHeader(page).locator('[data-agent-tick]')).toHaveCSS('background-color', agent)
+  await expect(agentHeader(page).locator('[data-planet]')).toHaveCSS('color', agent)
   await reply(page).fill('A draft while it waits')
   await expect(sendButton(page)).toHaveCSS('background-color', await tokenColour(page, '--primary'))
   expect(await colourIn(roundBox(page), '--agent-ring')).toBe(await tokenColour(page, '--accent'))

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-/** The Calm sidebar's takeover: the elements it lends and the area that holds it now. */
+/** The sidebar's takeover: the elements it lends and the area that holds it now. */
 interface TakeoverState {
   /** Under the Back row, for the area's list. */
   slot: HTMLElement | null

@@ -30,7 +30,7 @@ describe('sandbox settings', () => {
     expect(status.claude_credential).toBe('none')
     expect(status.built_in_hidden).toEqual(expect.arrayContaining(['~/.ssh', '~/.config/gh', '~/seti-live']))
     const system = await data<SystemInfo>(await sendRaw('GET', '/system'))
-    expect(system.sandbox).toEqual({ enabled: true, token_mode: 'none' })
+    expect(system.sandbox).toMatchObject({ enabled: true, token_mode: 'none' })
   })
 
   it('lists the MCP servers sandboxed agents reach, with no token in the response', async () => {

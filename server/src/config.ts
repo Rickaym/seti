@@ -56,7 +56,7 @@ export const GEMINI_ROOT = path.join(SETI_HOME, 'gemini')
 export const NODE_SPLIT = process.env.SETI_NODE === 'split'
 /** The unix socket the node listens on, in a folder only this user may enter. */
 export const NODE_SOCKET = path.join(SETI_HOME, 'run', 'node.sock')
-/** The unix socket the EA takes its provider on, in the same folder only this user may enter. */
+/** The unix socket Seti reaches the EA on, in the same folder only this user may enter. */
 export const EA_SOCKET = env('SETI_EA_SOCKET', path.join(SETI_HOME, 'run', 'ea.sock'))
 
 /** Development and test runs make their own credentials; production only reads them. */
@@ -387,7 +387,7 @@ export function readAndroidOverride(source: Readonly<Record<string, string | und
 
 export const ANDROID_OVERRIDE = readAndroidOverride(process.env)
 
-/** The origin of the EA voice bot that /api/ea forwards to. */
+/** The EA's TCP origin, which answers only its health; Seti never sends it a token. */
 export function readEaUrl(value: string): string {
   const url = URL.canParse(value) ? new URL(value) : null
   if (url === null || (url.protocol !== 'http:' && url.protocol !== 'https:')) {

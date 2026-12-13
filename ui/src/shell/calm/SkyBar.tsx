@@ -27,7 +27,7 @@ function SidebarToggle() {
 }
 
 /**
- * The Calm frame's top edge on wide screens: the sky runs its whole width, and the sidebar
+ * The frame's top edge on wide screens: the sky runs its whole width, and the sidebar
  * button, the wordmark, the day in words and needs you sit over it. The button stays over the
  * rail.
  */
@@ -40,7 +40,7 @@ export function SkyBar() {
       <WideSkyArea
         start={
           <div className="flex items-center pr-3">
-            <div className="flex w-16 shrink-0 justify-center">
+            <div className="relative z-20 flex w-16 shrink-0 justify-center">
               <SidebarToggle />
             </div>
             <Wordmark />

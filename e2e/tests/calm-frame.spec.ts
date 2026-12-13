@@ -13,7 +13,7 @@ test.afterEach(async ({ request }) => {
   await resetSampleMod(request)
 })
 
-test('the Calm frame has the sky bar, the primary rows and the agent list in the sidebar', async ({ page }) => {
+test('the frame has the sky bar, the primary rows and the agent list in the sidebar', async ({ page }) => {
   const id = await seedIdleAgent('Calm frame agent')
   await page.goto('/')
   const bar = page.getByRole('banner')
@@ -29,11 +29,7 @@ test('the Calm frame has the sky bar, the primary rows and the agent list in the
   ).toBeAttached()
   await expect(page.getByRole('contentinfo')).toHaveCount(0)
 
-  await expect(sections(page).getByRole('button', { name: /^(Home|Requests|EA)/ })).toHaveText([
-    'Home',
-    'Requests',
-    /^EA/,
-  ])
+  await expect(sections(page).getByRole('button')).toHaveText(['Home', 'Requests'])
   await expect(sections(page).getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
   await expect(sidebar(page).getByRole('button', { name: 'New agent', exact: true }).first()).toBeVisible()
   await expect(sidebar(page).getByRole('button', { name: /^(Filter agents|More list actions)$/ })).toHaveCount(0)
@@ -43,9 +39,10 @@ test('the Calm frame has the sky bar, the primary rows and the agent list in the
   await expect(page.getByRole('main').getByText('Calm frame agent').first()).toBeVisible()
   await expect(page.getByRole('main').getByRole('heading', { name: 'Agents', exact: true })).toHaveCount(0)
 
-  await sections(page).getByRole('button', { name: 'EA' }).click()
+  const ea = sidebar(page).locator('[data-slot="ea-row"]').getByRole('button', { name: /^EA/ }).first()
+  await ea.click()
   await expect.poll(() => hashOf(page)).toBe('#ea')
-  await expect(sections(page).getByRole('button', { name: 'EA' })).toHaveAttribute('aria-current', 'page')
+  await expect(ea).toHaveAttribute('aria-current', 'page')
 
   await sidebar(page).getByRole('button', { name: 'Search' }).click()
   await expect(page.getByRole('dialog', { name: 'Search Seti' })).toBeVisible()
@@ -147,7 +144,7 @@ test('Ctrl+B collapses the sidebar to a rail and back, kept after a reload', asy
   await expect(page.getByRole('main').getByRole('heading', { name: 'Agents', exact: true })).toHaveCount(0)
 })
 
-test('below 1100 pixels the Calm sidebar starts as a rail', async ({ page }) => {
+test('below 1100 pixels the sidebar starts as a rail', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 })
   await page.goto('/#home')
   await expect(sidebar(page)).toHaveAttribute('data-shape', 'rail')

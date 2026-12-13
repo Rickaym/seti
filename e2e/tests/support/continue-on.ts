@@ -19,7 +19,7 @@ export async function seedIdleCodexAgent(title: string): Promise<string> {
 /** The agent settings' runtime picker, which moves the agent once a runtime is chosen. */
 export const continueOnPicker = (page: Page) => page.getByRole('combobox', { name: 'Continue on' })
 
-/** The Calm message box's model menu, opened from its model pill. */
+/** The message box's model menu, opened from its model pill. */
 export async function openModelMenu(page: Page, tap = false): Promise<Locator> {
   const pill = page
     .getByRole('main')

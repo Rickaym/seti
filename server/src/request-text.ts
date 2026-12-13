@@ -1,9 +1,8 @@
 import { clip, oneLine } from '@seti/shared'
 import { messagingService } from './mcp-identity.js'
+import { messagingAdapter } from './messaging/registry.js'
 import { TOO_LONG, tooLong } from './policy/command-size.js'
-import { slackClientSummary } from './policy/plain-slack-client.js'
 import { redactSecrets } from './scrub.js'
-import { slackSendSummary } from './slack/destination.js'
 
 /** What the runtime says of why it asks: its reason, and a path outside the agent's folders. */
 interface AskOptions {
@@ -21,8 +20,8 @@ const MESSAGE_KEYS = ['text', 'message', 'body', 'content', 'subject']
 
 /**
  * One line of what the call does, such as its command, file or URL, else its first text field. A
- * send on a server Seti knows as Slack names where it goes, by name when Seti knows it, else
- * saying the name is not known; a send of the user's own Slack server names it as given.
+ * send on a server Seti knows as a messaging service reads as its adapter words it, such as a
+ * Slack send naming where it goes by name when Seti knows it, else saying the name is not known.
  */
 export async function summarize(tool: string, input: Record<string, unknown>): Promise<string> {
   if (tool === 'ExitPlanMode') {
@@ -31,8 +30,7 @@ export async function summarize(tool: string, input: Record<string, unknown>): P
   const text = firstText(input, [...SUMMARY_KEYS, ...MESSAGE_KEYS, ...Object.keys(input)]) ?? ''
   const [, server = ''] = tool.split('__')
   const service = tool.startsWith('mcp__') ? await messagingService(server) : null
-  const slack = service === 'slack' ? await slackSendSummary(tool, input) : null
-  const shown = (service === 'slack-client' ? slackClientSummary(tool, input) : slack) ?? text
+  const shown = (await messagingAdapter(service)?.summary(tool, input)) ?? text
   return clip(redactSecrets(oneLine(shown)), SUMMARY_CHARS)
 }
 

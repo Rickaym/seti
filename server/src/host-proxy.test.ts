@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import https from 'node:https'
-import type { AddressInfo } from 'node:net'
+import net, { type AddressInfo } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import type tls from 'node:tls'
@@ -18,7 +18,7 @@ import { sandboxStamp } from './sandbox-stamp.js'
 import { githubTokens } from './secrets.js'
 import { permissionRules } from './store/permissions.js'
 import { setUnsandboxedProxy } from './store/task-proxy.js'
-import { readLoopback } from './task-loopback.js'
+import { readLoopback, writeLoopback } from './task-loopback.js'
 import { closeTaskProxy, routeEgressForTests } from './task-proxy.js'
 import { clearConnections, keyConnection } from './test-connections.js'
 
@@ -207,5 +207,23 @@ describe("Seti's proxy for an agent outside the sandbox", () => {
       await closeTaskProxy(task.id)
       await held
     }, 30_000)
+
+    it('takes a new token when another process holds its last port, which keeps the old one', async () => {
+      await closeTaskProxy(task.id)
+      const squatter = net.createServer()
+      await new Promise<void>((resolve) => squatter.listen(0, '127.0.0.1', resolve))
+      const taken = (squatter.address() as AddressInfo).port
+      const old = 'c'.repeat(32)
+      writeLoopback(task.id, { port: taken, token: old })
+      try {
+        await hostProxyEnv(task.id, await launchPlan(task))
+        const now = readLoopback(task.id)
+        expect(now?.port).not.toBe(taken)
+        expect(now?.token).not.toBe(old)
+      } finally {
+        squatter.close()
+        await closeTaskProxy(task.id)
+      }
+    })
   })
 })

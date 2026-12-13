@@ -1,16 +1,21 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { isRecord, type CapabilitiesSnapshot, type MessagingService } from '@seti/shared'
+import {
+  isRecord,
+  provesHost,
+  provesProgram,
+  type CapabilitiesSnapshot,
+  type MessagingProfile,
+  type MessagingService,
+} from '@seti/shared'
 import { CLAUDE_HOME } from './config.js'
 import { readHostConfig } from './mcp-borrowed.js'
 import { hostedEntries, userStdioServers, type HostEntry } from './mcp-host.js'
 import { mcpToolPrefix } from './mcp-off-context.js'
-import { isMarkedSlackClient } from './mcp-slack-client.js'
+import { markedAs } from './mcp-slack-client.js'
+import { MESSAGING_PROFILES } from './messaging/profiles.js'
 
 export type { MessagingService } from '@seti/shared'
-
-/** The host Google runs its Gmail MCP server on, as the connector catalogue declares it. */
-export const GMAIL_HOST = 'gmailmcp.googleapis.com'
 
 type Json = Record<string, unknown>
 
@@ -68,14 +73,6 @@ function remoteHost(entry: unknown): string | null {
   }
 }
 
-/** The service a remote server's host proves it is: Slack on slack.com, Gmail on Google's host. */
-function remoteService(host: string | null): MessagingService | null {
-  if (host === 'slack.com' || host?.endsWith('.slack.com') === true) {
-    return 'slack'
-  }
-  return host === GMAIL_HOST ? 'gmail' : null
-}
-
 /** What identifying a server reads: the host's config, the Claude home and the hosted servers. */
 interface Facts {
   host: Json
@@ -88,27 +85,34 @@ const factsOf = (home: string): Facts => {
   return { host, home, hosted: async () => hostedEntries(userStdioServers(host)) }
 }
 
+const proved = (test: (profile: MessagingProfile) => boolean): MessagingService | null =>
+  MESSAGING_PROFILES.find(test)?.service ?? null
+
+/** The service a server proves to be: by its remote host, the user's mark, or its program. */
 async function identify(server: string, { host, home, hosted }: Facts): Promise<MessagingService | null> {
-  const remote = remoteService(remoteHost(userEntry(server, host) ?? pluginEntry(server, home)))
-  if (remote !== null) {
-    return remote
+  const remote = remoteHost(userEntry(server, host) ?? pluginEntry(server, home))
+  const byHost = proved((profile) => provesHost(profile.proof, remote))
+  if (byHost !== null) {
+    return byHost
   }
-  if (await isMarkedSlackClient(server, userStdioServers(host))) {
-    return 'slack-client'
+  const marked = await markedAs(server, userStdioServers(host))
+  const byMark = proved((profile) => profile.proof.kind === 'marked' && profile.service === marked)
+  if (byMark !== null) {
+    return byMark
   }
   const bridge = (await hosted()).find((entry) => mcpToolPrefix(entry.name) === `mcp__${server}__`)
   const program = bridge === undefined ? '' : [bridge.command, ...bridge.args].join(' ')
-  return /whatsapp/i.test(program) ? 'whatsapp' : null
+  return proved((profile) => provesProgram(profile.proof, program))
 }
 
 /**
- * The messaging service a tool call's server is, by its identity rather than its name: Slack for
- * a server the user's config or an installed plugin declares at an https URL on slack.com, Gmail
- * for one at Google's Gmail MCP host, and
- * WhatsApp for a stdio server of the user's own config whose program is a WhatsApp bridge and
- * which the user switched on to run on the host, pinned to that program. A Slack client for a
- * stdio server of the user's own config the user marked as their Slack, pinned to its entry. Null
- * for any other.
+ * The messaging service a tool call's server is, by its identity rather than its name, as the
+ * adapters' profiles prove it: Slack for a server the user's config or an installed plugin
+ * declares at an https URL on slack.com, Gmail for one at Google's Gmail MCP host; a Slack
+ * client for a stdio server of the user's own config the user marked as their Slack, pinned to
+ * its entry; WhatsApp for a stdio server of the user's own config whose program is a WhatsApp
+ * bridge and which the user switched on to run on the host, pinned to that program. Null for
+ * any other.
  */
 export async function messagingService(server: string, home: string = CLAUDE_HOME): Promise<MessagingService | null> {
   return identify(server, factsOf(home))

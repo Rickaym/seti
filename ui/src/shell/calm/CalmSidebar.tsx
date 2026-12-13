@@ -23,25 +23,27 @@ import { lendWorkspaceRow, useCalmSidebarOpen } from './sidebar-state'
 import { lendTakeoverActions, lendTakeoverSlot, useTakeoverTitle } from './takeover'
 
 /** The primary sections as labelled rows, or icons in the rail above the agents' glyphs. */
-const PRIMARY: readonly SectionKey[] = ['home', 'requests', 'ea']
+const PRIMARY: readonly SectionKey[] = ['home', 'requests']
 
-function usePrimarySections(): SidebarItem[] {
-  const items = useSyncExternalStore(sectionRegistry.subscribe, sectionRegistry.list)
-  return PRIMARY.flatMap((key) => items.filter((item) => item.key === key))
+function useSections(): readonly SidebarItem[] {
+  return useSyncExternalStore(sectionRegistry.subscribe, sectionRegistry.list)
 }
 
 function Sections({ route, rail }: { route: Route; rail: boolean }) {
+  const items = useSections()
   return (
     <nav aria-label="Sections" className={cn('flex flex-col gap-0.5', rail ? 'items-center' : 'px-2')}>
-      {usePrimarySections().map((item) =>
-        item.key === 'ea' ? (
-          <EaRow key={item.key} item={item} current={route.section === item.key} rail={rail} />
-        ) : (
-          <SectionRow key={item.key} item={item} current={route.section === item.key} rail={rail} />
-        ),
-      )}
+      {PRIMARY.flatMap((key) => items.filter((item) => item.key === key)).map((item) => (
+        <SectionRow key={item.key} item={item} current={route.section === item.key} rail={rail} />
+      ))}
     </nav>
   )
+}
+
+/** The EA's one row, at the foot above the icon grid, under a takeover's list too. */
+function EaSlot({ route, rail }: { route: Route; rail: boolean }) {
+  const item = useSections().find((section) => section.key === 'ea')
+  return item === undefined ? null : <EaRow item={item} current={route.section === 'ea'} rail={rail} />
 }
 
 const NEW_HINT = `New agent (${chordLabel(CHORDS.newAgent)})`
@@ -127,19 +129,6 @@ function TakeoverHead({ title, onBack }: { title: string | null; onBack: () => v
   )
 }
 
-/** The EA's row under a takeover's list, so its state and call controls stay in reach. */
-function TakeoverEaRow({ route }: { route: Route }) {
-  const item = usePrimarySections().find((section) => section.key === 'ea')
-  if (item === undefined) {
-    return null
-  }
-  return (
-    <div className="shrink-0 border-t border-border px-2 py-1">
-      <EaRow item={item} current={route.section === 'ea'} rail={false} />
-    </div>
-  )
-}
-
 /** The sidebar in full: new agent and search, the primary rows, then the agents or a takeover. */
 function FullSidebar({ route }: { route: Route }) {
   const title = useTakeoverTitle()
@@ -163,7 +152,6 @@ function FullSidebar({ route }: { route: Route }) {
         data-fade-bottom={edges.end ? '' : undefined}
         className="min-h-0 flex-1 overflow-y-auto"
       />
-      {title !== null && <TakeoverEaRow route={route} />}
       {title === null && (
         <>
           <div ref={lendWorkspaceRow} data-slot="workspace-row" className="shrink-0 empty:hidden" />
@@ -201,7 +189,7 @@ function Rail({ route }: { route: Route }) {
   )
 }
 
-/** The Calm frame's left side on wide screens, in full or as a rail of icons, over the status. */
+/** The frame's left side on wide screens, full or a rail, over the EA, tools and status. */
 export function CalmSidebar({ route }: { route: Route }) {
   const open = useCalmSidebarOpen()
   const ref = useRef<HTMLElement>(null)
@@ -219,6 +207,7 @@ export function CalmSidebar({ route }: { route: Route }) {
     >
       {open ? <FullSidebar route={route} /> : <Rail route={route} />}
       <div className="shrink-0 border-t border-border">
+        <EaSlot route={route} rail={!open} />
         <ToolGrid shape={open ? 'row' : 'column'} route={route} />
         <StatusSection shape={open ? 'lines' : 'rail'} />
       </div>

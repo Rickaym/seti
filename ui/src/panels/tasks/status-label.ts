@@ -24,7 +24,7 @@ export const UNSEEN_HINT = 'Unseen: finished since you last looked'
 
 /** Success and warning lean toward the text colour so every glyph keeps 3:1 on its row. */
 export const GLYPH_COLOUR: Readonly<Record<TaskDisplayStatus, string>> = {
-  running: 'text-primary calm:text-running',
+  running: 'text-running',
   idle: 'text-[color-mix(in_srgb,var(--success)_70%,var(--foreground))]',
   complete: 'text-[color-mix(in_srgb,var(--success)_70%,var(--foreground))]',
   error: 'text-destructive',

@@ -34,10 +34,10 @@ interface Overlay {
   end: ReactNode
 }
 
-/** A soft pill behind an overlaid group, shorter than the bar, so it reads over any sky. */
+/** A glass pill behind an overlaid group, shorter than the bar, that lets the sky show through. */
 const SCRIM = 'sky-scrim pointer-events-none absolute inset-y-1.5 rounded-full'
 
-/** No stacking context here, so the EA call's details still open over the page below the bar. */
+/** An overlaid group, padded so its scrim sits inside the bar's height. */
 const GROUP = 'relative flex shrink-0 items-stretch py-1.5'
 
 /** Positioned after the scrim, so it paints over it. */
@@ -73,12 +73,12 @@ function WideSky({ start, end }: Overlay) {
         </ErrorBoundary>
       </div>
       <div ref={left} data-slot="sky-start" className={GROUP}>
-        <span aria-hidden className={`${SCRIM} right-0 left-2`} />
+        <span aria-hidden data-slot="sky-glass" className={`${SCRIM} right-0 left-2`} />
         <div className={ON_SCRIM}>{start}</div>
       </div>
       <div className="min-w-0 flex-1" />
       <div ref={right} data-slot="sky-end" className={`${GROUP} mr-2`}>
-        <span aria-hidden className={`${SCRIM} inset-x-0`} />
+        <span aria-hidden data-slot="sky-glass" className={`${SCRIM} inset-x-0`} />
         <div className={ON_SCRIM}>
           <PopoverTrigger asChild>
             <button

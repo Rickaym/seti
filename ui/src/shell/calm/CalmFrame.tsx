@@ -1,5 +1,6 @@
 import { useState, type ReactNode, type RefObject } from 'react'
 import { DemoNotice } from '@/components/DemoNotice'
+import { EaCallKeeper } from '@/components/ea/EaCallKeeper'
 import { BisectBar } from '@/components/mods/BisectBar'
 import { CHORDS, useChords } from '@/components/shortcuts/chords'
 import { TeamChatPanel } from '@/components/team/TeamChatPanel'
@@ -40,7 +41,7 @@ const tabOf = (section: SectionKey): Tab =>
 const ROOT =
   'flex h-[var(--app-height,100dvh)] flex-col bg-background max-md:overflow-hidden pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] typing:pt-[env(safe-area-inset-top)]'
 
-/** The Calm layout's frame: the sky bar, the sidebar and the page; on phones a strip and tabs. */
+/** Seti's frame: the sky bar, the sidebar and the page; on phones a strip and tabs. */
 export function CalmFrame({ route, narrow, main, page, chatOver, children }: CalmFrameProps) {
   useChords(SIDEBAR_BINDINGS)
   useListCommands(narrow)
@@ -50,6 +51,7 @@ export function CalmFrame({ route, narrow, main, page, chatOver, children }: Cal
   const tabs = narrow && !(detailOpen(route) && !more)
   return (
     <div data-frame="calm" className={cn(ROOT, narrow && !tabs && 'pb-[env(safe-area-inset-bottom)] typing:pb-0')}>
+      <EaCallKeeper />
       {narrow ? <SkyStrip /> : <SkyBar />}
       <DemoNotice />
       <BisectBar />

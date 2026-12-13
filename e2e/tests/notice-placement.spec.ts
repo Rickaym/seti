@@ -3,7 +3,14 @@ import { fakeEa } from './support/fake-ea.js'
 import { expect, test, unique } from './support/fixtures.js'
 import { statusBar } from './support/frame.js'
 import { items, panelOf, startAgent, toolbar, openInGrid } from './support/grid.js'
-import { expectCoversNothing, expectSitsLow, expectSitsOn, failureShows, gapAbove } from './support/notice-placement.js'
+import {
+  expectCoversNothing,
+  expectScrollsInMain,
+  expectSitsLow,
+  expectSitsOn,
+  failureShows,
+  gapAbove,
+} from './support/notice-placement.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { clearScenario } from './support/workspace-notify.js'
 
@@ -59,6 +66,19 @@ test('on the start screen the stack keeps low and clears the centred box only wh
   await expectSitsLow(page)
   await page.setViewportSize({ width: 1440, height: 520 })
   await expectSitsOn(page, composer(page))
+  await expectCoversNothing(page)
+})
+
+test('on the start screen a stack with room for all of it on neither side of the box scrolls', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 640 })
+  await page.goto('/#agents')
+  for (let shown = 0; shown < 3; shown++) {
+    agents.push(await failureShows(page, request))
+  }
+  await expectScrollsInMain(page)
   await expectCoversNothing(page)
 })
 

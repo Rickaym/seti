@@ -3,14 +3,14 @@ import type * as React from 'react'
 import { cn } from '@/lib/utils'
 
 const badgeVariants = cva(
-  'inline-flex w-fit shrink-0 items-center gap-1 border border-transparent px-1.5 py-px text-2xs font-semibold whitespace-nowrap uppercase [&>svg]:pointer-events-none [&>svg]:size-3 calm:rounded-md calm:font-medium calm:normal-case',
+  'inline-flex w-fit shrink-0 items-center gap-1 border border-transparent px-1.5 py-px text-2xs whitespace-nowrap [&>svg]:pointer-events-none [&>svg]:size-3 rounded-md font-medium normal-case',
   {
     variants: {
       variant: {
         muted: 'bg-muted text-muted-foreground',
         outline: 'border-border text-muted-foreground',
         primary: 'bg-primary/15 text-primary',
-        running: 'bg-primary/15 text-primary calm:bg-running/15 calm:text-running',
+        running: 'bg-running/15 text-running',
         success: 'bg-success/20 text-foreground',
         warning: 'bg-warning/20 text-foreground',
         destructive: 'bg-destructive/20 text-destructive',
@@ -22,7 +22,7 @@ const badgeVariants = cva(
       {
         variant: 'running',
         strong: true,
-        className: 'bg-primary text-primary-foreground calm:bg-running calm:text-primary-foreground',
+        className: 'bg-running text-primary-foreground',
       },
       { variant: 'success', strong: true, className: 'bg-success text-success-foreground' },
       { variant: 'warning', strong: true, className: 'bg-warning/40' },

@@ -8,7 +8,7 @@ import { seedTodos } from './row-marks.js'
 
 const SLUG = 'e2e/calm'
 
-/** The agents of one list in every state the Calm sidebar groups, under a prefix to filter by. */
+/** The agents of one list in every state the sidebar groups, under a prefix to filter by. */
 export interface CalmAgents {
   prefix: string
   blocked: string
@@ -84,10 +84,6 @@ export async function mockCalmPrs(page: Page): Promise<void> {
 /** Narrows the list to one seeding, so counts and order do not depend on other specs' agents. */
 export async function filterList(list: Locator, query: string): Promise<void> {
   const field = list.getByRole('searchbox', { name: 'Filter agents' })
-  const button = list.getByRole('button', { name: 'Filter agents' })
-  if (!(await field.isVisible()) && (await button.isVisible())) {
-    await button.click()
-  }
   await expect(async () => {
     if (!(await field.isVisible())) {
       await list.page().keyboard.press('Alt+/')

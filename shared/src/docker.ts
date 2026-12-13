@@ -11,9 +11,13 @@ export const CONTAINER_PROXY_URL = 'http://10.0.2.2:3128'
 
 /**
  * Why the Docker switch does nothing for the agent: the host lacks a part, other agents hold
- * every id slice this host has, or it is unsandboxed.
+ * every id slice this host has, it is unsandboxed, or its sandbox is on this machine's network.
  */
-export type DockerUnavailable = 'no_uidmap' | 'no_subids' | 'no_engine' | 'no_scopes' | 'in_use' | 'unsandboxed'
+export type DockerUnavailable =
+  'no_uidmap' | 'no_subids' | 'no_engine' | 'no_scopes' | 'in_use' | 'unsandboxed' | 'host_network'
+
+/** Why an agent with Host network on has no Docker, and why Host network waits for Docker off. */
+export const DOCKER_NEEDS_OWN_NETWORK = "Docker needs the sandbox's own network"
 
 /** Why Seti stopped an agent's engine for its disk budget, and what starts it again. */
 export interface DockerStop {
@@ -61,6 +65,7 @@ export const DOCKER_UNAVAILABLE: Readonly<Record<DockerUnavailable, string>> = {
   no_scopes: "Needs systemd user scopes, which hold the engine to the agent's caps",
   in_use: 'Docker is in use by other agents',
   unsandboxed: 'Follows your user: unsandboxed, it reaches Docker as you do',
+  host_network: `${DOCKER_NEEDS_OWN_NETWORK}; Host network is on`,
 }
 
 /** Why the switch cannot apply, or why Seti keeps the engine stopped; null if neither. */

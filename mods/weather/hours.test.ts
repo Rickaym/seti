@@ -1,6 +1,6 @@
 import { CloudMoon, CloudRain, Moon, Sun } from 'lucide-react'
 import { describe, expect, it } from 'vitest'
-import { degrees, nextHours, windText } from './hours'
+import { degrees, hourOf, nextHours, windText } from './hours'
 import { conditionIcon } from './icons'
 import { previewReport } from './weather'
 
@@ -29,6 +29,14 @@ describe("the weather's part of Today", () => {
     expect(windText(sample, 'C')).toBe('18 km/h from the west')
     expect(windText({ ...sample, wind_direction: 350 }, 'F')).toBe('11 mph from the north')
     expect(windText({ ...sample, wind_speed: 0.4 }, 'C')).toBe('Calm')
+  })
+
+  it('names the hours ahead in 12-hour form, midnight and noon as 12', () => {
+    const local = (hour: number) => new Date(2026, 5, 21, hour).toISOString()
+    expect(hourOf(local(14))).toBe('2 PM')
+    expect(hourOf(local(9))).toBe('9 AM')
+    expect(hourOf(local(0))).toBe('12 AM')
+    expect(hourOf(local(12))).toBe('12 PM')
   })
 
   it('draws the moon in place of the sun at night', () => {

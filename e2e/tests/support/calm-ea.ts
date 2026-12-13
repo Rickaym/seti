@@ -26,19 +26,19 @@ export async function feedTheCall(page: Page): Promise<void> {
   await botSays(page, 'llm-function-call-in-progress', { function_name: 'list_agents', tool_call_id: 'c1' })
 }
 
-/** The live call's details, which open from its item in the sky. */
+/** The live call's details, which open from the EA row's live chip. */
 export const eaCallDetails = (page: Page) => eaItem(page).getByRole('region', { name: 'EA call' })
 
 /** The EA row's own button, which opens the EA page and says what the EA is doing. */
 export const rowButton = (page: Page) => eaRow(page).getByRole('button', { name: /^EA/ }).first()
 
-/** Starts a call from the EA row and waits for the sky's item to listen. */
+/** Starts a call from the EA row and waits for its live chip to listen. */
 export async function startCall(page: Page): Promise<void> {
   await eaRow(page).getByRole('button', { name: 'Start an EA call' }).click()
   await expect(eaItem(page).getByTestId('ea-bar-status')).toHaveText('Listening')
 }
 
-/** Rests the pointer on the live call's item in the sky until its details open. */
+/** Rests the pointer on the EA row's live chip until the call's details open. */
 export async function hoverCall(page: Page): Promise<void> {
   await eaItem(page).getByTestId('ea-bar').hover()
   await expect(eaCallDetails(page)).toBeVisible()
@@ -57,7 +57,7 @@ export async function openSetup(page: Page): Promise<Locator> {
 }
 
 /**
- * Starts an EA call where a Calm phone starts one, on the EA page, then goes to `hash` and opens
+ * Starts an EA call where a phone starts one, on the EA page, then goes to `hash` and opens
  * the call's sheet from the strip, which shows the EA only while a call is on.
  */
 export async function openPhoneCallSheet(page: Page, hash = 'agents'): Promise<Locator> {

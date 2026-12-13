@@ -1,6 +1,7 @@
-import type { SubtaskBrief, SubtaskStatus, TaskListEntry } from '@seti/shared'
+import { listedStatus, type SubtaskBrief, type SubtaskStatus, type TaskListEntry } from '@seti/shared'
 import { ChevronLeft } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { Planet } from '@/components/Planet'
 import { StatusGlyph } from '@/components/StatusGlyph'
 import { Button } from '@/components/ui/button'
 import { useNow } from '@/hooks/useNow'
@@ -51,15 +52,16 @@ function parentOf(task: TaskListEntry, parent: SubtaskBrief | undefined): Parent
   }
 }
 
-function CrumbLink({ label, onOpen }: { label: string; onOpen: () => void }) {
+function CrumbLink({ label, planet, onOpen }: { label: string; planet?: ReactNode; onOpen: () => void }) {
   return (
     <Crumb>
       <button
         type="button"
-        className="focus-ring max-w-full truncate rounded-sm hover:text-foreground"
+        className="focus-ring inline-flex max-w-full items-center gap-1.5 rounded-sm hover:text-foreground"
         onClick={onOpen}
       >
-        {label}
+        {planet}
+        <span className="truncate">{label}</span>
       </button>
     </Crumb>
   )
@@ -75,7 +77,7 @@ interface CalmSubtaskHeaderProps {
 }
 
 /**
- * A subagent's header in the Calm layout: the agent's header row with the agent and any parent
+ * A subagent's header: the agent's header row with the agent and any parent
  * subagent as the crumb, then the subagent's name and state; on a phone, Back to its parent.
  */
 export function CalmSubtaskHeader({ task, subtask, parent, narrow, stop }: CalmSubtaskHeaderProps) {
@@ -91,7 +93,7 @@ export function CalmSubtaskHeader({ task, subtask, parent, narrow, stop }: CalmS
     const line = [word(subtask.status), subtaskElapsed(subtask, now), `in ${back.label}`]
     return (
       <CalmPhoneRow
-        color={task.color}
+        planet={null}
         back={
           <Button
             variant="ghost"
@@ -115,11 +117,12 @@ export function CalmSubtaskHeader({ task, subtask, parent, narrow, stop }: CalmS
   }
   return (
     <CalmHeaderRow
-      color={task.color}
+      planet={null}
       crumbs={
         <>
           <CrumbLink
             label={task.title}
+            planet={<Planet state={listedStatus(task)} color={task.color} label={null} />}
             onOpen={() => {
               navigate('agents', task.id)
             }}

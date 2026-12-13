@@ -1,7 +1,5 @@
 import { listedStatus, type ArchivedTaskEntry, type HomeAgentStats, type TaskListEntry } from '@seti/shared'
-import { Trophy } from 'lucide-react'
 import { ArchivedLight, StatusLight } from '@/panels/tasks/StatusPill'
-import { AgentTick } from '@/panels/tasks/calm/AgentTick'
 
 const SHOWN = 12
 
@@ -35,12 +33,16 @@ const highlighting = (onHighlight: (on: boolean) => void) => ({
   },
 })
 
-/** The agent's light, as the sidebar draws it, or the archived mark. */
+/** The agent's planet, as the sidebar draws it. */
 function Light({ task }: { task: TaskListEntry | ArchivedTaskEntry }) {
-  return 'archive' in task ? <ArchivedLight /> : <StatusLight status={listedStatus(task)} place="home" />
+  return 'archive' in task ? (
+    <ArchivedLight color={task.color} />
+  ) : (
+    <StatusLight status={listedStatus(task)} place="home" agent={task} />
+  )
 }
 
-/** The agent's tick and light, its title over what it shipped, as the sidebar reads. */
+/** The agent's planet, its title over what it shipped, as the sidebar reads. */
 function BoardRow({ task, stats, onOpen, onHighlight }: BoardRowProps) {
   return (
     <button
@@ -49,7 +51,6 @@ function BoardRow({ task, stats, onOpen, onHighlight }: BoardRowProps) {
       {...highlighting(onHighlight)}
       className="focus-ring relative flex w-full items-start gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-accent max-md:min-h-11"
     >
-      <AgentTick color={task.color} className="top-2.5" />
       <span className="flex h-5 shrink-0 items-center">
         <Light task={task} />
       </span>
@@ -82,7 +83,6 @@ export function AgentBoard({
   return (
     <section aria-labelledby="home-agents" className="flex flex-col gap-2">
       <h2 id="home-agents" className="flex items-center gap-1.5 text-sm font-semibold">
-        <Trophy className="size-4 calm:hidden" aria-hidden />
         Agents
       </h2>
       {rows.length === 0 ? (

@@ -7,7 +7,7 @@ test.afterEach(async ({ request }) => {
   await clearPad(request)
 })
 
-test('in the Calm layout the phone pad sits under More, with its tabs in reach', async ({ page, request }) => {
+test('the phone pad sits under More, with its tabs in reach', async ({ page, request }) => {
   await page.goto('/#home')
   await menuButton(page).tap()
   const more = menu(page)
@@ -17,5 +17,5 @@ test('in the Calm layout the phone pad sits under More, with its tabs in reach',
   await expectTouchTarget(more.getByRole('button', { name: 'New pad' }))
   await field.fill('phone calm note')
   await expectSaved(request, 'phone calm note')
-  await expectFitsPhone(page, 'the Calm pad under More')
+  await expectFitsPhone(page, 'the pad under More')
 })

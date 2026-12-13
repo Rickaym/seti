@@ -1,20 +1,17 @@
 import type { McpServer, RuleEffect, RuleEffectOf } from '@seti/shared'
 import { messagingService, type MessagingService } from './mcp-identity.js'
-import { gmailSends } from './policy/plain-gmail-table.js'
-import { slackClientSends } from './policy/plain-slack-client.js'
-import { slackSends } from './policy/plain-slack.js'
-import { whatsappSends } from './policy/plain-whatsapp.js'
+import { adapterCallKind, messagingAdapter } from './messaging/registry.js'
 import { declaresSend } from './policy/send-reading.js'
 import { declarationOf } from './tool-declarations.js'
 import { toolServers } from './tool-servers.js'
 
 type Identify = (server: string) => Promise<MessagingService | null>
 
-const sendsBy = (service: MessagingService | null, rule: string) =>
-  (service === 'slack' && slackSends(rule)) ||
-  (service === 'slack-client' && slackClientSends(rule)) ||
-  (service === 'whatsapp' && whatsappSends(rule)) ||
-  (service === 'gmail' && gmailSends(rule))
+/** Whether the service's adapter names the rule's tool as a send. */
+function sendsBy(service: MessagingService, rule: string): boolean {
+  const adapter = messagingAdapter(service)
+  return adapter !== null && adapterCallKind(adapter, rule) === 'send'
+}
 
 /** The tool's own MCP annotations mark it destructive, and not read-only. */
 const deletes = (servers: ReadonlyMap<string, McpServer>, server: string, tool: string) =>
@@ -29,10 +26,10 @@ function effectOf(sends: boolean, destructive: boolean): RuleEffect | null {
 }
 
 /**
- * What Seti already knows each MCP tool rule does: a send from its Slack, WhatsApp or Gmail
- * entries when the server is known as that service, a send a listed tool of any other server
- * declares, or a delete from the server's own annotations. A rule for a tool no probe or listing
- * named gets no entry.
+ * What Seti already knows each MCP tool rule does: a send from its adapter's patterns when the
+ * server is known as that service, a send a listed tool of any
+ * other server declares, or a delete from the server's own annotations. A rule for a tool no
+ * probe or listing named gets no entry.
  */
 export async function ruleEffects(
   rules: readonly string[],

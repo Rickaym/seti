@@ -30,8 +30,7 @@ function GroupHeader({ group, task }: { group: RequestGroup; task: TaskListEntry
       <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{groupSize(group)}</span>
     </>
   )
-  const frame =
-    'agent-stripe flex w-full min-w-0 items-center gap-2 border-b border-border py-1.5 pr-3 pl-3.5 text-left'
+  const frame = 'flex w-full min-w-0 items-center gap-2 border-b border-border py-1.5 pr-3 pl-3.5 text-left'
   if (taskId === null) {
     return <div className={frame}>{body}</div>
   }
@@ -66,10 +65,10 @@ export function RequestGroupCard({ group, task, answers, bare = false, onAnswere
     <section
       aria-label={`Requests from ${group.title}`}
       data-task-id={group.taskId ?? undefined}
-      className="border border-border calm:border-0"
+      className="border-border border-0"
     >
       {!bare && <GroupHeader group={group} task={task} />}
-      <div className="space-y-2 p-2 calm:space-y-3 calm:p-0">
+      <div className="space-y-3 p-0">
         {[...group.plans, ...group.tools].map((request) => (
           <PermissionCard
             key={request.id}

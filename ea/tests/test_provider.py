@@ -1,5 +1,4 @@
 import asyncio
-import socket
 import stat
 from pathlib import Path
 from typing import Any
@@ -20,7 +19,6 @@ from seti_ea.provider import (
     apply_provider,
     parse_provider,
 )
-from seti_ea.provider_socket import SocketSetupError, prepare_socket, provider_app
 from seti_ea.redact import secrets_of
 from seti_ea.run import ask_for_provider, serve
 
@@ -163,51 +161,6 @@ async def test_a_change_during_a_restart_restarts_the_next_server() -> None:
     supervisor.serving(lambda: stopped.append(True))
     await asyncio.sleep(0.3)
     assert stopped == [True]
-
-
-async def test_socket_app_takes_a_provider_only_with_the_ea_token() -> None:
-    supervisor = Supervisor(settings(), check=no_check, host_check=no_check)
-    app = provider_app(supervisor, SETI_TOKEN)
-    async with client_for(app, token="") as client:
-        assert (await client.put("/provider", json=BODY)).status_code == 401
-    async with client_for(app) as client:
-        refused = await client.put("/provider", json={**BODY, "api": "x"})
-        taken = await client.put("/provider", json=BODY)
-        again = await client.put("/provider", json=BODY)
-    assert refused.status_code == 422
-    assert refused.json()["error"]["detail"] == "api must be one of chat, responses"
-    assert taken.json() == {"restarting": True, "problem": None}
-    assert again.json() == {"restarting": False, "problem": None}
-
-
-def test_the_socket_folder_is_made_private_and_a_dead_socket_cleared(tmp_path: Path) -> None:
-    folder = tmp_path / "run"
-    folder.mkdir(mode=0o755)
-    path = folder / "ea.sock"
-    dead = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    dead.bind(str(path))
-    dead.close()
-    prepare_socket(path)
-    assert stat.S_IMODE(folder.stat().st_mode) == 0o700
-    assert not path.exists()
-
-
-def test_prepare_leaves_a_live_socket_and_anything_that_is_not_a_socket(tmp_path: Path) -> None:
-    path = tmp_path / "ea.sock"
-    path.write_text("not a socket")
-    with pytest.raises(SocketSetupError, match="is not a socket"):
-        prepare_socket(path)
-    assert path.read_text() == "not a socket"
-    path.unlink()
-    live = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    live.bind(str(path))
-    live.listen()
-    try:
-        with pytest.raises(SocketSetupError, match="another EA listens"):
-            prepare_socket(path)
-        assert path.exists()
-    finally:
-        live.close()
 
 
 async def test_check_chat_reports_a_refusal_and_passes_an_answer() -> None:

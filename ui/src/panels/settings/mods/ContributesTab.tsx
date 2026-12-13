@@ -15,7 +15,7 @@ export function ContributesTab({ manifest }: { manifest: ModManifest | null }) {
       {groups.map((group) => (
         <section key={group.title} aria-label={group.title} className="space-y-1.5">
           <h3 className={SECTION_LABEL}>{group.title}</h3>
-          <ul className={cn('border border-border bg-card', CALM_FRAME)}>
+          <ul className={cn('border border-border', CALM_FRAME)}>
             {group.items.map((item) => (
               <li key={item.name} className="border-b border-border px-3 py-2 last:border-b-0">
                 <div className="text-sm font-medium wrap-anywhere">{item.name}</div>

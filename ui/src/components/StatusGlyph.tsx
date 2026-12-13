@@ -1,11 +1,12 @@
-import { glyphName, type GlyphState } from '@/components/glyph-name'
+import type { TaskDisplayStatus } from '@seti/shared'
+import { glyphName } from '@/components/glyph-name'
 import { cn } from '@/lib/utils'
 
 /** Rows and lists, the open agent's header, and the small sign beside a count. */
 type GlyphSize = 'row' | 'header' | 'count'
 
 /** Colour is spent once: attention marks what needs the user, red only a real failure. */
-const TONE: Readonly<Record<GlyphState, string>> = {
+const TONE: Readonly<Record<TaskDisplayStatus, string>> = {
   blocked: 'text-attention',
   asking: 'text-attention',
   running: 'text-running',
@@ -15,7 +16,6 @@ const TONE: Readonly<Record<GlyphState, string>> = {
   interrupted: 'text-foreground',
   stopped: 'text-muted-foreground',
   waiting: 'text-muted-foreground',
-  archived: 'text-muted-foreground',
 }
 
 const SLOT: Readonly<Record<GlyphSize, string>> = { row: 'size-4', header: 'size-4', count: 'size-2.5' }
@@ -43,7 +43,7 @@ function FailMark() {
 }
 
 /** The softened shape of each state, drawn in a 10 by 10 box. */
-function GlyphShape({ state }: { state: GlyphState }) {
+function GlyphShape({ state }: { state: TaskDisplayStatus }) {
   switch (state) {
     case 'blocked':
       return <rect x={1.85} y={1.85} width={6.3} height={6.3} rx={1.5} transform="rotate(45 5 5)" fill="currentColor" />
@@ -78,7 +78,6 @@ function GlyphShape({ state }: { state: GlyphState }) {
         </>
       )
     case 'stopped':
-    case 'archived':
       return (
         <>
           <rect {...OUTLINE} />
@@ -89,7 +88,7 @@ function GlyphShape({ state }: { state: GlyphState }) {
 }
 
 interface StatusGlyphProps {
-  state: GlyphState
+  state: TaskDisplayStatus
   size?: GlyphSize
   /** The accessible name; null when text beside the glyph already says the state. */
   label?: string | null

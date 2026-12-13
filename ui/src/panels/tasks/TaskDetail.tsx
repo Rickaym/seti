@@ -57,7 +57,7 @@ import { useMarkSeen } from '@/panels/tasks/useMarkSeen'
 import { usePin } from '@/panels/tasks/usePin'
 import { useAgentHasTerminal } from '@/panels/terminal/terminal-sources'
 
-/** Find floats at the top right of the Calm reading area instead of taking a row. */
+/** Find floats at the top right of the reading area instead of taking a row. */
 const CALM_FIND =
   'absolute top-2.5 right-6 w-90 max-w-[calc(100%-1.5rem)] rounded-xl border border-input bg-card py-1 shadow-md max-md:right-3'
 
@@ -109,7 +109,7 @@ function useStopCommand(
   ])
 }
 
-/** The view's colour, and a mark while the agent needs the user, which Calm's CSS reads. */
+/** The view's colour, and a mark while the agent needs the user, which the CSS reads. */
 const viewMarks = (task: TaskListEntry, status: TaskDisplayStatus) => ({
   ...agentColorAttr(task.color),
   ...(needsYou(status) ? { 'data-needs-you': '' } : {}),
@@ -246,7 +246,9 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
   }
 
   const shownStatus = listedStatus({ ...task, status }, runningSubagents)
-  const light = <StatusLight status={shownStatus} place="header" subagents={runningSubagents} agent={task} />
+  const planet = (
+    <StatusLight status={shownStatus} place="header" size="header" subagents={runningSubagents} agent={task} />
+  )
   const badges = (
     <>
       <BypassBadge until={task.bypass_until} />
@@ -309,7 +311,7 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
           narrow={narrow}
           status={shownStatus}
           pill={pill}
-          light={light}
+          planet={planet}
           subtasks={subtasks}
           titleDraft={titleDraft}
           onTitleDraft={setTitleDraft}

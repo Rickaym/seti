@@ -19,7 +19,7 @@ test('on a phone the strip is the band alone, named for screen readers, and open
   await page.clock.setFixedTime(NOW)
   await page.goto('/')
   const band = appHeader(page).getByRole('button', { name: /^Today: / })
-  await expect(band).toHaveAccessibleName('Today: 02:30 PM')
+  await expect(band).toHaveAccessibleName('Today: 2:30 PM')
   expect(await stripText(page)).toBe('')
 
   await weatherOn(request)

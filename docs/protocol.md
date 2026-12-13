@@ -111,14 +111,18 @@ between two steps; an interrupt; a hook at subagent start.
   the user's home path), either stays where it is, resolves after the move through the links at
   the old paths (ENT-29) to the same file or folder, or needs the container made again: it is the
   old home or a folder above it, a folder above the old working folder or workspace, or a missing
-  path right in the old home. A move with a container or volume that needs making again is
-  refused unless the user moves the agent with `--recreate-containers`; the control room never
+  path right in the old home. A record Seti may not read (its folder or file belongs to an id of
+  the agent's range) is counted, never taken as an empty engine: the plan says "its engine's
+  records cannot be read by Seti: N entries unreadable". A move with a container or volume that
+  needs making again, or with records Seti cannot read, is refused unless the user moves the
+  agent with `--recreate-containers`. An unsandboxed agent's docker is the user's own engine,
+  whose containers Seti does not read, and the plan says so; the control room never
   starts, stops, removes or recreates a container, volume or image. Extra folders outside what moves stay where they are and are mounted by their paths as
   before. The working directory, extra folders and repos inside the moved folder take their new
   paths. A symlink is left at each old path, so paths written into files resolve on the host, and
   goes when the agent is archived or deleted. Each main checkout in the working folder and its
   worktrees there are pointed at their new paths, then `git worktree repair` runs and git must still
-  find every worktree there; for a moved worktree, its repository's record (a plain file in the
+  find every worktree there but those it had lost before the move; for a moved worktree, its repository's record (a plain file in the
   repository's `worktrees` folder, never through a link) and its `.git` file are read for the
   record, the control room writes neither, `git worktree repair` runs in the worktree in the jail
   (HST-2) and points the record at the new place, and git must list the worktree at its new
@@ -170,7 +174,10 @@ between two steps; an interrupt; a hook at subagent start.
   it needs recreating, and, for a compose project named after a folder that moves, the `-p` that
   keeps it. With detail (`seti roots plan --all`, or `plan <id>`) it also lists
   the folders outside the agent's own that its recent sessions worked in, read only from the
-  working directory each transcript entry records, never from a message. A move of one agent waits
+  working directory each transcript entry records, never from a message, and, per checkout, the
+  worktrees git already lists as lost (their folder gone without `git worktree prune`). The move
+  records those in its manifest, leaves them as they are and never prunes; its git repair fails
+  only for a worktree git finds before the move and loses after it. A move of one agent waits
   for no quiet day but is refused while the agent runs, its session is open or a process uses its
   folders; it runs to its end on the server whatever the client does. `seti roots move --help`
   prints the checklist to follow before moving agents by hand. `move-all` takes only ready agents
@@ -190,9 +197,13 @@ between two steps; an interrupt; a hook at subagent start.
   the root holds anything else. A stuck, cut-off move or
   undo is taken back from its record and the disk. The check runs no turn and starts no container:
   the root's folders, every link, every manifest path at its new place
-  (transcripts no smaller), every project folder at its new slug with its entries, the transcript
+  (transcripts no smaller; a socket, pipe or device may be gone, since it is a process's runtime
+  state), every project folder at its new slug with its entries, the transcript
   the next turn resumes (the stored session under the working directory's slug) with its size, git
-  in each clone at its old HEAD with no lost worktree, each share's file, and in the agent's own
+  in each clone at its old HEAD with no worktree lost that git found before the move (one lost
+  before is listed as skipped), each share the public route would serve
+  (not revoked, not expired) reads its file and has its page, an expired share listed as skipped
+  with whether its content was dropped, and in the agent's own
   sandbox that the program a turn starts runs (`--version`) through the mounts a turn gets, a no-op
   runs, a turn starts in the working directory, the old working folder and workspace resolve, git
   works in a moved worktree, each venv runs by its old path, a hard link from the home cache into
@@ -200,7 +211,8 @@ between two steps; an interrupt; a hook at subagent start.
   has the device and inode it had before the move (at its nearest existing folder when missing).
   With Docker on, the engine's records are where its next engine reads them, and the engine
   starts on the moved storage through the sandbox a turn gets, lists every container recorded
-  before the move with none running, and stops again, keeping its storage; when a container would
+  before the move with none running (its row states how many it listed, and stands as the proof
+  when Seti cannot read some records), and stops again, keeping its storage; when a container would
   start with the engine (`always`, `unless-stopped` not stopped by hand, or `on-failure` after a
   failed or cut-off run), the engine is not started and the check fails. For an agent
   outside the sandbox those checks run on the host as its turns start, without bwrap, in its
@@ -932,7 +944,9 @@ interrupted only for that.
   when a hidden one is a request or an agent's failure, and otherwise shows them all. Beside a
   mouse they stack in the main area's bottom right corner, a card gap above the status bar, or
   that gap above a composer or live call controls their column would touch, and above dialogs;
-  they move with a growing draft and ignore composers elsewhere on the page; a phone shows them
+  they move with a growing draft and ignore composers elsewhere on the page. They never reach
+  past the top of the main area: where neither side of such an obstacle holds all of them, they
+  take the side with more room and scroll there. A phone shows them
   as ATT-37 says instead. Each is reachable by Tab,
   Esc dismisses the one holding the focus, buttons are named with the action and the agent, and a
   polite live region announces a new one. No single-key shortcut acts on them.
@@ -1041,8 +1055,8 @@ interrupted only for that.
   first, and Retry, Acknowledge, This agent (every row of the agent) and Open. Acknowledge all
   clears every row. Retry sends the agent a `seti` update of kind `back` ("You may ask again for:
   <what>") and acknowledges the row; it allows nothing, so the agent asks again and the user
-  answers as usual. Rows are not in Needs you and not counted in "N need you"; a quiet "N missed"
-  status bar item opens them. Acknowledging allows nothing; it is audited as
+  answers as usual. Rows are not in Needs you and not counted in "N need you", and no count of
+  them shows in the sidebar or the status. Acknowledging allows nothing; it is audited as
   `task.requests_acknowledged` and Retry as `task.retry_told`, by the user or the EA on the user's
   word (`answer_question`), never an agent. At most 500 rows wait; past that Seti acknowledges the
   oldest and audits it. Requests cancelled because the agent stopped (PERM-8, a stopped turn's
@@ -1112,12 +1126,15 @@ interrupted only for that.
 ### 7.2 Sandbox
 
 - SBX-1: Every agent MUST run sandboxed unless the user chose otherwise for it, visibly and
-  audited. With the sandbox unavailable an agent MUST fail to start; there is no fallback.
+  audited. With the sandbox unavailable an agent MUST fail to start; there is no fallback. A
+  sandbox has two shapes: its own network, the default, and this machine's network for an agent
+  with Host network on (SBX-25); both hide the same files, keys and data.
 - SBX-2: A sandbox has its own process, network, IPC and host-name namespaces, loopback to its
-  egress proxy as its only network, and placeholders instead of credentials. It mounts its own
-  folder, platform workspace, a private home and `/tmp` read-write, and system, toolchains,
-  runtime configuration and approved shared tool folders read-only. No package cache of the user's
-  is mounted: each agent's tools keep their caches in its own home. Other agents'
+  egress proxy as its only network, and placeholders instead of credentials. With Host network
+  on it shares the host's network namespace instead, and nothing else changes (SBX-25). It
+  mounts its own folder, platform workspace, a private home and `/tmp` read-write, and system,
+  toolchains, runtime configuration and approved shared tool folders read-only. No package cache
+  of the user's is mounted: each agent's tools keep their caches in its own home. Other agents'
   folders, credential stores, SSH and cloud configuration, database and cache sockets and the
   control room's data MUST NOT be visible. A rooted agent's sandbox is laid out as SBX-22 says.
 - SBX-7: `home_access` adds the user's top-level non-dot home folders read-write, with their
@@ -1173,7 +1190,9 @@ interrupted only for that.
   audited. With it on and the host able to run it, a sandboxed agent gets a container engine of
   its own and `DOCKER_HOST` names its socket; the host's Docker daemon and socket are never used.
   It MUST NOT apply to a maintenance session. An unsandboxed agent reaches Docker as the user
-  does, so the switch is not a control there and the access dialog says so. Where the host lacks
+  does, so the switch is not a control there and the access dialog says so. With Host network on
+  the switch is unavailable, since the engine needs the sandbox's own network: Docker on refuses
+  Host network, and Host network on refuses Docker, until the other goes off. Where the host lacks
   `newuidmap` and `newgidmap`, a subordinate id range of 65536 for the user, the engine's
   programs or systemd user scopes, the switch is disabled and names what is missing. While other
   agents hold every id slice on the host, or Seti keeps the agent's engine stopped for its disk
@@ -1271,6 +1290,57 @@ interrupted only for that.
   and terminals keep the keys they had.
   Why: the owner turned the sandbox off for an agent that needed Docker and wanted its traffic to
   keep his credentials, rules and audit.
+- SBX-25: Host network is a per-agent switch, off for every agent, for a sandboxed Claude Code
+  agent only. Only the user turns it on or off; the server MUST refuse the EA, agents and mods,
+  no tool and no Seti command changes it, and an agent cannot propose it. With it on the agent
+  runs in the same sandbox, with the same mounts, masks, private home, folders, environment and
+  caps, except that it shares the host's network namespace: no bridge to its proxy starts; its
+  egress proxy also listens on the host's loopback as SBX-21 describes, and its processes get
+  that listener's URL with the token in the proxy variables and the AWS credentials address
+  without it, and no model base URL, so the runtime's model calls take the proxy as a proxy;
+  `AWS_EC2_METADATA_DISABLED` is set; the file `/etc/resolv.conf` names is bound read-only where
+  it lies under `/run`. Before the command runs, a Landlock domain MUST handle TCP bind with no
+  port allowed, so nothing in the sandbox binds a chosen TCP port, neither to serve one nor to
+  meet a client on a port Seti or another service leaves free; a listener on an unbound socket
+  gets a random port from the machine's ephemeral range. Outbound TCP, UDP bind and unix path
+  sockets keep working, and from Landlock ABI 6 the domain is also scoped from the host's
+  abstract unix sockets. Since Landlock sees only TCP sockets, a seccomp filter MUST refuse with
+  EPERM inet sockets of any protocol but the default, TCP, UDP and ICMP (so no MPTCP, SMC or
+  SCTP), every family but inet, unix and netlink, TCP_ULP, IP_LOCAL_PORT_RANGE, i386's
+  socketcall for socket and setsockopt, io_uring, and every call of an ABI it does not know.
+  Host network is refused for the install, with the reason in the UI and the doctor, where the
+  kernel lacks Landlock TCP rules (before Linux 6.7, or Landlock off), where a default stream
+  socket is not plain TCP, or where the machine's ephemeral port range covers Seti's, the EA's,
+  PostgreSQL's or Redis's port without reserving it. An open sandbox that cannot apply its
+  rules, finds stream sockets are not TCP, or finds the range now covers one of those ports does
+  not start, and the doctor names the agents it holds back. Its SSH hosts are off and its
+  ssh-agent socket is not mounted, since only the proxy may carry ssh to them; Docker is off
+  too. The proxy refuses hosts off its allowlist as in the sandbox; nothing forces the agent's
+  traffic through it, and its prompt and the sheet that turns it on say so. Its shell commands
+  that are not read-only are not allowed by the built-in rules (PERM-4) and GRD-2 applies, while
+  its file tools count as sandboxed. Its runtime, terminals and `!` commands run in that sandbox;
+  its maintenance sessions, one-off calls and the agents it starts run in the sandbox on its own
+  network. Turning it off ends its terminals at once, and its session with its background work
+  at once or, while a turn runs, as that turn ends: at every turn's end and when the control plane
+  starts, the session of an open sandbox whose agent no longer has Host network is ended, and no
+  next turn reuses it, background work or not. Host network goes off with the agent's sandbox,
+  and for every agent when the sandbox goes off on the install, each with its transcript line.
+  Why: traffic that is not HTTP, such as SIP or UDP, and services on this machine need the
+  host's network, not the user's home, keys or Seti's data.
+- SBX-26: Turning Host network on MUST carry the user's reason: SIP or UDP, Service here, or
+  Other with a note of 10 to 200 characters, refused (422) when it looks like a credential.
+  Before it goes on, the control room reads whether the firmware (`/sys/class/dmi/id`) names a
+  cloud vendor and tries a TCP connection to the cloud metadata addresses (`169.254.169.254`,
+  `fd00:ec2::254`, `fd20:ce::254`, `100.100.100.200` and AWS's container addresses
+  `169.254.170.2`, `169.254.170.23` and `fd00:ec2::23`, port 80, half a second, nothing sent).
+  When the firmware names a cloud or an address opens or does not refuse in time, the change is
+  refused (428) until the user also confirms that the agent may use this machine's cloud
+  identity, including every role the control room assumes with it. Where only a timeout was
+  seen, the agent keeps that yes and is not asked again; the change is still audited with the
+  check's result. The doctor names the agents
+  already on Host network when it finds the same, so the user asks each again. The reason is
+  stored on the agent until Host network goes off, and audited with the change and whether the
+  metadata address answered; the transcript line (ACT-7) names the reason, never the note.
 
 ### 7.3 Egress
 
@@ -1457,9 +1527,12 @@ interrupted only for that.
   `deny` only, and a `deny` with a message is refused there since that runtime cannot pass it on.
   Beside each answer the user gives, the implementation counts its own verdict (PERM-12).
 - PERM-4: Built-in: reads, search and platform tools are allowed; shell and edits inside the
-  agent's folders are allowed in the sandbox only; killing by name is denied. Rules and these
-  built-ins match a call by what it does, so a shell command, an edit or a read of any runtime is
-  matched as `Bash`, `Edit` or `Write`, and `Read` are, whatever the runtime names its tool.
+  agent's folders are allowed in the sandbox only, and on Host network (SBX-25) edits only, so a
+  shell command there that no rule allows goes to the classifier, or to the user where the
+  agent's regime has none (PERM-13); Bypass still runs it. Killing by name is denied. Rules and
+  these built-ins match a call by what it does, so a shell command, an edit or a read of any
+  runtime is matched as `Bash`, `Edit` or `Write`, and `Read` are, whatever the runtime names its
+  tool.
 - PERM-5: Request fields: `id`, `task_id`, `tool_name`, `call_id` (the runtime's id of the held
   call, or null where the runtime gives none; GRD-8), `kind`, `summary`, `description` (what
   the agent says the call is for, as one line of plain text of at most 200 characters, or null),
@@ -1964,8 +2037,8 @@ text/plain`), the message quoted as written and the note then; the card offers i
   their top: not the home entries with its logins, memory or runtime state (`.claude`, `.codex`,
   `.gemini`, `.ssh`, `.config` and the like), a host folder mounted there or a path holding one,
   or a path through a symlink there.
-- GRD-2: Unsandboxed agents also: `find` with exec or delete; search with a preprocessor; opening
-  a browser.
+- GRD-2: Unsandboxed agents and agents on Host network also: `find` with exec or delete; search
+  with a preprocessor; opening a browser.
 - GRD-4: Repeat guard: per thread (agent and each subagent apart), a call identical to the last
   after 2 identical results MUST be held as a `repeat` request before the third run. Calls and
   results are compared by hash, without timings, temporary paths or the call's description; a
@@ -2200,13 +2273,15 @@ text/plain`), the message quoted as written and the note then; the card offers i
 ### 7.9 Reach
 
 - RCH-1: The control room MUST compute what an agent can reach in one place and serve it as one
-  record: the agent's isolation and its items in six groups, in this order: network (its mode, the
-  allowlists, what the sandbox keeps out and the hosts it refused), keys (the model login,
-  GitHub, its credential's connections, AWS and SSH hosts), tools (MCP servers, plugins and
-  context packs), files (its folders, read-only ones marked), Seti (its control level and
+  record: the agent's isolation (`closed` in the sandbox on its own network, `open` on Host
+  network, `none` outside the sandbox) and its items in six groups, in this order: network (its
+  mode, the allowlists, what the sandbox keeps out and the hosts it refused), keys (the model
+  login, GitHub, its credential's connections, AWS and SSH hosts), tools (MCP servers, plugins
+  and context packs), files (its folders, read-only ones marked), Seti (its control level and
   Workers) and Docker. Each item has a state (`on`, `off`, `limited` for on but not working, or
-  `host` for this machine's own access outside the sandbox) and its source (every agent's default,
-  its credential, its own choice, or fixed). An `off` item is least privilege, never an error.
+  `host` for this machine's own access outside the sandbox or its network on Host network) and
+  its source (every agent's default, its credential, its own choice, or fixed). An `off` item is
+  least privilege, never an error.
 - RCH-2: Every item not plainly on MUST carry a reason from a closed list, with the sentence the
   control room writes for it, and exactly one lever: a switch, Allow host, a sign-in, a settings
   page, or none. It also says whether the agent may ask for it, and with which change request
@@ -2239,8 +2314,10 @@ text/plain`), the message quoted as written and the note then; the card offers i
   one-line summary of its states until opened. Each item not plainly on shows its reason's
   sentence and its lever as one button: Allow host, Sign in, the settings page, the item's
   switch in the dialog, or the agent settings tab that holds the switch. The dialog offers no
-  lever that takes a sandboxed agent out of the sandbox. An off item reads muted and a limited
-  one in the warning tone, never as an error.
+  lever that takes a sandboxed agent out of the sandbox. Other protocols, off in the sandbox,
+  name Host network as their lever for a Claude Code agent; on Host network the network mode,
+  other protocols and this machine's services read `host` with Host network as their lever. An
+  off item reads muted and a limited one in the warning tone, never as an error.
 
 Why: each refusal used to explain itself where it happened, in its own words, so the reason an
 agent could not reach something existed in a place nobody looked.
@@ -2940,16 +3017,14 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   a control character, a ? or a # is refused, and the URL is stored as the parser read it, so the
   host that was checked and audited is the host the EA calls. While a provider is saved it wins over the
   EA's host file for every model setting: voice, chat and the think tool use its one model at its
-  one effort. The control room sends the provider, key included, only to the EA's unix socket in a
-  folder only its user may enter, after checking that its user alone owns and can reach both, and
-  with the EA's token; it sends nothing when a check fails or it has no token. It does so when the
-  user saves or removes it and when the EA asks after each start of its server, and those never
-  interleave. When a save fails after the EA may have taken it, the control room sends the EA what
-  it holds, so the EA never runs a provider the control room has no record of. The EA clears only
-  a socket nothing listens on, and when it cannot set its socket up it runs without it and says why.
-  The EA refuses a provider whose base URL does not reach the host the control room checked. It
-  checks a provider as it checks its host file (one request per model and effort), then restarts
-  its server in the same process, which ends a live call; one it refuses is not saved. Removal is
+  one effort. The control room sends the provider, key included, only to the EA's socket (EA-28)
+  and with the EA's token; it sends nothing without a token. It does so when the user saves or
+  removes it and when the EA asks after each start of its server, and those never interleave. When
+  a save fails after the EA may have taken it, the control room sends the EA what it holds, so the
+  EA never runs a provider the control room has no record of. The EA refuses a provider whose base
+  URL does not reach the host the control room checked. It checks a provider as it checks its host
+  file (one request per model and effort), then restarts its server in the same process, which
+  ends a live call; one it refuses is not saved. Removal is
   never refused, so the key always leaves the EA; a problem the host file has is reported. Changes
   reach the EA one at a time, and one that arrives during a restart starts another. At start the
   EA asks first and stops only when the host file it keeps cannot run. Its inbox makes no model
@@ -2958,6 +3033,20 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   scrubbed. The page says that saving restarts the EA and shows whether the running EA's provider
   comes from Seti or its host file.
   Why: the EA is set up from a phone, and its key stays a credential only the user handles.
+- EA-28: The control room reaches the EA only on the EA's unix socket, in a folder only the control
+  room's user may enter: every request it relays for the page or the paired app (health, tools,
+  prompt, ICE servers, signalling, chat, the live call) and the provider of EA-27. Before each
+  connection it MUST check that its user alone owns and can reach the socket and its folder, and it
+  sends nothing, the token included, when a check fails. The EA serves the same routes there behind
+  the same token check, health excepted, and clears only a socket nothing listens on; when it cannot
+  set its socket up it runs without it and its health says why. The EA's TCP port answers only its
+  health, which needs no token, and the control room never sends that port a token. A port the EA
+  cannot bind does not stop it: it serves its socket and its health there says why. An answer on
+  the TCP port proves nothing about who sent it, so the control room uses one only to explain a
+  socket that does not answer.
+  Why: any process that takes a TCP port while the EA is down or restarting, another user's too,
+  would receive a token the control room's API accepts as the EA; a socket in a folder only the
+  control room's user may enter, and no sandbox mounts, cannot be taken that way.
 
 ## 15. Resilience
 
@@ -3682,7 +3771,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `header` view place is retired. Beside the band the sky bar names the time and, once a
   reading is ready, the weather in words, and nothing about sunrise, sunset or an unset place; the band or the words open Today (a sheet on a phone) with
   sunrise, sunset, the day's length, the moon, where the day is placed, the sky mod's hours and
-  facts, its settings as its own page saves them, and links to that page.
+  facts, its settings as its own page saves them, and links to that page. The bar, the band,
+  Today and the sky mod's hours give times in 12-hour form, such as 2:42 PM and 3 PM, whatever
+  the browser's language.
 
 ## 18. Public surfaces
 
@@ -3698,7 +3789,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
 - PUB-7: A share page is rendered once per published version, never on request, with no script
   or cookie, `no-store`, `noindex`, `no-referrer`, `nosniff` and `default-src 'none'`; downloads
   are never HTML or SVG. A file is shared only after path checks, a key and credential name deny
-  list, `share_size` and a secret scan. The page wears Seti's Calm palette and type, light or dark
+  list, `share_size` and a secret scan. The page wears Seti's palette and type, light or dark
   by the viewer's scheme, under one thin bar, with the faces the viewer has installed.
   This holds for every share but a rendered HTML share's page (PUB-10), whose code view at `/code`
   is this page.
@@ -3815,12 +3906,12 @@ Optional and off by default: a maintenance session per agent that consolidates i
   band keeps its size. A layout or grid list choice an older Seti stored in a browser is ignored
   and forgotten on the next load. The sky runs the bar's whole width as its background, under
   the window's own controls in an installed app; over it, each on a soft translucent pill,
-  sit the sidebar button and the wordmark at the left and the time and the weather in words, the
-  "N need you" item and, during an EA call, the call's item at the right. The day's path keeps to
+  sit the sidebar button and the wordmark at the left and the time and the weather in words and
+  the "N need you" item at the right; a live EA shows on its sidebar row. The day's path keeps to
   the room between the pills, and the weather drawn for an hour sits over that hour on the path,
   fading out past the path's ends; a click on the sky outside the pills opens Today. The bar holds nothing
   else. The other status items, which with the needs-you item stand in for the status bar wherever
-  this document names it, sit in a Status section under the sidebar's tools: Update, Missed and
+  this document names it, sit in a Status section under the sidebar's tools: Update and
   mods' items on one line, which takes no room when empty, then a health mark in the worst health
   state, every health item that warns or fails as itself, Away and the plan meter on the next.
   Each item there shows a word beside its icon, such as Away, Push or Sandbox, and names itself in
@@ -3831,17 +3922,28 @@ Optional and off by default: a maintenance session per agent that consolidates i
   item the section has no room for and per health item, each linking to its page; the palette's
   Status command opens it too. The plan's row opens the login switcher as its item does, and
   Alt+A, with the plan folded, opens Status and then the switcher on its row. Items never overlap or shrink: those a line has no room for fold
-  into Status, mods' items first, then Away, Missed, Update, the plan meter and last the warning
-  health items, and the mark counts them. The EA is not among them: its sidebar row shows what it
-  is doing as a shape and a word or its inbox count, with the call controls beside it (call
-  between calls, mute and hang up during one), its rail icon carries the shape at its corner, and
-  More's EA row the same; while the EA needs setup, the call shortcut and the palette's Start EA
+  into Status, mods' items first, then Away, Update, the plan meter and last the warning
+  health items, and the mark counts them. The EA is not among them: the sidebar has one EA row,
+  at its foot directly above the tools. At rest it is a row like Home's that shows what the EA is
+  doing as a shape and a word or its inbox count, with the call button beside it; a press opens
+  the EA page, and the row is marked while that page is open. While the EA is live (a call is on
+  or starting, or the browser waits for a click before the EA can listen) the same row grows in
+  place into the live chip: the call's light, its state in words such as Listening or EA speaking
+  and the voice level, which open the call's details above it on hover, focus or a click; then
+  mute, hang up and Open; under them the call's latest line, two lines at most with the whole
+  line in a tooltip; and the click-to-listen prompt while the browser waits for one. The height
+  changes calmly, at once with reduced motion, and the agent list above gives up and takes back
+  the room without moving its scroll position. Each change of the live state is announced once,
+  politely, to screen readers, and the row returns when the EA goes quiet. Collapsed to a rail,
+  the EA's icon sits above the tools' column with the shape at its corner, breathing while the EA
+  is live, and its name states the live state; a press opens the EA page. More's EA row shows
+  the state as the row at rest does; while the EA needs setup, the call shortcut and the palette's Start EA
   call open the EA page, whose setup card says what is missing; More then leaves the EA out of its settings groups, since the EA's page
   opens its settings. Collapsed to a rail the section is the mark
   alone and every item waits in Status. In an installed app that draws its own title bar the sky
   bar is that title bar: at least 48 px tall, clear of the window's own
-  controls, draggable where it holds no control. Under it a sidebar holds the shown workspace as one row that switches it, New agent, search, Home, Requests and the EA, the agent list, and at
-  its foot one row of tools: Terminals, the views mods place in the navigation (such as Pad),
+  controls, draggable where it holds no control. Under it a sidebar holds the shown workspace as one row that switches it, New agent, search, Home and Requests, the agent list, and at
+  its foot the EA's row above one row of tools: Terminals, the views mods place in the navigation (such as Pad),
   Context, the sections mods add, the group chat and Settings, each with its count and a mark on
   the open page or the open group chat, which docks in the agent's right panel slot.
   Terminals opens a page listing every running terminal, in the home folder or an agent's, with
@@ -3858,13 +3960,15 @@ Optional and off by default: a maintenance session per agent that consolidates i
   each too. A row's Archive shows on hover or focus over the marks after its name, so the row's
   own hint also says when the agent is unseen. The agent layouts, such as the grid, toggle on
   Home's header and from the palette; the grid has no List toggle, since the sidebar holds the agents. The
-  phone's Agents tab keeps its title row, whose title is the workspace switcher (with a chevron
-  when there is another workspace), then Filter, New agent and the list menu. Opening
+  phone's Agents tab is titled by the workspace switcher, set as a heading (with a chevron when
+  there is another workspace), with the list menu as its one control: Filter, any layout a phone
+  can show, Archive on every row, the archived agents and Import. Opening
   Settings or Context puts that area's list in the sidebar in place of its content, under a Back row that returns to the page open before,
-  with the EA's row and its call controls kept under the list; under the settings list a View
+  with the EA's row kept at the foot; under the settings list a View
   group holds Shortcuts and a Dark mode switch, which the palette also offers. On a
   phone a strip with the band sits under the system bar, and a tab bar holds
-  Agents, Home, Requests and More, which holds the tools with the group chat among them, the EA,
+  Agents, Home, a filled New agent button that opens the start page and is never a tab, Requests
+  and More, which holds the tools with the group chat among them, the EA,
   Shortcuts, a Dark mode switch and the mods' navigation views, and carries a dot while What's new
   has something unseen; an open agent or settings page takes the screen without the tab
   bar. The phone strip is the day's band alone, with no words: a tap opens Today, and its name
@@ -3875,12 +3979,20 @@ Optional and off by default: a maintenance session per agent that consolidates i
   opens Status as a sheet; and the other status items sit in one block under More, below the tools.
   Text takes one of seven sizes, each with its line height: micro, meta, UI, prose,
   subheading, heading and display; prose and headings are serif, the interface sans.
-- API-25: An agent's state is a shape, the same wherever it shows: a diamond
-  while it waits on the user, a speech shape when its turn ended on a question, a dot in a faint
-  ring while it runs, an outline square when idle, a filled square when done, a marked square for
-  a failed turn, part-filled or inner squares for interrupted, stopped and archived, and two bars
-  in an outline for waiting. Only the
-  needs-you shapes take the attention colour, and only a failure takes the failure colour. The
+- API-25: An agent's one mark is its planet: a circle in its colour (API-29) that is also its
+  state, the same in the list, the rail, Needs you, the header, a grid tile, Requests, the command
+  palette and on Home's map. The planet is filled while the agent runs, with a thin arc that orbits
+  it (standing still for a reader who asked for less motion), and filled with a ring in the
+  attention colour, apart from it by a gap, while it waits on the user or asks a question. It is
+  hollow, a 1.5 px outline in the colour over a faint tint of it, while it rests: plain when idle,
+  with a dot inside when done, a dashed outline while it waits for a usage limit, disk space or
+  memory, half filled when its turn was cut off, a square inside when stopped, the same faded when
+  archived, and a ring in the failure colour when its turn failed. An agent without a colour
+  draws its planet in the muted text colour. Each keeps its state's name for screen readers and
+  in its tooltip. Only the needs-you ring takes the attention colour, and only a failure takes
+  the failure colour. A subagent's state, the needs-you counts and the notices keep the shapes:
+  a diamond while it waits on the user, a speech shape for a question, a dot in a faint ring while
+  it runs, outline, filled or marked squares for idle, done and failed. The
   agent list opens with the Needs you agents, each with its reason line, then Running and Idle,
   each group with its count. The three are plain groups, the same in the sidebar and on a phone,
   with no box and no fold; their headings share one quiet style, and the diamond alone marks
@@ -3892,16 +4004,19 @@ Optional and off by default: a maintenance session per agent that consolidates i
   usage limit (TURN-22) shows when it continues as its reason line, one waiting for disk
   space (RES-35) its free space and the floor, and one waiting for memory (RES-43) its available
   memory and what a turn needs; no row shows a PR or its
-  checks, which the open agent's header carries (API-26). An
-  agent's own colour shows as a small rounded tick at the row's left edge, in the rail too, never
-  as a stripe; the open agent's row takes a faint wash of it and a taller tick (API-29). Collapsed to a rail, the sidebar shows each agent as its shape in the list's
+  checks, which the open agent's header carries (API-26). A
+  row starts with the agent's planet, never a bar or a second status mark, and keeps its other
+  marks, such as the forgotten PR's clock, where they were; the open agent's row takes a wash of
+  its colour with a hairline of it (API-29). Collapsed to a rail, the sidebar shows each agent as
+  its planet in the list's
   order, named in a tooltip, and Up, Down, Home and End move between agents in either form. The
   diamond also marks the needs-you count in the status items, the Requests count, the phone's
   Requests tab and the open agent's state.
-- API-26: An open agent's header is one row in two quiet clusters. On the left: the agent's
-  colour tick; where it works, only when that adds
-  to the screen (its repo, or its workspace while another one is open); its name; and one quiet
-  phrase: the state shape with the state in a word, or its pending requests in words ("1
+- API-26: An open agent's header is one row in two quiet clusters. On the left: where it works,
+  only when that adds
+  to the screen (its repo, or its workspace while another one is open); its planet at 20 px,
+  whose orbit turns there too; its name; and one quiet
+  phrase: the state in a word, or its pending requests in words ("1
   request"), which open in the right panel; then the plan's progress (API-27); then, unless the
   agent asks the user, why it stands where it does, such as its status line or when a usage limit
   lets it go on, which gives way first in a narrow header. On the right, at even gaps: its most
@@ -3911,18 +4026,18 @@ Optional and off by default: a maintenance session per agent that consolidates i
   its tab of the right panel and standing aside while the panel shows those tabs; More, which
   holds every other action of the agent and its mods; and the settings cog. The header never
   repeats what the agent asks, which its request card and the Needs you group carry. On a phone
-  the name sits over one line: the state while the agent waits on the user, else that PR, else
+  the planet and the name sit over one line: the state while the agent waits on the user, else that PR, else
   what it does or its state; Back carries the row's one needs-you count, and the agent's requests
   open from the diamond alone. A subagent's view uses the same row:
-  the agent and any parent subagent as the crumb, each opening its view, then the subagent's name
+  the agent with its planet and any parent subagent as the crumb, each opening its view, then the subagent's name
   and state shape, and Stop while it runs; its facts and prompt sit under the row, its transcript
   and report in the reading column. On a phone its Back opens the parent and its line names it.
   An archived agent's view uses the same row with Restore and Delete. A grid tile, desktop only,
-  uses the same row at compact density: the agent's colour tick, its name and state shape, its
+  uses the same row at compact density: the agent's planet, its name and state, its
   plan's progress as "N/M", that PR, and More, which also holds Files, Settings and the tile's own
   actions. The row drags the tile, and the tile's transcript, request cards and message box are
-  the agent view's own at compact density. A tile is a rounded card on the page with a hairline border,
-  firmer while focused; a tile that needs the user takes the attention colour only on its shape
+  the agent view's own at compact density, with a shallower room (API-29). A tile is a rounded card on the page with a hairline border,
+  firmer while focused; a tile that needs the user takes the attention colour only on its planet's ring
   and its card.
 - API-27: An agent's plan shows in its header, right after the state: "N/M",
   where N counts the steps completed and not the one under way. The header, the plan and the
@@ -3963,21 +4078,27 @@ Optional and off by default: a maintenance session per agent that consolidates i
   failure notice stays until dismissed. An empty draft cannot be sent. The EA and agents get no
   tool for notes, since sending a message already has one.
 - API-29: An agent's colour is its identity, never a state, and shows in the
-  same few places in every view of it: a tick before its name in the header as on its row, the
-  running dot and its ring, the caret, a faint ring round the focused message box, the Send
-  control, its plan's progress, the mark of its "Edited N files" line, the chevron of a tool line
-  under the pointer, and a faint wash behind the user's own messages and its selected row. Marks take the colour fitted to the theme
-  at 3:1 on every surface they sit on and apart from the attention and failure colours; text on a
-  wash keeps AA. While the agent needs the user the ring and Send turn neutral, so only the
-  attention colour marks what to answer. An agent without a colour, the EA and the start page use
-  the neutral accent. Where several agents show together, on Home and in the group chat, each
-  name carries the same small rounded tick.
+  same places in every view of it: its planet (API-25) wherever it is named; the open agent's row
+  in the list, washed with the colour and edged with a hairline of it; and its chat, which takes
+  the colour as a room. The room is a faint wash of the colour, 8% of it in the page colour, at
+  the top of the transcript under the header that fades into the page within 9rem (4.5rem in a
+  grid tile) and stays put while the transcript scrolls; a wash of the colour behind the user's
+  own messages; the caret, a faint ring round the focused message box and the Send control; and
+  small accents: the spinner of a running tool line, its plan's progress, the mark of its "Edited
+  N files" line and of its turn's result line, and the chevron of a tool line under the pointer.
+  Body text and links never take it. Marks take the colour fitted to the theme at 3:1 on every
+  surface they sit on and apart from the attention and failure colours; text on a wash or under
+  the room keeps AA, and the icon on Send keeps 3:1. While the agent needs the user the ring and
+  Send turn neutral, so only the attention colour marks what to answer, and a disabled Send stays
+  neutral. An agent without a colour, the EA and the start page use the neutral accent. Where an
+  agent is named in running text, in the group chat, a small round dot of its colour comes before
+  its name.
 - API-30: Every request card, a tool permission or a change an agent asks for,
   answers with Allow in the attention colour, the one colour on the card besides its mark; a
   host request asks whether every agent reaches the host with an All agents switch, as a tool
   permission asks about its rule. Raw text on a card, such as a call's full input, folds under a
   line whose chevron turns as it opens. Home keeps the graph's filters in one Show menu beside
-  Fit, and its agents list reads as the sidebar does: the tick and state, the name over what the
+  Fit, and its agents list reads as the sidebar does: the planet, the name over what the
   agent shipped in 30 days.
 - API-18: A file for a message uploads as one request before the message goes out, at most
   `upload_file`; the client MUST refuse a larger file without sending it and name the limit. While
@@ -4127,6 +4248,18 @@ treat every agent as holding the user's access.
 - An unsandboxed agent can read every secret on the host. Seti's proxy for it (SBX-21) is a
   route its processes follow, not a boundary: it can unset the variables, open sockets directly
   and use the host's own logins, ssh and Docker.
+- An agent on Host network (SBX-25) shares the host's network. It cannot bind a chosen TCP port,
+  so it cannot pose as Seti, the EA, PostgreSQL or Redis on their ports (a listener gets a random
+  ephemeral port, and SBX-25 keeps theirs out of that range), but it can bind UDP ports, bind and
+  listen on abstract unix names, and it connects to whatever the host's network reaches: services
+  on loopback by TCP (Seti's API needs a token it does not have, and the EA's TCP port answers
+  only its token-less health, since Seti reaches the EA on its unix socket (EA-28); PostgreSQL
+  over TCP takes it in without a password where `pg_hba.conf` trusts local TCP; Redis over TCP
+  takes it in unless it requires a password), the local network and any host without the allowlist for
+  traffic that skips its proxy, the cloud metadata address and the machine's cloud identity by
+  raw HTTP (which is why SBX-26 asks), the host's abstract Unix sockets where the kernel is older
+  than Landlock ABI 6, and other agents' TCP services on loopback. Its files, keys, SSH keys, the
+  database's Unix socket and Seti's data stay hidden as in the sandbox.
 - Where the sandbox cannot start on the host, no agent runs sandboxed and version control in an
   agent's folder runs on the host with only the settings of HST-2.
 - Version control in a registered repository's own checkout runs in the jail of HST-2 too, so a

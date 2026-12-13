@@ -78,7 +78,7 @@ function PermissionButtons({ request, agent, always, unread, draft, sendRef, gat
         <Hint text={hold ?? 'Allow this call once'}>
           <Button
             size="sm"
-            className={cn(NOTICE_BUTTON, ARMING, CALM_ANSWER, always && 'calm:rounded-r-none!')}
+            className={cn(NOTICE_BUTTON, ARMING, CALM_ANSWER, always && 'rounded-r-none!')}
             disabled={busy}
             ref={sendRef}
             {...gated({ ...gate, armed: gate.armed && hold === null })}
@@ -99,7 +99,7 @@ function PermissionButtons({ request, agent, always, unread, draft, sendRef, gat
               <Button
                 size="icon-sm"
                 className={cn(
-                  'border-l border-primary-foreground/20 calm:rounded-l-none! calm:border-attention-foreground/20',
+                  'border-l rounded-l-none! border-attention-foreground/20',
                   NOTICE_BUTTON,
                   ARMING,
                   CALM_ANSWER,

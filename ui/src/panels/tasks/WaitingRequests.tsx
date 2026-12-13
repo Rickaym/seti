@@ -13,13 +13,7 @@ import { CALM_ANSWER, CALM_BUTTON, CALM_CARD } from '@/panels/tasks/calm-classes
 function PendingQuestions({ title, questions }: { title: string; questions: readonly Question[] }) {
   const answers = useAnswers(questions)
   return (
-    <div
-      className={cn(
-        'mt-3 border border-warning/60 bg-warning/5',
-        CALM_CARD,
-        'calm:overflow-hidden calm:p-0 calm:[&>section]:border-0',
-      )}
-    >
+    <div className={cn('mt-3 border', CALM_CARD, 'overflow-hidden p-0 [&>section]:border-0')}>
       <AgentQuestions title={title} questions={questions} answers={answers} />
       <SubmitBar answers={answers} label="Submit" buttonClassName={cn(CALM_BUTTON, CALM_ANSWER)} />
     </div>
@@ -28,10 +22,7 @@ function PendingQuestions({ title, questions }: { title: string; questions: read
 
 function PendingNotes({ taskId, notes }: { taskId: string; notes: readonly KnowledgeNote[] }) {
   return (
-    <section
-      aria-label="Notes waiting"
-      className={cn('mt-3 flex items-start gap-2 border border-warning/60 bg-warning/5 px-3 py-2.5 text-xs', CALM_CARD)}
-    >
+    <section aria-label="Notes waiting" className={cn('mt-3 flex items-start gap-2 border', CALM_CARD)}>
       <BookOpen aria-hidden className="mt-px size-3.5 shrink-0 text-muted-foreground" />
       <ul className="min-w-0 flex-1 space-y-1">
         {notes.map((note) => (

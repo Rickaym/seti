@@ -24,7 +24,7 @@ import { watchAway } from './away.js'
 import { inBackground } from './background.js'
 import { setAfterProbe, setProbeLauncher } from './capabilities.js'
 import { compressEventStreams } from './compress-events.js'
-import { EA_SOCKET, EA_URL, PUBLIC_ACCESS, UI_DIST } from './config.js'
+import { EA_SOCKET, PUBLIC_ACCESS, UI_DIST } from './config.js'
 import { continuedPreface } from './crew/continue-on.js'
 import { handoverBrief } from './crew/handover.js'
 import { deviceRefused } from './device-scopes.js'
@@ -33,6 +33,7 @@ import { dreamPreface } from './dreams/preface.js'
 import { watchDroppedPrompts } from './dropped-prompt.js'
 import { watchBlocked, watchTurnEnd } from './ea-turn-watch.js'
 import { jsonEtag } from './etag.js'
+import { endStaleOpenSandbox } from './host-network.js'
 import { fail, HttpError } from './http.js'
 import { inputPreface } from './input-preface.js'
 import { wakeAfterTurn, wakeWhenUnblocked } from './inputs.js'
@@ -135,6 +136,7 @@ import { securityHeaders } from './security-headers.js'
 import { logServerErrors } from './server-errors.js'
 import { onSessionOpen } from './session-hooks.js'
 import { registerLostBrief } from './session-lost.js'
+import { watchOpenSandboxIdle } from './session-mirror.js'
 import { restartPreface } from './session-restart.js'
 import { setiControlPreface } from './seti-control-note.js'
 import { sessionSetiServers } from './seti-tools/server.js'
@@ -238,11 +240,7 @@ const defaultAccess = (): AccessGuardOptions => ({
   verify: PUBLIC_ACCESS?.cloudflare ? createAccessVerifier(PUBLIC_ACCESS.cloudflare) : null,
 })
 
-export function createApp(
-  access: AccessGuardOptions = defaultAccess(),
-  eaUrl: string = EA_URL,
-  eaSocket: string = EA_SOCKET,
-): Hono {
+export function createApp(access: AccessGuardOptions = defaultAccess(), eaSocket: string = EA_SOCKET): Hono {
   const local = access.local ?? defaultLocalAuth()
   const app = new Hono()
   const shell = createUiShell(UI_DIST)
@@ -332,11 +330,11 @@ export function createApp(
   app.route('/api/ea', eaReplyRoutes)
   app.route('/api/ea', eaRelayRoutes)
   app.route('/api/ea', eaProviderRoutes(eaSocket))
-  app.route('/api/ea', eaRoutes(eaUrl))
+  app.route('/api/ea', eaRoutes(eaSocket))
   app.route('/api/local-session', localSessionRoutes(local))
   app.route('/api/auth/step-up', stepUpRoutes)
   app.route('/api/auth', authRoutes(access.access))
-  app.route('/api/devices/call', deviceCallRoutes(eaUrl))
+  app.route('/api/devices/call', deviceCallRoutes(eaSocket))
   app.route('/api/devices', deviceRoutes(access.access))
   app.route('/api/widget', widgetRoutes)
   app.route('/api/sandbox', sandboxRoutes)
@@ -393,6 +391,9 @@ export function createApp(
   clearStallsOnTurnStart()
   settleLeftoversOnTurnStart()
   onTurnEnd(noteTurnFinished)
+  watchOpenSandboxIdle((taskId) => {
+    inBackground('open sandbox end', async () => endStaleOpenSandbox(taskId))
+  })
   watchPermissionTimeouts()
   watchAway()
   restartQuietOnAnswer()

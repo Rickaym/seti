@@ -87,7 +87,7 @@ export function SubmitBar({
 }: {
   answers: Answers
   label: string
-  /** Classes for Submit, such as the Calm card's answer colour. */
+  /** Classes for Submit, such as the request card's answer colour. */
   buttonClassName?: string
 }) {
   return (

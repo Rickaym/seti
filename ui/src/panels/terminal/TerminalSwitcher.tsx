@@ -27,7 +27,7 @@ export function TerminalSwitcher({
       <Hint text="Switch terminal">
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="sm" aria-label="Switch terminal" className="min-w-0 shrink gap-1 px-1.5">
-            <span className="truncate text-sm font-semibold calm:font-mono">{current.name}</span>
+            <span className="truncate text-sm font-semibold font-mono">{current.name}</span>
             <ChevronDown className="text-muted-foreground" />
           </Button>
         </DropdownMenuTrigger>

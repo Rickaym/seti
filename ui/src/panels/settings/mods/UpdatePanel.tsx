@@ -44,10 +44,7 @@ export function PendingUpdate({ mod, install }: { mod: ModInfo; install: ModInst
   }
   const base = `/mod-admin/mods/${mod.id}`
   return (
-    <section
-      aria-label="Pending update"
-      className="space-y-2 border border-primary/40 bg-primary/5 p-3 calm:rounded-[1rem]"
-    >
+    <section aria-label="Pending update" className="space-y-2 border border-primary/40 bg-primary/5 p-3 rounded-[1rem]">
       <p className="text-sm font-medium">{pendingNote(install)}</p>
       {pending.changes.length === 0 ? (
         <p className="text-muted-foreground">It asks for nothing new.</p>
@@ -144,7 +141,7 @@ export function UpdateSettings({ mod, install }: { mod: ModInfo; install: ModIns
       {install.versions.length === 0 ? (
         <p className="text-muted-foreground">Seti keeps no earlier version to roll back to yet.</p>
       ) : (
-        <ul aria-label="Kept versions" className={cn('border border-border bg-card', CALM_FRAME)}>
+        <ul aria-label="Kept versions" className={cn('border border-border', CALM_FRAME)}>
           {install.versions.map((version) => (
             <li
               key={version.hash}

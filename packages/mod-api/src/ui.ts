@@ -101,7 +101,7 @@ export interface ModPrChipProps {
 
 /**
  * Where Seti draws an agent's marker or accent: list rows, Needs you, the grid, the legend, the
- * phone agent header or the Home page.
+ * agent header or the Home page.
  */
 export type ModAgentPlace = 'list' | 'needsYou' | 'grid' | 'legend' | 'header' | 'home'
 
@@ -109,7 +109,7 @@ export type ModAgentPlace = 'list' | 'needsYou' | 'grid' | 'legend' | 'header' |
  * What a status marker gets: an agent's status, the agent when it stands for one, and where it
  * sits. Seti keeps the marker's name and tooltip, sets `--agent-stripe` to the agent's colour
  * when it has one, and sets `currentColor` to the status colour. A view that renders nothing
- * gives way to Seti's own shape there.
+ * gives way to Seti's planet there.
  */
 export interface ModStatusMarkerProps {
   status: TaskDisplayStatus
@@ -119,10 +119,10 @@ export interface ModStatusMarkerProps {
 
 /**
  * What an agent row accent gets: the agent, its status and its row's group. It sits near the
- * row's left edge in place of the colour bar and carries the status, so Seti hides the status
- * marker from sight while screen readers still read it. Seti gives the accent the marker's
+ * row's left edge in place of the planet and carries the status, so Seti hides the planet
+ * from sight while screen readers still read its name. Seti gives the accent the planet's
  * tooltip, sets `--agent-stripe` to the agent's colour when it has one and `currentColor` to the
- * status colour. A view that renders nothing gives the row back its bar and marker; one that
+ * status colour. A view that renders nothing gives the row back its planet; one that
  * renders only an element with `data-accent-blank` does the same but keeps that element's room.
  */
 export interface ModAgentAccentProps {

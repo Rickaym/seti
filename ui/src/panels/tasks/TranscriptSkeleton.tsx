@@ -20,24 +20,24 @@ const SHAPES: readonly Shape[] = [
 function Block({ shape }: { shape: Shape }) {
   if (shape.kind === 'prompt') {
     return (
-      <div className="border border-primary/20 bg-primary/5 px-3 py-2.5 calm:ml-auto calm:w-1/2 calm:rounded-[18px_18px_6px_18px] calm:border-0 calm:bg-accent calm:py-3.5">
-        <Skeleton className={`h-4 ${shape.width} calm:rounded-md calm:bg-transparent`} />
+      <div className="border-primary/20 px-3 ml-auto w-1/2 rounded-[18px_18px_6px_18px] border-0 bg-accent py-3.5">
+        <Skeleton className={`h-4 ${shape.width} rounded-md bg-transparent`} />
       </div>
     )
   }
   if (shape.kind === 'tool') {
     return (
-      <div className="flex items-center gap-2 border-l-2 border-border bg-muted/40 px-2 py-2 calm:rounded-lg calm:border-l-0 calm:bg-transparent calm:px-0">
-        <Skeleton className="size-3 calm:rounded-sm" />
-        <Skeleton className="h-3 w-10 calm:rounded-md" />
-        <Skeleton className="h-3 w-full max-w-64 calm:rounded-md" />
+      <div className="flex items-center gap-2 border-border py-2 rounded-lg border-l-0 bg-transparent px-0">
+        <Skeleton className="size-3 rounded-sm" />
+        <Skeleton className="h-3 w-10 rounded-md" />
+        <Skeleton className="h-3 w-full max-w-64 rounded-md" />
       </div>
     )
   }
   return (
     <div className="space-y-2 py-0.5">
       {shape.lines.map((width, index) => (
-        <Skeleton key={`${width}-${String(index)}`} className={`h-3.5 ${width} calm:rounded-md`} />
+        <Skeleton key={`${width}-${String(index)}`} className={`h-3.5 ${width} rounded-md`} />
       ))}
     </div>
   )
@@ -46,7 +46,7 @@ function Block({ shape }: { shape: Shape }) {
 /** Message-shaped placeholders in the transcript's own spacing, so rows replace them in place. */
 function TranscriptSkeleton({ slow = false }: { slow?: boolean }) {
   return (
-    <div role="status" aria-label="Loading transcript" aria-busy="true" className="space-y-3 calm:space-y-4">
+    <div role="status" aria-label="Loading transcript" aria-busy="true" className="space-y-4">
       {SHAPES.map((shape, index) => (
         <Block key={`${shape.kind}-${String(index)}`} shape={shape} />
       ))}
@@ -81,12 +81,11 @@ export function DetailSkeleton() {
   }
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="shrink-0 space-y-2 border-b border-border px-5 py-3 max-md:px-3 max-md:py-2 calm:flex calm:min-h-14 calm:items-center calm:py-0">
-        <Skeleton className="h-6 w-64 max-w-3/5 calm:rounded-md" />
-        <Skeleton className="h-3 w-40 max-w-2/5 calm:hidden" />
+      <div className="shrink-0 border-b border-border px-5 max-md:px-3 flex min-h-14 items-center py-0">
+        <Skeleton className="mb-2 h-6 w-64 max-w-3/5 rounded-md" />
       </div>
-      <div className="min-h-0 flex-1 overflow-hidden px-5 py-4 max-md:px-3 max-md:py-3 calm:pt-6">
-        <div className="calm:mx-auto calm:max-w-180">
+      <div className="min-h-0 flex-1 overflow-hidden px-5 py-4 max-md:px-3 max-md:pb-3 pt-6">
+        <div className="mx-auto max-w-180">
           <TranscriptSkeleton slow={slow} />
         </div>
       </div>

@@ -1,4 +1,4 @@
-import type { GlyphState } from '@/components/glyph-name'
+import type { TaskDisplayStatus } from '@seti/shared'
 import { useAutoJoinStatus, useEaCall } from './call-context'
 import { callActive, type CallState } from './call-state'
 import { barStatus, idleLook } from './call-status'
@@ -7,7 +7,7 @@ import { useEaUnread } from './useEaInbox'
 
 /** What the EA's row says about it: a shape, a word or count, and the detail for its tooltip. */
 export interface EaNavState {
-  glyph: GlyphState | null
+  glyph: TaskDisplayStatus | null
   word: string | null
   detail: string
   live: boolean
@@ -59,4 +59,11 @@ export function useEaNavState(): EaNavState {
     return { ...QUIET, glyph: 'asking', word: 'Click to listen', detail: 'The EA waits for a click before it listens' }
   }
   return idleState(call, needsSetup, data?.unread ?? 0, data?.waiting ?? 0)
+}
+
+/** Whether the EA shows live: a call is on, starting, or waits for a click to listen. */
+export function useEaLive(): boolean {
+  const call = useEaCall()
+  const joining = useAutoJoinStatus() === 'needs-gesture'
+  return callActive(call.phase) || joining || call.audioBlocked
 }

@@ -55,7 +55,11 @@ function AgentBody({ task, ctx }: { task: TaskListEntry | ArchivedTaskEntry; ctx
   return (
     <>
       <div className="flex items-center gap-1.5 text-muted-foreground">
-        {status === null ? <ArchivedLight /> : <StatusLight status={status} place="home" subagents={running} />}
+        {status === null ? (
+          <ArchivedLight color={task.color} />
+        ) : (
+          <StatusLight status={status} place="home" subagents={running} agent={task} />
+        )}
         <span className="truncate">{shortRepoLabel(task)}</span>
       </div>
       {reason !== null && <p className="line-clamp-2 text-muted-foreground">{reason}</p>}
@@ -136,14 +140,14 @@ export function NodeCard({
     <div
       role="dialog"
       aria-label={title}
-      className="flex flex-col gap-2 border border-border bg-popover p-3 text-xs text-popover-foreground shadow-md calm:rounded-[14px] calm:border-input calm:p-3.5 calm:text-ui"
+      className="flex flex-col gap-2 border bg-popover text-popover-foreground shadow-md rounded-[14px] border-input p-3.5 text-ui"
     >
       <div className="flex items-start gap-2">
-        {node.color !== null && (
+        {node.color !== null && node.kind !== 'agent' && (
           <span
             {...agentColorAttr(node.color)}
             aria-hidden
-            className="mt-1 size-2.5 shrink-0 bg-(--agent-stripe) calm:mt-[0.1875rem] calm:h-3.5 calm:w-[3px] calm:rounded-full"
+            className="mt-1.5 size-2.5 shrink-0 rounded-full bg-(--agent-stripe)"
           />
         )}
         <h3 className={cn('line-clamp-2 min-w-0 flex-1 font-semibold', node.kind !== 'agent' && 'break-all')}>
@@ -157,7 +161,7 @@ export function NodeCard({
       </div>
       {body(node, ctx)}
       {onOpen !== null && (
-        <Button size="sm" variant="outline" className="self-start calm:h-8 calm:rounded-lg calm:px-3" onClick={onOpen}>
+        <Button size="sm" variant="outline" className="self-start h-8 rounded-lg px-3" onClick={onOpen}>
           <ArrowUpRight />
           Open
         </Button>

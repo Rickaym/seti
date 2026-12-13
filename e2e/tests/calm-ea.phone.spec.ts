@@ -14,14 +14,14 @@ test.beforeEach(async ({ request }) => {
   expect((await request.delete('/api/ea/history')).ok()).toBe(true)
 })
 
-test('the Calm EA page on a phone fits, with Call and the settings in reach', async ({ page }) => {
+test('the EA page on a phone fits, with Call and the settings in reach', async ({ page }) => {
   await openReadyEa(page)
   await expect(main(page).getByRole('heading', { name: 'EA', level: 1 })).toBeVisible()
   const call = main(page).getByRole('button', { name: 'Call', exact: true })
   await expectTouchTarget(call)
   await expectTouchTarget(main(page).getByRole('button', { name: 'EA settings' }))
   await expectTouchTarget(main(page).getByTestId('message-box').getByRole('button', { name: 'Send' }))
-  await expectFitsPhone(page, 'the Calm EA page')
+  await expectFitsPhone(page, 'the EA page')
   await call.tap()
   await expect(card(page).getByTestId('ea-call-status')).toHaveText('Listening')
   await feedTheCall(page)
@@ -30,13 +30,13 @@ test('the Calm EA page on a phone fits, with Call and the settings in reach', as
   await expectTouchTarget(hangUp)
   await expectTouchTarget(card(page).getByRole('button', { name: 'Mute', exact: true }))
   await expect(hangUp).toHaveCSS('background-color', await tokenColour(page, '--destructive'))
-  await expectFitsPhone(page, 'the Calm call card')
+  await expectFitsPhone(page, 'the call card')
   await expect(eaItem(page).getByTestId('ea-bar-status')).toHaveText('Listening')
   await hangUp.tap()
   await expect(card(page)).toHaveCount(0)
 })
 
-test('away from the EA page a Calm call shows in the phone strip without a frame of its own', async ({ page }) => {
+test('away from the EA page a call shows in the phone strip without a frame of its own', async ({ page }) => {
   await openReadyEa(page)
   await main(page).getByRole('button', { name: 'Call', exact: true }).tap()
   await expect(card(page)).toBeVisible()

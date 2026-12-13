@@ -51,10 +51,7 @@ function LoginResult({ check }: { check: SshCheck }) {
     <p
       role="status"
       aria-label="SSH login"
-      className={cn(
-        'flex items-start gap-1.5 break-all',
-        ok ? 'text-success calm:text-foreground' : 'text-destructive',
-      )}
+      className={cn('flex items-start gap-1.5 break-all', ok ? 'text-foreground' : 'text-destructive')}
     >
       <Icon className="mt-px size-3.5 shrink-0" aria-hidden />
       {ok ? detail : `Login failed: ${detail}`}

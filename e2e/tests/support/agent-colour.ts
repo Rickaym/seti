@@ -14,7 +14,7 @@ export async function colourAgent(id: string, color: string | null): Promise<voi
   await db.close()
 }
 
-/** A seeded Calm chat, with the user's prompt in it, in the colour given. */
+/** A seeded chat, with the user's prompt in it, in the colour given. */
 export async function colouredChat(title: string, color: string | null): Promise<string> {
   const id = await seedCalmChat(unique(title))
   await colourAgent(id, color)

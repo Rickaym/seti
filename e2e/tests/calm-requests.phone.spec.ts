@@ -10,7 +10,7 @@ test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
 const main = (page: Page) => page.getByRole('main')
 
-test('the Calm permission card on a phone fits, and Allow is a full touch target that answers', async ({
+test('the permission card on a phone fits, and Allow is a full touch target that answers', async ({
   page,
   request,
 }) => {
@@ -25,12 +25,12 @@ test('the Calm permission card on a phone fits, and Allow is a full touch target
   const allow = card.getByRole('button', { name: 'Allow', exact: true })
   await expectTouchTarget(allow)
   await expectTouchTarget(card.getByRole('button', { name: 'Deny' }))
-  await expectFitsPhone(page, 'the Calm permission card')
+  await expectFitsPhone(page, 'the permission card')
   await allow.tap()
   await expect(main(page).getByRole('region', { name: 'Transcript' })).toContainText(PERMISSION_DONE)
 })
 
-test('a Calm host request on a phone keeps Allow and Deny within reach', async ({ page }) => {
+test('a host request on a phone keeps Allow and Deny within reach', async ({ page }) => {
   const change = { kind: 'allow_host', host: '*.fixtures.example.com', port: 443 }
   const { taskId } = await seedChangeRequest(change, 'Asks for access to *.fixtures.example.com:443')
   await page.goto(`/#agents/${taskId}`)
@@ -38,5 +38,5 @@ test('a Calm host request on a phone keeps Allow and Deny within reach', async (
   await expect(card.locator('[data-glyph="blocked"]')).toBeVisible()
   await expectTouchTarget(card.getByRole('button', { name: 'Allow', exact: true }))
   await expectTouchTarget(card.getByRole('button', { name: 'Deny' }))
-  await expectFitsPhone(page, 'the Calm host request')
+  await expectFitsPhone(page, 'the host request')
 })

@@ -1,12 +1,11 @@
 import { Archive, RotateCw } from 'lucide-react'
 import { useId } from 'react'
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 
-const CONSEQUENCE = 'text-2xs text-muted-foreground calm:text-meta'
+const CONSEQUENCE = 'text-muted-foreground text-meta'
 
-/** Calm's lifecycle buttons: equal, roomy and centred over their consequence. */
-const CALM_LIFECYCLE = 'calm:h-9 calm:justify-center calm:rounded-[10px] calm:text-ui'
+/** The lifecycle buttons: equal, roomy and centred over their consequence. */
+const CALM_LIFECYCLE = 'h-9 justify-center rounded-[10px] text-ui'
 
 interface LifecycleProps {
   busy: boolean
@@ -23,7 +22,7 @@ export function LifecycleActions({ busy, onRestart, onArchive }: LifecycleProps)
         <Button
           variant="outline"
           size="sm"
-          className={cn('justify-start', CALM_LIFECYCLE)}
+          className={CALM_LIFECYCLE}
           aria-describedby={ids.restart}
           onClick={onRestart}
         >
@@ -38,7 +37,7 @@ export function LifecycleActions({ busy, onRestart, onArchive }: LifecycleProps)
         <Button
           variant="outline"
           size="sm"
-          className={cn('justify-start', CALM_LIFECYCLE)}
+          className={CALM_LIFECYCLE}
           disabled={busy}
           aria-describedby={ids.archive}
           onClick={onArchive}

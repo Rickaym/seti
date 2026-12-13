@@ -164,8 +164,8 @@ export function NoticeBar({ pending, entries, main, hidden, onOpen }: BarProps) 
       data-notice-bar
       {...entryData(newest, hidden)}
       className={cn(
-        'fixed left-[calc(1rem+env(safe-area-inset-left))] box-content flex h-11 items-center border border-border bg-popover text-popover-foreground shadow-md typing:hidden',
-        'calm:rounded-[14px] calm:border-input calm:shadow-xl calm:data-[notice-tone=failure]:border-destructive/45',
+        'fixed left-[calc(1rem+env(safe-area-inset-left))] box-content flex h-11 items-center border bg-popover text-popover-foreground typing:hidden',
+        'rounded-[14px] border-input shadow-xl data-[notice-tone=failure]:border-destructive/45',
         (newest === undefined || hidden) && 'hidden',
       )}
       style={{ bottom: spot.bottom, right: spot.right, zIndex: Z_NOTICES }}
@@ -179,7 +179,7 @@ export function NoticeBar({ pending, entries, main, hidden, onOpen }: BarProps) 
         <BarIcon entry={newest} />
         <span className="min-w-0 flex-1 truncate">{line}</span>
         {more > 0 && (
-          <span className="shrink-0 bg-muted px-1.5 py-0.5 text-xs text-muted-foreground tabular-nums calm:rounded-md">
+          <span className="shrink-0 bg-muted px-1.5 py-0.5 text-xs text-muted-foreground tabular-nums rounded-md">
             +{more}
           </span>
         )}
@@ -218,7 +218,7 @@ export function NoticeChip({ count, onOpen }: { count: number; onOpen: () => voi
       style={{ zIndex: Z_NOTICES }}
       onClick={onOpen}
     >
-      <span className="flex items-center gap-1 border border-border bg-popover px-1.5 py-0.5 text-xs text-popover-foreground tabular-nums shadow-sm calm:rounded-full calm:px-2">
+      <span className="flex items-center gap-1 border border-border bg-popover py-0.5 text-xs text-popover-foreground tabular-nums shadow-sm rounded-full px-2">
         <Bell className="size-3.5" aria-hidden />
         {count}
       </span>

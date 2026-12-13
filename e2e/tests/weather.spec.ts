@@ -22,7 +22,7 @@ test('a new install draws the sun and moon and asks for no weather until the use
   await page.goto('/#settings/weather.settings')
   const settings = page.getByRole('main').getByRole('region', { name: 'Settings' })
   await expect(settings.getByRole('switch', { name: 'Weather', exact: true })).toHaveAttribute('aria-checked', 'false')
-  await expect(band(page)).toHaveAccessibleName(/sunset \d\d:\d\d PM$/)
+  await expect(band(page)).toHaveAccessibleName(/sunset \d{1,2}:\d\d PM$/)
   expect(asked).toEqual([])
   expect((await request.get('/api/mods/weather/forecast?lat=1&lon=2')).status()).toBe(409)
 })
@@ -31,7 +31,7 @@ test('the band draws the weather at the zone point and names it in its label', a
   const asked = await mockWeather(page)
   await page.clock.setFixedTime(NOW)
   await page.goto('/')
-  await expect(band(page)).toHaveAccessibleName(/^Daylight, 02:30 PM\. Sunrise .+, sunset .+\. Light rain, 14 C$/)
+  await expect(band(page)).toHaveAccessibleName(/^Daylight, 2:30 PM\. Sunrise .+, sunset .+\. Light rain, 14 C$/)
   expect(asked).toEqual(['?lat=52.5&lon=13.4'])
   await expect(band(page).locator('canvas')).toHaveCount(3)
 })
@@ -49,12 +49,12 @@ test("the Weather mod's settings turn the lookups off, name Fahrenheit and move 
 
   await toggle.click()
   await expect(toggle).toHaveAttribute('aria-checked', 'false')
-  await expect(band(page)).toHaveAccessibleName(/sunset \d\d:\d\d PM$/)
+  await expect(band(page)).toHaveAccessibleName(/sunset \d{1,2}:\d\d PM$/)
   await expect(band(page).locator('canvas')).toHaveCount(0)
 
   await page.reload()
   await expect(toggle).toHaveAttribute('aria-checked', 'false')
-  await expect(band(page)).toHaveAccessibleName(/sunset \d\d:\d\d PM$/)
+  await expect(band(page)).toHaveAccessibleName(/sunset \d{1,2}:\d\d PM$/)
   expect(asked).toHaveLength(1)
 
   await toggle.click()
@@ -65,7 +65,7 @@ test("the Weather mod's settings turn the lookups off, name Fahrenheit and move 
   const location = main.getByRole('textbox', { name: 'Location' })
   await location.fill('40.42, -3.7')
   await location.blur()
-  await expect(band(page)).toHaveAccessibleName(/^Daylight, 02:30 PM\. Sunrise 06:4\d AM, sunset 09:4\d PM\./)
+  await expect(band(page)).toHaveAccessibleName(/^Daylight, 2:30 PM\. Sunrise 6:4\d AM, sunset 9:4\d PM\./)
   await expect.poll(() => asked.at(-1)).toBe('?lat=40.4&lon=-3.7')
 })
 
@@ -88,7 +88,7 @@ test('a browser that had the weather off moves that choice to the server once', 
     .toBe(false)
   await expect.poll(async () => page.evaluate(() => localStorage.getItem('seti-ui-weather'))).toBeNull()
   await page.reload()
-  await expect(band(page)).toHaveAccessibleName(/sunset \d\d:\d\d PM$/)
+  await expect(band(page)).toHaveAccessibleName(/sunset \d{1,2}:\d\d PM$/)
 })
 
 test('turning the Weather mod off takes the weather and its route away, and on brings them back', async ({
@@ -102,7 +102,7 @@ test('turning the Weather mod off takes the weather and its route away, and on b
 
   await modToggle(page, 'Weather').click()
   await expect(modToggle(page, 'Weather')).toHaveAttribute('aria-pressed', 'false')
-  await expect(band(page), 'the sky keeps the day').toHaveAccessibleName(/sunset \d\d:\d\d PM$/)
+  await expect(band(page), 'the sky keeps the day').toHaveAccessibleName(/sunset \d{1,2}:\d\d PM$/)
   await expect(band(page).locator('canvas')).toHaveCount(0)
   expect((await request.get('/api/mods/weather/forecast?lat=1&lon=2')).status()).toBe(404)
   await expect(settingsPageButton(page, 'Weather')).toHaveCount(0)

@@ -42,7 +42,7 @@ function SourceForm({
 }) {
   const ready = source.git ? source.url.trim() !== '' && source.ref.trim() !== '' : source.path.trim() !== ''
   return (
-    <section aria-label="Source" className={cn('space-y-3 border border-border bg-card p-3', CALM_FRAME)}>
+    <section aria-label="Source" className={cn('space-y-3 border border-border p-3', CALM_FRAME)}>
       <div className="flex flex-wrap items-center gap-2">
         <ToggleButton
           pressed={source.git}

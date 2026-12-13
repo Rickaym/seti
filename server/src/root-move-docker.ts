@@ -34,6 +34,8 @@ export interface DockerPlan {
   /** The engine's storage, in the agent's home, before and after the move. */
   data: { from: string; to: string }
   items: DockerItem[]
+  /** Entries of its records Seti may not read; absent in records of older moves. */
+  unreadable?: number
 }
 
 /** How the old sandbox showed the agent's folders to its engine, and how the move changes them. */
@@ -145,12 +147,13 @@ export async function dockerPlanOf(task: Task, view: DockerView): Promise<Docker
   }
   const own = { home: path.join(view.sandbox, 'home'), tmp: path.join(view.sandbox, 'tmp') }
   const from = engineDirs(own).data
-  const items = (await engineRecords(from, newAgentRoot(task.id))).map(({ sources, ...record }) => ({
+  const read = await engineRecords(from, newAgentRoot(task.id))
+  const items = read.records.map(({ sources, ...record }) => ({
     ...record,
     binds: sources.map((source) => bindOf(source, view)),
     note: composeNote({ ...record, sources }, view),
   }))
-  return { data: { from, to: view.rewrite(from) }, items }
+  return { data: { from, to: view.rewrite(from) }, items, unreadable: read.unreadable }
 }
 
 /** A name or path from a record as plain printable ASCII, for the operator's terminal. */
@@ -174,8 +177,17 @@ function lineOf(item: DockerItem): string {
   return [`${head}: ${verdict}`, ...through, ...(item.note === null ? [] : [shown(item.note)])].join('; ')
 }
 
-/** One line per container and volume for the dry run. */
-export const dockerLines = (plan: DockerPlan | null): string[] => (plan?.items ?? []).map(lineOf)
+/** Why Seti cannot vouch for the engine's containers: records it may not read; null when none. */
+function unreadNote(plan: Pick<DockerPlan, 'unreadable'> | null | undefined): string | null {
+  const count = plan?.unreadable ?? 0
+  return count === 0 ? null : `its engine's records cannot be read by Seti: ${String(count)} entries unreadable`
+}
+
+/** One line per container and volume for the dry run, after one for records Seti cannot read. */
+export const dockerLines = (plan: DockerPlan | null): string[] => {
+  const unread = unreadNote(plan)
+  return [...(unread === null ? [] : [unread]), ...(plan?.items ?? []).map(lineOf)]
+}
 
 /** The containers and volumes a path of which stops working after the move. */
 export const toRecreate = (plan: DockerPlan | null | undefined): DockerItem[] =>
@@ -186,19 +198,29 @@ const startingWithEngine = (plan: DockerPlan | null | undefined): DockerItem[] =
   (plan?.items ?? []).filter((item) => item.restarts !== null)
 
 /**
- * Why the move waits for the operator's word: containers that need making again after it, which
- * only `seti roots move <id> --recreate-containers` accepts; nothing is ever removed.
+ * Why the move waits for the operator's word: containers that need making again after it, or
+ * records Seti cannot read, which only `seti roots move <id> --recreate-containers` accepts;
+ * nothing is ever removed.
  */
 export function recreateRefusal(taskId: string, plan: DockerPlan | null, accepted: boolean): string | null {
   const items = toRecreate(plan)
-  if (items.length === 0 || accepted) {
+  const unread = unreadNote(plan)
+  if ((items.length === 0 && unread === null) || accepted) {
     return null
   }
-  return `containers need recreating after the move: ${named(items)}; run seti roots move ${taskId} --recreate-containers to move it anyway`
+  const why = [
+    ...(unread === null ? [] : [unread]),
+    ...(items.length === 0 ? [] : [`containers need recreating after the move: ${named(items)}`]),
+  ]
+  return `${why.join('; ')}; run seti roots move ${taskId} --recreate-containers to move it anyway`
 }
 
 /** Why `move-all` leaves the agent to a move by hand whatever its kind; null when it does not. */
 export function heldReason(plan: DockerPlan | null): string | null {
+  const unread = unreadNote(plan)
+  if (unread !== null) {
+    return `${unread}; move it by hand`
+  }
   const recreate = toRecreate(plan)
   if (recreate.length > 0) {
     return `containers need recreating after the move (${named(recreate)}); move it by hand`
@@ -218,9 +240,14 @@ export async function engineWait(task: Pick<Task, 'id' | 'root'>): Promise<strin
     return null
   }
   try {
-    const records = await engineRecords(engineDataOf(task), newAgentRoot(task.id))
-    const running = records.filter((record) => record.running)
-    return running.length === 0 ? null : `its containers run: ${named(running)}; stop them first`
+    const read = await engineRecords(engineDataOf(task), newAgentRoot(task.id))
+    const running = read.records.filter((record) => record.running)
+    if (running.length > 0) {
+      return `its containers run: ${named(running)}; stop them first`
+    }
+    return read.unreadable === 0
+      ? null
+      : `its engine runs and Seti cannot read ${String(read.unreadable)} entries of its records; stop it first`
   } catch (e) {
     return `its engine runs and its records cannot be read: ${errorText(e)}`
   }

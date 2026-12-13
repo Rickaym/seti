@@ -1,0 +1,20 @@
+import type { MessagingAdapter } from '@seti/shared'
+import { gmailSendFields } from '../gmail/fields.js'
+import { seenMessage } from '../gmail/reads.js'
+import { plainGmail } from '../policy/plain-gmail-manage.js'
+import { plainMcp } from '../policy/plain-mcp.js'
+import { oneLineName } from '../policy/plain-message.js'
+import { gmailSentIn } from '../threads/gmail-send.js'
+import { GMAIL_PROFILE } from './profiles.js'
+
+/** Gmail behind the messaging seam: addresses as written, a message named by an earlier read. */
+export const GMAIL_ADAPTER: MessagingAdapter = {
+  ...GMAIL_PROFILE,
+  sendFields: gmailSendFields,
+  namesIn: () => [],
+  display: (id, name) => oneLineName(name ?? id),
+  words: async ({ taskId, tool, input }) =>
+    Promise.resolve(plainGmail(tool, input, { message: (id) => seenMessage(taskId, id) }) ?? plainMcp(tool, input)),
+  sentIn: gmailSentIn,
+  summary: async () => Promise.resolve(null),
+}

@@ -142,7 +142,7 @@ export function RolePicker({ owner, focus, onChanged, onNew, onLeave }: RolePick
   }
 
   return (
-    <div className="flex w-full min-w-0 flex-col gap-1 calm:items-end">
+    <div className="flex w-full min-w-0 flex-col gap-1 items-end">
       <div className="flex min-w-0 items-center gap-1">
         <RoleSelect
           ref={select}

@@ -23,7 +23,7 @@ test('phones show one agent and no grid or splitters, even with a grid stored on
     }
   })
   await page.goto('/#agents')
-  await expect(page.getByRole('heading', { name: 'Agents' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Agents', level: 1 })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Grid', exact: true })).toHaveCount(0)
   await expect(page.getByRole('group', { name: 'Grid layout' })).toHaveCount(0)
   await expect(page.getByRole('separator', { name: /^Resize/ })).toHaveCount(0)

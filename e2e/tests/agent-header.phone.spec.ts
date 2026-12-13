@@ -12,7 +12,7 @@ import { edgesAtRest, expectFitsPhone, expectTouchTarget } from './support/phone
 const TITLE = 'Migrate the dashboard websocket reconnection logic to the exponential backoff helper'
 const PR = 'https://github.com/e2e/dashboard/pull/412'
 const LINKED = 'https://github.com/e2e/dashboard/pull/413'
-/** The Calm phone header's one row: the name over its second line. */
+/** The phone header's one row: the name over its second line. */
 const HEADER_PX = 56
 
 async function seedAgent(): Promise<string> {
