@@ -4131,18 +4131,18 @@ Optional and off by default: a maintenance session per agent that consolidates i
   Alt+A, with the plan folded, opens Status and then the switcher on its row. Items never overlap or shrink: those a line has no room for fold
   into Status, mods' items first, then Away, Update, the plan meter and last the warning
   health items, and the mark counts them. The EA is not among them: the sidebar has one EA row,
-  at its foot directly above the tools. The row is one chip in one shape and size in every state:
+  at its foot directly above the tools. The row is one chip in one shape in every state:
   the light, EA and its state in a word, which open the EA page and are marked while it is open;
   then the inbox count and the call buttons; under them one line, cut off with the whole of it in
   a tooltip. At rest the chip is quiet, on the muted surface with a still light and no level: it
-  says Ready with an empty line and the call button at its end; Not running or
+  says Ready with no line, so it is one row, and the call button at its end; Not running or
   Not set up with where to fix it, as an off state; or, only for a call the user started, Call
   failed with the error, in the error colour. While the EA is live (a call is on or starting, or
   the browser waits for a click before the EA can listen) the chip takes the card surface: the
   state in words such as Listening or EA speaking with the voice level, mute and hang up where
   the call button stood, and on its line the call's latest words or the click-to-listen prompt.
-  Only colours change between states, gently and at once with reduced motion, so nothing around
-  the chip moves. The chip opens no card on hover or focus; its tooltip says only that it opens
+  Colours change between states, gently and at once with reduced motion; a line, when there is
+  one, adds its height above the chip's foot, so the tools under the chip never move. The chip opens no card on hover or focus; its tooltip says only that it opens
   the EA, and the EA page holds the call's state, level, Mute, Sleep, Audio and Hang up and the
   EA's settings. The open button's name says the state, such as "EA, ready" or "EA, listening",
   and each change of the live state is announced once, politely, to screen readers. Collapsed to

@@ -26,7 +26,7 @@ const WORD: Record<ChipTone, string> = {
   fault: 'text-destructive',
 }
 
-/** The line under the state: the call's latest words, the wait for a click, or how to go on. */
+/** The line under the state: the call's latest words, a wait for a click, or a fix; none at rest. */
 function Line({ look, prompt }: { look: ChipLook; prompt: boolean }) {
   if (prompt) {
     return (
@@ -34,6 +34,9 @@ function Line({ look, prompt }: { look: ChipLook; prompt: boolean }) {
         <AutoJoinPrompt className="w-full rounded-md px-1.5 text-meta" />
       </div>
     )
+  }
+  if (look.line === '') {
+    return null
   }
   const text = (
     <p
@@ -60,8 +63,8 @@ interface ChipProps {
 }
 
 /**
- * The EA's one chip, in one shape in every state: the light, EA and its state, which open the
- * EA; then the unread count and the call buttons; under them one line. Only its colours change.
+ * The EA's one chip: the light, EA and its state, which open the EA; then the unread count and
+ * the call buttons; under them one line while there is something to say, and none at rest.
  */
 export function EaChip({ item, current, state, live }: ChipProps) {
   const call = useEaCall()
