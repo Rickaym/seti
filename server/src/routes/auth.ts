@@ -38,7 +38,13 @@ import {
   startSession,
   storeEnforced,
 } from '../seti-auth.js'
+import { requireSteppedUpSession } from '../step-up-guard.js'
 import { passkeyRows, type PasskeyRow } from '../store/auth.js'
+
+/** Why turning Require passkey off was refused to anything but a session that just confirmed. */
+export const RELAX_REFUSAL =
+  'Only a browser that just confirmed with a passkey turns Require passkey off; lost every passkey? ' +
+  'Run seti setup-code on the host to enroll a new one'
 
 const WINDOW_MS = 10 * 60_000
 /** Sign-in and setup attempts per client per ten minutes; no shared cap anyone could drain. */
@@ -250,6 +256,9 @@ export function authRoutes(access: PublicAccess | null): Hono {
       const blocked = enforced ? await enforceBlocked(access) : null
       if (blocked !== null) {
         return fail(c, 409, 'Not yet', blocked)
+      }
+      if (!enforced && (await authEnforced())) {
+        await requireSteppedUpSession(RELAX_REFUSAL)
       }
       await storeEnforced(enforced)
       await audit.record({

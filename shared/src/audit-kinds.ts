@@ -236,6 +236,7 @@ export const AUDIT_KINDS = [
   'mod.installed',
   'mod.updated',
   'mod.update_pending',
+  'mod.update_refused',
   'mod.rolled_back',
   'mod.uninstalled',
   'mod.granted',

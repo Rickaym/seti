@@ -142,7 +142,8 @@ Report it privately through GitHub's private vulnerability reporting, never in a
 2. On a public hostname, enroll a passkey and turn on Require passkey in Settings, Sign-in. Access
    alone then no longer lets a request in, and installing, granting, updating or uninstalling a
    third-party mod, Developer mode and turning such a mod on also need a passkey check from the
-   last five minutes. Set `SETI_ACCESS_EMAILS` to the identities Access may admit.
+   last five minutes, which the local token alone does not pass (Third-party mod updates below).
+   Set `SETI_ACCESS_EMAILS` to the identities Access may admit.
 3. Keep `secret-key` and the backup private key in a password manager, off the host
    ([Key custody](#key-custody)), turn backups on with `SETI_BACKUP_PUBLIC_KEY`, and point the
    backup folder at another disk in Settings, Storage, until health stops saying it shares the
@@ -1146,6 +1147,49 @@ access, permission approvals, irreversible or outward work, spending, anything f
 and work whose owner is unclear for your yes; that line is the model's judgement, measured in the
 EA's simulation suite, not a check in Seti. A message the EA sends this way reaches one agent,
 inside its own sandbox and permissions, and never posts to everyone.
+
+## Third-party mod updates
+
+A new version of a third-party mod never runs until you press Update on its card in Settings,
+Mods (MOD-15). Seti reads a git install's branch or tag once a day and a folder install when you
+press Check, pins what it read by its SHA-256 and keeps the running version until you decide, so
+a force-push or a new commit on a tracked branch stays inert however long it waits. There is no
+update delay: an upgrade turns a version that waited for its delay into one that waits for you,
+notifies every device once and audits it as `system`.
+
+- Only you apply or skip a version. The server refuses the EA, agents' Seti tools, mods and paired
+  devices in the function that applies it (`requireUserConsent` in
+  `server/src/mods/consent-guard.ts`). For an installed mod it audits refused attempts as
+  `mod.update_refused`: the first from a caller in a minute gets its own row, and the count of the
+  rest is written as one row from Seti when the minute ends or Seti stops. Agents, mods, devices
+  and sessions are each counted by their own id; the EA, the local token and Cloudflare Access each
+  share one count. A request for a mod that is not installed is refused without a row. The EA may
+  read and tell you that a version waits.
+- With Require passkey on, Update, Install, Uninstall, Developer mode, turning a third-party mod on
+  and rolling back to a version that never ran need a browser session with a passkey check from
+  the last five minutes, and the local token alone is refused. A browser on loopback signed in with
+  the local token is refused them too: use the public hostname with your passkey.
+  `pnpm mod dev <folder>` still loads a folder with the local token, since loading only stages it
+  for your consent.
+- That rule stops a stolen browser session, and it makes whoever holds the local token leave a
+  trail in the audit log first. It does not stop that holder. An agent outside the sandbox runs as
+  the Seti user, can read the local token, and can enroll a passkey of its own with it or with
+  `seti setup-code`, sign in, confirm and act; each step is audited. Turning Require passkey off
+  needs the same fresh passkey check, so the token alone cannot switch it off silently. Enrolling a
+  passkey with the local token stays open, because it is how you get back in from the host after
+  losing every passkey. Keep agents sandboxed; with Require passkey off the local token passes
+  outright.
+- Applying is audited as `mod.updated` and skipping as `mod.update_pending` with `skipped`, each
+  with the version and its hash, never the package's files.
+- The card names what the new version asks for beyond the old one. A version that changes only
+  code says it asks for nothing new, so read its source before you press Update.
+- Kept versions are versions that ran. A skipped version, one a newer version replaced while it
+  waited and a package checked but not installed are dropped, never offered for roll back. Rolling
+  back to a version that ran asks for a passkey check only when it reaches further than what runs;
+  rolling back to one Seti does not know to have run always asks for it.
+- Dev mods, which exist only under Developer mode from a folder you named, reload on every change
+  that asks for nothing new, with the mod's grants. A dev folder an agent can write is unreviewed
+  code with the mod's grants.
 
 ## Database shapes
 

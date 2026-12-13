@@ -383,18 +383,25 @@ declarations it checked, so a theme can recolour Seti but never load a URL or st
    first.
 
 An installed mod starts on. Only the user installs, grants, updates, rolls back and uninstalls
-(MOD-15), though agents may write a mod in their workspace for the user to install. A git install follows its branch or tag and is checked once a day; a folder
-install updates when the user presses Check. An update that asks for more, including a new host,
-wildcard, agent, glob, action, notification kind, view, schedule, task event, channel source,
-context text or any new or changed command, waits for the user's consent and shows only the difference. Any other update applies
-after a delay the user sets, 24 hours by default, with a notification. Seti keeps two earlier
-versions to roll back to, and uninstalling asks whether to delete the mod's data. Storage survives
-updates and rollbacks, so read old data shapes as well as new ones.
+(MOD-15), though agents may write a mod in their workspace for the user to install. A git install
+follows its branch or tag and is checked once a day; a folder install is read again when the user
+presses Check. Every new version waits for the user's consent, with a notification, and the
+version that runs keeps running until the user presses Update on its card in Settings, Mods; with
+Require passkey on, Update asks for a fresh passkey check in the app, as Install does; the local
+token alone is refused, though it can enroll a passkey of its own (audited). The card lists what the
+new version asks for beyond the old one, in Seti's words: a new host, wildcard, agent, glob,
+action, notification kind, view, schedule, task event, channel source, context text or any new or
+changed command. Nothing applies on its own, however long it waits. Skip drops the waiting
+version. Seti keeps the two newest earlier versions that ran, to roll back to; a skipped version
+or one replaced while it waited is dropped. Rolling back asks nothing new unless the version
+reaches further than what runs. Uninstalling asks whether to delete the
+mod's data. Storage survives updates and rollbacks, so read old data shapes as well as new ones.
 
 `pnpm mod dev <folder>` hands a folder to the Seti on this machine with its local token, while
 Developer mode is on. A dev mod says so in its Manage dialog and is not pinned: Seti reloads it
-whenever its files change. Its first load and any change that asks for more wait for consent;
-turning Developer mode off unloads every dev mod.
+whenever its files change, with the mod's grants, so a dev folder an agent can write is
+unreviewed code with those grants. Its first load and any change that asks for more wait for
+consent; turning Developer mode off unloads every dev mod.
 
 Safe mode, a switch in Settings, Mods or `SETI_SAFE_MODE=1`, keeps every third-party mod off. Find
 culprit runs a mod bisect: it turns half of the enabled mods off at a time, asks whether the
