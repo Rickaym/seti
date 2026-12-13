@@ -703,7 +703,7 @@ TOOL_SPECS: list[ToolSpec] = [
     ToolSpec(
         "post_team_chat",
         "Post to the group chat as the EA; this is how you message agents, never as the user. "
-        "Public, it reaches every active task that is not muted at its next step, an @handle in the "
+        "Public, it reaches every active task that is not deafened at its next step, an @handle in the "
         "text reaches that task at once, mid-turn, @all also starts idle tasks, and @active reaches "
         "every task that worked today like an @handle: confirm a public "
         "post's text with the user first. With to, it is a direct message to that one agent: it "
@@ -867,9 +867,9 @@ def team_outcome(deliveries: list[dict[str, Any]], unknown: list[str], archived:
     for d in deliveries:
         by_mode.setdefault(str(d.get("mode")), []).append(f"@{d.get('handle')}")
     parts = [f"{verb}: {and_list(by_mode[mode])}" for mode, verb in TEAM_MODES if by_mode.get(mode)]
-    muted = [f"@{d.get('handle')}" for d in deliveries if d.get("reason") == "muted"]
-    if muted:
-        parts.append(f"muted, so not told: {and_list(muted)}")
+    deafened = [f"@{d.get('handle')}" for d in deliveries if d.get("reason") == "deafened"]
+    if deafened:
+        parts.append(f"deafened, so not told: {and_list(deafened)}")
     if parts:
         joined = "; ".join(parts)
         text = f"Posted to the group chat. {joined[:1].upper()}{joined[1:]}."
@@ -892,7 +892,7 @@ REPLY_OUTCOMES = {
     "next": "It reaches {who} at its next step.",
     "start": "It started a turn of {who}.",
     "held": "{who} sees it on its next turn.",
-    "skipped": "{who} muted the chat, so it sees the reply only when it reads the chat.",
+    "skipped": "{who} is deafened, so it sees the reply only when it reads the chat.",
 }
 
 

@@ -12,7 +12,8 @@ import { sessionOptions } from '../session-spec.js'
 import { auditEvents } from '../store/audit.js'
 import { revisions } from '../store/revisions.js'
 import { teamMembers, teamMessages, USER_READER } from '../store/team.js'
-import { ensureMember, postTeamMessage, updateMember } from '../team.js'
+import { updateMember } from '../team-member.js'
+import { ensureMember, postTeamMessage } from '../team.js'
 import { waitIdle } from '../wait-idle.js'
 import { workspaceDir, WORKSPACE_ENV } from './dir.js'
 import { openWorkspace } from './engine.js'
@@ -102,8 +103,8 @@ await openWorkspace(ME)
 
 describe('workspace files', () => {
   it('renders chat.md, members.md and task.md when the workspace opens', () => {
-    expect(read('chat.md')).toMatch(/^---\nmuted: false\n---\n# Group chat \(you are @retry\)/)
-    expect(read('members.md')).toContain('| @retry (you) | idle | no | Retry queue |')
+    expect(read('chat.md')).toMatch(/^---\ndeafened: false\nmuted: false\n---\n# Group chat \(you are @retry\)/)
+    expect(read('members.md')).toContain('| @retry (you) | idle | no | no | Retry queue |')
     expect(read('task.md')).toContain(`- Id: ${ME}`)
     expect(fs.statSync(workspaceDir(ME)).mode & 0o777).toBe(0o700)
   })
@@ -135,20 +136,38 @@ describe('chat.md', () => {
     })
   })
 
-  it('mutes and unmutes through the front matter, audited as the agent', async () => {
-    fs.writeFileSync(file('chat.md'), read('chat.md').replace('muted: false', 'muted: true'))
+  it('deafens and undeafens through the front matter, audited as the agent', async () => {
+    fs.writeFileSync(file('chat.md'), read('chat.md').replace('deafened: false', 'deafened: true'))
     await vi.waitFor(async () => {
-      expect((await teamMembers.get(ME))?.muted).toBe(true)
+      expect((await teamMembers.get(ME))?.deafened).toBe(true)
       await auditEvents.settled()
       expect(await auditEvents.latest('team.member_changed')).toMatchObject({ actor: 'agent', subject_id: ME })
     })
     await vi.waitFor(() => {
-      expect(read('chat.md')).toMatch(/^---\nmuted: true\n/)
+      expect(read('chat.md')).toMatch(/^---\ndeafened: true\nmuted: false\n/)
     })
-    await updateMember(ME, { muted: false }, 'user')
+    await updateMember(ME, { deafened: false }, 'user')
     await vi.waitFor(() => {
-      expect(read('chat.md')).toMatch(/^---\nmuted: false\n/)
+      expect(read('chat.md')).toMatch(/^---\ndeafened: false\n/)
     })
+  })
+
+  it('never unmutes the agent through the front matter, and posts nothing while it is muted', async () => {
+    await updateMember(ME, { muted: true }, 'user')
+    await vi.waitFor(() => {
+      expect(read('chat.md')).toMatch(/^---\ndeafened: false\nmuted: true\n/)
+    })
+    const before = await latestPost()
+    fs.writeFileSync(file('chat.md'), `${read('chat.md').replace('muted: true', 'muted: false')}\nstill here\n`)
+    await vi.waitFor(async () => {
+      expect(read('chat.md')).toContain('The user has muted you')
+      await auditEvents.settled()
+      expect(await auditEvents.latest('team.post_refused')).toMatchObject({ actor: 'agent', subject_id: ME })
+    })
+    expect((await teamMembers.get(ME))?.muted).toBe(true)
+    expect((await latestPost())?.id).toBe(before?.id)
+    expect(JSON.stringify((await auditEvents.latest('team.post_refused'))?.detail)).not.toContain('still here')
+    await updateMember(ME, { muted: false }, 'user')
   })
 
   it('puts back edits above the last message and tells the agent at its next turn', async () => {

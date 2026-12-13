@@ -12,6 +12,7 @@ import { errorCode } from '../pg.js'
 interface MemberRecord {
   task_id: string
   handle: string
+  deafened: number
   muted: number
   updated_at: string
 }
@@ -19,12 +20,18 @@ interface MemberRecord {
 export interface MemberRow {
   task_id: string
   handle: string
+  deafened: boolean
   muted: boolean
 }
 
 type MessageRecord = Omit<TeamMessage, 'id' | 'mentions'> & { id: string | number; mentions: string }
 
-const toMember = (r: MemberRecord): MemberRow => ({ task_id: r.task_id, handle: r.handle, muted: r.muted === 1 })
+const toMember = (r: MemberRecord): MemberRow => ({
+  task_id: r.task_id,
+  handle: r.handle,
+  deafened: r.deafened === 1,
+  muted: r.muted === 1,
+})
 
 const toMessage = (r: MessageRecord): TeamMessage => ({
   ...r,
@@ -48,8 +55,8 @@ export const teamMembers = {
   /** Gives a task without a handle this one; false when another task holds it. */
   claim: async (taskId: string, handle: string): Promise<boolean> => {
     try {
-      const result = await sql`INSERT INTO team_member (task_id, handle, muted, updated_at)
-        VALUES (${taskId}, ${handle}, 0, ${now()}) ON CONFLICT (task_id) DO NOTHING`
+      const result = await sql`INSERT INTO team_member (task_id, handle, deafened, muted, updated_at)
+        VALUES (${taskId}, ${handle}, 0, 0, ${now()}) ON CONFLICT (task_id) DO NOTHING`
       return result.count > 0
     } catch (e) {
       if (errorCode(e) === UNIQUE_VIOLATION) {
@@ -69,6 +76,9 @@ export const teamMembers = {
       }
       throw e
     }
+  },
+  setDeafened: async (taskId: string, deafened: boolean) => {
+    await sql`UPDATE team_member SET deafened = ${deafened ? 1 : 0}, updated_at = ${now()} WHERE task_id = ${taskId}`
   },
   setMuted: async (taskId: string, muted: boolean) => {
     await sql`UPDATE team_member SET muted = ${muted ? 1 : 0}, updated_at = ${now()} WHERE task_id = ${taskId}`

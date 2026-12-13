@@ -17,6 +17,7 @@ import type { PendingSend, PendingStore } from '@/lib/pending-sends'
 import { handleWordDelete } from '@/lib/text-edit'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
+import { MemberMarks } from './MemberMarks'
 import { mentionOptions } from './mention-options'
 import { useTeamChat, useTeamChatStore, useTeamSends } from './team-context'
 
@@ -34,7 +35,7 @@ function outcomeText(posted: TeamPosted): string {
     count('start').length > 0 ? `started ${handles('start')}` : null,
     count('next').length > 0 ? `${String(count('next').length)} at their next step` : null,
     count('held').length > 0 ? `${String(count('held').length)} on their next turn` : null,
-    count('skipped').length > 0 ? `not sent to ${handles('skipped')}` : null,
+    count('skipped').length > 0 ? `${handles('skipped')} deafened, not sent` : null,
     posted.unknown.length > 0 ? `no agent is @${posted.unknown.join(', @')}` : null,
     posted.archived.length > 0 ? `@${posted.archived.join(', @')} archived, restore to reach` : null,
   ].filter((part) => part !== null)
@@ -177,6 +178,7 @@ export function TeamComposer({ members }: { members: readonly TeamMember[] }) {
                   <span className={cn('shrink-0 font-medium', option.quiet && 'text-muted-foreground')}>
                     @{option.handle}
                   </span>
+                  <MemberMarks member={option.marks} />
                   <span className="min-w-0 truncate text-muted-foreground">{option.detail}</span>
                 </div>
               ))}

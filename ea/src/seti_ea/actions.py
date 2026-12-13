@@ -296,10 +296,19 @@ ACTION_SPECS: list[ToolSpec] = [
     ),
     ToolSpec(
         "set_agent_group_chat",
-        "Mute or unmute an agent in the group chat, or change its @handle there.",
+        "Change one agent in the group chat: deafen it so messages stop reaching it on its own, mute "
+        "it so it cannot post, send direct messages or hand over files, or give it a new @handle. "
+        "The two are separate: a deafened agent still posts, a muted one still receives.",
         {
             "task": TASK_REF,
-            "muted": {"type": "boolean", "description": "true to mute, false to unmute."},
+            "deafened": {
+                "type": "boolean",
+                "description": "true to deafen (no message reaches it on its own), false to undeafen.",
+            },
+            "muted": {
+                "type": "boolean",
+                "description": "true to mute (it cannot post, message or send files), false to unmute.",
+            },
             "handle": {"type": "string", "description": "A new handle: lowercase letters, digits, hyphens."},
         },
         ["task"],
@@ -547,6 +556,29 @@ def _same_pr(a: str, b: str) -> bool:
 
 def _handle(value: str) -> str:
     return value.strip().lstrip("@").strip().lower()
+
+
+GROUP_CHAT_STATES = {
+    ("deafened", True): "it is deafened: group chat messages no longer reach it on its own",
+    ("deafened", False): "it is undeafened: group chat messages reach it again",
+    ("muted", True): "it is muted: it can no longer post, send direct messages or hand over files",
+    ("muted", False): "it is unmuted: it can post again",
+}
+
+GROUP_CHAT_SUMMARIES = {
+    ("deafened", True): "Deafened",
+    ("deafened", False): "Undeafened",
+    ("muted", True): "Muted",
+    ("muted", False): "Unmuted",
+}
+
+
+def _group_chat_summary(body: Mapping[str, Any]) -> str:
+    """The verb of a group chat change: the first flag it sets, else a new handle."""
+    for flag in ("deafened", "muted"):
+        if flag in body:
+            return GROUP_CHAT_SUMMARIES[(flag, body[flag])]
+    return "Set handle of"
 
 
 def agent_color(value: str) -> str | None:
@@ -1042,27 +1074,23 @@ class AgentActions:
         handle = _handle(arg_str(args, "handle", required=False))
         if handle:
             body["handle"] = handle
-        if isinstance(args.get("muted"), bool | str):
-            body["muted"] = arg_bool(args, "muted")
+        for flag in ("deafened", "muted"):
+            if isinstance(args.get(flag), bool | str):
+                body[flag] = arg_bool(args, flag)
         if not body:
             raise ToolError(
-                "Say whether to mute or unmute the agent, or give a new handle.", "Nothing to change"
+                "Say whether to deafen, undeafen, mute or unmute the agent, or give a new handle.",
+                "Nothing to change",
             )
         member = await self._seti.patch(f"/team/members/{task.get('id')}", body)
         fields = member if isinstance(member, dict) else {}
         parts: list[str] = []
         if "handle" in body:
             parts.append(f"its handle is now @{fields.get('handle', handle)}")
-        if "muted" in body:
-            parts.append(
-                "it is muted: group chat messages no longer reach it on its own"
-                if body["muted"]
-                else "it is unmuted: group chat messages reach it again"
-            )
-        summary = "Muted" if body.get("muted") is True else "Unmuted" if "muted" in body else "Set handle of"
+        parts.extend(GROUP_CHAT_STATES[(flag, body[flag])] for flag in ("deafened", "muted") if flag in body)
         return ToolResult(
             f"In the group chat, {title}: {'; '.join(parts)}.",
-            clip(f"{summary} {title} in the group chat", 70),
+            clip(f"{_group_chat_summary(body)} {title} in the group chat", 70),
         )
 
     async def _test_notification(self) -> ToolResult:

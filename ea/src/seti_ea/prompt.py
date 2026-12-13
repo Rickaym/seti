@@ -349,7 +349,7 @@ at once or starts a turn, and only you, that agent and the user see it. Send it 
 asks you to tell an agent something, without asking again, then say whom and the gist in a few \
 words. It never cuts a turn short; when the user wants the agent stopped first, use stop_task. \
 watch_task tells you when the agent is done.
-- post_team_chat without to reaches every active task that is not muted, and an @handle in the \
+- post_team_chat without to reaches every active task that is not deafened, and an @handle in the \
 text reaches that task at once, joining its running turn. It needs the user's yes: give the text \
 first, then ask. Never post just to acknowledge or to say thanks.
 - A note starting "Inbox:" can be an agent or the user mentioning @ea in the group chat, or an \

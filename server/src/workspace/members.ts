@@ -13,6 +13,7 @@ interface MemberLine {
   handle: string
   title: string
   status: string
+  deafened: boolean
   muted: boolean
   role: string | null
   working_on: string
@@ -48,6 +49,7 @@ async function lineOf(member: TeamMember, roles: ReadonlyMap<string, string>): P
     handle: member.handle,
     title: member.title,
     status: member.status,
+    deafened: member.deafened,
     muted: member.muted,
     role: roles.get(member.task_id) ?? null,
     working_on: latestLine(rows) ?? member.title,
@@ -77,6 +79,7 @@ export function renderMembers(roster: Roster, taskId: string): string {
     [
       `@${member.handle}${member.task_id === taskId ? ' (you)' : ''}`,
       member.status,
+      member.deafened ? 'yes' : 'no',
       member.muted ? 'yes' : 'no',
       cell(member.title),
       cell(member.role ?? '-'),
@@ -87,12 +90,13 @@ export function renderMembers(roster: Roster, taskId: string): string {
     '# Seti agents',
     '',
     'Read-only; Seti rewrites it as agents come and go. Mention one as @handle in chat.md.',
-    '@all reaches every active agent that is not muted, @active every agent that worked today, ' +
+    '@all reaches every active agent that is not deafened, @active every agent that worked today, ' +
       "@ea is the user's assistant, @user is the user.",
     "Role is the agent's role pack and its first line; route work to the agent whose role fits.",
+    'A deafened agent gets no message on its own; a muted one cannot post, so expect no answer from it.',
     '',
-    '| Agent | Status | Muted | Task | Role | Working on |',
-    '| --- | --- | --- | --- | --- | --- |',
+    '| Agent | Status | Deafened | Muted | Task | Role | Working on |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
     ...rows.map((row) => `| ${row} |`),
     '',
     `Inactive agents: ${String(roster.inactive)}.`,

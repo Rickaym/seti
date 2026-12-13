@@ -37,7 +37,8 @@ import { eaUsage } from '../store/ea-usage.js'
 import { policyShadow } from '../store/policy-shadow.js'
 import { teamSearch } from '../store/search.js'
 import { teamMessages } from '../store/team.js'
-import { authorLabel, postTeamMessage, updateMember } from '../team.js'
+import { updateMember } from '../team-member.js'
+import { authorLabel, postTeamMessage } from '../team.js'
 import { currentSettings } from '../user-settings.js'
 import { anyTask, liveTask, pickOne, taskRef } from './refs.js'
 import { setiTool, ToolRefusal } from './tool.js'
@@ -80,8 +81,9 @@ const postTeamChat = setiTool({
   name: 'post_team_chat',
   alwaysLoad: true,
   description:
-    'Post to the group chat as yourself. It reaches every active agent that is not muted at its next step; an @handle reaches that agent at once, @all also starts idle agents, @active reaches every agent that worked today like an @handle, @ea the EA and @user the user. ' +
-    'With to, the post is a direct message instead: it reaches only that agent, or ea, at its next step, and only you, they and the user see it. Answer a direct message with to set to its author, so the answer stays private.',
+    'Post to the group chat as yourself. It reaches every active agent that is not deafened at its next step; an @handle reaches that agent at once, @all also starts idle agents, @active reaches every agent that worked today like an @handle, @ea the EA and @user the user. ' +
+    'With to, the post is a direct message instead: it reaches only that agent, or ea, at its next step, and only you, they and the user see it. Answer a direct message with to set to its author, so the answer stays private. ' +
+    'While the user has muted you, nothing is posted; carry on without posting.',
   input: {
     text: teamPostInput.shape.text,
     to: teamPostInput.shape.to.describe("One recipient's @handle, or @ea, for a direct message."),
@@ -110,14 +112,15 @@ const sendFile = setiTool({
 
 const setAgentGroupChat = setiTool({
   name: 'set_agent_group_chat',
-  description: 'Mute or unmute an agent in the group chat, or change its @handle there.',
-  input: { task: taskRef, ...teamMemberInput.shape },
-  run: async ({ task: ref, handle, muted }) => {
-    if (handle === undefined && muted === undefined) {
-      throw new ToolRefusal('Pass muted, a new handle, or both.')
+  description:
+    'Deafen or undeafen an agent in the group chat, so messages stop or start reaching it on its own, or change its @handle there. Only the user or the EA mutes an agent, which stops it posting.',
+  input: { task: taskRef, handle: teamMemberInput.shape.handle, deafened: teamMemberInput.shape.deafened },
+  run: async ({ task: ref, handle, deafened }) => {
+    if (handle === undefined && deafened === undefined) {
+      throw new ToolRefusal('Pass deafened, a new handle, or both.')
     }
     const task = await liveTask(ref)
-    return updateMember(task.id, { handle, muted }, 'user')
+    return updateMember(task.id, { handle, deafened }, 'user')
   },
 })
 

@@ -70,7 +70,7 @@ export async function replyToMention(replyTo: number, posted: string): Promise<T
             ...asker,
             kind: 'mention',
             priority: 'next',
-            skip: asker.member.muted ? 'muted' : null,
+            skip: asker.member.deafened ? 'deafened' : null,
             hold: null,
             startIdle: true,
           },

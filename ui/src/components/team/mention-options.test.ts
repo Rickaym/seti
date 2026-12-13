@@ -8,6 +8,7 @@ const member = (handle: string, activeToday: boolean): TeamMember => ({
   handle,
   title: `Task ${handle}`,
   status: 'idle',
+  deafened: false,
   muted: false,
   active: activeToday,
   active_today: activeToday,
@@ -31,5 +32,15 @@ describe('mentionOptions', () => {
       ['ea', 'The EA'],
     ])
     expect(rankMentions(options, 'a', 3).map((o) => o.handle)).toEqual(['active', 'all', 'agent'])
+  })
+})
+
+describe('mention marks', () => {
+  it('keeps deafened and muted apart, and ranks only a deafened agent as quiet', () => {
+    const deaf = { ...member('deaf', true), deafened: true }
+    const mute = { ...member('mute', true), muted: true }
+    const [deafOption, muteOption] = mentionOptions([deaf, mute]).slice(3)
+    expect(deafOption).toMatchObject({ detail: 'Task deaf', quiet: true, marks: { deafened: true, muted: false } })
+    expect(muteOption).toMatchObject({ detail: 'Task mute', quiet: false, marks: { deafened: false, muted: true } })
   })
 })

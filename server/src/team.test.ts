@@ -269,14 +269,14 @@ describe('delivery', () => {
     await release(running)
   })
 
-  it('never hands a task its own message and skips muted tasks', async () => {
+  it('never hands a task its own message and skips deafened tasks', async () => {
     const author = await newTask('Self author')
     const muted = await newTask('Muted listener')
     await sql`UPDATE task SET updated_at = ${new Date().toISOString()} WHERE id IN (${author}, ${muted})`
-    await sendRaw('PATCH', `/team/members/${muted}`, { muted: true })
+    await sendRaw('PATCH', `/team/members/${muted}`, { deafened: true })
     const posted = await postTeamMessage({ kind: 'task', taskId: author }, '@self @muted @all ping')
     expect(posted.deliveries.find((d) => d.task_id === author)).toBeUndefined()
-    expect(posted.deliveries.find((d) => d.task_id === muted)).toMatchObject({ mode: 'skipped', reason: 'muted' })
+    expect(posted.deliveries.find((d) => d.task_id === muted)).toMatchObject({ mode: 'skipped', reason: 'deafened' })
     expect(await inputRows(muted)).toEqual([])
     expect(await inputRows(author)).toEqual([])
     for (const delivery of posted.deliveries) {

@@ -2826,7 +2826,7 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
 - CHAT-3: A mention reaches that agent; `@all` or an EA post every active agent. An idle agent
   starts a turn; a running one takes a user or EA mention now and others at its next step. Agent
   traffic is held past `chat_burst` deliveries to one agent and `chat_loop` exchanges between two.
-  Muted agents skip mentions.
+  Deafened agents skip mentions (CHAT-14).
 - CHAT-6: Only author, recipient and user see a direct message; others read
   `[direct message hidden]`, and the audit keeps sender, recipient and length only.
 - CHAT-8: Agents MAY post by appending to a chat file in their workspace, first line
@@ -2838,13 +2838,33 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   back.
 - CHAT-10: A side question MUST be refused when the agent's session holds a direct message the
   asker may not see (CHAT-6).
-- CHAT-11: A direct message to a muted agent waits for its next turn; it is not skipped.
+- CHAT-11: A direct message to a deafened agent waits for its next turn; it is not skipped.
 - CHAT-12: `@active` is a mention of every unarchived agent but the author that runs, or was
   created, ran or ended a turn since local midnight in the user's stored timezone, else the
   host's. The agents it reached are stored with the message and never re-resolved; none is valid.
 - CHAT-13: The group chat's reply box clears on Send and shows the message at once, faded until
   the stored message arrives; the stored message keeps the post's `client_id`, which tells the two
   apart. A refused post goes back into the box, before what was typed since, with a failure toast.
+- CHAT-14: Each agent has two separate group chat states, both off by default. Deafened stops
+  messages reaching it on its own: a public post skips it with the reason `deafened` and a direct
+  message waits (CHAT-11); it still reads the chat and posts. Muted stops it sending: its own
+  public post, direct message (`post_team_chat`, its chat file, a message to a worker) and
+  `send_file` handoff MUST be refused before anything is stored, copied or delivered; it still
+  reads and receives. The user, the EA and mods are never muted, and a handoff the user or the EA
+  starts for a muted agent goes ahead.
+  Why: the user silences a noisy agent without also cutting it off from what it is told.
+- CHAT-15: A refused send MUST answer the agent with a plain result, not a tool error, saying the
+  user muted it and to carry on without posting, and MUST be audited as `team.post_refused` with
+  the channel, the recipient and the file count, never the text.
+- CHAT-16: The user and the EA set both states. An agent deafens or undeafens itself, its workers
+  at `self` and any agent at `full` as for its handle (LVL-21); no agent at any level, no mod and
+  no paired device mutes or unmutes any agent, itself included. The chat file shows both states;
+  only `deafened` there is the agent's to change. Every change is audited with who made it, the
+  agent, and both states, and the member event carries both so open clients update live.
+- CHAT-17: Wherever a client shows a member (the mention list, a message's author chip, the agents
+  `@active` reached), it marks deafened and muted as two distinct marks with their own accessible
+  names, `deafened` and `muted`. The agent's settings hold the handle and two toggles, Deafen and
+  Mute, each with a tooltip saying what it does.
 
 ## 13. Agent-to-platform tools
 
