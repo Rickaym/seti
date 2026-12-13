@@ -13,13 +13,10 @@ interface SectionRowProps {
   rail: boolean
   /** The rail icon's accessible name when it says more than the label, such as the EA's state. */
   name?: string | undefined
-  /** What the row shows at its end, such as the EA's state, before any count. */
-  end?: ReactNode
   /** A mark on the rail's icon, such as the EA's state shape. */
   railMark?: ReactNode
   /** More about the section for the tooltip, such as what the EA is doing. */
   detail?: string | undefined
-  className?: string
 }
 
 const ROW = {
@@ -27,12 +24,12 @@ const ROW = {
   full: 'h-9 w-full gap-3 px-2.5',
 }
 
-interface PartsProps extends Pick<SectionRowProps, 'item' | 'rail' | 'end' | 'railMark'> {
+interface PartsProps extends Pick<SectionRowProps, 'item' | 'rail' | 'railMark'> {
   count: { count: number; description: string; id: string } | null
 }
 
-/** The icon with its marks on the rail; the icon, label, end and count on a full row. */
-function RowParts({ item, rail, end, railMark, count }: PartsProps) {
+/** The icon with its marks on the rail; the icon, label and count on a full row. */
+function RowParts({ item, rail, railMark, count }: PartsProps) {
   const Icon = item.icon
   const icon = <Icon className="size-[18px] text-muted-foreground" />
   if (rail) {
@@ -48,14 +45,13 @@ function RowParts({ item, rail, end, railMark, count }: PartsProps) {
     <>
       {icon}
       <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>
-      {end}
       {count !== null && <NeedsYouCount {...count} />}
     </>
   )
 }
 
 /** A primary section as a labelled row of the sidebar, or an icon in its rail. */
-export function SectionRow({ item, current, rail, name, end, railMark, detail, className }: SectionRowProps) {
+export function SectionRow({ item, current, rail, name, railMark, detail }: SectionRowProps) {
   const countId = useId()
   const badge = useSectionBadge(item)
   const chord = item.digit === null ? null : sectionChord(item.digit)
@@ -74,10 +70,9 @@ export function SectionRow({ item, current, rail, name, end, railMark, detail, c
         'focus-ring relative flex items-center rounded-lg text-sm text-foreground/85 transition-colors hover:bg-accent hover:text-foreground',
         rail ? ROW.rail : ROW.full,
         current && 'bg-accent font-medium text-accent-foreground',
-        className,
       )}
     >
-      <RowParts item={item} rail={rail} end={end} railMark={railMark} count={count} />
+      <RowParts item={item} rail={rail} railMark={railMark} count={count} />
     </button>
   )
   const title = chord === null ? item.label : `${item.label} (${chordLabel(chord)})`

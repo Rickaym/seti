@@ -2,7 +2,7 @@ import { Hint } from '@/components/Hint'
 import { navigate } from '@/lib/route'
 import { cn } from '@/lib/utils'
 import { asleep, type CallState } from './call-state'
-import { barStatus, LIGHT, listeningLocally, LOCAL_HINT, statusOf } from './call-status'
+import { barStatus, LIGHT, listeningLocally, LOCAL_HINT, statusOf, type Light } from './call-status'
 import { useEaUnread } from './useEaInbox'
 
 function wakeLook(call: CallState): 'asleep' | 'awake' | undefined {
@@ -13,10 +13,10 @@ function wakeLook(call: CallState): 'asleep' | 'awake' | undefined {
 }
 
 /** The call's light: round and neutral, a ring while it connects, red only when it fails. */
-export function CallLight({ call, className }: { call: CallState; className?: string }) {
+export function CallLight({ call, light, className }: { call: CallState; light?: Light; className?: string }) {
   return (
     <span
-      className={cn('size-1.5 shrink-0 rounded-full', LIGHT[statusOf(call).light], className)}
+      className={cn('size-1.5 shrink-0 rounded-full', LIGHT[light ?? statusOf(call).light], className)}
       data-testid="ea-light"
       data-wake={wakeLook(call)}
     />

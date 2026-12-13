@@ -1,6 +1,6 @@
 import { asleep, type CallPhase, type CallState } from './call-state'
 
-type Light = 'off' | 'busy' | 'on' | 'bad'
+export type Light = 'off' | 'busy' | 'on' | 'bad'
 
 /** The light is round and neutral: a ring while it connects, red only when it fails. */
 export const LIGHT: Record<Light, string> = {

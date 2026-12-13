@@ -27,4 +27,4 @@ export const CALM_CODE = 'rounded-[10px] border border-border bg-code px-3 py-2.
 
 /** The user's own message as a bubble at the right of the column, on the agent's faint wash. */
 export const CALM_BUBBLE =
-  'ml-auto w-fit max-w-[78%] rounded-[18px_18px_6px_18px] border-0 bg-(--agent-faint) px-4 py-2.5 text-ui dense:max-w-[85%] dense:px-3.5 dense:py-2'
+  'ml-auto w-fit max-w-[78%] rounded-[18px_18px_6px_18px] border-0 bg-(--agent-faint) px-4 py-2.5 text-prose leading-relaxed dense:text-ui dense:max-w-[85%] dense:px-3.5 dense:py-2'

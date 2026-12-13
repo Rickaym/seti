@@ -38,7 +38,6 @@ async function hideLabelsUntilAllowed(page: Page) {
 }
 
 const audioCard = (page: Page) => page.getByRole('main').getByRole('region', { name: 'Audio' })
-const details = (page: Page) => eaItem(page).getByRole('region', { name: 'EA call' })
 const chosen = (page: Page, name: string, scope = audioCard(page)) => scope.getByRole('combobox', { name })
 
 async function startCall(page: Page) {
@@ -189,9 +188,8 @@ test('without setSinkId the output picker greys out and the system output plays'
 
   await startCall(page)
   await expect(card.getByRole('combobox', { name: 'Speaker' })).toBeDisabled()
-  await eaItem(page).getByTestId('ea-bar').hover()
-  await expect(details(page).getByTestId('ea-status')).toHaveText('Listening')
-  await expect(details(page).getByRole('combobox')).toHaveCount(0)
+  await expect(eaItem(page).getByRole('combobox')).toHaveCount(0)
+  await eaItem(page).getByRole('button', { name: 'Hang up the EA call' }).click()
 })
 
 test('before the microphone is allowed, the settings ask for it to list devices', async ({ page }) => {

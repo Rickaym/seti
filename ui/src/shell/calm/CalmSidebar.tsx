@@ -1,5 +1,5 @@
-import { ChevronLeft, Plus, Search } from 'lucide-react'
-import { useCallback, useEffect, useId, useRef, useSyncExternalStore } from 'react'
+import { Plus, Search } from 'lucide-react'
+import { useCallback, useId, useRef, useSyncExternalStore } from 'react'
 import { Hint } from '@/components/Hint'
 import { openPalette, PALETTE_SHORTCUT } from '@/components/palette/palette-store'
 import { PaneSplitter } from '@/components/resize/ResizablePane'
@@ -8,9 +8,8 @@ import { chordAria, chordLabel, CHORDS } from '@/components/shortcuts/chords'
 import { StatusSection } from '@/components/status-bar/StatusSection'
 import { Button } from '@/components/ui/button'
 import { useScrollEdges } from '@/hooks/useScrollEdges'
-import { mayLeave } from '@/lib/leave-guard'
 import { PANES } from '@/lib/pane-size'
-import { navigate, type Route } from '@/lib/route'
+import type { Route } from '@/lib/route'
 import { sectionRegistry, type SectionKey, type SidebarItem } from '@/lib/sections'
 import { openStartPage } from '@/lib/start-context'
 import { cn } from '@/lib/utils'
@@ -18,9 +17,11 @@ import { AgentList } from '@/panels/tasks/AgentList'
 import { AgentRail } from '@/panels/tasks/calm/AgentRail'
 import { EaRow } from './EaRow'
 import { SectionRow } from './SectionRow'
+import { SidebarHead } from './SidebarHead'
 import { ToolGrid } from './ToolGrid'
-import { lendWorkspaceRow, useCalmSidebarOpen } from './sidebar-state'
-import { lendTakeoverActions, lendTakeoverSlot, useTakeoverTitle } from './takeover'
+import { useBackTarget } from './back-target'
+import { useCalmSidebarOpen } from './sidebar-state'
+import { lendTakeoverSlot, useTakeoverTitle } from './takeover'
 
 /** The primary sections as labelled rows, or icons in the rail above the agents' glyphs. */
 const PRIMARY: readonly SectionKey[] = ['home', 'requests']
@@ -87,52 +88,8 @@ function SearchButton() {
   )
 }
 
-/** Where Back leads from a takeover: the page open before its area, or Home. */
-function useBackTarget(route: Route): () => void {
-  const memory = useRef({ section: route.section, hash: window.location.hash, before: '' })
-  useEffect(() => {
-    const seen = memory.current
-    if (seen.section !== route.section) {
-      seen.before = seen.hash
-    }
-    seen.section = route.section
-    seen.hash = window.location.hash
-  }, [route])
-  return () => {
-    const { before, section } = memory.current
-    if (before === '' || before.replace(/^#\/?/, '').split('/')[0] === section) {
-      navigate('home')
-      return
-    }
-    void mayLeave().then((ok) => {
-      if (ok) {
-        window.location.hash = before
-      }
-    })
-  }
-}
-
-/** The Back row of a takeover, named after the area that holds the sidebar. */
-function TakeoverHead({ title, onBack }: { title: string | null; onBack: () => void }) {
-  return (
-    <div hidden={title === null} className="shrink-0 border-b border-border px-2 py-1.5">
-      <div className="flex h-9 items-center gap-1">
-        <Hint text="Back to where you were">
-          <Button variant="ghost" size="icon-sm" aria-label="Back" className="rounded-md" onClick={onBack}>
-            <ChevronLeft />
-          </Button>
-        </Hint>
-        <h2 className="min-w-0 flex-1 truncate font-heading text-subheading">{title}</h2>
-        <div ref={lendTakeoverActions} className="flex shrink-0 items-center" />
-      </div>
-    </div>
-  )
-}
-
-/** The sidebar in full: new agent and search, the primary rows, then the agents or a takeover. */
-function FullSidebar({ route }: { route: Route }) {
-  const title = useTakeoverTitle()
-  const back = useBackTarget(route)
+/** The sidebar in full under its head: new agent, search, the sections, the agents or a takeover. */
+function FullSidebar({ route, title }: { route: Route; title: string | null }) {
   const agentsId = useId()
   const { ref: edgesRef, edges } = useScrollEdges('y')
   const slotRef = useCallback(
@@ -144,7 +101,6 @@ function FullSidebar({ route }: { route: Route }) {
   )
   return (
     <>
-      <TakeoverHead title={title} onBack={back} />
       <div
         ref={slotRef}
         hidden={title === null}
@@ -154,7 +110,6 @@ function FullSidebar({ route }: { route: Route }) {
       />
       {title === null && (
         <>
-          <div ref={lendWorkspaceRow} data-slot="workspace-row" className="shrink-0 empty:hidden" />
           <div className="flex shrink-0 gap-2 p-2">
             <NewAgentButton rail={false} />
             <SearchButton />
@@ -192,6 +147,8 @@ function Rail({ route }: { route: Route }) {
 /** The frame's left side on wide screens, full or a rail, over the EA, tools and status. */
 export function CalmSidebar({ route }: { route: Route }) {
   const open = useCalmSidebarOpen()
+  const title = useTakeoverTitle()
+  const back = useBackTarget(route)
   const ref = useRef<HTMLElement>(null)
   const { style, control } = usePaneResize(ref, PANES.sidebar, 'start')
   return (
@@ -205,7 +162,8 @@ export function CalmSidebar({ route }: { route: Route }) {
         open ? 'w-(--pane-w) max-w-(--pane-max)' : 'w-16',
       )}
     >
-      {open ? <FullSidebar route={route} /> : <Rail route={route} />}
+      <SidebarHead open={open} title={title} onBack={back} />
+      {open ? <FullSidebar route={route} title={title} /> : <Rail route={route} />}
       <div className="shrink-0 border-t border-border">
         <EaSlot route={route} rail={!open} />
         <ToolGrid shape={open ? 'row' : 'column'} route={route} />
