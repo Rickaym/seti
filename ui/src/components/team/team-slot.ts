@@ -16,7 +16,7 @@ const subscribe = (listener: () => void) => {
   }
 }
 
-/** While `on`, an agent's Calm right panel holds the group chat in its own slot. */
+/** While `on`, an agent's right panel holds the group chat in its own slot. */
 export function useHoldTeamSlot(on: boolean): void {
   useEffect(() => {
     if (!on) {

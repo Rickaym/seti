@@ -53,7 +53,7 @@ const STALE_RELOAD_DETAIL = 'Loads the page again with the current version of Se
 
 function ErrorText({ error }: { error: Error }) {
   return (
-    <pre className="mt-1 max-h-40 overflow-auto bg-muted p-2 font-mono text-2xs break-all whitespace-pre-wrap text-muted-foreground calm:rounded-lg calm:p-2.5 calm:text-left">
+    <pre className="mt-1 max-h-40 overflow-auto bg-muted font-mono text-2xs break-all whitespace-pre-wrap text-muted-foreground rounded-lg p-2.5 text-left">
       {error.message}
     </pre>
   )
@@ -99,9 +99,9 @@ function RowFallback({ name, error, componentStack, className }: Omit<FallbackPr
   )
 }
 
-/** A crashed panel in the Calm layout: centred under a failure tile, with rounded controls. */
+/** A crashed panel: centred under a failure tile, with rounded controls. */
 const CALM_FALLBACK =
-  'calm:items-center calm:text-center calm:[&_[data-slot=button]]:h-9 calm:[&_[data-slot=button]]:px-3.5 calm:[&_[data-slot=button]]:text-sm'
+  'items-center text-center [&_[data-slot=button]]:h-9 [&_[data-slot=button]]:px-3.5 [&_[data-slot=button]]:text-sm'
 
 /** A status bar slot and a transcript line stay quiet for the moment before the page reloads. */
 const UPDATING_CLASS: Record<FallbackKind, string> = { panel: 'p-6', inline: 'p-3', row: 'sr-only', item: 'sr-only' }
@@ -125,20 +125,20 @@ function PanelFallback({ name, kind, error, componentStack, className, stale, on
       )}
     >
       <div className={cn('flex w-full min-w-0 flex-col gap-2', kind === 'panel' && 'mx-auto max-w-lg', CALM_FALLBACK)}>
-        <p className="flex items-center gap-2 text-sm font-medium calm:flex-col calm:gap-3.5 calm:font-heading calm:text-subheading">
-          <span className="contents calm:grid calm:size-11 calm:place-items-center calm:rounded-xl calm:bg-destructive/15">
-            <TriangleAlert className="size-4 shrink-0 text-destructive calm:size-5" aria-hidden />
+        <p className="flex items-center font-medium flex-col gap-3.5 font-heading text-subheading">
+          <span className="grid size-11 place-items-center rounded-xl bg-destructive/15">
+            <TriangleAlert className="shrink-0 text-destructive size-5" aria-hidden />
           </span>
           {name} could not be shown.
         </p>
-        <p className="text-muted-foreground calm:text-ui">
+        <p className="text-muted-foreground text-ui">
           {stale ? STALE_HINT : 'The rest of Seti still works. Reload this panel to try again.'}
         </p>
         <details>
           <summary className="cursor-pointer text-muted-foreground">Error details</summary>
           <ErrorText error={error} />
         </details>
-        <div className="flex flex-wrap gap-1.5 calm:mt-1 calm:justify-center">
+        <div className="flex flex-wrap gap-1.5 mt-1 justify-center">
           <Hint text={stale ? STALE_RELOAD_DETAIL : undefined}>
             <Button size="sm" variant="outline" onClick={onReload}>
               <RotateCw />

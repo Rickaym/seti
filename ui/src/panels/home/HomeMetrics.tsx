@@ -1,5 +1,5 @@
 import type { HomeDay, HomeSummary, HomeTally } from '@seti/shared'
-import { Flame, GitMerge } from 'lucide-react'
+import { Flame } from 'lucide-react'
 import { Sparkline } from '@/components/Sparkline'
 import { usd } from '@/lib/money'
 import { durationLabel } from '@/lib/time'
@@ -28,7 +28,7 @@ function DayLine({ label, unit, days }: { label: string; unit: DayMeasure; days:
   return (
     <div className="flex flex-col gap-0.5">
       <p className="flex items-baseline justify-between text-xs">
-        <span className="calm:font-medium">{label}</span>
+        <span className="font-medium">{label}</span>
         <span className="text-2xs text-muted-foreground tabular-nums">peak {peak}</span>
       </p>
       <Sparkline
@@ -112,7 +112,6 @@ export function HomeMetrics({ summary }: { summary: HomeSummary }) {
   return (
     <section aria-labelledby="home-shipped" className="flex flex-col gap-3">
       <h2 id="home-shipped" className="flex items-center gap-1.5 text-sm font-semibold">
-        <GitMerge className="size-4 calm:hidden" aria-hidden />
         Shipped
       </h2>
       <Streak summary={summary} />

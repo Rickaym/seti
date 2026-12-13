@@ -109,10 +109,10 @@ export function SettingsPanel({ page, detail }: { page: string | null; detail: s
           detailOpen={opened}
           pane={PANES.settings}
           label="Resize settings list"
-          className="bg-card calm:bg-sidebar max-md:calm:bg-background"
+          className="bg-sidebar max-md:bg-background"
         >
-          <div className="flex h-10 shrink-0 items-center border-b border-border px-3 max-md:calm:h-14 max-md:calm:border-b-0 max-md:calm:px-4.5">
-            <h1 className="text-sm font-semibold max-md:calm:font-heading max-md:calm:text-heading">Settings</h1>
+          <div className="flex h-10 shrink-0 items-center border-b border-border px-3 max-md:h-14 max-md:border-b-0 max-md:px-4.5">
+            <h1 className="text-sm font-semibold max-md:font-heading max-md:text-heading">Settings</h1>
           </div>
           {nav}
         </ListPane>

@@ -11,7 +11,7 @@ import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
-const SWATCH = 'size-4 shrink-0 pointer-coarse:size-6 calm:rounded-[5px]'
+const SWATCH = 'size-4 shrink-0 pointer-coarse:size-6 rounded-[5px]'
 const FALLBACK = normalizeAgentColor('blue') ?? ''
 
 function NoneMark({ className }: { className: string }) {
@@ -41,7 +41,7 @@ function Choice({
         aria-label={label}
         aria-pressed={pressed}
         onClick={onPick}
-        className="focus-ring flex size-7 items-center justify-center border border-transparent hover:border-border aria-pressed:border-foreground pointer-coarse:size-11 calm:rounded-lg"
+        className="focus-ring flex size-7 items-center justify-center border border-transparent hover:border-border aria-pressed:border-foreground pointer-coarse:size-11 rounded-lg"
       >
         {children}
       </button>
@@ -86,7 +86,7 @@ function NativePicker({
         onChange={(event) => {
           onDraft(event.target.value)
         }}
-        className="focus-ring size-7 shrink-0 cursor-pointer dark:scheme-dark border border-border bg-transparent p-0.5 pointer-coarse:size-11 calm:rounded-lg calm:[&::-webkit-color-swatch]:rounded-md [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0"
+        className="focus-ring size-7 shrink-0 cursor-pointer dark:scheme-dark border border-border bg-transparent p-0.5 pointer-coarse:size-11 rounded-lg [&::-webkit-color-swatch]:rounded-md [&::-moz-color-swatch]:border-0 [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0"
       />
     </Hint>
   )
@@ -113,7 +113,7 @@ function ColorChip({
         aria-expanded={expanded}
         aria-controls={controls}
         onClick={onToggle}
-        className="focus-ring inline-flex h-7 max-w-full items-center gap-1.5 border border-border px-1.5 hover:bg-muted pointer-coarse:h-11 calm:rounded-lg calm:border-input calm:px-2"
+        className="focus-ring inline-flex h-7 max-w-full items-center gap-1.5 border hover:bg-muted pointer-coarse:h-11 rounded-lg border-input px-2"
       >
         {color === null ? (
           <NoneMark className="size-3.5" />
@@ -121,7 +121,7 @@ function ColorChip({
           <span
             aria-hidden
             {...agentColorAttr(color)}
-            className="size-3.5 shrink-0 bg-(--agent-stripe) calm:rounded-[4px]"
+            className="size-3.5 shrink-0 bg-(--agent-stripe) rounded-[4px]"
           />
         )}
         <span className="min-w-0 truncate">{name}</span>
@@ -211,7 +211,7 @@ export function TaskColor({ task, onChanged }: { task: Task; onChanged: () => vo
           <div
             data-testid="agent-color-preview"
             {...agentColorAttr(preview)}
-            className="flex h-7 min-w-0 flex-1 items-center gap-1.5 bg-(--agent-faint) pr-1.5 pl-2 text-2xs inset-ring inset-ring-(--agent-hairline) pointer-coarse:h-11 calm:overflow-hidden calm:rounded-lg"
+            className="flex h-7 min-w-0 flex-1 items-center gap-1.5 bg-(--agent-faint) pr-1.5 pl-2 text-2xs inset-ring inset-ring-(--agent-hairline) pointer-coarse:h-11 overflow-hidden rounded-lg"
           >
             <Planet state="idle" color={preview} label={null} />
             <span className="truncate">{task.title}</span>

@@ -29,7 +29,7 @@ interface CalmEaBoxProps {
   onStop: () => void
 }
 
-/** The EA's reply box in the Calm layout: the agents' rounded box with Send or Stop inside. */
+/** The EA's reply box: the agents' rounded box with Send or Stop inside. */
 function CalmEaBox({ field, find, touch, replying, blocked, hint, notice, onSend, onStop }: CalmEaBoxProps) {
   const box = useRef<HTMLDivElement>(null)
   const above = (

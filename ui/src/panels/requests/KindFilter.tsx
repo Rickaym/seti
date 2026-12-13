@@ -14,9 +14,9 @@ const KINDS: Record<RequestKind, { label: string; icon: LucideIcon; hint: string
 }
 
 const CHIP = cn(
-  'pointer-coarse:h-11 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary',
-  'calm:h-7 calm:rounded-lg calm:border-transparent calm:bg-transparent calm:px-2.5 calm:text-muted-foreground calm:shadow-none calm:hover:text-foreground calm:dark:border-transparent calm:dark:bg-transparent calm:pointer-coarse:h-10 calm:[&>svg]:hidden',
-  'calm:aria-pressed:border-transparent calm:aria-pressed:bg-accent calm:aria-pressed:text-foreground calm:dark:aria-pressed:bg-accent',
+  '',
+  'h-7 rounded-lg border-transparent bg-transparent px-2.5 text-muted-foreground shadow-none hover:text-foreground dark:border-transparent dark:bg-transparent pointer-coarse:h-10 [&>svg]:hidden',
+  'aria-pressed:border-transparent aria-pressed:bg-accent aria-pressed:text-foreground dark:aria-pressed:bg-accent',
 )
 
 interface ChipProps {
@@ -66,7 +66,7 @@ export function KindFilterBar({ counts, value, onChange }: KindFilterProps) {
     <div
       role="group"
       aria-label="Kinds"
-      className="flex flex-wrap gap-1.5 calm:max-w-full calm:flex-nowrap calm:gap-0.5 calm:overflow-x-auto calm:rounded-[10px] calm:bg-secondary calm:p-0.5"
+      className="flex max-w-full flex-nowrap gap-0.5 overflow-x-auto rounded-[10px] bg-secondary p-0.5"
     >
       <Chip
         value="all"

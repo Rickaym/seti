@@ -41,7 +41,7 @@ const tabOf = (section: SectionKey): Tab =>
 const ROOT =
   'flex h-[var(--app-height,100dvh)] flex-col bg-background max-md:overflow-hidden pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] typing:pt-[env(safe-area-inset-top)]'
 
-/** The Calm layout's frame: the sky bar, the sidebar and the page; on phones a strip and tabs. */
+/** Seti's frame: the sky bar, the sidebar and the page; on phones a strip and tabs. */
 export function CalmFrame({ route, narrow, main, page, chatOver, children }: CalmFrameProps) {
   useChords(SIDEBAR_BINDINGS)
   useListCommands(narrow)

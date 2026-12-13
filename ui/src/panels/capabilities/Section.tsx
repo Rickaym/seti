@@ -24,13 +24,8 @@ export function Section({
   const shown = open || forceOpen
   const Chevron = shown ? ChevronDown : ChevronRight
   return (
-    <section className={cn('border border-border bg-card', CALM_FRAME, className)}>
-      <div
-        className={cn(
-          'flex items-center gap-3 px-3 py-2 calm:py-2.5',
-          shown && 'border-b border-border calm:border-b-0',
-        )}
-      >
+    <section className={cn('border border-border', CALM_FRAME, className)}>
+      <div className={cn('flex items-center gap-3 px-3 py-2.5', shown && 'border-border border-b-0')}>
         <button
           type="button"
           aria-expanded={shown}

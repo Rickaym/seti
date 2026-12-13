@@ -32,9 +32,8 @@ import { RequestMark } from './RequestMark'
 import { SharedToolProposal } from './SharedToolProposal'
 import { CALM_ANSWER, CALM_BUTTON, CALM_CARD, CALM_CODE, CALM_QUIET } from './calm-classes'
 
-const ACTION = cn('pointer-coarse:h-11', CALM_BUTTON)
 const PRESSED =
-  'aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary calm:text-muted-foreground calm:aria-pressed:border-transparent calm:aria-pressed:bg-accent calm:aria-pressed:text-foreground'
+  'text-muted-foreground aria-pressed:border-transparent aria-pressed:bg-accent dark:aria-pressed:bg-accent aria-pressed:text-foreground'
 
 function title(request: ChangeRequest, scope: HostScope): string {
   const { change } = request
@@ -76,15 +75,10 @@ function Diff({
   const command = change.kind === 'command' ? null : commandLineOf(change)
   return (
     <div className="flex flex-col gap-0.5">
-      <code className={cn('bg-muted px-1.5 py-1 font-mono text-2xs break-all whitespace-pre-wrap', CALM_CODE)}>
-        + {line}
-      </code>
-      {where !== null && <span className="text-2xs text-muted-foreground calm:text-meta">{where}</span>}
+      <code className={cn('font-mono break-all whitespace-pre-wrap', CALM_CODE)}>+ {line}</code>
+      {where !== null && <span className="text-muted-foreground text-meta">{where}</span>}
       {command !== null && (
-        <code
-          className="font-mono text-2xs break-all text-muted-foreground calm:text-meta"
-          aria-label="As a Seti command"
-        >
+        <code className="font-mono break-all text-muted-foreground text-meta" aria-label="As a Seti command">
           {command}
         </code>
       )}
@@ -151,7 +145,7 @@ function KeyField({
           autoComplete="off"
           spellCheck={false}
           disabled={disabled}
-          className={`${ACTION} font-mono`}
+          className={`${CALM_BUTTON} font-mono md:text-ui`}
           placeholder="Paste the key"
           value={value}
           onChange={(event) => {
@@ -164,7 +158,7 @@ function KeyField({
             variant="outline"
             aria-label={label}
             aria-pressed={shown}
-            className="pointer-coarse:size-11 calm:size-9 calm:rounded-[10px]"
+            className="size-9 rounded-[10px]"
             onClick={() => {
               setShown((prev) => !prev)
             }}
@@ -173,7 +167,7 @@ function KeyField({
           </Button>
         </Hint>
       </div>
-      {hint !== null && <span className="text-2xs text-muted-foreground calm:text-meta">{hint}</span>}
+      {hint !== null && <span className="text-muted-foreground text-meta">{hint}</span>}
     </div>
   )
 }
@@ -232,12 +226,12 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
       ref={seen}
       data-request-card
       aria-label={`Change request: ${title(edit.shown, scope)}`}
-      className={cn('border border-warning/60 bg-warning/5 px-3 py-2.5 text-xs', CALM_CARD, className)}
+      className={cn('border', CALM_CARD, className)}
     >
-      <div className="flex items-start gap-2 calm:gap-2.5">
+      <div className="flex items-start gap-2.5">
         <RequestMark label={label} />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <p className="font-medium text-foreground calm:text-ui calm:font-semibold">{title(edit.shown, scope)}</p>
+          <p className="text-foreground text-ui font-semibold">{title(edit.shown, scope)}</p>
           <p className="text-muted-foreground">{request.reason}</p>
           <ChangeDetail request={edit.shown} scope={scope} />
           <HostEditor
@@ -246,7 +240,7 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
             onAllow={(pattern) => void answer({ decision: 'allow', scope, host: pattern })}
           />
           {edit.flags.map((flag) => (
-            <p key={flag} className="flex items-center gap-1 text-warning-text calm:text-muted-foreground">
+            <p key={flag} className="flex items-center gap-1 text-muted-foreground">
               <TriangleAlert className="size-3 shrink-0" aria-hidden />
               {flag}
             </p>
@@ -263,7 +257,7 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
             <Button
               size="sm"
-              className={cn(ACTION, CALM_ANSWER)}
+              className={cn(CALM_BUTTON, CALM_ANSWER)}
               disabled={busy || edit.invalid}
               onClick={() => void answer(allow())}
             >
@@ -273,7 +267,7 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
             <Button
               size="sm"
               variant="outline"
-              className={cn(ACTION, CALM_QUIET)}
+              className={cn(CALM_BUTTON, CALM_QUIET)}
               disabled={busy}
               onClick={() => void answer({ decision: 'deny' })}
             >
@@ -286,7 +280,7 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
                   size="sm"
                   variant="ghost"
                   aria-pressed={edit.text !== null}
-                  className={`${ACTION} ${PRESSED}`}
+                  className={`${CALM_BUTTON} ${PRESSED}`}
                   disabled={busy}
                   onClick={edit.toggle}
                 >
@@ -301,7 +295,7 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
                   size="sm"
                   variant="ghost"
                   aria-pressed={replacing}
-                  className={`${ACTION} ${PRESSED}`}
+                  className={`${CALM_BUTTON} ${PRESSED}`}
                   disabled={busy}
                   onClick={() => {
                     setReplacing((prev) => !prev)

@@ -107,7 +107,7 @@ export function PhonePlan({ todos, agent }: HeaderPlanProps) {
           className="max-h-[50dvh] gap-0"
         >
           <div className="flex shrink-0 items-center gap-2 border-b border-border py-1 pr-1 pl-4">
-            <SheetTitle className="min-w-0 flex-1 truncate text-sm font-semibold">Plan</SheetTitle>
+            <SheetTitle className="min-w-0 flex-1 truncate">Plan</SheetTitle>
             <span className="text-xs text-muted-foreground tabular-nums">{plan.text}</span>
             <Button
               variant="ghost"

@@ -74,7 +74,7 @@ function Tags({ tags }: { tags: readonly string[] }) {
   return tags.map((tag) => (
     <span
       key={tag}
-      className="shrink-0 rounded-sm bg-muted px-1 text-2xs text-muted-foreground calm:rounded-md calm:border calm:border-border calm:bg-transparent calm:px-1.5"
+      className="shrink-0 text-2xs text-muted-foreground rounded-md border border-border bg-transparent px-1.5"
     >
       {tag}
     </span>
@@ -90,12 +90,12 @@ function Row({ kit, entry, actions }: { kit: ModKit; entry: RunbookEntry; action
       onSelect={() => {
         actions.pick(entry)
       }}
-      className="group flex items-center gap-2 py-1.5 calm:rounded-lg calm:px-2.5 calm:py-2"
+      className="group flex items-center gap-2 rounded-lg px-2.5 py-2"
     >
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-1.5">
           {titled ? (
-            <span className="truncate text-sm calm:font-medium">{entry.title}</span>
+            <span className="truncate text-sm font-medium">{entry.title}</span>
           ) : (
             <CommandText entry={entry} className="min-w-0 truncate font-mono text-xs" />
           )}

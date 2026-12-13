@@ -12,10 +12,7 @@ import { closeList, groupNames, openList, pickOption } from './support/select.js
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
-test('in the Calm layout the model menu moves a Codex agent to Claude Code, and settings offer no picker', async ({
-  page,
-  request,
-}) => {
+test('the model menu moves a Codex agent to Claude Code, and settings offer no picker', async ({ page, request }) => {
   const id = await seedIdleCodexAgent(unique('Calm move'))
   await page.goto(`/#agents/${id}`)
   await openAgentSettings(page)
@@ -39,10 +36,7 @@ test('in the Calm layout the model menu moves a Codex agent to Claude Code, and 
   expect(await apiData<Task>(request, `/tasks/${id}`)).toMatchObject({ runtime: 'claude' })
 })
 
-test('in the Calm layout the model pill opens the session settings while no other runtime is on', async ({
-  page,
-  request,
-}) => {
+test('the model pill opens the session settings while no other runtime is on', async ({ page, request }) => {
   await codexOff(request)
   const db = openSeedDb()
   const id = randomUUID()

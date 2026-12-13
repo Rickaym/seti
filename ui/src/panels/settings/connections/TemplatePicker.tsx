@@ -67,7 +67,7 @@ export function TemplatePicker({
         }
       }}
     >
-      <DialogContent className="flex max-h-[92vh] min-h-0 flex-col gap-0 overflow-hidden border p-0 sm:max-w-2xl">
+      <DialogContent className="flex max-h-[92vh] min-h-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
         <DialogHeader className="border-b border-border px-4 py-3">
           <DialogTitle>Add connection</DialogTitle>
         </DialogHeader>
@@ -100,7 +100,7 @@ export function TemplatePicker({
             </ul>
           )}
         </div>
-        <DialogFooter className="border-t border-border px-4 py-3">
+        <DialogFooter>
           <Hint text="Set the hosts, header and token settings yourself">
             <Button type="button" variant="outline" size="sm" onClick={onCustom}>
               <SlidersHorizontal />

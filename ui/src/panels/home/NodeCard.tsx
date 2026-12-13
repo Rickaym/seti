@@ -140,7 +140,7 @@ export function NodeCard({
     <div
       role="dialog"
       aria-label={title}
-      className="flex flex-col gap-2 border border-border bg-popover p-3 text-xs text-popover-foreground shadow-md calm:rounded-[14px] calm:border-input calm:p-3.5 calm:text-ui"
+      className="flex flex-col gap-2 border bg-popover text-popover-foreground shadow-md rounded-[14px] border-input p-3.5 text-ui"
     >
       <div className="flex items-start gap-2">
         {node.color !== null && node.kind !== 'agent' && (
@@ -161,7 +161,7 @@ export function NodeCard({
       </div>
       {body(node, ctx)}
       {onOpen !== null && (
-        <Button size="sm" variant="outline" className="self-start calm:h-8 calm:rounded-lg calm:px-3" onClick={onOpen}>
+        <Button size="sm" variant="outline" className="self-start h-8 rounded-lg px-3" onClick={onOpen}>
           <ArrowUpRight />
           Open
         </Button>

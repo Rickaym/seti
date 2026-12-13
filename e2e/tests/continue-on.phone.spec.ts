@@ -7,7 +7,7 @@ import { tapOption } from './support/select.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
-test('in the Calm layout the model menu moves the agent on a phone', async ({ page }) => {
+test('the model menu moves the agent on a phone', async ({ page }) => {
   const id = await seedIdleCodexAgent(unique('Calm move on a phone'))
   await page.goto(`/#agents/${id}`)
   const menu = await openModelMenu(page, true)

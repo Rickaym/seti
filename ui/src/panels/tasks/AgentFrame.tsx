@@ -4,7 +4,7 @@ import { AgentFrameContext, type AgentFrame as Frame } from '@/panels/tasks/agen
 
 /**
  * Frames the agent view inside it; its palette commands, find and Esc work only while focused.
- * Calm parts inside take their compact density through the `dense` variant.
+ * Parts inside take their compact density through the `dense` variant.
  */
 export function AgentFrame({ frame, children }: { frame: Frame; children: ReactNode }) {
   return (

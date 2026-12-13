@@ -55,7 +55,7 @@ function PickStep({
       >
         <div className="space-y-1.5 border-b border-border p-3">
           <Input
-            className="calm:rounded-lg"
+            className="rounded-lg"
             aria-label="Search sessions"
             placeholder="Search by title, folder or branch"
             value={query}
@@ -191,7 +191,7 @@ export function ImportSessionsDialog({ onClose, onDone }: { onClose: () => void;
         }
       }}
     >
-      <DialogContent className="flex h-[85vh] max-h-[92vh] min-h-0 flex-col gap-0 overflow-hidden border p-0 sm:max-w-5xl">
+      <DialogContent className="flex h-[85vh] max-h-[92vh] min-h-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl">
         <DialogHeader className="border-b border-border px-4 py-3">
           <DialogTitle>
             {step === 'pick' ? 'Import sessions' : `Review ${plural(checked.length, 'session')}`}
@@ -257,7 +257,7 @@ export function ImportSessionsDialog({ onClose, onDone }: { onClose: () => void;
             </ErrorBoundary>
           </div>
         )}
-        <DialogFooter className="items-center border-t border-border px-4 py-3 sm:justify-between">
+        <DialogFooter className="items-center sm:justify-between">
           <span className="text-xs text-muted-foreground">
             {checked.length === 0
               ? `Tick up to ${String(IMPORT_BATCH_MAX)} sessions to import them together`

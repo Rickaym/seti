@@ -13,7 +13,7 @@ test.afterEach(async ({ request }) => {
   await resetThemes(request)
 })
 
-test('the Calm settings sheet on a phone has a segmented control, touch-sized tabs and the lifecycle in reach', async ({
+test('the settings sheet on a phone has a segmented control, touch-sized tabs and the lifecycle in reach', async ({
   page,
   request,
 }) => {
@@ -26,14 +26,14 @@ test('the Calm settings sheet on a phone has a segmented control, touch-sized ta
   }
   await expectGroupedSettings(dialog)
   await expectSidebarFooter(page, dialog)
-  await expectFitsPhone(page, 'the Calm agent settings')
+  await expectFitsPhone(page, 'the agent settings')
   const access = await showSection(dialog, 'Access')
   await expectStacked(access, 'Services')
   await page.getByRole('button', { name: 'Close agent settings' }).tap()
   await expect(dialog).toHaveCount(0)
 })
 
-test('the Calm access edit view fills the phone and keeps one scroll with Show all hosts', async ({ page }) => {
+test('the access edit view fills the phone and keeps one scroll with Show all hosts', async ({ page }) => {
   const id = await agentWithManyHosts('Calm phone hosts')
   const access = await openAccessEdit(page, id)
   const viewport = page.viewportSize()
@@ -51,7 +51,7 @@ test('the Calm access edit view fills the phone and keeps one scroll with Show a
   expect(await scrollersAbove(lastHost)).toBe(1)
 })
 
-test('the Calm agent settings on a phone in each bundled theme, dark and light', async ({ page, request }, info) => {
+test('the agent settings on a phone in each bundled theme, dark and light', async ({ page, request }, info) => {
   test.setTimeout(180_000)
   const id = await idleAgent(request)
   expect(await shootSettings(page, request, info, { id, device: 'phone' })).toBe(30)

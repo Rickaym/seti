@@ -21,7 +21,7 @@ async function openSpacing(page: Page): Promise<void> {
   await expect(prose(page, CALM_SPACING.last)).toBeVisible()
 }
 
-test('Calm tool lines sit close to the prose and touch each other, while turns keep their room', async ({ page }) => {
+test('tool lines sit close to the prose and touch each other, while turns keep their room', async ({ page }) => {
   await openSpacing(page)
   const near = [
     await gapBetween(prose(page, CALM_SPACING.first), toolLine(page, 'Read src/routes/orders.ts')),
@@ -50,7 +50,7 @@ test('Calm tool lines sit close to the prose and touch each other, while turns k
   }
 })
 
-test('an opened Calm tool line shows its card right under the row, inset like the mock', async ({ page }) => {
+test('an opened tool line shows its card right under the row, inset like the mock', async ({ page }) => {
   await openSpacing(page)
   await toolLine(page, 'Read src/routes/orders.ts').click()
   const card = toolCard(page, 'Read src/routes/orders.ts')
@@ -73,7 +73,7 @@ test('an opened Calm tool line shows its card right under the row, inset like th
   expect(await gapBetween(edited, toolLine(page, `Ran ${CALM_SPACING.failedCommand}`))).toBeLessThanOrEqual(10)
 })
 
-test('a running Calm tool line keeps the same close rhythm', async ({ page }) => {
+test('a running tool line keeps the same close rhythm', async ({ page }) => {
   const id = await seedCalmRunning(unique('Tool spacing running'))
   await page.goto(`/#agents/${id}`)
   const live = toolLine(page, `Running ${CALM_SPACING.running}`)

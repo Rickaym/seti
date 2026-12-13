@@ -34,7 +34,7 @@ interface HeaderRowProps {
 }
 
 /**
- * The Calm header row every view of an open agent shares: crumbs and name, then its tools. In a
+ * The header row every view of an open agent shares: crumbs and name, then its tools. In a
  * frame it is compact and drags the frame.
  */
 export function CalmHeaderRow({ planet, crumbs, title, tools }: HeaderRowProps) {
@@ -99,7 +99,7 @@ export function CalmFrameHeader(props: Omit<CalmAgentHeaderProps, 'panel'>) {
 }
 
 /**
- * The open agent's header in the Calm layout, one row: the crumb, the name and its state phrase;
+ * The open agent's header, one row: the crumb, the name and its state phrase;
  * then its current PR, Files, Diff and Terminal, More and the cog.
  */
 export function CalmAgentHeader({ task, planet, title, subtasks, settings, running, on, panel }: CalmAgentHeaderProps) {

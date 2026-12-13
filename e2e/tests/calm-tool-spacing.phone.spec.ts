@@ -12,7 +12,7 @@ import {
 import { expect, test, unique } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 
-test('Calm tool lines on a phone touch each other yet stay a finger tall', async ({ page }) => {
+test('tool lines on a phone touch each other yet stay a finger tall', async ({ page }) => {
   const id = await seedCalmSpacing(unique('Phone tool spacing'))
   await page.goto(`/#agents/${id}`)
   await expect(prose(page, CALM_SPACING.last)).toBeVisible()

@@ -34,7 +34,7 @@ interface CalmTerminalBarProps {
   actions: ReactNode
 }
 
-/** A terminal's head in the Calm layout: its place among the terminals, its owner, actions. */
+/** A terminal's head: its place among the terminals, its owner, actions. */
 export function CalmTerminalBar({ terminal, narrow, where, name, actions }: CalmTerminalBarProps) {
   const owner = useTerminalOwner(terminal)
   const heading = narrow ? (

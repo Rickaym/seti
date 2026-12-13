@@ -13,7 +13,7 @@ test.afterEach(async ({ request }) => {
   await resetSampleMod(request)
 })
 
-test('the Calm frame has the sky bar, the primary rows and the agent list in the sidebar', async ({ page }) => {
+test('the frame has the sky bar, the primary rows and the agent list in the sidebar', async ({ page }) => {
   const id = await seedIdleAgent('Calm frame agent')
   await page.goto('/')
   const bar = page.getByRole('banner')
@@ -144,7 +144,7 @@ test('Ctrl+B collapses the sidebar to a rail and back, kept after a reload', asy
   await expect(page.getByRole('main').getByRole('heading', { name: 'Agents', exact: true })).toHaveCount(0)
 })
 
-test('below 1100 pixels the Calm sidebar starts as a rail', async ({ page }) => {
+test('below 1100 pixels the sidebar starts as a rail', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 })
   await page.goto('/#home')
   await expect(sidebar(page)).toHaveAttribute('data-shape', 'rail')
