@@ -9,6 +9,7 @@ import {
   seedRootedAgent,
   seedStorageAgent,
   showRunningRemoval,
+  storageRow,
 } from './support/storage.js'
 
 test('an agent with a root fits a phone as one row, its quota mark beside its name', async ({ page }) => {
@@ -27,8 +28,7 @@ test('an agent in the older layout fits a phone, its mark explained by a long pr
   const title = unique('Phone older')
   await seedStorageAgent(title)
   await page.goto('/#settings/storage')
-  const agents = page.getByRole('main').getByRole('list', { name: 'Agents by size' })
-  const mark = agents.getByRole('listitem').filter({ hasText: title }).getByText('Old layout')
+  const mark = (await storageRow(page, title)).getByText('Old layout')
   await expect(mark).toBeVisible()
   await expectFitsPhone(page, 'the Storage page with an agent in the older layout')
   await mark.scrollIntoViewIfNeeded()
@@ -42,7 +42,7 @@ test('Storage fits a phone: Clean an agent and remove an orphan by touch', async
   const { plain, dirty } = seedOrphans(unique('phone-orphan'))
   await page.goto('/#settings/storage')
   const main = page.getByRole('main')
-  const clean = main.getByRole('list', { name: 'Agents by size' }).getByRole('button', { name: `Clean ${title}` })
+  const clean = (await storageRow(page, title)).getByRole('button', { name: `Clean ${title}` })
   await expect(clean).toBeVisible()
   expect((await clean.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(32)
   await expect(

@@ -32,7 +32,8 @@ export async function secondDeployWaits(request: APIRequestContext): Promise<str
   return task.id
 }
 
-const overlaps = (a: { x: number; y: number; width: number; height: number } | null, b: typeof a) =>
+/** Whether two boxes share any area; a missing box overlaps nothing. */
+export const overlaps = (a: { x: number; y: number; width: number; height: number } | null, b: typeof a) =>
   a !== null && b !== null && a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 
 /** Your message steps never sit over the card, its answer buttons and note field included. */

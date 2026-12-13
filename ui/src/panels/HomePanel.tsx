@@ -97,60 +97,62 @@ export function HomePanel() {
           </div>
         }
       />
-      <NeedsYouStrip tasks={tasks} />
-      <FirstDayCard />
-      <div className="flex min-h-0 flex-1 max-md:flex-col max-md:overflow-y-auto">
-        <div className="relative flex min-h-0 min-w-0 flex-1 max-md:h-[56dvh] max-md:flex-none">
-          <GraphView
-            className="flex-1"
-            model={model}
-            label={graphLabel(model)}
-            highlight={highlight}
-            fitSignal={fitSignal}
-            onOpen={openNode}
-            renderCard={(node, pinned, close) => (
-              <NodeCard
-                node={node}
-                ctx={ctx}
-                onOpen={
-                  pinned && node.taskId !== null
-                    ? () => {
-                        openNode(node)
-                      }
-                    : null
-                }
-                onClose={pinned ? close : null}
-              />
+      <div className="flex min-h-0 flex-1 flex-col max-md:overflow-y-auto">
+        <NeedsYouStrip tasks={tasks} />
+        <FirstDayCard />
+        <div className="flex min-h-0 flex-1 max-md:flex-none max-md:flex-col">
+          <div className="relative flex min-h-0 min-w-0 flex-1 max-md:h-[56dvh] max-md:flex-none">
+            <GraphView
+              className="flex-1"
+              model={model}
+              label={graphLabel(model)}
+              highlight={highlight}
+              fitSignal={fitSignal}
+              onOpen={openNode}
+              renderCard={(node, pinned, close) => (
+                <NodeCard
+                  node={node}
+                  ctx={ctx}
+                  onOpen={
+                    pinned && node.taskId !== null
+                      ? () => {
+                          openNode(node)
+                        }
+                      : null
+                  }
+                  onClose={pinned ? close : null}
+                />
+              )}
+            />
+            {loaded && tasks.length === 0 && !filters.archived && <EmptyGraph />}
+          </div>
+          <aside
+            aria-label="Metrics"
+            className="flex w-80 shrink-0 flex-col gap-6 overflow-y-auto border-l border-border p-4 max-md:w-full max-md:overflow-visible max-md:border-t max-md:border-l-0 max-md:p-3 calm:gap-5 calm:px-4 calm:py-5"
+          >
+            <ForgottenGroup
+              tasks={tasks}
+              onOpen={(taskId) => {
+                navigate('agents', taskId)
+              }}
+            />
+            {summary === null ? (
+              <p className="text-xs text-muted-foreground">Counting what shipped...</p>
+            ) : (
+              <>
+                <HomeMetrics summary={summary} />
+                <AgentBoard
+                  stats={summary.agents}
+                  tasks={boardTasks}
+                  onOpen={(taskId) => {
+                    navigate('agents', taskId)
+                  }}
+                  onHighlight={setHighlight}
+                />
+              </>
             )}
-          />
-          {loaded && tasks.length === 0 && !filters.archived && <EmptyGraph />}
+          </aside>
         </div>
-        <aside
-          aria-label="Metrics"
-          className="flex w-80 shrink-0 flex-col gap-6 overflow-y-auto border-l border-border p-4 max-md:w-full max-md:overflow-visible max-md:border-t max-md:border-l-0 max-md:p-3 calm:gap-5 calm:px-4 calm:py-5"
-        >
-          <ForgottenGroup
-            tasks={tasks}
-            onOpen={(taskId) => {
-              navigate('agents', taskId)
-            }}
-          />
-          {summary === null ? (
-            <p className="text-xs text-muted-foreground">Counting what shipped...</p>
-          ) : (
-            <>
-              <HomeMetrics summary={summary} />
-              <AgentBoard
-                stats={summary.agents}
-                tasks={boardTasks}
-                onOpen={(taskId) => {
-                  navigate('agents', taskId)
-                }}
-                onHighlight={setHighlight}
-              />
-            </>
-          )}
-        </aside>
       </div>
     </div>
   )
