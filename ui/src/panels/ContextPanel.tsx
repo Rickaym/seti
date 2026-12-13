@@ -95,7 +95,7 @@ export function ContextPanel({ selectedId }: { selectedId: string | null }) {
       ) : (
         <ListPane detailOpen={selectedId !== null} pane={PANES.context} label="Resize context list">
           <div className="flex items-center justify-between border-b border-border py-2 min-h-12 pr-2 pl-4 max-md:min-h-14">
-            <h1 className="text-sm font-semibold max-md:font-heading max-md:text-heading">Context</h1>
+            <h1 className="text-sm font-semibold max-md:font-heading max-md:text-subheading">Context</h1>
             {refresh}
           </div>
           {list}
