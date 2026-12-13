@@ -52,7 +52,6 @@ async function migrate(): Promise<void> {
   const migration = MIGRATIONS.find((entry) => entry.name === 'mod_updates_wait')
   await transaction(async (tx) => {
     await tx.unsafe(migration?.sql ?? '')
-    await migration?.run?.(tx)
   })
 }
 
@@ -94,6 +93,9 @@ describe('mod_updates_wait migration', () => {
       { hash: earlier, ran: true },
     ])
 
+    expect(await sql`SELECT 1 FROM audit_event WHERE kind = 'mod.update_pending'`).toHaveLength(0)
+    await announceUpdatesNowWaiting()
+    await announceUpdatesNowWaiting()
     await auditEvents.settled()
     expect(await auditEvents.latest('mod.update_pending')).toMatchObject({
       actor: 'system',
@@ -103,9 +105,6 @@ describe('mod_updates_wait migration', () => {
     })
     const [line] = await sql<{ line: string }[]>`SELECT line FROM mod_log WHERE mod_id = 'linear'`
     expect(line?.line).toBe('Linear 1.1.0 now waits for your consent; updates no longer apply after a delay')
-
-    await announceUpdatesNowWaiting()
-    await announceUpdatesNowWaiting()
     expect(pushes.map((push) => push.title)).toEqual(['Linear 1.1.0 waits for you'])
   })
 })

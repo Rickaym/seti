@@ -249,12 +249,25 @@ const TICK_MS = 10 * 60_000
 const CHECK_MS = 24 * HOUR_MS
 let lastCheck = 0
 
-/** Tells every device once about each delayed version the upgrade turned into one that waits. */
+/**
+ * Audits, logs and tells every device once about each delayed version the upgrade turned into one
+ * that waits; the migration only marks them, so the audit chain stays whole.
+ */
 export async function announceUpdatesNowWaiting(): Promise<void> {
   for (const row of await modInstalls.takeUnannounced()) {
     const version = (await modVersions.list(row.mod_id)).find((entry) => entry.hash === row.pending_hash)
     const named = (version?.manifest as { name?: unknown } | undefined)?.name
     const name = `${typeof named === 'string' ? named : row.mod_id} ${version?.version ?? ''}`.trim()
+    const summary = `${name} now waits for your consent; updates no longer apply after a delay`
+    await audit.record({
+      actor: 'system',
+      kind: 'mod.update_pending',
+      subject_type: 'mod',
+      subject_id: row.mod_id,
+      summary,
+      detail: { mod: row.mod_id, version: version?.version ?? '', hash: row.pending_hash, reason: 'consent' },
+    })
+    await modLogs.system(row.mod_id, summary)
     await notifyUpdate(
       `${name} waits for you`,
       'Updates no longer apply after a delay; review it in Settings, Mods',

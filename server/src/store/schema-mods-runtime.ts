@@ -1,6 +1,3 @@
-import type { AuditDetail } from '@seti/shared'
-import type { Db } from '../pg.js'
-
 /**
  * Third-party mods: installs pinned to a package hash, kept versions, grants, logs, asks, usage
  * and bisect, plus Developer mode, passkey step-up and the mod that wrote a group chat post.
@@ -110,29 +107,7 @@ UPDATE mod_version v SET ran_at = (SELECT MIN(a.at) FROM audit_event a
       AND a.kind IN ('mod.installed', 'mod.updated', 'mod.rolled_back')
       AND CASE WHEN pg_input_is_valid(a.detail, 'jsonb') THEN a.detail::jsonb->>'hash' END = v.hash)
   WHERE v.ran_at IS NULL;
-`
-
-const CONSENT_ONLY = `
+UPDATE mod_install SET pending_reason = 'consent', pending_unannounced = true WHERE pending_reason = 'delay';
 ALTER TABLE mod_install DROP CONSTRAINT mod_install_pending_reason_check;
 ALTER TABLE mod_install ADD CONSTRAINT mod_install_pending_reason_check CHECK (pending_reason IN ('consent'));
 `
-
-/** Turns each version staged for its delay into one that waits for consent, audited and logged. */
-export async function delayedUpdatesWait(tx: Db): Promise<void> {
-  const moved = await tx<{ mod_id: string; hash: string; name: string | null; version: string | null }[]>`
-    UPDATE mod_install i SET pending_reason = 'consent', pending_unannounced = true
-    WHERE i.pending_reason = 'delay'
-    RETURNING i.mod_id, i.pending_hash AS hash,
-      (SELECT v.manifest->>'name' FROM mod_version v WHERE v.mod_id = i.mod_id AND v.hash = i.pending_hash) AS name,
-      (SELECT v.version FROM mod_version v WHERE v.mod_id = i.mod_id AND v.hash = i.pending_hash) AS version`
-  await tx.unsafe(CONSENT_ONLY)
-  const at = new Date().toISOString()
-  for (const row of moved) {
-    const version = row.version ?? ''
-    const summary = `${row.name ?? row.mod_id} ${version} now waits for your consent; updates no longer apply after a delay`
-    const detail: AuditDetail = { mod: row.mod_id, version, hash: row.hash, reason: 'consent' }
-    await tx`INSERT INTO audit_event (at, actor, kind, subject_type, subject_id, summary, detail)
-      VALUES (${at}, 'system', 'mod.update_pending', 'mod', ${row.mod_id}, ${summary}, ${JSON.stringify(detail)})`
-    await tx`INSERT INTO mod_log (mod_id, at, kind, level, line) VALUES (${row.mod_id}, ${at}, 'system', 'info', ${summary})`
-  }
-}
