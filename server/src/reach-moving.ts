@@ -13,6 +13,7 @@ import {
   type ReachLever,
   type Task,
 } from '@seti/shared'
+import { withinFolder } from './path-within.js'
 import type { Tally } from './reach-evidence.js'
 import { mountProblem, type MountRules } from './sandbox-mount-rules.js'
 
@@ -44,7 +45,7 @@ type Words = Pick<MovingItem, 'name' | 'why' | 'fix' | 'lever'>
 
 const tilde = (dir: string) => {
   const home = os.homedir()
-  return dir === home || dir.startsWith(`${home}/`) ? `~${dir.slice(home.length)}` : dir
+  return withinFolder(dir, home) ? `~${dir.slice(home.length)}` : dir
 }
 
 const LOGIN_WORDS: Readonly<Record<LoginKind, { why: string; fix: string }>> = {

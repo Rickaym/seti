@@ -1,5 +1,6 @@
 import path from 'node:path'
 import type { LoginKind, MovingKind } from '@seti/shared'
+import { withinFolder } from './path-within.js'
 
 /** One thing a tool call used that the scan counts: a kind and its name, never a value. */
 export interface Finding {
@@ -63,8 +64,7 @@ export function looksLikeFile(given: string): boolean {
   return !base.startsWith('.') && /^\.[A-Za-z0-9]{1,8}$/.test(path.extname(base))
 }
 
-const inside = (target: string, dir: string): boolean =>
-  target === dir || target.startsWith(dir === '/' ? '/' : `${dir}/`)
+const inside = withinFolder
 
 const insideAny = (target: string, dirs: readonly string[]) => dirs.some((dir) => inside(target, dir))
 
