@@ -1,6 +1,6 @@
 import type postgres from 'postgres'
-import { ident, readCatalog, type CatalogColumn, type CatalogTable } from './db-catalog.js'
-import { errorCode, type Db, type Pool } from './pg.js'
+import { ident, readCatalog, type CatalogCheck, type CatalogColumn, type CatalogTable } from './db-catalog.js'
+import { errorCode, type Pool } from './pg.js'
 
 type Tx = postgres.TransactionSql<Record<'bigint', number>>
 
@@ -80,31 +80,9 @@ function ordered(tables: CatalogTable[]): CatalogTable[] {
   return out
 }
 
-async function generatedColumns(db: Db): Promise<Set<string>> {
-  const rows = await db<{ name: string }[]>`SELECT table_name || '.' || column_name AS name
-    FROM information_schema.columns WHERE table_schema = current_schema()
-      AND (is_generated = 'ALWAYS' OR data_type = 'tsvector')`
-  return new Set(rows.map((row) => row.name))
-}
-
-interface Check {
-  columns: string[]
-  literals: string[]
-}
+type Check = Pick<CatalogCheck, 'columns' | 'literals'>
 
 type Override = Record<string, string | null>
-
-/** The CHECK constraints by name, with the columns and text literals each names. */
-async function readChecks(db: Db): Promise<Map<string, Check>> {
-  const rows = await db<{ name: string; columns: string[]; def: string }[]>`
-    SELECT con.conname AS name, pg_get_constraintdef(con.oid) AS def,
-      ARRAY(SELECT a.attname::text FROM unnest(con.conkey) AS k(num)
-        JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.num) AS columns
-    FROM pg_constraint con
-    WHERE con.contype = 'c' AND con.connamespace = current_schema()::regnamespace`
-  const literals = (def: string) => [...def.matchAll(/'([^']*)'::text/g)].map((m) => m[1] ?? '')
-  return new Map(rows.map((row) => [row.name, { columns: row.columns, literals: literals(row.def) }]))
-}
 
 /** The values to try, in order, for the columns of a CHECK a row broke. */
 const candidates = (check: Check): Override[] => [
@@ -183,10 +161,10 @@ async function insertRow(db: Tx, insert: Insert, checks: Map<string, Check>, sta
 /** Inserts rows `from` to `to` into every table that takes them, adversarial text everywhere. */
 export async function seedAdversarial(pool: Pool, from: number, to: number): Promise<Set<string>> {
   const filled = new Set<string>()
-  const skipped = await generatedColumns(pool)
-  const checks = await readChecks(pool)
-  for (const table of ordered(await readCatalog(pool))) {
-    const columns = table.columns.filter((column) => !skipped.has(`${table.name}.${column.name}`))
+  const catalog = await readCatalog(pool)
+  const checks = new Map<string, Check>(catalog.flatMap((table) => table.checks.map((check) => [check.name, check])))
+  for (const table of ordered(catalog)) {
+    const columns = table.columns.filter((column) => !column.generated && column.type !== 'tsvector')
     const keys = new Set(table.foreignKeys.flatMap((key) => key.columns))
     // One transaction per table keeps the locks it holds to that table and its indexes.
     await pool.begin(async (tx) => {

@@ -1,5 +1,5 @@
 import postgres from 'postgres'
-import { MIGRATIONS } from './store/schema.js'
+import { MIGRATIONS, type Migration } from './store/schema.js'
 
 type Types = Record<'bigint', number>
 
@@ -125,8 +125,15 @@ export async function dropDatabase(url: string): Promise<void> {
   }
 }
 
-/** Applies pending migrations under an advisory lock, so processes starting together take turns. */
-export async function migrate(database: Pool): Promise<number[]> {
+/**
+ * Applies pending migrations under an advisory lock, so processes starting together take turns.
+ * `through` stops after that version and `list` stands in for `MIGRATIONS`, for migration tests.
+ */
+export async function migrate(
+  database: Pool,
+  through = Number.POSITIVE_INFINITY,
+  list: readonly Migration[] = MIGRATIONS,
+): Promise<number[]> {
   return database.begin(async (tx) => {
     await tx`SELECT pg_advisory_xact_lock(${MIGRATION_LOCK})`
     await tx`CREATE TABLE IF NOT EXISTS schema_migration (
@@ -134,7 +141,7 @@ export async function migrate(database: Pool): Promise<number[]> {
     const applied = new Set(
       (await tx<{ version: number }[]>`SELECT version FROM schema_migration`).map((r) => r.version),
     )
-    const pending = MIGRATIONS.filter((migration) => !applied.has(migration.version))
+    const pending = list.filter((migration) => !applied.has(migration.version) && migration.version <= through)
     for (const migration of pending) {
       await tx.unsafe(migration.sql)
       await migration.run?.(tx)
