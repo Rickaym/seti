@@ -17,7 +17,7 @@ their own. Seti uses the reference values in the protocol's Appendix A.
                           |-- schedulers: PR poller, reminders, backups, retention, EA inbox
                           |-- children: reminder runs, mod logic runner, file converters
                           '-- Redis: shared caches and event relay
- EA (Python, 127.0.0.1:3007) <--/api/ea proxy-- seti server
+ EA (Python, run/ea.sock) <--/api/ea proxy-- seti server
 ```
 
 | Process               | What it is                                                                 | Protocol      |
@@ -618,11 +618,18 @@ report opens `ACT_TOOLS` while it is on.
 `notEa` and to agents and mods by `refuseDelegates` in `server/src/ea-provider.ts`. The row is
 `ea_provider` and the key the sealed secret `ea_provider_key`; `ea-provider-probe.ts` makes the
 Test request. Every save, removal and EA ask takes one advisory lock and hands the EA its provider
-through `eaSocketPut` (`server/src/ea-socket.ts`) on `EA_SOCKET`, after `checkOwnSocket`
-(`server/src/node/socket.ts`). A save is stored only when the EA took it or is not running, and
-`aligned` sends the EA what Seti holds when a change fails after the EA may have taken it.
-`eaSocketChecks` in the doctor compares the EA's socket with Seti's. In the EA, `run.py` serves the TCP app, restarting it in place, and
-`provider_socket.py` serves `PUT /provider` on the unix socket for the life of the process.
+through `eaAsk` (`server/src/ea-socket.ts`) on `EA_SOCKET`. A save is stored only when the EA took
+it or is not running, and `aligned` sends the EA what Seti holds when a change fails after the EA
+may have taken it.
+
+EA-28 holds for every call: `server/src/routes/ea.ts` and `server/src/routes/device-call.ts` relay
+through `eaRequest`, which runs `checkOwnSocket` (`server/src/node/socket.ts`) before it connects
+and names no URL, so nothing reaches a TCP port. `eaSocketChecks` in `server/src/doctor-ea.ts`
+reads the EA's health on the socket, and on the TCP port only to explain a socket that does not
+answer. In the EA, `ea_socket.py` serves the socket for the life of the process: `PUT /provider`
+and, through `CurrentApp`, every route of the app `run.py` runs, behind `SetiOnly`. `run.py`
+runs that app's lifespan and the signals in uvicorn, restarting it in place, and hands it the TCP
+health port behind `HealthOnly` only when `health_listener` can bind it.
 `provider.py` parses a provider and checks its base URL against the host Seti sent,
 `apply_provider` lays it over the host file's settings, and `Supervisor` checks it (`check_provider`
 in `llm.py`) one offer at a time and stops the server, which `serve` starts again on the new

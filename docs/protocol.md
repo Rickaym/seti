@@ -2954,16 +2954,14 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   a control character, a ? or a # is refused, and the URL is stored as the parser read it, so the
   host that was checked and audited is the host the EA calls. While a provider is saved it wins over the
   EA's host file for every model setting: voice, chat and the think tool use its one model at its
-  one effort. The control room sends the provider, key included, only to the EA's unix socket in a
-  folder only its user may enter, after checking that its user alone owns and can reach both, and
-  with the EA's token; it sends nothing when a check fails or it has no token. It does so when the
-  user saves or removes it and when the EA asks after each start of its server, and those never
-  interleave. When a save fails after the EA may have taken it, the control room sends the EA what
-  it holds, so the EA never runs a provider the control room has no record of. The EA clears only
-  a socket nothing listens on, and when it cannot set its socket up it runs without it and says why.
-  The EA refuses a provider whose base URL does not reach the host the control room checked. It
-  checks a provider as it checks its host file (one request per model and effort), then restarts
-  its server in the same process, which ends a live call; one it refuses is not saved. Removal is
+  one effort. The control room sends the provider, key included, only to the EA's socket (EA-28)
+  and with the EA's token; it sends nothing without a token. It does so when the user saves or
+  removes it and when the EA asks after each start of its server, and those never interleave. When
+  a save fails after the EA may have taken it, the control room sends the EA what it holds, so the
+  EA never runs a provider the control room has no record of. The EA refuses a provider whose base
+  URL does not reach the host the control room checked. It checks a provider as it checks its host
+  file (one request per model and effort), then restarts its server in the same process, which
+  ends a live call; one it refuses is not saved. Removal is
   never refused, so the key always leaves the EA; a problem the host file has is reported. Changes
   reach the EA one at a time, and one that arrives during a restart starts another. At start the
   EA asks first and stops only when the host file it keeps cannot run. Its inbox makes no model
@@ -2972,6 +2970,20 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   scrubbed. The page says that saving restarts the EA and shows whether the running EA's provider
   comes from Seti or its host file.
   Why: the EA is set up from a phone, and its key stays a credential only the user handles.
+- EA-28: The control room reaches the EA only on the EA's unix socket, in a folder only the control
+  room's user may enter: every request it relays for the page or the paired app (health, tools,
+  prompt, ICE servers, signalling, chat, the live call) and the provider of EA-27. Before each
+  connection it MUST check that its user alone owns and can reach the socket and its folder, and it
+  sends nothing, the token included, when a check fails. The EA serves the same routes there behind
+  the same token check, health excepted, and clears only a socket nothing listens on; when it cannot
+  set its socket up it runs without it and its health says why. The EA's TCP port answers only its
+  health, which needs no token, and the control room never sends that port a token. A port the EA
+  cannot bind does not stop it: it serves its socket and its health there says why. An answer on
+  the TCP port proves nothing about who sent it, so the control room uses one only to explain a
+  socket that does not answer.
+  Why: any process that takes a TCP port while the EA is down or restarting, another user's too,
+  would receive a token the control room's API accepts as the EA; a socket in a folder only the
+  control room's user may enter, and no sandbox mounts, cannot be taken that way.
 
 ## 15. Resilience
 
