@@ -30,7 +30,6 @@ function here(): string | undefined {
 function signInBody(scope: McpSignInInput, paste: boolean): McpSignInInput {
   const returnTo = here()
   return {
-    ...(scope.repo_id === undefined ? {} : { repo_id: scope.repo_id }),
     ...(scope.task_id === undefined ? {} : { task_id: scope.task_id }),
     ...(returnTo === undefined ? {} : { return_to: returnTo }),
     ...(paste ? { paste } : {}),
@@ -54,7 +53,7 @@ function useSignIn(serverName: string, scope: McpSignInInput, onDone: () => void
 
   useEffect(() => {
     let stale = false
-    const body = signInBody({ repo_id: scope.repo_id, task_id: scope.task_id }, paste)
+    const body = signInBody({ task_id: scope.task_id }, paste)
     apiPost<McpAuthStart>(`/mcp/${encodeURIComponent(serverName)}/auth/start`, body)
       .then((session) => {
         const waits = session.callback_expected && !session.direct
@@ -81,7 +80,7 @@ function useSignIn(serverName: string, scope: McpSignInInput, onDone: () => void
         open.current = null
       }
     }
-  }, [serverName, scope.repo_id, scope.task_id, paste])
+  }, [serverName, scope.task_id, paste])
 
   const complete = async (session: McpAuthStart, callbackUrl: string) => {
     setStep({ kind: 'waiting', session, error: '', submitting: true })
@@ -213,18 +212,16 @@ function ExternalStep({ url, onDone }: { url: string; onDone: () => void }) {
 /** A sign-in from an agent's access names its task, whose session decides whether one is due. */
 export function McpAuthDialog({
   serverName,
-  repoId,
   taskId,
   onClose,
   onDone,
 }: {
   serverName: string
-  repoId: string | undefined
   taskId?: string
   onClose: () => void
   onDone: () => void
 }) {
-  const { step, complete, pasteInstead } = useSignIn(serverName, { repo_id: repoId, task_id: taskId }, onDone)
+  const { step, complete, pasteInstead } = useSignIn(serverName, { task_id: taskId }, onDone)
   return (
     <Dialog
       open

@@ -1,5 +1,5 @@
 import type { APIRequestContext } from '@playwright/test'
-import type { FixCiPlan, PrList, Repo } from '@seti/shared'
+import type { FixCiPlan, PrList } from '@seti/shared'
 import { fakeGhEnv, prNode, setFakeGh } from './fake-gh-env.js'
 import { apiData, expect, unique } from './fixtures.js'
 import { startAgent } from './many-prs.js'
@@ -66,12 +66,9 @@ export async function seedAnyRepoPrs(request: APIRequestContext, label: string):
   return { agent, linked, authored }
 }
 
-/** Seti lists both PRs in full, names the owning agent, and has neither repo registered. */
+/** Seti lists both PRs in full and names the owning agent, with no repo of either known to it. */
 export async function expectListedWithoutRepos(request: APIRequestContext, seeded: AnyRepoPrs): Promise<void> {
   const { agent, linked, authored } = seeded
-  const slugs = (await apiData<Repo[]>(request, '/repos')).map((repo) => repo.slug)
-  expect(slugs).not.toContain(linked.slug)
-  expect(slugs).not.toContain(authored.slug)
   await expect
     .poll(async () => {
       const list = await apiData<PrList>(request, '/prs')

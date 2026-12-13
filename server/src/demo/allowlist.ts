@@ -96,7 +96,6 @@ const READS = [
   '/api/prs',
   '/api/prs/by-url',
   '/api/prs/fix-ci',
-  '/api/repos',
   '/api/resources',
   '/api/resources/cpu',
   '/api/resources/memory',
@@ -176,7 +175,6 @@ const WRITES: [string, DemoRoute][] = [
     only({
       prompt: z.string(),
       title: z.string().optional(),
-      repo_ids: z.array(z.string()).optional(),
       worktree: z.literal(false).optional(),
       workspace_id: z.string().optional(),
       notify_when_done: z.boolean().optional(),

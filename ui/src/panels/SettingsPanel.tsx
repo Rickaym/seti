@@ -11,7 +11,6 @@ import { EaPage } from '@/panels/settings/EaPage'
 import { GeneralPage } from '@/panels/settings/GeneralPage'
 import { NotificationsPage } from '@/panels/settings/NotificationsPage'
 import { PermissionsPage } from '@/panels/settings/PermissionsPage'
-import { ReposPage } from '@/panels/settings/ReposPage'
 import { ResourcesPage } from '@/panels/settings/ResourcesPage'
 import { RuntimesPage } from '@/panels/settings/RuntimesPage'
 import { SandboxPage } from '@/panels/settings/SandboxPage'
@@ -45,7 +44,6 @@ const PAGES: Record<Exclude<SettingsPageKey, ProbedPageKey>, (detail: string | n
   general: () => <GeneralPage />,
   agents: () => <AgentsPage />,
   notifications: () => <NotificationsPage />,
-  repos: () => <ReposPage />,
   ea: () => <EaPage />,
   resources: () => <ResourcesPage />,
   usage: () => <UsagePage />,

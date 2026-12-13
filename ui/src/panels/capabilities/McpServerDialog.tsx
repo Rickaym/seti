@@ -1,17 +1,14 @@
 import {
   MCP_ADD_TRANSPORTS,
-  MCP_CONFIG_SCOPES,
   mcpServerInput,
   type McpAddTransport,
-  type McpConfigScope,
   type McpConnector,
   type McpServerChange,
   type McpServerInput,
-  type Repo,
 } from '@seti/shared'
 import { Plus } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { apiGet, apiPost, errorText } from '@/api'
+import { useState } from 'react'
+import { apiPost, errorText } from '@/api'
 import { OptionSelect } from '@/components/OptionSelect'
 import { CrudEditDialog, Field } from '@/components/crud/CrudForm'
 import { FindableTextarea } from '@/components/find/FindableTextarea'
@@ -20,14 +17,6 @@ import { toast } from '@/lib/toast'
 import { OAuthFields, type OAuthForm } from './OAuthFields'
 import { PairRows } from './PairRows'
 import { newPair, type Pair } from './pairs'
-
-const HOME = '__home__'
-
-const SCOPE_LABEL: Record<McpConfigScope, string> = {
-  user: 'User: every project, only you',
-  local: 'Local: one directory, only you',
-  project: 'Project: .mcp.json in a repo, shared',
-}
 
 const TRANSPORT_LABEL: Record<McpAddTransport, string> = {
   http: 'HTTP (streamable)',
@@ -38,8 +27,6 @@ const TRANSPORT_LABEL: Record<McpAddTransport, string> = {
 interface Form extends OAuthForm {
   name: string
   transport: McpAddTransport
-  scope: McpConfigScope
-  location: string
   url: string
   command: string
   args: string
@@ -50,11 +37,7 @@ function toInput(form: Form): McpServerInput {
   const pairs = form.pairs
     .filter((p) => p.key.trim() !== '' || p.value !== '')
     .map((p) => ({ key: p.key.trim(), value: p.value }))
-  const where = {
-    name: form.name,
-    scope: form.scope,
-    ...(form.scope === 'user' || form.location === HOME || form.location === '' ? {} : { repo_id: form.location }),
-  }
+  const where = { name: form.name }
   if (form.transport === 'stdio') {
     const args = form.args.split('\n').filter((arg) => arg.trim() !== '')
     return { ...where, transport: 'stdio', command: form.command, args, env: pairs }
@@ -96,14 +79,12 @@ const BLANK: McpConnector = {
 }
 
 /** The form a picked connector starts: its launch, its named fields and its OAuth needs. */
-function initialForm(preset: McpConnector, location: string): Form {
+function initialForm(preset: McpConnector): Form {
   const pairs = preset.fields.map((f) => newPair(f.key, f.value, f.description))
   const port = preset.oauth?.callback_port ?? null
   return {
     name: preset.name,
     transport: preset.transport,
-    scope: 'user',
-    location,
     url: preset.url,
     command: preset.command,
     args: preset.args.join('\n'),
@@ -112,29 +93,6 @@ function initialForm(preset: McpConnector, location: string): Form {
     clientSecret: '',
     callbackPort: port === null ? '' : String(port),
   }
-}
-
-function LocationField({ form, set, repos }: { form: Form; set: (patch: Partial<Form>) => void; repos: Repo[] }) {
-  if (form.scope === 'user') {
-    return null
-  }
-  return (
-    <Field label={form.scope === 'project' ? 'Repo' : 'Directory'}>
-      <OptionSelect
-        label="Location"
-        placeholder="Pick a repo"
-        className="w-full"
-        value={form.location}
-        choices={[
-          ...(form.scope === 'local' ? [{ value: HOME, label: 'Home directory' }] : []),
-          ...repos.map((repo) => ({ value: repo.id, label: repo.slug })),
-        ]}
-        onChange={(location) => {
-          set({ location })
-        }}
-      />
-    </Field>
-  )
 }
 
 function TransportFields({ form, set }: { form: Form; set: (patch: Partial<Form>) => void }) {
@@ -202,26 +160,17 @@ function TransportFields({ form, set }: { form: Form; set: (patch: Partial<Form>
 }
 
 export function McpServerDialog({
-  repoId,
   preset,
   onClose,
   onSaved,
 }: {
-  repoId: string | undefined
   /** The connector the form starts from; a blank form without one. */
   preset?: McpConnector | undefined
   onClose: () => void
   onSaved: (change: McpServerChange) => void
 }) {
-  const [repos, setRepos] = useState<Repo[]>([])
   const [saving, setSaving] = useState(false)
-  const [form, setForm] = useState<Form>(() => initialForm(preset ?? BLANK, repoId ?? HOME))
-
-  useEffect(() => {
-    apiGet<Repo[]>('/repos')
-      .then(setRepos)
-      .catch((e: unknown) => toast.error(errorText(e)))
-  }, [])
+  const [form, setForm] = useState<Form>(() => initialForm(preset ?? BLANK))
 
   const set = (patch: Partial<Form>) => {
     setForm((prev) => ({ ...prev, ...patch }))
@@ -279,25 +228,11 @@ export function McpServerDialog({
           }}
         />
       </Field>
-      <Field label="Config scope">
-        <OptionSelect
-          label="Config scope"
-          className="w-full"
-          value={form.scope}
-          choices={MCP_CONFIG_SCOPES.map((s) => ({ value: s, label: SCOPE_LABEL[s] }))}
-          onChange={(value) => {
-            const scope = MCP_CONFIG_SCOPES.find((s) => s === value) ?? 'user'
-            const location = scope === 'project' && form.location === HOME ? '' : form.location
-            set({ scope, location })
-          }}
-        />
-      </Field>
-      <LocationField form={form} set={set} repos={repos} />
       <TransportFields form={form} set={set} />
       {form.transport !== 'stdio' && <OAuthFields form={form} set={set} open={preset?.oauth?.own_client === true} />}
       <p className="col-span-full text-xs text-muted-foreground">
-        Runs <code>claude mcp add</code>. Header, environment and client secret values are written to the Claude Code
-        config and never shown again here.
+        Runs <code>claude mcp add</code> at user scope, so every agent gets it. Header, environment and client secret
+        values are written to the Claude Code config and never shown again here.
       </p>
     </CrudEditDialog>
   )

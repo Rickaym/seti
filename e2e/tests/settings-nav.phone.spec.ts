@@ -43,7 +43,7 @@ test('the settings list gives every concern its own page, and each fits a phone'
   await expectFitsPhone(page, 'General')
 
   await openFromList(page, 'Skills')
-  await expect(main(page).getByRole('combobox', { name: 'Config scope' })).toBeVisible()
+  await expect(main(page).getByRole('button', { name: 'Refresh' })).toBeVisible()
   await expectFitsPhone(page, 'Skills')
 
   await openFromList(page, 'Sign-in')

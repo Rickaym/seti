@@ -7,7 +7,7 @@ import { openAgentSettings } from './support/agent-settings.js'
 import { rowOf } from './support/calm-agents.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
-import { addScratchRepos, apiData, expect, removeRepos, test } from './support/fixtures.js'
+import { apiData, dropOlderRepos, expect, seedOlderRepos, test } from './support/fixtures.js'
 import { agentList, sectionHeading, sidebar } from './support/frame.js'
 import { addHost, addKey } from './support/ssh.js'
 
@@ -209,7 +209,7 @@ test('a planner that fails still starts the agent with defaults and a title from
 })
 
 test('the start page offers no repo, branch or directory, and sends the message alone', async ({ page, request }) => {
-  const [api, web] = await addScratchRepos(request)
+  const [api, web] = await seedOlderRepos()
   const db = openSeedDb()
   const seeded = randomUUID()
   const at = new Date().toISOString()
@@ -234,14 +234,14 @@ test('the start page offers no repo, branch or directory, and sends the message 
   expect(sent).toEqual([{ prompt: 'Bump the dependencies', workspace_id, client_id: expect.any(String) }])
   await page.unroute('**/api/tasks/start')
   await remove(page, seeded)
-  await removeRepos(request, [api, web])
+  await dropOlderRepos([api, web])
 })
 
 test('a start request from an older tab that still names a repo and a directory is not refused', async ({
   page,
   request,
 }) => {
-  const [api, web] = await addScratchRepos(request)
+  const [api, web] = await seedOlderRepos()
   const old = { repo_ids: [api.id], worktree: true, ref: 'main', prompt: 'planner down: carry on from the old tab' }
   const response = await request.post('/api/tasks/start', { data: old })
   expect(response.ok()).toBe(true)
@@ -257,5 +257,5 @@ test('a start request from an older tab that still names a repo and a directory 
   expect(scripted.repos).toEqual([])
   await remove(page, task.id)
   await remove(page, scripted.id)
-  await removeRepos(request, [api, web])
+  await dropOlderRepos([api, web])
 })

@@ -41,15 +41,13 @@ from seti_ea.toolkit import (
     arg_str,
     context_file_name,
     dicts,
-    find_context_file,
     name_of,
     normalize,
     only,
     pick,
-    resolve_repo,
     title_of,
+    user_context_file,
 )
-from seti_ea.warm_cache_tools import WARM_CACHE_SPECS, WarmCacheTools
 from seti_ea.webhook_filter_tools import (
     FILTER_PROPS,
     SAMPLE,
@@ -85,12 +83,7 @@ DELIVERY_WORDS = {
     "rate_limited": "rate limited",
     "filtered": "filtered out",
 }
-MCP_SCOPES = {
-    "user": "every agent",
-    "local": "agents in {repo}, kept on this machine only",
-    "project": "agents in {repo}, written to its .mcp.json that others who clone it see",
-}
-MCP_REMOVABLE = frozenset(MCP_SCOPES)
+MCP_REMOVABLE = frozenset({"user", "local", "project"})
 OBJECT_WORDS = {"context_pack": "context pack", "context_file": ""}
 LIST_LIMIT = 10
 SHOWN = 5
@@ -104,10 +97,6 @@ WEBHOOK_REF = {"type": "string", "description": "The webhook's name as the user 
 CHANNEL_REF = {
     "type": "string",
     "description": "The channel's name as the user said it: a webhook, a poller or a reminder.",
-}
-REPO_SCOPE = {
-    "type": "string",
-    "description": "A repo name, for servers of that repo's local or project scope. Leave out otherwise.",
 }
 MCP_REF = {"type": "string", "description": "The MCP server's name."}
 PLUGIN_REF = {
@@ -173,11 +162,7 @@ SUBSCRIBE_EA = {
 }
 OBJECT_ARGS = {
     "pack": {"type": "string", "description": "A context pack's name, for its changes."},
-    "file": {
-        "type": "string",
-        "description": "A CLAUDE.md file for its changes: user, or a repo name, adding local for "
-        "CLAUDE.local.md.",
-    },
+    "file": {"type": "string", "description": "user, for the changes to the user-level CLAUDE.md."},
     "memory": {
         "type": "string",
         "description": "An agent, for the changes Seti's dreams made to the notes in its Claude Code "
@@ -354,7 +339,6 @@ SETTINGS_SPECS: list[ToolSpec] = [
     ),
     *POLLER_SPECS,
     *REMINDER_SPECS,
-    *WARM_CACHE_SPECS,
     *MEMORY_SPECS,
     *DREAM_SPECS,
     *MOD_SPECS,
@@ -403,16 +387,13 @@ SETTINGS_SPECS: list[ToolSpec] = [
     ToolSpec("list_archived_agents", "List archived agents, newest first, with what their archives saved."),
     ToolSpec(
         "write_context_file",
-        "Write a CLAUDE.md file Seti manages: replace its text or add to its end. Agents read it from "
-        "their next session. Needs the user's yes.",
+        "Write the user-level CLAUDE.md: replace its text or add to its end. Every agent reads it from "
+        "its next session. Needs the user's yes.",
         {
-            "file": OBJECT_ARGS["file"]
-            | {"description": "user, or a repo name, adding local for CLAUDE.local.md."},
             "content": {"type": "string", "description": "The whole new text, replacing what is there."},
             "append": {"type": "string", "description": "Text to add at the end instead."},
             "confirmed": CONFIRMED,
         },
-        ["file"],
     ),
     ToolSpec(
         "list_changes",
@@ -464,12 +445,6 @@ SETTINGS_SPECS: list[ToolSpec] = [
             "name": {"type": "string", "description": "Letters, digits, hyphens and underscores."},
             "url": {"type": "string", "description": "The server's http or https URL."},
             "transport": {"type": "string", "enum": ["http", "sse"], "description": "http (default) or sse."},
-            "scope": {
-                "type": "string",
-                "enum": list(MCP_SCOPES),
-                "description": "user for every agent (default), local or project for one repo.",
-            },
-            "repo": REPO_SCOPE,
             "confirmed": CONFIRMED,
         },
         ["name", "url"],
@@ -477,20 +452,20 @@ SETTINGS_SPECS: list[ToolSpec] = [
     ToolSpec(
         "remove_mcp_server",
         "Remove an MCP server from agents' configuration. Needs the user's yes.",
-        {"server": MCP_REF, "repo": REPO_SCOPE, "confirmed": CONFIRMED},
+        {"server": MCP_REF, "confirmed": CONFIRMED},
         ["server"],
     ),
     ToolSpec(
         "reconnect_mcp_server",
         "Check an MCP server's connection again and report its state and tools.",
-        {"server": MCP_REF, "repo": REPO_SCOPE},
+        {"server": MCP_REF},
         ["server"],
     ),
     ToolSpec(
         "start_mcp_sign_in",
         "Start the sign-in of a claude.ai connector MCP server and get the link for the user to open. "
         "Other servers sign in from Settings. Needs the user's yes.",
-        {"server": MCP_REF, "repo": REPO_SCOPE, "confirmed": CONFIRMED},
+        {"server": MCP_REF, "confirmed": CONFIRMED},
         ["server"],
     ),
     ToolSpec(
@@ -509,7 +484,6 @@ SETTINGS_SPECS: list[ToolSpec] = [
                 "items": {"type": "string"},
                 "description": "Session titles as list_sessions gave them, up to 10.",
             },
-            "repo": {"type": "string", "description": "A repo to run them in instead of their own folder."},
             "confirmed": CONFIRMED,
         },
         ["sessions"],
@@ -883,7 +857,6 @@ class SettingsTools:
         self.handlers.update(self._pollers.handlers)
         self._reminders = ReminderTools(seti, confirmations, now)
         self.handlers.update(self._reminders.handlers)
-        self.handlers.update(WarmCacheTools(seti, confirmations).handlers)
         self.handlers.update(MemoryTools(seti, confirmations, resolve_task).handlers)
         self.handlers.update(DreamTools(seti, confirmations, resolve_task).handlers)
         self.handlers.update(ModTools(seti, confirmations).handlers)
@@ -1529,7 +1502,7 @@ class SettingsTools:
         return ToolResult("\n".join(lines), f"Listed {plural(len(archived), 'archived agent')}")
 
     async def write_context_file(self, args: Mapping[str, Any]) -> ToolResult:
-        chosen = find_context_file(dicts(await self._seti.get("/context/files")), arg_str(args, "file"))
+        chosen = user_context_file(dicts(await self._seti.get("/context/files")))
         name = context_file_name(chosen)
         key = str(chosen.get("key"))
         current = await self._seti.get(f"/context/files/{key}")
@@ -1538,7 +1511,7 @@ class SettingsTools:
         replacement = arg_str(args, "content", required=False)
         appended = arg_str(args, "append", required=False)
         if not replacement and not appended:
-            raise ToolError("Give the new content, or text to append.", "Nothing to write")
+            raise ToolError("The content or append argument is missing.", "Nothing to write")
         content = replacement or before
         change = f"replaces its text with about {plural(len(content.split()), 'word')}" if replacement else ""
         if appended:
@@ -1548,8 +1521,7 @@ class SettingsTools:
             raise ToolError(f"{name} already says that.", "Nothing to change")
         if not await self._cleared(args, gate_key("write_context_file", key, content)):
             verb = "changes" if chosen.get("exists") is True else "creates"
-            who = "every agent" if key == "user" else f"agents in {repo_name(str(chosen.get('group', '')))}"
-            effect = f"This {verb} {name}: it {change}. {who.capitalize()} read it from their next session."
+            effect = f"This {verb} {name}: it {change}. Every agent reads it from its next session."
             return ask("write_context_file", args, effect, f"write {name}")
         body = {"content": content, "base_hash": fields.get("hash")}
         await self._refusable(self._seti.put(f"/context/files/{key}", body), "Not written")
@@ -1582,7 +1554,7 @@ class SettingsTools:
                 "Call list_context_packs.",
             )
             return "context_pack", str(pack.get("id")), f"context pack {name_of(pack)}"
-        chosen = find_context_file(dicts(await self._seti.get("/context/files")), ref)
+        chosen = user_context_file(dicts(await self._seti.get("/context/files")))
         return "context_file", str(chosen.get("key")), context_file_name(chosen)
 
     async def _history(self, object_type: str, object_id: str) -> list[dict[str, Any]]:
@@ -1792,48 +1764,31 @@ class SettingsTools:
         await self._seti.patch(f"/plugins/defaults/{plugin.get('id')}", {"enabled": False})
         return ToolResult(f"Turned the default plugin {name} off.", clip(f"Turned plugin {name} off", 70))
 
-    async def _repo(self, args: Mapping[str, Any]) -> dict[str, Any] | None:
-        ref = arg_str(args, "repo", required=False)
-        return resolve_repo(dicts(await self._seti.get("/repos")), ref) if ref else None
-
-    async def _server(self, args: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any] | None]:
-        repo = await self._repo(args)
-        params: dict[str, str | int] | None = {"repo_id": str(repo.get("id"))} if repo else None
-        snapshot = await self._seti.get("/capabilities", params)
+    async def _server(self, args: Mapping[str, Any]) -> dict[str, Any]:
+        snapshot = await self._seti.get("/capabilities")
         servers = dicts(snapshot.get("servers")) if isinstance(snapshot, dict) else []
         ref = arg_str(args, "server")
         found = pick(servers, ref, name_of, name_of, lambda _s: [])
-        return only(found, ref, "MCP server", name_of, "Call list_mcp_servers to see them."), repo
-
-    @staticmethod
-    def _scope_body(repo: Mapping[str, Any] | None) -> dict[str, Any]:
-        return {"repo_id": repo.get("id")} if repo else {}
+        return only(found, ref, "MCP server", name_of, "Call list_mcp_servers to see them.")
 
     async def add_mcp_server(self, args: Mapping[str, Any]) -> ToolResult:
         name = arg_str(args, "name")
         url = arg_str(args, "url")
         transport = normalize(arg_str(args, "transport", required=False) or "http")
-        scope = normalize(arg_str(args, "scope", required=False) or "user")
         if transport not in ("http", "sse"):
             raise ToolError(
                 "You add only HTTP or SSE servers; one that runs a command is added by the user in Settings, "
                 "MCP servers.",
                 "Remote servers only",
             )
-        if scope not in MCP_SCOPES:
-            raise ToolError("Scope must be user, local or project.", "Bad scope")
-        repo = await self._repo(args)
-        if scope != "user" and repo is None:
-            raise ToolError(f"The {scope} scope belongs to a repo; ask the user which.", "No repo")
         body: dict[str, Any] = {
             "name": name,
-            "scope": scope,
+            "scope": "user",
             "transport": transport,
             "url": url,
             "headers": [],
         }
-        body |= self._scope_body(repo) if scope != "user" else {}
-        where = MCP_SCOPES[scope].format(repo=repo_name(str(repo.get("slug"))) if repo else "")
+        where = "every agent"
         if not await self._cleared(args, gate_key("add_mcp_server", body)):
             effect = (
                 f"This adds the MCP server {name} at {url} ({transport.upper()}) for {where}; they get its "
@@ -1848,34 +1803,25 @@ class SettingsTools:
         )
 
     async def remove_mcp_server(self, args: Mapping[str, Any]) -> ToolResult:
-        server, repo = await self._server(args)
+        server = await self._server(args)
         name = name_of(server)
         scope = str(server.get("scope") or "")
         if scope not in MCP_REMOVABLE:
             origin = server.get("source") or scope or "outside Seti's configuration"
             raise ToolError(f"{name} comes from {origin}, so it cannot be removed here.", "Not removable")
-        if scope != "user" and repo is None:
-            raise ToolError(
-                f"{name} is configured for one repo ({scope} scope); ask the user which.", "No repo"
-            )
-        if not await self._cleared(
-            args, gate_key("remove_mcp_server", name, scope, repo.get("id") if repo else None)
-        ):
+        if not await self._cleared(args, gate_key("remove_mcp_server", name, scope)):
             effect = (
                 f"This removes the MCP server {name} ({scope} scope): agents no longer get its tools "
                 "from their next session."
             )
             return ask("remove_mcp_server", args, effect, f"remove MCP server {name}")
-        params: dict[str, str | int] = {"scope": scope}
-        if repo is not None:
-            params["repo_id"] = str(repo.get("id"))
-        await self._seti.delete(f"/mcp/servers/{name}", params)
+        await self._seti.delete(f"/mcp/servers/{name}", {"scope": scope})
         return ToolResult(f"Removed the MCP server {name}.", clip(f"Removed MCP server {name}", 70))
 
     async def reconnect_mcp_server(self, args: Mapping[str, Any]) -> ToolResult:
-        server, repo = await self._server(args)
+        server = await self._server(args)
         name = name_of(server)
-        after = await self._seti.post(f"/mcp/{name}/reconnect", self._scope_body(repo))
+        after = await self._seti.post(f"/mcp/{name}/reconnect", {})
         fields = after if isinstance(after, dict) else server
         status = str(fields.get("status"))
         words = {
@@ -1886,7 +1832,7 @@ class SettingsTools:
         return ToolResult(f"Checked {name} again: it is {words}.", clip(f"Reconnected {name}: {status}", 70))
 
     async def start_mcp_sign_in(self, args: Mapping[str, Any]) -> ToolResult:
-        server, repo = await self._server(args)
+        server = await self._server(args)
         name = name_of(server)
         if server.get("status") == "connected" and server.get("sign_in") != "again":
             return ToolResult(
@@ -1907,9 +1853,7 @@ class SettingsTools:
                 "approve on claude.ai."
             )
             return ask("start_mcp_sign_in", args, effect, f"sign in to {name}")
-        started = await self._refusable(
-            self._seti.post(f"/mcp/{name}/auth/start", self._scope_body(repo)), "No sign-in"
-        )
+        started = await self._refusable(self._seti.post(f"/mcp/{name}/auth/start", {}), "No sign-in")
         fields = started if isinstance(started, dict) else {}
         if fields.get("callback_expected") is not False:
             await self._seti.delete(f"/mcp/auth/{fields.get('session_id')}")
@@ -1968,13 +1912,11 @@ class SettingsTools:
             )
             if session not in chosen:
                 chosen.append(session)
-        repo = await self._repo(args)
-        items = [{"session_id": s.get("id"), **({"repo_id": repo.get("id")} if repo else {})} for s in chosen]
+        items = [{"session_id": s.get("id")} for s in chosen]
         titles = [clip(str(s.get("title")), 60) for s in chosen]
         if not await self._cleared(args, gate_key("import_sessions", items)):
-            where = f", running in {repo_name(str(repo.get('slug')))}" if repo else ""
             effect = (
-                f"This imports {plural(len(chosen), 'session')} as agents{where}: {and_list(titles)}. "
+                f"This imports {plural(len(chosen), 'session')} as agents: {and_list(titles)}. "
                 "Each keeps "
                 "its conversation and is linked to the PRs it opened and its branch's open PR."
             )

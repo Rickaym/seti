@@ -46,34 +46,27 @@ const HOST = JSON.stringify({
 })
 
 describe('reading the MCP config files', () => {
-  it('collects user, local and project servers of repos and agent directories', () => {
-    const repo = dir({ '.mcp.json': servers('repo-project') })
+  it('collects user, local and project servers of agent directories', () => {
     const agent = dir({ '.mcp.json': servers('agent-project') })
-    const read = readMcpConfigs({ hostFile: hostFile(HOST), repos: [repo], agents: [agent, dir()] })
-    expect([...read.names].toSorted((a, b) => a.localeCompare(b))).toEqual([
-      'a-local',
-      'agent-project',
-      'clickup',
-      'repo-project',
-    ])
+    const read = readMcpConfigs({ hostFile: hostFile(HOST), agents: [agent, dir()] })
+    expect([...read.names].toSorted((a, b) => a.localeCompare(b))).toEqual(['a-local', 'agent-project', 'clickup'])
     expect(read.complete).toBe(true)
   })
 
-  it('skips an agent directory that is gone but not a repo checkout that is missing', () => {
+  it('skips an agent directory that is gone', () => {
     const gone = path.join(scratch, 'never-made')
-    expect(readMcpConfigs({ hostFile: hostFile(HOST), repos: [], agents: [gone] }).complete).toBe(true)
-    expect(readMcpConfigs({ hostFile: hostFile(HOST), repos: [gone], agents: [] }).complete).toBe(false)
+    expect(readMcpConfigs({ hostFile: hostFile(HOST), agents: [gone] }).complete).toBe(true)
   })
 
   it('is incomplete when a config file is missing, half written or not an object', () => {
     const missing = path.join(scratch, 'no-such', '.claude.json')
-    expect(readMcpConfigs({ hostFile: missing, repos: [], agents: [] }).complete).toBe(false)
-    expect(readMcpConfigs({ hostFile: hostFile('{"mcpServers": {'), repos: [], agents: [] }).complete).toBe(false)
+    expect(readMcpConfigs({ hostFile: missing, agents: [] }).complete).toBe(false)
+    expect(readMcpConfigs({ hostFile: hostFile('{"mcpServers": {'), agents: [] }).complete).toBe(false)
     const broken = dir({ '.mcp.json': '{"mcpServers"' })
-    const read = readMcpConfigs({ hostFile: hostFile(HOST), repos: [], agents: [broken] })
+    const read = readMcpConfigs({ hostFile: hostFile(HOST), agents: [broken] })
     expect(read).toMatchObject({ complete: false })
     expect(read.names.has('clickup')).toBe(true)
-    expect(readMcpConfigs({ hostFile: hostFile('[]'), repos: [], agents: [] }).complete).toBe(false)
+    expect(readMcpConfigs({ hostFile: hostFile('[]'), agents: [] }).complete).toBe(false)
   })
 })
 

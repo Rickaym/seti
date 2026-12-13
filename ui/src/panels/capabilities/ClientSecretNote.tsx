@@ -8,15 +8,7 @@ import { Input } from '@/components/ui/input'
 import { toast } from '@/lib/toast'
 
 /** The card's note for a server whose own OAuth client needs a secret Claude Code does not hold. */
-export function ClientSecretNote({
-  server,
-  repoId,
-  onSaved,
-}: {
-  server: McpServer
-  repoId: string | undefined
-  onSaved: () => void
-}) {
+export function ClientSecretNote({ server, onSaved }: { server: McpServer; onSaved: () => void }) {
   const [secret, setSecret] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -24,7 +16,7 @@ export function ClientSecretNote({
     event.preventDefault()
     setSaving(true)
     try {
-      const body = { client_secret: secret, ...(repoId === undefined ? {} : { repo_id: repoId }) }
+      const body = { client_secret: secret }
       await apiPut<McpServerChange>(`/mcp/${encodeURIComponent(server.name)}/client-secret`, body)
       setSecret('')
       toast.success(`Stored the client secret of ${server.name}; sign in now`)

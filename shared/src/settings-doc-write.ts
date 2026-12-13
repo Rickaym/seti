@@ -65,7 +65,6 @@ export const JSON_WRITABLE: Partial<Record<SettingsSectionPath, readonly string[
 
 /** Plain settings that JSON shows but does not change, with why. */
 export const JSON_READ_ONLY: Partial<Record<SettingsSectionPath, Record<string, string>>> = {
-  'agents.repos': { repos: 'Repos are added and removed on the Repos page' },
   'agents.channels': { channels: 'Channels carry code, so they change on the Channels page' },
   'agents.storage': { backup_folder: 'The backup folder is a path on this machine, so it changes on the Storage page' },
   'capabilities.plugins': { folders: 'Plugin folders are paths on this machine, so they change on the Plugins page' },

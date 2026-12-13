@@ -10,7 +10,6 @@ await vi.hoisted(async () => {
   process.env.SETI_HOME = nodePath.join(mkdtempSync(nodePath.join(tmpdir(), 'seti-mcp-test-')), 'seti')
 })
 
-const REPO = '0b9f7c4e-3f1a-4d8e-9a55-2b8f3f0c1d2e'
 const parse = (input: McpServerInput) => mcpServerInput.parse(input)
 
 const rejection = async (promise: Promise<unknown>) => {
@@ -34,8 +33,11 @@ describe('mcpServerInput', () => {
     ['a bad name', { name: 'bad name', scope: 'user', transport: 'http', url: 'https://a.example.com' }],
     ['a plugin name', { name: 'plugin:x:y', scope: 'user', transport: 'http', url: 'https://a.example.com' }],
     ['a non-http url', { name: 'x', scope: 'user', transport: 'sse', url: 'ftp://a.example.com' }],
-    ['project scope without a repo', { name: 'x', scope: 'project', transport: 'stdio', command: 'npx' }],
-    ['an empty command', { name: 'x', scope: 'local', transport: 'stdio', command: ' ' }],
+    [
+      'a project scope',
+      { name: 'x', scope: 'project', transport: 'stdio', command: 'npx' } as unknown as McpServerInput,
+    ],
+    ['an empty command', { name: 'x', scope: 'user', transport: 'stdio', command: ' ' }],
     [
       'a header with a line break',
       {
@@ -77,9 +79,8 @@ describe('mcpServerInput', () => {
     expect(mcpServerInput.safeParse(input).success).toBe(false)
   })
 
-  it('requires a repo to remove a project server', () => {
-    expect(mcpServerRemoveQuery.safeParse({ scope: 'project' }).success).toBe(false)
-    expect(mcpServerRemoveQuery.safeParse({ scope: 'project', repo_id: REPO }).success).toBe(true)
+  it('removes a server of any config file scope', () => {
+    expect(mcpServerRemoveQuery.safeParse({ scope: 'project' }).success).toBe(true)
     expect(mcpServerRemoveQuery.safeParse({ scope: 'dynamic' }).success).toBe(false)
   })
 
@@ -122,7 +123,7 @@ describe('CLI arguments', () => {
   it('passes stdio env as -e pairs and args after the command', () => {
     const input = parse({
       name: 'local-tool',
-      scope: 'local',
+      scope: 'user',
       transport: 'stdio',
       command: 'npx',
       args: ['-y', 'some-mcp', '--flag'],
@@ -132,7 +133,7 @@ describe('CLI arguments', () => {
       'mcp',
       'add',
       '--scope',
-      'local',
+      'user',
       '-e',
       'API_KEY=s3cret',
       '--',

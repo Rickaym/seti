@@ -46,7 +46,7 @@ async function restore(
     }
     case 'context_file': {
       const { content } = parseState(fileState, before)
-      return (await saveContextFile(id, content, (await readContextFile(id)).hash, source)).revision
+      return (await saveContextFile(id, content, readContextFile(id).hash, source)).revision
     }
     case 'knowledge_note':
       return restoreKnowledge(id, before, fields, source)

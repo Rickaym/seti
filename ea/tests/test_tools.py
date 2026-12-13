@@ -378,16 +378,6 @@ async def test_list_prs_without_github_login(tools: EaTools, fake_seti: FakeSeti
     assert result.text.startswith("0 open PRs of yours and your agents.\nThe GitHub CLI is not logged in")
 
 
-async def test_list_repos(tools: EaTools) -> None:
-    result = await tools.call("list_repos", {})
-    assert result.text.splitlines() == [
-        "3 repos registered:",
-        "- Octocat/seti, base branch main",
-        "- Octocat/web, base branch dev",
-        "- Octocat/web-admin, base branch main",
-    ]
-
-
 async def test_seti_errors_become_readable_failures(tools: EaTools, fake_seti: FakeSeti) -> None:
     fake_seti.fail[("POST", f"/api/tasks/{TASK_LOGIN}/stop")] = (
         409,
@@ -443,8 +433,6 @@ async def test_tool_specs_are_valid_json_schema(tools: EaTools) -> None:
         "stop_task",
         "hand_over_updates",
         "start_task",
-        "list_repos",
-        "get_repo",
         "list_context_packs",
         "get_context_pack",
         "list_my_context_packs",

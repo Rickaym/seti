@@ -419,8 +419,9 @@ from that view without touching the disk.
   which starts it in the jail of `server/src/git-jail.ts`: bwrap with its own user, process and
   network namespaces, `/usr`, `/etc` and the repository's top (read-only) and git folders
   mounted, nothing else of the home or Seti's data, and an environment of git variables only
-  (HST-2). Worktrees of a registered repository are made, listed and removed the same way, and
-  `server/src/warm-caches.ts` lists ignored files through `agentGitRaw`. `gitMounts` in
+  (HST-2). An older agent's worktrees are listed, removed and restored the same way, in the main
+  checkout `mainCheckout` reads from the worktree's own git files (`server/src/archive-worktrees.ts`,
+  TURN-27). `gitMounts` in
   `server/src/sandbox-mounts.ts` makes the read-only covers of SBX-16, empty where missing. Seti
   probes capabilities through `server/src/runtimes/claude/probe-launch.ts` (HST-4), and serves
   HTML previews under the policy in `server/src/html-preview.ts` (HST-5).

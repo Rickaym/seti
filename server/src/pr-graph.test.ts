@@ -113,11 +113,9 @@ describe('relatePrs', () => {
       pr(WEB, { number: 8, head: 'patch-1' }),
       pr(API, { number: 9, head: 'patch-1' }),
       pr(WEB, { number: 10, head: 'feat/login-tests', base: 'feat/login' }),
-      pr(WEB, { number: 11, head: 'staging-eu', base: 'prod' }),
-      pr(API, { number: 12, head: 'staging-eu', base: 'prod' }),
       pr(API, { number: 13, head: 'fix/lock', base: 'onprem' }),
     ]
-    const related = relatePrs(prs, NONE, ['staging-eu'])
+    const related = relatePrs(prs, NONE)
     expect(related.get(prs[0]?.url ?? '')?.map((r) => [r.key, r.reasons])).toEqual([
       ['api-2', [{ type: 'same_branch', branch: 'feat/login' }]],
       ['api-3', [{ type: 'same_branch', branch: 'feat/login' }]],

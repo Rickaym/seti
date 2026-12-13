@@ -21,7 +21,6 @@ export interface CommandCatalog {
 }
 
 export const commandScopeQuery = z.object({
-  repo_id: z.uuid().optional(),
   cwd: z.string().trim().min(1).optional(),
 })
 

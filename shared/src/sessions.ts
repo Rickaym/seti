@@ -19,8 +19,6 @@ const importFields = {
   title: z.string().trim().min(1).max(200).optional(),
   /** PRs to link; omitted links every PR created in the session and the open PR of its branch. */
   pr_urls: z.array(prUrl).max(50).optional(),
-  /** Runs the imported task in this repo instead of the session's recorded directory. */
-  repo_id: z.uuid().optional(),
   /** Left out, the task joins the first workspace. */
   workspace_id: workspaceId.optional(),
 }
@@ -58,7 +56,7 @@ export interface ClaudeSession {
   last_modified: string
   size: number | null
   cwd_exists: boolean
-  repo_id: string | null
+  /** The GitHub repository the session's folder is a checkout of, by its remote. */
   repo_slug: string | null
   suggested_pr: SuggestedPr | null
 }

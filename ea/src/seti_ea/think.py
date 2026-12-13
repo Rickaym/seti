@@ -53,8 +53,6 @@ THINK_TOOLS = frozenset(
         "list_prs",
         "get_pr",
         "search_audit",
-        "list_repos",
-        "get_repo",
         "list_context_packs",
         "get_context_pack",
         "list_context_files",

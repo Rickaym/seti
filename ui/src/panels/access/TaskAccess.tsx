@@ -410,7 +410,6 @@ export function TaskAccessDialog({
       {signIn !== null && (
         <McpAuthDialog
           serverName={signIn}
-          repoId={undefined}
           taskId={task.id}
           onClose={() => {
             setSignIn(null)
