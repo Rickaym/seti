@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { STACK_GAP, stackEdge } from './stack-place'
+import { STACK_GAP, stackPlace } from './stack-place'
 
 const corner = { x: 1440, y: 875 }
+const TOP = 60
 const box = (left: number, right: number, top: number, bottom: number) => ({ left, right, top, bottom })
-const edge = (obstacles: ReturnType<typeof box>[], height = 100) => stackEdge({ corner, width: 384, height, obstacles })
+const place = (obstacles: ReturnType<typeof box>[], height = 100) =>
+  stackPlace({ corner, top: TOP, width: 384, height, obstacles })
+const edge = (obstacles: ReturnType<typeof box>[], height = 100) => place(obstacles, height).edge
 
-describe('stackEdge', () => {
+describe('stackPlace', () => {
   it('sits the gap above the corner with nothing beneath', () => {
     expect(edge([])).toBe(875 - STACK_GAP)
   })
@@ -30,5 +33,21 @@ describe('stackEdge', () => {
     const above = box(909, 1431, 500, 560)
     expect(edge([above], 100)).toBe(875 - STACK_GAP)
     expect(edge([above], 300)).toBe(500 - STACK_GAP)
+  })
+
+  it('takes all the height it needs where it fits', () => {
+    expect(place([], 300).room).toBeGreaterThanOrEqual(300)
+  })
+
+  it('stays under a start box placed high when the room above it is smaller, and scrolls there', () => {
+    const start = box(288, 1440, 264, 484)
+    expect(place([start], 394)).toEqual({ edge: 875 - STACK_GAP, room: 875 - STACK_GAP - (484 + STACK_GAP) })
+  })
+
+  it('never reaches above the top, scrolling in the larger room when neither holds it', () => {
+    const start = box(288, 1440, 560, 700)
+    const { edge: bottom, room } = place([start], 600)
+    expect(bottom).toBe(560 - STACK_GAP)
+    expect(bottom - room).toBe(TOP)
   })
 })

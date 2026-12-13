@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test, unique } from './support/fixtures.js'
 import { ask, reply, REPLIES, seedAsks, seedOwnMessages } from './support/own-messages.js'
+import { overlaps } from './support/own-nav-request.js'
 import { expectTouchTarget } from './support/phone-layout.js'
 
 const transcript = (page: Page) => page.getByRole('region', { name: 'Transcript' })
@@ -29,6 +30,23 @@ test('taps back through your own messages with full-size targets', async ({ page
   await forward.tap()
   await expect(own(page, 4)).toHaveAttribute('data-own-flash', '')
   await expect(own(page, 4)).toBeInViewport()
+})
+
+test('at the newest message the transcript ends clear of your message steps', async ({ page }) => {
+  const id = await seedOwnMessages(unique('Phone own clear'))
+  await page.goto(`/#agents/${id}`)
+  await expect(transcript(page).getByText(reply(4, REPLIES[3]))).toBeInViewport()
+  const nav = page.getByTestId('own-message-nav')
+  await expect(nav).toBeVisible()
+  await transcript(page).evaluate((el) => {
+    el.scrollTo(0, el.scrollHeight)
+  })
+  const steps = await nav.boundingBox()
+  for (let step = REPLIES[3] - 5; step <= REPLIES[3]; step++) {
+    const line = transcript(page).getByText(reply(4, step), { exact: true })
+    await expect(line).toBeInViewport()
+    expect(overlaps(await line.boundingBox(), steps), `${reply(4, step)} sits under the steps`).toBe(false)
+  }
 })
 
 test('taps back to your messages far outside the loaded rows', async ({ page }) => {

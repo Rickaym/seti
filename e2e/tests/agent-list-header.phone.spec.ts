@@ -65,6 +65,8 @@ test('the agent filter on a phone opens and closes from the list menu', async ({
   await field.fill('alpha')
   await expect(main.getByText('Phone filter alpha')).toBeVisible()
   await expect(main.getByText('Phone filter beta')).toHaveCount(0)
+  // A tap during the menu's fade-out is dropped; no person taps that fast after choosing.
+  await expect(page.getByRole('menu')).toHaveCount(0)
 
   await menuButton.tap()
   await expect(item).toHaveAttribute('aria-checked', 'true')

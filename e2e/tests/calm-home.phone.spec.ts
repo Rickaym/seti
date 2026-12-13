@@ -34,3 +34,20 @@ test('a phone reads Calm Home as today: strip, graph, then metrics, nothing side
   await row.click()
   await expect(page).toHaveURL(new RegExp(`#agents/${shipped.id}$`))
 })
+
+test('turned sideways with many waiting, Home scrolls to the whole strip, the graph and the metrics', async ({
+  page,
+}) => {
+  for (let seeded = 0; seeded < 3; seeded++) {
+    await seedCalmAgents()
+  }
+  const size = page.viewportSize() ?? { width: 412, height: 839 }
+  await page.setViewportSize({ width: size.height, height: size.width })
+  await page.goto('/#home')
+  const more = strip(page).getByRole('button', { name: /^and \d+ more$/ })
+  const metrics = page.getByRole('complementary', { name: 'Metrics' })
+  for (const part of [more, page.getByTestId('home-graph'), metrics.getByRole('heading', { name: 'Shipped' })]) {
+    await part.scrollIntoViewIfNeeded()
+    await expect(part).toBeInViewport()
+  }
+})

@@ -58,6 +58,20 @@ export async function expectSitsLow(page: Page): Promise<void> {
     .toBeLessThanOrEqual(2)
 }
 
+/** Expects a stack too tall for its room to scroll inside the main area instead of leaving it. */
+export async function expectScrollsInMain(page: Page): Promise<void> {
+  await expect
+    .poll(async () => stack(page).evaluate((el) => el.scrollHeight > el.clientHeight + 1), {
+      message: 'the stack scrolls in the room it has',
+    })
+    .toBe(true)
+  const [mine, area] = await Promise.all([boxOf(stack(page)), boxOf(page.getByRole('main'))])
+  expect(mine.y, 'the stack stays below the top of the main area').toBeGreaterThanOrEqual(area.y)
+  expect(mine.y + mine.height, 'the stack stays above the bottom of the main area').toBeLessThanOrEqual(
+    area.y + area.height,
+  )
+}
+
 /** Whether two boxes share any area. */
 function overlaps(a: Box, b: Box): boolean {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height

@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import type { Page, Route } from '@playwright/test'
+import { expect, type Locator, type Page, type Route } from '@playwright/test'
 import type { OrphanRemoval } from '@seti/shared'
 import { openSeedDb } from './db.js'
 import { paths } from './env.js'
@@ -24,6 +24,28 @@ function aged(dir: string): void {
   for (const entry of [dir, ...fs.readdirSync(dir).map((name) => path.join(dir, name))]) {
     fs.utimesSync(entry, MONTH_AGO, MONTH_AGO)
   }
+}
+
+/**
+ * An agent's row in Storage's Agents by size, scrolling the list, which mounts a batch at a time,
+ * until the row mounts; agents other specs left behind can rank a small one past the first batch.
+ */
+export async function storageRow(page: Page, title: string): Promise<Locator> {
+  const rows = page.getByRole('main').getByRole('list', { name: 'Agents by size' }).getByRole('listitem')
+  const row = rows.filter({ hasText: title })
+  await expect(rows.first()).toBeVisible()
+  await expect
+    .poll(
+      async () => {
+        if ((await row.count()) === 0) {
+          await rows.last().scrollIntoViewIfNeeded()
+        }
+        return row.count()
+      },
+      { message: `the Storage row of ${title}` },
+    )
+    .toBe(1)
+  return row
 }
 
 /** An idle agent whose scratch folder holds source and a node_modules folder of known size. */
