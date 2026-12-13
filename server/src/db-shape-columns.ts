@@ -99,7 +99,7 @@ function formatsOf(stats: Stats, present: number): DbShapeColumn['formats'] {
 }
 
 /** Seti's words among an enum-like column's values by share, and how many values are not. */
-async function valuesOf(db: Db, from: string, present: number, words: Set<string>) {
+async function valuesOf(db: Db, from: string, present: number, words: ReadonlySet<string>) {
   const rows = await db.unsafe<{ value: string; n: number }[]>(
     `SELECT v::text AS value, count(*) AS n FROM ${from} WHERE v IS NOT NULL GROUP BY v::text`,
   )
@@ -126,7 +126,7 @@ export interface ColumnTarget {
 export async function describeColumn(
   db: Db,
   target: ColumnTarget,
-  words: Set<string>,
+  words: ReadonlySet<string>,
 ): Promise<{ shape: DbShapeColumn; others: number }> {
   const { table, column, rows } = target
   const kind = kindOf(column.type)

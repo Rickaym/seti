@@ -1482,8 +1482,8 @@ only by you, prints a line such as "181 tables, 3 values outside Seti's words, c
 sends nothing anywhere. The file gives the migration version, the month, and per table of Seti's
 schema the row count and, per column, the type, the share of nulls, distinct counts, byte lengths,
 time formats, number ranges as powers of ten, JSON keys and how many rows point at each parent row.
-A value appears only when it is one of Seti's own words in a column of few values, such as a kind
-or a status; [Security](security.md#database-shapes) states the rule. Sharing the file, by
+A value appears only when it is one of Seti's own words in a column Seti fills from a fixed list,
+such as a kind or a status, and never in a name, handle or branch; [Security](security.md#database-shapes) states the rule. Sharing the file, by
 attaching it to an issue or adding it in a pull request, is your choice; read it first.
 
 ## Uninstalling

@@ -42,6 +42,14 @@ describe('filling a database to a shape', () => {
     300_000,
   )
 
+  it('fills children of a table that keeps only the rows its migrations wrote', async () => {
+    const shape = await shapeAt(LATEST, 5)
+    const kept = { ...shape, tables: { ...shape.tables, credential_profile: { rows: 1, columns: {} } } }
+    await migrate(sql)
+    const report = await fillToShape(sql, kept, { seed: 'kept' })
+    expect(report.tables.task?.rows).toBe(5)
+  }, 300_000)
+
   it('writes the same rows for the same seed', async () => {
     const shape = await shapeAt(LATEST, 5)
     const titles = async () => {

@@ -144,11 +144,13 @@ function generatorsFor(filler: Filler, table: CatalogTable, shape: DbShapeTable,
   return columns
 }
 
-/** The WHERE that keeps only rows every CHECK and every reference of the table accepts. */
-function acceptedBy(table: CatalogTable): string {
-  const checks = table.checks.map((check) => `(${check.expression}) IS NOT FALSE`)
+/** The WHERE that keeps rows every CHECK and reference accepts; left-out columns take defaults. */
+function acceptedBy(table: CatalogTable, generated: Set<string>): string {
+  const checks = table.checks
+    .filter((check) => check.columns.every((column) => generated.has(column)))
+    .map((check) => `(${check.expression}) IS NOT FALSE`)
   const keys = table.foreignKeys
-    .filter((key) => key.table !== table.name)
+    .filter((key) => key.table !== table.name && key.columns.every((column) => generated.has(column)))
     .map((key) => {
       const nulls = key.columns.map((c) => `g.${ident(c)} IS NULL`)
       const same = key.columns.map((c, n) => `p.${ident(key.refColumns[n] ?? '')} = g.${ident(c)}`)
@@ -177,7 +179,7 @@ async function insertBatch(filler: Filler, table: CatalogTable, batch: Batch): P
   const result = await filler.pool.unsafe(
     `INSERT INTO ${ident(table.name)} (${names.join(', ')}) OVERRIDING SYSTEM VALUE
     SELECT ${names.join(', ')} FROM (SELECT ${values.join(', ')} FROM generate_series($1::bigint, $2::bigint) AS i) AS g
-    WHERE ${acceptedBy(table)} LIMIT $3 ON CONFLICT DO NOTHING`,
+    WHERE ${acceptedBy(table, new Set(chosen.map(([column]) => column.name)))} LIMIT $3 ON CONFLICT DO NOTHING`,
     [batch.from, batch.to, batch.limit],
   )
   return result.count

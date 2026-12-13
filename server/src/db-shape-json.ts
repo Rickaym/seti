@@ -43,7 +43,7 @@ export async function describeJson(
   db: Db,
   from: string,
   share: number,
-  words: Set<string>,
+  words: ReadonlySet<string>,
 ): Promise<NonNullable<DbShapeColumn['json']>> {
   const objects = `(SELECT CASE WHEN v::text IS JSON OBJECT THEN v::text::json END AS o FROM ${from}) AS j`
   const counted = await db.unsafe<{ key: string; n: number }[]>(

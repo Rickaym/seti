@@ -1170,10 +1170,12 @@ separate act of yours.
 
 The file names Seti's own tables and columns, and gives row counts and shares rounded to two
 significant figures, byte lengths, time formats without any time, number ranges as powers of ten
-and the month it was taken. A value appears only in a column with at most 64 distinct values, and
-only when it is a string literal in the installed Seti's code or schema and shaped like a word; a
-literal that could be a host or address never passes, and literals that only tests, demos or
-comments hold do not count. Every other value is counted, never written, so a title, name, host,
+and the month it was taken. A value appears only in a column with at most 64 distinct values that
+Seti fills from a fixed list, one a CHECK limits or one named like a kind, status, source or mode,
+and only when it is a string literal in the installed Seti's code or schema and shaped like a word;
+a literal that could be a host or address never passes, and literals that only tests, demos or
+comments hold do not count. A name, handle, branch or title is never written, even when you chose
+a common word such as `main` that the code also holds. Every other value is counted, never written, so a title, name, host,
 path, message, token, id or timestamp cannot reach the file. JSON keys pass the same test, and
 tables or columns a mod added are counted, not named.
 

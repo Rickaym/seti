@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import type { CatalogTable } from './db-catalog.js'
 import { MIGRATIONS } from './store/schema.js'
 
 /** The folders of the installed build whose string literals are Seti's words. */
@@ -88,4 +89,25 @@ export function schemaNames(): Set<string> {
     }
   }
   return names
+}
+
+/** Last words of the column names of values Seti itself picks from a list, such as a kind. */
+const KIND_WORDS = new Set(
+  (
+    'kind type status state source target actor event runtime mode reason outcome scope behavior ' +
+    'preset phase level origin decision tier action category format provider model effort surface ' +
+    'role severity result verdict transport engine method policy resource direction filter delivery ' +
+    'cause stage verb unit region'
+  ).split(' '),
+)
+
+/**
+ * Whether a column may name its values: one a CHECK limits to literals, or one named like a kind
+ * or a status. A name, handle, branch or title never does, even when a value is a common word.
+ */
+export function namesValues(table: CatalogTable, column: string): boolean {
+  const checked = table.checks.some(
+    (check) => check.columns.length === 1 && check.columns[0] === column && check.literals.length > 0,
+  )
+  return checked || KIND_WORDS.has(column.split('_').at(-1) ?? '')
 }
