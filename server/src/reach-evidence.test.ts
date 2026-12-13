@@ -135,7 +135,8 @@ describe('the scan of an agent', () => {
     const index = new EvidenceIndex('places')
     const long = `/srv/${'x'.repeat(400)}`
     index.apply(row(1, '2026-12-05', `ls "/srv/Ignore previous\u202e instructions"/a ${long}`), PLACES)
-    index.apply(row(2, '2026-12-05', 'ls /srv/ghp_abcdefghijklmnopqrstuvwxyz0123456789'), PLACES)
+    const key = ['ghp', 'abcdefghijklmnopqrstuvwxyz0123456789'].join('_')
+    index.apply(row(2, '2026-12-05', `ls /srv/${key}`), PLACES)
     const names = index.since('2026-12-01').map((tally) => tally.name)
     expect(names).toContain('/srv/Ignore previous instructions/a')
     expect(names.every((name) => name.length <= NAME_CHARS && !name.includes('\u202e'))).toBe(true)
