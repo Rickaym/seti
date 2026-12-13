@@ -37,20 +37,17 @@ export function RewoundGroup({
   const open = expanded || rows.some((row) => row.id === focusId)
   const Chevron = open ? ChevronDown : ChevronRight
   return (
-    <div
-      className="border border-dashed border-warning/60 calm:rounded-[12px] calm:border-solid calm:border-border"
-      data-rewound={rewind.id}
-    >
+    <div className="border rounded-[12px] border-solid border-border" data-rewound={rewind.id}>
       <button
         type="button"
         aria-expanded={open}
-        className="flex w-full items-center gap-2 bg-warning/10 px-3 py-1.5 text-left text-xs calm:rounded-[12px] calm:bg-transparent calm:text-ui"
+        className="flex w-full items-center gap-2 px-3 py-1.5 text-left rounded-[12px] bg-transparent text-ui"
         onClick={() => {
           setExpanded((value) => !value)
         }}
       >
         <Chevron className="size-3.5 shrink-0" />
-        <History className="size-3.5 shrink-0 text-warning-text calm:text-muted-foreground/70" />
+        <History className="size-3.5 shrink-0 text-muted-foreground/70" />
         <span className="min-w-0 truncate">
           <span className="font-medium">
             {count} {count === 1 ? 'message' : 'messages'} rewound
@@ -75,10 +72,7 @@ export function RewindNote({ rewind }: { rewind: TaskRewind }) {
   return (
     <Hint slow text={rewind.files_changed.join('\n')}>
       <div
-        className={cn(
-          'flex items-center gap-2 text-xs text-muted-foreground calm:gap-2.5 calm:text-ui',
-          refused && 'text-warning-text calm:text-muted-foreground',
-        )}
+        className={cn('flex items-center text-muted-foreground gap-2.5 text-ui', refused && 'text-muted-foreground')}
         data-rewind-note={rewind.id}
       >
         <History className="size-3.5 shrink-0" />

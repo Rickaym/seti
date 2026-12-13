@@ -14,8 +14,8 @@ export const ARMING = 'transition-opacity duration-300 aria-disabled:opacity-50'
 
 /** A Calm notification: a rounded card with a soft shadow; a failure keeps a faint failure edge. */
 const CALM_NOTICE = cn(
-  'calm:gap-2 calm:rounded-[14px] calm:border-input calm:px-3.5 calm:py-3 calm:shadow-xl',
-  'calm:data-[notice-tone=failure]:border-destructive/45',
+  'gap-2 rounded-[14px] border-input px-3.5 py-3 shadow-xl',
+  'data-[notice-tone=failure]:border-destructive/45',
 )
 
 const TONE_TEXT: Record<NoticeTone, string> = {
@@ -60,10 +60,7 @@ export function NoticeCard({ kind, head, noticeKey, describedBy, dismissHint, on
       data-notice={kind}
       data-notice-key={noticeKey}
       data-notice-tone={tone}
-      className={cn(
-        'pointer-events-auto flex flex-col gap-1.5 border border-border bg-popover px-3 py-2 text-popover-foreground shadow-md',
-        CALM_NOTICE,
-      )}
+      className={cn('pointer-events-auto flex flex-col border bg-popover text-popover-foreground', CALM_NOTICE)}
     >
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <Icon className={cn('size-3.5 shrink-0', TONE_TEXT[tone])} aria-hidden />

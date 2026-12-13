@@ -8,8 +8,8 @@ import { useSingleFlight } from '@/hooks/useSingleFlight'
 import { cn } from '@/lib/utils'
 
 /** Calm draws a removal's answer as a failure outline and its icon on a faint failure tile. */
-const CALM_REMOVE = 'calm:border-destructive/40 calm:bg-card calm:hover:bg-destructive/10 dark:calm:bg-card'
-const CALM_REMOVE_TILE = 'calm:bg-destructive/15 calm:text-destructive'
+const CALM_REMOVE = 'border-destructive/40 bg-card hover:bg-destructive/10 dark:hover:bg-destructive/10 dark:bg-card'
+const CALM_REMOVE_TILE = 'bg-destructive/15 text-destructive'
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
@@ -53,12 +53,12 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
           }
         }}
       >
-        <DialogContent className="!max-w-sm gap-4 calm:!max-w-md">
+        <DialogContent className="gap-4 !max-w-md">
           <DialogHeader
-            className="calm:gap-2.5"
+            className="gap-2.5"
             lead={
               (removes || options.icon !== undefined) && (
-                <span aria-hidden className={cn('hidden', CALM_ICON_TILE, removes && CALM_REMOVE_TILE)}>
+                <span aria-hidden className={cn(CALM_ICON_TILE, removes && CALM_REMOVE_TILE)}>
                   <ConfirmIcon className="size-4" />
                 </span>
               )
@@ -66,7 +66,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
           >
             <DialogTitle>{options.title ?? 'Confirm'}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-2 text-sm calm:-mt-1">
+          <div className="space-y-2 text-sm -mt-1">
             <p className={options.detail === undefined ? 'text-muted-foreground' : 'text-foreground'}>
               {options.message}
             </p>
@@ -76,7 +76,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             <Button
               variant="outline"
               size="sm"
-              className="calm:h-9 calm:border-transparent calm:bg-transparent calm:px-3.5 calm:text-ui calm:dark:bg-transparent calm:[&>svg]:hidden"
+              className="h-9 border-transparent bg-transparent px-3.5 text-ui dark:border-transparent dark:bg-transparent [&>svg]:hidden"
               disabled={pending}
               onClick={() => {
                 close(false)
@@ -88,7 +88,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             <Button
               variant={removes ? 'destructive' : 'default'}
               size="sm"
-              className={cn('calm:h-9 calm:px-3.5 calm:text-ui', removes && CALM_REMOVE)}
+              className={cn('h-9 px-3.5 text-ui', removes && CALM_REMOVE)}
               disabled={pending}
               aria-busy={pending}
               onClick={() => void accept()}

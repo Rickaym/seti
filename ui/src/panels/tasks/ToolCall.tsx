@@ -99,29 +99,19 @@ export function ToolDetails({
 }) {
   return (
     <details
-      className={cn(
-        'group/tool border-l-2 border-border bg-muted/40 text-xs calm:border-l-0 calm:bg-transparent calm:text-ui',
-        className,
-      )}
+      className={cn('group/tool border-border border-l-0 bg-transparent text-ui', className)}
       data-result-row={resultRow}
       data-starts="tool"
       data-ends="tool"
     >
-      <summary
-        className={cn(
-          'flex min-h-7 cursor-pointer list-none items-center gap-2 px-2 py-1 hover:bg-muted/60 pointer-coarse:min-h-11',
-          CALM_ROW,
-        )}
-      >
+      <summary className={cn('flex cursor-pointer list-none items-center py-1', CALM_ROW)}>
         <ChevronRight
           data-tool-chevron=""
-          className="size-3 shrink-0 transition-transform group-open/tool:rotate-90 motion-reduce:transition-none calm:text-muted-foreground/70"
+          className="size-3 shrink-0 transition-transform group-open/tool:rotate-90 motion-reduce:transition-none text-muted-foreground/70"
         />
         {summary}
       </summary>
-      <div className="space-y-2 border-t border-border px-2 py-2 calm:border-t-0 calm:pt-1 calm:pb-2 calm:pr-0 calm:pl-6 calm:max-md:pl-0">
-        {children}
-      </div>
+      <div className="space-y-2 border-border border-t-0 pt-1 pb-2 pr-0 pl-6 max-md:pl-0">{children}</div>
     </details>
   )
 }
@@ -146,7 +136,7 @@ export function OutwardMark({ count }: { count?: number }) {
         role="img"
         aria-label={label}
         data-testid="tool-outward"
-        className="flex shrink-0 items-center gap-0.5 text-warning-text calm:text-muted-foreground"
+        className="flex shrink-0 items-center gap-0.5 text-muted-foreground"
       >
         <AlertTriangle aria-hidden className="size-3" />
         {count !== undefined && count > 1 && <span className="tabular-nums">{count}</span>}
@@ -331,10 +321,7 @@ export function ToolCall({
   const touched = touchedFile(block)
   return (
     <ToolDetails
-      className={cn(
-        outward && 'border-warning bg-warning/10 calm:bg-transparent',
-        (failed || refused.length > 0) && 'border-destructive',
-      )}
+      className={cn(outward && 'border-warning bg-transparent', (failed || refused.length > 0) && 'border-destructive')}
       resultRow={result?.rowId}
       summary={
         <>
@@ -345,7 +332,7 @@ export function ToolCall({
           {refused.length > 0 && (
             <Hint text={refused.join('\n')}>
               <span
-                className="flex shrink-0 items-center gap-1 font-semibold text-destructive calm:font-normal calm:text-muted-foreground"
+                className="flex shrink-0 items-center gap-1 font-normal text-muted-foreground"
                 data-testid="sandbox-blocked"
               >
                 <ShieldAlert className="size-3" /> blocked

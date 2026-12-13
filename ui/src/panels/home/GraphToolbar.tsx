@@ -21,7 +21,7 @@ import type { GraphFilters } from './graph-model'
 
 /** Fit in the Calm layout: a quiet button, like Show beside it. */
 const CALM_FIT =
-  'calm:border-transparent calm:bg-transparent calm:text-muted-foreground calm:shadow-none calm:hover:bg-accent calm:hover:text-foreground calm:dark:border-transparent calm:dark:bg-transparent calm:dark:hover:bg-accent'
+  'border-transparent bg-transparent text-muted-foreground shadow-none hover:bg-accent hover:text-foreground dark:border-transparent dark:bg-transparent dark:hover:bg-accent'
 
 const TOGGLES: [key: keyof GraphFilters, label: string, icon: LucideIcon][] = [
   ['repos', 'Repos', FolderGit2],

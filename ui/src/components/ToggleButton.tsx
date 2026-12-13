@@ -7,7 +7,7 @@ import { WIDE_BUTTON, WIDE_LABEL } from '@/lib/wide-label'
 
 /** In the Calm layout a toggle is a quiet button; pressed, it takes the selected surface. */
 const CALM_TOGGLE =
-  'calm:rounded-lg calm:border-transparent calm:bg-transparent calm:text-muted-foreground calm:shadow-none calm:hover:bg-accent calm:hover:text-foreground calm:aria-pressed:border-transparent calm:aria-pressed:bg-accent calm:aria-pressed:text-foreground calm:dark:border-transparent calm:dark:bg-transparent calm:dark:hover:bg-accent calm:dark:aria-pressed:border-transparent calm:dark:aria-pressed:bg-accent'
+  'rounded-lg border-transparent bg-transparent text-muted-foreground shadow-none hover:bg-accent hover:text-foreground aria-pressed:border-transparent aria-pressed:bg-accent aria-pressed:text-foreground dark:border-transparent dark:bg-transparent dark:hover:bg-accent dark:aria-pressed:border-transparent dark:aria-pressed:bg-accent'
 
 /** An on/off mode shown as one pressed or unpressed button, like ClickUp's Me Mode. */
 export function ToggleButton({
@@ -51,12 +51,7 @@ export function ToggleButton({
         onClick={() => {
           onPressedChange(!pressed)
         }}
-        className={cn(
-          'aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary dark:aria-pressed:border-primary dark:aria-pressed:bg-primary/20',
-          CALM_TOGGLE,
-          iconOnly && wideLabel && WIDE_BUTTON,
-          className,
-        )}
+        className={cn(CALM_TOGGLE, iconOnly && wideLabel && WIDE_BUTTON, className)}
       >
         {isValidElement(Icon) ? Icon : <Icon />}
         {!iconOnly && label}

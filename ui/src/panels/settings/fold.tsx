@@ -82,7 +82,7 @@ export function FoldedCard({
   }, [open])
   return (
     <section ref={card} id={id} aria-label={title} data-folded={open ? undefined : ''} className={CARD_FRAME}>
-      <div className={cn(CARD_HEAD, !open && 'calm:pb-3.5')}>
+      <div className={cn(CARD_HEAD, !open && 'pb-3.5')}>
         <h3 className={CARD_TITLE}>{title}</h3>
         <div className="flex items-center gap-3 max-[48rem]:ml-auto">
           {open && actions}
@@ -101,7 +101,7 @@ export function FoldedCard({
           </Button>
         </div>
       </div>
-      <div ref={body} id={bodyId} className={open ? 'border-t border-border calm:border-t-0' : undefined}>
+      <div ref={body} id={bodyId} className={open ? 'border-border border-t-0' : undefined}>
         {children}
       </div>
     </section>

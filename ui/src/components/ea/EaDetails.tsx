@@ -60,10 +60,7 @@ function DetailsHeader({ call, setup, touch, onClose, closable }: HeaderProps) {
   return (
     <header className="flex items-center gap-2 px-3 py-2">
       <span className={cn('size-2 shrink-0', LIGHT[status.light])} />
-      <span
-        className="font-semibold tracking-wider uppercase calm:font-medium calm:tracking-normal calm:normal-case"
-        data-testid="ea-status"
-      >
+      <span className="font-medium tracking-normal normal-case" data-testid="ea-status">
         {status.label}
       </span>
       <span className="ml-auto text-muted-foreground">
@@ -87,7 +84,7 @@ function DetailsHeader({ call, setup, touch, onClose, closable }: HeaderProps) {
 function SetupNotice({ need, onClose }: { need: SetupNeed; onClose: () => void }) {
   return (
     <p
-      className="mx-3 mb-3 flex items-start gap-1.5 border border-warning/40 bg-warning/10 px-2.5 py-2 calm:rounded-lg"
+      className="mx-3 mb-3 flex items-start gap-1.5 border border-warning/40 bg-warning/10 px-2.5 py-2 rounded-lg"
       role="status"
     >
       <TriangleAlert className="mt-px size-3.5 shrink-0 text-warning-text" aria-hidden="true" />
@@ -167,7 +164,7 @@ export function EaDetails({ id, call, need, touch, sheet, panel, onClose }: EaDe
       <DetailsHeader call={call} setup={setup} touch={touch} onClose={onClose} closable={sheet} />
       <Levels call={call} />
       {call.phase === 'error' && call.error !== null && (
-        <p className="mx-3 mb-3 border border-destructive/40 bg-destructive/10 px-2.5 py-2 text-destructive calm:rounded-lg">
+        <p className="mx-3 mb-3 border border-destructive/40 bg-destructive/10 px-2.5 py-2 text-destructive rounded-lg">
           {call.error}
         </p>
       )}

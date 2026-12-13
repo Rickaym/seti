@@ -37,7 +37,7 @@ import { useEaChat, type EaChat } from '@/panels/ea/useEaChat'
 import { TranscriptPane } from '@/panels/tasks/TranscriptPane'
 import { CALM_COLUMN } from '@/panels/tasks/calm-classes'
 
-const COLUMN = 'mx-auto w-full max-w-3xl'
+const COLUMN = 'mx-auto w-full'
 const NO_REWINDS: [] = []
 const NO_SUBTASKS: [] = []
 
@@ -55,8 +55,8 @@ function Empty() {
 /** Quick answers to the EA asking before it acts; typing yes works just as well. */
 function Confirm({ onAnswer }: { onAnswer: (text: string) => void }) {
   return (
-    <div className="shrink-0 px-5 pt-2 max-md:px-3 calm:px-8 calm:max-md:px-2.5">
-      <div className="mx-auto flex w-full max-w-3xl items-center gap-2 calm:max-w-180" role="group" aria-label="Answer">
+    <div className="shrink-0 pt-2 px-8 max-md:px-2.5">
+      <div className="mx-auto flex w-full items-center gap-2 max-w-180" role="group" aria-label="Answer">
         <Button
           size="sm"
           onClick={() => {
@@ -150,7 +150,7 @@ function Hinted({ text, touch, children }: { text: string; touch: boolean; child
 }
 
 /** Calm header buttons: rounded, a step larger, and a thumb's height on a touch screen. */
-const CALM_ACTION = 'calm:h-8 calm:rounded-lg calm:px-2.5 calm:text-ui calm:pointer-coarse:h-11'
+const CALM_ACTION = 'h-8 rounded-lg px-2.5 text-ui pointer-coarse:h-11'
 
 /** Starts a call from the page; while the EA lacks what calls need, it leads to the settings. */
 function CallButton({ health, touch }: { health: HealthState; touch: boolean }) {
@@ -162,7 +162,7 @@ function CallButton({ health, touch }: { health: HealthState; touch: boolean }) 
       <Button
         size={touch ? 'sm' : 'xs'}
         variant="default"
-        className={cn(CALM_ACTION, 'calm:ml-1')}
+        className={cn(CALM_ACTION, 'ml-1')}
         aria-keyshortcuts={need === null ? CALL_SHORTCUT.aria : undefined}
         onClick={() => {
           if (need === null) {
@@ -191,7 +191,7 @@ interface ActionsProps {
 /** Watch, New and Settings, then Call, in the page header. */
 function EaActions({ health, touch, calling, canStartNew, onStartNew }: ActionsProps) {
   return (
-    <div className="flex shrink-0 items-center calm:gap-0.5">
+    <div className="flex shrink-0 items-center gap-0.5">
       <InboxMenu className={CALM_ACTION} />
       <Hinted text="New conversation; the EA forgets this one" touch={touch}>
         <Button
@@ -282,8 +282,8 @@ export function EaPanel() {
       )}
       <ThinkingLine live={replying ? live : null} />
       {calling && (
-        <div className="shrink-0 px-3 pt-2 max-md:px-2 calm:px-8 calm:max-md:px-2.5">
-          <div className={cn(COLUMN, 'calm:max-w-180')}>
+        <div className="shrink-0 pt-2 px-8 max-md:px-2.5">
+          <div className={cn(COLUMN, 'max-w-180')}>
             <CallCard call={call} touch={touch} />
           </div>
         </div>

@@ -11,16 +11,15 @@ import { passkeysWork, setUpPasskey, signInWithPasskey } from '@/lib/passkeys'
 import { cn } from '@/lib/utils'
 
 /** Calm signs in on the page itself: a column under the wordmark, no card and no sky bar. */
-const CALM_PAGE = 'calm:items-start calm:pt-[max(4rem,16vh)]'
-const CALM_CARD =
-  'calm:max-w-95 calm:bg-transparent calm:ring-0 calm:[&_[data-slot=button]]:h-10 calm:[&_[data-slot=input]]:h-10'
-const CALM_TITLE = 'calm:text-center calm:font-heading calm:text-display'
-const CALM_BIG = 'calm:h-11! calm:rounded-xl! calm:text-ui'
+const CALM_PAGE = 'items-start pt-[max(4rem,16vh)]'
+const CALM_CARD = 'max-w-95 bg-transparent ring-0 [&_[data-slot=button]]:h-10 [&_[data-slot=input]]:h-10'
+const CALM_TITLE = 'text-center font-heading text-display'
+const CALM_BIG = 'h-11! rounded-xl! text-ui'
 
 /** The wordmark above the title. */
 function CalmWordmark() {
   return (
-    <p aria-hidden className="hidden text-center text-xl font-semibold tracking-tight calm:block">
+    <p aria-hidden className="text-center text-xl font-semibold tracking-tight block">
       Seti
     </p>
   )
@@ -115,11 +114,11 @@ function DemoSignInPage({ onSignedIn }: { onSignedIn: () => void }) {
   return (
     <div className="flex h-dvh flex-col bg-background">
       <DemoNotice />
-      <main className={cn('flex flex-1 items-center justify-center p-4', CALM_PAGE)}>
-        <Card className={cn('w-full max-w-md', CALM_CARD)}>
+      <main className={cn('flex flex-1 justify-center p-4', CALM_PAGE)}>
+        <Card className={cn('w-full', CALM_CARD)}>
           <CardContent className="space-y-5 text-sm">
             <CalmWordmark />
-            <h1 className={cn('text-base font-semibold', CALM_TITLE)}>Seti demo</h1>
+            <h1 className={cn('font-semibold', CALM_TITLE)}>Seti demo</h1>
             <p className="text-muted-foreground">
               Look around a made-up team's Seti: agents at work, a permission prompt, pull requests and the EA. The
               agents follow a script and nothing runs anywhere.
@@ -145,11 +144,11 @@ function SignInPage({ state, onSignedIn }: { state: AuthState; onSignedIn: () =>
   const webauthn = passkeysWork()
   const [setup, setSetup] = useState(!state.passkeys && !state.local)
   return (
-    <main className={cn('flex h-dvh items-center justify-center bg-background p-4', CALM_PAGE)}>
-      <Card className={cn('w-full max-w-md', CALM_CARD)}>
+    <main className={cn('flex h-dvh justify-center bg-background p-4', CALM_PAGE)}>
+      <Card className={cn('w-full', CALM_CARD)}>
         <CardContent className="space-y-5 text-sm">
           <CalmWordmark />
-          <h1 className={cn('text-base font-semibold', CALM_TITLE)}>Sign in to Seti</h1>
+          <h1 className={cn('font-semibold', CALM_TITLE)}>Sign in to Seti</h1>
           {state.passkeys && webauthn && (
             <Button className={cn('w-full', CALM_BIG)} disabled={busy} onClick={() => void run(signInWithPasskey)}>
               <KeyRound />

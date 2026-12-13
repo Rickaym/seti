@@ -10,10 +10,10 @@ const CloseButtonContext = React.createContext(true)
 
 /** On a Calm phone a dialog rises from the bottom edge as a sheet with a rounded top. */
 const CALM_PHONE_SHEET = cn(
-  'calm:max-md:top-auto calm:max-md:bottom-0 calm:max-md:max-w-full calm:max-md:translate-y-0',
-  'calm:max-md:max-h-[calc(100dvh-3rem)] calm:max-md:rounded-t-[22px] calm:max-md:rounded-b-none',
-  'calm:max-md:border-x-0 calm:max-md:border-b-0 calm:max-md:pb-[max(1rem,env(safe-area-inset-bottom))]',
-  'calm:max-md:data-open:zoom-in-100 calm:max-md:data-open:slide-in-from-bottom-10',
+  'max-md:top-auto max-md:bottom-0 max-md:max-w-full max-md:translate-y-0',
+  'max-md:max-h-[calc(100dvh-3rem)] max-md:rounded-t-[22px] max-md:rounded-b-none',
+  'max-md:border-x-0 max-md:border-b-0 max-md:pb-[max(1rem,env(safe-area-inset-bottom))]',
+  'max-md:data-open:zoom-in-100 max-md:data-open:slide-in-from-bottom-10',
 )
 
 function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
@@ -57,8 +57,8 @@ function DialogContent({
         data-slot="dialog-content"
         style={{ zIndex: Z_PORTAL, ...style }}
         className={cn(
-          'fixed top-1/2 left-1/2 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-none bg-popover p-4 text-xs/relaxed text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm max-md:max-h-[calc(100dvh-2rem)] max-md:grid-cols-[minmax(0,1fr)] max-md:overflow-y-auto data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
-          'calm:text-ui',
+          'fixed top-1/2 left-1/2 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 bg-popover p-4 text-popover-foreground ring-foreground/10 duration-100 outline-none sm:max-w-sm max-md:max-h-[calc(100dvh-2rem)] max-md:grid-cols-[minmax(0,1fr)] max-md:overflow-y-auto data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+          'text-ui',
           CALM_SURFACE,
           sheet && CALM_PHONE_SHEET,
           className,
@@ -108,8 +108,8 @@ function DialogFooter({
       data-slot="dialog-footer"
       className={cn(
         'flex flex-col-reverse gap-2 sm:flex-row sm:justify-end',
-        'calm:-mx-4 calm:-mb-4 calm:border-t calm:border-border calm:bg-sidebar calm:px-4 calm:py-3',
-        'calm:in-[.p-0]:mx-0 calm:in-[.p-0]:mb-0 calm:max-md:border-t-0 calm:max-md:bg-transparent',
+        '-mx-4 -mb-4 border-t border-border bg-sidebar px-4 py-3',
+        'in-[.p-0]:mx-0 in-[.p-0]:mb-0 max-md:border-t-0 max-md:bg-transparent',
         className,
       )}
       {...props}
@@ -128,10 +128,7 @@ function DialogTitle({ className, ...props }: React.ComponentProps<typeof Dialog
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn(
-        'font-heading text-sm font-medium calm:font-sans calm:text-subheading calm:font-semibold',
-        className,
-      )}
+      className={cn('font-sans text-subheading font-semibold', className)}
       {...props}
     />
   )

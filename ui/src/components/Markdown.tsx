@@ -22,7 +22,7 @@ import { cn } from '@/lib/utils'
 import { useViewTheme } from '@/lib/view-theme'
 
 const HEADING = 'pt-1 font-semibold'
-const MINOR_HEADING = `${HEADING} text-xs tracking-wide text-muted-foreground uppercase calm:text-ui calm:tracking-normal calm:normal-case`
+const MINOR_HEADING = `${HEADING} text-muted-foreground text-ui tracking-normal normal-case`
 const CELL = 'border border-border px-2 py-1 text-left align-top'
 const NO_LIGATURES = '[font-variant-ligatures:none]'
 
@@ -89,7 +89,7 @@ const hasLanguage = (classes: unknown) =>
   Array.isArray(classes) && classes.some((name) => typeof name === 'string' && name.startsWith('language-'))
 
 const PRE = cn(
-  'overflow-x-auto border border-border bg-code/60 px-3 py-2 font-mono text-xs leading-normal calm:rounded-[10px]',
+  'overflow-x-auto border border-border bg-code/60 px-3 py-2 font-mono text-xs leading-normal rounded-[10px]',
   '[&>code]:border-0 [&>code]:bg-transparent [&>code]:p-0 [&>code]:text-[inherit] max-md:[&>code]:text-[1em]',
   NO_LIGATURES,
 )
@@ -177,10 +177,7 @@ const components: Components = {
   code: ({ node: _node, ...props }) => (
     <code
       {...props}
-      className={cn(
-        'border border-border bg-code px-1 py-px font-mono text-[0.85em] calm:rounded-[5px] calm:px-[5px] calm:py-0.5',
-        NO_LIGATURES,
-      )}
+      className={cn('border border-border bg-code font-mono text-[0.85em] rounded-[5px] px-[5px] py-0.5', NO_LIGATURES)}
     />
   ),
   pre: Pre,

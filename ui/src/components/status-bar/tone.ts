@@ -18,10 +18,10 @@ import type { Connection } from '@/components/status-bar/connection'
 export type StatusTone = 'default' | 'muted' | 'warning' | 'critical' | 'danger'
 
 export const TONE: Record<StatusTone, string> = {
-  default: 'text-foreground/80 calm:text-muted-foreground',
+  default: 'text-muted-foreground',
   muted: 'text-muted-foreground',
-  warning: 'text-warning-text calm:text-muted-foreground',
-  critical: 'bg-warning-fill text-warning-foreground calm:bg-transparent calm:text-destructive',
+  warning: 'text-muted-foreground',
+  critical: 'bg-transparent text-destructive',
   danger: 'text-destructive',
 }
 

@@ -1,13 +1,12 @@
 import { cn } from '@/lib/utils'
 
 /** The rounded card, whose rows and notes keep the header's inset. */
-export const CALM_FRAME =
-  'calm:rounded-[1rem] calm:bg-popover calm:text-ui calm:[&_.p-3]:px-4.5 calm:[&_.px-3:not([class*=pl-])]:px-4.5'
+export const CALM_FRAME = 'rounded-[1rem] bg-popover text-ui [&_.p-3]:px-4.5 [&_.px-3:not([class*=pl-])]:px-4.5'
 
 /** A card's frame and its header strip; Calm rounds the card and drops the rule under the title. */
-export const CARD_FRAME = cn('scroll-mt-4 border border-border bg-card text-xs', CALM_FRAME)
+export const CARD_FRAME = cn('scroll-mt-4 border border-border', CALM_FRAME)
 export const CARD_HEAD = cn(
-  'flex min-h-9 items-center justify-between gap-3 px-3 py-2 max-[48rem]:flex-wrap max-[48rem]:gap-y-1',
-  'calm:min-h-0 calm:px-4.5 calm:pt-3.5 calm:pb-1',
+  'flex items-center justify-between gap-3 max-[48rem]:flex-wrap max-[48rem]:gap-y-1',
+  'min-h-0 px-4.5 pt-3.5 pb-1',
 )
-export const CARD_TITLE = 'min-w-0 text-sm font-semibold wrap-anywhere calm:text-ui'
+export const CARD_TITLE = 'min-w-0 font-semibold wrap-anywhere text-ui'

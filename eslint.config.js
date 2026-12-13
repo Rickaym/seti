@@ -14,6 +14,7 @@ import globals from 'globals'
 import { configs as tsConfigs } from 'typescript-eslint'
 import { commentStyle } from './eslint/comment-style.js'
 import { modFences } from './eslint/mod-fence.js'
+import { noCalmVariant } from './eslint/no-calm-variant.js'
 import { noRawColour } from './eslint/no-raw-colour.js'
 import { sdkFence } from './eslint/sdk-fence.js'
 import { syncFsFence } from './eslint/sync-fs-fence.js'
@@ -50,7 +51,11 @@ export default defineConfig(
         }),
       ],
     },
-    plugins: { seti: { rules: { 'comment-style': commentStyle, 'no-raw-colour': noRawColour } } },
+    plugins: {
+      seti: {
+        rules: { 'comment-style': commentStyle, 'no-calm-variant': noCalmVariant, 'no-raw-colour': noRawColour },
+      },
+    },
     rules: {
       'seti/comment-style': 'error',
       '@eslint-community/eslint-comments/require-description': ['error', { ignore: [] }],
@@ -138,6 +143,10 @@ export default defineConfig(
       'react-refresh/only-export-components': 'error',
       'seti/no-raw-colour': 'error',
     },
+  },
+  {
+    files: ['ui/**/*.{ts,tsx}', 'mods/**/*.{ts,tsx}', 'packages/**/*.{ts,tsx}'],
+    rules: { 'seti/no-calm-variant': 'error' },
   },
   {
     files: ['ui/src/**/*.tsx'],

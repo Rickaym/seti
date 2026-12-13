@@ -4,10 +4,10 @@ type Light = 'off' | 'busy' | 'on' | 'bad'
 
 /** Calm draws the light round and neutral: a ring while it connects, red only when it fails. */
 export const LIGHT: Record<Light, string> = {
-  off: 'bg-muted-foreground/40 calm:rounded-full calm:bg-muted-foreground/60',
-  busy: 'bg-warning-fill motion-safe:animate-pulse calm:rounded-full calm:bg-transparent calm:ring-[1.5px] calm:ring-foreground calm:ring-inset',
-  on: 'bg-success calm:rounded-full calm:bg-foreground',
-  bad: 'bg-destructive calm:rounded-full',
+  off: 'rounded-full bg-muted-foreground/60',
+  busy: 'motion-safe:animate-pulse rounded-full bg-transparent ring-[1.5px] ring-foreground ring-inset',
+  on: 'rounded-full bg-foreground',
+  bad: 'bg-destructive rounded-full',
 }
 
 const ASLEEP = 'Asleep'

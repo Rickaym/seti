@@ -29,7 +29,7 @@ export function AgentListMenu({ searching, onSearching }: Props) {
             size="icon-sm"
             variant="ghost"
             aria-label="More list actions"
-            className="calm:rounded-md calm:text-muted-foreground"
+            className="rounded-md text-muted-foreground"
           >
             <EllipsisVertical />
           </Button>

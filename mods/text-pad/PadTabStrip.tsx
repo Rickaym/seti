@@ -4,7 +4,7 @@ import type { PadTab } from './pad-index.js'
 import { NAME_MAX } from './pad-text.js'
 
 /** In the Calm layout a tab is a rounded chip, the open one framed; on touch it stays 44 px tall. */
-const CALM_TAB = 'calm:rounded-md calm:border calm:px-2.5'
+const CALM_TAB = 'rounded-md border px-2.5'
 
 export interface StripProps {
   kit: ModKit
@@ -86,10 +86,10 @@ function PadTabButton({ kit, pad, at, selected, touch, onDrag, onDropHere, onSel
         draggable={!touch}
         className={kit.cn(
           'focus-ring-inset max-w-40 shrink-0 truncate border-b-2',
-          touch ? 'h-11 px-4 text-sm' : 'h-full px-3 text-xs calm:my-1.5 calm:h-auto',
+          touch ? 'h-11 px-4 text-sm' : 'px-3 text-xs my-1.5 h-auto',
           CALM_TAB,
           selected
-            ? 'border-primary text-foreground calm:border-input calm:bg-background'
+            ? 'text-foreground border-input bg-background'
             : 'border-transparent text-muted-foreground hover:text-foreground',
         )}
         onKeyDown={onStep}

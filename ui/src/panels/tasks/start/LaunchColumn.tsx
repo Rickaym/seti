@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils'
 import { CALM_BUBBLE, CALM_COLUMN } from '@/panels/tasks/calm-classes'
 import { StartingLine } from './StartingLine'
 
-const BUBBLE = cn('border border-primary/30 bg-primary/10 px-3 py-2 text-sm whitespace-pre-wrap', CALM_BUBBLE)
+const BUBBLE = cn('border-primary/30 whitespace-pre-wrap', CALM_BUBBLE)
 
 interface LaunchColumnProps {
   /** The first message, then any sent while the agent is set up. */
@@ -24,7 +24,7 @@ export function LaunchColumn({ messages, status, bubble, line }: LaunchColumnPro
     <div className="relative min-h-0 flex-1">
       <div className="h-full overflow-y-auto bg-background px-5 py-4 [overflow-anchor:none] max-md:px-3 max-md:py-3 max-md:pb-[calc(0.75rem+var(--notice-bar-room,0px))]">
         <div className={CALM_COLUMN}>
-          <div className="space-y-3 calm-turns calm:space-y-0">
+          <div className="calm-turns space-y-0">
             <div data-testid="first-message" className="space-y-1">
               <div ref={bubble} className={BUBBLE}>
                 {first}

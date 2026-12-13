@@ -302,10 +302,7 @@ export function ProcessesBody({ taskId, view, error, refresh }: PanelBodyProps) 
           </p>
         ) : (
           <>
-            <div
-              aria-hidden="true"
-              className="flex items-center gap-2 pr-1 text-2xs text-muted-foreground uppercase calm:normal-case"
-            >
+            <div aria-hidden="true" className="flex items-center gap-2 pr-1 text-2xs text-muted-foreground normal-case">
               <span className="w-16 shrink-0">pid</span>
               <span className="flex-1">command</span>
               <span className="w-10 shrink-0 text-right">cpu</span>
@@ -360,7 +357,7 @@ export function ProcessesSheet({
       >
         <PaneSplitter label="Resize processes" side="end" control={pane.control} />
         <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3">
-          <SheetTitle className="text-sm font-semibold">Processes</SheetTitle>
+          <SheetTitle>Processes</SheetTitle>
           {polled.data?.sandboxed === true && <span className="text-2xs text-muted-foreground">sandbox pids</span>}
           <SheetDescription className="sr-only">
             Background shells and processes the agent started, with output and a stop button for each

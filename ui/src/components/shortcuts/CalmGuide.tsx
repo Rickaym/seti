@@ -15,7 +15,7 @@ interface Group {
   rows: readonly Row[]
 }
 
-const KEY = cn(CALM_KBD, 'calm:bg-background calm:text-muted-foreground')
+const KEY = cn(CALM_KBD, 'bg-background text-muted-foreground')
 
 /** A chord such as Ctrl+Shift+L as one cap per key; a comma separates chords that do the same. */
 function Keys({ keys }: { keys: string }) {

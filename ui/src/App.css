@@ -73,9 +73,6 @@
   }
 }
 
-/* Applies always: Calm is the only layout; a later pass folds these classes into the plain ones. */
-@custom-variant calm (&:where(:root *));
-
 /* Set on <html> while a phone's keyboard is up for the agent view; see useTypingMode. */
 @custom-variant typing (&:where([data-typing] *));
 

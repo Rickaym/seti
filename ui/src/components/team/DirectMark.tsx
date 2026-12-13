@@ -30,7 +30,7 @@ export function DirectMark({ message, handles }: { message: TeamMessage; handles
   const from = authorName(message, handles)
   return (
     <Hint text={`Direct message: only ${from}, ${to === 'EA' ? 'the EA' : to} and you see it`}>
-      <Badge className="gap-0.5 normal-case" data-testid="team-direct" aria-label={`Direct message to ${to}`}>
+      <Badge className="gap-0.5" data-testid="team-direct" aria-label={`Direct message to ${to}`}>
         <Lock />
         <ArrowRight />
         {to}

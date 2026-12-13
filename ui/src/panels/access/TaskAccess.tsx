@@ -161,7 +161,7 @@ function CredentialsRow({ task, onChanged }: { task: Task; onChanged: () => void
 
 /** Calm draws the access dialog rounded on a desktop and as a full screen on a phone. */
 const CALM_DIALOG =
-  'calm:rounded-[16px] calm:p-4.5 calm:ring-input calm:max-md:inset-0 calm:max-md:h-[var(--app-height,100dvh)] calm:max-md:max-h-none calm:max-md:max-w-none calm:max-md:translate-x-0 calm:max-md:translate-y-0 calm:max-md:rounded-none calm:max-md:pt-[calc(env(safe-area-inset-top)+1rem)] calm:max-md:pb-[calc(env(safe-area-inset-bottom)+1rem)] calm:max-md:ring-0'
+  'rounded-[16px] p-4.5 ring-input max-md:inset-0 max-md:h-[var(--app-height,100dvh)] max-md:max-h-none max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none max-md:pt-[calc(env(safe-area-inset-top)+1rem)] max-md:pb-[calc(env(safe-area-inset-bottom)+1rem)] max-md:ring-0'
 
 /** The agent's access at a glance in its details: what is on, muted what is off. */
 export function AccessSummary({
@@ -188,8 +188,8 @@ export function AccessSummary({
                     data-on={chip.state === 'on'}
                     data-state={chip.state}
                     className={cn(
-                      'flex max-w-56 items-center gap-1 border px-1.5 py-px text-2xs',
-                      'calm:gap-1.5 calm:rounded-full calm:px-2.5 calm:py-0.5 calm:text-meta',
+                      'flex max-w-56 items-center border',
+                      'gap-1.5 rounded-full px-2.5 py-0.5 text-meta',
                       CHIP_TONE[chip.state],
                     )}
                   >
@@ -281,7 +281,7 @@ export function TaskAccessDialog({
     >
       <DialogContent
         className={cn(
-          'flex max-h-[85dvh] flex-col gap-3 overflow-hidden sm:max-w-lg md:max-w-3xl max-md:max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-md:overflow-hidden',
+          'flex max-h-[85dvh] flex-col gap-3 overflow-hidden md:max-w-3xl max-md:overflow-hidden',
           CALM_DIALOG,
         )}
         sheet={false}

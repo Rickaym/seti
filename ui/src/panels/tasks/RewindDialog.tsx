@@ -59,7 +59,7 @@ function TargetList({ targets, onPick }: { targets: RewindTarget[] | null; onPic
       tabIndex={0}
       aria-label="Earlier prompts"
       aria-activedescendant={`${listId}-${String(active)}`}
-      className="focus-ring max-h-80 overflow-y-auto py-1 calm:-mx-1 calm:rounded-xl calm:p-1"
+      className="focus-ring max-h-80 overflow-y-auto -mx-1 rounded-xl p-1"
       onKeyDown={onKeyDown}
     >
       {targets.map((target, index) => (
@@ -70,7 +70,7 @@ function TargetList({ targets, onPick }: { targets: RewindTarget[] | null; onPic
           tabIndex={-1}
           aria-selected={index === active}
           className={cn(
-            'flex cursor-pointer items-baseline gap-3 px-2 py-1.5 calm:rounded-lg calm:px-2.5 calm:py-2',
+            'flex cursor-pointer items-baseline gap-3 rounded-lg px-2.5 py-2',
             index === active && 'bg-accent text-accent-foreground',
           )}
           onMouseEnter={() => {
@@ -82,7 +82,7 @@ function TargetList({ targets, onPick }: { targets: RewindTarget[] | null; onPic
           }}
         >
           <Hint slow text={new Date(target.created_at).toLocaleString()}>
-            <span className="w-16 shrink-0 text-muted-foreground calm:order-last calm:w-auto calm:text-meta">
+            <span className="shrink-0 text-muted-foreground order-last w-auto text-meta">
               {relativeTime(target.created_at)}
             </span>
           </Hint>
@@ -153,7 +153,7 @@ function RestoreChoice({
     <>
       <div className="space-y-2">
         <p className="text-muted-foreground">Rewind to just before this prompt:</p>
-        <blockquote className="max-h-32 overflow-y-auto border-l-2 border-primary/50 bg-primary/5 px-3 py-2 whitespace-pre-wrap calm:rounded-[10px] calm:border calm:border-border calm:bg-accent calm:px-3.5 calm:py-2.5">
+        <blockquote className="max-h-32 overflow-y-auto whitespace-pre-wrap rounded-[10px] border border-border bg-accent px-3.5 py-2.5">
           {target.text}
         </blockquote>
         <p className="text-muted-foreground">

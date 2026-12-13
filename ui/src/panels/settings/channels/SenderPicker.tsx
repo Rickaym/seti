@@ -60,7 +60,7 @@ export function SenderPicker({
         }
       }}
     >
-      <DialogContent className="flex max-h-[92vh] min-h-0 flex-col gap-0 overflow-hidden border p-0 sm:max-w-2xl">
+      <DialogContent className="flex max-h-[92vh] min-h-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
         <DialogHeader className="border-b border-border px-4 py-3">
           <DialogTitle>New webhook</DialogTitle>
         </DialogHeader>
@@ -93,7 +93,7 @@ export function SenderPicker({
             </ul>
           )}
         </div>
-        <DialogFooter className="border-t border-border px-4 py-3">
+        <DialogFooter>
           <Hint text="Describe how an app Seti does not list signs its requests">
             <Button type="button" variant="outline" size="sm" onClick={onCustom}>
               <SlidersHorizontal />

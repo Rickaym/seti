@@ -167,7 +167,7 @@ function PaletteBody({ route, initialQuery, onPick }: BodyProps) {
           </CommandGroup>
         )}
       </CommandList>
-      <div className="flex shrink-0 items-center gap-3 border-t border-border px-3 py-1.5 text-2xs text-muted-foreground max-md:hidden calm:gap-2.5 calm:px-3.5 calm:py-2 calm:text-meta">
+      <div className="flex shrink-0 items-center border-t border-border text-muted-foreground max-md:hidden gap-2.5 px-3.5 py-2 text-meta">
         <span>
           <kbd className={KEY}>Enter</kbd> open
         </span>
@@ -215,17 +215,16 @@ function usePaletteShortcut(): void {
 }
 
 /** A key named in the footer; a small outlined cap in Calm. */
-const KEY = cn('font-mono', CALM_KBD, 'calm:mr-0.5')
+const KEY = cn(CALM_KBD, 'mr-0.5')
 
-const DESKTOP = 'top-[12vh] flex max-h-[min(36rem,76vh)] flex-col sm:max-w-xl calm:sm:max-w-155'
-const PHONE =
-  'max-md:inset-0 max-md:top-0 max-md:left-0 max-md:h-[var(--app-height,100dvh)] max-md:max-h-none max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:overflow-hidden max-md:pt-[env(safe-area-inset-top)] max-md:pb-[env(safe-area-inset-bottom)] max-md:ring-0'
+const DESKTOP = 'top-[12vh] flex max-h-[min(36rem,76vh)] flex-col sm:max-w-155'
+const PHONE = 'max-sm:max-w-none max-md:translate-x-0 max-md:overflow-hidden'
 
 /** On a Calm phone the palette floats as a rounded card under the sky strip instead of filling it. */
 const CALM_PHONE = cn(
-  'calm:max-md:inset-x-2.5 calm:max-md:top-[calc(env(safe-area-inset-top)+2.5rem)] calm:max-md:bottom-auto',
-  'calm:max-md:h-auto calm:max-md:max-h-[calc(var(--app-height,100dvh)-env(safe-area-inset-top)-3.5rem)]',
-  'calm:max-md:w-auto calm:max-md:pt-0 calm:max-md:pb-0 calm:max-md:border',
+  'max-md:inset-x-2.5 max-md:top-[calc(env(safe-area-inset-top)+2.5rem)] max-md:bottom-auto',
+  'max-md:h-auto max-md:max-h-[calc(var(--app-height,100dvh)-env(safe-area-inset-top)-3.5rem)]',
+  'max-md:w-auto max-md:pt-0 max-md:pb-0 max-md:border',
 )
 
 /** Go to places with Ctrl+K, or run commands after typing `>`, as in VS Code. */
@@ -271,11 +270,7 @@ export function CommandPalette({ route }: { route: Route }) {
         />
       </ErrorBoundary>
       <DialogPrimitive.Close asChild>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="absolute top-[env(safe-area-inset-top)] right-1 md:hidden calm:top-0.5 calm:right-0.5 calm:size-11"
-        >
+        <Button variant="ghost" size="icon-sm" className="absolute md:hidden top-0.5 right-0.5 size-11">
           <XIcon />
           <span className="sr-only">Close</span>
         </Button>

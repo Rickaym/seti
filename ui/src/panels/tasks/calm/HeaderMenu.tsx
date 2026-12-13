@@ -128,7 +128,7 @@ export function HeaderMenu(props: HeaderMenuProps) {
         </Hint>
         <DropdownMenuContent
           align="end"
-          className="min-w-52 rounded-xl"
+          className="min-w-52"
           onCloseAutoFocus={(event) => {
             if (chosen.current) {
               event.preventDefault()

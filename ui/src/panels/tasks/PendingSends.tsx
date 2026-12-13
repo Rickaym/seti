@@ -76,7 +76,7 @@ function PendingRow({ send, store }: { send: PendingSend; store: PendingStore })
     <div className="space-y-1" data-pending-send={send.clientId} data-state={send.state}>
       <div
         className={cn(
-          'border border-primary/30 bg-primary/10 px-3 py-2 text-sm whitespace-pre-wrap',
+          'border-primary/30 whitespace-pre-wrap',
           CALM_BUBBLE,
           send.state !== 'sent' && 'opacity-60',
           send.state === 'failed' && 'border-dashed',

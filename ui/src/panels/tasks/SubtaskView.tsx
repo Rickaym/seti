@@ -89,7 +89,7 @@ function PromptDetails({ prompt }: { prompt: string }) {
       <summary className="flex cursor-pointer list-none items-center gap-1 text-muted-foreground">
         <ChevronRight className="size-3 transition-transform group-open:rotate-90" /> Prompt
       </summary>
-      <pre className="mt-1 max-h-48 overflow-auto border-l-2 border-border bg-muted/40 px-2 py-1.5 whitespace-pre-wrap calm:rounded-[10px] calm:border calm:bg-code calm:px-3 calm:py-2.5">
+      <pre className="mt-1 max-h-48 overflow-auto border-border whitespace-pre-wrap rounded-[10px] border bg-code px-3 py-2.5">
         {prompt}
       </pre>
     </details>
@@ -107,7 +107,7 @@ function StopButton({ taskId, toolUseId }: { taskId: string; toolUseId: string }
         variant="outline"
         size="sm"
         aria-label="Stop subagent"
-        className="calm:rounded-lg calm:pointer-coarse:h-10"
+        className="rounded-lg pointer-coarse:h-10"
         onClick={() => void stop()}
       >
         <Square />
@@ -154,7 +154,7 @@ function SubtaskTop({ task, subtask, parent, taskStatus, prompt }: HeaderProps) 
 function ReportCard({ text }: { text: string }) {
   return (
     <div
-      className="mt-3 space-y-1 border-l-2 border-primary/60 bg-muted/40 px-3 py-2 calm:rounded-[16px] calm:border calm:border-border calm:bg-card calm:px-4.5 calm:py-3.5"
+      className="mt-3 space-y-1 rounded-[16px] border border-border bg-card px-4.5 py-3.5"
       data-testid="subtask-report"
     >
       <div className="text-xs font-semibold text-muted-foreground">Report</div>

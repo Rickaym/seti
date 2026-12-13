@@ -90,8 +90,6 @@ export interface ModAgentsLayout {
   newTerminal?: () => void
   /** The workspace the agent list shows, and the first one, for a layout kept per workspace. */
   showWorkspace?: (workspace: { id: string; first: string | null }) => void
-  /** @deprecated Ignored: the sidebar holds the agents list beside every layout. */
-  hidesList?: () => boolean
 }
 
 /** Terminals a mod keeps, such as a layout's panels; Seti lists them beside the device's own. */

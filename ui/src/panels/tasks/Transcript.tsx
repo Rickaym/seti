@@ -69,7 +69,7 @@ import { sameRow, type LinkedBackground, type LinkedSubtasks, type RowProps } fr
 const Markdown = lazy(async () => import('@/components/Markdown').then((m) => ({ default: m.Markdown })))
 
 /** The reading typeface for the agent's own words in the Calm layout. */
-const CALM_PROSE = 'calm:font-prose calm:text-prose dense:text-ui dense:leading-relaxed'
+const CALM_PROSE = 'font-prose text-prose dense:text-ui dense:leading-relaxed'
 
 const NONE: readonly ToolResultRef[] = []
 const NO_SUBTASKS: LinkedSubtasks = []
@@ -101,7 +101,7 @@ function AssistantMessage({ props, events }: { props: RowProps; events: readonly
   const trimmed = new Set(row.trimmed)
   let call = 0
   return (
-    <div className="space-y-2 calm-message calm:space-y-0">
+    <div className="calm-message space-y-0">
       {events.map((event, index) => {
         const key = `${String(row.id)}-${String(index)}`
         if (event.type === 'message' && event.role === 'agent' && event.text.trim() !== '') {
@@ -375,7 +375,7 @@ export const Transcript = memo(function TranscriptList({
   return (
     <SentCallsContext value={sent}>
       <SessionServersContext value={index.servers}>
-        <div className="space-y-3 calm-turns calm:space-y-0">
+        <div className="calm-turns space-y-0">
           {views.map((view) => {
             const first = viewStart(view)?.id
             const before = first === undefined ? undefined : placed.before.get(first)

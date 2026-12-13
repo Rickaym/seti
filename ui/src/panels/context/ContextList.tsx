@@ -20,20 +20,20 @@ import { knowledgeSelection, NEW_PACK, NEW_ROLE, packSelection } from '@/panels/
 
 /** A row of the list: a rounded row with its icon. */
 const ROW = cn(
-  'block w-full border-b border-border px-3 py-2 text-left hover:bg-accent',
-  'calm:flex calm:items-center calm:gap-2.5 calm:rounded-[10px] calm:border-b-0 calm:px-2.5 calm:hover:bg-accent/60',
+  'w-full border-border py-2 text-left',
+  'flex items-center gap-2.5 rounded-[10px] border-b-0 px-2.5 hover:bg-accent/60',
 )
 
 /** The row's icon, drawn only in Calm. */
-const ROW_ICON = 'hidden size-4 shrink-0 text-muted-foreground calm:block'
+const ROW_ICON = 'size-4 shrink-0 text-muted-foreground block'
 
 function SectionHeader({ title, count, action }: { title: string; count?: number; action?: ReactNode }) {
   return (
-    <div className="flex h-9 items-center justify-between border-b border-border px-3 calm:h-auto calm:border-b-0 calm:px-2.5 calm:pt-3.5 calm:pb-1">
+    <div className="flex items-center justify-between border-border h-auto border-b-0 px-2.5 pt-3.5 pb-1">
       <span className={SECTION_LABEL}>
         {title}
         {count !== undefined && (
-          <span className="ml-2 hidden font-normal text-muted-foreground tabular-nums calm:inline">{count}</span>
+          <span className="ml-2 font-normal text-muted-foreground tabular-nums inline">{count}</span>
         )}
       </span>
       {action}
@@ -63,15 +63,15 @@ function Item({
       type="button"
       onClick={onSelect}
       aria-current={selected ? 'page' : undefined}
-      className={cn(ROW, selected && 'bg-accent calm:hover:bg-accent')}
+      className={cn(ROW, selected && 'bg-accent hover:bg-accent')}
     >
       <Icon aria-hidden className={ROW_ICON} />
-      <span className="block min-w-0 calm:flex-1">
+      <span className="block min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-1.5">
           <span className={cn('min-w-0 truncate text-sm font-medium', muted && 'text-muted-foreground')}>{title}</span>
           {agentChanged && <AgentChangedMark />}
         </span>
-        <span className="mt-0.5 block truncate text-2xs text-muted-foreground calm:mt-0 calm:text-meta">{detail}</span>
+        <span className="block truncate text-muted-foreground mt-0 text-meta">{detail}</span>
       </span>
     </button>
   )
@@ -136,7 +136,7 @@ function NoRoles({
   onExample: (id: ExampleRoleId) => void
 }) {
   return (
-    <div data-testid="no-roles" className="flex flex-col gap-2 px-3 py-2.5 calm:px-2.5 calm:pt-1">
+    <div data-testid="no-roles" className="flex flex-col gap-2 py-2.5 px-2.5 pt-1">
       <p className="text-xs text-muted-foreground">
         No roles yet. A role is a standing brief an agent works under, such as reviewing pull requests; start from an
         example or write your own.
@@ -178,20 +178,20 @@ function KnowledgeItem({ selected, onSelect }: Omit<ListProps, 'agentChanged'>) 
         }}
         aria-current={selected.startsWith('knowledge:') ? 'page' : undefined}
         className={cn(
-          'flex min-h-11 w-full items-center gap-2 border-b border-border px-3 py-2 text-left hover:bg-accent',
-          'calm:gap-2.5 calm:rounded-[10px] calm:border-b-0 calm:px-2.5 calm:hover:bg-accent/60',
-          selected.startsWith('knowledge:') && 'bg-accent calm:hover:bg-accent',
+          'flex min-h-11 w-full items-center border-border py-2 text-left',
+          'gap-2.5 rounded-[10px] border-b-0 px-2.5 hover:bg-accent/60',
+          selected.startsWith('knowledge:') && 'bg-accent hover:bg-accent',
         )}
       >
         <Lightbulb className="size-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">Notes</span>
-          <span className="block truncate text-2xs text-muted-foreground calm:text-meta">
+          <span className="block truncate text-muted-foreground text-meta">
             {waiting === 0 ? 'Lessons agents share' : `${String(waiting)} waiting for you`}
           </span>
         </span>
         {waiting > 0 && (
-          <span className="rounded-full bg-primary px-1.5 text-2xs/4 font-semibold text-primary-foreground tabular-nums calm:bg-transparent calm:text-meta calm:text-foreground">
+          <span className="rounded-full px-1.5 font-semibold tabular-nums bg-transparent text-meta text-foreground">
             {waiting}
           </span>
         )}
@@ -206,7 +206,7 @@ function FileGroups({ files, selected, onSelect, agentChanged }: ListProps & { f
       <SectionHeader title="Claude Code files" />
       {groupFiles(files).map(([group, groupFilesList]) => (
         <div key={group}>
-          <div className="truncate bg-muted/40 px-3 pt-2 pb-1 text-2xs font-semibold text-muted-foreground calm:bg-transparent calm:px-2.5 calm:font-normal">
+          <div className="truncate pt-2 pb-1 text-2xs text-muted-foreground bg-transparent px-2.5 font-normal">
             {group}
           </div>
           {groupFilesList.map((file) => (
@@ -295,8 +295,6 @@ export function ContextList({
     </section>
   )
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto calm:px-2 calm:pb-3">
-      {[roleSection, packSection, knowledge, fileGroups]}
-    </div>
+    <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">{[roleSection, packSection, knowledge, fileGroups]}</div>
   )
 }
