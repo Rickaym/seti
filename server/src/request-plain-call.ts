@@ -12,13 +12,15 @@ const OWN_SERVERS = new Set(['seti', SHARED_TOOL_SERVER])
 /** How Seti tells what a server is and what a tool declares; tests pass their own. */
 interface Known {
   identify?: (server: string) => Promise<MessagingService | null>
-  declare?: (tool: string) => ToolDeclaration
+  declare?: Declare
 }
+
+type Declare = (tool: string) => ToolDeclaration
 
 /** A call in its service adapter's words; undefined when the adapter's patterns lack the tool. */
 async function serviceWords(
   taskId: string,
-  { server, service }: { server: string; service: MessagingService },
+  { server, service, declare }: { server: string; service: MessagingService; declare: Declare },
   tool: string,
   input: Record<string, unknown>,
 ): Promise<RequestPlain | null | undefined> {
@@ -26,8 +28,21 @@ async function serviceWords(
   if (adapter === null || adapterCallKind(adapter, tool) === null) {
     return undefined
   }
-  return adapter.words({ taskId, tool, input })
+  const words = await adapter.words({ taskId, tool, input })
+  const sorted = adapter.sortedBy === 'user' && words?.sends !== true
+  return sorted ? (readAsSend(tool, input, declare(tool)) ?? words) : words
 }
+
+/**
+ * A call the user sorted as no send on a server they marked, as a send when Seti would read it as
+ * one on a server it does not know, so a sorting never hides a send card; null otherwise.
+ */
+function readAsSend(tool: string, input: Record<string, unknown>, declaration: ToolDeclaration): RequestPlain | null {
+  const unknown = plainUnknown(tool, input, declaration)
+  return unknown?.sends === true ? { ...unknown, quick: false, reading: READ_AS_SEND } : null
+}
+
+const READ_AS_SEND = 'You did not sort this as a send, but its call reads as a message, so it waits as one'
 
 /**
  * An MCP call in plain words: a call of a tool a messaging adapter's patterns name, when Seti
@@ -47,7 +62,7 @@ export async function plainCall(
   try {
     const [prefix, server = ''] = tool.split('__')
     const service = prefix === 'mcp' ? await identify(server) : null
-    const known = service === null ? undefined : await serviceWords(taskId, { server, service }, tool, input)
+    const known = service === null ? undefined : await serviceWords(taskId, { server, service, declare }, tool, input)
     if (known !== undefined) {
       return known
     }

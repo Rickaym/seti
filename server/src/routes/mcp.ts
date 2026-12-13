@@ -57,7 +57,7 @@ export const mcpRoutes = new Hono()
       return ok(c, await mcpCatalog(false))
     },
   )
-  .get('/marks', async (c) => ok(c, await markStates()))
+  .get('/marks', notEa('read the MCP servers you treat as messaging services'), async (c) => ok(c, await markStates()))
   .put(
     '/marks/:name',
     notEa('treat an MCP server as a messaging service'),

@@ -172,7 +172,7 @@ CREATE TABLE mcp_slack_client (
  * One mark per MCP server of the user's own config, which only the user sets: the service it is
  * treated as, pinned to the entry it was set for, with the tools the user sorted and the send's
  * arguments. Each mark of the Slack switch carries over as the Slack client Seti words in full;
- * the old table stays, unread, so a release rolled back to still finds its marks.
+ * the old table stays, kept in step for the Slack client, so a release rolled back to reads it.
  */
 export const MCP_MARKS = `
 CREATE TABLE mcp_mark (

@@ -587,9 +587,15 @@ adapter in the registry and builds a marked one from the current mark. `sortedBy
 one switch for TOOL-19: `profileCallKind` reads an unsorted tool as a send, `rule-effects.ts` also
 counts a declared send, `away-flow.ts` gives Flow no marked service, and `markedAdapter` never
 returns a `quick` request. A send it words goes through `plainReadSend` with a `ReadMessage` built
-from the field map. `threads/follow.ts` follows a marked server's sends by the target service's
-answer parser (`slackAnswerPlace`, `whatsappChatPlace`) only after it finds a mark, and only for a
-tool the user sorted as a send.
+from the field map, only when every named argument holds plain values and no other argument reads
+as a recipient, copy, message or HTML by `roleOf`. `request-plain-call.ts` gives a tool sorted as
+no send the unknown-server reading when that reads a send, and `starter-rules.ts` caps a marked
+server's allow list at the unmarked one's. `threads/follow.ts` follows a marked server's sends
+only for servers with a mark row and only for a tool the user sorted as a send: Slack by
+`slackApiAnswerPlace` when its channel and thread are the call's own, WhatsApp by
+`whatsappChatPlace`. `mcp-identity.ts` identifies nothing whose name a local-scope entry or a
+probed project or local server also uses. `mcpMarks` writes Slack client marks to the old
+`mcp_slack_client` table too, for a rollback.
 
 ## The EA
 

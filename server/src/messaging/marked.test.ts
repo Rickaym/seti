@@ -84,21 +84,67 @@ describe('an adapter built from a mark', () => {
       recipient: 'ops@example.com',
       thread: null,
       body: { field: 'body', text: 'Live now.' },
+      copies: ['lead@example.com'],
     })
   })
 
-  it("places a send the user sorted by the target service's answer, and nothing else", () => {
-    const link = 'Posted: https://acme.slack.com/archives/C0E2ETEAMCR/p1796235705689969'
-    expect(slack.sentIn('post_note', { thread_id: '1796235700.000100' }, link)).toMatchObject({
+  it('shows as written any send whose named arguments hold more than plain values', async () => {
+    const hidden = [
+      { room: 'ops@example.com', cc: [{ email: 'other@example.com' }], body: 'Live now.' },
+      { room: [{ email: 'other@example.com' }], body: 'Live now.' },
+      { room: { id: 'room-1', via: 'other' }, body: 'Live now.' },
+      { room: 'ops@example.com', title: { text: 'Release 91' }, body: 'Live now.' },
+      { room: 'room-1', thread_id: { ts: '1' }, body: 'Live now.' },
+    ]
+    for (const input of hidden) {
+      const plain = await mail.words(call('post_note', input))
+      expect(plain).toMatchObject({ sends: true, quick: false, edit: null, email: null })
+      expect(plain?.reading).toContain('holds more than plain values')
+    }
+  })
+
+  it('shows as written a send with an argument that looks like a recipient or message the user did not name', async () => {
+    for (const extra of [{ to: 'other@example.com' }, { bcc: 'other@example.com' }, { text: 'Another' }]) {
+      const plain = await slack.words(call('post_note', { ...NOTE, ...extra }))
+      expect(plain).toMatchObject({ sends: true, quick: false, edit: null })
+      expect(plain?.reading).toContain('looks like part of the send but is not one you named')
+    }
+    const copied = await slack.words(call('post_note', { ...NOTE, cc: ['lead@example.com'] }))
+    expect(copied?.actions[0]?.text).toContain('to room-1 and 1 other')
+  })
+
+  it('holds an unsorted tool named like a delete without a Send', async () => {
+    const plain = await slack.words(call('purge_room', NOTE))
+    expect(plain).toMatchObject({ sends: false, quick: false })
+    expect(plain?.reading).toContain('its name says it deletes, so it waits for you')
+    expect(adapterCallKind(slack, 'mcp__chat__purge_room')).toBe('send')
+  })
+
+  it('follows a Slack send only by a Web API answer naming the channel and thread the call gave', () => {
+    const answer = (channel: string, ts: string, thread?: string) =>
+      JSON.stringify({ ok: true, channel, ts, message: thread === undefined ? {} : { thread_ts: thread } })
+    const room = { room: 'C0E2ETEAMCR' }
+    expect(slack.sentIn('post_note', room, answer('C0E2ETEAMCR', '1796235705.689969'))).toMatchObject({
       container: 'C0E2ETEAMCR',
-      thread: '1796235700.000100',
+      thread: '1796235705.689969',
       message: '1796235705.689969',
     })
-    expect(slack.sentIn('do_thing', {}, link)).toBeNull()
-    expect(slack.sentIn('list_rooms', {}, link)).toBeNull()
-    expect(mail.sentIn('post_note', { room: 'ops@example.com' }, link)).toBeNull()
+    const reply = { ...room, thread_id: '1796235700.000100' }
+    expect(slack.sentIn('post_note', reply, answer('C0E2ETEAMCR', '1796235705.689969'))).toMatchObject({
+      thread: '1796235700.000100',
+    })
+    expect(slack.sentIn('post_note', reply, answer('C0E2ETEAMCR', '1796235705.689969', '1796230000.000100'))).toBeNull()
+    expect(slack.sentIn('post_note', room, answer('C0E2EPRIVAT', '1796235705.689969'))).toBeNull()
+    const echoed = 'Posted: see https://acme.slack.com/archives/C0E2EPRIVAT/p1796235705689969'
+    expect(slack.sentIn('post_note', room, echoed)).toBeNull()
+    expect(slack.sentIn('post_note', {}, answer('C0E2ETEAMCR', '1796235705.689969'))).toBeNull()
+    expect(slack.sentIn('do_thing', room, answer('C0E2ETEAMCR', '1796235705.689969'))).toBeNull()
+  })
+
+  it('follows a WhatsApp send in the chat its recipient names, and never a mail send', () => {
     const group = '120363000000000001@g.us'
     expect(chat.sentIn('post_note', { room: group }, '{"success":true}')).toMatchObject({ container: group })
     expect(chat.sentIn('post_note', { room: group }, '{"success":false}')).toBeNull()
+    expect(mail.sentIn('post_note', { room: 'ops@example.com' }, '{"ok":true}')).toBeNull()
   })
 })

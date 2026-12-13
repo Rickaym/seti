@@ -37,10 +37,15 @@ function hintOf(mark: McpMark): string {
   return `Treated as ${CHOICE_LABELS[mark.service]}. ${note}`
 }
 
+/** A tool name a mark can hold; any other tool stays unsorted, so it waits as a send. */
+const SAVABLE = /^[A-Za-z0-9_.-]{1,128}$/
+
+const savable = (mark: McpMark) => mark.offered.filter((tool) => SAVABLE.test(tool.name))
+
 /** What each tool does: as the stored mark sorted it, else as Seti suggests. */
 function startingKinds(mark: McpMark): Record<string, MessagingCallKind> {
   const kinds: Record<string, MessagingCallKind> = Object.fromEntries(
-    mark.offered.map((tool) => [tool.name, tool.suggested]),
+    savable(mark).map((tool) => [tool.name, tool.suggested]),
   )
   for (const kind of ['manage', 'read', 'thread', 'send'] as const) {
     for (const name of mark.tools?.[kind] ?? []) {
@@ -60,7 +65,7 @@ function inputOf(choice: MarkChoice, kinds: Record<string, MessagingCallKind>, f
     return { service: 'slack-client' }
   }
   const kept = Object.entries(fields).filter(
-    ([field, value]) => value !== '' && (choice === 'mail' || (field !== 'subject' && field !== 'copies')),
+    ([field, value]) => value !== '' && (choice === 'mail' || field !== 'subject'),
   )
   return { service: choice, tools: toolsOf(kinds), fields: Object.fromEntries(kept) }
 }
@@ -79,9 +84,11 @@ function TreatAsDialog({
   const [kinds, setKinds] = useState(() => startingKinds(mark))
   const [fields, setFields] = useState<MarkFields>(() => (mark.service === null ? mark.suggested_fields : mark.fields))
   const [saving, setSaving] = useState(false)
-  const offered = new Set(mark.offered.map((tool) => tool.name))
+  const listed = savable(mark)
+  const skipped = mark.offered.length - listed.length
+  const offered = new Set(listed.map((tool) => tool.name))
   const tools = [
-    ...mark.offered,
+    ...listed,
     ...Object.keys(kinds)
       .filter((name) => !offered.has(name))
       .map((name) => ({ name, description: '' })),
@@ -124,6 +131,12 @@ function TreatAsDialog({
                 setKinds((prev) => ({ ...prev, [name]: kind }))
               }}
             />
+            {skipped > 0 && (
+              <p className="text-xs text-muted-foreground" data-testid="treat-as-skipped">
+                {skipped === 1 ? '1 tool has a name' : `${String(skipped)} tools have names`} Seti cannot save, so it
+                stays unsorted and waits as a send.
+              </p>
+            )}
           </Field>
           <MarkFieldRows
             mail={choice === 'mail'}

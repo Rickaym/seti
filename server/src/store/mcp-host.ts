@@ -29,17 +29,32 @@ export interface MarkRow {
   fields: MarkFields
 }
 
-/** The user's marks of MCP servers, one per server of their own config. */
+/**
+ * The user's marks of MCP servers, one per server of their own config. A Slack client mark is
+ * also kept in the old `mcp_slack_client` table, in the same transaction, so a release rolled
+ * back to reads exactly the Slack client marks the user has now.
+ */
 export const mcpMarks = {
   all: async (): Promise<MarkRow[]> =>
     sql<MarkRow[]>`SELECT name, fingerprint, service, tools, fields FROM mcp_mark ORDER BY name`,
   set: async (row: MarkRow): Promise<void> => {
     const tools = row.tools === null ? null : sql.json({ ...row.tools })
     const fields = sql.json({ ...row.fields })
-    await sql`INSERT INTO mcp_mark (name, fingerprint, service, tools, fields, marked_at)
-      VALUES (${row.name}, ${row.fingerprint}, ${row.service}, ${tools}, ${fields}, ${now()})
-      ON CONFLICT (name) DO UPDATE SET fingerprint = excluded.fingerprint, service = excluded.service,
-        tools = excluded.tools, fields = excluded.fields, marked_at = excluded.marked_at`
+    await sql.begin(async (tx) => {
+      await tx`INSERT INTO mcp_mark (name, fingerprint, service, tools, fields, marked_at)
+        VALUES (${row.name}, ${row.fingerprint}, ${row.service}, ${tools}, ${fields}, ${now()})
+        ON CONFLICT (name) DO UPDATE SET fingerprint = excluded.fingerprint, service = excluded.service,
+          tools = excluded.tools, fields = excluded.fields, marked_at = excluded.marked_at`
+      await tx`DELETE FROM mcp_slack_client WHERE name = ${row.name}`
+      if (row.service === 'slack-client') {
+        await tx`INSERT INTO mcp_slack_client (name, fingerprint, marked_at)
+          VALUES (${row.name}, ${row.fingerprint}, ${now()})`
+      }
+    })
   },
-  remove: async (name: string): Promise<boolean> => (await sql`DELETE FROM mcp_mark WHERE name = ${name}`).count > 0,
+  remove: async (name: string): Promise<boolean> =>
+    sql.begin(async (tx) => {
+      await tx`DELETE FROM mcp_slack_client WHERE name = ${name}`
+      return (await tx`DELETE FROM mcp_mark WHERE name = ${name}`).count > 0
+    }),
 }

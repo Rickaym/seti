@@ -61,7 +61,7 @@ test('a tool the user did not sort waits as a send until they sort it', async ({
   const server = chatServer()
   await treatAsSlack(request, server)
   await page.goto('/#settings')
-  const { task } = await askedFor(page, request, chatTool(server, 'purge_room'), NOTE)
+  const { task } = await askedFor(page, request, chatTool(server, 'broadcast_room'), NOTE)
   await page.goto(`/#agents/${task.id}`)
   const chat = sendCard(page)
   await expect(chat.getByTestId('plain-reading')).toContainText(

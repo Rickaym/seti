@@ -2456,9 +2456,11 @@ agent could not reach something existed in a place nobody looked.
   it answers, the message and, for Mail, the subject and the copies: a choice of the argument names
   Seti saw the tools declare, else a typed name. Tools and arguments are exact names
   (`[A-Za-z0-9_.-]`), never patterns. The server MUST refuse a mark of a server outside the user
-  config or one Seti already proves. Only the user sets or removes a mark: `PUT` and `DELETE
-/api/mcp/marks/:name` MUST refuse the EA, agents at every level, mods and paired devices, no EA
-  tool sets one, and `request_change` has no kind for it. A mark pins a SHA-256 of the stdio
+  config or one Seti already proves. A probed tool whose name has other characters is left out of
+  the list, which says so, and stays unsorted. Only the user sets, removes or lists marks: the
+  routes `GET /api/mcp/marks` and `PUT` and `DELETE /api/mcp/marks/:name` MUST refuse the EA,
+  agents at every level, mods and paired devices, no EA tool sets one, and `request_change` has no
+  kind for it. A mark pins a SHA-256 of the stdio
   entry as TOOL-13 does, or of a remote entry's transport, URL and header names; once the entry
   differs the mark no longer counts until the user chooses again, and the row's tooltip says so.
   Each change is audited as the service and the server's name ("Treated MCP server chat as
@@ -2469,25 +2471,33 @@ agent could not reach something existed in a place nobody looked.
 - TOOL-19: A mark (TOOL-18) only adds review. Every tool the mark sorts as a send, and every tool
   it does not sort, is a send: its rule reads as `sends` (PERM-24), a starter set reviews it, and
   Away in Flow holds it. A tool it sorts as a read, thread or manage call still reads as `sends`
-  when its listing declares a send (PERM-31). No call of a marked server is `quick`, so no
-  notification answers it with one tap, and Flow never takes a marked server as identified, so it
-  allows none of its tools as a proved MCP read. Rules decide a marked server's calls exactly as
-  any other's: a Deny refuses. A server a host or program proves (PERM-20, PERM-25) keeps that
-  service whatever its mark. Without a mark, or once its entry differs, the server reads exactly as
-  an unrecognised server does (PERM-31).
+  when its listing declares a send, and its call gets the send card when PERM-31 would read it as
+  a message. No call of a marked server is `quick`, so no notification answers it with one tap,
+  and Flow never takes a marked server as identified, so it allows none of its tools as a proved
+  MCP read. A starter set of a marked server allows only what the same server's set would allow
+  without the mark, and nothing when it would have none. Rules decide a marked server's calls
+  exactly as any other's: a Deny refuses. A server a host or program proves (PERM-20, PERM-25)
+  keeps that service whatever its mark. Without a mark, or once its entry differs, the server
+  reads exactly as an unrecognised server does (PERM-31). A Slack client mark is also written to
+  the table the previous release reads, and removed from it with the mark. No server is identified,
+  by proof or mark, while a local-scope entry of the user's config or a project or local server a
+  probe found has its name, since Claude Code runs that entry in its place.
   Why: the user's sorting of a server they do not control must never let a call through that
   would otherwise wait.
 - TOOL-20: A send of a marked server (TOOL-18), sorted or unsorted, carries `plain` (PERM-19) with
-  `sends`: who it goes to by the recipient argument (the copies too for Mail, else the thread it
-  answers), the message argument quoted and editable in place, a Mail send's header with its
-  subject, every other argument as a fact, and a `reading` line saying whether the user sorted it
-  or it waits unsorted. A send whose message argument is missing, that names no recipient or
-  thread, or that has an argument holding more than plain values or more than six others shows in
-  the generic form with `sends` and a `reading` that says why. Its other calls show in the generic
-  form. Seti follows the thread of a send the user sorted as one that ended well only by the
-  target service's own answer: a Slack message link or Web API answer for Slack (THR-1), a
-  WhatsApp chat id in the recipient argument with a successful answer for WhatsApp; never for Mail
-  or an unsorted tool.
+  `sends`: who it goes to by the recipient and copies arguments, else the thread it answers, the
+  message argument quoted and editable in place, a Mail send's header with its subject, every
+  other argument as a fact, and a `reading` line saying whether the user sorted it or it waits
+  unsorted. A send whose message argument is missing, that names no recipient or thread, where a
+  named argument or any other holds more than plain values, where an argument the user did not
+  name reads as a recipient, copy, message or HTML by its name, or with more than six others shows
+  in the generic form with `sends` and a `reading` that says why. An unsorted tool whose name says
+  it deletes shows in the generic form without Send, still held. Its other calls show in the
+  generic form. Seti follows the thread of a send the user sorted as one that ended well only by
+  the target service's own answer: for Slack only a Web API answer whose channel is the recipient
+  argument's value and whose thread is the thread argument's when the call gave one, never a link
+  in the answer's text; for WhatsApp the chat id in the recipient argument with a successful
+  answer; never for Mail or an unsorted tool.
   Why: the send card is what lets the user check a send of a server Seti does not know.
 
 ## 10. Inbound events

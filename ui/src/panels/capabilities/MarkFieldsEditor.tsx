@@ -71,7 +71,7 @@ export function MarkFieldRows({
   fields: MarkFields
   onChange: (field: MarkField, value: string) => void
 }) {
-  const shown = MARK_FIELDS.filter((field) => mail || (field !== 'subject' && field !== 'copies'))
+  const shown = MARK_FIELDS.filter((field) => mail || field !== 'subject')
   return (
     <>
       {shown.map((field) => {

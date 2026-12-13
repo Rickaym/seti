@@ -57,6 +57,12 @@ export function slackAnswerPlace(input: Record<string, unknown>, result: string)
   return (answer === null ? null : fromApiAnswer(answer, inputThread)) ?? fromLink(unescaped, inputThread)
 }
 
+/** The message a Web API chat.postMessage answer reports, and no link the answer's text holds. */
+export function slackApiAnswerPlace(thread: string | null, result: string): SentPlace | null {
+  const answer = jsonOf(result)
+  return answer === null ? null : fromApiAnswer(answer, tsOf(thread))
+}
+
 /** Where a message Slack's server posted now went; null for a schedule, an upload or a draft. */
 export function slackSentIn(tool: string, input: Record<string, unknown>, result: string): SentPlace | null {
   return tool === POST ? slackAnswerPlace(input, result) : null

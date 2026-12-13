@@ -125,7 +125,7 @@ export const PLATFORM_ROUTES: CoverageTable = {
   'GET /api/mcp/selection': ea('set_mcp_default'),
   'POST /api/mcp/servers': ea('add_mcp_server'),
   'DELETE /api/mcp/servers/:name': ea('remove_mcp_server'),
-  'GET /api/mcp/marks': same('GET /api/mcp/selection'),
+  'GET /api/mcp/marks': user('security', 'Read the Treat as choices. The EA sees labels through list_mcp_servers'),
   'PUT /api/mcp/marks/:name': user('security', 'Treat an MCP server as Slack, mail or WhatsApp. Security setting'),
   'DELETE /api/mcp/marks/:name': user('security', 'Stop treating an MCP server as a service. Security setting'),
   'GET /api/mod-frames/:id': plumbing("A mod view's frame. Plumbing"),

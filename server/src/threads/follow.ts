@@ -1,7 +1,8 @@
-import { isMarkedService, isRecord, type FollowedThread, type RuntimeEvent } from '@seti/shared'
+import { isMarkedService, isRecord, type FollowedThread, type MessagingAdapter, type RuntimeEvent } from '@seti/shared'
 import { audit } from '../audit.js'
 import { now, tasks } from '../db.js'
 import { messagingService, serviceAdapter, type MessagingService } from '../mcp-identity.js'
+import { mcpToolPrefix } from '../mcp-off-context.js'
 import { messagingAdapters } from '../messaging/registry.js'
 import { mcpMarks } from '../store/mcp-host.js'
 import { threadFollows, type SentMessage } from '../store/threads.js'
@@ -88,6 +89,11 @@ async function adapterSends(
   return sent
 }
 
+/** The server names of the user's marks, as tool calls carry them; empty with no mark. */
+async function markedServers(): Promise<Set<string>> {
+  return new Set((await mcpMarks.all()).map((row) => mcpToolPrefix(row.name).slice('mcp__'.length, -'__'.length)))
+}
+
 /** The sends of servers the user marked, placed by the target service's own answer. */
 async function markedSends(
   taskId: string,
@@ -95,13 +101,15 @@ async function markedSends(
   identify: Identify,
 ): Promise<SentMessage[]> {
   const ended = watchEndedCalls(taskId, events)
-  if (ended.length === 0 || (await mcpMarks.all()).length === 0) {
-    return []
-  }
+  const marked = ended.length === 0 ? new Set<string>() : await markedServers()
+  const adapters = new Map<string, MessagingAdapter | null>()
   const sent: SentMessage[] = []
-  for (const call of ended) {
-    const service = await identify(call.server)
-    const adapter = isMarkedService(service) ? await serviceAdapter(call.server, service) : null
+  for (const call of ended.filter((one) => marked.has(one.server))) {
+    if (!adapters.has(call.server)) {
+      const service = await identify(call.server)
+      adapters.set(call.server, isMarkedService(service) ? await serviceAdapter(call.server, service) : null)
+    }
+    const adapter = adapters.get(call.server) ?? null
     const thread = adapter?.threadService ?? null
     const place = adapter === null || thread === null ? null : adapter.sentIn(call.tool, call.input, call.result)
     if (thread !== null && place !== null) {

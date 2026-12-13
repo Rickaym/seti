@@ -10,6 +10,7 @@ import {
   type MessagingProfile,
   type MessagingService,
 } from '@seti/shared'
+import { capabilityCache } from './capabilities.js'
 import { CLAUDE_HOME } from './config.js'
 import { readHostConfig } from './mcp-borrowed.js'
 import { hostedEntries, userStdioServers, type HostEntry } from './mcp-host.js'
@@ -77,16 +78,34 @@ function remoteHost(entry: unknown): string | null {
   }
 }
 
-/** What identifying a server reads: the host's config, the Claude home and the hosted servers. */
+/** What identifying a server reads: the host's config, the Claude home, hosted servers and probes. */
 interface Facts {
   host: Json
   home: string
   hosted: () => Promise<HostEntry[]>
+  snapshots: () => readonly CapabilitiesSnapshot[]
 }
 
 const factsOf = (home: string): Facts => {
   const host = readHostConfig()
-  return { host, home, hosted: async () => hostedEntries(userStdioServers(host)) }
+  return { host, home, hosted: async () => hostedEntries(userStdioServers(host)), snapshots: capabilityCache.all }
+}
+
+/**
+ * Whether a local-scope entry of any folder, or a project or local server a probe found, has the
+ * server's name. Claude Code runs such an entry in place of the user's own in that folder, so
+ * neither the user's entry, its proof nor its mark says what the server is.
+ */
+function shadowed(server: string, { host, snapshots }: Facts): boolean {
+  const named = (name: string) => mcpToolPrefix(name) === `mcp__${server}__`
+  const projects = isRecord(host.projects) ? Object.values(host.projects) : []
+  const local = projects.some(
+    (project) => isRecord(project) && isRecord(project.mcpServers) && Object.keys(project.mcpServers).some(named),
+  )
+  const probed = snapshots().some((snapshot) =>
+    snapshot.servers.some((one) => (one.scope === 'project' || one.scope === 'local') && named(one.name)),
+  )
+  return local || probed
 }
 
 const proved = (test: (profile: MessagingProfile) => boolean): MessagingService | null =>
@@ -113,8 +132,14 @@ async function markedAs(server: string, host: Json): Promise<MessagingService | 
   return mark.service === 'slack-client' ? 'slack-client' : `marked-${mark.service}`
 }
 
-/** The service a server is: as Seti proves it, which no mark overrides, else by the user's mark. */
+/**
+ * The service a server is: as Seti proves it, which no mark overrides, else by the user's mark;
+ * none for a name a folder's own entry can take over.
+ */
 async function identify(server: string, facts: Facts): Promise<MessagingService | null> {
+  if (shadowed(server, facts)) {
+    return null
+  }
   return (await provedBySeti(server, facts)) ?? (await markedAs(server, facts.host))
 }
 
@@ -133,7 +158,8 @@ export async function messagingService(server: string, home: string = CLAUDE_HOM
 
 /** The service Seti itself proves a server is, any mark aside; for checks a mark cannot pass. */
 export async function provedService(server: string, home: string = CLAUDE_HOME): Promise<MessagingService | null> {
-  return provedBySeti(server, factsOf(home))
+  const facts = factsOf(home)
+  return shadowed(server, facts) ? null : provedBySeti(server, facts)
 }
 
 /**

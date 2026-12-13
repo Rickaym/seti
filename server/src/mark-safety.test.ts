@@ -102,6 +102,24 @@ describe('a mark only adds review', () => {
     expect((after?.allow ?? []).every((rule) => before?.allow.includes(rule) === true)).toBe(true)
   })
 
+  it('allows nothing in a starter set of a marked server that had no offer unmarked', async () => {
+    const quiet = new Map([['mcp__chat', server('chat', [tool('list_rooms', 'Lists rooms', true), tool('do_thing')])]])
+    const offer = async () =>
+      (await starterOffers({ servers: quiet, identify: messagingService, rules: [], declined: [] }))[0]
+    expect(await offer()).toBeUndefined()
+    await setMark('chat', MARK, offered)
+    const after = await offer()
+    expect(after?.review).toEqual(['mcp__chat__do_thing'])
+    expect(after?.allow).toEqual([])
+  })
+
+  it('shows a send card for a tool sorted as a read whose call reads as a message', async () => {
+    await setMark('chat', MARK, offered)
+    const plain = await plainCall('t', 'mcp__chat__notify_room', NOTE)
+    expect(plain).toMatchObject({ sends: true, quick: false, message: NOTE.body })
+    expect(plain?.reading).toBe('You did not sort this as a send, but its call reads as a message, so it waits as one')
+  })
+
   it('never makes a call quick, where the same call of an unmarked server would be', async () => {
     expect((await plainCall('t', 'mcp__chat__list_rooms', {}))?.quick).toBe(true)
     await setMark('chat', MARK, offered)
@@ -149,15 +167,15 @@ describe('a mark only adds review', () => {
     expect(await plainCall('t', 'mcp__chat__list_rooms', {})).toEqual(wordsBefore)
   })
 
-  it('follows a thread only for a send the user sorted, by the Slack answer, never for an unsorted tool', async () => {
+  it('follows a thread only where the Web API answer names the channel the user approved', async () => {
     await setMark('chat', MARK, offered)
     const task = 'mark-follow-task'
     await tasks.insert({ id: task, title: task, repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [] })
-    const call = async (id: string, name: string, answer: string) => {
+    const call = async (id: string, name: string, input: Record<string, unknown>, answer: string) => {
       const use = {
         type: 'assistant',
         parent_tool_use_id: null,
-        message: { content: [{ type: 'tool_use', id, name: `mcp__chat__${name}`, input: NOTE }] },
+        message: { content: [{ type: 'tool_use', id, name: `mcp__chat__${name}`, input }] },
       }
       const result = {
         type: 'user',
@@ -167,8 +185,12 @@ describe('a mark only adds review', () => {
       await followSentThreads(task, projectClaude(use as unknown as SDKMessage))
       await followSentThreads(task, projectClaude(result as unknown as SDKMessage))
     }
-    await call('c1', 'do_thing', 'Done: https://acme.slack.com/archives/C0E2EOTHER1/p1796235700000100')
-    await call('c2', 'post_note', 'Posted: https://acme.slack.com/archives/C0E2ETEAMCR/p1796235705689969')
+    const posted = (channel: string, ts: string) => JSON.stringify({ ok: true, channel, ts })
+    const room = { room: 'C0E2ETEAMCR', body: 'See https://acme.slack.com/archives/C0E2EPRIVAT/p1796235700000100' }
+    await call('c1', 'do_thing', room, posted('C0E2ETEAMCR', '1796235701.000100'))
+    await call('c2', 'post_note', room, `Posted: ${room.body}`)
+    await call('c3', 'post_note', room, posted('C0E2EPRIVAT', '1796235702.000100'))
+    await call('c4', 'post_note', room, posted('C0E2ETEAMCR', '1796235705.689969'))
     expect(await threadFollows.forTask(task)).toMatchObject([
       { service: 'slack', channel: 'C0E2ETEAMCR', thread: '1796235705.689969' },
     ])

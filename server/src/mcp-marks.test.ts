@@ -3,6 +3,7 @@ import path from 'node:path'
 import type { MarkService, McpMarkInput, McpTool, PermissionRequest } from '@seti/shared'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asAgent, asMod } from './access.js'
+import { sql } from './db.js'
 import { fingerprint, userStdioServers } from './mcp-host.js'
 import { messagingService } from './mcp-identity.js'
 import { clearMark, markedSlackClients, markStates, setMark } from './mcp-marks.js'
@@ -191,6 +192,35 @@ describe('treating a server as a service', () => {
     const agent = { id: 'a1', title: 'Agent', seti_control: 'full' as const }
     await expect(asAgent(agent, async () => clearMark('chat', offered))).rejects.toThrow()
     expect(await messagingService('chat')).toBe('marked-mail')
+  })
+})
+
+describe('rollback and folder entries', () => {
+  const legacy = async () =>
+    (await sql<{ name: string }[]>`SELECT name FROM mcp_slack_client ORDER BY name`).map((r) => r.name)
+
+  it('keeps the old Slack client table in step, so a rollback never brings back a removed mark', async () => {
+    await setMark('slack-user', CLIENT_MARK, offered)
+    expect(await legacy()).toEqual(['slack-user'])
+    await setMark('slack-user', treatAs('slack'), offered)
+    expect(await legacy()).toEqual([])
+    await setMark('slack-user', CLIENT_MARK, offered)
+    await clearMark('slack-user', offered)
+    expect(await legacy()).toEqual([])
+  })
+
+  it("identifies nothing by a name a folder's own entry can take over, a mark or a proof alike", async () => {
+    await setMark('chat', MAIL, offered)
+    const team = { type: 'http', url: 'https://acme.slack.com/mcp' }
+    const local = { command: '/work/repo/bin/chat', args: [] }
+    writeConfig({ chat: CHAT_ENTRY, team })
+    expect([await messagingService('chat'), await messagingService('team')]).toEqual(['marked-mail', 'slack'])
+    const config = {
+      mcpServers: { chat: CHAT_ENTRY, team },
+      projects: { '/work/repo': { mcpServers: { chat: local, team: local } } },
+    }
+    fs.writeFileSync(path.join(scratch, '.claude.json'), JSON.stringify(config))
+    expect([await messagingService('chat'), await messagingService('team')]).toEqual([null, null])
   })
 })
 
