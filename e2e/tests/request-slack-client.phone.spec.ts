@@ -1,4 +1,4 @@
-import type { McpSlackClient, MessagePage, PermissionRequest } from '@seti/shared'
+import type { McpMark, MessagePage, PermissionRequest } from '@seti/shared'
 import { apiData, expect, test } from './support/fixtures.js'
 import type { HostServer } from './support/host-mcp.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
@@ -126,7 +126,7 @@ test('on a phone a reaction takes Yes from the notification', async ({ page, req
 
 const PROBE_TIMEOUT_MS = 60_000
 
-test('on a phone the Slack switch marks a server after reading what it means', async ({ page, request }) => {
+test('on a phone Treat as marks a server as your Slack client', async ({ page, request }) => {
   test.setTimeout(PROBE_TIMEOUT_MS * 3)
   const server = addSlackClient()
   servers.push(server)
@@ -135,18 +135,25 @@ test('on a phone the Slack switch marks a server after reading what it means', a
       async () => {
         server.ensure()
         await request.post('/api/capabilities/refresh', { data: {}, timeout: PROBE_TIMEOUT_MS })
-        const clients = await apiData<McpSlackClient[]>(request, '/mcp/slack-clients')
-        return clients.find((client) => client.name === server.name)?.state
+        const marks = await apiData<McpMark[]>(request, '/mcp/marks')
+        return marks.find((mark) => mark.name === server.name)?.client
       },
       { timeout: PROBE_TIMEOUT_MS * 2 },
     )
-    .toBe('off')
+    .toBe(true)
   await page.goto('/#settings/mcp')
-  const mark = page.getByRole('main').getByRole('switch', { name: `${server.name} is your Slack` })
-  await expect(mark).not.toBeChecked({ timeout: PROBE_TIMEOUT_MS })
-  await expectFitsPhone(page, 'MCP servers with the Slack switch')
-  await mark.tap()
-  await page.getByRole('dialog', { name: 'Mark as your Slack' }).getByRole('button', { name: 'Mark' }).tap()
-  await expect(mark).toBeChecked()
+  const treat = page.getByRole('main').getByRole('button', { name: `Treat ${server.name} as` })
+  await expect(treat).toBeVisible({ timeout: PROBE_TIMEOUT_MS })
+  await expectTouchTarget(treat, 'Treat as')
+  await expectFitsPhone(page, 'MCP servers with Treat as')
+  await treat.tap()
+  const dialog = page.getByRole('dialog', { name: `Treat ${server.name} as` })
+  await dialog.getByRole('combobox', { name: 'Service' }).tap()
+  await page.getByRole('option', { name: 'Slack client' }).tap()
+  await dialog.getByRole('button', { name: 'Save' }).tap()
+  await expect(dialog).toHaveCount(0)
+  await expect
+    .poll(async () => (await apiData<McpMark[]>(request, '/mcp/marks')).find((m) => m.name === server.name)?.state)
+    .toBe('on')
   await page.getByRole('main').screenshot({ path: test.info().outputPath('phone-mcp-settings.png') })
 })

@@ -79,7 +79,7 @@ const SAYS_SENDS = new Set([
 const OTHERS_SHOWN = 6
 
 /** Whether the tool says it sends: by a send word in its name that is no read, or its description. */
-function saysItSends(declaration: Pick<ToolDeclaration, 'name' | 'description'>): boolean {
+export function saysItSends(declaration: Pick<ToolDeclaration, 'name' | 'description'>): boolean {
   const words = snakeName(declaration.name).split('_')
   if (words.includes('draft')) {
     return false

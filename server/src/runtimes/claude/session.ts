@@ -42,6 +42,7 @@ const serverState = (s: McpServerStatus): ToolServerState => ({
   ...(s.error === undefined ? {} : { error: s.error }),
   transport: s.config?.type ?? (s.config === undefined ? null : 'stdio'),
   ...(s.tools === undefined ? {} : { tools: s.tools.map((tool) => tool.name) }),
+  ...(s.scope === undefined ? {} : { scope: s.scope }),
 })
 
 /** Claude Code refuses a plugin reload with this code while the session works. */

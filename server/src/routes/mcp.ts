@@ -5,6 +5,7 @@ import {
   mcpDefaultInput,
   mcpDefaultParams,
   mcpHostInput,
+  mcpMarkInput,
   mcpScopeInput,
   mcpServerInput,
   mcpSignInInput,
@@ -31,9 +32,9 @@ import { startOrigin } from '../mcp-callback-address.js'
 import { listConnectors } from '../mcp-connectors.js'
 import { mcpCallback } from '../mcp-direct-callback.js'
 import { setHostServer } from '../mcp-host.js'
+import { clearMark, markStates, setMark } from '../mcp-marks.js'
 import { mcpCatalog, setMcpDefault } from '../mcp-selection.js'
 import { noteSignedIn } from '../mcp-session-status.js'
-import { setSlackClient, slackClientStates } from '../mcp-slack-client.js'
 
 const failureText = (e: unknown) => errorText(e)
 
@@ -56,13 +57,19 @@ export const mcpRoutes = new Hono()
       return ok(c, await mcpCatalog(false))
     },
   )
-  .get('/slack-clients', async (c) => ok(c, await slackClientStates()))
+  .get('/marks', notEa('read the MCP servers you treat as messaging services'), async (c) => ok(c, await markStates()))
   .put(
-    '/slack-clients/:name',
-    notEa('mark an MCP server as your Slack'),
+    '/marks/:name',
+    notEa('treat an MCP server as a messaging service'),
     valid('param', mcpDefaultParams),
-    validJson(mcpHostInput),
-    async (c) => ok(c, await setSlackClient(c.req.valid('param').name, c.req.valid('json').on)),
+    validJson(mcpMarkInput),
+    async (c) => ok(c, await setMark(c.req.valid('param').name, c.req.valid('json'))),
+  )
+  .delete(
+    '/marks/:name',
+    notEa('treat an MCP server as a messaging service'),
+    valid('param', mcpDefaultParams),
+    async (c) => ok(c, await clearMark(c.req.valid('param').name)),
   )
   .post('/servers', validJson(mcpServerInput), async (c) => {
     const input = c.req.valid('json')

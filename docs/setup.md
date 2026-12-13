@@ -768,8 +768,12 @@ AWS or a host it lacks (SEC-15 to SEC-18 in [the protocol](protocol.md#8-secrets
 
 Settings, MCP servers turns each server off or on by default for every agent without its own
 choice, claude.ai connectors and plugin servers included. Each row also says what Seti recognises
-the server as: Slack, Slack client, Gmail, WhatsApp, or Generic for every other server, with what
-that brings in its tooltip (TOOL-17). An agent can turn servers on or off for
+the server as: Slack, Slack client, Gmail, WhatsApp, As Slack, As mail or As WhatsApp for a server
+you treat as one, or Generic for every other server, with what that brings in its tooltip
+(TOOL-17). Treat as on a server of the user scope that Seti does not recognise lets you choose
+Slack, Mail or WhatsApp, confirm what each tool does from Seti's suggestion, and name the
+arguments of a send; every send and every tool you leave unsorted then waits for you with a send
+card (TOOL-18 to TOOL-20). An agent can turn servers on or off for
 itself in the Access list of the New agent dialog or the agent's details, and Seti denies the rest
 to that agent (EGR-12 in [the protocol](protocol.md#73-egress)).
 

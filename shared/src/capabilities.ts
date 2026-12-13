@@ -50,6 +50,8 @@ export interface McpServer {
   runtimes?: StoredRuntime[]
   /** The messaging service Seti recognises it as, null for none; absent from a probe as stored. */
   recognised_as?: RecognisedAs
+  /** Why it is not recognised although a user server of its name is, as `shadowNote` says it. */
+  recognised_note?: string
 }
 
 export interface CommandInfo {

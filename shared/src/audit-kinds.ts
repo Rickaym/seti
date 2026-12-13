@@ -164,6 +164,7 @@ export const AUDIT_KINDS = [
   'mcp.signins_restored',
   'mcp.host_changed',
   'mcp.slack_client_changed',
+  'mcp.mark_changed',
   'mcp.host_stopped',
   'mcp.confirmation_answered',
   'mcp.question_asked',

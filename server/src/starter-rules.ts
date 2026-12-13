@@ -1,4 +1,5 @@
 import {
+  isMarkedService,
   serverDisplayName,
   SHARED_TOOL_SERVER,
   STARTER_BEHAVIORS,
@@ -44,21 +45,18 @@ const namedDelete = (tool: string) =>
 /** Whether a rule names the server or one of its tools. */
 const namesServer = (rule: string, server: string) => rule === server || rule.startsWith(`${server}__`)
 
-/**
- * The starter set of one server from its own tools, or null when none of them sends: deletes (by
- * annotation, or by name when the server annotates nothing) ask, sends (as the recognised
- * service's table or the tool's declaration says) are reviewed, and reads are allowed.
- */
-async function starterSetOf(
+type Placed = Pick<StarterRuleSet, 'allow' | 'review' | 'ask'>
+
+/** Where each tool lands for a server identified as this service, or as none. */
+async function placeTools(
   server: string,
   found: McpServer,
-  identify: Identify,
+  service: MessagingService | null,
   servers: ReadonlyMap<string, McpServer>,
-): Promise<StarterRuleSet | null> {
+): Promise<Placed> {
   const tools = found.tools
     .map((tool) => ({ name: tool.name, rule: `${server}__${tool.name}` }))
     .filter((tool) => TOOL_RULE.test(tool.rule))
-  const service = await identify(server.slice('mcp__'.length))
   const known = await ruleEffects(
     tools.map((tool) => tool.rule),
     async () => Promise.resolve(service),
@@ -68,7 +66,7 @@ async function starterSetOf(
   const deletes = new Set(found.tools.filter((tool) => tool.destructive && !tool.read_only).map((tool) => tool.name))
   const writing = new Set(writingTools(found, server).map((tool) => tool.rule))
   const byName = !annotates(found)
-  const set: Pick<StarterRuleSet, 'allow' | 'review' | 'ask'> = { allow: [], review: [], ask: [] }
+  const set: Placed = { allow: [], review: [], ask: [] }
   for (const tool of tools) {
     if (deletes.has(tool.name) || (byName && namedDelete(tool.name))) {
       set.ask.push(tool.rule)
@@ -78,8 +76,30 @@ async function starterSetOf(
       set.allow.push(tool.rule)
     }
   }
+  return set
+}
+
+/**
+ * The starter set of one server from its own tools, or null when none of them sends: deletes (by
+ * annotation, or by name when the server annotates nothing) ask, sends (as the recognised
+ * service's table or the tool's declaration says) are reviewed, and reads are allowed. A server
+ * the user marked allows only what its offer would allow unmarked, so a mark allows nothing new.
+ */
+async function starterSetOf(
+  server: string,
+  found: McpServer,
+  identify: Identify,
+  servers: ReadonlyMap<string, McpServer>,
+): Promise<StarterRuleSet | null> {
+  const service = await identify(server.slice('mcp__'.length))
+  const set = await placeTools(server, found, service, servers)
   if (set.review.length === 0) {
     return null
+  }
+  if (isMarkedService(service)) {
+    const plain = await placeTools(server, found, null, servers)
+    const cap = new Set(plain.review.length === 0 ? [] : plain.allow)
+    set.allow = set.allow.filter((rule) => cap.has(rule))
   }
   const placed = set.allow.length + set.review.length + set.ask.length
   return {

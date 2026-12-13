@@ -37,6 +37,7 @@ jobs:
       android: ${{ steps.filter.outputs.android }}
       archive: ${{ steps.filter.outputs.archive }}
       install: ${{ steps.filter.outputs.install }}
+      shapes: ${{ steps.filter.outputs.shapes }}
       coverage: ${{ steps.select.outputs.coverage }}
       e2e_run: ${{ steps.select.outputs.e2e_run }}
       e2e_specs: ${{ steps.select.outputs.e2e_specs }}
@@ -236,6 +237,34 @@ jobs:
           test "$all" = "$parts"
           printf '%s shards cover all %s test files\n' "$SHARDS" "$(printf '%s\n' "$all" | wc -l)"
       - run: pnpm --filter @seti/server exec vitest run --shard=${{ matrix.shard }}/${{ matrix.shards }}
+
+  migrations-on-shapes:
+    name: migrations on real shapes
+    needs: changes
+    if: needs.changes.outputs.shapes == 'true' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16@sha256:ccc6e83d6e35e931dc7c5def2022729d5a6c370318d099181995567ff1fb4d6b
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: echo "SETI_TEST_DATABASE_URL=postgres://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/postgres" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter @seti/server exec vitest run src/migrations-on-shapes.test.ts
+        env:
+          SETI_SHAPE_JOB: '1'
 
   e2e-shard:
     name: e2e (${{ matrix.node == 'split' && 'split ' || '' }}${{ matrix.shard }}/${{ matrix.shards }})
@@ -685,6 +714,7 @@ jobs:
       - static
       - lint
       - server-tests
+      - migrations-on-shapes
       - e2e-shard
       - e2e-webkit
       - ea
@@ -715,6 +745,7 @@ jobs:
           expect static always
           expect lint node
           expect server-tests server
+          expect migrations-on-shapes shapes
           expect e2e-shard e2e_run
           expect e2e-webkit e2e_webkit
           expect ea ea

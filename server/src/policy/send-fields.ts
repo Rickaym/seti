@@ -63,6 +63,15 @@ const TO = words(
   'destination',
   'contact',
   'space',
+  'invitee',
+  'invitees',
+  'participant',
+  'participants',
+  'member',
+  'members',
+  'attendee',
+  'attendees',
+  'audience',
 )
 /** Names of a recipient whose words are too common to count inside a longer name. */
 const TO_NAMES = words(

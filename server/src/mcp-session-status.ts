@@ -1,6 +1,7 @@
 import { MCP_STATUSES, mcpSignIn, type McpSessionState, type McpStatus, type PluginRef } from '@seti/shared'
 import { inBackground } from './background.js'
 import { scrubUrls } from './capabilities.js'
+import { noteFolderServers } from './mcp-folder-servers.js'
 import { hasClientId, tokenServers } from './mcp-sign-in.js'
 import { cache } from './redis.js'
 import type { ToolServerState } from './runtimes/adapter.js'
@@ -89,6 +90,7 @@ export async function watchSessionMcp(
     if (servers === null) {
       return
     }
+    noteFolderServers(taskId, servers)
     await remember(taskId, { at: new Date().toISOString(), servers: servers.map(fromStatus), tokens })
     if (!servers.some((s) => s.status === 'pending') || Date.now() >= deadline) {
       return

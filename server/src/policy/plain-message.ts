@@ -1,6 +1,7 @@
 import { clip, oneLine } from '@seti/shared'
 /** Characters that hide text or turn its direction: zero-width marks and bidirectional controls. */
-const HIDDEN = /[\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\u061C\uFEFF\u00AD]/g
+const HIDDEN =
+  /[\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\u061C\uFEFF\u00AD\u180E\u115F\u1160\u3164\uFFA0]|\u034F/g
 /** Control characters other than tab and line breaks, and line separators a phone may not show. */
 const CONTROL = /(?![\t\n\r])\p{Cc}|[\u2028\u2029]/gu
 

@@ -1,8 +1,9 @@
 import os from 'node:os'
 import path from 'node:path'
-import type { PermissionCaution, PermissionRequestKind, Task } from '@seti/shared'
+import { isMarkedService, type PermissionCaution, type PermissionRequestKind, type Task } from '@seti/shared'
 import { agentPaths } from './agent-paths.js'
 import { FLOW_KINDS, PROTECTED_NAMES, RUNS_CODE, type FlowKind } from './away-flow-kinds.js'
+import { shadowedFor } from './mcp-folder-servers.js'
 import { messagingService, type MessagingService } from './mcp-identity.js'
 import { within } from './path-within.js'
 import { outwardCalls } from './policy/outward.js'
@@ -31,6 +32,7 @@ export interface FlowContext {
   /** Files Seti writes in the agent's folders, which only Seti changes. */
   setiFiles: readonly string[]
   sandboxed: boolean
+  /** The service Seti identified a server as; never a user's mark, which only adds holds. */
   identify: (server: string) => Promise<MessagingService | null>
   /** Whether the server marks the tool read-only and not destructive. */
   readOnlyTool: (server: string, tool: string) => boolean
@@ -148,7 +150,10 @@ export function flowContext(task: Task, sandboxed: boolean): FlowContext {
     task: { id: task.id, cwd: task.cwd, dirs: workingDirs(task) },
     setiFiles: [...SETI_FILES.map((name) => path.join(own.files, name)), own.secrets],
     sandboxed,
-    identify: messagingService,
+    identify: async (server) => {
+      const service = await messagingService(server)
+      return isMarkedService(service) || (await shadowedFor(task.id, server)) ? null : service
+    },
     readOnlyTool: (server, tool) =>
       servers.get(`mcp__${server}`)?.tools.some((each) => each.name === tool && each.read_only && !each.destructive) ===
       true,

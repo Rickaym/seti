@@ -244,6 +244,14 @@ with another top-level folder.
   and `db-shape-json.ts` in one read-only transaction. `db-shape-words.ts` collects Seti's words
   from the installed source and the migrations' SQL, and the file's schema is `dbShapeSchema` in
   `shared/src/db-shape.ts` (RES-45).
+- **Migrations on shapes.** `server/src/db-shape-fill.ts` fills an empty database at a shape's
+  migration with synthetic rows from a seed: parents before children, each column's value from
+  SQL in `db-shape-fill-values.ts`, rows a CHECK, a reference or a unique key refuses left out, a
+  table over 200,000 rows filled at a fraction, then the audit chain sealed and sequences moved
+  on (`db-shape-seal.ts`). `server/src/migrations-on-shapes.ts` applies each later migration
+  through `migrate` and times it; `migrations-on-shapes.test.ts`, which only the CI job of that
+  name runs, does so for every shape in `server/test/db-shapes/` and checks the 60-second
+  budget at full size, the audit chain and the store readers.
 
 ## Sandbox mechanism
 
@@ -572,6 +580,38 @@ Every tool an adapter's `send` patterns name is a send, a scheduled send and an 
 and a draft never, and a send is always held: its rules read
 as `sends` (`rule-effects.ts`), a starter set reviews it, and Flow never allows it. No part of an
 adapter can approve a call or mark a send as anything else.
+
+### User marks
+
+Treat as in MCP settings stores one mark per server of the user's own config in `mcp_mark`
+(`store/mcp-host.ts`): the server's name, a pin of its entry (`mcp-mark-entries.ts`: the stdio
+fingerprint Runs on the host uses, or a hash of a remote entry's transport, URL and header names),
+the choice, the tools the user sorted and the send's field map (TOOL-18). `mcp-marks.ts` lists
+the markable servers with Seti's suggestions (`messaging/suggest.ts`, fixed word matching over
+each probed tool's name, description and annotations, and `roleOf` over the arguments Seti saw
+declared), and sets and clears marks behind `refuseDelegates`. The Slack client choice is the
+built-in `SLACK_CLIENT_ADAPTER`; any other choice becomes `markedAdapter` (`messaging/marked.ts`),
+whose profile says `sortedBy: 'user'` and whose service is `marked-slack`, `marked-mail` or
+`marked-whatsapp`.
+
+`mcp-identity.ts` tries Seti's own proofs first, host then program, and reads a mark only when
+neither applies, so a mark never changes a proved server. `serviceAdapter` finds a built-in
+adapter in the registry and builds a marked one from the current mark. `sortedBy: 'user'` is the
+one switch for TOOL-19: `profileCallKind` reads an unsorted tool as a send, `rule-effects.ts` also
+counts a declared send, `away-flow.ts` gives Flow no marked service, and `markedAdapter` never
+returns a `quick` request. A send it words goes through `plainReadSend` with a `ReadMessage` built
+from the field map, only when every named argument holds plain values and no other argument reads
+as a recipient, copy, message or HTML by `roleOf`. `request-plain-call.ts` gives a tool sorted as
+no send the unknown-server reading when that reads a send, and `starter-rules.ts` caps a marked
+server's allow list at the unmarked one's. `threads/follow.ts` follows a marked server's sends
+only for servers with a mark row and only for a tool the user sorted as a send: Slack by
+`slackApiAnswerPlace` when its channel and thread are the call's own, WhatsApp by
+`whatsappChatPlace`. `mcp-folder-servers.ts` keeps the servers each session reported with their
+scope (`watchSessionMcp`), and `shadowedFor` tells whether an agent's own folder runs a project or
+local server of a name, else by the probe of its working folder; plain words, Flow, thread
+following and WhatsApp name learning ask it per call, while settings rows mark a folder's own
+server in `withRecognised`. `mcpMarks` writes Slack client marks to the old
+`mcp_slack_client` table too, for a rollback.
 
 ## The EA
 

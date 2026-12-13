@@ -14,7 +14,7 @@ async function probe(type: string, rows: string): Promise<DbShapeColumn> {
       await tx.unsafe(`CREATE TEMP TABLE shape_probe (v ${type}) ON COMMIT DROP`)
       await tx.unsafe(`INSERT INTO shape_probe (v) ${rows}`)
       const [count] = await tx<{ n: number }[]>`SELECT count(*) AS n FROM shape_probe`
-      const column = { name: 'v', type, nullable: true }
+      const column = { name: 'v', type, nullable: true, generated: false, sequence: false, default: null }
       const target = { table: 'shape_probe', column, rows: count?.n ?? 0 }
       rolledBack.shape = (await describeColumn(tx, target, WORDS)).shape
       throw rolledBack

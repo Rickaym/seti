@@ -302,6 +302,11 @@ shares or publishes anything; `parity.test.ts` fails on such names.
 4. Prefer additive changes (new tables, nullable or defaulted columns), so the previous release
    still runs on the new schema when an upgrade rolls back.
 5. Test a migration that moves data with a `*-migration.test.ts` that seeds the old shape.
+6. CI's `migrations on real shapes` job runs every new migration on databases filled to the shapes
+   in `server/test/db-shapes/`, and fails when one breaks on their rows, would take over 60
+   seconds at a shape's full size, breaks the audit chain or leaves rows a store reader cannot
+   parse. Run it locally with
+   `SETI_SHAPE_JOB=1 pnpm --filter @seti/server exec vitest run src/migrations-on-shapes.test.ts`.
 
 ### Add a share preview type
 

@@ -792,6 +792,47 @@ tools read or write files or run commands hands that reach to every agent you gi
 account's permissions. A path a tool answers with stays text in the transcript, and Seti does not
 mount it into the sandbox.
 
+## Treating an MCP server as Slack, mail or WhatsApp
+
+Seti knows a messaging server by where it connects or what it runs, never by its name. For any
+other server of the user scope of your Claude Code config, Treat as beside it under Settings, MCP
+servers tells Seti to read it as Slack, mail or WhatsApp
+([TOOL-18](protocol.md#9-shared-tools)). Only you set, remove or list marks: the EA, agents, mods
+and paired devices are refused, no EA tool sets one, and an agent's change request has no kind for
+it. The EA sees only the label `list_mcp_servers` already reports. Each change is audited with the
+service and the server's name, never a tool's arguments.
+
+A mark can only add review ([TOOL-19](protocol.md#9-shared-tools)). Every tool you sorted as a
+send waits for you, every tool you did not sort counts as a send, and a tool you sorted as a read
+still counts as a send when the server declares it sends, and still shows a send card when its
+call reads as a message. No call of a marked server gets a one-tap answer on a notification, Away
+in Flow never treats the server as identified, a starter set allows nothing it would not allow
+without the mark, and your rules decide its calls exactly as before: a Deny still refuses. A
+server Seti already recognises by host or program keeps that recognition, mark or not. The mark is
+pinned to a hash of the entry's command, arguments, variable names and folder, or of a remote
+entry's URL and header names; once any of them changes, the server reads as any unrecognised
+server until you choose again. Removing the mark has the same effect at once, and a release you
+roll back to no longer sees a Slack client mark you removed.
+
+What a mark trusts is your reading of the server's tools, not the server. A send's card shows the
+arguments you named only when every one of them holds plain values and no other argument looks
+like a recipient or a message; otherwise it shows the call as written, still waiting as a send.
+Seti follows a Slack thread only when the server answers with Slack's Web API answer naming the
+channel and thread the call itself gave, or a message that starts its own thread when the call gave
+none, never from a link in the answer's text, which a server can copy from the message. Seti does
+not ask Slack itself, so a marked server can still claim the `ts` of an existing message in the
+approved channel. A send addressed by channel name, or to a person's id, where Slack answers with
+the direct message's own id, is not followed. A WhatsApp send is followed in the chat its recipient argument names,
+and a mail server's sends are never followed.
+
+A folder's own server can take a name over: Claude Code runs a local-scope or project entry in
+place of the user entry of the same name. Seti decides this per agent: a call is not identified,
+by proof or mark, when that agent's own session reported a project or local server of that name,
+or, before it reports, when the probe of its working folder found one. Its request says why in one
+line, and every other agent keeps the send card, names and thread following. A sandboxed agent
+cannot create such an entry itself: its folders' existing `.mcp.json` files are read-only, a new
+one keeps its servers off until you change it, and the user config in its home is read-only.
+
 ## WhatsApp names on requests
 
 To name the chat a WhatsApp send goes to, Seti keeps a small directory in its own database: each

@@ -12,7 +12,7 @@ import type {
 import { sql, transaction, type Db, type Pool } from '../db.js'
 
 /** The hash the first event links to before anything was pruned. */
-const GENESIS = '0'.repeat(64)
+export const GENESIS = '0'.repeat(64)
 
 export interface NewAuditEvent {
   at: string
