@@ -1,7 +1,7 @@
 import type { ModConsentLine } from './mod-admin.js'
 import type { ModContributions } from './mod-contributions.js'
 import type { ModCapabilityDiff } from './mod-diff.js'
-import { describeCapability, hostWords, type ModCapability, type ModManifest } from './mods.js'
+import { capabilityAbout, describeCapability, hostWords, type ModCapability, type ModManifest } from './mods.js'
 
 /** What the user can bind a connection capability to: the connections with that variable. */
 export type ConnectionChoices = (
@@ -37,6 +37,8 @@ const DETAILS: Partial<Record<ModCapability['name'], string>> = {
   connection: 'Seti adds the key on its own server, only on requests to these hosts.',
   'net.fetch': 'Every host is two-way: what it reads elsewhere in Seti it can send to these hosts.',
   'tasks.manage': 'Never archives, deletes or restarts agents, and never changes their permissions or keys.',
+  'messaging.adapter':
+    'Seti holds every send of those servers for you and shows only what the call itself says; the mod never approves one, but it sees each such call, including ones you deny.',
 }
 
 function detailOf(capability: ModCapability, manifest: ModManifest): string | null {
@@ -50,10 +52,10 @@ function detailOf(capability: ModCapability, manifest: ModManifest): string | nu
 
 /** Each capability in Seti's words, with the text it adds to agents and the connections to bind. */
 export function consentLines(manifest: ModManifest, choices: ConnectionChoices): ModConsentLine[] {
-  const notifications = manifest.contributes.notifications.map((kind) => kind.title)
+  const about = capabilityAbout(manifest)
   return manifest.capabilities.map((capability) => ({
     capability,
-    text: describeCapability(capability, { mod: manifest.name, notifications }),
+    text: describeCapability(capability, about),
     detail: detailOf(capability, manifest),
     connections: capability.name === 'connection' ? choices(capability) : null,
   }))
@@ -94,6 +96,10 @@ export function modAdds(contributes: ModContributions): string[] {
   add(
     contributes.taskEvents.length > 0,
     () => `Hears agent events: ${listOf(contributes.taskEvents.map((event) => event.replace(/_/g, ' ')))}`,
+  )
+  add(
+    contributes.messagingAdapters.length > 0,
+    () => `Messaging adapters: ${listOf(contributes.messagingAdapters.map((entry) => entry.label))}`,
   )
   add(contributes.auditKinds.length > 0, () => `Audit records of its own: ${listOf(contributes.auditKinds)}`)
   return adds

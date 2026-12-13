@@ -6,6 +6,7 @@ import {
   type ModCapabilityName,
   type ModChannelSource,
   type ModManifest,
+  type ModMessagingCall,
   type ModOp,
 } from '@seti/shared'
 import { asMod, forAsker } from '../access.js'
@@ -19,6 +20,7 @@ import { asideApi } from './aside.js'
 import { requireOp } from './capabilities.js'
 import { documentsApi } from './documents.js'
 import { dreamApi } from './dreams.js'
+import { registerModAdapter } from './messaging.js'
 import { runModOp } from './ops/table.js'
 import { modCommands, modRouteEntries } from './points.js'
 import { hostProxyApi, prsApi } from './pr-api.js'
@@ -155,6 +157,11 @@ export function serverApi(target: ApiTarget): ServerModApi {
       const declared = declaredSource(manifest, 'webhook', id)
       const adapter = modWebhookAdapter(manifest.name, declared, handler)
       return target.track(webhookSources.register({ info: modWebhookInfo(manifest.id, declared), adapter }))
+    },
+    registerMessagingAdapter: async (id, handler) => {
+      const granted = manifest.capabilities.filter((capability) => target.grants.includes(capability.name))
+      const read = async (call: ModMessagingCall) => run(async () => handler.read(call))
+      return registerModAdapter({ manifest, id, read, granted, track: target.track })
     },
     registerPollerTemplate: (id, { script }) => {
       const { title, description } = declaredSource(manifest, 'poller', id)

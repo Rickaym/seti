@@ -29,6 +29,7 @@ import { refuseAgent, refuseOnSelf } from './ea-guard.js'
 import { errorText } from './error-text.js'
 import { storedColumns } from './events/columns.js'
 import { HttpError } from './http.js'
+import { forgetFolderServers } from './mcp-folder-servers.js'
 import { removeRootLinks } from './root-move-links.js'
 import { endSession, isRunning, publish, sessionState } from './runner.js'
 import { DIRECT, type SettingsWrite } from './settings-write.js'
@@ -212,6 +213,7 @@ export async function archiveTask(taskId: string, options: ArchiveOptions): Prom
   })
   forgetSubtasks(task.id)
   forgetChunks(task.id)
+  forgetFolderServers(task.id)
   publish(task.id, { type: 'archived', archived: true })
   const report: ArchiveReport = {
     task_id: task.id,

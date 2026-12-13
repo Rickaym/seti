@@ -833,6 +833,33 @@ line, and every other agent keeps the send card, names and thread following. A s
 cannot create such an entry itself: its folders' existing `.mcp.json` files are read-only, a new
 one keeps its servers off until you change it, and the user config in its home is read-only.
 
+## Mods that read messaging sends
+
+A mod with the `messaging.adapter` capability can describe the sends of a messaging service Seti
+has no adapter for ([MOD-34](protocol.md#17-mods)). Treat it as third-party code describing
+another party's server: it decides nothing. You grant the capability at install with the hosts it
+names, and an update that adds a host or changes what an adapter sorts waits for your consent.
+
+A mod adapter covers a remote server only at a host its grant names, or a server you choose for
+it under Treat as; never a server by its name and never a program on the host. Seti refuses an
+adapter over a host its own Slack or Gmail adapters read, over the host of a server you marked
+for anything else, or over a host another mod already reads, and says why in the mod's log
+(Settings, Mods, the mod's Versions tab). A mark you set later wins over the mod as well.
+
+What the mod sorts only adds review ([MOD-36](protocol.md#17-mods)): every send and every tool it
+did not sort waits for you, nothing of its server gets a one-tap answer or passes Flow, a starter
+set allows nothing more than it would without the mod, and your rules decide its calls as before.
+Its reading of a send only points at the call's arguments: Seti shows each part from the arguments
+themselves, so a mod cannot show a recipient or a message the call does not carry
+([MOD-37](protocol.md#17-mods)). When the reading fails, is slow or does not check out, the card
+shows the call as written and says why, in Seti's words. The mod's code receives the full
+arguments of every call to the tools its send patterns name, from every agent, before you decide
+on it, including calls you then deny; the consent line lists those patterns and says where the mod
+could send what it receives when it can also reach the network. Grant the capability only to a mod
+you would let read those messages. Tools it did not sort as sends never reach it, and a send
+pattern of a bare `*` is refused. Seti follows a thread from a mod's send only when the reading
+passes the card's checks and names a recipient argument, by the same rule as a marked server's.
+
 ## WhatsApp names on requests
 
 To name the chat a WhatsApp send goes to, Seti keeps a small directory in its own database: each

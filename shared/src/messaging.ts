@@ -62,11 +62,15 @@ export interface SentPlace {
 export type ThreadService = 'slack' | 'whatsapp' | 'gmail'
 
 /**
- * Who sorted a service's tools. Seti's own tables may read a tool as a read; the user's sorting
- * only adds holds: a tool it names nowhere is a send, a read it names still counts as a send when
- * the tool declares one, Flow never takes its server as identified, and no call of it is quick.
+ * Who sorted a service's tools. Seti's own tables may read a tool as a read; the user's or a
+ * mod's sorting only adds holds: a tool it names nowhere is a send, a read it names still counts
+ * as a send when the tool declares one, Flow never takes its server as identified, and no call of
+ * it is quick.
  */
-export type SortedBy = 'seti' | 'user'
+export type SortedBy = 'seti' | 'user' | 'mod'
+
+/** Whether the sorting came from the user or a mod, so it can only add holds. */
+export const sortedOutsideSeti = (profile: Pick<MessagingProfile, 'sortedBy'>): boolean => profile.sortedBy !== 'seti'
 
 /** What a messaging service is to Seti, as data: an install may give its own patterns. */
 export interface MessagingProfile {
@@ -141,9 +145,9 @@ export function messagingCallKind(tools: MessagingTools, tool: string): Messagin
   return kinds.find((kind) => tools[kind].some((pattern) => toolMatches(pattern, tool))) ?? null
 }
 
-/** What a tool does to the service: by its patterns, and a send when the user left it unsorted. */
+/** What a tool does: by its patterns, else a send when the user or a mod left it unsorted. */
 export function profileCallKind(profile: MessagingProfile, tool: string): MessagingCallKind | null {
-  return messagingCallKind(profile.tools, tool) ?? (profile.sortedBy === 'user' ? 'send' : null)
+  return messagingCallKind(profile.tools, tool) ?? (sortedOutsideSeti(profile) ? 'send' : null)
 }
 
 /** Whether a server's command line proves it runs the service's program. */

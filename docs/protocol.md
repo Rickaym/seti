@@ -2435,9 +2435,10 @@ agent could not reach something existed in a place nobody looked.
 - TOOL-17: Each MCP server of a probe that `GET /api/capabilities` and its refresh return carries
   `recognised_as`: the messaging service Seti knows it as by the identity of PERM-20, PERM-25,
   TOOL-16 and TOOL-18 (`slack`, `slack-client`, `gmail`, `whatsapp`, `marked-slack`, `marked-mail`
-  or `marked-whatsapp`), or null for any other server. Settings, MCP servers shows it on the
+  or `marked-whatsapp`), or a mod adapter's `mod:<mod>.<id>` (MOD-34), or null for any other
+  server. Settings, MCP servers shows it on the
   server's row as a quiet one- or two-word label with an icon (Slack, Slack client, Gmail,
-  WhatsApp, As Slack, As mail, As WhatsApp or Generic), and its tooltip says what that brings:
+  WhatsApp, As Slack, As mail, As WhatsApp, By mod or Generic), and its tooltip says what that brings:
   names, the message editor and thread or mail reply following for a messaging service, that every
   send and every unsorted tool waits for a marked one, and the call's own fields with no thread
   following for Generic. Generic is a normal state, never styled as an error. The EA's
@@ -2446,8 +2447,12 @@ agent could not reach something existed in a place nobody looked.
   any other signal.
 - TOOL-18: Treat as, on the row of each MCP server of the user scope of the user's Claude Code
   config (stdio, or remote over http or sse) that no host or program proves (PERM-20, PERM-25),
-  sets one mark per server: Generic (none, the default), Slack, Mail or WhatsApp, or Slack client
-  where TOOL-16 offers it. Picking a service lists the tools the newest probe names, each set to
+  sets one mark per server: Generic (none, the default), Slack, Mail or WhatsApp, Slack client
+  where TOOL-16 offers it, or the service of a running mod's messaging adapter (MOD-34), which
+  sorts the tools itself, so the user names no tools or arguments; that choice's note names the
+  mod's send patterns and that its code receives those calls' arguments, as its consent line does.
+  Such a mark is kept apart from the others, so a release rolled back to reads the server as
+  unmarked. Picking a service lists the tools the newest probe names, each set to
   Send, Read, Thread or Manage as Seti suggests by fixed matching of its name, description and
   annotations, with no model call: a send verb in its name, else words of a draft, label, trash,
   archive, pin or mark, else a name or description that says it sends, else a read-only name or
@@ -3767,7 +3772,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   does not exist to it. Third-party text reaches agents only labelled as the mod's.
 - MOD-8: Capabilities, each scoped: `tasks.read`, `tasks.manage`, `chat.post`, `files.read`,
   `net.fetch` (named public hosts), `connection` (a value the control room adds and redacts),
-  `storage`, `notify`, `agents.context`; bundled only `seti.version`, `workspaces.layout`,
+  `storage`, `notify`, `agents.context`, `messaging.adapter` (MOD-34); bundled only `seti.version`, `workspaces.layout`,
   `tasks.ask`, `tasks.dream` (reads the dream log and whether Dreaming is on or has run; its UI
   half starts Dream now and the log's Undo as the user who clicked, under DRM-16 and DRM-18). A mod's start or stop only records an ask for the user; an agent so started is
   sandboxed at `self` with the default credential and its first message marked as the mod's.
@@ -3787,7 +3792,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   every third-party mod off.
 - MOD-23: Third-party mods MAY contribute settings, commands, slash commands, webhook senders,
   views, file viewers, status items, notification kinds, context text, themes, audit kinds,
-  schedules and agent events (type, agent id and time only); all else is bundled only.
+  schedules, agent events (type, agent id and time only) and messaging adapters (MOD-34); all else
+  is bundled only.
 - MOD-25: A mod's command that takes an agent, and its view beside or over one agent, MAY name
   runtime capabilities it needs (RT-13). On an agent whose runtime's adapter does not declare one,
   the control room MUST NOT offer the command or show the view there, its slash command says it is
@@ -3860,6 +3866,59 @@ Optional and off by default: a maintenance session per agent that consolidates i
   facts, its settings as its own page saves them, and links to that page. The bar, the band,
   Today and the sky mod's hours give times in 12-hour form, such as 2:42 PM and 3 PM, whatever
   the browser's language.
+- MOD-34: A mod MAY read the sends of a messaging service with the `messaging.adapter` capability,
+  scoped to named https hosts under the same host rule as `net.fetch`, and a `messagingAdapters`
+  entry per service: an id, a label, its tools as name patterns in `send`, `read`, `thread` and
+  `manage`, the thread service its sends follow (`slack`, `whatsapp` or none) and its proof. A
+  proof is `remote`, hosts that MUST lie in the capability's grant, or `marked`, a server only the
+  user's mark (TOOL-18) names; a manifest with any other proof, or a remote host outside the grant,
+  is invalid, so a mod never claims a server by its name or a program on the host. A `send`
+  pattern with `*` MUST name at least 4 other characters, so `*` alone is refused. A third-party
+  mod reads each call in its logic (`onMessaging`); a bundled mod registers the reading from its
+  server half (`registerMessagingAdapter`). The consent line names the send patterns and says
+  plainly that the mod's code receives the full arguments of every call to those tools, from every
+  agent, before the user decides on it, and, when the mod also holds `net.fetch` or `connection`,
+  where it could send them on. Adding the capability, a host, or any change to an entry is an
+  update that waits for consent (MOD-15). The service reads as `mod:<mod>.<id>`.
+  Why: chat and mail servers Seti has no adapter for deserve a send card the user can check, and a
+  mod can supply that reading without being trusted to decide anything.
+- MOD-35: The control room MUST refuse a mod adapter whose remote host could name a host Seti's
+  own adapters prove (PERM-20, PERM-25), the host of a server whose mark (TOOL-18) counts and
+  chose anything but that adapter, or a host another running mod's adapter reads; the refusal and
+  its reason go to the mod's log, which never names the user's server, and the rest of the mod
+  runs. A server is identified by Seti's own proof first, then by the user's mark, and only then
+  by a running mod adapter's remote host, so a mark the user sets later wins too. A mod adapter
+  goes when its mod is turned off.
+  Why: the services Seti words itself and the user's own choices must win over third-party code.
+- MOD-36: A mod adapter only adds review, exactly as a mark does (TOOL-19): every tool its `send`
+  patterns name and every tool it does not sort is a send, held by its rule (PERM-24), a starter
+  set and Flow; a tool it sorts otherwise still reads as `sends` when its listing declares a send
+  and gets the send card when PERM-31 would read it as a message; no call of its server is
+  `quick`; Flow never takes its server as identified; a starter set allows only what the same
+  server's set would allow without it; and rules decide its calls as any other's. Nothing a mod
+  returns sets, matches or satisfies a rule or answers a request.
+  Why: a mod's sorting is third-party code describing a server it may not control.
+- MOD-37: A mod's reading of a send is for display only, and only a call of a tool its `send`
+  patterns name reaches it: a tool it left unsorted shows as written, still held, and its read,
+  thread and manage tools never reach it. The reading returns the recipient, copies, thread,
+  subject and message, each as the value of an argument of the call; the control room finds each
+  part's argument by that value and builds the card from the arguments themselves, under the
+  checks of TOOL-20, and the card says the mod chose the parts for this call. When the reading
+  throws, takes longer than 5 seconds, returns anything but text values, names a part that no
+  argument holds, names one argument for two parts, or leaves out an argument that reads as a
+  recipient, copy, message or HTML, the send shows in the generic form with `sends` and a
+  `reading` that says why, never with the mod's own words, and it still waits. A request waits at
+  most 750 ms for the reading: after that it shows the call as written and is worded again when
+  the reading comes. The request's one-line summary is the checked recipient and message, else the
+  call's own text. A reading of the same call is kept for a minute. A reading that throws counts as
+  a failed event of the mod (`mod_limits`), so a mod that keeps failing backs off and is turned off.
+  Why: a card is what the user approves, so it MUST show only what the call itself will send.
+- MOD-38: The control room follows the thread of a mod adapter's send only for a tool the mod sorts
+  as a send that ended well, only when its reading passes the card's own checks (MOD-37) and its
+  recipient argument reads as a recipient by its name, by its thread service's own answer and that
+  argument, by the rule TOOL-20 sets for a marked server's sends; never from a link in the answer's
+  text, and never for an unsorted tool.
+  Why: a reply reaches an agent only from a place that matches what the user approved.
 
 ## 18. Public surfaces
 

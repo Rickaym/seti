@@ -553,8 +553,9 @@ that does not go through a vendor library. No registry names it, so no install c
 A messaging adapter is how Seti knows one messaging service's MCP tools: which calls send, which
 read and which fetch a thread, what a send says, how the chats and people it names read, and where
 a send that ended well put its message. `shared/src/messaging.ts` defines the `MessagingAdapter`
-interface, and `server/src/messaging/registry.ts` lists the adapters: WhatsApp, Slack's own
-server, a Slack server the user marked as theirs, and Gmail.
+interface, and `server/src/messaging/registry.ts` lists Seti's own adapters: WhatsApp, Slack's own
+server, a Slack server the user marked as theirs, and Gmail; `messagingAdapter` also finds a
+running mod's adapter (Mod adapters, below).
 
 An adapter has two halves. Its profile is data, in `server/src/messaging/profiles.ts`: the
 service, its label, the service whose threads its sends start (Slack for both Slack adapters),
@@ -576,6 +577,11 @@ adapter's service. `threads/slack-send.ts` also follows Slack sends no proof cov
 tool's name, such as a connector's `slack_send_message`, and `chat.postMessage` from the shell;
 a message both report is followed once.
 
+Thread sources, which read the replies a webhook delivers (`threads/sources.ts`), stay keyed by
+thread service rather than by adapter: WhatsApp's bridge source serves both the WhatsApp adapter
+and a server treated as WhatsApp, and Slack's serves three adapters, each reaching it through its
+profile's `threadService`.
+
 Every tool an adapter's `send` patterns name is a send, a scheduled send and an upload included
 and a draft never, and a send is always held: its rules read
 as `sends` (`rule-effects.ts`), a starter set reviews it, and Flow never allows it. No part of an
@@ -595,13 +601,15 @@ whose profile says `sortedBy: 'user'` and whose service is `marked-slack`, `mark
 `marked-whatsapp`.
 
 `mcp-identity.ts` tries Seti's own proofs first, host then program, and reads a mark only when
-neither applies, so a mark never changes a proved server. `serviceAdapter` finds a built-in
-adapter in the registry and builds a marked one from the current mark. `sortedBy: 'user'` is the
-one switch for TOOL-19: `profileCallKind` reads an unsorted tool as a send, `rule-effects.ts` also
-counts a declared send, `away-flow.ts` gives Flow no marked service, and `markedAdapter` never
-returns a `quick` request. A send it words goes through `plainReadSend` with a `ReadMessage` built
-from the field map, only when every named argument holds plain values and no other argument reads
-as a recipient, copy, message or HTML by `roleOf`. `request-plain-call.ts` gives a tool sorted as
+neither applies, so a mark never changes a proved server; a running mod adapter's host comes last. `serviceAdapter` finds a built-in
+adapter in the registry and builds a marked one from the current mark. `sortedOutsideSeti`
+(`sortedBy` of `user` or `mod`) is the one switch for TOOL-19 and MOD-36: `profileCallKind` reads
+an unsorted tool as a send, `rule-effects.ts` also counts a declared send, and `addsHoldsOnly`
+gives Flow no marked or mod service and caps a starter set. `messaging/field-reading.ts` holds
+what a mark and a mod adapter share: `sortedWords` never returns a `quick` request and sends a
+send through `plainReadSend` with a `ReadMessage` built from a field map, only when every named
+argument holds plain values and no other argument reads as a recipient, copy, message or HTML by
+`roleOf`; `sentPlace` places a followed send. `request-plain-call.ts` gives a tool sorted as
 no send the unknown-server reading when that reads a send, and `starter-rules.ts` caps a marked
 server's allow list at the unmarked one's. `threads/follow.ts` follows a marked server's sends
 only for servers with a mark row and only for a tool the user sorted as a send: Slack by
@@ -612,6 +620,35 @@ local server of a name, else by the probe of its working folder; plain words, Fl
 following and WhatsApp name learning ask it per call, while settings rows mark a folder's own
 server in `withRecognised`. `mcpMarks` writes Slack client marks to the old
 `mcp_slack_client` table too, for a rollback.
+
+### Mod adapters
+
+A mod declares each adapter in `messagingAdapters` (`shared/src/mod-messaging.ts`), gated by the
+`messaging.adapter` capability in `manifestProblem` and the consent diff in `mod-diff.ts`.
+`server/src/mods/messaging.ts` registers it into `modMessagingAdapters`
+(`messaging/mod-adapters.ts`), a `Registry` keyed by `mod:<mod>.<id>` whose disposer the mod host
+keeps: a third-party mod's on start (`third-party-run.ts`), reading through an `onMessaging` event
+in its logic pool (`logic/prelude.ts`, caller `messaging`); a bundled mod's from
+`api.registerMessagingAdapter`, reading in its server half. `modAdapterRefusal` refuses a proof
+other than `remote` or `marked`, a host outside the grant, one that overlaps a remote proof in
+`profiles.ts`, the host of a counting mark (`markedServers` in `mcp-mark-entries.ts`) of another
+choice, or another mod adapter's host; `registerModAdapter` writes the refusal to the mod's log
+and goes on. `modServiceAt` proves a server by a running adapter's hosts in `mcp-identity.ts`, and
+a mark naming a `mod:` service (table `mcp_mod_mark`) proves one by the user's choice.
+
+`messaging/mod-adapter.ts` builds the `MessagingAdapter` with `sortedBy: 'mod'`. Its `words` ask
+the mod only for a tool its `send` patterns name (`sortedWords` tells `named` whether the tool was
+sorted as a send), through `readWithin` (5 seconds); a card waits at most `MOD_CARD_WAIT_MS` and
+`late` in `mods/messaging.ts` words the pending requests again once the reading comes, matched by
+the call's `canonical` JSON. It parses the answer
+with `modSendReading`, and turn each returned value into the argument holding exactly it
+(`fieldsFromReading`); that field map then goes through `sortedWords` as a mark's does, and any
+failure becomes an `Unread` reason in Seti's words. A checked reading is kept for a minute per
+call, so the card, the summary (`request-text.ts`) and thread following ask once.
+`threads/follow.ts` follows a mod adapter's sends with `modSentIn` among the sorted sends of
+marked servers, only when `readingOf` accepts the reading and `recipientArgument` reads its
+recipient argument as one. A mark of a mod's service lives in `mcp_mod_mark`, which the previous
+release does not read; `mcpMarks` reads both tables.
 
 ## The EA
 
