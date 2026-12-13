@@ -62,7 +62,7 @@ test('the phone Agents tab heads the list with Needs you, then Running and Idle,
     rowOf(group(page, 'Running'), seeded.running).locator('[data-planet="running"][data-agent-color]'),
   ).toBeVisible()
   await expect(rowOf(group(page, 'Running'), seeded.running)).toHaveCSS('background-image', 'none')
-  await expectFitsPhone(page, 'Calm agent list')
+  await expectFitsPhone(page, 'the agent list')
 
   await rowOf(group(page, 'Running'), seeded.running).tap()
   await expect.poll(() => hashOf(page)).toBe(`#agents/${seeded.running}`)
@@ -80,7 +80,7 @@ test('on the phone the list menu puts Archive on every row and one tap archives'
   await page.getByRole('menuitemcheckbox', { name: 'Archive agents' }).tap()
   await expect(archive).toBeVisible()
   await expectTouchTarget(archive, 'Archive', 'both')
-  await expectFitsPhone(page, 'Calm agent list with Archive on its rows')
+  await expectFitsPhone(page, 'the agent list with Archive on its rows')
   await (await armed(archive)).tap()
   await expect(main(page).locator(`[data-task-id="${seeded.plain}"]`)).toHaveCount(0)
 })
@@ -91,5 +91,5 @@ test('the phone tab badge counts requests with the diamond', async ({ page, requ
   const requests = page.getByRole('navigation', { name: 'Tabs' }).getByRole('button', { name: 'Requests', exact: true })
   await expect(requests.locator('[data-section-count] [data-glyph="blocked"]')).toBeVisible()
   await expect(requests).toHaveAccessibleDescription(/waits? on you$/)
-  await expectFitsPhone(page, 'Calm tab bar with a count')
+  await expectFitsPhone(page, 'the tab bar with a count')
 })

@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { extraDirs, type MemoryCap, type Task } from '@seti/shared'
+import { extraDirs, isolationOf, type MemoryCap, type Task } from '@seti/shared'
 import { agentPaths } from './agent-paths.js'
 import { CLAUDE_HOME, CREDENTIALS, DATABASE_URL, REDIS_URL, SETI_HOME } from './config.js'
 import type { Section } from './context-budget.js'
@@ -110,6 +110,7 @@ async function setiRules(task: Task): Promise<Omit<RuleSources, 'inherited'>> {
   return {
     builtIn: builtInRules(),
     sandboxed,
+    hostNetwork: isolationOf(task, policy.enabled) === 'open',
     workspace: `Edit(/${agentPaths(task).files}/**)`,
     stored: [...(await permissionRules.list(null)), ...(await permissionRules.list(task.id))],
     fixedDeny: sandboxed ? [...secrets, ...unsandboxedHookRules()] : secrets,
@@ -139,6 +140,7 @@ export async function permissionSettings(task: Task): Promise<PermissionSettings
   return composeRules({
     builtIn: own.builtIn,
     sandboxed: own.sandboxed,
+    hostNetwork: own.hostNetwork ?? false,
     stored: [{ behavior: 'allow', rule: own.workspace }, ...own.stored],
     fixedDeny: own.fixedDeny,
   })
@@ -152,6 +154,7 @@ export function guardScope(task: Task, sandboxed: boolean, sandboxDirs: SandboxD
   return {
     home: ctx.home,
     sandboxed,
+    hostNetwork: sandboxed && task.host_network,
     sandboxDirs,
     roots: [task.cwd, ...extraDirs(task), agentPaths(task).files],
     protectedDirs: [

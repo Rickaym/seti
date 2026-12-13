@@ -16,7 +16,7 @@ test.use({ serverEnv: FAKE_CLAUDE_ENV })
 const transcript = (page: Page) => page.getByRole('main').getByRole('region', { name: 'Transcript' })
 const group = (page: Page) => transcript(page).getByTestId('tool-group').first()
 
-test('Calm tool calls read as quiet sentences that open to their diff', async ({ page }) => {
+test('tool calls read as quiet sentences that open to their diff', async ({ page }) => {
   const id = await seedCalmChat(unique('Calm lines'))
   await page.goto(`/#agents/${id}`)
   await expect(transcript(page).getByText(CALM_CHAT.outro)).toBeVisible()
@@ -34,9 +34,7 @@ test('Calm tool calls read as quiet sentences that open to their diff', async ({
   await expect(diff).toContainText('const query = pageQuery.parse(c.req.query())')
 })
 
-test('Calm notices are plain lines; only the failed call and the stopped turn take the failure colour', async ({
-  page,
-}) => {
+test('notices are plain lines; only the failed call and the stopped turn take the failure colour', async ({ page }) => {
   const id = await seedCalmNotices(unique('Calm notices'))
   await page.goto(`/#agents/${id}`)
   await expect(transcript(page).getByText(CALM_NOTICES.reply)).toBeVisible()
@@ -59,7 +57,7 @@ test('Calm notices are plain lines; only the failed call and the stopped turn ta
   await expect(stopped).toHaveCSS('border-top-left-radius', '16px')
 })
 
-test("the Calm plan counts the steps done in the header as the agent's row does, and the transcript ends on the step", async ({
+test("the plan counts the steps done in the header as the agent's row does, and the transcript ends on the step", async ({
   page,
   request,
 }) => {

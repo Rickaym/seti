@@ -74,7 +74,7 @@ interface AgentDockAreaProps {
   task: Pick<Task, 'id' | 'title'>
   /** A bottom sheet over the agent on phones; a dock over its transcript elsewhere. */
   sheet: boolean
-  /** The Calm right panel beside the chat, which holds the dock, so none draws over the chat. */
+  /** The right panel beside the chat, which holds the dock, so none draws over the chat. */
   panel?: ReactNode
   children: ReactNode
 }

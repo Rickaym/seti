@@ -80,7 +80,7 @@ let api: ReturnType<typeof userApi>
 beforeAll(async () => {
   await new Promise<void>((resolve) => ea.server.listen(SOCKET, resolve))
   fs.chmodSync(SOCKET, 0o600)
-  api = userApi(createApp(undefined, undefined, SOCKET), { prefix: '/api/ea' })
+  api = userApi(createApp(undefined, SOCKET), { prefix: '/api/ea' })
 })
 
 afterAll(async () => {
@@ -225,7 +225,7 @@ describe("the EA's provider", () => {
     expect(await secret(EA_PROVIDER_KEY_SECRET)).toBeNull()
     expect((await auditEvents.latest('ea.provider_changed'))?.id).toBe(audited)
 
-    const down = userApi(createApp(undefined, undefined, path.join(scratch, 'none.sock')), { prefix: '/api/ea' })
+    const down = userApi(createApp(undefined, path.join(scratch, 'none.sock')), { prefix: '/api/ea' })
     const saved = await down.send<EaProviderSaved>('PUT', '/provider', ENDPOINT)
     expect(saved.data.ea).toEqual({ state: 'not_running', detail: null })
     expect(saved.data.status.source).toBe('seti')

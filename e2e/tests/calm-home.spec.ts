@@ -12,7 +12,7 @@ const strip = (page: Page) => main(page).getByRole('region', { name: 'Needs you'
 const toolbar = (page: Page) => page.getByRole('toolbar', { name: 'Graph' })
 const metrics = (page: Page) => page.getByRole('complementary', { name: 'Metrics' })
 
-test('Calm Home marks needs-you with the diamond, keeps the graph, metrics and board', async ({ page }) => {
+test('Home marks needs-you with the diamond, keeps the graph, metrics and board', async ({ page }) => {
   const shipped = await seedShipped('Calm home')
   await seedCalmAgents()
   await page.goto('/#home')

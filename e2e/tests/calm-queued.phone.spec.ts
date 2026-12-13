@@ -6,7 +6,7 @@ import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 
 const row = (page: Page) => page.getByRole('main').getByTestId('queued-inputs')
 
-test('the Calm queued line fits the phone with its actions a finger tall', async ({ page }) => {
+test('the queued line fits the phone with its actions a finger tall', async ({ page }) => {
   const id = await seedQueuedUpdates(unique('Phone queued'), 3)
   await page.goto(`/#agents/${id}`)
   await expect(row(page)).toContainText('3 queued')

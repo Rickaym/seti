@@ -78,8 +78,8 @@ export function sideChatView(api: UiModApi, chats: SideChats): ComponentType<Mod
   function Exchange({ question, answer, reads, label, answering, error, actions }: ExchangeProps) {
     return (
       <div className="space-y-2" data-testid="side-chat-exchange">
-        {label !== null && <p className="ml-6 text-2xs text-muted-foreground calm:text-right">{label}</p>}
-        <div className="ml-6 border border-primary/30 bg-primary/10 px-3 py-2 text-sm whitespace-pre-wrap calm:ml-auto calm:w-fit calm:max-w-[85%] calm:rounded-[18px_18px_6px_18px] calm:border-0 calm:bg-accent calm:px-3.5 calm:py-2 calm:text-ui">
+        {label !== null && <p className="ml-6 text-2xs text-muted-foreground text-right">{label}</p>}
+        <div className="border-primary/30 whitespace-pre-wrap ml-auto w-fit max-w-[85%] rounded-[18px_18px_6px_18px] border-0 bg-accent px-3.5 py-2 text-ui">
           {question}
         </div>
         {reads.map((read, i) => (
@@ -187,9 +187,7 @@ export function sideChatView(api: UiModApi, chats: SideChats): ComponentType<Mod
     return chat.asides.map((aside, index) => (
       <Fragment key={aside.id}>
         {startsChat(chat.asides, index) && (
-          <p className="text-center text-2xs tracking-wider text-muted-foreground uppercase calm:tracking-normal calm:normal-case">
-            New chat
-          </p>
+          <p className="text-center text-2xs text-muted-foreground tracking-normal normal-case">New chat</p>
         )}
         <Exchange
           question={aside.question}
@@ -234,9 +232,7 @@ export function sideChatView(api: UiModApi, chats: SideChats): ComponentType<Mod
           )}
           <History agent={agent.id} chat={chat} />
           {chat.startNew && chat.asides.length > 0 && (
-            <p className="text-center text-2xs tracking-wider text-muted-foreground uppercase calm:tracking-normal calm:normal-case">
-              New chat
-            </p>
+            <p className="text-center text-2xs text-muted-foreground tracking-normal normal-case">New chat</p>
           )}
           {pending !== null && (
             <Exchange

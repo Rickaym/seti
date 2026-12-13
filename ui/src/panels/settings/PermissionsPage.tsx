@@ -22,6 +22,8 @@ const APPLIES: Record<BuiltInScope, string> = {
   all: 'every agent',
   sandboxed: 'sandboxed',
   unsandboxed: 'unsandboxed',
+  closed: 'sandboxed, own network',
+  outside: 'Host network or unsandboxed',
 }
 
 const NO_RULES =

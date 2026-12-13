@@ -1126,12 +1126,15 @@ interrupted only for that.
 ### 7.2 Sandbox
 
 - SBX-1: Every agent MUST run sandboxed unless the user chose otherwise for it, visibly and
-  audited. With the sandbox unavailable an agent MUST fail to start; there is no fallback.
+  audited. With the sandbox unavailable an agent MUST fail to start; there is no fallback. A
+  sandbox has two shapes: its own network, the default, and this machine's network for an agent
+  with Host network on (SBX-25); both hide the same files, keys and data.
 - SBX-2: A sandbox has its own process, network, IPC and host-name namespaces, loopback to its
-  egress proxy as its only network, and placeholders instead of credentials. It mounts its own
-  folder, platform workspace, a private home and `/tmp` read-write, and system, toolchains,
-  runtime configuration and approved shared tool folders read-only. No package cache of the user's
-  is mounted: each agent's tools keep their caches in its own home. Other agents'
+  egress proxy as its only network, and placeholders instead of credentials. With Host network
+  on it shares the host's network namespace instead, and nothing else changes (SBX-25). It
+  mounts its own folder, platform workspace, a private home and `/tmp` read-write, and system,
+  toolchains, runtime configuration and approved shared tool folders read-only. No package cache
+  of the user's is mounted: each agent's tools keep their caches in its own home. Other agents'
   folders, credential stores, SSH and cloud configuration, database and cache sockets and the
   control room's data MUST NOT be visible. A rooted agent's sandbox is laid out as SBX-22 says.
 - SBX-7: `home_access` adds the user's top-level non-dot home folders read-write, with their
@@ -1187,7 +1190,9 @@ interrupted only for that.
   audited. With it on and the host able to run it, a sandboxed agent gets a container engine of
   its own and `DOCKER_HOST` names its socket; the host's Docker daemon and socket are never used.
   It MUST NOT apply to a maintenance session. An unsandboxed agent reaches Docker as the user
-  does, so the switch is not a control there and the access dialog says so. Where the host lacks
+  does, so the switch is not a control there and the access dialog says so. With Host network on
+  the switch is unavailable, since the engine needs the sandbox's own network: Docker on refuses
+  Host network, and Host network on refuses Docker, until the other goes off. Where the host lacks
   `newuidmap` and `newgidmap`, a subordinate id range of 65536 for the user, the engine's
   programs or systemd user scopes, the switch is disabled and names what is missing. While other
   agents hold every id slice on the host, or Seti keeps the agent's engine stopped for its disk
@@ -1285,6 +1290,57 @@ interrupted only for that.
   and terminals keep the keys they had.
   Why: the owner turned the sandbox off for an agent that needed Docker and wanted its traffic to
   keep his credentials, rules and audit.
+- SBX-25: Host network is a per-agent switch, off for every agent, for a sandboxed Claude Code
+  agent only. Only the user turns it on or off; the server MUST refuse the EA, agents and mods,
+  no tool and no Seti command changes it, and an agent cannot propose it. With it on the agent
+  runs in the same sandbox, with the same mounts, masks, private home, folders, environment and
+  caps, except that it shares the host's network namespace: no bridge to its proxy starts; its
+  egress proxy also listens on the host's loopback as SBX-21 describes, and its processes get
+  that listener's URL with the token in the proxy variables and the AWS credentials address
+  without it, and no model base URL, so the runtime's model calls take the proxy as a proxy;
+  `AWS_EC2_METADATA_DISABLED` is set; the file `/etc/resolv.conf` names is bound read-only where
+  it lies under `/run`. Before the command runs, a Landlock domain MUST handle TCP bind with no
+  port allowed, so nothing in the sandbox binds a chosen TCP port, neither to serve one nor to
+  meet a client on a port Seti or another service leaves free; a listener on an unbound socket
+  gets a random port from the machine's ephemeral range. Outbound TCP, UDP bind and unix path
+  sockets keep working, and from Landlock ABI 6 the domain is also scoped from the host's
+  abstract unix sockets. Since Landlock sees only TCP sockets, a seccomp filter MUST refuse with
+  EPERM inet sockets of any protocol but the default, TCP, UDP and ICMP (so no MPTCP, SMC or
+  SCTP), every family but inet, unix and netlink, TCP_ULP, IP_LOCAL_PORT_RANGE, i386's
+  socketcall for socket and setsockopt, io_uring, and every call of an ABI it does not know.
+  Host network is refused for the install, with the reason in the UI and the doctor, where the
+  kernel lacks Landlock TCP rules (before Linux 6.7, or Landlock off), where a default stream
+  socket is not plain TCP, or where the machine's ephemeral port range covers Seti's, the EA's,
+  PostgreSQL's or Redis's port without reserving it. An open sandbox that cannot apply its
+  rules, finds stream sockets are not TCP, or finds the range now covers one of those ports does
+  not start, and the doctor names the agents it holds back. Its SSH hosts are off and its
+  ssh-agent socket is not mounted, since only the proxy may carry ssh to them; Docker is off
+  too. The proxy refuses hosts off its allowlist as in the sandbox; nothing forces the agent's
+  traffic through it, and its prompt and the sheet that turns it on say so. Its shell commands
+  that are not read-only are not allowed by the built-in rules (PERM-4) and GRD-2 applies, while
+  its file tools count as sandboxed. Its runtime, terminals and `!` commands run in that sandbox;
+  its maintenance sessions, one-off calls and the agents it starts run in the sandbox on its own
+  network. Turning it off ends its terminals at once, and its session with its background work
+  at once or, while a turn runs, as that turn ends: at every turn's end and when the control plane
+  starts, the session of an open sandbox whose agent no longer has Host network is ended, and no
+  next turn reuses it, background work or not. Host network goes off with the agent's sandbox,
+  and for every agent when the sandbox goes off on the install, each with its transcript line.
+  Why: traffic that is not HTTP, such as SIP or UDP, and services on this machine need the
+  host's network, not the user's home, keys or Seti's data.
+- SBX-26: Turning Host network on MUST carry the user's reason: SIP or UDP, Service here, or
+  Other with a note of 10 to 200 characters, refused (422) when it looks like a credential.
+  Before it goes on, the control room reads whether the firmware (`/sys/class/dmi/id`) names a
+  cloud vendor and tries a TCP connection to the cloud metadata addresses (`169.254.169.254`,
+  `fd00:ec2::254`, `fd20:ce::254`, `100.100.100.200` and AWS's container addresses
+  `169.254.170.2`, `169.254.170.23` and `fd00:ec2::23`, port 80, half a second, nothing sent).
+  When the firmware names a cloud or an address opens or does not refuse in time, the change is
+  refused (428) until the user also confirms that the agent may use this machine's cloud
+  identity, including every role the control room assumes with it. Where only a timeout was
+  seen, the agent keeps that yes and is not asked again; the change is still audited with the
+  check's result. The doctor names the agents
+  already on Host network when it finds the same, so the user asks each again. The reason is
+  stored on the agent until Host network goes off, and audited with the change and whether the
+  metadata address answered; the transcript line (ACT-7) names the reason, never the note.
 
 ### 7.3 Egress
 
@@ -1471,9 +1527,12 @@ interrupted only for that.
   `deny` only, and a `deny` with a message is refused there since that runtime cannot pass it on.
   Beside each answer the user gives, the implementation counts its own verdict (PERM-12).
 - PERM-4: Built-in: reads, search and platform tools are allowed; shell and edits inside the
-  agent's folders are allowed in the sandbox only; killing by name is denied. Rules and these
-  built-ins match a call by what it does, so a shell command, an edit or a read of any runtime is
-  matched as `Bash`, `Edit` or `Write`, and `Read` are, whatever the runtime names its tool.
+  agent's folders are allowed in the sandbox only, and on Host network (SBX-25) edits only, so a
+  shell command there that no rule allows goes to the classifier, or to the user where the
+  agent's regime has none (PERM-13); Bypass still runs it. Killing by name is denied. Rules and
+  these built-ins match a call by what it does, so a shell command, an edit or a read of any
+  runtime is matched as `Bash`, `Edit` or `Write`, and `Read` are, whatever the runtime names its
+  tool.
 - PERM-5: Request fields: `id`, `task_id`, `tool_name`, `call_id` (the runtime's id of the held
   call, or null where the runtime gives none; GRD-8), `kind`, `summary`, `description` (what
   the agent says the call is for, as one line of plain text of at most 200 characters, or null),
@@ -1978,8 +2037,8 @@ text/plain`), the message quoted as written and the note then; the card offers i
   their top: not the home entries with its logins, memory or runtime state (`.claude`, `.codex`,
   `.gemini`, `.ssh`, `.config` and the like), a host folder mounted there or a path holding one,
   or a path through a symlink there.
-- GRD-2: Unsandboxed agents also: `find` with exec or delete; search with a preprocessor; opening
-  a browser.
+- GRD-2: Unsandboxed agents and agents on Host network also: `find` with exec or delete; search
+  with a preprocessor; opening a browser.
 - GRD-4: Repeat guard: per thread (agent and each subagent apart), a call identical to the last
   after 2 identical results MUST be held as a `repeat` request before the third run. Calls and
   results are compared by hash, without timings, temporary paths or the call's description; a
@@ -2214,13 +2273,15 @@ text/plain`), the message quoted as written and the note then; the card offers i
 ### 7.9 Reach
 
 - RCH-1: The control room MUST compute what an agent can reach in one place and serve it as one
-  record: the agent's isolation and its items in six groups, in this order: network (its mode, the
-  allowlists, what the sandbox keeps out and the hosts it refused), keys (the model login,
-  GitHub, its credential's connections, AWS and SSH hosts), tools (MCP servers, plugins and
-  context packs), files (its folders, read-only ones marked), Seti (its control level and
+  record: the agent's isolation (`closed` in the sandbox on its own network, `open` on Host
+  network, `none` outside the sandbox) and its items in six groups, in this order: network (its
+  mode, the allowlists, what the sandbox keeps out and the hosts it refused), keys (the model
+  login, GitHub, its credential's connections, AWS and SSH hosts), tools (MCP servers, plugins
+  and context packs), files (its folders, read-only ones marked), Seti (its control level and
   Workers) and Docker. Each item has a state (`on`, `off`, `limited` for on but not working, or
-  `host` for this machine's own access outside the sandbox) and its source (every agent's default,
-  its credential, its own choice, or fixed). An `off` item is least privilege, never an error.
+  `host` for this machine's own access outside the sandbox or its network on Host network) and
+  its source (every agent's default, its credential, its own choice, or fixed). An `off` item is
+  least privilege, never an error.
 - RCH-2: Every item not plainly on MUST carry a reason from a closed list, with the sentence the
   control room writes for it, and exactly one lever: a switch, Allow host, a sign-in, a settings
   page, or none. It also says whether the agent may ask for it, and with which change request
@@ -2253,8 +2314,10 @@ text/plain`), the message quoted as written and the note then; the card offers i
   one-line summary of its states until opened. Each item not plainly on shows its reason's
   sentence and its lever as one button: Allow host, Sign in, the settings page, the item's
   switch in the dialog, or the agent settings tab that holds the switch. The dialog offers no
-  lever that takes a sandboxed agent out of the sandbox. An off item reads muted and a limited
-  one in the warning tone, never as an error.
+  lever that takes a sandboxed agent out of the sandbox. Other protocols, off in the sandbox,
+  name Host network as their lever for a Claude Code agent; on Host network the network mode,
+  other protocols and this machine's services read `host` with Host network as their lever. An
+  off item reads muted and a limited one in the warning tone, never as an error.
 
 Why: each refusal used to explain itself where it happened, in its own words, so the reason an
 agent could not reach something existed in a place nobody looked.
@@ -2954,16 +3017,14 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   a control character, a ? or a # is refused, and the URL is stored as the parser read it, so the
   host that was checked and audited is the host the EA calls. While a provider is saved it wins over the
   EA's host file for every model setting: voice, chat and the think tool use its one model at its
-  one effort. The control room sends the provider, key included, only to the EA's unix socket in a
-  folder only its user may enter, after checking that its user alone owns and can reach both, and
-  with the EA's token; it sends nothing when a check fails or it has no token. It does so when the
-  user saves or removes it and when the EA asks after each start of its server, and those never
-  interleave. When a save fails after the EA may have taken it, the control room sends the EA what
-  it holds, so the EA never runs a provider the control room has no record of. The EA clears only
-  a socket nothing listens on, and when it cannot set its socket up it runs without it and says why.
-  The EA refuses a provider whose base URL does not reach the host the control room checked. It
-  checks a provider as it checks its host file (one request per model and effort), then restarts
-  its server in the same process, which ends a live call; one it refuses is not saved. Removal is
+  one effort. The control room sends the provider, key included, only to the EA's socket (EA-28)
+  and with the EA's token; it sends nothing without a token. It does so when the user saves or
+  removes it and when the EA asks after each start of its server, and those never interleave. When
+  a save fails after the EA may have taken it, the control room sends the EA what it holds, so the
+  EA never runs a provider the control room has no record of. The EA refuses a provider whose base
+  URL does not reach the host the control room checked. It checks a provider as it checks its host
+  file (one request per model and effort), then restarts its server in the same process, which
+  ends a live call; one it refuses is not saved. Removal is
   never refused, so the key always leaves the EA; a problem the host file has is reported. Changes
   reach the EA one at a time, and one that arrives during a restart starts another. At start the
   EA asks first and stops only when the host file it keeps cannot run. Its inbox makes no model
@@ -2972,6 +3033,20 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   scrubbed. The page says that saving restarts the EA and shows whether the running EA's provider
   comes from Seti or its host file.
   Why: the EA is set up from a phone, and its key stays a credential only the user handles.
+- EA-28: The control room reaches the EA only on the EA's unix socket, in a folder only the control
+  room's user may enter: every request it relays for the page or the paired app (health, tools,
+  prompt, ICE servers, signalling, chat, the live call) and the provider of EA-27. Before each
+  connection it MUST check that its user alone owns and can reach the socket and its folder, and it
+  sends nothing, the token included, when a check fails. The EA serves the same routes there behind
+  the same token check, health excepted, and clears only a socket nothing listens on; when it cannot
+  set its socket up it runs without it and its health says why. The EA's TCP port answers only its
+  health, which needs no token, and the control room never sends that port a token. A port the EA
+  cannot bind does not stop it: it serves its socket and its health there says why. An answer on
+  the TCP port proves nothing about who sent it, so the control room uses one only to explain a
+  socket that does not answer.
+  Why: any process that takes a TCP port while the EA is down or restarting, another user's too,
+  would receive a token the control room's API accepts as the EA; a socket in a folder only the
+  control room's user may enter, and no sandbox mounts, cannot be taken that way.
 
 ## 15. Resilience
 
@@ -3717,7 +3792,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
 - PUB-7: A share page is rendered once per published version, never on request, with no script
   or cookie, `no-store`, `noindex`, `no-referrer`, `nosniff` and `default-src 'none'`; downloads
   are never HTML or SVG. A file is shared only after path checks, a key and credential name deny
-  list, `share_size` and a secret scan. The page wears Seti's Calm palette and type, light or dark
+  list, `share_size` and a secret scan. The page wears Seti's palette and type, light or dark
   by the viewer's scheme, under one thin bar, with the faces the viewer has installed.
   This holds for every share but a rendered HTML share's page (PUB-10), whose code view at `/code`
   is this page.
@@ -4156,6 +4231,18 @@ treat every agent as holding the user's access.
 - An unsandboxed agent can read every secret on the host. Seti's proxy for it (SBX-21) is a
   route its processes follow, not a boundary: it can unset the variables, open sockets directly
   and use the host's own logins, ssh and Docker.
+- An agent on Host network (SBX-25) shares the host's network. It cannot bind a chosen TCP port,
+  so it cannot pose as Seti, the EA, PostgreSQL or Redis on their ports (a listener gets a random
+  ephemeral port, and SBX-25 keeps theirs out of that range), but it can bind UDP ports, bind and
+  listen on abstract unix names, and it connects to whatever the host's network reaches: services
+  on loopback by TCP (Seti's API needs a token it does not have, and the EA's TCP port answers
+  only its token-less health, since Seti reaches the EA on its unix socket (EA-28); PostgreSQL
+  over TCP takes it in without a password where `pg_hba.conf` trusts local TCP; Redis over TCP
+  takes it in unless it requires a password), the local network and any host without the allowlist for
+  traffic that skips its proxy, the cloud metadata address and the machine's cloud identity by
+  raw HTTP (which is why SBX-26 asks), the host's abstract Unix sockets where the kernel is older
+  than Landlock ABI 6, and other agents' TCP services on loopback. Its files, keys, SSH keys, the
+  database's Unix socket and Seti's data stay hidden as in the sandbox.
 - Where the sandbox cannot start on the host, no agent runs sandboxed and version control in an
   agent's folder runs on the host with only the settings of HST-2.
 - Version control in a registered repository's own checkout runs in the jail of HST-2 too, so a

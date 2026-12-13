@@ -20,7 +20,7 @@ async function expectInside(inner: Locator, outer: Locator): Promise<void> {
   }
 }
 
-test('the Calm box on a phone keeps every control inside it and big enough to tap', async ({ page }) => {
+test('the message box on a phone keeps every control inside it and big enough to tap', async ({ page }) => {
   const id = await seedCalmChat(unique('Calm phone box'))
   await page.goto(`/#agents/${id}`)
   await expect(transcript(page).getByText(CALM_CHAT.outro)).toBeVisible()
@@ -40,7 +40,7 @@ test('the Calm box on a phone keeps every control inside it and big enough to ta
   await expect(page.getByRole('dialog', { name: 'Mode' }).getByRole('switch', { name: 'Bypass' })).toBeVisible()
 })
 
-test('Stop in the Calm box on a phone stops the turn', async ({ page }) => {
+test('Stop in the message box on a phone stops the turn', async ({ page }) => {
   await heldAgent(page, 'Calm phone stop')
   const stop = messageBox(page).getByRole('button', { name: 'Stop the agent' })
   await expectTouchTarget(stop)

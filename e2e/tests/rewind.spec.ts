@@ -67,7 +67,7 @@ async function openTask(page: Page, taskId: string) {
 
 const composerStatus = (page: Page) => page.getByRole('status', { name: 'Composer status' })
 
-/** The keys the Calm box names on the line under it, by what runs now. */
+/** The keys the message box names on the line under it, by what runs now. */
 const keyHint = (page: Page, text: string) => messageBox(page).getByText(text, { exact: true })
 
 test('Esc stops a running turn once, unless a dialog takes it, and sends what was queued', async ({

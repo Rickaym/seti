@@ -22,7 +22,7 @@ function SampleDialog({ info, onClose }: { info: WebhookChannelInfo; onClose: ()
         }
       }}
     >
-      <DialogContent className="flex max-h-[92vh] min-h-0 flex-col gap-0 overflow-hidden border p-0 sm:max-w-2xl">
+      <DialogContent className="flex max-h-[92vh] min-h-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
         <DialogHeader className="border-b border-border px-4 py-3">
           <DialogTitle>Sample for {info.name}</DialogTitle>
         </DialogHeader>
@@ -35,7 +35,7 @@ function SampleDialog({ info, onClose }: { info: WebhookChannelInfo; onClose: ()
             <SampleTester target={() => ({ channel_id: info.id })} />
           </div>
         </div>
-        <DialogFooter className="border-t border-border px-4 py-3">
+        <DialogFooter>
           <Button onClick={onClose}>
             <Check />
             Done

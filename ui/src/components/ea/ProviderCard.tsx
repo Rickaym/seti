@@ -86,10 +86,7 @@ interface CardProps {
   onApplied: () => void
 }
 
-const alertOf = (error: string | null, problem: string | null): string | null =>
-  error ?? (problem === null ? null : `The EA cannot take provider changes: ${problem}`)
-
-/** Which source the EA uses, from the running EA when it answers, and why it cannot take changes. */
+/** Which source the EA uses, from the running EA when it answers. */
 function ProviderSource({
   health,
   status,
@@ -110,7 +107,7 @@ function ProviderSource({
           {source === null ? '-' : SOURCE_LABEL[source]}
         </Badge>
       </SettingRow>
-      <AlertLine text={alertOf(error, health?.provider_problem ?? null)} />
+      <AlertLine text={error} />
     </>
   )
 }

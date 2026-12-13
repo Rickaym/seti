@@ -49,10 +49,12 @@ class Provider:
 
 @dataclass
 class SocketState:
-    """Where the EA takes its provider from Seti, and why it cannot, for its health."""
+    """The socket Seti reaches the EA on, and why the EA cannot serve it or its TCP health port,
+    for its health."""
 
     path: str | None = None
     problem: str | None = None
+    tcp_problem: str | None = None
 
 
 @dataclass(frozen=True)

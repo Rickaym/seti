@@ -12,7 +12,7 @@ import { audit } from './audit.js'
 import { now, transaction, type Db } from './db.js'
 import { refuseDelegates } from './ea-guard.js'
 import { probeProvider, scrubbedOf } from './ea-provider-probe.js'
-import { EaSocketUnsafe, eaSocketPut } from './ea-socket.js'
+import { EaSocketUnsafe, eaAsk } from './ea-socket.js'
 import { errorText } from './error-text.js'
 import { HttpError } from './http.js'
 import { sealedSecrets, secret, secretStamp } from './secrets.js'
@@ -107,7 +107,8 @@ async function sendToEa(target: EaProviderTarget, body: object): Promise<Sent> {
   }
   const key = 'key' in body && typeof body.key === 'string' ? body.key : ''
   try {
-    const answer = await eaSocketPut({ path: target.socket, token: target.token }, EA_PROVIDER_PATH, body)
+    const socket = { path: target.socket, token: target.token }
+    const answer = await eaAsk(socket, { method: 'PUT', path: EA_PROVIDER_PATH, body: JSON.stringify(body) })
     return known(answer === null ? { state: 'not_running', detail: null } : answered(answer, key))
   } catch (e) {
     if (e instanceof EaSocketUnsafe) {

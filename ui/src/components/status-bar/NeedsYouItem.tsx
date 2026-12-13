@@ -20,7 +20,7 @@ export function NeedsYouItem() {
       label={needsYouLabel(count)}
       name="Needs you"
       tone="default"
-      className="calm:text-foreground"
+      className="text-foreground"
       tooltip={
         <ItemHint title={`${String(count)} need you: ${titles.slice(0, LISTED_TITLES).join(', ')}${more}`}>
           <span>

@@ -117,7 +117,7 @@ export function ArchivedTaskDetail({ task }: { task: ArchivedTaskEntry }) {
         <Button
           size="sm"
           disabled={restoring}
-          className="calm:rounded-lg calm:border calm:border-input calm:bg-transparent calm:text-foreground calm:hover:bg-accent calm:pointer-coarse:h-11"
+          className="rounded-lg border border-input bg-transparent text-foreground hover:bg-accent pointer-coarse:h-11"
           onClick={() => void restore()}
         >
           <ArchiveRestore />
@@ -129,7 +129,7 @@ export function ArchivedTaskDetail({ task }: { task: ArchivedTaskEntry }) {
           variant="outline"
           size="icon-sm"
           aria-label="Delete agent"
-          className="calm:rounded-lg"
+          className="rounded-lg"
           onClick={() => void remove()}
         >
           <Trash2 />
@@ -145,7 +145,7 @@ export function ArchivedTaskDetail({ task }: { task: ArchivedTaskEntry }) {
         <div
           role="status"
           aria-label="Archived agent"
-          className="flex shrink-0 items-start gap-2 border-b border-border bg-muted/50 px-5 py-2 text-xs text-muted-foreground max-md:px-3 calm:gap-2.5 calm:bg-secondary/60 calm:py-2.5 calm:text-ui"
+          className="flex shrink-0 items-start border-b border-border px-5 text-muted-foreground max-md:px-3 gap-2.5 bg-secondary/60 py-2.5 text-ui"
         >
           <Archive className="mt-0.5 size-3.5 shrink-0" />
           <span>
@@ -166,7 +166,7 @@ export function ArchivedTaskDetail({ task }: { task: ArchivedTaskEntry }) {
             <p className="text-sm text-muted-foreground">The transcript is empty.</p>
           )}
         </TranscriptPane>
-        <p className="mx-8 mb-4.5 hidden shrink-0 items-center gap-2.5 rounded-[14px] bg-accent px-4 py-3 text-sm text-muted-foreground calm:flex max-md:mx-2.5 max-md:mb-2 md:mx-auto md:w-[calc(100%-4rem)] md:max-w-180">
+        <p className="mx-8 mb-4.5 shrink-0 items-center gap-2.5 rounded-[14px] bg-accent px-4 py-3 text-sm text-muted-foreground flex max-md:mx-2.5 max-md:mb-2 md:mx-auto md:w-[calc(100%-4rem)] md:max-w-180">
           <Archive aria-hidden className="size-4 shrink-0" />
           Restore to continue: Seti brings back its work and resumes the session.
         </p>

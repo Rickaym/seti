@@ -6,7 +6,7 @@ import { UNSEEN_HINT } from './status-label'
 export function UnseenDot() {
   return (
     <Hint text={UNSEEN_HINT}>
-      <span role="img" aria-label="unseen" className="size-1.5 shrink-0 rounded-full bg-primary calm:bg-running" />
+      <span role="img" aria-label="unseen" className="size-1.5 shrink-0 rounded-full bg-running" />
     </Hint>
   )
 }

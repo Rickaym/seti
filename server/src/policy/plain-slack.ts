@@ -1,4 +1,11 @@
-import { notifiesEveryone, readableSlack, slackPlace, type MessageEdit, type RequestPlain } from '@seti/shared'
+import {
+  notifiesEveryone,
+  readableSlack,
+  slackPlace,
+  type MessageEdit,
+  type MessagingTools,
+  type RequestPlain,
+} from '@seti/shared'
 import { oneLineName, shownMessage } from './plain-message.js'
 
 /** What Seti knows when it words a Slack call: names by id, and file names from earlier calls. */
@@ -68,11 +75,20 @@ export function slackTool(tool: string): string | undefined {
   return prefix === 'mcp' && server !== undefined && name in TOOLS ? name : undefined
 }
 
-/** Whether the Slack entry for this tool puts something in front of people: all but a draft. */
-export function slackSends(tool: string): boolean {
-  const name = slackTool(tool)
-  return name !== undefined && TOOLS[name]?.verb !== 'draft'
+const named = (draft: boolean) =>
+  Object.entries(TOOLS).flatMap(([name, spec]) => ((spec.verb === 'draft') === draft ? [name] : []))
+
+/** The Slack server's tools by what they do; every entry but a draft puts something before people. */
+export const SLACK_PATTERNS: MessagingTools = {
+  send: named(false),
+  read: ['slack_read_*', 'slack_search_*', 'slack_list_*', 'slack_get_reactions'],
+  thread: ['slack_read_thread'],
+  manage: named(true),
 }
+
+/** A channel or person by the name Seti learned, else its id, saying the name is not known. */
+export const slackDisplay = (id: string, name: string | null): string =>
+  oneLineName(slackPlace(id, new Map(name === null ? [] : [[id, name]])))
 
 /** Every argument is one the tool's entry accounts for, of the type it expects. */
 function accounted(fields: Readonly<Record<string, Field>>, input: Record<string, unknown>): boolean {
@@ -90,7 +106,7 @@ const text = (input: Record<string, unknown>, key: string) => {
 /** Where a call goes as people read it, and whether it is a person and a name Seti knows. */
 function placeOf(target: string, names: ReadonlyMap<string, string>) {
   const person = /^[UW]/.test(target) || (target.startsWith('D') && names.has(target))
-  return { place: oneLineName(slackPlace(target, names)), person, known: names.has(target) }
+  return { place: slackDisplay(target, names.get(target) ?? null), person, known: names.has(target) }
 }
 
 function headline(verb: Verb, where: ReturnType<typeof placeOf>, thread: boolean, file: string): string {

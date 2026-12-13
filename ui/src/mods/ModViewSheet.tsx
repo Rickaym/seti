@@ -31,7 +31,7 @@ export function ModViewSheet() {
         {entry !== undefined && (
           <>
             <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3">
-              <SheetTitle className="truncate text-sm font-semibold">{entry.title}</SheetTitle>
+              <SheetTitle className="truncate">{entry.title}</SheetTitle>
               <SheetDescription className="sr-only">{`A view of the ${entry.modName} mod`}</SheetDescription>
               <Button
                 variant="ghost"

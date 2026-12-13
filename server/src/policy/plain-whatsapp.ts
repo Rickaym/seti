@@ -29,7 +29,12 @@ const SENDS: Readonly<Record<string, readonly string[]>> = {
 }
 
 /** The WhatsApp bridge's tools by what they do; it has no tool that fetches one thread. */
-export const WHATSAPP_TOOLS: MessagingTools = { send: Object.keys(SENDS), read: Object.keys(READS), thread: [] }
+export const WHATSAPP_TOOLS: MessagingTools = {
+  send: Object.keys(SENDS),
+  read: Object.keys(READS),
+  thread: [],
+  manage: [],
+}
 
 /** The longest text WhatsApp takes: a message, or a file's caption. */
 const MESSAGE_MAX = 65_536

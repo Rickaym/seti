@@ -1,6 +1,8 @@
 import { generateKeyPairSync, randomBytes, type KeyObject } from 'node:crypto'
+import fs from 'node:fs'
 import http from 'node:http'
-import type { AddressInfo } from 'node:net'
+import os from 'node:os'
+import { join } from 'node:path'
 import type { CallHold, DeviceCall, DevicePaired, PairingCode } from '@seti/shared'
 import type { Hono } from 'hono'
 import { SignJWT } from 'jose'
@@ -32,12 +34,18 @@ const ea = http.createServer((req, res) => {
   res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ live }))
 })
 let app: Hono
+const scratch = fs.mkdtempSync(join(os.tmpdir(), 'seti-ea-call-'))
+const SOCKET = join(scratch, 'ea.sock')
 
 beforeAll(async () => {
-  await new Promise<void>((resolve) => ea.listen(0, '127.0.0.1', resolve))
-  app = createApp(undefined, `http://127.0.0.1:${String((ea.address() as AddressInfo).port)}`)
+  await new Promise<void>((resolve) => ea.listen(SOCKET, resolve))
+  fs.chmodSync(SOCKET, 0o600)
+  app = createApp(undefined, SOCKET)
 })
-afterAll(() => ea.close())
+afterAll(() => {
+  ea.close()
+  fs.rmSync(scratch, { recursive: true, force: true })
+})
 
 async function send(route: string, headers: Record<string, string>, body?: unknown) {
   const [method = 'GET', path = '/'] = route.split(' ')

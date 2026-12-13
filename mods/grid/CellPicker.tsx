@@ -56,7 +56,7 @@ export function CellPicker({ tasks, placed, onPick, onCancel, focusOnMount = fal
       loop
       label="Pick an agent"
       data-grid-picker=""
-      className="h-auto min-h-0 w-full max-w-80 shrink border border-border bg-background calm:rounded-xl calm:border-input calm:bg-card calm:p-1 calm:shadow-md"
+      className="h-auto min-h-0 w-full max-w-80 shrink border rounded-xl border-input bg-card p-1 shadow-md"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && onCancel !== undefined) {
           event.preventDefault()
@@ -93,7 +93,7 @@ export function CellPicker({ tasks, placed, onPick, onCancel, focusOnMount = fal
             key={task.id}
             value={task.id}
             {...seti().agents.colorAttr(task.color)}
-            className="calm:rounded-lg"
+            className="rounded-lg"
             onSelect={() => {
               onPick(task.id)
             }}

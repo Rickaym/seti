@@ -9,7 +9,7 @@ import { AgentPanel as Panel } from '@/panels/tasks/AgentPanel'
 import { closeAgentDock, useAgentDock } from '@/panels/tasks/agent-docks'
 import type { AgentFrame } from '@/panels/tasks/agent-frame'
 
-/** The tabs of the Calm right panel. */
+/** The tabs of the right panel. */
 export type PanelTab = 'files' | 'diff' | 'terminal' | 'processes'
 
 /** What fills the right panel: one of its tabs, a mod's dock or the agent's Requests. */
@@ -62,7 +62,7 @@ function shownOf(parts: PanelParts, dockOpen: boolean, tab: 'terminal' | 'diff' 
 }
 
 /**
- * The Calm right panel over an agent: Files, Diff, Terminal and Processes as tabs, with a dock,
+ * The right panel over an agent: Files, Diff, Terminal and Processes as tabs, with a dock,
  * the agent's Requests and the group chat taking the same slot one at a time. The group chat
  * covers the panel while open; closing it shows the panel again.
  */
@@ -206,5 +206,5 @@ export function rightPanel({
   )
 }
 
-/** What opens the Diff tab from the chat: the Calm panel's opener, or nothing without a panel. */
+/** What opens the Diff tab from the chat: the right panel's opener, or nothing without a panel. */
 export const diffOpenerOf = (panel: AgentPanel | null) => panel?.openDiff ?? null

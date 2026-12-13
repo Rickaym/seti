@@ -9,10 +9,10 @@ import { BEHAVIOR_TITLE } from '@/lib/words'
 import type { RuleUsage } from './rule-usage'
 
 const BEHAVIOR_MARK: Record<PermissionBehavior, string> = {
-  allow: 'bg-success calm:bg-foreground',
-  ask: 'bg-warning calm:bg-muted-foreground',
+  allow: 'bg-foreground',
+  ask: 'bg-muted-foreground',
   deny: 'bg-muted-foreground',
-  review: 'bg-primary calm:bg-muted-foreground',
+  review: 'bg-muted-foreground',
 }
 
 const STALE_TIP = `No call matched this rule in ${String(RULE_STALE_DAYS)} days; remove it if you no longer need it`

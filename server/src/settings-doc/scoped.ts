@@ -65,6 +65,8 @@ export async function agentSettingsDoc(taskId: string): Promise<SettingsDoc> {
     sandbox: task.sandbox,
     home_access: task.home_access,
     unsandboxed_proxy: task.unsandboxed_proxy,
+    host_network: task.host_network,
+    open_reason: task.open_reason,
     credential: access.profile.name,
     seti_control: task.seti_control,
     workers: task.workers,

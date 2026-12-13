@@ -8,6 +8,7 @@ import { clientSendId } from './client-send.js'
 import { DEFAULT_PROFILE_ID } from './credentials.js'
 import { diskWaitField, type DiskWait } from './disk-wait.js'
 import type { EaNotice } from './ea.js'
+import { checkHostNetwork, hostNetworkFields, hostNetworkInput, type HostNetworkState } from './host-network.js'
 import { INPUT_MODES, type InputMode, type TaskInput } from './inputs.js'
 import { lenientArray, opaque, orDefault, type ResponseSchema } from './lenient.js'
 import { limitWaitField, type LimitWait } from './limit-wait.js'
@@ -153,30 +154,33 @@ export type TaskRequest = CreateTaskRequest & {
   delegated_by?: string
 }
 
-export const updateTaskInput = z.object({
-  title: z.string().trim().min(1).optional(),
-  input_mode: z.enum(INPUT_MODES).optional(),
-  sandbox: z.boolean().optional(),
-  pinned: z.boolean().optional(),
-  profile_id: z.string().trim().min(1).max(64).optional(),
-  seti_control: setiControlLevel.optional(),
-  /** Lets the agent start its own Seti agents; only the user, or the EA on the user's word. */
-  workers: z.boolean().optional(),
-  /** Gives the agent a container engine of its own behind its sandbox; only the user. */
-  docker: z.boolean().optional(),
-  /** A preset name or a hex; null clears it. */
-  color: agentColorInput.nullable().optional(),
-  /** Moves the agent to this workspace; archived agents can move too. */
-  workspace_id: workspaceId.optional(),
-  /** Keeps the agent's turns from notifying any device. */
-  notifications_muted: z.boolean().optional(),
-  /** Only false: takes the user's home folders out of an older agent's sandbox for good. */
-  home_access: z.literal(false).optional(),
-  /** Points the agent's processes at its egress proxy while it runs outside the sandbox. */
-  unsandboxed_proxy: z.boolean().optional(),
-  /** Only true: drops the agent's own access choices, after a credential change when both come. */
-  reset_access: z.literal(true).optional(),
-})
+export const updateTaskInput = z
+  .object({
+    title: z.string().trim().min(1).optional(),
+    input_mode: z.enum(INPUT_MODES).optional(),
+    sandbox: z.boolean().optional(),
+    pinned: z.boolean().optional(),
+    profile_id: z.string().trim().min(1).max(64).optional(),
+    seti_control: setiControlLevel.optional(),
+    /** Lets the agent start its own Seti agents; only the user, or the EA on the user's word. */
+    workers: z.boolean().optional(),
+    /** Gives the agent a container engine of its own behind its sandbox; only the user. */
+    docker: z.boolean().optional(),
+    /** A preset name or a hex; null clears it. */
+    color: agentColorInput.nullable().optional(),
+    /** Moves the agent to this workspace; archived agents can move too. */
+    workspace_id: workspaceId.optional(),
+    /** Keeps the agent's turns from notifying any device. */
+    notifications_muted: z.boolean().optional(),
+    /** Only false: takes the user's home folders out of an older agent's sandbox for good. */
+    home_access: z.literal(false).optional(),
+    /** Points the agent's processes at its egress proxy while it runs outside the sandbox. */
+    unsandboxed_proxy: z.boolean().optional(),
+    ...hostNetworkInput,
+    /** Only true: drops the agent's own access choices, after a credential change when both come. */
+    reset_access: z.literal(true).optional(),
+  })
+  .superRefine(checkHostNetwork)
 
 export const taskPrInput = z.object({ url: prUrl })
 
@@ -201,23 +205,6 @@ export const sendMessageInput = z.object({
   via: z.literal('share').optional(),
 })
 export type SendMessageInput = z.input<typeof sendMessageInput>
-
-/** Ends the agent's runtime process and starts a new one at once, on `runtime` when it names one. */
-export const restartSessionInput = z
-  .object({
-    /** Stop a running turn first; without it a running agent is refused. */
-    interrupt: z.boolean().default(false),
-    /** Continue on this runtime instead, with a brief of the agent's work. */
-    runtime: runtimeFields.runtime,
-    /** The model on that runtime; its default when absent. */
-    model: runtimeFields.model,
-  })
-  .refine((input) => input.model === undefined || input.runtime !== undefined, {
-    message: 'A model needs the runtime it runs on',
-    path: ['model'],
-  })
-export type RestartSessionInput = z.input<typeof restartSessionInput>
-export type RestartSessionRequest = z.output<typeof restartSessionInput>
 
 /** What a stop does with queued messages: takes them back, or hands written ones to the agent. */
 export const stopTurnQuery = z.object({ queued: z.enum(['remove', 'deliver']).default('remove') })
@@ -284,7 +271,7 @@ export interface TaskRepo extends RepoRef {
   worktree: boolean
 }
 
-export interface Task {
+export interface Task extends HostNetworkState {
   id: string
   title: string
   /** The repo the agent runs in, also the first entry of repos. */
@@ -555,6 +542,7 @@ export const taskFields = {
   sandbox: flag('sandbox', true),
   home_access: flag('home_access'),
   unsandboxed_proxy: flag('unsandboxed_proxy'),
+  ...hostNetworkFields,
   profile_id: text('profile_id', DEFAULT_PROFILE_ID),
   seti_control: orDefault<SetiControlLevel>('seti_control', setiControlLevel, 'off'),
   workers: flag('workers'),

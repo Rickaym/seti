@@ -18,7 +18,12 @@ export interface GuardScope {
   sandboxed: boolean
   /** The sandbox's private home and /tmp, which are the agent's own too, when Seti knows them. */
   sandboxDirs?: SandboxDirs | null
+  /** The sandbox shares this machine's network, so what a command runs is not held to the proxy. */
+  hostNetwork?: boolean
 }
+
+/** Bwrap holds the agent on its own network, where a program a command starts reaches nothing new. */
+const closedIn = (scope: GuardScope) => scope.sandboxed && scope.hostNetwork !== true
 
 const KILL_BY_NAME = /(^|[\s;&|(`$'"])(pkill|killall)(\s|$)/
 const COMPUTED = /[$`]/
@@ -91,7 +96,7 @@ function runsOthers(words: readonly string[], scope: GuardScope): string | null 
   if (name === 'git' && args.includes('clean') && args.some((arg) => /^-[a-zA-Z]*f/.test(arg))) {
     return 'git clean -f refused: it deletes untracked and ignored files, which may be the only copy.'
   }
-  if (scope.sandboxed) {
+  if (closedIn(scope)) {
     return null
   }
   if (name === 'find' && args.some((arg) => FIND_RUNS.has(arg))) {
@@ -225,7 +230,7 @@ function guardAt(command: string, scope: GuardScope, depth: number): string | nu
   if (KILL_BY_NAME.test(runnable(command))) {
     return KILL_REFUSED
   }
-  if (/(^|[\s;&|(])(GH_)?BROWSER=/.test(command) && !scope.sandboxed) {
+  if (/(^|[\s;&|(])(GH_)?BROWSER=/.test(command) && !closedIn(scope)) {
     return 'Setting BROWSER or GH_BROWSER refused outside the sandbox: it names a program to run.'
   }
   const own = segmentsCheck(command, scope) ?? protectedWrite(command, scope)

@@ -33,10 +33,8 @@ test('folds a burst of commands into one row that opens to compact calls and a f
   await expect(kinds).toHaveClass(/text-destructive/)
   await expect(groups(page).nth(1)).toContainText('Ran 1 command, read 2 files')
   const mixed = groups(page).nth(1).getByTestId('tool-group-kind')
-  await expect(mixed).toHaveCount(2)
-  await expect(mixed.nth(0)).toHaveAttribute('data-kind', 'command')
-  await expect(mixed.nth(1), 'the row draws only its first kind').toBeHidden()
-  await expect(mixed.nth(1)).not.toHaveClass(/text-destructive/)
+  await expect(mixed, 'the row draws only its first kind').toHaveCount(1)
+  await expect(mixed).toHaveAttribute('data-kind', 'command')
   await expect(pane.getByText(BURST.middle)).toBeVisible()
   await expect(pane.getByText('line-30: value-30')).toHaveCount(0)
 

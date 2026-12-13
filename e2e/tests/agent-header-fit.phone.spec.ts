@@ -9,7 +9,7 @@ import { SEEDS, seedTask } from './support/subtasks.js'
 
 const TITLE = 'Upgrade the dashboard websocket reconnection logic to the exponential backoff helper'
 const NARROWEST = { width: 360, height: 780 }
-/** The Calm phone header's one row: the name over its second line. */
+/** The phone header's one row: the name over its second line. */
 const HEADER_PX = 56
 /** Characters of the title a phone must show before it truncates. */
 const TITLE_CHARS = 12

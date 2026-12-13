@@ -31,10 +31,7 @@ test('an agent a plan limit stopped waits quietly with its reset time, and Conti
   await expect(page.getByRole('main').getByText('Done.', { exact: true })).toBeVisible()
 })
 
-test('in the Calm layout a waiting agent carries the quiet glyph, and Stop waiting leaves it stopped', async ({
-  page,
-  request,
-}) => {
+test('a waiting agent carries the quiet glyph, and Stop waiting leaves it stopped', async ({ page, request }) => {
   const task = await limitedAgent(request, 'Limit stop')
   await page.goto(`/#agents/${task.id}`)
 

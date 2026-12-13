@@ -6,7 +6,6 @@ import {
   claudeChecks,
   credentialsChecks,
   databaseChecks,
-  eaSocketChecks,
   githubChecks,
   portChecks,
   redisChecks,
@@ -16,6 +15,8 @@ import {
 } from './doctor-checks.js'
 import { doctorCodex } from './doctor-codex.js'
 import { containerChecks } from './doctor-containers.js'
+import { eaSocketChecks } from './doctor-ea.js'
+import { hostNetworkChecks } from './doctor-host-network.js'
 import { isLoopback, optionalKeys, type Check } from './doctor.js'
 import { errorText } from './error-text.js'
 import { checkOwnSocket } from './node/socket.js'
@@ -37,7 +38,7 @@ async function exposureChecks(): Promise<Check[]> {
   const token = path.join(CREDENTIALS.dir, 'local-token-user')
   const label = `open http://seti.localhost:${String(PORT)} and sign in with the token in ${token}`
   checks.push({ section: s, state: 'info', label })
-  return [...checks, ...(await portChecks(HOST, EA_URL)), ...(await eaSocketChecks(EA_URL, EA_SOCKET))]
+  return [...checks, ...(await portChecks(HOST))]
 }
 
 function eaChecks(): Check[] {
@@ -109,6 +110,7 @@ export async function hostChecks(canary: () => Promise<Check[]>): Promise<Check[
     ...(await redisChecks()),
     ...(await sandboxChecks()),
     ...(await containerChecks()),
+    ...(await hostNetworkChecks()),
     ...(await claudeChecks(database.claudeToken)),
     ...(await githubChecks()),
     ...(await exposureChecks()),
@@ -116,6 +118,7 @@ export async function hostChecks(canary: () => Promise<Check[]>): Promise<Check[
     ...nodeChecks(),
     ...(await doctorCodex()),
     ...eaChecks(),
+    ...(await eaSocketChecks(EA_URL, EA_SOCKET)),
     ...(await canary()),
   ]
 }

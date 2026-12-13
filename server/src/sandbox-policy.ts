@@ -1,6 +1,7 @@
 import { allowlistRefusal, sandboxPolicyInput, type SandboxPolicy, type SandboxPolicyInput } from '@seti/shared'
 import { audit } from './audit.js'
 import { refuseDelegates } from './ea-guard.js'
+import { dropHostNetworks } from './host-network.js'
 import { HttpError } from './http.js'
 import { sandboxPolicy } from './store/sandbox.js'
 
@@ -25,7 +26,10 @@ async function auditChange(before: SandboxPolicy, after: SandboxPolicy): Promise
   })
 }
 
-/** Saves the sandbox setting, its allowlist and hidden paths, audited; only the user does. */
+/**
+ * Saves the sandbox setting, its allowlist and hidden paths, audited; only the user does. Turning
+ * the sandbox off turns Host network off for every agent, so turning it on brings none back.
+ */
 export async function saveSandboxPolicy(input: SandboxPolicyInput): Promise<SandboxPolicy> {
   refuseDelegates('change the sandbox')
   const before = await sandboxPolicy.get()
@@ -38,6 +42,9 @@ export async function saveSandboxPolicy(input: SandboxPolicyInput): Promise<Sand
   }
   const saved = await sandboxPolicy.save(parsed)
   await auditChange(before, saved)
+  if (before.enabled && !saved.enabled) {
+    await dropHostNetworks()
+  }
   return saved
 }
 

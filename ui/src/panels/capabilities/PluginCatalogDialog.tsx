@@ -198,7 +198,7 @@ function PluginDetail({
           Plugins run third-party code on this machine as you; install only ones you trust.
         </p>
       </div>
-      <DialogFooter className="border-t border-border px-4 py-3 sm:justify-end">
+      <DialogFooter className="sm:justify-end">
         <Button type="button" variant="outline" onClick={onBack}>
           <ArrowLeft />
           Back
@@ -237,7 +237,7 @@ export function PluginCatalogDialog({
         }
       }}
     >
-      <DialogContent className="flex max-h-[92vh] min-h-0 flex-col gap-0 overflow-hidden border p-0 sm:max-w-2xl">
+      <DialogContent className="flex max-h-[92vh] min-h-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
         <DialogHeader className="border-b border-border px-4 py-3">
           <DialogTitle>Add plugin</DialogTitle>
         </DialogHeader>

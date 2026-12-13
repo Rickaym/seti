@@ -37,7 +37,7 @@ function EmptyGraph() {
     <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
       <span
         aria-hidden
-        className="hidden size-11 items-center justify-center rounded-xl bg-secondary text-muted-foreground calm:flex"
+        className="size-11 items-center justify-center rounded-xl bg-secondary text-muted-foreground flex"
       >
         <Orbit className="size-5" />
       </span>
@@ -45,7 +45,7 @@ function EmptyGraph() {
         No agents yet. Each agent you start shows here with its repos and tools.
       </p>
       <Button
-        className="pointer-events-auto calm:h-9 calm:rounded-[10px] calm:px-3.5 calm:text-ui"
+        className="pointer-events-auto h-9 rounded-[10px] px-3.5 text-ui"
         onClick={() => {
           openStartPage()
         }}
@@ -128,7 +128,7 @@ export function HomePanel() {
           </div>
           <aside
             aria-label="Metrics"
-            className="flex w-80 shrink-0 flex-col gap-6 overflow-y-auto border-l border-border p-4 max-md:w-full max-md:overflow-visible max-md:border-t max-md:border-l-0 max-md:p-3 calm:gap-5 calm:px-4 calm:py-5"
+            className="flex w-80 shrink-0 flex-col overflow-y-auto border-l border-border max-md:w-full max-md:overflow-visible max-md:border-t max-md:border-l-0 gap-5 px-4 py-5"
           >
             <ForgottenGroup
               tasks={tasks}

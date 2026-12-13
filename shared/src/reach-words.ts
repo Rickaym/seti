@@ -26,6 +26,10 @@ export const REACH_REASONS = [
   'worker_starts_none',
   'sandbox_off',
   'sandbox_off_here',
+  'host_network',
+  'ssh_on_host_network',
+  'no_tcp_bind',
+  'cloud_identity',
 ] as const
 export type ReachReason = (typeof REACH_REASONS)[number]
 
@@ -62,6 +66,10 @@ const REACH_TEXT: Readonly<Record<ReachReason, (detail: string) => string>> = {
   worker_starts_none: fixed(WORKER_STARTS_NONE),
   sandbox_off: fixed("Its sandbox is off, so it has this machine's own access"),
   sandbox_off_here: fixed('The sandbox setting is off on this Seti'),
+  host_network: fixed("Host network is on, so its sandbox shares this machine's network"),
+  ssh_on_host_network: fixed('Host network leaves out SSH keys, which only the proxy routes to their hosts'),
+  no_tcp_bind: fixed('Host network refuses a chosen TCP port; a listener gets a random one from the ephemeral range'),
+  cloud_identity: fixed("Host network reaches this machine's cloud metadata address and identity, where it has one"),
 }
 
 /** The reason with its sentence. */

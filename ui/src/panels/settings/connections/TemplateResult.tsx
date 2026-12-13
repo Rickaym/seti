@@ -55,7 +55,7 @@ export function TemplateResult({
         }
       }}
     >
-      <DialogContent className="flex max-h-[92vh] min-h-0 flex-col gap-0 overflow-hidden border p-0 sm:max-w-2xl">
+      <DialogContent className="flex max-h-[92vh] min-h-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
         <DialogHeader className="border-b border-border px-4 py-3">
           <DialogTitle>{title} added</DialogTitle>
         </DialogHeader>
@@ -70,7 +70,7 @@ export function TemplateResult({
             />
           ))}
         </ul>
-        <DialogFooter className="border-t border-border px-4 py-3">
+        <DialogFooter>
           <Button type="button" size="sm" onClick={onClose}>
             <Check />
             Done

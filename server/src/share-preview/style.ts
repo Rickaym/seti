@@ -17,11 +17,11 @@ figure.diagram{position:relative;display:flex;flex-wrap:wrap;align-items:center;
 @media (prefers-color-scheme:dark){.diagram .full.light{display:none}.diagram .full.dark{display:inline-block}}
 `
 
-/** The interface and reading faces of Seti's Calm look, from what the viewer has installed. */
+/** The interface and reading faces of Seti's look, from what the viewer has installed. */
 const SANS = '"Instrument Sans Variable","Instrument Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif'
 const SERIF = '"Source Serif 4 Variable","Source Serif 4",Georgia,ui-serif,serif'
 
-/** The share page's only styles, in Seti's Calm palette: inline, light and dark, no script. */
+/** The share page's only styles, in Seti's palette: inline, light and dark, no script. */
 export const SHARE_STYLE = `
 :root{color-scheme:light dark;--bg:${PAGE_BACKGROUND.light};--fg:#25211b;--muted:#68625c;--line:#e1ddd8;--code:#f3f0eb;--link:#25211b;
 --kw:oklch(0.5 0.2 310);--str:oklch(0.5 0.13 150);--lit:oklch(0.54 0.15 50);--fn:oklch(0.5 0.17 255);--add:#317a45;--del:#bd3933;

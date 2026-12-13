@@ -74,4 +74,15 @@ export const doctorProbes = {
     }
     return row.installed === null ? 'available' : 'installed'
   },
+  /** The titles of agents that are not archived and run on Host network; none before the column. */
+  hostNetworkAgents: async (db: Db): Promise<string[]> => {
+    const [column] = await db<{ found: boolean }[]>`SELECT EXISTS (SELECT 1 FROM information_schema.columns
+      WHERE table_name = 'task' AND column_name = 'host_network') AS found`
+    if (column?.found !== true) {
+      return []
+    }
+    const rows = await db<{ title: string }[]>`SELECT title FROM task
+      WHERE host_network AND sandbox = 1 AND archived_at IS NULL ORDER BY title`
+    return rows.map((row) => row.title)
+  },
 }

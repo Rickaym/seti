@@ -9,6 +9,7 @@ import { homeInside, inHomeInside, privateMounts, sshMounts } from './sandbox-ho
 import { mountProblem, type AgentsRule } from './sandbox-mount-rules.js'
 import { inMovedWorktree, movedLinks, type MovedFrom } from './sandbox-moved.js'
 import { readOnlyWork } from './sandbox-read-only.js'
+import { resolverMounts } from './sandbox-resolver.js'
 
 export type Mount =
   | { kind: 'bind' | 'ro-bind'; src: string; dest: string }
@@ -56,6 +57,8 @@ export interface SandboxLayout {
   excluded?: readonly string[]
   pathEnv: string
   sessionId: string | null
+  /** Its own network, or this machine's for Host network; absent, its own. */
+  network?: 'own' | 'host'
   /** The task's generated ~/.ssh and the agent socket's directory, when it has ssh hosts. */
   ssh?: { dir: string; agentDir: string } | null
   /**
@@ -432,6 +435,8 @@ export interface HostView extends HostBinds {
   masks: Mount[]
   /** A moved agent's links at its old paths (sandbox-moved.ts); none for any other. */
   moved?: Mount[]
+  /** On Host network, the resolver file under `/run` (sandbox-resolver.ts); none otherwise. */
+  resolver?: Mount[]
 }
 
 /** The links that keep a moved agent's old paths resolving inside its sandbox. */
@@ -459,6 +464,7 @@ export function hostView(layout: SandboxLayout): HostView {
     runtime: runtimeMounts(layout),
     masks: masks(layout, [...binds.writable, ...binds.readOnly]),
     moved: movedOf(layout, binds),
+    resolver: resolverMounts(layout.network),
   }
 }
 
@@ -512,6 +518,7 @@ function assembled(layout: SandboxLayout, view: HostView, programs: readonly str
   const ca: Mount[] = [
     { kind: 'ro-bind', src: layout.caDir, dest: SANDBOX_CA },
     { kind: 'ro-bind', src: path.join(layout.taskDir, 'run'), dest: SANDBOX_RUN },
+    ...(view.resolver ?? []),
   ]
   if (layout.systemBundle !== null) {
     ca.push({ kind: 'ro-bind', src: path.join(layout.caDir, 'bundle.pem'), dest: layout.systemBundle })

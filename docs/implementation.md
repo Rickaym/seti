@@ -17,7 +17,7 @@ their own. Seti uses the reference values in the protocol's Appendix A.
                           |-- schedulers: PR poller, reminders, backups, retention, EA inbox
                           |-- children: reminder runs, mod logic runner, file converters
                           '-- Redis: shared caches and event relay
- EA (Python, 127.0.0.1:3007) <--/api/ea proxy-- seti server
+ EA (Python, run/ea.sock) <--/api/ea proxy-- seti server
 ```
 
 | Process               | What it is                                                                 | Protocol      |
@@ -287,6 +287,20 @@ from that view without touching the disk.
   signed-in tool-server hosts and the agent's connection hosts with CAs in `~/.seti/sandbox-ca`,
   name-constrained to those hosts (EGR-4). SSH goes through a per-agent `ssh-agent` that holds
   only the keys of the agent's usable logins.
+- **Host network.** For an agent with Host network on (SBX-25), `launchPlan` gives the sandbox
+  plan `network: 'host'`, a grant with `loopback: true`, no container engine and no ssh;
+  `taskSandbox` then leaves out `--unshare-net` and the socat bridge, reads the proxy's loopback
+  listener (`task-loopback.ts`) for the proxy variables, and starts bwrap with the seccomp filter
+  of `sandbox-seccomp.ts`, which refuses io_uring; a fixed `/bin/sh` line opens the filter file on
+  fd 3 for `--seccomp 3`, so pseudo-terminals get it too. Inside, the command starts through the
+  fixed Python step of `sandbox-landlock.ts`, which applies a Landlock domain that handles TCP bind
+  with no port allowed (and abstract unix scoping from ABI 6) and then execs the command; the same
+  file reads the kernel's Landlock ABI once, for the switch, the server's refusal and the doctor.
+  `sandbox-resolver.ts`
+  binds the resolver file under `/run`. The switch and its reason live in `host-network.ts` and
+  `store/task-network.ts`, with the cloud metadata probe in `tcp-answers.ts`; the permission rules
+  read it through `appliesTo`'s `closed` and `outside` scopes and the guard through
+  `GuardScope.hostNetwork`. `doctor-host-network.ts` holds its doctor lines.
 - **Memory.** A sandboxed Claude Code agent keeps its auto memory in its own project folder,
   `~/.claude/projects/<slug of its folder>/memory`, through the `autoMemoryDirectory` setting Seti
   passes with `--settings` (`ownMemory` in `runtimes/claude/realise.ts`), so its sessions load the
@@ -526,18 +540,31 @@ that does not go through a vendor library. No registry names it, so no install c
 A messaging adapter is how Seti knows one messaging service's MCP tools: which calls send, which
 read and which fetch a thread, what a send says, how the chats and people it names read, and where
 a send that ended well put its message. `shared/src/messaging.ts` defines the `MessagingAdapter`
-interface, and `server/src/messaging/registry.ts` lists the adapters. WhatsApp is the first;
-Slack and Gmail still go through their own entries in `policy/` and `threads/`.
+interface, and `server/src/messaging/registry.ts` lists the adapters: WhatsApp, Slack's own
+server, a Slack server the user marked as theirs, and Gmail.
 
-An adapter has two halves. Its profile is data: the service, its label, the proof that a server is
-that service (`ServerProof`: a remote host, a word of a host-run program's command line, or the
-user's mark) and its tools as name patterns, each an exact name or one with `*`. Its behaviour is
-code: `sendFields` for the send card's recipient, thread and editable body, `namesIn` and
-`display` for names, `words` for the request's plain words (PERM-20), and `sentIn` for thread
-following (THR-9). `mcp-identity.ts` reads the profiles' proofs, so a server is never recognised by
-its name.
+An adapter has two halves. Its profile is data, in `server/src/messaging/profiles.ts`: the
+service, its label, the service whose threads its sends start (Slack for both Slack adapters),
+the proof that a server is that service (`ServerProof`: a remote https host, where `.slack.com`
+covers subdomains; a word of a host-run program's command line; or the user's mark) and its tools
+as name patterns, each an exact name or one with `*`, in four kinds: `send`, `read`, `thread` and
+`manage`, the last for changes to the user's own account such as a draft, a label or the trash.
+The patterns come from each service's tool table in `policy/`. Its behaviour is code:
+`sendFields` for the send card's recipient, thread, editable body and, where the service has
+them, a mail's subject and copies or a schedule's time; `namesIn` and `display` for names, backed
+by the names Seti learned (`store/slack-names.ts`, `store/whatsapp-names.ts`); `words` for the
+request's plain words (PERM-20); `summary` for the request's one-line summary; and `sentIn` for
+thread following (THR-9), such as Slack's message links and Web API answers
+(`server/src/slack/sent.ts`) or the marked client's success line. `mcp-identity.ts` reads the
+profiles' proofs, so a server is never recognised by its name.
 
-Every tool an adapter's `send` patterns name is a send, and a send is always held: its rules read
+`threads/follow.ts` follows each adapter's sends once the call's server proves to be that
+adapter's service. `threads/slack-send.ts` also follows Slack sends no proof covers, by the
+tool's name, such as a connector's `slack_send_message`, and `chat.postMessage` from the shell;
+a message both report is followed once.
+
+Every tool an adapter's `send` patterns name is a send, a scheduled send and an upload included
+and a draft never, and a send is always held: its rules read
 as `sends` (`rule-effects.ts`), a starter set reviews it, and Flow never allows it. No part of an
 adapter can approve a call or mark a send as anything else.
 
@@ -618,11 +645,18 @@ report opens `ACT_TOOLS` while it is on.
 `notEa` and to agents and mods by `refuseDelegates` in `server/src/ea-provider.ts`. The row is
 `ea_provider` and the key the sealed secret `ea_provider_key`; `ea-provider-probe.ts` makes the
 Test request. Every save, removal and EA ask takes one advisory lock and hands the EA its provider
-through `eaSocketPut` (`server/src/ea-socket.ts`) on `EA_SOCKET`, after `checkOwnSocket`
-(`server/src/node/socket.ts`). A save is stored only when the EA took it or is not running, and
-`aligned` sends the EA what Seti holds when a change fails after the EA may have taken it.
-`eaSocketChecks` in the doctor compares the EA's socket with Seti's. In the EA, `run.py` serves the TCP app, restarting it in place, and
-`provider_socket.py` serves `PUT /provider` on the unix socket for the life of the process.
+through `eaAsk` (`server/src/ea-socket.ts`) on `EA_SOCKET`. A save is stored only when the EA took
+it or is not running, and `aligned` sends the EA what Seti holds when a change fails after the EA
+may have taken it.
+
+EA-28 holds for every call: `server/src/routes/ea.ts` and `server/src/routes/device-call.ts` relay
+through `eaRequest`, which runs `checkOwnSocket` (`server/src/node/socket.ts`) before it connects
+and names no URL, so nothing reaches a TCP port. `eaSocketChecks` in `server/src/doctor-ea.ts`
+reads the EA's health on the socket, and on the TCP port only to explain a socket that does not
+answer. In the EA, `ea_socket.py` serves the socket for the life of the process: `PUT /provider`
+and, through `CurrentApp`, every route of the app `run.py` runs, behind `SetiOnly`. `run.py`
+runs that app's lifespan and the signals in uvicorn, restarting it in place, and hands it the TCP
+health port behind `HealthOnly` only when `health_listener` can bind it.
 `provider.py` parses a provider and checks its base URL against the host Seti sent,
 `apply_provider` lays it over the host file's settings, and `Supervisor` checks it (`check_provider`
 in `llm.py`) one offer at a time and stops the server, which `serve` starts again on the new

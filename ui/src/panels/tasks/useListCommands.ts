@@ -5,7 +5,7 @@ import { navigate } from '@/lib/route'
 import { toggleCalmSidebar, useCalmSidebarOpen } from '@/shell/calm/sidebar-state'
 import { setListView, useListView } from './list-view'
 
-/** The Calm agent list's heading actions in the palette; they bring the list into view first. */
+/** The agent list's heading actions in the palette; they bring the list into view first. */
 export function useListCommands(narrow: boolean): void {
   const view = useListView()
   const open = useCalmSidebarOpen()

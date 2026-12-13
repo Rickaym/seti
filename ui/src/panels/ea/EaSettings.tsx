@@ -137,7 +137,7 @@ export function EaSettings({ touch }: { touch: boolean }) {
         <Button
           size={touch ? 'icon-sm' : 'icon-xs'}
           variant="ghost"
-          className="calm:size-11 calm:rounded-lg"
+          className="size-11 rounded-lg"
           aria-label="EA settings"
           aria-haspopup="dialog"
           aria-expanded={open}
@@ -160,7 +160,7 @@ export function EaSettings({ touch }: { touch: boolean }) {
             onPointerDownOutside={keepForPopovers}
           >
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border py-1 pr-1 pl-4">
-              <SheetTitle className="text-sm font-semibold">EA settings</SheetTitle>
+              <SheetTitle>EA settings</SheetTitle>
               <Button variant="ghost" size="icon-sm" aria-label="Close EA settings" onClick={close}>
                 <X />
               </Button>
@@ -181,7 +181,7 @@ export function EaSettings({ touch }: { touch: boolean }) {
               size="xs"
               variant="ghost"
               aria-label="EA settings"
-              className="text-muted-foreground calm:h-8 calm:rounded-lg calm:px-2.5 calm:text-ui calm:pointer-coarse:h-11"
+              className="text-muted-foreground h-8 rounded-lg px-2.5 text-ui pointer-coarse:h-11"
             >
               <Settings className="size-4" />
               Settings

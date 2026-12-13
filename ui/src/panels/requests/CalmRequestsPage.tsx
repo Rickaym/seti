@@ -126,7 +126,7 @@ function NothingWaits() {
 }
 
 /**
- * The Requests page in the Calm layout: every pending ask grouped by kind, the filter in the
+ * The Requests page: every pending ask grouped by kind, the filter in the
  * header, each answered in place with the chat's own card, then the rows Seti answered for you.
  */
 export function CalmRequestsPage() {

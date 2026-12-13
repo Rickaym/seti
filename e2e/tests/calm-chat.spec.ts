@@ -29,7 +29,7 @@ async function expectCentred(page: Page): Promise<void> {
   expect(bubble.width).toBeLessThan(box.width * 0.8)
 }
 
-test('the Calm chat reads in one centred column with the prose in the reading typeface', async ({ page }) => {
+test('the chat reads in one centred column with the prose in the reading typeface', async ({ page }) => {
   const id = await seedCalmChat(unique('Calm column'))
   await page.goto(`/#agents/${id}`)
   const outro = transcript(page).locator('p').filter({ hasText: CALM_CHAT.outro })
@@ -43,7 +43,7 @@ test('the Calm chat reads in one centred column with the prose in the reading ty
   await expect(page.getByRole('main').getByRole('button', { name: 'Terminal', exact: true })).toBeVisible()
 })
 
-test('the Calm message box holds attach, model and mode, which open their settings', async ({ page }) => {
+test('the message box holds attach, model and mode, which open their settings', async ({ page }) => {
   const id = await seedCalmChat(unique('Calm box'))
   await page.goto(`/#agents/${id}`)
   const composer = messageBox(page)
@@ -85,7 +85,7 @@ test('Stop replaces Send while the agent works and stops the turn', async ({ pag
   await expect(composer.getByRole('button', { name: 'Send', exact: true })).toBeVisible()
 })
 
-test('find floats over the Calm column without moving it, and the Calm skeleton fills the column', async ({ page }) => {
+test('find floats over the column without moving it, and the skeleton fills the column', async ({ page }) => {
   const id = await seedCalmChat(unique('Calm find'))
   await page.goto(`/#agents/${id}`)
   await expect(transcript(page).getByText(CALM_CHAT.outro)).toBeVisible()

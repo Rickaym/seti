@@ -1,4 +1,4 @@
-import { PROVIDERS, providerOf, urlAllowed, type AgentReach, type ReachUse, type Task } from '@seti/shared'
+import { isolationOf, PROVIDERS, providerOf, urlAllowed, type AgentReach, type ReachUse, type Task } from '@seti/shared'
 import { currentRequestSource } from './access.js'
 import { effectiveAccess } from './agent-access.js'
 import { agentPaths } from './agent-paths.js'
@@ -65,7 +65,7 @@ async function reachFacts(task: Task, since: string, probe: boolean): Promise<Re
   return {
     task,
     access,
-    isolation: access.sandboxed ? 'closed' : 'none',
+    isolation: isolationOf(task, policy.enabled),
     sandboxHere: policy.enabled,
     proxied: access.sandboxed || task.unsandboxed_proxy,
     provider: PROVIDERS[providerOf(task.runtime)].label,

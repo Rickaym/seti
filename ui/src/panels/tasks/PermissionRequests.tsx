@@ -52,8 +52,6 @@ function planText(request: PermissionRequest): string | null {
   }
 }
 
-const ACTION = cn('pointer-coarse:h-11', CALM_BUTTON)
-
 const REPEAT_ALWAYS = "Always stops asking about this exact call while the agent's process runs"
 
 function titleOf(request: PermissionRequest): string {
@@ -84,7 +82,7 @@ function Details({ request }: { request: PermissionRequest }) {
   )
 }
 
-const COMMAND = cn('bg-muted px-1.5 py-1 font-mono text-2xs break-all whitespace-pre-wrap', CALM_CODE)
+const COMMAND = cn('font-mono break-all whitespace-pre-wrap', CALM_CODE)
 
 /** The command as written, under Command when Seti words it above; a worded tool call has Details. */
 function Command({ request }: { request: PermissionRequest }) {
@@ -166,7 +164,7 @@ function DenyNote({ note, onChange }: { note: string; onChange: (note: string) =
         value={note}
         maxLength={2000}
         placeholder="Note if you deny (optional)"
-        className="h-7 text-xs calm:h-9 calm:rounded-[10px] calm:text-ui"
+        className="h-9 rounded-[10px] text-ui md:text-ui"
         onChange={(e) => {
           onChange(e.target.value)
         }}
@@ -187,7 +185,7 @@ interface DenyProps {
 
 function DenyButton({ plain, label, busy, onDeny }: DenyProps) {
   const button = (
-    <Button size="sm" variant="outline" className={cn(ACTION, CALM_QUIET)} disabled={busy} onClick={onDeny}>
+    <Button size="sm" variant="outline" className={cn(CALM_BUTTON, CALM_QUIET)} disabled={busy} onClick={onDeny}>
       <X />
       {label}
     </Button>
@@ -263,13 +261,13 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
       ref={seen}
       data-request-card
       aria-label={plan ? 'Plan approval' : `Permission request for ${toolLabel(request.tool_name)}`}
-      className={cn('border border-warning/60 bg-warning/5 px-3 py-2.5 text-xs', CALM_CARD, className)}
+      className={cn('border', CALM_CARD, className)}
     >
-      <div className="flex items-start gap-2 calm:gap-2.5">
+      <div className="flex items-start gap-2.5">
         <RequestMark />
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div className="flex flex-wrap items-baseline gap-x-2">
-            <p className="font-medium text-foreground calm:text-ui calm:font-semibold">
+            <p className="text-foreground text-ui font-semibold">
               <RequestTitle request={request} />
             </p>
             <PermissionCountdown request={request} />
@@ -290,7 +288,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
             <Button
               size="sm"
-              className={cn(ACTION, CALM_ANSWER)}
+              className={cn(CALM_BUTTON, CALM_ANSWER)}
               disabled={busy || stopped}
               onClick={() => void answer('allow')}
             >
@@ -302,7 +300,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
                 <Button
                   size="sm"
                   variant="outline"
-                  className={ACTION}
+                  className={CALM_BUTTON}
                   disabled={busy || stopped}
                   onClick={() => void answer('always')}
                 >
@@ -316,14 +314,14 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
               request={request}
               busy={busy}
               noted={plain === null}
-              className={ACTION}
+              className={CALM_BUTTON}
               onLookUp={(lookUp) => void answer('deny', { lookUp })}
             />
             <EditButton
               editable={request.editable && request.tool_name.startsWith('mcp__')}
               editing={editing}
               busy={busy}
-              className={ACTION}
+              className={CALM_BUTTON}
               onEdit={edits.open}
             />
             {rules && (
@@ -334,9 +332,9 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
             )}
           </div>
           {rules && (
-            <p className="text-2xs text-muted-foreground calm:text-meta">
+            <p className="text-muted-foreground text-meta">
               Always adds{' '}
-              <span className="font-mono break-all calm:rounded-[5px] calm:border calm:border-border calm:bg-code calm:px-1.5 calm:py-0.5">
+              <span className="font-mono break-all rounded-[5px] border border-border bg-code px-1.5 py-0.5">
                 {request.suggestions.join(', ')}
               </span>
             </p>

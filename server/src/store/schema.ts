@@ -139,6 +139,7 @@ import {
   TASK_DELEGATED_BY,
   TASK_SESSION,
   TASK_DOCKER,
+  TASK_HOST_NETWORK,
   TASK_ROOT,
   TASK_TURN_ORIGIN,
   TASK_UNSANDBOXED_PROXY,
@@ -387,5 +388,6 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 202, name: 'room_wait_resource', sql: ROOM_WAIT_RESOURCE },
   { version: 203, name: 'ea_provider', sql: EA_PROVIDER },
   { version: 204, name: 'egress_days', sql: EGRESS_DAYS },
-  { version: 205, name: 'mod_updates_wait', sql: MOD_UPDATES_WAIT, run: delayedUpdatesWait },
+  { version: 205, name: 'task_host_network', sql: TASK_HOST_NETWORK },
+  { version: 206, name: 'mod_updates_wait', sql: MOD_UPDATES_WAIT, run: delayedUpdatesWait },
 ]
