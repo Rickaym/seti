@@ -124,8 +124,8 @@ test('imports a few ticked sessions together, leaving out one whose folder is el
   await expect(importButton).toBeDisabled()
   await expect(notesItem.getByRole('group', { name: 'Pull requests' })).toContainText('No pull requests found')
 
-  await laptopItem.getByRole('button', { name: `Remove ${laptop.title}` }).click()
   await notesItem.getByLabel('Agent title').fill('E2E notes, continued')
+  await laptopItem.getByRole('button', { name: `Remove ${laptop.title}` }).click()
   const importOne = page
     .getByRole('dialog', { name: 'Review 1 session' })
     .getByRole('button', { name: 'Import 1 session' })
