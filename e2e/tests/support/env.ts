@@ -143,6 +143,7 @@ export function serverEnv(): NodeJS.ProcessEnv {
     SETI_TEST_DISK_FILE: paths.disk,
     SETI_TEST_MEMORY_FILE: paths.memory,
     SETI_TEST_METADATA: '',
+    SETI_TEST_PORT_RANGE: '65000 65001',
   }
 }
 

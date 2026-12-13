@@ -7,7 +7,12 @@ const RESERVED_FILE = '/proc/sys/net/ipv4/ip_local_reserved_ports'
 /** A file's text, or null where it cannot be read. */
 type Read = (file: string) => string | null
 
+/** A test names the range as `low high`, since CI's database may itself sit on an ephemeral port. */
 const readProc: Read = (file) => {
+  const named = process.env.SETI_TEST_PORT_RANGE
+  if (named !== undefined) {
+    return file === RANGE_FILE ? named : ''
+  }
   try {
     return fs.readFileSync(file, 'utf8')
   } catch {

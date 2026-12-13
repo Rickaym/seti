@@ -13,7 +13,7 @@ function files(range: string, reserved = '') {
 
 describe("the machine's ephemeral port range", () => {
   it('is fine where it leaves out every guarded port', () => {
-    expect(ephemeralClash(files('32768\t60999'))).toBeNull()
+    expect(ephemeralClash(files('65000\t65001'))).toBeNull()
   })
 
   it('refuses Host network where it covers PostgreSQL, Redis or Seti, unless the port is reserved', () => {
