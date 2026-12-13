@@ -1,4 +1,7 @@
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
+
+/** The migrations-on-shapes job runs this file alone; the sharded server tests leave it out. */
+const SHAPE_JOB = 'src/migrations-on-shapes.test.ts'
 
 export default defineConfig({
   test: {
@@ -11,5 +14,6 @@ export default defineConfig({
     // That host runs at load 15 to 50, where a correct test can take several times its idle time.
     testTimeout: 20_000,
     hookTimeout: 60_000,
+    exclude: process.env.SETI_SHAPE_JOB === '1' ? configDefaults.exclude : [...configDefaults.exclude, SHAPE_JOB],
   },
 })

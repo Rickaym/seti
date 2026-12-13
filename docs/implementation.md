@@ -244,6 +244,14 @@ with another top-level folder.
   and `db-shape-json.ts` in one read-only transaction. `db-shape-words.ts` collects Seti's words
   from the installed source and the migrations' SQL, and the file's schema is `dbShapeSchema` in
   `shared/src/db-shape.ts` (RES-45).
+- **Migrations on shapes.** `server/src/db-shape-fill.ts` fills an empty database at a shape's
+  migration with synthetic rows from a seed: parents before children, each column's value from
+  SQL in `db-shape-fill-values.ts`, rows a CHECK, a reference or a unique key refuses left out, a
+  table over 200,000 rows filled at a fraction, then the audit chain sealed and sequences moved
+  on (`db-shape-seal.ts`). `server/src/migrations-on-shapes.ts` applies each later migration
+  through `migrate` and times it; `migrations-on-shapes.test.ts`, which only the CI job of that
+  name runs, does so for every shape in `server/test/db-shapes/` and checks the 60-second
+  budget at full size, the audit chain and the store readers.
 
 ## Sandbox mechanism
 
