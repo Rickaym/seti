@@ -191,7 +191,7 @@ function DenyNote({ note, onChange }: { note: string; onChange: (note: string) =
         value={note}
         maxLength={2000}
         placeholder="Note if you deny"
-        className="h-9 min-w-40 flex-1 basis-40 max-md:order-first max-md:basis-full rounded-[10px] text-ui md:text-ui dense:h-8"
+        className="h-9 rounded-[10px] text-ui md:text-ui dense:h-8"
         onChange={(e) => {
           onChange(e.target.value)
         }}
@@ -300,92 +300,92 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
       aria-label={plan ? 'Plan approval' : `Permission request for ${toolLabel(request.tool_name)}`}
       className={cn('border', CALM_CARD, className)}
     >
-      <div className="flex items-start gap-2.5">
-        <RequestMark />
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <div className="flex flex-wrap items-baseline gap-x-2">
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <div className="flex items-start gap-2.5">
+          <RequestMark />
+          <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
             <p className="text-foreground text-ui font-semibold">
               <RequestTitle request={request} />
             </p>
-            <PermissionCountdown request={request} />
             <RewordedMark updated={reworded.updated} />
           </div>
-          <CallLines
-            request={request}
-            draft={inPlace}
-            onSend={() => {
-              if (!stopped) {
-                void answer('allow')
-              }
-            }}
-          />
-          <Reason request={request} />
-          <CallFields tool={request.tool_name} fields={fields} editing={editing} />
-          <Raw request={request} />
-          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <Button
-              size="sm"
-              className={cn(CALM_BUTTON, CALM_ANSWER)}
-              disabled={busy || stopped}
-              onClick={() => void answer('allow')}
-            >
-              <Check />
-              {plan ? 'Approve' : words.allow}
-            </Button>
-            {always && (
-              <Hint text={alwaysHint}>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className={CALM_BUTTON}
-                  disabled={busy || stopped}
-                  onClick={() => void answer('always')}
-                >
-                  <CheckCheck />
-                  Always
-                </Button>
-              </Hint>
-            )}
-            <DenyButton plain={plain} label={words.deny} busy={busy} onDeny={() => void answer('deny')} />
-            <SlackLookUp
-              request={request}
-              busy={busy}
-              noted={plain === null}
-              className={CALM_BUTTON}
-              onLookUp={(lookUp) => void answer('deny', { lookUp })}
-            />
-            <EditButton
-              editable={request.editable && request.tool_name.startsWith('mcp__')}
-              editing={editing}
-              busy={busy}
-              className={CALM_BUTTON}
-              onEdit={edits.open}
-            />
-            {rules && (
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                <Switch id={scopeId} size="sm" checked={everyAgent} onCheckedChange={setEveryAgent} />
-                <label htmlFor={scopeId}>All agents</label>
-              </span>
-            )}
-            {plain === null && <DenyNote note={note} onChange={setNote} />}
-          </div>
-          {rules && (
-            <p className="text-muted-foreground text-meta">
-              Always adds{' '}
-              <span className="font-mono break-all rounded-[5px] border border-border bg-code px-1.5 py-0.5">
-                {request.suggestions.join(', ')}
-              </span>
-            </p>
-          )}
-          <NarrowOffer
-            rule={request.narrow}
-            busy={busy}
-            stopped={stopped}
-            onKeep={() => void answer('always', { narrow: true })}
-          />
-          {repeat && <p className="text-2xs text-muted-foreground">{REPEAT_ALWAYS}.</p>}
-          <EditedNote edited={edited} />
         </div>
+        <CallLines
+          request={request}
+          draft={inPlace}
+          onSend={() => {
+            if (!stopped) {
+              void answer('allow')
+            }
+          }}
+        />
+        <Reason request={request} />
+        <CallFields tool={request.tool_name} fields={fields} editing={editing} />
+        <Raw request={request} />
+        {plain === null && <DenyNote note={note} onChange={setNote} />}
+        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+          <Button
+            size="sm"
+            className={cn(CALM_BUTTON, CALM_ANSWER)}
+            disabled={busy || stopped}
+            onClick={() => void answer('allow')}
+          >
+            <Check />
+            {plan ? 'Approve' : words.allow}
+          </Button>
+          {always && (
+            <Hint text={alwaysHint}>
+              <Button
+                size="sm"
+                variant="outline"
+                className={CALM_BUTTON}
+                disabled={busy || stopped}
+                onClick={() => void answer('always')}
+              >
+                <CheckCheck />
+                Always
+              </Button>
+            </Hint>
+          )}
+          <DenyButton plain={plain} label={words.deny} busy={busy} onDeny={() => void answer('deny')} />
+          <SlackLookUp
+            request={request}
+            busy={busy}
+            noted={plain === null}
+            className={CALM_BUTTON}
+            onLookUp={(lookUp) => void answer('deny', { lookUp })}
+          />
+          <EditButton
+            editable={request.editable && request.tool_name.startsWith('mcp__')}
+            editing={editing}
+            busy={busy}
+            className={CALM_BUTTON}
+            onEdit={edits.open}
+          />
+          {rules && (
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <Switch id={scopeId} size="sm" checked={everyAgent} onCheckedChange={setEveryAgent} />
+              <label htmlFor={scopeId}>All agents</label>
+            </span>
+          )}
+          <PermissionCountdown request={request} />
+        </div>
+        {rules && (
+          <p className="text-muted-foreground text-meta">
+            Always adds{' '}
+            <span className="font-mono break-all rounded-[5px] border border-border bg-code px-1.5 py-0.5">
+              {request.suggestions.join(', ')}
+            </span>
+          </p>
+        )}
+        <NarrowOffer
+          rule={request.narrow}
+          busy={busy}
+          stopped={stopped}
+          onKeep={() => void answer('always', { narrow: true })}
+        />
+        {repeat && <p className="text-2xs text-muted-foreground">{REPEAT_ALWAYS}.</p>}
+        <EditedNote edited={edited} />
       </div>
     </section>
   )

@@ -22,7 +22,7 @@ test('on a phone the user enters a secret on the Requests page and the agent get
   await secret.getByLabel(`Value of ${SECRET_NAME}`).fill(value)
   await secret.getByRole('button', { name: 'Show value' }).tap()
   await expect(secret.getByLabel(`Value of ${SECRET_NAME}`)).toHaveAttribute('type', 'text')
-  await expect(sentLine(page)).toHaveText('1 of 1 answered')
+  await expect(sentLine(page)).toHaveText(/^1 of 1 answered/)
   await page.getByRole('button', { name: 'Submit all' }).tap()
 
   await expect(page).toHaveURL(/#requests$/)

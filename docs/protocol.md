@@ -993,7 +993,10 @@ interrupted only for that.
   ATT-35 never applies to it. A request the client cannot read in full still shows a minimal card
   that opens the agent's requests, and the fault is logged to the browser console once. Open
   questions show their full form there, as the Requests section does (options, the user's own
-  words, a secret's field) with one Submit, unless the agent's Requests drawer holds them. The
+  words, a secret's field) with one Submit, unless the agent's Requests drawer holds them. On the
+  Requests page, once every open question has its answer, Submit all runs by itself after five
+  seconds, shown as a count beside it: a change to an answer starts the count again, writing in a
+  field holds it until the field is left, Hold stops it, and a secret is never sent this way. The
   question call in the transcript shows each question and, once settled, its answer: a call's
   questions are those recorded with the runtime's id of that call, which `ask_question` takes from
   the call's MCP `_meta` when the runtime sends it.
