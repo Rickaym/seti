@@ -58,13 +58,13 @@ function FailedNote({ send, store }: { send: PendingSend; store: PendingStore })
   )
 }
 
-/** Floats in the message's corner, so the row keeps its height when its stored row replaces it. */
+/** Says the message is on its way to a screen reader only, so the bubble keeps its words' width. */
 function SendingLabel({ state }: { state: PendingSend['state'] }) {
   if (state !== 'sending' && state !== 'retrying') {
     return null
   }
   return (
-    <span className="float-right ml-3 text-2xs text-muted-foreground" data-sending-label="">
+    <span className="sr-only" data-sending-label="">
       {state === 'retrying' ? RETRYING_LABEL : 'Sending...'}
     </span>
   )
@@ -78,6 +78,7 @@ function PendingRow({ send, store }: { send: PendingSend; store: PendingStore })
         className={cn(
           'border-primary/30 whitespace-pre-wrap',
           CALM_BUBBLE,
+          'motion-safe:transition-opacity motion-safe:duration-700 motion-safe:ease-out',
           send.state !== 'sent' && 'opacity-60',
           send.state === 'failed' && 'border-dashed',
         )}
@@ -85,6 +86,11 @@ function PendingRow({ send, store }: { send: PendingSend; store: PendingStore })
         <SendingLabel state={send.state} />
         <PendingText text={send.prompt} files={send.files} />
       </div>
+      {send.state === 'retrying' && (
+        <p aria-hidden className="text-right text-2xs text-muted-foreground">
+          Retrying
+        </p>
+      )}
       {send.state === 'failed' && <FailedNote send={send} store={store} />}
     </div>
   )
