@@ -44,7 +44,7 @@ async function agentBusy(task: Task): Promise<string | null> {
 async function agentShape(task: Task): Promise<string> {
   const layout = task.root === null ? 'own folders' : 'root'
   const moved = (await movedFromOf(task)) === undefined ? '' : ' moved'
-  return `${task.runtime} ${layout}${moved}`
+  return `${task.runtime} ${layout}${moved}${task.host_network ? ' host network' : ''}`
 }
 
 const defaultHost: CanaryHost = {

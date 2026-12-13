@@ -59,8 +59,13 @@ export interface PermissionRule {
   hits_since: string | null
 }
 
-/** Which agents a built-in rule applies to. */
-export type BuiltInScope = 'all' | 'sandboxed' | 'unsandboxed'
+/**
+ * Which agents a built-in rule applies to: all, sandboxed (on its own network or Host network),
+ * unsandboxed, sandboxed on its own network only (closed), or any agent not held to its own
+ * network (outside: Host network or unsandboxed).
+ */
+export const BUILT_IN_SCOPES = ['all', 'sandboxed', 'unsandboxed', 'closed', 'outside'] as const
+export type BuiltInScope = (typeof BUILT_IN_SCOPES)[number]
 
 /** A rule Seti applies on its own, which the settings page lists but cannot remove. */
 export interface BuiltInRule {
@@ -315,7 +320,7 @@ export const CLAUDE_BEHAVIORS = ['allow', 'ask', 'deny'] as const satisfies read
 const builtInSchema = z.object({
   behavior: z.enum(CLAUDE_BEHAVIORS),
   rule: z.string(),
-  applies: z.enum(['all', 'sandboxed', 'unsandboxed']),
+  applies: z.enum(BUILT_IN_SCOPES),
 }) satisfies ResponseSchema<BuiltInRule>
 
 const inheritedSchema = z.object({

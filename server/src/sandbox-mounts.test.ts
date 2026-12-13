@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { canonicalRoot } from './git-dirs.js'
 import { readHostConfig } from './mcp-borrowed.js'
 import { bwrapArgs } from './sandbox-bwrap.js'
@@ -18,6 +18,7 @@ import {
   type SandboxLayout,
   WORK_DIR,
 } from './sandbox-mounts.js'
+import { resolverMounts } from './sandbox-resolver.js'
 
 const mountsOf = (layout: SandboxLayout) => sandboxMounts(layout, hostView(layout))
 
@@ -275,6 +276,47 @@ describe('sandboxMounts', () => {
         expect(parent).toBeLessThan(index)
       }
     }
+  })
+})
+
+describe('the open sandbox on Host network', () => {
+  const stub = '/run/systemd/resolve/stub-resolv.conf'
+
+  it('binds the resolver file under /run read-only after the /run tmpfs, and nothing else changes', () => {
+    const real = fs.realpathSync
+    const spy = vi
+      .spyOn(fs, 'realpathSync')
+      .mockImplementation((file: fs.PathLike, options?: fs.EncodingOption) =>
+        file === '/etc/resolv.conf' ? stub : real(file, options),
+      )
+    try {
+      const own = mountsOf(layout())
+      const open = mountsOf(layout({ network: 'host' }))
+      expect(find(own, stub)).toEqual([])
+      expect(find(open, stub)).toEqual([{ kind: 'ro-bind', src: stub, dest: stub }])
+      expect(open.findIndex((mount) => mount.dest === stub)).toBeGreaterThan(
+        open.findIndex((mount) => mount.dest === '/run'),
+      )
+      expect(open.filter((mount) => mount.dest !== stub)).toEqual(own)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('binds nothing for a resolver file outside /run, which /etc already shows', () => {
+    const spy = vi.spyOn(fs, 'realpathSync').mockReturnValue('/etc/resolv.conf')
+    try {
+      expect(resolverMounts('host')).toEqual([])
+      expect(resolverMounts('own')).toEqual([])
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('shares the network it starts in instead of a network of its own', () => {
+    expect(bwrapArgs([], '/', false, true)).toContain('--unshare-net')
+    expect(bwrapArgs([], '/', false, false)).not.toContain('--unshare-net')
+    expect(bwrapArgs([], '/', false, false)).toEqual(expect.arrayContaining(['--unshare-pid', '--unshare-ipc']))
   })
 })
 

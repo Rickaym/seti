@@ -5,9 +5,11 @@ import {
   type MessagingCallKind,
   type MessagingService,
 } from '@seti/shared'
+import { GMAIL_ADAPTER } from './gmail.js'
+import { SLACK_ADAPTER, SLACK_CLIENT_ADAPTER } from './slack.js'
 import { WHATSAPP_ADAPTER } from './whatsapp.js'
 
-const ADAPTERS: readonly MessagingAdapter[] = [WHATSAPP_ADAPTER]
+const ADAPTERS: readonly MessagingAdapter[] = [WHATSAPP_ADAPTER, SLACK_ADAPTER, SLACK_CLIENT_ADAPTER, GMAIL_ADAPTER]
 
 /** Every messaging adapter Seti has. */
 export const messagingAdapters = (): readonly MessagingAdapter[] => ADAPTERS

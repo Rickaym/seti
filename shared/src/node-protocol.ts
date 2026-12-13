@@ -41,6 +41,8 @@ export const sessionChanged = z.object({
   accepting: z.boolean(),
   autoQueued: z.boolean(),
   background: z.int().nonnegative(),
+  /** The process runs in the open sandbox, on this machine's network. */
+  hostNetwork: z.literal(true).exactOptional(),
 })
 
 const memoryCap = z.object({ high_mb: z.number(), max_mb: z.number(), swap_max_mb: z.number() })
@@ -205,7 +207,7 @@ const askSchemas = {
     ask: z.object({ spec: z.unknown() }),
     answer: z.discriminatedUnion('rewind', [
       z.object({ rewind: z.literal(true) }),
-      z.object({ rewind: z.literal(false), key: z.string() }),
+      z.object({ rewind: z.literal(false), key: z.string(), hostNetwork: z.boolean().exactOptional() }),
     ]),
   },
   /**

@@ -22,6 +22,9 @@ function noteOf(docker: DockerAccess): string {
   if (docker.unavailable === 'unsandboxed') {
     return 'Outside the sandbox: as you'
   }
+  if (docker.unavailable === 'host_network') {
+    return 'Off while Host network is on'
+  }
   if (docker.unavailable === 'in_use' || (docker.on && docker.stopped !== null)) {
     return dockerReason(docker) ?? ''
   }

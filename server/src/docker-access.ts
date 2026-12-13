@@ -6,16 +6,20 @@ import { sliceHolders } from './containers/slices.js'
 
 /**
  * The agent's Docker switch as its access shows it: unsandboxed it follows the user's own reach;
- * sandboxed it names what keeps its engine from running here, such as other agents holding every
- * id slice this host has, or a stop for the disk budget.
+ * on Host network it has none, since the engine needs the sandbox's own network; sandboxed it
+ * names what keeps its engine from running here, such as other agents holding every id slice
+ * this host has, or a stop for the disk budget.
  */
 export async function dockerAccess(
-  task: Pick<Task, 'id' | 'docker' | 'root'>,
+  task: Pick<Task, 'id' | 'docker' | 'root' | 'host_network'>,
   sandboxed: boolean,
 ): Promise<DockerAccess> {
   const none = { on: task.docker, holders: [], stopped: null }
   if (!sandboxed) {
     return { ...none, unavailable: 'unsandboxed' }
+  }
+  if (task.host_network) {
+    return { ...none, unavailable: 'host_network' }
   }
   const unavailable = await containersUnavailable()
   const { host } = engineHost()

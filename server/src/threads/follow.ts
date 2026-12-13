@@ -4,22 +4,18 @@ import { now, tasks } from '../db.js'
 import { messagingService, type MessagingService } from '../mcp-identity.js'
 import { messagingAdapters } from '../messaging/registry.js'
 import { threadFollows, type SentMessage } from '../store/threads.js'
-import { GMAIL_SENDS } from './gmail-send.js'
 import { adapterSendReader, createMcpSendWatcher } from './mcp-sends.js'
-import { CLIENT_SEND, createSlackSendWatcher } from './slack-send.js'
+import { createSlackSendWatcher } from './slack-send.js'
 
 /** How many threads one agent follows at once; a new one stops the least recent, kept ones last. */
 export const THREAD_CAP = 50
 
 const watchSlackSends = createSlackSendWatcher()
-/** Services whose sends Seti follows once the call's server proves to be that service's. */
-const MCP_SENDS: readonly { service: MessagingService; watch: ReturnType<typeof createMcpSendWatcher> }[] = [
-  ...messagingAdapters().map((adapter) => ({
-    service: adapter.service,
-    watch: createMcpSendWatcher(adapterSendReader(adapter)),
-  })),
-  { service: 'gmail', watch: createMcpSendWatcher(GMAIL_SENDS) },
-]
+/** Each adapter's sends, which Seti follows once the call's server proves to be that service's. */
+const ADAPTER_SENDS = messagingAdapters().map((adapter) => ({
+  service: adapter.service,
+  watch: createMcpSendWatcher(adapterSendReader(adapter)),
+}))
 
 /** Where a thread is, as the audit log names it, such as `slack C123 thread 1700000000.000100`. */
 const threadPlace = (follow: FollowedThread) =>
@@ -58,26 +54,14 @@ async function auditCapStop(taskId: string, title: string, follow: FollowedThrea
 
 type Identify = (server: string) => Promise<MessagingService | null>
 
-/** The servers of the client sends these events start that the user marked as their Slack. */
-async function markedClients(events: readonly RuntimeEvent[], identify: Identify): Promise<Set<string>> {
-  const servers = new Set(
-    events.flatMap((event) =>
-      event.type === 'tool.started' && event.call.mcp?.tool === CLIENT_SEND ? [event.call.mcp.server] : [],
-    ),
-  )
-  const marked = new Set<string>()
-  for (const server of servers) {
-    if ((await identify(server)) === 'slack-client') {
-      marked.add(server)
-    }
-  }
-  return marked
-}
-
-/** The adapters' and Gmail's sends in these events whose server proves to be that service's. */
-async function mcpSends(taskId: string, events: readonly RuntimeEvent[], identify: Identify): Promise<SentMessage[]> {
+/** The adapters' sends in these events whose server proves to be that adapter's service. */
+async function adapterSends(
+  taskId: string,
+  events: readonly RuntimeEvent[],
+  identify: Identify,
+): Promise<SentMessage[]> {
   const sent: SentMessage[] = []
-  for (const { service, watch } of MCP_SENDS) {
+  for (const { service, watch } of ADAPTER_SENDS) {
     for (const send of watch(taskId, events)) {
       if ((await identify(send.server)) === service) {
         sent.push(send.sent)
@@ -87,16 +71,28 @@ async function mcpSends(taskId: string, events: readonly RuntimeEvent[], identif
   return sent
 }
 
+/** Each message once, though a proven server's adapter and the watch by tool name both report it. */
+function once(sent: readonly SentMessage[]): SentMessage[] {
+  const seen = new Set<string>()
+  return sent.filter((message) => {
+    const key = message.message === null ? null : `${message.service} ${message.container} ${message.message}`
+    if (key !== null && seen.has(key)) {
+      return false
+    }
+    if (key !== null) {
+      seen.add(key)
+    }
+    return true
+  })
+}
+
 /** Follows the thread of every Slack, WhatsApp and Gmail message the agent sent in these events. */
 export async function followSentThreads(
   taskId: string,
   events: readonly RuntimeEvent[],
   identify: Identify = messagingService,
 ): Promise<void> {
-  const sent = [
-    ...watchSlackSends(taskId, events, await markedClients(events, identify)),
-    ...(await mcpSends(taskId, events, identify)),
-  ]
+  const sent = once([...watchSlackSends(taskId, events), ...(await adapterSends(taskId, events, identify))])
   if (sent.length === 0) {
     return
   }

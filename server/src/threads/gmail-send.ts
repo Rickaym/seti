@@ -1,5 +1,5 @@
-import { isRecord, type ToolCall } from '@seti/shared'
-import type { McpSend, McpSendReader } from './mcp-sends.js'
+import { isRecord, messagingCallKind, type SentPlace } from '@seti/shared'
+import { GMAIL_PATTERNS } from '../policy/plain-gmail-table.js'
 
 const GMAIL_ID = /^[0-9a-f]{8,32}$/i
 
@@ -25,8 +25,8 @@ function sentMessage(value: unknown, depth = 0): { id: string; thread: string } 
 }
 
 /** The Gmail thread a send, reply or forward put a message in; null when the result names none. */
-function sentIn(call: ToolCall, result: string): McpSend | null {
-  if (call.mcp === undefined) {
+export function gmailSentIn(tool: string, _input: Record<string, unknown>, result: string): SentPlace | null {
+  if (messagingCallKind(GMAIL_PATTERNS, tool) !== 'send') {
     return null
   }
   let parsed: unknown
@@ -36,21 +36,7 @@ function sentIn(call: ToolCall, result: string): McpSend | null {
     return null
   }
   const found = sentMessage(parsed)
-  if (found === null) {
-    return null
-  }
-  const sent = {
-    service: 'gmail',
-    space: '',
-    container: found.thread,
-    thread: found.thread,
-    message: found.id,
-    url: null,
-  }
-  return { server: call.mcp.server, sent }
+  return found === null
+    ? null
+    : { container: found.thread, thread: found.thread, message: found.id, url: null, addressees: [] }
 }
-
-const GMAIL_SEND_TOOLS = new Set(['send_message', 'reply', 'forward'])
-
-/** The Gmail MCP tools that put mail in front of people. */
-export const GMAIL_SENDS: McpSendReader = { sends: (tool) => GMAIL_SEND_TOOLS.has(tool), sentIn }

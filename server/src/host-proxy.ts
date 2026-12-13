@@ -1,9 +1,8 @@
 import path from 'node:path'
-import { LOOPBACK_USER } from './egress-loopback.js'
 import type { LaunchPlan } from './launch-plan.js'
 import { proxyHere } from './proxy-owner.js'
 import { gitEnv } from './sandbox-git.js'
-import { readLoopback, type LoopbackAt } from './task-loopback.js'
+import { loopbackUrl, readLoopback, type LoopbackAt } from './task-loopback.js'
 import { sandboxCaPublic, startProxy } from './task-proxy.js'
 import { GITHUB_PLACEHOLDER } from './task-sandbox.js'
 
@@ -15,7 +14,7 @@ const LOCAL = 'localhost,127.0.0.1,::1'
  * the credential, gh and git use the proxy's token too, over https.
  */
 function hostProxyVariables(at: LoopbackAt, caDir: string, github: boolean): Record<string, string> {
-  const url = `http://${LOOPBACK_USER}:${at.token}@127.0.0.1:${String(at.port)}`
+  const url = loopbackUrl(at)
   const bundle = path.join(caDir, 'bundle.pem')
   return {
     HTTPS_PROXY: url,

@@ -77,26 +77,33 @@ class LoopbackOnly:
 
 
 class SetiOnly:
-    """Answers only requests with the token Seti and the EA share, so no other process drives it."""
+    """Answers only requests and websockets with the token Seti and the EA share, so no other
+    process drives it; plain HTTP to an open path is the one exception."""
 
     def __init__(self, app: ASGIApp, token: str) -> None:
         self.app = app
         self.expected = f"Bearer {token}".encode() if token else b""
 
+    def _refusal(self, scope: Scope) -> JSONResponse | None:
+        if scope["type"] not in ("http", "websocket"):
+            return None
+        if scope["type"] == "http" and scope["path"] in OPEN_PATHS:
+            return None
+        if self.expected == b"":
+            return error_response(503, "The EA is not configured", "It has no seti-api-token credential")
+        presented = dict(scope["headers"]).get(b"authorization", b"")
+        if not hmac.compare_digest(presented, self.expected):
+            return error_response(401, "Unauthorized", "Only Seti calls the EA")
+        return None
+
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] == "http" and scope["path"] not in OPEN_PATHS:
-            presented = dict(scope["headers"]).get(b"authorization", b"")
-            if self.expected == b"":
-                response = error_response(
-                    503, "The EA is not configured", "It has no seti-api-token credential"
-                )
-                await response(scope, receive, send)
-                return
-            if not hmac.compare_digest(presented, self.expected):
-                response = error_response(401, "Unauthorized", "Only Seti calls the EA")
-                await response(scope, receive, send)
-                return
-        await self.app(scope, receive, send)
+        refusal = self._refusal(scope)
+        if refusal is None:
+            await self.app(scope, receive, send)
+        elif scope["type"] == "websocket":
+            await send({"type": "websocket.close", "code": 1008})
+        else:
+            await refusal(scope, receive, send)
 
 
 def to_ice_servers(servers: list[IceServerDict]) -> list[IceServer]:
@@ -368,6 +375,7 @@ def create_app(
             "provider_source": settings.provider_source,
             "provider_socket": None if socket_state is None else socket_state.path,
             "provider_problem": None if socket_state is None else socket_state.problem,
+            "tcp_problem": None if socket_state is None else socket_state.tcp_problem,
         }
 
     @app.get("/tools")

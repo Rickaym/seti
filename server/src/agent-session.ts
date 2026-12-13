@@ -70,6 +70,8 @@ export class LiveSession {
   backlog: NextMessage[]
   /** Seti ended the session on purpose, so errors the ending causes are not reported. */
   closed = false
+  /** It started in the open sandbox, on this machine's network. */
+  private onHostNetwork = false
   /** Resolves once the session has ended and its messages are recorded. */
   done: Promise<void> = Promise.resolve()
   private input = new InputQueue()
@@ -186,6 +188,16 @@ export class LiveSession {
   /** The running process's controls; null before it starts or once it closed. */
   get openRuntime(): DefaultSession | null {
     return this.closed ? null : this.runtime
+  }
+
+  /** Whether the process starts in the open sandbox, on this machine's network. */
+  startOn(hostNetwork: boolean): void {
+    this.onHostNetwork = hostNetwork
+  }
+
+  /** It started in the open sandbox. */
+  get hostNetwork(): boolean {
+    return this.onHostNetwork
   }
 
   /** The process starts on the runtime with the setup key, null when its setup changed meanwhile. */

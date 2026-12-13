@@ -1,5 +1,5 @@
 [Unit]
-Description=Seti Executive Assistant voice bot on 127.0.0.1:3007
+Description=Seti Executive Assistant voice bot on run/ea.sock in the Seti home
 After=network-online.target seti.service
 Wants=network-online.target
 

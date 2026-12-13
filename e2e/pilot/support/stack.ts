@@ -114,6 +114,7 @@ function eaEnv(root: string, ports: Ports, eaToken: string): NodeJS.ProcessEnv {
   return {
     ...inherited(),
     HOME: path.join(root, 'ea-home'),
+    SETI_HOME: path.join(root, 'seti'),
     SETI_EA_ENV: envFile,
     SETI_EA_MODEL_DIR: path.join(CACHE, 'ea-models'),
     SETI_PILOT_CACHE: CACHE,

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { autoQueueBlocker, isRunning, mirrorClosed, mirrorSession, sessionState } from './session-mirror.js'
+import {
+  autoQueueBlocker,
+  isRunning,
+  mirrorClosed,
+  mirrorSession,
+  sessionState,
+  watchOpenSandboxIdle,
+} from './session-mirror.js'
 
 const state = (over: Partial<Parameters<typeof mirrorSession>[1]> = {}) => ({
   type: 'session.changed' as const,
@@ -12,6 +19,20 @@ const state = (over: Partial<Parameters<typeof mirrorSession>[1]> = {}) => ({
 })
 
 describe('session mirror', () => {
+  it('names an open sandbox whose session has no turn running, at the end and in a snapshot', () => {
+    const seen: string[] = []
+    watchOpenSandboxIdle((taskId) => {
+      seen.push(taskId)
+    })
+    mirrorSession('o1', state({ hostNetwork: true }))
+    mirrorSession('o2', state({ running: false }))
+    expect(seen).toEqual([])
+    mirrorSession('o1', state({ hostNetwork: true, running: false, background: 1 }))
+    mirrorSession('o3', state({ hostNetwork: true, running: false }))
+    mirrorSession('o4', state({ hostNetwork: true, open: false, running: false }))
+    expect(seen).toEqual(['o1', 'o3'])
+  })
+
   it('reads a session as its node last reported it', () => {
     mirrorSession('m1', state({ background: 2 }))
     expect(isRunning('m1')).toBe(true)

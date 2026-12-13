@@ -32,8 +32,8 @@ const ENDED =
 
 /**
  * Refuses a move to the agent's own runtime, to one that runs only sandboxed while the agent runs
- * unsandboxed, to a model Seti does not offer, or to one that cannot start an agent on its
- * credential now.
+ * unsandboxed or on Host network, to a model Seti does not offer, or to one that cannot start an
+ * agent on its credential now.
  */
 export async function refuseMove(task: Task, to: Move): Promise<void> {
   const name = RUNTIME_NAMES[to.runtime]
@@ -42,6 +42,9 @@ export async function refuseMove(task: Task, to: Move): Promise<void> {
   }
   if (!task.sandbox && !runsUnsandboxed(to.runtime)) {
     throw new HttpError(409, `${name} runs only in Seti's sandbox; turn the sandbox on for ${task.title} first.`)
+  }
+  if (task.host_network && !runsUnsandboxed(to.runtime)) {
+    throw new HttpError(409, `${name} has no Host network; turn it off for ${task.title} first.`)
   }
   await pickedRuntime({ runtime: to.runtime, model: to.model ?? undefined })
   await requireRuntime(to.runtime, task.profile_id, to.model)

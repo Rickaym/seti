@@ -39,11 +39,14 @@ export const GH_READS = [
   'gh issue list',
 ]
 
+/** Tools the sandbox contains on any network: its mounts bound edits and the proxy WebFetch. */
+const SANDBOXED_TOOLS = ['Edit', 'Write', 'NotebookEdit', 'WebFetch']
+
 /**
- * Tools the sandbox contains: its mounts bound edits and the egress proxy bounds the network. A
- * shared tool is a script that runs inside it like a Bash command.
+ * Tools only a sandbox on its own network contains, since a command there reaches nothing but its
+ * proxy. A shared tool is a script that runs like a Bash command. On Host network they ask.
  */
-const SANDBOXED_TOOLS = ['Bash', 'Edit', 'Write', 'NotebookEdit', 'WebFetch', `mcp__${SHARED_TOOL_SERVER}`]
+const CLOSED_TOOLS = ['Bash', `mcp__${SHARED_TOOL_SERVER}`]
 
 /** Killing processes by name hits other agents' and the user's processes too. */
 const KILL_COMMANDS = ['pkill', 'killall']
@@ -75,7 +78,8 @@ export function builtInRules(): BuiltInRule[] {
   return [
     ...ALWAYS_ALLOWED.map((tool) => rule('allow', tool, 'all')),
     ...SANDBOXED_TOOLS.map((tool) => rule('allow', tool, 'sandboxed')),
-    ...GH_READS.map((command) => rule('allow', `Bash(${command}:*)`, 'unsandboxed')),
+    ...CLOSED_TOOLS.map((tool) => rule('allow', tool, 'closed')),
+    ...GH_READS.map((command) => rule('allow', `Bash(${command}:*)`, 'outside')),
     ...RUNS_UNSANDBOXED.map((entry) => rule('ask', `Edit(//${entry})`, 'unsandboxed')),
     ...KILL_COMMANDS.map((command) => rule('deny', `Bash(${command}:*)`, 'all')),
   ]
@@ -87,15 +91,29 @@ export type PermissionSettings = Record<ClaudeBehavior, string[]>
 interface RuleSources {
   builtIn: readonly BuiltInRule[]
   sandboxed: boolean
+  /** Sandboxed on this machine's network (Host network). */
+  hostNetwork?: boolean
   /** Global rules, then the agent's own. */
   stored: readonly Pick<PermissionRule, 'behavior' | 'rule'>[]
   /** Deny rules Seti keeps whatever the user adds, such as for credentials. */
   fixedDeny: readonly string[]
 }
 
-/** Whether a built-in rule applies to an agent inside or outside the sandbox. */
-export const appliesTo = (rule: BuiltInRule, sandboxed: boolean) =>
-  rule.applies === 'all' || (rule.applies === 'sandboxed') === sandboxed
+/** Whether a built-in rule applies to an agent, by its sandbox and the network it runs on. */
+export function appliesTo(rule: BuiltInRule, sandboxed: boolean, hostNetwork = false): boolean {
+  switch (rule.applies) {
+    case 'all':
+      return true
+    case 'sandboxed':
+      return sandboxed
+    case 'unsandboxed':
+      return !sandboxed
+    case 'closed':
+      return sandboxed && !hostNetwork
+    case 'outside':
+      return !sandboxed || hostNetwork
+  }
+}
 
 /**
  * Every rule an agent runs with, by behavior, each once. A review rule goes to the runtime as an
@@ -104,7 +122,8 @@ export const appliesTo = (rule: BuiltInRule, sandboxed: boolean) =>
  */
 export function composeRules(sources: RuleSources): PermissionSettings {
   const stored = sources.stored.filter((rule) => !setiOnlyRule(rule.rule))
-  const rules = [...sources.builtIn.filter((rule) => appliesTo(rule, sources.sandboxed)), ...stored]
+  const builtIn = sources.builtIn.filter((rule) => appliesTo(rule, sources.sandboxed, sources.hostNetwork))
+  const rules = [...builtIn, ...stored]
   const of = (...behaviors: PermissionRule['behavior'][]) => [
     ...new Set(rules.filter((rule) => behaviors.includes(rule.behavior)).map((rule) => rule.rule)),
   ]
