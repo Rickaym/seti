@@ -8,6 +8,8 @@ import {
   reachWhy,
   type ReachGroup,
   type ReachItem,
+  type ReachUse,
+  type SocketClass,
 } from '@seti/shared'
 import { hostItem, NO_LEVER, outside, reachItem, switchOf, type ReachFacts } from './reach-facts.js'
 import { keyItems, toolItems } from './reach-items.js'
@@ -112,11 +114,32 @@ function closedItems(facts: ReachFacts): ReachItem[] {
   ]
 }
 
-/** What Host network opens beyond the sandbox, and the hosts its proxy still refused. */
+/** Samples of its sockets in these classes in the window, as an item's use; null for none. */
+function socketUse(facts: ReachFacts, classes: readonly SocketClass[]): ReachUse | null {
+  const uses = facts.sockets.filter((use) => classes.includes(use.class))
+  if (uses.length === 0) {
+    return null
+  }
+  const lastDay = uses.map((use) => use.last_day).reduce((a, b) => (a > b ? a : b), '')
+  return { requests: uses.reduce((sum, use) => sum + use.samples, 0), writes: null, last_day: lastDay }
+}
+
+/** What Host network opens beyond the sandbox, with its sampled use, and hosts still refused. */
 const openItems = (facts: ReachFacts): ReachItem[] => [
-  reachItem({ ...OPEN, key: 'net:other', name: 'Other protocols' }),
-  reachItem({ ...OPEN, key: 'net:machine', name: "This machine's services" }),
-  reachItem({ ...OPEN, key: 'net:cloud', name: "This machine's cloud identity", why: reachWhy('cloud_identity') }),
+  reachItem({
+    ...OPEN,
+    key: 'net:other',
+    name: 'Other protocols',
+    used: socketUse(facts, ['private', 'public', 'bound']),
+  }),
+  reachItem({ ...OPEN, key: 'net:machine', name: "This machine's services", used: socketUse(facts, ['loopback']) }),
+  reachItem({
+    ...OPEN,
+    key: 'net:cloud',
+    name: "This machine's cloud identity",
+    why: reachWhy('cloud_identity'),
+    used: socketUse(facts, ['metadata']),
+  }),
   reachItem({ ...OPEN, key: 'net:serve', name: 'Chosen TCP ports', state: 'off', why: reachWhy('no_tcp_bind') }),
   ...refusedItems(facts),
 ]

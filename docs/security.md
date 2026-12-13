@@ -252,13 +252,32 @@ An unsandboxed agent does not inherit Seti's own environment. Its runtime proces
 process starts (tools, hooks, MCP servers), its `!` commands and its side question and rewind
 helpers start from the variables a sandbox passes (`PATH`, locale, `TZ`, terminal, editor and
 toolchain variables), the account's `HOME`, `USER`, `LOGNAME` and `SHELL`, the session's
-`XDG_RUNTIME_DIR` and XDG base folders, and `CLAUDE_CONFIG_DIR` where it is set. Seti then adds
+`XDG_RUNTIME_DIR` and XDG base folders, `CLAUDE_CONFIG_DIR` where it is set, and Claude Code's
+own settings where the service's environment sets them: the proxy variables (`HTTPS_PROXY`,
+`HTTP_PROXY`, `NO_PROXY`, `ALL_PROXY`), `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE` and `SSL_CERT_DIR`,
+`CLAUDE_CODE_OAUTH_TOKEN`, and Claude Code's model, gateway URL, Bedrock and Vertex settings
+(`passed-env.ts` names each). Seti then adds
 what it sets for the agent: the git shim, the agent's `TMPDIR`, heap size and workspace, its
 connections' placeholders, and with Proxy on the proxy variables. Nothing else of `seti.env` or
 the service's environment reaches them: no `SETI_` setting, no database or Redis address, no API
 key and no variable of your own. A variable an agent needs belongs in its credential, as a
 connection or through `ask_secret`. A terminal for the agent is your login shell, which starts
-from the session's variables alone and then reads your profile and rc files.
+from the session's variables alone and then reads your profile and rc files. Seti's own Claude
+Code helpers on the host (folder probes, the planner, account reads, plugin commands, MCP
+configuration and sign-ins), which start your MCP servers, start from the same variables, plus
+only what a helper passes for its one command, such as an MCP client secret.
+
+Claude Code hands its own environment on to every MCP server it starts, with one exception it
+makes itself: `CLAUDE_CODE_OAUTH_TOKEN` does not reach the server (checked against the Claude Code
+that Seti pins). So an MCP server started by a helper or by an agent outside the sandbox sees the
+variables above, the proxy and CA settings included, but never Claude Code's login token, a
+`SETI_` setting, the database or Redis address, or a key of yours. For that reason Seti never
+passes a model login Claude Code would hand on: `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` (a
+gateway's token), and AWS keys for Bedrock (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
+`AWS_SESSION_TOKEN`, `AWS_BEARER_TOKEN_BEDROCK`). If Claude Code then finds no login, Settings,
+Runtimes says which of them Seti held back instead of a plain signed out. Sign Claude Code in, use
+`CLAUDE_CODE_OAUTH_TOKEN`, give Seti a long-lived token in Settings, Runtimes, or for Bedrock use
+`AWS_PROFILE`.
 
 This keeps Seti's settings out of the agent's environment, not out of its reach: the agent still
 runs as the Seti user and can read the files they come from (What is not protected).
@@ -1083,6 +1102,42 @@ The proxy keeps them in memory and reports them at most a minute apart, so a cra
 that minute and a clean stop loses nothing. Refused hosts stay transcript lines with their port
 and count ([EGR-16](protocol.md#73-egress)). The user and the EA read the counts in an agent's
 reach, and an agent reads its own ([RCH-4](protocol.md#79-reach)).
+
+## Sockets of agents on Host network
+
+Seti samples the sockets of each agent on Host network every 30 seconds
+([SBX-27](protocol.md#72-sandbox)), since the traffic that is the reason it is on this machine's
+network skips its proxy. The resource sampler already walks each agent's process tree, the
+processes below the one Seti started with the agent's id; the sandbox's own PID namespace keeps a
+process that detaches inside that tree, and a pid whose start time changed since the walk is
+skipped. For those processes Seti reads only their fd links, to find socket inodes, and the
+kernel's TCP and UDP tables of each network namespace they are in. A sample adds one per day to
+each protocol, peer address class (this machine, private, a cloud metadata address, public, or a
+UDP port outside the ephemeral range that it holds with no peer) and port. No address beyond its class, no
+packet, no payload and no process name is read or stored; past 200 ports per agent and day the
+rest count as port 0. Rows are kept 35 days and are not audited. Every reader of an agent's reach
+sees them, as protocols, classes and ports only.
+
+## What an agent outside the sandbox would lose in it
+
+For an agent whose sandbox is off, the Access dialog lists what would change for it in the
+sandbox, with a fix for each ([RCH-8](protocol.md#79-reach)). Seti builds the list in its own
+process when you or the EA open the agent's reach: it reads the agent's tool calls of the last 30
+days from the database, only the rows that start calls, cut in the database to each call's name
+and the inputs that name a command, a path or an address, so a file a call wrote, an edit or a
+tool's result is never loaded, and it never opens a file in any folder. It reads shell lines with
+the policy's shell parser and keeps, in memory and only until Seti restarts, kinds of findings
+with folders, hosts, ports and program names, their counts and last days. Nothing of it is
+written to the database, a log or the audit chain, and a command line or value it read is never
+kept. Folders are named to the depth of two below the home or three elsewhere, so the list can
+offer Add folder without naming files. A name the agent's command gave is kept on one line
+without control, bidirectional or zero-width characters, cut at 200 characters, and dropped when
+it reads as a credential; the EA gets each name in quotes, marked as the agent's data and not
+instructions. One read scans for at most a second and the rest is read in the background, so a
+long history never stalls Seti; until then the list says it is still reading. The list is yours
+and the EA's: agents reading reach, even their own, get none, and mods and paired devices are
+refused. It changes nothing; moving the agent is a later step, and the list is advisory: an agent
+can hide a need behind a script or invent one ([RCH-9](protocol.md#79-reach)).
 
 ## Redaction of what agents print
 

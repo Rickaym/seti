@@ -23,13 +23,17 @@ export function resetFakeClaudeCli(): void {
   fs.rmSync(callsFile, { force: true })
 }
 
-/** Puts a fake `claude` on SETI_CLAUDE_BIN that answers plugin commands from a state file. */
+/**
+ * Puts a fake `claude` on SETI_CLAUDE_BIN that answers plugin commands from a state file. The
+ * script names the file itself, since Seti starts its helpers with none of its own variables.
+ */
 export function fakeClaudeCliEnv(): NodeJS.ProcessEnv {
   resetFakeClaudeCli()
   const cli = path.join(import.meta.dirname, 'fake-claude-cli.ts')
   const bin = path.join(dir, 'claude')
-  fs.writeFileSync(bin, `#!/bin/sh\nexec "${process.execPath}" "${cli}" "$@"\n`, { mode: 0o755 })
-  return { SETI_CLAUDE_BIN: bin, SETI_E2E_CLAUDE_STATE: stateFile }
+  const run = `SETI_E2E_CLAUDE_STATE="${stateFile}" exec "${process.execPath}" "${cli}" "$@"`
+  fs.writeFileSync(bin, `#!/bin/sh\n${run}\n`, { mode: 0o755 })
+  return { SETI_CLAUDE_BIN: bin }
 }
 
 /** The arguments of every change the fake ran, in order. */

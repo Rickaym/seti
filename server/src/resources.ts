@@ -30,6 +30,7 @@ import {
 import { ComponentProbe } from './resource-components.js'
 import { evaluateRules, type CpuPoint, type TaskCandidate } from './resource-rules.js'
 import { TASK_ID_ENV } from './session-options.js'
+import { socketSampler } from './socket-sampler.js'
 import { sandboxPolicy } from './store/sandbox.js'
 import { currentToolCall, type OpenToolCall } from './tool-calls.js'
 import { noteWorkFolders, type AgentTree } from './work-claims.js'
@@ -335,11 +336,12 @@ export class ResourceSampler {
     )
     const sandboxOn = (await sandboxPolicy.get().catch(() => null))?.enabled === true
     const measured = await Promise.all(found.map(async (claude) => this.taskRow(scan, claude, sandboxOn)))
-    const trees = found.flatMap(({ stat, taskId }) =>
-      taskId === null
+    const trees = found.flatMap(({ stat, taskId }) => {
+      const tree = [stat, ...descendants(scan.children, stat.pid)]
+      return taskId === null
         ? []
-        : [{ taskId, pids: [stat.pid, ...descendants(scan.children, stat.pid).map((kid) => kid.pid)] }],
-    )
+        : [{ taskId, pids: tree.map((each) => each.pid), starts: tree.map((each) => each.startTicks) }]
+    })
     this.onTrees(trees).catch((e: unknown) => {
       process.stderr.write(`noting agents' folders failed: ${errorText(e)}\n`)
     })
@@ -353,4 +355,9 @@ export class ResourceSampler {
   }
 }
 
-export const resourceSampler = new ResourceSampler(new Proc(), process.pid, agentParents, noteWorkFolders)
+/** What each tick's agent trees feed: the folders agents made, and open agents' sockets. */
+async function noteTrees(trees: readonly AgentTree[]): Promise<void> {
+  await Promise.all([noteWorkFolders(trees), socketSampler.note(trees)])
+}
+
+export const resourceSampler = new ResourceSampler(new Proc(), process.pid, agentParents, noteTrees)

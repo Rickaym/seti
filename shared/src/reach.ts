@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { ChangeKind } from './change-requests.js'
+import type { AgentMoving, SocketUse } from './reach-moving.js'
 import type { ReachWhy } from './reach-words.js'
 
 /** The groups of an agent's reach, in the order every surface shows them. */
@@ -28,6 +29,7 @@ export type ReachPage = 'sandbox' | 'credentials' | 'mcp' | 'runtimes'
 export type ReachLever =
   | { kind: 'switch'; key: string }
   | { kind: 'allow_host'; host: string; port: number }
+  | { kind: 'add_folder'; path: string; read_only: boolean }
   | { kind: 'sign_in'; server: string }
   | { kind: 'page'; page: ReachPage }
   | { kind: 'none' }
@@ -100,6 +102,13 @@ export interface AgentReach {
   items: ReachItem[]
   /** The hosts its proxy let through in the window, most requests first. */
   reached: ReachedHost[]
+  /** On Host network: its sockets' protocols, address classes and ports in the window. */
+  sockets: SocketUse[]
+  /**
+   * Outside the sandbox on an install whose sandbox is on: what would change in the sandbox, from
+   * its last 30 days. Null otherwise, and for every reader but the user and the EA.
+   */
+  moving: AgentMoving | null
 }
 
 const REACH_DAYS_MAX = 30
