@@ -17,12 +17,14 @@ import { FOLD_TEXT } from '@/components/fold-text'
 import { EmailView } from '@/components/requests/EmailView'
 import { MessageEditor } from '@/components/requests/MessageEditor'
 import { ActionLine, PlainWords } from '@/components/requests/PlainWords'
+import { RewordedMark } from '@/components/requests/RewordedMark'
 import { ScriptSteps } from '@/components/requests/ScriptSteps'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import type { MessageDraft } from '@/hooks/useMessageEdit'
+import { useReworded } from '@/hooks/useReworded'
 import { useSeenCard } from '@/hooks/useSeenCard'
 import { useSingleFlight } from '@/hooks/useSingleFlight'
 import { useTasks } from '@/hooks/useTasks'
@@ -236,30 +238,34 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
   const always = rules || repeat
   const alwaysHint = repeat ? REPEAT_ALWAYS : alwaysWords(request.suggestions)
   const words = answerWords(request.plain)
+  const reworded = useReworded(JSON.stringify(request.plain))
 
   const answer = async (decision: PermissionDecision, extra: { lookUp?: string; narrow?: boolean } = {}) =>
-    flight(async () => {
-      const body: AnswerPermissionInput = {
-        decision,
-        scope: everyAgent ? 'global' : 'agent',
-        ...denial(decision, plain, extra.lookUp ?? note.trim()),
-        ...edits.answer(),
-        ...(extra.narrow === true ? { narrow: true } : {}),
-      }
-      try {
-        await answerPermission(request, body)
-        onAnswered()
-        return true
-      } catch (e) {
-        toast.error(errorText(e))
-        return false
-      }
-    })
+    reworded.guard(async () =>
+      flight(async () => {
+        const body: AnswerPermissionInput = {
+          decision,
+          scope: everyAgent ? 'global' : 'agent',
+          ...denial(decision, plain, extra.lookUp ?? note.trim()),
+          ...edits.answer(),
+          ...(extra.narrow === true ? { narrow: true } : {}),
+        }
+        try {
+          await answerPermission(request, body)
+          onAnswered()
+          return true
+        } catch (e) {
+          toast.error(errorText(e))
+          return false
+        }
+      }),
+    )
 
   return (
     <section
       ref={seen}
       data-request-card
+      data-settling={reworded.marker}
       aria-label={plan ? 'Plan approval' : `Permission request for ${toolLabel(request.tool_name)}`}
       className={cn('border', CALM_CARD, className)}
     >
@@ -271,6 +277,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
               <RequestTitle request={request} />
             </p>
             <PermissionCountdown request={request} />
+            <RewordedMark updated={reworded.updated} />
           </div>
           <CallLines
             request={request}

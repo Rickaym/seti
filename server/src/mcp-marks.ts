@@ -61,6 +61,7 @@ const modChoices = (): McpModChoice[] =>
     mod: entry.modName,
     sends: [...entry.declared.tools.send],
     reaches: [...entry.reaches],
+    posts: entry.posts,
   }))
 
 function viewOf(entry: MarkEntry, mark: MarkRow | undefined, offered: readonly McpTool[]): McpMark {

@@ -1,10 +1,22 @@
+import { randomUUID } from 'node:crypto'
 import type { ModDefinition, ServerModApi } from '@seti/mod-api'
-import { describeCapabilities, diffCapabilities, modManifest, needsConsent, type ModManifestInput } from '@seti/shared'
-import { afterEach, describe, expect, it } from 'vitest'
+import {
+  consentLines,
+  describeCapabilities,
+  diffCapabilities,
+  modManifest,
+  needsConsent,
+  type ModManifestInput,
+} from '@seti/shared'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { tasks } from '../db.js'
 import { modMessagingAdapters } from '../messaging/mod-adapters.js'
 import { messagingAdapter } from '../messaging/registry.js'
+import { callHash } from '../permission-grants.js'
 import { modLogs } from '../store/mod-logic.js'
+import { permissionRequests } from '../store/permissions.js'
 import { ModHost } from './host.js'
+import { rewordPending } from './messaging.js'
 
 const RELAY = {
   id: 'relay',
@@ -136,5 +148,46 @@ describe('messaging adapters at consent', () => {
   it('refuses a manifest whose send pattern is a bare wildcard', () => {
     const everything = { ...RELAY, tools: { ...RELAY.tools, send: ['*'] } }
     expect(modManifest.safeParse(manifest({ contributes: { messagingAdapters: [everything] } })).success).toBe(false)
+  })
+
+  it('says when the mod can post where agents read, and that a read pattern hands it read calls too', () => {
+    const capabilities = [
+      { name: 'messaging.adapter' as const, hosts: ['relay.example.com'] },
+      { name: 'chat.post' as const, public: true },
+    ]
+    const parsed = modManifest.parse(manifest({ capabilities }))
+    expect(describeCapabilities(parsed)[0]).toContain(
+      'before you decide on it, and it can post them where agents read them.',
+    )
+    expect(consentLines(parsed, () => null)[0]?.detail).toContain(
+      'A pattern such as get_* also hands it the arguments of read tools whose names match.',
+    )
+  })
+})
+
+describe('a request worded again after a late reading', () => {
+  it('is worded again once, however often the reading arrives', async () => {
+    const task = `reword-${randomUUID().slice(0, 8)}`
+    await tasks.insert({ id: task, title: task, repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [] })
+    const tool = 'mcp__relay__post'
+    const input = { room: 'room-1', text: 'hi' }
+    await permissionRequests.open({
+      id: randomUUID(),
+      task_id: task,
+      tool_name: tool,
+      kind: 'tool',
+      summary: 'hi',
+      input: JSON.stringify(input),
+      reason: null,
+      suggestions: [],
+      editable: true,
+      input_hash: callHash(tool, input),
+      timeout_minutes: 60,
+    })
+    const setPlain = vi.spyOn(permissionRequests, 'setPlain')
+    await rewordPending(tool, { text: 'hi', room: 'room-1' })
+    await rewordPending(tool, input)
+    expect(setPlain).toHaveBeenCalledTimes(1)
+    setPlain.mockRestore()
   })
 })

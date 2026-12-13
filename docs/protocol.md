@@ -3933,8 +3933,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   mod reads each call in its logic (`onMessaging`); a bundled mod registers the reading from its
   server half (`registerMessagingAdapter`). The consent line names the send patterns and says
   plainly that the mod's code receives the full arguments of every call to those tools, from every
-  agent, before the user decides on it, and, when the mod also holds `net.fetch` or `connection`,
-  where it could send them on. Adding the capability, a host, or any change to an entry is an
+  agent, before the user decides on it, that a pattern such as `get_*` hands it read calls too, and,
+  when the mod also holds `net.fetch`, `connection` or `chat.post`, where it could send them on. Adding the capability, a host, or any change to an entry is an
   update that waits for consent (MOD-15). The service reads as `mod:<mod>.<id>`.
   Why: chat and mail servers Seti has no adapter for deserve a send card the user can check, and a
   mod can supply that reading without being trusted to decide anything.
@@ -3964,8 +3964,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   argument holds, names one argument for two parts, or leaves out an argument that reads as a
   recipient, copy, message or HTML, the send shows in the generic form with `sends` and a
   `reading` that says why, never with the mod's own words, and it still waits. A request waits at
-  most 750 ms for the reading: after that it shows the call as written and is worded again when
-  the reading comes. The request's one-line summary is the checked recipient and message, else the
+  most 750 ms for the reading: after that it shows the call as written and is worded again, once,
+  when the reading comes. A shown card worded again says Updated with an icon, announced politely
+  to screen readers, keeps its buttons in their order, and ignores taps on its answer buttons for
+  half a second after the change (a notification re-arms, as a moved one does). The request's one-line summary is the checked recipient and message, else the
   call's own text. A reading of the same call is kept for a minute. A reading that throws counts as
   a failed event of the mod (`mod_limits`), so a mod that keeps failing backs off and is turned off.
   Why: a card is what the user approves, so it MUST show only what the call itself will send.

@@ -50,6 +50,7 @@ const entry = (read: ModReader, extra: Partial<ModMessagingAdapter> = {}): ModAd
   modName: 'Relay',
   declared: declared(extra),
   reaches: [],
+  posts: false,
   read: async (call) => {
     reads += 1
     return read(call)
