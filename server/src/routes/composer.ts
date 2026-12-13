@@ -18,12 +18,12 @@ import { capabilityCache } from '../capabilities.js'
 import { commandCatalog, nearbyDirs } from '../commands.js'
 import { notEa } from '../ea-guard.js'
 import { HttpError, ok, valid, validJson } from '../http.js'
+import { scopeCwd } from '../mcp-actions.js'
 import { setiCommands } from '../mods/points.js'
 import { agentCapabilities } from '../runtimes/capabilities.js'
 import { runShell, stopShell } from '../shell.js'
 import { inLane } from '../task-lane.js'
 import { requireTask } from '../tasks.js'
-import { scopeCwd } from './capabilities.js'
 
 const catalogFor = async (cwd: string, seti?: readonly ComposerCommand[]) =>
   commandCatalog(await capabilityCache.lookup(cwd, nearbyDirs(cwd)), seti)
@@ -78,9 +78,9 @@ export const taskComposerRoutes = new Hono()
     return ok(c, progress)
   })
 
-async function scopeDirectory(query: { repo_id?: string | undefined; cwd?: string | undefined }): Promise<string> {
-  if (query.repo_id !== undefined || query.cwd === undefined) {
-    return scopeCwd(query.repo_id)
+function scopeDirectory(query: { cwd?: string | undefined }): string {
+  if (query.cwd === undefined) {
+    return scopeCwd()
   }
   if (!path.isAbsolute(query.cwd) || !fs.existsSync(query.cwd)) {
     throw new HttpError(400, 'Working directory does not exist')
@@ -90,5 +90,5 @@ async function scopeDirectory(query: { repo_id?: string | undefined; cwd?: strin
 
 /** Slash commands for a directory before any task exists there, as in the New task dialog. */
 export const commandRoutes = new Hono().get('/', compress(), valid('query', commandScopeQuery), async (c) =>
-  ok(c, await catalogFor(await scopeDirectory(c.req.valid('query')))),
+  ok(c, await catalogFor(scopeDirectory(c.req.valid('query')))),
 )

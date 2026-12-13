@@ -84,7 +84,7 @@ describe('the Self level, with workers', () => {
       expect(worker.has(name), name).toBe(false)
     }
     expect(worker.has('post_team_chat')).toBe(true)
-    for (const name of ['delete_agent', 'restore_agent', 'rewind_agent', 'read_team_chat', 'add_repo']) {
+    for (const name of ['delete_agent', 'restore_agent', 'rewind_agent', 'read_team_chat', 'remove_plugin']) {
       expect(at.self?.has(name), name).toBe(false)
     }
   })

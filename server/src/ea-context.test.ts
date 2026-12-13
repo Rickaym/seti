@@ -69,7 +69,6 @@ function task(id: string, title: string, status: TaskStatus, extra: Partial<Task
     pinned: false,
     color: null,
     setup: null,
-    warm_caches: [],
     workspace_id: 'w1',
     notifications_muted: false,
     status_line: null,

@@ -24,7 +24,7 @@ import { cn } from '@/lib/utils'
 import { AccountUsage, RefreshLimits } from './AccountUsage'
 import { SettingRow } from './layout'
 
-const ROW = 'flex items-center gap-3 border-b border-border px-3 py-2.5 max-md:flex-wrap'
+const ROW = 'flex items-center gap-3 border-b border-border px-3 py-2.5 last:border-b-0 max-md:flex-wrap'
 
 function NameForm({
   label,

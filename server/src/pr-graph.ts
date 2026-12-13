@@ -97,15 +97,15 @@ function relateTasks(
 }
 
 /** A base only one stacked PR builds on is a feature branch; other bases are long-lived. */
-function longLivedBranches(prs: readonly OpenPr[], repoBases: readonly string[]): Set<string> {
+function longLivedBranches(prs: readonly OpenPr[]): Set<string> {
   const heads = new Set(prs.map((pr) => pr.head_ref))
   const byBase = groupBy(prs, (pr) => pr.base_ref)
   const bases = [...byBase].filter(([base, children]) => !heads.has(base) || children.length > 1).map(([b]) => b)
-  return new Set([...LONG_LIVED, ...repoBases, ...bases])
+  return new Set([...LONG_LIVED, ...bases])
 }
 
-function relateBranches(prs: readonly OpenPr[], repoBases: readonly string[], add: AddEdge): void {
-  const longLived = longLivedBranches(prs, repoBases)
+function relateBranches(prs: readonly OpenPr[], add: AddEdge): void {
+  const longLived = longLivedBranches(prs)
   const byBranch = groupBy(prs, (pr) => pr.head_ref)
   for (const [branch, members] of byBranch) {
     if (members.length < 2 || members.length > MAX_GROUP || longLived.has(branch) || WEB_EDITOR_BRANCH.test(branch)) {
@@ -128,7 +128,6 @@ function byOpenThenLabel(a: RelatedPr, b: RelatedPr): number {
 export function relatePrs(
   prs: readonly OpenPr[],
   tasksByUrl: ReadonlyMap<string, readonly LinkedTask[]>,
-  repoBases: readonly string[] = [],
 ): Map<string, RelatedPr[]> {
   const edges = new Map<string, Map<string, RelatedPr>>()
   const add: AddEdge = (from, to, reason) => {
@@ -142,6 +141,6 @@ export function relatePrs(
   }
   relateMentions(prs, add)
   relateTasks(new Map(prs.map((pr) => [pr.url, pr])), tasksByUrl, add)
-  relateBranches(prs, repoBases, add)
+  relateBranches(prs, add)
   return new Map([...edges].map(([url, out]) => [url, [...out.values()].sort(byOpenThenLabel)]))
 }

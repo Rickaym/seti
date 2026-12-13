@@ -9,7 +9,6 @@ import { eaSettingsInput } from './ea.js'
 import { memoryCapInput } from './memory.js'
 import { pollerSettingsInput } from './pollers.js'
 import { reminderSettingsInput } from './reminders.js'
-import { repoInput } from './repos.js'
 import { codexSettingsInput, geminiSettingsInput } from './runtimes/settings.js'
 import { documented, held, keyedBy, settingsSection } from './settings-doc.js'
 import { storageScheduleInput } from './storage.js'
@@ -252,23 +251,6 @@ const storageSection = settingsSection({
   security: ['auto_clean'],
 })
 
-const repos = settingsSection({
-  page: 'repos',
-  description: 'Repositories Seti knows, by owner/name',
-  schema: documented(
-    {
-      repos: keyedBy(
-        documented(
-          { path: repoInput.shape.path, base_branch: repoInput.shape.base_branch },
-          { path: 'The checkout on this machine', base_branch: 'The branch agents start from' },
-        ),
-      ),
-    },
-    { repos: 'Each repository by its owner/name' },
-  ),
-  security: [],
-})
-
 const webhook = documented(
   {
     source: z.literal('webhook'),
@@ -362,7 +344,6 @@ export const APP_AGENT_SECTIONS = {
   'app.notifications': notifications,
   'app.ea': assistant,
   'agents.lifecycle': lifecycle,
-  'agents.repos': repos,
   'agents.resources': resources,
   'agents.runtimes': runtimes,
   'agents.storage': storageSection,

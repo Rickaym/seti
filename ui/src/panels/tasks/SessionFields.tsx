@@ -1,18 +1,11 @@
-import {
-  costEstimated,
-  DEFAULT_RUNTIME,
-  RUNTIME_NAMES,
-  warmCacheNote,
-  type AgentCapabilities,
-  type Task,
-} from '@seti/shared'
+import { costEstimated, DEFAULT_RUNTIME, RUNTIME_NAMES, type AgentCapabilities, type Task } from '@seti/shared'
 import type { ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
 import { compactionGaps } from '@/lib/compaction-gaps'
 import { NotOnRuntime } from '@/panels/tasks/NotOnRuntime'
 import { OpinionSpend } from '@/panels/tasks/OpinionSpend'
 import { Fields, Row } from '@/panels/tasks/SettingsFields'
-import { PlannerFallback, WarmCaches } from '@/panels/tasks/StartFacts'
+import { PlannerFallback } from '@/panels/tasks/StartFacts'
 import { TaskCompact } from '@/panels/tasks/TaskCompact'
 import { TaskCost } from '@/panels/tasks/TaskCost'
 import { TaskModel } from '@/panels/tasks/TaskModel'
@@ -60,11 +53,6 @@ export function SessionFields({ task, running, children }: { task: Task; running
       {task.setup?.planner === 'fallback' && (
         <Row label="Planner">
           <PlannerFallback setup={task.setup} />
-        </Row>
-      )}
-      {warmCacheNote(task.warm_caches) !== null && (
-        <Row label="Warm caches">
-          <WarmCaches seeds={task.warm_caches} />
         </Row>
       )}
       {task.source_session_id !== null && (

@@ -9,7 +9,7 @@ import { DeleteIconButton } from '@/components/ui/table-action-buttons'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { toast } from '@/lib/toast'
 
-function removeBlocker(server: McpServer, repoId: string | undefined): string | null {
+function removeBlocker(server: McpServer): string | null {
   if (server.scope === 'dynamic' || server.source === 'plugin') {
     return 'Provided by a plugin. Disable or uninstall the plugin with /plugin to remove it.'
   }
@@ -19,26 +19,15 @@ function removeBlocker(server: McpServer, repoId: string | undefined): string | 
   if (!isRemovableScope(server.scope)) {
     return 'Configured outside the user, local and project config files, so claude mcp remove cannot change it.'
   }
-  if (server.scope === 'project' && repoId === undefined) {
-    return 'A project server. Switch the scope to its repo to remove it.'
-  }
   return null
 }
 
 const serverPath = (server: McpServer) => `/mcp/${encodeURIComponent(server.name)}`
 
-function RemoveButton({
-  server,
-  repoId,
-  onRemoved,
-}: {
-  server: McpServer
-  repoId: string | undefined
-  onRemoved: () => void
-}) {
+function RemoveButton({ server, onRemoved }: { server: McpServer; onRemoved: () => void }) {
   const confirm = useConfirm()
   const [busy, setBusy] = useState(false)
-  const blocker = removeBlocker(server, repoId)
+  const blocker = removeBlocker(server)
   const scope = server.scope ?? ''
 
   const remove = async () => {
@@ -48,10 +37,7 @@ function RemoveButton({
     }
     setBusy(true)
     try {
-      const params = new URLSearchParams({
-        scope,
-        ...(scope !== 'user' && repoId !== undefined && { repo_id: repoId }),
-      })
+      const params = new URLSearchParams({ scope })
       await apiDelete(`/mcp/servers/${encodeURIComponent(server.name)}?${params.toString()}`)
       toast.success(`Removed ${server.name}`)
       onRemoved()
@@ -86,13 +72,11 @@ function RemoveButton({
 
 export function ServerActions({
   server,
-  repoId,
   onAuthenticate,
   onReconnected,
   onRemoved,
 }: {
   server: McpServer
-  repoId: string | undefined
   onAuthenticate: () => void
   onReconnected: () => void
   onRemoved: () => void
@@ -102,10 +86,7 @@ export function ServerActions({
   const reconnect = async () => {
     setReconnecting(true)
     try {
-      const next = await apiPost<McpServer>(
-        `${serverPath(server)}/reconnect`,
-        repoId === undefined ? {} : { repo_id: repoId },
-      )
+      const next = await apiPost<McpServer>(`${serverPath(server)}/reconnect`, {})
       const detail = next.error === null ? '' : `: ${next.error}`
       const notify = next.status === 'connected' ? toast.success : toast.warning
       notify(`${server.name} is ${next.status}${detail}`)
@@ -145,7 +126,7 @@ export function ServerActions({
           {reconnecting ? <Loader2 className="animate-spin" /> : <RotateCw />}
         </Button>
       </Hint>
-      <RemoveButton server={server} repoId={repoId} onRemoved={onRemoved} />
+      <RemoveButton server={server} onRemoved={onRemoved} />
     </span>
   )
 }

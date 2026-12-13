@@ -57,7 +57,6 @@ export const knowledgeFields = z.object({
   body: z.string().trim().min(1).max(KNOWLEDGE_BODY_MAX),
   verify: line(KNOWLEDGE_VERIFY_MAX),
   sources: z.array(knowledgeSource).max(KNOWLEDGE_SOURCES_MAX).default([]),
-  repo_id: z.uuid().nullable().default(null),
 })
 export type KnowledgeFields = z.output<typeof knowledgeFields>
 export type KnowledgeFieldsInput = z.input<typeof knowledgeFields>
@@ -82,11 +81,12 @@ export const knowledgeListQuery = z.object({ status: z.enum(KNOWLEDGE_STATUSES).
 
 export const knowledgeSearchQuery = z.object({
   q: z.string().trim().max(200).default(''),
-  repo_id: z.uuid().optional(),
 })
 
 export interface KnowledgeNote extends KnowledgeFields {
   id: string
+  /** The repo an older note was scoped to; its agents still see it. Null for a global note. */
+  repo_id: string | null
   repo_slug: string | null
   status: KnowledgeStatus
   proposer: KnowledgeProposer

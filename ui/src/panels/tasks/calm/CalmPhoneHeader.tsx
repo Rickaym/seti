@@ -83,6 +83,7 @@ export function CalmPhoneRow({ planet, back, title, line, tools }: PhoneRowProps
   return (
     <div
       data-testid="agent-header"
+      data-slot="page-bar"
       className="flex h-14 shrink-0 items-center gap-0.5 border-b border-border pr-1.5 pl-1 typing:hidden"
     >
       {back}

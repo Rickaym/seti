@@ -35,6 +35,7 @@ const inScope = (repoIds: readonly string[] | null) =>
 
 export interface NewNote extends KnowledgeFields {
   id: string
+  repo_id: string | null
   proposer: KnowledgeProposer
   proposer_task_id: string | null
   proposer_title: string | null
@@ -89,7 +90,7 @@ export const knowledge = {
     notes(await sql<NoteRecord[]>`${SELECT} WHERE n.corrects_id = ${id} AND n.status = 'proposed'`).at(0),
   setFields: async (id: string, fields: KnowledgeFields): Promise<KnowledgeNote> => {
     await sql`UPDATE knowledge_note SET kind = ${fields.kind}, title = ${fields.title}, body = ${fields.body},
-        verify = ${fields.verify}, sources = ${JSON.stringify(fields.sources)}, repo_id = ${fields.repo_id},
+        verify = ${fields.verify}, sources = ${JSON.stringify(fields.sources)},
         updated_at = ${now()}
       WHERE id = ${id}`
     return required(id)

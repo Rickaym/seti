@@ -19,7 +19,7 @@ AREAS: list[tuple[str, tuple[str, ...]]] = [
     ("Channels", ("channel", "channels")),
     ("Context", ("context", "knowledge")),
     ("MCP and mods", ("mcp", "plugin", "plugins", "mod")),
-    ("PRs and repos", ("pr", "prs", "repo", "repos")),
+    ("PRs", ("pr", "prs")),
     ("Messaging", ("chat", "message", "file", "question", "asked")),
     (
         "Agents",

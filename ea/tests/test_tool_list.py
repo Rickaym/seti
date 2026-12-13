@@ -45,7 +45,7 @@ def test_summary_is_the_first_sentence() -> None:
 
 
 def test_area_reads_whole_words_of_the_name() -> None:
-    assert area_of("list_prs") == "PRs and repos"
+    assert area_of("list_prs") == "PRs"
     assert area_of("list_processes") == "Agents"
     assert area_of("watch_task") == "Follow-ups"
     assert area_of("set_update_mode") == "Agents"

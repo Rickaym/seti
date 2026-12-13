@@ -1,23 +1,15 @@
 import { createHash, randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import type { ContextFile, ContextFileContent, Repo } from '@seti/shared'
+import type { ContextFile, ContextFileContent } from '@seti/shared'
 import { CLAUDE_HOME } from './config.js'
-import { repos } from './db.js'
 import { HttpError } from './http.js'
-
-const REPO_FILES = { project: 'CLAUDE.md', local: 'CLAUDE.local.md' } as const
-type RepoFileKind = keyof typeof REPO_FILES
-
-const REPO_KEY = /^repo:([^:]+):(project|local)$/
 
 interface Location {
   key: string
   group: string
   label: string
   path: string
-  /** Directory Seti may create when missing; repo checkouts must already exist. */
-  creatable: boolean
 }
 
 const userLocation = (): Location => ({
@@ -25,32 +17,14 @@ const userLocation = (): Location => ({
   group: 'User level',
   label: 'CLAUDE.md',
   path: path.join(CLAUDE_HOME, 'CLAUDE.md'),
-  creatable: true,
-})
-
-const repoLocation = (repo: Repo, kind: RepoFileKind): Location => ({
-  key: `repo:${repo.id}:${kind}`,
-  group: repo.slug,
-  label: REPO_FILES[kind],
-  path: path.join(repo.path, REPO_FILES[kind]),
-  creatable: false,
 })
 
 /** Maps a file key to its computed path. Keys never carry paths, so nothing else is reachable. */
-export async function resolveContextFile(key: string): Promise<Location> {
-  if (key === 'user') {
-    return userLocation()
-  }
-  const match = REPO_KEY.exec(key)
-  const [, repoId = '', kind] = match ?? []
-  if (kind !== 'project' && kind !== 'local') {
+export function resolveContextFile(key: string): Location {
+  if (key !== 'user') {
     throw new HttpError(404, 'Unknown context file')
   }
-  const repo = await repos.get(repoId)
-  if (!repo) {
-    throw new HttpError(404, 'Unknown repo')
-  }
-  return repoLocation(repo, kind)
+  return userLocation()
 }
 
 const hashOf = (content: string) => createHash('sha256').update(content, 'utf8').digest('hex')
@@ -73,13 +47,7 @@ function describe(location: Location): ContextFile {
   }
 }
 
-export async function listContextFiles(): Promise<ContextFile[]> {
-  const locations = [
-    userLocation(),
-    ...(await repos.list()).flatMap((repo) => [repoLocation(repo, 'project'), repoLocation(repo, 'local')]),
-  ]
-  return locations.map(describe)
-}
+export const listContextFiles = (): ContextFile[] => [describe(userLocation())]
 
 function readLocation(location: Location): ContextFileContent {
   const file = describe(location)
@@ -87,7 +55,7 @@ function readLocation(location: Location): ContextFileContent {
   return { ...file, content, hash: file.exists ? hashOf(content) : null }
 }
 
-export const readContextFile = async (key: string) => readLocation(await resolveContextFile(key))
+export const readContextFile = (key: string) => readLocation(resolveContextFile(key))
 
 const withTrailingNewline = (content: string) => (content === '' || content.endsWith('\n') ? content : `${content}\n`)
 
@@ -99,14 +67,10 @@ function writeTarget(location: Location): string {
   return fs.realpathSync(location.path)
 }
 
-function ensureDirectory(location: Location, dir: string): void {
-  if (fs.existsSync(dir)) {
-    return
+function ensureDirectory(dir: string): void {
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true })
   }
-  if (!location.creatable) {
-    throw new HttpError(400, `Directory ${dir} does not exist`)
-  }
-  fs.mkdirSync(dir, { recursive: true })
 }
 
 function atomicWrite(target: string, text: string): void {
@@ -122,18 +86,14 @@ function atomicWrite(target: string, text: string): void {
 }
 
 /** Writes only while the file still hashes to baseHash (null: absent), else throws 409. */
-export async function writeContextFile(
-  key: string,
-  content: string,
-  baseHash: string | null,
-): Promise<ContextFileContent> {
-  const location = await resolveContextFile(key)
+export function writeContextFile(key: string, content: string, baseHash: string | null): ContextFileContent {
+  const location = resolveContextFile(key)
   const current = readLocation(location)
   if (current.hash !== baseHash) {
     throw new HttpError(409, 'The file changed on disk since it was loaded')
   }
   const target = writeTarget(location)
-  ensureDirectory(location, path.dirname(target))
+  ensureDirectory(path.dirname(target))
   atomicWrite(target, withTrailingNewline(content))
   return readLocation(location)
 }

@@ -1,14 +1,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { ForkSessionOptions, SDKSessionInfo, SessionMessage } from '@anthropic-ai/claude-agent-sdk'
-import { auditQuery, type Repo } from '@seti/shared'
+import { auditQuery } from '@seti/shared'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { messages, repos, sql, tasks } from './db.js'
+import { messages, sql, tasks } from './db.js'
 import type { OpenPr } from './github.js'
 import {
   createSessionService,
   defaultPrs,
-  matchRepo,
   sessionTitle,
   suggestPr,
   type SessionDeps,
@@ -36,15 +35,8 @@ const worktree = path.join(scratch, 'worktrees', 'app-1')
 fs.mkdirSync(path.join(checkout, 'web'), { recursive: true })
 fs.mkdirSync(worktree, { recursive: true })
 
-const REPO: Repo = {
-  id: '00000000-0000-4000-8000-00000000000a',
-  slug: 'acme/app',
-  path: checkout,
-  base_branch: 'main',
-  created_at: '2026-01-01',
-}
-const OTHER: Repo = { ...REPO, id: '00000000-0000-4000-8000-00000000000b', slug: 'acme/other', path: '/srv/other' }
-await repos.insert(REPO)
+const APP = 'acme/app'
+const OTHER = 'acme/other'
 
 const CREATED = 'https://github.com/acme/app/pull/12'
 const BRANCH_PR = 'https://github.com/acme/app/pull/7'
@@ -118,11 +110,11 @@ const HISTORY = [
   ),
 ]
 
-function openPr(url: string, head: string, repo = REPO): OpenPr {
+function openPr(url: string, head: string, slug = APP): OpenPr {
   const number = Number(url.split('/').at(-1))
   return {
     key: `app-${String(number)}`,
-    repo_slug: repo.slug,
+    repo_slug: slug,
     number,
     title: `PR ${String(number)}`,
     url,
@@ -154,13 +146,15 @@ const sdk = {
   forkSession: vi.fn<(id: string, options: ForkSessionOptions) => Promise<{ sessionId: string }>>(),
 }
 const openPrs = vi.fn<() => Promise<OpenPr[]>>()
-const worktrees = vi.fn<(repoPath: string) => Promise<string[]>>()
+/** The checkout and its worktree name acme/app as their remote; other folders name none. */
+const remoteSlugs = vi.fn<(dir: string) => Promise<string[]>>()
+const appRemote = async (dir: string) =>
+  Promise.resolve([checkout, worktree].some((root) => dir === root || dir.startsWith(`${root}/`)) ? [APP] : [])
 
 const makeService = (now?: () => number) =>
   createSessionService({
     sdk,
-    repos: repos.list,
-    worktrees,
+    remoteSlugs,
     openPrs,
     knownSessions: sessionLinks.known,
     exists: fs.existsSync,
@@ -178,34 +172,14 @@ beforeEach(() => {
   sdk.getSessionMessages.mockReset().mockImplementation(async (id) => Promise.resolve(id === ID.plain ? [] : HISTORY))
   sdk.forkSession.mockReset().mockImplementation(async () => Promise.resolve({ sessionId: `fork-${String(++forks)}` }))
   openPrs.mockReset().mockResolvedValue(PRS)
-  worktrees.mockReset().mockResolvedValue([checkout, worktree])
+  remoteSlugs.mockReset().mockImplementation(appRemote)
 })
 
 const ids = (page: { sessions: { id: string }[] }) => page.sessions.map((s) => s.id)
 
-describe('matchRepo', () => {
-  const roots = [
-    { repo: REPO, roots: ['/srv/app', '/srv/wt/app-1'] },
-    { repo: OTHER, roots: ['/srv/app/vendor/other'] },
-  ]
-
-  it('matches the checkout, its subdirectories and its worktrees, preferring the deepest root', () => {
-    expect(matchRepo('/srv/app', roots)?.slug).toBe('acme/app')
-    expect(matchRepo('/srv/app/web', roots)?.slug).toBe('acme/app')
-    expect(matchRepo('/srv/wt/app-1/src', roots)?.slug).toBe('acme/app')
-    expect(matchRepo('/srv/app/vendor/other/lib', roots)?.slug).toBe('acme/other')
-  })
-
-  it('does not match siblings that share a prefix, other paths or no cwd', () => {
-    expect(matchRepo('/srv/app2', roots)).toBeNull()
-    expect(matchRepo(String.raw`C:\srv\app`, roots)).toBeNull()
-    expect(matchRepo(null, roots)).toBeNull()
-  })
-})
-
 describe('suggestPr', () => {
   it('picks an open PR of the same repo whose head is the session branch', () => {
-    expect(suggestPr(REPO, 'feat/login', PRS)).toEqual({
+    expect(suggestPr(APP, 'feat/login', PRS)).toEqual({
       url: BRANCH_PR,
       key: 'app-7',
       number: 7,
@@ -213,8 +187,8 @@ describe('suggestPr', () => {
       ci: 'success',
       unresolved_threads: 0,
     })
-    expect(suggestPr(REPO, 'feat/other', PRS)).toBeNull()
-    expect(suggestPr(REPO, 'HEAD', PRS)).toBeNull()
+    expect(suggestPr(APP, 'feat/other', PRS)).toBeNull()
+    expect(suggestPr(APP, 'HEAD', PRS)).toBeNull()
     expect(suggestPr(null, 'feat/login', PRS)).toBeNull()
   })
 })
@@ -243,7 +217,7 @@ describe('sessionTitle', () => {
 })
 
 describe('listing sessions', () => {
-  it('lists terminal sessions newest first with repo, PR and directory checks', async () => {
+  it('lists terminal sessions newest first with the remote of their folder, PR and directory checks', async () => {
     const page = await service.list({ limit: 50, offset: 0 })
     expect(sdk.listSessions).toHaveBeenCalledWith({ includeProgrammatic: false })
     expect(ids(page)).toEqual([ID.web, ID.gone, ID.tree, ID.plain, ID.windows])
@@ -257,14 +231,14 @@ describe('listing sessions', () => {
       last_modified: '2026-09-26T00:00:00.000Z',
       size: 2048,
       cwd_exists: true,
-      repo_id: REPO.id,
       repo_slug: 'acme/app',
       suggested_pr: { url: BRANCH_PR, key: 'app-7', number: 7, title: 'PR 7', ci: 'success', unresolved_threads: 0 },
     })
     const byId = new Map(page.sessions.map((s) => [s.id, s]))
     expect(byId.get(ID.tree)).toMatchObject({ repo_slug: 'acme/app', suggested_pr: null })
-    expect(byId.get(ID.gone)).toMatchObject({ cwd_exists: false, repo_id: null })
-    expect(byId.get(ID.windows)).toMatchObject({ cwd_exists: false, repo_id: null, suggested_pr: null })
+    expect(byId.get(ID.gone)).toMatchObject({ cwd_exists: false, repo_slug: null })
+    expect(byId.get(ID.windows)).toMatchObject({ cwd_exists: false, repo_slug: null, suggested_pr: null })
+    expect(byId.get(ID.plain)).toMatchObject({ cwd_exists: true, repo_slug: null })
     expect(openPrs).toHaveBeenCalledTimes(1)
   })
 
@@ -277,20 +251,21 @@ describe('listing sessions', () => {
     expect(second.total).toBe(5)
   })
 
-  it('skips the PR cache when no listed session belongs to a repo', async () => {
+  it('skips the PR cache when no listed session is in a checkout', async () => {
     await service.list({ q: 'plain', limit: 50, offset: 0 })
     expect(openPrs).not.toHaveBeenCalled()
   })
 
-  it('caches worktree lookups for a minute', async () => {
+  it("reads each folder's remote once a minute and never for a folder that is gone", async () => {
     let clock = 0
     const timed = makeService(() => clock)
     await timed.list({ limit: 50, offset: 0 })
     await timed.list({ limit: 50, offset: 0 })
-    expect(worktrees).toHaveBeenCalledTimes(1)
+    expect(remoteSlugs).toHaveBeenCalledTimes(3)
+    expect(remoteSlugs).not.toHaveBeenCalledWith(path.join(scratch, 'deleted'))
     clock += 61_000
     await timed.list({ limit: 50, offset: 0 })
-    expect(worktrees).toHaveBeenCalledTimes(2)
+    expect(remoteSlugs).toHaveBeenCalledTimes(6)
   })
 })
 
@@ -323,14 +298,14 @@ describe('session detail', () => {
 const importedEvents = async () => auditEvents.page(auditQuery.parse({ kind: 'task.imported' }))
 
 describe('importing a session', () => {
-  it('forks the session and creates an idle task with its history, repo and created PR', async () => {
+  it('forks the session and creates an idle task with its history and PRs, in no registered repo', async () => {
     const task = await service.importSession(ID.web, {})
     expect(sdk.forkSession).toHaveBeenCalledExactlyOnceWith(ID.web, { title: 'Fix login' })
     const forkId = (await sdk.forkSession.mock.results[0]?.value) as { sessionId: string }
     expect(task).toMatchObject({
       title: 'Fix login',
-      repo_id: REPO.id,
-      repo_slug: 'acme/app',
+      repo_id: null,
+      repos: [],
       cwd: path.join(checkout, 'web'),
       worktree: false,
       status: 'idle',
@@ -350,11 +325,11 @@ describe('importing a session', () => {
       actor: 'user',
       subject_type: 'task',
       subject_id: task.id,
-      summary: 'Imported session "Fix login" into acme/app',
+      summary: `Imported session "Fix login" into ${path.join(checkout, 'web')}`,
       detail: {
         title: 'Fix login',
         cwd: path.join(checkout, 'web'),
-        repo: 'acme/app',
+        repo: null,
         source_session_id: ID.web,
         session_id: forkId.sessionId,
         pr_urls: [CREATED, BRANCH_PR],
@@ -380,17 +355,10 @@ describe('importing a session', () => {
     expect(ids(await service.list({ limit: 50, offset: 0 }))).not.toContain(own)
   })
 
-  it('rejects a session whose directory is gone unless a repo is picked', async () => {
+  it('rejects a session whose directory is not on this machine', async () => {
     await expect(service.importSession(ID.gone, {})).rejects.toMatchObject({ status: 400 })
-    await expect(service.importSession(ID.gone, { repo_id: OTHER.id })).rejects.toThrow('Unknown repo')
+    await expect(service.importSession(ID.windows, {})).rejects.toThrow('no longer exists on this machine')
     expect(sdk.forkSession).not.toHaveBeenCalled()
-  })
-
-  it('imports a session from another machine into a chosen repo with its branch PR', async () => {
-    sdk.getSessionMessages.mockResolvedValue([])
-    const task = await service.importSession(ID.windows, { repo_id: REPO.id, title: 'From the laptop' })
-    expect(sdk.forkSession).toHaveBeenCalledExactlyOnceWith(ID.windows, { title: 'From the laptop' })
-    expect(task).toMatchObject({ cwd: checkout, repo_id: REPO.id, source_session_id: ID.windows, pr_urls: [BRANCH_PR] })
   })
 
   it('uses the given PRs, or none, over the ones found in the session', async () => {
@@ -409,7 +377,7 @@ describe('importing a session', () => {
     ])
     expect(results.map((r) => [r.session_id, r.error])).toEqual([
       [ID.tree, null],
-      [ID.gone, 'The session directory no longer exists here; pick a repo to import it into'],
+      [ID.gone, 'The session directory no longer exists on this machine'],
       [ID.web, 'Session is already imported'],
     ])
     expect(await tasks.get(results[0]?.task_id ?? '')).toMatchObject({

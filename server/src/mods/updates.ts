@@ -19,6 +19,7 @@ import { modFootprint, modInstalls, modVersions, switchVersion, type ModInstallR
 import { modHost } from './bundled.js'
 import { requireUserConsent } from './consent-guard.js'
 import { boundByVariable, connectionChoices } from './consent.js'
+import { changedFiles } from './file-diff.js'
 import {
   checkedVersion,
   hostInstalled,
@@ -194,9 +195,12 @@ async function pendingOf(row: ModInstallRow, current: string): Promise<ModPendin
   if (row.pending_hash === null || row.pending_reason === null || row.pending_since === null) {
     return null
   }
-  const version = await modVersions.get(row.mod_id, row.pending_hash)
+  const [version, running] = await Promise.all([
+    modVersions.get(row.mod_id, row.pending_hash),
+    modVersions.get(row.mod_id, row.current_hash),
+  ])
   const manifest = modManifest.safeParse(version?.manifest)
-  if (!manifest.success) {
+  if (version === undefined || !manifest.success) {
     return null
   }
   const [{ changes }, granted, choices] = await Promise.all([
@@ -215,6 +219,7 @@ async function pendingOf(row: ModInstallRow, current: string): Promise<ModPendin
       (line) => line.capability.name === 'connection' && !bound.has(line.capability.variable),
     ),
     older: newer(current, manifest.data.version),
+    files: changedFiles(running?.files ?? new Map(), version.files),
   }
 }
 

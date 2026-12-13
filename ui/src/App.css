@@ -224,8 +224,14 @@
     overflow-wrap: break-word;
   }
 
-  /* The radii of the shared controls; in the base layer, so a part's own rounding wins. */
-  :is([data-slot='button'], [data-slot='input'], [data-slot='textarea'], [data-slot='select-trigger']) {
+  /* Shared control radii, below a part's own rounding; a trigger button matches by its variant. */
+  :is(
+    [data-slot='button'],
+    [data-variant][data-size],
+    [data-slot='input'],
+    [data-slot='textarea'],
+    [data-slot='select-trigger']
+  ) {
     border-radius: var(--radius-lg);
   }
 
@@ -771,6 +777,11 @@ html[data-titlebar='overlay']
   textarea,
   select {
     font-size: 16px;
+  }
+
+  /* A field at the smallest step keeps its 16px lines apart; a leading class still wins. */
+  textarea.text-xs {
+    line-height: var(--tw-leading, 1.5);
   }
 }
 

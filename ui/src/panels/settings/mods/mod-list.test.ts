@@ -64,6 +64,7 @@ const pending = {
   changes: [],
   bindings: [],
   older: false,
+  files: [],
 }
 
 describe('the Mods list', () => {

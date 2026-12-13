@@ -1,8 +1,6 @@
-import type { CapabilitiesSnapshot, Repo } from '@seti/shared'
+import type { CapabilitiesSnapshot } from '@seti/shared'
 import { Loader2, RefreshCw, Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { apiGet } from '@/api'
-import { OptionSelect } from '@/components/OptionSelect'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { relativeTime } from '@/lib/time'
@@ -12,7 +10,7 @@ import { McpSection } from '@/panels/capabilities/McpSection'
 import { PluginSection } from '@/panels/capabilities/PluginSection'
 import { Section } from '@/panels/capabilities/Section'
 import { filterCommands, filterGroups, filterServers, normalize } from '@/panels/capabilities/filter'
-import { useCapabilities, USER_SCOPE } from '@/panels/capabilities/useCapabilities'
+import { useCapabilities } from '@/panels/capabilities/useCapabilities'
 import { SettingsBody, SettingsHeader } from './layout'
 import type { ProbedPageKey } from './pages'
 
@@ -46,37 +44,15 @@ function ProbedAgo({ at }: { at: string }) {
   return <span className="text-xs text-muted-foreground">Probed {relativeTime(at, now)}</span>
 }
 
-function ScopeSelect({ value, onChange }: { value: string; onChange: (scope: string) => void }) {
-  const [repos, setRepos] = useState<Repo[]>([])
-  useEffect(() => {
-    apiGet<Repo[]>('/repos')
-      .then(setRepos)
-      .catch(() => {
-        setRepos([])
-      })
-  }, [])
-  return (
-    <OptionSelect
-      label="Config scope"
-      size="sm"
-      className="w-56 max-md:w-auto max-md:max-w-full"
-      value={value}
-      choices={[{ value: USER_SCOPE, label: 'User' }, ...repos.map((repo) => ({ value: repo.id, label: repo.slug }))]}
-      onChange={onChange}
-    />
-  )
-}
-
 interface BodyProps {
   view: ProbedKind
   snapshot: CapabilitiesSnapshot
   query: string
-  repoId: string | undefined
   onReload: () => void
   onRefresh: () => void
 }
 
-function ProbedBody({ view, snapshot, query, repoId, onReload, onRefresh }: BodyProps) {
+function ProbedBody({ view, snapshot, query, onReload, onRefresh }: BodyProps) {
   const q = normalize(query)
   const searching = q !== ''
   const views = useMemo(() => filterServers(snapshot.servers, q), [snapshot, q])
@@ -85,9 +61,7 @@ function ProbedBody({ view, snapshot, query, repoId, onReload, onRefresh }: Body
 
   switch (view) {
     case 'mcp':
-      return (
-        <McpSection views={views} searching={searching} repoId={repoId} onReload={onReload} onRefresh={onRefresh} />
-      )
+      return <McpSection views={views} searching={searching} onReload={onReload} onRefresh={onRefresh} />
     case 'skills':
       return (
         <div className="space-y-4">
@@ -149,13 +123,12 @@ function RefreshButton({ busy, onClick }: { busy: boolean; onClick: () => void }
   )
 }
 
-/** When the probe ran, its scope, and Refresh, for the header above a probed view. */
+/** When the probe ran, and Refresh, for the header above a probed view. */
 function ProbedActions({ capabilities, onRefresh }: { capabilities: Capabilities; onRefresh: () => void }) {
-  const { scope, snapshot, loading, selectScope } = capabilities
+  const { snapshot, loading } = capabilities
   return (
     <>
       {snapshot !== null && <ProbedAgo key={snapshot.probed_at} at={snapshot.probed_at} />}
-      <ScopeSelect value={scope} onChange={selectScope} />
       <RefreshButton busy={loading} onClick={onRefresh} />
     </>
   )
@@ -163,7 +136,7 @@ function ProbedActions({ capabilities, onRefresh }: { capabilities: Capabilities
 
 /** A searchable view of the probe: MCP servers, skills or subagents. */
 function ProbedView({ view, capabilities }: { view: ProbedKind; capabilities: Capabilities }) {
-  const { scope, snapshot, loading, error, refresh, reload } = capabilities
+  const { snapshot, loading, error, refresh, reload } = capabilities
   const [query, setQuery] = useState('')
   const { label, search } = VIEWS[view]
   return (
@@ -183,14 +156,7 @@ function ProbedView({ view, capabilities }: { view: ProbedKind; capabilities: Ca
               {snapshot.pending_timed_out && ' | some servers were still connecting when the probe stopped'}
             </span>
           </div>
-          <ProbedBody
-            view={view}
-            snapshot={snapshot}
-            query={query}
-            repoId={scope === USER_SCOPE ? undefined : scope}
-            onReload={reload}
-            onRefresh={refresh}
-          />
+          <ProbedBody view={view} snapshot={snapshot} query={query} onReload={reload} onRefresh={refresh} />
         </div>
       )}
     </>
@@ -239,7 +205,7 @@ function PluginsPage({ capabilities, refreshes, onRefresh }: PageProps) {
   )
 }
 
-/** A page that shows one view of the probe, with its scope and Refresh in the header. */
+/** A page that shows one view of the probe, with Refresh in the header. */
 function ProbedPage({ view, capabilities, onRefresh }: Omit<PageProps, 'refreshes'> & { view: ProbedKind }) {
   const { label, description } = VIEWS[view]
   return (

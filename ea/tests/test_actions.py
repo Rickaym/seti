@@ -6,8 +6,6 @@ from fakes import (
     PACK_TRIAGE,
     PR_GONE,
     PR_SETI,
-    REPO_SETI,
-    REPO_WEB,
     SUB_EXPLORE,
     SUB_TESTS,
     TASK_DOCS,
@@ -58,8 +56,6 @@ def test_every_confirm_tool_takes_confirmed_and_every_action_is_held_in_inbox_re
         "unlink_context_pack",
         "update_context_pack",
         "delete_context_pack",
-        "update_repo",
-        "remove_repo",
         "set_agent_role",
         "change_my_context_packs",
         "set_mcp_default",
@@ -639,26 +635,6 @@ async def test_context_pack_create_append_and_delete(tools: EaTools, fake_seti: 
     assert writes[1][1] == f"/api/context/packs/{PACK_TRIAGE}"
     assert writes[1][3]["body"].endswith("Group findings by severity.\n\n- Sentry too.\n")
     assert writes[2][:2] == ("DELETE", "/api/context/packs/3785dbaf-4f57-4752-ba91-9b95f4c6fc19")
-
-
-async def test_repos_add_update_and_remove(tools: EaTools, fake_seti: FakeSeti) -> None:
-    bad = await tools.call("add_repo", {"slug": "Octocat/x", "path": "/tmp/x", "base_branch": "main"})
-    assert not bad.ok
-    assert bad.text == "Seti did not add it: path must be a local git checkout"
-    added = await tools.call("add_repo", {"slug": "Octocat/x", "path": "/home/u/x", "base_branch": "main"})
-    assert added.text == "Registered Octocat/x at /home/u/x, base branch main."
-    asked, done = await confirm(tools, "update_repo", {"repo": "web", "base_branch": "main"})
-    assert "its base branch from dev to main" in asked.text
-    assert done.ok
-    asked, gone = await confirm(tools, "remove_repo", {"repo": "Octocat/seti"})
-    assert gone.text == "Removed Octocat/seti from Seti; its checkout stays on disk."
-    assert "The checkout on disk stays." in asked.text
-    assert [(m, p) for m, p, _, _ in fake_seti.writes()] == [
-        ("POST", "/api/repos"),
-        ("POST", "/api/repos"),
-        ("PUT", f"/api/repos/{REPO_WEB}"),
-        ("DELETE", f"/api/repos/{REPO_SETI}"),
-    ]
 
 
 async def test_seti_errors_come_back_plainly(tools: EaTools, fake_seti: FakeSeti) -> None:

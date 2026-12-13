@@ -58,9 +58,9 @@ const fields = (title: string, extra: Partial<KnowledgeFieldsInput> = {}) => ({
   ...extra,
 })
 
-async function approvedNote(title: string, extra: Partial<KnowledgeFieldsInput> = {}) {
+async function approvedNote(title: string, extra: Partial<KnowledgeFieldsInput> = {}, repoId: string | null = null) {
   const task = await newTask()
-  const note = await proposeKnowledge({ kind: 'agent', task }, knowledgeFields.parse(fields(title, extra)))
+  const note = await proposeKnowledge({ kind: 'agent', task }, knowledgeFields.parse(fields(title, extra)), { repoId })
   return approveKnowledge(note.id, {})
 }
 
@@ -152,7 +152,7 @@ describe('propose_knowledge', () => {
   it('holds an agent to ten waiting proposals', async () => {
     const task = await newTask()
     for (let n = 0; n < 10; n += 1) {
-      await proposeKnowledge({ kind: 'agent', task }, { ...fields(`Note ${String(n)}`), sources: [], repo_id: null })
+      await proposeKnowledge({ kind: 'agent', task }, { ...fields(`Note ${String(n)}`), sources: [] })
     }
     expect((await call(task, 'propose_knowledge', fields('One too many'))).text).toContain('At most 10')
   })
@@ -212,7 +212,7 @@ describe('verify_knowledge', () => {
 
   it('refuses a report with a secret and a note outside the agent repos', async () => {
     const repo = await newRepo()
-    const note = await approvedNote(`Scoped ${randomUUID()}`, { repo_id: repo })
+    const note = await approvedNote(`Scoped ${randomUUID()}`, {}, repo)
     const outsider = await newTask()
     const missing = await call(outsider, 'verify_knowledge', { id: note.id, passed: true, note: 'Fine.' })
     expect(missing.text).toContain('No approved knowledge note has the id')

@@ -22,13 +22,11 @@ import type { ServerView } from './filter'
 export function McpSection({
   views,
   searching,
-  repoId,
   onReload,
   onRefresh,
 }: {
   views: ServerView[]
   searching: boolean
-  repoId: string | undefined
   onReload: () => void
   onRefresh: () => void
 }) {
@@ -77,7 +75,7 @@ export function McpSection({
             expanded={expanded}
             onToggle={toggle}
             onAuthenticate={setSigningIn}
-            secretNote={(server) => <ClientSecretNote server={server} repoId={repoId} onSaved={onRefresh} />}
+            secretNote={(server) => <ClientSecretNote server={server} onSaved={onRefresh} />}
             actions={(server) => {
               const entry = entries.get(server.name)
               const localTo = entry?.local_to ?? []
@@ -116,7 +114,6 @@ export function McpSection({
                   />
                   <ServerActions
                     server={server}
-                    repoId={repoId}
                     onAuthenticate={() => {
                       setSigningIn(server)
                     }}
@@ -145,7 +142,6 @@ export function McpSection({
       )}
       {adding !== null && adding !== 'catalog' && (
         <McpServerDialog
-          repoId={repoId}
           preset={adding.preset}
           onClose={() => {
             setAdding(null)
@@ -160,7 +156,6 @@ export function McpSection({
       {signingIn !== null && (
         <McpAuthDialog
           serverName={signingIn.name}
-          repoId={repoId}
           onClose={() => {
             setSigningIn(null)
           }}

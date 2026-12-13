@@ -24,7 +24,7 @@ key off the host.
 - An agent's folder, PR text and every webhook payload are hostile input
   ([7.7 Hostile repositories](protocol.md#77-hostile-repositories)). Git that Seti runs in an
   agent's folder, for its badges, safety checks and archives, and in your own checkout of a
-  repository its worktrees share, runs in a jail with no network that sees only the system
+  repository an older agent's worktrees share, runs in a jail with no network that sees only the system
   folders and that repository, so a program the repository names runs with no more access than
   the agent that wrote it (HST-2). Every file git reads as config or hooks in a git folder an
   agent can write stays read-only to it, even one that does not exist yet (SBX-16), so your own
@@ -1232,8 +1232,22 @@ notifies every device once and audits it as `system`.
   outright.
 - Applying is audited as `mod.updated` and skipping as `mod.update_pending` with `skipped`, each
   with the version and its hash, never the package's files.
-- The card names what the new version asks for beyond the old one. A version that changes only
-  code says it asks for nothing new, so read its source before you press Update.
+- The card names what the new version asks for beyond the old one and lists every file it adds,
+  removes or changes, with its sizes. View diff shows a file's changes, computed on the server from
+  the two versions Seti stored and pinned by hash, never read from the folder or the repository
+  again. Only you can read it: the EA, agents, mods and paired devices are refused, and the EA's
+  mod list names the changed files without their contents, so third-party code never becomes model
+  input. A diff is plain text with no colouring, and hidden or direction-changing characters
+  (zero-width marks, bidirectional controls, tag characters, lone carriage returns) show as
+  `<U+XXXX>` with a warning line, since hidden characters in code are a signal in themselves. A
+  binary file shows only its sizes and SHA-256 hashes. Lines over 400 characters are broken after
+  each `;`, `{` or `}` and then by length, so a minified file still fits; a diff of more than 3,000
+  rows or 256 KB says it is too large to show and how much changed. The changelog is the author's
+  claim, rendered with the README's Markdown rules (no HTML, images as links) and hidden characters
+  marked the same way.
+- A diff shows what changed, not whether it is safe. It cannot tell you what a large or minified
+  change does, catch look-alike letters from another script, or vouch for the author; a version
+  you cannot read with confidence is one to skip.
 - Kept versions are versions that ran. A skipped version, one a newer version replaced while it
   waited and a package checked but not installed are dropped, never offered for roll back. Rolling
   back to a version that ran asks for a passkey check only when it reaches further than what runs;

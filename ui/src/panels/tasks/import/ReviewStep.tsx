@@ -1,4 +1,4 @@
-import type { ClaudeSession, ClaudeSessionDetail, Repo } from '@seti/shared'
+import type { ClaudeSession, ClaudeSessionDetail } from '@seti/shared'
 import { X } from 'lucide-react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
@@ -11,7 +11,6 @@ export function ReviewStep({
   details,
   drafts,
   errors,
-  repos,
   onChange,
   onRemove,
 }: {
@@ -19,14 +18,13 @@ export function ReviewStep({
   details: Readonly<Record<string, ClaudeSessionDetail>>
   drafts: Drafts
   errors: Readonly<Record<string, string>>
-  repos: readonly Repo[]
   onChange: (id: string, draft: ImportDraft) => void
   onRemove: (id: string) => void
 }) {
   return (
     <ol aria-label="Sessions to import" className="space-y-3 p-4">
       {rows.map((row) => {
-        const problem = errors[row.id] ?? draftIssue(row, drafts[row.id])
+        const problem = errors[row.id] ?? draftIssue(row)
         return (
           <li key={row.id} aria-label={row.title} className="border rounded-[16px] border-input bg-card">
             <div className="flex items-center gap-2 border-border border-b-0 bg-transparent px-4 pt-3 pb-0">
@@ -53,7 +51,6 @@ export function ReviewStep({
                 row={row}
                 detail={details[row.id]}
                 draft={drafts[row.id]}
-                repos={repos}
                 onChange={(draft) => {
                   onChange(row.id, draft)
                 }}

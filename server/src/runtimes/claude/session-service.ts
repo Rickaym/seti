@@ -11,7 +11,6 @@ import {
   type ClaudeSessionDetail,
   type ClaudeSessionPage,
   type ImportSessionRequest,
-  type Repo,
   type SessionImportResult,
   type SessionListQuery,
   type SuggestedPr,
@@ -20,7 +19,6 @@ import {
 import { errorText } from '../../error-text.js'
 import type { OpenPr } from '../../github.js'
 import { HttpError } from '../../http.js'
-import { withinFolder } from '../../path-within.js'
 import type { ImportedTaskInput } from '../../tasks.js'
 import { sessionHistory, sessionPrs, sessionSpan } from './session-history.js'
 
@@ -33,8 +31,8 @@ interface SessionSdk {
 
 export interface SessionDeps {
   sdk: SessionSdk
-  repos: () => Promise<Repo[]>
-  worktrees: (repoPath: string) => Promise<string[]>
+  /** The GitHub repositories the git remotes of a session's folder name; none outside git. */
+  remoteSlugs: (dir: string) => Promise<string[]>
   openPrs: () => Promise<OpenPr[]>
   /** Session ids Seti already owns, as import sources or as the sessions its tasks resume. */
   knownSessions: () => Promise<Set<string>>
@@ -45,37 +43,16 @@ export interface SessionDeps {
   now?: () => number
 }
 
-interface RepoRoots {
-  repo: Repo
-  roots: string[]
-}
-
-const WORKTREE_TTL_MS = 60_000
+const REMOTE_TTL_MS = 60_000
 const TITLE_MAX = 120
 
-/** The registered repo whose checkout or worktree holds `cwd`, preferring the deepest root. */
-export function matchRepo(cwd: string | null, repos: readonly RepoRoots[]): Repo | null {
-  if (cwd === null) {
+/** The most recently updated open PR of the repository `slug` whose head branch is `branch`. */
+export function suggestPr(slug: string | null, branch: string | null, prs: readonly OpenPr[]): SuggestedPr | null {
+  if (slug === null || branch === null || branch === 'HEAD') {
     return null
   }
-  let best: { repo: Repo; depth: number } | null = null
-  for (const { repo, roots } of repos) {
-    for (const root of roots) {
-      if (withinFolder(cwd, root) && (best === null || root.length > best.depth)) {
-        best = { repo, depth: root.length }
-      }
-    }
-  }
-  return best?.repo ?? null
-}
-
-/** The most recently updated open PR of `repo` whose head branch is `branch`. */
-export function suggestPr(repo: Repo | null, branch: string | null, prs: readonly OpenPr[]): SuggestedPr | null {
-  if (repo === null || branch === null || branch === 'HEAD') {
-    return null
-  }
-  const slug = repo.slug.toLowerCase()
-  const pr = prs.find((candidate) => candidate.repo_slug.toLowerCase() === slug && candidate.head_ref === branch)
+  const wanted = slug.toLowerCase()
+  const pr = prs.find((candidate) => candidate.repo_slug.toLowerCase() === wanted && candidate.head_ref === branch)
   return pr
     ? {
         url: pr.url,
@@ -113,27 +90,27 @@ function matchesQuery(info: SDKSessionInfo, needle: string): boolean {
 
 export function createSessionService(deps: SessionDeps) {
   const clock = deps.now ?? Date.now
-  const worktreeCache = new Map<string, { at: number; roots: string[] }>()
+  const remoteCache = new Map<string, { at: number; slug: string | null }>()
   const importing = new Set<string>()
 
-  async function rootsOf(repo: Repo): Promise<string[]> {
-    const cached = worktreeCache.get(repo.path)
-    if (cached && clock() - cached.at < WORKTREE_TTL_MS) {
-      return cached.roots
+  /** The repository the session's folder is a checkout of, by its first GitHub remote. */
+  async function slugOf(info: SDKSessionInfo): Promise<string | null> {
+    const cwd = info.cwd ?? null
+    if (cwd === null || !deps.exists(cwd)) {
+      return null
     }
-    const roots = [...new Set([repo.path, ...(await deps.worktrees(repo.path))])]
-    worktreeCache.set(repo.path, { at: clock(), roots })
-    return roots
+    const cached = remoteCache.get(cwd)
+    if (cached && clock() - cached.at < REMOTE_TTL_MS) {
+      return cached.slug
+    }
+    const slug = (await deps.remoteSlugs(cwd).catch(() => []))[0] ?? null
+    remoteCache.set(cwd, { at: clock(), slug })
+    return slug
   }
 
-  async function repoRoots(): Promise<RepoRoots[]> {
-    return Promise.all((await deps.repos()).map(async (repo) => ({ repo, roots: await rootsOf(repo) })))
-  }
-
-  function toRow(info: SDKSessionInfo, roots: readonly RepoRoots[], prs: readonly OpenPr[]): ClaudeSession {
+  function toRow(info: SDKSessionInfo, slug: string | null, prs: readonly OpenPr[]): ClaudeSession {
     const cwd = info.cwd ?? null
     const branch = info.gitBranch ?? null
-    const repo = matchRepo(cwd, roots)
     return {
       id: info.sessionId,
       title: sessionTitle(info),
@@ -143,18 +120,17 @@ export function createSessionService(deps: SessionDeps) {
       last_modified: new Date(info.lastModified).toISOString(),
       size: info.fileSize ?? null,
       cwd_exists: cwd !== null && deps.exists(cwd),
-      repo_id: repo?.id ?? null,
-      repo_slug: repo?.slug ?? null,
-      suggested_pr: suggestPr(repo, branch, prs),
+      repo_slug: slug,
+      suggested_pr: suggestPr(slug, branch, prs),
     }
   }
 
   /** Rows for these sessions; the PR cache is read once and only when a row can use it. */
   async function toRows(infos: readonly SDKSessionInfo[]): Promise<ClaudeSession[]> {
-    const roots = await repoRoots()
-    const needsPrs = infos.some((info) => info.gitBranch !== undefined && matchRepo(info.cwd ?? null, roots) !== null)
+    const slugs = await Promise.all(infos.map(slugOf))
+    const needsPrs = infos.some((info, i) => info.gitBranch !== undefined && slugs[i] !== null)
     const prs = needsPrs ? await deps.openPrs() : []
-    return infos.map((info) => toRow(info, roots, prs))
+    return infos.map((info, i) => toRow(info, slugs[i] ?? null, prs))
   }
 
   async function requireInfo(sessionId: string): Promise<SDKSessionInfo> {
@@ -195,19 +171,12 @@ export function createSessionService(deps: SessionDeps) {
     }
   }
 
-  async function target(info: SDKSessionInfo, repoId: string | undefined, roots: readonly RepoRoots[]) {
-    if (repoId !== undefined) {
-      const repo = (await deps.repos()).find((r) => r.id === repoId)
-      if (!repo) {
-        throw new HttpError(400, 'Unknown repo')
-      }
-      return { repo, cwd: repo.path }
-    }
+  function target(info: SDKSessionInfo): string {
     const cwd = info.cwd ?? null
     if (cwd === null || !deps.exists(cwd)) {
-      throw new HttpError(400, 'The session directory no longer exists here; pick a repo to import it into')
+      throw new HttpError(400, 'The session directory no longer exists on this machine')
     }
-    return { repo: matchRepo(cwd, roots), cwd }
+    return cwd
   }
 
   /** Claude Code's own title or summary stays; a session with only a prompt gets a planned one. */
@@ -218,21 +187,20 @@ export function createSessionService(deps: SessionDeps) {
   }
 
   async function importFresh(info: SDKSessionInfo, input: ImportSessionRequest): Promise<Task> {
-    const roots = await repoRoots()
-    const { repo, cwd } = await target(info, input.repo_id, roots)
+    const cwd = target(info)
     const raw = await deps.sdk.getSessionMessages(info.sessionId)
     const history = sessionHistory(raw)
     const title = input.title ?? (await importTitle(info))
     let prUrls = input.pr_urls
     if (prUrls === undefined) {
       const branch = info.gitBranch ?? null
-      const suggested = repo && branch !== null ? suggestPr(repo, branch, await deps.openPrs()) : null
+      const slug = branch === null ? null : await slugOf(info)
+      const suggested = slug === null ? null : suggestPr(slug, branch, await deps.openPrs())
       prUrls = defaultPrs(sessionPrs(raw, history).created, suggested)
     }
     const fork = await deps.sdk.forkSession(info.sessionId, { title })
     return deps.createTask({
       title,
-      repo_id: repo?.id ?? null,
       cwd,
       pr_urls: prUrls,
       session_id: fork.sessionId,

@@ -73,6 +73,8 @@ export interface ArchivedWorktree {
   patch?: string | null
   /** Kept only because a process worked in it; the lifecycle sweep tries again. */
   retry?: boolean
+  /** The main checkout it was a worktree of, read from its own git files when it was removed. */
+  main?: string
 }
 
 /** A folder Seti made for the agent, packed into its archive bundle and removed from disk. */

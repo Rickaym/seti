@@ -15,18 +15,10 @@ async function openFromList(page: Page, label: string): Promise<void> {
 
 test('the settings list gives every concern its own page, and each fits a phone', async ({ page }) => {
   await page.goto('/#settings')
-  for (const name of ['General', 'Lifecycle', 'Notifications', 'Repos', 'About', 'Skills', 'Shared tools', 'Sign-in']) {
+  for (const name of ['General', 'Lifecycle', 'Notifications', 'About', 'Skills', 'Shared tools', 'Sign-in']) {
     await expect(list(page).getByRole('button', { name, exact: true })).toBeVisible()
   }
   await expectFitsPhone(page, 'settings list')
-
-  await openFromList(page, 'Repos')
-  await main(page).getByRole('button', { name: 'Create' }).tap()
-  const add = page.getByRole('dialog', { name: 'Add repo' })
-  await expect(add).toBeVisible()
-  await expectFitsPhone(page, 'add repo')
-  await add.getByRole('button', { name: 'Cancel' }).tap()
-  await expect(add).toBeHidden()
 
   await openFromList(page, 'Lifecycle')
   await expect(main(page).getByRole('region', { name: 'Compaction' })).toBeVisible()
@@ -43,7 +35,7 @@ test('the settings list gives every concern its own page, and each fits a phone'
   await expectFitsPhone(page, 'General')
 
   await openFromList(page, 'Skills')
-  await expect(main(page).getByRole('combobox', { name: 'Config scope' })).toBeVisible()
+  await expect(main(page).getByRole('button', { name: 'Refresh' })).toBeVisible()
   await expectFitsPhone(page, 'Skills')
 
   await openFromList(page, 'Sign-in')
