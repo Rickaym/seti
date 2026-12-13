@@ -18,15 +18,9 @@ interface EaDetailsProps {
   need: SetupNeed | null
   /** Touch screens get large call buttons and no shortcut hints. */
   touch: boolean
-  /** Shows the details as a bottom sheet, `panel`, rather than a popover above the EA's row. */
-  sheet: boolean
   panel: RefObject<HTMLDivElement | null>
   onClose: () => void
 }
-
-/** The EA's row sits at the sidebar's foot, so the details open above it. */
-const POPOVER =
-  'absolute bottom-full left-0 z-50 mb-1.5 flex w-80 max-w-[calc(100vw-1rem)] flex-col rounded-xl border border-input bg-popover text-ui text-popover-foreground shadow-md motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1'
 
 /** Touch screens skip the hint: a sheet focuses this button first, which would pop it open. */
 function SettingsButton({ touch, onClose }: { touch: boolean; onClose: () => void }) {
@@ -51,10 +45,9 @@ interface HeaderProps {
   setup: boolean
   touch: boolean
   onClose: () => void
-  closable: boolean
 }
 
-function DetailsHeader({ call, setup, touch, onClose, closable }: HeaderProps) {
+function DetailsHeader({ call, setup, touch, onClose }: HeaderProps) {
   const status = statusOf(call)
   const active = callActive(call.phase)
   return (
@@ -71,11 +64,9 @@ function DetailsHeader({ call, setup, touch, onClose, closable }: HeaderProps) {
         )}
       </span>
       <SettingsButton touch={touch} onClose={onClose} />
-      {closable && (
-        <Button variant="ghost" size="icon-xs" aria-label="Close" onClick={onClose}>
-          <X />
-        </Button>
-      )}
+      <Button variant="ghost" size="icon-xs" aria-label="Close" onClick={onClose}>
+        <X />
+      </Button>
     </header>
   )
 }
@@ -129,7 +120,7 @@ function Levels({ call }: { call: CallState }) {
   )
 }
 
-/** The details as a bottom sheet, for screens too narrow for the popover. */
+/** The details as a bottom sheet. */
 function DetailsSheet({
   panel,
   onClose,
@@ -156,12 +147,12 @@ function DetailsSheet({
   )
 }
 
-/** The call at a glance: its state, the voice level and the call buttons; the rest is in settings. */
-export function EaDetails({ id, call, need, touch, sheet, panel, onClose }: EaDetailsProps) {
+/** The call in a sheet: its state, the voice level and the call buttons; the rest is in settings. */
+export function EaDetails({ id, call, need, touch, panel, onClose }: EaDetailsProps) {
   const setup = need !== null && call.phase !== 'connected'
   const body = (
     <>
-      <DetailsHeader call={call} setup={setup} touch={touch} onClose={onClose} closable={sheet} />
+      <DetailsHeader call={call} setup={setup} touch={touch} onClose={onClose} />
       <Levels call={call} />
       {call.phase === 'error' && call.error !== null && (
         <p className="mx-3 mb-3 border border-destructive/40 bg-destructive/10 px-2.5 py-2 text-destructive rounded-lg">
@@ -173,13 +164,6 @@ export function EaDetails({ id, call, need, touch, sheet, panel, onClose }: EaDe
       <CallControls call={call} canStart={!setup} touch={touch} />
     </>
   )
-  if (!sheet) {
-    return (
-      <section id={id} aria-label="EA call" className={POPOVER}>
-        {body}
-      </section>
-    )
-  }
   return (
     <DetailsSheet panel={panel} onClose={onClose}>
       <section id={id} aria-label="EA call" className="flex flex-col text-xs">

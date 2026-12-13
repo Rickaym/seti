@@ -150,7 +150,7 @@ test('spoken turns are marked, a question to act offers yes, and a draft survive
   await composer(page).fill('Remember the demo at four')
   await sectionButton(page, 'Home', { exact: true }).click()
   await expect(page).toHaveURL(/#home$/)
-  await eaRow(page).getByRole('button', { name: 'EA', exact: true }).click()
+  await eaRow(page).getByRole('button', { name: /^EA, / }).click()
   await expect(composer(page)).toHaveValue('Remember the demo at four')
   await page.reload()
   await expect(composer(page)).toHaveValue('Remember the demo at four')

@@ -4110,7 +4110,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   band keeps its size. A layout or grid list choice an older Seti stored in a browser is ignored
   and forgotten on the next load. The sky runs the bar's whole width as its background, under
   the window's own controls in an installed app; over it, each on a soft translucent pill,
-  sit the sidebar button and the wordmark at the left and the time and the weather in words and
+  sit the wordmark at the left and the time and the weather in words and
   the "N need you" item at the right; a live EA shows on its sidebar row. The day's path keeps to
   the room between the pills, and the weather drawn for an hour sits over that hour on the path,
   fading out past the path's ends; a click on the sky outside the pills opens Today. The bar holds nothing
@@ -4128,20 +4128,25 @@ Optional and off by default: a maintenance session per agent that consolidates i
   Alt+A, with the plan folded, opens Status and then the switcher on its row. Items never overlap or shrink: those a line has no room for fold
   into Status, mods' items first, then Away, Update, the plan meter and last the warning
   health items, and the mark counts them. The EA is not among them: the sidebar has one EA row,
-  at its foot directly above the tools. At rest it is a row like Home's that shows what the EA is
-  doing as a shape and a word or its inbox count, with the call button beside it; a press opens
-  the EA page, and the row is marked while that page is open. While the EA is live (a call is on
-  or starting, or the browser waits for a click before the EA can listen) the same row grows in
-  place into the live chip: the call's light, its state in words such as Listening or EA speaking
-  and the voice level, which open the call's details above it on hover, focus or a click; then
-  mute, hang up and Open; under them the call's latest line, two lines at most with the whole
-  line in a tooltip; and the click-to-listen prompt while the browser waits for one. The height
-  changes calmly, at once with reduced motion, and the agent list above gives up and takes back
-  the room without moving its scroll position. Each change of the live state is announced once,
-  politely, to screen readers, and the row returns when the EA goes quiet. Collapsed to a rail,
-  the EA's icon sits above the tools' column with the shape at its corner, breathing while the EA
-  is live, and its name states the live state; a press opens the EA page. More's EA row shows
-  the state as the row at rest does; while the EA needs setup, the call shortcut and the palette's Start EA
+  at its foot directly above the tools. The row is one chip in one shape and size in every state:
+  the light, EA and its state in a word, which open the EA page and are marked while it is open;
+  then the inbox count and the call buttons; under them one line, cut off with the whole of it in
+  a tooltip. At rest the chip is quiet, on the muted surface with a still light and no level: it
+  says Ready with the call shortcut on its line and the call button at its end; Not running or
+  Not set up with where to fix it, as an off state; or, only for a call the user started, Call
+  failed with the error, in the error colour. While the EA is live (a call is on or starting, or
+  the browser waits for a click before the EA can listen) the chip takes the card surface: the
+  state in words such as Listening or EA speaking with the voice level, mute and hang up where
+  the call button stood, and on its line the call's latest words or the click-to-listen prompt.
+  Only colours change between states, gently and at once with reduced motion, so nothing around
+  the chip moves. The chip opens no card on hover or focus; its tooltip says only that it opens
+  the EA, and the EA page holds the call's state, level, Mute, Sleep, Audio and Hang up and the
+  EA's settings. The open button's name says the state, such as "EA, ready" or "EA, listening",
+  and each change of the live state is announced once, politely, to screen readers. Collapsed to
+  a rail, the EA's icon sits above the tools' column with the shape at its corner, breathing
+  while the EA is live, and its name states the state as the chip's does; a press opens the EA
+  page. More's EA row shows
+  the state as a shape and a word or its inbox count; while the EA needs setup, the call shortcut and the palette's Start EA
   call open the EA page, whose setup card says what is missing; More then leaves the EA out of its settings groups, since the EA's page
   opens its settings. Collapsed to a rail the section is the mark
   alone and every item waits in Status. In an installed app that draws its own title bar the sky
@@ -4154,11 +4159,11 @@ Optional and off by default: a maintenance session per agent that consolidates i
   whose folder it runs in and how long it has run, to open or close; `GET /api/terminals` lists
   them for it and refuses the EA, as every terminal route does. While the agent grid fills the
   page, Terminals adds a new terminal to it as a panel instead.
-  Ctrl+B or the sky bar's Sidebar button collapses it to a rail of icons, kept per browser; below
+  Ctrl+B or the sidebar's Sidebar button collapses it to a rail of icons, kept per browser; below
   1100 px wide it starts as a rail. The open sidebar's width follows a splitter on its edge, kept
-  per browser. The button sits at the sky bar's left end over the rail's
-  column, before the SETI wordmark, so it stays in one place whether the sidebar is open or a
-  rail. In the sidebar the agent list has no header of its own: its groups follow the section
+  per browser. The button ends the sidebar's first row, right of the workspace switcher or of a
+  takeover's Back row, and the rail keeps it as its first icon at the same height, so a second
+  press needs no move up or down and keyboard focus stays on it. In the sidebar the agent list has no header of its own: its groups follow the section
   rows, and each group heading holds the list's actions (Archive on every row, the archived agents,
   Import) on right-click, long-press and a More button shown on hover or focus; the palette has
   each too. A row's Archive shows on hover or focus over the marks after its name, so the row's

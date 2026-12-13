@@ -1,35 +1,13 @@
-import {
-  useEffect,
-  useReducer,
-  useRef,
-  type FocusEvent,
-  type KeyboardEvent,
-  type PointerEvent,
-  type RefObject,
-} from 'react'
+import { useEffect, useReducer, type FocusEvent, type KeyboardEvent, type RefObject } from 'react'
 import { closedDisclosure, disclosureReducer, isOpen } from './disclosure'
 
-const OPEN_DELAY_MS = 250
-const CLOSE_DELAY_MS = 200
-
 /**
- * Opens on hover, keyboard focus or a click inside `root`, without ever moving focus itself.
- * `panel` is details rendered outside `root`, such as a sheet; `hover` false leaves only clicks.
+ * Opens on keyboard focus or a click inside `root`, without ever moving focus itself.
+ * `panel` is details rendered outside `root`, such as a sheet.
  */
-export function useDisclosure(
-  root: RefObject<HTMLElement | null>,
-  { panel, hover: hoverOpens = true }: { panel?: RefObject<HTMLElement | null>; hover?: boolean } = {},
-) {
+export function useDisclosure(root: RefObject<HTMLElement | null>, panel?: RefObject<HTMLElement | null>) {
   const [state, send] = useReducer(disclosureReducer, closedDisclosure)
-  const timer = useRef(0)
   const open = isOpen(state)
-
-  useEffect(
-    () => () => {
-      window.clearTimeout(timer.current)
-    },
-    [],
-  )
 
   useEffect(() => {
     if (!state.pinned) {
@@ -48,26 +26,7 @@ export function useDisclosure(
     }
   }, [state.pinned, root, panel])
 
-  const hover = (e: PointerEvent, inside: boolean) => {
-    if (e.pointerType === 'touch' || !hoverOpens) {
-      return
-    }
-    window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(
-      () => {
-        send({ type: 'hover', inside })
-      },
-      inside ? OPEN_DELAY_MS : CLOSE_DELAY_MS,
-    )
-  }
-
   const handlers = {
-    onPointerEnter: (e: PointerEvent) => {
-      hover(e, true)
-    },
-    onPointerLeave: (e: PointerEvent) => {
-      hover(e, false)
-    },
     onFocus: (e: FocusEvent) => {
       if (e.target.matches(':focus-visible')) {
         send({ type: 'focus', inside: true })
@@ -82,7 +41,6 @@ export function useDisclosure(
     onKeyDown: (e: KeyboardEvent) => {
       if (e.key === 'Escape' && open) {
         e.preventDefault()
-        window.clearTimeout(timer.current)
         send({ type: 'dismiss' })
       }
     },
@@ -92,14 +50,9 @@ export function useDisclosure(
     open,
     handlers,
     toggle: () => {
-      window.clearTimeout(timer.current)
       send({ type: 'toggle' })
     },
-    pin: () => {
-      send({ type: 'pin' })
-    },
     close: () => {
-      window.clearTimeout(timer.current)
       send({ type: 'dismiss' })
     },
   }

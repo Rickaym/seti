@@ -55,7 +55,7 @@ test('a call keeps its card above the box with round neutral light and a red Han
   await expect(call).toBeVisible()
 })
 
-test('away from the EA page a call is the EA row, whose controls open above the row', async ({ page }) => {
+test('away from the EA page a call is the EA chip, which opens the EA page with the call', async ({ page }) => {
   await openReadyEa(page)
   await main(page).getByRole('button', { name: 'Call', exact: true }).click()
   await expect(card(page)).toBeVisible()
@@ -64,13 +64,10 @@ test('away from the EA page a call is the EA row, whose controls open above the 
   await expect(item.getByTestId('ea-bar-status')).toHaveText('Listening')
   await expect(item.getByTestId('ea-light')).toHaveCSS('background-color', await tokenColour(page, '--foreground'))
   await expect(item.getByTestId('ea-bar')).toHaveCSS('border-top-left-radius', '10px')
-  await item.getByRole('button', { name: 'EA call controls' }).click()
-  const details = page.getByRole('region', { name: 'EA call' })
-  await expect(details).toBeVisible()
-  const row = await item.getByTestId('ea-bar').boundingBox()
-  const opened = await details.boundingBox()
-  expect(row !== null && opened !== null && opened.y + opened.height <= row.y + 1).toBe(true)
-  expect(opened !== null && opened.x + opened.width <= (page.viewportSize()?.width ?? 0)).toBe(true)
+  await item.getByRole('button', { name: 'EA, listening' }).click()
+  await expect(page).toHaveURL(/#ea$/)
+  await expect(card(page)).toBeVisible()
+  await expect(page.getByRole('region', { name: 'EA call' })).toHaveCount(0)
   await item.getByRole('button', { name: 'Hang up the EA call' }).click()
   await expect(item.getByTestId('ea-bar')).toHaveCount(0)
 })
