@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The seti command: the version, state, upgrades, rollback, checks, setup codes and logs of Seti.
+# The seti command: the version, state, upgrades, rollback, checks, setup codes, logs and db shape.
 set -euo pipefail
 
 usage() {
@@ -16,6 +16,7 @@ Commands:
   setup-code                      print a one-time code that enrolls a passkey
   roots <plan|move|move-all|verify|undo> [<agent id>]
                                   move agents made before roots into one root each
+  db shape [--out <file>]         describe the database without its data, in one local file
   logs                            follow Seti's logs
   help                            show this help
 
@@ -85,6 +86,7 @@ main() {
     doctor) use_node && cd "$root" && exec pnpm --silent seti:doctor ;;
     setup-code) use_node && cd "$root" && exec pnpm --silent setup-code ;;
     roots) use_node && cd "$root" && exec pnpm --silent --filter @seti/server run roots "$@" ;;
+    db) use_node && export SETI_CALLER_DIR="$PWD" && cd "$root" && exec pnpm --silent --filter @seti/server run db "$@" ;;
     logs) logs ;;
     help | -h | --help) usage ;;
     *) printf 'Unknown command: %s\n\n' "$command" >&2; usage >&2; exit 2 ;;

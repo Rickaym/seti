@@ -97,6 +97,7 @@ installer installs from the main branch.
 | `seti rollback`                  | Goes back to the release that ran before                        |
 | `seti doctor`                    | Checks the install and says what to fix                         |
 | `seti logs`                      | Follows the logs of Seti's services                             |
+| `seti db shape [--out <file>]`   | Describes the database without its data (see Database shape)    |
 
 ## Requirements
 
@@ -1459,6 +1460,26 @@ complete, so open pages keep working during the build. It works the same from a 
 worktree, such as a live instance beside a development clone, and
 with units you wrote yourself, which it restarts but never rewrites.
 
+### Database shape
+
+Seti's migrations are tested on databases filled to the shape of real installs, so an upgrade
+meets rows like yours before it reaches you. `seti db shape` describes your database for that
+without any of its data:
+
+```sh
+seti db shape                          # writes ~/.seti/db-shape-<yyyy-mm>.json
+seti db shape --out ./db-shape.json    # or the file you name
+```
+
+It reads the database in one read-only snapshot while Seti runs, writes one JSON file readable
+only by you, prints a line such as "181 tables, 3 values outside Seti's words, counted only" and
+sends nothing anywhere. The file gives the migration version, the month, and per table of Seti's
+schema the row count and, per column, the type, the share of nulls, distinct counts, byte lengths,
+time formats, number ranges as powers of ten, JSON keys and how many rows point at each parent row.
+A value appears only when it is one of Seti's own words in a column of few values, such as a kind
+or a status; [Security](security.md#database-shapes) states the rule. Sharing the file, by
+attaching it to an issue or adding it in a pull request, is your choice; read it first.
+
 ## Uninstalling
 
 ```sh
@@ -1626,6 +1647,7 @@ NODE_ENV=development SETI_HOME=/tmp/seti-scratch SETI_PORT=3106 SETI_REDIS_URL=o
 | `~/.seti/sandbox/`           | Older agents' sandbox homes, /tmp and ssh-agent sockets         |
 | `~/.seti/sandbox-ca/`        | The name-constrained CAs the egress proxy signs with            |
 | `~/.seti/backups/`           | Encrypted database backups, unless moved in Settings, Storage   |
+| `~/.seti/db-shape-*.json`    | Database shapes `seti db shape` wrote, holding no data          |
 | `~/.seti/pre-credentials-*/` | Env files and units as `migrate-secrets.sh` found them          |
 | PostgreSQL database `seti`   | Tasks, transcripts, PRs, channels, the audit log, sealed tokens |
 | `~/.claude/projects/`        | Claude Code sessions, which Seti resumes                        |
