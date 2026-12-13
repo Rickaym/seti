@@ -97,5 +97,5 @@ test('a menu lines up the names of its picks with the names of its actions', asy
       range.selectNodeContents(text ?? el)
       return range.getBoundingClientRect().left
     })
-  expect(Math.abs((await start(pick)) - (await start(action)))).toBeLessThan(1)
+  await expect.poll(async () => Math.abs((await start(pick)) - (await start(action)))).toBeLessThan(1)
 })

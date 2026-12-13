@@ -73,6 +73,13 @@
   }
 }
 
+/* A phone turned sideways, not one upright under its keyboard: short and at least 32rem wide. */
+@custom-variant sideways {
+  @media (pointer: coarse) and (orientation: landscape) and (height < 30rem) and (width >= 32rem) {
+    @slot;
+  }
+}
+
 /* Set on <html> while a phone's keyboard is up for the agent view; see useTypingMode. */
 @custom-variant typing (&:where([data-typing] *));
 

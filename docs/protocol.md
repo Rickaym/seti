@@ -4135,7 +4135,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   the light, EA and its state in a word, which open the EA page and are marked while it is open;
   then the inbox count and the call buttons; under them one line, cut off with the whole of it in
   a tooltip. At rest the chip is quiet, on the muted surface with a still light and no level: it
-  says Ready with the call shortcut on its line and the call button at its end; Not running or
+  says Ready with an empty line and the call button at its end; Not running or
   Not set up with where to fix it, as an off state; or, only for a call the user started, Call
   failed with the error, in the error colour. While the EA is live (a call is on or starting, or
   the browser waits for a click before the EA can listen) the chip takes the card surface: the
@@ -4339,6 +4339,13 @@ Optional and off by default: a maintenance session per agent that consolidates i
   client, and that PNG takes the attachment's place through the API-18 upload, under the same
   name with a `.png` extension, which the draft's token follows. Marking up types nothing into the
   message, and Cancel leaves the attachment as it was.
+- API-34: On a phone turned sideways the sky strip of API-24 steps aside, so the page keeps the
+  short height; the tab bar and the page header stay. A phone's agent header holds Back with the
+  needs-you count, the agent's planet and name, its requests, its settings and More; the panel of
+  files, diff, terminal and processes opens from More, so the name has the rest of the width
+  before it is cut short. Quick answers under a question show the whole answer on up to two
+  lines. On a touch screen a group chat message keeps Copy reply on its author line. No sheet
+  dismisses by a swipe, so none draws a drag handle; Close, Esc and a tap outside close it.
 - API-19: A message in an agent's chat, a group chat or the assistant renders its sources as
   references. An http or https link inside a sentence keeps its text (a bare URL shows its service
   label, with the Slack channel's name when known) and gains a superscript `[n]` mark; `[^n]`

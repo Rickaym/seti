@@ -63,5 +63,5 @@ export function chipLook(call: CallState, need: SetupNeed | null, waiting: boole
   if (idleLook(call.phase, false, call.failure?.auto === true) === 'failed') {
     return { ...quiet('Call failed', call.error ?? 'The last call failed'), tone: 'fault', light: 'bad' }
   }
-  return quiet('Ready', `Call with ${CALL_SHORTCUT.label}`)
+  return quiet('Ready', '')
 }

@@ -11,13 +11,14 @@ const mentionColors = ({ message, colorOf }: { message: TeamMessage; colorOf: Co
   message.mentions.map((mention) => (mention.task_id === null ? '' : (colorOf(mention.task_id) ?? ''))).join()
 
 /**
- * A message's text and Copy reply; only a mentioned agent's new colour renders it again. An
- * agent's references are checked against its own evidence ledger.
+ * A message's text and Copy reply on hover, which a touch screen has on the author line instead;
+ * only a mentioned agent's new colour renders it again. An agent's references are checked
+ * against its own evidence ledger.
  */
 export const MessageText = memo(
   function RenderedMessage({ message, colorOf }: { message: TeamMessage; colorOf: ColorOf }) {
     return (
-      <CopyReply text={message.text}>
+      <CopyReply text={message.text} touch={false}>
         <LedgerTaskContext value={message.author_kind === 'task' ? message.author_task_id : null}>
           <Markdown
             text={message.text}

@@ -73,7 +73,7 @@ test('the sidebar has one EA chip, directly above the icon grid, and it opens th
   const grid = await boxOf(tools(page))
   expect(Math.abs(row.y + row.height - grid.y)).toBeLessThanOrEqual(1)
 
-  await expectState(page, 'EA, ready', 'Call with Ctrl+Shift+E')
+  await expectState(page, 'EA, ready', '')
   await expect(chip(page)).toHaveAttribute('data-tone', 'quiet')
   await expect(startButton(page)).toBeVisible()
   await expect(live(page)).toHaveCount(0)
@@ -90,7 +90,7 @@ test('the chip keeps one box in every state, and its name and line say the state
   }
   await openReadyEa(page)
   await page.goto('/#home')
-  await expectState(page, 'EA, ready', 'Call with Ctrl+Shift+E')
+  await expectState(page, 'EA, ready', '')
   const rest = await frame(page)
   const start = await boxOf(startButton(page))
   const list = await scrollAgents(page)
@@ -127,7 +127,7 @@ test('the chip keeps one box in every state, and its name and line say the state
 
   await hangUpButton(page).click()
   await expect(live(page)).toHaveCount(0)
-  await expectState(page, 'EA, ready', 'Call with Ctrl+Shift+E')
+  await expectState(page, 'EA, ready', '')
   await expect(eaRow(page).getByRole('status')).toHaveText('')
   expect(await frame(page)).toEqual(rest)
 })
@@ -184,7 +184,7 @@ test.describe('with the bot gone after the health check', () => {
     )
     await fakeEa(page)
     await page.goto('/#home')
-    await expectState(page, 'EA, ready', 'Call with Ctrl+Shift+E')
+    await expectState(page, 'EA, ready', '')
     const rest = await frame(page)
     const muted = await tokenColour(page, '--muted-foreground')
 

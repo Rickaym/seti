@@ -1,6 +1,7 @@
 import { isDirect, type TeamMember, type TeamMessage } from '@seti/shared'
 import { ArrowDown, ArrowDownToLine, ArrowUp } from 'lucide-react'
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
+import { CopyButton } from '@/components/CopyButton'
 import { RelativeTime } from '@/components/RelativeTime'
 import { Button } from '@/components/ui/button'
 import { RETRYING_LABEL } from '@/hooks/useClientSend'
@@ -224,6 +225,7 @@ export function TeamMessageList({
               <AuthorChip message={message} handles={handles} colorOf={colorOf} />
               {isDirect(message) && <DirectMark message={message} handles={handles} />}
               <RelativeTime iso={message.created_at} className="text-2xs text-muted-foreground" />
+              <CopyButton text={message.text} label="Copy reply" className="ml-auto pointer-fine:hidden" />
             </div>
             <MessageText message={message} colorOf={colorOf} />
             <ActiveReach message={message} />
