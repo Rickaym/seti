@@ -56,11 +56,6 @@ const BUTTON: Record<SwitcherShape, string> = {
   title: 'h-10 gap-1.5 rounded-md font-heading text-subheading',
 }
 
-const WRAP: Record<SwitcherShape, string> = {
-  row: 'px-2 pt-2',
-  title: 'min-w-0',
-}
-
 const MENU: Record<SwitcherShape, string> = {
   row: 'w-(--radix-dropdown-menu-trigger-width)',
   title: 'min-w-64',
@@ -127,7 +122,7 @@ export function WorkspaceSwitcher({ workspaces, current, inTitle = false }: Work
   }
 
   return (
-    <div className={WRAP[shape]}>
+    <div className="min-w-0">
       <DropdownMenu modal={false}>
         <Hint text={elsewhere > 0 ? `Switch workspace; ${elsewhereLabel(elsewhere)}` : 'Switch workspace'}>
           <DropdownMenuTrigger asChild>
