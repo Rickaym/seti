@@ -1,5 +1,6 @@
 import { splitHandover, type HandoverParts } from '@seti/shared'
 import { Bot, CircleStop, Inbox, RotateCcw, ScrollText } from 'lucide-react'
+import { useState } from 'react'
 import { cn } from '@/lib/utils'
 import { PromptText } from '@/panels/tasks/AttachmentChips'
 import { QueueNote, type PromptRow } from '@/panels/tasks/QueueNote'
@@ -22,9 +23,13 @@ function BriefFold({ parts }: { parts: HandoverParts }) {
   )
 }
 
+/** How new a stored message is when it takes the place of the faded one the user just sent. */
+const FRESH_MS = 10_000
+
 /** A message to the agent: the user's own, an automatic turn for updates, or a retry. */
 export function PromptEntry({ taskId, row, voice }: { taskId: string; row: PromptRow; voice: boolean }) {
   const { payload } = row
+  const [fresh] = useState(() => Date.now() - Date.parse(row.created_at) < FRESH_MS)
   const inputs = payload.inputs ?? 0
   if (payload.auto === true) {
     return (
@@ -54,6 +59,7 @@ export function PromptEntry({ taskId, row, voice }: { taskId: string; row: Promp
             'border-primary/30 whitespace-pre-wrap',
             CALM_BUBBLE,
             payload.queued === 'removed' && 'opacity-60',
+            fresh && 'own-settle',
           )}
         >
           <PromptText taskId={taskId} text={handover?.prompt ?? payload.text} files={payload.attachments ?? []} />
