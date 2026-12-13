@@ -46,7 +46,7 @@ function reasonAfter(word: string, reason: string | null): string | null {
   return rest === '' ? null : rest
 }
 
-/** The state as its pending requests, "1 request", opening them beside the chat. */
+/** The state as its pending requests, "1 request" or its count alone when narrow, opening them. */
 function RequestsWord({ count, requests }: { count: number; requests: RequestsToggle }) {
   return (
     <Hint text="Answer this agent's requests beside it">
@@ -59,7 +59,10 @@ function RequestsWord({ count, requests }: { count: number; requests: RequestsTo
         onClick={requests.toggle}
       >
         <StatusGlyph state="blocked" size="header" label={null} />
-        {requestsText(count)}
+        <span>
+          {count}
+          <span className="@max-[30rem]/agent:hidden">{requestsText(count).slice(String(count).length)}</span>
+        </span>
       </button>
     </Hint>
   )
