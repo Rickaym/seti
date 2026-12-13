@@ -975,6 +975,29 @@ and work whose owner is unclear for your yes; that line is the model's judgement
 EA's simulation suite, not a check in Seti. A message the EA sends this way reaches one agent,
 inside its own sandbox and permissions, and never posts to everyone.
 
+## Third-party mod updates
+
+A new version of a third-party mod never runs until you press Update on its card in Settings,
+Mods (MOD-15). Seti reads a git install's branch or tag once a day and a folder install when you
+press Check, pins what it read by its SHA-256 and keeps the running version until you decide, so
+a force-push or a new commit on a tracked branch stays inert however long it waits. There is no
+update delay: an upgrade turns a version that waited for its delay into one that waits for you,
+notifies every device once and audits it as `system`.
+
+- Only you apply or skip a version. The server refuses the EA, agents, mods and paired devices in
+  the function that applies it (`requireUserConsent` in `server/src/mods/consent-guard.ts`), and
+  audits each refused attempt as `mod.update_refused`. The EA may read and tell you that a version
+  waits.
+- With Require passkey on, Update asks for a passkey check from the last five minutes, as Install
+  does.
+- Applying is audited as `mod.updated` and skipping as `mod.update_pending` with `skipped`, each
+  with the version and its hash, never the package's files.
+- The card names what the new version asks for beyond the old one. A version that changes only
+  code says it asks for nothing new, so read its source before you press Update. Rolling back to a
+  kept version asks for a passkey check only when that version reaches further than what runs.
+- Dev mods, which exist only under Developer mode from a folder you named, still reload on every
+  change that asks for nothing new.
+
 ## What is not protected
 
 - Redaction knows secrets by shape and name, so a secret in a format it does not know reaches the

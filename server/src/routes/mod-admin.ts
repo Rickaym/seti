@@ -12,7 +12,7 @@ import {
 } from '@seti/shared'
 import { Hono } from 'hono'
 import { audit } from '../audit.js'
-import { ok, valid, validJson } from '../http.js'
+import { HttpError, ok, valid, validJson } from '../http.js'
 import { listMods } from '../mods/actions.js'
 import { answerBisect, endBisect, startBisect } from '../mods/bisect.js'
 import { requireUserConsent } from '../mods/consent-guard.js'
@@ -57,18 +57,19 @@ export const modAdminRoutes = new Hono()
   .patch('/mods/:id', param, validJson(modInstallChangeInput), async (c) => {
     await requireUserConsent({ stepUp: false })
     const { id } = c.req.valid('param')
-    const change = c.req.valid('json')
+    const { track } = c.req.valid('json')
     const { install } = await installedVersion(id)
-    const delay = change.update_delay_hours ?? install.update_delay_hours
-    const track = install.source_kind === 'git' ? (change.track ?? install.track) : null
-    await modInstalls.change(id, delay, track)
+    if (install.source_kind !== 'git') {
+      throw new HttpError(409, 'Only a git install follows a branch or tag')
+    }
+    await modInstalls.setTrack(id, track)
     await audit.record({
       actor: 'user',
       kind: 'mod.settings_changed',
       subject_type: 'mod',
       subject_id: id,
-      summary: `Changed how the ${id} mod updates`,
-      detail: { mod: id, update_delay_hours: delay, track },
+      summary: `The ${id} mod now follows ${track}`,
+      detail: { mod: id, track },
     })
     return ok(c, await listMods())
   })

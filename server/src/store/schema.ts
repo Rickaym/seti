@@ -61,7 +61,7 @@ import { INITIAL } from './schema-initial.js'
 import { KNOWLEDGE } from './schema-knowledge.js'
 import { MEMORY_CAPS } from './schema-memory.js'
 import { MODEL_ENDPOINTS } from './schema-model-endpoints.js'
-import { MODS_RUNTIME } from './schema-mods-runtime.js'
+import { delayedUpdatesWait, MOD_UPDATES_WAIT, MODS_RUNTIME } from './schema-mods-runtime.js'
 import {
   BLOBS_ONE_STYLE,
   MOD_DOCUMENTS,
@@ -387,4 +387,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 202, name: 'room_wait_resource', sql: ROOM_WAIT_RESOURCE },
   { version: 203, name: 'ea_provider', sql: EA_PROVIDER },
   { version: 204, name: 'egress_days', sql: EGRESS_DAYS },
+  { version: 205, name: 'mod_updates_wait', sql: MOD_UPDATES_WAIT, run: delayedUpdatesWait },
 ]

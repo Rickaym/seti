@@ -4,6 +4,7 @@ import {
   diffChanges,
   modManifest,
   shortModHash,
+  STEP_UP_REFUSAL,
   type ModInstallInfo,
   type ModManifest,
   type ModPendingUpdate,
@@ -15,6 +16,7 @@ import { HttpError } from '../http.js'
 import { pushToEveryDevice } from '../notifications.js'
 import { modLogs } from '../store/mod-logic.js'
 import { modFootprint, modInstalls, modVersions, switchVersion, type ModInstallRow } from '../store/mod-packages.js'
+import { updatesNowWaiting } from '../store/schema-mods-runtime.js'
 import { modHost } from './bundled.js'
 import { requireUserConsent } from './consent-guard.js'
 import { boundByVariable, connectionChoices } from './consent.js'
@@ -47,6 +49,28 @@ async function changesOf(modId: string, next: ModManifest): Promise<{ changes: s
   return { changes: diffChanges(diff), widens: diff.added.length + diff.widened.length > 0 }
 }
 
+/**
+ * The user's own consent to apply or skip a pending update. Anyone else (the EA, an agent, a mod
+ * or a paired device) is refused and the attempt audited; a missing step-up is only refused.
+ */
+async function updateConsent(modId: string, hash: string, stepUp: boolean): Promise<void> {
+  try {
+    await requireUserConsent({ stepUp })
+  } catch (e) {
+    if (e instanceof HttpError && e.message !== STEP_UP_REFUSAL) {
+      await audit.record({
+        actor: 'user',
+        kind: 'mod.update_refused',
+        subject_type: 'mod',
+        subject_id: modId,
+        summary: `Refused a request to ${stepUp ? 'apply' : 'skip'} an update of the ${modId} mod: only the user does that`,
+        detail: { mod: modId, hash, action: stepUp ? 'apply' : 'skip' },
+      })
+    }
+    throw e
+  }
+}
+
 async function notifyUpdate(title: string, body: string, modId: string): Promise<void> {
   await pushToEveryDevice({
     title,
@@ -57,9 +81,11 @@ async function notifyUpdate(title: string, body: string, modId: string): Promise
   })
 }
 
-/** Stages a version Seti read for an installed mod: consent when it reaches further, else a delay. */
+/**
+ * Stages a version Seti read for an installed mod. Every new version of a third-party mod waits
+ * for the user's consent while the old one runs; a dev mod reloads unless it asks for more.
+ */
 export async function stageUpdate(row: ModInstallRow, pkg: ValidPackage, actor: 'user' | 'system'): Promise<string> {
-  const dev = row.source_kind === 'dev'
   const name = pkg.manifest.name
   if (pkg.manifest.id !== row.mod_id) {
     throw new HttpError(409, `The package now has the id ${pkg.manifest.id}, not ${row.mod_id}`)
@@ -71,30 +97,28 @@ export async function stageUpdate(row: ModInstallRow, pkg: ValidPackage, actor: 
   }
   await stageVersion(pkg, { kind: row.source_kind, source: row.source, track: row.track, commit: null })
   const { widens } = await changesOf(row.mod_id, pkg.manifest)
-  await modInstalls.setPending(row.mod_id, pkg.hash, widens ? 'consent' : 'delay')
+  await modInstalls.setPending(row.mod_id, pkg.hash, 'consent')
   await pruneVersions(row.mod_id)
   await audit.record({
     actor,
     kind: 'mod.update_pending',
     subject_type: 'mod',
     subject_id: row.mod_id,
-    summary: `${name} ${pkg.manifest.version} is ready and ${widens ? 'waits for your consent' : 'applies after its delay'}`,
-    detail: { ...versionDetail(pkg.manifest, pkg.hash), reason: widens ? 'consent' : 'delay' },
+    summary: `${name} ${pkg.manifest.version} is ready and waits for your consent`,
+    detail: { ...versionDetail(pkg.manifest, pkg.hash), reason: 'consent', widens },
   })
-  if (widens || !dev) {
-    await notifyUpdate(
-      `${name} ${pkg.manifest.version} is ready`,
-      widens ? 'It asks for more; review it in Settings, Mods' : 'It applies on its own after its delay',
-      row.mod_id,
-    )
-  }
-  if (dev && !widens) {
-    await applyVersion(row, pkg.hash, {}, 'user')
+  if (row.source_kind === 'dev' && !widens) {
+    await applyVersion(row, pkg.hash, {})
     return `Reloaded ${name} (dev)`
   }
+  await notifyUpdate(
+    `${name} ${pkg.manifest.version} is ready`,
+    widens ? 'It asks for more; review it in Settings, Mods' : 'Review it in Settings, Mods',
+    row.mod_id,
+  )
   return widens
     ? `${name} ${pkg.manifest.version} asks for more and waits for you`
-    : `${name} ${pkg.manifest.version} is staged`
+    : `${name} ${pkg.manifest.version} waits for you`
 }
 
 /** Reads the install's source again and stages what changed; runs none of the mod's code. */
@@ -110,19 +134,14 @@ export async function checkForUpdate(modId: string): Promise<string> {
 }
 
 /** Switches to a staged version and tells every device, so no update is silent; dev reloads aside. */
-async function applyVersion(
-  row: ModInstallRow,
-  hash: string,
-  chosen: Record<string, string>,
-  actor: 'user' | 'system',
-) {
+async function applyVersion(row: ModInstallRow, hash: string, chosen: Record<string, string>) {
   const { manifest } = await checkedVersion(row.mod_id, hash)
   const { grants } = await regrant(manifest, chosen)
   await switchVersion(row.mod_id, hash, grants)
   await pruneVersions(row.mod_id)
   await hostInstalled(row.mod_id)
   await audit.record({
-    actor,
+    actor: 'user',
     kind: 'mod.updated',
     subject_type: 'mod',
     subject_id: row.mod_id,
@@ -138,23 +157,19 @@ async function applyVersion(
   }
 }
 
-/** Applies the pending version now; one that reaches further needs the user's consent and step-up. */
+/** Applies the pending version: the user's consent, behind the same passkey step-up as install. */
 export async function applyUpdate(modId: string, input: ModUpdateApplyInput): Promise<void> {
-  await requireUserConsent({ stepUp: false })
+  await updateConsent(modId, input.hash, true)
   const { install } = await installedVersion(modId)
   if (install.pending_hash !== input.hash) {
     throw new HttpError(409, 'That update is no longer pending')
   }
-  const { manifest } = await checkedVersion(modId, input.hash)
-  const { widens } = await changesOf(modId, manifest)
-  if (widens || install.pending_reason === 'consent') {
-    await requireUserConsent({ stepUp: true })
-  }
-  await applyVersion(install, input.hash, input.connections ?? {}, 'user')
+  await applyVersion(install, input.hash, input.connections ?? {})
 }
 
+/** Drops the pending version; the user's refusal, audited, and the running version stays. */
 export async function skipUpdate(modId: string, hash: string): Promise<void> {
-  await requireUserConsent({ stepUp: false })
+  await updateConsent(modId, hash, false)
   const { install, manifest } = await installedVersion(modId)
   if (install.pending_hash !== hash) {
     throw new HttpError(409, 'That update is no longer pending')
@@ -170,21 +185,6 @@ export async function skipUpdate(modId: string, hash: string): Promise<void> {
     summary: `Skipped an update of the ${manifest?.name ?? modId} mod`,
     detail: { mod: modId, hash, skipped: true },
   })
-}
-
-/** Applies every delayed update whose time came; widening updates never apply on their own. */
-export async function applyDueUpdates(at: Date = new Date()): Promise<void> {
-  for (const row of await modInstalls.due(at)) {
-    if (row.pending_hash === null) {
-      continue
-    }
-    const { manifest } = await checkedVersion(row.mod_id, row.pending_hash)
-    if ((await changesOf(row.mod_id, manifest)).widens) {
-      await modInstalls.setPending(row.mod_id, row.pending_hash, 'consent')
-      continue
-    }
-    await applyVersion(row, row.pending_hash, {}, 'system')
-  }
 }
 
 /** The pending update of an install, as its card shows it. */
@@ -208,10 +208,6 @@ async function pendingOf(row: ModInstallRow, current: string): Promise<ModPendin
     version: manifest.data.version,
     reason: row.pending_reason,
     since: row.pending_since,
-    applies_at:
-      row.pending_reason === 'delay'
-        ? new Date(Date.parse(row.pending_since) + row.update_delay_hours * HOUR_MS).toISOString()
-        : null,
     changes,
     bindings: consentLines(manifest.data, choices).filter(
       (line) => line.capability.name === 'connection' && !bound.has(line.capability.variable),
@@ -237,7 +233,6 @@ export async function installInfo(modId: string, current: string): Promise<ModIn
     source: row.source,
     track: row.track,
     hash: row.current_hash,
-    update_delay_hours: row.update_delay_hours,
     pending,
     versions: versions
       .filter((version) => version.hash !== row.current_hash && version.hash !== row.pending_hash)
@@ -252,11 +247,22 @@ const TICK_MS = 10 * 60_000
 const CHECK_MS = 24 * HOUR_MS
 let lastCheck = 0
 
-/** Checks git installs once a day and applies delayed updates whose time came. */
+/** Tells every device once about each delayed version the upgrade turned into one that waits. */
+async function announceUpdatesNowWaiting(): Promise<void> {
+  for (const entry of updatesNowWaiting.splice(0)) {
+    await notifyUpdate(
+      `${entry.name} ${entry.version} waits for you`,
+      'Updates no longer apply after a delay; review it in Settings, Mods',
+      entry.modId,
+    )
+  }
+}
+
+/** Checks git installs once a day and stages what changed; nothing applies without the user. */
 export function startModUpdates(): void {
+  inBackground('mod updates now waiting', announceUpdatesNowWaiting)
   setInterval(() => {
     inBackground('mod updates', async () => {
-      await applyDueUpdates()
       if (Date.now() - lastCheck < CHECK_MS) {
         return
       }

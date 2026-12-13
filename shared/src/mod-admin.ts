@@ -17,8 +17,6 @@ export const MOD_PACKAGE_LIMITS = {
   totalBytes: 2 * KB * KB,
   /** Versions kept besides the current and pending ones, for rollback. */
   previousKept: 2,
-  updateDelayHours: 24,
-  updateDelayMaxHours: 168,
   /** How recent a passkey step-up must be for consent when Require passkey is on. */
   stepUpMs: 5 * 60_000,
   gitTimeoutMs: 60_000,
@@ -28,8 +26,8 @@ export const MOD_PACKAGE_LIMITS = {
 export const MOD_SOURCE_KINDS = ['folder', 'git', 'dev'] as const
 export type ModSourceKind = (typeof MOD_SOURCE_KINDS)[number]
 
-/** consent: it widens a capability and waits for the user; delay: it applies on its own later. */
-export const MOD_UPDATE_REASONS = ['consent', 'delay'] as const
+/** Why a staged version waits: every new version of a third-party mod waits for consent. */
+export const MOD_UPDATE_REASONS = ['consent'] as const
 export type ModUpdateReason = (typeof MOD_UPDATE_REASONS)[number]
 
 /** The refusal a consent route gives while Require passkey is on and no recent step-up was made. */
@@ -88,12 +86,9 @@ export type ModUpdateApplyInput = z.input<typeof modUpdateApplyInput>
 export const modHashInput = z.strictObject({ hash: modHash })
 export type ModHashInput = z.input<typeof modHashInput>
 
-export const modInstallChangeInput = z
-  .strictObject({
-    update_delay_hours: z.number().int().min(0).max(MOD_PACKAGE_LIMITS.updateDelayMaxHours).optional(),
-    track: gitRef.optional(),
-  })
-  .refine((input) => Object.values(input).some((value) => value !== undefined), 'Say what to change')
+export const modInstallChangeInput = z.strictObject({
+  track: gitRef,
+})
 export type ModInstallChangeInput = z.input<typeof modInstallChangeInput>
 
 export const modUninstallInput = z.strictObject({ delete_data: z.boolean() })
@@ -138,14 +133,12 @@ export interface ModInstallPreview {
   problem: string | null
 }
 
-/** An update waiting on the user's consent or on its delay. */
+/** A new version that waits for the user's consent; the running version stays until then. */
 export interface ModPendingUpdate {
   hash: string
   version: string
   reason: ModUpdateReason
   since: string
-  /** When a delayed update applies on its own; null when it waits for consent. */
-  applies_at: string | null
   /** Only what changed, in Seti's words, such as "Now also: Sends and receives data with x". */
   changes: string[]
   /** Connections the new version needs that are not bound yet, each to pick before approving. */
@@ -160,7 +153,6 @@ export interface ModInstallInfo {
   source: string
   track: string | null
   hash: string
-  update_delay_hours: number
   pending: ModPendingUpdate | null
   /** Kept versions besides the current one, newest first, to roll back to. */
   versions: { hash: string; version: string; fetched_at: string }[]

@@ -1,4 +1,4 @@
-import type { ModConsentLine, ModInstallInfo } from '@seti/shared'
+import type { ModConsentLine, ModPendingUpdate } from '@seti/shared'
 
 export type Bindings = Readonly<Record<string, string>>
 
@@ -8,17 +8,10 @@ export const kb = (bytes: number) => `${String(Math.max(1, Math.round(bytes / 10
 export const allBound = (lines: readonly ModConsentLine[], bindings: Bindings) =>
   lines.every((line) => line.capability.name !== 'connection' || (bindings[line.capability.variable] ?? '') !== '')
 
-const when = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })
-
-/** A short note for the mod's row: the update that waits, and why. */
-export function pendingNote(install: ModInstallInfo): string | null {
-  const pending = install.pending
-  if (pending === null) {
-    return null
-  }
+/** The headline of a waiting update; every new version of a third-party mod waits for the user. */
+export function pendingNote(pending: ModPendingUpdate): string {
   const older = pending.older ? ' (an older version)' : ''
-  return pending.applies_at === null
+  return pending.changes.length > 0
     ? `${pending.version}${older} asks for more and waits for you.`
-    : `Updates to ${pending.version}${older} on ${when(pending.applies_at)}.`
+    : `${pending.version}${older} waits for you.`
 }

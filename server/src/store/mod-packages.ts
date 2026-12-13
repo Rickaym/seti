@@ -12,7 +12,6 @@ export interface ModInstallRow {
   pending_hash: string | null
   pending_reason: ModUpdateReason | null
   pending_since: string | null
-  update_delay_hours: number
   installed_at: string
   updated_at: string
 }
@@ -101,15 +100,9 @@ export const modInstalls = {
     await sql`UPDATE mod_install SET pending_hash = NULL, pending_reason = NULL, pending_since = NULL,
       updated_at = ${now()} WHERE mod_id = ${modId}`
   },
-  change: async (modId: string, delayHours: number, track: string | null): Promise<void> => {
-    await sql`UPDATE mod_install SET update_delay_hours = ${delayHours}, track = ${track}, updated_at = ${now()}
-      WHERE mod_id = ${modId}`
+  setTrack: async (modId: string, track: string): Promise<void> => {
+    await sql`UPDATE mod_install SET track = ${track}, updated_at = ${now()} WHERE mod_id = ${modId}`
   },
-  /** Pending updates whose delay has run out. */
-  due: async (at: Date = new Date()): Promise<ModInstallRow[]> =>
-    (await sql<ModInstallRow[]>`SELECT * FROM mod_install WHERE pending_reason = 'delay'`).filter(
-      (row) => Date.parse(row.pending_since ?? '') + row.update_delay_hours * 3_600_000 <= at.getTime(),
-    ),
 }
 
 async function putGrants(tx: Db, modId: string, hash: string, grants: readonly ModGrantRow[]): Promise<void> {

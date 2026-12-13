@@ -1,10 +1,9 @@
 import { shortModHash, type ModInfo, type ModInstallInfo, type ModList } from '@seti/shared'
 import { Download, RefreshCw, SkipForward, Undo2 } from 'lucide-react'
 import { useState } from 'react'
-import { apiPatch, apiPost, errorText } from '@/api'
+import { apiPost, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { refreshMods } from '@/hooks/useMods'
 import { withStepUp } from '@/lib/passkeys'
 import { toast } from '@/lib/toast'
@@ -48,7 +47,10 @@ export function PendingUpdate({ mod, install }: { mod: ModInfo; install: ModInst
       aria-label="Pending update"
       className="space-y-2 border border-primary/40 bg-primary/5 p-3 calm:rounded-[1rem]"
     >
-      <p className="text-sm font-medium">{pendingNote(install)}</p>
+      <p className="text-sm font-medium">{pendingNote(pending)}</p>
+      <p className="text-muted-foreground">
+        It runs only after you press Update; the version you have keeps running until then.
+      </p>
       {pending.changes.length === 0 ? (
         <p className="text-muted-foreground">It asks for nothing new.</p>
       ) : (
@@ -83,7 +85,7 @@ export function PendingUpdate({ mod, install }: { mod: ModInfo; install: ModInst
           }
         >
           <Download />
-          Update now
+          Update
         </Button>
         <Button
           size="sm"
@@ -107,40 +109,19 @@ export function UpdateSettings({ mod, install }: { mod: ModInfo; install: ModIns
   const base = `/mod-admin/mods/${mod.id}`
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        {install.source_kind !== 'dev' && (
-          <Hint
-            text={install.source_kind === 'git' ? `Check ${install.track ?? ''} for a commit` : 'Update from folder'}
+      {install.source_kind !== 'dev' && (
+        <Hint text={install.source_kind === 'git' ? `Check ${install.track ?? ''} for a commit` : 'Update from folder'}>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => void run('check for an update', async () => apiPost(`${base}/update/check`, {}))}
           >
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={() => void run('check for an update', async () => apiPost(`${base}/update/check`, {}))}
-            >
-              <RefreshCw />
-              Check
-            </Button>
-          </Hint>
-        )}
-        <div className="flex items-center gap-2">
-          <span className="text-muted-foreground">Delay (hours)</span>
-          <Input
-            aria-label="Update delay in hours"
-            className="h-8 w-20"
-            type="number"
-            min={0}
-            max={168}
-            defaultValue={install.update_delay_hours}
-            onBlur={(event) => {
-              const hours = Number(event.target.value)
-              if (hours !== install.update_delay_hours) {
-                void run('change the delay', async () => apiPatch(base, { update_delay_hours: hours }))
-              }
-            }}
-          />
-        </div>
-      </div>
+            <RefreshCw />
+            Check
+          </Button>
+        </Hint>
+      )}
       {install.versions.length === 0 ? (
         <p className="text-muted-foreground">Seti keeps no earlier version to roll back to yet.</p>
       ) : (
