@@ -1,12 +1,13 @@
 import { changedFile, changedFiles, diffCard, seedDiffAgent } from './support/calm-diff.js'
 import { agentPanel, expectTab, panelTab } from './support/calm-panel.js'
 import { expect, test } from './support/fixtures.js'
+import { tapMoreAction } from './support/phone-agent.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 
 test('Diff covers the screen with the changed files and the picked diff, and Back returns', async ({ page }) => {
   const { id, title } = await seedDiffAgent()
   await page.goto(`/#agents/${id}`)
-  await page.getByRole('main').getByRole('button', { name: 'Panel' }).tap()
+  await tapMoreAction(page, 'Files')
   await panelTab(page, 'Diff').tap()
   await expectTab(page, 'Diff')
   const panel = agentPanel(page)

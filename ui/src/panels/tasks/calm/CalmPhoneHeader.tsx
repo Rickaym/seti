@@ -1,8 +1,6 @@
 import type { AgentTodo, SubtaskBrief, TaskDisplayStatus, TaskListEntry } from '@seti/shared'
-import { GitPullRequest, PanelRight } from 'lucide-react'
+import { GitPullRequest } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { Hint } from '@/components/Hint'
-import { Button } from '@/components/ui/button'
 import { FallbackMark } from '@/panels/tasks/FallbackMark'
 import { PhoneActions } from '@/panels/tasks/PhoneActions'
 import { CalmPhoneBack } from '@/panels/tasks/PhoneBack'
@@ -111,7 +109,8 @@ interface CalmPhoneHeaderProps extends LineProps {
   panel: AgentPanel
 }
 
-/** The phone's agent header: Back with the needs-you count, the name over one line, tools. */
+/** The phone's agent header: Back with the needs-you count, the name over one line, tools; the
+ * panel opens from More, so the name keeps the width. */
 export function CalmPhoneHeader({
   task,
   planet,
@@ -150,24 +149,6 @@ export function CalmPhoneHeader({
         tools={
           <>
             <HeaderRequests taskId={task.id} pressed={panel.shown === 'requests'} onToggle={on.requests} />
-            <Hint text="Files, terminal and processes">
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Panel"
-                aria-pressed={panel.shown !== null}
-                className="size-10 text-muted-foreground"
-                onClick={() => {
-                  if (panel.shown === null) {
-                    panel.select('files')
-                  } else {
-                    panel.close()
-                  }
-                }}
-              >
-                <PanelRight className="size-5" />
-              </Button>
-            </Hint>
             {settings}
             <PhoneActions task={task} subtasks={subtasks} running={running} on={on} extra={[prs]} />
           </>

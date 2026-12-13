@@ -9,7 +9,7 @@ export const SETTINGS_STYLE = {
   popover:
     'max-h-(--radix-popover-content-available-height) w-[28.75rem] gap-0 overflow-hidden rounded-[14px] p-0 shadow-lg ring-input',
   sheet: 'max-h-[calc(var(--app-height,100dvh)-env(safe-area-inset-top)-1.5rem)] gap-0 rounded-t-[22px]',
-  sheetHead: 'flex shrink-0 items-center justify-between gap-2 pt-1 pr-2 pl-4',
+  sheetHead: 'flex shrink-0 items-center justify-between gap-2 pt-3 pr-2 pl-4',
   sheetTitle: 'min-w-0 truncate',
   footer: 'shrink-0 border-t border-border bg-sidebar px-4 pt-3 pb-3.5',
 }

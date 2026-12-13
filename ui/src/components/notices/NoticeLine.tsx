@@ -13,7 +13,7 @@ const ACTION_LINE_MS = 5000
 
 /** Under the app header, inset like the content, clear of the notch. */
 const FRAME =
-  'fixed top-[calc(3.25rem+env(safe-area-inset-top))] right-[calc(1rem+env(safe-area-inset-right))] left-[calc(1rem+env(safe-area-inset-left))] flex h-11 items-center gap-2 border bg-popover pl-3 text-sm text-popover-foreground pointer-events-none typing:hidden motion-safe:animate-in motion-safe:fade-in-0 rounded-[14px] border-input shadow-xl'
+  'fixed top-[calc(3.25rem+env(safe-area-inset-top))] sideways:top-[calc(0.25rem+env(safe-area-inset-top))] right-[calc(1rem+env(safe-area-inset-right))] left-[calc(1rem+env(safe-area-inset-left))] flex h-11 items-center gap-2 border bg-popover pl-3 text-sm text-popover-foreground pointer-events-none typing:hidden motion-safe:animate-in motion-safe:fade-in-0 rounded-[14px] border-input shadow-xl'
 
 const text = (notice: ToastNotice): string =>
   typeof notice.title === 'string' ? notice.title : (notice.line ?? notice.label ?? 'Notice')
