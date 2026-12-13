@@ -13,7 +13,7 @@ export interface McpSendReader {
   sentIn: (call: ToolCall, result: string) => McpSend | null
 }
 
-/** The sends of an adapter's service: the tools its patterns name as sends, read by its sentIn. */
+/** An adapter's sends: the tools its patterns name as sends, placed by its sentIn in its threads. */
 export function adapterSendReader(adapter: MessagingAdapter): McpSendReader {
   return {
     sends: (tool) => messagingCallKind(adapter.tools, tool) === 'send',
@@ -22,9 +22,11 @@ export function adapterSendReader(adapter: MessagingAdapter): McpSendReader {
         return null
       }
       const place = adapter.sentIn(call.mcp.tool, isRecord(call.input) ? call.input : {}, result)
-      return place === null
-        ? null
-        : { server: call.mcp.server, sent: { service: adapter.service, space: '', ...place } }
+      if (place === null) {
+        return null
+      }
+      const { space = '', ...rest } = place
+      return { server: call.mcp.server, sent: { service: adapter.threadService, space, ...rest } }
     },
   }
 }

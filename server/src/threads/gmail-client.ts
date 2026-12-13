@@ -1,5 +1,5 @@
-import { GMAIL_HOST } from '../mcp-identity.js'
 import type { McpTokens } from '../mcp-oauth.js'
+import { GMAIL_HOST } from '../messaging/profiles.js'
 import { mcpTokens } from '../sandbox-mcp.js'
 import { callGmailTool, GmailReadError } from './gmail-mcp.js'
 import type { GmailSession } from './gmail-reader.js'

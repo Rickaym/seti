@@ -1,4 +1,11 @@
-import { mcpToolName, messagingCallKind, provesProgram, toolMatches, type MessagingTools } from '@seti/shared'
+import {
+  mcpToolName,
+  messagingCallKind,
+  provesHost,
+  provesProgram,
+  toolMatches,
+  type MessagingTools,
+} from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import { ruleEffects } from '../rule-effects.js'
 import { adapterCallKind, messagingAdapter, messagingAdapters } from './registry.js'
@@ -21,12 +28,13 @@ describe('tool patterns', () => {
     expect(toolMatches('*', 'anything')).toBe(true)
   })
 
-  it('reads a send before a thread fetch or a read that also matches', () => {
-    const tools: MessagingTools = { send: ['post_*'], read: ['*'], thread: ['get_thread'] }
+  it('reads a send before a thread fetch, a read or a change of the account that also matches', () => {
+    const tools: MessagingTools = { send: ['post_*'], read: ['list_*'], thread: ['get_thread'], manage: ['*'] }
     expect(messagingCallKind(tools, 'post_reply')).toBe('send')
     expect(messagingCallKind(tools, 'get_thread')).toBe('thread')
     expect(messagingCallKind(tools, 'list_rooms')).toBe('read')
-    expect(messagingCallKind({ send: [], read: [], thread: [] }, 'list_rooms')).toBeNull()
+    expect(messagingCallKind(tools, 'save_draft')).toBe('manage')
+    expect(messagingCallKind({ send: [], read: [], thread: [], manage: [] }, 'list_rooms')).toBeNull()
   })
 
   it("takes the tool's own name from an MCP tool name and nothing from any other", () => {
@@ -46,6 +54,19 @@ describe('server proofs', () => {
     expect(provesProgram({ kind: 'remote', hosts: ['chat.example'] }, 'chat.example')).toBe(false)
   })
 
+  it('proves a remote server by its exact host, or a subdomain of a host written with a dot', () => {
+    const proof = { kind: 'remote', hosts: ['chat.example.com', '.mail.example.com'] } as const
+    expect(provesHost(proof, 'chat.example.com')).toBe(true)
+    expect(provesHost(proof, 'CHAT.example.com')).toBe(true)
+    expect(provesHost(proof, 'eu.chat.example.com')).toBe(false)
+    expect(provesHost(proof, 'eu.mail.example.com')).toBe(true)
+    expect(provesHost(proof, 'mail.example.com')).toBe(false)
+    expect(provesHost(proof, 'notmail.example.com')).toBe(false)
+    expect(provesHost(proof, 'chat.example.com.mirror.example')).toBe(false)
+    expect(provesHost(proof, null)).toBe(false)
+    expect(provesHost({ kind: 'host_program', words: ['chat.example.com'] }, 'chat.example.com')).toBe(false)
+  })
+
   it("proves WhatsApp by its bridge's program, as Seti always has", () => {
     expect(provesProgram(WHATSAPP_ADAPTER.proof, 'uv run --directory /srv/whatsapp-mcp main.py')).toBe(true)
     expect(provesProgram(WHATSAPP_ADAPTER.proof, 'uv run --directory /srv/chat main.py')).toBe(false)
@@ -54,9 +75,13 @@ describe('server proofs', () => {
 
 describe('the registry', () => {
   it('finds the adapter of a service and none for others', () => {
-    expect(messagingAdapters().map((adapter) => adapter.service)).toEqual(['whatsapp'])
+    expect(messagingAdapters().map((adapter) => adapter.service)).toEqual([
+      'whatsapp',
+      'slack',
+      'slack-client',
+      'gmail',
+    ])
     expect(messagingAdapter('whatsapp')).toBe(WHATSAPP_ADAPTER)
-    expect(messagingAdapter('gmail')).toBeNull()
     expect(messagingAdapter(null)).toBeNull()
   })
 
@@ -68,13 +93,22 @@ describe('the registry', () => {
     expect(adapterCallKind(WHATSAPP_ADAPTER, 'send_message')).toBeNull()
   })
 
-  it('holds every send an adapter names: its rule reads as a send', async () => {
-    const rules = WHATSAPP_ADAPTER.tools.send.map((tool) => `mcp__bridge__${tool}`)
-    const effects = await ruleEffects(rules, async () => Promise.resolve('whatsapp'), new Map())
-    expect(effects).toEqual(rules.map((rule) => ({ rule, effect: 'sends' })))
-    expect(await ruleEffects(['mcp__bridge__list_chats'], async () => Promise.resolve('whatsapp'), new Map())).toEqual(
-      [],
-    )
+  it.each(messagingAdapters())(
+    'holds every send the $service adapter names: its rule reads as a send',
+    async (adapter) => {
+      const rules = adapter.tools.send.map((tool) => `mcp__bridge__${tool}`)
+      const effects = await ruleEffects(rules, async () => Promise.resolve(adapter.service), new Map())
+      expect(rules.length).toBeGreaterThan(0)
+      expect(effects).toEqual(rules.map((rule) => ({ rule, effect: 'sends' })))
+    },
+  )
+
+  it('holds no read, thread fetch or change of the account as a send', async () => {
+    for (const adapter of messagingAdapters()) {
+      const others = [...adapter.tools.read, ...adapter.tools.thread, ...adapter.tools.manage]
+      const rules = others.filter((tool) => !tool.includes('*')).map((tool) => `mcp__bridge__${tool}`)
+      expect(await ruleEffects(rules, async () => Promise.resolve(adapter.service), new Map())).toEqual([])
+    }
   })
 })
 

@@ -1,13 +1,13 @@
 import {
   notifiesEveryone,
   readableSlack,
-  slackPlace,
   type KeepBreaks,
   type MessageEdit,
+  type MessagingTools,
   type RequestPlain,
 } from '@seti/shared'
 import { oneLineName, shownMessage } from './plain-message.js'
-import { MESSAGE_MAX, readableBroadcasts, SLACK_ID, TS } from './plain-slack.js'
+import { MESSAGE_MAX, readableBroadcasts, SLACK_ID, slackDisplay, TS } from './plain-slack.js'
 import { slackMarkdown } from './slack-markdown.js'
 
 /**
@@ -67,8 +67,21 @@ export function slackClientTool(tool: string): string | undefined {
   return prefix === 'mcp' && server !== undefined && name in SLACK_CLIENT_TOOLS ? name : undefined
 }
 
-/** Whether a client tool puts something in front of people: a message or a reaction. */
-export const slackClientSends = (tool: string) => slackClientTool(tool) !== undefined
+/** The client's tools by what they do; a message and a reaction both put something before people. */
+export const SLACK_CLIENT_PATTERNS: MessagingTools = {
+  send: Object.keys(SLACK_CLIENT_TOOLS),
+  read: [
+    'channels_list',
+    'conversations_history',
+    'conversations_search_messages',
+    'conversations_unreads',
+    'users_search',
+    'usergroups_list',
+    'usergroups_me',
+  ],
+  thread: ['conversations_replies'],
+  manage: [],
+}
 
 /** Where a call goes as written: a Slack id, or a `#channel` or `@person` the server resolves. */
 export type ClientTarget = { id: string } | { name: string; kind: 'channel' | 'user' }
@@ -108,7 +121,7 @@ function placeOf(target: ClientTarget, look: SlackClientLookup): Place {
   if ('id' in target) {
     const person = /^[UW]/.test(target.id) || (target.id.startsWith('D') && look.names.has(target.id))
     const known = look.names.has(target.id)
-    const shown = oneLineName(slackPlace(target.id, look.names))
+    const shown = slackDisplay(target.id, look.names.get(target.id) ?? null)
     return { shown, person, hint: undefined, unknown: known ? null : '' }
   }
   const shown = oneLineName(`${target.kind === 'channel' ? '#' : '@'}${target.name}`)

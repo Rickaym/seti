@@ -526,18 +526,31 @@ that does not go through a vendor library. No registry names it, so no install c
 A messaging adapter is how Seti knows one messaging service's MCP tools: which calls send, which
 read and which fetch a thread, what a send says, how the chats and people it names read, and where
 a send that ended well put its message. `shared/src/messaging.ts` defines the `MessagingAdapter`
-interface, and `server/src/messaging/registry.ts` lists the adapters. WhatsApp is the first;
-Slack and Gmail still go through their own entries in `policy/` and `threads/`.
+interface, and `server/src/messaging/registry.ts` lists the adapters: WhatsApp, Slack's own
+server, a Slack server the user marked as theirs, and Gmail.
 
-An adapter has two halves. Its profile is data: the service, its label, the proof that a server is
-that service (`ServerProof`: a remote host, a word of a host-run program's command line, or the
-user's mark) and its tools as name patterns, each an exact name or one with `*`. Its behaviour is
-code: `sendFields` for the send card's recipient, thread and editable body, `namesIn` and
-`display` for names, `words` for the request's plain words (PERM-20), and `sentIn` for thread
-following (THR-9). `mcp-identity.ts` reads the profiles' proofs, so a server is never recognised by
-its name.
+An adapter has two halves. Its profile is data, in `server/src/messaging/profiles.ts`: the
+service, its label, the service whose threads its sends start (Slack for both Slack adapters),
+the proof that a server is that service (`ServerProof`: a remote https host, where `.slack.com`
+covers subdomains; a word of a host-run program's command line; or the user's mark) and its tools
+as name patterns, each an exact name or one with `*`, in four kinds: `send`, `read`, `thread` and
+`manage`, the last for changes to the user's own account such as a draft, a label or the trash.
+The patterns come from each service's tool table in `policy/`. Its behaviour is code:
+`sendFields` for the send card's recipient, thread, editable body and, where the service has
+them, a mail's subject and copies or a schedule's time; `namesIn` and `display` for names, backed
+by the names Seti learned (`store/slack-names.ts`, `store/whatsapp-names.ts`); `words` for the
+request's plain words (PERM-20); `summary` for the request's one-line summary; and `sentIn` for
+thread following (THR-9), such as Slack's message links and Web API answers
+(`server/src/slack/sent.ts`) or the marked client's success line. `mcp-identity.ts` reads the
+profiles' proofs, so a server is never recognised by its name.
 
-Every tool an adapter's `send` patterns name is a send, and a send is always held: its rules read
+`threads/follow.ts` follows each adapter's sends once the call's server proves to be that
+adapter's service. `threads/slack-send.ts` also follows Slack sends no proof covers, by the
+tool's name, such as a connector's `slack_send_message`, and `chat.postMessage` from the shell;
+a message both report is followed once.
+
+Every tool an adapter's `send` patterns name is a send, a scheduled send and an upload included
+and a draft never, and a send is always held: its rules read
 as `sends` (`rule-effects.ts`), a starter set reviews it, and Flow never allows it. No part of an
 adapter can approve a call or mark a send as anything else.
 
