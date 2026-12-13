@@ -103,7 +103,10 @@ export function EaChip({ item, current, state, live }: ChipProps) {
               EA
             </span>
             <Hint text={listeningLocally(call) ? LOCAL_HINT : undefined}>
-              <span data-testid="ea-bar-status" className={cn('min-w-0 truncate text-ui', WORD[look.tone])}>
+              <span
+                data-testid={active ? 'ea-bar-status' : 'ea-row-word'}
+                className={cn('min-w-0 truncate text-ui', WORD[look.tone])}
+              >
                 {look.word}
               </span>
             </Hint>

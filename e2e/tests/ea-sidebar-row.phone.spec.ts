@@ -17,6 +17,7 @@ test('on a phone there is no EA row, a live call stays one mark at the strip end
   await expect(page.getByTestId('ea-call-status')).toHaveText('Listening')
   await page.goto('/#home')
   await expect(page.locator('[data-slot="ea-row"]')).toHaveCount(0)
+  await expect(page.locator('[data-slot="ea-chip"]')).toHaveCount(0)
   const mark = appHeader(page).getByRole('button', { name: 'EA call controls' })
   await expectTouchTarget(mark)
   await expect(appHeader(page).getByTestId('ea-bar-caption')).toHaveCount(0)
