@@ -8,7 +8,7 @@ export interface TcpTarget {
   port: number
 }
 
-/** The cloud metadata addresses on HTTP: the common one, AWS's and GCP's IPv6, and Alibaba's. */
+/** The cloud metadata addresses on HTTP: the common one, the IPv6 ones, AWS's containers'. */
 const METADATA: readonly TcpTarget[] = [
   // eslint-disable-next-line sonarjs/no-hardcoded-ip -- the clouds fix this address
   { host: '169.254.169.254', port: 80 },
@@ -18,6 +18,12 @@ const METADATA: readonly TcpTarget[] = [
   { host: 'fd20:ce::254', port: 80 },
   // eslint-disable-next-line sonarjs/no-hardcoded-ip -- Alibaba Cloud fixes this address
   { host: '100.100.100.200', port: 80 },
+  // eslint-disable-next-line sonarjs/no-hardcoded-ip -- AWS fixes this container address
+  { host: '169.254.170.2', port: 80 },
+  // eslint-disable-next-line sonarjs/no-hardcoded-ip -- AWS fixes this container address
+  { host: '169.254.170.23', port: 80 },
+  // eslint-disable-next-line sonarjs/no-hardcoded-ip -- AWS fixes this container address
+  { host: 'fd00:ec2::23', port: 80 },
 ]
 
 const PROBE_MS = 500
@@ -80,16 +86,26 @@ function testTargets(): readonly TcpTarget[] | null {
     })
 }
 
+/** How sure Seti is that this machine has a cloud identity: no sign, only a timeout, or plainly. */
+export type CloudSign = 'none' | 'weak' | 'strong'
+
 /**
- * Whether this machine may have a cloud identity a process on its network can use: its firmware
- * names a cloud vendor, or a metadata address opens a connection or neither opens nor refuses
- * one in time. Only a connection is tried: no credential is asked for or kept.
+ * Whether this machine may have a cloud identity a process on its network can use: plainly when
+ * its firmware names a cloud vendor or a metadata address opens a connection, weakly when one
+ * neither opens nor refuses in time. Only a connection is tried; no credential is asked for or
+ * kept.
  */
-export async function metadataAnswers(): Promise<boolean> {
+export async function cloudSign(): Promise<CloudSign> {
   const named = testTargets()
   if (named === null && firmwareNamesCloud()) {
-    return true
+    return 'strong'
   }
   const probes = await Promise.all((named ?? METADATA).map(async (target) => tcpProbe(target)))
-  return probes.some((probe) => probe !== 'closed')
+  if (probes.includes('open')) {
+    return 'strong'
+  }
+  return probes.includes('timeout') ? 'weak' : 'none'
 }
+
+/** Whether this machine may have a cloud identity at all. */
+export const metadataAnswers = async (): Promise<boolean> => (await cloudSign()) !== 'none'

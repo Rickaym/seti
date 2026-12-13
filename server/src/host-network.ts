@@ -10,6 +10,7 @@ import type { z } from 'zod'
 import { audit } from './audit.js'
 import { tasks } from './db.js'
 import { refuseDelegates } from './ea-guard.js'
+import { onHostNetwork } from './host-network-state.js'
 import { HttpError } from './http.js'
 import { endSession, isRunning } from './runner.js'
 import { refuseUndeclared } from './runtime-features.js'
@@ -17,8 +18,8 @@ import { runsUnsandboxed } from './runtimes/capabilities.js'
 import { hostNetworkUnavailable } from './sandbox-landlock.js'
 import { credentialFindings } from './scrub.js'
 import { noteSetting } from './setting-notes.js'
-import { setHostNetwork } from './store/task-network.js'
-import { metadataAnswers } from './tcp-answers.js'
+import { rememberCloudOk, setHostNetwork } from './store/task-network.js'
+import { cloudSign, type CloudSign } from './tcp-answers.js'
 import { endAgentTerminals } from './terminal.js'
 
 /** What the user turns Host network to: on with a reason, a note for Other and their word, or off. */
@@ -52,31 +53,52 @@ function refuseOn(task: Task, change: HostNetworkChange & { on: true }): void {
   }
 }
 
-/** Agents whose open sandbox a running turn still holds after Host network went off. */
-const endAfterTurn = new Set<string>()
-
 /**
  * Ends what still runs in the agent's old sandbox: its terminals now, and its session with its
- * background work now, or as the running turn ends.
+ * background work now; a running turn's session ends as the turn does (endStaleOpenSandbox).
  */
 async function endOldSandbox(task: Task): Promise<void> {
   endAgentTerminals(task.id, 'settings')
-  if (isRunning(task.id)) {
-    endAfterTurn.add(task.id)
-    return
+  if (!isRunning(task.id)) {
+    await endSession(task.id)
   }
-  await endSession(task.id)
 }
 
-/** At a turn's end, ends the open sandbox it held if Host network went off while it ran. */
-export async function endOpenSandboxAfterTurn(taskId: string): Promise<void> {
-  if (!endAfterTurn.delete(taskId)) {
-    return
-  }
+/**
+ * Ends an open sandbox's session that has no turn running, its background work included, once the
+ * agent no longer runs on Host network. The node reports such a session at each turn's end and
+ * when the control plane starts, so nothing here is kept in memory.
+ */
+export async function endStaleOpenSandbox(taskId: string): Promise<void> {
   const task = await tasks.get(taskId)
-  if (task !== undefined && !task.host_network && !isRunning(taskId)) {
+  if (task !== undefined && !(await onHostNetwork(task)) && !isRunning(taskId)) {
     await endSession(taskId)
   }
+}
+
+/**
+ * Whether to ask about the cloud identity: always on a plain sign; on a mere timeout only until
+ * the user said yes for this agent once.
+ */
+const mustAsk = (sign: CloudSign, task: Task) => sign === 'strong' || (sign === 'weak' && !task.cloud_identity_ok)
+
+/**
+ * Refuses Host network where this install cannot offer it, and until the user's word where this
+ * machine may have a cloud identity, which it keeps; whether the machine may have one.
+ */
+async function clearToTurnOn(task: Task, change: HostNetworkChange & { on: true }): Promise<boolean> {
+  const missing = await hostNetworkUnavailable()
+  if (missing !== null) {
+    throw new HttpError(409, missing)
+  }
+  const sign = await cloudSign()
+  if (mustAsk(sign, task) && !change.cloudOk) {
+    throw new HttpError(428, CLOUD_IDENTITY_ASK)
+  }
+  if (change.cloudOk) {
+    await rememberCloudOk(task.id)
+  }
+  return sign !== 'none'
 }
 
 const OFF_NOTES = {
@@ -119,14 +141,7 @@ export async function setTaskHostNetwork(task: Task, change: HostNetworkChange):
   if (unchanged) {
     return
   }
-  const missing = change.on ? await hostNetworkUnavailable() : null
-  if (missing !== null) {
-    throw new HttpError(409, missing)
-  }
-  const cloud = change.on && (await metadataAnswers())
-  if (change.on && cloud && !change.cloudOk) {
-    throw new HttpError(428, CLOUD_IDENTITY_ASK)
-  }
+  const cloud = change.on ? await clearToTurnOn(task, change) : false
   await setHostNetwork(task.id, change.on ? { reason: change.reason, note: change.note } : null)
   await record(task, change, cloud)
   if (!change.on) {

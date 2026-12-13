@@ -282,4 +282,5 @@ export const TASK_HOST_NETWORK = `
 ALTER TABLE task ADD COLUMN host_network BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE task ADD COLUMN open_reason TEXT CHECK (open_reason IN ('non_http', 'host_service', 'other'));
 ALTER TABLE task ADD COLUMN open_note TEXT;
+ALTER TABLE task ADD COLUMN cloud_identity_ok BOOLEAN NOT NULL DEFAULT FALSE;
 `

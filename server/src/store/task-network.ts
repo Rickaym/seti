@@ -6,3 +6,8 @@ export async function setHostNetwork(id: string, open: { reason: OpenReason; not
   await sql`UPDATE task SET host_network = ${open !== null}, open_reason = ${open?.reason ?? null},
     open_note = ${open?.note ?? null} WHERE id = ${id}`
 }
+
+/** Keeps the user's yes to the agent using a cloud identity this machine may have. */
+export async function rememberCloudOk(id: string): Promise<void> {
+  await sql`UPDATE task SET cloud_identity_ok = TRUE WHERE id = ${id}`
+}

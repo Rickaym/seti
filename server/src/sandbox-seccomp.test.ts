@@ -17,23 +17,25 @@ function decode(program: Buffer) {
 interface Call {
   arch: number
   nr: number
-  arg0?: number
+  args?: readonly number[]
 }
 
-/** The field of the call an absolute load reads: the arch, the number or the first argument. */
-const field = (call: Call, offset: number) =>
-  new Map([
-    [0, call.nr],
-    [4, call.arch],
-  ]).get(offset) ??
-  call.arg0 ??
-  0
+/** The field of the call an absolute load reads: the arch, the number or an argument's low half. */
+function field(call: Call, offset: number): number {
+  if (offset === 0) {
+    return call.nr
+  }
+  return offset === 4 ? call.arch : (call.args?.[(offset - 16) / 8] ?? 0)
+}
 
 /** Whether a jump instruction holds for the accumulator. */
 const holds = (code: number, acc: number, k: number) => (code === 0x15 ? acc === k : code === 0x35 && acc >= k)
 
 /** Runs the filter for one call, as the kernel would, and returns its answer. */
-function run(program: Buffer, call: Call): number {
+function run(program: Buffer | null, call: Call): number {
+  if (program === null) {
+    throw new Error('no filter')
+  }
   const insns = decode(program)
   let acc = 0
   for (let pc = 0; pc < insns.length; pc++) {
@@ -50,34 +52,71 @@ function run(program: Buffer, call: Call): number {
   throw new Error('the program fell off its end')
 }
 
+const X86 = 0xc000003e
+const I386 = 0x40000003
+const AARCH64 = 0xc00000b7
+const ARM = 0x40000028
+
 describe('the open sandbox seccomp filter', () => {
   const x64 = hostNetworkFilter('x64')
   const arm64 = hostNetworkFilter('arm64')
 
-  it('refuses io_uring and x32 with EPERM and lets listen, bind and every other call through', () => {
-    if (x64 === null || arm64 === null) {
-      throw new Error('no filter')
+  it('lets inet sockets of the default, TCP, UDP and ICMP protocols through, and refuses every other', () => {
+    for (const [family, protocol] of [
+      [2, 0],
+      [2, 6],
+      [2, 17],
+      [2, 1],
+      [10, 0],
+      [10, 58],
+    ] as const) {
+      expect(run(x64, { arch: X86, nr: 41, args: [family, 1, protocol] })).toBe(RET_ALLOW)
+      expect(run(arm64, { arch: AARCH64, nr: 198, args: [family, 1, protocol] })).toBe(RET_ALLOW)
     }
-    const x86 = 0xc000003e
-    for (const nr of [425, 426, 427, 0x40000000 | 50]) {
-      expect(run(x64, { arch: x86, nr })).toBe(RET_EPERM)
+    for (const protocol of [262, 256, 132, 136, 255]) {
+      expect(run(x64, { arch: X86, nr: 41, args: [2, 1, protocol] })).toBe(RET_EPERM)
+      expect(run(x64, { arch: X86, nr: 41, args: [10, 1, protocol] })).toBe(RET_EPERM)
+      expect(run(arm64, { arch: AARCH64, nr: 198, args: [2, 1, protocol] })).toBe(RET_EPERM)
     }
-    for (const nr of [50, 49, 42]) {
-      expect(run(x64, { arch: x86, nr })).toBe(RET_ALLOW)
-    }
-    expect(run(arm64, { arch: 0xc00000b7, nr: 425 })).toBe(RET_EPERM)
-    expect(run(arm64, { arch: 0xc00000b7, nr: 201 })).toBe(RET_ALLOW)
   })
 
-  it('refuses the 32-bit io_uring too, and every call of an architecture it does not know', () => {
-    if (x64 === null || arm64 === null) {
-      throw new Error('no filter')
+  it('refuses the SMC and vsock families and keeps unix, netlink and packet sockets', () => {
+    expect(run(x64, { arch: X86, nr: 41, args: [43, 1, 0] })).toBe(RET_EPERM)
+    expect(run(x64, { arch: X86, nr: 41, args: [40, 1, 0] })).toBe(RET_EPERM)
+    for (const family of [1, 16, 17]) {
+      expect(run(x64, { arch: X86, nr: 41, args: [family, 1, 0] })).toBe(RET_ALLOW)
     }
-    expect(run(x64, { arch: 0x40000003, nr: 425 })).toBe(RET_EPERM)
-    expect(run(x64, { arch: 0x40000003, nr: 102, arg0: 4 })).toBe(RET_ALLOW)
-    expect(run(arm64, { arch: 0x40000028, nr: 427 })).toBe(RET_EPERM)
-    expect(run(x64, { arch: 0xc00000b7, nr: 1 })).toBe(RET_EPERM)
-    expect(run(arm64, { arch: 0xc000003e, nr: 1 })).toBe(RET_EPERM)
+  })
+
+  it('refuses TCP_ULP and lets every other socket option through', () => {
+    expect(run(x64, { arch: X86, nr: 54, args: [3, 6, 31] })).toBe(RET_EPERM)
+    expect(run(x64, { arch: X86, nr: 54, args: [3, 6, 1] })).toBe(RET_ALLOW)
+    expect(run(x64, { arch: X86, nr: 54, args: [3, 1, 31] })).toBe(RET_ALLOW)
+    expect(run(arm64, { arch: AARCH64, nr: 208, args: [3, 6, 31] })).toBe(RET_EPERM)
+  })
+
+  it('refuses io_uring and x32, and lets listen, bind and other calls through', () => {
+    for (const nr of [425, 426, 427, 0x40000000 | 50]) {
+      expect(run(x64, { arch: X86, nr })).toBe(RET_EPERM)
+    }
+    for (const nr of [50, 49, 42]) {
+      expect(run(x64, { arch: X86, nr })).toBe(RET_ALLOW)
+    }
+    expect(run(arm64, { arch: AARCH64, nr: 425 })).toBe(RET_EPERM)
+    expect(run(arm64, { arch: AARCH64, nr: 201 })).toBe(RET_ALLOW)
+  })
+
+  it('applies the same to the 32-bit ABIs, socketcall included, and refuses an unknown one whole', () => {
+    expect(run(x64, { arch: I386, nr: 425 })).toBe(RET_EPERM)
+    expect(run(x64, { arch: I386, nr: 359, args: [2, 1, 262] })).toBe(RET_EPERM)
+    expect(run(x64, { arch: I386, nr: 359, args: [2, 1, 6] })).toBe(RET_ALLOW)
+    expect(run(x64, { arch: I386, nr: 102, args: [1] })).toBe(RET_EPERM)
+    expect(run(x64, { arch: I386, nr: 102, args: [14] })).toBe(RET_EPERM)
+    expect(run(x64, { arch: I386, nr: 102, args: [4] })).toBe(RET_ALLOW)
+    expect(run(arm64, { arch: ARM, nr: 281, args: [2, 1, 256] })).toBe(RET_EPERM)
+    expect(run(arm64, { arch: ARM, nr: 427 })).toBe(RET_EPERM)
+    expect(run(x64, { arch: AARCH64, nr: 1 })).toBe(RET_EPERM)
+    expect(run(arm64, { arch: X86, nr: 1 })).toBe(RET_EPERM)
   })
 
   it('has none for an architecture it does not know, and hands bwrap the filter on fd 3', () => {

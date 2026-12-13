@@ -322,16 +322,20 @@ on or off, and turning it on asks why: SIP or UDP, Service here, or Other with a
 Seti refuses when it looks like a credential ([SBX-26](protocol.md#72-sandbox)). Where this machine
 looks like a cloud server (its firmware names a cloud vendor, or a cloud metadata address opens a
 connection or does not refuse one in time), Seti asks a second time, naming that the agent can then
-use this machine's cloud identity, including every AWS role Seti assumes with it. The reason, and
-whether that check found a cloud, are stored on the agent and in the audit log; the agent's
-transcript gets one line naming the reason. The EA, agents and mods are refused by the server, no
-tool or Seti command changes it, and an agent cannot propose it with `request_change`.
+use this machine's cloud identity, including every AWS role Seti assumes with it. Where the only
+sign was a metadata address that timed out, the agent keeps your yes and is not asked again. The
+reason, and whether that check found a cloud, are stored on the agent and in the audit log; the
+agent's transcript gets one line naming the reason. The EA, agents and mods are refused by the
+server, no tool or Seti command changes it, and an agent cannot propose it with `request_change`.
 
 Host network needs a kernel that can keep TCP ports from the agent: Landlock with network rules,
 Linux 6.7 or later with Landlock on, and `python3` in `/usr/bin`, which applies the rules before
-the agent's command runs. Where either is missing, the switch reads "Not on this machine" with the
-reason, `seti doctor` says why, and the server refuses it; an open sandbox that cannot apply the
-rules does not start.
+the agent's command runs. It also needs stream sockets to be plain TCP by default (a host-wide
+setting that makes them MPTCP would slip past the filter below), and the machine's ephemeral port
+range (`net.ipv4.ip_local_port_range`) to leave out Seti's, the EA's, PostgreSQL's and Redis's
+ports unless `net.ipv4.ip_local_reserved_ports` holds them. Where any of this fails, the switch
+reads "Not on this machine" with the reason, `seti doctor` says why, and the server refuses it; an
+open sandbox that cannot apply its rules does not start.
 
 What stays as in the sandbox: its private home, its own folders and the folders you added, with
 their read-only flags; every masked path, so no dotfile, key file, `~/.seti`, database or Redis
@@ -346,7 +350,7 @@ What changes:
 | Network                                                      | its own: loopback to its proxy only       | this machine's                                                                 |
 | HTTP and HTTPS                                               | through its proxy and allowlist, enforced | through its proxy and allowlist, by `HTTPS_PROXY` with its token; not enforced |
 | Other protocols, services on this machine, the local network | none                                      | direct, outbound                                                               |
-| Binding a TCP port                                           | on its own localhost                      | refused: bind(2) fails with EACCES                                             |
+| Binding a chosen TCP port                                    | on its own localhost                      | refused: bind(2) fails with EACCES; listen gets a random ephemeral port        |
 | Binding a UDP port                                           | on its own localhost                      | allowed, on this machine's network                                             |
 | Its own unix sockets                                         | allowed                                   | allowed, in its private folders                                                |
 | This machine's abstract unix sockets                         | none                                      | none from Linux 6.12 (Landlock ABI 6); reachable on 6.7 to 6.11                |
@@ -355,13 +359,20 @@ What changes:
 | Shell commands that are not read-only                        | allowed inside its folders                | not allowed by the built-in rules; GRD-2 guards apply                          |
 
 Before the agent's command runs, a Landlock domain handles TCP bind with no port allowed. An agent
-on Host network therefore cannot serve a TCP port on this machine, and cannot bind a port Seti, the
-EA, PostgreSQL or Redis leave free while they restart, either to listen there or to meet a client's
-connection on it. Outbound TCP works, it can bind UDP ports (SIP needs them), and its own unix
-sockets in its private folders work, so tmux, gpg-agent and Python's forkserver keep working. A
-seccomp filter also refuses io_uring. An agent that must serve a TCP port, such as a dev server,
-stays in the normal sandbox, where it serves its own localhost. SIP over TCP that must accept calls
-does not work on Host network.
+on Host network therefore cannot bind a chosen TCP port on this machine, and cannot bind a port
+Seti, the EA, PostgreSQL or Redis leave free while they restart, either to listen there or to meet
+a client's connection on it. A listener on an unbound socket still gets a random port from the
+ephemeral range, which is why that range must leave their ports out. Landlock sees only TCP
+sockets, so a seccomp filter refuses inet sockets of any other protocol (MPTCP, SMC, SCTP), the SMC
+and vsock families, turning a TCP socket into another kind with TCP_ULP, and io_uring. Outbound
+TCP works, DNS and ping work, it can bind UDP ports (SIP needs them), and its own unix sockets in
+its private folders work, so tmux, gpg-agent and Python's forkserver keep working. An agent that
+must serve a known TCP port, such as a dev server, stays in the normal sandbox, where it serves its
+own localhost. SIP over TCP that must accept calls does not work on Host network.
+
+On every kernel the agent can bind and listen on an abstract unix name in the host's network
+namespace, so a program on this machine that connects to an abstract name whose real service is
+down could reach the agent instead. Nothing of Seti's uses abstract names.
 
 Shell commands on Host network are not allowed by Seti's built-in rules. With Bypass off, a
 Claude Code agent's command that no rule allows goes to the runtime's classifier, which runs it or
@@ -377,9 +388,10 @@ looks like a cloud server, so you can ask each again.
 
 Turning Host network off ends the agent's terminals at once, and its session and background work
 at once or, while a turn runs, as that turn ends; until then the switch reads "Off when this turn
-ends" with Restart now. Host network also goes off with the agent's sandbox or the install's
-sandbox setting, with a transcript line, so the sandbox coming back on never brings it back
-silently.
+ends" with Restart now. At every turn's end and when Seti starts, an open sandbox's session whose
+agent no longer has Host network is ended, and no next turn reuses it. Host network also goes off
+with the agent's sandbox or the install's sandbox setting, with a transcript line, so the sandbox
+coming back on never brings it back silently.
 
 To keep an agent off this machine's network, leave Host network off; for a test database or
 service, turn Docker on for the sandboxed agent instead.

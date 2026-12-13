@@ -22,7 +22,7 @@ export const openReason = z.enum(OPEN_REASONS)
 /** What the Host network switch says; files, keys and Seti's data stay hidden either way. */
 export const HOST_NETWORK_HINT =
   "Off: its own network; only HTTP and HTTPS leave, through Seti's proxy. On: this machine's network, for " +
-  'SIP, UDP and services here, but no TCP ports of its own, SSH hosts or Docker. Its files, keys and ' +
+  'SIP, UDP and services here, but no chosen TCP ports, SSH hosts or Docker. Its files, keys and ' +
   "Seti's data stay hidden either way."
 
 /** What turning it on gives the agent, shown before the user turns it on. */
@@ -34,9 +34,9 @@ export const HOST_NETWORK_CONSEQUENCE =
 
 /** What the agent loses on Host network, said beside what it gains. */
 export const HOST_NETWORK_LIMITS =
-  'It cannot bind a TCP port on this machine, so it serves no TCP port there; an agent that must serve ' +
-  'one stays in the normal sandbox. It can bind UDP ports and listen on its own unix sockets. Its SSH ' +
-  'hosts and Docker are off while it is on.'
+  "It cannot bind a chosen TCP port on this machine; a listener only gets a random port from the machine's " +
+  'ephemeral range, so an agent that must serve a known port stays in the normal sandbox. It can bind UDP ' +
+  'ports and listen on its own unix sockets. Its SSH hosts and Docker are off while it is on.'
 
 /** The second question, asked when this machine may have a cloud identity. */
 export const CLOUD_IDENTITY_ASK =
@@ -95,6 +95,8 @@ export interface HostNetworkState {
   open_reason: OpenReason | null
   /** The user's note for the reason Other; null otherwise. */
   open_note: string | null
+  /** The user said yes to this agent using a cloud identity this machine may have. */
+  cloud_identity_ok: boolean
 }
 
 /** The task response's Host network fields, read leniently. */
@@ -102,6 +104,7 @@ export const hostNetworkFields = {
   host_network: orDefault('host_network', z.boolean(), false),
   open_reason: orDefault<OpenReason | null>('open_reason', openReason.nullable(), null),
   open_note: orDefault<string | null>('open_note', z.string().nullable(), null),
+  cloud_identity_ok: orDefault('cloud_identity_ok', z.boolean(), false),
 }
 
 /** Where the agent runs: its own network in the sandbox, this machine's in it, or no sandbox. */

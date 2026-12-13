@@ -78,6 +78,7 @@ const POSTGRES_ONLY: Readonly<Record<string, readonly string[]>> = {
     'host_network',
     'open_reason',
     'open_note',
+    'cloud_identity_ok',
   ],
   task_message: EVENT_COLUMNS,
   task_context_pack: ['linked'],

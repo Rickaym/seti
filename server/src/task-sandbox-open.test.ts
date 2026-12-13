@@ -130,19 +130,21 @@ describe.skipIf(!available)('the open sandbox on Host network', () => {
   })
 
   /** Runs a Node script in the open sandbox and returns what it printed. */
-  async function nodeInOpen(script: string): Promise<string> {
+  async function runInOpen(program: string, args: string[]): Promise<string> {
     const plan = (await launchPlan(open)).sandbox
     if (plan === null) {
       throw new Error('the agent has no sandbox')
     }
     const sandbox = await taskSandbox(open, { ctx: { ...sandboxContext(), home }, plan })
-    const child = sandbox.spawn(process.execPath, ['-e', script], { stdin: 'ignore' })
+    const child = sandbox.spawn(program, args, { stdin: 'ignore' })
     let out = ''
     child.stdout?.on('data', (chunk: Buffer) => (out += chunk.toString()))
     child.stderr?.on('data', (chunk: Buffer) => (out += chunk.toString()))
     await new Promise((resolve) => child.on('exit', resolve))
     return out
   }
+
+  const nodeInOpen = async (script: string) => runInOpen(process.execPath, ['-e', script])
 
   it('binds no TCP port, while outbound TCP, UDP binds and its own unix sockets work', async () => {
     const host = net.createServer((socket) => socket.end('hello'))
@@ -192,6 +194,57 @@ describe.skipIf(!available)('the open sandbox on Host network', () => {
     } finally {
       host.close()
     }
+  })
+
+  it('refuses MPTCP, SMC and SCTP sockets, the SMC and vsock families and TCP_ULP', async () => {
+    const script = [
+      'import socket',
+      'def attempt(name, family, kind, proto, listen=False):',
+      '    try:',
+      '        s = socket.socket(family, kind, proto)',
+      '        if listen:',
+      "            s.bind(('127.0.0.1', 0)); s.listen()",
+      "        print(name + '=OPEN')",
+      '    except OSError as e:',
+      "        print(name + '=' + str(e.errno))",
+      "attempt('mptcp', socket.AF_INET, socket.SOCK_STREAM, 262, True)",
+      "attempt('mptcp6', socket.AF_INET6, socket.SOCK_STREAM, 262)",
+      "attempt('smc', socket.AF_INET, socket.SOCK_STREAM, 256, True)",
+      "attempt('sctp', socket.AF_INET, socket.SOCK_STREAM, 132)",
+      "attempt('af_smc', 43, socket.SOCK_STREAM, 0)",
+      "attempt('vsock', 40, socket.SOCK_STREAM, 0)",
+      "attempt('netlink', socket.AF_NETLINK, socket.SOCK_RAW, 0)",
+      "attempt('unix', socket.AF_UNIX, socket.SOCK_STREAM, 0)",
+      's = socket.socket(socket.AF_INET, socket.SOCK_STREAM)',
+      'try:',
+      "    s.setsockopt(socket.SOL_TCP, 31, b'smc'); print('ulp=OPEN')",
+      'except OSError as e:',
+      "    print('ulp=' + str(e.errno))",
+    ].join('\n')
+    const out = await runInOpen(findBinary('python3'), ['-I', '-S', '-c', script])
+    for (const name of ['mptcp', 'mptcp6', 'smc', 'sctp', 'af_smc', 'vsock', 'ulp']) {
+      expect(out, name).toContain(`${name}=1\n`)
+    }
+    expect(out).toContain('netlink=OPEN')
+    expect(out).toContain('unix=OPEN')
+  })
+
+  it('keeps ICMP datagram sockets, so ping works where this machine lets users ping without root', async () => {
+    const [low = 1, high = 0] = fs
+      .readFileSync('/proc/sys/net/ipv4/ping_group_range', 'utf8')
+      .trim()
+      .split(/\s+/)
+      .map(Number)
+    const gid = process.getgid?.() ?? -1
+    const script = [
+      'import socket',
+      'try:',
+      '    socket.socket(socket.AF_INET, socket.SOCK_DGRAM, 1).close(); print("icmp=OPEN")',
+      'except OSError as e:',
+      '    print("icmp=" + str(e.errno))',
+    ].join('\n')
+    const out = await runInOpen(findBinary('python3'), ['-I', '-S', '-c', script])
+    expect(out).toContain(gid >= low && gid <= high ? 'icmp=OPEN' : 'icmp=13')
   })
 
   it('starts tmux, which serves its own unix socket, where tmux is installed', async () => {

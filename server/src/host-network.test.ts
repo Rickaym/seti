@@ -144,6 +144,9 @@ describe('Host network', () => {
       expect((await stored(task.id)).on).toBe(false)
       expect((await patch(task.id, { ...on, cloud_identity_ok: true })).status).toBe(200)
       expect((await lastChange())?.detail).toMatchObject({ host_network: true, cloud: true })
+      expect((await tasks.get(task.id))?.cloud_identity_ok).toBe(true)
+      await patch(task.id, { host_network: false })
+      expect((await patch(task.id, on)).status, 'a plain sign asks again').toBe(428)
     } finally {
       process.env.SETI_TEST_METADATA = ''
       metadata.close()

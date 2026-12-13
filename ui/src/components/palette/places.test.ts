@@ -27,6 +27,7 @@ function task(id: string, extra: Partial<TaskListEntry> = {}): TaskListEntry {
     host_network: false,
     open_reason: null,
     open_note: null,
+    cloud_identity_ok: false,
     profile_id: 'default',
     runtime: 'claude',
     requested_model: null,

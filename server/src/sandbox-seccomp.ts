@@ -8,19 +8,23 @@ type Insn =
   | { op: 'ret'; k: number }
   | { op: 'label'; name: string }
 
-/** The io_uring calls of one architecture, which run socket calls on the kernel's own threads. */
+/** The calls of one architecture the filter reads: io_uring, socket and setsockopt. */
 interface ArchCalls {
   arch: number
   uring: readonly number[]
+  socket: number
+  setsockopt: number
+  /** i386 also reaches socket and setsockopt through socketcall, its arguments behind a pointer. */
+  socketcall?: number
   /** x86_64 refuses every call of the x32 ABI, which sets this bit. */
   x32Bit?: number
 }
 
 const URING = [425, 426, 427]
-const X86_64: ArchCalls = { arch: 0xc000003e, uring: URING, x32Bit: 0x40000000 }
-const I386: ArchCalls = { arch: 0x40000003, uring: URING }
-const AARCH64: ArchCalls = { arch: 0xc00000b7, uring: URING }
-const ARM: ArchCalls = { arch: 0x40000028, uring: URING }
+const X86_64: ArchCalls = { arch: 0xc000003e, uring: URING, socket: 41, setsockopt: 54, x32Bit: 0x40000000 }
+const I386: ArchCalls = { arch: 0x40000003, uring: URING, socket: 359, setsockopt: 366, socketcall: 102 }
+const AARCH64: ArchCalls = { arch: 0xc00000b7, uring: URING, socket: 198, setsockopt: 208 }
+const ARM: ArchCalls = { arch: 0x40000028, uring: URING, socket: 281, setsockopt: 294 }
 
 /** Each Node architecture's own calls and the 32-bit ones its kernel also runs. */
 const ARCHES: Readonly<Partial<Record<NodeJS.Architecture, readonly ArchCalls[]>>> = {
@@ -33,16 +37,80 @@ const RET_ALLOW = 0x7fff0000
 const RET_ERRNO = 0x00050000
 const NR = 0
 const ARCH = 4
+const ARG0 = 16
+const ARG1 = 24
+const ARG2 = 32
+
+const AF_INET = 2
+const AF_INET6 = 10
+/** Families no agent on Host network needs, whose sockets Landlock does not see. */
+const REFUSED_FAMILIES = [40, 43]
+/** The protocols an inet socket may name: the default, TCP, UDP and ICMP; MPTCP, SMC and SCTP not. */
+const INET_PROTOCOLS = [0, 6, 17, 1, 58]
+const SOL_TCP = 6
+/** TCP_ULP turns a TCP socket into another kind, such as SMC, which Landlock does not see. */
+const TCP_ULP = 31
+const SYS_SOCKET = 1
+const SYS_SETSOCKOPT = 14
+
+/** socket(2): refused families, and inet sockets of any protocol but the allowed ones. */
+function socketCheck(index: number): Insn[] {
+  const inet = `inet-${String(index)}`
+  return [
+    { op: 'label', name: `socket-${String(index)}` },
+    { op: 'ld', offset: ARG0 },
+    ...REFUSED_FAMILIES.map((k): Insn => ({ op: 'jeq', k, to: 'deny' })),
+    { op: 'jeq', k: AF_INET, to: inet },
+    { op: 'jeq', k: AF_INET6, to: inet },
+    { op: 'ret', k: RET_ALLOW },
+    { op: 'label', name: inet },
+    { op: 'ld', offset: ARG2 },
+    ...INET_PROTOCOLS.map((k): Insn => ({ op: 'jeq', k, to: 'allow' })),
+    { op: 'ret', k: RET_ERRNO | EPERM },
+  ]
+}
+
+/** setsockopt(2): TCP_ULP at SOL_TCP is refused. */
+function setsockoptCheck(index: number): Insn[] {
+  const tcp = `tcp-${String(index)}`
+  return [
+    { op: 'label', name: `setsockopt-${String(index)}` },
+    { op: 'ld', offset: ARG1 },
+    { op: 'jeq', k: SOL_TCP, to: tcp },
+    { op: 'ret', k: RET_ALLOW },
+    { op: 'label', name: tcp },
+    { op: 'ld', offset: ARG2 },
+    { op: 'jeq', k: TCP_ULP, to: 'deny' },
+    { op: 'ret', k: RET_ALLOW },
+  ]
+}
+
+/** i386's socketcall hides socket's and setsockopt's arguments, so those two are refused. */
+const socketcallCheck = (index: number): Insn[] => [
+  { op: 'label', name: `socketcall-${String(index)}` },
+  { op: 'ld', offset: ARG0 },
+  { op: 'jeq', k: SYS_SOCKET, to: 'deny' },
+  { op: 'jeq', k: SYS_SETSOCKOPT, to: 'deny' },
+  { op: 'ret', k: RET_ALLOW },
+]
 
 function archBlock(calls: ArchCalls, index: number): Insn[] {
-  const denied = calls.uring.map((k): Insn => ({ op: 'jeq', k, to: 'deny' }))
+  const at = (name: string) => `${name}-${String(index)}`
   const x32: Insn[] = calls.x32Bit === undefined ? [] : [{ op: 'jge', k: calls.x32Bit, to: 'deny' }]
+  const socketcall: Insn[] =
+    calls.socketcall === undefined ? [] : [{ op: 'jeq', k: calls.socketcall, to: at('socketcall') }]
   return [
     { op: 'label', name: `arch-${String(index)}` },
     { op: 'ld', offset: NR },
     ...x32,
-    ...denied,
+    ...calls.uring.map((k): Insn => ({ op: 'jeq', k, to: 'deny' })),
+    { op: 'jeq', k: calls.socket, to: at('socket') },
+    { op: 'jeq', k: calls.setsockopt, to: at('setsockopt') },
+    ...socketcall,
     { op: 'ret', k: RET_ALLOW },
+    ...socketCheck(index),
+    ...setsockoptCheck(index),
+    ...(calls.socketcall === undefined ? [] : socketcallCheck(index)),
   ]
 }
 
@@ -55,6 +123,8 @@ function program(arches: readonly ArchCalls[]): Insn[] {
     ...arches.flatMap(archBlock),
     { op: 'label', name: 'deny' },
     { op: 'ret', k: RET_ERRNO | EPERM },
+    { op: 'label', name: 'allow' },
+    { op: 'ret', k: RET_ALLOW },
   ]
 }
 
@@ -87,9 +157,11 @@ function assemble(insns: readonly Insn[]): Buffer {
 }
 
 /**
- * The seccomp filter of the open sandbox, or null on an architecture it does not know: io_uring
- * fails with EPERM, as a second line beside Landlock (sandbox-landlock.ts), which keeps TCP ports
- * from it, and so does every call of an ABI the filter does not name.
+ * The seccomp filter of the open sandbox, or null on an architecture it does not know. Landlock
+ * (sandbox-landlock.ts) keeps TCP ports from the agent but sees only TCP sockets, so this filter
+ * refuses, with EPERM, inet sockets of any other stream protocol (MPTCP, SMC, SCTP), the SMC and
+ * vsock families, turning a TCP socket into another kind with TCP_ULP, io_uring, and every call
+ * of an ABI it does not name.
  */
 export function hostNetworkFilter(arch: NodeJS.Architecture = process.arch): Buffer | null {
   const arches = ARCHES[arch]

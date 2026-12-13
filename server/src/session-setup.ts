@@ -1,6 +1,7 @@
 import type { NodeAnswer, NodeAsk, RuntimeEvent } from '@seti/shared'
 import { tasks } from './db.js'
 import { watchFolderSettings } from './folder-settings-trust.js'
+import { onHostNetwork } from './host-network-state.js'
 import { launchPlan } from './launch-plan.js'
 import { watchSessionMcp } from './mcp-session-status.js'
 import { controlLink } from './node-link.js'
@@ -50,7 +51,8 @@ export const setupAnswers = {
     if ((await rewinds.pending(taskId)) !== undefined) {
       return { rewind: true }
     }
-    return { rewind: false, key: await setupKey(await taskOf(taskId)) }
+    const task = await taskOf(taskId)
+    return { rewind: false, key: await setupKey(task), hostNetwork: await onHostNetwork(task) }
   },
 }
 
