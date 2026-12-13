@@ -125,13 +125,15 @@ const glassOf = async (pill: Locator) =>
     return { alpha: (context.getImageData(0, 0, 1, 1).data[3] ?? 255) / 255, filter: style.backdropFilter }
   })
 
-test('the pills over the sky are glass in light and dark, and the wordmark still opens', async ({ page }) => {
+test('the readout over the sky is glass in light and dark, and the wordmark has no pill and still opens', async ({
+  page,
+}) => {
   await page.clock.setFixedTime(NOW)
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme })
     await page.goto('/')
     const pills = appHeader(page).locator('[data-slot="sky-glass"]')
-    await expect(pills).toHaveCount(2)
+    await expect(pills, 'only the time and counts sit on glass').toHaveCount(1)
     for (const pill of await pills.all()) {
       const glass = await glassOf(pill)
       expect(glass.alpha, `${scheme}: the pill lets the sky through`).toBeLessThan(0.65)
@@ -142,7 +144,7 @@ test('the pills over the sky are glass in light and dark, and the wordmark still
     await logo.hover()
     await expect(logo).toHaveAttribute('data-open', 'true')
     const panel = (await glassOf(logo.locator('.wordmark-backdrop'))).alpha
-    expect(panel, `${scheme}: the open wordmark is glass too`).toBeLessThan(0.65)
+    expect(panel, `${scheme}: the wordmark sits on the sky, with no pill`).toBe(0)
     await page.mouse.move(700, 600)
     await expect(logo).toHaveAttribute('data-open', 'false')
   }

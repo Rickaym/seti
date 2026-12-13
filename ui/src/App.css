@@ -413,49 +413,43 @@ html[data-titlebar='overlay']
   background: var(--sidebar);
 }
 
-/* What the sky bar lays over its sky sits on glass: a faint tint and a blur, so the sky shows. */
-.sky-scrim,
-[data-slot='sky-start'] .wordmark-backdrop {
+/* The time and counts at the sky's end sit on glass: a faint tint and a blur, so the sky shows. */
+.sky-scrim {
   --sky-glass: 62%;
   border: 1px solid color-mix(in oklab, var(--foreground) 12%, transparent);
   background: color-mix(in oklab, var(--background) var(--sky-glass), transparent);
 }
 
 /* A pale sky sits closer to dark text, so light mode tints the glass a little more. */
-:root:not(.dark) :is(.sky-scrim, [data-slot='sky-start'] .wordmark-backdrop) {
+:root:not(.dark) .sky-scrim {
   --sky-glass: 72%;
 }
 
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  .sky-scrim,
-  [data-slot='sky-start'] .wordmark-backdrop {
+  .sky-scrim {
     --sky-glass: 45%;
     -webkit-backdrop-filter: blur(6px) saturate(1.3);
     backdrop-filter: blur(6px) saturate(1.3);
   }
 
-  :root:not(.dark) :is(.sky-scrim, [data-slot='sky-start'] .wordmark-backdrop) {
+  :root:not(.dark) .sky-scrim {
     --sky-glass: 58%;
   }
 }
 
+/* The wordmark sits on the sky itself, closed and spelled out, with the halo below and no pill. */
 [data-slot='sky-start'] .wordmark-backdrop {
-  border-radius: 9999px;
+  background: transparent;
 }
 
 .sky-scrim {
   transition: opacity 160ms ease-out;
 }
 
-/* Open, the phrase's glass reaches back to the pill's left edge and stands in for the pill. */
 [data-slot='sky-start'] .wordmark-panel {
   left: -0.75rem;
   max-width: calc(100vw - 4.5rem);
   padding-left: 0.75rem;
-}
-
-[data-slot='sky-start']:has(.wordmark[data-open='true']) .sky-scrim {
-  opacity: 0;
 }
 
 /* A soft halo of the page colour keeps text and icons on the glass clear of any sky behind. */
