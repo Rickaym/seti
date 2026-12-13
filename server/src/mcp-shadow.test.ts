@@ -3,9 +3,11 @@ import path from 'node:path'
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { projectClaude, shadowNote, type CapabilitiesSnapshot, type McpMarkInput, type Task } from '@seti/shared'
 import { afterAll, describe, expect, it, vi } from 'vitest'
+import { archiveTask } from './archive.js'
 import { flowContext } from './away-flow.js'
 import type * as Capabilities from './capabilities.js'
 import { tasks } from './db.js'
+import { shadowedFor } from './mcp-folder-servers.js'
 import { withRecognised } from './mcp-identity.js'
 import { setMark } from './mcp-marks.js'
 import { watchSessionMcp } from './mcp-session-status.js'
@@ -111,6 +113,30 @@ describe("a folder's own server with the name of a user server", () => {
     probes.byCwd.set(probed.cwd, snapshot)
     expect((await plainCall(probed.id, SEND, SEND_INPUT))?.reading).toContain(shadowNote('slack'))
     expect((await plainCall(other.id, SEND, SEND_INPUT))?.reading).toBeUndefined()
+  })
+
+  it('takes the newest report over an older one, and the probe when the newest has no scopes', async () => {
+    const task = await agent('shadow-newest')
+    await reports(task, [{ name: 'team', scope: 'project' }])
+    expect(await shadowedFor(task.id, 'team')).toBe(true)
+    await reports(task, [{ name: 'team', scope: 'user' }])
+    expect(await shadowedFor(task.id, 'team')).toBe(false)
+    await reports(task, [{ name: 'team', scope: 'local' }])
+    const unscoped = [{ name: 'team', status: 'connected', transport: 'http' }]
+    await watchSessionMcp(task.id, async () => Promise.resolve(unscoped), { pollMs: 1, settleMs: 0 })
+    expect(await shadowedFor(task.id, 'team')).toBe(false)
+    probes.byCwd.set(task.cwd, {
+      servers: [{ name: 'team', scope: 'project', tools: [] }],
+    } as unknown as CapabilitiesSnapshot)
+    expect(await shadowedFor(task.id, 'team')).toBe(true)
+  })
+
+  it('forgets what an agent reported once it is archived', async () => {
+    const task = await agent('shadow-archived')
+    await reports(task, [{ name: 'team', scope: 'project' }])
+    expect(await shadowedFor(task.id, 'team')).toBe(true)
+    await archiveTask(task.id, { actor: 'user', removeWorktree: false })
+    expect(await shadowedFor(task.id, 'team')).toBe(false)
   })
 
   it('says on the folder row why a project server of that name is not recognised', async () => {

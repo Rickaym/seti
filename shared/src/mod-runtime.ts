@@ -65,7 +65,17 @@ export const MOD_LIMITS = {
 } as const
 
 /** Who started an event; informational only, since grants never depend on it. */
-export const MOD_CALLERS = ['user', 'ea', 'agent', 'view', 'webhook', 'schedule', 'task', 'user-allowed'] as const
+export const MOD_CALLERS = [
+  'user',
+  'ea',
+  'agent',
+  'view',
+  'webhook',
+  'schedule',
+  'task',
+  'user-allowed',
+  'messaging',
+] as const
 export type ModCaller = (typeof MOD_CALLERS)[number]
 
 /** Every call mod logic can make into Seti and the capability it needs; nothing else is reachable. */
@@ -224,6 +234,12 @@ export const modEvent = z.discriminatedUnion('kind', [
     type: z.enum(MOD_TASK_EVENTS),
     taskId: z.string().max(100),
     at: z.string(),
+  }),
+  z.strictObject({
+    kind: z.literal('messaging'),
+    adapterId: z.string().max(40),
+    tool: z.string().max(200),
+    input: z.record(z.string(), json),
   }),
 ])
 export type ModEvent = z.output<typeof modEvent>
