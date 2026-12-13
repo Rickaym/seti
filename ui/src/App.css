@@ -723,7 +723,7 @@ html[data-titlebar='overlay']
 }
 
 /* A message just sent settles from its faded look to full strength, not in one step. */
-.own-settle {
+.own-settle:not([data-own-flash]) {
   animation: own-settle 0.9s ease-out;
 }
 
@@ -734,7 +734,7 @@ html[data-titlebar='overlay']
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .own-settle {
+  .own-settle:not([data-own-flash]) {
     animation: none;
   }
 }
