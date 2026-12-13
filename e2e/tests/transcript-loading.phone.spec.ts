@@ -19,7 +19,7 @@ test('the transcript skeleton fits a phone under the agent header', async ({ pag
   await expect(main.getByRole('heading', { name: title })).toBeVisible()
   const skeleton = page.getByRole('status', { name: 'Loading transcript' })
   await expect(skeleton).toBeVisible()
-  const wash = await colourIn(skeleton, '--agent-faint')
+  const wash = await colourIn(skeleton, '--agent-bone')
   await expect(skeleton.locator('[data-slot="skeleton"]:not(.bg-transparent)').first()).toHaveCSS(
     'background-color',
     wash,

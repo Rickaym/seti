@@ -60,8 +60,8 @@ test('a slow transcript shows the header at once, then a skeleton that rows repl
 
   await expect(page.getByRole('main').getByRole('heading', { name: title })).toBeVisible()
   await expect(skeleton(page)).toBeVisible()
-  const wash = await colourIn(skeleton(page), '--agent-faint')
-  expect(wash, 'the skeleton takes the agent colour').not.toBe(await tokenColour(page, '--accent'))
+  const wash = await colourIn(skeleton(page), '--agent-bone')
+  expect(wash, 'the skeleton takes the agent colour').not.toBe(await tokenColour(page, '--muted'))
   for (const block of await skeleton(page).locator('[data-slot="skeleton"]:not(.bg-transparent)').all()) {
     await expect(block).toHaveCSS('background-color', wash)
   }
