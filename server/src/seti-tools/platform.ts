@@ -5,13 +5,11 @@ import {
   TIER_SURFACES,
   URGENT_SURFACES,
   type McpServer,
-  type Repo,
 } from '@seti/shared'
 import { z } from 'zod'
 import { autoArchiveStatus, sweepAutoArchive, updateAutoArchive } from '../archive.js'
 import { capabilityCache } from '../capabilities.js'
 import { codexStatus } from '../codex-status.js'
-import { repos } from '../db.js'
 import { refuseOtherAgent } from '../ea-guard.js'
 import { geminiStatus } from '../gemini-status.js'
 import { cancelMcpSignIn, reconnectMcpServer, removeMcpServer, scopeCwd, startMcpSignIn } from '../mcp-actions.js'
@@ -31,12 +29,6 @@ import { liveTask, pickOne, taskRef } from './refs.js'
 import { done, setiTool, ToolRefusal } from './tool.js'
 
 const serverRef = z.string().trim().min(1).describe('The MCP server name as list_mcp_servers shows it.')
-const repoRef = z
-  .string()
-  .trim()
-  .min(1)
-  .optional()
-  .describe("A registered repo's slug or id, for a server configured for that repo (local or project scope).")
 
 const toolCount = (server: McpServer) => server.tools.length
 
@@ -53,16 +45,10 @@ const serverLine = (server: McpServer) => ({
   ...(server.error === null ? {} : { error: server.error }),
 })
 
-async function repoOf(ref: string | undefined): Promise<Repo | undefined> {
-  return ref === undefined ? undefined : pickOne(await repos.list(), ref, 'repo', (repo) => [repo.id, repo.slug])
-}
-
-/** The named server in the repo's scope, or the user's home scope without a repo. */
-async function serverOf(name: string, ref: string | undefined) {
-  const repo = await repoOf(ref)
-  const snapshot = withSignIn(await capabilityCache.get(await scopeCwd(repo?.id)))
-  const server = pickOne(snapshot.servers, name, 'MCP server', (s) => [s.name, s.name])
-  return { server, repo }
+/** The named server as the user's home directory sees it. */
+async function serverOf(name: string): Promise<McpServer> {
+  const snapshot = withSignIn(await capabilityCache.get(scopeCwd()))
+  return pickOne(snapshot.servers, name, 'MCP server', (s) => [s.name, s.name])
 }
 
 const listPlugins = setiTool({
@@ -121,7 +107,7 @@ const listMcpServers = setiTool({
     'List the MCP servers agents get, with connection and sign-in state and tool counts; refresh probes them again first.',
   input: { refresh: z.boolean().default(false) },
   run: async ({ refresh }) => {
-    const cwd = await scopeCwd(undefined)
+    const cwd = scopeCwd()
     const probed = refresh ? await capabilityCache.refresh(cwd) : await capabilityCache.get(cwd)
     const snapshot = withSignIn(await withoutGoneServers(probed))
     return { probed_at: snapshot.probed_at, servers: snapshot.servers.map(serverLine) }
@@ -131,27 +117,24 @@ const listMcpServers = setiTool({
 const removeMcpServerTool = setiTool({
   name: 'remove_mcp_server',
   description: "Remove an MCP server from agents' configuration; agents lose its tools from their next session.",
-  input: { server: serverRef, repo: repoRef },
-  run: async ({ server: name, repo: ref }) => {
-    const { server, repo } = await serverOf(name, ref)
+  input: { server: serverRef },
+  run: async ({ server: name }) => {
+    const server = await serverOf(name)
     if (!isRemovableScope(server.scope)) {
       const origin = server.source ?? server.scope ?? "outside Seti's configuration"
       throw new ToolRefusal(`${server.name} comes from ${origin}, so it cannot be removed here.`)
     }
-    if (server.scope !== 'user' && repo === undefined) {
-      throw new ToolRefusal(`${server.name} is configured for one repo (${server.scope} scope); name the repo.`)
-    }
-    return removeMcpServer(server.name, server.scope, repo?.id)
+    return removeMcpServer(server.name, server.scope)
   },
 })
 
 const reconnectMcpServerTool = setiTool({
   name: 'reconnect_mcp_server',
   description: "Check an MCP server's connection again and report its state and tools.",
-  input: { server: serverRef, repo: repoRef },
-  run: async ({ server: name, repo: ref }) => {
-    const { server, repo } = await serverOf(name, ref)
-    return serverLine(await reconnectMcpServer(server.name, repo?.id))
+  input: { server: serverRef },
+  run: async ({ server: name }) => {
+    const server = await serverOf(name)
+    return serverLine(await reconnectMcpServer(server.name))
   },
 })
 
@@ -162,16 +145,16 @@ const startMcpSignInTool = setiTool({
   name: 'start_mcp_sign_in',
   description:
     'Start the sign-in of a claude.ai connector MCP server and get the link for the user to open; approving there finishes it. Other servers sign in from Settings.',
-  input: { server: serverRef, repo: repoRef },
-  run: async ({ server: name, repo: ref }) => {
-    const { server, repo } = await serverOf(name, ref)
+  input: { server: serverRef },
+  run: async ({ server: name }) => {
+    const server = await serverOf(name)
     if (server.status === 'connected' && server.sign_in !== 'again') {
       return done(`${server.name} is already connected; no sign-in is needed.`)
     }
     if (server.transport?.type !== 'claudeai-proxy') {
       throw new ToolRefusal(`To sign in to ${server.name}, ${SIGN_IN_ELSEWHERE}`)
     }
-    const started = await startMcpSignIn(server.name, repo?.id)
+    const started = await startMcpSignIn(server.name)
     if (started.callback_expected) {
       await cancelMcpSignIn(started.session_id)
       throw new ToolRefusal(`To sign in to ${server.name}, ${SIGN_IN_ELSEWHERE}`)

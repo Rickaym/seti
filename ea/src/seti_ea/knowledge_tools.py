@@ -6,7 +6,7 @@ from typing import Any
 
 from seti_ea.format import ago, clip, plural
 from seti_ea.seti import SetiClient, SetiError
-from seti_ea.toolkit import ToolError, ToolResult, ToolSpec, arg_str, dicts, resolve_repo
+from seti_ea.toolkit import ToolError, ToolResult, ToolSpec, arg_str, dicts
 
 Handler = Callable[[Mapping[str, Any]], Awaitable[ToolResult]]
 
@@ -24,7 +24,6 @@ PROPOSE_KNOWLEDGE_SPEC = ToolSpec(
         "title": {"type": "string", "description": "One line that says the lesson."},
         "body": {"type": "string", "description": "The lesson, short."},
         "verify": {"type": "string", "description": "One line: how an agent checks it still holds."},
-        "repo": {"type": "string", "description": "The repo it is about; leave out if it holds anywhere."},
     },
     ["kind", "title", "body", "verify"],
 )
@@ -73,14 +72,11 @@ class KnowledgeTools:
         self.handlers: dict[str, Handler] = {"propose_knowledge": self.propose_knowledge}
 
     async def propose_knowledge(self, args: Mapping[str, Any]) -> ToolResult:
-        repo_ref = arg_str(args, "repo", required=False)
-        repo = resolve_repo(dicts(await self._seti.get("/repos")), repo_ref) if repo_ref else None
         body = {
             "kind": arg_str(args, "kind"),
             "title": arg_str(args, "title"),
             "body": arg_str(args, "body"),
             "verify": arg_str(args, "verify"),
-            "repo_id": repo.get("id") if repo else None,
         }
         try:
             await self._seti.post("/knowledge", body)

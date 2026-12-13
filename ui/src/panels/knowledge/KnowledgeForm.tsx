@@ -5,11 +5,9 @@ import {
   type KnowledgeKind,
   type KnowledgeNote,
   type KnowledgeSource,
-  type Repo,
 } from '@seti/shared'
 import { X } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
-import { apiGet } from '@/api'
+import { useState, type ReactNode } from 'react'
 import { OptionSelect } from '@/components/OptionSelect'
 import { Field } from '@/components/crud/CrudForm'
 import { FindableTextarea } from '@/components/find/FindableTextarea'
@@ -37,7 +35,6 @@ interface Draft {
   body: string
   verify: string
   sources: string
-  repo: string
 }
 
 const draftOf = (note: KnowledgeNote): Draft => ({
@@ -46,7 +43,6 @@ const draftOf = (note: KnowledgeNote): Draft => ({
   body: note.body,
   verify: note.verify,
   sources: note.sources.map(sourceLine).join('\n'),
-  repo: note.repo_id ?? '',
 })
 
 const fieldsOf = (draft: Draft): KnowledgeFieldsInput => ({
@@ -59,7 +55,6 @@ const fieldsOf = (draft: Draft): KnowledgeFieldsInput => ({
     .map((line) => line.trim())
     .filter((line) => line !== '')
     .map(sourceOf),
-  repo_id: draft.repo === '' ? null : draft.repo,
 })
 
 /** The user's edit of a note; `save` names what saving does, such as Approve for a proposal. */
@@ -77,14 +72,6 @@ export function KnowledgeForm({
   onCancel: () => void
 }) {
   const [draft, setDraft] = useState(() => draftOf(note))
-  const [repos, setRepos] = useState<Repo[]>([])
-  useEffect(() => {
-    apiGet<Repo[]>('/repos')
-      .then(setRepos)
-      .catch(() => {
-        setRepos([])
-      })
-  }, [])
   const set = (patch: Partial<Draft>) => {
     setDraft((current) => ({ ...current, ...patch }))
   }
@@ -108,20 +95,6 @@ export function KnowledgeForm({
               if (isKind(kind)) {
                 set({ kind })
               }
-            }}
-          />
-        </Field>
-        <Field label="Repo">
-          <OptionSelect
-            label="Repo"
-            className="w-full"
-            value={draft.repo}
-            choices={[
-              { value: '', label: 'All repos' },
-              ...repos.map((repo) => ({ value: repo.id, label: repo.slug })),
-            ]}
-            onChange={(repo) => {
-              set({ repo })
             }}
           />
         </Field>

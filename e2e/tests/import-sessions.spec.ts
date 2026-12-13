@@ -1,30 +1,19 @@
 import fs from 'node:fs'
 import type { Locator, Page } from '@playwright/test'
-import type { AuditPage, Repo, Task } from '@seti/shared'
+import type { AuditPage, Task } from '@seti/shared'
 import { openAgentSettings } from './support/agent-settings.js'
 import { agentHeader } from './support/calm-header.js'
 import { paths } from './support/env.js'
-import { apiData, expect, test, unique } from './support/fixtures.js'
+import { apiData, expect, test } from './support/fixtures.js'
 import { agentList, runCommand } from './support/frame.js'
 import { projectDir, SEEDED } from './support/sessions.js'
 
 const SEEDED_DOCS_PR = 'https://github.com/e2e/docs/pull/4'
 const created: string[] = []
-let repo: Repo | null = null
-
-test.beforeAll(async ({ request }) => {
-  const slug = `e2e/${unique('imports')}`
-  const res = await request.post('/api/repos', { data: { slug, path: paths.checkout, base_branch: 'main' } })
-  expect(res.ok()).toBe(true)
-  repo = ((await res.json()) as { data: Repo }).data
-})
 
 test.afterAll(async ({ request }) => {
   for (const id of created) {
     await request.delete(`/api/tasks/${id}`)
-  }
-  if (repo) {
-    await request.delete(`/api/repos/${repo.id}`)
   }
 })
 
@@ -54,7 +43,7 @@ test('imports one terminal session with its history, PR and an imported marker',
   const dialog = await openImport(page)
   await expect(sessionRow(dialog, login.title)).toBeVisible()
   await expect(sessionRow(dialog, SEEDED.laptop.title)).toContainText('folder missing')
-  await expect(sessionRow(dialog, login.title)).toContainText(repo?.slug ?? '')
+  await expect(sessionRow(dialog, login.title)).toContainText(paths.checkout)
 
   await dialog.getByLabel('Search sessions').fill('login')
   await expect(sessionRow(dialog, SEEDED.notes.title)).toHaveCount(0)
@@ -81,7 +70,7 @@ test('imports one terminal session with its history, PR and an imported marker',
   expect(task).toMatchObject({
     title: 'E2E imported login',
     cwd: paths.checkout,
-    repo_id: repo?.id,
+    repo_id: null,
     pr_urls: [login.pr, SEEDED_DOCS_PR],
     status: 'idle',
   })
@@ -116,7 +105,7 @@ test('imports one terminal session with its history, PR and an imported marker',
   await expect(sessionRow(again, login.title)).toHaveCount(0)
 })
 
-test('imports a few ticked sessions together after reviewing each one', async ({ page }) => {
+test('imports a few ticked sessions together, leaving out one whose folder is elsewhere', async ({ page }) => {
   const { notes, laptop } = SEEDED
   const dialog = await openImport(page)
   const review = dialog.getByRole('button', { name: 'Review', exact: true })
@@ -130,24 +119,25 @@ test('imports a few ticked sessions together after reviewing each one', async ({
   const notesItem = reviewDialog.getByRole('listitem', { name: notes.title })
   const laptopItem = reviewDialog.getByRole('listitem', { name: laptop.title })
   const importButton = reviewDialog.getByRole('button', { name: 'Import 2 sessions' })
-  await expect(laptopItem.getByText('Pick a repo to continue in')).toBeVisible()
+  await expect(laptopItem.getByText('Its folder is not on this machine')).toBeVisible()
+  await expect(laptopItem.getByLabel('Continue in')).toHaveCount(0)
   await expect(importButton).toBeDisabled()
   await expect(notesItem.getByRole('group', { name: 'Pull requests' })).toContainText('No pull requests found')
 
-  await laptopItem.getByLabel('Continue in').click()
-  await page.getByRole('option', { name: repo?.slug ?? '' }).click()
   await notesItem.getByLabel('Agent title').fill('E2E notes, continued')
-  await expect(importButton).toBeEnabled()
-  await importButton.click()
+  await laptopItem.getByRole('button', { name: `Remove ${laptop.title}` }).click()
+  const importOne = page
+    .getByRole('dialog', { name: 'Review 1 session' })
+    .getByRole('button', { name: 'Import 1 session' })
+  await expect(importOne).toBeEnabled()
+  await importOne.click()
 
-  await expect(reviewDialog).toBeHidden()
+  await expect(page.getByRole('dialog', { name: 'Review 1 session' })).toBeHidden()
   const notesTask = await taskBySource(page, notes.id)
-  const laptopTask = await taskBySource(page, laptop.id)
   await expect(page).toHaveURL(new RegExp(`#agents/${notesTask.id}$`))
-  expect(notesTask).toMatchObject({ title: 'E2E notes, continued', cwd: paths.checkout, pr_urls: [] })
-  expect(laptopTask).toMatchObject({ title: laptop.title, cwd: paths.checkout, repo_id: repo?.id })
+  expect(notesTask).toMatchObject({ title: 'E2E notes, continued', cwd: paths.checkout, repo_id: null, pr_urls: [] })
 
-  const list = agentList(page).locator(`[data-task-id="${laptopTask.id}"]`).getByRole('button').first()
+  const list = agentList(page).locator(`[data-task-id="${notesTask.id}"]`).getByRole('button').first()
   await list.click()
-  await expect(page.getByRole('region', { name: 'Transcript' }).getByText(laptop.reply)).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Transcript' }).getByText(notes.reply)).toBeVisible()
 })

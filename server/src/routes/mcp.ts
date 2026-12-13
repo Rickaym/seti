@@ -6,7 +6,6 @@ import {
   mcpDefaultParams,
   mcpHostInput,
   mcpMarkInput,
-  mcpScopeInput,
   mcpServerInput,
   mcpSignInInput,
   mcpServerNameParam,
@@ -79,8 +78,7 @@ export const mcpRoutes = new Hono()
     return ok(c, await addMcpServer(input))
   })
   .delete('/servers/:name', valid('param', mcpServerNameParam), valid('query', mcpServerRemoveQuery), async (c) => {
-    const { scope, repo_id } = c.req.valid('query')
-    return ok(c, await removeMcpServer(c.req.valid('param').name, scope, repo_id))
+    return ok(c, await removeMcpServer(c.req.valid('param').name, c.req.valid('query').scope))
   })
   .get('/auth/callback', mcpCallback)
   .post('/auth/:session_id/complete', notEa('finish an OAuth sign-in'), validJson(mcpAuthCompleteInput), async (c) => {
@@ -102,24 +100,21 @@ export const mcpRoutes = new Hono()
     return c.body(null, 204)
   })
   .post('/:server/auth/start', validJson(mcpSignInInput), async (c) => {
-    const { repo_id, task_id, return_to, paste } = c.req.valid('json')
+    const { task_id, return_to, paste } = c.req.valid('json')
     const origin = startOrigin(c.req.header('origin'), currentPublicHost(), PUBLIC_ACCESS)
     const options = {
       origin,
       ...(return_to === undefined ? {} : { returnTo: return_to }),
       ...(paste === true ? { paste } : {}),
     }
-    return ok(c, await startMcpSignIn(c.req.param('server'), repo_id, task_id, options))
+    return ok(c, await startMcpSignIn(c.req.param('server'), task_id, options))
   })
   .put(
     '/:server/client-secret',
     notEa("set an MCP server's client secret"),
     validJson(mcpClientSecretInput),
     async (c) => {
-      const { client_secret, repo_id } = c.req.valid('json')
-      return ok(c, await setMcpClientSecret(c.req.param('server'), client_secret, repo_id))
+      return ok(c, await setMcpClientSecret(c.req.param('server'), c.req.valid('json').client_secret))
     },
   )
-  .post('/:server/reconnect', validJson(mcpScopeInput), async (c) =>
-    ok(c, await reconnectMcpServer(c.req.param('server'), c.req.valid('json').repo_id)),
-  )
+  .post('/:server/reconnect', async (c) => ok(c, await reconnectMcpServer(c.req.param('server'))))

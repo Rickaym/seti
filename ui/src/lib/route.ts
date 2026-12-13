@@ -91,7 +91,7 @@ export function revealElement(id: string): void {
 }
 
 /** Sections that became settings pages, and the page each one opens. */
-const MOVED: Partial<Record<string, string>> = { capabilities: 'mcp', repos: 'repos', audit: 'audit' }
+const MOVED: Partial<Record<string, string>> = { capabilities: 'mcp', repos: 'agents', audit: 'audit' }
 
 /** Where a moved settings page or part lives: its page, the prefix of a detail under it, a card. */
 interface Moved {
@@ -110,7 +110,7 @@ const CLAUDE_AGENTS: Moved = { page: 'runtimes', card: 'claude-agents' }
 const MOVED_PARTS: Partial<Record<string, string | Moved>> = {
   'general/preferences': 'general',
   'general/notifications': 'notifications',
-  'general/repos': 'repos',
+  'general/repos': 'agents',
   'general/about': 'about',
   'plugins/skills': 'skills',
   'plugins/subagents': CLAUDE_AGENTS,
@@ -124,6 +124,7 @@ const MOVED_PARTS: Partial<Record<string, string | Moved>> = {
 
 /** Settings pages merged into another, by their old key. */
 const MERGED_PAGES: Partial<Record<string, Moved>> = {
+  repos: { page: 'agents' },
   'ssh-hosts': SSH_HOSTS,
   'ssh-keys': SSH_KEYS,
   'whats-new': { page: 'about', card: 'changes' },

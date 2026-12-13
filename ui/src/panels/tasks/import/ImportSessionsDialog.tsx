@@ -2,13 +2,12 @@ import {
   IMPORT_BATCH_MAX,
   type ClaudeSession,
   type ImportSessionsInput,
-  type Repo,
   type SessionImportResult,
   type Task,
 } from '@seti/shared'
 import { ArrowLeft, ChevronsDown, Import, ListChecks, X } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
-import { apiGet, apiPost, errorText } from '@/api'
+import { useState, type ReactNode } from 'react'
+import { apiPost, errorText } from '@/api'
 import { CardNote } from '@/components/CardNote'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Hint } from '@/components/Hint'
@@ -109,7 +108,6 @@ export function ImportSessionsDialog({ onClose, onDone }: { onClose: () => void;
   const { currentId } = useCurrentWorkspace()
   const [query, setQuery] = useState('')
   const search = useSessionSearch(query)
-  const [repos, setRepos] = useState<Repo[]>([])
   const [focused, setFocused] = useState<ClaudeSession | null>(null)
   const [checked, setChecked] = useState<ClaudeSession[]>([])
   const [drafts, setDrafts] = useState<Drafts>({})
@@ -117,12 +115,6 @@ export function ImportSessionsDialog({ onClose, onDone }: { onClose: () => void;
   const [step, setStep] = useState<Step>('pick')
   const [importing, setImporting] = useState(false)
   const details = useSessionDetails([...(focused ? [focused.id] : []), ...checked.map((row) => row.id)])
-
-  useEffect(() => {
-    apiGet<Repo[]>('/repos')
-      .then(setRepos)
-      .catch((e: unknown) => toast.error(errorText(e)))
-  }, [])
 
   const setDraft = (id: string, draft: ImportDraft) => {
     setDrafts((prev) => ({ ...prev, [id]: draft }))
@@ -180,7 +172,7 @@ export function ImportSessionsDialog({ onClose, onDone }: { onClose: () => void;
   }
 
   const checkedIds = new Set(checked.map((row) => row.id))
-  const blocked = checked.some((row) => draftIssue(row, drafts[row.id]) !== null)
+  const blocked = checked.some((row) => draftIssue(row) !== null)
 
   return (
     <Dialog
@@ -225,7 +217,6 @@ export function ImportSessionsDialog({ onClose, onDone }: { onClose: () => void;
                     row={focused}
                     detail={details[focused.id]}
                     draft={drafts[focused.id]}
-                    repos={repos}
                     importing={importing}
                     onChange={(draft) => {
                       setDraft(focused.id, draft)
@@ -248,7 +239,6 @@ export function ImportSessionsDialog({ onClose, onDone }: { onClose: () => void;
                 details={details}
                 drafts={drafts}
                 errors={errors}
-                repos={repos}
                 onChange={setDraft}
                 onRemove={(id) => {
                   setChecked((prev) => prev.filter((row) => row.id !== id))

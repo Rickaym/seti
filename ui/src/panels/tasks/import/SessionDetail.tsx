@@ -1,4 +1,4 @@
-import type { ClaudeSession, ClaudeSessionDetail, Repo } from '@seti/shared'
+import type { ClaudeSession, ClaudeSessionDetail } from '@seti/shared'
 import { AlertTriangle, ExternalLink, Import } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
@@ -60,7 +60,6 @@ export function SessionDetail({
   row,
   detail,
   draft,
-  repos,
   importing,
   onChange,
   onImport,
@@ -68,12 +67,11 @@ export function SessionDetail({
   row: ClaudeSession
   detail: ClaudeSessionDetail | undefined
   draft: ImportDraft | undefined
-  repos: readonly Repo[]
   importing: boolean
   onChange: (draft: ImportDraft) => void
   onImport: () => void
 }) {
-  const issue = draftIssue(row, draft)
+  const issue = draftIssue(row)
   return (
     <section aria-label="Session detail" className="flex h-full min-h-0 flex-col">
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
@@ -83,7 +81,7 @@ export function SessionDetail({
           {!row.cwd_exists && (
             <p className="flex items-center gap-1 text-xs text-warning-text">
               <AlertTriangle className="size-3.5 shrink-0" />
-              This folder does not exist here. Pick a registered repo to continue the session in.
+              This folder does not exist on this machine, so the session cannot continue here.
             </p>
           )}
         </div>
@@ -102,7 +100,7 @@ export function SessionDetail({
           )}
         </div>
         <div className="grid grid-cols-1 gap-3 border-t border-border pt-4 *:min-w-0">
-          <ImportFields row={row} detail={detail} draft={draft} repos={repos} onChange={onChange} />
+          <ImportFields row={row} detail={detail} draft={draft} onChange={onChange} />
         </div>
       </div>
       <div className="flex shrink-0 items-center justify-end gap-3 border-border px-4 py-3 border-t-0 pt-0">

@@ -5,8 +5,6 @@ export interface ImportDraft {
   title?: string
   /** The PR URLs to link; empty imports without any. */
   prs?: string[]
-  /** A registered repo to run in instead of the session's own directory. */
-  repoId?: string
 }
 
 export type Drafts = Record<string, ImportDraft>
@@ -54,13 +52,9 @@ export const draftPrs = (
   draft: ImportDraft | undefined,
 ): string[] | undefined => draft?.prs ?? detail?.default_pr_urls
 
-/** Why this session cannot be imported as drafted, or null when it can. */
-export function draftIssue(row: ClaudeSession, draft: ImportDraft | undefined): string | null {
-  if (!row.cwd_exists && draft?.repoId === undefined) {
-    return 'Pick a repo to continue in'
-  }
-  return null
-}
+/** Why this session cannot be imported, or null when it can. */
+export const draftIssue = (row: ClaudeSession): string | null =>
+  row.cwd_exists ? null : 'Its folder is not on this machine'
 
 export function importBody(
   detail: ClaudeSessionDetail | undefined,
@@ -72,7 +66,6 @@ export function importBody(
   return {
     ...(title === '' ? {} : { title }),
     ...(prs === undefined ? {} : { pr_urls: prs }),
-    ...(draft?.repoId === undefined ? {} : { repo_id: draft.repoId }),
     ...(workspaceId === null ? {} : { workspace_id: workspaceId }),
   }
 }

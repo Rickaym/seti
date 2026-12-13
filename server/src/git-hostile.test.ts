@@ -23,7 +23,6 @@ import {
 import { removeWorktree } from './owned-dirs.js'
 import { bwrapArgs } from './sandbox-bwrap.js'
 import { hostView, sandboxMounts, type SandboxLayout } from './sandbox-mounts.js'
-import { seedCaches } from './warm-caches.js'
 
 const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'seti-hostile-git-')))
 const ran = path.join(root, 'ran')
@@ -383,9 +382,6 @@ describe('git over a checkout of the user that an agent works in through a workt
     const added = await createWorktree(repo, 'main', 'planted-next')
     expect(fs.readFileSync(path.join(added, 'notes.txt'), 'utf8')).toBe('first\n')
     expect(await listWorktrees(repo)).toEqual(expect.arrayContaining([repo, dir, added]))
-    const settings = { enabled: true, patterns: ['cache'], max_mb: 10 }
-    const dest = await createWorktree(repo, 'main', 'planted-seeded')
-    await seedCaches({ repo: { slug: 'acme/planted', path: repo }, dest, settings })
     await removeWorktree(repo, added)
     expect(fs.existsSync(added)).toBe(false)
     await recreateWorktree(repo, added, null, plain(repo, 'rev-parse', 'HEAD'))
@@ -405,9 +401,6 @@ describe('git over a checkout of the user that an agent works in through a workt
     reset()
     await listWorktrees(dir)
     await agentGit(dir, 'status', '--porcelain').catch(() => '')
-    const dest = await createWorktree(repo, 'main', 'redirected-seeded')
-    const settings = { enabled: true, patterns: ['cache'], max_mb: 10 }
-    await seedCaches({ repo: { slug: 'acme/redirected', path: repo }, dest, settings })
     expect(sprung()).toEqual([])
   })
 })

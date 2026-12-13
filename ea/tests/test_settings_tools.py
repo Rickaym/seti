@@ -3,7 +3,7 @@ from typing import Any
 
 import httpx
 import pytest
-from fakes import NOW, PACK_TRIAGE, REPO_SETI, REPO_WEB, TASK_LOGOUT, FakeSeti, err, ok
+from fakes import NOW, PACK_TRIAGE, TASK_LOGOUT, FakeSeti, err, ok
 
 from seti_ea.announce import ToolCall, action_line
 from seti_ea.memory_tools import COMPACT_DEFAULTS
@@ -14,11 +14,6 @@ from seti_ea.toolkit import ToolResult
 from seti_ea.tools import EaTools
 
 HOOK = "h" * 24
-WARM_DEFAULTS = {
-    "enabled": True,
-    "patterns": ["**/*.tsbuildinfo", "**/.next/cache", "**/.turbo"],
-    "max_mb": 2048,
-}
 MEMORY_DEFAULTS = {"high_mb": 6144, "max_mb": 6144, "swap_max_mb": 1024}
 CPU_DEFAULTS = {"quota_percent": 300}
 SENTRY_HOOK = "s" * 24
@@ -135,7 +130,6 @@ class SettingsFake(FakeSeti):
             "night_budget_usd": 5,
             "at_once": 1,
         }
-        self.warm: dict[str, dict[str, Any]] = {}
         self.memory: dict[str, Any] = {
             "cap": MEMORY_DEFAULTS,
             "defaults": MEMORY_DEFAULTS,
@@ -170,7 +164,6 @@ class SettingsFake(FakeSeti):
                 "cwd": "/home/u/web",
                 "git_branch": "fix/flaky",
                 "last_modified": "2026-09-27T10:00:00.000Z",
-                "repo_id": REPO_WEB,
                 "repo_slug": "Octocat/web",
                 "suggested_pr": {"key": "web#12", "number": 12},
             }
@@ -199,13 +192,6 @@ class SettingsFake(FakeSeti):
     def _task_compact(self, task_id: str) -> dict[str, Any]:
         own = self.task_compact.get(task_id)
         return {"override": own, "effective": own or self.compact["rule"]}
-
-    def _warm_status(self, repo_id: str) -> dict[str, Any]:
-        settings = self.warm.get(repo_id, {**WARM_DEFAULTS, "updated_at": None})
-        hint = (
-            "Its typecheck cannot be warmed: no tsconfig sets incremental." if repo_id == REPO_SETI else None
-        )
-        return {"repo_id": repo_id, "settings": settings, "defaults": WARM_DEFAULTS, "hint": hint}
 
     def _channel(self, channel_id: str) -> dict[str, Any] | None:
         return next((c for c in self.channels if c["id"] == channel_id), None)
@@ -473,13 +459,6 @@ class SettingsFake(FakeSeti):
                 return ok({**self.account_limits, "checked_at": "2026-09-27T12:00:00.000Z"})
             case "POST", ["capabilities", "refresh"]:
                 return ok(self.capabilities)
-            case "GET", ["repos", repo_id, "warm-caches"]:
-                return ok(self._warm_status(repo_id))
-            case "PUT", ["repos", repo_id, "warm-caches"]:
-                if any(p.startswith(".env") for p in body["patterns"]):
-                    return err(400, "Invalid request", "patterns: .env files are never copied")
-                self.warm[repo_id] = {**body, "updated_at": "now"}
-                return ok(self._warm_status(repo_id))
             case "GET", ["ea", "settings"]:
                 return ok(self.ea)
             case "PUT", ["ea", "settings"]:
@@ -719,7 +698,6 @@ def test_every_settings_write_is_gated_and_announced() -> None:
         "list_sessions",
         "resource_usage",
         "get_ea_settings",
-        "get_warm_caches",
         "get_memory_cap",
         "get_security_settings",
     }
@@ -742,7 +720,7 @@ def test_every_settings_write_is_gated_and_announced() -> None:
         ("create_reminder", {"name": "Nudge", "script": "export default () => 'hi'"}),
         ("set_auto_archive", {"days": 1}),
         ("run_archive_sweep", {}),
-        ("write_context_file", {"file": "user", "append": "Be brief."}),
+        ("write_context_file", {"append": "Be brief."}),
         ("mark_changes_seen", {"pack": "triage"}),
         ("remove_plugin", {"plugin": "acme"}),
         ("set_plugin_enabled", {"plugin": "acme", "enabled": False}),
@@ -751,7 +729,6 @@ def test_every_settings_write_is_gated_and_announced() -> None:
         ("start_mcp_sign_in", {"server": "claude.ai Gmail"}),
         ("import_sessions", {"sessions": ["flaky login"]}),
         ("update_ea_settings", {"wake_enabled": True}),
-        ("set_warm_caches", {"repo": "web", "enabled": False}),
         ("set_memory_cap", {"cap_gb": "8"}),
         ("set_memory_cap", {"agent": "logout", "default": True}),
         ("set_memory_cap", {"agent": "logout", "compact_instructions": "Keep the plan."}),
@@ -1060,15 +1037,15 @@ async def test_archive_settings_sweep_and_list(tools: EaTools, fake: SettingsFak
 
 
 async def test_context_file_write_uses_the_hash_it_read(tools: EaTools, fake: SettingsFake) -> None:
-    asked, done = await confirm(tools, "write_context_file", {"file": "user", "append": "Always be brief."})
+    asked, done = await confirm(tools, "write_context_file", {"append": "Always be brief."})
     assert "This changes user-level CLAUDE.md: it adds at its end" in asked.text
-    assert "Every agent read it from their next session." in asked.text
+    assert "Every agent reads it from its next session." in asked.text
     assert done.ok
     method, path, body = writes(fake)[0]
     assert (method, path, body["base_hash"]) == ("PUT", "/api/context/files/user", "h")
     assert body["content"].endswith("\n\nAlways be brief.\n")
-    missing = await tools.call("write_context_file", {"file": "user"})
-    assert missing.text == "Give the new content, or text to append."
+    missing = await tools.call("write_context_file", {})
+    assert missing.text == "The content or append argument is missing."
 
 
 async def test_changes_by_agents_are_listed_reverted_and_marked_seen(
@@ -1305,8 +1282,6 @@ async def test_mcp_servers_remote_only_and_sign_in_link_only_for_connectors(
 ) -> None:
     stdio = await tools.call("add_mcp_server", {"name": "x", "url": "u", "transport": "stdio"})
     assert stdio.summary == "Remote servers only"
-    project = await tools.call("add_mcp_server", {"name": "x", "url": "https://x", "scope": "project"})
-    assert project.summary == "No repo"
     _, added = await confirm(
         tools, "add_mcp_server", {"name": "tracker", "url": "https://mcp.tracker.test/mcp"}
     )
@@ -1418,50 +1393,6 @@ def test_the_prompt_keeps_security_and_secrets_with_the_user() -> None:
     assert "You never see a secret value." in SYSTEM_PROMPT
     assert "webhook channels (create, change, test, delete, rotate the secret" in SYSTEM_PROMPT
     assert SYSTEM_PROMPT.isascii()
-
-
-async def test_warm_caches_are_read_with_the_typecheck_hint(tools: EaTools) -> None:
-    seti = await tools.call("get_warm_caches", {"repo": "seti"})
-    assert seti.ok
-    assert "on: new worktrees get **/*.tsbuildinfo, **/.next/cache and **/.turbo, up to 2048 MB" in seti.text
-    assert "cannot be warmed" in seti.text
-    web = await tools.call("get_warm_caches", {"repo": "web"})
-    assert "cannot be warmed" not in web.text
-
-
-async def test_warm_cache_patterns_are_added_and_removed_after_a_yes(
-    tools: EaTools, fake: SettingsFake
-) -> None:
-    args = {"repo": "web", "add_patterns": ["**/.vite"], "remove_patterns": ["**/.turbo"], "max_mb": 512}
-    asked, done = await confirm(tools, "set_warm_caches", args)
-    assert "**/.vite" in asked.text
-    assert "512 MB" in asked.text
-    assert done.ok, done.text
-    assert writes(fake) == [
-        (
-            "PUT",
-            f"/api/repos/{REPO_WEB}/warm-caches",
-            {"enabled": True, "patterns": ["**/*.tsbuildinfo", "**/.next/cache", "**/.vite"], "max_mb": 512},
-        )
-    ]
-    assert "now on" in done.text
-
-
-async def test_warm_cache_changes_that_change_nothing_or_name_unknown_patterns_are_refused(
-    tools: EaTools, fake: SettingsFake
-) -> None:
-    same = await tools.call("set_warm_caches", {"repo": "web", "enabled": True})
-    assert not same.ok
-    assert "already on" in same.text
-    unknown = await tools.call("set_warm_caches", {"repo": "web", "remove_patterns": ["dist"]})
-    assert not unknown.ok
-    assert "dist is not among the patterns" in unknown.text
-    cap = await tools.call("set_warm_caches", {"repo": "web", "max_mb": 0})
-    assert not cap.ok
-    _, refused = await confirm(tools, "set_warm_caches", {"repo": "web", "add_patterns": [".env.local"]})
-    assert not refused.ok
-    assert ".env files are never copied" in refused.text
-    assert fake.warm == {}
 
 
 async def test_the_memory_cap_is_read_for_every_agent_and_for_one_with_its_use(

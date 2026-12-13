@@ -667,6 +667,18 @@ between two steps; an interrupt; a hook at subagent start.
   folder and tell the agent to clone what it needs there. Only the agent moves its working
   directory, to an existing directory inside its own folders (symlinks resolved), from its next
   turn.
+- TURN-27: The control room keeps no list of repositories: nothing adds, changes or removes one,
+  and no setting, MCP server, knowledge note, import or tool asks the user to pick one. An older
+  agent whose record still names a repository, its worktrees or extra folders keeps working as
+  before: it starts in its folder, and its PRs, changes, files and terminal read that folder.
+  Archiving and restoring such a worktree reads its main checkout from the worktree's own git
+  files and records it with the archive; an archive made before this rule falls back to the
+  repository the record names. Knowledge notes scoped to such a repository still reach its
+  agents, and a correction keeps the scope. Settings, Repos and its old links open Settings,
+  Lifecycle. Adding an MCP server writes the user scope, or the local scope of Claude Code run in
+  the home directory; the user-level `CLAUDE.md` is the one instruction file Seti edits; an
+  imported session runs in its own folder, which MUST exist on this machine, and its suggested PR
+  comes from that folder's GitHub remote.
 - TURN-11: A waiting message MAY be taken back until the agent read it; after that 409.
 - TURN-12: Stop takes `queued=remove` (default: drop queued messages, end `stopped`) or `deliver`
   (go on into written messages; updates are still taken back). A stopped turn MUST NOT start a
@@ -2219,9 +2231,9 @@ text/plain`), the message quoted as written and the note then; the card offers i
 - HST-1: Everything in an agent's folder is input the agent wrote and MUST NOT run code on the
   host. Code-host text (titles, branches, checks, comments) is rendered as text and reaches agents
   only as an update or tool result.
-- HST-2: The control room runs version control in an agent-writable folder, and in a registered
-  repository's own checkout whose git folder a sandbox can write (making, listing, removing and
-  restoring worktrees, warming caches), only in a jail with no network, no home folder and none
+- HST-2: The control room runs version control in an agent-writable folder, and in the main
+  checkout of an older agent's worktree whose git folder a sandbox can write (listing, removing
+  and restoring that worktree, TURN-27), only in a jail with no network, no home folder and none
   of its own data or environment, which sees the system folders and that repository's own
   folders: its files read-only, and its git folder writable only when the command writes; hooks,
   external commands, helpers and transports are disabled too, and system and user config ignored.
@@ -4450,8 +4462,8 @@ treat every agent as holding the user's access.
   database's Unix socket and Seti's data stay hidden as in the sandbox.
 - Where the sandbox cannot start on the host, no agent runs sandboxed and version control in an
   agent's folder runs on the host with only the settings of HST-2.
-- Version control in a registered repository's own checkout runs in the jail of HST-2 too, so a
-  worktree Seti makes runs none of the repository's hooks and only the filters its own config
+- Version control in the main checkout of an older agent's worktree runs in the jail of HST-2 too,
+  so a worktree Seti restores runs none of the repository's hooks and only the filters its own config
   names, in the jail; files tracked through a filter the user's global config defines, such as
   Git LFS, are checked out as stored. The user's own git there reads only config an agent cannot
   write (SBX-16), unless the user's config points `include.path` or `core.hooksPath` into the git
@@ -4474,8 +4486,8 @@ treat every agent as holding the user's access.
 
 - Multi-node: a control plane with remote nodes that run agent sessions. Affects ENT-13, SBX, CAP
   and RES-1 to RES-4.
-- Repository registry removal: agents clone for themselves (TURN-9); the remaining registry fields
-  on the agent and repository tools at `full` will go. PR-1 already needs no registry.
+- Repository registry removal: the registry is gone (TURN-27); the repository, worktree and
+  extra-folder fields on an older agent's record go next, and then its tables.
 - Public paths for mods: declared, not available.
 - Third-party mod install stays behind a developer switch until its runtime is reviewed.
 - Native device clients beyond the `widget` and `call` scopes.

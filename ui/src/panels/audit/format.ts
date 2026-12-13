@@ -59,7 +59,7 @@ const SUBJECT_LINKS: Record<AuditEvent['subject_type'], ((id: string) => Subject
   context_file: (id) => ({ href: `#context/${id}`, label: 'File' }),
   context_pack: (id) => ({ href: `#context/pack:${id}`, label: 'Pack' }),
   knowledge_note: () => ({ href: '#context/knowledge:approved', label: 'Knowledge' }),
-  repo: settingsLink('repos', 'Repos'),
+  repo: null,
   mcp_server: settingsLink('mcp', 'MCP servers'),
   plugin: settingsLink('plugins', 'Plugins'),
   shared_tool: settingsLink('tools', 'Shared tools'),

@@ -1,4 +1,4 @@
-"""Tools that change agents, PRs, context packs and repos through the routes the UI uses."""
+"""Tools that change agents, PRs and context packs through the routes the UI uses."""
 
 import re
 from collections.abc import Awaitable, Callable, Mapping
@@ -42,7 +42,6 @@ from seti_ea.toolkit import (
     only,
     pick,
     queued_update_rows,
-    resolve_repo,
     running_subagents,
     title_of,
 )
@@ -127,7 +126,6 @@ SUBAGENT_REF = {
     "description": "Only for a subagent of the task: its description as the user said it, or latest.",
 }
 PACK_REF = {"type": "string", "description": "The context pack's name as the user said it."}
-REPO_REF = {"type": "string", "description": "The repo's name or owner/name slug."}
 
 ACTION_SPECS: list[ToolSpec] = [
     ToolSpec(
@@ -483,34 +481,6 @@ ACTION_SPECS: list[ToolSpec] = [
         {"pack": PACK_REF, "confirmed": CONFIRMED},
         ["pack"],
     ),
-    ToolSpec(
-        "add_repo",
-        "Register a local git checkout as a repo agents can run in.",
-        {
-            "slug": {"type": "string", "description": "The GitHub owner/name, such as acme/web."},
-            "path": {"type": "string", "description": "The absolute path of the checkout."},
-            "base_branch": {"type": "string", "description": "The branch PRs go into, such as main."},
-        },
-        ["slug", "path", "base_branch"],
-    ),
-    ToolSpec(
-        "update_repo",
-        "Change a registered repo's path, base branch or slug. Needs the user's yes.",
-        {
-            "repo": REPO_REF,
-            "path": {"type": "string", "description": "A new absolute checkout path."},
-            "base_branch": {"type": "string", "description": "A new base branch."},
-            "slug": {"type": "string", "description": "A new owner/name slug."},
-            "confirmed": CONFIRMED,
-        },
-        ["repo"],
-    ),
-    ToolSpec(
-        "remove_repo",
-        "Remove a repo from Seti; the checkout on disk stays. Needs the user's yes.",
-        {"repo": REPO_REF, "confirmed": CONFIRMED},
-        ["repo"],
-    ),
     *ROLE_SPECS,
     CHANGE_MY_PACKS_SPEC,
     *ACCESS_SPECS,
@@ -648,9 +618,6 @@ class AgentActions:
             "create_context_pack": self.create_context_pack,
             "update_context_pack": self.update_context_pack,
             "delete_context_pack": self.delete_context_pack,
-            "add_repo": self.add_repo,
-            "update_repo": self.update_repo,
-            "remove_repo": self.remove_repo,
         }
         self.handlers.update(RoleTools(seti, resolver.resolve_task, self.confirmations).handlers)
         self.handlers.update(MyPackTools(seti, self.confirmations).handlers)
@@ -1535,60 +1502,3 @@ class AgentActions:
             return ask("delete_context_pack", args, effect, f"delete pack {name}")
         await self._seti.delete(f"/context/packs/{pack.get('id')}")
         return ToolResult(f"Deleted the context pack {name}.", clip(f"Deleted context pack {name}", 70))
-
-    async def add_repo(self, args: Mapping[str, Any]) -> ToolResult:
-        body = {
-            "slug": arg_str(args, "slug"),
-            "path": arg_str(args, "path"),
-            "base_branch": arg_str(args, "base_branch"),
-        }
-        try:
-            await self._seti.post("/repos", body)
-        except SetiError as e:
-            if e.status == 400:
-                raise ToolError(f"Seti did not add it: {e.detail or e.title}", "Repo not added") from e
-            raise
-        return ToolResult(
-            f"Registered {body['slug']} at {body['path']}, base branch {body['base_branch']}.",
-            clip(f"Added repo {body['slug']}", 70),
-        )
-
-    async def _repo(self, args: Mapping[str, Any]) -> dict[str, Any]:
-        return resolve_repo(dicts(await self._seti.get("/repos")), arg_str(args, "repo"))
-
-    async def update_repo(self, args: Mapping[str, Any]) -> ToolResult:
-        repo = await self._repo(args)
-        slug = str(repo.get("slug"))
-        body = {"slug": slug, "path": str(repo.get("path")), "base_branch": str(repo.get("base_branch"))}
-        changes: list[str] = []
-        for field, words in (("slug", "slug"), ("path", "path"), ("base_branch", "base branch")):
-            value = arg_str(args, field, required=False)
-            if value and value != body[field]:
-                changes.append(f"its {words} from {body[field]} to {value}")
-                body[field] = value
-        if not changes:
-            raise ToolError(f"That changes nothing in {slug}.", "Nothing to change")
-        if not await self._cleared(args, gate_key("update_repo", repo.get("id"), body)):
-            effect = f"This changes the repo {slug}: {and_list(changes)}. New agents use it."
-            return ask("update_repo", args, effect, f"change repo {slug}")
-        try:
-            await self._seti.put(f"/repos/{repo.get('id')}", body)
-        except SetiError as e:
-            if e.status == 400:
-                raise ToolError(f"Seti did not change it: {e.detail or e.title}", "Repo not changed") from e
-            raise
-        return ToolResult(f"Updated {slug}: {and_list(changes)}.", clip(f"Updated repo {slug}", 70))
-
-    async def remove_repo(self, args: Mapping[str, Any]) -> ToolResult:
-        repo = await self._repo(args)
-        slug = str(repo.get("slug"))
-        if not await self._cleared(args, gate_key("remove_repo", repo.get("id"))):
-            effect = (
-                f"This removes {slug} from Seti: new agents cannot pick it, and agents that ran in it no "
-                "longer list it. The checkout on disk stays."
-            )
-            return ask("remove_repo", args, effect, f"remove repo {slug}")
-        await self._seti.delete(f"/repos/{repo.get('id')}")
-        return ToolResult(
-            f"Removed {slug} from Seti; its checkout stays on disk.", clip(f"Removed repo {slug}", 70)
-        )

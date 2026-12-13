@@ -613,42 +613,24 @@ async def test_long_packs_are_summarised_not_read_out(tools: EaTools, fake_seti:
 async def test_context_files(tools: EaTools, fake_seti: FakeSeti) -> None:
     listed = await tools.call("list_context_files", {})
     assert listed.text.splitlines() == [
-        "5 context files, 3 exist:",
+        "1 context file, 1 exists:",
         "- user-level CLAUDE.md: 5.7 KB, changed 20 minutes ago",
-        "- seti CLAUDE.md: 1.2 KB, changed 20 minutes ago",
-        "- seti CLAUDE.local.md: 300 bytes, changed 20 minutes ago",
-        "Not created yet: web CLAUDE.md, web CLAUDE.local.md.",
     ]
-    user = await tools.call("read_context_file", {"file": "my CLAUDE.md"})
+    user = await tools.call("read_context_file", {})
     assert user.text.splitlines() == [
         "user-level CLAUDE.md: 5.7 KB in 11 lines, changed 20 minutes ago.",
         "Sections: Global conventions; Identity; Commits and PRs.",
         "Opening: The user is Ada Lovelace. - Conventional style: feat:, fix:. - Never commit directly to a "
         "default branch. - Push a branch as soon as it is created.",
     ]
-    query = await tools.call("read_context_file", {"file": "global", "query": "branch"})
+    query = await tools.call("read_context_file", {"query": "branch"})
     assert query.text.splitlines()[1:] == [
         'Lines mentioning "branch":',
         "- Never commit directly to a default branch.",
         "- Push a branch as soon as it is created.",
     ]
-    none = await tools.call("read_context_file", {"file": "user", "query": "kubernetes"})
+    none = await tools.call("read_context_file", {"query": "kubernetes"})
     assert none.text.splitlines()[1] == 'No lines mention "kubernetes".'
-
-
-async def test_context_file_resolution(tools: EaTools, fake_seti: FakeSeti) -> None:
-    fake_seti.file_contents["repo:aaaaaaaa-1111-4222-8333-000000000001:local"] = "local notes"
-    project = await tools.call("read_context_file", {"file": "seti"})
-    assert project.summary == "Read seti CLAUDE.md"
-    local = await tools.call("read_context_file", {"file": "seti local"})
-    assert local.summary == "Read seti CLAUDE.local.md"
-    assert local.text.splitlines()[1] == "Opening: local notes"
-    missing = await tools.call("read_context_file", {"file": "web"})
-    assert missing.ok
-    assert missing.text == "web CLAUDE.md has not been created yet."
-    unknown = await tools.call("read_context_file", {"file": "infra"})
-    assert not unknown.ok
-    assert unknown.text == 'No context file matches "infra". Call list_context_files to see which exist.'
 
 
 async def test_list_mcp_servers(tools: EaTools, fake_seti: FakeSeti) -> None:
@@ -880,26 +862,6 @@ async def test_account_status_lists_every_account_limit(tools: EaTools, fake_set
     assert failed.text.splitlines()[-1] == "Account limits unavailable: Server error."
 
 
-async def test_get_repo(tools: EaTools, fake_seti: FakeSeti) -> None:
-    result = await tools.call("get_repo", {"repo": "seti"})
-    assert result.text.splitlines() == [
-        "Octocat/seti, base branch main.",
-        "3 tasks: 1 running, 1 idle, 1 stopped with an error.",
-        "1 open PR, 1 failing CI, 0 with merge conflicts.",
-        "Context files: CLAUDE.md 1.2 KB, CLAUDE.local.md 300 bytes.",
-    ]
-    fake_seti.prs["error"] = "gh failed"
-    web = await tools.call("get_repo", {"repo": "octocat/web"})
-    assert web.text.splitlines() == [
-        "Octocat/web, base branch dev.",
-        "0 tasks.",
-        "Open PRs could not be loaded: gh failed",
-        "Context files: CLAUDE.md not created, CLAUDE.local.md not created.",
-    ]
-    ambiguous = await tools.call("get_repo", {"repo": "we"})
-    assert not ambiguous.ok
-
-
 async def test_read_tools_never_write(tools: EaTools, fake_seti: FakeSeti) -> None:
     for name, args in [
         ("seti_overview", {}),
@@ -911,11 +873,10 @@ async def test_read_tools_never_write(tools: EaTools, fake_seti: FakeSeti) -> No
         ("list_context_packs", {}),
         ("get_context_pack", {"pack": "triage"}),
         ("list_context_files", {}),
-        ("read_context_file", {"file": "user"}),
+        ("read_context_file", {}),
         ("list_mcp_servers", {}),
         ("list_plugins", {}),
         ("account_status", {}),
-        ("get_repo", {"repo": "seti"}),
     ]:
         result = await tools.call(name, args)
         assert result.ok, (name, result.text)

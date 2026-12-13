@@ -9,7 +9,6 @@ import {
 import { backupFolder } from '../backup-health.js'
 import { listChannels } from '../channels/actions.js'
 import { cpuCapSettings } from '../cpu-cap.js'
-import { repos } from '../db.js'
 import { memoryCapSettings } from '../memory-cap.js'
 import { archiveSettings } from '../store/archive.js'
 import { codexSettings } from '../store/codex-settings.js'
@@ -77,9 +76,6 @@ export const APP_AGENT_READERS: SectionReaders<Extract<SettingsSectionPath, `app
       dreaming: await dreamSettings.get(),
     }
   },
-  'agents.repos': async () => ({
-    repos: Object.fromEntries((await repos.list()).map(({ slug, path, base_branch }) => [slug, { path, base_branch }])),
-  }),
   'agents.resources': async () => ({
     memory_cap: (await memoryCapSettings()).cap,
     cpu_cap: (await cpuCapSettings()).cap,

@@ -53,7 +53,6 @@ function task(id: string, extra: Partial<TaskListEntry> = {}): TaskListEntry {
     pinned: false,
     color: null,
     setup: null,
-    warm_caches: [],
     workspace_id: 'w1',
     notifications_muted: false,
     status_line: null,
@@ -172,9 +171,10 @@ describe('other places', () => {
   it('lists every settings page once, under its group', () => {
     const titles = settingsPlaces().map((p) => p.title)
     expect(new Set(titles).size).toBe(titles.length)
-    const repos = settingsPlaces().find((p) => p.id === 'settings:repos')
-    expect(repos).toMatchObject({ title: 'Repos', detail: 'Settings, Agents' })
-    expect(repos?.target).toEqual({ section: 'settings', id: 'repos' })
+    const lifecycle = settingsPlaces().find((p) => p.id === 'settings:agents')
+    expect(lifecycle).toMatchObject({ title: 'Lifecycle', detail: 'Settings, Agents' })
+    expect(lifecycle?.target).toEqual({ section: 'settings', id: 'agents' })
+    expect(settingsPlaces().some((p) => p.id === 'settings:repos')).toBe(false)
     const signIn = settingsPlaces().find((p) => p.id === 'settings:signin')
     expect(signIn?.keywords).toContain('devices')
     expect(signIn?.target).toEqual({ section: 'settings', id: 'signin' })

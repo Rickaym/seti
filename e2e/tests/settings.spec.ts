@@ -9,7 +9,6 @@ const PAGES = [
   { label: 'EA', hash: 'ea', group: 'App' },
   { label: 'About', hash: 'about', group: 'App' },
   { label: 'Lifecycle', hash: 'agents', group: 'Agents' },
-  { label: 'Repos', hash: 'repos', group: 'Agents' },
   { label: 'Resources', hash: 'resources', group: 'Agents' },
   { label: 'Channels', hash: 'channels', group: 'Agents' },
   { label: 'MCP servers', hash: 'mcp', group: 'Capabilities' },
@@ -29,7 +28,8 @@ const PAGES = [
 const OLD_LINKS = [
   { from: 'general/preferences', to: 'general', title: 'General' },
   { from: 'general/notifications', to: 'notifications', title: 'Notifications' },
-  { from: 'general/repos', to: 'repos', title: 'Repos' },
+  { from: 'general/repos', to: 'agents', title: 'Lifecycle' },
+  { from: 'repos', to: 'agents', title: 'Lifecycle' },
   { from: 'general/about', to: 'about', title: 'About' },
   { from: 'plugins/skills', to: 'skills', title: 'Skills' },
   { from: 'plugins/subagents', to: 'runtimes', title: 'Runtimes' },
@@ -109,7 +109,7 @@ test('old keys of merged pages open the page that holds them, scrolled to their 
 test('old section hashes land on their settings pages without a history entry', async ({ page }) => {
   const moved = [
     { from: '#capabilities', to: /#settings\/mcp$/, title: 'MCP servers' },
-    { from: '#repos', to: /#settings\/repos$/, title: 'Repos' },
+    { from: '#repos', to: /#settings\/agents$/, title: 'Lifecycle' },
     { from: '#audit', to: /#settings\/audit$/, title: 'Audit log' },
     { from: '#audit/pr', to: /#settings\/audit\/pr$/, title: 'Audit log' },
   ]
@@ -124,7 +124,7 @@ test('old section hashes land on their settings pages without a history entry', 
   await page.evaluate(() => {
     window.location.hash = 'repos'
   })
-  await expect(page).toHaveURL(/#settings\/repos$/)
+  await expect(page).toHaveURL(/#settings\/agents$/)
   await page.goBack()
   await expect(page).toHaveURL(/#agents$/)
 })

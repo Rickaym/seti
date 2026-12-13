@@ -33,7 +33,8 @@ const fileRef = z
   .string()
   .trim()
   .min(1)
-  .describe('user for the user-level CLAUDE.md, else the file key or the repo and file name from list_context_files.')
+  .default('user')
+  .describe('user for the user-level CLAUDE.md, the one file Seti manages; the default.')
 const reason = z
   .string()
   .trim()
@@ -51,8 +52,8 @@ async function findPack(ref: string): Promise<ContextPack> {
 
 const fileName = (file: ContextFile) => (file.key === 'user' ? 'user-level CLAUDE.md' : `${file.group} ${file.label}`)
 
-async function findFile(ref: string): Promise<ContextFile> {
-  const files = await listContextFiles()
+function findFile(ref: string): ContextFile {
+  const files = listContextFiles()
   const user = files.find((file) => file.key === 'user')
   if (user !== undefined && /^(user|user-level|global|~\/\.claude\/CLAUDE\.md)$/i.test(ref.trim())) {
     return user
@@ -175,33 +176,37 @@ const deleteContextPack = setiTool({
 
 const listContextFilesTool = setiTool({
   name: 'list_context_files',
-  description:
-    "List the CLAUDE.md files Seti manages: the user-level one and each repo's, with size and when each changed.",
+  description: 'List the CLAUDE.md files Seti manages, the user-level one, with size and when it changed.',
   input: {},
   run: async () =>
-    (await listContextFiles()).map((file) => ({
-      key: file.key,
-      name: fileName(file),
-      path: file.path,
-      exists: file.exists,
-      size: file.size,
-      modified_at: file.modified_at,
-    })),
+    Promise.resolve(
+      listContextFiles().map((file) => ({
+        key: file.key,
+        name: fileName(file),
+        path: file.path,
+        exists: file.exists,
+        size: file.size,
+        modified_at: file.modified_at,
+      })),
+    ),
 })
+
+/** One file's size and outline, the lines matching the query, or its whole text. */
+function readOne(ref: string, query: string | undefined, full: boolean) {
+  const file = readContextFile(findFile(ref).key)
+  const fields = { key: file.key, path: file.path, size: file.size, modified_at: file.modified_at }
+  if (!file.exists) {
+    return { ...fields, note: 'Not created yet.' }
+  }
+  return { ...fields, ...(full ? { content: file.content } : summarise(file.content, query)) }
+}
 
 const readContextFileTool = setiTool({
   name: 'read_context_file',
   description:
     'Read one CLAUDE.md file Seti manages: its size, headings and opening, the lines matching a query, or with full its whole text.',
   input: { file: fileRef, query: z.string().trim().min(1).optional(), full: z.boolean().default(false) },
-  run: async ({ file: ref, query, full }) => {
-    const file = await readContextFile((await findFile(ref)).key)
-    const fields = { key: file.key, path: file.path, size: file.size, modified_at: file.modified_at }
-    if (!file.exists) {
-      return { ...fields, note: 'Not created yet.' }
-    }
-    return { ...fields, ...(full ? { content: file.content } : summarise(file.content, query)) }
-  },
+  run: async ({ file: ref, query, full }) => Promise.resolve(readOne(ref, query, full)),
 })
 
 const writeContextFileTool = setiTool({
@@ -218,7 +223,7 @@ const writeContextFileTool = setiTool({
     if (content === undefined && append === undefined) {
       throw new ToolRefusal('Give the new content, or text to append.')
     }
-    const current = await readContextFile((await findFile(ref)).key)
+    const current = readContextFile(findFile(ref).key)
     const base = content ?? current.content
     const text = append === undefined ? base : appended(base, append)
     if (text.trimEnd() === current.content.trimEnd()) {
@@ -240,7 +245,7 @@ async function objectOf(args: {
   if (args.pack !== undefined) {
     return { object_type: 'context_pack', object_id: (await findPack(args.pack)).id }
   }
-  return args.file === undefined ? null : { object_type: 'context_file', object_id: (await findFile(args.file)).key }
+  return args.file === undefined ? null : { object_type: 'context_file', object_id: findFile(args.file).key }
 }
 
 const objectArgs = {

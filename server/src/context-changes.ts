@@ -172,8 +172,8 @@ export async function saveContextFile(
   source: ChangeSource = byUser(),
 ): Promise<Saved<ContextFileContent>> {
   refuseAtSelf('change CLAUDE.md files other agents read')
-  const before = await readContextFile(key)
-  const file = await writeContextFile(key, content, baseHash)
+  const before = readContextFile(key)
+  const file = writeContextFile(key, content, baseHash)
   const ref = { object_type: 'context_file', object_id: file.key } as const
   const revision = await recordRevision(source, ref, fileState(before), { content: file.content })
   const agent = source.actor === 'agent'

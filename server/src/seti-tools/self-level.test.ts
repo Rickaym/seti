@@ -71,7 +71,7 @@ describe('the Self level', () => {
     expect(names).toContain('request_change')
     expect(names).toContain('propose_knowledge')
     expect(names).toContain('post_team_chat')
-    for (const name of ['start_task', 'list_tasks', 'stop_task', 'await_agent', 'create_channel', 'add_repo']) {
+    for (const name of ['start_task', 'list_tasks', 'stop_task', 'await_agent', 'create_channel', 'remove_plugin']) {
       expect(names).not.toContain(name)
     }
   })

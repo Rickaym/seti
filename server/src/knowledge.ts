@@ -10,7 +10,6 @@ import {
 } from '@seti/shared'
 import { audit } from './audit.js'
 import { inBackground } from './background.js'
-import { repos } from './db.js'
 import { fromEa } from './ea-guard.js'
 import { HttpError } from './http.js'
 import { noteTexts, refusePrivateSources, refuseSecrets } from './knowledge-checks.js'
@@ -31,24 +30,21 @@ export const requestProposer = (): Proposer => (fromEa() ? { kind: 'ea' } : { ki
 /** The repos an agent's notes come from: global notes and those of its own repos. */
 export const repoScope = (task: Pick<Task, 'repos'>) => task.repos.map((repo) => repo.id)
 
-/** The folders a proposer may name in a source: an agent's own, or the repos for the EA. */
-async function sourceRoots(proposer: Proposer): Promise<string[] | null> {
+/** The folders a proposer may name in a source: an agent's own; none for the EA, which has none. */
+function sourceRoots(proposer: Proposer): string[] | null {
   switch (proposer.kind) {
     case 'agent':
       return [proposer.task.cwd, ...workingDirs(proposer.task)]
     case 'ea':
-      return (await repos.list()).map((repo) => repo.path)
+      return []
     case 'user':
       return null
   }
 }
 
-/** Refuses a note with a secret, and a repo scope that names no registered repo. */
-export async function checkFields(fields: KnowledgeFields): Promise<void> {
+/** Refuses a note with a secret. */
+export function checkFields(fields: KnowledgeFields): void {
   refuseSecrets(noteTexts(fields))
-  if (fields.repo_id !== null && (await repos.get(fields.repo_id)) === undefined) {
-    throw new HttpError(400, 'The repo scope names no registered repo; leave it out for a global note.')
-  }
 }
 
 const noteDetail = (note: KnowledgeNote) => ({
@@ -63,6 +59,8 @@ interface ProposeOptions {
   correctsId?: string
   /** The sources came from an approved note, so they are not checked against this proposer. */
   trustedSources?: boolean
+  /** The repo scope of the note a correction replaces, so the same agents see it. */
+  repoId?: string | null
 }
 
 /**
@@ -75,8 +73,8 @@ export async function proposeKnowledge(
   fields: KnowledgeFields,
   options: ProposeOptions = {},
 ): Promise<KnowledgeNote> {
-  await checkFields(fields)
-  const roots = await sourceRoots(proposer)
+  checkFields(fields)
+  const roots = sourceRoots(proposer)
   if (roots !== null && options.trustedSources !== true) {
     refusePrivateSources(fields.sources, roots)
   }
@@ -94,6 +92,7 @@ export async function proposeKnowledge(
   const note = await knowledge.insert({
     ...fields,
     id: randomUUID(),
+    repo_id: options.repoId ?? null,
     proposer: proposer.kind,
     proposer_task_id: task?.id ?? null,
     proposer_title: task?.title ?? null,
@@ -133,7 +132,6 @@ function correctionOf(note: KnowledgeNote, report: string): KnowledgeFields {
     body: `${head}\n\nThe note said:\n${note.body}`.slice(0, KNOWLEDGE_BODY_MAX),
     verify: note.verify,
     sources: note.sources,
-    repo_id: note.repo_id,
   }
 }
 
@@ -158,6 +156,7 @@ async function fileCorrection(task: Task, note: KnowledgeNote, report: string): 
   return proposeKnowledge({ kind: 'agent', task }, correctionOf(note, report), {
     correctsId: note.id,
     trustedSources: true,
+    repoId: note.repo_id,
   })
 }
 

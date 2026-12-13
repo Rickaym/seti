@@ -9,7 +9,7 @@ const card = (page: Page, name: string) => main(page).getByRole('region', { name
 const hashOf = (page: Page) => new URL(page.url()).hash
 
 const APP_PAGES = ['General', 'Notifications', 'EA', 'JSON']
-const AGENT_PAGES = ['Lifecycle', 'Repos', 'Resources', 'Usage', 'Runtimes', 'Storage', 'Channels']
+const AGENT_PAGES = ['Lifecycle', 'Resources', 'Usage', 'Runtimes', 'Storage', 'Channels']
 const CAPABILITY_PAGES = ['MCP servers', 'Skills', 'Shared tools', 'Plugins']
 
 const pageButton = (page: Page, name: string) => settingsNav(page).getByRole('button', { name, exact: true })

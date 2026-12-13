@@ -21,7 +21,7 @@ import { accountLimits } from '../account-limits-read.js'
 import { accountStatus } from '../account.js'
 import { capOf, defaultsBeyond } from '../agent-cap.js'
 import { AUDIT_RETENTION_DAYS } from '../config.js'
-import { now, repos } from '../db.js'
+import { now } from '../db.js'
 import { doctorReport } from '../doctor-report.js'
 import { liveContext } from '../ea-context.js'
 import { searchIndex } from '../ea-index.js'
@@ -252,9 +252,8 @@ const importSessions = setiTool({
     'Import terminal or IDE sessions as agents, with their conversation and the PRs they opened. They get the default access, so this is refused when that reaches beyond your own.',
   input: {
     sessions: z.array(z.string().trim().min(1)).min(1).max(10).describe('Session ids or titles.'),
-    repo: z.string().trim().min(1).optional().describe('Run them in this registered repo, by slug or id.'),
   },
-  run: async ({ sessions, repo }, ctx) => {
+  run: async ({ sessions }, ctx) => {
     const beyond = await defaultsBeyond(await capOf(ctx.caller))
     if (beyond.length > 0) {
       throw new ToolRefusal(
@@ -263,9 +262,7 @@ const importSessions = setiTool({
     }
     const known = (await sessionService.list(sessionListQuery.parse({ limit: SESSION_SCAN }))).sessions
     const chosen = [...new Set(sessions.map((ref) => pickOne(known, ref, 'session', (s) => [s.id, s.title]).id))]
-    const repoField =
-      repo === undefined ? {} : { repo_id: pickOne(await repos.list(), repo, 'repo', (r) => [r.id, r.slug]).id }
-    return sessionService.importMany(chosen.map((id) => ({ session_id: id, ...importSessionInput.parse(repoField) })))
+    return sessionService.importMany(chosen.map((id) => ({ session_id: id, ...importSessionInput.parse({}) })))
   },
 })
 

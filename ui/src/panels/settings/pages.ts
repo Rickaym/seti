@@ -7,7 +7,6 @@ import {
   BotMessageSquare,
   ChartColumn,
   Cpu,
-  FolderGit2,
   Gauge,
   Hand,
   HardDrive,
@@ -38,7 +37,6 @@ export type SettingsPageKey =
   | 'about'
   | 'json'
   | 'agents'
-  | 'repos'
   | 'resources'
   | 'usage'
   | 'runtimes'
@@ -102,7 +100,6 @@ const CORE_GROUPS: { group: SettingsGroup; pages: (Omit<SettingsPage, 'group'> &
         icon: BotMessageSquare,
         keywords: 'agents compaction compact restart resume repeat loop archive delete',
       },
-      { key: 'repos', label: 'Repos', icon: FolderGit2, keywords: 'repositories checkouts warm caches' },
       { key: 'resources', label: 'Resources', icon: Gauge, keywords: 'memory cpu cap host usage' },
       {
         key: 'usage',
