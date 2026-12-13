@@ -689,6 +689,10 @@ async def test_list_mcp_servers_says_what_seti_recognises_each_as(
         s["recognised_as"] = "marked-mail" if s["name"] == "posthog" else None
     lines = (await tools.call("list_mcp_servers", {})).text.splitlines()
     assert "- posthog: needs sign-in, user scope, treated as mail by the user's choice" in lines
+    for s in fake_seti.capabilities["servers"]:
+        s["recognised_as"] = "mod:relay-adapter.relay" if s["name"] == "posthog" else None
+    lines = (await tools.call("list_mcp_servers", {})).text.splitlines()
+    assert "- posthog: needs sign-in, user scope, read by the relay-adapter mod" in lines
 
 
 async def test_list_mcp_servers_says_where_starter_rules_wait(tools: EaTools, fake_seti: FakeSeti) -> None:

@@ -1,12 +1,19 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import type { MarkService, McpMarkInput, McpTool, PermissionRequest } from '@seti/shared'
+import {
+  modMessagingAdapter,
+  type MarkService,
+  type McpMarkInput,
+  type McpTool,
+  type PermissionRequest,
+} from '@seti/shared'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asAgent, asMod } from './access.js'
 import { sql } from './db.js'
 import { fingerprint, userStdioServers } from './mcp-host.js'
 import { messagingService } from './mcp-identity.js'
 import { clearMark, markedSlackClients, markStates, setMark } from './mcp-marks.js'
+import { modMessagingAdapters } from './messaging/mod-adapters.js'
 import { withFields } from './permission-edits.js'
 import { answerFields } from './permission-text.js'
 import { plainCall } from './request-plain-call.js'
@@ -192,6 +199,46 @@ describe('treating a server as a service', () => {
     const agent = { id: 'a1', title: 'Agent', seti_control: 'full' as const }
     await expect(asAgent(agent, async () => clearMark('chat', offered))).rejects.toThrow()
     expect(await messagingService('chat')).toBe('marked-mail')
+  })
+})
+
+describe("treating a server as a mod's service", () => {
+  const RELAY = 'mod:relay.chat' as const
+  const register = () =>
+    modMessagingAdapters.register({
+      service: RELAY,
+      mod: 'relay',
+      modName: 'Relay',
+      declared: modMessagingAdapter.parse({
+        id: 'chat',
+        label: 'Chat',
+        proof: { kind: 'marked' },
+        tools: { send: ['post_note'] },
+      }),
+      read: async (call) => Promise.resolve({ recipient: call.input.room, message: call.input.body }),
+    })
+
+  it('offers each running mod adapter, reads the server through it, and refuses one whose mod is off', async () => {
+    await expect(setMark('other', { service: RELAY }, offered)).rejects.toThrow(/No running mod reads/)
+    const dispose = register()
+    try {
+      const states = await setMark('other', { service: RELAY }, offered)
+      expect(states.find((one) => one.name === 'other')).toMatchObject({
+        state: 'on',
+        service: RELAY,
+        tools: null,
+        mod_choices: [{ service: RELAY, label: 'Chat', mod: 'Relay' }],
+      })
+      expect(await messagingService('other')).toBe(RELAY)
+      const audited = await auditEvents.latest('mcp.mark_changed')
+      expect(audited?.summary).toBe("Treated MCP server other as the relay mod's service")
+      const plain = await plainCall('t', 'mcp__other__post_note', { room: 'room-1', body: 'hi' })
+      expect(plain).toMatchObject({ sends: true, quick: false, message: 'hi' })
+    } finally {
+      dispose()
+    }
+    expect(await messagingService('other')).toBe(RELAY)
+    expect((await markStates(undefined, offered))[0]?.mod_choices).toEqual([])
   })
 })
 

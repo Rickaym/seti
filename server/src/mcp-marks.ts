@@ -1,10 +1,13 @@
 import {
   clip,
+  isModService,
+  modServiceParts,
   type MarkChoice,
   type MarkFields,
   type McpHostState,
   type McpMark,
   type McpMarkInput,
+  type McpModChoice,
   type McpTool,
 } from '@seti/shared'
 import { audit } from './audit.js'
@@ -13,6 +16,7 @@ import { HttpError } from './http.js'
 import { provedService } from './mcp-identity.js'
 import { markEntries, type MarkEntry } from './mcp-mark-entries.js'
 import { mcpToolPrefix } from './mcp-off-context.js'
+import { modMessagingAdapters } from './messaging/mod-adapters.js'
 import { suggestFields, suggestKind } from './messaging/suggest.js'
 import { SLACK_CLIENT_SIGNATURE } from './policy/plain-slack-client.js'
 import { declaredProperties, type DeclaredProperty } from './policy/send-fields.js'
@@ -49,9 +53,16 @@ function declaredArguments(name: string, offered: readonly McpTool[]): DeclaredP
   return all.filter((property, at) => all.findIndex((one) => one.name === property.name) === at)
 }
 
+/** The running mod adapters a server can be treated as. */
+const modChoices = (): McpModChoice[] =>
+  modMessagingAdapters
+    .list()
+    .map((entry) => ({ service: entry.service, label: entry.declared.label, mod: entry.modName }))
+
 function viewOf(entry: MarkEntry, mark: MarkRow | undefined, offered: readonly McpTool[]): McpMark {
   const properties = declaredArguments(entry.name, offered)
   return {
+    mod_choices: modChoices(),
     name: entry.name,
     state: stateOf(mark, entry),
     service: mark?.service ?? null,
@@ -95,17 +106,20 @@ export async function markedSlackClients(entries: ReadonlyMap<string, MarkEntry>
 
 const WHAT = 'treat an MCP server as a messaging service'
 
-const SERVICE_WORDS: Readonly<Record<MarkChoice, string>> = {
+const SERVICE_WORDS: Readonly<Record<Exclude<MarkChoice, `mod:${string}`>, string>> = {
   'slack-client': 'your Slack',
   slack: 'Slack',
   mail: 'mail',
   whatsapp: 'WhatsApp',
 }
 
+const serviceWords = (service: MarkChoice) =>
+  isModService(service) ? `the ${modServiceParts(service).mod} mod's service` : SERVICE_WORDS[service]
+
 /** Records a change of a mark as its service and server, never a tool's name or an argument. */
 async function auditMark(name: string, service: MarkChoice, on: boolean): Promise<void> {
   const client = service === 'slack-client'
-  const words = SERVICE_WORDS[service]
+  const words = serviceWords(service)
   const marked = client ? `Marked MCP server ${name} as ${words}` : `Treated MCP server ${name} as ${words}`
   const unmarked = client
     ? `Unmarked MCP server ${name} as ${words}`
@@ -127,8 +141,9 @@ const fieldsOf = (input: McpMarkInput): MarkFields =>
 /**
  * Marks a server of the user's own config as a messaging service, pinned to its entry as it reads
  * now. Only the user does: it decides how Seti reads the server's calls, so the EA, agents and
- * mods are refused. A server Seti already proves cannot be marked, and only a stdio server that
- * offers the Slack client's tools can be the Slack client.
+ * mods are refused. A server Seti already proves cannot be marked, only a stdio server that
+ * offers the Slack client's tools can be the Slack client, and a mod's service only while it
+ * runs.
  */
 export async function setMark(name: string, input: McpMarkInput, offered: OfferedTools = probedServerTools) {
   refuseDelegates(WHAT)
@@ -142,7 +157,10 @@ export async function setMark(name: string, input: McpMarkInput, offered: Offere
   if (input.service === 'slack-client' && !(entry.stdio && looksLikeClient(offered(name)))) {
     throw new HttpError(400, `${name} is not a stdio server of your user config that offers Slack's tools`)
   }
-  const tools = input.service === 'slack-client' ? null : input.tools
+  if (isModService(input.service) && !modMessagingAdapters.has(input.service)) {
+    throw new HttpError(400, `No running mod reads ${input.service}; turn its mod on first`)
+  }
+  const tools = 'tools' in input ? input.tools : null
   await mcpMarks.set({ name, fingerprint: entry.fingerprint, service: input.service, tools, fields: fieldsOf(input) })
   await auditMark(name, input.service, true)
   return markStates(markEntries(), offered)

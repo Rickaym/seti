@@ -13,12 +13,22 @@ interface ScopedServer {
 /** The servers each agent's latest session reported with their scope, by task. */
 const reported = new Map<string, readonly ScopedServer[]>()
 
-/** Keeps the servers a session reported with their scope; a report without scopes keeps none. */
+/**
+ * Keeps the servers the agent's newest session report gave with their scope, in place of any
+ * earlier report; a report with none scoped leaves the agent to the probe of its working folder.
+ */
 export function noteFolderServers(taskId: string, servers: readonly { name: string; scope?: string }[]): void {
   const scoped = servers.flatMap((one) => (one.scope === undefined ? [] : [{ name: one.name, scope: one.scope }]))
   if (scoped.length > 0) {
     reported.set(taskId, scoped)
+  } else {
+    reported.delete(taskId)
   }
+}
+
+/** Forgets what an agent's sessions reported, as the agent is archived. */
+export function forgetFolderServers(taskId: string): void {
+  reported.delete(taskId)
 }
 
 const shadows = (server: string) => (one: { name: string; scope?: string | null }) =>

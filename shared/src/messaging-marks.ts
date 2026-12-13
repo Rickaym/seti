@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { ModService } from './mcp-recognised.js'
 import type { McpHostState } from './mcp.js'
 import type { MessagingCallKind, MessagingTools } from './messaging.js'
 
@@ -6,8 +7,14 @@ import type { MessagingCallKind, MessagingTools } from './messaging.js'
 export const MARK_SERVICES = ['slack', 'mail', 'whatsapp'] as const
 export type MarkService = (typeof MARK_SERVICES)[number]
 
-/** What a mark treats a server as: a kind of service, or the Slack client Seti words in full. */
-export type MarkChoice = MarkService | 'slack-client'
+/**
+ * What a mark treats a server as: a kind of service, the Slack client Seti words in full, or the
+ * service of a mod's adapter whose proof is the user's mark.
+ */
+export type MarkChoice = MarkService | 'slack-client' | ModService
+
+/** A mod adapter's service as a mark names it: `mod:<mod>.<adapter>`. */
+export const MOD_MARK_SERVICE = /^mod:[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$/
 
 /** The arguments of a send the user can name: who, what it answers, the text, subject and copies. */
 export const MARK_FIELDS = ['recipient', 'thread', 'body', 'subject', 'copies'] as const
@@ -39,9 +46,15 @@ const markFields = z.strictObject({
  * What the user treats a server as: the Slack client Seti already words in full, or a kind of
  * service with the tools they confirmed for each kind, by exact name, and the send's arguments.
  */
-export const mcpMarkInput = z.discriminatedUnion('service', [
+export const mcpMarkInput = z.union([
   z.strictObject({ service: z.literal('slack-client') }),
   z.strictObject({ service: z.enum(MARK_SERVICES), tools: markTools, fields: markFields }),
+  z.strictObject({
+    service: z.custom<ModService>(
+      (value) => typeof value === 'string' && value.length <= 90 && MOD_MARK_SERVICE.test(value),
+      'Name a mod adapter as mod:<mod>.<adapter>',
+    ),
+  }),
 ])
 export type McpMarkInput = z.input<typeof mcpMarkInput>
 
@@ -66,6 +79,8 @@ export interface McpMark {
   fields: MarkFields
   /** Whether it offers the tools of the Slack client Seti words in full. */
   client: boolean
+  /** The running mod adapters the user may treat it as, each proved only by such a mark. */
+  mod_choices: McpModChoice[]
   /** The tools its newest probe lists, each with the kind Seti suggests. */
   offered: McpMarkTool[]
   /** The argument names Seti saw its tools declare, for the field map; empty when it saw none. */
@@ -73,6 +88,17 @@ export interface McpMark {
   /** The arguments Seti suggests for each part of a send, from those names. */
   suggested_fields: MarkFields
 }
+
+/** A mod adapter a server can be treated as: its service, its label and the mod's name. */
+export interface McpModChoice {
+  service: ModService
+  label: string
+  mod: string
+}
+
+/** What treating a server as a mod's service means, as the user reads it before saving. */
+export const MCP_MOD_MARK_NOTE =
+  'The mod reads who each send goes to and its message from the call; every send and every tool it did not sort waits for you. A change to its command or URL ends the mark.'
 
 /** What treating a server as a messaging service means, as the user reads it before saving. */
 export const MCP_MARK_NOTE =

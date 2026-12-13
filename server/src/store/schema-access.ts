@@ -199,3 +199,19 @@ UPDATE credential_profile SET aws_region = 'us-east-1'
 WHERE id = 'default' AND aws_role_arn IS NULL AND aws_region = 'eu-central-1' AND updated_at = created_at
   AND created_at = to_char(now() AT TIME ZONE 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
 `
+
+/**
+ * A mark may also treat a server as the service of a mod's messaging adapter, `mod:<mod>.<id>`,
+ * which sorts the tools itself, so such a mark keeps no tools of the user's.
+ */
+export const MCP_MOD_MARKS = `
+ALTER TABLE mcp_mark DROP CONSTRAINT mcp_mark_service_check;
+ALTER TABLE mcp_mark DROP CONSTRAINT mcp_mark_check;
+ALTER TABLE mcp_mark ADD CONSTRAINT mcp_mark_service_check CHECK (
+  service IN ('slack-client', 'slack', 'mail', 'whatsapp')
+  OR service ~ '^mod:[a-z][a-z0-9]*(-[a-z0-9]+)*\\.[a-z][a-z0-9]*([-_][a-z0-9]+)*$'
+);
+ALTER TABLE mcp_mark ADD CONSTRAINT mcp_mark_tools_check CHECK (
+  (service = 'slack-client' OR service LIKE 'mod:%') = (tools IS NULL)
+);
+`

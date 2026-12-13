@@ -1,4 +1,4 @@
-import type { ModCaller, WireRow } from '@seti/shared'
+import type { ModCaller, ModMessagingCall, ModSendReadingInput, WireRow } from '@seti/shared'
 
 export type { RuntimeEvent, ToolCall, ToolResult } from '@seti/shared'
 
@@ -129,6 +129,11 @@ export interface LogicHandlers {
   webhooks?: Record<string, Handler<WebhookDelivery, WebhookItem | null>>
   schedules?: Record<string, Handler<{ scheduleId: string; since: string | null; now: string }, void>>
   taskEvents?: Handler<{ type: string; taskId: string; at: string }, void>
+  /**
+   * Per messaging adapter the manifest declares, which arguments of a call are its parts, each as
+   * that argument's value; Seti shows only parts that are, and holds every send either way.
+   */
+  messaging?: Record<string, Handler<ModMessagingCall, ModSendReadingInput>>
 }
 
 /** Declares a mod's logic; an identity function the bundler keeps for its types. */

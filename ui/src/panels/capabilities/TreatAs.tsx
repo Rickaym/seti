@@ -1,5 +1,7 @@
 import {
+  isModService,
   MCP_MARK_NOTE,
+  MCP_MOD_MARK_NOTE,
   MCP_SLACK_CLIENT_NOTE,
   type MarkChoice,
   type MarkField,
@@ -8,6 +10,7 @@ import {
   type McpMarkInput,
   type MessagingCallKind,
   type MessagingTools,
+  type ModService,
 } from '@seti/shared'
 import { MessagesSquare } from 'lucide-react'
 import { useState } from 'react'
@@ -17,14 +20,37 @@ import { CrudEditDialog, Field } from '@/components/crud/CrudForm'
 import { Button } from '@/components/ui/button'
 import { MarkFieldRows, MarkToolRows } from './MarkFieldsEditor'
 
-const CHOICE_LABELS: Record<MarkChoice, string> = {
+const CHOICE_LABELS: Record<Exclude<MarkChoice, ModService>, string> = {
   slack: 'Slack',
   mail: 'Mail',
   whatsapp: 'WhatsApp',
   'slack-client': 'Slack client',
 }
 
-const isChoice = (value: string): value is MarkChoice => value in CHOICE_LABELS
+/** A choice as the list names it; a mod's service by its label and the mod's name. */
+function choiceLabel(mark: McpMark, choice: MarkChoice): string {
+  if (!isModService(choice)) {
+    return CHOICE_LABELS[choice]
+  }
+  const found = mark.mod_choices.find((one) => one.service === choice)
+  return found === undefined ? choice : `${found.label} (${found.mod})`
+}
+
+const isChoice = (mark: McpMark, value: string): value is MarkChoice =>
+  value in CHOICE_LABELS || mark.mod_choices.some((one) => one.service === value)
+
+/** Whether the choice sorts the tools itself, so the dialog asks for no tools or arguments. */
+const sortsItself = (choice: MarkChoice | '') => choice === 'slack-client' || isModService(choice)
+
+function noteOf(choice: MarkChoice | ''): string {
+  if (choice === '') {
+    return 'Its calls show their own fields, and Seti follows no threads it starts.'
+  }
+  if (choice === 'slack-client') {
+    return MCP_SLACK_CLIENT_NOTE
+  }
+  return isModService(choice) ? MCP_MOD_MARK_NOTE : MCP_MARK_NOTE
+}
 
 function hintOf(mark: McpMark): string {
   if (mark.state === 'changed') {
@@ -33,8 +59,7 @@ function hintOf(mark: McpMark): string {
   if (mark.state === 'off' || mark.service === null) {
     return 'Treat this server as Slack, mail or WhatsApp: Seti then holds each of its sends with a send card.'
   }
-  const note = mark.service === 'slack-client' ? MCP_SLACK_CLIENT_NOTE : MCP_MARK_NOTE
-  return `Treated as ${CHOICE_LABELS[mark.service]}. ${note}`
+  return `Treated as ${choiceLabel(mark, mark.service)}. ${noteOf(mark.service)}`
 }
 
 /** A tool name a mark can hold; any other tool stays unsorted, so it waits as a send. */
@@ -61,8 +86,8 @@ function toolsOf(kinds: Readonly<Record<string, MessagingCallKind>>): Record<key
 }
 
 function inputOf(choice: MarkChoice, kinds: Record<string, MessagingCallKind>, fields: MarkFields): McpMarkInput {
-  if (choice === 'slack-client') {
-    return { service: 'slack-client' }
+  if (choice === 'slack-client' || isModService(choice)) {
+    return { service: choice }
   }
   const kept = Object.entries(fields).filter(
     ([field, value]) => value !== '' && (choice === 'mail' || field !== 'subject'),
@@ -93,9 +118,13 @@ function TreatAsDialog({
       .filter((name) => !offered.has(name))
       .map((name) => ({ name, description: '' })),
   ]
-  const choices = (Object.keys(CHOICE_LABELS) as MarkChoice[])
-    .filter((one) => one !== 'slack-client' || mark.client || mark.service === 'slack-client')
-    .map((one) => ({ value: one, label: CHOICE_LABELS[one] }))
+  const builtIn = (Object.keys(CHOICE_LABELS) as MarkChoice[]).filter(
+    (one) => one !== 'slack-client' || mark.client || mark.service === 'slack-client',
+  )
+  const choices = [...builtIn, ...mark.mod_choices.map((one) => one.service)].map((one) => ({
+    value: one,
+    label: choiceLabel(mark, one),
+  }))
 
   const save = async () => {
     setSaving(true)
@@ -112,16 +141,14 @@ function TreatAsDialog({
           value={choice}
           choices={[{ value: '', label: 'Generic' }, ...choices]}
           onChange={(value) => {
-            setChoice(isChoice(value) ? value : '')
+            setChoice(isChoice(mark, value) ? value : '')
           }}
         />
       </Field>
       <p className="col-span-full text-xs text-muted-foreground" data-testid="treat-as-note">
-        {choice === '' && 'Its calls show their own fields, and Seti follows no threads it starts.'}
-        {choice === 'slack-client' && MCP_SLACK_CLIENT_NOTE}
-        {choice !== '' && choice !== 'slack-client' && MCP_MARK_NOTE}
+        {noteOf(choice)}
       </p>
-      {choice !== '' && choice !== 'slack-client' && (
+      {choice !== '' && !sortsItself(choice) && (
         <>
           <Field label="Tools" full>
             <MarkToolRows

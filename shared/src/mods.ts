@@ -16,7 +16,7 @@ import { modAgentEntry, modGlob } from './mod-scopes.js'
 import { thirdPartyProblem } from './mod-third-party.js'
 
 /** The version of the mod API this Seti offers; a manifest's `seti` range must match it. */
-export const MOD_API_VERSION = '1.42.0'
+export const MOD_API_VERSION = '1.43.0'
 
 /** A mod's id: lowercase words joined by -, so `<mod>.<name>` never reads two ways. */
 export const MOD_ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
@@ -27,7 +27,14 @@ const SEMVER = /^\d+\.\d+\.\d+$/
 const RANGE = /^(\^|~|>=)?(\d+)(?:\.(\d+))?(?:\.(\d+))?$/
 
 /** The events that run a mod's code; onStartup is for bundled mods alone. */
-export const MOD_ACTIVATIONS = ['onStartup', 'onCommand', 'onWebhook', 'onSchedule', 'onTaskEvent'] as const
+export const MOD_ACTIVATIONS = [
+  'onStartup',
+  'onCommand',
+  'onWebhook',
+  'onSchedule',
+  'onTaskEvent',
+  'onMessaging',
+] as const
 export type ModActivation = (typeof MOD_ACTIVATIONS)[number]
 
 /** Where a mod comes from, which decides where its code runs and who may turn it on. */
@@ -45,6 +52,7 @@ export const MOD_CAPABILITIES = [
   'storage',
   'notify',
   'agents.context',
+  'messaging.adapter',
   'seti.version',
   'workspaces.layout',
   'tasks.ask',
@@ -83,6 +91,7 @@ export const modCapability = z.discriminatedUnion('name', [
   z.strictObject({ name: z.literal('storage') }),
   z.strictObject({ name: z.literal('notify') }),
   z.strictObject({ name: z.literal('agents.context'), agents: agentFilter }),
+  z.strictObject({ name: z.literal('messaging.adapter'), hosts: z.array(requestHost).max(20).default([]) }),
   z.strictObject({ name: z.literal('seti.version') }),
   z.strictObject({ name: z.literal('workspaces.layout') }),
   z.strictObject({ name: z.literal('tasks.ask') }),
@@ -173,6 +182,20 @@ export function apiRangeMatches(range: string, version: string = MOD_API_VERSION
 const bundledOnlyViewer = (viewer: ModManifest['contributes']['fileViewers'][number]) =>
   viewer.kinds.length > 0 || viewer.page || viewer.saves || viewer.setting !== undefined
 
+/** Why the manifest's messaging adapters reach past its messaging.adapter grant, or null. */
+function messagingProblem(manifest: ModManifest): string | null {
+  const adapters = manifest.contributes.messagingAdapters
+  const granted = manifest.capabilities.find((entry) => entry.name === 'messaging.adapter')
+  if (adapters.length > 0 && granted === undefined) {
+    return 'Messaging adapters need the messaging.adapter capability'
+  }
+  const allowed = granted?.name === 'messaging.adapter' ? granted.hosts : []
+  const outside = adapters
+    .flatMap((adapter) => (adapter.proof.kind === 'remote' ? adapter.proof.hosts : []))
+    .find((host) => !allowed.includes(host))
+  return outside === undefined ? null : `The messaging adapter host ${outside} is not in its messaging.adapter hosts`
+}
+
 /** Context needs its capability, only third-party logic runs schedules, only Seti's are required. */
 function tierProblem(manifest: ModManifest, tier: ModTier): string | null {
   const { contextProviders, schedules, taskEvents } = manifest.contributes
@@ -181,6 +204,10 @@ function tierProblem(manifest: ModManifest, tier: ModTier): string | null {
   }
   if (contextProviders.length > 0 && !manifest.capabilities.some((entry) => entry.name === 'agents.context')) {
     return 'Context text needs the agents.context capability'
+  }
+  const messaging = messagingProblem(manifest)
+  if (messaging !== null) {
+    return messaging
   }
   return tier !== 'third-party' && schedules.length + taskEvents.length > 0
     ? "Schedules and task events run a third-party mod's logic.js; a bundled mod uses its server half"
@@ -308,6 +335,11 @@ const DESCRIBERS: { [K in ModCapabilityName]: Describer<K> } = {
   storage: fixed('Keeps up to 1 MB of its own data in Seti.'),
   notify: (_c, about) => notifyWords(about.notifications ?? []),
   'agents.context': (c) => `Adds text of its own to the instructions of ${forAgents(c.agents)}.`,
+  'messaging.adapter': (c) =>
+    c.hosts.length > 0
+      ? `Describes the sends of MCP servers at ${hostList(c.hosts)}, and of any server you choose for it, ` +
+        'on their requests. Every send still waits for you.'
+      : 'Describes the sends of MCP servers you choose for it on their requests. Every send still waits for you.',
   'seti.version': fixed('Reads which Seti runs, its changelog and whether a newer one is out.'),
   'workspaces.layout': fixed('Keeps a panel layout for each workspace.'),
   'tasks.ask': fixed('Asks agents side questions, answered from their context without interrupting them.'),

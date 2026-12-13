@@ -38,6 +38,7 @@ const NARROWER: Narrower = {
   'files.read': (next, old) => agentsWithin(next.agents, old.agents) && within(next.paths, old.paths),
   'net.fetch': (next, old) => within(next.hosts, old.hosts),
   connection: (next, old) => old.variable === next.variable && within(next.hosts, old.hosts),
+  'messaging.adapter': (next, old) => within(next.hosts, old.hosts),
   storage: () => true,
   notify: () => true,
   'seti.version': () => true,
@@ -57,6 +58,9 @@ function extraOf(next: ModCapability, old: ModCapability): ModCapability {
     return { ...next, hosts: extra(next.hosts, old.hosts) }
   }
   if (next.name === 'connection' && old.name === 'connection' && old.variable === next.variable) {
+    return { ...next, hosts: extra(next.hosts, old.hosts) }
+  }
+  if (next.name === 'messaging.adapter' && old.name === 'messaging.adapter') {
     return { ...next, hosts: extra(next.hosts, old.hosts) }
   }
   if (next.name === 'tasks.manage' && old.name === 'tasks.manage') {
@@ -150,6 +154,12 @@ const REACH: readonly Reach[] = [
     wider: 'Adds new or changed slash commands',
     fewer: 'Adds fewer slash commands',
     of: (c) => c.slashCommands.map((entry) => `${entry.name}>${entry.command ?? ''}`),
+  },
+  {
+    key: 'messagingAdapters',
+    wider: 'Describes the sends of a new or changed messaging service',
+    fewer: 'Describes the sends of fewer messaging services',
+    of: (c) => c.messagingAdapters.map((entry) => JSON.stringify(entry)),
   },
   {
     key: 'channelSources',

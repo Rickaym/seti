@@ -6,6 +6,7 @@ import {
   DEFAULT_CREDENTIAL_REGION,
   MCP_HOST_SERVERS,
   MCP_MARKS,
+  MCP_MOD_MARKS,
   MCP_SELECTION,
   MCP_SLACK_CLIENTS,
 } from './schema-access.js'
@@ -391,4 +392,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 204, name: 'egress_days', sql: EGRESS_DAYS },
   { version: 205, name: 'task_host_network', sql: TASK_HOST_NETWORK },
   { version: 206, name: 'mcp_marks', sql: MCP_MARKS },
+  { version: 207, name: 'mcp_mod_marks', sql: MCP_MOD_MARKS },
 ]

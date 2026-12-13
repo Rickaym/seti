@@ -32,8 +32,8 @@ const capabilityError = (input: unknown) => {
 }
 
 describe('the mod API version', () => {
-  it('is 1.42.0, which bundled ^1.0 manifests still match', () => {
-    expect(MOD_API_VERSION).toBe('1.42.0')
+  it('is 1.43.0, which bundled ^1.0 manifests still match', () => {
+    expect(MOD_API_VERSION).toBe('1.43.0')
     expect(manifestProblem(modManifest.parse({ ...base, seti: '^1.0' }), 'bundled')).toBeNull()
   })
 })
@@ -150,6 +150,7 @@ describe('third-party manifest rules', () => {
         'commands',
         'contextProviders',
         'fileViewers',
+        'messagingAdapters',
         'notifications',
         'schedules',
         'settings',

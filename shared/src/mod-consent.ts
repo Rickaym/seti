@@ -37,6 +37,8 @@ const DETAILS: Partial<Record<ModCapability['name'], string>> = {
   connection: 'Seti adds the key on its own server, only on requests to these hosts.',
   'net.fetch': 'Every host is two-way: what it reads elsewhere in Seti it can send to these hosts.',
   'tasks.manage': 'Never archives, deletes or restarts agents, and never changes their permissions or keys.',
+  'messaging.adapter':
+    'Seti holds every send of those servers for you and shows only what the call itself says; the mod never approves one.',
 }
 
 function detailOf(capability: ModCapability, manifest: ModManifest): string | null {
@@ -94,6 +96,10 @@ export function modAdds(contributes: ModContributions): string[] {
   add(
     contributes.taskEvents.length > 0,
     () => `Hears agent events: ${listOf(contributes.taskEvents.map((event) => event.replace(/_/g, ' ')))}`,
+  )
+  add(
+    contributes.messagingAdapters.length > 0,
+    () => `Messaging adapters: ${listOf(contributes.messagingAdapters.map((entry) => entry.label))}`,
   )
   add(contributes.auditKinds.length > 0, () => `Audit records of its own: ${listOf(contributes.auditKinds)}`)
   return adds

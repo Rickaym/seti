@@ -51,7 +51,7 @@ const capabilities: Rule = (manifest) => {
     if (BUNDLED_ONLY_CAPABILITIES.has(capability.name)) {
       return `Only mods bundled with Seti may ask for ${capability.name}`
     }
-    const hosts = capability.name === 'net.fetch' || capability.name === 'connection' ? capability.hosts : []
+    const hosts = 'hosts' in capability ? capability.hosts : []
     const problem = hosts.map(thirdPartyHostProblem).find((found) => found !== null)
     if (problem !== undefined) {
       return problem
@@ -109,6 +109,7 @@ const EVENT_NEEDS: Readonly<Record<Exclude<ModActivation, 'onStartup'>, (manifes
   onWebhook: (manifest) => manifest.contributes.channelSources.some((source) => source.kind === 'webhook'),
   onSchedule: (manifest) => manifest.contributes.schedules.length > 0,
   onTaskEvent: (manifest) => manifest.contributes.taskEvents.length > 0,
+  onMessaging: (manifest) => manifest.contributes.messagingAdapters.length > 0,
 }
 
 const events: Rule = (manifest) => {
