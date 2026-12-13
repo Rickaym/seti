@@ -14,7 +14,7 @@ export function ItemHint({ title, children }: { title: ReactNode; children?: Rea
   )
 }
 
-/** A word beside an item's icon in the Calm Status section, so its line reads without hovering. */
+/** A word beside an item's icon in the Status section, so its line reads without hovering. */
 export function CalmWord({ children }: { children: ReactNode }) {
   const row = useContext(RowContext) !== null
   if (row) {

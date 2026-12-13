@@ -760,10 +760,10 @@ midnight, 1 at the next), by which Seti dims the stars and greys the sun. `Layer
 sky and under the sun and moon, inside the band's fade, only while the reading is `ready`; it gets
 the `day`, the band's `plot` (`width`, `height`, `x(offset)`, `y(altitude)` and `horizon`), the
 sun's `altitude(offset)`, the `darkness(offset)` that shows stars, solar `noon`, the `stars` Seti
-drew and `reducedMotion`. The day runs from `x(0)` to `x(1)`, which in the Calm sky bar sit inside
+drew and `reducedMotion`. The day runs from `x(0)` to `x(1)`, which in the sky bar sit inside
 the band's ends, so a layer places anything bound to a time with `x` and only the sky itself takes
 the full `width`. `useLocation` returns the place the user set, or null for the time
-zone's city. The Calm sky bar names the time and, while the reading is `ready`, its `icon` and `words`
+zone's city. The sky bar names the time and, while the reading is `ready`, its `icon` and `words`
 beside the band, and the band or the words open Today. `Today` draws the mod's part of it
 while the reading is not `off`: with `part: 'hours'` the hours ahead, with `part: 'facts'` rows such
 as the wind, each drawn with the `Fact` Seti passes. `settings` names the mod's own settings Today
@@ -818,9 +818,7 @@ while a view reads it, `api.useSettings` and `api.saveSettings` read and save it
 server, `api.kit` holds Seti's buttons, fields, toggles, dialog (which gives focus back to where it was when
 it closes), status item, markdown, transcript lines and failure toast, and `Page`, which draws a
 section as Seti draws its own: the title and its actions over one scrolling column, as a settings
-page reads; `mods/dreaming/` uses it. The `calm:` class variant is an alias that always applies,
-kept so classes written while the Calm layout was a switch still work; new classes leave it out. `api.onDispose` takes anything else
-to undo. `registerAgentsLayout` adds a way to show several
+page reads; `mods/dreaming/` uses it. `api.onDispose` takes anything else to undo. `registerAgentsLayout` adds a way to show several
 agents at once for a view in `agentsLayout`: the Agents section shows it instead of one agent while
 it is on, at most one layout is on, and a view with `phone: false` never shows on a narrow screen.
 `registerTerminalSource` lists the mod's terminals beside the device's own.
@@ -834,7 +832,7 @@ show, unless it runs inside the user's own click or key press (`gesture`), names
 the user does, and the runbook in `mods/text-pad/` copies the text when a paste is refused. `api.agents` and
 `api.terminals` give a layout Seti's agent view, frame, Files dock, list pieces, terminal
 views and the `terminalBar` icons for a terminal panel's header (`Actions`); `api.panels.markers` mark its panels for the focus API. The sidebar holds the agents list beside a
-layout, so a layout's `hidesList` is ignored. The server half's
+layout. The server half's
 `api.workspaces.grids` keeps a layout per workspace with the bundled-only `workspaces.layout`
 capability, and a route's `request.caller` says whether the user, the EA or an agent sent it.
 `mods/grid/` is the example: a core mod, on by default, that shows agents and terminals side by

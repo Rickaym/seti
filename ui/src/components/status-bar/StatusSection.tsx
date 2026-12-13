@@ -35,7 +35,7 @@ const LINE: Record<SectionShape, string> = {
 }
 
 /**
- * Every status item the sky leaves out, in the Calm sidebar under its tools: update and
+ * Every status item the sky leaves out, in the sidebar under its tools: update and
  * mods' items on one line, then the health mark, any health item that wants a look, Away and the
  * plan on the next. An empty first line takes no room, so the section is then one line.
  * What a line has no room for folds into the Status list behind the mark, which counts it; the

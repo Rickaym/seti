@@ -227,7 +227,7 @@ function SlotBody({
 }
 
 /**
- * The Calm right panel beside the agent's chat: Files, Diff, Terminal and Processes as tabs, or a
+ * The right panel beside the agent's chat: Files, Diff, Terminal and Processes as tabs, or a
  * mod's dock or the agent's Requests in the same slot; on a phone it covers the screen.
  */
 export function AgentPanel({ task, panel, files, processes, requests, narrow }: AgentPanelProps) {

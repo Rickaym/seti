@@ -170,24 +170,21 @@ export function SubtaskCard({ taskId, rowId, startedAt, block, result, subtask, 
     <div
       data-testid="subtask-card"
       data-result-row={result?.rowId}
-      className={cn(
-        'min-w-0 border-l-2 bg-muted/40 text-xs calm:rounded-[12px] calm:border calm:bg-transparent calm:text-ui',
-        brief.status === 'failed' ? 'border-destructive calm:border-border' : 'border-primary/60 calm:border-border',
-      )}
+      className="min-w-0 rounded-[12px] border border-border bg-transparent text-ui"
     >
       <div className="flex items-center gap-2 px-2 py-1.5">
-        <Bot className="size-3.5 shrink-0 text-primary calm:text-muted-foreground/70" />
+        <Bot className="size-3.5 shrink-0 text-muted-foreground/70" />
         <SubtaskMark status={brief.status} />
-        <span className="min-w-0 flex-1 truncate font-semibold calm:font-medium">{brief.description}</span>
+        <span className="min-w-0 flex-1 truncate font-medium">{brief.description}</span>
         <CardPrs urls={brief.pr_urls} />
         {kind.length > 0 && (
-          <span className="min-w-0 truncate text-muted-foreground calm:max-md:hidden">{kind.join(' | ')}</span>
+          <span className="min-w-0 truncate text-muted-foreground max-md:hidden">{kind.join(' | ')}</span>
         )}
         {elapsed !== null && <span className="shrink-0 text-muted-foreground tabular-nums">{elapsed}</span>}
         <Button
           variant="outline"
           size="xs"
-          className="calm:rounded-lg"
+          className="rounded-lg"
           aria-label={`Open subagent ${brief.description}`}
           onClick={() => {
             navigate('agents', subtaskRouteId(taskId, block.callId))

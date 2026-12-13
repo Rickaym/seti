@@ -14,7 +14,7 @@ const MARK: Record<EditedFile['status'], { letter: string; word: string; tone: s
   deleted: { letter: 'D', word: 'deleted', tone: 'text-diff-del' },
 }
 
-const ROW = 'flex min-h-7 items-center gap-2 px-2 py-1 pointer-coarse:min-h-11'
+const ROW = 'flex min-h-7 items-center gap-2 py-1 pointer-coarse:min-h-11'
 
 function FileRow({ file, shown, open }: { file: EditedFile; shown: string; open: (() => void) | null }) {
   const mark = MARK[file.status]
@@ -31,12 +31,12 @@ function FileRow({ file, shown, open }: { file: EditedFile; shown: string; open:
     <li>
       <Hint slow text={file.path}>
         {open === null ? (
-          <div className={cn(ROW, CALM_ROW, 'calm:hover:bg-transparent')}>{body}</div>
+          <div className={cn(ROW, CALM_ROW, 'hover:bg-transparent')}>{body}</div>
         ) : (
           <button
             type="button"
             aria-label={`${shown}, ${mark.word}`}
-            className={cn(ROW, CALM_ROW, 'focus-ring-inset w-full text-left hover:bg-muted/60')}
+            className={cn(ROW, CALM_ROW, 'focus-ring-inset text-left')}
             onClick={open}
           >
             {body}
@@ -54,12 +54,12 @@ export function TurnEditsLine({ edits }: { edits: TurnEdits }) {
   const label = editedFiles(edits.files.length)
   const shown = shownPaths(edits.files)
   return (
-    <div data-testid="turn-edits" className="text-xs text-muted-foreground calm:text-ui">
-      <div className={cn('flex items-center gap-2 hover:bg-muted/60', CALM_ROW)}>
+    <div data-testid="turn-edits" className="text-muted-foreground text-ui">
+      <div className={cn('flex items-center', CALM_ROW)}>
         <button
           type="button"
           aria-expanded={expanded}
-          className={cn(ROW, 'min-w-0 flex-1 text-left calm:px-0')}
+          className={cn(ROW, 'min-w-0 flex-1 text-left px-0')}
           onClick={() => {
             setExpanded(!expanded)
           }}
@@ -68,13 +68,13 @@ export function TurnEditsLine({ edits }: { edits: TurnEdits }) {
             aria-hidden
             data-tool-chevron=""
             className={cn(
-              'size-3 shrink-0 transition-transform motion-reduce:transition-none calm:text-muted-foreground/70',
+              'size-3 shrink-0 transition-transform motion-reduce:transition-none text-muted-foreground/70',
               expanded && 'rotate-90',
             )}
           />
-          <FilePen aria-hidden data-edits-mark="" className="size-3.5 shrink-0 calm:text-muted-foreground/70" />
+          <FilePen aria-hidden data-edits-mark="" className="size-3.5 shrink-0 text-muted-foreground/70" />
           <span className="min-w-0 truncate">{label}</span>
-          <ChangeCounts added={edits.added} removed={edits.removed} className="text-xs calm:text-ui" />
+          <ChangeCounts added={edits.added} removed={edits.removed} className="text-ui" />
         </button>
         {openDiff !== null && (
           <Hint text="Open the Diff tab">
@@ -93,7 +93,7 @@ export function TurnEditsLine({ edits }: { edits: TurnEdits }) {
         )}
       </div>
       {expanded && (
-        <ul aria-label="Edited files" className="pl-5 calm:pl-6">
+        <ul aria-label="Edited files" className="pl-6">
           {edits.files.map((file, at) => (
             <FileRow
               key={file.path}

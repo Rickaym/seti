@@ -69,7 +69,7 @@ interface CalmAgentGroupsProps {
   children?: ReactNode
 }
 
-/** The Calm agent list: Needs you, Running and Idle as plain groups. */
+/** The agent list: Needs you, Running and Idle as plain groups. */
 export function CalmAgentGroups({
   needsYou,
   others,

@@ -9,7 +9,7 @@ interface NeedsYouCountProps {
   className?: string
 }
 
-/** A count of what waits on the user in the Calm layout: the diamond, then the number. */
+/** A count of what waits on the user: the diamond, then the number. */
 export function NeedsYouCount({ count, description, id, className }: NeedsYouCountProps) {
   return (
     <span

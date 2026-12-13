@@ -189,7 +189,7 @@ function Rail({ route }: { route: Route }) {
   )
 }
 
-/** The Calm frame's left side on wide screens, full or a rail, over the EA, tools and status. */
+/** The frame's left side on wide screens, full or a rail, over the EA, tools and status. */
 export function CalmSidebar({ route }: { route: Route }) {
   const open = useCalmSidebarOpen()
   const ref = useRef<HTMLElement>(null)

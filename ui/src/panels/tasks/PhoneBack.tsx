@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { needsYouLabel, useNeedsYou } from '@/hooks/useNeedsYou'
 import { goUp } from '@/lib/route'
 
-/** The Calm phone's Back: a chevron, then the diamond with how many agents need you. */
+/** The phone's Back: a chevron, then the diamond with how many agents need you. */
 export function CalmPhoneBack() {
   const count = useNeedsYou().titles.length
   const note = useId()

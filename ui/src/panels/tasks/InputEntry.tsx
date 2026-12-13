@@ -47,19 +47,18 @@ import { cn } from '@/lib/utils'
 const Markdown = lazy(async () => import('@/components/Markdown').then((m) => ({ default: m.Markdown })))
 
 /** An update's box: a hairline rounded card. */
-const BOX =
-  'border-l-2 bg-muted/40 text-xs calm:rounded-xl calm:border calm:border-border calm:bg-transparent calm:text-ui'
-const HEAD = 'flex items-start gap-2 px-2 py-1.5 calm:gap-2.5 calm:px-3.5 calm:py-2.5'
-const BODY = 'border-t border-border px-2 py-2 calm:px-3.5 calm:py-2.5'
+const BOX = 'rounded-xl border border-border bg-transparent text-ui'
+const HEAD = 'flex items-start gap-2.5 px-3.5 py-2.5'
+const BODY = 'border-t border-border px-3.5 py-2.5'
 
 const KIND_STYLES: Record<PrInputKind, { icon: LucideIcon; className: string }> = {
-  ci_failed: { icon: CircleX, className: 'border-destructive text-destructive' },
-  ci_passed: { icon: CircleCheck, className: 'border-success text-success' },
-  review: { icon: MessageSquareText, className: 'border-primary text-primary' },
-  comment: { icon: MessageSquare, className: 'border-primary text-primary' },
-  conflict: { icon: AlertTriangle, className: 'border-warning text-warning-text' },
-  merged: { icon: GitMerge, className: 'border-success text-success' },
-  closed: { icon: GitPullRequestClosed, className: 'border-muted-foreground text-muted-foreground' },
+  ci_failed: { icon: CircleX, className: 'text-destructive' },
+  ci_passed: { icon: CircleCheck, className: 'text-success' },
+  review: { icon: MessageSquareText, className: 'text-primary' },
+  comment: { icon: MessageSquare, className: 'text-primary' },
+  conflict: { icon: AlertTriangle, className: 'text-warning-text' },
+  merged: { icon: GitMerge, className: 'text-success' },
+  closed: { icon: GitPullRequestClosed, className: 'text-muted-foreground' },
 }
 
 const QUIET_TIPS: Record<PrQuietReason, string> = {
@@ -90,7 +89,7 @@ const TEAM_FROM: Partial<Record<string, string>> = { user: 'you', ea: 'the EA' }
 function TeamEntry({ input, queued }: { input: TeamInput; queued: boolean }) {
   const from = TEAM_FROM[input.subject] ?? input.subject
   return (
-    <div className={cn(BOX, 'border-actor-agent')} data-kind="input" data-input={`team-${input.kind}`}>
+    <div className={BOX} data-kind="input" data-input={`team-${input.kind}`}>
       <div className={HEAD}>
         {input.kind === 'direct' ? (
           <Lock className="mt-0.5 size-3.5 shrink-0 text-actor-agent" />
@@ -113,7 +112,7 @@ function TeamEntry({ input, queued }: { input: TeamInput; queued: boolean }) {
 /** An edit to a workspace file that Seti did not apply, with the reason it gave the agent. */
 function WorkspaceEntry({ input, queued }: { input: WorkspaceInput; queued: boolean }) {
   return (
-    <div className={cn(BOX, 'border-warning')} data-kind="input" data-input="workspace-rejected">
+    <div className={BOX} data-kind="input" data-input="workspace-rejected">
       <div className={HEAD}>
         <FileX className="mt-0.5 size-3.5 shrink-0 text-warning-text" />
         <span className="min-w-0 flex-1 font-medium text-foreground">{input.title}</span>
@@ -151,10 +150,10 @@ function SetiEntry({ input, queued }: { input: SetiInput; queued: boolean }) {
 }
 
 const SEVERITY_STYLES: Record<EaNoticeSeverity, string> = {
-  critical: 'border-destructive text-destructive',
-  warning: 'border-warning text-warning-text',
-  success: 'border-success text-success',
-  info: 'border-primary text-primary',
+  critical: 'text-destructive',
+  warning: 'text-warning-text',
+  success: 'text-success',
+  info: 'text-primary',
 }
 
 /** An event from a webhook channel the task subscribes to; its text came from outside. */
@@ -195,7 +194,7 @@ function ChannelEntry({ input, queued }: { input: ChannelInput; queued: boolean 
 /** A reply in a thread outside Seti the agent posted in: who, where, the first words and a link. */
 function ThreadEntry({ input, queued }: { input: ThreadInput; queued: boolean }) {
   return (
-    <div className={cn(BOX, 'border-border')} data-kind="input" data-input="thread">
+    <div className={BOX} data-kind="input" data-input="thread">
       <div className={HEAD}>
         <MessageSquareReply className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 text-foreground">
@@ -224,9 +223,9 @@ function ThreadEntry({ input, queued }: { input: ThreadInput; queued: boolean })
 }
 
 const AGENT_STYLES: Record<AgentInputKind, string> = {
-  idle: 'border-success text-success',
-  error: 'border-destructive text-destructive',
-  stopped: 'border-muted-foreground text-muted-foreground',
+  idle: 'text-success',
+  error: 'text-destructive',
+  stopped: 'text-muted-foreground',
 }
 
 /** Another agent ended a turn this agent waited for; the body is its final message. */
@@ -295,13 +294,11 @@ function PrEntry({ taskId, input, queued }: PrEntryProps) {
   )
   return (
     <Collapsible className={cn('group/pr', BOX, style.className)} data-kind="input" data-input={input.kind}>
-      <div className="flex flex-wrap items-center gap-x-2 pr-2 calm:pr-3.5">
+      <div className="flex flex-wrap items-center gap-x-2 pr-3.5">
         {input.body === '' ? (
-          <div className="flex min-w-0 flex-[1_1_14rem] items-start gap-2 py-1.5 pl-2 calm:gap-2.5 calm:py-2.5 calm:pl-3.5">
-            {heading}
-          </div>
+          <div className="flex min-w-0 flex-[1_1_14rem] items-start gap-2.5 py-2.5 pl-3.5">{heading}</div>
         ) : (
-          <CollapsibleTrigger className="flex min-w-0 flex-[1_1_14rem] items-start gap-2 py-1.5 pl-2 text-left hover:bg-muted/60 pointer-coarse:min-h-11 pointer-coarse:items-center calm:gap-2.5 calm:rounded-l-xl calm:py-2.5 calm:pl-3.5 calm:hover:bg-transparent">
+          <CollapsibleTrigger className="flex min-w-0 flex-[1_1_14rem] items-start text-left pointer-coarse:min-h-11 pointer-coarse:items-center gap-2.5 rounded-l-xl py-2.5 pl-3.5 hover:bg-transparent">
             {heading}
             <ChevronDown className="mt-0.5 size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/pr:rotate-180 pointer-coarse:mt-0" />
           </CollapsibleTrigger>

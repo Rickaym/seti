@@ -22,30 +22,28 @@ function groupCalls(rows: readonly WireRow[]): GroupCall[] {
   })
 }
 
-function KindIcons({
+/** The icon of the group's first kind of call, its tally in the hint. */
+function KindIcon({
   calls,
   results,
 }: {
   calls: readonly GroupCall[]
   results: readonly (ToolResultRef | undefined)[]
 }) {
-  const tallies = kindTallies(calls.map((call, n) => ({ call: call.block, failed: results[n]?.failed === true })))
+  const [tally] = kindTallies(calls.map((call, n) => ({ call: call.block, failed: results[n]?.failed === true })))
   return (
-    <span
-      aria-hidden
-      className="flex shrink-0 items-center gap-1 text-muted-foreground max-sm:hidden calm:text-muted-foreground/70"
-    >
-      {tallies.map((tally, index) => (
-        <Hint key={tally.kind} text={tallyTitle(tally)}>
+    <span aria-hidden className="flex shrink-0 items-center gap-1 max-sm:hidden text-muted-foreground/70">
+      {tally !== undefined && (
+        <Hint text={tallyTitle(tally)}>
           <span
             data-testid="tool-group-kind"
             data-kind={tally.kind}
-            className={cn('flex', tally.failed > 0 && 'text-destructive', index > 0 && 'calm:hidden')}
+            className={cn('flex', tally.failed > 0 && 'text-destructive')}
           >
             <ToolKindIcon kind={tally.kind} className="size-3" />
           </span>
         </Hint>
-      ))}
+      )}
     </span>
   )
 }
@@ -68,10 +66,7 @@ function GroupMarks({ outward, refused, failed }: { outward: number; refused: re
       {outward > 0 && <OutwardMark count={outward} />}
       {refused.length > 0 && (
         <Hint text={refused.join('\n')}>
-          <span
-            className="flex shrink-0 items-center gap-1 text-destructive calm:text-muted-foreground"
-            data-testid="tool-group-blocked"
-          >
+          <span className="flex shrink-0 items-center gap-1 text-muted-foreground" data-testid="tool-group-blocked">
             <ShieldAlert aria-hidden className="size-3" />
             {refused.length}
             <span className="max-sm:hidden">blocked</span>
@@ -122,17 +117,14 @@ function ToolGroupView({ rows, results, background, running, renderRow }: ToolGr
       data-starts="tool"
       data-ends="tool"
       className={cn(
-        'border-l-2 border-border bg-muted/40 text-xs calm:border-l-0 calm:bg-transparent calm:text-ui',
+        'border-border border-l-0 bg-transparent text-ui',
         (failed > 0 || refused.length > 0) && 'border-destructive',
       )}
     >
       <button
         type="button"
         aria-expanded={open}
-        className={cn(
-          'flex min-h-7 w-full items-center gap-2 px-2 py-1 text-left hover:bg-muted/60 pointer-coarse:min-h-11',
-          CALM_ROW,
-        )}
+        className={cn('flex items-center py-1 text-left', CALM_ROW)}
         onClick={() => {
           setExpanded(!open)
         }}
@@ -141,27 +133,21 @@ function ToolGroupView({ rows, results, background, running, renderRow }: ToolGr
           aria-hidden
           data-tool-chevron=""
           className={cn(
-            'size-3 shrink-0 transition-transform motion-reduce:transition-none calm:text-muted-foreground/70',
+            'size-3 shrink-0 transition-transform motion-reduce:transition-none text-muted-foreground/70',
             open && 'rotate-90',
           )}
         />
-        <KindIcons calls={calls} results={results} />
+        <KindIcon calls={calls} results={results} />
         <Hint slow text={label}>
           <span
-            className={cn(
-              'min-w-0 truncate font-semibold calm:font-medium calm:text-foreground',
-              failed > 0 && 'calm:text-destructive',
-            )}
+            className={cn('min-w-0 truncate font-medium text-foreground', failed > 0 && 'text-destructive')}
             data-testid="tool-group-label"
           >
             {label}
           </span>
         </Hint>
         {last !== undefined && (
-          <span
-            className={cn('min-w-0 flex-1 truncate text-muted-foreground', CALM_DETAIL)}
-            data-testid="tool-group-last"
-          >
+          <span className={cn('min-w-0 flex-1 truncate', CALM_DETAIL)} data-testid="tool-group-last">
             {toolSummary(last.block)}
           </span>
         )}
@@ -182,7 +168,7 @@ function ToolGroupView({ rows, results, background, running, renderRow }: ToolGr
         )}
       </button>
       {open && (
-        <div className="space-y-px border-t border-border bg-background/40 py-px pl-3 calm-turns calm:space-y-0 calm:border-t-0 calm:bg-transparent calm:py-0 calm:pl-6">
+        <div className="border-border calm-turns space-y-0 border-t-0 bg-transparent py-0 pl-6">
           {rows.map(renderRow)}
         </div>
       )}

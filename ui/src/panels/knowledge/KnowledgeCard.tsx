@@ -40,8 +40,8 @@ function proposerText(note: KnowledgeNote): string {
 
 function Meta({ note }: { note: KnowledgeNote }) {
   return (
-    <p className="text-2xs text-muted-foreground calm:text-meta">
-      <span className="hidden calm:inline">
+    <p className="text-muted-foreground text-meta">
+      <span className="inline">
         {KNOWLEDGE_KIND_LABELS[note.kind]}, {note.repo_slug ?? 'All repos'}
         {note.corrects_id !== null && ', corrects an earlier note'}.{' '}
       </span>
@@ -56,8 +56,9 @@ function Meta({ note }: { note: KnowledgeNote }) {
   )
 }
 
-/** Calm's quiet way out of a note, Reject or Retire: no frame of its own. */
-const CALM_QUIET = 'calm:border-transparent calm:bg-transparent calm:text-muted-foreground calm:shadow-none'
+/** The quiet way out of a note, Reject or Retire: no frame of its own. */
+const CALM_QUIET =
+  'border-transparent bg-transparent text-muted-foreground shadow-none dark:border-transparent dark:bg-transparent'
 
 function Action({
   label,
@@ -77,7 +78,7 @@ function Action({
       <Button
         size="sm"
         variant={label === 'Approve' ? 'default' : 'outline'}
-        className={cn('calm:h-8 calm:rounded-[9px] calm:px-3 calm:pointer-coarse:h-11', quiet && CALM_QUIET)}
+        className={cn('h-8 rounded-[9px] px-3 pointer-coarse:h-11', quiet && CALM_QUIET)}
         onClick={onClick}
       >
         {children}
@@ -87,15 +88,15 @@ function Action({
   )
 }
 
-/** A note's title over its body; in Calm the title sits beside a bulb and the body is prose. */
+/** A note's title over its body: the title sits beside a bulb and the body is prose. */
 function NoteText({ note }: { note: KnowledgeNote }) {
   return (
     <>
-      <h3 className="text-sm font-semibold wrap-anywhere calm:flex calm:items-start calm:gap-2 calm:text-ui">
-        <Lightbulb aria-hidden className="mt-0.5 hidden size-4 shrink-0 text-muted-foreground calm:block" />
+      <h3 className="font-semibold wrap-anywhere flex items-start gap-2 text-ui">
+        <Lightbulb aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground block" />
         {note.title}
       </h3>
-      <p className="text-sm whitespace-pre-wrap wrap-anywhere calm:font-prose calm:text-prose">{note.body}</p>
+      <p className="whitespace-pre-wrap wrap-anywhere font-prose text-prose">{note.body}</p>
     </>
   )
 }
@@ -134,15 +135,8 @@ export function KnowledgeCard({ note, onChanged }: { note: KnowledgeNote; onChan
   return (
     <article
       aria-label={`Note: ${note.title}`}
-      className="space-y-2 border border-border bg-card p-3 calm:rounded-[16px] calm:px-4 calm:py-3.5"
+      className="space-y-2 border border-border bg-card rounded-[16px] px-4 py-3.5"
     >
-      <div className="flex flex-wrap items-center gap-1.5 text-2xs text-muted-foreground calm:hidden">
-        <span className="border border-border px-1.5 py-0.5 font-semibold uppercase calm:rounded-md calm:font-medium calm:normal-case">
-          {KNOWLEDGE_KIND_LABELS[note.kind]}
-        </span>
-        <span>{note.repo_slug ?? 'All repos'}</span>
-        {note.corrects_id !== null && <span>Corrects an earlier note</span>}
-      </div>
       {editing ? (
         <KnowledgeForm
           note={note}
@@ -174,7 +168,7 @@ export function KnowledgeCard({ note, onChanged }: { note: KnowledgeNote; onChan
       ) : (
         <>
           <NoteText note={note} />
-          <p className="flex items-start gap-1.5 text-xs calm:text-muted-foreground">
+          <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
             <ListChecks className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <span className="wrap-anywhere">
               <span className="font-medium">Verify:</span> {note.verify}
@@ -189,7 +183,7 @@ export function KnowledgeCard({ note, onChanged }: { note: KnowledgeNote; onChan
           )}
           {note.status_reason !== null && <p className="text-xs text-muted-foreground">{note.status_reason}</p>}
           <Meta note={note} />
-          <div className="flex flex-wrap gap-2 pt-1 max-md:calm:[&>*]:flex-1">
+          <div className="flex flex-wrap gap-2 pt-1 max-md:[&>*]:flex-1">
             {note.status !== 'approved' && (
               <Action
                 label="Approve"

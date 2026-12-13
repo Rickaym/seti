@@ -22,7 +22,7 @@ const NEW = 'new'
 
 /**
  * `terminalId` is the terminal the address names, shown alone or focused in a layout. The agent
- * list sits beside the agent, or in the Calm sidebar while that holds it.
+ * list sits beside the agent, or in the sidebar while that holds it.
  */
 export function TasksPanel(props: { selectedId: string | null; subId: string | null; terminalId: string | null }) {
   const { selectedId, subId, terminalId } = props

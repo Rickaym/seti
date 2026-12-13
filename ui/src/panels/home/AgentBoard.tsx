@@ -1,5 +1,4 @@
 import { listedStatus, type ArchivedTaskEntry, type HomeAgentStats, type TaskListEntry } from '@seti/shared'
-import { Trophy } from 'lucide-react'
 import { ArchivedLight, StatusLight } from '@/panels/tasks/StatusPill'
 
 const SHOWN = 12
@@ -84,7 +83,6 @@ export function AgentBoard({
   return (
     <section aria-labelledby="home-agents" className="flex flex-col gap-2">
       <h2 id="home-agents" className="flex items-center gap-1.5 text-sm font-semibold">
-        <Trophy className="size-4 calm:hidden" aria-hidden />
         Agents
       </h2>
       {rows.length === 0 ? (

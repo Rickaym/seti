@@ -87,7 +87,7 @@ export function SettingsCard({
   }
   return (
     <section id={id} aria-label={title} className={CARD_FRAME}>
-      <div className={cn(CARD_HEAD, 'border-b border-border calm:border-b-0')}>
+      <div className={cn(CARD_HEAD, 'border-border border-b-0')}>
         <h3 className={CARD_TITLE}>{title}</h3>
         {actions !== undefined && <div className="flex items-center gap-3 max-[48rem]:ml-auto">{actions}</div>}
       </div>
@@ -99,7 +99,7 @@ export function SettingsCard({
 /** A page's main list, framed like a card; the page header above names it and holds its actions. */
 export function SettingsList({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <section aria-label={label} className={cn('border border-border bg-card text-xs', CALM_FRAME)}>
+    <section aria-label={label} className={cn('border border-border', CALM_FRAME)}>
       {children}
     </section>
   )
@@ -126,15 +126,15 @@ export function SettingRow({
     <div
       id={id}
       className={cn(
-        'flex items-center justify-between gap-6 border-b border-border px-3 py-3 last:border-b-0 max-md:gap-3',
-        'calm:min-h-13 calm:gap-4 calm:px-4.5',
-        stack && 'max-md:flex-col max-md:items-stretch max-md:gap-2',
+        'flex items-center justify-between border-b border-border py-3 last:border-b-0',
+        'min-h-13 gap-4 px-4.5',
+        stack && 'max-md:flex-col max-md:items-stretch',
         marked && 'bg-accent',
       )}
     >
       <div className="min-w-0">
         <div className="text-sm font-medium">{label}</div>
-        {description !== undefined && <div className="mt-0.5 text-muted-foreground calm:text-meta">{description}</div>}
+        {description !== undefined && <div className="mt-0.5 text-muted-foreground text-meta">{description}</div>}
       </div>
       <div className={cn('flex min-w-0 shrink-0 flex-wrap items-center gap-2', stack && 'max-md:shrink')}>
         {children}

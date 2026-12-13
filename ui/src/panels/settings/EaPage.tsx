@@ -83,7 +83,7 @@ export function EaPage() {
     >
       <div className="space-y-4">
         {need !== null && (
-          <div className={cn('border border-border bg-card text-xs [&>section]:border-b-0', CALM_FRAME)}>
+          <div className={cn('border border-border [&>section]:border-b-0', CALM_FRAME)}>
             <SetupCard need={need} onCheck={refresh} />
           </div>
         )}

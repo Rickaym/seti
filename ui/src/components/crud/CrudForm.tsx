@@ -41,7 +41,7 @@ export function CrudEditDialog({
     >
       <DialogContent
         className={cn(
-          'flex max-h-[92vh] min-h-0 flex-col gap-0 overflow-hidden border p-0',
+          'flex max-h-[92vh] min-h-0 flex-col gap-0 overflow-hidden p-0',
           wide ? 'sm:max-w-4xl' : 'sm:max-w-2xl',
         )}
         onEscapeKeyDown={(e) => {
@@ -60,7 +60,7 @@ export function CrudEditDialog({
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{children}</div>
         </div>
-        <DialogFooter className="border-t border-border px-4 py-3 sm:justify-end">
+        <DialogFooter className="sm:justify-end">
           <Button variant="outline" type="button" onClick={onCancel}>
             <X />
             Cancel

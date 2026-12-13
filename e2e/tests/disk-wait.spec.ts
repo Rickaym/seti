@@ -33,7 +33,7 @@ test('a message under the disk floor waits quietly with the free space, and goes
   await expect(page.getByRole('main').getByText('Carry on after the disk', { exact: true })).toBeVisible()
 })
 
-test('in the Calm layout a disk-waiting agent carries the quiet glyph and reason line, and Stop waiting stops it', async ({
+test('a disk-waiting agent carries the quiet glyph and reason line, and Stop waiting stops it', async ({
   page,
   request,
 }) => {

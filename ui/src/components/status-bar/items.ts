@@ -55,10 +55,10 @@ export function useStatusItems(slot: StatusSlot): StatusItem[] {
   return useSyncExternalStore(statusBarItems.subscribe, statusBarItems.list).filter((item) => item.slot === slot)
 }
 
-/** The one item the Calm sky keeps at its end. */
+/** The one item the sky keeps at its end. */
 export const NEEDS_YOU = 'needs-you'
 
-/** The work items the Calm sky leaves to the Status section, then the plan, in their order. */
+/** The work items the sky leaves to the Status section, then the plan, in their order. */
 export function useListedItems(): StatusItem[] {
   const work = useStatusItems('work').filter((item) => item.key !== NEEDS_YOU)
   return [...work, ...useStatusItems('account')]

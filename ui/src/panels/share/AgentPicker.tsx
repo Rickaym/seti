@@ -14,13 +14,13 @@ import { filterAgents, groupAgents, repoLabel, type AgentRow } from '@/panels/ta
 import { reasonLine } from '@/panels/tasks/status-label'
 
 const ROW = cn(
-  'focus-ring-inset flex w-full min-h-11 items-center gap-1.5 border-b border-border px-3 py-2 text-left hover:bg-accent',
-  'calm:min-h-13 calm:gap-2.5 calm:px-4 calm:last:border-b-0 calm:hover:bg-accent/60',
+  'focus-ring-inset flex w-full items-center border-b border-border py-2 text-left',
+  'min-h-13 gap-2.5 px-4 last:border-b-0 hover:bg-accent/60',
 )
 
 const GROUP_HEADER = cn(
-  'sticky top-0 z-10 border-b border-border bg-background px-3 py-1 text-2xs font-semibold text-muted-foreground',
-  'calm:bg-popover calm:px-4 calm:pt-2.5 calm:pb-1.5 calm:text-meta',
+  'sticky top-0 z-10 border-b border-border font-semibold text-muted-foreground',
+  'bg-popover px-4 pt-2.5 pb-1.5 text-meta',
 )
 
 const newestFirst = (a: AgentRow, b: AgentRow) => b.task.updated_at.localeCompare(a.task.updated_at)
@@ -53,7 +53,7 @@ function AgentOption({ row, picked, place, onPick }: RowProps) {
         <span className={cn('min-w-0 truncate text-sm font-medium', reason === null && 'flex-1')}>{task.title}</span>
         <StatusLine text={reason} hint={false} className="min-w-[10ch] flex-1" />
         {task.unseen && <UnseenDot />}
-        {picked && <Check className="size-4 shrink-0 text-primary calm:text-foreground" aria-hidden />}
+        {picked && <Check className="size-4 shrink-0 text-foreground" aria-hidden />}
       </button>
     </Hint>
   )
@@ -86,15 +86,15 @@ export function AgentPicker({ tasks, picked, onPick, onNewAgent, newAgentBlocked
   return (
     <section
       aria-label="Send to"
-      className="flex min-h-60 flex-col border border-border bg-card calm:overflow-hidden calm:rounded-[16px] calm:bg-popover"
+      className="flex min-h-60 flex-col border border-border overflow-hidden rounded-[16px] bg-popover"
     >
-      <div className="relative border-b border-border px-3 py-1.5 calm:px-3 calm:py-2.5">
-        <Search className="pointer-events-none absolute top-1/2 left-5 size-3.5 -translate-y-1/2 text-muted-foreground calm:left-5.5" />
+      <div className="relative border-b border-border px-3 py-2.5">
+        <Search className="pointer-events-none absolute top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground left-5.5" />
         <Input
           type="search"
           aria-label="Search agents"
           placeholder="Search agents"
-          className="h-8 pl-7 pointer-coarse:h-10 calm:h-9 calm:rounded-lg calm:pl-8"
+          className="h-9 rounded-lg pl-8"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value)
@@ -107,7 +107,7 @@ export function AgentPicker({ tasks, picked, onPick, onNewAgent, newAgentBlocked
             type="button"
             disabled={newAgentBlocked !== null}
             onClick={onNewAgent}
-            className={cn(ROW, 'text-sm font-medium text-primary disabled:opacity-50 calm:text-foreground')}
+            className={cn(ROW, 'text-sm font-medium disabled:opacity-50 text-foreground')}
           >
             <Plus className="size-4 shrink-0" aria-hidden />
             New agent
@@ -120,7 +120,7 @@ export function AgentPicker({ tasks, picked, onPick, onNewAgent, newAgentBlocked
         )}
         {needsYou.length > 0 && (
           <div role="group" aria-label="Needs you">
-            <p className={cn(GROUP_HEADER, 'text-destructive calm:text-attention')}>Needs you</p>
+            <p className={cn(GROUP_HEADER, 'text-attention')}>Needs you</p>
             {needsYou.map(option('needsYou'))}
           </div>
         )}

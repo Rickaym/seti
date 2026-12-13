@@ -24,7 +24,7 @@ const SHELL_IN_PROMPT =
 const inWorkspace = (input: StartAgentInput, workspaceId: string | null): StartAgentInput =>
   workspaceId === null ? input : { ...input, workspace_id: workspaceId }
 
-/** How the Calm start page takes the message into its chat while the agent is set up. */
+/** How the start page takes the message into its chat while the agent is set up. */
 export interface StartFlow {
   /** The message is on its way; the page shows it as sent. */
   onSending: (text: string) => void
@@ -54,7 +54,7 @@ export function useStartAgent() {
   const ready = (prompt.trim() !== '' || files > 0) && !starting && attachments.pending === null
 
   /**
-   * Sends the draft as the new agent's first message. The Calm page passes `flow` to take the
+   * Sends the draft as the new agent's first message. The start page passes `flow` to take the
    * text into its chat at once and open the agent itself; without it the draft clears and the
    * agent opens.
    */

@@ -9,14 +9,14 @@ export function ThinkingLine({ live }: { live: LiveExchange | null }) {
     return null
   }
   return (
-    <div className="shrink-0 px-5 pt-2 max-md:px-3 calm:px-8 calm:max-md:px-2.5">
+    <div className="shrink-0 pt-2 px-8 max-md:px-2.5">
       <Hint slow text={text}>
         <p
           role="status"
           aria-label="Thinking"
-          className="mx-auto flex w-full max-w-3xl items-center gap-2 text-xs text-muted-foreground calm:max-w-180"
+          className="mx-auto flex w-full items-center gap-2 text-xs text-muted-foreground max-w-180"
         >
-          <Brain className="size-3.5 shrink-0 animate-pulse text-primary calm:text-running" aria-hidden="true" />
+          <Brain className="size-3.5 shrink-0 animate-pulse text-running" aria-hidden="true" />
           <span className="shrink-0 font-semibold text-foreground">Thinking</span>
           <span className="min-w-0 flex-1 truncate">{text}</span>
         </p>

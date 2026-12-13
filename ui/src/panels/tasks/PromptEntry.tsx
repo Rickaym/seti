@@ -51,7 +51,7 @@ export function PromptEntry({ taskId, row, voice }: { taskId: string; row: Promp
         <div
           data-find-text=""
           className={cn(
-            'border border-primary/30 bg-primary/10 px-3 py-2 text-sm whitespace-pre-wrap',
+            'border-primary/30 whitespace-pre-wrap',
             CALM_BUBBLE,
             payload.queued === 'removed' && 'opacity-60',
           )}

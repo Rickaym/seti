@@ -174,7 +174,7 @@ export function SharedToolList({ refreshToken }: { refreshToken: number }) {
 
   const rows = tools ?? []
   return (
-    <section aria-label="Shared tools" className={cn('border border-border bg-card', CALM_FRAME)}>
+    <section aria-label="Shared tools" className={cn('border border-border', CALM_FRAME)}>
       <p className="border-b border-border px-3 py-1.5 text-muted-foreground">
         Each is a typed tool for every agent whose credential has the variables it needs. In a sandboxed agent it runs
         inside the sandbox; in an agent without the sandbox it runs with that agent&apos;s access to this machine.

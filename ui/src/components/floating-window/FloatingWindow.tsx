@@ -20,10 +20,10 @@ const HANDLES: readonly { edge: Edge; className: string }[] = [
   { edge: 's', className: '-bottom-1 inset-x-3 h-2 cursor-ns-resize' },
   { edge: 'e', className: '-right-1 inset-y-3 w-2 cursor-ew-resize' },
   { edge: 'w', className: '-left-1 inset-y-3 w-2 cursor-ew-resize' },
-  { edge: 'nw', className: '-top-1 -left-1 size-3 cursor-nwse-resize calm:top-0 calm:left-0' },
-  { edge: 'ne', className: '-top-1 -right-1 size-3 cursor-nesw-resize calm:top-0 calm:right-0' },
-  { edge: 'sw', className: '-bottom-1 -left-1 size-3 cursor-nesw-resize calm:bottom-0 calm:left-0' },
-  { edge: 'se', className: '-right-1 -bottom-1 size-3 cursor-nwse-resize calm:right-0 calm:bottom-0' },
+  { edge: 'nw', className: 'size-3 cursor-nwse-resize top-0 left-0' },
+  { edge: 'ne', className: 'size-3 cursor-nesw-resize top-0 right-0' },
+  { edge: 'sw', className: 'size-3 cursor-nesw-resize bottom-0 left-0' },
+  { edge: 'se', className: 'size-3 cursor-nwse-resize right-0 bottom-0' },
 ]
 
 const ARROWS: Readonly<Record<string, [number, number]>> = {
@@ -134,15 +134,15 @@ export function FloatingWindow({ title, escapeCloses = true, place, onClose, hea
       aria-label={title}
       data-floating-window=""
       style={{ left: frame.x, top: frame.y, width: frame.width, height: frame.height }}
-      className="fixed z-50 flex flex-col border border-border bg-popover text-popover-foreground shadow-lg calm:overflow-hidden calm:rounded-[14px] calm:border-input calm:bg-card calm:text-card-foreground calm:shadow-xl"
+      className="fixed z-50 flex flex-col border overflow-hidden rounded-[14px] border-input bg-card text-card-foreground shadow-xl"
     >
-      <div className="flex h-8 shrink-0 items-center border-b border-border calm:h-10 calm:gap-0.5 calm:px-1">
+      <div className="flex shrink-0 items-center border-b border-border h-10 gap-0.5 px-1">
         <Hint text="Drag to move. Arrow keys move it, Shift with them resizes it">
           <button
             type="button"
             aria-label={`Move ${title.toLowerCase()}`}
             className={cn(
-              'focus-ring-inset flex h-full cursor-move touch-none items-center gap-2 px-2 text-xs text-muted-foreground select-none calm:rounded-lg',
+              'focus-ring-inset flex h-full cursor-move touch-none items-center gap-2 px-2 text-xs text-muted-foreground select-none rounded-lg',
               header === undefined ? 'min-w-0 flex-1' : 'shrink-0',
             )}
             onPointerDown={begin(null)}
@@ -157,7 +157,7 @@ export function FloatingWindow({ title, escapeCloses = true, place, onClose, hea
         <button
           type="button"
           aria-label={`Close ${title.toLowerCase()}`}
-          className="focus-ring-inset flex size-8 shrink-0 items-center justify-center text-muted-foreground hover:bg-accent hover:text-accent-foreground calm:rounded-lg"
+          className="focus-ring-inset flex size-8 shrink-0 items-center justify-center text-muted-foreground hover:bg-accent hover:text-accent-foreground rounded-lg"
           onClick={onClose}
         >
           <X className="size-4" />

@@ -211,9 +211,7 @@ function ServerRow({ view, open, onToggle, onAuthenticate, actions, secretNote }
                 '-'
               ) : (
                 <>
-                  <span className="mr-2 text-2xs font-semibold uppercase calm:font-medium calm:normal-case">
-                    {server.transport.type}
-                  </span>
+                  <span className="mr-2 text-2xs font-medium normal-case">{server.transport.type}</span>
                   {server.transport.target}
                 </>
               )}

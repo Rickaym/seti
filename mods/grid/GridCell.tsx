@@ -7,7 +7,7 @@ import {
   type TaskListEntry,
   type TerminalRef,
 } from '@seti/mod-api'
-import { ArrowLeftRight, GripVertical, Maximize2, Move, Play, X } from 'lucide-react'
+import { ArrowLeftRight, Maximize2, Move, Play, X } from 'lucide-react'
 import { memo, useMemo, useState, type DragEvent, type ReactNode } from 'react'
 import { CellPicker } from './CellPicker'
 import { gridStore } from './grid-store'
@@ -49,7 +49,7 @@ function panelColour(task: TaskListEntry | null) {
   }
 }
 
-/** The strip a panel without an agent header drags by; in Calm the agent header's compact row. */
+/** The strip a panel without an agent header drags by; with one, the header's compact row does. */
 function PanelBar({
   locked,
   color = null,
@@ -65,17 +65,11 @@ function PanelBar({
       data-panel-bar=""
       {...seti().agents.colorAttr(color)}
       className={cn(
-        'agent-tint agent-rule relative flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1.5 pl-1',
-        'calm:h-10 calm:gap-2 calm:pl-3',
+        'agent-tint agent-rule relative flex shrink-0 items-center border-b border-border pr-1.5',
+        'h-10 gap-2 pl-3',
         !locked && 'cursor-grab',
       )}
     >
-      <span
-        aria-hidden
-        className="flex h-6 w-4 shrink-0 items-center justify-center text-muted-foreground/70 calm:hidden"
-      >
-        {!locked && <GripVertical className="size-3.5" />}
-      </span>
       {children}
     </div>
   )
@@ -87,17 +81,17 @@ function PausedCell({ task, locked, onResume }: { task: TaskListEntry; locked: b
     <div className="flex h-full min-h-0 flex-col">
       <PanelBar locked={locked} color={task.color}>
         <StatusLight status={status} place="grid" subagents={task.subtask_counts.running} agent={task} />
-        <h2 className="min-w-0 flex-1 truncate text-sm font-semibold calm:flex-none calm:font-heading">{task.title}</h2>
+        <h2 className="min-w-0 truncate text-sm font-semibold flex-none font-heading">{task.title}</h2>
         {task.unseen && <UnseenDot />}
       </PanelBar>
       <div className="flex flex-1 flex-col items-center justify-center gap-2 p-4 text-center">
-        <p className="max-w-64 text-xs text-muted-foreground calm:text-ui">
+        <p className="max-w-64 text-muted-foreground text-ui">
           Paused: this connection streams a few agents at a time, the ones you focused last.
         </p>
         <Button
           variant="outline"
           size="xs"
-          className="calm:h-9 calm:gap-1.5 calm:rounded-[10px] calm:px-3.5 calm:text-ui calm:[&_svg]:size-3.5"
+          className="h-9 gap-1.5 rounded-[10px] px-3.5 text-ui [&_svg]:size-3.5"
           onClick={onResume}
         >
           <Play />
@@ -126,7 +120,7 @@ function CellBody({ props, frame }: { props: CellProps; frame: Frame }) {
     return (
       <div className="flex h-full min-h-0 flex-col">
         <PanelBar locked={locked}>
-          <p className="min-w-0 flex-1 truncate text-2xs text-muted-foreground calm:text-xs">Empty panel</p>
+          <p className="min-w-0 flex-1 truncate text-muted-foreground text-xs">Empty panel</p>
           <Button
             variant="ghost"
             size="icon-xs"

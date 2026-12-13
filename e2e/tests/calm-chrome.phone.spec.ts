@@ -19,7 +19,7 @@ async function askToArchive(page: Page, title: string): Promise<Locator> {
   return dialog
 }
 
-test('a Calm confirm rises from the bottom edge as a sheet with thumb-sized answers', async ({ page }) => {
+test('a confirm rises from the bottom edge as a sheet with thumb-sized answers', async ({ page }) => {
   const dialog = await askToArchive(page, unique('Calm phone archive'))
   const box = await dialog.boundingBox()
   const height = page.viewportSize()?.height ?? 0
@@ -29,12 +29,12 @@ test('a Calm confirm rises from the bottom edge as a sheet with thumb-sized answ
   const cancel = dialog.getByRole('button', { name: 'Cancel' })
   await expectTouchTarget(archive)
   await expectTouchTarget(cancel)
-  await expectFitsPhone(page, 'the Calm confirm sheet')
+  await expectFitsPhone(page, 'the confirm sheet')
   await cancel.tap()
   await expect(dialog).toHaveCount(0)
 })
 
-test('the Calm palette floats as a rounded card under the sky strip on a phone', async ({ page }) => {
+test('the palette floats as a rounded card under the sky strip on a phone', async ({ page }) => {
   await page.goto('/#home')
   await page.getByRole('navigation', { name: 'Tabs' }).getByRole('button', { name: 'More', exact: true }).tap()
   await page.getByRole('region', { name: 'More' }).getByRole('button', { name: 'Search' }).first().tap()

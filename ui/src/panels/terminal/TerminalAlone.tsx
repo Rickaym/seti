@@ -57,7 +57,7 @@ function ClosedTerminal() {
       <Button
         variant="outline"
         size="sm"
-        className="calm:rounded-lg"
+        className="rounded-lg"
         onClick={() => {
           openNewTerminal(HOME_PLACE)
         }}
@@ -72,7 +72,7 @@ function ClosedTerminal() {
 interface ActionProps {
   label: string
   hint: string
-  /** Its name in the Calm bar on a wide screen, where actions show their words. */
+  /** Its name in the terminal bar on a wide screen, where actions show their words. */
   word: string | null
   icon: ReactNode
   onClick: () => void
@@ -85,7 +85,7 @@ function Action({ label, hint, word, icon, onClick }: ActionProps) {
         variant="ghost"
         size={word === null ? 'icon-sm' : 'sm'}
         aria-label={label}
-        className="calm:rounded-lg calm:text-muted-foreground calm:pointer-coarse:size-11 calm:hover:text-foreground"
+        className="rounded-lg text-muted-foreground pointer-coarse:size-11 hover:text-foreground"
         onClick={onClick}
       >
         {icon}
@@ -98,7 +98,7 @@ function Action({ label, hint, word, icon, onClick }: ActionProps) {
 interface ActionsProps {
   terminal: TerminalRef
   layouts: readonly AgentsLayout[]
-  /** Calm on a wide screen, where Find, Restart and Close show their words. */
+  /** On a wide screen, where Find, Restart and Close show their words. */
   words: boolean
   onFind: () => void
   onRestart: () => void

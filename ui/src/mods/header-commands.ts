@@ -18,7 +18,7 @@ const headerCommands = (mods: readonly ModInfo[]) =>
       : [],
   )
 
-/** The same commands as rows of the Calm header's More menu, each run on that agent. */
+/** The same commands as rows of the agent header's More menu, each run on that agent. */
 export function useModHeaderActions(agent: string): AgentAction[] {
   const mods = useMods().data?.mods ?? []
   const ui = useSyncExternalStore(uiCommands.subscribe, uiCommands.list)

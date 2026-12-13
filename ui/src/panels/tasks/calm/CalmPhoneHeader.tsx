@@ -78,7 +78,7 @@ interface PhoneRowProps {
   tools: ReactNode
 }
 
-/** The Calm phone header row every view of an open agent shares: Back, a name over a line, tools. */
+/** The phone header row every view of an open agent shares: Back, a name over a line, tools. */
 export function CalmPhoneRow({ planet, back, title, line, tools }: PhoneRowProps) {
   return (
     <div
@@ -110,7 +110,7 @@ interface CalmPhoneHeaderProps extends LineProps {
   panel: AgentPanel
 }
 
-/** The Calm phone's agent header: Back with the needs-you count, the name over one line, tools. */
+/** The phone's agent header: Back with the needs-you count, the name over one line, tools. */
 export function CalmPhoneHeader({
   task,
   planet,

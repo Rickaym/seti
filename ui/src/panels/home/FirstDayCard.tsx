@@ -53,7 +53,7 @@ export function FirstDayCard() {
   return (
     <section
       aria-label="Still to set up"
-      className="shrink-0 border-b border-border bg-card px-4 py-2 text-xs max-md:max-h-[50dvh] max-md:overflow-y-auto max-md:px-3 calm:bg-background calm:px-5 calm:text-ui calm:max-md:px-3"
+      className="shrink-0 border-b border-border py-2 max-md:max-h-[50dvh] max-md:overflow-y-auto bg-background px-5 text-ui max-md:px-3"
     >
       <div className="flex items-center gap-2">
         <h2 className="flex-1 font-semibold">Still to set up</h2>

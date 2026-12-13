@@ -91,7 +91,7 @@ export function ModGlyph({ icon, size = 'md' }: { icon: ModIcon | null; size?: k
     <span
       aria-hidden
       className={cn(
-        'grid shrink-0 place-items-center border border-border bg-muted text-muted-foreground calm:rounded-[0.5625rem]',
+        'grid shrink-0 place-items-center border border-border bg-muted text-muted-foreground rounded-[0.5625rem]',
         tile,
       )}
     >

@@ -51,9 +51,9 @@ const templateHint = (perScreen: number | null) =>
     ? 'every panel in one screen'
     : `up to ${String(perScreen)} a screen, up to ${String(templateAcross(perScreen))} a row`
 
-/** In the Calm layout the bar's buttons are quiet, like its toggles. */
+/** The bar's buttons are quiet, like its toggles. */
 const QUIET =
-  'calm:border-transparent calm:bg-transparent calm:text-muted-foreground calm:shadow-none calm:hover:bg-accent calm:hover:text-foreground calm:dark:border-transparent calm:dark:bg-transparent calm:dark:hover:bg-accent'
+  'border-transparent bg-transparent text-muted-foreground shadow-none hover:bg-accent aria-expanded:hover:bg-accent hover:text-foreground dark:border-transparent dark:bg-transparent dark:hover:bg-accent'
 
 /** Picks the most panels one screen holds; Tidy and new panels follow it, extra panels go below. */
 function TemplatePicker() {
@@ -104,7 +104,7 @@ export function GridToolbar() {
     <div
       role="group"
       aria-label="Grid layout"
-      className="flex shrink-0 items-center gap-1.5 border-b border-border bg-background px-3 py-2 calm:h-[3.375rem] calm:gap-1 calm:py-0 calm:pr-3.5 calm:pl-4"
+      className="flex shrink-0 items-center border-b border-border bg-background h-[3.375rem] gap-1 py-0 pr-3.5 pl-4"
     >
       <p className="mr-auto min-w-0 truncate text-xs text-muted-foreground tabular-nums">{panelCount(count)}</p>
       <Hint text="Add a terminal to the grid, in the home folder">

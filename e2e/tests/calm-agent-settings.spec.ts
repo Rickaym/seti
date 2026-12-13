@@ -12,7 +12,7 @@ test.afterEach(async ({ request }) => {
   await resetThemes(request)
 })
 
-test('the Calm cog opens a rounded popover with a segmented control and the lifecycle footer on every tab', async ({
+test('the cog opens a rounded popover with a segmented control and the lifecycle footer on every tab', async ({
   page,
   request,
 }) => {
@@ -41,7 +41,7 @@ test('the Calm cog opens a rounded popover with a segmented control and the life
   await expect(settingsDialog(page)).toHaveCount(0)
 })
 
-test('the Calm access edit view keeps one scroll, Show all hosts and the Workers line', async ({ page }) => {
+test('the access edit view keeps one scroll, Show all hosts and the Workers line', async ({ page }) => {
   const id = await agentWithManyHosts('Calm many hosts')
   const access = await openAccessEdit(page, id)
   expect(await access.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe('16px')
@@ -57,7 +57,7 @@ test('the Calm access edit view keeps one scroll, Show all hosts and the Workers
   expect(await scrollersAbove(lastHost), 'the open host list scrolls with the view').toBe(1)
 })
 
-test('the Calm agent settings in each bundled theme, dark and light', async ({ page, request }, info) => {
+test('the agent settings in each bundled theme, dark and light', async ({ page, request }, info) => {
   test.setTimeout(180_000)
   const id = await idleAgent(request)
   expect(await shootSettings(page, request, info, { id, device: 'desktop' })).toBe(30)

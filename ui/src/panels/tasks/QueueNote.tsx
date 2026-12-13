@@ -50,9 +50,7 @@ export function QueueNote({ taskId, row }: { taskId: string; row: PromptRow }) {
               : 'The agent reads it at its next step, or at once if you stop the turn.'
           }
         >
-          <Badge className="bg-queued/25 font-mono text-foreground calm:border-border calm:bg-transparent calm:font-sans calm:text-muted-foreground">
-            queued
-          </Badge>
+          <Badge className="border-border bg-transparent font-sans text-muted-foreground">queued</Badge>
         </InfoTip>
         <RemoveQueued taskId={taskId} rowId={row.id} />
       </div>

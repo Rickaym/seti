@@ -77,7 +77,7 @@ interface CalmSubtaskHeaderProps {
 }
 
 /**
- * A subagent's header in the Calm layout: the agent's header row with the agent and any parent
+ * A subagent's header: the agent's header row with the agent and any parent
  * subagent as the crumb, then the subagent's name and state; on a phone, Back to its parent.
  */
 export function CalmSubtaskHeader({ task, subtask, parent, narrow, stop }: CalmSubtaskHeaderProps) {
