@@ -1,4 +1,5 @@
-import { expect, test } from './support/fixtures.js'
+import type { ModList } from '@seti/shared'
+import { apiData, expect, test } from './support/fixtures.js'
 import { cleanUpMod, installModPackage, writeUpdatingMod } from './support/mod-packages.js'
 
 const ID = 'differ'
@@ -48,4 +49,44 @@ test("an update's card lists the files it changes, opens each diff, and shows th
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   await expect(pending.getByRole('button', { name: 'Update', exact: true })).toBeVisible()
+})
+
+test.describe('a newer version staged while the user reviews one', () => {
+  test.use({ allowedHttpStatuses: [409], failureToasts: true })
+
+  test('the open diff closes back to the newer version, and Update on a stale card runs nothing', async ({
+    page,
+    request,
+  }) => {
+    const check = async () => {
+      expect((await request.post(`/api/mod-admin/mods/${ID}/update/check`, { data: {} })).status()).toBe(200)
+    }
+    const folder = writeUpdatingMod(ID)
+    await installModPackage(request, ID, folder)
+    writeUpdatingMod(ID, folder)
+    await check()
+    await page.goto(`/#settings/mods/${ID}/versions`)
+    const main = page.getByRole('main')
+    const pending = main.getByRole('region', { name: 'Pending update' })
+    await expect(pending).toContainText('1.1.0 asks for more and waits for you.')
+    const files = pending.getByRole('list', { name: 'Files the update changes' })
+    await files.getByRole('listitem', { name: 'logic.js' }).getByRole('button', { name: 'View diff' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Differ 1.1.0' })
+    await expect(dialog.getByRole('region', { name: 'Diff' })).toContainText('banner: ')
+
+    writeUpdatingMod(ID, folder, '1.2.0')
+    await check()
+    await dialog.getByRole('tab', { name: 'views/panel.html' }).click()
+    await expect(page.getByText('A newer version is waiting now; review it again before you decide')).toBeVisible()
+    await expect(dialog).toHaveCount(0)
+    await expect(pending).toContainText('1.2.0 asks for more and waits for you.')
+
+    writeUpdatingMod(ID, folder, '1.3.0')
+    await check()
+    await pending.getByRole('button', { name: 'Update', exact: true }).click()
+    await expect(page.getByText('Seti did not update the mod')).toBeVisible()
+    await expect(pending).toContainText('1.3.0 asks for more and waits for you.')
+    const mods = await apiData<ModList>(request, '/mods')
+    expect(mods.mods.find((mod) => mod.id === ID)).toMatchObject({ version: '1.0.0' })
+  })
 })

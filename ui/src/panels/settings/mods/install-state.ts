@@ -1,4 +1,7 @@
 import { formatBytes, type ModConsentLine, type ModPendingUpdate, type ModUpdateFile } from '@seti/shared'
+import { RequestError } from '@/api'
+import { refreshMods } from '@/hooks/useMods'
+import { toast } from '@/lib/toast'
 
 export type Bindings = Readonly<Record<string, string>>
 
@@ -28,4 +31,15 @@ export function pendingNote(pending: ModPendingUpdate): string {
   return pending.changes.length > 0
     ? `${pending.version}${older} asks for more and waits for you.`
     : `${pending.version}${older} waits for you.`
+}
+
+/**
+ * When Seti refuses a review because another version waits now (409), says so and refreshes the
+ * mods, so the card shows the new version and its key closes what was open for the old one.
+ */
+export function reviewMoved(e: unknown): void {
+  if (e instanceof RequestError && e.status === 409) {
+    toast.warning(e.message)
+    refreshMods()
+  }
 }

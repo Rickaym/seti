@@ -3856,12 +3856,14 @@ Optional and off by default: a maintenance session per agent that consolidates i
   on, every step-up action needs a passkey session and the local token alone is refused (API-33).
   The update's card lists each file it adds, removes or changes with its sizes, and the user alone
   MAY read a file's diff, computed from the two stored versions Seti pinned, and the new changelog
-  as the author's words; both are third-party text, shown as text with hidden characters marked. The
-  EA MAY read that a version waits and which files change, never their contents; the EA, agents,
-  mods and paired devices are refused applying, skipping or reading its diff or changelog, and
-  refused applies and skips for an installed mod are audited, the rest counted per minute. The EA
-  and agents at `full` MAY switch bundled and theme mods, never a `required` one off; safe mode
-  holds every third-party mod off.
+  as the author's words; both are third-party text, shown as text with hidden characters marked.
+  Reading, applying and skipping each name the package hash the user was shown, and the server MUST
+  refuse (409) when another version waits by then, so consent covers exactly the hash shown and its
+  audit row records that hash. The EA MAY read that a version waits and which files change, never
+  their contents; the EA, agents, mods and paired devices are refused applying, skipping or reading
+  its diff or changelog, and refused applies and skips for an installed mod are audited, the rest
+  counted per minute. The EA and agents at `full` MAY switch bundled and theme mods, never a
+  `required` one off; safe mode holds every third-party mod off.
 - MOD-23: Third-party mods MAY contribute settings, commands, slash commands, webhook senders,
   views, file viewers, status items, notification kinds, context text, themes, audit kinds,
   schedules, agent events (type, agent id and time only) and messaging adapters (MOD-34); all else

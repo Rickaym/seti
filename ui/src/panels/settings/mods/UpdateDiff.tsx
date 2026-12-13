@@ -5,7 +5,7 @@ import { apiGet, errorText } from '@/api'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
-import { fileChange, hiddenCount } from './install-state'
+import { fileChange, hiddenCount, reviewMoved } from './install-state'
 
 const ROW: Record<DiffRow['kind'], string> = {
   same: 'text-muted-foreground',
@@ -84,7 +84,7 @@ function FileDiffView({ diff }: { diff: ModFileDiff | string | undefined }) {
 }
 
 /** Reads each file's diff once, when its tab first opens. */
-function useDiffs(modId: string, path: string) {
+function useDiffs(modId: string, hash: string, path: string) {
   const [diffs, setDiffs] = useState<ReadonlyMap<string, ModFileDiff | string>>(new Map())
   const has = diffs.has(path)
   useEffect(() => {
@@ -95,37 +95,40 @@ function useDiffs(modId: string, path: string) {
     const keep = (value: ModFileDiff | string) => {
       setDiffs((was) => new Map(was).set(path, value))
     }
-    apiGet<ModFileDiff>(`/mod-admin/mods/${modId}/update/diff?path=${encodeURIComponent(path)}`, abort.signal).then(
-      keep,
-      (e: unknown) => {
-        if (!abort.signal.aborted) {
-          keep(`Seti did not read the diff: ${errorText(e)}`)
-        }
-      },
-    )
+    const query = new URLSearchParams({ hash, path }).toString()
+    apiGet<ModFileDiff>(`/mod-admin/mods/${modId}/update/diff?${query}`, abort.signal).then(keep, (e: unknown) => {
+      if (abort.signal.aborted) {
+        return
+      }
+      keep(`Seti did not read the diff: ${errorText(e)}`)
+      reviewMoved(e)
+    })
     return () => {
       abort.abort()
     }
-  }, [modId, path, has])
+  }, [modId, hash, path, has])
   return diffs
 }
 
 /** A waiting version's changed files, one tab each; full screen on a phone. */
 export function UpdateDiffDialog({
   modId,
+  hash,
   title,
   files,
   first,
   onClose,
 }: {
   modId: string
+  /** The package hash of the version the card shows; Seti refuses once another one waits. */
+  hash: string
   title: string
   files: ModUpdateFile[]
   first: string
   onClose: () => void
 }) {
   const [path, setPath] = useState(first)
-  const diffs = useDiffs(modId, path)
+  const diffs = useDiffs(modId, hash, path)
   return (
     <Dialog
       open

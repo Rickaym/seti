@@ -1232,6 +1232,9 @@ notifies every device once and audits it as `system`.
   outright.
 - Applying is audited as `mod.updated` and skipping as `mod.update_pending` with `skipped`, each
   with the version and its hash, never the package's files.
+- Update, Skip, View diff and the changelog each send the package hash of the version the card
+  shows. When a newer version was staged since, Seti refuses with "A newer version is waiting now"
+  and the card reloads with it, so you never consent to a version you did not see.
 - The card names what the new version asks for beyond the old one and lists every file it adds,
   removes or changes, with its sizes. View diff shows a file's changes, computed on the server from
   the two versions Seti stored and pinned by hash, never read from the folder or the repository
