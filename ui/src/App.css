@@ -440,11 +440,11 @@ html[data-titlebar='overlay']
   transition: opacity 160ms ease-out;
 }
 
-/* Open, the phrase's glass reaches back over the sidebar button and stands in for the pill. */
+/* Open, the phrase's glass reaches back to the pill's left edge and stands in for the pill. */
 [data-slot='sky-start'] .wordmark-panel {
-  left: -3.5rem;
+  left: -0.75rem;
   max-width: calc(100vw - 4.5rem);
-  padding-left: 3.5rem;
+  padding-left: 0.75rem;
 }
 
 [data-slot='sky-start']:has(.wordmark[data-open='true']) .sky-scrim {

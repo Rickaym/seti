@@ -1,35 +1,10 @@
-import { PanelLeft } from 'lucide-react'
-import { Hint } from '@/components/Hint'
 import { Wordmark } from '@/components/Wordmark'
-import { chordAria, chordLabel, CHORDS } from '@/components/shortcuts/chords'
 import { SkyArea, WideSkyArea } from '@/components/sky/SkyArea'
 import { SkyStatus } from '@/components/status-bar/SkyStatus'
-import { Button } from '@/components/ui/button'
-import { toggleCalmSidebar, useCalmSidebarOpen } from './sidebar-state'
-
-function SidebarToggle() {
-  const open = useCalmSidebarOpen()
-  return (
-    <Hint text={`${open ? 'Collapse' : 'Expand'} sidebar (${chordLabel(CHORDS.sidebar)})`}>
-      <Button
-        variant="ghost"
-        size="icon-lg"
-        aria-label="Sidebar"
-        aria-expanded={open}
-        aria-keyshortcuts={chordAria(CHORDS.sidebar)}
-        className="rounded-lg text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground"
-        onClick={toggleCalmSidebar}
-      >
-        <PanelLeft />
-      </Button>
-    </Hint>
-  )
-}
 
 /**
- * The frame's top edge on wide screens: the sky runs its whole width, and the sidebar
- * button, the wordmark, the day in words and needs you sit over it. The button stays over the
- * rail.
+ * The frame's top edge on wide screens: the sky runs its whole width, under the wordmark at the
+ * left and the day in words and needs you at the right.
  */
 export function SkyBar() {
   return (
@@ -39,10 +14,7 @@ export function SkyBar() {
     >
       <WideSkyArea
         start={
-          <div className="flex items-center pr-3">
-            <div className="relative z-20 flex w-16 shrink-0 justify-center">
-              <SidebarToggle />
-            </div>
+          <div className="flex items-center pr-3 pl-5">
             <Wordmark />
           </div>
         }

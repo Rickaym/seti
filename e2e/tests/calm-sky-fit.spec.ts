@@ -42,9 +42,9 @@ async function crowdedCall(page: Page, width: number): Promise<void> {
   await expect(eaItem(page).getByTestId('ea-bar-status')).toHaveText('Listening')
 }
 
-const SHORT_SET = /^(Sidebar|sky-readout|.*need you)$/
+const SHORT_SET = /^(sky-readout|.*need you)$/
 
-/** Only the wordmark, the sidebar button, the sky and needs you show; a live call stays off it. */
+/** Only the wordmark, the sky and needs you show; a live call stays off it. */
 async function expectShortSet(page: Page): Promise<void> {
   const header = appHeader(page)
   await expect(header.locator('[data-slot="sky-status"] [data-fold-key]')).toHaveCount(0)

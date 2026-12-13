@@ -23,7 +23,8 @@ test('the frame has the sky bar, the primary rows and the agent list in the side
   await expect(logo).toHaveAttribute('data-open', 'true')
   await page.mouse.move(600, 400)
   await expect(logo).toHaveAttribute('data-open', 'false')
-  await expect(bar.getByRole('button', { name: 'Sidebar' })).toHaveAttribute('aria-expanded', 'true')
+  await expect(bar.getByRole('button', { name: 'Sidebar' })).toHaveCount(0)
+  await expect(sidebar(page).getByRole('button', { name: 'Sidebar' })).toHaveAttribute('aria-expanded', 'true')
   await expect(
     sidebar(page).locator('[data-slot="status-section"]').getByRole('group', { name: 'Work' }),
   ).toBeAttached()
@@ -116,14 +117,14 @@ test('Ctrl+B collapses the sidebar to a rail and back, kept after a reload', asy
   const id = await seedIdleAgent('Agent beside the rail')
   await page.goto('/#home')
   await expect(sidebar(page)).toHaveAttribute('data-shape', 'open')
-  const toggleBox = async () => page.getByRole('banner').getByRole('button', { name: 'Sidebar' }).boundingBox()
+  const toggleBox = async () => sidebar(page).getByRole('button', { name: 'Sidebar' }).boundingBox()
   const openBox = await toggleBox()
   await page.keyboard.press('Control+b')
   await expect(sidebar(page)).toHaveAttribute('data-shape', 'rail')
   const sidebarBox = await sidebar(page).boundingBox()
   expect(sidebarBox?.width).toBeLessThan(80)
   const railBox = await toggleBox()
-  expect(railBox).toEqual(openBox)
+  expect(railBox?.y).toBe(openBox?.y)
   const middle = (railBox?.x ?? 0) + (railBox?.width ?? 0) / 2
   expect(Math.abs(middle - ((sidebarBox?.x ?? 0) + (sidebarBox?.width ?? 0) / 2))).toBeLessThan(1)
   await expect(sidebar(page).getByRole('heading', { name: 'Agents', exact: true })).toHaveCount(0)
@@ -137,7 +138,7 @@ test('Ctrl+B collapses the sidebar to a rail and back, kept after a reload', asy
 
   await page.reload()
   await expect(sidebar(page)).toHaveAttribute('data-shape', 'rail')
-  const toggle = page.getByRole('banner').getByRole('button', { name: 'Sidebar' })
+  const toggle = sidebar(page).getByRole('button', { name: 'Sidebar' })
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await toggle.click()
   await expect(sidebar(page)).toHaveAttribute('data-shape', 'open')
@@ -148,8 +149,5 @@ test('below 1100 pixels the sidebar starts as a rail', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 })
   await page.goto('/#home')
   await expect(sidebar(page)).toHaveAttribute('data-shape', 'rail')
-  await expect(page.getByRole('banner').getByRole('button', { name: 'Sidebar' })).toHaveAttribute(
-    'aria-expanded',
-    'false',
-  )
+  await expect(sidebar(page).getByRole('button', { name: 'Sidebar' })).toHaveAttribute('aria-expanded', 'false')
 })

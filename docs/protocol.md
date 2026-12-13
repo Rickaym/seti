@@ -4110,7 +4110,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   band keeps its size. A layout or grid list choice an older Seti stored in a browser is ignored
   and forgotten on the next load. The sky runs the bar's whole width as its background, under
   the window's own controls in an installed app; over it, each on a soft translucent pill,
-  sit the sidebar button and the wordmark at the left and the time and the weather in words and
+  sit the wordmark at the left and the time and the weather in words and
   the "N need you" item at the right; a live EA shows on its sidebar row. The day's path keeps to
   the room between the pills, and the weather drawn for an hour sits over that hour on the path,
   fading out past the path's ends; a click on the sky outside the pills opens Today. The bar holds nothing
@@ -4154,11 +4154,11 @@ Optional and off by default: a maintenance session per agent that consolidates i
   whose folder it runs in and how long it has run, to open or close; `GET /api/terminals` lists
   them for it and refuses the EA, as every terminal route does. While the agent grid fills the
   page, Terminals adds a new terminal to it as a panel instead.
-  Ctrl+B or the sky bar's Sidebar button collapses it to a rail of icons, kept per browser; below
+  Ctrl+B or the sidebar's Sidebar button collapses it to a rail of icons, kept per browser; below
   1100 px wide it starts as a rail. The open sidebar's width follows a splitter on its edge, kept
-  per browser. The button sits at the sky bar's left end over the rail's
-  column, before the SETI wordmark, so it stays in one place whether the sidebar is open or a
-  rail. In the sidebar the agent list has no header of its own: its groups follow the section
+  per browser. The button ends the sidebar's first row, right of the workspace switcher or of a
+  takeover's Back row, and the rail keeps it as its first icon at the same height, so a second
+  press needs no move up or down and keyboard focus stays on it. In the sidebar the agent list has no header of its own: its groups follow the section
   rows, and each group heading holds the list's actions (Archive on every row, the archived agents,
   Import) on right-click, long-press and a More button shown on hover or focus; the palette has
   each too. A row's Archive shows on hover or focus over the marks after its name, so the row's
