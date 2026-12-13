@@ -216,6 +216,7 @@ describe("treating a server as a mod's service", () => {
         tools: { send: ['post_note'] },
       }),
       reaches: [],
+      posts: false,
       read: async (call) => Promise.resolve({ recipient: call.input.room, message: call.input.body }),
     })
 
@@ -228,7 +229,7 @@ describe("treating a server as a mod's service", () => {
         state: 'on',
         service: RELAY,
         tools: null,
-        mod_choices: [{ service: RELAY, label: 'Chat', mod: 'Relay', sends: ['post_note'], reaches: [] }],
+        mod_choices: [{ service: RELAY, label: 'Chat', mod: 'Relay', sends: ['post_note'], reaches: [], posts: false }],
       })
       expect(await messagingService('other')).toBe(RELAY)
       const audited = await auditEvents.latest('mcp.mark_changed')

@@ -38,7 +38,7 @@ const DETAILS: Partial<Record<ModCapability['name'], string>> = {
   'net.fetch': 'Every host is two-way: what it reads elsewhere in Seti it can send to these hosts.',
   'tasks.manage': 'Never archives, deletes or restarts agents, and never changes their permissions or keys.',
   'messaging.adapter':
-    'Seti holds every send of those servers for you and shows only what the call itself says; the mod never approves one, but it sees each such call, including ones you deny.',
+    'Seti holds every send of those servers for you and shows only what the call itself says; the mod never approves one, but it sees each such call, including ones you deny. A pattern such as get_* also hands it the arguments of read tools whose names match.',
 }
 
 function detailOf(capability: ModCapability, manifest: ModManifest): string | null {
@@ -105,7 +105,7 @@ export function modAdds(contributes: ModContributions): string[] {
   return adds
 }
 
-const READS = new Set(['tasks.read', 'files.read', 'connection'])
+const READS = new Set(['tasks.read', 'files.read', 'connection', 'messaging.adapter'])
 
 /** The warnings that apply to this mod; every view's scripts can reach the network. */
 export function consentWarnings(manifest: ModManifest, isolated: boolean): string[] {

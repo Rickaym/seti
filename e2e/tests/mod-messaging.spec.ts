@@ -5,12 +5,16 @@ import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import {
   addRemoteServer,
   ANNOUNCEMENT,
+  archiveStarted,
   cleanUpRelay,
   NAMED_ELSEWHERE,
   OVERREACH_MOD,
   REFUSALS,
   RELAY_MOD,
   RELAY_NOTE,
+  SLOW_NOTE,
+  startSender,
+  tapWhenUpdated,
   treatAsSlack,
 } from './support/relay-server.js'
 import { archiveSenders, askedFor, sendCard } from './support/request-sends.js'
@@ -20,6 +24,7 @@ test.use({ serverEnv: FAKE_CLAUDE_ENV, failureToasts: true })
 test.afterEach(async ({ page, request }) => {
   await page.goto('about:blank')
   await archiveSenders(request)
+  await archiveStarted(request)
   await cleanUpRelay(request)
 })
 
@@ -85,4 +90,28 @@ test("a mod that tries to read Slack's host or a server the user marked is refus
     await expect(log).toContainText(line)
   }
   await log.screenshot({ path: test.info().outputPath('mod-adapter-refused.png') })
+})
+
+const NO = /^(No|Deny)$/
+
+test('a card worded again after a slow reading says Updated and ignores a tap that was on its way', async ({
+  page,
+  request,
+}) => {
+  await installFolder(request, fixtureCopy(RELAY_MOD))
+  const relay = addRemoteServer('relay', 'relay.example.com')
+  await tapWhenUpdated(page)
+  const id = await startSender(request, relay.tool('post_message'), SLOW_NOTE)
+  await page.goto(`/#agents/${id}`)
+  const chat = sendCard(page)
+  await expect(chat.getByTestId('plain-reading')).toContainText('has not read it yet', { timeout: 15_000 })
+  await expect(chat.getByTestId('request-updated')).toHaveText('Updated', { timeout: 15_000 })
+  await expect(page.locator('html')).toHaveAttribute('data-updated-tap', /^(No|Deny) settling$/)
+  await expect(chat.getByTestId('plain-message')).toHaveText(SLOW_NOTE.text)
+  const asked = await apiData<PermissionRequest[]>(request, `/tasks/${id}/permission-requests`)
+  expect(asked.map((one) => one.state)).toEqual(['pending'])
+  await chat.screenshot({ path: test.info().outputPath('mod-read-updated.png') })
+  await expect(chat).not.toHaveAttribute('data-settling')
+  await chat.getByRole('button', { name: NO }).click()
+  await expect(chat).toHaveCount(0)
 })

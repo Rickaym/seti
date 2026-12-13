@@ -14,6 +14,8 @@ export interface ModAdapterEntry {
   read: ModReader
   /** The hosts its net.fetch and connection grants reach, where it could send what it reads. */
   reaches: readonly string[]
+  /** Whether it holds chat.post, so agents could read what it writes. */
+  posts: boolean
   /** Words again the requests of a call whose reading came after its card was shown. */
   late?: (tool: string, input: Record<string, unknown>) => Promise<void>
 }
