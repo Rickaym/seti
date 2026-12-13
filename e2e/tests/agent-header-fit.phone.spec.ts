@@ -117,7 +117,7 @@ test('the busiest agent header keeps one row on a 360px phone with its title and
   expect(await shownTitleChars(page)).toBeGreaterThanOrEqual(TITLE_CHARS)
   const stop = messageBox(page).getByRole('button', { name: 'Stop the agent' })
   for (const [name, button] of [
-    ...['Back to agents', 'Panel', 'Agent settings', 'More actions'].map(
+    ...['Back to agents', 'Agent settings', 'More actions'].map(
       (label) => [label, header.getByRole('button', { name: label, exact: true })] as const,
     ),
     ['Stop', stop] as const,

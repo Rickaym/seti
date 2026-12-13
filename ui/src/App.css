@@ -73,9 +73,9 @@
   }
 }
 
-/* A phone turned sideways, which gives its short height to the page rather than the sky. */
+/* A phone turned sideways, not one upright under its keyboard: short and at least 32rem wide. */
 @custom-variant sideways {
-  @media (pointer: coarse) and (orientation: landscape) and (height < 30rem) {
+  @media (pointer: coarse) and (orientation: landscape) and (height < 30rem) and (width >= 32rem) {
     @slot;
   }
 }
