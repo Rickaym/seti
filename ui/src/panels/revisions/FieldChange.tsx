@@ -1,5 +1,4 @@
-import { lineDiff, type RevisionValue } from '@seti/shared'
-import { foldUnchanged, type DiffRow } from '@/lib/diff'
+import { foldUnchanged, lineDiff, type DiffRow, type RevisionValue } from '@seti/shared'
 import { cn } from '@/lib/utils'
 import { fieldLabel } from './format'
 

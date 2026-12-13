@@ -95,9 +95,17 @@ export const SECURITY_ROUTES: CoverageTable = {
   'POST /api/mod-admin/mods/:id/rollback': user('installs', 'Roll a mod back. Code change'),
   'POST /api/mod-admin/mods/:id/uninstall': user('installs', 'Uninstall a mod. Consent route'),
   'POST /api/mod-admin/mods/:id/update/apply': user('installs', 'Update a mod. Code change'),
+  'GET /api/mod-admin/mods/:id/update/changelog': user(
+    'installs',
+    "Part of reviewing a mod's update, the user's alone; third-party text never reaches the EA",
+  ),
   'POST /api/mod-admin/mods/:id/update/check': user(
     'installs',
     "Part of updating a mod, which needs the user's own consent",
+  ),
+  'GET /api/mod-admin/mods/:id/update/diff': user(
+    'installs',
+    "Part of reviewing a mod's update, the user's alone; third-party code never reaches the EA",
   ),
   'POST /api/mod-admin/mods/:id/update/skip': user(
     'installs',
