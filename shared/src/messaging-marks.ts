@@ -89,16 +89,28 @@ export interface McpMark {
   suggested_fields: MarkFields
 }
 
-/** A mod adapter a server can be treated as: its service, its label and the mod's name. */
+/**
+ * A mod adapter a server can be treated as: its service, its label, the mod's name, the send
+ * patterns whose calls reach its code, and the hosts the mod could send them on to.
+ */
 export interface McpModChoice {
   service: ModService
   label: string
   mod: string
+  sends: string[]
+  reaches: string[]
 }
 
 /** What treating a server as a mod's service means, as the user reads it before saving. */
-export const MCP_MOD_MARK_NOTE =
-  'The mod reads who each send goes to and its message from the call; every send and every tool it did not sort waits for you. A change to its command or URL ends the mark.'
+export function modMarkNote(choice: McpModChoice): string {
+  const tools = choice.sends.length > 0 ? `tools matching ${choice.sends.join(', ')}` : 'no tools'
+  const onward = choice.reaches.length > 0 ? `, and it can send them on to ${choice.reaches.join(', ')}` : ''
+  return (
+    `The ${choice.mod} mod's code receives the full arguments of every call to ${tools}, from every agent, ` +
+    `before you decide on it${onward}. Every send and every tool it did not sort waits for you. ` +
+    'A change to its command or URL ends the mark.'
+  )
+}
 
 /** What treating a server as a messaging service means, as the user reads it before saving. */
 export const MCP_MARK_NOTE =

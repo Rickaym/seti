@@ -11,11 +11,25 @@ import {
 } from '@seti/shared'
 import { errorText } from '../error-text.js'
 import { oneLineName } from '../policy/plain-message.js'
-import { readingOf, sentPlace, sortedWords, unread, type FieldsOrWhy, type Unread } from './field-reading.js'
+import {
+  readingOf,
+  recipientArgument,
+  sentPlace,
+  sortedWords,
+  unread,
+  type FieldsOrWhy,
+  type Unread,
+} from './field-reading.js'
 import type { ModAdapterEntry } from './mod-adapters.js'
 
-/** How long Seti waits for a mod's reading before it shows the call as written. */
+/** How long Seti waits for a mod's reading before it gives up on it. */
 export const MOD_READ_TIMEOUT_MS = 5000
+
+/** How long a request waits for the reading before it shows the call as written, until it comes. */
+export const MOD_CARD_WAIT_MS = 750
+
+/** Why a tool the mod left unsorted shows as written: its arguments never reach the mod. */
+const UNASKED = 'Seti does not ask the mod about a tool it did not sort as a send'
 
 /** How long a reading of the same call is kept, so the card, summary and follow ask once. */
 const READ_KEPT_MS = 60_000
@@ -115,9 +129,22 @@ async function readFields(entry: ModAdapterEntry, tool: string, input: Record<st
     : fieldsFromReading(input, parsed.data)
 }
 
+/** A value as JSON with every object's keys sorted, so a stored copy of a call keys the same. */
+export function canonical(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map(canonical).join(',')}]`
+  }
+  if (typeof value === 'object' && value !== null) {
+    const entries = Object.entries(value).toSorted(([a], [b]) => (a < b ? -1 : 1))
+    const pairs = entries.map(([key, one]) => `${JSON.stringify(key)}:${canonical(one)}`)
+    return `{${pairs.join(',')}}`
+  }
+  return value === undefined ? 'null' : JSON.stringify(value)
+}
+
 /** The checked reading of a call, kept a minute so one request reads the mod once. */
 async function modFields(entry: ModAdapterEntry, tool: string, input: Record<string, unknown>) {
-  const key = `${entry.service}\n${tool}\n${JSON.stringify(input)}`
+  const key = `${entry.service}\n${tool}\n${canonical(input)}`
   const at = Date.now()
   const hit = kept.get(key)
   if (hit !== undefined && at - hit.at < READ_KEPT_MS) {
@@ -134,12 +161,48 @@ async function modFields(entry: ModAdapterEntry, tool: string, input: Record<str
   return found
 }
 
+/** The reading if it comes within MOD_CARD_WAIT_MS; null while it is still on its way. */
+async function inTime(found: Promise<FieldsOrWhy>): Promise<FieldsOrWhy | null> {
+  let timer: NodeJS.Timeout | undefined
+  const wait = new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      resolve(null)
+    }, MOD_CARD_WAIT_MS)
+  })
+  try {
+    return await Promise.race([found, wait])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
+ * The reading of a send the mod sorted as one, for its card. A reading still on its way after
+ * MOD_CARD_WAIT_MS shows the call as written, and the card is worded again once it comes.
+ */
+async function cardFields(entry: ModAdapterEntry, tool: string, input: Record<string, unknown>) {
+  const found = modFields(entry, tool, input)
+  const ready = await inTime(found)
+  if (ready !== null) {
+    return ready
+  }
+  void found
+    .then(async () => entry.late?.(tool, input))
+    .catch((e: unknown) => {
+      process.stderr.write(`messaging: ${entry.service} late reading of ${tool}: ${errorText(e).slice(0, 200)}\n`)
+    })
+  return unread(`the ${entry.modName} mod has not read it yet; the request shows its reading once it does`)
+}
+
 /** One line of a send the mod read, from the arguments its reading checked out to; else null. */
 async function summaryOf(entry: ModAdapterEntry, tool: string, input: Record<string, unknown>) {
   if (messagingCallKind(entry.declared.tools, mcpToolName(tool) ?? '') !== 'send') {
     return null
   }
-  const found = await modFields(entry, tool, input)
+  const found = await inTime(modFields(entry, tool, input))
+  if (found === null) {
+    return null
+  }
   const reading = 'fields' in found ? readingOf(input, found.fields, found.mail) : found
   if (!reading.read) {
     return null
@@ -161,8 +224,9 @@ const modProfile = (entry: ModAdapterEntry): MessagingProfile => ({
 })
 
 /**
- * Where a send of a mod's adapter put its message: only for a tool the mod sorted as a send, by
- * the arguments its reading checked out to, as a marked server's send is followed.
+ * Where a send of a mod's adapter put its message: only for a tool the mod sorted as a send, and
+ * only when its reading passes the card's own checks and points the recipient at an argument that
+ * reads as one, as a marked server's send is followed.
  */
 export async function modSentIn(
   entry: ModAdapterEntry,
@@ -172,7 +236,14 @@ export async function modSentIn(
     return null
   }
   const found = await modFields(entry, `mcp__${call.server}__${call.tool}`, call.input)
-  return 'fields' in found ? sentPlace(entry.declared.threads, found.fields, call.input, call.result) : null
+  if (!('fields' in found) || !readingOf(call.input, found.fields, found.mail).read) {
+    return null
+  }
+  const recipient = found.fields.recipient
+  if (recipient === undefined || !recipientArgument(call.input, recipient)) {
+    return null
+  }
+  return sentPlace(entry.declared.threads, found.fields, call.input, call.result)
 }
 
 /**
@@ -187,7 +258,7 @@ export function modAdapter(entry: ModAdapterEntry): MessagingAdapter {
     sorted: `The ${name} mod sorts this as a send`,
     unsorted: `The ${name} mod did not sort this tool, so it waits as a send`,
     unsortedDelete: `The ${name} mod did not sort this tool, and its name says it deletes, so it waits for you`,
-    readBy: `read by the ${name} mod; each part shown is an argument of the call`,
+    readBy: `the ${name} mod chose which arguments are its parts for this call; each part shown is the call's own`,
   }
   return {
     ...profile,
@@ -195,7 +266,9 @@ export function modAdapter(entry: ModAdapterEntry): MessagingAdapter {
     namesIn: () => [],
     display: (id, shown) => oneLineName(shown ?? id),
     words: async ({ tool, input }) =>
-      sortedWords(profile, { tool, input }, leads, async () => modFields(entry, tool, input)),
+      sortedWords(profile, { tool, input }, leads, async (sortedAsSend) =>
+        sortedAsSend ? cardFields(entry, tool, input) : Promise.resolve(unread(UNASKED)),
+      ),
     summary: async (tool, input) => summaryOf(entry, tool, input),
     sentIn: () => null,
   }

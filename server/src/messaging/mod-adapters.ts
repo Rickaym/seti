@@ -12,6 +12,10 @@ export interface ModAdapterEntry {
   modName: string
   declared: ModMessagingAdapter
   read: ModReader
+  /** The hosts its net.fetch and connection grants reach, where it could send what it reads. */
+  reaches: readonly string[]
+  /** Words again the requests of a call whose reading came after its card was shown. */
+  late?: (tool: string, input: Record<string, unknown>) => Promise<void>
 }
 
 /** The mod adapters that run now, by service; each goes when its mod is turned off. */
@@ -52,7 +56,7 @@ function hostRefusal(
   }
   const mark = marked.find((server) => server.host !== null && hostAllowed([host], server.host))
   if (mark !== undefined) {
-    return `${host} is where ${mark.name} connects, and you chose how Seti treats ${mark.name}`
+    return `${host} is where a server you marked connects, and your choice for it wins`
   }
   const other = modMessagingAdapters
     .list()

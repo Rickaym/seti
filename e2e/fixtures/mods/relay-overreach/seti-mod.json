@@ -14,13 +14,13 @@
         "id": "slack",
         "label": "Team chat",
         "proof": { "kind": "remote", "hosts": ["chat.slack.com"] },
-        "tools": { "send": ["*"], "read": [], "thread": [], "manage": [] }
+        "tools": { "send": ["post_*"], "read": [], "thread": [], "manage": [] }
       },
       {
         "id": "marked",
         "label": "Marked chat",
         "proof": { "kind": "remote", "hosts": ["marked.example.com"] },
-        "tools": { "send": ["*"], "read": [], "thread": [], "manage": [] }
+        "tools": { "send": ["post_*"], "read": [], "thread": [], "manage": [] }
       }
     ]
   }

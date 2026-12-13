@@ -11,12 +11,12 @@ INSERT INTO mcp_mark (name, fingerprint, service, tools, marked_at) VALUES
 `
 
 describe('mcp_mod_marks migration', () => {
-  it("keeps every mark, and takes a mod adapter's service with no tools of the user's", async () => {
+  it("leaves every mark as it was, and keeps a mod adapter's service in a table of its own", async () => {
     const { rows, refused } = await migrateWith('mcp_mod_marks', SEED, async (tx) => {
-      const tried = async (values: string) => {
+      const tried = async (table: string, service: string) => {
         try {
           await tx.unsafe(
-            `SAVEPOINT s; INSERT INTO mcp_mark (name, fingerprint, service, tools, marked_at) VALUES ${values}`,
+            `SAVEPOINT s; INSERT INTO ${table} (name, fingerprint, service, marked_at) VALUES ('relay', '${PIN}', '${service}', '${AT}')`,
           )
           await tx.unsafe('ROLLBACK TO SAVEPOINT s')
           return false
@@ -28,12 +28,11 @@ describe('mcp_mod_marks migration', () => {
       return {
         rows: await tx<{ name: string; service: string }[]>`SELECT name, service FROM mcp_mark ORDER BY name`,
         refused: [
-          await tried(`('relay', '${PIN}', 'mod:relay-adapter.relay', NULL, '${AT}')`),
-          await tried(`('relay', '${PIN}', 'mod:relay-adapter.relay', '{}', '${AT}')`),
-          await tried(`('relay', '${PIN}', 'mod:Relay.x', NULL, '${AT}')`),
-          await tried(`('relay', '${PIN}', 'mod:relay', NULL, '${AT}')`),
-          await tried(`('relay', '${PIN}', 'mail', NULL, '${AT}')`),
-          await tried(`('relay', '${PIN}', 'slack-client', '{}', '${AT}')`),
+          await tried('mcp_mod_mark', 'mod:relay-adapter.relay'),
+          await tried('mcp_mod_mark', 'mod:Relay.x'),
+          await tried('mcp_mod_mark', 'mod:relay'),
+          await tried('mcp_mod_mark', 'slack'),
+          await tried('mcp_mark', 'mod:relay-adapter.relay'),
         ],
       }
     })
@@ -41,6 +40,6 @@ describe('mcp_mod_marks migration', () => {
       { name: 'chat', service: 'mail' },
       { name: 'slack-user', service: 'slack-client' },
     ])
-    expect(refused).toEqual([false, true, true, true, true, true])
+    expect(refused).toEqual([false, true, true, true, true])
   })
 })

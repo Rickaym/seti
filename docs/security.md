@@ -851,10 +851,13 @@ set allows nothing more than it would without the mod, and your rules decide its
 Its reading of a send only points at the call's arguments: Seti shows each part from the arguments
 themselves, so a mod cannot show a recipient or a message the call does not carry
 ([MOD-37](protocol.md#17-mods)). When the reading fails, is slow or does not check out, the card
-shows the call as written and says why, in Seti's words. The reading runs in the mod's logic
-sandbox for a third-party mod, so it sees the arguments of each send of its servers; grant the
-capability only to a mod you would let read those messages. Seti follows a thread from a mod's
-send by the same rule as a marked server's.
+shows the call as written and says why, in Seti's words. The mod's code receives the full
+arguments of every call to the tools its send patterns name, from every agent, before you decide
+on it, including calls you then deny; the consent line lists those patterns and says where the mod
+could send what it receives when it can also reach the network. Grant the capability only to a mod
+you would let read those messages. Tools it did not sort as sends never reach it, and a send
+pattern of a bare `*` is refused. Seti follows a thread from a mod's send only when the reading
+passes the card's checks and names a recipient argument, by the same rule as a marked server's.
 
 ## WhatsApp names on requests
 

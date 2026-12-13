@@ -8,7 +8,7 @@ import {
   cleanUpRelay,
   NAMED_ELSEWHERE,
   OVERREACH_MOD,
-  refusals,
+  REFUSALS,
   RELAY_MOD,
   RELAY_NOTE,
   treatAsSlack,
@@ -24,7 +24,8 @@ test.afterEach(async ({ page, request }) => {
 })
 
 const READ_BY_MOD =
-  'The Relay adapter mod sorts this as a send; read by the Relay adapter mod; each part shown is an argument of the call'
+  'The Relay adapter mod sorts this as a send; the Relay adapter mod chose which arguments are its parts for this ' +
+  "call; each part shown is the call's own"
 
 test("a send of a server a mod's adapter reads waits with the card from the mod's reading", async ({
   page,
@@ -80,7 +81,7 @@ test("a mod that tries to read Slack's host or a server the user marked is refus
   await main.getByRole('tab', { name: 'Versions' }).click()
   await main.getByRole('button', { name: 'Log' }).click()
   const log = main.getByRole('list', { name: 'Log' })
-  for (const line of refusals(marked)) {
+  for (const line of REFUSALS) {
     await expect(log).toContainText(line)
   }
   await log.screenshot({ path: test.info().outputPath('mod-adapter-refused.png') })

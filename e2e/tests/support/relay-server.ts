@@ -56,8 +56,8 @@ export async function cleanUpRelay(request: APIRequestContext): Promise<void> {
 }
 
 /** The lines the overreaching mod's log shows for the two adapters Seti refused. */
-export const refusals = (marked: RemoteServer) => [
+export const REFUSALS = [
   "Seti did not register the messaging adapter Team chat: chat.slack.com is Slack's, which Seti's own Slack adapter reads",
-  `Seti did not register the messaging adapter Marked chat: marked.example.com is where ${marked.name} connects, and ` +
-    `you chose how Seti treats ${marked.name}`,
+  'Seti did not register the messaging adapter Marked chat: marked.example.com is where a server you marked ' +
+    'connects, and your choice for it wins',
 ]

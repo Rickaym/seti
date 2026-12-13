@@ -1,8 +1,13 @@
 import { modServiceOf, type Disposer, type ModCapability, type ModManifest, type ModMessagingCall } from '@seti/shared'
 import { errorText } from '../error-text.js'
 import { markedServers } from '../mcp-mark-entries.js'
+import { canonical } from '../messaging/mod-adapter.js'
 import { modAdapterRefusal, modMessagingAdapters, type ModReader } from '../messaging/mod-adapters.js'
+import { pendingInput } from '../pending-input.js'
+import { announce } from '../permission-requests.js'
+import { plainCall } from '../request-plain-call.js'
 import { modLogs } from '../store/mod-logic.js'
+import { permissionRequests } from '../store/permissions.js'
 import { fireModEvent } from './logic/service.js'
 
 /** What registering one adapter needs: the mod, what it was granted, and where its disposers go. */
@@ -15,6 +20,22 @@ export interface AdapterRegistration {
 }
 
 const nothing: Disposer = () => undefined
+
+/** Words again each pending request of this call, once a mod's reading came after its card. */
+async function rewordPending(tool: string, input: Record<string, unknown>): Promise<void> {
+  const call = canonical(input)
+  for (const request of await permissionRequests.allPending()) {
+    const pending = pendingInput(request)
+    if (request.tool_name !== tool || canonical(pending) !== call) {
+      continue
+    }
+    const plain = await plainCall(request.task_id, request.tool_name, pending)
+    const shown = plain === null ? undefined : await permissionRequests.setPlain(request.id, plain)
+    if (shown !== undefined) {
+      await announce(shown)
+    }
+  }
+}
 
 async function refuse(manifest: ModManifest, label: string, why: string): Promise<Disposer> {
   await modLogs.system(manifest.id, `Seti did not register the messaging adapter ${label}: ${why}`, 'warn')
@@ -36,7 +57,9 @@ export async function registerModAdapter(registration: AdapterRegistration): Pro
   if (capability?.name !== 'messaging.adapter') {
     return refuse(manifest, declared.label, 'the mod was not granted messaging.adapter')
   }
-  const entry = { service: modServiceOf(manifest.id, id), mod: manifest.id, modName: manifest.name, declared, read }
+  const reaches = granted.flatMap((one) => (one.name === 'net.fetch' || one.name === 'connection' ? one.hosts : []))
+  const service = modServiceOf(manifest.id, id)
+  const entry = { service, mod: manifest.id, modName: manifest.name, declared, read, reaches, late: rewordPending }
   const marked = (await markedServers()).filter((server) => server.service !== entry.service)
   const refusal = modAdapterRefusal(entry, capability.hosts, marked)
   if (refusal !== null) {

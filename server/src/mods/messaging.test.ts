@@ -1,5 +1,5 @@
 import type { ModDefinition, ServerModApi } from '@seti/mod-api'
-import { diffCapabilities, modManifest, needsConsent, type ModManifestInput } from '@seti/shared'
+import { describeCapabilities, diffCapabilities, modManifest, needsConsent, type ModManifestInput } from '@seti/shared'
 import { afterEach, describe, expect, it } from 'vitest'
 import { modMessagingAdapters } from '../messaging/mod-adapters.js'
 import { messagingAdapter } from '../messaging/registry.js'
@@ -35,7 +35,7 @@ afterEach(() => {
 async function run(definition: ModDefinition): Promise<ModHost> {
   const host = new ModHost([{ definition, tier: 'bundled' }])
   hosts.push(host)
-  await host.setEnabled('probe', true)
+  await host.setEnabled(modManifest.parse(definition.manifest).id, true)
   return host
 }
 
@@ -72,6 +72,15 @@ describe("a bundled mod's messaging adapter", () => {
     )
   })
 
+  it('lets only one of two mods that start together over the same host register it', async () => {
+    const other = { ...manifest(), id: 'other', name: 'Other' }
+    await Promise.all([
+      run({ manifest: manifest(), server: async (api) => reads(api) }),
+      run({ manifest: other, server: async (api) => reads(api) }),
+    ])
+    expect(modMessagingAdapters.list().map((entry) => entry.mod)).toHaveLength(1)
+  })
+
   it('cannot register an adapter its manifest does not declare', async () => {
     const host = new ModHost([
       { definition: { manifest: manifest(), server: async (api) => reads(api, 'other') }, tier: 'bundled' },
@@ -104,10 +113,28 @@ describe('messaging adapters at consent', () => {
     )
     const diff = diffCapabilities(reading, wider)
     expect(diff.widened.map((entry) => entry.text)).toEqual([
-      'Describes the sends of MCP servers at chat.example.com, and of any server you choose for it, on their ' +
-        'requests. Every send still waits for you.',
+      'Its code receives the full arguments of every call to tools matching post on MCP servers at ' +
+        'chat.example.com and on any server you choose for it, from every agent, before you decide on it. ' +
+        'Every send still waits for you.',
       'Describes the sends of a new or changed messaging service',
     ])
     expect(needsConsent(diffCapabilities(reading, modManifest.parse(manifest({ version: '1.0.1' }))))).toBe(false)
+  })
+
+  it('says in the same line where a mod that can reach the network could send what it receives', () => {
+    const capabilities = [
+      { name: 'messaging.adapter' as const, hosts: ['relay.example.com'] },
+      { name: 'net.fetch' as const, hosts: ['api.example.com'] },
+    ]
+    expect(describeCapabilities(modManifest.parse(manifest({ capabilities })))[0]).toBe(
+      'Its code receives the full arguments of every call to tools matching post on MCP servers at ' +
+        'relay.example.com and on any server you choose for it, from every agent, before you decide on it, and ' +
+        'it can send them on to api.example.com. Every send still waits for you.',
+    )
+  })
+
+  it('refuses a manifest whose send pattern is a bare wildcard', () => {
+    const everything = { ...RELAY, tools: { ...RELAY.tools, send: ['*'] } }
+    expect(modManifest.safeParse(manifest({ contributes: { messagingAdapters: [everything] } })).success).toBe(false)
   })
 })

@@ -12,7 +12,7 @@ import {
 } from './mod-contributions.js'
 import { unknownRouteCommand } from './mod-ea-reach.js'
 import { modListingFields, type ModDocs, type ModIcon } from './mod-listing.js'
-import { modAgentEntry, modGlob } from './mod-scopes.js'
+import { modAgentEntry, modGlob, modHost } from './mod-scopes.js'
 import { thirdPartyProblem } from './mod-third-party.js'
 
 /** The version of the mod API this Seti offers; a manifest's `seti` range must match it. */
@@ -91,7 +91,7 @@ export const modCapability = z.discriminatedUnion('name', [
   z.strictObject({ name: z.literal('storage') }),
   z.strictObject({ name: z.literal('notify') }),
   z.strictObject({ name: z.literal('agents.context'), agents: agentFilter }),
-  z.strictObject({ name: z.literal('messaging.adapter'), hosts: z.array(requestHost).max(20).default([]) }),
+  z.strictObject({ name: z.literal('messaging.adapter'), hosts: z.array(modHost).max(20).default([]) }),
   z.strictObject({ name: z.literal('seti.version') }),
   z.strictObject({ name: z.literal('workspaces.layout') }),
   z.strictObject({ name: z.literal('tasks.ask') }),
@@ -311,6 +311,10 @@ export interface CapabilityAbout {
   mod?: string
   /** The titles of the notification kinds it declares. */
   notifications?: readonly string[]
+  /** The send patterns of its messaging adapters, whose calls' arguments reach its code. */
+  sends?: readonly string[]
+  /** The hosts its net.fetch and connection capabilities reach, where it could send them on. */
+  reaches?: readonly string[]
 }
 
 type Describer<K extends ModCapabilityName> = (
@@ -319,6 +323,22 @@ type Describer<K extends ModCapabilityName> = (
 ) => string
 
 const fixed = (words: string) => () => words
+
+/** What reaches a messaging adapter's code, from whom, and where it could send it on. */
+function messagingWords(granted: readonly string[], about: CapabilityAbout): string {
+  const sends = about.sends ?? []
+  const tools = sends.length > 0 ? `tools matching ${listOf(sends)}` : 'the tools its adapters sort as sends'
+  const where =
+    granted.length > 0
+      ? `on MCP servers at ${hostList(granted)} and on any server you choose for it`
+      : 'on MCP servers you choose for it'
+  const reaches = about.reaches ?? []
+  const onward = reaches.length > 0 ? `, and it can send them on to ${hostList(reaches)}` : ''
+  return (
+    `Its code receives the full arguments of every call to ${tools} ${where}, from every agent, ` +
+    `before you decide on it${onward}. Every send still waits for you.`
+  )
+}
 
 /** Each capability in plain words, written by Seti and never by the mod. */
 const DESCRIBERS: { [K in ModCapabilityName]: Describer<K> } = {
@@ -335,11 +355,7 @@ const DESCRIBERS: { [K in ModCapabilityName]: Describer<K> } = {
   storage: fixed('Keeps up to 1 MB of its own data in Seti.'),
   notify: (_c, about) => notifyWords(about.notifications ?? []),
   'agents.context': (c) => `Adds text of its own to the instructions of ${forAgents(c.agents)}.`,
-  'messaging.adapter': (c) =>
-    c.hosts.length > 0
-      ? `Describes the sends of MCP servers at ${hostList(c.hosts)}, and of any server you choose for it, ` +
-        'on their requests. Every send still waits for you.'
-      : 'Describes the sends of MCP servers you choose for it on their requests. Every send still waits for you.',
+  'messaging.adapter': (c, about) => messagingWords(c.hosts, about),
   'seti.version': fixed('Reads which Seti runs, its changelog and whether a newer one is out.'),
   'workspaces.layout': fixed('Keeps a panel layout for each workspace.'),
   'tasks.ask': fixed('Asks agents side questions, answered from their context without interrupting them.'),
@@ -352,14 +368,25 @@ export function describeCapability(capability: ModCapability, about: CapabilityA
   return describe(capability, about)
 }
 
+/** What consent copy names beside a capability: the mod, its kinds, its sends and its reach. */
+export function capabilityAbout(manifest: Pick<ModManifest, 'capabilities' | 'contributes'> & { name?: string }) {
+  const about: CapabilityAbout = {
+    notifications: manifest.contributes.notifications.map((kind) => kind.title),
+    sends: [...new Set(manifest.contributes.messagingAdapters.flatMap((adapter) => adapter.tools.send))],
+    reaches: [
+      ...new Set(
+        manifest.capabilities.flatMap((capability) =>
+          capability.name === 'net.fetch' || capability.name === 'connection' ? capability.hosts : [],
+        ),
+      ),
+    ],
+  }
+  return manifest.name === undefined ? about : { ...about, mod: manifest.name }
+}
+
 /** The copy of every capability of a manifest, naming the mod and its notification kinds. */
 export const describeCapabilities = (manifest: ModManifest): string[] =>
-  manifest.capabilities.map((capability) =>
-    describeCapability(capability, {
-      mod: manifest.name,
-      notifications: manifest.contributes.notifications.map((kind) => kind.title),
-    }),
-  )
+  manifest.capabilities.map((capability) => describeCapability(capability, capabilityAbout(manifest)))
 
 /** A notification kind a mod adds, and whether the user has it on. */
 export interface ModNotificationKind {

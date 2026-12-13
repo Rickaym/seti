@@ -53,8 +53,9 @@ describe("a third-party mod's messaging adapter", () => {
     const checked: ModInstallPreview = await preview(copyOf('relay-adapter'))
     expect(checked.problem).toBeNull()
     expect(checked.capabilities.map((line) => line.text)).toEqual([
-      'Describes the sends of MCP servers at relay.example.com, and of any server you choose for it, on their ' +
-        'requests. Every send still waits for you.',
+      'Its code receives the full arguments of every call to tools matching post_message on MCP servers at ' +
+        'relay.example.com and on any server you choose for it, from every agent, before you decide on it. ' +
+        'Every send still waits for you.',
     ])
     expect(checked.adds).toContain('Messaging adapters: Relay')
   })
@@ -64,22 +65,30 @@ describe("a third-party mod's messaging adapter", () => {
     expect(mod).toMatchObject({ running: true, problem: null })
     expect(await messagingService('relay')).toBe('mod:relay-adapter.relay')
     const note = { room: 'room-1', text: 'Release 91 is live.' }
+    const reading =
+      'The Relay adapter mod sorts this as a send; the Relay adapter mod chose which arguments are its parts for ' +
+      "this call; each part shown is the call's own"
+    await expect.poll(async () => (await plainCall('t', SEND, note))?.reading, { timeout: 15_000 }).toBe(reading)
     const plain = await plainCall('t', SEND, note)
     expect(plain).toMatchObject({ sends: true, quick: false, message: note.text })
     expect(plain?.actions[0]?.text).toContain('to room-1')
-    expect(plain?.reading).toBe(
-      'The Relay adapter mod sorts this as a send; read by the Relay adapter mod; each part shown is an argument of the call',
-    )
     expect(await summarize(SEND, note)).toBe(`room-1: ${note.text}`)
     expect((await plainCall('t', 'mcp__relay__list_rooms', {}))?.quick).toBe(false)
+    expect((await plainCall('t', 'mcp__relay__shout', note))?.sends).toBe(true)
+  })
+
+  it('runs its logic only for calls of a tool it sorted as a send', async () => {
+    const lines = (await modLogs.newest('relay-adapter', 50)).map((line) => line.line)
+    expect(lines.filter((line) => line.startsWith('read '))).not.toHaveLength(0)
+    expect(lines.filter((line) => line.startsWith('read ') && line !== 'read post_message')).toEqual([])
   })
 
   it('shows the call as written, still held, when the reading names a recipient the call does not hold', async () => {
-    const plain = await plainCall('t', SEND, { room: 'room-9', text: 'Lunch is here.' })
+    const call = { room: 'room-9', text: 'Lunch is here.' }
+    const why = 'shown as written: the mod names a recipient that is not the value of any argument'
+    await expect.poll(async () => (await plainCall('t', SEND, call))?.reading, { timeout: 15_000 }).toContain(why)
+    const plain = await plainCall('t', SEND, call)
     expect(plain).toMatchObject({ sends: true, quick: false, edit: null })
-    expect(plain?.reading).toContain(
-      'shown as written: the mod names a recipient that is not the value of any argument',
-    )
     expect(JSON.stringify(plain)).not.toContain('everyone@example.com')
     expect(await summarize(SEND, { room: 'room-9', text: 'Lunch is here.' })).toBe('Lunch is here.')
   })
@@ -93,8 +102,8 @@ describe("a third-party mod's messaging adapter", () => {
     expect(lines).toEqual(
       expect.arrayContaining([
         "Seti did not register the messaging adapter Team chat: chat.slack.com is Slack's, which Seti's own Slack adapter reads",
-        'Seti did not register the messaging adapter Marked chat: marked.example.com is where marked connects, and you ' +
-          'chose how Seti treats marked',
+        'Seti did not register the messaging adapter Marked chat: marked.example.com is where a server you marked ' +
+          'connects, and your choice for it wins',
       ]),
     )
   })

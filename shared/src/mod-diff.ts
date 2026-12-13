@@ -1,5 +1,12 @@
 import type { ModContributions } from './mod-contributions.js'
-import { describeCapability, type ModCapability, type ModCapabilityName, type ModManifest } from './mods.js'
+import {
+  capabilityAbout,
+  describeCapability,
+  type CapabilityAbout,
+  type ModCapability,
+  type ModCapabilityName,
+  type ModManifest,
+} from './mods.js'
 
 /** One difference between what a mod holds and what a new version asks for, in plain words. */
 export interface ModDiffEntry {
@@ -73,22 +80,23 @@ function extraOf(next: ModCapability, old: ModCapability): ModCapability {
   return next
 }
 
-function capabilityDiff(old: readonly ModCapability[], next: readonly ModCapability[]): ModCapabilityDiff {
+function capabilityDiff(old: Granted, next: Granted): ModCapabilityDiff {
   const diff: ModCapabilityDiff = { added: [], widened: [], removed: [] }
-  for (const capability of next) {
-    const before = old.find((entry): entry is typeof capability => entry.name === capability.name)
-    const entry = { key: capability.name, text: describeCapability(capability) }
+  const about: CapabilityAbout = capabilityAbout(next)
+  for (const capability of next.capabilities) {
+    const before = old.capabilities.find((entry): entry is typeof capability => entry.name === capability.name)
+    const entry = { key: capability.name, text: describeCapability(capability, about) }
     if (before === undefined) {
       diff.added.push(entry)
     } else if (!narrowerOrEqual(capability, before)) {
-      diff.widened.push({ key: capability.name, text: describeCapability(extraOf(capability, before)) })
+      diff.widened.push({ key: capability.name, text: describeCapability(extraOf(capability, before), about) })
     } else if (JSON.stringify(capability) !== JSON.stringify(before)) {
       diff.removed.push(entry)
     }
   }
-  for (const capability of old) {
-    if (!next.some((entry) => entry.name === capability.name)) {
-      diff.removed.push({ key: capability.name, text: describeCapability(capability) })
+  for (const capability of old.capabilities) {
+    if (!next.capabilities.some((entry) => entry.name === capability.name)) {
+      diff.removed.push({ key: capability.name, text: describeCapability(capability, capabilityAbout(old)) })
     }
   }
   return diff
@@ -174,7 +182,7 @@ const REACH: readonly Reach[] = [
  * identical counts as wider, so in doubt Seti asks.
  */
 export function diffCapabilities(old: Granted, next: Granted): ModCapabilityDiff {
-  const diff = capabilityDiff(old.capabilities, next.capabilities)
+  const diff = capabilityDiff(old, next)
   for (const reach of REACH) {
     const before = reach.of(old.contributes)
     const after = reach.of(next.contributes)

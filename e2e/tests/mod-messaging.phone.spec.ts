@@ -8,7 +8,7 @@ import {
   cleanUpRelay,
   NAMED_ELSEWHERE,
   OVERREACH_MOD,
-  refusals,
+  REFUSALS,
   RELAY_MOD,
   RELAY_NOTE,
   treatAsSlack,
@@ -59,7 +59,7 @@ test('on a phone the log of a mod refused a messaging adapter says why', async (
   await main.getByRole('tab', { name: 'Versions' }).click()
   await main.getByRole('button', { name: 'Log' }).click()
   const log = main.getByRole('list', { name: 'Log' })
-  for (const line of refusals(marked)) {
+  for (const line of REFUSALS) {
     await expect(log).toContainText(line)
   }
   await expectFitsPhone(page, "a refused mod's log")

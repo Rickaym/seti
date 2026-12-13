@@ -55,9 +55,13 @@ function declaredArguments(name: string, offered: readonly McpTool[]): DeclaredP
 
 /** The running mod adapters a server can be treated as. */
 const modChoices = (): McpModChoice[] =>
-  modMessagingAdapters
-    .list()
-    .map((entry) => ({ service: entry.service, label: entry.declared.label, mod: entry.modName }))
+  modMessagingAdapters.list().map((entry) => ({
+    service: entry.service,
+    label: entry.declared.label,
+    mod: entry.modName,
+    sends: [...entry.declared.tools.send],
+    reaches: [...entry.reaches],
+  }))
 
 function viewOf(entry: MarkEntry, mark: MarkRow | undefined, offered: readonly McpTool[]): McpMark {
   const properties = declaredArguments(entry.name, offered)

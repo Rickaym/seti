@@ -201,17 +201,16 @@ WHERE id = 'default' AND aws_role_arn IS NULL AND aws_region = 'eu-central-1' AN
 `
 
 /**
- * A mark may also treat a server as the service of a mod's messaging adapter, `mod:<mod>.<id>`,
- * which sorts the tools itself, so such a mark keeps no tools of the user's.
+ * A mark that treats a server as the service of a mod's messaging adapter, `mod:<mod>.<id>`,
+ * which sorts the tools itself. It lives apart from `mcp_mark`, so a release rolled back to reads
+ * the server as unmarked instead of meeting a service it does not know.
  */
 export const MCP_MOD_MARKS = `
-ALTER TABLE mcp_mark DROP CONSTRAINT mcp_mark_service_check;
-ALTER TABLE mcp_mark DROP CONSTRAINT mcp_mark_check;
-ALTER TABLE mcp_mark ADD CONSTRAINT mcp_mark_service_check CHECK (
-  service IN ('slack-client', 'slack', 'mail', 'whatsapp')
-  OR service ~ '^mod:[a-z][a-z0-9]*(-[a-z0-9]+)*\\.[a-z][a-z0-9]*([-_][a-z0-9]+)*$'
-);
-ALTER TABLE mcp_mark ADD CONSTRAINT mcp_mark_tools_check CHECK (
-  (service = 'slack-client' OR service LIKE 'mod:%') = (tools IS NULL)
+CREATE TABLE mcp_mod_mark (
+  name TEXT PRIMARY KEY,
+  fingerprint TEXT NOT NULL,
+  service TEXT NOT NULL
+    CHECK (service ~ '^mod:[a-z][a-z0-9]*(-[a-z0-9]+)*\\.[a-z][a-z0-9]*([-_][a-z0-9]+)*$'),
+  marked_at TEXT NOT NULL
 );
 `

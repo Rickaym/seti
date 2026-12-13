@@ -1,8 +1,8 @@
 import {
   isModService,
   MCP_MARK_NOTE,
-  MCP_MOD_MARK_NOTE,
   MCP_SLACK_CLIENT_NOTE,
+  modMarkNote,
   type MarkChoice,
   type MarkField,
   type MarkFields,
@@ -42,14 +42,18 @@ const isChoice = (mark: McpMark, value: string): value is MarkChoice =>
 /** Whether the choice sorts the tools itself, so the dialog asks for no tools or arguments. */
 const sortsItself = (choice: MarkChoice | '') => choice === 'slack-client' || isModService(choice)
 
-function noteOf(choice: MarkChoice | ''): string {
+function noteOf(mark: McpMark, choice: MarkChoice | ''): string {
   if (choice === '') {
     return 'Its calls show their own fields, and Seti follows no threads it starts.'
   }
   if (choice === 'slack-client') {
     return MCP_SLACK_CLIENT_NOTE
   }
-  return isModService(choice) ? MCP_MOD_MARK_NOTE : MCP_MARK_NOTE
+  if (!isModService(choice)) {
+    return MCP_MARK_NOTE
+  }
+  const found = mark.mod_choices.find((one) => one.service === choice)
+  return found === undefined ? MCP_MARK_NOTE : modMarkNote(found)
 }
 
 function hintOf(mark: McpMark): string {
@@ -59,7 +63,7 @@ function hintOf(mark: McpMark): string {
   if (mark.state === 'off' || mark.service === null) {
     return 'Treat this server as Slack, mail or WhatsApp: Seti then holds each of its sends with a send card.'
   }
-  return `Treated as ${choiceLabel(mark, mark.service)}. ${noteOf(mark.service)}`
+  return `Treated as ${choiceLabel(mark, mark.service)}. ${noteOf(mark, mark.service)}`
 }
 
 /** A tool name a mark can hold; any other tool stays unsorted, so it waits as a send. */
@@ -146,7 +150,7 @@ function TreatAsDialog({
         />
       </Field>
       <p className="col-span-full text-xs text-muted-foreground" data-testid="treat-as-note">
-        {noteOf(choice)}
+        {noteOf(mark, choice)}
       </p>
       {choice !== '' && !sortsItself(choice) && (
         <>

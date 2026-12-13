@@ -56,6 +56,10 @@ export interface Unread {
 
 export const unread = (why: string): Unread => ({ read: false, why })
 
+/** Whether the argument reads as a recipient by its name and value, such as a room or an address. */
+export const recipientArgument = (input: Record<string, unknown>, field: string): boolean =>
+  carriedProperties({ [field]: input[field] }).every((property) => roleOf(property) === 'to')
+
 /** Roles of an argument not named that would hide part of a send from the card. */
 const SEND_ROLES: ReadonlySet<FieldRole> = new Set(['to', 'cc', 'bcc', 'body', 'html'])
 
@@ -131,13 +135,13 @@ export type FieldsOrWhy = { fields: MarkFields; mail: boolean } | Unread
  * send, or not sorted at all, reads as a send by the arguments named for its parts, else as
  * written with Send; an unsorted tool named like a delete, and any other, is the generic form.
  * None is ever quick, so a notification never answers it with one tap. `named` runs only for a
- * send.
+ * send, told whether the tool was sorted as one.
  */
 export async function sortedWords(
   profile: MessagingProfile,
   call: { tool: string; input: Record<string, unknown> },
   leads: SortedLeads,
-  named: () => Promise<FieldsOrWhy>,
+  named: (sortedAsSend: boolean) => Promise<FieldsOrWhy>,
 ): Promise<RequestPlain | null> {
   const { tool, input } = call
   const generic = plainMcp(tool, input)
@@ -149,7 +153,7 @@ export async function sortedWords(
     return generic === null ? null : { ...generic, quick: false, reading: leads.unsortedDelete }
   }
   const lead = sorted === null ? leads.unsorted : leads.sorted
-  const found = await named()
+  const found = await named(sorted === 'send')
   const reading = 'fields' in found ? readingOf(input, found.fields, found.mail) : found
   if (reading.read) {
     return { ...plainReadSend(tool, input, reading), quick: false, sends: true, reading: `${lead}; ${leads.readBy}` }

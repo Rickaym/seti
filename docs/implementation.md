@@ -634,16 +634,21 @@ other than `remote` or `marked`, a host outside the grant, one that overlaps a r
 `profiles.ts`, the host of a counting mark (`markedServers` in `mcp-mark-entries.ts`) of another
 choice, or another mod adapter's host; `registerModAdapter` writes the refusal to the mod's log
 and goes on. `modServiceAt` proves a server by a running adapter's hosts in `mcp-identity.ts`, and
-a mark naming a `mod:` service (migration `mcp_mod_marks`) proves one by the user's choice.
+a mark naming a `mod:` service (table `mcp_mod_mark`) proves one by the user's choice.
 
 `messaging/mod-adapter.ts` builds the `MessagingAdapter` with `sortedBy: 'mod'`. Its `words` ask
-the mod only for a send or an unsorted tool, through `readWithin` (5 seconds), parse the answer
+the mod only for a tool its `send` patterns name (`sortedWords` tells `named` whether the tool was
+sorted as a send), through `readWithin` (5 seconds); a card waits at most `MOD_CARD_WAIT_MS` and
+`late` in `mods/messaging.ts` words the pending requests again once the reading comes, matched by
+the call's `canonical` JSON. It parses the answer
 with `modSendReading`, and turn each returned value into the argument holding exactly it
 (`fieldsFromReading`); that field map then goes through `sortedWords` as a mark's does, and any
 failure becomes an `Unread` reason in Seti's words. A checked reading is kept for a minute per
 call, so the card, the summary (`request-text.ts`) and thread following ask once.
 `threads/follow.ts` follows a mod adapter's sends with `modSentIn` among the sorted sends of
-marked servers.
+marked servers, only when `readingOf` accepts the reading and `recipientArgument` reads its
+recipient argument as one. A mark of a mod's service lives in `mcp_mod_mark`, which the previous
+release does not read; `mcpMarks` reads both tables.
 
 ## The EA
 
