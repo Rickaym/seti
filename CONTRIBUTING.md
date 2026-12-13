@@ -182,7 +182,9 @@ Every spec ends with a reach check that the test fixture runs on the page the sp
 (`e2e/tests/support/reach-check.ts`): every visible control has an accessible name, every control
 on a phone project takes taps on at least 44 by 44 pixels (padding, a label and an absolutely placed
 `::before` or `::after` count, and a link in running text is exempt), and no clipping box cuts off
-content that no scroll can reach. Give a small control the `touch-hit` utility, which centres a 44
+content that no scroll can reach. On a phone it also checks that nothing scrolls sideways and that
+every page header (`data-slot="page-bar"`, which `CalmPageBar` sets) is 56 pixels tall with its
+title in `PAGE_TITLE`, the subheading step in the heading face. Give a small control the `touch-hit` utility, which centres a 44
 pixel tap area on it on touch screens. A deliberate exception goes in
 `e2e/tests/support/reach-allowlist.ts` with a one-line reason; keep that list short.
 

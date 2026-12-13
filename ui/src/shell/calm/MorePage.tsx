@@ -1,5 +1,6 @@
 import { ChevronRight, CircleQuestionMark, Headset, Moon, Search } from 'lucide-react'
 import { useId, type ComponentType, type ReactNode } from 'react'
+import { CalmPageBar } from '@/components/CalmPageBar'
 import { NavBottomViews } from '@/components/NavBottomViews'
 import { EaRowState } from '@/components/ea/EaNavState'
 import { useEaNavState } from '@/components/ea/ea-nav-state'
@@ -10,10 +11,14 @@ import { useTheme } from '@/components/theme/theme-context'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { navigate, type Route } from '@/lib/route'
+import { cn } from '@/lib/utils'
 import { SettingsGroupsNav } from '@/panels/settings/SettingsGroupsNav'
 import { ToolGrid } from './ToolGrid'
 
-const ROW = 'focus-ring-inset flex min-h-12 w-full items-center gap-3 px-3 text-left text-ui hover:bg-accent'
+/** A card of More, in the gutter and corners of the settings groups' cards below it. */
+const CARD = 'mx-3 shrink-0 rounded-[1rem] border border-border bg-popover'
+
+const ROW = 'focus-ring-inset flex min-h-12 w-full items-center gap-3 px-4 text-left text-ui hover:bg-accent'
 
 interface RowProps {
   icon: ComponentType<{ className?: string }>
@@ -78,25 +83,27 @@ function DarkModeRow() {
 export function MorePage({ route, onPick }: { route: Route; onPick: () => void }) {
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto" aria-label="More" role="region">
-      <div className="flex h-14 shrink-0 items-center justify-between pr-2 pl-4">
-        <h1 className="font-heading text-subheading">More</h1>
-        <Button
-          variant="ghost"
-          size="icon-lg"
-          aria-label="Search"
-          className="size-11 rounded-lg text-muted-foreground"
-          onClick={() => {
-            openPalette()
-          }}
-        >
-          <Search />
-        </Button>
-      </div>
+      <CalmPageBar
+        title="More"
+        actions={
+          <Button
+            variant="ghost"
+            size="icon-lg"
+            aria-label="Search"
+            className="size-11 rounded-lg text-muted-foreground"
+            onClick={() => {
+              openPalette()
+            }}
+          >
+            <Search />
+          </Button>
+        }
+      />
       <ToolGrid shape="tiles" route={route} onPick={onPick} />
-      <div className="mx-2 mt-1 shrink-0 rounded-xl border border-border bg-popover">
+      <div className={cn(CARD, 'mt-1')}>
         <StatusSection shape="block" />
       </div>
-      <div className="mx-2 my-2 flex shrink-0 flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-popover">
+      <div className={cn(CARD, 'my-2 flex flex-col divide-y divide-border overflow-hidden')}>
         <EaMoreRow onPick={onPick} />
         <Row icon={CircleQuestionMark} label="Shortcuts" onSelect={openGuide} />
         <DarkModeRow />

@@ -23,7 +23,7 @@ export function ModIdentity({
     <div className="flex min-w-0 items-center gap-3 py-1">
       <ModGlyph icon={icon} size="lg" />
       <div className="min-w-0 space-y-1">
-        <h2 className="truncate text-lg leading-tight font-semibold max-md:text-base">{title}</h2>
+        <h2 className="truncate font-heading text-heading max-md:text-subheading">{title}</h2>
         <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
           <span className="wrap-anywhere">{publisher}</span>
           <span className="tabular-nums">{version}</span>
