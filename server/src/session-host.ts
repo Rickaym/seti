@@ -34,6 +34,7 @@ export function changedEntry(session: LiveSession | undefined): SessionChanged {
     accepting: session?.accepting === true,
     autoQueued: session?.autoQueued === true,
     background: session?.backgroundCount ?? 0,
+    ...(session?.hostNetwork === true ? { hostNetwork: true as const } : {}),
   }
 }
 
@@ -87,6 +88,7 @@ async function sessionReports(session: LiveSession, task: Task): Promise<AsyncIt
   const { spec, launch, key, rewind } = await nodeLink.ask(taskId, 'session.spec', {})
   // The control plane built the spec with startingSpec and the plan with launchPlan.
   const handed = spec as SessionSpec
+  session.startOn((launch as LaunchPlan).sandbox?.network === 'host')
   const realised = await realise(handed, task, launch as LaunchPlan, session.controller)
   const now = await nodeLink.ask(taskId, 'setup.key', { spec })
   session.startWith(!now.rewind && now.key === key ? key : null, realised.runtime)
@@ -116,8 +118,17 @@ async function sessionReports(session: LiveSession, task: Task): Promise<AsyncIt
   })
 }
 
-/** A pending rewind or changed settings need a new process, which waits for background work. */
+/**
+ * A pending rewind or changed settings need a new process, which waits for background work; an
+ * open sandbox whose agent lost Host network needs one at once, background work and all.
+ */
 async function needsNewProcess(session: LiveSession, taskId: string): Promise<boolean> {
+  if (session.hostNetwork) {
+    const now = await nodeLink.ask(taskId, 'setup.key', { spec: null })
+    if (now.rewind || now.hostNetwork !== true) {
+      return true
+    }
+  }
   if (session.backgroundCount > 0) {
     return false
   }

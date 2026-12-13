@@ -1,6 +1,7 @@
 import {
   REACH_REASONS,
   type AccessItem,
+  type DockerAccess,
   type McpSessionState,
   type ReachItem,
   type ReachReason,
@@ -145,6 +146,13 @@ const CASES: Readonly<Record<ReachReason, [Fixture, string]>> = {
   worker_starts_none: [{ task: { delegated_by: 'starter' } }, 'workers'],
   sandbox_off: [{ facts: { isolation: 'none', proxied: false } }, 'network'],
   sandbox_off_here: [{ facts: { isolation: 'none', proxied: false, sandboxHere: false } }, 'network'],
+  host_network: [{ task: { host_network: true }, facts: { isolation: 'open' } }, 'net:other'],
+  ssh_on_host_network: [
+    { task: { host_network: true }, access: { items: [accessItem('ssh', 'db-1')] }, facts: { isolation: 'open' } },
+    'ssh:db-1',
+  ],
+  no_tcp_bind: [{ task: { host_network: true }, facts: { isolation: 'open' } }, 'net:serve'],
+  cloud_identity: [{ task: { host_network: true }, facts: { isolation: 'open' } }, 'net:cloud'],
 }
 
 const find = (list: readonly ReachItem[], key: string): ReachItem => {
@@ -198,6 +206,38 @@ describe('the reasons of an agent reach', () => {
     expect(outside.filter((item) => item.group === 'network').map((item) => item.key)).toEqual(['network'])
     expect(find(outside, 'model').state).toBe('host')
     expect(find(outside, 'folder:/').state).toBe('host')
+  })
+
+  it('points the sandbox at Host network for other protocols, which only the user turns on', () => {
+    expect(find(items({}), 'net:other')).toMatchObject({
+      lever: { kind: 'switch', key: 'host_network' },
+      agent_ask: null,
+      ea_may: false,
+    })
+    expect(find(items({ task: { runtime: 'codex' } }), 'net:other').lever).toEqual({ kind: 'none' })
+  })
+
+  it('shows an open agent its machine network, its allowlist and its refusals, and no Docker', () => {
+    const refused = [{ host: 'static.example.com', port: 443, count: 2 }]
+    const docker: DockerAccess = { on: false, unavailable: 'host_network', holders: [], stopped: null }
+    const open = items({ task: { host_network: true }, access: { docker }, facts: { isolation: 'open', refused } })
+    const network = open.filter((item) => item.group === 'network')
+    expect(network.map((item) => item.key)).toEqual([
+      'network',
+      'allowlist',
+      'net:other',
+      'net:machine',
+      'net:cloud',
+      'net:serve',
+      'host:static.example.com:443',
+    ])
+    expect(find(open, 'net:serve')).toMatchObject({ state: 'off', lever: { kind: 'switch', key: 'host_network' } })
+    for (const key of ['network', 'net:other', 'net:machine', 'net:cloud']) {
+      expect(find(open, key)).toMatchObject({ state: 'host', lever: { kind: 'switch', key: 'host_network' } })
+    }
+    expect(find(open, 'docker')).toMatchObject({ state: 'off', lever: { kind: 'switch', key: 'host_network' } })
+    expect(find(open, 'model').state).toBe('on')
+    expect(open.some((item) => item.key === 'folder:/')).toBe(false)
   })
 
   it('names the port of a refused host in its key, name and Allow host', () => {

@@ -11,9 +11,19 @@ import {
 } from '@seti/shared'
 import { hostItem, NO_LEVER, outside, reachItem, switchOf, type ReachFacts } from './reach-facts.js'
 import { keyItems, toolItems } from './reach-items.js'
+import { runsUnsandboxed } from './runtimes/capabilities.js'
 
 const HTTPS_PORT = 443
 const entries = (count: number) => `${String(count)} ${count === 1 ? 'entry' : 'entries'}`
+
+/** What Host network opens and the one switch that closes it again; never offered to agents. */
+const OPEN = {
+  group: 'network',
+  state: 'host',
+  source: 'own',
+  why: reachWhy('host_network'),
+  lever: switchOf('host_network'),
+} as const
 
 function modeItem(facts: ReachFacts): ReachItem {
   const base = { key: 'network', group: 'network', name: 'Network' } as const
@@ -25,6 +35,9 @@ function modeItem(facts: ReachFacts): ReachItem {
       source: 'fixed',
       lever: switchOf('sandbox'),
     })
+  }
+  if (facts.isolation === 'open') {
+    return reachItem({ ...base, ...OPEN, detail: "Host network: this machine's network, HTTP through its allowlist" })
   }
   return { ...hostItem(facts, base), detail: facts.proxied ? "No sandbox, HTTP through Seti's proxy" : 'No sandbox' }
 }
@@ -61,6 +74,21 @@ function allowlistItems(facts: ReachFacts): ReachItem[] {
   return [shared, ...(facts.credentialHosts === 0 ? [] : [credential]), ...own]
 }
 
+/** The hosts its proxy refused that no allowlist entry lets through now. */
+const refusedItems = (facts: ReachFacts): ReachItem[] =>
+  facts.refused.map(({ host, port, count }) =>
+    reachItem({
+      key: `host:${host}:${String(port)}`,
+      group: 'network',
+      name: port === HTTPS_PORT ? host : `${host}:${String(port)}`,
+      state: 'off',
+      source: 'default',
+      why: reachWhy('not_allowed', reachTimes(count)),
+      lever: { kind: 'allow_host', host, port },
+      agent_ask: 'allow_host',
+    }),
+  )
+
 /** What the sandbox keeps out whatever the allowlist says, and the hosts it refused. */
 function closedItems(facts: ReachFacts): ReachItem[] {
   const fixedOff = { group: 'network', state: 'off', source: 'fixed' } as const
@@ -70,7 +98,7 @@ function closedItems(facts: ReachFacts): ReachItem[] {
       key: 'net:other',
       name: 'Other protocols',
       why: reachWhy('not_http'),
-      lever: switchOf('sandbox'),
+      lever: runsUnsandboxed(facts.task.runtime) ? switchOf('host_network') : NO_LEVER,
     }),
     reachItem({
       ...fixedOff,
@@ -80,25 +108,28 @@ function closedItems(facts: ReachFacts): ReachItem[] {
       lever: facts.task.docker ? NO_LEVER : switchOf('docker'),
       agent_ask: facts.task.docker ? null : 'command',
     }),
-    ...facts.refused.map(({ host, port, count }) =>
-      reachItem({
-        key: `host:${host}:${String(port)}`,
-        group: 'network',
-        name: port === HTTPS_PORT ? host : `${host}:${String(port)}`,
-        state: 'off',
-        source: 'default',
-        why: reachWhy('not_allowed', reachTimes(count)),
-        lever: { kind: 'allow_host', host, port },
-        agent_ask: 'allow_host',
-      }),
-    ),
+    ...refusedItems(facts),
   ]
 }
 
+/** What Host network opens beyond the sandbox, and the hosts its proxy still refused. */
+const openItems = (facts: ReachFacts): ReachItem[] => [
+  reachItem({ ...OPEN, key: 'net:other', name: 'Other protocols' }),
+  reachItem({ ...OPEN, key: 'net:machine', name: "This machine's services" }),
+  reachItem({ ...OPEN, key: 'net:cloud', name: "This machine's cloud identity", why: reachWhy('cloud_identity') }),
+  reachItem({ ...OPEN, key: 'net:serve', name: 'Chosen TCP ports', state: 'off', why: reachWhy('no_tcp_bind') }),
+  ...refusedItems(facts),
+]
+
 function networkItems(facts: ReachFacts): ReachItem[] {
-  return facts.isolation === 'closed'
-    ? [modeItem(facts), ...allowlistItems(facts), ...closedItems(facts)]
-    : [modeItem(facts)]
+  switch (facts.isolation) {
+    case 'closed':
+      return [modeItem(facts), ...allowlistItems(facts), ...closedItems(facts)]
+    case 'open':
+      return [modeItem(facts), ...allowlistItems(facts), ...openItems(facts)]
+    case 'none':
+      return [modeItem(facts)]
+  }
 }
 
 function modelItem(facts: ReachFacts): ReachItem {
@@ -247,6 +278,10 @@ function dockerItems(facts: ReachFacts): ReachItem[] {
   const base = { key: 'docker', group: 'docker', name: 'Docker', lever: switchOf('docker') } as const
   if (docker.unavailable === 'unsandboxed') {
     return [hostItem(facts, base)]
+  }
+  if (docker.unavailable === 'host_network') {
+    const why = reachWhy('docker_unavailable', DOCKER_UNAVAILABLE.host_network)
+    return [reachItem({ ...base, state: 'off', source: 'fixed', why, lever: switchOf('host_network') })]
   }
   const blocked = docker.unavailable === 'in_use' ? DOCKER_UNAVAILABLE.in_use : dockerReason(docker)
   if (!docker.on) {

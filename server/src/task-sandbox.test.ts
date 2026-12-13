@@ -8,6 +8,7 @@ import path from 'node:path'
 import tls from 'node:tls'
 import {
   AWS_ACCESS_ID,
+  AWS_CREDENTIALS_PATH,
   AWS_SETTINGS_DEFAULT,
   defaultMemoryCap,
   SANDBOX_POLICY_DEFAULT,
@@ -133,6 +134,26 @@ describe('sandboxEnv', () => {
     expect(Object.keys(env).filter((name) => name.startsWith('ANTHROPIC_') || name.startsWith('CLAUDE_'))).toEqual([])
     const keyless = sandboxEnv({}, '/home/me', { github: false, connectors: false, codex: { modelKey: null } })
     expect(keyless.SETI_MODEL_KEY).toBeUndefined()
+  })
+
+  it("points an open sandbox at its proxy's loopback listener with the token, and away from the machine's role", () => {
+    const loopback = { port: 41234, token: 'b'.repeat(32) }
+    const url = `http://seti:${loopback.token}@127.0.0.1:41234`
+    const env = sandboxEnv({}, '/home/me', { github: true, connectors: false, loopback })
+    expect(env).toMatchObject({ HTTPS_PROXY: url, HTTP_PROXY: url, https_proxy: url, http_proxy: url })
+    expect(env).toMatchObject({ NO_PROXY: 'localhost,127.0.0.1,::1', AWS_EC2_METADATA_DISABLED: 'true' })
+    expect(env.ANTHROPIC_BASE_URL).toBeUndefined()
+    expect(env.CLAUDE_CODE_OAUTH_TOKEN).toBe(CLAUDE_PLACEHOLDER)
+    const aws = sandboxEnv({}, '/home/me', {
+      github: false,
+      connectors: false,
+      loopback,
+      aws: { token: 'aws-endpoint-token', region: 'eu-central-1' },
+    })
+    expect(aws.AWS_CONTAINER_CREDENTIALS_FULL_URI).toBe(`http://127.0.0.1:41234${AWS_CREDENTIALS_PATH}`)
+    const closed = sandboxEnv({}, '/home/me', { github: false, connectors: false })
+    expect(closed).toMatchObject({ HTTPS_PROXY: 'http://127.0.0.1:3128', ANTHROPIC_BASE_URL: 'http://127.0.0.1:3128' })
+    expect(closed.AWS_EC2_METADATA_DISABLED).toBeUndefined()
   })
 
   it('asks Claude Code for connectors only when the host login can reach them', () => {

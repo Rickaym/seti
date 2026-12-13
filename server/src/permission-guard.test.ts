@@ -73,6 +73,7 @@ describe('the shell guard', () => {
     ]) {
       expect(refused(command), command).toBe(true)
       expect(refused(command, sandboxed), command).toBe(false)
+      expect(refused(command, { ...sandboxed, hostNetwork: true }), `${command} on Host network`).toBe(true)
     }
     expect(refused('rg needle src')).toBe(false)
     expect(refused('find . -name "*.ts"')).toBe(false)

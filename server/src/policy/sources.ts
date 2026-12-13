@@ -6,6 +6,8 @@ import type { SourcedRule } from './types.js'
 export interface RuleSources {
   builtIn: readonly BuiltInRule[]
   sandboxed: boolean
+  /** Sandboxed on this machine's network (Host network). */
+  hostNetwork?: boolean
   /** The allow rule for edits in the agent's workspace. */
   workspace: string
   /** Global rules, then the agent's own, review rules included. */
@@ -31,7 +33,7 @@ export function sourcedRules(sources: RuleSources): SourcedRule[] {
   })
   return [
     ...sources.builtIn
-      .filter((rule) => appliesTo(rule, sources.sandboxed))
+      .filter((rule) => appliesTo(rule, sources.sandboxed, sources.hostNetwork))
       .map((rule) => own(rule.behavior, rule.rule, `builtin:${rule.behavior}:${rule.rule}`)),
     own('allow', sources.workspace, 'workspace'),
     ...sources.stored

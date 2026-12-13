@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { openReason } from './host-network.js'
 import { INPUT_MODES } from './inputs.js'
 import { setiControlLevel } from './seti-control.js'
 import { SETTINGS_SECTIONS } from './settings-doc-sections.js'
@@ -38,6 +39,8 @@ export const AGENT_SETTINGS = settingsSection({
       sandbox: z.boolean(),
       home_access: z.boolean(),
       unsandboxed_proxy: z.boolean(),
+      host_network: z.boolean(),
+      open_reason: openReason.nullable(),
       credential: z.string(),
       seti_control: setiControlLevel,
       workers: z.boolean(),
@@ -64,6 +67,8 @@ export const AGENT_SETTINGS = settingsSection({
       sandbox: 'It runs sandboxed',
       home_access: 'Its sandbox has your home folders',
       unsandboxed_proxy: "Outside the sandbox it still uses Seti's proxy, not enforced",
+      host_network: "Its sandbox shares this machine's network (Host network)",
+      open_reason: 'Why Host network is on: non_http, host_service or other; null while it is off',
       credential: 'The credential it carries, by name',
       seti_control: 'How far its seti tools reach: off, self or full',
       workers: 'It may start its own Seti agents at Seti control Self or Full',
@@ -77,6 +82,8 @@ export const AGENT_SETTINGS = settingsSection({
     'sandbox',
     'home_access',
     'unsandboxed_proxy',
+    'host_network',
+    'open_reason',
     'credential',
     'seti_control',
     'bypass_until',

@@ -24,6 +24,7 @@ import { messages, tasks } from './db.js'
 import { setTaskDocker } from './docker-switch.js'
 import { retryLastPrompt } from './dropped-prompt.js'
 import { refuseOnSelf, refuseOtherAgent, refusePromptAsUser } from './ea-guard.js'
+import { hostNetworkChange, setTaskHostNetwork } from './host-network.js'
 import { HttpError } from './http.js'
 import { setInputMode } from './inputs.js'
 import { slashRefusal } from './mods/commands.js'
@@ -99,6 +100,7 @@ export async function updateTask(id: string, input: z.output<typeof updateTaskIn
       input.unsandboxed_proxy,
       async (task) => setTaskUnsandboxedProxy(task, input.unsandboxed_proxy ?? task.unsandboxed_proxy),
     ],
+    [input.host_network, async (task) => setTaskHostNetwork(task, hostNetworkChange(input))],
     [input.profile_id, async (task) => setTaskProfile(task, input.profile_id ?? task.profile_id)],
     [
       input.reset_access,

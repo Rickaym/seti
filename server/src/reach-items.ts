@@ -72,6 +72,10 @@ function sshItem(facts: ReachFacts, item: AccessItem): ReachItem {
     return hostItem(facts, { key: keyOf(item), group: 'keys', name: item.name, detail: item.detail })
   }
   const base = switchItem(facts, item, 'keys')
+  if (facts.isolation === 'open') {
+    const why = reachWhy('ssh_on_host_network')
+    return { ...base, state: 'off', source: 'fixed', why, lever: switchOf('host_network'), agent_ask: null }
+  }
   return item.enabled && item.missing_key.length > 0
     ? {
         ...base,

@@ -38,6 +38,7 @@ import { dreamPreface } from './dreams/preface.js'
 import { watchDroppedPrompts } from './dropped-prompt.js'
 import { watchBlocked, watchTurnEnd } from './ea-turn-watch.js'
 import { jsonEtag } from './etag.js'
+import { endStaleOpenSandbox } from './host-network.js'
 import { fail, HttpError } from './http.js'
 import { inputPreface } from './input-preface.js'
 import { wakeAfterTurn, wakeWhenUnblocked } from './inputs.js'
@@ -140,6 +141,7 @@ import { securityHeaders } from './security-headers.js'
 import { logServerErrors } from './server-errors.js'
 import { onSessionOpen } from './session-hooks.js'
 import { registerLostBrief } from './session-lost.js'
+import { watchOpenSandboxIdle } from './session-mirror.js'
 import { restartPreface } from './session-restart.js'
 import { setiControlPreface } from './seti-control-note.js'
 import { sessionSetiServers } from './seti-tools/server.js'
@@ -401,6 +403,9 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaSocket
   clearStallsOnTurnStart()
   settleLeftoversOnTurnStart()
   onTurnEnd(noteTurnFinished)
+  watchOpenSandboxIdle((taskId) => {
+    inBackground('open sandbox end', async () => endStaleOpenSandbox(taskId))
+  })
   watchPermissionTimeouts()
   watchAway()
   restartQuietOnAnswer()
