@@ -881,7 +881,7 @@ interrupted only for that.
 
 - ATT-14: A push (`finished`, `needs_you`, `ea`) goes out for a turn end ATT-39 announces, a
   status that needs the user, a new reason line, or agents left interrupted at startup, only to
-  known push service hosts over HTTPS. It MUST be skipped when the agent is muted or archived, the state was already
+  known push service hosts over HTTPS. It MUST be skipped when the agent's notifications are muted or it is archived, the state was already
   notified, the EA carries the agent, or the router did not return `push`.
 - ATT-16: A device hears about an agent when the event concerns no agent, the device reported no
   workspace, its "Active workspace only" setting (default on) is off, or the agent is in the
@@ -919,7 +919,7 @@ interrupted only for that.
 - ATT-25: The first report after an absence builds one brief: up to `brief_needs` agents that need
   the user, with reason lines; then up to `brief_changes` changes (agents whose turn ended since
   the user left and ATT-39 announces, quoting `closing_line`, then inbox items routed `push` or
-  `digest`); then a count of the rest. Muted agents, inbox items about them included, and tiers set `off` are left out. A
+  `digest`); then a count of the rest. Agents with notifications muted, inbox items about them included, and tiers set `off` are left out. A
   waiting brief grows across absences, is held in memory only, and closes on every device when
   dismissed or when a call takes it.
 
@@ -928,7 +928,7 @@ interrupted only for that.
 - ATT-29: A page MUST show a notification for each request that holds an agent (ENT-20, one per
   tool call, plan, change request or question call) that arrived after the browser first watched,
   unless its agent is on screen, a card of the request was in view, the notification was
-  dismissed, the agent is muted, or the device does not hear about the agent (ATT-16). It names the
+  dismissed, the agent's notifications are muted, or the device does not hear about the agent (ATT-16). It names the
   agent, the request's shared label, one line of what it asks with its middle cut to fit (in full
   on hover and on expand) and its age. Opening it opens the agent. No setting turns it off, as
   `urgent` is never below `toast` (ATT-13).
@@ -2829,7 +2829,7 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
 - CHAT-3: A mention reaches that agent; `@all` or an EA post every active agent. An idle agent
   starts a turn; a running one takes a user or EA mention now and others at its next step. Agent
   traffic is held past `chat_burst` deliveries to one agent and `chat_loop` exchanges between two.
-  Muted agents skip mentions.
+  Deafened agents skip mentions (CHAT-14).
 - CHAT-6: Only author, recipient and user see a direct message; others read
   `[direct message hidden]`, and the audit keeps sender, recipient and length only.
 - CHAT-8: Agents MAY post by appending to a chat file in their workspace, first line
@@ -2841,13 +2841,39 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   back.
 - CHAT-10: A side question MUST be refused when the agent's session holds a direct message the
   asker may not see (CHAT-6).
-- CHAT-11: A direct message to a muted agent waits for its next turn; it is not skipped.
+- CHAT-11: A direct message to a deafened agent waits for its next turn; it is not skipped.
 - CHAT-12: `@active` is a mention of every unarchived agent but the author that runs, or was
   created, ran or ended a turn since local midnight in the user's stored timezone, else the
   host's. The agents it reached are stored with the message and never re-resolved; none is valid.
 - CHAT-13: The group chat's reply box clears on Send and shows the message at once, faded until
   the stored message arrives; the stored message keeps the post's `client_id`, which tells the two
   apart. A refused post goes back into the box, before what was typed since, with a failure toast.
+- CHAT-14: Each agent has two separate group chat states, both off by default. Deafened stops
+  messages reaching it on its own: a public post skips it with the reason `deafened` and a direct
+  message waits (CHAT-11); it still reads the chat and posts. Muted blocks exactly three things in
+  the group chat: the agent's public posts, its direct messages (`post_team_chat`, its chat file,
+  a message to a worker) and its `send_file` handoffs, each refused before anything is stored,
+  copied or delivered. The same three MUST be refused from any agent whose chain of
+  `delegated_by` leads includes a muted agent, so a worker cannot post for its lead. A muted agent
+  still reads, receives and works. Mute does not cover anything outside the group chat: reminders
+  it creates, channels, context files, knowledge it proposes, its title, its status line and its
+  other tools go on as before, and its group chat line in other agents' `members.md` shows its
+  title instead of its latest words. The user, the EA and mods are never muted, and a handoff the
+  user or the EA starts for a muted agent goes ahead.
+  Why: the user quiets a noisy agent in the group chat without cutting it off from what it is
+  told; mute is not a gag on the agent's other work.
+- CHAT-15: A refused send MUST answer the agent with a plain result, not a tool error, saying the
+  user muted it (or the lead that started it) and to carry on without posting, and MUST be audited as `team.post_refused` with
+  the channel, the recipient and the file count, never the text.
+- CHAT-16: The user and the EA set both states. An agent deafens or undeafens itself, its workers
+  at `self` and any agent at `full` as for its handle (LVL-21); no agent at any level, no mod and
+  no paired device mutes or unmutes any agent, itself included. The chat file shows both states;
+  only `deafened` there is the agent's to change. Every change is audited with who made it, the
+  agent, and both states, and the member event carries both so open clients update live.
+- CHAT-17: Wherever a client shows a member (the mention list, a message's author chip, the agents
+  `@active` reached), it marks deafened and muted as two distinct marks with their own accessible
+  names, `deafened` and `muted`. The agent's settings hold the handle and two toggles, Deafen and
+  Mute, each with a tooltip saying what it does.
 
 ## 13. Agent-to-platform tools
 

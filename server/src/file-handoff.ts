@@ -24,6 +24,7 @@ import { sandboxContext } from './session-options.js'
 import { sandboxPolicy } from './store/sandbox.js'
 import { teamMembers } from './store/team.js'
 import { fileRules, isHidden, openChecked, pathProblem, taskRoots, type FileContext } from './task-files.js'
+import { refuseIfMuted } from './team-mute.js'
 import { ensureMember, postTeamMessage } from './team.js'
 import { WORKSPACE_ENV } from './workspace/dir.js'
 import { copyInto } from './workspace/files.js'
@@ -225,7 +226,7 @@ interface Handed {
 }
 
 /** Copies the files into the receiving agent's inbox and mentions it with each copy's path. */
-async function handToAgent(from: Task, sender: string, input: TeamFileInput): Promise<Handed> {
+async function handToAgent(from: Task, sender: string, input: TeamFileInput, onBehalf: boolean): Promise<Handed> {
   const recipient = await recipientOf(input.to, from)
   const sources = openSources(input.paths, await reachOf(from))
   const root = agentPaths(recipient.task).files
@@ -240,6 +241,7 @@ async function handToAgent(from: Task, sender: string, input: TeamFileInput): Pr
   const posted = await postTeamMessage(
     { kind: 'task', taskId: from.id },
     handoffText(recipient.handle, files, input.note),
+    { onBehalf },
   )
   return { to: recipient.handle, toTask: recipient.task, files, posted }
 }
@@ -270,7 +272,7 @@ function eaProblem(source: Source, files: FileContext): string | null {
  * key, credential and env files, and sends the EA a direct message naming each real path, which
  * the EA reads through the sender's Files with the EA's own read rules.
  */
-async function handToEa(from: Task, input: TeamFileInput): Promise<Handed> {
+async function handToEa(from: Task, input: TeamFileInput, onBehalf: boolean): Promise<Handed> {
   const reach = await reachOf(from)
   const sources = openSources(input.paths, reach)
   closeAll(sources)
@@ -283,6 +285,7 @@ async function handToEa(from: Task, input: TeamFileInput): Promise<Handed> {
   const files = sources.map((source) => ({ source: source.raw, path: source.real, bytes: source.size }))
   const posted = await postTeamMessage({ kind: 'task', taskId: from.id }, eaHandoffText(files, input.note), {
     to: 'ea',
+    onBehalf,
   })
   return { to: 'ea', toTask: null, files, posted }
 }
@@ -291,11 +294,17 @@ async function handToEa(from: Task, input: TeamFileInput): Promise<Handed> {
  * Hands files from one agent to another, or to the EA. An agent gets copies in its workspace
  * inbox under the sender's handle and one group chat message that mentions it; the EA gets a
  * direct message naming the files where they are. Sources must resolve inside the sender's own
- * folders and pass the hidden-path rules.
+ * folders and pass the hidden-path rules. A muted agent's own handoff is refused before any copy;
+ * one the user or the EA starts for it goes ahead.
  */
 export async function sendFiles(from: Task, input: TeamFileInput, by: HandoffBy): Promise<TeamFileSent> {
+  const onBehalf = by.actor === 'user'
+  if (!onBehalf) {
+    await refuseIfMuted(from.id, { channel: 'files', to: input.to, files: input.paths.length })
+  }
   const sender = (await ensureMember(from)).handle
-  const handed = input.to === 'ea' ? await handToEa(from, input) : await handToAgent(from, sender, input)
+  const handed =
+    input.to === 'ea' ? await handToEa(from, input, onBehalf) : await handToAgent(from, sender, input, onBehalf)
   const { files, posted } = handed
   const total = files.reduce((sum, file) => sum + file.bytes, 0)
   const count = `${String(files.length)} ${files.length === 1 ? 'file' : 'files'}`

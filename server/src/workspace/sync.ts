@@ -7,7 +7,9 @@ import { HttpError } from '../http.js'
 import { midMoveReason } from '../root-move-guard.js'
 import { appendMessage } from '../runner.js'
 import { inLane, outsideLane } from '../task-lane.js'
-import { postTeamMessage, teamMemberOf, updateMember } from '../team.js'
+import { updateMember } from '../team-member.js'
+import { MutedRefusal } from '../team-mute.js'
+import { postTeamMessage, teamMemberOf } from '../team.js'
 import { applyContext, applyPack, type Edit, type Outcome } from './apply.js'
 import { endsDirect, readChatEdit, readChatPost, renderChat, type ChatBase } from './chat.js'
 import { CHAT, CONTEXT, MEMBERS, PACKS, TASK, type WorkspaceArea } from './dir.js'
@@ -307,6 +309,9 @@ export class Workspace {
     try {
       await postTeamMessage({ kind: 'task', taskId: this.taskId }, post.text, { to: post.to ?? undefined })
     } catch (e) {
+      if (e instanceof MutedRefusal) {
+        return e.message
+      }
       if (e instanceof HttpError) {
         return `${e.message}; it was not posted`
       }
@@ -322,8 +327,8 @@ export class Workspace {
     }
     const edit = readChatEdit(text, this.chatBases)
     const member = await teamMemberOf(this.taskId)
-    if (edit.muted !== null && edit.muted !== member.muted) {
-      await updateMember(this.taskId, { muted: edit.muted }, 'agent')
+    if (edit.deafened !== null && edit.deafened !== member.deafened) {
+      await updateMember(this.taskId, { deafened: edit.deafened }, 'agent')
     }
     let note: string | null = null
     if (edit.appended === null || edit.base === null) {

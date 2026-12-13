@@ -100,7 +100,7 @@ export interface TeamDelivery {
   task_id: string
   handle: string
   mode: TeamDeliveryMode
-  /** Why a message waits or was not handed over: muted, loop, burst, idle or busy. */
+  /** Why a message waits or was not handed over: deafened, loop, burst, idle or busy. */
   reason: string | null
 }
 
@@ -118,6 +118,9 @@ export interface TeamMember {
   handle: string
   title: string
   status: TaskStatus
+  /** No message reaches the agent on its own; it reads the chat when it looks. */
+  deafened: boolean
+  /** The agent cannot post, message or send files; only the user or the EA sets it. */
   muted: boolean
   /** Running, holding an open session, or busy recently, so @all reaches it. */
   active: boolean
@@ -172,8 +175,15 @@ export interface TeamWindow {
 }
 
 export const teamMemberInput = z
-  .object({ handle: teamHandle.optional(), muted: z.boolean().optional() })
-  .refine((input) => input.handle !== undefined || input.muted !== undefined, 'Pass a handle or muted')
+  .object({
+    handle: teamHandle.optional(),
+    deafened: z.boolean().optional().describe('true: no group chat message reaches the agent on its own.'),
+    muted: z.boolean().optional().describe('true: the agent cannot post, message or send files in the group chat.'),
+  })
+  .refine(
+    (input) => input.handle !== undefined || input.deafened !== undefined || input.muted !== undefined,
+    'Pass a handle, deafened or muted',
+  )
 
 export type TeamStreamEvent = { type: 'message'; message: TeamMessage } | { type: 'member'; member: TeamMember }
 

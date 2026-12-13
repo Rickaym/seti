@@ -22,6 +22,7 @@ export interface DeliveryLine {
 export interface ChatView {
   taskId: string
   handle: string
+  deafened: boolean
   muted: boolean
   messages: readonly TeamMessage[]
   /** What each of this agent's own messages did, by message id. */
@@ -37,6 +38,7 @@ const MODES: Record<TeamDeliveryMode, string> = {
 }
 
 const REASONS: Partial<Record<string, string>> = {
+  deafened: 'deafened',
   loop: 'mention loop, add @user to escalate',
   burst: 'too many agent messages',
   idle: 'idle, only a mention wakes it',
@@ -89,7 +91,7 @@ function renderMessage(view: ChatView, message: TeamMessage): string {
 
 export function renderChat(view: ChatView, note: string | null = null): string {
   const header = [
-    renderFrontMatter({ muted: view.muted }),
+    renderFrontMatter({ deafened: view.deafened, muted: view.muted }),
     `# Group chat (you are @${view.handle})`,
     '',
     'To post, append text at the end of this file; everything appended since Seti last rewrote it is one message.',
@@ -98,7 +100,8 @@ export function renderChat(view: ChatView, note: string | null = null): string {
     'For a direct message, start with the line `direct @handle` (or `direct @ea`) and write the text below it;',
     'only you, they and the user see it. Answer a direct message the same way to keep the answer private.',
     'While the last message here is direct, start with `direct @handle` or `public`; Seti posts neither guess.',
-    'Set `muted` above to stop messages reaching you on their own; any other edit above the end is put back.',
+    'Set `deafened` above to stop messages reaching you on their own; any other edit above the end is put back.',
+    "`muted` is the user's: while it is true, Seti posts nothing you append here.",
     ...(note === null ? [] : ['', rejectionLine(note)]),
   ].join('\n')
   const body = view.messages.length === 0 ? ['No messages yet.'] : view.messages.map((m) => renderMessage(view, m))
@@ -112,8 +115,8 @@ export interface ChatBase {
 }
 
 export interface ChatEdit {
-  /** The muted flag the front matter asks for, or null when it cannot be read. */
-  muted: boolean | null
+  /** The deafened flag the front matter asks for, or null when it cannot be read. */
+  deafened: boolean | null
   /** New text after the version the agent appended to, or null when it edited above the end. */
   appended: string | null
   /** Everything after that version, which the version has then consumed. */
@@ -121,12 +124,12 @@ export interface ChatEdit {
   base: ChatBase | null
 }
 
-function bodyOf(text: string): { muted: boolean | null; body: string } {
+function bodyOf(text: string): { deafened: boolean | null; body: string } {
   try {
     const parsed = parseFrontMatter(text)
-    return { muted: frontBoolean(parsed.front, 'muted') ?? null, body: parsed.body }
+    return { deafened: frontBoolean(parsed.front, 'deafened') ?? null, body: parsed.body }
   } catch {
-    return { muted: null, body: text }
+    return { deafened: null, body: text }
   }
 }
 
@@ -141,7 +144,7 @@ function addedSince(newest: string, older: string): string[] {
 
 /** What the agent appended to a version Seti wrote, newest first, minus what was posted. */
 export function readChatEdit(text: string, bases: readonly ChatBase[]): ChatEdit {
-  const { muted, body } = bodyOf(text)
+  const { deafened, body } = bodyOf(text)
   const newest = bases[0] === undefined ? '' : bodyOf(bases[0].content).body.trimEnd()
   for (const [index, base] of bases.entries()) {
     const known = bodyOf(base.content).body.trimEnd()
@@ -154,9 +157,9 @@ export function readChatEdit(text: string, bases: readonly ChatBase[]): ChatEdit
     if (index > 0 && addedSince(newest, known).some((line) => lines.has(line))) {
       continue
     }
-    return { muted, appended, raw, base }
+    return { deafened, appended, raw, base }
   }
-  return { muted, appended: null, raw: '', base: null }
+  return { deafened, appended: null, raw: '', base: null }
 }
 
 export type ChatPost = { to: string | null; text: string } | { refused: string }

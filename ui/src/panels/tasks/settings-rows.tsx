@@ -84,7 +84,7 @@ const ACCESS: Rows<'access'> = {
 }
 
 const TEAM: Rows<'team'> = {
-  chat: ({ task }) => ({ body: <TaskTeam taskId={task.id} /> }),
+  chat: ({ task }) => ({ body: <TaskTeam taskId={task.id} />, stack: true }),
   channels: ({ task, channels }) => ({ body: <TaskChannels taskId={task.id} onCount={channels.onCount} /> }),
   threads: ({ task }) => ({ body: <TaskThreads taskId={task.id} /> }),
   updates: ({ task, channels, onChanged }) =>

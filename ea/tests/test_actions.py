@@ -402,14 +402,23 @@ async def test_switch_back_moves_an_agent_off_its_fallback_model(tools: EaTools,
     assert fake_seti.writes() == [("POST", f"{LOGOUT}/model/switch-back", {}, {})]
 
 
-async def test_group_chat_mute_and_handle(tools: EaTools, fake_seti: FakeSeti) -> None:
+async def test_group_chat_deafen_mute_and_handle(tools: EaTools, fake_seti: FakeSeti) -> None:
+    deafened = await tools.call("set_agent_group_chat", {"task": "login", "deafened": True})
+    assert "it is deafened" in deafened.text
+    assert "muted" not in deafened.text
+    assert deafened.summary == "Deafened Fix the login redirect bug in the group chat"
     muted = await tools.call("set_agent_group_chat", {"task": "login", "muted": True})
-    assert "it is muted" in muted.text
+    assert "it is muted: it and its workers can no longer post" in muted.text
     assert muted.summary == "Muted Fix the login redirect bug in the group chat"
+    both = await tools.call("set_agent_group_chat", {"task": "login", "deafened": False, "muted": False})
+    assert "it is undeafened" in both.text
+    assert "it is unmuted" in both.text
     handle = await tools.call("set_agent_group_chat", {"task": "login", "handle": "@Redirect"})
     assert "its handle is now @redirect" in handle.text
     assert fake_seti.writes() == [
+        ("PATCH", f"/api/team/members/{TASK_LOGIN}", {}, {"deafened": True}),
         ("PATCH", f"/api/team/members/{TASK_LOGIN}", {}, {"muted": True}),
+        ("PATCH", f"/api/team/members/{TASK_LOGIN}", {}, {"deafened": False, "muted": False}),
         ("PATCH", f"/api/team/members/{TASK_LOGIN}", {}, {"handle": "redirect"}),
     ]
     taken = await tools.call("set_agent_group_chat", {"task": "login", "handle": "taken"})
@@ -656,6 +665,12 @@ def test_announcements_do_not_claim_an_action_that_only_asks() -> None:
         action_line(ToolCall("set_agent_group_chat", {"task": "x", "muted": True}))
         == "Muting it in the group chat."
     )
+    assert (
+        action_line(ToolCall("set_agent_group_chat", {"task": "x", "deafened": True}))
+        == "Deafening it in the group chat."
+    )
+    both = {"task": "x", "deafened": True, "muted": True}
+    assert action_line(ToolCall("set_agent_group_chat", both)) == "Changing its group chat settings."
     for spec in [*ACTION_SPECS, *(s for s in SETTINGS_SPECS if s.name in SETTINGS_WRITES)]:
         line = action_line(ToolCall(spec.name, {"confirmed": True}))
         assert line is not None

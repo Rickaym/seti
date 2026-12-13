@@ -218,7 +218,7 @@ describe("an agent's role pack", () => {
       expect(read(peer.id, 'members.md')).toContain(`| Release lead | ${label.replace('|', '\\|')} |`)
     })
     expect(read(peer.id, 'members.md')).toContain('| Role peer | - |')
-    expect(read(peer.id, 'members.md')).toContain('| Agent | Status | Muted | Task | Role | Working on |')
+    expect(read(peer.id, 'members.md')).toContain('| Agent | Status | Deafened | Muted | Task | Role | Working on |')
     expect(read(peer.id, 'members.md')).not.toContain('Delegate implementation')
 
     await setRole(task.id, leadId)

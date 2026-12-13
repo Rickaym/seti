@@ -1079,8 +1079,13 @@ class FakeSeti:
                     return err(409, "Conflict", "@taken is taken by another agent")
                 handle = body.get("handle") or self.handles.get(task_id, "login")
                 self.handles[task_id] = handle
-                muted = body.get("muted", False)
-                member = {"task_id": task_id, "handle": handle, "title": task["title"], "muted": muted}
+                member = {
+                    "task_id": task_id,
+                    "handle": handle,
+                    "title": task["title"],
+                    "deafened": body.get("deafened", False),
+                    "muted": body.get("muted", False),
+                }
                 return ok(member)
             case ["context", "packs", pack_id] | ["context", "packs", pack_id, "default"]:
                 found = next((p for p in self.packs if p["id"] == pack_id), None)

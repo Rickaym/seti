@@ -104,7 +104,7 @@ const OWN_WORDS = 'A reviewer wants fetchAll renamed on your PR; worth doing bef
 beforeEach(async () => {
   await sql`DELETE FROM ea_relay`
   await sql`UPDATE ea_settings SET inbox_relays = true WHERE id = 1`
-  await teamMembers.setMuted(api.id, false)
+  await teamMembers.setDeafened(api.id, false)
 })
 
 const SWITCHES = [
@@ -237,7 +237,7 @@ describe('a relay', () => {
   })
 
   it('is taken back while it waits, by the user or the EA but never an agent', async () => {
-    await teamMembers.setMuted(api.id, true)
+    await teamMembers.setDeafened(api.id, true)
     const sent = await data<EaRelay>(await relay(await item(), api.id, OWN_WORDS))
     expect(sent).toMatchObject({ mode: 'held', pending: true })
     await expect(asAgent(api, async () => takeBackRelay(sent.id))).rejects.toThrow(

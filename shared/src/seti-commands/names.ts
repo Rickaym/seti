@@ -19,7 +19,7 @@ const DESCRIPTIONS: Partial<Readonly<Record<SettingId, string>>> = {
   proxy: "Outside the sandbox, send this agent's traffic through Seti's proxy",
   bypass: 'Run tools without asking for some hours',
   rules: "Open this agent's permission rules",
-  chat: 'Take part in the group chat',
+  chat: 'Hear the group chat; off deafens this agent',
   channels: "Open this agent's channels",
   threads: 'Open the threads this agent follows',
   updates: 'Wake the agent, queue updates for its next turn, or hold them',

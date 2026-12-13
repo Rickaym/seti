@@ -19,8 +19,9 @@ import { teamSearch } from '../store/search.js'
 import { canRead, teamMessages, USER_READER, type TeamReader } from '../store/team.js'
 import { requireTask } from '../tasks.js'
 import { subscribeTeam } from '../team-events.js'
+import { updateMember } from '../team-member.js'
 import { replyToMention } from '../team-reply.js'
-import { postTeamMessage, teamMemberOf, teamRoster, updateMember } from '../team.js'
+import { postTeamMessage, teamMemberOf, teamRoster } from '../team.js'
 
 const KEEPALIVE_MS = 15_000
 const BACKLOG = 50

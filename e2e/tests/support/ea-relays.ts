@@ -27,13 +27,13 @@ export async function setRelays(request: APIRequestContext, on: boolean): Promis
   expect((await request.put('/api/ea/settings/inbox-relays', { data: { on } })).ok()).toBe(true)
 }
 
-/** A muted agent's follow-up, delivered and relayed; the relay waits, so Take back stays open. */
+/** A deafened agent's follow-up, delivered and relayed; the relay waits, so Take back stays open. */
 export async function relayedItem(request: APIRequestContext, title = 'Release notes'): Promise<EaRelay> {
   const db = openSeedDb()
   const taskId = randomUUID()
   await db.idleTask(taskId, title, paths.root, new Date().toISOString())
   await db.close()
-  expect((await request.patch(`/api/team/members/${taskId}`, { data: { muted: true } })).ok()).toBe(true)
+  expect((await request.patch(`/api/team/members/${taskId}`, { data: { deafened: true } })).ok()).toBe(true)
   await setRelays(request, true)
   const item = await asBot<EaFollowup>(request, '/api/ea/followups', {
     when: 'in 1 second',

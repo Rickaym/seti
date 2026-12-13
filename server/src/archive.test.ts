@@ -506,7 +506,7 @@ describe('auto archive', () => {
     )
     const mentioned = await completeTask('Mentioned since', 5)
     const handle = (await ensureMember({ id: mentioned, title: 'Mentioned since' })).handle
-    await teamMembers.setMuted(mentioned, true)
+    await teamMembers.setDeafened(mentioned, true)
     await postTeamMessage({ kind: 'user' }, `@${handle} are you there?`)
     const pinned = await completeTask('Pinned and done', 5)
     await tasks.setPinned(pinned, true)

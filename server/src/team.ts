@@ -1,5 +1,4 @@
 import {
-  type AuditActor,
   clip,
   handleCandidates,
   isDirect,
@@ -17,7 +16,6 @@ import {
 } from '@seti/shared'
 import { audit } from './audit.js'
 import { now, tasks } from './db.js'
-import { refuseOtherAgent } from './ea-guard.js'
 import { HttpError } from './http.js'
 import { appendMessage, isRunning, runAutoTurn, sessionState } from './runner.js'
 import { eaInbox } from './store/inbox.js'
@@ -28,6 +26,7 @@ import { auditDirect, auditPost } from './team-audit.js'
 import { authorLabel, paced, speakerOf } from './team-author.js'
 import { publishTeam } from './team-events.js'
 import { stripSelfHeader } from './team-header.js'
+import { refuseIfMuted } from './team-mute.js'
 import {
   recipientFields,
   recipientMention,
@@ -91,6 +90,7 @@ const toMember = (task: Task, member: MemberRow, at: number, today: ReadonlySet<
   handle: member.handle,
   title: task.title,
   status: task.status,
+  deafened: member.deafened,
   muted: member.muted,
   active: isActive(task, at),
   active_today: today.has(task.id),
@@ -114,42 +114,6 @@ export async function teamMemberOf(taskId: string): Promise<TeamMember> {
     throw new HttpError(404, 'Task not found')
   }
   return toMember(task, await ensureMember(task), Date.now(), await activeToday())
-}
-
-/** Renames a task's handle or mutes it, for the user or for the task's own agent. */
-export async function updateMember(
-  taskId: string,
-  change: { handle?: string | undefined; muted?: boolean | undefined },
-  actor: Extract<AuditActor, 'user' | 'agent'>,
-): Promise<TeamMember> {
-  refuseOtherAgent(taskId)
-  const before = await teamMemberOf(taskId)
-  if (change.handle !== undefined && change.handle !== before.handle) {
-    if (!(await teamMembers.setHandle(taskId, change.handle))) {
-      throw new HttpError(409, `@${change.handle} is taken by another agent`)
-    }
-  }
-  if (change.muted !== undefined && change.muted !== before.muted) {
-    await teamMembers.setMuted(taskId, change.muted)
-  }
-  const after = await teamMemberOf(taskId)
-  if (after.handle === before.handle && after.muted === before.muted) {
-    return after
-  }
-  const what = [
-    ...(after.handle === before.handle ? [] : [`renamed @${before.handle} to @${after.handle}`]),
-    ...(after.muted === before.muted ? [] : [after.muted ? 'muted the team chat' : 'unmuted the team chat']),
-  ]
-  await audit.record({
-    actor,
-    kind: 'team.member_changed',
-    subject_type: 'task',
-    subject_id: taskId,
-    summary: `For task "${after.title}": ${what.join(', ')}`,
-    detail: { title: after.title, handle: after.handle, previous_handle: before.handle, muted: after.muted },
-  })
-  publishTeam({ type: 'member', member: after })
-  return after
 }
 
 export async function authorFields(author: TeamAuthor) {
@@ -248,14 +212,14 @@ async function planFor(
     member,
     kind: isMention ? 'mention' : 'broadcast',
     priority: isMention && !paced(author) ? 'now' : 'next',
-    skip: member.muted ? 'muted' : null,
+    skip: member.deafened ? 'deafened' : null,
     hold: (await holdReason(author, task, at)) ?? (isMention && !escalated ? await loopReason(author, task, at) : null),
     startIdle: isMention || (handles.has('all') && !paced(author)),
   }
 }
 
 /**
- * A direct message reaches its agent like a mention; while muted, it waits for the next turn.
+ * A direct message reaches its agent like a mention; while deafened, it waits for the next turn.
  * A reply, like an agent's message, reaches a running turn at its next step.
  */
 async function directPlan(author: TeamAuthor, to: TaskRecipient, reply: boolean): Promise<Plan> {
@@ -268,7 +232,7 @@ async function directPlan(author: TeamAuthor, to: TaskRecipient, reply: boolean)
     kind: 'direct',
     priority: paced(author) || reply ? 'next' : 'now',
     skip: null,
-    hold: held ?? (member.muted ? 'muted' : null),
+    hold: held ?? (member.deafened ? 'deafened' : null),
     startIdle: true,
   }
 }
@@ -399,12 +363,28 @@ export async function handOverAll(message: TeamMessage, targets: readonly Plan[]
   return deliveries
 }
 
-/** Stores a message, shows it to those who may see it, and hands it to the tasks it reaches. */
+export interface PostOptions {
+  to?: string | undefined
+  clientId?: string | undefined
+  /** The user or the EA sends as the agent, such as a file handoff, so its mute does not apply. */
+  onBehalf?: boolean
+}
+
+/**
+ * Stores a message, shows it to those who may see it, and hands it to the tasks it reaches. A
+ * muted agent's own post or direct message is refused and audited before anything is stored.
+ */
 export async function postTeamMessage(
   author: TeamAuthor,
   posted: string,
-  options: { to?: string | undefined; clientId?: string | undefined } = {},
+  options: PostOptions = {},
 ): Promise<TeamPosted> {
+  if (author.kind === 'task' && options.onBehalf !== true) {
+    await refuseIfMuted(author.taskId, {
+      channel: options.to === undefined ? 'post' : 'direct',
+      to: options.to ?? null,
+    })
+  }
   const fields = { ...(await authorFields(author)), client_id: options.clientId ?? null }
   const text = stripSelfHeader(posted, fields.author_handle ?? fields.author_kind)
   if (options.to !== undefined) {

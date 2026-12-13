@@ -149,5 +149,12 @@ export async function chatView(taskId: string): Promise<ChatView> {
   for (const row of await teamDeliveries.forMessages(own)) {
     deliveries.set(row.message_id, [...(deliveries.get(row.message_id) ?? []), row])
   }
-  return { taskId, handle: member.handle, muted: member.muted, messages: list, deliveries }
+  return {
+    taskId,
+    handle: member.handle,
+    deafened: member.deafened,
+    muted: member.muted,
+    messages: list,
+    deliveries,
+  }
 }
