@@ -83,6 +83,7 @@ async def test_health_reports_missing_keys() -> None:
         "provider_source": "host",
         "provider_socket": None,
         "provider_problem": None,
+        "tcp_problem": None,
     }
 
 
@@ -103,6 +104,7 @@ async def test_health_when_configured() -> None:
         "provider_source": "host",
         "provider_socket": None,
         "provider_problem": None,
+        "tcp_problem": None,
     }
 
 

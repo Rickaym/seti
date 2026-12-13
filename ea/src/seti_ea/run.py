@@ -1,4 +1,4 @@
-"""Serves the EA, and restarts its server in this process when Seti sends it another provider."""
+"""Serves the EA on its socket, and restarts its app in this process when Seti sends a provider."""
 
 import asyncio
 import contextlib
@@ -12,8 +12,8 @@ from fastapi import FastAPI
 from loguru import logger
 
 from seti_ea.config import Settings
+from seti_ea.ea_socket import CurrentApp, HealthOnly, SocketServer, SocketSetupError, socket_server
 from seti_ea.provider import SocketState, Supervisor
-from seti_ea.provider_socket import SocketServer, SocketSetupError, socket_server
 from seti_ea.redact import secrets_of
 from seti_ea.server import create_app
 from seti_ea.seti import SetiClient, SetiError
@@ -23,6 +23,7 @@ SYNC_TRIES = 24
 SYNC_WAIT_SECS = 5.0
 SYNC_TIMEOUT_SECS = 60.0
 GRACEFUL_SECS = 5
+HEALTH_HOST = "127.0.0.1"
 
 
 class AppFactory(Protocol):
@@ -35,15 +36,42 @@ Sync = Callable[[Settings, asyncio.Event], Awaitable[None]]
 
 
 class _Server(uvicorn.Server):
-    """Uvicorn's server, saying when it listens, so the EA asks for its provider only then."""
+    """Uvicorn running the app's lifespan and the signals, with the TCP health port if it could
+    bind it. It hands the socket the app while it serves, and says when, so the EA asks for its
+    provider only then."""
 
-    def __init__(self, config: uvicorn.Config) -> None:
+    def __init__(self, config: uvicorn.Config, app: FastAPI, current: CurrentApp) -> None:
         super().__init__(config)
         self.listening = asyncio.Event()
+        self._app = app
+        self._current = current
 
     async def startup(self, sockets: list[socket.socket] | None = None) -> None:
         await super().startup(sockets)
+        self._current.app = self._app
         self.listening.set()
+
+    async def shutdown(self, sockets: list[socket.socket] | None = None) -> None:
+        self._current.app = None
+        await super().shutdown(sockets)
+
+
+def health_listener(port: int, state: SocketState) -> list[socket.socket]:
+    """The TCP health port, bound; none when another process holds it, which the EA logs once and
+    reports in its health, since Seti never uses that port."""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        sock.bind((HEALTH_HOST, port))
+    except OSError as e:
+        sock.close()
+        problem = f"cannot listen on {HEALTH_HOST}:{port}: {e.strerror}"
+        if state.tcp_problem != problem:
+            logger.warning(f"EA runs without its health port: {problem}")
+        state.tcp_problem = problem
+        return []
+    state.tcp_problem = None
+    return [sock]
 
 
 def _report(answer: object) -> None:
@@ -88,16 +116,18 @@ async def _start(
     ready.set()
 
 
-def _socket(base: Settings, supervisor: Supervisor, state: SocketState) -> SocketServer | None:
-    """The provider socket's server, or None, with the reason in `state`, when it cannot be set up."""
+def _socket(
+    base: Settings, supervisor: Supervisor, state: SocketState, current: CurrentApp
+) -> SocketServer | None:
+    """The socket's server, or None, with the reason in `state`, when it cannot be set up."""
     if base.provider_socket is None:
         return None
     state.path = str(base.provider_socket)
     try:
-        return socket_server(supervisor, base.seti_api_token, base.provider_socket)
+        return socket_server(supervisor, base.seti_api_token, base.provider_socket, current)
     except SocketSetupError as e:
         state.problem = str(e)
-        logger.error(f"EA runs without its provider socket: {e}")
+        logger.error(f"EA runs without its socket, so Seti cannot reach it: {e}")
         return None
 
 
@@ -117,15 +147,15 @@ async def serve(
 ) -> int:
     """Serves until stopped and returns the exit code; a provider from Seti restarts the server.
 
-    Seti sends the provider on the EA's unix socket, which stays up across restarts. `secrets` is
-    the list the log sink scrubs, extended with each provider's key.
+    Seti reaches the EA only on its unix socket, which stays up across restarts and serves the app
+    the uvicorn server runs; the TCP port, when it binds, answers only health. `secrets` is the
+    list the log sink scrubs, extended with each provider's key.
     """
     supervisor = supervisor or Supervisor(base)
     state = SocketState()
-    provider_server = _socket(base, supervisor, state)
-    on_socket = (
-        None if provider_server is None else asyncio.create_task(_serve_socket(provider_server, state))
-    )
+    current = CurrentApp()
+    unix_server = _socket(base, supervisor, state, current)
+    on_socket = None if unix_server is None else asyncio.create_task(_serve_socket(unix_server, state))
     starting: asyncio.Task[None] | None = None
     first = True
     try:
@@ -133,29 +163,29 @@ async def serve(
             settings = supervisor.settings
             secrets[:] = sorted(set(secrets) | set(secrets_of(settings)), key=len, reverse=True)
             ready = asyncio.Event()
+            app = app_factory(settings, ready=ready, socket_state=state)
             config = uvicorn.Config(
-                app_factory(settings, ready=ready, socket_state=state),
-                host="127.0.0.1",
-                port=settings.port,
+                HealthOnly(app),
                 log_level="warning",
                 timeout_graceful_shutdown=GRACEFUL_SECS,
             )
-            server = _Server(config)
+            server = _Server(config, app, current)
             supervisor.serving(functools.partial(setattr, server, "should_exit", True))
             logger.info(
-                f"EA listening on 127.0.0.1:{settings.port} with model {settings.model} "
+                f"EA listening on {state.path}, health on {HEALTH_HOST}:{settings.port}, "
+                f"model {settings.model} "
                 f"on {settings.llm_api} at {settings.llm_host}, provider from {settings.provider_source}"
             )
             starting = asyncio.create_task(_start(sync, server, supervisor, ready, first))
             first = False
-            await server.serve()
+            await server.serve(sockets=health_listener(settings.port, state))
             starting.cancel()
             if supervisor.failed:
                 return 1
             if not supervisor.take():
                 return 0
     finally:
-        if provider_server is not None and on_socket is not None:
-            provider_server.should_exit = True
+        if unix_server is not None and on_socket is not None:
+            unix_server.should_exit = True
             with contextlib.suppress(asyncio.CancelledError):
                 await on_socket

@@ -29,7 +29,7 @@ import { watchAway } from './away.js'
 import { inBackground } from './background.js'
 import { setAfterProbe, setProbeLauncher } from './capabilities.js'
 import { compressEventStreams } from './compress-events.js'
-import { EA_SOCKET, EA_URL, PUBLIC_ACCESS, UI_DIST } from './config.js'
+import { EA_SOCKET, PUBLIC_ACCESS, UI_DIST } from './config.js'
 import { continuedPreface } from './crew/continue-on.js'
 import { handoverBrief } from './crew/handover.js'
 import { deviceRefused } from './device-scopes.js'
@@ -253,11 +253,7 @@ const defaultAccess = (): AccessGuardOptions => ({
   verify: PUBLIC_ACCESS?.cloudflare ? createAccessVerifier(PUBLIC_ACCESS.cloudflare) : null,
 })
 
-export function createApp(
-  access: AccessGuardOptions = defaultAccess(),
-  eaUrl: string = EA_URL,
-  eaSocket: string = EA_SOCKET,
-): Hono {
+export function createApp(access: AccessGuardOptions = defaultAccess(), eaSocket: string = EA_SOCKET): Hono {
   const local = access.local ?? defaultLocalAuth()
   const app = new Hono()
   const shell = createUiShell(UI_DIST)
@@ -346,11 +342,11 @@ export function createApp(
   app.route('/api/ea', eaReplyRoutes)
   app.route('/api/ea', eaRelayRoutes)
   app.route('/api/ea', eaProviderRoutes(eaSocket))
-  app.route('/api/ea', eaRoutes(eaUrl))
+  app.route('/api/ea', eaRoutes(eaSocket))
   app.route('/api/local-session', localSessionRoutes(local))
   app.route('/api/auth/step-up', stepUpRoutes)
   app.route('/api/auth', authRoutes(access.access))
-  app.route('/api/devices/call', deviceCallRoutes(eaUrl))
+  app.route('/api/devices/call', deviceCallRoutes(eaSocket))
   app.route('/api/devices', deviceRoutes(access.access))
   app.route('/api/widget', widgetRoutes)
   app.route('/api/sandbox', sandboxRoutes)

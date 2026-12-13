@@ -161,19 +161,19 @@ Report it privately through GitHub's private vulnerability reporting, never in a
 
 ## What runs and listens where
 
-| Process                          | Runs as                            | Listens                                                                                          |
-| -------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `seti.service`                   | the Seti user (systemd user unit)  | `127.0.0.1:3006`; refuses a `Host` not its own                                                   |
-| `seti-ea.service`                | the Seti user                      | `127.0.0.1:3007`; its token only, but `/health`; `run/ea.sock` in the Seti home for its provider |
-| Agents, terminals, `!` commands  | the Seti user, in bubblewrap       | nothing; loopback to their own egress proxy                                                      |
-| Proxy of an unsandboxed agent    | the Seti user, with Proxy on       | `127.0.0.1:<random>`; the agent's token only                                                     |
-| Agents on Host network           | the Seti user, in bubblewrap       | no TCP port (bind refused); UDP ports they bind; their proxy on `127.0.0.1:<random>`             |
-| Converters, reminders, mod logic | the Seti user, in bubblewrap       | nothing                                                                                          |
-| Dreams                           | the Seti user, in bubblewrap       | nothing; loopback to a model-only proxy                                                          |
-| Agents' container engines        | the Seti user, in its subuid range | a unix socket in the agent's sandbox only                                                        |
-| `seti-redis@<user>` (optional)   | a system unit, `--with-redis`      | a unix socket only the Seti user opens; no TCP                                                   |
-| PostgreSQL                       | the system service                 | its unix socket, peer authentication                                                             |
-| `cloudflared.service` (optional) | the Seti user                      | nothing; outbound to Cloudflare                                                                  |
+| Process                          | Runs as                            | Listens                                                                                         |
+| -------------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `seti.service`                   | the Seti user (systemd user unit)  | `127.0.0.1:3006`; refuses a `Host` not its own                                                  |
+| `seti-ea.service`                | the Seti user                      | `run/ea.sock` in the Seti home, its token only, but `/health`; `127.0.0.1:3007`, `/health` only |
+| Agents, terminals, `!` commands  | the Seti user, in bubblewrap       | nothing; loopback to their own egress proxy                                                     |
+| Proxy of an unsandboxed agent    | the Seti user, with Proxy on       | `127.0.0.1:<random>`; the agent's token only                                                    |
+| Agents on Host network           | the Seti user, in bubblewrap       | no chosen TCP port (bind refused); UDP ports they bind; their proxy on `127.0.0.1:<random>`     |
+| Converters, reminders, mod logic | the Seti user, in bubblewrap       | nothing                                                                                         |
+| Dreams                           | the Seti user, in bubblewrap       | nothing; loopback to a model-only proxy                                                         |
+| Agents' container engines        | the Seti user, in its subuid range | a unix socket in the agent's sandbox only                                                       |
+| `seti-redis@<user>` (optional)   | a system unit, `--with-redis`      | a unix socket only the Seti user opens; no TCP                                                  |
+| PostgreSQL                       | the system service                 | its unix socket, peer authentication                                                            |
+| `cloudflared.service` (optional) | the Seti user                      | nothing; outbound to Cloudflare                                                                 |
 
 These paths answer without a token, a session or Access, each with its own check: `/api/ping`;
 `/api/local-session` (the local token, on loopback); `/api/auth` sign-in and setup calls (rate
@@ -672,14 +672,9 @@ The EA's model provider and key can be set in Settings, EA instead of its host f
 - The key is sealed in the secret store under `ea_provider_key`; no route returns it, and the
   page shows only Set or Not set. The audit log records each save with the host, model and whether
   the key changed, and each removal with the host, never the key.
-- Seti hands the provider, key included, to one place: `PUT /provider` on the EA's unix socket,
-  `run/ea.sock` in the Seti home, with the EA's token. The EA keeps the folder at mode 0700 and the
-  socket at 0600, and clears only a socket nothing listens on, so a second EA never takes over a
-  live one's. Before it connects, Seti checks that the Seti user alone owns and can reach both,
-  as it does for the node's socket, and sends nothing otherwise or without the EA's token. The
-  key never goes to the EA's TCP port, which Seti's proxy forwards browser calls to, so a process
-  that takes that port while the EA is down does not receive it. Keep the socket under the Seti
-  home, never in a folder a sandbox mounts. Seti sends the provider when you save or remove it and
+- Seti hands the provider, key included, to one place: `PUT /provider` on the EA's socket (see
+  [How Seti reaches the EA](#how-seti-reaches-the-ea)), with the EA's token, and sends nothing
+  without the token. Seti sends the provider when you save or remove it and
   when the EA asks after a start (`POST /api/ea/provider/sync`, which answers only what the EA did
   with it), each under one lock, so a save, a removal and an ask never interleave. The EA holds
   the key in memory only, scrubs it from its logs, and answers no route with it.
@@ -700,10 +695,27 @@ The EA's model provider and key can be set in Settings, EA instead of its host f
 - While a provider is saved it wins over the host files for the model settings; Settings, EA shows
   which source the running EA uses. Host file on the card deletes the provider and the key.
 
-The EA's TCP port has a weakness this does not change: while the EA is down, a local process that
-takes `127.0.0.1:3007` receives the EA's token from the calls Seti's proxy forwards. The token
-reaches no provider key, since Seti sends the key only to the socket, but that process can act as
-the EA until the EA is back. On a machine shared with other users, keep the EA running.
+## How Seti reaches the EA
+
+Seti reaches the EA only on its unix socket, `run/ea.sock` in the Seti home
+([EA-28](protocol.md#14-the-assistant)). Every call the page and the paired app make under
+`/api/ea` and `/api/devices/call` (health, tools, prompt, ICE servers, signalling, chat and the live
+call), and the provider above, go there with the EA's token, which Seti's own API accepts as the
+EA. The EA keeps the folder at mode 0700 and the socket at 0600, and clears only a socket nothing
+listens on, so a second EA never takes over a live one's. Before each connection Seti checks that
+the Seti user alone owns and can reach both, as it does for the node's socket, and sends nothing,
+the token included, when a check fails. Keep the socket under the Seti home, never in a folder a
+sandbox mounts.
+
+The EA's TCP port, `127.0.0.1:3007` (`EA_PORT`), answers only `GET /health`, which needs no token
+and carries no secret; every other path gets a 404, the token notwithstanding. Seti never sends that
+port a token. `seti doctor` reads that port without one, and only when the socket does not answer,
+and reports what the answer says without taking it as proof that the EA sent it. A process that
+takes the port while the EA is down or restarting therefore receives nothing it can act with, and
+when a process already holds the port at start, the EA logs it once, serves its socket all the same
+and reports the problem in the health it answers there. Give `seti.service`
+and `seti-ea.service` the same `SETI_HOME`, or the same `SETI_EA_SOCKET`, or Seti cannot reach the
+EA at all.
 
 ## MCP servers in the sandbox
 
@@ -1086,10 +1098,11 @@ inside its own sandbox and permissions, and never posts to everyone.
   clipped user agent.
 - Proxy for an unsandboxed agent routes the traffic its processes send through the proxy
   variables; anything that ignores or unsets them goes direct (Seti's proxy outside the sandbox).
-- An agent on Host network cannot bind a TCP port, but it can bind UDP ports and it connects to
-  what this machine's network reaches: services on loopback by TCP, where Seti's API and the EA
-  need tokens it lacks, PostgreSQL over TCP takes it in without a password where `pg_hba.conf`
-  trusts local TCP, and Redis over TCP takes it in unless Redis requires a password; the local
+- An agent on Host network cannot bind a chosen TCP port, but it can bind UDP ports and it
+  connects to what this machine's network reaches: services on loopback by TCP, where Seti's API
+  needs a token it lacks and the EA's TCP port answers only its token-less health, PostgreSQL
+  over TCP takes it in without a password where `pg_hba.conf` trusts local TCP, and Redis over
+  TCP takes it in unless Redis requires a password; the local
   network and any host for traffic that skips its proxy; the cloud metadata address and this
   machine's cloud identity; abstract Unix sockets on kernels before Linux 6.12; other agents' TCP
   services on loopback. It cannot reach the database or Redis Unix sockets, Seti's tokens and key

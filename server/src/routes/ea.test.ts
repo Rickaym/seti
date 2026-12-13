@@ -1,8 +1,11 @@
 import { randomUUID } from 'node:crypto'
+import fs from 'node:fs'
 import http from 'node:http'
-import type { AddressInfo } from 'node:net'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import os from 'node:os'
+import { join } from 'node:path'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../app.js'
+import { credential } from '../credentials.js'
 import { auditEvents } from '../store/audit.js'
 import { userApi } from '../test-api.js'
 import { EA_AUTH, USER_AUTH } from '../test-auth.js'
@@ -47,35 +50,24 @@ const bot = http.createServer((req, res) => {
   })
 })
 
-const listen = async (server: http.Server) =>
-  new Promise<number>((resolve) => {
-    server.listen(0, '127.0.0.1', () => {
-      resolve((server.address() as AddressInfo).port)
-    })
-  })
+const scratch = fs.mkdtempSync(join(os.tmpdir(), 'seti-ea-relay-'))
+const SOCKET = join(scratch, 'ea.sock')
+const NONE = join(scratch, 'none.sock')
 
-/** A port that was just free, so nothing answers there. */
-async function closedPort(): Promise<number> {
-  const server = http.createServer()
-  const port = await listen(server)
-  await new Promise((resolve) => server.close(resolve))
-  return port
-}
-
-let botHost = ''
 let app: ReturnType<typeof createApp>
 const { sendRaw } = userApi(() => app)
 let downApp: ReturnType<typeof createApp>
 
 beforeAll(async () => {
-  const port = await listen(bot)
-  botHost = `127.0.0.1:${String(port)}`
-  app = createApp({ access: null, verify: null }, `http://127.0.0.1:${String(port)}`)
-  downApp = createApp({ access: null, verify: null }, `http://127.0.0.1:${String(await closedPort())}`)
+  await new Promise<void>((resolve) => bot.listen(SOCKET, resolve))
+  fs.chmodSync(SOCKET, 0o600)
+  app = createApp({ access: null, verify: null }, SOCKET)
+  downApp = createApp({ access: null, verify: null }, NONE)
 })
 
 afterAll(async () => {
   await new Promise((resolve) => bot.close(resolve))
+  fs.rmSync(scratch, { recursive: true, force: true })
 })
 
 beforeEach(() => {
@@ -120,6 +112,9 @@ describe('EA proxy with the bot up', () => {
     expect(await ice.json()).toEqual({ iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }] })
     expect(seen.map((r) => `${r.method} ${r.url}`)).toEqual(['GET /health', 'GET /ice'])
     expect(seen[0]?.headers.cookie).toBeUndefined()
+    expect(seen.map((r) => r.headers.authorization)).toEqual(
+      Array(2).fill(`Bearer ${credential('local-token-ea') ?? ''}`),
+    )
   })
 
   it("relays the EA's tool list and refuses one it cannot read", async () => {
@@ -164,7 +159,7 @@ describe('EA proxy with the bot up', () => {
     expect(seen).toHaveLength(1)
     expect(seen[0]).toMatchObject({ method: 'POST', url: '/offer', body: OFFER })
     expect(seen[0]?.headers['content-type']).toBe('application/json')
-    expect(seen[0]?.headers.host).toBe(botHost)
+    expect(seen[0]?.headers.host).toBe('localhost')
     expect(seen[0]?.headers.origin).toBeUndefined()
   })
 
@@ -309,7 +304,7 @@ describe('EA proxy with the bot down', () => {
     expect(res.headers.get('cache-control')).toBe('no-store')
     const payload = (await res.json()) as { running: boolean; reason: string }
     expect(payload.running).toBe(false)
-    expect(payload.reason).toMatch(/^Nothing answers at http:\/\/127\.0\.0\.1:\d+ \(ECONNREFUSED\)$/)
+    expect(payload.reason).toBe(`Nothing answers at ${NONE} (ENOENT)`)
   })
 
   it('says the EA is not running when its prompt is asked for', async () => {
@@ -323,7 +318,7 @@ describe('EA proxy with the bot down', () => {
     expect(res.status).toBe(200)
     const { data } = (await res.json()) as { data: { running: boolean; reason: string } }
     expect(data.running).toBe(false)
-    expect(data.reason).toMatch(/ECONNREFUSED/)
+    expect(data.reason).toMatch(/ENOENT/)
   })
 
   it('answers 503 with a readable reason for the call endpoints', async () => {
@@ -338,7 +333,56 @@ describe('EA proxy with the bot down', () => {
       expect(res.headers.get('cache-control')).toBe('no-store')
       const payload = (await res.json()) as { error: { title: string; detail: string } }
       expect(payload.error.title).toBe('EA is not running')
-      expect(payload.error.detail).toMatch(/ECONNREFUSED/)
+      expect(payload.error.detail).toMatch(/ENOENT/)
+    }
+  })
+})
+
+describe('EA proxy with a socket another user could reach', () => {
+  const refusedHealth = async () => {
+    const payload = (await (await send(app, 'GET', '/health')).json()) as { running: boolean; reason: string }
+    const chat = await send(app, 'POST', '/chat', '{"text":"Hello"}')
+    expect(chat.status).toBe(503)
+    expect(seen).toEqual([])
+    return payload
+  }
+
+  it('sends nothing to a socket other users can reach, or in a folder they can enter', async () => {
+    fs.chmodSync(SOCKET, 0o660)
+    try {
+      expect(await refusedHealth()).toEqual({
+        running: false,
+        reason: `Seti sent the EA nothing: Other users can reach the socket ${SOCKET}`,
+      })
+    } finally {
+      fs.chmodSync(SOCKET, 0o600)
+    }
+    fs.chmodSync(scratch, 0o750)
+    try {
+      expect((await refusedHealth()).reason).toMatch(
+        /^Seti sent the EA nothing: The folder .* must belong to this user/,
+      )
+    } finally {
+      fs.chmodSync(scratch, 0o700)
+    }
+  })
+
+  it('sends nothing to a socket another user owns', async () => {
+    const real = fs.statSync
+    const owner = (process.getuid?.() ?? 0) + 1
+    const stat = vi.spyOn(fs, 'statSync').mockImplementation((file: fs.PathLike) => {
+      const found = real(file)
+      if (file === SOCKET) {
+        found.uid = owner
+      }
+      return found
+    })
+    try {
+      expect((await refusedHealth()).reason).toBe(
+        `Seti sent the EA nothing: The socket ${SOCKET} belongs to another user`,
+      )
+    } finally {
+      stat.mockRestore()
     }
   })
 })

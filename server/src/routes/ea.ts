@@ -1,5 +1,4 @@
-import http from 'node:http'
-import https from 'node:https'
+import type http from 'node:http'
 import { Readable } from 'node:stream'
 import {
   eaChatInput,
@@ -14,116 +13,57 @@ import { bodyLimit } from 'hono/body-limit'
 import type { ZodType } from 'zod'
 import { audit } from '../audit.js'
 import { claimSend, releaseSend, sendKey } from '../client-sends.js'
+import { EA_SOCKET } from '../config.js'
 import { credential } from '../credentials.js'
 import { recordChatReply, repeatedChat } from '../ea-chat-sends.js'
 import { fromDelegate } from '../ea-guard.js'
+import {
+  EaSocketUnsafe,
+  EaTimeout,
+  EaUnreachable,
+  eaAsk,
+  eaRequest,
+  type EaRequest,
+  type EaSocket,
+} from '../ea-socket.js'
 import { errorText } from '../error-text.js'
 import { fail, ok, validJson } from '../http.js'
 
-const CONNECT_TIMEOUT_MS = 2_000
-const ANSWER_TIMEOUT_MS = 30_000
 const BODY_MAX = 512 * 1024
-
-/** The bot could not be reached at all, as opposed to answering slowly or with an error. */
-class EaUnreachable extends Error {}
-
-class EaTimeout extends Error {}
-
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE'
-
-function errorCode(e: unknown): string {
-  if (e instanceof Error && 'code' in e && typeof e.code === 'string') {
-    return e.code
-  }
-  return errorText(e)
-}
-
-/** Sends one request to the bot; connecting has its own short deadline, answering a longer one. */
-async function request(target: string, token: string | null, { method, path, body }: Forward) {
-  const url = new URL(path, target)
-  const client = url.protocol === 'https:' ? https : http
-  const headers: http.OutgoingHttpHeaders = { accept: 'application/json' }
-  if (token !== null) {
-    headers.authorization = `Bearer ${token}`
-  }
-  if (body !== null) {
-    headers['content-type'] = 'application/json'
-    headers['content-length'] = Buffer.byteLength(body)
-  }
-  return new Promise<http.IncomingMessage>((resolve, reject) => {
-    let connected = false
-    const req = client.request(url, { method, headers }, (res) => {
-      clearTimeout(connectTimer)
-      resolve(res)
-    })
-    const connectTimer = setTimeout(() => {
-      req.destroy(new EaUnreachable(`no connection within ${String(CONNECT_TIMEOUT_MS)} ms`))
-    }, CONNECT_TIMEOUT_MS)
-    req.on('socket', (socket) => {
-      if (!socket.connecting) {
-        connected = true
-        clearTimeout(connectTimer)
-        return
-      }
-      socket.once('connect', () => {
-        connected = true
-        clearTimeout(connectTimer)
-      })
-    })
-    req.setTimeout(ANSWER_TIMEOUT_MS, () => {
-      req.destroy(new EaTimeout(`no answer within ${String(ANSWER_TIMEOUT_MS / 1000)} s`))
-    })
-    req.on('error', (e) => {
-      clearTimeout(connectTimer)
-      reject(connected || e instanceof EaTimeout ? e : new EaUnreachable(errorCode(e)))
-    })
-    req.end(body ?? undefined)
-  })
-}
-
 const NO_STORE = 'no-store'
-
-interface Forward {
-  method: Method
-  path: string
-  body: string | null
-}
 
 type Unreachable = (c: Context, reason: string) => Response
 
 const notRunning: Unreachable = (c, reason) => fail(c, 503, 'EA is not running', reason)
 
-export interface EaTarget {
-  url: string
-  token: string | null
-}
-
-/** Asks the bot about its live call, or ends it; null when it cannot answer. */
-export async function eaCall(target: EaTarget, method: 'GET' | 'DELETE'): Promise<unknown> {
+/** Asks the EA about its live call, or ends it; null when it cannot answer. */
+export async function eaCall(socket: EaSocket, method: 'GET' | 'DELETE'): Promise<unknown> {
   try {
-    const res = await request(target.url, target.token, { method, path: '/call', body: null })
-    const chunks: Buffer[] = []
-    for await (const chunk of res) {
-      chunks.push(Buffer.from(chunk as Uint8Array))
-    }
-    return res.statusCode === 200 ? (JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown) : null
+    const answer = await eaAsk(socket, { method, path: '/call', body: null })
+    return answer?.status === 200 ? answer.body : null
   } catch {
     return null
   }
 }
 
-/** Streams the bot's answer back with its status; only the content type crosses over. */
-async function relay(c: Context, target: EaTarget, forward: Forward, unreachable = notRunning) {
+/** Why the EA's socket gave no answer, for a page to show. */
+function unreachedReason(socket: EaSocket, e: EaUnreachable | EaSocketUnsafe): string {
+  return e instanceof EaSocketUnsafe
+    ? `Seti sent the EA nothing: ${e.message}`
+    : `Nothing answers at ${socket.path} (${e.message})`
+}
+
+/** Streams the EA's answer back with its status; only the content type crosses over. */
+async function relay(c: Context, socket: EaSocket, forward: EaRequest, unreachable = notRunning) {
   c.header('cache-control', NO_STORE)
   let res: http.IncomingMessage
   try {
-    res = await request(target.url, target.token, forward)
+    res = await eaRequest(socket, forward)
   } catch (e) {
-    if (e instanceof EaUnreachable) {
-      return unreachable(c, `Nothing answers at ${target.url} (${e.message})`)
+    if (e instanceof EaUnreachable || e instanceof EaSocketUnsafe) {
+      return unreachable(c, unreachedReason(socket, e))
     }
-    const detail = errorText(e)
-    return fail(c, e instanceof EaTimeout ? 504 : 502, 'EA did not answer', detail)
+    return fail(c, e instanceof EaTimeout ? 504 : 502, 'EA did not answer', errorText(e))
   }
   const headers = new Headers({ 'cache-control': NO_STORE })
   const type = res.headers['content-type']
@@ -158,8 +98,8 @@ interface Checked<T> {
 }
 
 /** A read-only answer of the running EA, checked against its schema before a page reads it. */
-async function relayChecked<T>(c: Context, target: EaTarget, { path, schema, what }: Checked<T>) {
-  const res = await relay(c, target, { method: 'GET', path, body: null }, reportNotRunning)
+async function relayChecked<T>(c: Context, socket: EaSocket, { path, schema, what }: Checked<T>) {
+  const res = await relay(c, socket, { method: 'GET', path, body: null }, reportNotRunning)
   if (!res.ok) {
     return res
   }
@@ -171,14 +111,14 @@ async function relayChecked<T>(c: Context, target: EaTarget, { path, schema, wha
 }
 
 /** The EA's whole prompt is for the user to read; the EA and agents have no use for it. */
-const relayPrompt = async (c: Context, target: EaTarget) =>
+const relayPrompt = async (c: Context, socket: EaSocket) =>
   fromDelegate()
     ? fail(c, 403, 'Forbidden', "The EA's prompt is for the user to read in Seti")
-    : relayChecked(c, target, { path: '/prompt', schema: eaPromptAnswer, what: 'a prompt' })
+    : relayChecked(c, socket, { path: '/prompt', schema: eaPromptAnswer, what: 'a prompt' })
 
 /** Sends a typed message to the bot and audits it once the bot takes it. */
-async function relayChat(c: Context, target: EaTarget, input: { text: string }) {
-  const res = await relay(c, target, { method: 'POST', path: '/chat', body: JSON.stringify(input) })
+async function relayChat(c: Context, socket: EaSocket, input: { text: string }) {
+  const res = await relay(c, socket, { method: 'POST', path: '/chat', body: JSON.stringify(input) })
   if (res.ok) {
     await audit.record({
       actor: 'user',
@@ -191,20 +131,20 @@ async function relayChat(c: Context, target: EaTarget, input: { text: string }) 
   return res
 }
 
-/** Forwards the EA endpoints to the voice bot at `target`; bodies are validated, then sent as is. */
-export function eaRoutes(url: string, token: string | null = credential('local-token-ea')): Hono {
-  const target: EaTarget = { url, token }
+/** Forwards the EA endpoints to the EA's unix socket; bodies are validated, then sent as is. */
+export function eaRoutes(path: string = EA_SOCKET, token: string | null = credential('local-token-ea')): Hono {
+  const socket: EaSocket = { path, token }
   const app = new Hono()
   app
-    .get('/health', async (c) => relay(c, target, { method: 'GET', path: '/health', body: null }, reportNotRunning))
-    .get('/tools', async (c) => relayChecked(c, target, { path: '/tools', schema: eaToolsAnswer, what: 'a tool list' }))
-    .get('/prompt', async (c) => relayPrompt(c, target))
-    .get('/ice', async (c) => relay(c, target, { method: 'GET', path: '/ice', body: null }))
+    .get('/health', async (c) => relay(c, socket, { method: 'GET', path: '/health', body: null }, reportNotRunning))
+    .get('/tools', async (c) => relayChecked(c, socket, { path: '/tools', schema: eaToolsAnswer, what: 'a tool list' }))
+    .get('/prompt', async (c) => relayPrompt(c, socket))
+    .get('/ice', async (c) => relay(c, socket, { method: 'GET', path: '/ice', body: null }))
     .post('/offer', limit, validJson(eaOfferInput), async (c) =>
-      relay(c, target, { method: 'POST', path: '/offer', body: await c.req.text() }),
+      relay(c, socket, { method: 'POST', path: '/offer', body: await c.req.text() }),
     )
     .patch('/offer', limit, validJson(eaIcePatchInput), async (c) =>
-      relay(c, target, { method: 'PATCH', path: '/offer', body: await c.req.text() }),
+      relay(c, socket, { method: 'PATCH', path: '/offer', body: await c.req.text() }),
     )
     .post('/chat', limit, validJson(eaChatInput), async (c) => {
       const { client_id: clientId, ...input } = c.req.valid('json')
@@ -213,7 +153,7 @@ export function eaRoutes(url: string, token: string | null = credential('local-t
         return repeatedChat(key)
       }
       const release = async () => (key === null ? undefined : releaseSend(key))
-      const res = await relayChat(c, target, input).catch(async (e: unknown) => {
+      const res = await relayChat(c, socket, input).catch(async (e: unknown) => {
         await release()
         throw e
       })
