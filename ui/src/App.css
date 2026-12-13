@@ -619,6 +619,7 @@ html[data-titlebar='overlay']
   --agent-faint: var(--accent);
   --agent-hairline: transparent;
   --agent-room: var(--background);
+  --agent-bone: var(--muted);
   --agent-select: color-mix(in oklch, var(--primary) 28%, transparent);
   --agent-ring: var(--accent);
   --agent-send: var(--primary);
@@ -630,6 +631,7 @@ html[data-titlebar='overlay']
   --agent-faint: var(--agent-wash);
   --agent-hairline: color-mix(in oklab, var(--agent-stripe) 45%, transparent);
   --agent-room: color-mix(in oklab, var(--agent-stripe) 8%, var(--background));
+  --agent-bone: color-mix(in oklab, var(--agent-stripe) 12%, var(--muted));
   --agent-select: color-mix(in oklab, var(--agent-stripe) 32%, transparent);
   --agent-ring: color-mix(in oklab, var(--agent-stripe) 40%, transparent);
   --agent-send: var(--agent-stripe);
