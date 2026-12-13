@@ -14,18 +14,18 @@ async function insertInstall(extra: { pending_hash?: string; pending_reason?: st
 }
 
 describe('the mods_runtime migration', () => {
-  it('keeps an install pinned, with a whole pending update or none, and a 24 h default delay', async () => {
+  it('keeps an install pinned, with a whole pending update that waits for consent, or none', async () => {
     await insertInstall({})
-    const [row] = await sql<{ update_delay_hours: number }[]>`SELECT update_delay_hours FROM mod_install LIMIT 1`
-    expect(row?.update_delay_hours).toBe(24)
     await insertInstall({ pending_hash: HASH, pending_reason: 'consent', pending_since: now() })
     await expect(insertInstall({ pending_hash: HASH })).rejects.toThrow(/check constraint/)
-    await expect(insertInstall({ pending_hash: HASH, pending_reason: 'soon', pending_since: now() })).rejects.toThrow(
-      /check constraint/,
-    )
-    await expect(sql`UPDATE mod_install SET update_delay_hours = 169 WHERE pending_hash IS NULL`).rejects.toThrow(
-      /check constraint/,
-    )
+    for (const reason of ['soon', 'delay']) {
+      await expect(insertInstall({ pending_hash: HASH, pending_reason: reason, pending_since: now() })).rejects.toThrow(
+        /check constraint/,
+      )
+    }
+    const delay = await sql`SELECT 1 FROM information_schema.columns
+      WHERE table_name = 'mod_install' AND column_name = 'update_delay_hours'`
+    expect(delay).toHaveLength(0)
   })
 
   it('stores versions only under a full hash', async () => {

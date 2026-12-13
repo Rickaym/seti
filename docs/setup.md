@@ -163,7 +163,9 @@ the way back in. On the public hostname (`SETI_PUBLIC_URL`) Seti takes a passkey
 Cloudflare Access login it verifies itself when Access guards the hostname (API-9 in
 [the protocol](protocol.md#19-client-contract)). Add passkeys in Settings, Sign-in from a browser
 that is already signed in; `seti setup-code` on the host prints a one-time code that enrolls the
-first passkey from anywhere.
+first passkey from anywhere. Turning Require passkey off asks for a fresh passkey check, and the
+local token alone cannot do it; if you lost every passkey, enroll a new one with `seti setup-code`,
+sign in with it and turn the setting off.
 
 Scripts send the token with curl's `-K`, so it stays out of the process list:
 

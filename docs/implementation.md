@@ -759,7 +759,6 @@ protocol. An install can change these:
 | Tier surfaces (ATT-8)        | Settings, Notifications                     |
 | Resume after restart (RES-4) | Settings, Lifecycle                         |
 | Repeat guard (GRD-4)         | Settings, Lifecycle                         |
-| Mod update delay (MOD-15)    | Settings, Mods                              |
 | Poller and mod worker counts | `SETI_POLLER_WORKERS`, `SETI_MOD_WORKERS`   |
 
 Every other value is a constant in `shared/src/` or `server/src/`, next to the code that uses it.
