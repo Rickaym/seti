@@ -4,8 +4,8 @@ import { RefreshCw } from 'lucide-react'
 export function RewordedMark({ updated }: { updated: boolean }) {
   return (
     <span
-      role="status"
       aria-live="polite"
+      aria-atomic="true"
       data-testid="request-updated"
       className="flex items-center gap-1 text-2xs text-muted-foreground"
     >

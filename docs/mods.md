@@ -306,7 +306,7 @@ value and shows the card from the arguments themselves. A reading that throws, t
 seconds, returns anything but text, names a value no argument holds or names one argument for two
 parts shows the call as written, still held, with a line in Seti's words saying why. A request
 waits at most 750 ms: after that it shows the call as written and Seti words it again, once, when
-the reading arrives; the card then says Updated and ignores taps on its answers for half a second. A reading that throws is a failed event, so 5 in a row back off and 20 in an
+the reading arrives; the card in the agent's chat then says Updated and ignores taps on its answers for half a second. A reading that throws is a failed event, so 5 in a row back off and 20 in an
 hour turn the mod off. The request's summary is the recipient and message the reading checked out
 to, and Seti follows a thread only when the reading passes the card's checks and its recipient
 argument reads as a recipient.
