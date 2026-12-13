@@ -1,5 +1,5 @@
 import type { PermissionRequest } from '@seti/shared'
-import { apiData, expect, test } from './support/fixtures.js'
+import { apiData, expect, test, unique } from './support/fixtures.js'
 import { fixtureCopy, installFolder } from './support/mod-fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import {
@@ -13,7 +13,8 @@ import {
   RELAY_MOD,
   RELAY_NOTE,
   SLOW_NOTE,
-  startSender,
+  startIdleAgent,
+  askToCall,
   tapWhenUpdated,
   treatAsSlack,
 } from './support/relay-server.js'
@@ -101,13 +102,16 @@ test('a card worded again after a slow reading says Updated and ignores a tap th
   await installFolder(request, fixtureCopy(RELAY_MOD))
   const relay = addRemoteServer('relay', 'relay.example.com')
   await tapWhenUpdated(page)
-  const id = await startSender(request, relay.tool('post_message'), SLOW_NOTE)
+  const id = await startIdleAgent(request)
   await page.goto(`/#agents/${id}`)
+  await expect(page.getByRole('main').getByText('Say hello')).toBeVisible()
+  const note = { ...SLOW_NOTE, text: unique(SLOW_NOTE.text) }
+  await askToCall(request, id, relay.tool('post_message'), note)
   const chat = sendCard(page)
   await expect(chat.getByTestId('plain-reading')).toContainText('has not read it yet', { timeout: 15_000 })
   await expect(chat.getByTestId('request-updated')).toHaveText('Updated', { timeout: 15_000 })
   await expect(page.locator('html')).toHaveAttribute('data-updated-tap', /^(No|Deny) settling$/)
-  await expect(chat.getByTestId('plain-message')).toHaveText(SLOW_NOTE.text)
+  await expect(chat.getByTestId('plain-message')).toHaveText(note.text)
   const asked = await apiData<PermissionRequest[]>(request, `/tasks/${id}/permission-requests`)
   expect(asked.map((one) => one.state)).toEqual(['pending'])
   await chat.screenshot({ path: test.info().outputPath('mod-read-updated.png') })
