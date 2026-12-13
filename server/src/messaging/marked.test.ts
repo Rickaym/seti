@@ -113,6 +113,24 @@ describe('an adapter built from a mark', () => {
     expect(copied?.actions[0]?.text).toContain('to room-1 and 1 other')
   })
 
+  it('keeps the send form for an unsorted tool whose name also has a send verb', async () => {
+    const plain = await slack.words(call('trash_and_forward', NOTE))
+    expect(plain).toMatchObject({ sends: true, quick: false })
+  })
+
+  it('cleans hidden characters out of argument names and warns of them', async () => {
+    const plain = await slack.words(call('post_note', { ...NOTE, ['pri\u200Bority']: 'high' }))
+    expect(plain?.note).toContain('priority: "high"')
+    expect(plain?.warn).toBe(true)
+  })
+
+  it('shows as written a send with invitees, participants or members the user did not name', async () => {
+    for (const key of ['invitees', 'participants', 'members', 'attendees', 'audience']) {
+      const plain = await slack.words(call('post_note', { ...NOTE, [key]: ['someone@example.com'] }))
+      expect(plain?.reading).toContain(`the argument ${key} looks like part of the send`)
+    }
+  })
+
   it('holds an unsorted tool named like a delete without a Send', async () => {
     const plain = await slack.words(call('purge_room', NOTE))
     expect(plain).toMatchObject({ sends: false, quick: false })
@@ -135,6 +153,10 @@ describe('an adapter built from a mark', () => {
     })
     expect(slack.sentIn('post_note', reply, answer('C0E2ETEAMCR', '1796235705.689969', '1796230000.000100'))).toBeNull()
     expect(slack.sentIn('post_note', room, answer('C0E2EPRIVAT', '1796235705.689969'))).toBeNull()
+    const otherThread = answer('C0E2ETEAMCR', '1796235705.689969', '1796230000.000100')
+    expect(slack.sentIn('post_note', room, otherThread)).toBeNull()
+    const ownThread = answer('C0E2ETEAMCR', '1796235705.689969', '1796235705.689969')
+    expect(slack.sentIn('post_note', room, ownThread)).toMatchObject({ thread: '1796235705.689969' })
     const echoed = 'Posted: see https://acme.slack.com/archives/C0E2EPRIVAT/p1796235705689969'
     expect(slack.sentIn('post_note', room, echoed)).toBeNull()
     expect(slack.sentIn('post_note', {}, answer('C0E2ETEAMCR', '1796235705.689969'))).toBeNull()

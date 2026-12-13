@@ -817,16 +817,20 @@ What a mark trusts is your reading of the server's tools, not the server. A send
 arguments you named only when every one of them holds plain values and no other argument looks
 like a recipient or a message; otherwise it shows the call as written, still waiting as a send.
 Seti follows a Slack thread only when the server answers with Slack's Web API answer naming the
-channel and thread the call itself gave, never from a link in the answer's text, which a server
-can copy from the message. A WhatsApp send is followed in the chat its recipient argument names,
+channel and thread the call itself gave, or a message that starts its own thread when the call gave
+none, never from a link in the answer's text, which a server can copy from the message. Seti does
+not ask Slack itself, so a marked server can still claim the `ts` of an existing message in the
+approved channel. A send addressed by channel name, or to a person's id, where Slack answers with
+the direct message's own id, is not followed. A WhatsApp send is followed in the chat its recipient argument names,
 and a mail server's sends are never followed.
 
 A folder's own server can take a name over: Claude Code runs a local-scope or project entry in
-place of the user entry of the same name. Seti therefore identifies no server, by proof or mark,
-whose name a local-scope entry in your config or a project or local server a probe found also
-uses. A sandboxed agent cannot create such an entry itself: its folders' existing `.mcp.json`
-files are read-only, a new one keeps its servers off until you change it, and the user config in
-its home is read-only.
+place of the user entry of the same name. Seti decides this per agent: a call is not identified,
+by proof or mark, when that agent's own session reported a project or local server of that name,
+or, before it reports, when the probe of its working folder found one. Its request says why in one
+line, and every other agent keeps the send card, names and thread following. A sandboxed agent
+cannot create such an entry itself: its folders' existing `.mcp.json` files are read-only, a new
+one keeps its servers off until you change it, and the user config in its home is read-only.
 
 ## WhatsApp names on requests
 

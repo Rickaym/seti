@@ -20,6 +20,7 @@ import { carriedProperties, roleOf, snakeName, type FieldRole } from '../policy/
 import type { ReadMessage, RecipientField } from '../policy/send-reading.js'
 import { slackApiAnswerPlace } from '../slack/sent.js'
 import { whatsappChatPlace } from '../threads/whatsapp-send.js'
+import { SEND_VERBS } from './suggest.js'
 
 /** Where a marked server's sends' threads live: Slack's and WhatsApp's sources; mail has none. */
 const THREADS: Readonly<Record<MarkService, ThreadService | null>> = {
@@ -118,10 +119,11 @@ function readingOf(input: Record<string, unknown>, fields: MarkFields, service: 
 /** Name words of a tool that deletes, which waits for the user without reading as a send. */
 const DELETE_WORDS = new Set(['delete', 'remove', 'destroy', 'purge', 'erase', 'wipe', 'trash'])
 
-const deletes = (tool: string) =>
-  snakeName(mcpToolName(tool) ?? '')
-    .split('_')
-    .some((word) => DELETE_WORDS.has(word))
+/** Whether a tool's name says it deletes and has no send verb, as `trash_and_forward` has. */
+const deletes = (tool: string) => {
+  const words = snakeName(mcpToolName(tool) ?? '').split('_')
+  return words.some((word) => DELETE_WORDS.has(word)) && !words.some((word) => SEND_VERBS.has(word))
+}
 
 const UNSORTED_DELETE = 'You have not sorted this tool yet, and its name says it deletes, so it waits for you'
 
@@ -149,7 +151,7 @@ function markedWords(profile: MessagingProfile, fields: MarkFields, tool: string
   }
   return generic === null
     ? null
-    : { ...generic, quick: false, sends: true, reading: `${lead}; shown as written: ${reading.why}` }
+    : { ...generic, quick: false, sends: true, reading: `${lead}; shown as written: ${oneLineName(reading.why, 300)}` }
 }
 
 function sendFieldsOf(input: Record<string, unknown>, fields: MarkFields, mail: boolean): SendFields {
@@ -167,9 +169,10 @@ function sendFieldsOf(input: Record<string, unknown>, fields: MarkFields, mail: 
 }
 
 /**
- * Where a Slack send the user sorted put its message: only a Web API answer that names the very
- * channel the recipient argument gave, and the thread argument's thread when it gave one. A link
- * in the answer's text never counts, since a server can echo the approved message back.
+ * Where a Slack send the user sorted put its message: only a Web API answer that names the
+ * channel the recipient argument gave, and the thread argument's thread when it gave one, else
+ * a message that starts its own thread. A link in the answer's text never counts, since a
+ * server can echo the approved message back.
  */
 function slackPlace(fields: MarkFields, input: Record<string, unknown>, result: string): SentPlace | null {
   const recipient = textOf(input, fields.recipient)
@@ -181,7 +184,7 @@ function slackPlace(fields: MarkFields, input: Record<string, unknown>, result: 
   if (place?.container !== recipient) {
     return null
   }
-  return thread === null || place.thread === thread ? place : null
+  return place.thread === (thread ?? place.message) ? place : null
 }
 
 /** Where a send the user sorted as one put its message, by the target service's own answer. */

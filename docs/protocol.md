@@ -2479,9 +2479,13 @@ agent could not reach something existed in a place nobody looked.
   exactly as any other's: a Deny refuses. A server a host or program proves (PERM-20, PERM-25)
   keeps that service whatever its mark. Without a mark, or once its entry differs, the server
   reads exactly as an unrecognised server does (PERM-31). A Slack client mark is also written to
-  the table the previous release reads, and removed from it with the mark. No server is identified,
-  by proof or mark, while a local-scope entry of the user's config or a project or local server a
-  probe found has its name, since Claude Code runs that entry in its place.
+  the table the previous release reads, and removed from it with the mark. A call is not
+  identified, by proof or mark, when the agent that made it runs a project or local server of that
+  name in place of the user's, as its own session reported the servers it loaded with their scope,
+  or else as the probe of its working folder found; its request says so in one line ("Another
+  server with this name is set up in this folder, so Seti does not treat it as Slack here"), and
+  no other agent, settings row or mark is affected. A settings row of a folder's own server of
+  that name reads Generic with the same line.
   Why: the user's sorting of a server they do not control must never let a call through that
   would otherwise wait.
 - TOOL-20: A send of a marked server (TOOL-18), sorted or unsorted, carries `plain` (PERM-19) with
@@ -2490,13 +2494,16 @@ agent could not reach something existed in a place nobody looked.
   other argument as a fact, and a `reading` line saying whether the user sorted it or it waits
   unsorted. A send whose message argument is missing, that names no recipient or thread, where a
   named argument or any other holds more than plain values, where an argument the user did not
-  name reads as a recipient, copy, message or HTML by its name, or with more than six others shows
-  in the generic form with `sends` and a `reading` that says why. An unsorted tool whose name says
-  it deletes shows in the generic form without Send, still held. Its other calls show in the
+  name reads as a recipient, copy, message or HTML by its name (invitees, participants, members,
+  attendees and an audience included), or with more than six others shows in the generic form
+  with `sends` and a `reading` that says why. Argument names show with hidden characters removed,
+  and the card warns when it removed any. An unsorted tool whose name says it deletes and has no
+  send verb shows in the generic form without Send, still held. Its other calls show in the
   generic form. Seti follows the thread of a send the user sorted as one that ended well only by
   the target service's own answer: for Slack only a Web API answer whose channel is the recipient
-  argument's value and whose thread is the thread argument's when the call gave one, never a link
-  in the answer's text; for WhatsApp the chat id in the recipient argument with a successful
+  argument's value and whose thread is the thread argument's when the call gave one, or the
+  message's own `ts` when it gave none, never a link in the answer's text, so a send addressed by
+  channel name or to a person's id is not followed; for WhatsApp the chat id in the recipient argument with a successful
   answer; never for Mail or an unsorted tool.
   Why: the send card is what lets the user check a send of a server Seti does not know.
 

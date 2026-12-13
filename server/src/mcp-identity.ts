@@ -5,12 +5,12 @@ import {
   isRecord,
   provesHost,
   provesProgram,
+  shadowNote,
   type CapabilitiesSnapshot,
   type MessagingAdapter,
   type MessagingProfile,
   type MessagingService,
 } from '@seti/shared'
-import { capabilityCache } from './capabilities.js'
 import { CLAUDE_HOME } from './config.js'
 import { readHostConfig } from './mcp-borrowed.js'
 import { hostedEntries, userStdioServers, type HostEntry } from './mcp-host.js'
@@ -78,34 +78,16 @@ function remoteHost(entry: unknown): string | null {
   }
 }
 
-/** What identifying a server reads: the host's config, the Claude home, hosted servers and probes. */
+/** What identifying a server reads: the host's config, the Claude home and the hosted servers. */
 interface Facts {
   host: Json
   home: string
   hosted: () => Promise<HostEntry[]>
-  snapshots: () => readonly CapabilitiesSnapshot[]
 }
 
 const factsOf = (home: string): Facts => {
   const host = readHostConfig()
-  return { host, home, hosted: async () => hostedEntries(userStdioServers(host)), snapshots: capabilityCache.all }
-}
-
-/**
- * Whether a local-scope entry of any folder, or a project or local server a probe found, has the
- * server's name. Claude Code runs such an entry in place of the user's own in that folder, so
- * neither the user's entry, its proof nor its mark says what the server is.
- */
-function shadowed(server: string, { host, snapshots }: Facts): boolean {
-  const named = (name: string) => mcpToolPrefix(name) === `mcp__${server}__`
-  const projects = isRecord(host.projects) ? Object.values(host.projects) : []
-  const local = projects.some(
-    (project) => isRecord(project) && isRecord(project.mcpServers) && Object.keys(project.mcpServers).some(named),
-  )
-  const probed = snapshots().some((snapshot) =>
-    snapshot.servers.some((one) => (one.scope === 'project' || one.scope === 'local') && named(one.name)),
-  )
-  return local || probed
+  return { host, home, hosted: async () => hostedEntries(userStdioServers(host)) }
 }
 
 const proved = (test: (profile: MessagingProfile) => boolean): MessagingService | null =>
@@ -132,14 +114,8 @@ async function markedAs(server: string, host: Json): Promise<MessagingService | 
   return mark.service === 'slack-client' ? 'slack-client' : `marked-${mark.service}`
 }
 
-/**
- * The service a server is: as Seti proves it, which no mark overrides, else by the user's mark;
- * none for a name a folder's own entry can take over.
- */
+/** The service a server is: as Seti proves it, which no mark overrides, else by the user's mark. */
 async function identify(server: string, facts: Facts): Promise<MessagingService | null> {
-  if (shadowed(server, facts)) {
-    return null
-  }
   return (await provedBySeti(server, facts)) ?? (await markedAs(server, facts.host))
 }
 
@@ -158,8 +134,7 @@ export async function messagingService(server: string, home: string = CLAUDE_HOM
 
 /** The service Seti itself proves a server is, any mark aside; for checks a mark cannot pass. */
 export async function provedService(server: string, home: string = CLAUDE_HOME): Promise<MessagingService | null> {
-  const facts = factsOf(home)
-  return shadowed(server, facts) ? null : provedBySeti(server, facts)
+  return provedBySeti(server, factsOf(home))
 }
 
 /**
@@ -179,17 +154,25 @@ export async function serviceAdapter(
     : markedAdapter(mark.service, mark.tools, mark.fields)
 }
 
-/** A probe's servers, each with what Seti recognises it as by messagingService; null for none. */
+/**
+ * A probe's servers, each with what Seti recognises it as by messagingService, null for none; a
+ * project or local server of the probed folder is none, with a note when a user server shares its
+ * name, since it runs in that server's place there.
+ */
 export async function withRecognised(
   snapshot: CapabilitiesSnapshot,
   home: string = CLAUDE_HOME,
 ): Promise<CapabilitiesSnapshot> {
   const facts = factsOf(home)
   const servers = await Promise.all(
-    snapshot.servers.map(async (server) => ({
-      ...server,
-      recognised_as: await identify(mcpToolPrefix(server.name).slice('mcp__'.length, -'__'.length), facts),
-    })),
+    snapshot.servers.map(async (server) => {
+      const found = await identify(mcpToolPrefix(server.name).slice('mcp__'.length, -'__'.length), facts)
+      const folder = server.scope === 'project' || server.scope === 'local'
+      if (!folder || found === null) {
+        return { ...server, recognised_as: found }
+      }
+      return { ...server, recognised_as: null, recognised_note: shadowNote(found) }
+    }),
   )
   return { ...snapshot, servers }
 }

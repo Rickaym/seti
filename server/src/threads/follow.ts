@@ -1,6 +1,7 @@
 import { isMarkedService, isRecord, type FollowedThread, type MessagingAdapter, type RuntimeEvent } from '@seti/shared'
 import { audit } from '../audit.js'
 import { now, tasks } from '../db.js'
+import { shadowedFor } from '../mcp-folder-servers.js'
 import { messagingService, serviceAdapter, type MessagingService } from '../mcp-identity.js'
 import { mcpToolPrefix } from '../mcp-off-context.js'
 import { messagingAdapters } from '../messaging/registry.js'
@@ -141,10 +142,11 @@ export async function followSentThreads(
   events: readonly RuntimeEvent[],
   identify: Identify = messagingService,
 ): Promise<void> {
+  const own: Identify = async (server) => ((await shadowedFor(taskId, server)) ? null : identify(server))
   const sent = once([
     ...watchSlackSends(taskId, events),
-    ...(await adapterSends(taskId, events, identify)),
-    ...(await markedSends(taskId, events, identify)),
+    ...(await adapterSends(taskId, events, own)),
+    ...(await markedSends(taskId, events, own)),
   ])
   if (sent.length === 0) {
     return

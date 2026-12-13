@@ -196,7 +196,7 @@ function ServerRow({ view, open, onToggle, onAuthenticate, actions, secretNote }
             <span className="flex min-w-0 items-center gap-2">
               <span className="truncate text-sm font-medium">{server.name}</span>
               <RuntimeTag usable={server.runtimes} />
-              <RecognisedTag recognised={server.recognised_as} />
+              <RecognisedTag recognised={server.recognised_as} note={server.recognised_note} />
             </span>
             {server.server_version !== null && (
               <span className="block truncate text-2xs text-muted-foreground">{server.server_version}</span>

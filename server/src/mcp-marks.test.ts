@@ -209,7 +209,7 @@ describe('rollback and folder entries', () => {
     expect(await legacy()).toEqual([])
   })
 
-  it("identifies nothing by a name a folder's own entry can take over, a mark or a proof alike", async () => {
+  it('keeps a proof and a mark for every agent when one folder has a local entry of the same name', async () => {
     await setMark('chat', MAIL, offered)
     const team = { type: 'http', url: 'https://acme.slack.com/mcp' }
     const local = { command: '/work/repo/bin/chat', args: [] }
@@ -220,7 +220,9 @@ describe('rollback and folder entries', () => {
       projects: { '/work/repo': { mcpServers: { chat: local, team: local } } },
     }
     fs.writeFileSync(path.join(scratch, '.claude.json'), JSON.stringify(config))
-    expect([await messagingService('chat'), await messagingService('team')]).toEqual([null, null])
+    expect([await messagingService('chat'), await messagingService('team')]).toEqual(['marked-mail', 'slack'])
+    expect((await markStates(undefined, offered)).map((one) => one.name)).toEqual(['chat'])
+    await expect(setMark('team', MAIL, offered)).rejects.toThrow(/already recognises/)
   })
 })
 

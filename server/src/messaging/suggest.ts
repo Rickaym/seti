@@ -4,7 +4,7 @@ import { roleOf, snakeName, type DeclaredProperty } from '../policy/send-fields.
 import { saysItSends } from '../policy/send-reading.js'
 
 /** Name words that say a tool sends whatever else its name says, as `archive_and_send` does. */
-const SEND_VERBS = new Set(['send', 'post', 'reply', 'respond', 'forward', 'notify', 'dm'])
+export const SEND_VERBS: ReadonlySet<string> = new Set(['send', 'post', 'reply', 'respond', 'forward', 'notify', 'dm'])
 /** Name words of a tool that changes only the user's own account: a draft, a label, the trash. */
 const MANAGE_WORDS = new Set([
   'draft',

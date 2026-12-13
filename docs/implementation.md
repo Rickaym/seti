@@ -593,8 +593,11 @@ no send the unknown-server reading when that reads a send, and `starter-rules.ts
 server's allow list at the unmarked one's. `threads/follow.ts` follows a marked server's sends
 only for servers with a mark row and only for a tool the user sorted as a send: Slack by
 `slackApiAnswerPlace` when its channel and thread are the call's own, WhatsApp by
-`whatsappChatPlace`. `mcp-identity.ts` identifies nothing whose name a local-scope entry or a
-probed project or local server also uses. `mcpMarks` writes Slack client marks to the old
+`whatsappChatPlace`. `mcp-folder-servers.ts` keeps the servers each session reported with their
+scope (`watchSessionMcp`), and `shadowedFor` tells whether an agent's own folder runs a project or
+local server of a name, else by the probe of its working folder; plain words, Flow, thread
+following and WhatsApp name learning ask it per call, while settings rows mark a folder's own
+server in `withRecognised`. `mcpMarks` writes Slack client marks to the old
 `mcp_slack_client` table too, for a rollback.
 
 ## The EA

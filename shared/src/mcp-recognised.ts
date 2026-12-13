@@ -67,6 +67,20 @@ export const RECOGNITIONS: Readonly<Record<MessagingService | 'generic', Recogni
 /** The recognition of a server, its words keyed by service or by the generic form. */
 export const recognitionOf = (recognised: RecognisedAs): Recognition => RECOGNITIONS[recognised ?? 'generic']
 
+const SERVICE_WORDS: Readonly<Record<MessagingService, string>> = {
+  slack: 'Slack',
+  'slack-client': 'your Slack',
+  gmail: 'Gmail',
+  whatsapp: 'WhatsApp',
+  'marked-slack': 'Slack',
+  'marked-mail': 'mail',
+  'marked-whatsapp': 'WhatsApp',
+}
+
+/** Why a server is not recognised where a folder's own server of that name runs in its place. */
+export const shadowNote = (service: MessagingService): string =>
+  `Another server with this name is set up in this folder, so Seti does not treat it as ${SERVICE_WORDS[service]} here.`
+
 /** The line a request in the generic form carries when Seti does not recognise its server. */
 export const UNRECOGNISED_NOTE =
   "Seti does not recognise this server as a messaging service, so this shows the call's own fields."
