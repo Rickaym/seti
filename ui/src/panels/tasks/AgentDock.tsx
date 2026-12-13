@@ -52,7 +52,7 @@ function DockFrame({ task, dock, focus, sheet, onClose }: DockFrameProps) {
         'absolute z-30 flex flex-col border-border bg-popover outline-none text-popover-foreground shadow-lg',
         sheet
           ? 'inset-x-0 bottom-0 max-h-[85%] border-t'
-          : 'top-2 right-2 max-h-[min(40rem,calc(100%-7rem))] w-[min(28rem,calc(100%-1rem))] border',
+          : 'top-[3.875rem] right-2 max-h-[min(40rem,calc(100%-10.5rem))] w-[min(28rem,calc(100%-1rem))] border dense:top-12',
       )}
     >
       <div className="flex items-center gap-2 border-b border-border py-1 pr-1 pl-3">
@@ -79,7 +79,7 @@ interface AgentDockAreaProps {
   children: ReactNode
 }
 
-/** The agent's chat with a mod's dock over it while one is open; closing it is the mod's cue. */
+/** The agent's header and chat, a mod's dock over the chat while one is open, the panel beside. */
 export function AgentDockArea({ task, sheet, panel, children }: AgentDockAreaProps) {
   const dock = useAgentDock(task.id)
   const open = panel === undefined ? dock : null
@@ -87,7 +87,7 @@ export function AgentDockArea({ task, sheet, panel, children }: AgentDockAreaPro
     closeAgentDock(task.id)
   }, [task.id])
   const area = (
-    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+    <div className="@container/agent relative flex min-h-0 min-w-0 flex-1 flex-col">
       {children}
       {open !== null && sheet && <div aria-hidden className="absolute inset-0 z-30 bg-overlay" onClick={close} />}
       {open !== null && <DockFrame task={task} dock={open.dock} focus={open.focus} sheet={sheet} onClose={close} />}

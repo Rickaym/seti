@@ -115,3 +115,31 @@ test('the side chat and the group chat take the same slot, one at a time', async
   await expect(groupChat(page)).toHaveCount(0)
   await expectTab(page, 'Files')
 })
+
+test("the open panel's tabs sit level with the agent header, which ends at the panel's edge", async ({ page }) => {
+  const { id } = await seedTreeAgent()
+  await page.goto(`/#agents/${id}`)
+  const agentBar = page.getByTestId('agent-header')
+  const wide = await agentBar.boundingBox()
+  await header(page).getByRole('button', { name: 'Files', exact: true }).click()
+  await expectTab(page, 'Files')
+  const tabs = page.getByRole('tablist', { name: 'Panel tabs' }).locator('xpath=..')
+  const [bar, strip, panel] = await Promise.all([
+    agentBar.boundingBox(),
+    tabs.boundingBox(),
+    agentPanel(page).boundingBox(),
+  ])
+  if (wide === null || bar === null || strip === null || panel === null) {
+    throw new Error('the header and the panel are not laid out')
+  }
+  expect(Math.abs(strip.y - bar.y)).toBeLessThanOrEqual(1)
+  expect(Math.abs(strip.height - bar.height)).toBeLessThanOrEqual(1)
+  expect(Math.abs(panel.y - bar.y)).toBeLessThanOrEqual(1)
+  expect(bar.x + bar.width).toBeLessThanOrEqual(panel.x + 1)
+  expect(bar.width).toBeLessThan(wide.width)
+  await page.screenshot({ path: test.info().outputPath('panel-level-header.png') })
+  for (const name of ['Agent settings', 'More actions']) {
+    const button = await agentBar.getByRole('button', { name }).boundingBox()
+    expect((button?.x ?? 0) + (button?.width ?? 0), name).toBeLessThanOrEqual(panel.x)
+  }
+})

@@ -4237,7 +4237,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   in the failure colour only when CI failed, with "+N" for the rest, both opening every linked PR
   with Fix CI for the failing ones; Files, Diff and Terminal as icons with tooltips, each opening
   its tab of the right panel and standing aside while the panel shows those tabs; More, which
-  holds every other action of the agent and its mods; and the settings cog. The header never
+  holds every other action of the agent and its mods; and the settings cog. While the right panel
+  is open beside the chat, the header spans the chat alone and ends at the panel's edge, and the
+  panel runs the agent view's whole height with its tabs level with the header. The header never
   repeats what the agent asks, which its request card and the Needs you group carry. On a phone
   the planet and the name sit over one line: the state while the agent waits on the user, else that PR, else
   what it does or its state; Back carries the row's one needs-you count, and the agent's requests
