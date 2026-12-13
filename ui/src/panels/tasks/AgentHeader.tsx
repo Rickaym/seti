@@ -13,7 +13,7 @@ interface AgentHeaderProps {
   /** The frame the agent shows in, which gets the compact header. */
   frame: AgentFrame | null
   narrow: boolean
-  /** The status as it shows, which the Calm phone header words. */
+  /** The status as it shows, which the phone header words. */
   status: TaskDisplayStatus
   /** The status pill with its unseen dot and badges. */
   pill: ReactNode
@@ -28,7 +28,7 @@ interface AgentHeaderProps {
   on: ActionHandlers
   /** The right panel, which only an agent outside a frame has. */
   panel: AgentPanel | null
-  /** The agent's plan, whose progress the Calm phone header shows beside the state. */
+  /** The agent's plan, whose progress the phone header shows beside the state. */
   todos: readonly AgentTodo[]
 }
 

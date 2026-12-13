@@ -8,7 +8,7 @@ import { seedTodos } from './row-marks.js'
 
 const SLUG = 'e2e/calm'
 
-/** The agents of one list in every state the Calm sidebar groups, under a prefix to filter by. */
+/** The agents of one list in every state the sidebar groups, under a prefix to filter by. */
 export interface CalmAgents {
   prefix: string
   blocked: string

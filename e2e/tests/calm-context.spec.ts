@@ -14,94 +14,89 @@ const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Sidebar
 const main = (page: Page) => page.getByRole('main')
 const note = (page: Page, title: string) => main(page).getByRole('article', { name: `Note: ${title}` })
 
-test.describe('in the Calm layout', () => {
-  test('Context lists roles, packs and knowledge in the sidebar, and a role is written in the page', async ({
-    page,
-    request,
-  }) => {
-    const name = unique('Calm role')
-    await page.goto('/#context')
-    await expect(sidebar(page).getByRole('button', { name: 'Back', exact: true })).toBeVisible()
-    const sections = sidebar(page).locator('section[aria-label]')
-    await expect(sections.first()).toHaveAttribute('aria-label', 'Roles')
-    await expect(sections.nth(1)).toHaveAttribute('aria-label', 'Context packs')
-    await expect(sections.nth(2)).toHaveAttribute('aria-label', 'Knowledge')
-    await expect(main(page).getByRole('region', { name: 'Roles' })).toHaveCount(0)
+test('Context lists roles, packs and knowledge in the sidebar, and a role is written in the page', async ({
+  page,
+  request,
+}) => {
+  const name = unique('Calm role')
+  await page.goto('/#context')
+  await expect(sidebar(page).getByRole('button', { name: 'Back', exact: true })).toBeVisible()
+  const sections = sidebar(page).locator('section[aria-label]')
+  await expect(sections.first()).toHaveAttribute('aria-label', 'Roles')
+  await expect(sections.nth(1)).toHaveAttribute('aria-label', 'Context packs')
+  await expect(sections.nth(2)).toHaveAttribute('aria-label', 'Knowledge')
+  await expect(main(page).getByRole('region', { name: 'Roles' })).toHaveCount(0)
 
-    const guide = contextRegion(page, 'Context packs').getByRole('button', { name: /^Seti guide/ })
-    await guide.click()
-    await expect(guide).toHaveAttribute('aria-current', 'page')
-    const title = main(page).getByRole('heading', { name: 'Seti guide', level: 2 })
-    expect(await fontOf(title)).toContain('Source Serif 4')
-    await expect(main(page).locator('.sticky').first()).toContainText('Context')
+  const guide = contextRegion(page, 'Context packs').getByRole('button', { name: /^Seti guide/ })
+  await guide.click()
+  await expect(guide).toHaveAttribute('aria-current', 'page')
+  const title = main(page).getByRole('heading', { name: 'Seti guide', level: 2 })
+  expect(await fontOf(title)).toContain('Source Serif 4')
+  await expect(main(page).locator('.sticky').first()).toContainText('Context')
 
-    await contextRegion(page, 'Roles').getByRole('button', { name: 'New role' }).click()
-    await main(page).getByLabel('Name', { exact: true }).fill(name)
-    const body = main(page).getByLabel('Role content')
-    await expect(body).toHaveCSS('border-top-left-radius', '14px')
-    await body.fill('Reviews pull requests and reports in one line.')
-    await main(page).getByRole('button', { name: 'Save' }).click()
-    await expect(toasts(page).filter({ hasText: 'Saved' })).toBeVisible()
-    await expect(contextRegion(page, 'Roles').getByRole('button', { name: new RegExp(`^${name}`) })).toBeVisible()
-    const saved = (await apiData<ContextPack[]>(request, '/context/packs')).find((pack) => pack.name === name)
-    expect(saved?.kind).toBe('role')
-    if (saved !== undefined) {
-      expect((await request.delete(`/api/context/packs/${saved.id}`)).ok()).toBe(true)
-    }
-  })
-
-  test('a knowledge proposal is a rounded card with Approve, Edit then approve and Reject', async ({
-    page,
-    request,
-  }) => {
-    const kept = unique('Snapshot before upgrades')
-    const dropped = unique('Skip the snapshot')
-    await proposeAsAgent(request, kept)
-    await proposeAsAgent(request, dropped)
-    await page.goto('/#context')
-    await contextRegion(page, 'Knowledge').getByRole('button').click()
-    await expect(page).toHaveURL(/#context\/knowledge:proposed$/)
-    await expect(main(page).getByRole('heading', { name: 'Knowledge', level: 2 })).toBeVisible()
-
-    const card = note(page, kept)
-    await expect(card).toHaveCSS('border-top-left-radius', '16px')
-    const approve = card.getByRole('button', { name: 'Approve', exact: true })
-    await expect(approve).toHaveCSS('background-color', await tokenColour(page, '--primary'))
-    expect(await tokenColour(page, '--primary')).not.toBe(await tokenColour(page, '--attention'))
-
-    await card.getByRole('button', { name: 'Edit, then approve' }).click()
-    await card.getByLabel('Title').fill(`${kept} first`)
-    await card.getByRole('button', { name: 'Approve' }).click()
-    await expect(toasts(page).filter({ hasText: 'Approved' })).toBeVisible()
-    await expect(card).toHaveCount(0)
-
-    await note(page, dropped).getByRole('button', { name: 'Reject' }).click()
-    await expect(toasts(page).filter({ hasText: 'Rejected' })).toBeVisible()
-    await main(page).getByRole('tab', { name: 'Approved' }).click()
-    await expect(note(page, `${kept} first`)).toBeVisible()
-  })
-
-  test('the Dreams log is a page with rounded figures and a card per night', async ({ page, request }) => {
-    const id = await idleAgent(request)
-    await dreamNow(request)
-    await dreamt(request, id)
-    await openDreams(page)
-    const title = main(page).getByRole('heading', { name: 'Dreams', level: 2 })
-    expect(await fontOf(title)).toContain('Source Serif 4')
-    const results = main(page).getByRole('region', { name: 'Results' })
-    const figures = results.locator(':scope > div')
-    await expect(figures).toHaveCount(4)
-    await expect(figures.first()).toHaveCSS('border-top-left-radius', '14px')
-    const [first, last] = [await figures.first().boundingBox(), await figures.last().boundingBox()]
-    expect(Math.round(first?.y ?? 0)).toBe(Math.round(last?.y ?? 1))
-    const night = main(page).getByRole('region', { name: 'Nights' }).locator('details').first()
-    await expect(night).toHaveCSS('border-top-left-radius', '16px')
-    await main(page).getByRole('button', { name: 'Dream now' }).click()
-    await expect(main(page).getByText(/Dreaming \d+ agents, one after another/)).toBeVisible()
-  })
+  await contextRegion(page, 'Roles').getByRole('button', { name: 'New role' }).click()
+  await main(page).getByLabel('Name', { exact: true }).fill(name)
+  const body = main(page).getByLabel('Role content')
+  await expect(body).toHaveCSS('border-top-left-radius', '14px')
+  await body.fill('Reviews pull requests and reports in one line.')
+  await main(page).getByRole('button', { name: 'Save' }).click()
+  await expect(toasts(page).filter({ hasText: 'Saved' })).toBeVisible()
+  await expect(contextRegion(page, 'Roles').getByRole('button', { name: new RegExp(`^${name}`) })).toBeVisible()
+  const saved = (await apiData<ContextPack[]>(request, '/context/packs')).find((pack) => pack.name === name)
+  expect(saved?.kind).toBe('role')
+  if (saved !== undefined) {
+    expect((await request.delete(`/api/context/packs/${saved.id}`)).ok()).toBe(true)
+  }
 })
 
-test.describe('sharing into Seti in the Calm layout', () => {
+test('a knowledge proposal is a rounded card with Approve, Edit then approve and Reject', async ({ page, request }) => {
+  const kept = unique('Snapshot before upgrades')
+  const dropped = unique('Skip the snapshot')
+  await proposeAsAgent(request, kept)
+  await proposeAsAgent(request, dropped)
+  await page.goto('/#context')
+  await contextRegion(page, 'Knowledge').getByRole('button').click()
+  await expect(page).toHaveURL(/#context\/knowledge:proposed$/)
+  await expect(main(page).getByRole('heading', { name: 'Knowledge', level: 2 })).toBeVisible()
+
+  const card = note(page, kept)
+  await expect(card).toHaveCSS('border-top-left-radius', '16px')
+  const approve = card.getByRole('button', { name: 'Approve', exact: true })
+  await expect(approve).toHaveCSS('background-color', await tokenColour(page, '--primary'))
+  expect(await tokenColour(page, '--primary')).not.toBe(await tokenColour(page, '--attention'))
+
+  await card.getByRole('button', { name: 'Edit, then approve' }).click()
+  await card.getByLabel('Title').fill(`${kept} first`)
+  await card.getByRole('button', { name: 'Approve' }).click()
+  await expect(toasts(page).filter({ hasText: 'Approved' })).toBeVisible()
+  await expect(card).toHaveCount(0)
+
+  await note(page, dropped).getByRole('button', { name: 'Reject' }).click()
+  await expect(toasts(page).filter({ hasText: 'Rejected' })).toBeVisible()
+  await main(page).getByRole('tab', { name: 'Approved' }).click()
+  await expect(note(page, `${kept} first`)).toBeVisible()
+})
+
+test('the Dreams log is a page with rounded figures and a card per night', async ({ page, request }) => {
+  const id = await idleAgent(request)
+  await dreamNow(request)
+  await dreamt(request, id)
+  await openDreams(page)
+  const title = main(page).getByRole('heading', { name: 'Dreams', level: 2 })
+  expect(await fontOf(title)).toContain('Source Serif 4')
+  const results = main(page).getByRole('region', { name: 'Results' })
+  const figures = results.locator(':scope > div')
+  await expect(figures).toHaveCount(4)
+  await expect(figures.first()).toHaveCSS('border-top-left-radius', '14px')
+  const [first, last] = [await figures.first().boundingBox(), await figures.last().boundingBox()]
+  expect(Math.round(first?.y ?? 0)).toBe(Math.round(last?.y ?? 1))
+  const night = main(page).getByRole('region', { name: 'Nights' }).locator('details').first()
+  await expect(night).toHaveCSS('border-top-left-radius', '16px')
+  await main(page).getByRole('button', { name: 'Dream now' }).click()
+  await expect(main(page).getByText(/Dreaming \d+ agents, one after another/)).toBeVisible()
+})
+
+test.describe('sharing into Seti', () => {
   test.use({ serviceWorkers: 'allow' })
 
   test('the share page reads as a page and sends to the picked agent', async ({ page }) => {

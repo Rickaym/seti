@@ -33,7 +33,7 @@ test('Send clears the box and shows the message at once while the server answers
   expect(posts()).toBe(1)
 })
 
-test('Send in the Calm layout clears the box at once too', async ({ page }) => {
+test('Send clears the box at once too', async ({ page }) => {
   await slowPosts(page)
   await openChat(page)
   const text = unique('Calm group note')

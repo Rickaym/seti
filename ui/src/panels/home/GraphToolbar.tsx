@@ -19,7 +19,7 @@ import {
 import { useNarrow } from '@/hooks/useMedia'
 import type { GraphFilters } from './graph-model'
 
-/** Fit in the Calm layout: a quiet button, like Show beside it. */
+/** Fit: a quiet button, like Show beside it. */
 const CALM_FIT =
   'border-transparent bg-transparent text-muted-foreground shadow-none hover:bg-accent hover:text-foreground dark:border-transparent dark:bg-transparent dark:hover:bg-accent'
 

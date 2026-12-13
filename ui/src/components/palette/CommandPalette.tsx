@@ -214,13 +214,13 @@ function usePaletteShortcut(): void {
   }, [])
 }
 
-/** A key named in the footer; a small outlined cap in Calm. */
+/** A key named in the footer, as a small outlined cap. */
 const KEY = cn(CALM_KBD, 'mr-0.5')
 
 const DESKTOP = 'top-[12vh] flex max-h-[min(36rem,76vh)] flex-col sm:max-w-155'
 const PHONE = 'max-sm:max-w-none max-md:translate-x-0 max-md:overflow-hidden'
 
-/** On a Calm phone the palette floats as a rounded card under the sky strip instead of filling it. */
+/** On a phone the palette floats as a rounded card under the sky strip instead of filling it. */
 const CALM_PHONE = cn(
   'max-md:inset-x-2.5 max-md:top-[calc(env(safe-area-inset-top)+2.5rem)] max-md:bottom-auto',
   'max-md:h-auto max-md:max-h-[calc(var(--app-height,100dvh)-env(safe-area-inset-top)-3.5rem)]',

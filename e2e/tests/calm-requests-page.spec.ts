@@ -16,10 +16,7 @@ const seedHost = async () => {
   return seedChangeRequest({ kind: 'allow_host', host, port: 443 }, `Asks for access to ${host}:443`)
 }
 
-test('Calm Requests lists asks by kind with the filter in the header, each answered in place', async ({
-  page,
-  request,
-}) => {
+test('Requests lists asks by kind with the filter in the header, each answered in place', async ({ page, request }) => {
   const deployer = await deployingAgent(request, 'Calm page deployer')
   const access = await seedHost()
   await page.goto('/#requests')
@@ -57,7 +54,7 @@ test('Calm Requests lists asks by kind with the filter in the header, each answe
   await expect(page).toHaveURL(new RegExp(`#agents/${access.taskId}$`))
 })
 
-test('Calm Requests says in one line that nothing waits, and stays open', async ({ page, request }) => {
+test('Requests says in one line that nothing waits, and stays open', async ({ page, request }) => {
   await settleOthers(request, [])
   await acknowledgeMissed(request)
   await page.goto('/#requests')

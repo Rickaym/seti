@@ -49,7 +49,7 @@ function panelColour(task: TaskListEntry | null) {
   }
 }
 
-/** The strip a panel without an agent header drags by; in Calm the agent header's compact row. */
+/** The strip a panel without an agent header drags by; with one, the header's compact row does. */
 function PanelBar({
   locked,
   color = null,

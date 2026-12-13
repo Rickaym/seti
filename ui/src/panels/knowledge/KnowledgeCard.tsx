@@ -56,7 +56,7 @@ function Meta({ note }: { note: KnowledgeNote }) {
   )
 }
 
-/** Calm's quiet way out of a note, Reject or Retire: no frame of its own. */
+/** The quiet way out of a note, Reject or Retire: no frame of its own. */
 const CALM_QUIET =
   'border-transparent bg-transparent text-muted-foreground shadow-none dark:border-transparent dark:bg-transparent'
 
@@ -88,7 +88,7 @@ function Action({
   )
 }
 
-/** A note's title over its body; in Calm the title sits beside a bulb and the body is prose. */
+/** A note's title over its body: the title sits beside a bulb and the body is prose. */
 function NoteText({ note }: { note: KnowledgeNote }) {
   return (
     <>

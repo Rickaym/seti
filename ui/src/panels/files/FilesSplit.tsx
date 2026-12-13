@@ -20,7 +20,7 @@ interface FilesSplitProps {
   /** The agent's Requests drawer, which holds the side pane instead of Files while open. */
   requests?: RequestsPane
   readOnly: boolean
-  /** The Calm right panel holds Files and Requests, so no side pane opens here. */
+  /** The right panel holds Files and Requests, so no side pane opens here. */
   panelled?: boolean
   children: ReactNode
 }

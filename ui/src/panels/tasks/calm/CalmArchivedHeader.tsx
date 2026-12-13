@@ -17,7 +17,7 @@ function ArchivedMark() {
   )
 }
 
-/** An archived agent's header in the Calm layout: the agent's header row with Restore and Delete. */
+/** An archived agent's header: the agent's header row with Restore and Delete. */
 export function CalmArchivedHeader({ task, actions }: { task: Task; actions: ReactNode }) {
   const narrow = useNarrow()
   const crumb = useCrumb(task)

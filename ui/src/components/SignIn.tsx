@@ -10,7 +10,7 @@ import { demoResetsAt, enterDemo } from '@/lib/demo'
 import { passkeysWork, setUpPasskey, signInWithPasskey } from '@/lib/passkeys'
 import { cn } from '@/lib/utils'
 
-/** Calm signs in on the page itself: a column under the wordmark, no card and no sky bar. */
+/** Seti signs in on the page itself: a column under the wordmark, no card and no sky bar. */
 const CALM_PAGE = 'items-start pt-[max(4rem,16vh)]'
 const CALM_CARD = 'max-w-95 bg-transparent ring-0 [&_[data-slot=button]]:h-10 [&_[data-slot=input]]:h-10'
 const CALM_TITLE = 'text-center font-heading text-display'

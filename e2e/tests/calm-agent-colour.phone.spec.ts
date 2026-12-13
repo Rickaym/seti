@@ -33,7 +33,7 @@ test('on a phone an agent colour marks its name, bubble, ring and Send, and diff
   const planetBox = await planet.boundingBox()
   expect((planetBox?.x ?? 0) + (planetBox?.width ?? 0)).toBeLessThanOrEqual(name?.x ?? 0)
   await expect(bubble(page)).toHaveCSS('background-color', await colourIn(messageBox(page), '--agent-faint'))
-  await expectFitsPhone(page, 'the coloured Calm agent view')
+  await expectFitsPhone(page, 'the coloured agent view')
 
   await reply(page).tap()
   await expect(reply(page)).toHaveCSS('caret-color', agent)

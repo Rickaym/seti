@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { useSingleFlight } from '@/hooks/useSingleFlight'
 import { cn } from '@/lib/utils'
 
-/** Calm draws a removal's answer as a failure outline and its icon on a faint failure tile. */
+/** A removal's answer is a failure outline and its icon on a faint failure tile. */
 const CALM_REMOVE = 'border-destructive/40 bg-card hover:bg-destructive/10 dark:hover:bg-destructive/10 dark:bg-card'
 const CALM_REMOVE_TILE = 'bg-destructive/15 text-destructive'
 

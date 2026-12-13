@@ -10,7 +10,7 @@ test.beforeEach(async ({ request }) => {
   await stopAllTerminals(request)
 })
 
-test('on a phone More opens the Calm Terminals page, a row opens its terminal with the keys', async ({ page }) => {
+test('on a phone More opens the Terminals page, a row opens its terminal with the keys', async ({ page }) => {
   await page.goto('/#home')
   await menuButton(page).tap()
   await menuItem(page, 'Terminals', { exact: true }).tap()
@@ -30,7 +30,7 @@ test('on a phone More opens the Calm Terminals page, a row opens its terminal wi
     .getByRole('list', { name: 'Terminals' })
     .getByRole('button', { name: /^Open / })
   await expectTouchTarget(row)
-  await expectFitsPhone(page, 'the Calm Terminals page')
+  await expectFitsPhone(page, 'the Terminals page')
   await row.tap()
   await expect(screenOf(terminalIn(page))).toContainText('calm-phone')
   await terminalIn(page).getByRole('button', { name: 'Close terminal' }).tap()

@@ -2,7 +2,7 @@ import { asleep, type CallPhase, type CallState } from './call-state'
 
 type Light = 'off' | 'busy' | 'on' | 'bad'
 
-/** Calm draws the light round and neutral: a ring while it connects, red only when it fails. */
+/** The light is round and neutral: a ring while it connects, red only when it fails. */
 export const LIGHT: Record<Light, string> = {
   off: 'rounded-full bg-muted-foreground/60',
   busy: 'motion-safe:animate-pulse rounded-full bg-transparent ring-[1.5px] ring-foreground ring-inset',

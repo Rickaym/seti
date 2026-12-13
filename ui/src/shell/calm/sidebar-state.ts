@@ -32,7 +32,7 @@ const subscribe = (listener: () => void) => {
   }
 }
 
-/** Collapses the Calm sidebar to its rail or opens it again, kept in this browser. */
+/** Collapses the sidebar to its rail or opens it again, kept in this browser. */
 export function toggleCalmSidebar(): void {
   chosen = shape() === 'open' ? 'rail' : 'open'
   try {
@@ -45,11 +45,11 @@ export function toggleCalmSidebar(): void {
   }
 }
 
-/** Whether the Calm sidebar shows in full; false while it is a rail. */
+/** Whether the sidebar shows in full; false while it is a rail. */
 export const useCalmSidebarOpen = (): boolean => useSyncExternalStore(subscribe, shape) === 'open'
 
 /**
- * Whether the Calm sidebar holds a page's list, such as the agents or the settings pages, so the
+ * Whether the sidebar holds a page's list, such as the agents or the settings pages, so the
  * page leaves its own list pane out. It does on a wide screen while open in full.
  */
 export function useListsInSidebar(): boolean {
@@ -58,7 +58,7 @@ export function useListsInSidebar(): boolean {
   return !narrow && open
 }
 
-/** Whether the Calm sidebar holds the agents, as a list or, collapsed, as a rail of glyphs. */
+/** Whether the sidebar holds the agents, as a list or, collapsed, as a rail of glyphs. */
 export function useAgentsInSidebar(): boolean {
   return !useNarrow()
 }

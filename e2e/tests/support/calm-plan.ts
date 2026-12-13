@@ -86,7 +86,7 @@ export const agentHeader = (page: Page) => page.getByRole('main').getByTestId('a
 export const headerPlan = (page: Page) => agentHeader(page).getByTestId('header-plan')
 export const planList = (page: Page) => page.getByRole('dialog', { name: 'Plan' })
 
-/** The plan strip the Calm layout used to draw over the message box. */
+/** The plan strip that used to sit over the message box. */
 export const oldPlanStrip = (page: Page) => page.getByRole('main').getByRole('region', { name: 'Todos' })
 
 /** The pending request's card in the chat column. */

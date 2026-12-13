@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { WIDE_BUTTON, WIDE_LABEL } from '@/lib/wide-label'
 
-/** In the Calm layout a toggle is a quiet button; pressed, it takes the selected surface. */
+/** A toggle is a quiet button; pressed, it takes the selected surface. */
 const CALM_TOGGLE =
   'rounded-lg border-transparent bg-transparent text-muted-foreground shadow-none hover:bg-accent hover:text-foreground aria-pressed:border-transparent aria-pressed:bg-accent aria-pressed:text-foreground dark:border-transparent dark:bg-transparent dark:hover:bg-accent dark:aria-pressed:border-transparent dark:aria-pressed:bg-accent'
 

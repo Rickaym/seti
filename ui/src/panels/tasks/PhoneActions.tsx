@@ -74,7 +74,7 @@ interface PhoneActionsProps {
   subtasks: readonly SubtaskBrief[]
   running: Running
   on: ActionHandlers
-  /** Rows of the Calm header after the agent's own, such as its pull requests. */
+  /** Rows of the agent header after the agent's own, such as its pull requests. */
   extra?: readonly AgentAction[]
 }
 

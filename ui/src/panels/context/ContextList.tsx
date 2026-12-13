@@ -24,7 +24,7 @@ const ROW = cn(
   'flex items-center gap-2.5 rounded-[10px] border-b-0 px-2.5 hover:bg-accent/60',
 )
 
-/** The row's icon, drawn only in Calm. */
+/** The row's icon. */
 const ROW_ICON = 'size-4 shrink-0 text-muted-foreground block'
 
 function SectionHeader({ title, count, action }: { title: string; count?: number; action?: ReactNode }) {

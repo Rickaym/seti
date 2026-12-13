@@ -60,7 +60,7 @@ function menuRows({ task, running, on, frame = null }: HeaderMenuProps, extra: A
 }
 
 /**
- * The Calm header's More menu: mods' views and commands, Subagents, Find, Processes, Pin,
+ * The agent header's More menu: mods' views and commands, Subagents, Find, Processes, Pin,
  * Rename, Link PR and Stop background work. Subagents and Link PR open beside the button. In a
  * frame it also holds Files and Settings, then the frame's own rows.
  */

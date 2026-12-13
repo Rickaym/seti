@@ -16,7 +16,7 @@ test.beforeEach(async ({ request }) => {
   await stopAllTerminals(request)
 })
 
-test('the Calm Terminals page lists every terminal with its owner and age, and opens and closes them', async ({
+test('the Terminals page lists every terminal with its owner and age, and opens and closes them', async ({
   page,
   request,
 }) => {

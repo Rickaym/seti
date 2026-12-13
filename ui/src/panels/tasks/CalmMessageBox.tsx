@@ -19,7 +19,7 @@ const ROUND =
 /** Send in the open agent's colour; neutral while disabled or while the agent needs you. */
 const AGENT_SEND = 'bg-(--agent-send) text-(--agent-send-ink) hover:bg-(--agent-send)/90'
 
-/** Send in the Calm box, for keyboards as well as touch. */
+/** Send in the message box, for keyboards as well as touch. */
 export function CalmSend({ label, disabled, onSend }: SendProps) {
   return (
     <Hint text={`${label} (Enter)`} side="top">
@@ -38,7 +38,7 @@ export function CalmSend({ label, disabled, onSend }: SendProps) {
   )
 }
 
-/** Stop in the Calm box, where Send was; `what` names what it stops, such as the reply. */
+/** Stop in the message box, where Send was; `what` names what it stops, such as the reply. */
 export function CalmStop({ what, onStop }: { what: string; onStop: () => void }) {
   return (
     <Hint text={`Stop the ${what} (Esc)`} side="top">
@@ -104,7 +104,7 @@ interface CalmMessageBoxProps {
   touch: boolean
 }
 
-/** The Calm message box: one rounded box in the reading column with its controls inside. */
+/** The message box: one rounded box in the reading column with its controls inside. */
 export function CalmMessageBox({ box, above, attachments, field, bar, hint, below, touch }: CalmMessageBoxProps) {
   return (
     <div

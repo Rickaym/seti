@@ -51,7 +51,7 @@ const templateHint = (perScreen: number | null) =>
     ? 'every panel in one screen'
     : `up to ${String(perScreen)} a screen, up to ${String(templateAcross(perScreen))} a row`
 
-/** In the Calm layout the bar's buttons are quiet, like its toggles. */
+/** The bar's buttons are quiet, like its toggles. */
 const QUIET =
   'border-transparent bg-transparent text-muted-foreground shadow-none hover:bg-accent aria-expanded:hover:bg-accent hover:text-foreground dark:border-transparent dark:bg-transparent dark:hover:bg-accent'
 

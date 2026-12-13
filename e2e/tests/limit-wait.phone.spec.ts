@@ -26,7 +26,7 @@ test('a waiting agent on a phone says when it continues and offers both actions 
   await expect(notice).toHaveCount(0)
 })
 
-test('in Calm the phone agent list says when a waiting agent continues', async ({ page, request }) => {
+test('the phone agent list says when a waiting agent continues', async ({ page, request }) => {
   const task = await limitedAgent(request, 'Phone row')
   await page.goto('/#agents')
   const row = page.getByRole('main').locator(`[data-task-id="${task.id}"]`)

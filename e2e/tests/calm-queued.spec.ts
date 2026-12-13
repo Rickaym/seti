@@ -15,7 +15,7 @@ async function expectInsideMessageBox(page: Page): Promise<void> {
   expect(await row(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
 }
 
-test('the Calm queued line stays inside the message box, with the right panel open too', async ({ page }) => {
+test('the queued line stays inside the message box, with the right panel open too', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   const id = await seedQueuedUpdates(unique('Calm queued'), 1)
   await page.goto(`/#agents/${id}`)

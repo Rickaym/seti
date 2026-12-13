@@ -10,10 +10,7 @@ test.afterEach(async ({ request }) => {
 
 const padWindow = (page: Page) => page.getByRole('region', { name: 'Pad', exact: true })
 
-test('in the Calm layout Pad opens from the row of tools as a rounded window that moves and saves', async ({
-  page,
-  request,
-}) => {
+test('Pad opens from the row of tools as a rounded window that moves and saves', async ({ page, request }) => {
   await page.goto('/#home')
   const toggle = sidebarButton(page, 'Pad', { exact: true })
   await toggle.click()
