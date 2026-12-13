@@ -22,7 +22,7 @@ test('the model menu moves a Codex agent to Claude Code, and settings offer no p
 
   const menu = await openModelMenu(page)
   await expect(menu).toContainText('Codex')
-  await expect(menu).toContainText('Moves the agent, with a brief of its work')
+  await expect(menu).not.toContainText('Moves the agent')
   const picker = runtimeMovePicker(menu)
   expect(await groupNames(await openList(picker))).toEqual(['Claude Code'])
   await closeList(page)
