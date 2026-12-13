@@ -1,10 +1,11 @@
 import type { Task } from '@seti/shared'
 import { Pencil } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { PAGE_TITLE } from '@/components/CalmPageBar'
 import { Hint } from '@/components/Hint'
 import { InlineEdit } from '@/components/InlineEdit'
-import { DetailTitle } from '@/components/SplitPane'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { renameTask } from '@/panels/tasks/rename'
 
 const TITLE_MAX = 200
@@ -46,7 +47,7 @@ export function TaskTitle(props: TaskTitleProps) {
         value={draft}
         label="Agent name"
         maxLength={TITLE_MAX}
-        className="flex-1 text-lg font-semibold max-md:text-base md:text-lg"
+        className="flex-1 font-heading text-subheading"
         onDone={(title) => {
           setDraft(null)
           if (title !== null && title !== task.title) {
@@ -64,7 +65,7 @@ export function TaskTitle(props: TaskTitleProps) {
   }
 
   if (compact) {
-    return <DetailTitle oneLine>{task.title}</DetailTitle>
+    return <h2 className={cn('min-w-0 flex-1', PAGE_TITLE, 'in-data-agent-frame:text-ui')}>{task.title}</h2>
   }
   return (
     <>

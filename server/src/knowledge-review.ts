@@ -35,7 +35,6 @@ const noteState = (note: KnowledgeFields): RevisionState => ({
   body: note.body,
   verify: note.verify,
   sources: note.sources.map(sourceText),
-  repo_id: note.repo_id,
 })
 
 const ref = (id: string) => ({ object_type: 'knowledge_note', object_id: id }) as const
@@ -70,7 +69,7 @@ async function auditDecision(kind: 'approved' | 'rejected', note: KnowledgeNote,
 
 /** Sets a note's fields, keeping a revision when agents already saw it. */
 async function saveFields(note: KnowledgeNote, fields: KnowledgeFields, source: ChangeSource) {
-  await checkFields(fields)
+  checkFields(fields)
   const changed = changedKeys(noteState(note), noteState(fields))
   if (changed.length === 0) {
     return { note, changed, revision: null }

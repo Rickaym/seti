@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { PAGE_BAR_PX, PAGE_TITLE_TYPE, pageBarProblems } from './page-bars.js'
 import { REACH_EXEMPT } from './reach-allowlist.js'
 import { CONTROLS, reachProblems, type ReachProbe } from './reach-probe.js'
 import { cutOffContent } from './reach-scroll.js'
@@ -29,12 +30,15 @@ async function probe(page: Page, phone: boolean): Promise<string[]> {
   const args: ReachProbe = { controls: CONTROLS, targets: phone, minTarget: TARGET_PX, exempt }
   const named = await page.evaluate(reachProblems, args)
   const cut = await page.evaluate(cutOffContent, { controls: CONTROLS, exempt: exempt.scroll })
-  return [...named, ...cut]
+  const bars = phone ? await page.evaluate(pageBarProblems, { height: PAGE_BAR_PX, type: PAGE_TITLE_TYPE }) : []
+  return [...named, ...cut, ...bars]
 }
 
 /**
  * The page as a spec left it: every control has an accessible name, every control on a phone
  * takes taps on at least 44 by 44 pixels, and no clipping box hides content no scroll reaches.
+ * On a phone every page header also has the shared height and title type, and nothing scrolls
+ * sideways.
  */
 export async function expectReach(page: Page, phone: boolean): Promise<void> {
   const problems = await probe(page, phone).catch(async (error: unknown) => {

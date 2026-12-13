@@ -113,7 +113,7 @@ function ColorChip({
         aria-expanded={expanded}
         aria-controls={controls}
         onClick={onToggle}
-        className="focus-ring inline-flex h-7 max-w-full items-center gap-1.5 border hover:bg-muted pointer-coarse:h-11 rounded-lg border-input px-2"
+        className="focus-ring inline-flex h-7 max-w-full items-center gap-1.5 rounded-lg border border-input py-2 pr-2 pl-2.5 text-xs hover:bg-muted pointer-coarse:h-11"
       >
         {color === null ? (
           <NoneMark className="size-3.5" />
@@ -125,7 +125,10 @@ function ColorChip({
           />
         )}
         <span className="min-w-0 truncate">{name}</span>
-        <ChevronDown aria-hidden className={cn('size-3 shrink-0 transition-transform', expanded && 'rotate-180')} />
+        <ChevronDown
+          aria-hidden
+          className={cn('size-4 shrink-0 text-muted-foreground transition-transform', expanded && 'rotate-180')}
+        />
       </button>
     </Hint>
   )

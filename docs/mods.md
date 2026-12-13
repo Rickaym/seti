@@ -462,9 +462,12 @@ Require passkey on, Update asks for a fresh passkey check in the app, as Install
 token alone is refused, though it can enroll a passkey of its own (audited). The card lists what the
 new version asks for beyond the old one, in Seti's words: a new host, wildcard, agent, glob,
 action, notification kind, view, schedule, task event, channel source, context text, any new or
-changed command or any new or changed messaging adapter. Nothing applies on its own, however long it waits. Skip drops the waiting
-version. Seti keeps the two newest earlier versions that ran, to roll back to; a skipped version
-or one replaced while it waited is dropped. Rolling back asks nothing new unless the version
+changed command or any new or changed messaging adapter. Below that it lists each file of the
+package the version adds, removes or changes, with its size before and after, and View diff opens a
+read-only diff of each one, full screen on a phone. The new `CHANGELOG.md`, when the package has
+one, shows as the author's own words. Nothing applies on its own, however long it waits. Skip drops
+the waiting version. Seti keeps the two newest earlier versions that ran, to roll back to; a
+skipped version or one replaced while it waited is dropped. Rolling back asks nothing new unless the version
 reaches further than what runs. Uninstalling asks whether to delete the
 mod's data. Storage survives updates and rollbacks, so read old data shapes as well as new ones.
 

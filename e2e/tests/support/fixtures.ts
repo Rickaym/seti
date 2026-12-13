@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import {
   test as base,
   expect,
@@ -294,22 +295,33 @@ export async function apiData<T>(request: APIRequestContext, path: string): Prom
 
 export const unique = (prefix: string) => `${prefix}-${Date.now().toString(36)}`
 
-/** Registers both scratch checkouts under fresh slugs; remove them with removeRepos. */
-export async function addScratchRepos(request: APIRequestContext): Promise<[Repo, Repo]> {
-  const add = async (name: string, checkout: string) => {
-    const response = await request.post('/api/repos', {
-      data: { slug: `e2e/${unique(name)}`, path: checkout, base_branch: 'main' },
-    })
-    expect(response.ok(), 'POST /api/repos').toBe(true)
-    return ((await response.json()) as Envelope<Repo>).data
+/** Both scratch checkouts as repo rows, as older installs keep from before the registry went. */
+export async function seedOlderRepos(): Promise<[Repo, Repo]> {
+  const db = openSeedDb()
+  const created_at = new Date().toISOString()
+  const add = async (name: string, checkout: string): Promise<Repo> => {
+    const repo = { id: randomUUID(), slug: `e2e/${unique(name)}`, path: checkout, base_branch: 'main', created_at }
+    await db.run(
+      'INSERT INTO repo (id, slug, path, base_branch, created_at) VALUES (?, ?, ?, ?, ?)',
+      repo.id,
+      repo.slug,
+      repo.path,
+      repo.base_branch,
+      repo.created_at,
+    )
+    return repo
   }
-  return [await add('api', paths.checkout), await add('web', paths.secondCheckout)]
+  const repos: [Repo, Repo] = [await add('api', paths.checkout), await add('web', paths.secondCheckout)]
+  await db.close()
+  return repos
 }
 
-export async function removeRepos(request: APIRequestContext, repos: readonly Repo[]): Promise<void> {
+export async function dropOlderRepos(repos: readonly Repo[]): Promise<void> {
+  const db = openSeedDb()
   for (const repo of repos) {
-    expect((await request.delete(`/api/repos/${repo.id}`)).ok()).toBe(true)
+    await db.run('DELETE FROM repo WHERE id = ?', repo.id)
   }
+  await db.close()
 }
 
 export const toasts = (page: Page) => page.locator('[data-notice="toast"]')

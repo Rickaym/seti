@@ -1,8 +1,22 @@
-import type { ModConsentLine, ModPendingUpdate } from '@seti/shared'
+import { formatBytes, type ModConsentLine, type ModPendingUpdate, type ModUpdateFile } from '@seti/shared'
 
 export type Bindings = Readonly<Record<string, string>>
 
 export const kb = (bytes: number) => `${String(Math.max(1, Math.round(bytes / 1024)))} KB`
+
+/** How a waiting version changes one file's size: new, removed, or before to after. */
+export function fileChange(file: Pick<ModUpdateFile, 'before' | 'after'>): string {
+  if (file.before === null) {
+    return `new, ${formatBytes(file.after ?? 0)}`
+  }
+  return file.after === null
+    ? `removed, was ${formatBytes(file.before)}`
+    : `${formatBytes(file.before)} to ${formatBytes(file.after)}`
+}
+
+/** How many hidden or direction-changing characters a file has, in words. */
+export const hiddenCount = (count: number) =>
+  `${String(count)} hidden or direction-changing ${count === 1 ? 'character' : 'characters'}`
 
 /** Every connection capability has a connection picked. */
 export const allBound = (lines: readonly ModConsentLine[], bindings: Bindings) =>

@@ -1,14 +1,13 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import type { PrList, PullRequest, Repo, Task } from '@seti/shared'
+import type { PrList, PullRequest, Task } from '@seti/shared'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { messages, repos, tasks } from '../db.js'
+import { messages, tasks } from '../db.js'
 import { setPlannerModel } from '../planner.js'
 import { prDecorators } from '../pr-decorators.js'
 import type * as Prs from '../prs.js'
 import { accessDefaults, taskAccess } from '../store/access.js'
-import { auditEvents } from '../store/audit.js'
 import { sshHostStore } from '../store/ssh.js'
 import { waitIdle } from '../wait-idle.js'
 import { SETI_TOOLS } from './catalog.js'
@@ -51,12 +50,6 @@ vi.mock('../git.js', async (importOriginal) => ({
 
 const tmp = (name: string) => fs.mkdtempSync(path.join(os.tmpdir(), `seti-tools-${name}-`))
 
-function checkout(slug: string): string {
-  const dir = tmp(slug.replace('/', '-'))
-  fs.mkdirSync(path.join(dir, '.git'))
-  return dir
-}
-
 let count = 0
 
 async function newCaller(): Promise<Task> {
@@ -92,44 +85,10 @@ beforeAll(() => {
   setPlannerModel(async () => Promise.reject(new Error('no model in tests')))
 })
 
-describe('repo tools', () => {
-  it('adds, changes, reads the warm caches of and removes a repo', async () => {
-    const caller = await newCaller()
-    const added = await call(caller, 'add_repo', {
-      slug: 'acme/tools',
-      path: checkout('acme/tools'),
-      base_branch: 'main',
-    })
-    expect(added.error).toBe(false)
-    expect((await call(caller, 'list_repos')).text).toContain('acme/tools')
-    const updated = await call(caller, 'update_repo', { repo: 'acme/tools', base_branch: 'develop' })
-    expect(updated.data()).toMatchObject({ slug: 'acme/tools', base_branch: 'develop' })
-    expect((await call(caller, 'update_repo', { repo: 'tools', base_branch: 'develop' })).text).toContain(
-      'changes nothing',
-    )
-    const caches = await call(caller, 'set_warm_caches', { repo: 'acme/tools', enabled: false, max_mb: 64 })
-    expect(caches.data()).toMatchObject({ settings: { enabled: false, max_mb: 64 } })
-    expect((await call(caller, 'get_warm_caches', { repo: 'acme/tools' })).data()).toMatchObject({
-      settings: { enabled: false },
-    })
-    expect((await call(caller, 'remove_repo', { repo: 'acme/tools' })).error).toBe(false)
-    expect((await repos.list()).some((repo) => repo.slug === 'acme/tools')).toBe(false)
-    const audited = await auditEvents.page({ kind: 'repo.added', limit: 5 })
-    expect(audited.events[0]).toMatchObject({ actor: 'agent', detail: { agent_id: caller.id } })
-  })
-})
-
 describe('PR tools', () => {
-  const repo: Repo = {
-    id: crypto.randomUUID(),
-    slug: 'acme/web',
-    path: '',
-    base_branch: 'main',
-    created_at: '2026-01-01',
-  }
   const pr: PullRequest = {
     key: 'web-7',
-    repo_slug: repo.slug,
+    repo_slug: 'acme/web',
     number: 7,
     title: 'Fix the login form',
     url: 'https://github.com/acme/web/pull/7',
@@ -160,9 +119,7 @@ describe('PR tools', () => {
     url: 'https://github.com/initech/billing/pull/4',
   }
 
-  beforeAll(async () => {
-    repo.path = checkout('acme/web')
-    await repos.insert(repo)
+  beforeAll(() => {
     github.details = [pr, far]
     github.list = {
       viewer: 'octo',
@@ -189,7 +146,6 @@ describe('PR tools', () => {
       ci: 'failure',
       checks: [{ name: 'lint' }],
     })
-    expect((await call(caller, 'get_repo', { repo: 'acme/web' })).data()).toMatchObject({ prs: [{ key: 'web-7' }] })
     expect((await call(caller, 'get_pr', { pr: 'web #7' })).data()).toMatchObject({
       unresolved_threads: 2,
       checks: [{ name: 'lint' }],

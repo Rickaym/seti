@@ -64,7 +64,6 @@ const task = (id: string, extra: Record<string, unknown> = {}) => ({
   archived_at: null,
   pinned: false,
   setup: null,
-  warm_caches: [],
   running_subtasks: [],
   subtask_counts: { running: 0, completed: 0, failed: 0, stopped: 0, unknown: 0 },
   todos: [],

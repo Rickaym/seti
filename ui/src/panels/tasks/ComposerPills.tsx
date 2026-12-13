@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { keepFocus } from '@/lib/keep-focus'
+import { cn } from '@/lib/utils'
 import { TaskBypass } from '@/panels/tasks/BypassToggle'
 import { ModelMenu } from '@/panels/tasks/ModelMenu'
 import type { CommandHost } from '@/panels/tasks/commands/types'
@@ -15,20 +16,28 @@ import { useRuntimeMove } from '@/panels/tasks/useRuntimeMove'
 interface PillProps extends ComponentProps<typeof Button> {
   icon: LucideIcon
   label: string
+  /** Shows only the icon in a narrow message box, so the pill beside it keeps its whole label. */
+  iconWhenNarrow?: boolean
 }
 
-function Pill({ icon: Icon, label, ...props }: PillProps) {
+function Pill({ icon: Icon, label, iconWhenNarrow = false, ...props }: PillProps) {
   return (
     <Button
       variant="ghost"
       size="sm"
-      className="h-7.5 min-w-0 shrink gap-1.5 rounded-[9px] px-2.5 text-ui text-muted-foreground max-md:px-2 pointer-coarse:min-h-11"
+      className={cn(
+        'h-7.5 min-w-0 shrink gap-1.5 rounded-[9px] px-2.5 text-ui text-muted-foreground max-md:px-2 pointer-coarse:min-h-11',
+        iconWhenNarrow && '@max-[30rem]/composer:min-w-11 @max-[30rem]/composer:shrink-0',
+      )}
       onMouseDown={keepFocus}
       {...props}
     >
       <Icon aria-hidden />
-      <span className="truncate">{label}</span>
-      <ChevronDown aria-hidden className="size-3 opacity-70 max-md:hidden" />
+      <span className={cn('truncate', iconWhenNarrow && '@max-[30rem]/composer:sr-only')}>{label}</span>
+      <ChevronDown
+        aria-hidden
+        className={cn('size-3 opacity-70 max-md:hidden', iconWhenNarrow && '@max-[30rem]/composer:hidden')}
+      />
     </Button>
   )
 }
@@ -78,7 +87,7 @@ export function ModePill({ host }: { host: CommandHost }) {
     <Popover>
       <Hint text="Ask first, or Bypass for a while" side="top">
         <PopoverTrigger asChild>
-          <Pill icon={bypass ? FastForward : ShieldCheck} label={label} aria-label={`Mode: ${label}`} />
+          <Pill icon={bypass ? FastForward : ShieldCheck} label={label} aria-label={`Mode: ${label}`} iconWhenNarrow />
         </PopoverTrigger>
       </Hint>
       <PopoverContent side="top" align="start" aria-label="Mode" className="w-80 space-y-2 rounded-xl p-3">

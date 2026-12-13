@@ -10,8 +10,8 @@ import { jailCommand, jailTools } from './git-jail.js'
 const exec = promisify(execFile)
 
 /**
- * Git on the host, for Seti's own checkout only. Git in any repository a sandbox can write, a
- * registered repository's own checkout included, runs through the agentGit functions below.
+ * Git on the host, for Seti's own checkout only. Git in any repository a sandbox can write, the
+ * main checkout of an older agent's worktree included, runs through the agentGit functions below.
  */
 export async function git(cwd: string, ...args: string[]): Promise<string> {
   const { stdout } = await exec('git', ['-C', cwd, ...args], { maxBuffer: 16 * 1024 * 1024 })
@@ -88,24 +88,10 @@ async function agentCommand(run: AgentRun): Promise<{ file: string; args: string
   return jailCommand(run.place === undefined ? jailed : { ...jailed, place: run.place }, tools.bwrap, tools.git)
 }
 
-/** The whole output of one command; `input` goes to its standard input. */
-async function agentOutput(run: AgentRun, timeoutMs = 0, input?: string): Promise<string> {
+async function runAgentGit(run: AgentRun, timeoutMs = 0): Promise<string> {
   const { file, args, env } = await agentCommand(run)
   const options = { maxBuffer: 64 * 1024 * 1024, env, timeout: timeoutMs, killSignal: 'SIGKILL' as const }
-  const pending = exec(file, args, options)
-  if (input !== undefined) {
-    pending.child.stdin?.end(input)
-  }
-  return (await pending).stdout
-}
-
-async function runAgentGit(run: AgentRun, timeoutMs = 0): Promise<string> {
-  return (await agentOutput(run, timeoutMs)).trim()
-}
-
-/** Like agentGit with the output untrimmed, for `-z` lists, and `input` on standard input. */
-export async function agentGitRaw(cwd: string, args: readonly string[], input?: string): Promise<string> {
-  return agentOutput({ cwd, args }, 0, input)
+  return (await exec(file, args, options)).stdout.trim()
 }
 
 /**

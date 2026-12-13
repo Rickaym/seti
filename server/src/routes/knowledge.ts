@@ -21,8 +21,7 @@ export const knowledgeRoutes = new Hono()
   .get('/', valid('query', knowledgeListQuery), async (c) => ok(c, await knowledge.list(c.req.valid('query').status)))
   .get('/summary', async (c) => ok(c, await knowledge.summary()))
   .get('/search', valid('query', knowledgeSearchQuery), async (c) => {
-    const { q, repo_id } = c.req.valid('query')
-    return ok(c, await searchKnowledge(q, repo_id === undefined ? null : [repo_id]))
+    return ok(c, await searchKnowledge(c.req.valid('query').q, null))
   })
   .post('/', validJson(knowledgeFields), async (c) =>
     ok(c, await proposeKnowledge(requestProposer(), c.req.valid('json'))),

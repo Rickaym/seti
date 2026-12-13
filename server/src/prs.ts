@@ -8,7 +8,6 @@ import {
   type PullRequest,
   type RelatedPr,
 } from '@seti/shared'
-import { repos } from './db.js'
 import { errorText } from './error-text.js'
 import { canPollGithub } from './github-cache.js'
 import { addPreviewLabel, viewerLogin, type OpenPr } from './github.js'
@@ -89,8 +88,7 @@ interface Relations {
 /** Relations across the PRs; mentions come from the detail of those that have one. */
 async function relationsOf(prs: readonly OpenPr[]): Promise<Relations> {
   const tasks = await tasksByPrUrl()
-  const bases = (await repos.list()).map((repo) => repo.base_branch)
-  return { tasks, related: relatePrs(prs, tasks, bases) }
+  return { tasks, related: relatePrs(prs, tasks) }
 }
 
 function withRelations({ refs: _refs, body: _body, ...pr }: OpenPr, relations: Relations): PullRequest {

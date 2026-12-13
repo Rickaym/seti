@@ -186,6 +186,7 @@ export class Workspace {
     for (const sub of Object.values(OBJECT_DIRS)) {
       fs.rmSync(path.join(this.dir, sub), { recursive: true, force: true })
     }
+    fs.mkdirSync(path.join(this.dir, CONTEXT), { mode: 0o700 })
     this.written.clear()
     this.stamps.clear()
     this.kept.clear()
@@ -384,10 +385,9 @@ export class Workspace {
     if (area === 'packs') {
       return applyPack(edit, id)
     }
-    const key = id ?? (await contextEntries()).find((entry) => entry.rel === edit.rel)?.key
+    const key = id ?? contextEntries().find((entry) => entry.rel === edit.rel)?.key
     if (key === undefined) {
-      const only = 'context/CLAUDE.md and context/<owner>/<repo>/CLAUDE.md or CLAUDE.local.md of known repos'
-      return { kind: 'keep', reason: `only ${only} sync` }
+      return { kind: 'keep', reason: 'only context/CLAUDE.md syncs' }
     }
     return applyContext(edit, key, id !== undefined)
   }

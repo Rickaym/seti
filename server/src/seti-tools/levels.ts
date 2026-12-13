@@ -46,8 +46,6 @@ export const READS_SETI: readonly string[] = [
   'read_context_file',
   'list_channels',
   'get_channel',
-  'list_repos',
-  'get_repo',
   'list_mcp_servers',
   'list_plugins',
 ]

@@ -38,7 +38,7 @@ function SelfBuiltApp({
   const certs = prints.split(/[\s,]+/).filter((print) => print !== '')
   const override = name.trim() === '' && certs.length === 0 ? null : { package_name: name.trim(), cert_sha256: certs }
   return (
-    <details className="border-t border-border">
+    <details>
       <summary className="cursor-pointer px-3 py-2.5 text-muted-foreground select-none">
         Self-built app
         {settings.override !== null && <span className="ml-2 font-mono">{settings.override.package_name}</span>}

@@ -1,9 +1,10 @@
 import type { RequestKind } from '@seti/shared'
 import { ChevronRight } from 'lucide-react'
+import { CalmPageBar } from '@/components/CalmPageBar'
 import { RelativeTime } from '@/components/RelativeTime'
 import { StatusGlyph } from '@/components/StatusGlyph'
-import { PageHeader } from '@/components/crud/PageHeader'
 import { Button } from '@/components/ui/button'
+import { useNarrow } from '@/hooks/useMedia'
 import { useScopedRequests } from '@/hooks/useScope'
 import { navigate } from '@/lib/route'
 import { cn } from '@/lib/utils'
@@ -132,13 +133,14 @@ function NothingWaits() {
 export function CalmRequestsPage() {
   const { requests } = useScopedRequests()
   const list = useRequestsList(requests, undefined)
-  const waiting = kindsWaiting(list.counts).length > 0
+  const kinds = kindsWaiting(list.counts).length
+  const waiting = kinds > 0
+  const narrow = useNarrow()
+  const filter =
+    kinds > 1 ? <KindFilterBar counts={list.counts} value={list.kind} onChange={list.setFilter} /> : undefined
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <PageHeader
-        title={REQUESTS.label}
-        actions={<KindFilterBar counts={list.counts} value={list.kind} onChange={list.setFilter} />}
-      />
+      <CalmPageBar title={REQUESTS.label} actions={narrow ? undefined : filter} below={narrow ? filter : undefined} />
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6 max-md:px-3 max-md:py-4">
         <div className="mx-auto flex max-w-190 flex-col gap-7">
           {!waiting && <NothingWaits />}

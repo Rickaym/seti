@@ -58,7 +58,6 @@ export const SECTION_DEFAULTS: SectionDefaults = {
     compaction: { ...COMPACT_DEFAULTS },
     dreaming: { ...DREAM_SETTINGS_DEFAULTS },
   }),
-  'agents.repos': () => ({ repos: {} }),
   'agents.resources': async () => ({
     memory_cap: (await memoryCapSettings()).defaults,
     cpu_cap: (await cpuCapSettings()).defaults,

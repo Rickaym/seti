@@ -4,7 +4,7 @@ import type { Envelope, Task } from '@seti/shared'
 import { stopAndArchive } from './archive-agents.js'
 import { editClaudeConfig } from './config-file.js'
 import { TOOL_CALL_PROMPT } from './fake-permission.js'
-import { expect, unique } from './fixtures.js'
+import { apiData, expect, unique } from './fixtures.js'
 import { removeMod } from './mod-fixtures.js'
 
 /** The fixture mod whose adapter reads the made-up Relay service at relay.example.com. */
@@ -70,14 +70,22 @@ export const REFUSALS = [
 
 const senders: string[] = []
 
-/** Starts an agent that asks for `tool` with `input`, without waiting for its request. */
-export async function startSender(request: APIRequestContext, tool: string, input: Record<string, unknown>) {
-  const prompt = `Please ${TOOL_CALL_PROMPT}${JSON.stringify({ tool, input })}`
-  const response = await request.post('/api/tasks', { data: { title: unique('Sender'), prompt, sandbox: false } })
+/** Starts an agent with a plain first message and waits until its turn ends. */
+export async function startIdleAgent(request: APIRequestContext): Promise<string> {
+  const data = { title: unique('Sender'), prompt: 'Say hello', sandbox: false }
+  const response = await request.post('/api/tasks', { data })
   expect(response.ok(), 'POST /api/tasks').toBe(true)
   const { id } = ((await response.json()) as Envelope<Task>).data
   senders.push(id)
+  await expect.poll(async () => (await apiData<Task>(request, `/tasks/${id}`)).status).toBe('idle')
   return id
+}
+
+/** Asks the agent, already shown, to make a tool call, so its request arrives on an open page. */
+export async function askToCall(request: APIRequestContext, id: string, tool: string, input: Record<string, unknown>) {
+  const prompt = `Please ${TOOL_CALL_PROMPT}${JSON.stringify({ tool, input })}`
+  const response = await request.post(`/api/tasks/${id}/messages`, { data: { prompt } })
+  expect(response.ok(), 'POST /api/tasks/:id/messages').toBe(true)
 }
 
 export async function archiveStarted(request: APIRequestContext): Promise<void> {

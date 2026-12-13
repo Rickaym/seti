@@ -7,7 +7,7 @@ import { openPhoneCallSheet } from './support/calm-ea.js'
 import { openSeedDb } from './support/db.js'
 import { EA_HEADERS, paths } from './support/env.js'
 import { botSays, fakeEa } from './support/fake-ea.js'
-import { addScratchRepos, expect, test as base } from './support/fixtures.js'
+import { expect, test as base } from './support/fixtures.js'
 import { fromMore, menu, menuButton, newAgentButton, sidebar } from './support/frame.js'
 import { openAgentPrs } from './support/phone-agent.js'
 import { expectFitsPhone } from './support/phone-layout.js'
@@ -86,7 +86,6 @@ async function seedAgents(): Promise<Pick<Seeded, 'task' | 'files'>> {
 }
 
 async function seedSettings(request: APIRequestContext): Promise<void> {
-  await addScratchRepos(request)
   await request.post('/api/channels', { data: { name: `Alerts ${NAME}`, preset: 'generic', subscribe_ea: false } })
   await request.post('/api/channels/pollers', {
     data: { name: `Watcher ${NAME}`, script: 'export default async () => []', subscribe_ea: false },
@@ -310,7 +309,6 @@ const SETTINGS = [
   'general',
   'agents',
   'notifications',
-  'repos',
   'ea',
   'resources',
   'channels',

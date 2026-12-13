@@ -8,7 +8,9 @@ import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 test('the phone Agents page is titled by its workspace, with the list menu as its one control', async ({ page }) => {
   await seedIdleAgent('Phone list header')
   await page.goto('/#agents')
-  const header = page.getByRole('heading', { name: 'Agents', level: 1 }).locator('..')
+  const header = page
+    .locator('[data-slot="page-bar"]')
+    .filter({ has: page.getByRole('heading', { name: 'Agents', level: 1 }) })
   await expect(header.getByRole('button')).toHaveCount(2)
   const title = header.getByRole('button', { name: /^Workspace: / })
   await expectTouchTarget(title, 'workspace title')

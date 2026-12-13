@@ -1,8 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { listContextFiles, readContextFile, resolveContextFile, writeContextFile } from './context-files.js'
-import { repos, tasks } from './db.js'
+import { tasks } from './db.js'
 import { HttpError } from './http.js'
 import { contextPackPrompt } from './seti-guide.js'
 import { contextPacks, taskContextPacks } from './store/context.js'
@@ -17,8 +17,7 @@ const scratch = await vi.hoisted(async () => {
   return root
 })
 
-const repoDir = path.join(scratch, 'repo')
-const repoId = '00000000-0000-4000-8000-000000000001'
+const claudeDir = path.join(scratch, 'claude')
 
 async function statusOf(fn: () => unknown): Promise<number | null> {
   try {
@@ -29,118 +28,87 @@ async function statusOf(fn: () => unknown): Promise<number | null> {
   }
 }
 
-beforeAll(async () => {
-  fs.mkdirSync(repoDir, { recursive: true })
-  await repos.insert({ id: repoId, slug: 'acme/repo', path: repoDir, base_branch: 'main', created_at: '2026-01-01' })
-})
-
 afterAll(() => {
   fs.rmSync(scratch, { recursive: true, force: true })
 })
 
 afterEach(() => {
-  fs.rmSync(path.join(scratch, 'claude'), { recursive: true, force: true })
-  for (const name of ['CLAUDE.md', 'CLAUDE.local.md']) {
-    fs.rmSync(path.join(repoDir, name), { force: true })
-  }
+  fs.rmSync(claudeDir, { recursive: true, force: true })
 })
 
 describe('resolveContextFile', () => {
-  it('maps keys to the user and repo files', async () => {
-    expect((await resolveContextFile('user')).path).toBe(path.join(scratch, 'claude', 'CLAUDE.md'))
-    expect((await resolveContextFile(`repo:${repoId}:project`)).path).toBe(path.join(repoDir, 'CLAUDE.md'))
-    expect((await resolveContextFile(`repo:${repoId}:local`)).path).toBe(path.join(repoDir, 'CLAUDE.local.md'))
+  it('maps the user key to the user-level CLAUDE.md', () => {
+    expect(resolveContextFile('user').path).toBe(path.join(claudeDir, 'CLAUDE.md'))
   })
 
   it.each([
     'project',
     '../etc/passwd',
     '/etc/passwd',
-    `repo:${repoId}:other`,
-    `repo:${repoId}:project:extra`,
-    `repo:${repoId}/../x:project`,
+    'repo:00000000-0000-4000-8000-000000000001:project',
+    'repo:00000000-0000-4000-8000-000000000001:local',
     'repo::project',
   ])('rejects unknown key %s', async (key) => {
-    expect(await statusOf(async () => resolveContextFile(key))).toBe(404)
+    expect(await statusOf(() => resolveContextFile(key))).toBe(404)
   })
 
-  it('rejects repos Seti does not know', async () => {
-    expect(await statusOf(async () => resolveContextFile('repo:11111111-1111-4111-8111-111111111111:project'))).toBe(
-      404,
-    )
-  })
-
-  it('lists the user file then both files per repo', async () => {
-    expect((await listContextFiles()).map((f) => [f.key, f.group, f.exists])).toEqual([
-      ['user', 'User level', false],
-      [`repo:${repoId}:project`, 'acme/repo', false],
-      [`repo:${repoId}:local`, 'acme/repo', false],
-    ])
+  it('lists only the user file', () => {
+    expect(listContextFiles().map((f) => [f.key, f.group, f.exists])).toEqual([['user', 'User level', false]])
   })
 })
 
 describe('writeContextFile', () => {
-  it('creates a missing file with a trailing newline and returns its hash', async () => {
-    const written = await writeContextFile('user', '# Rules', null)
+  it('creates a missing file and its folder with a trailing newline and returns its hash', () => {
+    const written = writeContextFile('user', '# Rules', null)
     expect(fs.readFileSync(written.path, 'utf8')).toBe('# Rules\n')
     expect(written).toMatchObject({ exists: true, content: '# Rules\n', size: 8 })
-    expect(written.hash).toBe((await readContextFile('user')).hash)
+    expect(written.hash).toBe(readContextFile('user').hash)
   })
 
-  it('keeps an existing trailing newline and empty content as is', async () => {
-    expect((await writeContextFile(`repo:${repoId}:project`, 'a\n', null)).content).toBe('a\n')
-    expect((await writeContextFile(`repo:${repoId}:local`, '', null)).content).toBe('')
+  it('keeps an existing trailing newline and empty content as is', () => {
+    expect(writeContextFile('user', 'a\n', null).content).toBe('a\n')
+    const current = readContextFile('user')
+    expect(writeContextFile('user', '', current.hash).content).toBe('')
   })
 
   it('refuses to create over a file that appeared meanwhile', async () => {
-    fs.writeFileSync(path.join(repoDir, 'CLAUDE.md'), 'from disk\n')
-    expect(await statusOf(async () => writeContextFile(`repo:${repoId}:project`, 'mine', null))).toBe(409)
-    expect(fs.readFileSync(path.join(repoDir, 'CLAUDE.md'), 'utf8')).toBe('from disk\n')
+    fs.mkdirSync(claudeDir, { recursive: true })
+    fs.writeFileSync(path.join(claudeDir, 'CLAUDE.md'), 'from disk\n')
+    expect(await statusOf(() => writeContextFile('user', 'mine', null))).toBe(409)
+    expect(fs.readFileSync(path.join(claudeDir, 'CLAUDE.md'), 'utf8')).toBe('from disk\n')
   })
 
   it('refuses a stale hash and accepts the current one', async () => {
-    const first = await writeContextFile(`repo:${repoId}:project`, 'one', null)
+    const first = writeContextFile('user', 'one', null)
     fs.writeFileSync(first.path, 'edited elsewhere\n')
-    expect(await statusOf(async () => writeContextFile(first.key, 'two', first.hash))).toBe(409)
-    const fresh = await readContextFile(first.key)
-    expect((await writeContextFile(first.key, 'two', fresh.hash)).content).toBe('two\n')
+    expect(await statusOf(() => writeContextFile(first.key, 'two', first.hash))).toBe(409)
+    const fresh = readContextFile(first.key)
+    expect(writeContextFile(first.key, 'two', fresh.hash).content).toBe('two\n')
   })
 
   it('refuses when the file was deleted after loading', async () => {
-    const first = await writeContextFile('user', 'one', null)
+    const first = writeContextFile('user', 'one', null)
     fs.rmSync(first.path)
-    expect(await statusOf(async () => writeContextFile('user', 'two', first.hash))).toBe(409)
+    expect(await statusOf(() => writeContextFile('user', 'two', first.hash))).toBe(409)
   })
 
-  it('writes atomically through a temp file and leaves nothing behind', async () => {
-    const first = await writeContextFile(`repo:${repoId}:project`, 'one', null)
+  it('writes atomically through a temp file and leaves nothing behind', () => {
+    const first = writeContextFile('user', 'one', null)
     const inode = fs.statSync(first.path).ino
-    await writeContextFile(first.key, 'two', first.hash)
+    writeContextFile(first.key, 'two', first.hash)
     expect(fs.statSync(first.path).ino).not.toBe(inode)
-    expect(fs.readdirSync(repoDir).filter((name) => name.endsWith('.tmp'))).toEqual([])
+    expect(fs.readdirSync(claudeDir).filter((name) => name.endsWith('.tmp'))).toEqual([])
   })
 
-  it('writes through a symlink to its target', async () => {
+  it('writes through a symlink to its target', () => {
     const target = path.join(scratch, 'shared-rules.md')
     fs.writeFileSync(target, 'old\n')
-    const link = path.join(repoDir, 'CLAUDE.md')
+    fs.mkdirSync(claudeDir, { recursive: true })
+    const link = path.join(claudeDir, 'CLAUDE.md')
     fs.symlinkSync(target, link)
-    await writeContextFile(`repo:${repoId}:project`, 'new', (await readContextFile(`repo:${repoId}:project`)).hash)
+    writeContextFile('user', 'new', readContextFile('user').hash)
     expect(fs.lstatSync(link).isSymbolicLink()).toBe(true)
     expect(fs.readFileSync(target, 'utf8')).toBe('new\n')
-  })
-
-  it('does not create a missing repo checkout', async () => {
-    const goneId = '00000000-0000-4000-8000-000000000002'
-    await repos.insert({
-      id: goneId,
-      slug: 'acme/gone',
-      path: path.join(scratch, 'gone'),
-      base_branch: 'main',
-      created_at: '',
-    })
-    expect(await statusOf(async () => writeContextFile(`repo:${goneId}:project`, 'x', null))).toBe(400)
-    await repos.remove(goneId)
   })
 })
 

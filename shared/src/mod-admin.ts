@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { ModIcon } from './mod-listing.js'
+import type { ModUpdateFile } from './mod-update-files.js'
 import { modId, type ModCapability, type ModManifest } from './mods.js'
 
 const KB = 1024
@@ -140,6 +141,8 @@ export interface ModPendingUpdate {
   bindings: ModConsentLine[]
   /** A lower version than the one that runs. */
   older: boolean
+  /** Each file of the package it adds, removes or changes, by path; never their contents. */
+  files: ModUpdateFile[]
 }
 
 /** How a third-party mod was installed, for its card in Settings, Mods. */

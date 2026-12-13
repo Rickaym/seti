@@ -18,7 +18,6 @@ const SECTIONS = [
   'context',
   'settings',
   'settings/general',
-  'settings/repos',
   'settings/ea',
   'settings/resources',
   'settings/runtimes',

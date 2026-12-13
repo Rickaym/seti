@@ -10,7 +10,6 @@ import {
   type PromptAttachment,
   type QueueState,
   type Repo,
-  type RepoInput,
   type SetiControlLevel,
   type Task,
   type TaskRepo,
@@ -170,14 +169,6 @@ export const repos = {
   insert: async (repo: Repo) => {
     await sql`INSERT INTO repo (id, slug, path, base_branch, created_at)
       VALUES (${repo.id}, ${repo.slug}, ${repo.path}, ${repo.base_branch}, ${repo.created_at})`
-  },
-  update: async (id: string, input: RepoInput) => {
-    const result = await sql`UPDATE repo SET slug = ${input.slug}, path = ${input.path},
-      base_branch = ${input.base_branch} WHERE id = ${id}`
-    return result.count > 0
-  },
-  remove: async (id: string) => {
-    await sql`DELETE FROM repo WHERE id = ${id}`
   },
 }
 

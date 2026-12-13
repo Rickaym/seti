@@ -155,7 +155,6 @@ export async function startTask(
 export interface ImportedTaskInput {
   title: string
   workspace_id?: string
-  repo_id: string | null
   cwd: string
   pr_urls: string[]
   session_id: string
@@ -171,7 +170,8 @@ export async function createImportedTask(input: ImportedTaskInput): Promise<Task
   const { history, ...fields } = input
   await startWorkspace(input.workspace_id)
   try {
-    await tasks.insertImported({ ...fields, pr_urls: [...new Set(fields.pr_urls)], id, worktree: false }, history)
+    const row = { ...fields, repo_id: null, pr_urls: [...new Set(fields.pr_urls)], id, worktree: false }
+    await tasks.insertImported(row, history)
   } catch (e) {
     throw isUniqueViolation(e) ? new HttpError(409, 'Session is already imported') : e
   }

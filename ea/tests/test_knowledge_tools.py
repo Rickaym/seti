@@ -1,4 +1,4 @@
-from fakes import REPO_WEB, FakeSeti
+from fakes import FakeSeti
 
 from seti_ea.tools import EaTools
 
@@ -39,14 +39,14 @@ async def test_search_seti_lists_proposals_without_a_query(tools: EaTools, fake_
     assert "Proposed by Builder" in result.text
 
 
-async def test_propose_knowledge_posts_the_note_with_its_repo(tools: EaTools, fake_seti: FakeSeti) -> None:
+async def test_propose_knowledge_posts_the_note(tools: EaTools, fake_seti: FakeSeti) -> None:
     args = {"kind": "fact", "title": "Staging uses its own bucket", "body": "Uploads go to the staging one."}
-    result = await tools.call("propose_knowledge", {**args, "verify": "Check the env file", "repo": "web"})
+    result = await tools.call("propose_knowledge", {**args, "verify": "Check the env file"})
     assert result.ok
     assert result.text.startswith("Proposed. The user approves it in Seti")
     assert fake_seti.posts()[-1] == (
         "/api/knowledge",
-        {**args, "verify": "Check the env file", "repo_id": REPO_WEB},
+        {**args, "verify": "Check the env file"},
     )
 
 

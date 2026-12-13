@@ -38,7 +38,7 @@ export function AgentPermissions({ task }: { task: Task }) {
       </div>
       {error !== '' && <p className="text-destructive">{error}</p>}
       {permissions !== null && (
-        <div className="border border-border">
+        <div className="overflow-hidden rounded-lg border border-border">
           <RuleEditor
             rules={permissions.own}
             path={`/tasks/${taskId}/permissions/rules`}
@@ -49,7 +49,7 @@ export function AgentPermissions({ task }: { task: Task }) {
         </div>
       )}
       {permissions !== null && permissions.project.length > 0 && (
-        <div className="border border-border">
+        <div className="overflow-hidden rounded-lg border border-border">
           <InheritedRules rules={permissions.project} />
         </div>
       )}
