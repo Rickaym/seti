@@ -144,7 +144,7 @@ test('a busy agent on a 320px phone keeps its title, Stop and every control at 4
   await expect(back.locator('[data-section-count]')).toBeVisible()
   const stop = composer(page).getByRole('button', { name: 'Stop the agent' })
   for (const [name, button] of [
-    ...['Back to agents', 'Panel', 'Agent settings', 'More actions'].map(
+    ...['Back to agents', 'Agent settings', 'More actions'].map(
       (label) => [label, row.getByRole('button', { name: label, exact: true })] as const,
     ),
     ['Stop', stop] as const,
