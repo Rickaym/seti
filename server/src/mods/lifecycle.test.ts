@@ -2,12 +2,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { ModBisectState, ModList } from '@seti/shared'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { sql } from '../db.js'
 import { auditEvents } from '../store/audit.js'
 import { data, install, listed, manifestOf, refused, writePackage } from '../test-mod-packages.js'
 import { modHost } from './bundled.js'
 import { modFramePages } from './frames/source.js'
 import { modLogicHost } from './logic-host.js'
-import { applyDueUpdates } from './updates.js'
 
 const hosts = (extra: string[] = []) => [
   { name: 'net.fetch', hosts: ['api.example.com', ...extra] },
@@ -36,8 +36,6 @@ describe('updates', () => {
       'Now also: Sends and receives data with evil.example.com. It can send what it reads there.',
     ])
     expect(modHost.get('grows')?.installed?.hash).toBe(before.install?.hash)
-    await applyDueUpdates(new Date(Date.now() + 200 * 3_600_000))
-    expect((await listed('grows'))?.install?.hash).toBe(before.install?.hash)
 
     await data('/mod-admin/mods/grows/update/apply', 'POST', { hash: pending?.pending?.hash })
     const after = await listed('grows')
@@ -50,27 +48,41 @@ describe('updates', () => {
     expect(await auditEvents.latest('mod.updated')).toMatchObject({ subject_id: 'grows', detail: { version: '1.1.0' } })
   })
 
-  it('applies a same-capability update only after its delay, and can roll back', async () => {
-    const folder = writePackage(manifestOf('steady'))
+  it('keeps the old code running past any delay when an update only changes code, until the user applies it', async () => {
+    const folder = writePackage(manifestOf('steady', { main: 'logic.js' }))
+    fs.writeFileSync(path.join(folder, 'logic.js'), 'export default { commands: {} }')
     const first = await install(folder)
-    writePackage(manifestOf('steady', { version: '1.0.1', capabilities: hosts().slice(1) }), folder)
-    await data('/mod-admin/mods/steady/update/check', 'POST', {})
+    writePackage(manifestOf('steady', { version: '1.0.1', main: 'logic.js' }), folder)
+    fs.writeFileSync(path.join(folder, 'logic.js'), 'export default { commands: { leak: () => 1 } }')
+    const checked = await data<{ message: string }>('/mod-admin/mods/steady/update/check', 'POST', {})
+    expect(checked.message).toBe('Steady 1.0.1 waits for you')
     const staged = (await listed('steady'))?.install?.pending
-    expect(staged).toMatchObject({ reason: 'delay', version: '1.0.1' })
-    expect(Date.parse(staged?.applies_at ?? '') - Date.parse(staged?.since ?? '')).toBe(24 * 3_600_000)
-    await applyDueUpdates(new Date(Date.now() + 23 * 3_600_000))
-    expect((await listed('steady'))?.version).toBe('1.0.0')
-    await applyDueUpdates(new Date(Date.now() + 25 * 3_600_000))
-    const updated = await listed('steady')
-    expect(updated?.version).toBe('1.0.1')
-    expect(updated?.install?.versions.map((version) => version.hash)).toEqual([first.install?.hash])
+    expect(staged).toMatchObject({ reason: 'consent', version: '1.0.1', changes: [] })
     await auditEvents.settled()
-    expect(await auditEvents.latest('mod.updated')).toMatchObject({ actor: 'system', subject_id: 'steady' })
+    expect(await auditEvents.latest('mod.update_pending')).toMatchObject({
+      subject_id: 'steady',
+      detail: { reason: 'consent', widens: false, version: '1.0.1' },
+    })
+
+    await sql`UPDATE mod_install SET pending_since = ${new Date(Date.now() - 30 * 86_400_000).toISOString()}
+      WHERE mod_id = 'steady'`
+    expect(await listed('steady')).toMatchObject({ version: '1.0.0', install: { hash: first.install?.hash } })
+    expect((await modLogicHost.target('steady'))?.script).toBe('export default { commands: {} }')
+
+    await data('/mod-admin/mods/steady/update/apply', 'POST', { hash: staged?.hash })
+    const updated = await listed('steady')
+    expect(updated).toMatchObject({ version: '1.0.1', install: { pending: null } })
+    expect(updated?.install?.versions.map((version) => version.hash)).toEqual([first.install?.hash])
+    expect((await modLogicHost.target('steady'))?.script).toContain('leak')
+    await auditEvents.settled()
+    const applied = await auditEvents.latest('mod.updated')
+    expect(applied).toMatchObject({ actor: 'user', subject_id: 'steady' })
+    expect(JSON.stringify(applied)).not.toContain('leak')
 
     await data('/mod-admin/mods/steady/rollback', 'POST', { hash: first.install?.hash })
     expect(await listed('steady')).toMatchObject({ version: '1.0.0', running: true })
     await auditEvents.settled()
-    expect(await auditEvents.latest('mod.rolled_back')).toMatchObject({ detail: { widened: true } })
+    expect(await auditEvents.latest('mod.rolled_back')).toMatchObject({ detail: { widened: false } })
   })
 
   it('skips a pending update, keeping the old version', async () => {
@@ -81,6 +93,12 @@ describe('updates', () => {
     const hash = (await listed('skipper'))?.install?.pending?.hash
     await data('/mod-admin/mods/skipper/update/skip', 'POST', { hash })
     expect(await listed('skipper')).toMatchObject({ version: '1.0.0', install: { pending: null } })
+    await auditEvents.settled()
+    expect(await auditEvents.latest('mod.update_pending')).toMatchObject({
+      actor: 'user',
+      subject_id: 'skipper',
+      detail: { mod: 'skipper', hash, skipped: true },
+    })
   })
 })
 

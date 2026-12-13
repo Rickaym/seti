@@ -9,7 +9,7 @@ import { AGENTS_ROOT, CLAUDE_HOME, SCRATCH_ROOT, SETI_HOME, WORKTREE_ROOT } from
 import { refuseDelegates } from './ea-guard.js'
 import { HttpError } from './http.js'
 import { within } from './path-within.js'
-import { mountProblem } from './sandbox-mount-rules.js'
+import { mountProblem, type MountRules } from './sandbox-mount-rules.js'
 import { sandboxHiddenPaths } from './sandbox.js'
 import { sandboxContext } from './session-options.js'
 import { sandboxPolicy } from './store/sandbox.js'
@@ -27,6 +27,19 @@ function expandHome(raw: string): string {
 const hiddenSegment = (dir: string) =>
   !within(dir, WORKTREE_ROOT) && dir.split(path.sep).some((part) => part.startsWith('.'))
 
+/** What decides whether a folder can open in the agent's sandbox. */
+export async function mountRulesFor(task: Task): Promise<MountRules> {
+  const ctx = sandboxContext()
+  return {
+    home: ctx.home,
+    setiHome: SETI_HOME,
+    worktreeRoot: WORKTREE_ROOT,
+    claudeHome: CLAUDE_HOME,
+    hidden: sandboxHiddenPaths(await sandboxPolicy.get(), ctx),
+    agents: { root: AGENTS_ROOT, own: ownInRoot(task) },
+  }
+}
+
 /** The real directory a path the user typed names; refused where no sandbox may mount it. */
 async function checkFolder(task: Task, raw: string): Promise<string> {
   const expanded = expandHome(raw.trim())
@@ -41,15 +54,7 @@ async function checkFolder(task: Task, raw: string): Promise<string> {
   if (hiddenSegment(dir)) {
     throw new HttpError(400, `${dir} is a hidden folder or inside one`)
   }
-  const ctx = sandboxContext()
-  const problem = mountProblem(dir, {
-    home: ctx.home,
-    setiHome: SETI_HOME,
-    worktreeRoot: WORKTREE_ROOT,
-    claudeHome: CLAUDE_HOME,
-    hidden: sandboxHiddenPaths(await sandboxPolicy.get(), ctx),
-    agents: { root: AGENTS_ROOT, own: ownInRoot(task) },
-  })
+  const problem = mountProblem(dir, await mountRulesFor(task))
   if (problem !== null) {
     throw new HttpError(400, problem)
   }

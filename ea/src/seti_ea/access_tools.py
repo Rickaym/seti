@@ -62,7 +62,8 @@ AGENT_ACCESS_SPEC = ToolSpec(
     "Say what one agent can reach, group by group: its network and allowlists, keys (model login, "
     "GitHub, connections, AWS, SSH hosts), MCP servers, plugins and context packs, folders, Seti "
     "control and Workers, and Docker. Also why each item that is not on is off, its lever, and "
-    "what the agent used in the last seven days. Without task, what every agent gets by default "
+    "what the agent used in the last seven days; for an agent outside the sandbox, what would "
+    "change in the sandbox, each with its fix. Without task, what every agent gets by default "
     "instead.",
     {"task": TASK_REF},
 )

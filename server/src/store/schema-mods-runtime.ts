@@ -90,3 +90,24 @@ ALTER TABLE mod_host ADD COLUMN dev_mode BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE auth_session ADD COLUMN stepped_up_at TEXT;
 ALTER TABLE team_message ADD COLUMN author_mod_id TEXT;
 `
+
+/**
+ * The update delay goes: every new version of a third-party mod waits for the user's consent.
+ * Each kept version records when it first ran, from the install and the audit log, so only
+ * those that ran are offered for roll back.
+ */
+export const MOD_UPDATES_WAIT = `
+ALTER TABLE mod_install DROP COLUMN update_delay_hours;
+ALTER TABLE mod_install ADD COLUMN pending_unannounced BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE mod_version ADD COLUMN ran_at TEXT;
+UPDATE mod_version v SET ran_at = i.installed_at FROM mod_install i
+  WHERE i.mod_id = v.mod_id AND i.current_hash = v.hash;
+UPDATE mod_version v SET ran_at = (SELECT MIN(a.at) FROM audit_event a
+    WHERE a.subject_type = 'mod' AND a.subject_id = v.mod_id
+      AND a.kind IN ('mod.installed', 'mod.updated', 'mod.rolled_back')
+      AND CASE WHEN pg_input_is_valid(a.detail, 'jsonb') THEN a.detail::jsonb->>'hash' END = v.hash)
+  WHERE v.ran_at IS NULL;
+UPDATE mod_install SET pending_reason = 'consent', pending_unannounced = true WHERE pending_reason = 'delay';
+ALTER TABLE mod_install DROP CONSTRAINT mod_install_pending_reason_check;
+ALTER TABLE mod_install ADD CONSTRAINT mod_install_pending_reason_check CHECK (pending_reason IN ('consent'));
+`

@@ -28,6 +28,15 @@ export function writeModPackage(id: string, hosts: string[], dir?: string): stri
   return folder
 }
 
+/** Turns on Developer mode and installs a package folder through the user's own API calls. */
+export async function installModPackage(request: APIRequestContext, id: string, folder: string): Promise<void> {
+  expect((await request.put('/api/mod-admin/dev-mode', { data: { on: true } })).status()).toBe(200)
+  const checked = await request.post('/api/mod-admin/preview', { data: { source: { kind: 'folder', path: folder } } })
+  const { data } = (await checked.json()) as { data: { hash: string } }
+  const installed = await request.post('/api/mod-admin/install', { data: { mod_id: id, hash: data.hash } })
+  expect(installed.status(), await installed.text()).toBe(200)
+}
+
 /** Uninstalls the mod if a test left it, and turns Developer mode back off. */
 export async function cleanUpMod(request: APIRequestContext, id: string): Promise<void> {
   await request.post(`/api/mod-admin/mods/${id}/uninstall`, { data: { delete_data: true } })

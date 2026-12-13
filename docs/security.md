@@ -142,7 +142,8 @@ Report it privately through GitHub's private vulnerability reporting, never in a
 2. On a public hostname, enroll a passkey and turn on Require passkey in Settings, Sign-in. Access
    alone then no longer lets a request in, and installing, granting, updating or uninstalling a
    third-party mod, Developer mode and turning such a mod on also need a passkey check from the
-   last five minutes. Set `SETI_ACCESS_EMAILS` to the identities Access may admit.
+   last five minutes, which the local token alone does not pass (Third-party mod updates below).
+   Set `SETI_ACCESS_EMAILS` to the identities Access may admit.
 3. Keep `secret-key` and the backup private key in a password manager, off the host
    ([Key custody](#key-custody)), turn backups on with `SETI_BACKUP_PUBLIC_KEY`, and point the
    backup folder at another disk in Settings, Storage, until health stops saying it shares the
@@ -251,13 +252,32 @@ An unsandboxed agent does not inherit Seti's own environment. Its runtime proces
 process starts (tools, hooks, MCP servers), its `!` commands and its side question and rewind
 helpers start from the variables a sandbox passes (`PATH`, locale, `TZ`, terminal, editor and
 toolchain variables), the account's `HOME`, `USER`, `LOGNAME` and `SHELL`, the session's
-`XDG_RUNTIME_DIR` and XDG base folders, and `CLAUDE_CONFIG_DIR` where it is set. Seti then adds
+`XDG_RUNTIME_DIR` and XDG base folders, `CLAUDE_CONFIG_DIR` where it is set, and Claude Code's
+own settings where the service's environment sets them: the proxy variables (`HTTPS_PROXY`,
+`HTTP_PROXY`, `NO_PROXY`, `ALL_PROXY`), `NODE_EXTRA_CA_CERTS`, `SSL_CERT_FILE` and `SSL_CERT_DIR`,
+`CLAUDE_CODE_OAUTH_TOKEN`, and Claude Code's model, gateway URL, Bedrock and Vertex settings
+(`passed-env.ts` names each). Seti then adds
 what it sets for the agent: the git shim, the agent's `TMPDIR`, heap size and workspace, its
 connections' placeholders, and with Proxy on the proxy variables. Nothing else of `seti.env` or
 the service's environment reaches them: no `SETI_` setting, no database or Redis address, no API
 key and no variable of your own. A variable an agent needs belongs in its credential, as a
 connection or through `ask_secret`. A terminal for the agent is your login shell, which starts
-from the session's variables alone and then reads your profile and rc files.
+from the session's variables alone and then reads your profile and rc files. Seti's own Claude
+Code helpers on the host (folder probes, the planner, account reads, plugin commands, MCP
+configuration and sign-ins), which start your MCP servers, start from the same variables, plus
+only what a helper passes for its one command, such as an MCP client secret.
+
+Claude Code hands its own environment on to every MCP server it starts, with one exception it
+makes itself: `CLAUDE_CODE_OAUTH_TOKEN` does not reach the server (checked against the Claude Code
+that Seti pins). So an MCP server started by a helper or by an agent outside the sandbox sees the
+variables above, the proxy and CA settings included, but never Claude Code's login token, a
+`SETI_` setting, the database or Redis address, or a key of yours. For that reason Seti never
+passes a model login Claude Code would hand on: `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` (a
+gateway's token), and AWS keys for Bedrock (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
+`AWS_SESSION_TOKEN`, `AWS_BEARER_TOKEN_BEDROCK`). If Claude Code then finds no login, Settings,
+Runtimes says which of them Seti held back instead of a plain signed out. Sign Claude Code in, use
+`CLAUDE_CODE_OAUTH_TOKEN`, give Seti a long-lived token in Settings, Runtimes, or for Bedrock use
+`AWS_PROFILE`.
 
 This keeps Seti's settings out of the agent's environment, not out of its reach: the agent still
 runs as the Seti user and can read the files they come from (What is not protected).
@@ -832,6 +852,33 @@ line, and every other agent keeps the send card, names and thread following. A s
 cannot create such an entry itself: its folders' existing `.mcp.json` files are read-only, a new
 one keeps its servers off until you change it, and the user config in its home is read-only.
 
+## Mods that read messaging sends
+
+A mod with the `messaging.adapter` capability can describe the sends of a messaging service Seti
+has no adapter for ([MOD-34](protocol.md#17-mods)). Treat it as third-party code describing
+another party's server: it decides nothing. You grant the capability at install with the hosts it
+names, and an update that adds a host or changes what an adapter sorts waits for your consent.
+
+A mod adapter covers a remote server only at a host its grant names, or a server you choose for
+it under Treat as; never a server by its name and never a program on the host. Seti refuses an
+adapter over a host its own Slack or Gmail adapters read, over the host of a server you marked
+for anything else, or over a host another mod already reads, and says why in the mod's log
+(Settings, Mods, the mod's Versions tab). A mark you set later wins over the mod as well.
+
+What the mod sorts only adds review ([MOD-36](protocol.md#17-mods)): every send and every tool it
+did not sort waits for you, nothing of its server gets a one-tap answer or passes Flow, a starter
+set allows nothing more than it would without the mod, and your rules decide its calls as before.
+Its reading of a send only points at the call's arguments: Seti shows each part from the arguments
+themselves, so a mod cannot show a recipient or a message the call does not carry
+([MOD-37](protocol.md#17-mods)). When the reading fails, is slow or does not check out, the card
+shows the call as written and says why, in Seti's words. The mod's code receives the full
+arguments of every call to the tools its send patterns name, from every agent, before you decide
+on it, including calls you then deny; the consent line lists those patterns and says where the mod
+could send what it receives when it can also reach the network. Grant the capability only to a mod
+you would let read those messages. Tools it did not sort as sends never reach it, and a send
+pattern of a bare `*` is refused. Seti follows a thread from a mod's send only when the reading
+passes the card's checks and names a recipient argument, by the same rule as a marked server's.
+
 ## WhatsApp names on requests
 
 To name the chat a WhatsApp send goes to, Seti keeps a small directory in its own database: each
@@ -1056,6 +1103,42 @@ that minute and a clean stop loses nothing. Refused hosts stay transcript lines 
 and count ([EGR-16](protocol.md#73-egress)). The user and the EA read the counts in an agent's
 reach, and an agent reads its own ([RCH-4](protocol.md#79-reach)).
 
+## Sockets of agents on Host network
+
+Seti samples the sockets of each agent on Host network every 30 seconds
+([SBX-27](protocol.md#72-sandbox)), since the traffic that is the reason it is on this machine's
+network skips its proxy. The resource sampler already walks each agent's process tree, the
+processes below the one Seti started with the agent's id; the sandbox's own PID namespace keeps a
+process that detaches inside that tree, and a pid whose start time changed since the walk is
+skipped. For those processes Seti reads only their fd links, to find socket inodes, and the
+kernel's TCP and UDP tables of each network namespace they are in. A sample adds one per day to
+each protocol, peer address class (this machine, private, a cloud metadata address, public, or a
+UDP port outside the ephemeral range that it holds with no peer) and port. No address beyond its class, no
+packet, no payload and no process name is read or stored; past 200 ports per agent and day the
+rest count as port 0. Rows are kept 35 days and are not audited. Every reader of an agent's reach
+sees them, as protocols, classes and ports only.
+
+## What an agent outside the sandbox would lose in it
+
+For an agent whose sandbox is off, the Access dialog lists what would change for it in the
+sandbox, with a fix for each ([RCH-8](protocol.md#79-reach)). Seti builds the list in its own
+process when you or the EA open the agent's reach: it reads the agent's tool calls of the last 30
+days from the database, only the rows that start calls, cut in the database to each call's name
+and the inputs that name a command, a path or an address, so a file a call wrote, an edit or a
+tool's result is never loaded, and it never opens a file in any folder. It reads shell lines with
+the policy's shell parser and keeps, in memory and only until Seti restarts, kinds of findings
+with folders, hosts, ports and program names, their counts and last days. Nothing of it is
+written to the database, a log or the audit chain, and a command line or value it read is never
+kept. Folders are named to the depth of two below the home or three elsewhere, so the list can
+offer Add folder without naming files. A name the agent's command gave is kept on one line
+without control, bidirectional or zero-width characters, cut at 200 characters, and dropped when
+it reads as a credential; the EA gets each name in quotes, marked as the agent's data and not
+instructions. One read scans for at most a second and the rest is read in the background, so a
+long history never stalls Seti; until then the list says it is still reading. The list is yours
+and the EA's: agents reading reach, even their own, get none, and mods and paired devices are
+refused. It changes nothing; moving the agent is a later step, and the list is advisory: an agent
+can hide a need behind a script or invent one ([RCH-9](protocol.md#79-reach)).
+
 ## Redaction of what agents print
 
 Seti redacts credentials in what agents print before it stores a transcript row, a permission
@@ -1115,6 +1198,49 @@ access, permission approvals, irreversible or outward work, spending, anything f
 and work whose owner is unclear for your yes; that line is the model's judgement, measured in the
 EA's simulation suite, not a check in Seti. A message the EA sends this way reaches one agent,
 inside its own sandbox and permissions, and never posts to everyone.
+
+## Third-party mod updates
+
+A new version of a third-party mod never runs until you press Update on its card in Settings,
+Mods (MOD-15). Seti reads a git install's branch or tag once a day and a folder install when you
+press Check, pins what it read by its SHA-256 and keeps the running version until you decide, so
+a force-push or a new commit on a tracked branch stays inert however long it waits. There is no
+update delay: an upgrade turns a version that waited for its delay into one that waits for you,
+notifies every device once and audits it as `system`.
+
+- Only you apply or skip a version. The server refuses the EA, agents' Seti tools, mods and paired
+  devices in the function that applies it (`requireUserConsent` in
+  `server/src/mods/consent-guard.ts`). For an installed mod it audits refused attempts as
+  `mod.update_refused`: the first from a caller in a minute gets its own row, and the count of the
+  rest is written as one row from Seti when the minute ends or Seti stops. Agents, mods, devices
+  and sessions are each counted by their own id; the EA, the local token and Cloudflare Access each
+  share one count. A request for a mod that is not installed is refused without a row. The EA may
+  read and tell you that a version waits.
+- With Require passkey on, Update, Install, Uninstall, Developer mode, turning a third-party mod on
+  and rolling back to a version that never ran need a browser session with a passkey check from
+  the last five minutes, and the local token alone is refused. A browser on loopback signed in with
+  the local token is refused them too: use the public hostname with your passkey.
+  `pnpm mod dev <folder>` still loads a folder with the local token, since loading only stages it
+  for your consent.
+- That rule stops a stolen browser session, and it makes whoever holds the local token leave a
+  trail in the audit log first. It does not stop that holder. An agent outside the sandbox runs as
+  the Seti user, can read the local token, and can enroll a passkey of its own with it or with
+  `seti setup-code`, sign in, confirm and act; each step is audited. Turning Require passkey off
+  needs the same fresh passkey check, so the token alone cannot switch it off silently. Enrolling a
+  passkey with the local token stays open, because it is how you get back in from the host after
+  losing every passkey. Keep agents sandboxed; with Require passkey off the local token passes
+  outright.
+- Applying is audited as `mod.updated` and skipping as `mod.update_pending` with `skipped`, each
+  with the version and its hash, never the package's files.
+- The card names what the new version asks for beyond the old one. A version that changes only
+  code says it asks for nothing new, so read its source before you press Update.
+- Kept versions are versions that ran. A skipped version, one a newer version replaced while it
+  waited and a package checked but not installed are dropped, never offered for roll back. Rolling
+  back to a version that ran asks for a passkey check only when it reaches further than what runs;
+  rolling back to one Seti does not know to have run always asks for it.
+- Dev mods, which exist only under Developer mode from a folder you named, reload on every change
+  that asks for nothing new, with the mod's grants. A dev folder an agent can write is unreviewed
+  code with the mod's grants.
 
 ## Database shapes
 

@@ -54,6 +54,8 @@ const eventName = (event: ModEvent): string => {
       return `schedule ${event.scheduleId}`
     case 'task':
       return `task event ${event.type}`
+    case 'messaging':
+      return `messaging reading ${event.adapterId} of ${event.tool}`
   }
 }
 

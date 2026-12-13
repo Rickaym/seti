@@ -1033,6 +1033,8 @@ def recognised_words(server: Mapping[str, Any]) -> str:
     if "recognised_as" not in server:
         return ""
     kind = server.get("recognised_as")
+    if isinstance(kind, str) and kind.startswith("mod:"):
+        return f", read by the {kind.removeprefix('mod:').split('.')[0]} mod"
     return f", {RECOGNISED_WORDS.get(str(kind), 'generic') if kind else 'generic'}"
 
 

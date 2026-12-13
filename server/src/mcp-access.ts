@@ -27,14 +27,44 @@ const entryOf = (servers: unknown, name: string): unknown =>
 
 /** Why the agent's sandbox leaves each configured server out; never for an unsandboxed agent. */
 async function sandboxGaps(task: Task): Promise<(name: string, config: unknown) => SandboxGap | null> {
-  if (!(await sandboxed(task))) {
-    return () => null
-  }
+  return (await sandboxed(task)) ? gapsInSandbox(task) : () => null
+}
+
+/** Why a sandbox would leave each configured server out, whether or not the agent runs in one. */
+async function gapsInSandbox(task: Task): Promise<(name: string, config: unknown) => SandboxGap | null> {
   const signedIn = signedInServers()
   const hosted = new Set(await hostedNames())
   const covered = headerCovers(await grantedConnections(task))
   return (name, config) =>
     config === undefined || hosted.has(name) ? null : sandboxGap(name, config, signedIn, covered)
+}
+
+/** Each server's config as the agent's runtime reads it: the user's, its projects', borrowed. */
+async function serverConfigs(task: Task): Promise<(name: string) => unknown> {
+  const host = readHostConfig()
+  const projects = (host.projects ?? {}) as Json
+  const borrowed = await taskBorrowedServers(task, host)
+  const own = [host, ...ownProjects(task.cwd).map((key) => projects[key])].map((entry) =>
+    typeof entry === 'object' && entry !== null && 'mcpServers' in entry ? entry.mcpServers : undefined,
+  )
+  return (name) => [...own, borrowed].map((servers) => entryOf(servers, name)).find((entry) => entry !== undefined)
+}
+
+/**
+ * The agent's enabled MCP servers whose config holds keys or values a sandbox leaves out, as
+ * they would be for it in a sandbox; names only.
+ */
+export async function serversLeftOut(task: Task): Promise<string[]> {
+  const enabled = (await taskMcpServers(task.id, false)).filter((server) => server.enabled)
+  if (enabled.length === 0 || !loadsUserServers(task.runtime)) {
+    return []
+  }
+  const configOf = await serverConfigs(task)
+  const gapOf = await gapsInSandbox(task)
+  return enabled.flatMap((server) => {
+    const config = configOf(server.name)
+    return config !== undefined && gapOf(server.name, config) !== null ? [server.name] : []
+  })
 }
 
 /**
@@ -43,17 +73,12 @@ async function sandboxGaps(task: Task): Promise<(name: string, config: unknown) 
  */
 async function sessionStates(task: Task): Promise<(name: string) => McpSessionState | null> {
   const report = await sessionMcp(task.id)
-  const host = readHostConfig()
-  const projects = (host.projects ?? {}) as Json
-  const borrowed = await taskBorrowedServers(task, host)
-  const own = [host, ...ownProjects(task.cwd).map((key) => projects[key])].map((entry) =>
-    typeof entry === 'object' && entry !== null && 'mcpServers' in entry ? entry.mcpServers : undefined,
-  )
+  const configOf = await serverConfigs(task)
   const gapOf = await sandboxGaps(task)
   const pluginsOff = await taskPluginsOff(task.id)
   const stored = tokenServers()
   return (name) => {
-    const config = [...own, borrowed].map((servers) => entryOf(servers, name)).find((entry) => entry !== undefined)
+    const config = configOf(name)
     const gap = gapOf(name, config)
     if (report === null) {
       return gap === null ? null : sandboxState(gap, new Date().toISOString())

@@ -110,7 +110,7 @@ export function SettingsPanel({ page, detail }: { page: string | null; detail: s
           className="bg-sidebar max-md:bg-background"
         >
           <div className="flex h-10 shrink-0 items-center border-b border-border px-3 max-md:h-14 max-md:border-b-0 max-md:px-4.5">
-            <h1 className="text-sm font-semibold max-md:font-heading max-md:text-heading">Settings</h1>
+            <h1 className="text-sm font-semibold max-md:font-heading max-md:text-subheading">Settings</h1>
           </div>
           {nav}
         </ListPane>

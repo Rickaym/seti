@@ -1,7 +1,12 @@
-import { expect, test } from './support/fixtures.js'
-import { cleanUpMod, openModsInDevMode, writeModPackage } from './support/mod-packages.js'
+import type { APIRequestContext } from '@playwright/test'
+import type { AuditPage, ModList } from '@seti/shared'
+import { apiData, expect, test } from './support/fixtures.js'
+import { cleanUpMod, installModPackage, openModsInDevMode, writeModPackage } from './support/mod-packages.js'
 
 const ID = 'tracker'
+
+const installed = async (request: APIRequestContext) =>
+  (await apiData<ModList>(request, '/mods')).mods.find((mod) => mod.id === ID)
 
 test.afterEach(async ({ request }) => {
   await cleanUpMod(request, ID)
@@ -42,7 +47,7 @@ test('installs a folder mod from its preview page after consent, updates it and 
   const pending = main.getByRole('region', { name: 'Pending update' })
   await expect(pending).toContainText('1.1.0 asks for more and waits for you.')
   await expect(pending).toContainText('Now also: Sends and receives data with upload.tracker.example.')
-  await pending.getByRole('button', { name: 'Update now' }).click()
+  await pending.getByRole('button', { name: 'Update', exact: true }).click()
   await expect(pending).toHaveCount(0)
   await expect(main.getByRole('list', { name: 'Kept versions' })).toContainText('1.0.0')
   await main.getByRole('button', { name: 'Uninstall' }).click()
@@ -84,13 +89,32 @@ test('the list shows an installed mod with its icon and badges, and an update be
   )
 })
 
+test('a new version that asks for nothing new still waits for you, and the old one runs until Update', async ({
+  page,
+  request,
+}) => {
+  const folder = writeModPackage(ID, ['api.tracker.example'])
+  await installModPackage(request, ID, folder)
+  writeModPackage(ID, ['api.tracker.example'], folder)
+  await page.goto(`/#settings/mods/${ID}/versions`)
+  const main = page.getByRole('main')
+  await main.getByRole('button', { name: 'Check' }).click()
+  const pending = main.getByRole('region', { name: 'Pending update' })
+  await expect(pending).toContainText('1.1.0 waits for you.')
+  await expect(pending).toContainText('It asks for nothing new.')
+  await expect(pending).toContainText('the version you have keeps running until then')
+  expect(await installed(request)).toMatchObject({ version: '1.0.0', running: true })
+
+  await pending.getByRole('button', { name: 'Update', exact: true }).click()
+  await expect(pending).toHaveCount(0)
+  await expect(main.getByRole('list', { name: 'Kept versions' })).toContainText('1.0.0')
+  expect(await installed(request)).toMatchObject({ version: '1.1.0', running: true })
+  const audit = await apiData<AuditPage>(request, '/audit?kind=mod.updated')
+  expect(audit.events[0]).toMatchObject({ actor: 'user', subject_id: ID })
+})
+
 test('finds a mod by bisect from the bar and restores the rest', async ({ page, request }) => {
-  await request.put('/api/mod-admin/dev-mode', { data: { on: true } })
-  const checked = await request.post('/api/mod-admin/preview', {
-    data: { source: { kind: 'folder', path: writeModPackage(ID, ['api.tracker.example']) } },
-  })
-  const { data } = (await checked.json()) as { data: { hash: string } }
-  expect((await request.post('/api/mod-admin/install', { data: { mod_id: ID, hash: data.hash } })).status()).toBe(200)
+  await installModPackage(request, ID, writeModPackage(ID, ['api.tracker.example']))
   await page.goto('/#settings/mods')
   await page.getByRole('main').getByRole('button', { name: 'Find culprit' }).click()
   const bar = page.getByRole('region', { name: 'Mod bisect' })

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { RESERVED_COMMAND_NAMES } from './agent-settings.js'
 import { eaReason } from './mod-ea-reach.js'
+import { modMessagingAdapter } from './mod-messaging.js'
 import { localName, title } from './mod-names.js'
 import { AGENT_VIEW_PLACES, agentPlaceIssues } from './mod-places.js'
 import { modPublicPath as publicPath, modRoute as route } from './mod-routes.js'
@@ -369,6 +370,11 @@ export const modContributions = z
     auditKinds: z.array(localName).max(50).default([]).superRefine(unique(String, 'Audit kind')),
     schedules: byId(schedule, 'Schedule'),
     taskEvents: z.array(z.enum(MOD_TASK_EVENTS)).max(5).default([]).superRefine(unique(String, 'Task event')),
+    messagingAdapters: z
+      .array(modMessagingAdapter)
+      .max(10)
+      .default([])
+      .superRefine(unique((entry: { id: string }) => entry.id, 'Messaging adapter')),
   })
   .superRefine((contributes, ctx) => {
     for (const [point, entries] of [
@@ -431,6 +437,7 @@ export const MOD_POINTS: Readonly<Record<ModPoint, PointRule>> = {
   auditKinds: { available: true, restart: false, bundledOnly: false, thirdParty: true },
   schedules: { available: true, restart: false, bundledOnly: false, thirdParty: true },
   taskEvents: { available: true, restart: false, bundledOnly: false, thirdParty: true },
+  messagingAdapters: { available: true, restart: false, bundledOnly: false, thirdParty: true },
 }
 
 /** Views have a registry only where Seti can place them now. */

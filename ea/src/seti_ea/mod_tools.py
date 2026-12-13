@@ -178,8 +178,10 @@ def _install(mod: Mapping[str, Any]) -> str:
     parts = [f" Installed from {install.get('source')}{dev}."]
     pending = _dict(install.get("pending"))
     if pending:
-        waits = "the user's consent" if pending.get("reason") == "consent" else "its update delay"
-        parts.append(f" Version {pending.get('version')} waits for {waits}.")
+        parts.append(
+            f" Version {pending.get('version')} waits for the user's consent in Settings, Mods;"
+            " only the user can apply or skip it."
+        )
     if install.get("last_error"):
         parts.append(f" Its last error, in its log: {mod_words(install.get('last_error'))}")
     return "".join(parts)

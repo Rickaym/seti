@@ -83,6 +83,7 @@ function factsOf({ task = {}, access = {}, facts = {} }: Fixture = {}): ReachFac
     files: '/agents/reach-fixture/files',
     mcpUse: new Map(),
     routeUse: new Map(),
+    sockets: [],
     ...facts,
   }
 }

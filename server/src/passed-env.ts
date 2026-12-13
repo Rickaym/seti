@@ -32,6 +32,62 @@ const HOST_ENV = [
   'CLAUDE_CONFIG_DIR',
 ]
 
+/**
+ * What Claude Code itself reads from its environment on the host, besides the account's: the
+ * network's proxy and CA settings, its own login token and its model, gateway, Bedrock and
+ * Vertex settings, none of them a value Seti holds. Claude Code passes its environment on to the
+ * MCP servers it starts but leaves out CLAUDE_CODE_OAUTH_TOKEN, so that token reaches no server.
+ */
+const RUNTIME_ENV = [
+  'HTTPS_PROXY',
+  'HTTP_PROXY',
+  'NO_PROXY',
+  'ALL_PROXY',
+  'https_proxy',
+  'http_proxy',
+  'no_proxy',
+  'all_proxy',
+  'NODE_EXTRA_CA_CERTS',
+  'NODE_USE_SYSTEM_CA',
+  'SSL_CERT_FILE',
+  'SSL_CERT_DIR',
+  'CLAUDE_CODE_OAUTH_TOKEN',
+  'CLAUDE_CODE_USE_BEDROCK',
+  'CLAUDE_CODE_USE_VERTEX',
+  'CLAUDE_CODE_SKIP_BEDROCK_AUTH',
+  'CLAUDE_CODE_SKIP_VERTEX_AUTH',
+  'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC',
+  'CLAUDE_CODE_MAX_OUTPUT_TOKENS',
+  'DISABLE_TELEMETRY',
+  'DISABLE_AUTOUPDATER',
+  'ANTHROPIC_BASE_URL',
+  'ANTHROPIC_MODEL',
+  'ANTHROPIC_SMALL_FAST_MODEL',
+  'ANTHROPIC_DEFAULT_OPUS_MODEL',
+  'ANTHROPIC_DEFAULT_SONNET_MODEL',
+  'ANTHROPIC_DEFAULT_HAIKU_MODEL',
+  'ANTHROPIC_BEDROCK_BASE_URL',
+  'ANTHROPIC_VERTEX_BASE_URL',
+  'ANTHROPIC_VERTEX_PROJECT_ID',
+  'CLOUD_ML_REGION',
+  'AWS_REGION',
+  'AWS_PROFILE',
+  'GOOGLE_APPLICATION_CREDENTIALS',
+]
+
+/**
+ * Model logins Claude Code would hand on to every MCP server it starts, so Seti never passes
+ * them to a runtime on the host: its own API key, a gateway's token and AWS keys for Bedrock.
+ */
+const HELD_LOGINS = [
+  'ANTHROPIC_API_KEY',
+  'ANTHROPIC_AUTH_TOKEN',
+  'AWS_ACCESS_KEY_ID',
+  'AWS_SECRET_ACCESS_KEY',
+  'AWS_SESSION_TOKEN',
+  'AWS_BEARER_TOKEN_BEDROCK',
+]
+
 type Source = Readonly<Record<string, string | undefined>>
 
 function picked(source: Source, names: readonly string[]): Record<string, string> {
@@ -47,5 +103,11 @@ function picked(source: Source, names: readonly string[]): Record<string, string
 /** The variables of the server's environment a sandbox starts from. */
 export const sandboxPassedEnv = (source: Source) => picked(source, PASSED_ENV)
 
-/** The variables of the server's environment an agent's process on the host starts from. */
-export const hostPassedEnv = (source: Source) => picked(source, [...PASSED_ENV, ...HOST_ENV])
+/**
+ * The variables of the server's environment a runtime on the host starts from: an agent outside
+ * the sandbox and Seti's own Claude Code helpers.
+ */
+export const hostPassedEnv = (source: Source) => picked(source, [...PASSED_ENV, ...HOST_ENV, ...RUNTIME_ENV])
+
+/** The model logins set in the server's environment that no runtime on the host is given. */
+export const heldLogins = (source: Source): string[] => HELD_LOGINS.filter((name) => source[name] !== undefined)
