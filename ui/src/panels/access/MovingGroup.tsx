@@ -43,7 +43,9 @@ export function MovingGroup({ moving, reach, act }: { moving: AgentMoving; reach
   return (
     <Group label="Moving" icon={Shield} counts={summary(moving)} list="Would change in the sandbox">
       <li className="px-2.5 py-1.5 text-2xs text-muted-foreground">
-        {`From its tool calls and settings since ${moving.since}.`}
+        {moving.complete
+          ? `From its tool calls and settings since ${moving.since}.`
+          : `Still reading its history since ${moving.since}; open again for the rest.`}
       </li>
       {moving.items.length === 0 ? (
         <li className="px-2.5 py-1.5 text-2xs text-muted-foreground">

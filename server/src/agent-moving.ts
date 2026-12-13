@@ -6,7 +6,7 @@ import { taskAwsOutcome, taskGitHubOutcome } from './aws-access.js'
 import { AGENTS_ROOT, CLAUDE_HOME, SETI_HOME } from './config.js'
 import { serversLeftOut } from './mcp-access.js'
 import type { PathPlaces } from './reach-evidence-paths.js'
-import { agentEvidence } from './reach-evidence.js'
+import { agentEvidence } from './reach-evidence-scan.js'
 import { movingItems } from './reach-moving.js'
 import type { MountRules } from './sandbox-mount-rules.js'
 import { allowedFor } from './store/change-requests.js'
@@ -45,7 +45,7 @@ export async function agentMoving(task: Task, access: TaskAccessView): Promise<A
   const since = scanSince(task)
   const inSandbox = { ...task, sandbox: true, unsandboxed_proxy: false }
   const rules = await mountRulesFor(task)
-  const [tallies, github, aws, allowed, reached, leftOut] = await Promise.all([
+  const [evidence, github, aws, allowed, reached, leftOut] = await Promise.all([
     agentEvidence(task.id, placesOf(task, rules), since),
     taskGitHubOutcome(inSandbox),
     taskAwsOutcome(inSandbox),
@@ -54,6 +54,7 @@ export async function agentMoving(task: Task, access: TaskAccessView): Promise<A
     serversLeftOut(task),
   ])
   const ssh = access.items.filter((item) => item.kind === 'ssh')
+  const { tallies, complete } = evidence
   const items = movingItems({ task, tallies, github, aws, ssh, allowed, rules, reached, leftOut })
-  return { days: MOVING_DAYS, since, items }
+  return { days: MOVING_DAYS, since, complete, items }
 }

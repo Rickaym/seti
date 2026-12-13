@@ -336,11 +336,12 @@ export class ResourceSampler {
     )
     const sandboxOn = (await sandboxPolicy.get().catch(() => null))?.enabled === true
     const measured = await Promise.all(found.map(async (claude) => this.taskRow(scan, claude, sandboxOn)))
-    const trees = found.flatMap(({ stat, taskId }) =>
-      taskId === null
+    const trees = found.flatMap(({ stat, taskId }) => {
+      const tree = [stat, ...descendants(scan.children, stat.pid)]
+      return taskId === null
         ? []
-        : [{ taskId, pids: [stat.pid, ...descendants(scan.children, stat.pid).map((kid) => kid.pid)] }],
-    )
+        : [{ taskId, pids: tree.map((each) => each.pid), starts: tree.map((each) => each.startTicks) }]
+    })
     this.onTrees(trees).catch((e: unknown) => {
       process.stderr.write(`noting agents' folders failed: ${errorText(e)}\n`)
     })

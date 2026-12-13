@@ -1,6 +1,6 @@
 import path from 'node:path'
 import type { LoginKind } from '@seti/shared'
-import { withinBudget } from './policy/budget.js'
+import { spend, withinBudget } from './policy/budget.js'
 import { commandShape } from './policy/shell-forms.js'
 import { shellCommands } from './policy/shell-split.js'
 import { networkFindings } from './reach-evidence-network.js'
@@ -8,6 +8,11 @@ import { looksLikeFile, pathFinding, type Finding, type PathPlaces } from './rea
 
 /** How long one shell line may take to read; a line past it adds nothing. */
 const LINE_BUDGET_MS = 50
+
+/** A line longer than this is not read, nor more words of a command, nor more of a word. */
+const LINE_CHARS = 16 * 1024
+const MAX_ARGS = 256
+const WORD_CHARS = 1024
 
 const LOGINS: Readonly<Record<string, LoginKind>> = {
   gh: 'gh',
@@ -77,10 +82,14 @@ function programFindings(program: string): Finding[] {
 /** What one command of a line uses that the sandbox refuses or changes. */
 function commandFindings(command: string, places: PathPlaces): Finding[] {
   const shape = commandShape(command)
-  const { program, args } = programWords(shape.words)
+  const { program, args: all } = programWords(shape.words)
   if (program === '') {
     return []
   }
+  const args = all.slice(0, MAX_ARGS).map((arg) => {
+    spend()
+    return arg.slice(0, WORD_CHARS)
+  })
   const redirected = shape.redirects.flatMap((redirect) => {
     const found = pathFinding(redirect.target, places, { write: redirect.dir === 'out', file: true })
     return found === null ? [] : [found]
@@ -98,4 +107,7 @@ function commandFindings(command: string, places: PathPlaces): Finding[] {
  * included; a line too long or deep to read in time adds nothing.
  */
 export const shellFindings = (line: string, places: PathPlaces): Finding[] =>
-  withinBudget(LINE_BUDGET_MS, () => shellCommands(line).flatMap((command) => commandFindings(command, places))) ?? []
+  line.length > LINE_CHARS
+    ? []
+    : (withinBudget(LINE_BUDGET_MS, () => shellCommands(line).flatMap((command) => commandFindings(command, places))) ??
+      [])

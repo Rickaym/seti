@@ -14,6 +14,8 @@ const METADATA = 'FEA9FEA9'
 const PUBLIC = '08080808'
 const LAN = '1401A8C0'
 const ANY = '00000000'
+/** 169.254.170.2, the address AWS gives a container for its role. */
+const CONTAINER = '02AAFEA9'
 
 const TCP = [
   HEAD,
@@ -31,6 +33,8 @@ const UDP = [
   HEAD,
   line(`${ANY}:13C4`, `${ANY}:0000`, '07', 201),
   line(`${LAN}:9C40`, `${PRIVATE}:13C4`, '01', 202),
+  line(`${ANY}:C350`, `${ANY}:0000`, '07', 203),
+  line(`${LAN}:9C41`, `${CONTAINER}:0050`, '01', 204),
 ].join('\n')
 
 /** ::1, ::ffff:10.1.2.3, fd00:ec2::254 and 2001:db8::1 in the table's word order on this host. */
@@ -41,6 +45,8 @@ const UDP6 = [
   line('00000000000000000000000000000000:A002', 'C20E00FD000000000000000054020000:0050', '01', 303),
   line('00000000000000000000000000000000:A003', 'B80D0120000000000000000001000000:0035', '01', 304),
 ].join('\n')
+
+const RANGE = { low: 32768, high: 60999 }
 
 const sockets = [...parseSocketTable(TCP, 'tcp'), ...parseSocketTable(UDP, 'udp'), ...parseSocketTable(UDP6, 'udp')]
 const all = new Set(sockets.map((socket) => socket.inode).filter((inode) => inode !== '999'))
@@ -66,6 +72,8 @@ describe('the kernel socket tables', () => {
       ['999', 'public'],
       ['201', null],
       ['202', 'private'],
+      ['203', null],
+      ['204', 'metadata'],
       ['301', 'loopback'],
       ['302', 'private'],
       ['303', 'metadata'],
@@ -80,16 +88,16 @@ describe('the kernel socket tables', () => {
 
 describe("an open agent's sample", () => {
   it('keeps the protocol, the class and the port of its own sockets, and no address', () => {
-    const keys = socketKeys(sockets, { inodes: all, proxyPort: 3306 })
+    const keys = socketKeys(sockets, { inodes: all, proxyPort: 3306, ephemeral: RANGE })
     expect(keys).toEqual([
       { proto: 'tcp', class: 'public', port: 443 },
       { proto: 'tcp', class: 'metadata', port: 80 },
       { proto: 'tcp', class: 'private', port: 5432 },
       { proto: 'udp', class: 'bound', port: 5060 },
       { proto: 'udp', class: 'private', port: 5060 },
+      { proto: 'udp', class: 'metadata', port: 80 },
       { proto: 'udp', class: 'loopback', port: 53 },
       { proto: 'udp', class: 'private', port: 53 },
-      { proto: 'udp', class: 'metadata', port: 80 },
       { proto: 'udp', class: 'public', port: 53 },
     ])
     for (const key of keys) {
@@ -97,10 +105,17 @@ describe("an open agent's sample", () => {
     }
   })
 
+  it('counts a UDP port it holds with no peer only outside the ephemeral range', () => {
+    const bound = socketKeys(sockets, { inodes: new Set(['201', '203']), proxyPort: null, ephemeral: RANGE })
+    expect(bound).toEqual([{ proto: 'udp', class: 'bound', port: 5060 }])
+    const unknown = socketKeys(sockets, { inodes: new Set(['203']), proxyPort: null, ephemeral: null })
+    expect(unknown).toEqual([{ proto: 'udp', class: 'bound', port: 50_000 }])
+  })
+
   it('leaves out its listeners, the connections they accepted, its proxy and sockets not its own', () => {
-    const keys = socketKeys(sockets, { inodes: new Set(['101', '102', '103']), proxyPort: 3306 })
+    const keys = socketKeys(sockets, { inodes: new Set(['101', '102', '103']), proxyPort: 3306, ephemeral: RANGE })
     expect(keys).toEqual([])
-    const unknownProxy = socketKeys(sockets, { inodes: new Set(['103']), proxyPort: null })
+    const unknownProxy = socketKeys(sockets, { inodes: new Set(['103']), proxyPort: null, ephemeral: RANGE })
     expect(unknownProxy).toEqual([{ proto: 'tcp', class: 'loopback', port: 3306 }])
   })
 })

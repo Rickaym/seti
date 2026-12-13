@@ -18,7 +18,12 @@ const row = (local: string, remote: string, state: string, inode: number) =>
   `   0: ${local} ${remote} ${state} 00000000:00000000 00:00000000 00000000  1000        0 ${String(inode)} 1`
 
 /** One process of the fixture tree: its fds' links, its network namespace and its socket tables. */
-function plantProcess(pid: number, links: readonly string[], tables: Record<string, string> = {}): void {
+function plantProcess(
+  pid: number,
+  links: readonly string[],
+  tables: Record<string, string> = {},
+  namespace = 'net:[4026531840]',
+): void {
   const dir = path.join(root, String(pid))
   fs.mkdirSync(path.join(dir, 'fd'), { recursive: true })
   fs.mkdirSync(path.join(dir, 'ns'), { recursive: true })
@@ -26,7 +31,8 @@ function plantProcess(pid: number, links: readonly string[], tables: Record<stri
   links.forEach((target, fd) => {
     fs.symlinkSync(target, path.join(dir, 'fd', String(fd)))
   })
-  fs.symlinkSync('net:[4026531840]', path.join(dir, 'ns', 'net'))
+  fs.symlinkSync(namespace, path.join(dir, 'ns', 'net'))
+  fs.writeFileSync(path.join(dir, 'stat'), `${String(pid)} (x) S 1 ${'0 '.repeat(17)}${String(pid * 10)} 0 0`)
   for (const [name, text] of Object.entries(tables)) {
     fs.writeFileSync(path.join(dir, 'net', name), text)
   }
@@ -37,8 +43,9 @@ const TCP = [HEAD, row('1401A8C0:D433', '08080808:01BB', '01', 601), row('010000
 const tables = { tcp: TCP.join('\n'), udp: UDP.join('\n'), tcp6: HEAD, udp6: HEAD }
 
 plantProcess(100, ['socket:[501]', '/dev/null', 'socket:[602]'], tables)
-plantProcess(101, ['socket:[502]', 'pipe:[9]'])
+plantProcess(101, ['socket:[502]', 'pipe:[9]'], tables)
 plantProcess(200, ['socket:[601]'], tables)
+plantProcess(300, ['socket:[701]'], { tcp: HEAD, udp: HEAD, tcp6: HEAD, udp6: HEAD }, 'net:[4026532999]')
 
 const task = (id: string, hostNetwork: boolean): Task => ({ id, sandbox: true, host_network: hostNetwork }) as Task
 
@@ -58,6 +65,7 @@ function host(sandboxOn = true): { host: SamplerHost; added: [string, string, So
       },
       sandboxOn: async () => Promise.resolve(sandboxOn),
       proxyPort: (id) => (id === 'open' ? 3306 : null),
+      ephemeral: () => ({ low: 32768, high: 60999 }),
       add: async (taskId, day, keys) => {
         added.push([taskId, day, [...keys]])
         return Promise.resolve()
@@ -96,6 +104,21 @@ describe('the socket sampler', () => {
         ],
       ],
     ])
+  })
+
+  it('reads each network namespace its processes are in, whichever process comes first', async () => {
+    const fake = host()
+    await new SocketSampler(fake.host).sample([{ taskId: 'open', pids: [300, 100, 101] }], '2026-12-13')
+    expect(fake.added.at(0)?.[2]).toEqual([
+      { proto: 'udp', class: 'bound', port: 5060 },
+      { proto: 'udp', class: 'private', port: 5060 },
+    ])
+  })
+
+  it('leaves out a pid a newer process took over since the walk', async () => {
+    const fake = host()
+    await new SocketSampler(fake.host).sample([{ taskId: 'open', pids: [100, 101], starts: [7, 1010] }], 'd')
+    expect(fake.added.at(0)?.[2]).toEqual([{ proto: 'udp', class: 'private', port: 5060 }])
   })
 
   it('samples at most every 30 seconds, and nothing while the install has no sandbox', async () => {

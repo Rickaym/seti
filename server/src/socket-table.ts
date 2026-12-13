@@ -120,19 +120,21 @@ export interface SampleScope {
   inodes: ReadonlySet<string>
   /** Its proxy's port on loopback, whose connections are its HTTP, counted by the proxy. */
   proxyPort: number | null
+  /** This machine's ephemeral range: a UDP port bound in it is a client's, not one it serves. */
+  ephemeral: { low: number; high: number } | null
 }
 
 /**
  * The distinct keys of the agent's sockets in the tables: TCP and UDP peers by class and port,
- * and UDP ports it bound with no peer as `bound`. Listening TCP sockets, the connections they
- * accepted and those to its own proxy are left out.
+ * and UDP ports outside the ephemeral range it bound with no peer as `bound`. Listening TCP
+ * sockets, the connections they accepted and those to its own proxy are left out.
  */
 export function socketKeys(sockets: readonly TableSocket[], scope: SampleScope): SocketKey[] {
   const own = sockets.filter((socket) => scope.inodes.has(socket.inode))
   const served = new Set(own.filter((socket) => socket.listening).map((socket) => socket.localPort))
   const keys = new Map<string, SocketKey>()
   for (const socket of own) {
-    const key = keyOf(socket, served, scope.proxyPort)
+    const key = keyOf(socket, served, scope)
     if (key !== null) {
       keys.set(`${key.proto}:${key.class}:${String(key.port)}`, key)
     }
@@ -140,15 +142,19 @@ export function socketKeys(sockets: readonly TableSocket[], scope: SampleScope):
   return [...keys.values()]
 }
 
-function keyOf(socket: TableSocket, served: ReadonlySet<number>, proxyPort: number | null): SocketKey | null {
+const inRangeOf = (port: number, range: SampleScope['ephemeral']) =>
+  range !== null && port >= range.low && port <= range.high
+
+function keyOf(socket: TableSocket, served: ReadonlySet<number>, scope: SampleScope): SocketKey | null {
   const { remote } = socket
   if (socket.listening || (socket.proto === 'tcp' && served.has(socket.localPort))) {
     return null
   }
   if (remote === null) {
-    return socket.proto === 'udp' ? { proto: 'udp', class: 'bound', port: socket.localPort } : null
+    const serves = socket.proto === 'udp' && !inRangeOf(socket.localPort, scope.ephemeral)
+    return serves ? { proto: 'udp', class: 'bound', port: socket.localPort } : null
   }
-  if (socket.proto === 'tcp' && remote.class === 'loopback' && remote.port === proxyPort) {
+  if (socket.proto === 'tcp' && remote.class === 'loopback' && remote.port === scope.proxyPort) {
     return null
   }
   return { proto: socket.proto, class: remote.class, port: remote.port }

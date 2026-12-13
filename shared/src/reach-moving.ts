@@ -79,6 +79,8 @@ export interface AgentMoving {
   days: number
   /** The first UTC day the scan covers: the later of the window's start and the agent's. */
   since: string
+  /** The scan has read the whole window; until then Seti reads the rest in the background. */
+  complete: boolean
   items: MovingItem[]
 }
 

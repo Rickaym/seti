@@ -89,12 +89,34 @@ describe('agentEnv', () => {
   })
 })
 
-describe("Seti's own Claude Code helpers", () => {
-  it("start the user's MCP servers with the account and Claude's config, and none of Seti's settings", () => {
-    const env = probeEnv()
-    expect(leaked(Object.keys(env))).toEqual([])
-    expect(Object.keys(env)).toEqual(expect.arrayContaining(['PATH', 'HOME', 'LC_TIME', 'CLAUDE_CONFIG_DIR']))
-    expect(env.ANTHROPIC_API_KEY).toBeUndefined()
+describe("Claude Code on the host: Seti's own helpers and agents outside the sandbox", () => {
+  /** Claude Code's own settings an install may give in the service's environment. */
+  const RUNTIME = {
+    CLAUDE_CODE_OAUTH_TOKEN: 'sk-ant-oat-not-a-token',
+    HTTPS_PROXY: 'https://proxy.invalid:3128',
+    NO_PROXY: 'localhost',
+    NODE_EXTRA_CA_CERTS: '/nowhere/ca.pem',
+    CLAUDE_CODE_USE_BEDROCK: '1',
+    AWS_REGION: 'eu-central-1',
+  }
+
+  beforeEach(() => {
+    for (const [name, value] of Object.entries(RUNTIME)) {
+      vi.stubEnv(name, value)
+    }
+    vi.stubEnv('ANTHROPIC_AUTH_TOKEN', 'not-a-gateway-token')
+    vi.stubEnv('AWS_SECRET_ACCESS_KEY', 'not-a-secret')
+  })
+
+  it("keep Claude Code's login, proxy and model settings, and none of Seti's settings or held logins", () => {
+    for (const env of [probeEnv(), agentEnv(null)]) {
+      expect(leaked(Object.keys(env))).toEqual([])
+      expect(Object.keys(env)).toEqual(expect.arrayContaining(['PATH', 'HOME', 'LC_TIME', 'CLAUDE_CONFIG_DIR']))
+      expect(env).toMatchObject(RUNTIME)
+      for (const held of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'AWS_SECRET_ACCESS_KEY', 'OPENAI_API_KEY']) {
+        expect(env[held]).toBeUndefined()
+      }
+    }
   })
 })
 

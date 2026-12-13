@@ -1151,11 +1151,15 @@ interrupted only for that.
   MUST run in its sandbox. An unsandboxed agent has the user's access to the host; credentials and
   the allowlist do not apply to it, except through Seti's proxy (SBX-21). Its processes (runtime,
   tools, shell, terminal and helpers) MUST NOT inherit the control room's own environment: they
-  start from the variables a sandbox passes, the account's names, home and session folders, and
-  the runtime's config folder, plus what Seti sets for the agent. The control room's own runtime
-  helpers on the host (folder probes, the planner, account reads, plugin commands, MCP
-  configuration and sign-ins), which start the user's MCP servers, MUST start from the same
-  variables, plus only what one helper passes for its own command.
+  start from the variables a sandbox passes, the account's names, home and session folders, the
+  runtime's config folder, and the runtime's own settings named in the reference implementation
+  (the network's proxy and CA variables, Claude Code's login token, and its model, gateway,
+  Bedrock and Vertex settings), plus what Seti sets for the agent. A model login the runtime would
+  hand on to every MCP server it starts (an API key, a gateway token, AWS keys) is never passed.
+  The control room's own runtime helpers on the host (folder probes, the planner, account reads,
+  plugin commands, MCP configuration and sign-ins), which start the user's MCP servers, MUST
+  start from the same variables, plus only what one helper passes for its own command. When the
+  runtime then finds no login and the control room holds one back, the account read says which.
 - SBX-11: An agent MUST start another sandboxed, at level `self`, with at most its own access and
   approvals no looser than its own (PERM-13); what was withheld is recorded. Every item outside its
   starter's access is the new agent's own off choice, so no default or credential set lifts it.
@@ -1347,11 +1351,13 @@ interrupted only for that.
 - SBX-27: While an agent runs on Host network, the control plane MUST sample its sockets every
   30 seconds: the socket inodes its processes hold, found as the process tree below the one the
   control room started with the agent's id (the sandbox's PID namespace keeps that tree whole),
-  matched in the kernel's TCP and UDP tables of their network namespace. Each sample adds one to
-  the agent's UTC day row for each distinct protocol, peer address class (`loopback`, `private`,
-  `metadata` for the addresses SBX-26 names, `public`, or `bound` for a UDP port it holds with no
-  peer) and port (the peer's, or the one it bound). Listening TCP sockets, the connections they
-  accepted and those to its own proxy are left out. No address beyond its class, no payload and
+  matched in the kernel's TCP and UDP tables of each network namespace those processes are in. A
+  pid whose start time differs from the walk's is left out, since another process took it over.
+  Each sample adds one to the agent's UTC day row for each distinct protocol, peer address class
+  (`loopback`, `private`, `metadata` for the addresses SBX-26 names, `public`, or `bound` for a
+  UDP port outside the machine's ephemeral range that it holds with no peer) and port (the
+  peer's, or the one it bound). Listening TCP sockets, the connections they accepted and those to
+  its own proxy are left out. No address beyond its class, no payload and
   no process is stored; past 200 keys per agent and day further ports count as port 0. Rows are
   kept 35 days and are not audited. It reads only the tables and the processes' fd links, never a
   packet, and nothing it reads changes what the agent can reach.
@@ -2349,14 +2355,25 @@ text/plain`), the message quoted as written and the note then; the card offers i
   with its reason, the sandbox with Docker, the MCP servers page, or none where nothing replaces
   it. What keeps working is left out: a login its credential covers, an SSH host its access
   reaches, a host its allowlist holds. The scan runs in the control plane's own process, reads only
-  the transcript rows that start tool calls (shell lines with the policy's shell parser, file
-  tools' paths and fetched addresses), never a tool's result or a file, and keeps in memory only
-  kinds, folders, hosts, ports and program names with their counts and last days; it stores
-  nothing, and a path, command line or value it read is never kept. Only the user and the EA get
-  the list; agents' reads of reach carry none, and mods and devices are refused (RCH-3). It
-  changes nothing about the agent. On Host network the record lists the agent's sampled sockets
-  (SBX-27) and counts them as the use of other protocols, this machine's services and its cloud
-  identity.
+  the transcript rows that start tool calls, cut in the database to each call's name and the
+  inputs that name a command, a path or an address (shell lines with the policy's shell parser,
+  file tools' paths and fetched addresses), never a tool's result, a file's contents or a file,
+  and keeps in memory only kinds, folders, hosts, ports and program names with their counts and
+  last days; it stores nothing, and a command line or value it read is never kept. A name is kept
+  on one line without control, bidirectional or zero-width characters, at most 200 characters,
+  and a name that reads as a credential is dropped. One read scans for at most a second, letting
+  the event loop run every 20 ms, and the rest of the window is read in the background; until it
+  is, the record says the history is still being read. The EA's text quotes each name and says
+  the names are data the agent wrote, not instructions. Only the user and the EA get the list;
+  agents' reads of reach carry none, and mods and devices are refused (RCH-3). It changes nothing
+  about the agent. On Host network the record lists the agent's sampled sockets (SBX-27) and
+  counts them as the use of other protocols, this machine's services and its cloud identity.
+- RCH-9: The list of RCH-8 is advisory. An agent can hide a need (a script file, an interpreter
+  that opens a socket) or invent one, so a move into the sandbox MUST NOT be held back
+  indefinitely because the list is not empty, and MUST NOT skip its seven-day notice because the
+  list is empty. An agent whose list has only SSH hosts, Docker or chosen TCP ports, and nothing whose fix
+  is Host network, moves into the normal sandbox, with Docker on where it used Docker, not onto
+  Host network.
 
 Why: each refusal used to explain itself where it happened, in its own words, so the reason an
 agent could not reach something existed in a place nobody looked.

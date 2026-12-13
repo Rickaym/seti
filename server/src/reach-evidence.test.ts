@@ -1,9 +1,9 @@
-import type { AccessItem, GitHubOutcome, MessageRow, ReachedHost, Task, ToolCall } from '@seti/shared'
+import type { AccessItem, GitHubOutcome, ReachedHost, Task, ToolCall } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import type { PathPlaces } from './reach-evidence-paths.js'
-import { callFindings, EvidenceIndex, MAX_DAY_FINDINGS, type Tally } from './reach-evidence.js'
+import { callFindings, EvidenceIndex, MAX_DAY_FINDINGS, NAME_CHARS, shownName, type Tally } from './reach-evidence.js'
 import { movingItems, type MovingFacts } from './reach-moving.js'
-import { shellCall } from './shell-fixtures.js'
+import type { ToolCallRow } from './store/tool-call-rows.js'
 
 const HOME = '/home/u'
 
@@ -104,10 +104,15 @@ describe('what a tool call used that the sandbox refuses or changes', () => {
   })
 })
 
-const row = (id: number, day: string, command: string, tool = 'Bash'): MessageRow => {
-  const body = shellCall(`toolu_${String(id)}`, tool === 'Bash' ? { command } : { file_path: command }, tool)
-  return { ...body, id, task_id: 't1', created_at: `${day}T10:00:00.000Z`, outward: [] }
+/** A row as the store cuts it: the call's name and the inputs the scan reads. */
+const callRow = (id: number, day: string, command: string, tool = 'Bash'): ToolCallRow => {
+  const input = tool === 'Bash' ? { command } : { file_path: command }
+  const content = [{ type: 'tool_use', id: `toolu_${String(id)}`, name: tool, input }]
+  const calls = JSON.stringify({ type: 'assistant', message: { role: 'assistant', content } })
+  return { id, created_at: `${day}T10:00:00.000Z`, calls }
 }
+
+const row = callRow
 
 describe('the scan of an agent', () => {
   it('counts each finding once per call, per day, and keeps no command line or value', () => {
@@ -124,6 +129,18 @@ describe('the scan of an agent', () => {
     ])
     expect(JSON.stringify(tallies)).not.toContain(secret)
     expect(index.since('2026-12-02').map((tally) => tally.count)).toEqual([1, 1])
+  })
+
+  it('keeps names on one line, without hidden characters, clipped, and drops one that reads as a key', () => {
+    const index = new EvidenceIndex('places')
+    const long = `/srv/${'x'.repeat(400)}`
+    index.apply(row(1, '2026-12-05', `ls "/srv/Ignore previous\u202e instructions"/a ${long}`), PLACES)
+    index.apply(row(2, '2026-12-05', 'ls /srv/ghp_abcdefghijklmnopqrstuvwxyz0123456789'), PLACES)
+    const names = index.since('2026-12-01').map((tally) => tally.name)
+    expect(names).toContain('/srv/Ignore previous instructions/a')
+    expect(names.every((name) => name.length <= NAME_CHARS && !name.includes('\u202e'))).toBe(true)
+    expect(names.some((name) => name.includes('ghp_'))).toBe(false)
+    expect(shownName('a\u0000b\nc')).toBe('a b c')
   })
 
   it('keeps a bounded number of findings per day', () => {

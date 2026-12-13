@@ -1,8 +1,10 @@
-import { rowEvents, type MessageRow, type ToolCall } from '@seti/shared'
+import { projectRuntime, type ToolCall } from '@seti/shared'
+import { oneLineName } from './policy/plain-message.js'
 import { shellFindings } from './reach-evidence-commands.js'
 import { urlFinding } from './reach-evidence-network.js'
 import { pathFinding, type Finding, type PathPlaces } from './reach-evidence-paths.js'
-import { toolCallRows } from './store/tool-call-rows.js'
+import { credentialFindings } from './scrub.js'
+import type { ToolCallRow } from './store/tool-call-rows.js'
 
 /** What the scan counted of one finding in its window: calls and the last day one used it. */
 export interface Tally extends Finding {
@@ -13,14 +15,24 @@ export interface Tally extends Finding {
 /** Distinct findings kept per agent and day; a day past it counts only what it already has. */
 export const MAX_DAY_FINDINGS = 300
 
-/** Agents whose scan stays in memory between reads; the oldest goes first. */
-const CACHED_AGENTS = 50
+/** The most characters of names one agent's scan keeps in memory, across its days. */
+const MAX_INDEX_CHARS = 256 * 1024
 
-const PAGE_ROWS = 500
+/** The longest name a finding keeps; a longer one is cut. */
+export const NAME_CHARS = 200
 
 const keyOf = (finding: Finding) => `${finding.kind}\u0000${finding.name}`
 
 const listed = (finding: Finding | null): Finding[] => (finding === null ? [] : [finding])
+
+/**
+ * A name an agent's command gave, as the list may show it: one line, no control, bidi or
+ * zero-width characters, at most 200 characters; null for one that is empty or reads as a key.
+ */
+export function shownName(name: string): string | null {
+  const line = oneLineName(name, NAME_CHARS)
+  return line.trim() === '' || credentialFindings(name).length > 0 ? null : line
+}
 
 /** The paths a call's file tools name, each with whether the call writes there. */
 function filePaths(call: ToolCall): { given: string; write: boolean; file: boolean }[] {
@@ -43,49 +55,79 @@ export function callFindings(call: ToolCall, places: PathPlaces): Finding[] {
   ]
 }
 
+/** The calls a row starts, as Claude Code's message cut to them projects them. */
+function rowCalls(row: ToolCallRow): ToolCall[] {
+  try {
+    return projectRuntime('claude', JSON.parse(row.calls)).flatMap((event) =>
+      event.type === 'tool.started' ? [event.call] : [],
+    )
+  } catch {
+    return []
+  }
+}
+
+/** Each finding of one call once, cleaned, as a write where any of its uses writes. */
+function callOnce(findings: readonly Finding[]): Map<string, Finding> {
+  const once = new Map<string, Finding>()
+  for (const found of findings) {
+    const name = shownName(found.name)
+    const finding = name === null ? null : { ...found, name }
+    if (finding !== null) {
+      const seen = once.get(keyOf(finding))
+      once.set(keyOf(finding), seen === undefined ? finding : { ...seen, write: seen.write || finding.write })
+    }
+  }
+  return once
+}
+
 /**
  * One agent's findings per UTC day, folded from its tool calls in id order. It keeps kinds,
- * names, counts and days in memory only; no command line, path of a file or result is kept.
+ * cleaned names, counts and days in memory only, bounded per day and in characters; no command
+ * line, file path or result is kept.
  */
 export class EvidenceIndex {
   lastId = 0
   readonly places: string
+  /** Every row up to the last fold is folded in. */
+  private read = false
+  private chars = 0
   private readonly days = new Map<string, Map<string, Tally>>()
 
   constructor(places: string) {
     this.places = places
   }
 
-  apply(row: MessageRow, places: PathPlaces): void {
+  /** Whether the last fold read every row of the window. */
+  isRead(): boolean {
+    return this.read
+  }
+
+  markRead(read: boolean): void {
+    this.read = read
+  }
+
+  apply(row: ToolCallRow, places: PathPlaces): void {
     if (row.id <= this.lastId) {
       return
     }
     this.lastId = row.id
     const day = row.created_at.slice(0, 10)
-    for (const event of rowEvents(row)) {
-      if (event.type === 'tool.started') {
-        this.add(day, callFindings(event.call, places))
-      }
+    for (const call of rowCalls(row)) {
+      this.add(day, callOnce(callFindings(call, places)))
     }
   }
 
-  /** Counts each finding of one call once, as a write where any of its uses writes. */
-  private add(day: string, findings: readonly Finding[]): void {
+  private add(day: string, once: ReadonlyMap<string, Finding>): void {
     const tallies = this.days.get(day) ?? new Map<string, Tally>()
     this.days.set(day, tallies)
-    const once = new Map<string, Finding>()
-    for (const finding of findings) {
-      const seen = once.get(keyOf(finding))
-      once.set(keyOf(finding), seen === undefined ? finding : { ...seen, write: seen.write || finding.write })
-    }
-    for (const finding of once.values()) {
-      const key = keyOf(finding)
+    for (const [key, finding] of once) {
       const seen = tallies.get(key)
       if (seen !== undefined) {
         seen.count += 1
         seen.write ||= finding.write
-      } else if (tallies.size < MAX_DAY_FINDINGS) {
+      } else if (tallies.size < MAX_DAY_FINDINGS && this.chars + finding.name.length <= MAX_INDEX_CHARS) {
         tallies.set(key, { ...finding, count: 1, last_day: day })
+        this.chars += finding.name.length
       }
     }
   }
@@ -96,21 +138,12 @@ export class EvidenceIndex {
     for (const [day, tallies] of this.days) {
       if (day < sinceDay) {
         this.days.delete(day)
+        this.chars -= [...tallies.values()].reduce((sum, tally) => sum + tally.name.length, 0)
         continue
       }
       for (const [key, tally] of tallies) {
         const seen = merged.get(key)
-        merged.set(
-          key,
-          seen === undefined
-            ? { ...tally }
-            : {
-                ...seen,
-                count: seen.count + tally.count,
-                write: seen.write || tally.write,
-                last_day: seen.last_day > tally.last_day ? seen.last_day : tally.last_day,
-              },
-        )
+        merged.set(key, seen === undefined ? { ...tally } : joined(seen, tally))
       }
     }
     return [...merged.values()].toSorted((a, b) =>
@@ -119,57 +152,9 @@ export class EvidenceIndex {
   }
 }
 
-const indexes = new Map<string, EvidenceIndex>()
-/** Scans of one agent run one at a time, so no row is folded in twice. */
-const scans = new Map<string, Promise<unknown>>()
-
-async function foldNew(taskId: string, index: EvidenceIndex, places: PathPlaces, since: string): Promise<void> {
-  for (;;) {
-    const page = await toolCallRows.after(taskId, index.lastId, since, PAGE_ROWS)
-    for (const row of page) {
-      index.apply(row, places)
-    }
-    if (page.length < PAGE_ROWS) {
-      return
-    }
-  }
-}
-
-function indexFor(taskId: string, places: PathPlaces): EvidenceIndex {
-  const signature = JSON.stringify(places)
-  const known = indexes.get(taskId)
-  if (known?.places === signature) {
-    return known
-  }
-  indexes.delete(taskId)
-  if (indexes.size >= CACHED_AGENTS) {
-    const oldest = indexes.keys().next().value
-    if (oldest !== undefined) {
-      indexes.delete(oldest)
-    }
-  }
-  const fresh = new EvidenceIndex(signature)
-  indexes.set(taskId, fresh)
-  return fresh
-}
-
-/**
- * What the agent's tool calls since `sinceDay` used that the sandbox refuses or changes. It reads
- * only the rows that start calls, in Seti's own process, and folds in only rows new since the
- * last read; a change of the agent's folders starts the scan again.
- */
-export async function agentEvidence(taskId: string, places: PathPlaces, sinceDay: string): Promise<Tally[]> {
-  const index = indexFor(taskId, places)
-  const run = async () => {
-    await foldNew(taskId, index, places, `${sinceDay}T00:00:00.000Z`)
-    return index.since(sinceDay)
-  }
-  const next = (scans.get(taskId) ?? Promise.resolve()).then(run, run)
-  scans.set(taskId, next)
-  void next.finally(() => {
-    if (scans.get(taskId) === next) {
-      scans.delete(taskId)
-    }
-  })
-  return next
-}
+const joined = (a: Tally, b: Tally): Tally => ({
+  ...a,
+  count: a.count + b.count,
+  write: a.write || b.write,
+  last_day: a.last_day > b.last_day ? a.last_day : b.last_day,
+})
