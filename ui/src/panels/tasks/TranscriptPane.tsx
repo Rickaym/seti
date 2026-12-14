@@ -410,7 +410,7 @@ export function TranscriptPane({
         aria-label="Transcript"
         data-room=""
         onScroll={onScroll}
-        className="h-full overflow-y-auto bg-background [scrollbar-gutter:stable_both-edges] px-5 pt-4 pb-[calc(1rem+var(--composer-lap,0px))] [overflow-anchor:none] max-md:px-3 max-md:pt-3 max-md:pb-[calc(0.75rem+var(--notice-bar-room,0px)+var(--composer-lap,0px))] in-data-agent-frame:px-3 in-data-agent-frame:pt-2 in-data-agent-frame:pb-[calc(0.5rem+var(--composer-lap,0px))]"
+        className="h-full overflow-y-auto bg-background md:[scrollbar-gutter:stable_both-edges] px-5 pt-4 pb-[calc(1rem+var(--composer-lap,0px))] [overflow-anchor:none] max-md:px-3 max-md:pt-3 max-md:pb-[calc(0.75rem+var(--notice-bar-room,0px)+var(--composer-lap,0px))] in-data-agent-frame:px-3 in-data-agent-frame:pt-2 in-data-agent-frame:pb-[calc(0.5rem+var(--composer-lap,0px))]"
       >
         <div ref={content} className={contentClassName}>
           {placeholder !== null && <TranscriptPlaceholder shown={placeholder} onRetry={load?.onRetry} />}
