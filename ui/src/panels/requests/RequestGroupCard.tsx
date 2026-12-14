@@ -1,5 +1,6 @@
 import { listedStatus, type TaskListEntry } from '@seti/shared'
 import { Lightbulb } from 'lucide-react'
+import { ChangingText } from '@/components/ChangingText'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { navigate } from '@/lib/route'
 import { KnowledgeCard } from '@/panels/knowledge/KnowledgeCard'
@@ -25,7 +26,7 @@ function GroupHeader({ group, task }: { group: RequestGroup; task: TaskListEntry
       )}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm font-semibold">{group.title}</span>
-        {reason !== null && <span className="truncate text-xs text-muted-foreground">{reason}</span>}
+        <ChangingText text={reason} track={`requests:${taskId ?? ''}`} className="text-xs text-muted-foreground" />
       </span>
       <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{groupSize(group)}</span>
     </>

@@ -1,5 +1,6 @@
 import { Pin } from 'lucide-react'
 import { memo } from 'react'
+import { ChangingText } from '@/components/ChangingText'
 import { Hint } from '@/components/Hint'
 import { Planet } from '@/components/Planet'
 import { RuntimeBadge } from '@/components/RuntimeBadge'
@@ -67,15 +68,6 @@ function RowFact({ row, place }: Pick<CalmAgentRowProps, 'row' | 'place'>) {
   )
 }
 
-/** A row's second line: a Needs you reason, a running agent's live line, or when it continues. */
-function ReasonLine({ text }: { text: string | null }) {
-  return text === null ? null : (
-    <span data-testid="status-line" className="mt-0.5 block truncate text-meta text-muted-foreground">
-      {text}
-    </span>
-  )
-}
-
 /** The forgotten PR in the list row's tooltip, since Archive covers its mark under a pointer. */
 const quietHint = ({ task }: AgentRow, place: CalmAgentRowProps['place']) =>
   place === 'list' && task.quiet_pr !== null ? quietText(task.quiet_pr) : null
@@ -136,7 +128,12 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
                 <RowFact row={row} place={place} />
               </span>
             </span>
-            <ReasonLine text={reason ?? live} />
+            <ChangingText
+              text={reason ?? live}
+              track={`row:${task.id}`}
+              testId="status-line"
+              className="mt-0.5 block text-meta text-muted-foreground"
+            />
           </span>
         </button>
       </Hint>
