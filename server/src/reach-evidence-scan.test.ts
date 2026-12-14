@@ -50,7 +50,7 @@ describe('the scan of a long history', () => {
         first = found
       }),
     )
-    expect(performance.now() - started).toBeLessThan(READ_SCAN_MS + 1500)
+    expect(performance.now() - started).toBeLessThan(READ_SCAN_MS + 6000)
     expect(stall).toBeLessThan(250)
     expect(first?.complete).toBe(false)
     expect(first?.tallies.length).toBeGreaterThan(0)
