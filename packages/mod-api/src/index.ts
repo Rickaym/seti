@@ -48,6 +48,7 @@ export {
   TERMINAL_NAME_MAX,
   isRecord,
   orNull,
+  plainLine,
   previewStatus,
   recordAt,
   rgbOf,
