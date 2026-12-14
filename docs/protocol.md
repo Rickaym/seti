@@ -4309,6 +4309,15 @@ Optional and off by default: a maintenance session per agent that consolidates i
   carry over. An archived agent and a subagent have no panel, and the next agent with one opens
   it again. The open tab lasts until the page reloads, while the width stays in the browser. On a
   phone, where the panel is a full-screen sheet over the chat, another agent opens on its chat.
+- API-36: A terminal's view that connects again where it left off gets only the output it missed.
+  Any other view starts its terminal over and gets the last 128 KB of output the server keeps,
+  and `ready` carries the sequences that set the modes the program had in force where that output
+  begins: mouse tracking (9, 1000, 1002, 1003) and its encoding (1005, 1006, 1015, 1016), the
+  alternate screen (47, 1047, 1049), cursor keys (1) and the keypad (66, `ESC =`), focus reports
+  (1004), alternate scroll (1007), bracketed paste (2004), autowrap (7) and the cursor (25). The
+  view writes them before the output, so a program that set a mode once at its start keeps it
+  through a remount, a reload or a long sleep. The view sends mouse reports xterm.js makes outside
+  UTF-8 as raw bytes (`bytes`), under the same size limit and input rate as typed text.
 - API-27: An agent's plan shows in its header, right after the state: "N/M",
   where N counts the steps completed and not the one under way. The header, the plan and the
   agent's row in the list word the count the same way, and the count keeps its width while the

@@ -128,6 +128,7 @@ export function useTerminalSocket(
           attempt = 0
           if (!resumes(shown.current, message)) {
             term.reset()
+            term.write(message.modes)
           }
           shown.current = { shell: message.shell, at: message.from }
           shellStarts.done(id)
@@ -170,6 +171,11 @@ export function useTerminalSocket(
     const typed = term.onData((data) => {
       send(transform.current(data))
     })
+    const reported = term.onBinary((data) => {
+      for (const chunk of inputChunks(data)) {
+        sendMessage({ type: 'bytes', data: chunk })
+      }
+    })
     const resized = term.onResize(({ cols, rows }) => {
       sendMessage({ type: 'resize', cols, rows })
     })
@@ -177,6 +183,7 @@ export function useTerminalSocket(
       disposed = true
       window.clearTimeout(timer)
       typed.dispose()
+      reported.dispose()
       resized.dispose()
       socket.current?.close()
       socket.current = null

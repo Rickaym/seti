@@ -51,12 +51,13 @@ describe('retryDelay', () => {
 describe('parseServerMessage', () => {
   it('reads ready and closed frames and ignores anything else', () => {
     const shell = '9f0c1d8e-0000-4000-8000-000000000001'
-    const ready = `{"type":"ready","reattached":true,"shell":"${shell}","from":7,"sandboxed":false,"cwd":"/w"}`
+    const ready = `{"type":"ready","reattached":true,"shell":"${shell}","from":7,"modes":"","sandboxed":false,"cwd":"/w"}`
     expect(parseServerMessage(ready)).toEqual({
       type: 'ready',
       reattached: true,
       shell,
       from: 7,
+      modes: '',
       sandboxed: false,
       cwd: '/w',
     })

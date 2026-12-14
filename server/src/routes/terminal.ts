@@ -166,13 +166,14 @@ function terminalEvents({ request, size }: Opening): WSEvents {
         resizeTerminal(id, client, message)
         return
       }
-      if (!budget.take(Buffer.byteLength(message.data))) {
+      const data = message.type === 'bytes' ? Buffer.from(message.data, 'latin1') : message.data
+      if (!budget.take(Buffer.byteLength(data))) {
         client.message(closedMessage('flood'))
         detachTerminal(id, client)
         ws.close(CLOSE_POLICY, 'Input too fast')
         return
       }
-      writeTerminal(id, client, message.data)
+      writeTerminal(id, client, data)
     },
     onClose: () => {
       if (client !== null) {

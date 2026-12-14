@@ -225,6 +225,7 @@ describe('the terminal socket', () => {
       reattached: false,
       shell: expect.any(String) as string,
       from: 0,
+      modes: '',
       sandboxed: false,
       cwd: scratch,
     })
@@ -316,6 +317,7 @@ describe('the terminal socket', () => {
       reattached: false,
       shell: expect.any(String) as string,
       from: 0,
+      modes: '',
       sandboxed: false,
       cwd: os.homedir(),
     })
@@ -419,6 +421,21 @@ describe('the terminal socket', () => {
     expect(await closed(third)).toMatchObject({ reason: 'exited', exit_code: 0 })
     expect(terminalStatus(id)).toBeNull()
     await gone(pid)
+  })
+
+  it('writes a bytes message to the shell byte for byte, and refuses a character past one byte', async () => {
+    const session = await open()
+    session.type('stty raw -echo; echo go-$((1+1)); od -An -tx1 -N 6; stty sane\r')
+    await vi.waitFor(() => {
+      expect(session.output()).toContain('go-2')
+    })
+    session.ws.send(JSON.stringify({ type: 'bytes', data: '\x1b[M \x80\xff' }))
+    await vi.waitFor(() => {
+      expect(session.output()).toContain('1b 5b 4d 20 80 ff')
+    })
+    session.ws.send(JSON.stringify({ type: 'bytes', data: '\u0100' }))
+    const [code] = (await once(session.ws, 'close')) as [number]
+    expect(code).toBe(1008)
   })
 
   it('shows in the Processes view and stops from there', async () => {
@@ -631,9 +648,9 @@ describe('Scrollback', () => {
     const scrollback = new Scrollback(16)
     scrollback.add(Buffer.from('first line\nsecond\n'))
     scrollback.add(Buffer.from('third line\n'))
-    expect(scrollback.kept()).toEqual({ from: 18, bytes: Buffer.from('third line\n') })
+    expect(scrollback.kept()).toEqual({ from: 18, bytes: Buffer.from('third line\n'), modes: '' })
     scrollback.add(Buffer.from('x'.repeat(40)))
-    expect(scrollback.kept()).toEqual({ from: 53, bytes: Buffer.from('x'.repeat(16)) })
+    expect(scrollback.kept()).toEqual({ from: 53, bytes: Buffer.from('x'.repeat(16)), modes: '' })
   })
 
   it('gives the output after an offset it still holds, and null for one cut away or ahead', () => {
