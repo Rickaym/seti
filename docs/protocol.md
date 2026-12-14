@@ -4120,7 +4120,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   a passkey check from the last five minutes; the local token alone is refused and pointed at the
   setup code. Turning it on and enrolling a passkey with the local token stay open, so the host
   alone can always get back in, and each change is audited.
-- API-34: Every browser session is a record on the server, whether a passkey or, on loopback, the
+- API-36: Every browser session is a record on the server, whether a passkey or, on loopback, the
   local token started it. Settings, Sign-in lists each live one with its device (the browser and
   system families only, such as Safari on iPhone; no fuller user agent is kept), how it signed in,
   when it signed in and was last used, and marks This device. Revoke ends one session and Revoke
@@ -4134,7 +4134,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   the way back in. A local-token session holds only on loopback.
   `GET /api/auth/sessions`, `DELETE /api/auth/sessions` and `DELETE /api/auth/sessions/:id` refuse
   the EA, agents' Seti tools and mods, and each revocation is audited.
-- API-35: A new passkey, a removed passkey, a newly paired device, another browser signed out, the
+- API-37: A new passkey, a removed passkey, a newly paired device, another browser signed out, the
   first sign-in with a passkey or the local token on a kind of device it never signed in on, and
   the first request of an identity proxy's identity are each announced: one audit line, a push to
   every device with push whatever the notification settings, the devices of the browsers a

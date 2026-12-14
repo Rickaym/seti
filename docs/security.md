@@ -166,7 +166,7 @@ Report it privately through GitHub's private vulnerability reporting, never in a
 
 Every browser that signs in, with a passkey or with the local token on loopback, gets a session
 the server keeps, and Settings, Sign-in lists them with their device, how they signed in and when
-they were last used ([API-34](protocol.md#19-client-contract)). Revoke ends one, and Revoke others
+they were last used ([API-36](protocol.md#19-client-contract)). Revoke ends one, and Revoke others
 ends every session but yours. Ending a session takes everything it holds with it at once: its next
 request answers 401, its terminals and event streams close, and the push subscription its browser
 turned on is dropped. Paired phones sign in with their own keys and stay until you revoke them
@@ -180,7 +180,7 @@ then, but it can still enroll a passkey, and `seti setup-code` on the host stays
 A new or removed passkey, a paired device, browsers signed out, the first sign-in with a passkey
 or the local token on a kind of device it never signed in on, and the first request of a
 Cloudflare Access identity are each announced on every device and in the audit log
-([API-35](protocol.md#19-client-contract)). Turn push on for a phone, so the news reaches you even
+([API-37](protocol.md#19-client-contract)). Turn push on for a phone, so the news reaches you even
 after a browser was signed out. "Never signed in on" is a coarse signal: Seti keeps one browser and
 system label, such as Safari on iPhone, per passkey and for the local token, so a second device
 with the same label or a forged user agent signs in without a notice. The Sessions list is the real
