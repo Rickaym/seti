@@ -55,6 +55,7 @@ import { DiffOpenerContext } from '@/panels/tasks/turn-edits'
 import { useCompactingResync } from '@/panels/tasks/useCompactingResync'
 import { useMarkSeen } from '@/panels/tasks/useMarkSeen'
 import { usePin } from '@/panels/tasks/usePin'
+import { useTerminalTab } from '@/panels/tasks/useTerminalTab'
 import { useAgentHasTerminal } from '@/panels/terminal/terminal-sources'
 
 /** Find floats at the top right of the reading area instead of taking a row. */
@@ -147,6 +148,7 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
     restored: openTab,
   })
   const openers = panelOpeners(panel, filesPane, processes)
+  useTerminalTab(task, panel)
   const pin = usePin(task, onChanged)
   const [titleDraft, setTitleDraft] = useState<string | null>(null)
   const { rewinds, reload: reloadRewinds } = useTaskRewinds(task.id, status)

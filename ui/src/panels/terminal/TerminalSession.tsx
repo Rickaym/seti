@@ -90,7 +90,13 @@ function useXterm(themeKey: string): { ref: RefCallback<HTMLDivElement>; term: T
       }
     }
     refit()
-    void document.fonts.ready.then(() => {
+    const loaded = family === '' ? document.fonts.ready : document.fonts.load(`${String(fontSize)}px ${family}`)
+    void loaded.then(() => {
+      if (!live) {
+        return
+      }
+      // xterm measures its cells only when the family changes, so step off it and back.
+      created.options.fontFamily = 'monospace'
       created.options.fontFamily = family
       refit()
     })
@@ -166,8 +172,15 @@ function ConnectionNote({ connection, onRestart }: { connection: Connection; onR
   )
 }
 
+/** A terminal's xterm, and whether a slot shows it; a kept view out of sight takes no paste. */
+interface PasteView {
+  term: Terminal | null
+  shown: boolean
+}
+
 /** Lists the terminal for a paste from the runbook while it shows and its shell is connected. */
-function usePasteTarget(id: string, term: Terminal | null, connection: Connection, focus: () => void): void {
+function usePasteTarget(id: string, view: PasteView, connection: Connection, focus: () => void): void {
+  const term = view.shown ? view.term : null
   const state = useRef(connection.state)
   const focusRef = useRef(focus)
   useEffect(() => {
@@ -231,7 +244,7 @@ export function TerminalSession({
   const lined = useCoarsePointer() && active
   const { line, focusInput } = useLineFocus(term, lined)
   const root = useRef<HTMLDivElement>(null)
-  usePasteTarget(tab.id, term, connection, focusInput)
+  usePasteTarget(tab.id, { term, shown: active }, connection, focusInput)
   useEffect(() => {
     const element = root.current
     const choose = () => {

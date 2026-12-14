@@ -1,7 +1,8 @@
-import { FileDiff, FolderOpen, Terminal } from 'lucide-react'
+import { FileDiff, FolderOpen, SquareTerminal } from 'lucide-react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import type { AgentPanel, PanelTab } from '@/panels/tasks/agent-panel'
+import { TERMINAL_SHORTCUT } from '@/panels/terminal/terminal-shortcut'
 
 const TABS: ReadonlySet<string> = new Set<PanelTab>(['files', 'diff', 'terminal', 'processes'])
 
@@ -10,19 +11,22 @@ interface PanelButtonProps {
   tab: PanelTab
   label: string
   hint: string
-  icon: typeof Terminal
+  icon: typeof SquareTerminal
+  keys?: string
 }
 
-function PanelButton({ panel, tab, label, hint, icon: Icon }: PanelButtonProps) {
+function PanelButton({ panel, tab, label, hint, icon: Icon, keys }: PanelButtonProps) {
   return (
     <Hint text={hint}>
       <Button
         variant="ghost"
         size="icon-sm"
         aria-label={label}
-        className="text-muted-foreground"
+        aria-pressed={panel.shown === tab}
+        aria-keyshortcuts={keys}
+        className="text-muted-foreground aria-pressed:bg-accent aria-pressed:text-foreground"
         onClick={() => {
-          panel.select(tab)
+          panel.toggle(tab)
         }}
       >
         <Icon />
@@ -32,35 +36,39 @@ function PanelButton({ panel, tab, label, hint, icon: Icon }: PanelButtonProps) 
 }
 
 /**
- * The agent header's way into the right panel: Files, Diff and Terminal as icons; Processes is a
- * tab there. While the panel shows its tabs, they stand in for these.
+ * The agent header's way into the drawer: Files, Diff and Terminal. While the drawer shows its
+ * tabs they stand in for Files and Diff; Terminal always stays, pressed while its tab shows, and
+ * pressing it again closes the drawer.
  */
 export function PanelButtons({ panel }: { panel: AgentPanel }) {
-  if (panel.shown !== null && TABS.has(panel.shown)) {
-    return null
-  }
+  const tabbed = panel.shown !== null && TABS.has(panel.shown)
   return (
     <>
-      <PanelButton
-        panel={panel}
-        tab="files"
-        label="Files"
-        icon={FolderOpen}
-        hint="Files: what the agent wrote, PDFs to read and notes to edit together"
-      />
-      <PanelButton
-        panel={panel}
-        tab="diff"
-        label="Diff"
-        icon={FileDiff}
-        hint="Diff: what the agent changed against its base branch"
-      />
+      {!tabbed && (
+        <>
+          <PanelButton
+            panel={panel}
+            tab="files"
+            label="Files"
+            icon={FolderOpen}
+            hint="Files: what the agent wrote, PDFs to read and notes to edit together"
+          />
+          <PanelButton
+            panel={panel}
+            tab="diff"
+            label="Diff"
+            icon={FileDiff}
+            hint="Diff: what the agent changed against its base branch"
+          />
+        </>
+      )}
       <PanelButton
         panel={panel}
         tab="terminal"
         label="Terminal"
-        icon={Terminal}
-        hint="Terminals in the agent's folder"
+        icon={SquareTerminal}
+        keys="Control+`"
+        hint={`Terminal (${TERMINAL_SHORTCUT})`}
       />
     </>
   )

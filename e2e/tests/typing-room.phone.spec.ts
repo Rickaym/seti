@@ -5,7 +5,7 @@ import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { PERMISSION_COMMAND, PERMISSION_PROMPT } from './support/fake-permission.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
-import { appHeader, menuButton, statusBar } from './support/frame.js'
+import { appHeader, statusBar } from './support/frame.js'
 import { mainGrid } from './support/grid.js'
 import { expectTouchTarget, expectTranscriptAtRest } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
@@ -16,7 +16,7 @@ import {
   shellRows,
   terminalIn,
   terminalInput,
-  openTerminalAlone,
+  openHomeTerminal,
 } from './support/terminal.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
@@ -168,11 +168,9 @@ test('a permission request that arrives while typing shows above the keyboard', 
   await expect(card).toHaveCount(0)
 })
 
-/** Opens the terminal alone from the menu, as a phone has no sidebar or grid. */
-async function openTerminal(page: Page, fresh = false): Promise<Locator> {
-  await page.goto('/#agents')
-  await menuButton(page).tap()
-  await openTerminalAlone(page, { fresh })
+/** Opens a home terminal in an agent's Terminal tab, as a phone has no sidebar or grid. */
+async function openTerminal(page: Page, name = 'Home'): Promise<Locator> {
+  await openHomeTerminal(page, { fresh: name === 'Home', name })
   return terminalIn(page)
 }
 
@@ -180,25 +178,30 @@ async function openTerminal(page: Page, fresh = false): Promise<Locator> {
 async function expectTerminalRoom(page: Page, terminal: Locator): Promise<void> {
   const input = terminalInput(terminal)
   const keys = terminal.getByRole('toolbar', { name: 'Terminal keys' })
-  const switcher = terminal.getByRole('button', { name: 'Switch terminal' })
+  const bar = terminal.getByRole('tablist', { name: 'Terminals' })
   await run(terminal, 'echo before-$((2+3))')
   await expect(screenOf(terminal)).toContainText('before-5')
   const resting = (await screenRows(terminal)).drawn
 
   const full = await openKeyboard(page)
   await expect(appHeader(page)).toBeHidden()
-  await expect(switcher).toBeHidden()
+  await expect(bar).toBeHidden()
   await expect(keys).toBeVisible()
   await expect.poll(async () => inViewport(page, keys)).toBe(true)
   await expect.poll(async () => (await screenRows(terminal)).fit).toBeGreaterThan(0)
+  await expect
+    .poll(async () => {
+      const rows = await screenRows(terminal)
+      return rows.drawn - rows.fit
+    }, 'xterm refits to the room it is given')
+    .toBe(0)
   const typing = await screenRows(terminal)
-  expect(typing.drawn, 'xterm refits to the room it is given').toBe(typing.fit)
   expect(await shellRows(terminal), 'the shell hears the new size').toBe(typing.drawn)
   await expect(screenOf(terminal)).toContainText('before-5')
 
   await input.blur()
   await expect(appHeader(page)).toBeVisible()
-  await expect(switcher).toBeVisible()
+  await expect(bar).toBeVisible()
   await expect.poll(async () => (await screenRows(terminal)).drawn).toBeLessThan(typing.drawn - 4)
 
   await page.setViewportSize(full)
@@ -206,8 +209,8 @@ async function expectTerminalRoom(page: Page, terminal: Locator): Promise<void> 
   await expect(screenOf(terminal)).toContainText('before-5')
 }
 
-test('the terminal page gives xterm the room while the keyboard is up', async ({ page }) => {
-  const terminal = await openTerminal(page, true)
+test("an agent's Terminal tab gives xterm the room while the keyboard is up", async ({ page }) => {
+  const terminal = await openTerminal(page)
   await expectTerminalRoom(page, terminal)
 })
 
@@ -216,8 +219,8 @@ test('a terminal tile opened on a phone gives xterm the room while the keyboard 
   const tile = { id: randomUUID(), name: 'Typing tile', task: null }
   const layout = { panels: [{ i: 'p1', agent: null, terminal: tile, x: 0, y: 0, w: 12, h: 24 }], locked: false }
   expect((await request.put(`/api/mods/grid/layouts/${main?.id ?? ''}`, { data: { layout } })).ok()).toBe(true)
-  const terminal = await openTerminal(page)
-  await expect(terminal.getByRole('button', { name: 'Switch terminal' })).toHaveText('Typing tile')
+  const terminal = await openTerminal(page, 'Typing tile')
+  await expect(terminal.getByRole('tab', { name: 'Typing tile' })).toHaveAttribute('aria-selected', 'true')
   await expectTerminalRoom(page, terminal)
 
   await terminal.getByRole('button', { name: 'Close terminal', exact: true }).tap()

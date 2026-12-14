@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
+import { agentPanel } from './support/calm-panel.js'
 import { apiData, expect, test } from './support/fixtures.js'
-import { screenOf, terminalIn, typedInput, openTerminalAlone } from './support/terminal.js'
+import { screenOf, terminalIn, typedInput, openHomeTerminal, openTerminalTab } from './support/terminal.js'
 import { addRunbook, clearPad, clearRunbook, padText, runbookIn, savePad } from './support/text-pad.js'
 
 test.afterEach(async ({ request }) => {
@@ -11,7 +12,7 @@ test.afterEach(async ({ request }) => {
 /** A terminal shown alone with its shell prompting, focused for typing. */
 async function openTerminal(page: Page): Promise<Locator> {
   await page.goto('/#settings')
-  await openTerminalAlone(page)
+  await openHomeTerminal(page)
   const terminal = terminalIn(page)
   await expect(terminal.getByText('Connecting...')).toHaveCount(0)
   await expect(screenOf(terminal)).toContainText('$ ')
@@ -90,6 +91,25 @@ test('several lines paste as one bracketed paste that runs only on Enter', async
   await page.keyboard.press('Enter')
   await expect(screenOf(terminal)).toContainText('second-4')
   await expect(screenOf(terminal)).toContainText('first-2')
+})
+
+test('a terminal out of sight takes no paste: the runbook copies the command instead', async ({ page, request }) => {
+  await addRunbook(request, [{ command: 'echo hidden-$((5+5))', title: 'Hidden' }])
+  await openTerminal(page)
+  const sent = typedInput(page)
+  await agentPanel(page).getByRole('button', { name: 'Close panel' }).click()
+  await expect(agentPanel(page)).toHaveCount(0)
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('>runbook')
+  await page.keyboard.press('Enter')
+  await expect(runbookIn(page).getByRole('option')).toHaveCount(1)
+  await page.keyboard.press('Enter')
+  await expect(runbookIn(page)).toHaveCount(0)
+
+  await openTerminalTab(page)
+  await expect(screenOf(terminalIn(page))).toContainText('$ ')
+  await expect(screenOf(terminalIn(page))).not.toContainText('hidden-')
+  expect(sent, 'the hidden shell got nothing').toEqual([])
 })
 
 test('Import pad lists the commands in the pad to tick, and leaves the pad as it is', async ({ page, request }) => {

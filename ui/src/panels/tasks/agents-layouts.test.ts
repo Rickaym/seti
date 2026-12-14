@@ -1,5 +1,5 @@
 import { LayoutGrid } from 'lucide-react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   activeLayout,
   agentsLayouts,
@@ -7,8 +7,6 @@ import {
   showLayoutsWorkspace,
   type AgentsLayout,
 } from '@/panels/tasks/agents-layouts'
-
-vi.mock('@/lib/route', () => ({ TERMINAL_ROUTE: 'terminal' }))
 
 const disposers: (() => void)[] = []
 

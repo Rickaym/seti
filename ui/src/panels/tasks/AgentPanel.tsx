@@ -214,7 +214,7 @@ function SlotBody({
     )
   }
   if (panel.shown === 'terminal') {
-    return <AgentTerminals task={task} ask={panel.terminalAsk} narrow={narrow} />
+    return <AgentTerminals task={task} narrow={narrow} />
   }
   if (panel.shown !== 'processes') {
     return null
@@ -248,14 +248,16 @@ export function AgentPanel({ task, panel, files, processes, requests, narrow }: 
       className={cn('flex flex-col border-l border-border bg-background', PHONE, shown === null && 'hidden')}
     >
       <section ref={escape} aria-label="Agent panel" data-agent-panel={shown} className="flex min-h-0 flex-1 flex-col">
-        {narrow && <PhoneBar title={task.title} what={shownLabel(panel)} onClose={panel.close} />}
-        {tabbed && (
-          <PanelTabs
-            panel={panel}
-            counts={{ running: processes.running, changed: changes.data?.changes?.files.length ?? null, notes }}
-            narrow={narrow}
-          />
-        )}
+        <div className={cn('shrink-0', shown === 'terminal' && 'typing:hidden')}>
+          {narrow && <PhoneBar title={task.title} what={shownLabel(panel)} onClose={panel.close} />}
+          {tabbed && (
+            <PanelTabs
+              panel={panel}
+              counts={{ running: processes.running, changed: changes.data?.changes?.files.length ?? null, notes }}
+              narrow={narrow}
+            />
+          )}
+        </div>
         <SlotBody
           task={task}
           panel={panel}

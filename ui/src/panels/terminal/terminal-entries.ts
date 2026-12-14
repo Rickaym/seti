@@ -19,8 +19,8 @@ export function useTerminalEntries(): TerminalEntry[] {
   const statuses = usePolled(runningShells).data ?? []
   const { tasks } = useTasks()
   const byId = new Map(statuses.map((status) => [status.id, status]))
-  const listed = known.map(({ terminal }) => ({ terminal, status: byId.get(terminal.id) ?? null, elsewhere: false }))
-  const seen = new Set(known.map(({ terminal }) => terminal.id))
+  const listed = known.map((terminal) => ({ terminal, status: byId.get(terminal.id) ?? null, elsewhere: false }))
+  const seen = new Set(known.map((terminal) => terminal.id))
   const others = statuses
     .filter((status) => !seen.has(status.id))
     .map((status) => ({

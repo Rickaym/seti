@@ -140,8 +140,7 @@ describe('other places', () => {
 
   it('offers every section, the group chat and every settings page', () => {
     const openChat = vi.fn()
-    const openTerminals = vi.fn()
-    const sections = sectionPlaces(openChat, openTerminals)
+    const sections = sectionPlaces(openChat)
     expect(sections.map((p) => p.title)).toEqual([
       'EA',
       'Home',
@@ -149,14 +148,8 @@ describe('other places', () => {
       'Requests',
       'Context',
       'Settings',
-      'Terminals',
       'Group chat',
     ])
-    const terminals = sections.find((p) => p.title === 'Terminals')?.target
-    if (terminals !== undefined && 'run' in terminals) {
-      terminals.run()
-    }
-    expect(openTerminals).toHaveBeenCalledOnce()
     expect(sections.find((p) => p.title === 'Requests')).toMatchObject({
       target: { section: 'requests' },
       keywords: 'Work answer questions agents ask secrets access allow plans approve notes',

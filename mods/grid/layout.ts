@@ -4,7 +4,7 @@ import { AgentGrid } from './AgentGrid'
 import type { Panel } from './grid-layout'
 import { gridStore, isInGrid } from './grid-store'
 import { seti } from './seti'
-import { addTerminalTile, holdsTerminal, terminalToGrid } from './tiles'
+import { terminalToGrid } from './tiles'
 
 let shown: { panels: readonly Panel[]; agents: string[] } = { panels: [], agents: [] }
 
@@ -27,8 +27,7 @@ export function gridLayout(): ModAgentsLayout {
     setActive: gridStore.setEnabled,
     hint: (on) => (on ? `Back to one agent (${keys})` : `Show agents side by side in a grid (${keys})`),
     view: { view: AgentGrid },
-    shows: ({ id, terminal, listed, loaded }) =>
-      terminal === null ? id === null || listed || !loaded || isInGrid(id) : holdsTerminal(terminal),
+    shows: ({ id, listed, loaded }) => id === null || listed || !loaded || isInGrid(id),
     subscribe: (listener) => {
       const stops = [gridStore.subscribe(listener)]
       return () => {
@@ -41,7 +40,6 @@ export function gridLayout(): ModAgentsLayout {
     acceptsAgents: true,
     overlay: true,
     adoptTerminal: terminalToGrid,
-    newTerminal: addTerminalTile,
     showWorkspace: ({ id, first }) => {
       gridStore.showWorkspace(id, first)
     },

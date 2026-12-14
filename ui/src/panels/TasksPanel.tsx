@@ -3,29 +3,23 @@ import { DetailPane, ListPane } from '@/components/SplitPane'
 import { useNarrow } from '@/hooks/useMedia'
 import { useArchivedTasks, useTasks } from '@/hooks/useTasks'
 import { PANES } from '@/lib/pane-size'
-import { TERMINAL_ROUTE } from '@/lib/route'
 import { AgentList } from '@/panels/tasks/AgentList'
 import { AgentView } from '@/panels/tasks/AgentView'
 import { ArchivedTaskDetail } from '@/panels/tasks/ArchivedTaskDetail'
 import { StartPage } from '@/panels/tasks/StartPage'
 import { DetailSkeleton } from '@/panels/tasks/TranscriptSkeleton'
-import { useActiveLayout, useLayoutPlace } from '@/panels/tasks/agents-layouts'
+import { useActiveLayout, useLayoutShows } from '@/panels/tasks/agents-layouts'
 import { reportSubtasks } from '@/panels/tasks/live-subtasks'
 import { useHandoff } from '@/panels/tasks/start/handoff'
 import { useShownWorkspace } from '@/panels/tasks/workspaces/useShownWorkspace'
-import { TerminalOr } from '@/panels/terminal/TerminalAlone'
-import { TerminalsPage } from '@/panels/terminal/TerminalsPage'
 import { useAgentsInSidebar } from '@/shell/calm/sidebar-state'
 
 /** The start page's id in `#agents/new`; agent ids are UUIDs, so it never names one. */
 const NEW = 'new'
 
-/**
- * `terminalId` is the terminal the address names, shown alone or focused in a layout. The agent
- * list sits beside the agent, or in the sidebar while that holds it.
- */
-export function TasksPanel(props: { selectedId: string | null; subId: string | null; terminalId: string | null }) {
-  const { selectedId, subId, terminalId } = props
+/** The agent list sits beside the agent, or in the sidebar while that holds it. */
+export function TasksPanel(props: { selectedId: string | null; subId: string | null }) {
+  const { selectedId, subId } = props
   const { tasks, loaded, refresh } = useTasks()
   const narrow = useNarrow()
   const layout = useActiveLayout(narrow)
@@ -36,8 +30,7 @@ export function TasksPanel(props: { selectedId: string | null; subId: string | n
   const selectedArchived = selected === undefined ? archived.find((t) => t.id === selectedId) : undefined
   const view = useShownWorkspace(selected ?? selectedArchived, tasks, archived)
   const listed = view.shownId !== null
-  const place = useLayoutPlace(layout, { selectedId, terminalId, listed: selected !== undefined, loaded })
-  const terminalsPage = selectedId === TERMINAL_ROUTE && terminalId === null
+  const inLayout = useLayoutShows(layout, { id: selectedId, listed: selected !== undefined, loaded })
   const handoff = useHandoff()
   const handing = layout === null && handoff !== null && handoff === selectedId
 
@@ -45,15 +38,14 @@ export function TasksPanel(props: { selectedId: string | null; subId: string | n
     if (selectedId === NEW || (selectedId === null && layout === null) || handing) {
       return <StartPage routeId={selectedId} />
     }
-    if (layout !== null && place.inLayout) {
+    if (layout !== null && inLayout) {
       const Layout = layout.view
       return (
         <Layout
           tasks={view.tasks}
           loaded={loaded && listed}
-          routeId={place.routeId}
+          routeId={selectedId}
           subId={subId}
-          terminalId={place.terminalId}
           onChanged={refresh}
           onSubtasks={reportSubtasks}
         />
@@ -77,7 +69,7 @@ export function TasksPanel(props: { selectedId: string | null; subId: string | n
       )}
       <DetailPane detailOpen={selectedId !== null}>
         <ErrorBoundary name="This agent" resetKey={`${selectedId ?? ''}/${subId ?? ''}`}>
-          {terminalsPage ? <TerminalsPage /> : <TerminalOr id={place.alone} detail={detail} />}
+          {detail()}
         </ErrorBoundary>
       </DetailPane>
     </div>

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { Task, TerminalStatus } from '@seti/shared'
-import { agentPanel, expectTab, panelTab, terminalTabs } from './support/calm-panel.js'
+import { agentPanel, expectTab, terminalTabs } from './support/calm-panel.js'
 import { newShell } from './support/drawer-terminal.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
@@ -14,12 +14,13 @@ test.beforeEach(async ({ request }) => {
   await stopAllTerminals(request)
 })
 
-/** Opens the agent's panel sheet from More, then its Terminal tab. */
+/** Opens the agent's Terminal tab from More, the first of its actions. */
 async function openDrawerTerminal(page: Page, id: string): Promise<void> {
   await page.goto(`/#agents/${id}`)
   await page.getByRole('main').getByRole('button', { name: 'More actions' }).tap()
-  await page.getByRole('dialog', { name: 'Agent actions' }).getByRole('button', { name: 'Files' }).tap()
-  await panelTab(page, 'Terminal').tap()
+  const actions = page.getByRole('dialog', { name: 'Agent actions' }).getByRole('button')
+  await expect(actions.first()).toHaveText('Terminal')
+  await actions.first().tap()
   await expectTab(page, 'Terminal')
 }
 
@@ -33,8 +34,11 @@ test("on a phone Home in an agent's Terminal tab runs in the home folder and sta
   const { cwd } = await apiData<Task>(request, `/tasks/${firstId}`)
   await openDrawerTerminal(page, firstId)
   const panel = agentPanel(page)
+  await expect(terminalTabs(page)).toHaveCount(0)
+  await newShell(page, panel, 'This agent')
   await expect(terminalTabs(page)).toHaveText([first])
   await expectTouchTarget(panel.getByRole('button', { name: 'New terminal' }))
+  await expectTouchTarget(panel.getByRole('button', { name: 'More terminal actions' }))
   await expectTouchTarget(panel.getByRole('button', { name: 'Close terminal' }))
   await newShell(page, panel, 'Home')
   await expect(terminalTabs(page)).toHaveText([first, 'Home'])

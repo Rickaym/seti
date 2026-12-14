@@ -1,5 +1,5 @@
 import type { AgentTodo, SubtaskBrief, TaskDisplayStatus, TaskListEntry } from '@seti/shared'
-import { GitPullRequest } from 'lucide-react'
+import { GitPullRequest, SquareTerminal } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { ChangingText } from '@/components/ChangingText'
 import { FallbackMark } from '@/panels/tasks/FallbackMark'
@@ -131,6 +131,13 @@ export function CalmPhoneHeader({
   if (linked > 0) {
     prs.detail = String(linked)
   }
+  const terminal: AgentAction = {
+    label: 'Terminal',
+    icon: SquareTerminal,
+    onSelect: () => {
+      panel.select('terminal')
+    },
+  }
   return (
     <>
       <CalmPhoneRow
@@ -147,7 +154,7 @@ export function CalmPhoneHeader({
           <>
             <HeaderRequests taskId={task.id} pressed={panel.shown === 'requests'} onToggle={on.requests} />
             {settings}
-            <PhoneActions task={task} subtasks={subtasks} running={running} on={on} extra={[prs]} />
+            <PhoneActions task={task} subtasks={subtasks} running={running} on={on} lead={[terminal]} extra={[prs]} />
           </>
         }
       />

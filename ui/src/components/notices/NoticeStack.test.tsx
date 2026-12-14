@@ -64,7 +64,7 @@ const agent = (id: string, workspace = 'w1') => ({ id, title: id, workspace_id: 
 function render(): string {
   return renderToStaticMarkup(
     <TooltipProvider>
-      <NoticeStackView route={{ section: 'home', id: null, sub: null, detail: null, terminal: null }} anchor={null} />
+      <NoticeStackView route={{ section: 'home', id: null, sub: null, detail: null }} anchor={null} />
     </TooltipProvider>,
   )
 }

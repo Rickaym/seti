@@ -1,5 +1,6 @@
 import type { DoctorCheck, DoctorState } from '@seti/shared'
 import { CircleCheck, CircleX, Info, RefreshCw, SquareTerminal, Stethoscope, TriangleAlert } from 'lucide-react'
+import { useState } from 'react'
 import { setDoctorOpen, useDoctorOpen } from '@/components/doctor/doctor-places'
 import { useCommands } from '@/components/palette/useCommands'
 import { Button } from '@/components/ui/button'
@@ -8,8 +9,8 @@ import { useBusy } from '@/hooks/useBusy'
 import { recheckDoctor, useDoctor } from '@/hooks/useDoctor'
 import { relativeTime } from '@/lib/time'
 import { cn } from '@/lib/utils'
-import { HOME_PLACE } from '@/panels/terminal/terminal-list'
-import { openNewTerminal } from '@/panels/terminal/terminal-sources'
+import { startHomeTerminal } from '@/panels/tasks/drawer-home'
+import { HomeTerminalDialog } from '@/panels/terminal/HomeTerminalDialog'
 
 const MARKS: Readonly<Record<DoctorState, { icon: typeof Info; word: string; className: string }>> = {
   ok: { icon: CircleCheck, word: 'ok', className: 'text-muted-foreground' },
@@ -59,7 +60,7 @@ function useDoctorCommand(): void {
 }
 
 /** The list itself, which reads the report only while the dialog is open. */
-function DoctorBody() {
+function DoctorBody({ onTerminal }: { onTerminal: () => void }) {
   const { data, error } = useDoctor()
   const { busy, run } = useBusy()
   const recheck = async () => {
@@ -92,8 +93,10 @@ function DoctorBody() {
           variant="outline"
           className="max-md:h-11"
           onClick={() => {
-            setDoctorOpen(false)
-            openNewTerminal(HOME_PLACE)
+            if (startHomeTerminal()) {
+              setDoctorOpen(false)
+              onTerminal()
+            }
           }}
         >
           <SquareTerminal />
@@ -111,12 +114,22 @@ function DoctorBody() {
 /** Every check `seti doctor` makes that the server can, passing ones included, with each fix. */
 export function DoctorDialog() {
   const open = useDoctorOpen()
+  const [terminal, setTerminal] = useState(false)
   useDoctorCommand()
   return (
-    <Dialog open={open} onOpenChange={setDoctorOpen}>
-      <DialogContent aria-describedby={undefined} className="flex max-h-[85dvh] flex-col gap-3 sm:max-w-xl">
-        {open && <DoctorBody />}
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog open={open} onOpenChange={setDoctorOpen}>
+        <DialogContent aria-describedby={undefined} className="flex max-h-[85dvh] flex-col gap-3 sm:max-w-xl">
+          {open && (
+            <DoctorBody
+              onTerminal={() => {
+                setTerminal(true)
+              }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+      <HomeTerminalDialog open={terminal} onOpenChange={setTerminal} />
+    </>
   )
 }

@@ -1,5 +1,5 @@
 import type { Task } from '@seti/shared'
-import { FolderOpen, OctagonX, Pencil, Pin, PinOff, Search, SquareTerminal } from 'lucide-react'
+import { Cpu, FolderOpen, OctagonX, Pencil, Pin, PinOff, Search } from 'lucide-react'
 import type { ComponentType } from 'react'
 import { FIND_SHORTCUT } from '@/components/shortcuts/find'
 import { processesLabel } from '@/panels/processes/useAgentProcesses'
@@ -50,7 +50,7 @@ export function agentActions(
 ): AgentAction[] {
   const processes: AgentAction = {
     label: 'Processes',
-    icon: SquareTerminal,
+    icon: Cpu,
     ariaLabel: processesLabel(running),
     onSelect: on.processes,
   }

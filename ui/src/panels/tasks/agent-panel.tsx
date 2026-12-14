@@ -18,8 +18,6 @@ export type PanelShown = PanelTab | 'dock' | 'requests'
 export interface AgentPanel {
   shown: PanelShown | null
   dock: ReturnType<typeof useAgentDock>
-  /** Bumps each time the Terminal tab is picked, so it can start a shell when it has none. */
-  terminalAsk: number
   /** The file the Diff tab was last opened on, as the agent named it, with a count per opening. */
   diffFocus: DiffFocus | null
   select: (tab: PanelTab) => void
@@ -90,7 +88,6 @@ export function useAgentPanel(parts: PanelParts): AgentPanel | null {
   const [tab, setTab] = useState<'terminal' | 'diff' | null>(
     restored === 'terminal' || restored === 'diff' ? restored : null,
   )
-  const [terminalAsk, setTerminalAsk] = useState(0)
   const [diffFocus, setDiffFocus] = useState<DiffFocus | null>(null)
   const selectNow = useRef<(tab: PanelTab) => void>(() => undefined)
   const openDiff = useCallback((path: string | null) => {
@@ -158,9 +155,6 @@ export function useAgentPanel(parts: PanelParts): AgentPanel | null {
     if (picked === 'terminal' || picked === 'diff') {
       setTab(picked)
     }
-    if (picked === 'terminal') {
-      setTerminalAsk((n) => n + 1)
-    }
   }
   useLayoutEffect(() => {
     selectNow.current = select
@@ -171,7 +165,6 @@ export function useAgentPanel(parts: PanelParts): AgentPanel | null {
   return {
     shown,
     dock,
-    terminalAsk,
     diffFocus,
     select,
     openDiff,

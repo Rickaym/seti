@@ -29,7 +29,6 @@ const ANYWHERE: GuideRow[] = [
   { keys: chordLabel(CHORDS.guide), action: 'Shortcuts' },
   { keys: FIND_SHORTCUT, action: 'Find in chat or Files' },
   { keys: TEAM_SHORTCUT, action: 'Group chat' },
-  { keys: TERMINAL_SHORTCUT, action: 'Terminal' },
   { keys: CALL_SHORTCUT.label, action: 'EA call' },
   { keys: SECTION_KEYS, action: 'Go to section' },
   { keys: chordLabel(CHORDS.newAgent), action: 'New agent' },
@@ -41,6 +40,7 @@ const AGENTS: GuideRow[] = [
   { keys: chordLabel(CHORDS.filterAgents), action: 'Filter agents' },
   { keys: chordLabel(CHORDS.nextUnseen), action: 'Next unseen agent' },
   { keys: `${LABEL_ALT}+[ ]`, action: 'Step through your messages' },
+  { keys: TERMINAL_SHORTCUT, action: 'Terminal' },
   { keys: 'Esc', action: 'Stop agent' },
   { keys: 'Esc Esc', action: 'Rewind' },
 ]

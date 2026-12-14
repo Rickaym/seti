@@ -1,7 +1,6 @@
 import { expect, test } from './support/fixtures.js'
-import { menuButton } from './support/frame.js'
 import { expectFitsPhone } from './support/phone-layout.js'
-import { screenOf, terminalIn, openTerminalAlone } from './support/terminal.js'
+import { screenOf, terminalIn, openHomeTerminal } from './support/terminal.js'
 import { clearRunbook, runbookIn } from './support/text-pad.js'
 
 test.afterEach(async ({ request }) => {
@@ -10,8 +9,7 @@ test.afterEach(async ({ request }) => {
 
 test('on a phone the form marks blanks as they are typed and lists the names it will ask for', async ({ page }) => {
   await page.goto('/')
-  await menuButton(page).tap()
-  await openTerminalAlone(page)
+  await openHomeTerminal(page)
   const terminal = terminalIn(page)
   await expect(screenOf(terminal)).toContainText('$ ')
   await terminal.getByRole('button', { name: 'Runbook' }).tap()

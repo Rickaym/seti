@@ -591,7 +591,7 @@ export interface UiModApi {
   ) => Disposer
   /** A way to show several agents at once, for a view the manifest places in `agentsLayout`. */
   registerAgentsLayout: (layout: ModAgentsLayout) => Disposer
-  /** Terminals the mod keeps, listed beside the device's own in the terminal switcher. */
+  /** Terminals the mod keeps, listed beside the device's own in agents' Terminal tabs. */
   registerTerminalSource: (source: ModTerminalSource) => Disposer
   /** A chip beside each open PR in an agent's PR row, for a PR chip the manifest declares. */
   registerPrChip: (chip: { id: string; view: ComponentType<ModPrChipProps> }) => Disposer

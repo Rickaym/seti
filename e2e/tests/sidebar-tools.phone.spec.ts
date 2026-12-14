@@ -10,13 +10,13 @@ test.afterEach(async ({ request }) => {
   await clearAway(request)
 })
 
-test('More keeps Away, Terminals and Dreams as tiles, and Away is one tap on and off', async ({ page, request }) => {
+test('More keeps Away and Dreams as tiles, and Away is one tap on and off', async ({ page, request }) => {
   await showDreams(page)
   await servePlan(page, planAccount(62, 20))
   await page.goto('/#home')
   await menuButton(page).tap()
   const grid = menu(page).getByRole('navigation', { name: 'Tools' })
-  for (const name of ['Away', 'Terminals', 'Dreams', 'Context', 'Settings']) {
+  for (const name of ['Away', 'Dreams', 'Context', 'Settings']) {
     await expectTouchTarget(grid.getByRole('button', { name, exact: true }), `${name} tile`, 'both')
   }
   await expect(statusBar(page).getByRole('button', { name: /^Claude account/ })).toBeVisible()
@@ -31,9 +31,4 @@ test('More keeps Away, Terminals and Dreams as tiles, and Away is one tap on and
   await expectFitsPhone(page, 'More with Away on')
   await away.tap()
   await expect.poll(async () => (await awayState(request)).on).toBe(false)
-
-  await page.goto('/#home')
-  await menuButton(page).tap()
-  await grid.getByRole('button', { name: 'Terminals', exact: true }).tap()
-  await expect(page).toHaveURL(/#agents\/terminal$/)
 })

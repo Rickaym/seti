@@ -5,7 +5,6 @@ import { useMods } from '@/hooks/useMods'
 import { usePolled } from '@/hooks/usePolled'
 import { useArchivedTasks, useTasks } from '@/hooks/useTasks'
 import { createPolledResource } from '@/lib/polled'
-import { navigate, TERMINAL_ROUTE } from '@/lib/route'
 import {
   agentPlaces,
   archivedPlaces,
@@ -38,14 +37,9 @@ export function usePlaces(): Place[] {
 
   const sections = useMemo(
     () =>
-      sectionPlaces(
-        () => {
-          team.setOpen(true)
-        },
-        () => {
-          navigate('agents', TERMINAL_ROUTE)
-        },
-      ),
+      sectionPlaces(() => {
+        team.setOpen(true)
+      }),
     [team],
   )
   return useMemo(

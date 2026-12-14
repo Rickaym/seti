@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0
+
+Terminals no longer show alone, so a terminal tile's menu drops Open alone, and Ctrl+` no longer
+adds a tile. The grid's Terminal button and an empty panel's picker add terminal tiles; Remove
+from grid hands the shell to the home terminals of every agent's Terminal tab.
+
 ## 1.3.3
 
 With the Calm layout on, the grid's bar is as tall as the agent header, and a paused panel's note and

@@ -1,14 +1,12 @@
 import { expect, test } from './support/fixtures.js'
-import { menuButton } from './support/frame.js'
-import { screenOf, terminalIn, terminalInput, openTerminalAlone } from './support/terminal.js'
+import { screenOf, terminalIn, terminalInput, openHomeTerminal } from './support/terminal.js'
 import { runbookIn } from './support/text-pad.js'
 
 test('with a keyboard on a phone, Ctrl+Shift+Y (Cmd on Apple) opens the runbook sheet from the terminal and from nowhere', async ({
   page,
 }) => {
   await page.goto('/')
-  await menuButton(page).tap()
-  await openTerminalAlone(page)
+  await openHomeTerminal(page)
   const terminal = terminalIn(page)
   await expect(screenOf(terminal)).toContainText('$ ')
   await expect(terminal.getByRole('button', { name: 'Runbook' })).toBeVisible()

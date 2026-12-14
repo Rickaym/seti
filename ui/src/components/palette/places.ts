@@ -9,16 +9,7 @@ import {
   type TaskDisplayStatus,
   type TaskListEntry,
 } from '@seti/shared'
-import {
-  Archive,
-  Bot,
-  FileText,
-  GitPullRequest,
-  GitPullRequestDraft,
-  Library,
-  MessagesSquare,
-  SquareTerminal,
-} from 'lucide-react'
+import { Archive, Bot, FileText, GitPullRequest, GitPullRequestDraft, Library, MessagesSquare } from 'lucide-react'
 import type { ComponentType } from 'react'
 import { chordLabel, sectionChord } from '@/components/shortcuts/chords'
 import { TEAM_SHORTCUT } from '@/components/team/team-context'
@@ -60,7 +51,7 @@ export const PLACE_GROUPS: Record<PlaceKind, string> = {
   settings: 'Settings',
 }
 
-export function sectionPlaces(openGroupChat: () => void, openTerminals: () => void): Place[] {
+export function sectionPlaces(openGroupChat: () => void): Place[] {
   const routes = sectionGroups()
     .flatMap((group) => group.items.map((item) => ({ item, group: group.group })))
     .map(({ item, group }): Place => ({
@@ -73,15 +64,6 @@ export function sectionPlaces(openGroupChat: () => void, openTerminals: () => vo
       ...(item.digit === null ? {} : { shortcut: chordLabel(sectionChord(item.digit)) }),
       target: { section: item.key },
     }))
-  const terminals: Place = {
-    id: 'section:terminals',
-    kind: 'section',
-    title: 'Terminals',
-    detail: '',
-    icon: SquareTerminal,
-    keywords: 'shell console running open close list',
-    target: { run: openTerminals },
-  }
   const chat: Place = {
     id: 'section:team',
     kind: 'section',
@@ -92,7 +74,7 @@ export function sectionPlaces(openGroupChat: () => void, openTerminals: () => vo
     shortcut: TEAM_SHORTCUT,
     target: { run: openGroupChat },
   }
-  return [...routes, terminals, chat]
+  return [...routes, chat]
 }
 
 /** Each settings page, under the name of its group; Mods is also found by the names of mods. */

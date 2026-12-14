@@ -1,7 +1,11 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import type { Envelope, Task, TerminalStatus } from '@seti/shared'
-import { apiData, expect } from './fixtures.js'
-import { menuItem } from './frame.js'
+import { seedIdleAgent } from './agent-chrome.js'
+import { agentHeader } from './calm-header.js'
+import { agentPanel, expectTab, panelTab } from './calm-panel.js'
+import { newShell } from './drawer-terminal.js'
+import { apiData, expect, unique } from './fixtures.js'
+import { tapMoreAction } from './phone-agent.js'
 
 /** Starts an unsandboxed agent on the fake Claude Code and waits for its first turn to end. */
 export async function startIdleAgent(request: APIRequestContext, title: string): Promise<string> {
@@ -14,8 +18,8 @@ export async function startIdleAgent(request: APIRequestContext, title: string):
   return id
 }
 
-/** A terminal shown alone, as the main view. */
-export const terminalIn = (scope: Page | Locator) => scope.getByRole('region', { name: 'Terminal', exact: true })
+/** The open agent's drawer, whose Terminal tab shows the picked terminal. */
+export const terminalIn = (page: Page) => agentPanel(page)
 
 /** A terminal tile in the agent grid. */
 export const tileIn = (page: Page, name = 'Terminal') =>
@@ -82,53 +86,54 @@ export async function screenRows(scope: Locator): Promise<{ drawn: number; fit: 
   })
 }
 
-/** Picks a palette entry, opened with Ctrl+K, which works from any field; `>` finds commands. */
-async function fromPalette(page: Page, words: string, name: RegExp): Promise<void> {
-  const palette = page.getByRole('dialog', { name: 'Search Seti' })
-  await expect(async () => {
-    if (!(await palette.isVisible())) {
-      await page.keyboard.press('Control+k')
+const isPhone = (page: Page) => (page.viewportSize()?.width ?? Infinity) < 768
+
+/**
+ * Opens the open agent's Terminal tab, unless it shows: the header's Terminal on a desktop,
+ * More's on a phone.
+ */
+export async function openTerminalTab(page: Page): Promise<void> {
+  if (isPhone(page)) {
+    await expect(agentHeader(page)).toBeVisible()
+    const tab = panelTab(page, 'Terminal')
+    if ((await tab.count()) === 0 || (await tab.getAttribute('aria-selected')) !== 'true') {
+      await tapMoreAction(page, 'Terminal')
     }
-    await expect(palette).toBeVisible({ timeout: 1000 })
-  }).toPass()
-  await palette.getByRole('combobox').fill(words)
-  await palette.getByRole('option', { name }).first().click()
-  await expect(palette).toHaveCount(0)
-}
-
-/** Opens the Terminals page: from the palette on a wide screen, from More's tile on a phone. */
-export async function openTerminals(page: Page): Promise<void> {
-  if ((page.viewportSize()?.width ?? Infinity) < 768) {
-    await menuItem(page, 'Terminals', { exact: true }).click()
-    return
+  } else {
+    const button = agentHeader(page).getByRole('button', { name: 'Terminal', exact: true })
+    await expect(button).toBeVisible()
+    if ((await button.getAttribute('aria-pressed')) !== 'true') {
+      await button.click()
+    }
   }
-  await fromPalette(page, 'Terminals', /^Terminals/)
+  await expectTab(page, 'Terminal')
 }
 
-/** Adds a terminal tile to the grid in view, as the palette's Terminal command does. */
-export async function addTerminalTile(page: Page): Promise<void> {
-  await fromPalette(page, '>Terminal', /^Terminal(?!s)/)
+interface HomeTerminalOptions {
+  /** Starts a new shell even when this browser has one. */
+  fresh?: boolean
+  /** The tab to show, such as a grid tile's; this browser's own home shells are named Home. */
+  name?: string
 }
 
 /**
- * Opens a terminal alone through the Terminals page, from the sidebar or the phone's More page:
- * the first shell it lists, or a new one when it lists none or when the test needs a shell no
- * earlier test typed into.
+ * Shows a home-folder terminal in an agent's Terminal tab, on a new idle agent unless one is
+ * open: the tab `name` names, else a new shell when this browser has none named Home or the test
+ * needs a shell no earlier test typed into. Call it again after a reload to show it again.
  */
-export async function openTerminalAlone(page: Page, { fresh = false }: { fresh?: boolean } = {}): Promise<void> {
-  await openTerminals(page)
-  const main = page.getByRole('main')
-  const listed = main.getByRole('list', { name: 'Terminals' }).getByRole('button', { name: /^Open / })
-  const none = main.getByText('No terminals are open.')
-  await expect(listed.or(none).first()).toBeVisible()
-  const start = main.getByRole('button', { name: 'New terminal' }).first()
-  await (fresh || (await none.isVisible()) ? start : listed.first()).click()
-}
-
-/** Picks a terminal, or a new one, from the alone view's switcher. */
-export async function switchTo(page: Page, terminal: Locator, name: string): Promise<void> {
-  await terminal.getByRole('button', { name: 'Switch terminal' }).click()
-  await page.getByRole('menuitem', { name, exact: true }).click()
+export async function openHomeTerminal(page: Page, { fresh = false, name = 'Home' }: HomeTerminalOptions = {}) {
+  if (!/#agents\/[\w-]{36}$/u.test(page.url())) {
+    await page.goto(`/#agents/${await seedIdleAgent(unique('Terminal host'))}`)
+  }
+  await openTerminalTab(page)
+  const tab = agentPanel(page).getByRole('tablist', { name: 'Terminals' }).getByRole('tab', { name, exact: true })
+  if (name !== 'Home') {
+    await tab.first().click()
+  } else if (fresh || (await tab.count()) === 0) {
+    await newShell(page, agentPanel(page), 'Home')
+  } else {
+    await tab.first().click()
+  }
 }
 
 /** Everything the page sends the shell as typed input. */
@@ -148,13 +153,18 @@ export function typedInput(page: Page): string[] {
   return sent
 }
 
-/** Every terminal the worker's server runs, which a Terminals page lists whatever opened it. */
+/** Every terminal the worker's server runs, whatever opened it. */
 export const runningTerminals = async (request: APIRequestContext): Promise<string[]> =>
   (await apiData<TerminalStatus[]>(request, '/terminals')).map((terminal) => terminal.id)
 
-/** Ends every shell the server runs, so a page that lists them starts from none. */
+/** Ends every shell the server runs, so a Terminal tab that lists them starts from none. */
 export async function stopAllTerminals(request: APIRequestContext): Promise<void> {
   for (const id of await runningTerminals(request)) {
     await request.post(`/api/terminals/${id}/stop`, { data: {} })
   }
+}
+
+/** Adds a terminal tile to the grid in view from the grid's own Terminal button. */
+export async function addTerminalTile(page: Page): Promise<void> {
+  await page.getByRole('group', { name: 'Grid layout' }).getByRole('button', { name: 'Terminal', exact: true }).click()
 }

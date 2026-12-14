@@ -97,6 +97,7 @@ test('a narrow header keeps the plan count beside the name, and nothing overlaps
   await expect(agentHeader(page).locator('[data-pr-chip]')).toBeVisible()
   await expect(headerPlan(page).getByTestId('plan-count')).toHaveText(SHORT_COUNT)
   await expect(agentHeader(page).getByRole('button', { name: 'Files', exact: true })).toHaveCount(0)
+  await expect(agentHeader(page).getByRole('button', { name: 'Terminal', exact: true })).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('narrow-header.png') })
   await expectHeaderApart(page)
   const title = await agentHeader(page).getByRole('heading').boundingBox()

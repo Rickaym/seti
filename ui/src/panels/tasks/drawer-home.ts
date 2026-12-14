@@ -1,4 +1,9 @@
 import { useSyncExternalStore } from 'react'
+import type { TerminalPlace } from '@/panels/terminal/terminal-list'
+import { newTerminal } from '@/panels/terminal/terminal-sources'
+
+/** Where the plus's Home starts a shell, named for the tab it shows as. */
+export const HOME_TAB: TerminalPlace = { taskId: null, name: 'Home' }
 
 let picked: string | null = null
 const listeners = new Set<() => void>()
@@ -27,3 +32,12 @@ export const drawerHome = {
 }
 
 export const useDrawerHome = (): string | null => useSyncExternalStore(drawerHome.subscribe, drawerHome.get)
+
+/** Starts a shell in the home folder and picks it for the next Terminal tab that shows. */
+export function startHomeTerminal(): boolean {
+  const terminal = newTerminal(HOME_TAB)
+  if (terminal !== null) {
+    drawerHome.set(terminal.id)
+  }
+  return terminal !== null
+}

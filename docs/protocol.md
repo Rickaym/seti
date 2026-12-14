@@ -3995,10 +3995,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   sections scrolling first. In the icon rail of a wide screen it has the rail's width and MAY float
   a window over the page, above the page's own docks and panels and under the control room's
   dialogs, menus and toasts. A third-party mod MUST NOT place a view there.
-- MOD-29: A bundled mod MAY put a command in the bar of a terminal (`terminalBar`), shown alone or
-  as a layout's panel, whose header MUST then offer it too; the command's chord MUST work with focus
-  in a terminal, and the shell MUST NOT get it. A chord pressed in a home-folder terminal (API-34)
-  MUST run its command with no agent, as in a terminal shown alone, even on an agent's page. The
+- MOD-29: A bundled mod MAY put a command in the bar of a terminal (`terminalBar`), in an agent's
+  Terminal tab (API-34) or as a layout's panel, whose header MUST then offer it too; the command's
+  chord MUST work with focus in a terminal, and the shell MUST NOT get it. A chord pressed in a
+  home-folder terminal (API-34) MUST run its command with no agent, even on an agent's page. The
   mod MAY paste text at the prompt of the terminal the user works in: the one the user last
   focused or used the bar of while it shows, else the only one showing. A paste MUST run only inside the user's own click or key press, MUST
   NOT press Enter or send control characters, and MUST refuse several lines unless the shell
@@ -4382,12 +4382,11 @@ Optional and off by default: a maintenance session per agent that consolidates i
   Context, the sections mods add, the group chat and Settings, each with its count and a mark on
   the open page or the open group chat, which docks in the agent's right panel slot. A section a
   mod keeps out of the sidebar, such as Dreams, is on More and in the palette only, and its mod's
-  page in Settings, Mods opens it. The Terminals page, which the palette's Terminals, an agent's
-  Terminal tab and More's Terminals tile open, lists every running terminal, in the home folder or an agent's, with
-  whose folder it runs in and how long it has run, to open or close; `GET /api/terminals` lists
-  them for it and for an agent's Terminal tab (API-34), and refuses the EA, as every terminal
-  route does. While the agent grid fills the
-  page, More's Terminals tile and the palette's Terminal (Ctrl+`) add a new terminal to it as a panel instead.
+  page in Settings, Mods opens it. Terminals live in an agent's Terminal tab (API-34); no page
+  lists them, and no address shows a terminal alone. An old `#agents/terminal` address, or one
+  naming a terminal, opens the agent whose folder this browser knows the terminal runs in, else
+  Home, leaving no history entry. `GET /api/terminals` lists the running terminals for the
+  Terminal tab and refuses the EA, as every terminal route does.
   Ctrl+B or the sidebar's Sidebar button collapses it to a rail of icons, kept per browser; below
   1100 px wide it starts as a rail. The open sidebar's width follows a splitter on its edge, kept
   per browser. The button ends the sidebar's first row, right of the workspace switcher or of a
@@ -4406,7 +4405,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   group holds Shortcuts and a Dark mode switch, which the palette also offers. On a
   phone a strip with the band sits under the system bar, and a tab bar holds
   Agents, Home, a filled New agent button that opens the start page and is never a tab, Requests
-  and More, which holds the tools as tiles with Away, Terminals, the mods' sections and the group chat among them, the EA,
+  and More, which holds the tools as tiles with Away, the mods' sections and the group chat among them, the EA,
   Shortcuts, a Dark mode switch and the mods' navigation views, and carries a dot while What's new
   has something unseen; an open agent or settings page takes the screen without the tab
   bar. The phone strip is the day's band alone, with no words: a tap opens Today, and its name
@@ -4483,7 +4482,12 @@ Optional and off by default: a maintenance session per agent that consolidates i
   pressing linked PR as a small mark, its state by shape (open, merged, closed) and its number,
   in the failure colour only when CI failed, with "+N" for the rest, both opening every linked PR
   with Fix CI for the failing ones; Files, Diff and Terminal as icons with tooltips, each opening
-  its tab of the right panel and standing aside while the panel shows those tabs; More, which
+  its tab of the right panel; Files and Diff stand aside while the panel shows its tabs, which
+  stand in for them. Terminal always stays: pressed while the panel shows the Terminal tab, it
+  opens that tab, switches to it from another tab, and closes the panel when pressed again; its
+  tooltip names Ctrl+`, which does the same, and opening the tab starts no shell. No header tool
+  folds into More at narrow widths, so Terminal stays in reach whenever an agent is open on a wide
+  screen; More, which
   holds every other action of the agent and its mods; and the settings cog. While the right panel
   is open beside the chat, the header spans the chat alone and ends at the panel's edge, and the
   panel runs the agent view's whole height with its tabs level with the header. The header never
@@ -4497,7 +4501,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   An archived agent's view uses the same row with Restore and Delete. A grid tile, desktop only,
   uses the same row at compact density: the agent's planet, its name and state, its
   plan's progress as "N/M", that PR, and More, which also holds Files, Settings and the tile's own
-  actions. The row drags the tile, and the tile's transcript, request cards and message box are
+  actions; a tile has no right panel, so it shows no Files, Diff or Terminal button and its More
+  no Terminal row. The row drags the tile, and the tile's transcript, request cards and message box are
   the agent view's own at compact density, with a shallower room (API-29). A tile is a rounded card on the page with a hairline border,
   firmer while focused; a tile that needs the user takes the attention colour only on its planet's ring
   and its card.
@@ -4513,8 +4518,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   comes back after the user left the page, and a line on a hidden page stay still. A reader who
   asked for less motion sees the new text with no movement.
 - API-34: An agent's Terminal tab (API-26), a full-screen sheet on a phone, lists the terminals
-  opened in the agent's folder as sub-tabs, then, set apart from them, the home folder's running
-  terminals, the same ones Terminals lists (API-24). One plus after the sub-tabs starts a shell:
+  opened in the agent's folder as sub-tabs, then, set apart from them, the home folder's
+  terminals: this browser's, a layout's terminal panels and those another device opened, every one
+  the server runs (`GET /api/terminals`). Picking another device's terminal shows it here. The tab
+  starts no shell by itself; with none open it says so. One plus after the sub-tabs starts a shell:
   This agent starts it in the agent's folder, inside its sandbox when it has one; Home starts it
   in the user's home folder, on the host as the user and outside every sandbox. The shown sub-tab carries its own Close, which ends that
   shell. A home terminal's sub-tab carries a house, and the shown
@@ -4524,8 +4531,17 @@ Optional and off by default: a maintenance session per agent that consolidates i
   A home terminal is the user's: it stays picked as the user moves to another agent's Terminal
   tab, and archiving, restarting or deleting an agent or changing its sandbox leaves it running.
   Nothing about a home terminal reaches an agent: not its prompt, its reach record, its Processes
-  or its tools. On a touch screen every sub-tab and button takes a 44 px tap, and the terminal
-  keys show under the shell.
+  or its tools. The bar stays one row and ends with the shown terminal's actions, each acting on
+  that terminal, an agent's or a home one: the icons mods put there (MOD-29), such as the
+  runbook; Find in its output (also Ctrl+Shift+F, Cmd+F on Apple) and Restart with a new shell as
+  icons with tooltips; then one menu with Rename and, where a layout takes terminals, Open in that
+  layout, which moves the shell there still running. On a phone Find and Restart fold into that
+  menu. While a phone's keyboard is up the sheet's bar, tabs and terminal bar step aside for the
+  shell's rows. On a touch screen every sub-tab and button takes a 44 px tap, and the terminal
+  keys show under the shell. A browser forgets its terminals of agents archived or deleted, whose
+  shells ended with them. With no agent open, Doctor's Terminal opens the home folder's
+  terminals in a dialog with the same bar, starting a home shell; any shell no window shows ends
+  15 minutes after its last window closed, so none runs out of sight.
 - API-35: On a wide screen the right panel (API-26) stays as the user left it when another agent
   opens: open on the same tab of Files, Diff, Terminal and Processes, at the same width, and
   showing the agent now open, as the chat does; closed, it stays closed. The Terminal tab shows
@@ -4544,7 +4560,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   frame, empty state or reconnect. A view out of sight holds the output its shell sends and draws
   it as the view shows again, so a busy terminal out of sight does not slow the page. A view out
   of sight lasts ten minutes and at most six are kept, the one hidden longest going first; closing
-  a terminal, or showing it alone or in a layout, ends its kept view.
+  a terminal, restarting it or moving it into a layout ends its kept view.
 - API-40: A file open in Files shows one bar above its content: back, the file's name, then its
   actions. The list's bar (place, search, order, hidden files, refresh), its folder path and a
   new-file form belong to the list and do not show while a file is open; back returns to them.
@@ -4665,8 +4681,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
 - API-41: On a phone turned sideways the sky strip of API-24 steps aside, so the page keeps the
   short height; the tab bar and the page header stay. A phone's agent header holds Back with the
   needs-you count, the agent's planet and name, its requests, its settings and More; the panel of
-  files, diff, terminal and processes opens from More, so the name has the rest of the width
-  before it is cut short. Quick answers under a question show the whole answer on up to two
+  files, diff, terminal and processes opens from More, whose first row is Terminal, so the name
+  has the rest of the width before it is cut short. Quick answers under a question show the whole answer on up to two
   lines. On a touch screen a group chat message keeps Copy reply on its author line. No sheet
   dismisses by a swipe, so none draws a drag handle; Close, Esc and a tap outside close it.
 - API-19: A message in an agent's chat, a group chat or the assistant renders its sources as

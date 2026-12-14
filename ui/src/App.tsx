@@ -39,7 +39,7 @@ import { useOwnStepChords } from '@/panels/tasks/own-steps'
 import { useNextUnseen } from '@/panels/tasks/useNextUnseen'
 import { WorkspaceCommands } from '@/panels/tasks/workspaces/WorkspaceCommands'
 import { KeptTerminals } from '@/panels/terminal/KeptTerminals'
-import { TerminalCommands } from '@/panels/terminal/TerminalNavButton'
+import { terminalAgent } from '@/panels/terminal/terminal-store'
 import { CalmFrame } from '@/shell/calm/CalmFrame'
 import { toggleCalmSidebar } from '@/shell/calm/sidebar-state'
 
@@ -61,7 +61,7 @@ function panelFor(route: Route): ReactNode {
   const panels: Partial<Record<SectionKey, () => ReactNode>> = {
     ea: () => <EaPanel />,
     home: () => <HomePanel />,
-    agents: () => <TasksPanel selectedId={route.id} subId={route.sub} terminalId={route.terminal} />,
+    agents: () => <TasksPanel selectedId={route.id} subId={route.sub} />,
     requests: () => <RequestsPage />,
     context: () => <ContextPanel selectedId={route.id} />,
     settings: () => <SettingsPanel page={route.id} detail={route.detail} />,
@@ -176,7 +176,7 @@ function useShellCommands(): void {
 
 /** Settles the hash: moves old section hashes, and hands a Files deep link to its agent. */
 function settleHash(): Route {
-  redirectMovedHash()
+  redirectMovedHash(terminalAgent)
   const link = takeFilesLink()
   if (link !== null) {
     holdForTask(link.task_id, { root: link.root, path: link.path, type: link.type })
@@ -191,7 +191,6 @@ function Layers({ route }: { route: Route }) {
       <CommandPalette route={route} />
       <DoctorDialog />
       <WorkspaceCommands />
-      <TerminalCommands />
       <LoginSwitching />
       <FailureToasts openId={route.section === 'agents' ? route.id : null} />
       <TurnNotices route={route} />

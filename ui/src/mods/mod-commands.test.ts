@@ -65,7 +65,7 @@ describe('a mod slash command in the composer', () => {
 
 describe("mods' palette commands", () => {
   const agent = { id: 'agent-1' } as TaskListEntry
-  const route = { section: 'agents', id: 'agent-1', sub: null, detail: null, terminal: null } as const
+  const route = { section: 'agents', id: 'agent-1', sub: null, detail: null } as const
 
   it('list a running mod by name, and one on an agent only while an agent is open', () => {
     const commands = modPaletteCommands(list(info({ enabled: true, running: true })), [])
@@ -107,7 +107,7 @@ describe("mods' rows in an agent's menu", () => {
     expect(modAgentActions(running, [], 'codex-agent', lacks)).toEqual([])
     expect(modAgentActions(running, [], 'agent-1', lacks)).toHaveLength(1)
     const [ask] = modPaletteCommands(running, [], lacks)
-    const route = { section: 'agents', id: 'codex-agent', sub: null, detail: null, terminal: null } as const
+    const route = { section: 'agents', id: 'codex-agent', sub: null, detail: null } as const
     expect(ask?.when?.({ route, agent: { id: 'codex-agent' } as TaskListEntry })).toBe(false)
     expect(ask?.when?.({ route, agent: { id: 'agent-1' } as TaskListEntry })).toBe(true)
     expect(resolveModSlash('/btw why', running, 'codex-agent', lacks)).toEqual({

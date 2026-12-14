@@ -13,7 +13,7 @@ import { gridStore, useGrid, useGridSync } from './grid-store'
 import { livePanels, streamBudget } from './grid-streams'
 import { FilesDockHost } from './parts'
 import { cn, seti } from './seti'
-import { addTerminalTile, terminalInPanel, terminalToGrid, useRoutedTile } from './tiles'
+import { addTerminalTile, terminalInPanel, terminalToGrid } from './tiles'
 import { placeText, sizeText, usePanelKeys } from './usePanelKeys'
 
 const GridLayout = lazy(async () => import('react-grid-layout').then((m) => ({ default: m.GridLayout })))
@@ -48,7 +48,6 @@ export const AgentGrid = memo(function AgentGridView({
   loaded,
   routeId,
   subId,
-  terminalId,
   onChanged,
   onSubtasks,
 }: AgentsLayoutProps) {
@@ -77,7 +76,6 @@ export const AgentGrid = memo(function AgentGridView({
     }
   }, [loaded, synced, byId, routeId, panels])
   useRoutePlacement(routeId, synced && measured && routeId !== null && byId.has(routeId))
-  useRoutedTile(terminalId)
   useEffect(() => {
     seti().panels.setLandingArea((root) => {
       const id = gridStore.getSnapshot().focused

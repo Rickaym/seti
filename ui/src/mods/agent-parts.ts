@@ -12,7 +12,7 @@ import { TerminalView } from '@/panels/terminal/TerminalView'
 import { shellStarts, stopShell } from '@/panels/terminal/shells'
 import { HOME_PLACE } from '@/panels/terminal/terminal-list'
 import { pasteIntoTerminal, pasteTarget } from '@/panels/terminal/terminal-paste'
-import { openTerminalAlone, takenTerminalNames } from '@/panels/terminal/terminal-sources'
+import { takenTerminalNames } from '@/panels/terminal/terminal-sources'
 import { mintTerminal, terminalStore, useTerminalList } from '@/panels/terminal/terminal-store'
 import { GuardedAgentView } from './GuardedAgentView'
 import { ModTerminalActions } from './ModTerminalActions'
@@ -45,7 +45,6 @@ export const MOD_TERMINALS: ModTerminals = {
   release: terminalStore.release,
   stop: stopShell,
   allowStart: shellStarts.allow,
-  openAlone: openTerminalAlone,
   useOwn: () => useTerminalList().terminals,
   target: pasteTarget,
   paste: (terminal, text) => pasteIntoTerminal(terminal, text),

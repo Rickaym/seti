@@ -30,7 +30,7 @@ async function goTo(page: Page, name: string, timeout = 10_000): Promise<void> {
     .click({ timeout })
 }
 
-test('the tools hold Away and leave Terminals and Dreams to the palette, in the row and the rail', async ({ page }) => {
+test('the tools hold Away and leave Dreams to the palette, in the row and the rail', async ({ page }) => {
   await showDreams(page)
   const shown = page.waitForResponse('**/api/mods/dreaming/shown')
   await page.goto('/#home')
@@ -44,15 +44,10 @@ test('the tools hold Away and leave Terminals and Dreams to the palette, in the 
     await expect(sidebar(page)).toHaveAttribute('data-shape', shape)
     const names = await toolNames(page)
     expect(names[0], shape).toBe('Away')
-    expect(names, shape).not.toContain('Terminals')
     expect(names, shape).not.toContain('Dreams')
     await page.keyboard.press('Control+b')
   }
   await expect(sidebar(page)).toHaveAttribute('data-shape', 'open')
-
-  await goTo(page, 'Terminals')
-  await expect.poll(() => hashOf(page)).toBe('#agents/terminal')
-  await expect(page.getByRole('main').getByRole('heading', { name: 'Terminals', level: 1 })).toBeVisible()
 
   await page.goto('/#settings/mods/dreaming')
   await page.getByRole('main').getByRole('button', { name: 'Open Dreams' }).click()

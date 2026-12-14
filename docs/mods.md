@@ -569,10 +569,13 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.47.0, which adds the bundled-only `mcp.read` capability
-(`api.mcp.call`, see Reading through the user's MCP sign-ins) and `userOnly` on routes (see Routes
-only the user reaches); 1.46.0 added `sidebar` to a `section` view, so a section can keep out of
-the wide sidebar's row of tools; 1.45.0 added the `sidebarCard` view place
+This Seti offers mod API 1.48.0, which drops `api.terminals.openAlone`, a layout's `newTerminal`,
+the terminal the address names (`terminalId` and `route.terminal`) and a terminal source's
+`label`, since terminals live in agents' Terminal tabs and no longer show alone; a layout's
+`adoptTerminal` now takes a terminal from that tab's Open in. 1.47.0 added the bundled-only
+`mcp.read` capability (`api.mcp.call`, see Reading through the user's MCP sign-ins) and `userOnly`
+on routes (see Routes only the user reaches); 1.46.0 added `sidebar` to a `section` view, so a
+section can keep out of the wide sidebar's row of tools; 1.45.0 added the `sidebarCard` view place
 (`registerSidebarCard`), the kit's `ChangingText` and `Popover`, and `plainLine` for text written by
 outsiders; 1.44.0 added the kit's `InfoMark`, a quiet info mark for a viewer's note that needs no
 row of its own; 1.43.0 added messaging adapters (`messaging.adapter`,
@@ -809,7 +812,7 @@ A command is an action with typed arguments, declared once in the manifest and o
 `for` says: `palette` (and any slash command whose `command` names it), `agentHeader` (an icon in
 the desktop agent header, run on that agent), `agentMenu` (a row in an agent's More actions menu on
 a phone and in a layout's panel, run on that agent), `terminalBar` (an icon in the bar of a terminal
-shown alone, on a phone too, and in the header of a layout's terminal panel that draws
+in an agent's Terminal tab, on a phone too, and in the header of a layout's terminal panel that draws
 `api.terminals.Actions`, for bundled mods only; clicking it makes that terminal the paste target
 and focuses it before the command runs), `modPage` (a button on the mod's page in Settings, Mods,
 showing how to start using it, run with no agent; bundled mods only), `ea` (the EA's `run_mod_action`, listed in its

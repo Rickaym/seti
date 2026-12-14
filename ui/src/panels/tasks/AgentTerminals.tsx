@@ -1,61 +1,60 @@
 import type { Task, TerminalRef } from '@seti/shared'
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { AgentTerminalBar } from '@/panels/tasks/AgentTerminalBar'
-import { drawerHome, useDrawerHome } from '@/panels/tasks/drawer-home'
+import { drawerHome, HOME_TAB, useDrawerHome } from '@/panels/tasks/drawer-home'
 import { KeptTerminalView } from '@/panels/terminal/KeptTerminals'
-import { useKeptWhere } from '@/panels/terminal/kept-terminals'
+import { keptTerminals, useKeptWhere } from '@/panels/terminal/kept-terminals'
 import { runningShells } from '@/panels/terminal/shells'
-import { adoptEntry, useTerminalEntries } from '@/panels/terminal/terminal-entries'
+import { adoptEntry, useTerminalEntries, type TerminalEntry } from '@/panels/terminal/terminal-entries'
 import type { TerminalPlace } from '@/panels/terminal/terminal-list'
-import { closeTerminal, newTerminal, refreshTerminalSources, useTerminals } from '@/panels/terminal/terminal-sources'
-import { terminalStore } from '@/panels/terminal/terminal-store'
-
-const HOME_TAB: TerminalPlace = { taskId: null, name: 'Home' }
+import { closeTerminal, newTerminal, refreshTerminalSources, renameTerminal } from '@/panels/terminal/terminal-sources'
 
 /** The terminal picked last in each agent's Terminal tab, so coming back to the agent shows it. */
 const pickedIn = new Map<string, string>()
 
 interface AgentTerminalsProps {
-  task: Pick<Task, 'id' | 'title'>
-  /** Bumps each time the Terminal tab is picked; with no terminal yet it starts one. */
-  ask: number
+  /** The agent whose folder's terminals show first; null shows only the home folder's. */
+  task: Pick<Task, 'id' | 'title'> | null
   narrow: boolean
 }
 
-/** The home folder's terminals, as the Terminals page lists them; a pick adopts another device's. */
-function useHomeTerminals() {
-  const entries = useTerminalEntries().filter((entry) => entry.terminal.task === null)
-  const pick = (terminal: TerminalRef) => {
-    const entry = entries.find((e) => e.terminal.id === terminal.id)
-    if (entry !== undefined) {
-      adoptEntry(entry)
-    }
-    drawerHome.set(terminal.id)
-  }
-  return { homes: entries.map((entry) => entry.terminal), pick }
+/** The terminals running in `taskId`'s folder, or the home folder's for null, from any device. */
+const placed = (entries: readonly TerminalEntry[], taskId: string | null) =>
+  entries.filter((entry) => entry.terminal.task === taskId)
+
+interface Picks {
+  home: string | null
+  agent: string | null
+}
+
+/** The picked home shell, else the agent's picked one, else this device's newest in its folder. */
+function shownTerminal(mine: readonly TerminalEntry[], homes: readonly TerminalEntry[], picks: Picks) {
+  return (
+    homes.find((entry) => entry.terminal.id === picks.home)?.terminal ??
+    mine.find((entry) => entry.terminal.id === picks.agent)?.terminal ??
+    mine.filter((entry) => !entry.elsewhere).at(-1)?.terminal ??
+    null
+  )
 }
 
 /**
  * The terminals opened in the agent's folder as sub-tabs, then the home folder's, with the picked
- * one's shell below. A home terminal is the user's, so it stays picked from agent to agent.
+ * one's shell below. A home terminal is the user's, so it stays picked from agent to agent. The
+ * tab starts no shell by itself; its plus does.
  */
-export function AgentTerminals({ task, ask, narrow }: AgentTerminalsProps) {
-  const mine = useTerminals()
-    .map(({ terminal }) => terminal)
-    .filter((terminal) => terminal.task === task.id)
-  const { homes, pick: pickHome } = useHomeTerminals()
+export function AgentTerminals({ task, narrow }: AgentTerminalsProps) {
+  const entries = useTerminalEntries()
+  const mine = task === null ? [] : placed(entries, task.id)
+  const homes = placed(entries, null)
   const homePick = useDrawerHome()
-  const [picked, setPickedNow] = useState<string | null>(() => pickedIn.get(task.id) ?? null)
+  const key = task?.id ?? ''
+  const [picked, setPickedNow] = useState<string | null>(() => pickedIn.get(key) ?? null)
   const setPicked = (id: string) => {
-    pickedIn.set(task.id, id)
+    pickedIn.set(key, id)
     setPickedNow(id)
   }
-  const current =
-    homes.find((terminal) => terminal.id === homePick) ??
-    mine.find((terminal) => terminal.id === picked) ??
-    mine.at(-1) ??
-    null
+  const current = shownTerminal(mine, homes, { home: homePick, agent: picked })
   const start = (place: TerminalPlace) => {
     const terminal = newTerminal(place)
     if (terminal === null) {
@@ -64,51 +63,53 @@ export function AgentTerminals({ task, ask, narrow }: AgentTerminalsProps) {
     drawerHome.set(place.taskId === null ? terminal.id : null)
     setPicked(terminal.id)
   }
-  const startWhenNone = useEffectEvent(() => {
-    if (current === null) {
-      start({ taskId: task.id, name: task.title })
+  const pick = (terminal: TerminalRef) => {
+    const entry = entries.find((e) => e.terminal.id === terminal.id)
+    if (entry !== undefined) {
+      adoptEntry(entry)
     }
-  })
+    drawerHome.set(terminal.task === null ? terminal.id : null)
+    setPicked(terminal.id)
+  }
   useEffect(() => {
-    if (ask > 0) {
-      runningShells.refresh()
-      void refreshTerminalSources().then(startWhenNone)
-    }
-  }, [ask])
-  const currentId = current?.id
-  const where = useKeptWhere(currentId ?? null)
-  useEffect(() => {
-    if (currentId !== undefined) {
-      terminalStore.touch(currentId)
-    }
-  }, [currentId])
+    runningShells.refresh()
+    void refreshTerminalSources()
+  }, [])
+  const where = useKeptWhere(current?.id ?? null)
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <AgentTerminalBar
-        agent={task.title}
-        mine={mine}
-        homes={homes}
+        agent={task?.title ?? null}
+        mine={mine.map((entry) => entry.terminal)}
+        homes={homes.map((entry) => entry.terminal)}
         current={current}
         where={where}
-        onPick={(terminal) => {
-          if (terminal.task === null) {
-            pickHome(terminal)
-          } else {
-            drawerHome.set(null)
-            setPicked(terminal.id)
-          }
-        }}
-        onNew={() => {
-          start({ taskId: task.id, name: task.title })
-        }}
-        onHome={() => {
-          start(HOME_TAB)
-        }}
-        onClose={(terminal) => {
-          if (terminal.task === null) {
-            drawerHome.set(null)
-          }
-          closeTerminal(terminal.id)
+        narrow={narrow}
+        on={{
+          pick,
+          newHere: () => {
+            if (task !== null) {
+              start({ taskId: task.id, name: task.title })
+            }
+          },
+          newHome: () => {
+            start(HOME_TAB)
+          },
+          close: (terminal) => {
+            if (terminal.task === null) {
+              drawerHome.set(null)
+            }
+            closeTerminal(terminal.id)
+          },
+          rename: (terminal, name) => {
+            renameTerminal(terminal.id, name)
+          },
+          find: (terminal) => {
+            keptTerminals.find(terminal.id)
+          },
+          restart: (terminal) => {
+            void keptTerminals.restart(terminal.id)
+          },
         }}
       />
       <div className={cn('relative min-h-0 flex-1', current === null && 'hidden')}>
@@ -117,7 +118,7 @@ export function AgentTerminals({ task, ask, narrow }: AgentTerminalsProps) {
         )}
       </div>
       {current === null && (
-        <p className="p-4 text-sm text-muted-foreground">No terminal is open in this agent's folder.</p>
+        <p className="p-4 text-sm text-muted-foreground">No terminal is open. New terminal starts one.</p>
       )}
     </div>
   )

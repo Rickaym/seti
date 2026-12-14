@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { agentPanel, expectTab, panelTab, terminalTabs } from './support/calm-panel.js'
+import { newShell } from './support/drawer-terminal.js'
 import { seedTreeAgent, treeRow } from './support/files-tree.js'
 import { expect, test } from './support/fixtures.js'
 import { markTerminal, terminalMark, terminalSockets } from './support/kept-terminal.js'
@@ -30,6 +31,7 @@ test("on a phone another agent opens on its chat, and each agent's Terminal keep
   await openFiles(page)
   await panelTab(page, 'Terminal').tap()
   const panel = agentPanel(page)
+  await newShell(page, panel, 'This agent')
   await run(panel, 'echo "at:$(pwd):"')
   await expect(screenOf(panel)).toContainText(`${first.label}:`)
   await markTerminal(panel, 'first')
@@ -44,6 +46,7 @@ test("on a phone another agent opens on its chat, and each agent's Terminal keep
   await expect(tree.getByRole('button', { name: treeRow(first.label) })).toHaveCount(0)
   await expectTouchTarget(panelTab(page, 'Terminal'))
   await panelTab(page, 'Terminal').tap()
+  await newShell(page, panel, 'This agent')
   await run(panel, 'echo "at:$(pwd):"')
   await expect(screenOf(panel)).toContainText(`${second.label}:`)
   await expect(screenOf(panel)).not.toContainText(first.label)
