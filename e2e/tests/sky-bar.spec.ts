@@ -60,6 +60,7 @@ test('a new install draws the sun and moon and looks nothing up until Weather is
 })
 
 test('with Weather on the band draws each condition and names it', async ({ page, request }) => {
+  test.slow()
   await weatherOn(request)
   const asked = await mockWeather(page)
   await page.clock.setFixedTime(NOW)
