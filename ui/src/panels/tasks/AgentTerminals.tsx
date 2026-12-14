@@ -3,13 +3,13 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { AgentTerminalBar, TerminalPlaceLine } from '@/panels/tasks/AgentTerminalBar'
 import { drawerHome, useDrawerHome } from '@/panels/tasks/drawer-home'
-import { TerminalView } from '@/panels/terminal/TerminalView'
+import { KeptTerminalView } from '@/panels/terminal/KeptTerminals'
+import { useKeptWhere } from '@/panels/terminal/kept-terminals'
 import { runningShells } from '@/panels/terminal/shells'
 import { adoptEntry, useTerminalEntries } from '@/panels/terminal/terminal-entries'
 import type { TerminalPlace } from '@/panels/terminal/terminal-list'
 import { closeTerminal, newTerminal, refreshTerminalSources, useTerminals } from '@/panels/terminal/terminal-sources'
 import { terminalStore } from '@/panels/terminal/terminal-store'
-import type { ShellWhere } from '@/panels/terminal/useTerminalSocket'
 
 const HOME_TAB: TerminalPlace = { taskId: null, name: 'Home' }
 
@@ -51,7 +51,6 @@ export function AgentTerminals({ task, ask, narrow }: AgentTerminalsProps) {
     pickedIn.set(task.id, id)
     setPickedNow(id)
   }
-  const [where, setWhere] = useState<{ id: string; where: ShellWhere } | null>(null)
   const current =
     homes.find((terminal) => terminal.id === homePick) ??
     mine.find((terminal) => terminal.id === picked) ??
@@ -77,6 +76,7 @@ export function AgentTerminals({ task, ask, narrow }: AgentTerminalsProps) {
     }
   }, [ask])
   const currentId = current?.id
+  const where = useKeptWhere(currentId ?? null)
   useEffect(() => {
     if (currentId !== undefined) {
       terminalStore.touch(currentId)
@@ -110,24 +110,10 @@ export function AgentTerminals({ task, ask, narrow }: AgentTerminalsProps) {
           closeTerminal(terminal.id)
         }}
       />
-      {current !== null && (
-        <TerminalPlaceLine
-          terminal={current}
-          agent={task.title}
-          where={where?.id === current.id ? where.where : null}
-        />
-      )}
+      {current !== null && <TerminalPlaceLine terminal={current} agent={task.title} where={where} />}
       <div className={cn('relative min-h-0 flex-1', current === null && 'hidden')}>
         {current !== null && (
-          <TerminalView
-            key={current.id}
-            tab={{ id: current.id, taskId: current.task }}
-            active
-            softKeys={narrow}
-            onReady={(shell) => {
-              setWhere({ id: current.id, where: shell })
-            }}
-          />
+          <KeptTerminalView key={current.id} tab={{ id: current.id, taskId: current.task }} softKeys={narrow} />
         )}
       </div>
       {current === null && (

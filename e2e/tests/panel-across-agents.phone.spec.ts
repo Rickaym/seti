@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { agentPanel, expectTab, panelTab, terminalTabs } from './support/calm-panel.js'
 import { seedTreeAgent, treeRow } from './support/files-tree.js'
 import { expect, test } from './support/fixtures.js'
+import { markTerminal, terminalMark, terminalSockets } from './support/kept-terminal.js'
 import { expectTouchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { pickOption } from './support/select.js'
@@ -25,11 +26,13 @@ test("on a phone another agent opens on its chat, and each agent's Terminal keep
   const first = await seedTreeAgent()
   const second = await seedTreeAgent()
   await page.goto(`/#agents/${first.id}`)
+  const sockets = terminalSockets(page)
   await openFiles(page)
   await panelTab(page, 'Terminal').tap()
   const panel = agentPanel(page)
   await run(panel, 'echo "at:$(pwd):"')
   await expect(screenOf(panel)).toContainText(`${first.label}:`)
+  await markTerminal(panel, 'first')
 
   await page.goto(`/#agents/${second.id}`)
   await expect(agentPanel(page)).toHaveCount(0)
@@ -52,4 +55,6 @@ test("on a phone another agent opens on its chat, and each agent's Terminal keep
   await panelTab(page, 'Terminal').tap()
   await expect(terminalTabs(page)).toHaveCount(1)
   await expect(screenOf(panel)).toContainText(`${first.label}:`)
+  expect(await terminalMark(panel), "the first agent's terminal view is the same one").toBe('first')
+  expect(sockets, 'each shell connected once').toHaveLength(2)
 })
