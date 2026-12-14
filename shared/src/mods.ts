@@ -1,22 +1,15 @@
 import { z } from 'zod'
 import { requestHost } from './change-requests.js'
 import type { ModBisectState, ModInstallInfo } from './mod-admin.js'
-import {
-  AVAILABLE_VIEW_PLACES,
-  MOD_POINTS,
-  THIRD_PARTY_VIEW_PLACES,
-  modContributions,
-  usedPoints,
-  type ModPoint,
-  type ModSettingField,
-} from './mod-contributions.js'
+import { MOD_POINTS, modContributions, usedPoints, type ModPoint, type ModSettingField } from './mod-contributions.js'
 import { routeCommandProblem } from './mod-ea-reach.js'
 import { modListingFields, type ModDocs, type ModIcon } from './mod-listing.js'
+import { AVAILABLE_VIEW_PLACES, THIRD_PARTY_VIEW_PLACES } from './mod-places.js'
 import { mcpServers, modAgentEntry, modGlob, modHost } from './mod-scopes.js'
 import { thirdPartyProblem } from './mod-third-party.js'
 
 /** The version of the mod API this Seti offers; a manifest's `seti` range must match it. */
-export const MOD_API_VERSION = '1.45.0'
+export const MOD_API_VERSION = '1.46.0'
 
 /** A mod's id: lowercase words joined by -, so `<mod>.<name>` never reads two ways. */
 export const MOD_ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
@@ -248,12 +241,22 @@ export function manifestProblem(
   if (tiered !== null) {
     return tiered
   }
-  const places = tier === 'third-party' ? THIRD_PARTY_VIEW_PLACES : AVAILABLE_VIEW_PLACES
-  const place = manifest.contributes.views.find((view) => !places.has(view.where))
-  if (place !== undefined) {
-    return `It adds a view in ${place.where}, which this Seti cannot place yet`
+  const placed = placeProblem(manifest, tier)
+  if (placed !== null) {
+    return placed
   }
   return tier === 'third-party' ? thirdPartyProblem(manifest, bundledIds) : null
+}
+
+/** Why the tier cannot place one of the mod's views, or null when it can place them all. */
+function placeProblem(manifest: ModManifest, tier: ModTier): string | null {
+  const { views } = manifest.contributes
+  if (tier === 'third-party' && views.some((view) => view.where === 'sidebarCard')) {
+    return "Only mods bundled with Seti may add a sidebar card, which sits in Seti's own sidebar"
+  }
+  const places = tier === 'third-party' ? THIRD_PARTY_VIEW_PLACES : AVAILABLE_VIEW_PLACES
+  const place = views.find((view) => !places.has(view.where))
+  return place === undefined ? null : `It adds a view in ${place.where}, which this Seti cannot place yet`
 }
 
 /** Whether any point the mod uses takes full effect only after a restart. */

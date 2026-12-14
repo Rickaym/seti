@@ -130,7 +130,7 @@ describe('a mod reading through your MCP sign-in from its route', () => {
       id: 'cal',
       name: 'Cal',
       version: '1.0.0',
-      seti: '^1.45',
+      seti: '^1.46',
       description: 'Cal',
       capabilities,
     })

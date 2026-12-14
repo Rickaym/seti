@@ -42,7 +42,7 @@ function reader(id: string, capabilities: unknown[] = [GRANT], grants: ModCapabi
     id,
     name: id,
     version: '1.0.0',
-    seti: '^1.45',
+    seti: '^1.46',
     description: 'Reads',
     capabilities,
   })

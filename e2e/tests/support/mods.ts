@@ -3,7 +3,11 @@ import { type APIRequestContext, type Page, expect } from '@playwright/test'
 /** Turns the sample mod off and puts its settings back, so the next test starts clean. */
 export async function resetSampleMod(request: APIRequestContext): Promise<void> {
   await request.patch('/api/mods/sample', {
-    data: { enabled: false, settings: { greeting: 'Hello', loud: false }, notifications: { hello: true } },
+    data: {
+      enabled: false,
+      settings: { greeting: 'Hello', loud: false, card: 'off' },
+      notifications: { hello: true },
+    },
   })
 }
 

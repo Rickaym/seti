@@ -4053,6 +4053,14 @@ Optional and off by default: a maintenance session per agent that consolidates i
   argument, by the rule TOOL-20 sets for a marked server's sends; never from a link in the answer's
   text, and never for an unsorted tool.
   Why: a reply reaches an agent only from a place that matches what the user approved.
+- MOD-39: A bundled mod MAY place one card in the sidebar of a wide screen, directly above the EA
+  row (`sidebarCard`). The control room shows at most two cards, of the mods first by id, draws
+  each card's frame, and contains a card that fails so the sidebar keeps working. A card that
+  renders nothing MUST take no room, and a card that appears or changes height MUST NOT move the
+  agent list. In the collapsed rail a card shows its compact form, if the mod gives one, else
+  nothing. A phone MUST NOT mount a card. A third-party mod MUST NOT place a card.
+  Why: the sidebar is the control room's own surface, where a mod's card must neither push the
+  user's agents around nor pass for the control room's own controls.
 - MOD-40: A bundled mod MAY read through MCP servers the user signed in to with the `mcp.read`
   capability, which names servers by their connector id; a third-party manifest that asks for it
   MUST be refused. The control room makes each call in its own process with the host's own MCP
@@ -4427,9 +4435,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   therefore stays in place as another agent opens (API-35), with no reconnect, no repaint and
   focus where it was, and a keyboard move to another agent leaves focus in it rather than in the
   message box. An agent's own terminal shows again at once when its agent opens, with no blank
-  frame, empty state or reconnect. A view out of sight lasts ten minutes and at most six are kept,
-  the one hidden longest going first; closing a terminal, or showing it alone or in a layout, ends
-  its kept view.
+  frame, empty state or reconnect. A view out of sight holds the output its shell sends and draws
+  it as the view shows again, so a busy terminal out of sight does not slow the page. A view out
+  of sight lasts ten minutes and at most six are kept, the one hidden longest going first; closing
+  a terminal, or showing it alone or in a layout, ends its kept view.
 - API-40: A file open in Files shows one bar above its content: back, the file's name, then its
   actions. The list's bar (place, search, order, hidden files, refresh), its folder path and a
   new-file form belong to the list and do not show while a file is open; back returns to them.
@@ -4499,7 +4508,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   own messages; the caret, a faint ring round the focused message box and the Send control; the
   highlight of selected text, 32% of the colour over what it covers, with the text unchanged; and
   small accents: the spinner of a running tool line, its plan's progress, the mark of its "Edited
-  N files" line and of its turn's result line, and the chevron of a tool line under the pointer.
+  N files" line and of its turn's result line, and the icon of a tool line under the pointer.
   Body text and links never take it. Marks take the colour fitted to the theme at 3:1 on every
   surface they sit on and apart from the attention and failure colours; text on a wash or under
   the room keeps AA, and the icon on Send keeps 3:1. While the agent needs the user the ring and

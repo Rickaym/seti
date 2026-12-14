@@ -123,6 +123,7 @@ export function CodeMirrorEditor({
   const view = useRef<EditorView | null>(null)
   const latest = useRef({ value, onChange, label, spellCheck, focusOnMount, onSave, language, find, extensions })
   const echoes = useRef(createEchoes())
+  const synced = useRef(value)
   const labelled = useRef(new Compartment())
   const grammar = useRef(new Compartment())
   const extra = useRef(new Compartment())
@@ -137,6 +138,7 @@ export function CodeMirrorEditor({
       return undefined
     }
     const doc = latest.current.value
+    synced.current = doc
     const caret = takeCaret()
     const created = new EditorView({
       parent,
@@ -191,9 +193,14 @@ export function CodeMirrorEditor({
     }
   }, [takeCaret])
 
+  // Can run after typing began; a value the view was built from or synced to is not a change.
   useEffect(() => {
     const current = view.current
-    if (current === null || echoes.current.isEcho(value)) {
+    if (current === null || value === synced.current) {
+      return
+    }
+    synced.current = value
+    if (echoes.current.isEcho(value)) {
       return
     }
     const changes = changeBetween(current.state.doc.toString(), value)

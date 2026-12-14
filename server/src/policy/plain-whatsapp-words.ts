@@ -1,12 +1,12 @@
 import path from 'node:path'
-import { oneLineName } from './plain-message.js'
+import { plainLine } from '@seti/shared'
 import { chatOf, type Chat, type WhatsappLookup } from './plain-whatsapp-chat.js'
 
 const textOf = (value: unknown): string | null => (typeof value === 'string' && value.trim() !== '' ? value : null)
 
 const fileName = (value: unknown) => {
   const given = textOf(value)
-  return given === null ? null : oneLineName(path.basename(given), 60)
+  return given === null ? null : plainLine(path.basename(given), 60)
 }
 
 /** The person a reply or reaction answers, when Seti knows their name and nothing flags it. */
@@ -57,7 +57,7 @@ export function sendTitle(
     case 'send_audio_message':
       return fileName(input.media_path) === null ? null : `Send a voice message to ${chat.who} on WhatsApp`
     default: {
-      const emoji = typeof input.emoji === 'string' ? oneLineName(input.emoji, 12) : null
+      const emoji = typeof input.emoji === 'string' ? plainLine(input.emoji, 12) : null
       if (emoji === null || emoji.length > 8) {
         return null
       }

@@ -1,7 +1,10 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import type { Page } from '@playwright/test'
 import { agentHeader } from './support/calm-header.js'
 import { agentPanel, expectTab, panelTab, terminalTabs } from './support/calm-panel.js'
 import { newShell } from './support/drawer-terminal.js'
+import { paths } from './support/env.js'
 import { seedTreeAgent, treeRow } from './support/files-tree.js'
 import { expect, test } from './support/fixtures.js'
 import { markTerminal, terminalMark, terminalSockets } from './support/kept-terminal.js'
@@ -55,6 +58,29 @@ test('the panel stays on Terminal across agents, each showing its own shells', a
   await page.goto(`/#agents/${second.id}`)
   await expect(agentHeader(page).getByRole('button', { name: 'Terminal', exact: true })).toBeVisible()
   await expect(agentPanel(page)).toHaveCount(0)
+  await stopAllTerminals(request)
+})
+
+test("an agent's terminal shows the output its shell sent while another agent was open", async ({ page, request }) => {
+  await stopAllTerminals(request)
+  const first = await seedTreeAgent()
+  const second = await seedTreeAgent()
+  await page.goto(`/#agents/${first.id}`)
+  await agentHeader(page).getByRole('button', { name: 'Terminal', exact: true }).click()
+  const panel = agentPanel(page)
+  await run(panel, 'sleep 1; seq 1 300 | sed "s/^/while-away-/"; echo done-$((40+2)); touch away-done')
+  await markTerminal(panel, 'first')
+  const sockets = terminalSockets(page)
+
+  await page.goto(`/#agents/${second.id}`)
+  await expect(panel.getByText("No terminal is open in this agent's folder.")).toBeVisible()
+  await expect.poll(() => fs.existsSync(path.join(paths.root, first.label, 'away-done'))).toBe(true)
+
+  await page.goto(`/#agents/${first.id}`)
+  await expect(screenOf(panel)).toContainText('done-42')
+  await expect(screenOf(panel)).toContainText('while-away-300')
+  expect(await terminalMark(panel), 'the same view').toBe('first')
+  expect(sockets, 'no reconnect').toHaveLength(0)
   await stopAllTerminals(request)
 })
 

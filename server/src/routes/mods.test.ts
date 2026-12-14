@@ -93,7 +93,7 @@ describe('Settings, Mods', () => {
       settings: { greeting: 'Hi there', loud: true },
       notifications: { hello: false },
     })
-    expect(saved.settings.map((entry) => entry.value)).toEqual(['Hi there', true])
+    expect(saved.settings.map((entry) => entry.value)).toEqual(['Hi there', true, 'off'])
     expect(saved.notifications[0]?.enabled).toBe(false)
     expect(await sendOk('GET', '/mods/sample/hello')).toEqual({ text: 'HI THERE' })
     await auditEvents.settled()

@@ -1,6 +1,6 @@
+import { plainLine } from '@seti/shared'
 import { whatsappDisplay } from '../whatsapp/fields.js'
 import { whatsappJid } from '../whatsapp/jid.js'
-import { oneLineName } from './plain-message.js'
 
 /** What Seti knows of one chat when it words a call, from the names it learned (PERM-29). */
 export interface WhatsappChatFacts {
@@ -59,7 +59,7 @@ export function chatOf(value: unknown, look: WhatsappLookup): Chat | null {
   const who = whatsappDisplay(id.jid, facts.name)
   const flagged = facts.renamed !== null || facts.shared
   const notes = [
-    facts.renamed === null ? '' : `Named "${oneLineName(facts.renamed.from, 60)}" until ${facts.renamed.on}`,
+    facts.renamed === null ? '' : `Named "${plainLine(facts.renamed.from, 60)}" until ${facts.renamed.on}`,
     facts.shared ? `Another chat goes by a name like "${who}"` : '',
     facts.staleSince === null ? '' : `Name last seen ${facts.staleSince}`,
   ].filter((note) => note !== '')

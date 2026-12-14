@@ -1,4 +1,4 @@
-import { oneLineName } from '../policy/plain-message.js'
+import { plainLine } from '@seti/shared'
 
 /** Letters from other scripts that read as Latin ones, and pairs that read as one letter. */
 const CONFUSABLES: readonly [RegExp, string][] = [
@@ -21,7 +21,7 @@ const CONFUSABLES: readonly [RegExp, string][] = [
 
 /** A name folded to how it reads, so two names a person cannot tell apart share one key. */
 export function nameKey(name: string): string {
-  const plain = oneLineName(name, 200).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+  const plain = plainLine(name, 200).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
   return CONFUSABLES.reduce((text, [from, to]) => text.replace(from, to), plain).replace(/[^\p{L}\p{N}]/gu, '')
 }
 
@@ -33,7 +33,7 @@ export function chatName(raw: unknown, jid: string): string | null {
   if (typeof raw !== 'string') {
     return null
   }
-  const name = oneLineName(raw, 80)
+  const name = plainLine(raw, 80)
   const user = jid.split('@')[0] ?? ''
   const digits = name.replace(/[\s+()-]/g, '')
   const standIn = name === '' || digits === user || name === `Group ${user}` || /^\+?\d+$/.test(digits)
