@@ -16,6 +16,7 @@ import {
   expectOneLine,
   keyboard,
   openSheet,
+  readerAtRest,
   replyBox,
   scrollToMiddle,
   seedReader,
@@ -57,7 +58,7 @@ async function readChat(page: Page) {
   await page.goto(`/#agents/${reader}`)
   const field = page.locator('[data-composer] textarea').first()
   await expect(field).toBeVisible()
-  await expect.poll(async () => transcriptScroll(page)).toBeGreaterThanOrEqual(0)
+  await readerAtRest(page)
   await scrollToMiddle(page)
   return field
 }

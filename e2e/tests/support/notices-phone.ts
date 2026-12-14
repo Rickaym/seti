@@ -3,10 +3,14 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import { openSeedDb } from './db.js'
 import { paths } from './env.js'
 import { apiData, expect } from './fixtures.js'
+import { expectTranscriptAtRest } from './phone-layout.js'
 import { BENIGN_COMMAND, commandAgent } from './request-notices.js'
 
 /** One line of the phone's notification layer: a 44 px row, give or take its border. */
 const LINE_PX = 48
+
+/** The steps `seedReader` writes after its prompt. */
+const READER_STEPS = 40
 
 type Box = NonNullable<Awaited<ReturnType<Locator['boundingBox']>>>
 
@@ -32,7 +36,7 @@ export async function seedReader(title: string): Promise<string> {
   const at = new Date().toISOString()
   await db.idleTask(id, title, paths.checkout, at)
   await db.message(id, 'prompt', JSON.stringify({ text: `Start ${title}.` }), at)
-  for (let step = 0; step < 40; step++) {
+  for (let step = 0; step < READER_STEPS; step++) {
     await db.message(id, 'sdk', assistant(`Step ${String(step)}: read the logs and wrote a note.`), at)
   }
   await db.close()
@@ -126,15 +130,24 @@ export async function transcriptScroll(page: Page): Promise<number> {
   })
 }
 
-/** Scrolls the transcript to its middle, as someone reading back does. */
+/** Waits until the reader's last row shows and the transcript rests on it. */
+export async function readerAtRest(page: Page): Promise<void> {
+  const transcript = page.getByRole('region', { name: 'Transcript' })
+  const last = `Step ${String(READER_STEPS - 1)}: read the logs and wrote a note.`
+  await expect(transcript.getByText(last)).toBeVisible()
+  await expectTranscriptAtRest(transcript)
+}
+
+/** Scrolls the transcript to its middle, as someone reading back does, and lets it see the scroll. */
 export async function scrollToMiddle(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const region = document.querySelector('[aria-label="Transcript"]')
-    const all = region === null ? [] : [region, ...region.querySelectorAll('*')]
-    const el = all.find((e) => e.scrollHeight > e.clientHeight + 4 && getComputedStyle(e).overflowY !== 'visible')
-    if (el !== undefined) {
+  await page.evaluate(async () => {
+    const el = document.querySelector('[aria-label="Transcript"]')
+    if (el instanceof HTMLElement) {
       el.scrollTop = Math.round((el.scrollHeight - el.clientHeight) / 2)
     }
+    await new Promise((done) => {
+      requestAnimationFrame(() => requestAnimationFrame(done))
+    })
   })
 }
 

@@ -107,6 +107,7 @@ export async function reachStatusItem(page: Page, name: string | RegExp): Promis
 }
 
 async function openStatusList(page: Page): Promise<void> {
+  await expect(healthSheet(page).and(page.locator('[data-state="closed"]')), 'the Status list closes').toHaveCount(0)
   if (!(await healthSheet(page).isVisible())) {
     await healthButton(page).click()
   }

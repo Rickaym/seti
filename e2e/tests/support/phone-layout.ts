@@ -116,3 +116,26 @@ export async function expectSwitchTarget(locator: Locator, name = 'switch'): Pro
   })
   expect(reach, name).toBeGreaterThanOrEqual(TARGET_PX)
 }
+
+/** Whether the scroller sits on its newest row and neither grew nor moved for two frames. */
+async function stillAtLatest(scroller: Locator): Promise<boolean> {
+  return scroller.evaluate(async (el) => {
+    const read = () => [el.scrollTop, el.scrollHeight, el.clientHeight].join()
+    const before = read()
+    await new Promise((done) => {
+      requestAnimationFrame(() => requestAnimationFrame(done))
+    })
+    return read() === before && el.scrollHeight - el.scrollTop - el.clientHeight <= 1
+  })
+}
+
+/**
+ * Waits until a transcript has laid out what comes after its rows (fonts, the nav of the user's
+ * own messages and the room it keeps) and rests on its newest row.
+ */
+export async function expectTranscriptAtRest(scroller: Locator): Promise<void> {
+  const page = scroller.page()
+  await expect(page.getByRole('group', { name: 'Your messages' })).toBeVisible()
+  await settled(page)
+  await expect.poll(async () => stillAtLatest(scroller)).toBe(true)
+}
