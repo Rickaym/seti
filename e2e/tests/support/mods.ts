@@ -55,3 +55,9 @@ export async function resetRichStatus(request: APIRequestContext): Promise<void>
     data: { enabled: false, settings: { wispr: false, card: true } },
   })
 }
+
+/** A zone where it is mid-morning now, so the demo day never straddles the browser's midnight. */
+export function midMorningZone(now = new Date()): string {
+  const ahead = ((10 - now.getUTCHours() + 36) % 24) - 12
+  return ahead >= 0 ? `Etc/GMT-${String(ahead)}` : `Etc/GMT+${String(-ahead)}`
+}
