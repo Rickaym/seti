@@ -28,7 +28,7 @@ function ConnectionRow({
     >
       <div className="min-w-0 flex-1">
         <span className="block truncate font-mono text-sm">{connection.name}</span>
-        <span className="block text-2xs wrap-anywhere text-muted-foreground">
+        <span className="block text-meta wrap-anywhere text-muted-foreground">
           {connection.env} - {connection.hosts.length === 0 ? 'no hosts' : connection.hosts.join(', ')}
         </span>
       </div>

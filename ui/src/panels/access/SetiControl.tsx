@@ -62,8 +62,8 @@ export function SetiControlRow({
       <Joystick className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
       <div className="min-w-48 flex-1">
         <div className="font-medium">Seti control</div>
-        <div className="text-2xs text-muted-foreground">{SETI_CONTROL_HINTS[level]}</div>
-        {startsNone !== null && <div className="text-2xs text-muted-foreground">{startsNone}</div>}
+        <div className="text-meta text-muted-foreground">{SETI_CONTROL_HINTS[level]}</div>
+        {startsNone !== null && <div className="text-meta text-muted-foreground">{startsNone}</div>}
       </div>
       <div role="group" aria-label="Seti control level" className="flex shrink-0 gap-1">
         {SETI_CONTROL_LEVELS.map((choice) => {

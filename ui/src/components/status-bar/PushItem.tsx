@@ -28,7 +28,7 @@ export function PushItem() {
         navigate('settings', 'notifications')
       }}
     >
-      <BellOff className="size-3" />
+      <BellOff className="size-3.5" />
       <CalmWord>Push</CalmWord>
     </StatusBarItem>
   )

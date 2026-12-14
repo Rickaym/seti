@@ -45,7 +45,7 @@ function OrphanRow({ orphan, picked, onToggle }: { orphan: Orphan; picked: boole
           <div className="truncate font-mono">{orphan.path}</div>
         </Hint>
         <Hint slow text={orphan.checking ? undefined : (orphan.kept ?? undefined)}>
-          <div className="truncate text-2xs text-muted-foreground">{keptWords(orphan)}</div>
+          <div className="truncate text-meta text-muted-foreground">{keptWords(orphan)}</div>
         </Hint>
       </div>
       {orphan.kind === 'folder' && <span className="shrink-0 tabular-nums">{sizeLabel(orphan.size)}</span>}

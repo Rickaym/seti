@@ -17,7 +17,7 @@ import { MessageText } from './MessageText'
 import type { ColorOf } from './remark-mentions'
 import { useTeamSends } from './team-context'
 
-const CHIP = 'inline-flex shrink-0 items-center rounded-sm px-1.5 py-0.5 text-2xs font-semibold'
+const CHIP = 'inline-flex shrink-0 items-center rounded-sm px-1.5 py-0.5 text-meta font-semibold'
 const USER_CHIP = cn(CHIP, 'bg-actor-user/20 text-foreground')
 /** How close to the bottom the list must be to follow new messages. */
 const FOLLOW_PX = 48
@@ -80,7 +80,7 @@ function PendingPost({ send, colorOf }: { send: PendingSend; colorOf: ColorOf })
     <li className="text-xs opacity-60" data-testid="team-message" data-author="user" data-pending-send={send.clientId}>
       <div className="mb-0.5 flex items-center gap-2">
         <span className={USER_CHIP}>You</span>
-        <span className="text-2xs text-muted-foreground">
+        <span className="text-meta text-muted-foreground">
           {send.state === 'retrying' ? RETRYING_LABEL : 'Sending...'}
         </span>
       </div>
@@ -228,7 +228,7 @@ export function TeamMessageList({
               <AuthorChip message={message} handles={handles} colorOf={colorOf} />
               {message.author_kind === 'task' && <MemberMarks member={memberOf(message.author_task_id)} />}
               {isDirect(message) && <DirectMark message={message} handles={handles} />}
-              <RelativeTime iso={message.created_at} className="text-2xs text-muted-foreground" />
+              <RelativeTime iso={message.created_at} className="text-meta text-muted-foreground" />
               <CopyButton text={message.text} label="Copy reply" className="ml-auto pointer-fine:hidden" />
             </div>
             <MessageText message={message} colorOf={colorOf} />

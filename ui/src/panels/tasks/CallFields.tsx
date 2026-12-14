@@ -16,7 +16,7 @@ export function CallFields({ tool, fields, editing }: { tool: string; fields: Ca
     <div role="group" aria-label="Call fields" className="flex flex-col gap-1.5">
       {Object.entries(fields.values).map(([key, value], index) => (
         <div key={key} className="flex flex-col gap-0.5">
-          <label htmlFor={`${id}-${String(index)}`} className="font-mono text-2xs text-muted-foreground">
+          <label htmlFor={`${id}-${String(index)}`} className="font-mono text-meta text-muted-foreground">
             {key}
           </label>
           <FindableTextarea
@@ -64,7 +64,7 @@ export function EditedNote({ edited }: { edited: readonly string[] }) {
     return null
   }
   return (
-    <p className="text-2xs text-muted-foreground">
+    <p className="text-meta text-muted-foreground">
       Allow runs it with your edits to <span className="font-mono">{edited.join(', ')}</span>; Deny shows the agent your
       edits.
     </p>

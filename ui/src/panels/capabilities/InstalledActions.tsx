@@ -59,7 +59,7 @@ export function InstalledActions({ plugin, onChanged }: { plugin: InstalledPlugi
           disabled={busy}
           onClick={update}
         >
-          {busy ? <Loader2 className="size-3 animate-spin" /> : <RefreshCw className="size-3" />}
+          {busy ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
         </Button>
       </Hint>
       <DeleteIconButton aria-label={`Uninstall ${plugin.name}`} disabled={busy} onClick={() => void uninstall()} />

@@ -14,7 +14,7 @@ export const CALM_FIELD =
   'min-h-10 resize-none border-0 bg-transparent p-0 text-prose focus-visible:border-0 focus-visible:ring-0 md:text-prose max-md:-my-2 max-md:min-h-11 max-md:py-2 dark:bg-transparent dark:disabled:bg-transparent disabled:bg-transparent dense:min-h-6 dense:text-ui'
 
 const ROUND =
-  'size-8.5 rounded-[11px] disabled:bg-primary disabled:text-primary-foreground disabled:opacity-35 pointer-coarse:size-11 pointer-coarse:rounded-[14px]'
+  'size-8 rounded-[11px] disabled:bg-primary disabled:text-primary-foreground disabled:opacity-35 pointer-coarse:size-11 pointer-coarse:rounded-[14px]'
 
 /** Send in the open agent's colour; neutral while disabled or while the agent needs you. */
 const AGENT_SEND = 'bg-(--agent-send) text-(--agent-send-ink) hover:bg-(--agent-send)/90'

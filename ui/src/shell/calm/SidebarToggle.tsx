@@ -17,10 +17,10 @@ export function SidebarToggle() {
         aria-expanded={open}
         aria-keyshortcuts={chordAria(CHORDS.sidebar)}
         data-slot="sidebar-toggle"
-        className="focus-ring touch-hit relative flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        className="focus-ring touch-hit relative flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         onClick={toggleCalmSidebar}
       >
-        <PanelLeft className="size-[18px]" aria-hidden />
+        <PanelLeft className="size-4" aria-hidden />
       </button>
     </Hint>
   )

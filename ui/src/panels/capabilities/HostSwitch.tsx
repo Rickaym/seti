@@ -33,8 +33,8 @@ export function HostSwitch({
   }
   return (
     <Hint text={HINT[state]} side="left">
-      <span className="mr-2 flex shrink-0 items-center gap-1.5 text-2xs text-muted-foreground">
-        <MonitorCog className="size-3" aria-hidden />
+      <span className="mr-2 flex shrink-0 items-center gap-1.5 text-meta text-muted-foreground">
+        <MonitorCog className="size-3.5" aria-hidden />
         Host
         <Switch
           aria-label={`${name} runs on the host`}

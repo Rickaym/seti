@@ -133,7 +133,7 @@ export function PhoneActions({ task, subtasks, running, on, extra = [] }: PhoneA
         {badge > 0 && (
           <span
             aria-hidden
-            className="absolute top-1.5 right-1.5 min-w-4 rounded-full bg-primary px-1 text-2xs/4 font-semibold text-primary-foreground tabular-nums"
+            className="absolute top-1.5 right-1.5 min-w-4 rounded-full bg-primary px-1 text-meta/4 font-semibold text-primary-foreground tabular-nums"
           >
             {badge}
           </span>

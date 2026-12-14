@@ -48,7 +48,7 @@ function ViewTabs({ view, summary }: { view: KnowledgeView; summary: KnowledgeSu
               <Icon />
               {VIEWS[name].label}
               {shown !== null && shown > 0 && (
-                <span className="text-2xs text-muted-foreground tabular-nums">{shown}</span>
+                <span className="text-meta text-muted-foreground tabular-nums">{shown}</span>
               )}
             </TabsTrigger>
           )

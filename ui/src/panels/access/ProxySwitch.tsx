@@ -55,7 +55,7 @@ export function ProxyRow({ task, sandboxed, onSaved }: { task: Task; sandboxed: 
       <Hint text={hintOf(sandboxed, on)}>
         <label htmlFor={id} className="min-w-0 flex-1">
           <span className="block font-medium">Proxy</span>
-          <span className="block text-2xs text-muted-foreground">{noteOf(sandboxed, on)}</span>
+          <span className="block text-meta text-muted-foreground">{noteOf(sandboxed, on)}</span>
         </label>
       </Hint>
       {!sandboxed && (

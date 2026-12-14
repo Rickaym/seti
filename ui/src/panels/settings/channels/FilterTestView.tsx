@@ -32,7 +32,7 @@ function TestRow({ row }: { row: WebhookFilterTestRow }) {
         </span>
       </div>
       {detail.length > 0 && (
-        <pre className="mt-1 max-h-32 overflow-auto bg-muted p-1.5 text-2xs break-all whitespace-pre-wrap">
+        <pre className="mt-1 max-h-32 overflow-auto bg-muted p-1.5 text-meta break-all whitespace-pre-wrap">
           {detail.join('\n')}
         </pre>
       )}

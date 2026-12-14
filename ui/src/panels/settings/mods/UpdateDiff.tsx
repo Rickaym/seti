@@ -151,7 +151,7 @@ export function UpdateDiffDialog({
         </DialogHeader>
         <Tabs value={path} onValueChange={setPath} className="flex min-h-0 flex-1 flex-col gap-3">
           <div className="-mx-1 shrink-0 overflow-x-auto border-b border-border px-1 [scrollbar-width:none]">
-            <TabsList variant="line" aria-label="Changed files" className="h-9">
+            <TabsList variant="line" aria-label="Changed files" className="h-8">
               {files.map((file) => (
                 <TabsTrigger key={file.path} value={file.path} className="flex-none px-2.5 font-mono">
                   {file.path}

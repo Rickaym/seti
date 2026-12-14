@@ -40,7 +40,7 @@ function SecondOpinionCall({ taskId, startedAt, block, result, running, backgrou
       resultRow={result?.rowId}
       summary={
         <span className="flex min-w-0 flex-1 items-center gap-2 max-sm:flex-wrap max-sm:gap-y-0.5">
-          <MessagesSquare aria-hidden className="size-3 shrink-0 text-muted-foreground" />
+          <MessagesSquare aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
           <span className="shrink-0 font-semibold" data-testid="opinion-model">
             {asked}
           </span>

@@ -29,10 +29,10 @@ function LeftBehind({ files }: { files: readonly LeftFile[] }) {
     return null
   }
   return (
-    <ul aria-label="Left out" className="space-y-0.5 px-1 text-2xs text-muted-foreground">
+    <ul aria-label="Left out" className="space-y-0.5 px-1 text-meta text-muted-foreground">
       {files.map((file, n) => (
         <li key={`${file.name}-${String(n)}`} className="flex items-center gap-1.5">
-          <TriangleAlert className="size-3 shrink-0" aria-hidden />
+          <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
           <span className="min-w-0 truncate">
             {file.name} ({formatBytes(file.size)}) stays out: {file.reason}
           </span>
@@ -183,7 +183,7 @@ export function ShareForm({ share }: { share: Share }) {
             enterSends={false}
             attach={{ text: attachments.addText, files: attachments.addFiles }}
             find={find}
-            className="min-h-20 border-0 px-3 py-3 text-sm focus-visible:ring-0 md:text-sm dark:bg-transparent"
+            className="min-h-20 border-0 px-3 py-3 text-sm focus-visible:ring-0 dark:bg-transparent"
           />
           <div className="flex justify-end gap-1 px-2 pb-2">
             {touch && <FindButton find={find} />}
@@ -212,7 +212,7 @@ export function ShareForm({ share }: { share: Share }) {
             idle={sendNote(picked, tasks.find((task) => task.id === picked)?.title, attachments.pending)}
           />
           <Button
-            className="ml-auto shrink-0 h-10 rounded-[12px] px-4 pointer-coarse:h-11"
+            className="ml-auto shrink-0 h-8 rounded-[12px] px-4 pointer-coarse:h-11"
             disabled={!ready}
             onClick={() => void send()}
           >

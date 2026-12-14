@@ -62,7 +62,7 @@ function PickStep({
               setQuery(e.target.value)
             }}
           />
-          <p className="text-2xs text-muted-foreground">
+          <p className="text-meta text-muted-foreground">
             Claude Code sessions from terminals and IDEs on this machine. Importing continues a copy; the original
             session stays as it is.
           </p>

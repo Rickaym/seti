@@ -44,7 +44,7 @@ function TerminalEntry({ entry, narrow }: { entry: Entry; narrow: boolean }) {
   const { name } = entry.terminal
   const body = (
     <>
-      <span className="grid size-9 shrink-0 place-items-center rounded-[10px] border border-border bg-code text-muted-foreground">
+      <span className="grid size-8 shrink-0 place-items-center rounded-[10px] border border-border bg-code text-muted-foreground">
         <SquareTerminal aria-hidden className="size-4" />
       </span>
       <span className="min-w-0 flex-1">
@@ -110,7 +110,7 @@ function NewTerminal({ narrow }: { narrow: boolean }) {
   }
   if (narrow) {
     return (
-      <Button variant="ghost" size="icon-lg" className="size-11 rounded-lg" aria-label="New terminal" onClick={start}>
+      <Button variant="ghost" size="icon" className="size-11 rounded-lg" aria-label="New terminal" onClick={start}>
         <Plus />
       </Button>
     )
@@ -127,7 +127,7 @@ function Back() {
   return (
     <Button
       variant="ghost"
-      size="icon-lg"
+      size="icon"
       className="-ml-2 size-11 rounded-lg md:hidden"
       aria-label="Back"
       onClick={() => {

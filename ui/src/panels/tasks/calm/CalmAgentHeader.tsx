@@ -44,7 +44,7 @@ export function CalmHeaderRow({ planet, crumbs, title, tools }: HeaderRowProps) 
       data-testid="agent-header"
       data-panel-handle={draggable ? '' : undefined}
       className={cn(
-        'relative flex h-[3.375rem] shrink-0 items-center justify-between gap-3 border-b border-border pr-3.5 pl-5 @max-[36rem]/agent:pl-3',
+        'relative flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border pr-3.5 pl-5 @max-[36rem]/agent:pl-3',
         'dense:h-10 dense:gap-2 dense:pr-1.5 dense:pl-3',
         draggable && 'cursor-grab',
       )}

@@ -55,7 +55,7 @@ export function SwitchBackButton({
           </Button>
         </span>
       </Hint>
-      {running && <span className="text-2xs text-muted-foreground">after this turn</span>}
+      {running && <span className="text-meta text-muted-foreground">after this turn</span>}
     </span>
   )
 }

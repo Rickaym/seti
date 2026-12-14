@@ -83,9 +83,9 @@ function AddAgent({ subs, onAdd }: { subs: readonly ChannelSubscription[]; onAdd
                   }}
                 >
                   {task.pinned ? (
-                    <Pin className="size-3 shrink-0 text-muted-foreground" aria-label="Pinned" />
+                    <Pin className="size-3.5 shrink-0 text-muted-foreground" aria-label="Pinned" />
                   ) : (
-                    <Bot className="size-3 shrink-0 text-muted-foreground" />
+                    <Bot className="size-3.5 shrink-0 text-muted-foreground" />
                   )}
                   <span className="truncate">{task.title}</span>
                 </button>

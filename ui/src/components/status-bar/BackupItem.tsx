@@ -42,7 +42,7 @@ export function BackupItem() {
         navigate('settings', 'storage')
       }}
     >
-      <DatabaseBackup className="size-3" />
+      <DatabaseBackup className="size-3.5" />
       {age !== null && <span className="tabular-nums">{age}</span>}
       <CalmWord>Backup</CalmWord>
     </StatusBarItem>

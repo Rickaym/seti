@@ -42,22 +42,22 @@ function SessionRow({
       <button type="button" className="min-w-0 flex-1 text-left" onClick={onFocus}>
         <div className="flex items-baseline gap-2">
           <span className="truncate text-sm font-medium">{row.title}</span>
-          <span className="ml-auto shrink-0 text-2xs text-muted-foreground">{relativeTime(row.last_modified)}</span>
+          <span className="ml-auto shrink-0 text-meta text-muted-foreground">{relativeTime(row.last_modified)}</span>
         </div>
-        <div className="mt-0.5 flex items-center gap-2 text-2xs text-muted-foreground">
+        <div className="mt-0.5 flex items-center gap-2 text-meta text-muted-foreground">
           <span className={cn('truncate', row.repo_slug !== null && 'text-foreground')}>
             {row.repo_slug ?? row.cwd ?? 'unknown folder'}
           </span>
           {row.git_branch !== null && row.git_branch !== 'HEAD' && (
             <span className="flex min-w-0 items-center gap-0.5">
-              <GitBranch className="size-3 shrink-0" />
+              <GitBranch className="size-3.5 shrink-0" />
               <span className="truncate">{row.git_branch}</span>
             </span>
           )}
           {row.suggested_pr && (
             <Hint slow text={row.suggested_pr.title}>
               <span className="flex shrink-0 items-center gap-1 text-primary">
-                <GitPullRequest className="size-3" />#{row.suggested_pr.number}
+                <GitPullRequest className="size-3.5" />#{row.suggested_pr.number}
                 <CiBadge state={row.suggested_pr.ci} />
                 <ThreadsBadge count={row.suggested_pr.unresolved_threads} />
               </span>
@@ -66,7 +66,7 @@ function SessionRow({
           {!row.cwd_exists && (
             <Hint slow text={row.cwd ?? undefined}>
               <span className="flex shrink-0 items-center gap-0.5 text-warning-text">
-                <AlertTriangle className="size-3" />
+                <AlertTriangle className="size-3.5" />
                 folder missing
               </span>
             </Hint>

@@ -22,7 +22,7 @@ function Source({ source }: { source: KnowledgeSource }) {
   return (
     <li className="flex min-w-0 items-start gap-1.5">
       <Icon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-label={source.kind} />
-      <span className="min-w-0 font-mono text-2xs break-all">{source.ref}</span>
+      <span className="min-w-0 font-mono text-meta break-all">{source.ref}</span>
     </li>
   )
 }

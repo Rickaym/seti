@@ -112,13 +112,13 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
               subagents={running}
               agent={task}
               place={place}
-              className="-my-2 -ml-1.5 self-stretch"
+              className="-my-1.5 -ml-1.5 self-stretch max-md:-my-2"
             />
             <RowGlyph row={row} place={place} />
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex h-5 min-w-0 items-center gap-1.5">
-              {task.pinned && <Pin className="size-3 shrink-0 text-muted-foreground" aria-label="Pinned" />}
+              {task.pinned && <Pin className="size-3.5 shrink-0 text-muted-foreground" aria-label="Pinned" />}
               <span
                 data-row-title=""
                 className={cn(

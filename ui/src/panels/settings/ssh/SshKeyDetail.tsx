@@ -186,7 +186,7 @@ function KeyHosts({ sshKey, status }: { sshKey: SshKey; status: SshStatus }) {
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{host.alias}</span>
-                  <span className="block truncate font-mono text-2xs text-muted-foreground">
+                  <span className="block truncate font-mono text-meta text-muted-foreground">
                     {host.user}@{host.route}
                   </span>
                 </span>
@@ -245,10 +245,10 @@ export function SshKeyDetail({ id, state }: { id: string; state: SshState }) {
             <Input
               readOnly
               aria-label={`Public key of ${sshKey.name}`}
-              className="font-mono text-2xs"
+              className="font-mono text-meta"
               value={sshKey.public_key}
             />
-            <p className="truncate font-mono text-2xs text-muted-foreground">{sshKey.fingerprint}</p>
+            <p className="truncate font-mono text-meta text-muted-foreground">{sshKey.fingerprint}</p>
           </div>
         </SettingsCard>
         <KeyHosts sshKey={sshKey} status={status} />

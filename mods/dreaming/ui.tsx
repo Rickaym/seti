@@ -40,7 +40,7 @@ function Result({ label, value, detail }: { label: string; value: string; detail
     <div className="min-w-0 border border-border rounded-[14px] bg-card px-3.5 py-3">
       <p className="text-muted-foreground text-meta">{label}</p>
       <p className="tabular-nums mt-0.5 font-prose text-heading font-medium">{value}</p>
-      <p className="text-2xs break-words text-muted-foreground mt-1 leading-snug">{detail}</p>
+      <p className="text-meta break-words text-muted-foreground mt-1 leading-snug">{detail}</p>
     </div>
   )
 }
@@ -78,7 +78,7 @@ function Bars({ label, values, text }: { label: string; values: number[]; text: 
   const top = Math.max(...values, 0)
   return (
     <figure className="grid gap-1">
-      <figcaption className="flex justify-between text-2xs text-muted-foreground">
+      <figcaption className="flex justify-between text-meta text-muted-foreground">
         <span>{label}</span>
         <span>peak {text(top)}</span>
       </figcaption>
@@ -121,7 +121,7 @@ function Trend({ nights }: { nights: DreamLogNight[] }) {
 function UndoButton({ api, item, onDone }: { api: UiModApi; item: DreamUndoItem; onDone: () => void }) {
   const { Button, Hint } = api.kit
   if (item.state !== 'open') {
-    return <span className="text-2xs text-muted-foreground">{`${item.label}: ${undoDone(item)}`}</span>
+    return <span className="text-meta text-muted-foreground">{`${item.label}: ${undoDone(item)}`}</span>
   }
   return (
     <Hint text={undoLabel(item)}>
@@ -209,7 +209,7 @@ function Night({ api, night, open, onChange }: NightProps) {
           ))}
         </ul>
       )}
-      {left !== '' && <p className="text-2xs text-muted-foreground border-t border-border px-4 py-2">{left}</p>}
+      {left !== '' && <p className="text-meta text-muted-foreground border-t border-border px-4 py-2">{left}</p>}
     </details>
   )
 }

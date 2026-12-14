@@ -91,7 +91,7 @@ export function NoteEditor({
             setText(e.target.value)
           }}
           onKeyDown={onKeyDown}
-          className="max-h-32 min-h-14 rounded-lg bg-background text-ui md:text-ui"
+          className="max-h-32 min-h-14 rounded-lg bg-background text-ui"
         />
         <div className="flex justify-end gap-2">
           <Button variant="ghost" size="sm" onClick={onCancel} className="pointer-coarse:h-11 pointer-coarse:px-4">

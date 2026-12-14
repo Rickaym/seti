@@ -46,14 +46,14 @@ export function SandboxMcpCard({ servers }: { servers: SandboxMcpServer[] }) {
           >
             <div className="min-w-0">
               <div className="truncate text-sm font-medium">{server.name}</div>
-              <div className="truncate font-mono text-2xs text-muted-foreground">{server.host}</div>
+              <div className="truncate font-mono text-meta text-muted-foreground">{server.host}</div>
               {server.reason !== null && <div className="text-muted-foreground">{server.reason}</div>}
             </div>
             <StateBadge server={server} />
           </li>
         ))}
       </ul>
-      <p className="border-t border-border p-3 text-2xs text-muted-foreground">
+      <p className="border-t border-border p-3 text-meta text-muted-foreground">
         Sandboxed agents reach servers you signed in to with claude on this machine; Seti adds the token on the way out
         and refreshes it when it expires.
       </p>

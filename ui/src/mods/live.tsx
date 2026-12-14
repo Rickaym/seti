@@ -37,7 +37,7 @@ function statusView(manifest: ModManifest, item: StatusItem) {
               }
         }
       >
-        <Puzzle className="size-3" />
+        <Puzzle className="size-3.5" />
         <span>{shown.text}</span>
       </StatusBarItem>
     )

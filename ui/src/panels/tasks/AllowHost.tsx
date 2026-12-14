@@ -33,8 +33,8 @@ export function AllowHost({ taskId, host, className }: { taskId: string; host: s
 
   if (allowed) {
     return (
-      <span className="flex shrink-0 items-center gap-1 text-2xs">
-        <Check className="size-3" aria-hidden />
+      <span className="flex shrink-0 items-center gap-1 text-meta">
+        <Check className="size-3.5" aria-hidden />
         Allowed
       </span>
     )
@@ -51,7 +51,7 @@ export function AllowHost({ taskId, host, className }: { taskId: string; host: s
         <p>Lets the agent reach {host} from its next request.</p>
         {hostFlags(host).map((flag) => (
           <p key={flag} className="flex items-center gap-1 text-warning-text">
-            <TriangleAlert className="size-3 shrink-0" aria-hidden />
+            <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
             {flag}
           </p>
         ))}

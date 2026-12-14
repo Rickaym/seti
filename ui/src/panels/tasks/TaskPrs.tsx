@@ -51,7 +51,7 @@ function PrChip({ item, path, owner, agent, onChanged, bare = false }: ChipProps
       aria-label={`Unlink ${label}`}
       onClick={() => void unlinkWithUndo(path, item.url, label, onChanged)}
     >
-      <X className="size-3" />
+      <X className="size-3.5" />
     </button>
   )
   const failing = (open: PullRequest) =>
@@ -62,7 +62,7 @@ function PrChip({ item, path, owner, agent, onChanged, bare = false }: ChipProps
       role="group"
       aria-label={`Pull request ${label}`}
     >
-      <GitPullRequest className="size-3 shrink-0" />
+      <GitPullRequest className="size-3.5 shrink-0" />
       <Hint slow text={pr?.title ?? (item.loading ? LOADING_STATUS : NO_STATUS[item.group])}>
         <a
           className={cn('min-w-0 hover:underline pointer-coarse:-my-3.5 pointer-coarse:py-3.5', pr && 'text-primary')}

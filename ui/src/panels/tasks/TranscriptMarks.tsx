@@ -18,7 +18,7 @@ export interface TranscriptMarks {
 export function NoteLine({ note }: { note: TranscriptNote }) {
   return (
     <Hint slow text={note.detail}>
-      <div className="flex items-center gap-3 text-2xs text-muted-foreground tracking-normal normal-case" data-note="">
+      <div className="flex items-center gap-3 text-meta text-muted-foreground tracking-normal normal-case" data-note="">
         <span className="h-px flex-1 bg-border" />
         <span>{note.text}</span>
         <span className="h-px flex-1 bg-border" />
@@ -34,7 +34,7 @@ export function Spoken({ voice, children }: { voice: boolean; children: ReactNod
   }
   return (
     <div className="flex gap-2" data-voice="">
-      <Mic className="mt-1 size-3 shrink-0 text-muted-foreground" aria-label="Spoken on a call" role="img" />
+      <Mic className="mt-1 size-3.5 shrink-0 text-muted-foreground" aria-label="Spoken on a call" role="img" />
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   )

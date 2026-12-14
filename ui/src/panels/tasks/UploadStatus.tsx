@@ -15,7 +15,7 @@ export function UploadStatus({ name, upload }: { name: string; upload: UploadSta
     return (
       <Hint text={upload.failure.reason}>
         <span className={cn(LABEL, 'text-destructive')}>
-          <TriangleAlert className="size-3 shrink-0" aria-label="Upload failed" />
+          <TriangleAlert className="size-3.5 shrink-0" aria-label="Upload failed" />
           {upload.failure.label}
         </span>
       </Hint>
@@ -31,7 +31,7 @@ export function UploadStatus({ name, upload }: { name: string; upload: UploadSta
     <>
       <Hint text={detail}>
         <span className={cn(LABEL, stalled ? 'text-warning-text' : 'text-muted-foreground tabular-nums')}>
-          {stalled && <TriangleAlert className="size-3 shrink-0" aria-hidden />}
+          {stalled && <TriangleAlert className="size-3.5 shrink-0" aria-hidden />}
           {stalled ? 'Stalled' : `${String(percent)}%`}
         </span>
       </Hint>

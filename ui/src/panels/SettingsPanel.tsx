@@ -111,7 +111,7 @@ export function SettingsPanel({ page, detail }: { page: string | null; detail: s
         >
           <div
             data-slot="page-bar"
-            className="flex h-10 shrink-0 items-center border-b border-border px-3 max-md:h-14 max-md:pr-3 max-md:pl-4"
+            className="flex h-12 shrink-0 items-center border-b border-border px-3 max-md:h-14 max-md:pr-3 max-md:pl-4"
           >
             <h1 className="text-sm font-semibold max-md:font-heading max-md:text-subheading">Settings</h1>
           </div>

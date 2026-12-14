@@ -39,19 +39,19 @@ function gitDetail(git: GitBadge): string {
 function GitChip({ git }: { git: GitBadge }) {
   return (
     <Hint slow text={gitDetail(git)}>
-      <span className="flex max-w-28 min-w-0 shrink items-center gap-0.5 border border-border px-1 text-2xs text-muted-foreground">
-        <GitBranch className="size-3 shrink-0" />
+      <span className="flex max-w-28 min-w-0 shrink items-center gap-0.5 border border-border px-1 text-meta text-muted-foreground">
+        <GitBranch className="size-3.5 shrink-0" />
         <span className="truncate">{git.branch ?? 'detached'}</span>
         {git.dirty > 0 && <span className="shrink-0">+{git.dirty}</span>}
         {(git.ahead ?? 0) > 0 && (
           <span className="flex shrink-0 items-center">
-            <ArrowUp className="size-3" />
+            <ArrowUp className="size-3.5" />
             {git.ahead}
           </span>
         )}
         {(git.behind ?? 0) > 0 && (
           <span className="flex shrink-0 items-center">
-            <ArrowDown className="size-3" />
+            <ArrowDown className="size-3.5" />
             {git.behind}
           </span>
         )}
@@ -109,14 +109,14 @@ export function TreeRow({
         <Icon className="size-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate text-sm">{name}</span>
         {git !== null && <GitChip git={git} />}
-        {rebuildable && <span className="shrink-0 text-2xs text-muted-foreground italic">rebuildable</span>}
+        {rebuildable && <span className="shrink-0 text-meta text-muted-foreground italic">rebuildable</span>}
         {mtime !== null && (
-          <span className="w-14 shrink-0 text-right text-2xs text-muted-foreground tabular-nums max-[22rem]:hidden">
+          <span className="w-14 shrink-0 text-right text-meta text-muted-foreground tabular-nums max-[22rem]:hidden">
             {relativeTime(mtime)}
           </span>
         )}
         <Hint slow text={sizeDetail(size, expanded !== null)}>
-          <span className="w-20 shrink-0 text-right text-2xs text-muted-foreground tabular-nums">
+          <span className="w-20 shrink-0 text-right text-meta text-muted-foreground tabular-nums">
             {size === null ? '...' : sizeText(size)}
           </span>
         </Hint>

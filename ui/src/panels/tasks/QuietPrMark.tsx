@@ -12,7 +12,7 @@ export function QuietPrMark({ quiet }: { quiet: QuietPr | null }) {
   return (
     <Hint text={text}>
       <span role="img" aria-label={text} data-quiet-pr="" className="flex shrink-0 text-muted-foreground">
-        <Clock className="size-3" aria-hidden />
+        <Clock className="size-3.5" aria-hidden />
       </span>
     </Hint>
   )

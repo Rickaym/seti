@@ -69,7 +69,7 @@ function SubjectEditor({ draft, onSubmit }: { draft: MessageDraft; onSubmit: () 
         aria-label="Subject"
         value={value}
         placeholder="No subject"
-        className="h-7 min-w-0 px-1.5 text-xs md:text-xs"
+        className="h-7 min-w-0 px-1.5"
         onChange={(event) => {
           draft.setSubject(event.target.value.replace(/[\r\n]+/g, ' '))
         }}
@@ -96,7 +96,7 @@ function SubjectEditor({ draft, onSubmit }: { draft: MessageDraft; onSubmit: () 
       >
         <span className="sr-only">Edit subject: </span>
         <SubjectText subject={value} />
-        <Pencil aria-hidden className="mt-0.5 size-3 shrink-0 text-muted-foreground group-hover:text-foreground" />
+        <Pencil aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground group-hover:text-foreground" />
       </button>
     </Hint>
   )
@@ -136,13 +136,13 @@ function Extras({ email }: { email: PlainEmail }) {
     <>
       {email.attachments.length > 0 && (
         <p className="flex items-start gap-1 text-xs text-foreground">
-          <Paperclip aria-hidden className="mt-0.5 size-3 shrink-0" />
+          <Paperclip aria-hidden className="mt-0.5 size-3.5 shrink-0" />
           <span className="break-all">{email.attachments.join(', ')}</span>
         </p>
       )}
       {email.signature && (
         <p className="flex items-center gap-1 text-xs text-muted-foreground">
-          <PenLine aria-hidden className="size-3 shrink-0" />
+          <PenLine aria-hidden className="size-3.5 shrink-0" />
           with your signature
         </p>
       )}

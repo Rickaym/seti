@@ -45,7 +45,7 @@ function DiffRowView({ row }: { row: DiffRow }) {
 export function LineDiff({ before, after }: { before: string; after: string }) {
   const rows = foldUnchanged(lineDiff(before, after))
   return (
-    <div className="max-h-72 overflow-auto border border-border bg-muted/30 py-1 font-mono text-2xs leading-relaxed break-all">
+    <div className="max-h-72 overflow-auto border border-border bg-muted/30 py-1 font-mono text-meta leading-relaxed break-all">
       {rows.map((row, index) => (
         <DiffRowView key={String(index)} row={row} />
       ))}
@@ -78,7 +78,7 @@ export function FieldChange({
   }
   return (
     <div className="space-y-1" data-field={field}>
-      <div className="text-2xs font-semibold text-muted-foreground">{fieldLabel(field)}</div>
+      <div className="text-meta font-semibold text-muted-foreground">{fieldLabel(field)}</div>
       {change}
     </div>
   )

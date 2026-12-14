@@ -91,7 +91,7 @@ function TaskFailure({ status, onOpenTask }: { status: AccountStatus; onOpenTask
         </Button>
         , {relativeTime(failure.at)}.{cleared ? ' A later turn or check succeeded.' : ''}
       </p>
-      {failure.message !== null && <p className="text-2xs break-words text-muted-foreground">{failure.message}</p>}
+      {failure.message !== null && <p className="text-meta break-words text-muted-foreground">{failure.message}</p>}
     </Section>
   )
 }
@@ -196,7 +196,10 @@ function ClaudeDetails({ status }: { status: AccountStatus }) {
     <>
       <LoginRow status={status} />
       {!inUseRow && reading !== null && (
-        <p className="border-b border-border px-3 py-2 text-micro text-muted-foreground" data-testid="usage-source">
+        <p
+          className="border-b border-border px-3 py-2 text-meta font-medium text-muted-foreground"
+          data-testid="usage-source"
+        >
           {reading}
         </p>
       )}

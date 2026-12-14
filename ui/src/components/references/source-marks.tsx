@@ -9,7 +9,7 @@ export function VerifiedMark() {
   return (
     <Hint text={VERIFIED}>
       <span className="inline-flex shrink-0 items-center text-muted-foreground" data-testid="quote-verified">
-        <Check className="size-3" aria-label={VERIFIED} />
+        <Check className="size-3.5" aria-label={VERIFIED} />
       </span>
     </Hint>
   )

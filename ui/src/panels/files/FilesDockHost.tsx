@@ -30,7 +30,7 @@ export function FilesDockHost({ titleOf, children }: FilesDockHostProps) {
           data-files-dock
         >
           <Hint slow text={title}>
-            <p className="truncate border-b border-border px-3 py-1 text-2xs text-muted-foreground">{title}</p>
+            <p className="truncate border-b border-border px-3 py-1 text-meta text-muted-foreground">{title}</p>
           </Hint>
           <div ref={setElement} className="min-h-0 flex-1" />
         </ResizablePane>

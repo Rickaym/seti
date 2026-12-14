@@ -53,7 +53,7 @@ export function ReviewBar({ taskId }: { taskId: string }) {
         onChange={(e) => {
           review.comment(taskId, e.target.value)
         }}
-        className="max-h-24 min-h-9 rounded-lg bg-background text-ui md:text-ui"
+        className="max-h-24 min-h-8 rounded-lg bg-background text-ui"
       />
       <div className="flex items-center gap-2">
         <MessageSquareText aria-hidden className="size-4 text-muted-foreground" />

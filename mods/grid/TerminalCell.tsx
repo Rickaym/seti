@@ -143,7 +143,7 @@ export const TerminalCell = memo(function TerminalCellView({
       <div
         data-panel-handle=""
         className={cn(
-          'agent-rule flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1.5 pl-1',
+          'agent-rule flex h-8 shrink-0 items-center gap-1 border-b border-border pr-1.5 pl-1',
           !locked && 'cursor-grab',
         )}
       >
@@ -222,7 +222,7 @@ export const TerminalCell = memo(function TerminalCellView({
       {arranging && (
         <p
           aria-hidden
-          className="absolute inset-x-0 bottom-0 z-40 bg-primary px-2 py-1 text-2xs text-primary-foreground"
+          className="absolute inset-x-0 bottom-0 z-40 bg-primary px-2 py-1 text-meta text-primary-foreground"
         >
           Arrows move, Shift+Arrows resize, Enter keeps, Esc cancels
         </p>

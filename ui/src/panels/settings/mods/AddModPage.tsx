@@ -71,7 +71,7 @@ function SourceForm({
             <Input
               aria-label="Repository URL"
               placeholder="https://..."
-              className="h-9"
+              className="h-8"
               value={source.url}
               onChange={(e) => {
                 onChange({ ...source, url: e.target.value })
@@ -79,7 +79,7 @@ function SourceForm({
             />
             <Input
               aria-label="Branch, tag or commit"
-              className="h-9"
+              className="h-8"
               value={source.ref}
               onChange={(e) => {
                 onChange({ ...source, ref: e.target.value })
@@ -90,7 +90,7 @@ function SourceForm({
           <Input
             aria-label="Folder"
             placeholder="/path/to/mod"
-            className="h-9"
+            className="h-8"
             value={source.path}
             onChange={(e) => {
               onChange({ ...source, path: e.target.value })
@@ -127,7 +127,7 @@ function Preview({
       </div>
       <Tabs defaultValue="permissions" className="gap-4">
         <div className="-mx-1 overflow-x-auto border-b border-border px-1 [scrollbar-width:none]">
-          <TabsList variant="line" aria-label={`${manifest.name} preview`} className="h-9">
+          <TabsList variant="line" aria-label={`${manifest.name} preview`} className="h-8">
             <TabsTrigger value="permissions" className="flex-none px-2.5">
               Permissions
             </TabsTrigger>

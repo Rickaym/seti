@@ -66,7 +66,7 @@ export function McpSessionNote({ item, onSignIn, onChange }: NoteProps) {
   return (
     <div
       className={cn(
-        'flex min-w-0 items-start gap-1.5 pt-0.5 text-2xs',
+        'flex min-w-0 items-start gap-1.5 pt-0.5 text-meta',
         (plugin !== undefined || outOfSandbox(state)) && 'flex-wrap',
       )}
     >

@@ -85,13 +85,13 @@ describe('blob settings', () => {
     expect(showsIn(settings, 'needsYou')).toBe(true)
   })
 
-  it('grows with each size and never outgrows a row: 36 px inside on desktop, 43 px on touch', () => {
+  it('grows with each size and never outgrows a row: 32 px inside on desktop, 43 px on touch', () => {
     const sides = SIZES.map((size) => SIZE_PX[size])
     for (const [smaller, larger] of sides.slice(0, -1).map((side, i) => [side, sides[i + 1]] as const)) {
       expect(larger?.fine ?? 0).toBeGreaterThan(smaller.fine)
       expect(larger?.coarse ?? 0).toBeGreaterThan(smaller.coarse)
     }
-    expect(SIZE_PX.Large.fine).toBeLessThanOrEqual(36)
+    expect(SIZE_PX.Large.fine).toBeLessThanOrEqual(32)
     expect(SIZE_PX.Large.coarse).toBeLessThanOrEqual(43)
   })
 })

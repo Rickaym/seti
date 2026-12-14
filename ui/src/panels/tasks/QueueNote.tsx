@@ -31,7 +31,7 @@ function RemoveQueued({ taskId, rowId }: { taskId: string; rowId: number }) {
         disabled={removing}
         onClick={() => void remove()}
       >
-        <X className="size-3" />
+        <X className="size-3.5" />
       </button>
     </Hint>
   )
@@ -42,7 +42,7 @@ export function QueueNote({ taskId, row }: { taskId: string; row: PromptRow }) {
   const { queued, auto } = row.payload
   if (queued === 'waiting') {
     return (
-      <div className="flex items-center gap-2 text-2xs text-muted-foreground">
+      <div className="flex items-center gap-2 text-meta text-muted-foreground">
         <InfoTip
           text={
             auto === true
@@ -57,7 +57,7 @@ export function QueueNote({ taskId, row }: { taskId: string; row: PromptRow }) {
     )
   }
   if (queued === 'removed') {
-    return <div className="text-2xs text-muted-foreground">Taken back, not sent</div>
+    return <div className="text-meta text-muted-foreground">Taken back, not sent</div>
   }
   return null
 }

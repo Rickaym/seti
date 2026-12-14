@@ -50,7 +50,7 @@ export function TrashCard() {
       </SettingRow>
       {(items ?? []).map((item) => (
         <SettingRow key={item.id} label={item.original_path.split('/').pop() ?? item.original_path} stack>
-          <span className="min-w-0 truncate font-mono text-2xs text-muted-foreground">{item.original_path}</span>
+          <span className="min-w-0 truncate font-mono text-meta text-muted-foreground">{item.original_path}</span>
           <Hint text={`Put it back at ${item.original_path}`}>
             <Button
               size="sm"

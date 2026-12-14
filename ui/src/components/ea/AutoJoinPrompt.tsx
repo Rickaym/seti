@@ -27,7 +27,7 @@ export function AutoJoinPrompt({ className }: { className?: string }) {
         className,
       )}
     >
-      <Ear className="size-3 shrink-0" aria-hidden="true" />
+      <Ear className="size-3.5 shrink-0" aria-hidden="true" />
       <span className="truncate">Click to let the EA listen</span>
     </button>
   )

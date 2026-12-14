@@ -48,7 +48,7 @@ function Frame({ command, badge, children }: { command: string; badge: ReactNode
 function Output({ text, stream, source }: { text: string; stream: Stream; source: FullSource | null }) {
   return (
     <div className={cn(stream === 'stderr' && 'border-l-2 pl-2 border-border')}>
-      {stream === 'stderr' && <div className="text-2xs text-muted-foreground normal-case">stderr</div>}
+      {stream === 'stderr' && <div className="text-meta text-muted-foreground normal-case">stderr</div>}
       <TrimmedText text={text} source={source} label="Full output" className="max-h-96" />
     </div>
   )
@@ -63,8 +63,8 @@ const DELIVERY = {
 function DeliveryNote({ delivery }: { delivery: ShellDelivery }) {
   const { icon: Icon, text } = DELIVERY[delivery]
   return (
-    <p className="flex items-center gap-1.5 font-sans text-2xs text-muted-foreground" data-testid="shell-delivery">
-      <Icon className="size-3 shrink-0" />
+    <p className="flex items-center gap-1.5 font-sans text-meta text-muted-foreground" data-testid="shell-delivery">
+      <Icon className="size-3.5 shrink-0" />
       {text}
     </p>
   )

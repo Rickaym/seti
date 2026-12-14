@@ -10,7 +10,7 @@ export const MUTED_HINT =
 function Mark({ icon: Icon, name }: { icon: LucideIcon; name: string }) {
   return (
     <span role="img" aria-label={name} data-team-mark={name} className="inline-flex shrink-0">
-      <Icon className="size-3" aria-hidden />
+      <Icon className="size-3.5" aria-hidden />
     </span>
   )
 }

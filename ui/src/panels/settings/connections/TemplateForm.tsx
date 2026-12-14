@@ -59,7 +59,7 @@ function FieldInput({
           onChange={onChange}
         />
       )}
-      <span className="text-2xs text-muted-foreground">{field.help}</span>
+      <span className="text-meta text-muted-foreground">{field.help}</span>
     </Field>
   )
 }
@@ -84,12 +84,12 @@ function Parts({
           <li key={part.id} className="flex items-center gap-3 border-b border-border px-3 py-2 last:border-b-0">
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="text-sm">{part.title}</span>
-              <span className="text-2xs text-muted-foreground">{part.description}</span>
-              <span className="font-mono text-2xs wrap-anywhere text-muted-foreground">{part.hosts.join(', ')}</span>
+              <span className="text-meta text-muted-foreground">{part.description}</span>
+              <span className="font-mono text-meta wrap-anywhere text-muted-foreground">{part.hosts.join(', ')}</span>
             </span>
             {part.write_scope !== null && chosen.has(part.id) && (
-              <span className="flex shrink-0 items-center gap-1.5 text-2xs text-muted-foreground">
-                <Pencil className="size-3" aria-hidden />
+              <span className="flex shrink-0 items-center gap-1.5 text-meta text-muted-foreground">
+                <Pencil className="size-3.5" aria-hidden />
                 Write
                 <Switch
                   aria-label={`${part.title} write`}
@@ -125,7 +125,7 @@ function Plan({ plan }: { plan: ReturnType<typeof expandTemplate> }) {
         {plan.connections.map((connection) => (
           <li key={connection.name} className="border-b border-border px-3 py-2 last:border-b-0">
             <span className="font-mono font-medium">{connection.name}</span>
-            <span className="block font-mono text-2xs wrap-anywhere text-muted-foreground">
+            <span className="block font-mono text-meta wrap-anywhere text-muted-foreground">
               {connection.hosts.join(', ')} - {connection.env}
             </span>
           </li>
@@ -201,7 +201,7 @@ export function TemplateForm({
           target="_blank"
           rel="noreferrer"
         >
-          <ExternalLink className="size-3" aria-hidden />
+          <ExternalLink className="size-3.5" aria-hidden />
           Docs
         </a>
       </p>
@@ -241,7 +241,7 @@ export function TemplateForm({
         </div>
       </Field>
       <Plan plan={plan} />
-      <p className="col-span-full text-2xs text-muted-foreground">
+      <p className="col-span-full text-meta text-muted-foreground">
         {template.note !== '' && `${template.note} `}Values go to Seti and never come back. Agents of the credentials
         switched on see the variable with a placeholder; the proxy puts the value only on these hosts.
       </p>

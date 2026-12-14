@@ -66,7 +66,7 @@ export function DiskItem() {
         navigate('settings', 'storage')
       }}
     >
-      <HardDrive className="size-3" />
+      <HardDrive className="size-3.5" />
       <span className="tabular-nums">{Math.round(least * 100)}%</span>
     </StatusBarItem>
   )

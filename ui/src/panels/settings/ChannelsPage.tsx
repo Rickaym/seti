@@ -132,7 +132,7 @@ function ChannelViews({
       className="gap-4"
     >
       <div className="border-b border-border">
-        <TabsList variant="line" aria-label="Channels views" className="h-9">
+        <TabsList variant="line" aria-label="Channels views" className="h-8">
           <TabsTrigger value="channels" className="flex-none px-2.5">
             <RadioTower />
             Channels

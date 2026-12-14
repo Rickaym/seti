@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useTasks } from '@/hooks/useTasks'
 import { cn } from '@/lib/utils'
+import { NAV_ICON, NAV_ROW } from '@/shell/calm/nav-row'
 import { WorkspaceNameDialog } from './WorkspaceNameDialog'
 import { createWorkspace, deleteWorkspace, renameWorkspace, switchWorkspace } from './workspace-actions'
 import { needsYouByWorkspace, needsYouElsewhere } from './workspace-store'
@@ -52,7 +53,7 @@ interface SwitcherButtonProps extends ComponentProps<'button'> {
 type SwitcherShape = 'row' | 'title'
 
 const BUTTON: Record<SwitcherShape, string> = {
-  row: 'h-9 gap-3 rounded-lg px-2.5 text-ui text-foreground/85 hover:bg-accent hover:text-foreground',
+  row: cn(NAV_ROW, 'text-foreground/85 hover:bg-accent hover:text-foreground'),
   title: 'h-10 gap-1.5 rounded-md font-heading text-subheading',
 }
 
@@ -83,7 +84,7 @@ function SwitcherButton({ name, elsewhere, shape, choices, className, ...trigger
         className,
       )}
     >
-      {shape !== 'title' && <Layers className="size-[18px] shrink-0 text-muted-foreground" aria-hidden />}
+      {shape !== 'title' && <Layers className={NAV_ICON} aria-hidden />}
       <span className={cn('min-w-0 truncate', shape !== 'title' && 'flex-1')}>{name}</span>
       {elsewhere > 0 && count}
       {(choices || shape !== 'title') && <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
@@ -149,7 +150,7 @@ export function WorkspaceSwitcher({ workspaces, current, inTitle = false }: Work
                   <span className="min-w-0 flex-1 truncate">{workspace.name}</span>
                   {count > 0 && (
                     <Hint text={`${needLabel(count)} in ${workspace.name}`} side="right">
-                      <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">{count}</span>
+                      <span className="shrink-0 text-meta text-muted-foreground tabular-nums">{count}</span>
                     </Hint>
                   )}
                 </DropdownMenuRadioItem>

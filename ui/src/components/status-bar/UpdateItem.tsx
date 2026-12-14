@@ -25,7 +25,7 @@ export function UpdateItem() {
       }
       onClick={updateNow}
     >
-      <RotateCw className="size-3" />
+      <RotateCw className="size-3.5" />
       <span>Update</span>
     </StatusBarItem>
   )

@@ -26,7 +26,7 @@ function Pill({ icon: Icon, label, iconWhenNarrow = false, ...props }: PillProps
       variant="ghost"
       size="sm"
       className={cn(
-        'h-7.5 min-w-0 shrink gap-1.5 rounded-[9px] px-2.5 text-ui text-muted-foreground max-md:px-2 pointer-coarse:min-h-11',
+        'h-7 min-w-0 shrink gap-1.5 rounded-[9px] px-2.5 text-ui text-muted-foreground max-md:px-2 pointer-coarse:min-h-11',
         iconWhenNarrow && '@max-[30rem]/composer:min-w-11 @max-[30rem]/composer:shrink-0',
       )}
       onMouseDown={keepFocus}
@@ -36,7 +36,7 @@ function Pill({ icon: Icon, label, iconWhenNarrow = false, ...props }: PillProps
       <span className={cn('truncate', iconWhenNarrow && '@max-[30rem]/composer:sr-only')}>{label}</span>
       <ChevronDown
         aria-hidden
-        className={cn('size-3 opacity-70 max-md:hidden', iconWhenNarrow && '@max-[30rem]/composer:hidden')}
+        className={cn('size-3.5 opacity-70 max-md:hidden', iconWhenNarrow && '@max-[30rem]/composer:hidden')}
       />
     </Button>
   )

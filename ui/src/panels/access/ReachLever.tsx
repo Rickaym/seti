@@ -179,7 +179,7 @@ export function Group({ label, icon: Icon, counts, list, children }: GroupProps)
           <ChevronRight className={cn('size-3.5 shrink-0 transition-transform', open && 'rotate-90')} aria-hidden />
           <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
           <span className="font-medium">{label}</span>
-          <span className="min-w-0 truncate text-2xs text-muted-foreground">{counts}</span>
+          <span className="min-w-0 truncate text-meta text-muted-foreground">{counts}</span>
         </button>
       </CollapsibleTrigger>
       <CollapsibleContent>

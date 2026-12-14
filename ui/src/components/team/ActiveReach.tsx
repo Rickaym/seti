@@ -16,8 +16,8 @@ export function ActiveReach({
     return null
   }
   return (
-    <p className="mt-0.5 flex items-start gap-1 text-2xs text-muted-foreground" data-testid="team-active-reach">
-      <Users className="mt-px size-3 shrink-0" aria-hidden />
+    <p className="mt-0.5 flex items-start gap-1 text-meta text-muted-foreground" data-testid="team-active-reach">
+      <Users className="mt-px size-3.5 shrink-0" aria-hidden />
       <span className="min-w-0 break-words">
         {reach.length === 0
           ? '@active reached nobody: no agent was active today'

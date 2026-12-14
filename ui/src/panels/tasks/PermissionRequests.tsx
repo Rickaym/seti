@@ -132,7 +132,7 @@ function DenyNote({ note, onChange }: { note: string; onChange: (note: string) =
         value={note}
         maxLength={2000}
         placeholder="Note if you deny"
-        className="h-9 rounded-[10px] text-ui md:text-ui dense:h-8"
+        className="h-8 rounded-[10px] text-ui"
         onChange={(e) => {
           onChange(e.target.value)
         }}
@@ -325,7 +325,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
           stopped={stopped}
           onKeep={() => void answer('always', { narrow: true })}
         />
-        {repeat && <p className="text-2xs text-muted-foreground">{REPEAT_ALWAYS}.</p>}
+        {repeat && <p className="text-meta text-muted-foreground">{REPEAT_ALWAYS}.</p>}
         <EditedNote edited={edited} />
       </div>
     </section>

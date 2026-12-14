@@ -32,7 +32,7 @@ export function AgentPermissions({ task }: { task: Task }) {
         <InfoTip label="About rules" text="This agent's own rules add to the global rules every agent follows." />
         {mode !== null && (
           <Hint text="Claude Code permission mode of the latest session">
-            <span className="ml-auto font-mono text-2xs">{mode}</span>
+            <span className="ml-auto font-mono text-meta">{mode}</span>
           </Hint>
         )}
       </div>

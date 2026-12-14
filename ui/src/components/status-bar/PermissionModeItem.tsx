@@ -20,7 +20,7 @@ export function PermissionModeItem() {
         </ItemHint>
       }
     >
-      <Lock className="size-3" />
+      <Lock className="size-3.5" />
       <CalmWord>{mode}</CalmWord>
     </StatusBarItem>
   )

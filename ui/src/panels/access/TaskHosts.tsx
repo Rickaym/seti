@@ -37,14 +37,14 @@ export function TaskHostsRow({
   return (
     <section aria-label="Own hosts" className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
       <Hint text="Hosts this agent alone reaches, beside the shared allowlist">
-        <span className="flex items-center gap-1 text-2xs font-medium text-muted-foreground">
-          <Globe className="size-3" aria-hidden />
+        <span className="flex items-center gap-1 text-meta font-medium text-muted-foreground">
+          <Globe className="size-3.5" aria-hidden />
           Hosts
         </span>
       </Hint>
       <ul className="flex min-w-0 flex-wrap gap-1">
         {shown.map((entry) => (
-          <li key={entry} className="flex min-w-0 items-center border border-border pl-1.5 text-2xs">
+          <li key={entry} className="flex min-w-0 items-center border border-border pl-1.5 text-meta">
             <span className="truncate font-mono">{entry}</span>
             <Button
               size="icon-xs"

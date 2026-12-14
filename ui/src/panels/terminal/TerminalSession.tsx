@@ -138,7 +138,7 @@ function ConnectionNote({ connection, onRestart }: { connection: Connection; onR
   }
   if (connection.state === 'connecting') {
     return (
-      <p role="status" className="absolute top-2 right-3 z-10 text-2xs text-muted-foreground">
+      <p role="status" className="absolute top-2 right-3 z-10 text-meta text-muted-foreground">
         Connecting...
       </p>
     )

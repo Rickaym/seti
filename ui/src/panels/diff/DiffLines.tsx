@@ -72,7 +72,7 @@ function Row({ line, noted, onAdd }: { line: ChangeLine; noted: boolean; onAdd: 
           onClick={onAdd}
           className="focus-ring absolute top-1/2 left-1 flex size-4 -translate-y-1/2 items-center justify-center rounded-[5px] bg-primary text-primary-foreground opacity-0 group-hover/line:opacity-100 focus-visible:opacity-100 pointer-coarse:inset-0 pointer-coarse:size-auto pointer-coarse:translate-y-0 pointer-coarse:rounded-none pointer-coarse:bg-transparent pointer-coarse:opacity-0"
         >
-          <Plus aria-hidden className="size-3 pointer-coarse:hidden" />
+          <Plus aria-hidden className="size-3.5 pointer-coarse:hidden" />
         </button>
       )}
     </div>

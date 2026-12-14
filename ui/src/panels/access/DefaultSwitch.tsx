@@ -20,7 +20,7 @@ export function DefaultSwitch({
 }) {
   return (
     <Hint text={enabled ? HINT.on : HINT.off} side="left">
-      <span className="flex shrink-0 items-center gap-1.5 text-2xs text-muted-foreground">
+      <span className="flex shrink-0 items-center gap-1.5 text-meta text-muted-foreground">
         Default
         <Switch aria-label={`${name} on by default`} checked={enabled} disabled={disabled} onCheckedChange={onChange} />
       </span>

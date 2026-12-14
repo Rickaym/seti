@@ -76,12 +76,12 @@ function TestView({ result }: { result: ReminderTestResult }) {
         </pre>
       )}
       {result.state !== null && (
-        <pre aria-label="State" className="max-h-24 overflow-auto bg-muted p-2 text-2xs break-all whitespace-pre-wrap">
+        <pre aria-label="State" className="max-h-24 overflow-auto bg-muted p-2 text-meta break-all whitespace-pre-wrap">
           state: {JSON.stringify(result.state)}
         </pre>
       )}
       {result.logs.length > 0 && (
-        <pre aria-label="Log" className="max-h-40 overflow-auto bg-muted p-2 text-2xs whitespace-pre-wrap">
+        <pre aria-label="Log" className="max-h-40 overflow-auto bg-muted p-2 text-meta whitespace-pre-wrap">
           {result.logs.join('\n')}
         </pre>
       )}
@@ -225,7 +225,7 @@ export function ReminderEditor({
       </Field>
       <details className="col-span-full border border-border p-2">
         <summary className="cursor-pointer font-medium">Script API</summary>
-        <pre className="mt-2 text-2xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
+        <pre className="mt-2 text-meta leading-relaxed whitespace-pre-wrap text-muted-foreground">
           {REMINDER_API_DOC}
         </pre>
       </details>

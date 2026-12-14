@@ -33,7 +33,7 @@ export function FieldFindButton({ find }: { find: FindState }) {
         variant="ghost"
         size="icon-sm"
         aria-label="Find"
-        className="absolute top-1 right-1 z-10 hidden size-9 bg-background/80 group-focus-within/find:inline-flex"
+        className="absolute top-1 right-1 z-10 hidden size-8 bg-background/80 group-focus-within/find:inline-flex"
         onMouseDown={keepFocus}
         onClick={find.openFind}
       >

@@ -13,7 +13,7 @@ export const CALM_CARD =
   'rounded-[16px] border-input bg-card px-4.5 pt-4 pb-3.5 text-ui shadow-md dense:rounded-xl dense:px-3.5 dense:pt-3 dense:pb-3 dense:shadow-none'
 
 /** A button on that card: rounded and roomy. */
-export const CALM_BUTTON = 'h-9 rounded-[10px] px-3.5 text-ui dense:h-8 dense:px-3'
+export const CALM_BUTTON = 'h-8 rounded-[10px] px-3.5 text-ui dense:px-3'
 
 /** The card's answer, the one place besides the mark that takes the attention colour. */
 export const CALM_ANSWER = 'bg-attention text-attention-foreground hover:bg-attention/90 disabled:bg-attention/50'

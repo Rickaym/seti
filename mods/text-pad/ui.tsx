@@ -147,7 +147,7 @@ function RailPad({ tabs, api, place }: { tabs: PadTabs; api: UiModApi; place: Mo
           aria-pressed={open}
           data-pad-toggle=""
           className={cn(
-            'relative p-0 size-11 rounded-lg',
+            'relative p-0 size-8 rounded-lg pointer-coarse:size-11',
             open
               ? 'bg-accent text-accent-foreground hover:bg-accent dark:hover:bg-accent'
               : 'text-muted-foreground hover:text-foreground',
@@ -158,13 +158,13 @@ function RailPad({ tabs, api, place }: { tabs: PadTabs; api: UiModApi; place: Mo
             void tabs.refresh()
           }}
         >
-          <NotepadText className="size-[18px]" />
+          <NotepadText className="size-4" />
           {failed && <span aria-hidden className="absolute top-1 right-1 size-2 rounded-full bg-destructive" />}
           {open && (
             <span
               aria-hidden
               data-current-mark=""
-              className="absolute inset-x-3 bottom-0.5 h-0.5 rounded-full bg-foreground block"
+              className="absolute inset-x-2 bottom-0.5 h-0.5 rounded-full bg-foreground block pointer-coarse:inset-x-3"
             />
           )}
         </Button>

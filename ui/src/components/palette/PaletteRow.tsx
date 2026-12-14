@@ -52,7 +52,7 @@ export function PaletteRow({ item, onPick }: { item: RankedEntry; onPick: () => 
         </span>
         {entry.detail !== undefined && entry.detail !== '' && (
           <Hint slow text={entry.detailTitle}>
-            <span className="truncate text-2xs text-muted-foreground">
+            <span className="truncate text-meta text-muted-foreground">
               <Highlighted text={entry.detail} positions={item.detail} />
             </span>
           </Hint>

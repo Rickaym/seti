@@ -21,7 +21,7 @@ function GroupHeader({ group, task }: { group: RequestGroup; task: TaskListEntry
       {task !== undefined && status !== null ? (
         <StatusLight status={status} place="home" agent={{ id: task.id, color: task.color }} />
       ) : (
-        <Lightbulb aria-hidden className="size-3 shrink-0 text-muted-foreground" />
+        <Lightbulb aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
       )}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm font-semibold">{group.title}</span>
