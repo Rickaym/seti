@@ -17,8 +17,13 @@ export interface AgentProcessesState {
 }
 
 /** Polls the agent's shells and processes while its session or panel is open, slower out of focus. */
-export function useAgentProcesses(taskId: string, sessionOpen: boolean, focused: boolean): AgentProcessesState {
-  const [open, setOpen] = useState(false)
+export function useAgentProcesses(
+  taskId: string,
+  sessionOpen: boolean,
+  focused: boolean,
+  initiallyOpen = false,
+): AgentProcessesState {
+  const [open, setOpen] = useState(initiallyOpen)
   const path = `/tasks/${taskId}/processes`
   const badgeMs = focused ? BADGE_POLL_MS : BACKGROUND_POLL_MS
   const polled = usePolledGet<AgentProcesses>(open || sessionOpen ? path : null, open ? OPEN_POLL_MS : badgeMs)

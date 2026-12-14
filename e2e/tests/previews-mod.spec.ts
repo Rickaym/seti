@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Page } from '@playwright/test'
+import { panelTab } from './support/calm-panel.js'
 import { expect, test } from './support/fixtures.js'
 import { resetPreviews, setPreviewFormat } from './support/mods.js'
 import { makePdf } from './support/share-files.js'
@@ -16,9 +17,13 @@ async function seedWithPdf(): Promise<string> {
   return id
 }
 
+/** Opens the agent's Files, from its header, or from the panel's tab when the panel stays open. */
 async function openAgentFiles(page: Page, id: string): Promise<void> {
   await page.goto(`/#agents/${id}`)
-  await page.getByRole('button', { name: 'Files', exact: true }).click()
+  const button = page.getByRole('main').getByRole('button', { name: 'Files', exact: true })
+  const tab = panelTab(page, 'Files')
+  await expect(button.or(tab).first()).toBeVisible()
+  await ((await button.isVisible()) ? button : tab).click()
 }
 
 /** Each format drawn by Previews: the PDF's pages, the csv's grid, the workbook's tabs, diagrams. */
