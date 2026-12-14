@@ -39,6 +39,7 @@ function BarAction({ mod, command, terminal, compact = false }: BarProps & { mod
       <Button
         variant="ghost"
         size={compact ? 'icon-xs' : 'icon-sm'}
+        className={compact ? undefined : 'pointer-coarse:size-11'}
         aria-label={title}
         {...(chord === null ? {} : { 'aria-keyshortcuts': chordAria(chord) })}
         onClick={() => {

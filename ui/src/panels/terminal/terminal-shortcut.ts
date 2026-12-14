@@ -1,7 +1,7 @@
 import { hookTakesTerminalKey } from '@/lib/input-hooks'
 import { terminalTakesChord } from '@/mods/mod-chords'
 
-/** Ctrl+` does what the terminal button does, as in VS Code; xterm never gets it. */
+/** Ctrl+` opens and closes the open agent's Terminal tab, as in VS Code; xterm never gets it. */
 export const TERMINAL_SHORTCUT = 'Ctrl+`'
 
 export const isTerminalShortcut = (

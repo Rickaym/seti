@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { FIND_EVENT } from './terminal-find'
 import { knownTerminals } from './terminal-sources'
 import type { ShellTarget, ShellWhere } from './useTerminalSocket'
 
@@ -145,6 +146,11 @@ export const keptTerminals = {
     }
   },
   where: (id: string | null): ShellWhere | null => (id === null ? null : (kept.get(id)?.where ?? null)),
+  /** Opens find in the kept terminal's output, as its find chord does. */
+  find: (id: string) => {
+    const xterm = kept.get(id)?.container.querySelector('.xterm')
+    xterm?.dispatchEvent(new CustomEvent(FIND_EVENT, { bubbles: true }))
+  },
   /** Ends a kept view no slot shows, as another view of the same terminal opens elsewhere. */
   drop: (id: string) => {
     const entry = kept.get(id)

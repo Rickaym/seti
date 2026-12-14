@@ -214,7 +214,7 @@ function SlotBody({
     )
   }
   if (panel.shown === 'terminal') {
-    return <AgentTerminals task={task} ask={panel.terminalAsk} narrow={narrow} />
+    return <AgentTerminals task={task} narrow={narrow} />
   }
   if (panel.shown !== 'processes') {
     return null
