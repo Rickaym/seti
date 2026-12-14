@@ -3,7 +3,7 @@ import { RESERVED_COMMAND_NAMES } from './agent-settings.js'
 import { eaReason } from './mod-ea-reach.js'
 import { modMessagingAdapter } from './mod-messaging.js'
 import { localName, title } from './mod-names.js'
-import { AGENT_VIEW_PLACES, agentPlaceIssues } from './mod-places.js'
+import { AGENT_VIEW_PLACES, agentPlaceIssues, VIEW_PLACES } from './mod-places.js'
 import { modPublicPath as publicPath, modRoute as route } from './mod-routes.js'
 import { fenceRenderer, fileViewer } from './mod-viewers.js'
 import { capabilityNeeds as needs } from './runtimes/capabilities.js'
@@ -180,9 +180,10 @@ const view = z
     /**
      * about is a part of Settings, About; agentsLayout shows several agents at once in the Agents
      * section; agentDock is a panel over one agent's chat, a bottom sheet on a phone; navBottom sits
-     * under the sidebar's sections, in the rail of a wide screen and the menu drawer of a narrow one.
+     * under the sidebar's sections, in the rail of a wide screen and the menu drawer of a narrow one;
+     * sidebarCard is a card above the EA row of a wide screen's sidebar, never on a phone.
      */
-    where: z.enum(['agentTab', 'agentDock', 'sidePanel', 'section', 'agentsLayout', 'about', 'navBottom']),
+    where: z.enum(VIEW_PLACES),
     phone: z.boolean(),
     /** False keeps a section out of the wide sidebar's tools, not More or the palette; else unused. */
     sidebar: z.boolean().optional(),
@@ -193,6 +194,10 @@ const view = z
   .refine((entry) => entry.needs.length === 0 || AGENT_VIEW_PLACES.includes(entry.where), {
     path: ['needs'],
     message: 'Only a view in agentTab or agentDock needs a capability',
+  })
+  .refine((entry) => entry.where !== 'sidebarCard' || !entry.phone, {
+    path: ['phone'],
+    message: 'A sidebar card never shows on a phone; set phone to false and give the phone a section',
   })
 
 const statusItem = z.strictObject({
@@ -319,6 +324,13 @@ const byId = <S extends z.ZodType<{ id: string }>>(schema: S, what: string) =>
     .default([])
     .superRefine(unique((entry: { id: string }) => entry.id, what))
 
+/** The views a mod places: at most one of them a sidebar card. */
+const views = byId(view, 'View').superRefine((entries, ctx) => {
+  if (entries.filter((entry) => entry.where === 'sidebarCard').length > 1) {
+    ctx.addIssue({ code: 'custom', message: 'A mod places at most one view in sidebarCard' })
+  }
+})
+
 /** Why a slash command cannot run the command it names, or null when it can. */
 function slashTargetProblem(target: ModCommand | undefined): string | null {
   if (target === undefined) {
@@ -348,7 +360,7 @@ export const modContributions = z
       .max(20)
       .default([])
       .superRefine(unique((entry: { language: string }) => entry.language, 'Fence renderer')),
-    views: byId(view, 'View'),
+    views,
     statusBar: byId(statusItem, 'Status bar item'),
     notifications: byId(notificationKind, 'Notification kind'),
     contextProviders: byId(contextProvider, 'Context provider'),
@@ -441,18 +453,6 @@ export const MOD_POINTS: Readonly<Record<ModPoint, PointRule>> = {
   taskEvents: { available: true, restart: false, bundledOnly: false, thirdParty: true },
   messagingAdapters: { available: true, restart: false, bundledOnly: false, thirdParty: true },
 }
-
-/** Views have a registry only where Seti can place them now. */
-export const AVAILABLE_VIEW_PLACES: ReadonlySet<string> = new Set([
-  'section',
-  'about',
-  'navBottom',
-  'agentsLayout',
-  'agentDock',
-])
-
-/** Where a third-party mod's sandboxed view can sit: never in Seti's frame or Settings, About. */
-export const THIRD_PARTY_VIEW_PLACES: ReadonlySet<string> = new Set(['section', 'agentTab', 'sidePanel'])
 
 /** The points a mod's manifest fills in. */
 export function usedPoints(contributes: ModContributions): ModPoint[] {

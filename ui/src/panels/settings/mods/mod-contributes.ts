@@ -29,6 +29,7 @@ const VIEW_PLACES: Readonly<Record<string, string>> = {
   sidePanel: 'The side panel',
   agentsLayout: 'A layout of several agents',
   navBottom: 'The bottom of the navigation',
+  sidebarCard: 'A card above the EA',
 }
 
 const titled = (entries: readonly { title: string; description?: string | undefined }[]) =>

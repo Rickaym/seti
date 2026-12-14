@@ -1,4 +1,10 @@
-import { plainLine, REQUEST_ASK_LABELS, type PermissionRequest, type RequestAsk, type RequestPlain } from '@seti/shared'
+import {
+  plainActionLine,
+  REQUEST_ASK_LABELS,
+  type PermissionRequest,
+  type RequestAsk,
+  type RequestPlain,
+} from '@seti/shared'
 import {
   ChevronDown,
   ChevronUp,
@@ -131,7 +137,7 @@ function Message({ plain, tool, draft, onRead, onSend }: Omit<PlainProps, 'raw'>
 /** The request in Seti's plain words, with the call as written under Command or Details. */
 function PlainText({ id, agent, onOpen, plain, raw, ...message }: TextProps & PlainProps) {
   const [shown, setShown] = useState(false)
-  const said = plain.actions.map(plainLine).join('; ')
+  const said = plain.actions.map(plainActionLine).join('; ')
   return (
     <>
       <button

@@ -567,9 +567,11 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.45.0, which adds `sidebar` to a `section` view, so a section can keep
-out of the wide sidebar's row of tools; 1.44.0 added the kit's `InfoMark`, a quiet info mark for a
-viewer's note that needs no row of its own; 1.43.0 added messaging adapters (`messaging.adapter`,
+This Seti offers mod API 1.46.0, which adds `sidebar` to a `section` view, so a section can keep
+out of the wide sidebar's row of tools; 1.45.0 added the `sidebarCard` view place
+(`registerSidebarCard`), the kit's `ChangingText` and `Popover`, and `plainLine` for text written by
+outsiders; 1.44.0 added the kit's `InfoMark`, a quiet info mark for a viewer's note that needs no
+row of its own; 1.43.0 added messaging adapters (`messaging.adapter`,
 `messagingAdapters`, `onMessaging` and the server half's `registerMessagingAdapter`); 1.42.0 added
 the kit's `Page`, the page Seti draws its own sections with; 1.41.0 added `Today` and `settings` to the `sky` point; 1.40.0 added
 the bundled-only `sky` point (`registerSky`) and retired the `header` view place, whose one user was the Weather mod; 1.39.0 let the kit's
@@ -938,6 +940,44 @@ capability, and a route's `request.caller` says whether the user, the EA or an a
 side. With it off, every device shows one agent at a time, its chords and toggles are gone, and the
 saved layouts stay in Seti's table for when it is back. Views use Seti's theme tokens, never raw colours, and a
 view the manifest marks `phone` must work on a phone, with a phone spec beside its desktop spec.
+
+### Sidebar cards
+
+A bundled mod can show one card in the sidebar of a wide screen, directly above the EA row, for
+something the user glances at, such as what they are doing now. Declare a view with
+`"where": "sidebarCard"` and `"phone": false`, then register it with the same id:
+
+```tsx
+api.registerSidebarCard({ id: 'now', view: NowCard, compact: NowMark })
+
+function NowCard() {
+  const now = useNow()
+  if (now === null) {
+    return null
+  }
+  return <api.kit.ChangingText text={plainLine(now.title, 60)} track="status.now" hint />
+}
+```
+
+Seti draws the card's frame, rounded on the card surface, and mounts the view inside it behind
+its own error boundary, so a card that throws shows a small reload mark and the sidebar keeps
+working. A view that renders nothing takes no room, so an idle mod shows no card at all; Seti
+reserves no space and animates nothing as a card comes and goes. The card sits under the agent
+list, so a card that appears or grows takes room from the list's bottom and never moves an agent.
+In the collapsed rail Seti mounts `compact` in place of the card, an icon-sized element that says
+the rest in a `kit.Hint`; without `compact` the rail shows nothing. A mod places at most one card,
+and the sidebar shows two at most, of the mods first by id. A phone mounts no card: give the phone
+a `section` view instead, which More lists. Only bundled mods place a card, since it sits in Seti's
+own sidebar rather than in a frame; Seti refuses a third-party manifest that declares one.
+
+`kit.ChangingText` is the line agent rows use: when its `text` changes it writes the new text in
+while the old one fades, and `track` names the line, such as `<mod>.<name>`, so a remount is not a
+change. `kit.Popover` opens a panel from a trigger, such as a card's details (`Root`, `Trigger`
+and `Content`). Text written by someone outside Seti, such as a meeting title, goes through
+`plainLine(text, max)` from `@seti/mod-api` before it shows: it removes control, invisible and
+direction characters, puts the text on one line, and cuts it to `max` characters (80 by default),
+the same cleaning request cards give outside text. `mods/sample/` places a card behind its `card`
+setting.
 
 ### Transcript blocks
 

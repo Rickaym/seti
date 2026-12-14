@@ -109,6 +109,7 @@ function registerView(manifest: ModManifest, view: View, track: (dispose: Dispos
     case 'agentsLayout':
     case 'about':
     case 'navBottom':
+    case 'sidebarCard':
       throw new Error(`A third-party view cannot sit in ${view.where}`)
   }
 }

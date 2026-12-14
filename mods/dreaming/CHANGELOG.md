@@ -3,7 +3,7 @@
 ## 1.5.0
 
 Dreams leaves the wide sidebar's row of tools: the command palette opens it, the phone's More page
-keeps it as a tile, and the mod's page in Settings, Mods has Open Dreams. Needs mod API 1.45.
+keeps it as a tile, and the mod's page in Settings, Mods has Open Dreams. Needs mod API 1.46.
 
 ## 1.4.1
 

@@ -11,7 +11,7 @@ import { toggleGroupChat } from '@/components/team/team-context'
 import { mediaSignal, NARROW_QUERY } from '@/hooks/useMedia'
 import { fenceRenderers } from '@/lib/fence-renderers'
 import { inputHooks } from '@/lib/input-hooks'
-import { aboutParts, navBottomViews, newsEntries } from '@/lib/mod-views'
+import { aboutParts, navBottomViews, newsEntries, sidebarCards } from '@/lib/mod-views'
 import {
   CHORDS_FIRST,
   composerOf,
@@ -186,6 +186,11 @@ export function uiApi(manifest: ModManifest, { track, ownPage, switches }: UiApi
       const { title, where } = declared([...placed('about'), ...placed('navBottom')], view, manifest)
       const registry = PLACED_VIEWS[where] ?? aboutParts
       return track(registry.register({ key: modScoped(id, view), name: title, view: View }))
+    },
+    registerSidebarCard: ({ id: card, view, compact }) => {
+      const { title } = declared(placed('sidebarCard'), card, manifest)
+      const entry = { key: modScoped(id, card), mod: id, name: title, view, compact: compact ?? null }
+      return track(sidebarCards.register(entry))
     },
     registerNews: ({ view, news }) => {
       declared(placed('about'), view, manifest)

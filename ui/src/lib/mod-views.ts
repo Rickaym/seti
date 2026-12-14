@@ -15,7 +15,26 @@ export const aboutParts = new Registry<PlacedView>('about part', (view) => view.
 /** The views enabled mods add under the sidebar's sections, in the rail and the menu drawer. */
 export const navBottomViews = new Registry<PlacedView>('navigation view', (view) => view.key)
 
-export const usePlacedViews = (registry: Registry<PlacedView>): readonly PlacedView[] =>
+interface SidebarCard {
+  key: string
+  /** The mod's id, which orders the cards. */
+  mod: string
+  name: string
+  view: ComponentType
+  compact: ComponentType | null
+}
+
+/** The most cards the sidebar shows; past it, the mods first by id keep theirs. */
+const SIDEBAR_CARDS_MAX = 2
+
+/** The cards enabled bundled mods place above the EA row of a wide screen's sidebar. */
+export const sidebarCards = new Registry<SidebarCard>('sidebar card', (card) => card.key)
+
+/** The cards the sidebar shows: the first two by mod id, whatever order the mods started in. */
+export const shownSidebarCards = <T extends { mod: string }>(cards: readonly T[]): T[] =>
+  [...cards].sort((a, b) => a.mod.localeCompare(b.mod)).slice(0, SIDEBAR_CARDS_MAX)
+
+export const usePlacedViews = <T>(registry: Registry<T>): readonly T[] =>
   useSyncExternalStore(registry.subscribe, registry.list)
 
 interface NewsEntry {

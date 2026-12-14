@@ -1,4 +1,4 @@
-import { plainLine } from '@seti/shared'
+import { plainActionLine } from '@seti/shared'
 import { noticeText, type NoticeItem } from '@/lib/request-notices'
 import type { NoticeTone, ToastNotice } from '@/lib/toast'
 import type { AttentionScope } from '@/lib/workspace-scope'
@@ -90,7 +90,7 @@ function requestLine(item: NoticeItem): string {
     return `${who}: ${first?.prompt ?? ''}`
   }
   const plain = notice.kind === 'permission' ? notice.request.plain : null
-  const said = plain === null ? noticeText(notice) : plain.actions.map(plainLine).join('; ')
+  const said = plain === null ? noticeText(notice) : plain.actions.map(plainActionLine).join('; ')
   return `${item.agent}: ${said}`
 }
 

@@ -1,50 +1,115 @@
-import { Fragment, useEffect, useId, useState, type CSSProperties } from 'react'
-import { usePrefersReducedMotion } from '@/hooks/useMedia'
-import { decode, PHRASE, SETTLE_MS, TOKENS } from '@/lib/wordmark'
-
-/** Milliseconds since the logo opened, updated every frame until every letter locks. */
-function useElapsed(open: boolean, animate: boolean): number {
-  const [elapsed, setElapsed] = useState(0)
-  const [wasOpen, setWasOpen] = useState(open)
-  if (open !== wasOpen) {
-    setWasOpen(open)
-    setElapsed(0)
-  }
-  useEffect(() => {
-    if (!open || !animate) {
-      return undefined
-    }
-    let start: number | null = null
-    let frame = 0
-    const step = (now: number) => {
-      start ??= now
-      const ms = now - start
-      if (ms >= SETTLE_MS) {
-        setElapsed(SETTLE_MS)
-        return
-      }
-      setElapsed(ms)
-      frame = requestAnimationFrame(step)
-    }
-    frame = requestAnimationFrame(step)
-    return () => {
-      cancelAnimationFrame(frame)
-    }
-  }, [open, animate])
-  return animate ? elapsed : SETTLE_MS
-}
+import { Fragment, useEffect, useEffectEvent, useId, useRef, useState, type CSSProperties } from 'react'
+import { prefersReducedMotion } from '@/lib/motion'
+import { decodeTimeline, PHRASE, TOKENS, type Decode } from '@/lib/wordmark'
 
 /** Where a capital sits in the SETI logo, relative to where it sits in the spelled-out phrase. */
 const logoOffset = (letter: number, at: number): CSSProperties =>
   ({ '--from': `calc(${String(letter)} * (1ch + 0.3em) - ${String(at)} * (1ch + 0.06em))` }) as CSSProperties
 
+const ms = (value: number) => `${String(value)}ms`
+
+/** A tail letter with its noise marks, each timed by CSS so the decode runs off the main thread. */
+function DecodingChar({ decode }: { decode: Decode }) {
+  const timing = { '--noise-at': ms(decode.noiseAt), '--lock-at': ms(decode.lockAt) } as CSSProperties
+  return (
+    <span className="wordmark-char" style={timing}>
+      <span className="wordmark-letter">{decode.char}</span>
+      <span className="wordmark-noise">
+        {decode.steps.map((step) => (
+          <span
+            key={step.start}
+            className="wordmark-mark"
+            data-mark={step.mark}
+            style={{ '--start': ms(step.start), '--span': ms(step.end - step.start) } as CSSProperties}
+          />
+        ))}
+      </span>
+    </span>
+  )
+}
+
+/** The spelled-out phrase, built once: opening the logo starts its CSS animations. */
+const PHRASE_TEXT = (
+  <span className="wordmark-text text-sm tracking-[0.06em]">
+    {TOKENS.map((token, index) => (
+      <Fragment key={token.kind === 'word' ? token.capital : token.text}>
+        {index > 0 && ' '}
+        {token.kind === 'link' ? (
+          <span className="wordmark-link">{token.text}</span>
+        ) : (
+          <span>
+            <span className="wordmark-cap font-semibold" style={logoOffset(token.letter, token.at)}>
+              {token.capital}
+            </span>
+            {decodeTimeline(token.tail, token.at).map((decode) => (
+              <DecodingChar key={decode.lockAt} decode={decode} />
+            ))}
+          </span>
+        )}
+      </Fragment>
+    ))}
+  </span>
+)
+
+/** How long the decoded letters take to fade as the logo closes. */
+const FOLD_MS = 80
+
+/**
+ * Fades what the decode shows from where it stands, holding the noise marks under their fading
+ * noise. Closing removes the CSS animations, which would drop each one to nothing at once.
+ */
+function fadeShown(root: HTMLElement): Animation[] {
+  const parts = root.querySelectorAll('.wordmark-letter, .wordmark-noise, .wordmark-mark, .wordmark-link')
+  const shown = [...parts].map((element) => [element, Number(getComputedStyle(element).opacity)] as const)
+  return shown.flatMap(([element, opacity]) => {
+    if (opacity === 0) {
+      return []
+    }
+    const to = element.classList.contains('wordmark-mark') ? opacity : 0
+    return [element.animate([{ opacity }, { opacity: to }], { duration: FOLD_MS, easing: 'ease-out' })]
+  })
+}
+
+/** Hover and keyboard focus, either of which opens the logo, with the fade as it closes. */
+function useOpen() {
+  const [hovered, setHoveredNow] = useState(false)
+  const [focused, setFocusedNow] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const fades = useRef<Animation[]>([])
+  const open = hovered || focused
+  const turn = (next: { hovered: boolean; focused: boolean }) => {
+    const opening = next.hovered || next.focused
+    if (open && !opening && root.current !== null && !prefersReducedMotion()) {
+      fades.current = fadeShown(root.current)
+    } else if (!open && opening) {
+      fades.current.forEach((fade) => {
+        fade.cancel()
+      })
+      fades.current = []
+    }
+    setHoveredNow(next.hovered)
+    setFocusedNow(next.focused)
+  }
+  return {
+    open,
+    root,
+    setHovered: (value: boolean) => {
+      turn({ hovered: value, focused })
+    },
+    setFocused: (value: boolean) => {
+      turn({ hovered, focused: value })
+    },
+    close: () => {
+      turn({ hovered: false, focused: false })
+    },
+  }
+}
+
 /** The SETI logo; hovering or keyboard focus decodes it into the phrase it stands for. */
 export function Wordmark() {
-  const [hovered, setHovered] = useState(false)
-  const [focused, setFocused] = useState(false)
-  const open = hovered || focused
+  const { open, root, setHovered, setFocused, close } = useOpen()
   const phraseId = useId()
-  const elapsed = useElapsed(open, !usePrefersReducedMotion())
+  const onEscape = useEffectEvent(close)
 
   useEffect(() => {
     if (!open) {
@@ -52,8 +117,7 @@ export function Wordmark() {
     }
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setHovered(false)
-        setFocused(false)
+        onEscape()
       }
     }
     window.addEventListener('keydown', onKey)
@@ -66,6 +130,7 @@ export function Wordmark() {
      The logo takes focus so the keyboard reveals what SETI stands for, as hover does. */
   return (
     <div
+      ref={root}
       data-slot="app-logo"
       data-open={open}
       role="img"
@@ -94,27 +159,7 @@ export function Wordmark() {
       <span className="wordmark-logo text-sm font-semibold tracking-[0.3em]">SETI</span>
       <span aria-hidden className="wordmark-panel">
         <span className="wordmark-backdrop" />
-        <span className="wordmark-text text-sm tracking-[0.06em]">
-          {TOKENS.map((token, index) => (
-            <Fragment key={token.kind === 'word' ? token.capital : token.text}>
-              {index > 0 && ' '}
-              {token.kind === 'link' ? (
-                <span className="wordmark-link">{token.text}</span>
-              ) : (
-                <span>
-                  <span className="wordmark-cap font-semibold" style={logoOffset(token.letter, token.at)}>
-                    {token.capital}
-                  </span>
-                  {decode(token.tail, token.at, elapsed).map((glyph, position) => (
-                    <span key={position} className="wordmark-char" data-state={glyph.state} data-noise={glyph.noise}>
-                      <span className="wordmark-letter">{glyph.char}</span>
-                    </span>
-                  ))}
-                </span>
-              )}
-            </Fragment>
-          ))}
-        </span>
+        {PHRASE_TEXT}
       </span>
     </div>
   )
