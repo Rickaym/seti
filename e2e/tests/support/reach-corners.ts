@@ -1,8 +1,11 @@
-/** Elements a chip never is: table and grid cells, tab strips, and what draws its own surface. */
+/** Never chips: table and grid cells, tabs, media showing its own pixels, and drawn surfaces. */
 const NOT_CHIPS = [
   'td',
   'th',
   'svg',
+  'img',
+  'video',
+  'canvas',
   '[role="cell"]',
   '[role="gridcell"]',
   '[role="columnheader"]',
