@@ -60,11 +60,18 @@ export async function pairDevice(request: APIRequestContext, baseURL: string): P
   return { name, remove }
 }
 
-/** Opens `path`, or reloads the page without one, and waits for its first read of the notices. */
+/** Where the page keeps the newest notice of its first read; older notices never show. */
+const NOTICE_BASELINE_KEY = 'seti.signin-notices.after'
+
+/**
+ * Opens `path`, or reloads the page without one, and waits for its first read of the notices and
+ * the baseline it stores, so a notice made right after counts as new.
+ */
 export async function loadWithNotices(page: Page, path?: string): Promise<void> {
   const read = page.waitForResponse((res) => new URL(res.url()).pathname === '/api/auth/notices')
   await (path === undefined ? page.reload() : page.goto(path))
   expect((await read).ok()).toBe(true)
+  await expect.poll(async () => page.evaluate((key) => localStorage.getItem(key), NOTICE_BASELINE_KEY)).not.toBeNull()
 }
 
 /** The sign-in notice about `text`, opening the phone's sheet first. */

@@ -65,6 +65,10 @@ export const pushDevices = {
           last_error = CASE WHEN push_device.endpoint = excluded.endpoint THEN push_device.last_error END`
     })
   },
+  /** The browser session that turned the device's push on; undefined when it has none saved. */
+  sessionOf: async (deviceId: string): Promise<string | null | undefined> =>
+    (await sql<{ session_id: string | null }[]>`SELECT session_id FROM push_device WHERE device_id = ${deviceId}`).at(0)
+      ?.session_id,
   /** Removes the device's subscription and returns its label, or null when it had none. */
   remove: async (deviceId: string): Promise<string | null> =>
     (await sql<{ label: string }[]>`DELETE FROM push_device WHERE device_id = ${deviceId} RETURNING label`).at(0)

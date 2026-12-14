@@ -197,6 +197,22 @@ describe('host guard', () => {
     }
   })
 
+  it('takes on loopback only the exact origin a write reached: no other port, scheme or name', async () => {
+    const app = guarded({ access: null, verify: null })
+    const post = async (host: string, origin: string) =>
+      (await request(app, '/api/nope', { host, origin, ...USER_AUTH }, 'POST')).status
+    for (const host of ['localhost:3006', '127.0.0.1:3006', '[::1]:3006', 'seti.localhost:3006', 'localhost']) {
+      expect(await post(host, `http://${host}`), host).toBe(404)
+    }
+    expect(await post('localhost:3006', 'http://localhost:5173')).toBe(403)
+    expect(await post('localhost:3006', 'http://localhost')).toBe(403)
+    expect(await post('localhost', 'http://localhost:3006')).toBe(403)
+    expect(await post('localhost:3006', 'https://localhost:3006')).toBe(403)
+    expect(await post('localhost:3006', 'http://127.0.0.1:3006')).toBe(403)
+    expect(await post('localhost:3006', 'http://localhost:3006/')).toBe(403)
+    expect(await post('localhost:3006', 'null')).toBe(403)
+  })
+
   it('refuses loopback API requests without a valid local token', async () => {
     for (const app of [guarded({ access: null, verify: null }), withAccess()]) {
       const bare = await request(app, '/api/system', { host: '127.0.0.1:3006' })

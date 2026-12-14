@@ -169,6 +169,36 @@ describe('revoking a session', () => {
   })
 })
 
+/** What a terminal upgrade with the session cookie gets: 101 once open, else the HTTP status. */
+async function upgradeStatus(cookie: string, from?: string): Promise<number> {
+  const url = `${origin.replace('http', 'ws')}/api/terminals/${randomUUID()}?cols=80&rows=24`
+  const ws = new WebSocket(url, { headers: { cookie, ...(from === undefined ? {} : { origin: from }) } })
+  return new Promise((resolve, reject) => {
+    ws.once('open', () => {
+      ws.close()
+      resolve(101)
+    })
+    ws.once('unexpected-response', (request, response) => {
+      response.resume()
+      request.destroy()
+      resolve(response.statusCode ?? 0)
+    })
+    ws.once('error', reject)
+  })
+}
+
+describe('a terminal socket', () => {
+  it('opens only from the exact origin Seti is served on, never from another loopback port', async () => {
+    const cookie = await signIn()
+    const { port } = new URL(origin)
+    expect(await upgradeStatus(cookie, `http://127.0.0.1:${String(Number(port) + 1)}`)).toBe(403)
+    expect(await upgradeStatus(cookie, `http://localhost:${port}`)).toBe(403)
+    expect(await upgradeStatus(cookie, `https://127.0.0.1:${port}`)).toBe(403)
+    expect(await upgradeStatus(cookie)).toBe(403)
+    expect(await upgradeStatus(cookie, origin)).toBe(101)
+  })
+})
+
 describe('a connection that registers after its session ended', () => {
   it('closes at once, and leaves connections of other sessions alone', async () => {
     closeSessionHolds(['ended-session-1'])

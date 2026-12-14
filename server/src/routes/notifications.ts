@@ -12,6 +12,7 @@ import { awayState, setAway } from '../away.js'
 import { currentBrowserSession } from '../browser-session.js'
 import { refuseAgent } from '../ea-guard.js'
 import { ok, valid, validJson } from '../http.js'
+import { requireStepUpWhileEnforced } from '../mods/consent-guard.js'
 import {
   changeNotificationSettings,
   noteSeen,
@@ -22,6 +23,20 @@ import {
 } from '../notifications.js'
 import { changeNotifyScope } from '../notify-scope.js'
 import { recordFocus } from '../presence.js'
+import { pushDevices } from '../store/notifications.js'
+
+/**
+ * Re-pointing or removing push another browser turned on needs a fresh passkey check while
+ * Require passkey is on, so a stolen session cannot silence the owner's phone; a browser's own
+ * push, or a device with none yet, needs none.
+ */
+async function stepUpUnlessOwn(deviceId: string): Promise<void> {
+  const holder = await pushDevices.sessionOf(deviceId)
+  if (holder === undefined || (holder !== null && holder === currentBrowserSession())) {
+    return
+  }
+  await requireStepUpWhileEnforced()
+}
 
 export const notificationRoutes = new Hono()
   .get('/', async (c) => ok(c, await notificationStatus()))
@@ -30,11 +45,15 @@ export const notificationRoutes = new Hono()
     const change = Object.fromEntries(Object.entries(input).filter(([, on]) => on !== undefined))
     return ok(c, await changeNotificationSettings(change))
   })
-  .put('/devices/:device_id', valid('param', pushDeviceParams), validJson(pushDeviceInput), async (c) =>
-    ok(c, await savePushDevice(c.req.valid('param').device_id, c.req.valid('json'), currentBrowserSession())),
-  )
+  .put('/devices/:device_id', valid('param', pushDeviceParams), validJson(pushDeviceInput), async (c) => {
+    const deviceId = c.req.valid('param').device_id
+    await stepUpUnlessOwn(deviceId)
+    return ok(c, await savePushDevice(deviceId, c.req.valid('json'), currentBrowserSession()))
+  })
   .delete('/devices/:device_id', valid('param', pushDeviceParams), async (c) => {
-    await removePushDevice(c.req.valid('param').device_id)
+    const deviceId = c.req.valid('param').device_id
+    await stepUpUnlessOwn(deviceId)
+    await removePushDevice(deviceId)
     return c.body(null, 204)
   })
   .put('/devices/:device_id/scope', valid('param', pushDeviceParams), validJson(notifyScopeInput), async (c) =>

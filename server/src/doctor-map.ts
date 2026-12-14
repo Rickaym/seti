@@ -11,6 +11,7 @@ const SETUP_ITEMS: Readonly<Record<SetupKey, { label: string; place: DoctorPlace
   canary: { label: 'Sandbox', place: 'sandbox' },
   backup: { label: 'Backup', place: 'storage' },
   disk: { label: 'Disk', place: 'storage' },
+  access: { label: 'Access', place: 'doctor' },
 }
 
 /** A section's name without its note, such as "Node" for "Node (SETI_NODE=split)". */

@@ -2,6 +2,7 @@ import type { AuditPage, PasskeyInfo } from '@seti/shared'
 import { apiData, expect, test } from './support/fixtures.js'
 import { statusBar } from './support/frame.js'
 import { onLocalhost, setupCode, virtualAuthenticator } from './support/setup-code.js'
+import { expectStepUp, otherPushDevice, passkeySession, removePasskey } from './support/step-up.js'
 
 test.describe('passkey sign-in', () => {
   test.use({ extraHTTPHeaders: {}, allowedHttpStatuses: [401] })
@@ -80,5 +81,44 @@ test.describe('passkey settings', () => {
     await expect(passkeys.getByText('Desk key')).toHaveCount(0)
     const audit = await apiData<AuditPage>(request, '/audit?kind=system.passkey_removed&limit=1')
     expect(JSON.stringify(audit)).toContain('Desk key')
+  })
+})
+
+test.describe('passkey checks before device changes', () => {
+  test.use({ extraHTTPHeaders: {}, allowedHttpStatuses: [401, 403] })
+
+  test('confirms with the passkey to rename a passkey, pair a phone and remove another push device', async ({
+    page,
+    context,
+    baseURL,
+    request,
+  }) => {
+    const home = await passkeySession(context, page, baseURL ?? '')
+    const main = page.getByRole('main')
+    const added = main.getByRole('region', { name: 'Passkeys' }).getByTestId('passkey').last()
+    await added.getByRole('button', { name: 'Rename' }).click()
+    await added.getByRole('textbox').fill('Checked key')
+    await expectStepUp(page, 'PATCH', /\/api\/auth\/passkeys\/[^/]+$/, async () => {
+      await added.getByRole('button', { name: 'Save' }).click()
+    })
+    await expect(main.getByText('Checked key')).toBeVisible()
+
+    await expectStepUp(page, 'POST', /\/api\/devices\/pairing$/, async () => {
+      await main.getByRole('region', { name: 'Phones' }).getByRole('button', { name: 'Pair phone' }).click()
+    })
+    const dialog = page.getByRole('dialog', { name: 'Pair phone' })
+    await expect(dialog.getByRole('img', { name: 'Pairing QR code' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+
+    const label = await otherPushDevice(request, home)
+    await page.goto(`${home}/#settings/notifications`)
+    const devices = main.getByRole('region', { name: 'Push devices' })
+    await expect(devices).toContainText(label)
+    await expectStepUp(page, 'DELETE', /\/api\/notifications\/devices\/[^/]+$/, async () => {
+      await devices.getByRole('button', { name: `Remove ${label}` }).click()
+    })
+    await expect(devices).not.toContainText(label)
+    await removePasskey(request, home, 'Checked key')
   })
 })

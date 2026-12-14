@@ -441,7 +441,7 @@ describe('the terminal socket', () => {
   it('shows in the Processes view and stops from there', async () => {
     const id = await newTask()
     const session = await open({ task: id })
-    const headers = { host: '127.0.0.1', origin, ...USER_AUTH }
+    const headers = { host: new URL(origin).host, origin, ...USER_AUTH }
     const view = async () =>
       ((await (await sendRaw('GET', `/tasks/${id}/processes`, undefined, headers)).json()) as { data: AgentProcesses })
         .data
@@ -557,7 +557,7 @@ describe('the terminal socket', () => {
 
 describe('terminal refusals', () => {
   const request = async (opening: Opening, headers: Record<string, string>, size?: string) =>
-    hooks.sendRaw('GET', terminalUrl(opening, size), undefined, { host: '127.0.0.1', ...UPGRADE, ...headers })
+    hooks.sendRaw('GET', terminalUrl(opening, size), undefined, { host: new URL(origin).host, ...UPGRADE, ...headers })
   const detail = async (res: Response) => ((await res.json()) as { error: { detail: string } }).error.detail
 
   it('needs the local token, Seti as the origin and a WebSocket', async () => {
@@ -568,14 +568,14 @@ describe('terminal refusals', () => {
     expect(foreign.status).toBe(403)
     expect((await request({ task, id }, USER_AUTH)).status).toBe(403)
     const plain = await hooks.sendRaw('GET', terminalUrl({ task, id }), undefined, {
-      host: '127.0.0.1',
+      host: new URL(origin).host,
       origin,
       ...USER_AUTH,
     })
     expect(plain.status).toBe(426)
     expect((await request({ task, id }, { origin, ...USER_AUTH }, 'cols=0&rows=24')).status).toBe(400)
     const notUuid = await sendRaw('GET', '/terminals/not-a-uuid?cols=80&rows=24', undefined, {
-      host: '127.0.0.1',
+      host: new URL(origin).host,
       ...UPGRADE,
       origin,
       ...USER_AUTH,
@@ -603,13 +603,13 @@ describe('terminal refusals', () => {
     expect((await request({}, { origin, ...EA_AUTH })).status).toBe(403)
     const session = await open({ task })
     const stopped = await sendText('POST', `/terminals/${session.id}/stop`, '{}', {
-      host: '127.0.0.1',
+      host: new URL(origin).host,
       origin,
       ...EA_AUTH,
       'content-type': 'application/json',
     })
     expect(stopped.status).toBe(403)
-    const listed = await sendRaw('GET', '/terminals', undefined, { host: '127.0.0.1', origin, ...EA_AUTH })
+    const listed = await sendRaw('GET', '/terminals', undefined, { host: new URL(origin).host, origin, ...EA_AUTH })
     expect(listed.status).toBe(403)
     expect(await detail(listed)).toBe('The EA cannot list terminals; the user does that in Seti')
     expect(terminalStatus(session.id)).not.toBeNull()

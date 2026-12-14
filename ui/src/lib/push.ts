@@ -2,6 +2,7 @@ import { deviceLabel, type NotificationStatus, type PushDeviceInput } from '@set
 import { apiDelete, apiPut } from '@/api'
 import { deviceId } from '@/lib/device'
 import { needsHomeScreen } from '@/lib/ios'
+import { withStepUp } from '@/lib/passkeys'
 
 /** Why this browser cannot take push notifications, or null when it can ask for them. */
 export type PushBlocker = 'unsupported' | 'ios-browser' | 'denied'
@@ -72,12 +73,13 @@ export async function enablePush(publicKey: string): Promise<NotificationStatus>
     existing !== null && sameKey(existing, publicKey)
       ? existing
       : await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) })
-  return apiPut<NotificationStatus>(`/notifications/devices/${deviceId()}`, deviceInput(subscription))
+  const input = deviceInput(subscription)
+  return withStepUp(async () => apiPut<NotificationStatus>(`/notifications/devices/${deviceId()}`, input))
 }
 
 /** Forgets this device on the server and drops the browser's subscription. */
 export async function disablePush(): Promise<void> {
-  await apiDelete(`/notifications/devices/${deviceId()}`)
+  await withStepUp(async () => apiDelete(`/notifications/devices/${deviceId()}`))
   if ('serviceWorker' in navigator) {
     const current = await navigator.serviceWorker.getRegistration()
     await (await current?.pushManager.getSubscription())?.unsubscribe()
