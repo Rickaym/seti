@@ -5,6 +5,7 @@ import type { TerminalSize } from '@seti/shared'
 import { spawn } from 'node-pty'
 import type { Launched } from './memory-scope.js'
 import { childLookup, Proc } from './proc.js'
+import { TerminalModes } from './terminal-modes.js'
 
 /** The terminal type shells in Seti's terminals see, which xterm.js in the browser speaks. */
 export const TERM = 'xterm-256color'
@@ -96,7 +97,7 @@ const KILL_GRACE_MS = 2000
 export interface PtyProcess extends Launched {
   readonly pid: number
   onData: (listener: (data: string) => void) => void
-  write: (data: string) => void
+  write: (data: string | Buffer) => void
   resize: (cols: number, rows: number) => void
   pause: () => void
   resume: () => void
@@ -155,9 +156,13 @@ export const spawnPty: SpawnPty = (program, args, { cwd, env, size }) => {
   }
 }
 
-/** The last output of a terminal, cut at a line start once it outgrows its cap. */
+/**
+ * The last output of a terminal, cut at a line start once it outgrows its cap, and the modes the
+ * program had set where the kept output begins, read from what the cut dropped.
+ */
 export class Scrollback {
   private chunks: Buffer[] = []
+  private readonly modes = new TerminalModes()
   private size = 0
   /** Bytes the shell printed in all, so a browser can say how far it got. */
   private total = 0
@@ -176,10 +181,13 @@ export class Scrollback {
     }
   }
 
-  /** The kept output, and where its first byte sits in all the shell printed. */
-  kept(): { from: number; bytes: Buffer } {
+  /**
+   * The kept output, where its first byte sits in all the shell printed, and the sequences that
+   * put a fresh terminal in the modes in force there, so the output replays into the same state.
+   */
+  kept(): { from: number; bytes: Buffer; modes: string } {
     this.trim()
-    return { from: this.total - this.size, bytes: Buffer.concat(this.chunks) }
+    return { from: this.total - this.size, bytes: Buffer.concat(this.chunks), modes: this.modes.restore() }
   }
 
   /** The output after byte `offset`, or null once the cap cut past it or it lies ahead. */
@@ -198,7 +206,9 @@ export class Scrollback {
     const all = Buffer.concat(this.chunks)
     const cut = all.length - this.cap
     const line = all.indexOf(0x0a, cut)
-    const kept = line === -1 ? all.subarray(cut) : all.subarray(line + 1)
+    const start = line === -1 ? cut : line + 1
+    this.modes.feed(all.subarray(0, start))
+    const kept = all.subarray(this.modes.settle(all, start))
     this.chunks = [kept]
     this.size = kept.length
   }

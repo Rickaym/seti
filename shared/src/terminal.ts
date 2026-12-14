@@ -25,9 +25,14 @@ export const terminalQuery = terminalSize.extend({
   at: z.coerce.number().int().min(0).optional(),
 })
 
+/** Characters that each stand for one byte, as xterm.js hands over input that is not UTF-8. */
+const byteString = /^[^\u0100-\u{10ffff}]*$/u
+
 /** What the browser sends as text frames: keystrokes and pastes, or a new size. */
 export const terminalClientMessage = z.discriminatedUnion('type', [
   z.object({ type: z.literal('input'), data: z.string().min(1).max(TERMINAL_INPUT_CHARS) }),
+  /** Raw bytes for the shell, one per character, such as a mouse report in the default encoding. */
+  z.object({ type: z.literal('bytes'), data: z.string().min(1).max(TERMINAL_INPUT_CHARS).regex(byteString) }),
   z.object({ type: z.literal('resize'), cols, rows }),
 ])
 
@@ -65,6 +70,8 @@ export const terminalServerMessage = z.discriminatedUnion('type', [
     shell: z.uuid(),
     /** Where in the shell's output the bytes that follow begin. */
     from: z.number().int().min(0),
+    /** Sequences that set the modes in force at `from`; a browser that starts over writes them first. */
+    modes: z.string(),
     sandboxed: z.boolean(),
     cwd: z.string(),
   }),

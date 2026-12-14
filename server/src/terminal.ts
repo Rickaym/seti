@@ -151,10 +151,10 @@ class Terminal {
     this.frames.clear()
     this.pty.resize(size.cols, size.rows)
     const missed = since?.shell === this.shell ? this.scrollback.since(since.at) : null
-    const { from, bytes } =
-      missed === null || since === null ? this.scrollback.kept() : { from: since.at, bytes: missed }
+    const { from, bytes, modes } =
+      missed === null || since === null ? this.scrollback.kept() : { from: since.at, bytes: missed, modes: '' }
     const { sandboxed, cwd } = this.info
-    client.message({ type: 'ready', reattached, shell: this.shell, from, sandboxed, cwd })
+    client.message({ type: 'ready', reattached, shell: this.shell, from, modes, sandboxed, cwd })
     if (bytes.length > 0) {
       client.output(bytes)
     }
@@ -175,7 +175,7 @@ class Terminal {
     this.grace.unref()
   }
 
-  input(client: TerminalClient, data: string): void {
+  input(client: TerminalClient, data: string | Buffer): void {
     if (client === this.client) {
       this.pty.write(data)
     }
@@ -398,7 +398,8 @@ export function detachTerminal(id: string, client: TerminalClient): void {
   terminals.get(id)?.detach(client)
 }
 
-export function writeTerminal(id: string, client: TerminalClient, data: string): void {
+/** Writes typed text, or raw bytes such as a mouse report, to the shell the client shows. */
+export function writeTerminal(id: string, client: TerminalClient, data: string | Buffer): void {
   terminals.get(id)?.input(client, data)
 }
 

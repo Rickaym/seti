@@ -38,6 +38,18 @@ export async function run(scope: Locator, command: string): Promise<void> {
   await input.press('Enter')
 }
 
+/** The terminal's xterm while it reports the mouse to the program, as it marks itself then. */
+export const mouseTracking = (scope: Locator) => scope.locator('.xterm.enable-mouse-events')
+
+/**
+ * Turns on mouse reports in SGR encoding and bracketed paste once, then prints more than the
+ * server keeps, so the sequences that set them are gone from what a new view replays.
+ */
+export async function floodPastScrollback(scope: Locator): Promise<void> {
+  await run(scope, "printf '\\e[?1000;1006h\\e[?2004h'; seq 1 70000; echo flood-$((2+3))")
+  await expect(screenOf(scope)).toContainText('flood-5', { timeout: 30_000 })
+}
+
 /** The last number printed after `marker-`, as `echo pid-$$` prints it. */
 async function lastMark(rows: Locator, marker: string): Promise<string> {
   const text = (await rows.textContent()) ?? ''
