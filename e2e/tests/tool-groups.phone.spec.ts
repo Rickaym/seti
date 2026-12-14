@@ -9,7 +9,7 @@ test('a burst of commands folds into rows that fit a phone, closed and open', as
   await expect(pane.getByText(BURST.outro)).toBeVisible()
   const burst = pane.getByTestId('tool-group').first()
   await expect(burst).toContainText('Ran 10 commands')
-  await expect(burst.getByTestId('tool-group-kind')).toBeHidden()
+  await expect(burst.getByTestId('tool-group-kind')).toBeVisible()
   await expectFitsPhone(page, 'folded tool calls')
 
   await burst.getByRole('button', { name: /Ran 10 commands/ }).tap()
