@@ -1,4 +1,4 @@
-import { otherSteps, plainLine, UNRECOGNISED_NOTE, type PlainAction, type RequestPlain } from '@seti/shared'
+import { otherSteps, plainActionLine, UNRECOGNISED_NOTE, type PlainAction, type RequestPlain } from '@seti/shared'
 import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import { Hint } from '@/components/Hint'
@@ -78,7 +78,7 @@ const settles = (plain: RequestPlain) => (plain.note === null ? 'line-clamp-2' :
  * what Seti adds muted beside it, such as a WhatsApp number.
  */
 export function ActionLine({ action }: { action: PlainAction }) {
-  const line = plainLine(action)
+  const line = plainActionLine(action)
   const detail = <PlainDetail detail={action.detail} />
   if (action.hint === undefined) {
     return (

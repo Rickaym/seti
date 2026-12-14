@@ -1,5 +1,4 @@
-import { projectRuntime, type ToolCall } from '@seti/shared'
-import { oneLineName } from './policy/plain-message.js'
+import { plainLine, projectRuntime, type ToolCall } from '@seti/shared'
 import { shellFindings } from './reach-evidence-commands.js'
 import { urlFinding } from './reach-evidence-network.js'
 import { pathFinding, type Finding, type PathPlaces } from './reach-evidence-paths.js'
@@ -30,7 +29,7 @@ const listed = (finding: Finding | null): Finding[] => (finding === null ? [] : 
  * zero-width characters, at most 200 characters; null for one that is empty or reads as a key.
  */
 export function shownName(name: string): string | null {
-  const line = oneLineName(name, NAME_CHARS)
+  const line = plainLine(name, NAME_CHARS)
   return line.trim() === '' || credentialFindings(name).length > 0 ? null : line
 }
 

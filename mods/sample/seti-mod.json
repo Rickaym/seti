@@ -1,8 +1,8 @@
 {
   "id": "sample",
   "name": "Sample",
-  "version": "1.1.0",
-  "seti": "^1.25",
+  "version": "1.2.0",
+  "seti": "^1.45",
   "description": "Uses every contribution point Seti takes from mods, so tests can turn it on and off.",
   "author": "Seti",
   "icon": "flask-conical",
@@ -26,6 +26,13 @@
         "type": "boolean",
         "title": "Loud",
         "default": false
+      },
+      "card": {
+        "type": "string",
+        "title": "Sidebar card",
+        "description": "What the sample's card above the EA shows, for tests.",
+        "default": "off",
+        "options": ["off", "line", "tall", "throw"]
       }
     },
     "commands": [
@@ -76,7 +83,10 @@
       }
     ],
     "fenceRenderers": [{ "language": "sample" }],
-    "views": [{ "id": "home", "title": "Sample", "icon": "flask-conical", "where": "section", "phone": true }],
+    "views": [
+      { "id": "home", "title": "Sample", "icon": "flask-conical", "where": "section", "phone": true },
+      { "id": "card", "title": "Sample card", "icon": "flask-conical", "where": "sidebarCard", "phone": false }
+    ],
     "statusBar": [{ "id": "count", "title": "Sample count" }],
     "notifications": [{ "id": "hello", "title": "Sample hello", "description": "When the sample says hello" }],
     "routes": [

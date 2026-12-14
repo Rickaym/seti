@@ -1,16 +1,16 @@
 import {
   messagingCallKind,
+  plainLine,
   RECOGNITIONS,
+  type MarkedService,
   type MarkFields,
   type MarkService,
-  type MarkedService,
   type MessagingAdapter,
   type MessagingProfile,
   type MessagingTools,
   type SendFields,
   type SentPlace,
 } from '@seti/shared'
-import { oneLineName } from '../policy/plain-message.js'
 import { sentPlace, sortedWords, textOf, type SortedLeads } from './field-reading.js'
 
 /** Where a marked server's sends' threads live: Slack's and WhatsApp's sources; mail has none. */
@@ -61,7 +61,7 @@ export function markedAdapter(service: MarkService, tools: MessagingTools, field
     ...profile,
     sendFields: (input) => sendFieldsOf(input, fields, mail),
     namesIn: () => [],
-    display: (id, name) => oneLineName(name ?? id),
+    display: (id, name) => plainLine(name ?? id),
     words: async ({ tool, input }) =>
       sortedWords(profile, { tool, input }, LEADS, async () => Promise.resolve({ fields, mail })),
     summary: async () => Promise.resolve(null),

@@ -1,8 +1,8 @@
-import type { MessageEdit, PlainEmail, RequestPlain } from '@seti/shared'
+import { plainLine, withoutHidden, type MessageEdit, type PlainEmail, type RequestPlain } from '@seti/shared'
 import { lookAlikeHosts } from '../key-host-flags.js'
 import { htmlDiffers, readHtml } from './email-html.js'
 import type { GmailSpec as Spec, GmailVerb } from './plain-gmail-table.js'
-import { oneLineName, shownMessage, visible } from './plain-message.js'
+import { shownMessage } from './plain-message.js'
 
 /** What an earlier read in the agent's turn said of a message; Seti never fetches mail for it. */
 export interface SeenMessage {
@@ -51,7 +51,7 @@ function addressesOf(input: Record<string, unknown>) {
   let hid = false
   const shown = (key: string) =>
     listOf(input, key).map((one) => {
-      const seen = visible(one)
+      const seen = withoutHidden(one)
       hid ||= seen.hid
       return seen.text.trim()
     })
@@ -92,7 +92,7 @@ function replyHeadline({ whom, input, seen }: Heading): string {
     return 'Reply to everyone on the thread'
   }
   const from = seen?.from ?? null
-  return from === null ? 'Reply to the sender' : `Reply to ${oneLineName(from)}`
+  return from === null ? 'Reply to the sender' : `Reply to ${plainLine(from)}`
 }
 
 /** Each verb's headline: who the email goes to, as its first recipient and a count of the others. */
@@ -119,9 +119,9 @@ function forwardFact(seen: SeenMessage | null): string {
   if (seen === null || (seen.subject === null && seen.from === null)) {
     return 'Forwards a message Seti has not seen; its content is not shown here'
   }
-  const subject = seen.subject === null ? 'a message' : `"${oneLineName(seen.subject, 120)}"`
-  const from = seen.from === null ? '' : ` from ${oneLineName(seen.from)}`
-  const date = seen.date === null ? '' : `, ${oneLineName(seen.date, 40)}`
+  const subject = seen.subject === null ? 'a message' : `"${plainLine(seen.subject, 120)}"`
+  const from = seen.from === null ? '' : ` from ${plainLine(seen.from)}`
+  const date = seen.date === null ? '' : `, ${plainLine(seen.date, 40)}`
   return `Forwards ${subject}${from}${date}`
 }
 
@@ -145,7 +145,7 @@ function attachmentNames(input: Record<string, unknown>): string[] {
   const value = input.attachments
   const list = Array.isArray(value) ? (value as Record<string, unknown>[]) : []
   return list.map((one) => {
-    const name = typeof one.filename === 'string' ? oneLineName(one.filename, 80) : ''
+    const name = typeof one.filename === 'string' ? plainLine(one.filename, 80) : ''
     return name === '' ? 'a file with no name' : name
   })
 }
@@ -182,7 +182,7 @@ function contentOf(spec: Spec, verb: MailVerb, input: Record<string, unknown>, l
   const seen = messageId === null ? null : look.message(messageId)
   const body = bodyOf(input, BODY_FIELD[verb])
   const message = body.text.trim() === '' ? null : shownMessage(body.text)
-  const subject = visible(textOf(input, 'subject') ?? '')
+  const subject = withoutHidden(textOf(input, 'subject') ?? '')
   const hid = hidAddress || message?.hid === true || subject.hid
   const problems = [
     ...(body.differs === null ? [] : [body.differs]),
@@ -194,7 +194,7 @@ function contentOf(spec: Spec, verb: MailVerb, input: Record<string, unknown>, l
     to,
     cc,
     bcc,
-    subject: 'subject' in spec.fields ? oneLineName(subject.text, 300) : null,
+    subject: 'subject' in spec.fields ? plainLine(subject.text, 300) : null,
     attachments: attachmentNames(input),
     signature: input.includeSignature === true,
   }

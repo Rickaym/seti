@@ -1,7 +1,7 @@
-import type { PlainEmail, RequestPlain } from '@seti/shared'
+import { plainLine, withoutHidden, type PlainEmail, type RequestPlain } from '@seti/shared'
 import { looksLikeSend, readCliSend, type CliMessage } from './cli-send.js'
 import { lineArgs } from './command-argv.js'
-import { oneLineName, shownMessage, visible } from './plain-message.js'
+import { shownMessage } from './plain-message.js'
 
 /** The Ask rule that marks a command as a sender, and how many words at its start name it. */
 export interface Sender {
@@ -48,7 +48,7 @@ function emailOf(reading: CliMessage): PlainEmail | null {
     to: of('to'),
     cc: of('cc'),
     bcc: of('bcc'),
-    subject: oneLineName(reading.subject.value, 300),
+    subject: plainLine(reading.subject.value, 300),
     attachments: [],
     signature: false,
   }
@@ -59,13 +59,13 @@ function readWords(name: string, reading: CliMessage, sender: Sender): RequestPl
   const [first] = reading.recipients
   const rest = reading.recipients.length - 1
   const more = rest > 0 ? ` and ${String(rest)} ${plural(rest)}` : ''
-  const who = oneLineName(first?.value ?? '', 60) + more
+  const who = plainLine(first?.value ?? '', 60) + more
   const message = shownMessage(reading.body.value)
   const email = emailOf(reading)
   const titled =
-    email === null && reading.subject !== null ? [`subject: "${oneLineName(reading.subject.value, 40)}"`] : []
-  const hid = message.hid || reading.recipients.some((one) => visible(one.value).hid)
-  const others = reading.others.length === 0 ? [] : [`Also: ${oneLineName(reading.others.join(' '), 120)}`]
+    email === null && reading.subject !== null ? [`subject: "${plainLine(reading.subject.value, 40)}"`] : []
+  const hid = message.hid || reading.recipients.some((one) => withoutHidden(one.value).hid)
+  const others = reading.others.length === 0 ? [] : [`Also: ${plainLine(reading.others.join(' '), 120)}`]
   const notes = [...titled, ...others, ...(hid ? ['Hidden characters removed here'] : [])]
   return {
     actions: [{ text: `${name} to ${who}`, title: null, quoted: false }],
@@ -87,7 +87,7 @@ function readWords(name: string, reading: CliMessage, sender: Sender): RequestPl
     others: 0,
     steps: null,
     accounted: true,
-    reading: `Read as a message to ${who}; your Ask rule ${oneLineName(sender.rule, 60)} marks this command as a sender`,
+    reading: `Read as a message to ${who}; your Ask rule ${plainLine(sender.rule, 60)} marks this command as a sender`,
   }
 }
 
@@ -100,7 +100,7 @@ function readWords(name: string, reading: CliMessage, sender: Sender): RequestPl
 export function plainCliSend(command: string, sender: Sender): RequestPlain | null {
   const args = lineArgs(command)
   const values = args.words?.map((word) => word.value) ?? []
-  const name = oneLineName(prefixOf(sender.rule).join(' '), 60)
+  const name = plainLine(prefixOf(sender.rule).join(' '), 60)
   const reading = args.why === null ? readCliSend(values, sender.lead) : { read: false as const, why: args.why }
   if (reading.read) {
     return readWords(name, reading, sender)

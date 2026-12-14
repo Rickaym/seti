@@ -1,13 +1,13 @@
 import {
   mcpToolName,
   messagingCallKind,
+  plainLine,
   type MarkFields,
   type MessagingProfile,
   type RequestPlain,
   type SentPlace,
 } from '@seti/shared'
 import { plainMcp } from '../policy/plain-mcp.js'
-import { oneLineName } from '../policy/plain-message.js'
 import { plainReadSend } from '../policy/plain-read-send.js'
 import { carriedProperties, roleOf, snakeName, type FieldRole } from '../policy/send-fields.js'
 import type { ReadMessage, RecipientField } from '../policy/send-reading.js'
@@ -160,7 +160,7 @@ export async function sortedWords(
   }
   return generic === null
     ? null
-    : { ...generic, quick: false, sends: true, reading: `${lead}; shown as written: ${oneLineName(reading.why, 300)}` }
+    : { ...generic, quick: false, sends: true, reading: `${lead}; shown as written: ${plainLine(reading.why, 300)}` }
 }
 
 /**
