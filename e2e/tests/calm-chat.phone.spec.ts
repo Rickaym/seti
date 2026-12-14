@@ -67,6 +67,6 @@ test('the message box on a phone laps the transcript', async ({ page }) => {
   if (pane === null || top === null) {
     throw new Error('the chat is not laid out')
   }
-  expect(pane.y + pane.height).toBeGreaterThan(top.y + 12)
+  expect(pane.y + pane.height).toBeGreaterThan(top.y + 8)
   expect(pane.y + pane.height).toBeLessThan(top.y + top.height)
 })

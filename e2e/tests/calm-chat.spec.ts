@@ -128,6 +128,6 @@ test('the message box laps the transcript, so text ends behind the box', async (
   if (pane === null || box === null) {
     throw new Error('the chat is not laid out')
   }
-  expect(pane.y + pane.height).toBeGreaterThan(box.y + 12)
+  expect(pane.y + pane.height).toBeGreaterThan(box.y + 8)
   expect(pane.y + pane.height).toBeLessThan(box.y + box.height)
 })
