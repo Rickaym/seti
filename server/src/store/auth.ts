@@ -136,6 +136,12 @@ export const sessionRows = {
         ),
   idsForPasskey: async (passkeyId: string): Promise<string[]> =>
     (await sql<{ id: string }[]>`SELECT id FROM auth_session WHERE passkey_id = ${passkeyId}`).map((row) => row.id),
+  /** Ends the local-token sessions another local token started; returns their ids. */
+  deleteLocalExcept: async (key: string | null): Promise<string[]> =>
+    (
+      await sql<{ id: string }[]>`DELETE FROM auth_session WHERE local_key IS NOT NULL
+        AND local_key IS DISTINCT FROM ${key} RETURNING id`
+    ).map((row) => row.id),
   deleteByTokenHash: async (hash: string): Promise<string | null> =>
     (await sql<{ id: string }[]>`DELETE FROM auth_session WHERE token_hash = ${hash} RETURNING id`).at(0)?.id ?? null,
   prune: async (now: string, idleSince: string): Promise<string[]> =>

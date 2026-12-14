@@ -139,6 +139,10 @@ const endSessions = async (ids: readonly string[]): Promise<EndedSessions> =>
 
 export const revokeSession = async (id: string): Promise<EndedSessions> => endSessions([id])
 
+/** Ends the local-token sessions an earlier local token started, which can no longer sign in. */
+export const endStaleLocalSessions = async (sessionKey: string | null): Promise<EndedSessions> =>
+  sessionsGone(await sessionRows.deleteLocalExcept(sessionKey))
+
 /** Ends every live browser session but `keep`, or all of them when it is null. */
 export async function revokeOtherSessions(keep: string | null): Promise<EndedSessions> {
   const others = (await liveSessions()).filter((row) => row.id !== keep)

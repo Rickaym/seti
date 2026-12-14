@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { createApp } from './app.js'
 import { credential } from './credentials.js'
 import { localAuth } from './local-auth.js'
+import { endOldTokenSessions } from './sign-in-notices.js'
 import { auditEvents } from './store/audit.js'
 import { userApi } from './test-api.js'
 
@@ -123,6 +124,18 @@ describe('local browser sign-in', () => {
     const after = await userApi(rotated).sendRaw('GET', '/system', undefined, { ...HOST, cookie })
     expect(after.status).toBe(401)
     expect((await sendRaw('GET', '/system', undefined, { ...HOST, cookie })).status).toBe(401)
+  })
+
+  it('signs out at start the browsers an earlier local token signed in, and audits it', async () => {
+    const kept = await browser()
+    await endOldTokenSessions(localAuth({ user: userToken, ea: eaToken }).sessionKey)
+    expect((await sendRaw('GET', '/system', undefined, { ...HOST, cookie: kept })).status).toBe(200)
+    await endOldTokenSessions(localAuth({ user: 'r'.repeat(43), ea: eaToken }).sessionKey)
+    expect((await sendRaw('GET', '/system', undefined, { ...HOST, cookie: kept })).status).toBe(401)
+    expect(await auditEvents.latest('system.sessions_revoked')).toMatchObject({
+      actor: 'system',
+      detail: { reason: 'local_token_changed' },
+    })
   })
 
   it('announces a first local sign-in on a kind of device to every other browser, once', async () => {

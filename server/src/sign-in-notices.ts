@@ -5,6 +5,7 @@ import { inBackground } from './background.js'
 import { currentBrowserSession } from './browser-session.js'
 import { pushToEveryDevice } from './notifications.js'
 import { oneLineName } from './policy/plain-message.js'
+import { endStaleLocalSessions } from './seti-auth.js'
 import { signInKey, type SignInWho } from './sign-in-keys.js'
 import { noticeRows, seenRows } from './store/auth-notices.js'
 
@@ -96,5 +97,21 @@ export function accessIdentitySeen(c: Context, identity: string | null): void {
       accessChecked.delete(key)
       throw e
     }
+  })
+}
+
+/** At start: browsers an earlier local token signed in are signed out, since it no longer works. */
+export async function endOldTokenSessions(sessionKey: string | null): Promise<void> {
+  const ended = await endStaleLocalSessions(sessionKey)
+  const count = ended.ids.length
+  if (count === 0) {
+    return
+  }
+  await audit.record({
+    actor: 'system',
+    kind: 'system.sessions_revoked',
+    subject_type: 'system',
+    summary: `Signed out ${String(count)} ${count === 1 ? 'browser' : 'browsers'} the old local token signed in`,
+    detail: { count, reason: 'local_token_changed', push_devices_removed: ended.push },
   })
 }
