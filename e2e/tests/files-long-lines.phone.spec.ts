@@ -1,7 +1,7 @@
 import { expect, test } from './support/fixtures.js'
 import { longestTask, seedLongLineAgent, watchLongTasks } from './support/long-lines.js'
 import { expectFitsPhone } from './support/phone-layout.js'
-import { filesPanel, openViewerFile } from './support/viewer-files.js'
+import { filesPanel, openFileActions, openViewerFile } from './support/viewer-files.js'
 
 test('a page with one huge line opens plain on a phone, and an 8 MB page previews without its source', async ({
   page,
@@ -32,7 +32,8 @@ test('a page with one huge line opens plain on a phone, and an 8 MB page preview
   const huge = panel.frameLocator('iframe[title="Preview of huge-page.html"]')
   await expect(huge.getByText('Paragraph 3882 of the report.')).toBeAttached()
   await expect(panel.getByRole('button', { name: 'Source', exact: true })).toHaveCount(0)
-  await expect(panel.getByRole('link', { name: 'Download huge-page.html' })).toBeVisible()
   await expect(panel.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0)
   await expectFitsPhone(page, 'an 8 MB page')
+  await openFileActions(page)
+  await expect(page.getByRole('menuitem', { name: 'Download' })).toHaveAttribute('download', 'huge-page.html')
 })

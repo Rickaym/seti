@@ -215,6 +215,11 @@ export interface ModKit {
   copy: (text: string, what: string, quiet?: boolean) => Promise<boolean>
   /** Puts its children in the file viewer's header, beside Edit and Download. */
   ViewerActions: ComponentType<{ children: ReactNode }>
+  /**
+   * A quiet info mark for a note that needs no row of its own, such as how a view previews its
+   * file: hover or focus shows `text`, a tap on a phone, and it is the mark's description.
+   */
+  InfoMark: ComponentType<{ label: string; text: string }>
   /** A file's bytes from a viewer's `url`, failing with Seti's reason when it refuses. */
   fetchRaw: (url: string, signal: AbortSignal) => Promise<Response>
   /** The message of anything thrown, for a failure line. */

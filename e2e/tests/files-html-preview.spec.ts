@@ -1,13 +1,16 @@
 import { expect, test } from './support/fixtures.js'
 import {
   expectAllBlocked,
+  expectOneBar,
   expectProbeBlocked,
   FRESH_STORAGE,
   HTML_MOD_OFF_NOTE,
+  OFFLINE_NOTE,
   outsideRequests,
   PAGE_CONSOLE_ERRORS,
   PAGE_VIOLATIONS,
   previewFrame,
+  previewNote,
   previewStatus,
   SCRIPTS_OFF_NOTE,
   seedHtmlAgent,
@@ -40,11 +43,27 @@ test('an HTML file previews with scripts off, and with Scripts on still reaches 
     const status = previewFrame(page, 'status.html')
     await expect(status.getByRole('heading', { name: 'Deploy status' })).toBeVisible()
     await expect(status.locator('#out')).toHaveText('Waiting for the script')
-    await expect(panel.getByText(SCRIPTS_OFF_NOTE)).toBeVisible()
+    await expectOneBar(page, 'status.html')
+    await page.screenshot({ path: test.info().outputPath('html-preview-desktop.png') })
+    await expect(previewNote(page)).toHaveAccessibleDescription(SCRIPTS_OFF_NOTE)
+    await expect(panel.getByText(SCRIPTS_OFF_NOTE)).toHaveCount(0)
     await turnOnScripts(page, 'status.html', 'click')
     await expect(status.locator('#out')).toHaveText('Rendered by the page script')
-    await expect(panel.getByText("Previewed offline: web links, remote scripts and images don't load.")).toBeVisible()
+    await expect(previewNote(page)).toHaveAccessibleDescription(OFFLINE_NOTE)
+    await previewNote(page).hover()
+    await expect(page.getByRole('tooltip').filter({ hasText: OFFLINE_NOTE })).toBeVisible()
     await expect(panel.getByRole('link', { name: 'Download status.html' })).toBeVisible()
+
+    await panel.getByTestId('viewer-header').getByText('status.html', { exact: true }).click()
+    await page.keyboard.press('Control+f')
+    const search = panel.getByRole('search')
+    await expect(search).toBeVisible()
+    const header = await panel.getByTestId('viewer-header').boundingBox()
+    const bar = await search.boundingBox()
+    expect(Math.abs((bar?.y ?? 0) - (header?.y ?? 0) - (header?.height ?? 0))).toBeLessThanOrEqual(1)
+    await page.keyboard.press('Escape')
+    await expect(search).toHaveCount(0)
+    await expectOneBar(page, 'status.html')
 
     await panel.getByRole('button', { name: 'Source', exact: true }).click()
     await expect(panel.locator('iframe')).toHaveCount(0)

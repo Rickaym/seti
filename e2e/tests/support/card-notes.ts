@@ -9,9 +9,9 @@ export async function emptyCardNotes(page: Page): Promise<void> {
   await expect(keys).toBeVisible()
   const first = await noteStyle(keys)
   await page.goto('/#settings/signin')
-  const browsers = main.getByText('No browser is signed in with a passkey.')
-  await expect(browsers).toBeVisible()
-  expect(await noteStyle(browsers)).toEqual(first)
+  const devices = main.getByRole('region', { name: 'Phones' }).getByText(/^No phone is paired/)
+  await expect(devices).toBeVisible()
+  expect(await noteStyle(devices)).toEqual(first)
 }
 
 /** What makes two notes look alike: their padding, type size and colour. */

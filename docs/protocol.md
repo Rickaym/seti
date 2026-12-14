@@ -898,7 +898,8 @@ interrupted only for that.
   `Cut off by a restart`.
 - ATT-21: Re-notify, once each: `ask_remind` after a turn ended on a prose question still
   unanswered (`Still waits: <question>`); when a permission request reaches four fifths of its
-  timeout, and no later than 5 min before its end (reason line gains `, times out soon`).
+  timeout, no later than 5 min before its end and never before half of it (reason line gains
+  `, times out soon`).
 - ATT-38: Every push MUST keep its push service's answer on the device: a 2xx sets `delivered_at`
   and ends the device's failure streak; any other status, or no answer, sets `failed_at` and
   `last_error` (the status code in plain words, never the endpoint) and starts `failing_since`. A
@@ -1584,8 +1585,8 @@ interrupted only for that.
   the call when there is one. The reason line is the implementation's own words about why it
   asks: a call an `ask` rule holds names that rule ("Your Ask rule holds this: <rule>"); it never
   repeats the agent's description, and with no known reason there is no reason line.
-- PERM-7: Timeout is one install-wide setting: off, 15 min, 1 h (default), 4 h or 24 h from when
-  the request was raised. A new value applies to waiting requests.
+- PERM-7: Timeout is one install-wide setting: off, 3 min, 15 min, 1 h (default), 4 h or 24 h
+  from when the request was raised. A new value applies to waiting requests.
 - PERM-8: At the deadline the request MUST be denied with `timed_out`. The agent is told nobody
   answered, that it is no judgement on the action, and to carry on or ask again; for a call a
   review or Ask rule holds, also that the rule holds it, so it asks the user or waits for their
@@ -4122,14 +4123,44 @@ Optional and off by default: a maintenance session per agent that consolidates i
   Why: an older client must survive a newer server.
 - API-8: Writes need a JSON content type and, from browser sessions, the control room's own
   `Origin`. Bodies other than uploads are capped at `body_max`.
-- API-9: Auth is one of: the local token (`Authorization: Bearer`, loopback only); a passkey
-  session (HttpOnly, SameSite cookie, `session_life`, user verification); an identity proxy's
-  signed assertion, verified; a paired device proof. The first passkey needs a browser already let
+- API-9: Auth is one of: the local token (`Authorization: Bearer`, loopback only); a browser
+  session a passkey started, or on loopback the local token (HttpOnly, SameSite cookie,
+  `session_life`, user verification for a passkey); an identity proxy's signed assertion,
+  verified; a paired device proof. The first passkey needs a browser already let
   in or a single-use setup code printed on the host. Sign-in, setup and pairing are rate limited.
 - API-33: While passkey sign-in is required, turning it off MUST come from a passkey session with
   a passkey check from the last five minutes; the local token alone is refused and pointed at the
   setup code. Turning it on and enrolling a passkey with the local token stay open, so the host
   alone can always get back in, and each change is audited.
+- API-36: Every browser session is a record on the server, whether a passkey or, on loopback, the
+  local token started it. Settings, Sign-in lists each live one with its device (the browser and
+  system families only, such as Safari on iPhone; no fuller user agent is kept), how it signed in,
+  when it signed in and was last used, and marks This device. Revoke ends one session and Revoke
+  others every live session but the one asking. Ending a session, by Revoke, sign-out, expiry,
+  removing its passkey or a new local token, ends at once everything it holds: its next request
+  answers 401, the terminal sockets and event streams it opened close, and the push subscription
+  its browser turned on is dropped. Paired devices keep their own keys. While Require passkey is
+  on, ending another browser's session, Revoke others and removing a passkey need a passkey
+  session with a passkey check from the last five minutes, and so does adding a passkey from a
+  passkey session; the local token alone may still enroll a passkey (API-33), so the host stays
+  the way back in. A local-token session holds only on loopback.
+  `GET /api/auth/sessions`, `DELETE /api/auth/sessions` and `DELETE /api/auth/sessions/:id` refuse
+  the EA, agents' Seti tools and mods, and each revocation is audited.
+- API-37: A new passkey, a removed passkey, a newly paired device, another browser signed out, the
+  first sign-in with a passkey or the local token on a kind of device it never signed in on, and
+  the first request of an identity proxy's identity are each announced: one audit line, a push to
+  every device with push whatever the notification settings, the devices of the browsers a
+  sign-out ends included, and a notice every other signed-in
+  browser shows until it is dismissed there. The notice names what changed, when and on which
+  device, and its Sessions button opens the list (API-36); the browser session that caused it shows
+  none. A browser shows only notices newer than its first read of them, from
+  `GET /api/auth/notices`, which keeps 7 days and refuses the EA, agents and mods. Passkey and
+  device names hold no control, direction or invisible characters, and a notice quotes a name so
+  that nothing in it can end the quote. "Never signed in on" is a coarse signal: Seti keeps one
+  browser-and-system label per passkey or for the local token, so a second device with the same
+  label or a forged user agent signs in silently; the Sessions list is the control. Seti looks
+  nothing up about an address or a device to describe it. Why: a copied passkey, a pairing code
+  someone else used or an identity the proxy admits by mistake would otherwise go unseen.
 - API-11: Pairing takes a single-use 128-bit code (`pair_ttl`): the device posts
   `{code, name, platform, public_key}` (P-256) and gets `{device_id, scopes}`. Its proof is
   `Authorization: SetiDevice <JWS>`, header `{alg: ES256, typ: seti-device+jwt, kid: <device_id>}`,
@@ -4301,10 +4332,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   opened in the agent's folder as sub-tabs, then, set apart from them, the home folder's running
   terminals, the same ones Terminals lists (API-24). New starts a shell in the agent's folder,
   inside its sandbox when it has one; Home starts one in the user's home folder, on the host as
-  the user and outside every sandbox. A home terminal's sub-tab carries a house, and the line under
-  the sub-tabs names where the shown shell runs: Home folder and the folder for a home shell, never
-  the agent's name, or the agent's name and its folder for the agent's own. The house takes the
-  warning colour, since a home shell reaches more than any agent; the agent's shell stays plain.
+  the user and outside every sandbox. A home terminal's sub-tab carries a house, and the shown
+  sub-tab's tooltip says where its shell runs and in which folder; no line of its own stands
+  between the sub-tabs and the terminal. The house takes the warning colour, since a home shell
+  reaches more than any agent; the agent's shell stays plain.
   A home terminal is the user's: it stays picked as the user moves to another agent's Terminal
   tab, and archiving, restarting or deleting an agent or changing its sandbox leaves it running.
   Nothing about a home terminal reaches an agent: not its prompt, its reach record, its Processes
@@ -4328,6 +4359,19 @@ Optional and off by default: a maintenance session per agent that consolidates i
   frame, empty state or reconnect. A view out of sight lasts ten minutes and at most six are kept,
   the one hidden longest going first; closing a terminal, or showing it alone or in a layout, ends
   its kept view.
+- API-37: A file open in Files shows one bar above its content: back, the file's name, then its
+  actions. The list's bar (place, search, order, hidden files, refresh), its folder path and a
+  new-file form belong to the list and do not show while a file is open; back returns to them.
+  Actions never take a second row: once the bar is narrow, as on a phone, Copy contents, Download
+  and Share move into one menu. The Files search shows only while it is open, from Ctrl+F (Cmd+F
+  on Apple) or Search, and Esc or its close puts it away; with a file open it sits under the
+  file's bar as the only second row, and picking a file from it opens the file with the search put
+  away and its query kept for the next Ctrl+F. Find in a file's text opens under the bar the same
+  way. A note on how a view shows its file, such as an HTML page's "Previewed offline: web links,
+  remote scripts and images don't load.", is a quiet info mark among the actions, never a row:
+  hover or focus shows it on a desktop, a tap on a phone, and it is the mark's accessible
+  description. A view's own working controls, such as a diagram's zoom, a PDF's pages or a
+  table's filter, MAY add a row of their own.
 - API-27: An agent's plan shows in its header, right after the state: "N/M",
   where N counts the steps completed and not the one under way. The header, the plan and the
   agent's row in the list word the count the same way, and the count keeps its width while the
@@ -4635,7 +4679,7 @@ others.
 | Mods         | Storage 64 KB a value, 1 MB a mod. Ask 10 min, 3 open a mod. Command timeout 1 to 600 s. Schedule 5 min to 1 day.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Mod engine   | `mod_limits`: 32 MB; compute 5 s; wall 10 s (schedule 30 s); 50 calls; 10 fetches; queue 20; 60 events a minute; 20 failures an hour turn the mod off.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Sharing      | Preview pages 1 to 50. `share_rate` a minute per client: 30 misses, 120 pages or downloads, 600 images. `share_size` 10 MB. Expiry 1, 7 or 30 days.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Client       | `sse_keepalive` 15 s. `body_max` 8 MB. `session_life` idle 7 days, absolute 30 days. Setup code 15 min. Attempts per 10 min: 20 sign-in, 20 setup, 10 pairing. `pair_ttl` 5 min.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Client       | `sse_keepalive` 15 s. `body_max` 8 MB. `session_life` idle 7 days, absolute 30 days. Setup code 15 min. Sign-in notices 7 days. Attempts per 10 min: 20 sign-in, 20 setup, 10 pairing. `pair_ttl` 5 min.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | Diff         | `diff_file` 3000 lines or 256 KB. `diff_files` 500.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Uploads      | `upload_file` 25 MB. `upload_stall` 30 s. `upload_idle` 60 s. `upload_time` 30 min.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Opinions     | `opinion_sizes`: question 8,000, context 60,000, files 40,000 in all, answer 8,000 characters. `opinion_files` 5. `opinion_rate` 1 at a time, 20 an hour, 60 a day an agent. Time 5 min. 4,000 output tokens. $1 a call.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |

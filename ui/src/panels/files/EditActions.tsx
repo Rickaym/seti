@@ -4,6 +4,7 @@ import { Hint } from '@/components/Hint'
 import { ToggleButton } from '@/components/ToggleButton'
 import { TEXT_KEYS } from '@/components/find/find-keys'
 import { Button } from '@/components/ui/button'
+import { WIDE_HEADER_ONLY } from '@/panels/files/viewer-actions'
 
 /** Whether a diagram or table shows its text, and the switch between the two. */
 export interface SourceToggle {
@@ -39,7 +40,7 @@ export function EditActions({
 }: EditActionsProps) {
   return (
     <>
-      <CopyButton text={text} label="Copy contents" variant="outline" />
+      <CopyButton text={text} label="Copy contents" variant="outline" className={WIDE_HEADER_ONLY} />
       {onFind !== null && (
         <Hint text={`Find in this file (${TEXT_KEYS.find})`}>
           <Button variant="outline" size="icon-sm" aria-label="Find in file" onClick={onFind}>

@@ -8,6 +8,8 @@ import {
   type PermissionTimeoutSettings,
   type Task,
   timedOutMessage,
+  timeoutAt,
+  timeoutWarnAt,
 } from '@seti/shared'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asAgent } from './access.js'
@@ -268,6 +270,17 @@ describe('permission request timeout', () => {
     await sendOk('PUT', '/permissions/timeout', { request_timeout_minutes: 15 })
     expect(await stateOf(task.id, 'denied')).toMatchObject({ timed_out: true })
     expect((await reply(task.id)).message).toBe(timedOutMessage(15))
+  })
+
+  it('takes three minutes, and warns no earlier than half way through it', async () => {
+    const set = await sendOk<PermissionTimeoutSettings>('PUT', '/permissions/timeout', { request_timeout_minutes: 3 })
+    expect(set.request_timeout_minutes).toBe(3)
+    const raised = '2026-12-14T10:00:00.000Z'
+    const short = { created_at: raised, timeout_at: timeoutAt(raised, 3) }
+    expect(timeoutWarnAt(short)).toBe(Date.parse(raised) + 90_000)
+    const long = { created_at: raised, timeout_at: timeoutAt(raised, 60) }
+    expect(timeoutWarnAt(long)).toBe(Date.parse(raised) + 48 * 60_000)
+    await sendOk('PUT', '/permissions/timeout', { request_timeout_minutes: 60 })
   })
 
   it('lets only the user change the timeout, and audits the old and new value', async () => {

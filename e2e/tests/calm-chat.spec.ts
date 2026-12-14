@@ -131,3 +131,18 @@ test('the message box laps the transcript, so text ends behind the box', async (
   expect(pane.y + pane.height).toBeGreaterThan(box.y + 8)
   expect(pane.y + pane.height).toBeLessThan(box.y + box.height)
 })
+
+test('the message box is centred on the column of a transcript that scrolls', async ({ page }) => {
+  const id = await seedCalmChat(unique('Calm centre'))
+  await page.setViewportSize({ width: 1280, height: 420 })
+  await page.goto(`/#agents/${id}`)
+  await expect(transcript(page).locator('p').filter({ hasText: CALM_CHAT.outro })).toBeVisible()
+  expect(await transcript(page).evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true)
+  const text = await column(page).boundingBox()
+  const box = await messageBox(page).getByTestId('message-box').boundingBox()
+  if (text === null || box === null) {
+    throw new Error('the chat is not laid out')
+  }
+  expect(Math.abs(text.x + text.width / 2 - (box.x + box.width / 2))).toBeLessThan(1)
+  expect(Math.abs(text.width - box.width)).toBeLessThan(1)
+})

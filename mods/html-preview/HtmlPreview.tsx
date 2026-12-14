@@ -51,8 +51,8 @@ export const pageView = (kit: ModKit) =>
             iconOnly
             hint={scripts ? 'Turn the page scripts off' : SCRIPTS_HINT}
           />
+          <kit.InfoMark label="About the preview" text={note} />
         </kit.ViewerActions>
-        <p className="shrink-0 border-b border-border px-4 py-1 text-2xs text-muted-foreground">{note}</p>
         {/* Canvas in the light scheme is the white a browser tab gives a page without a background. */}
         <iframe
           key={String(scripts)}

@@ -564,7 +564,8 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.43.0, which adds messaging adapters (`messaging.adapter`,
+This Seti offers mod API 1.44.0, which adds the kit's `InfoMark`, a quiet info mark for a
+viewer's note that needs no row of its own; 1.43.0 added messaging adapters (`messaging.adapter`,
 `messagingAdapters`, `onMessaging` and the server half's `registerMessagingAdapter`); 1.42.0 added
 the kit's `Page`, the page Seti draws its own sections with; 1.41.0 added `Today` and `settings` to the `sky` point; 1.40.0 added
 the bundled-only `sky` point (`registerSky`) and retired the `header` view place, whose one user was the Weather mod; 1.39.0 let the kit's
@@ -992,7 +993,11 @@ path), and the `theme`, whose `key` changes with the theme. A viewer that `saves
 when the file on disk still has `baseHash` and answers the new hash, or null when the file changed
 since; Seti then reads the file again and hands the viewer its new `text` and `hash`, so the viewer
 decides whether to show it or ask, as `mods/draw/` offers Reload or Keep; `load` makes the viewer its own chunk, fetched the first time a file opens.
-`kit.ViewerActions` puts buttons in the file's header and `kit.fetchRaw` loads `url`; a lazy viewer
+`kit.ViewerActions` puts buttons in the file's header and `kit.fetchRaw` loads `url`. The header is
+the file's one bar, so a note about how the viewer shows the file goes there too, as
+`kit.InfoMark` with a short `label` and the note as `text`: hover or focus shows it, a tap on a
+phone, and screen readers read it as the mark's description; `mods/html-preview/` says how a page
+previews this way. A lazy viewer
 that draws with the kit takes it from a function its chunk exports, as `mods/previews/` does. Seti picks a
 file's viewer in this order: an enabled mod's viewer of its extension, then of its kind, each only
 within its `maxBytes` and on a phone only when it says `phone`. With none, a text
