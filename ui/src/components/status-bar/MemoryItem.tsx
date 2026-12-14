@@ -35,7 +35,7 @@ export function MemoryItem() {
         navigate('settings', 'resources')
       }}
     >
-      <MemoryStick className="size-3" />
+      <MemoryStick className="size-3.5" />
       <span className="tabular-nums">{memory.waiting.length}</span>
     </StatusBarItem>
   )

@@ -22,7 +22,7 @@ export function PermissionCountdown({ request }: { request: PermissionRequest })
     <Hint
       text={`Seti denies this at ${at.toLocaleString()} if nobody answers. The agent is told it timed out and goes on.`}
     >
-      <span className={cn('ml-auto text-2xs text-muted-foreground', left <= LAST_MINUTES_MS && 'text-warning-text')}>
+      <span className={cn('ml-auto text-meta text-muted-foreground', left <= LAST_MINUTES_MS && 'text-warning-text')}>
         denies in {timeLeftLabel(left)}
       </span>
     </Hint>

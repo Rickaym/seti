@@ -78,7 +78,7 @@ export function RowLifetime({
           className="relative inline-flex items-center gap-0.5 tabular-nums hover:text-foreground touch-hit"
         >
           {thread.ends_at === null ? ends : <time dateTime={thread.ends_at}>{ends}</time>}
-          <ChevronDown className="size-3" aria-hidden />
+          <ChevronDown className="size-3.5" aria-hidden />
         </DropdownMenuTrigger>
       </Hint>
       <DropdownMenuContent align="start" collisionPadding={16} className="w-72 max-w-[calc(100vw-2rem)]">

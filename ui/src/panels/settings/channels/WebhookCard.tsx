@@ -192,7 +192,7 @@ export function WebhookCard({
       {info.unavailable !== null && (
         <SettingRow label="Paused" description={`${info.unavailable}, so this webhook refuses every delivery.`}>
           <SettingsLink page="mods">
-            <Package className="mr-1 inline size-3" />
+            <Package className="mr-1 inline size-3.5" />
             Mods
           </SettingsLink>
         </SettingRow>

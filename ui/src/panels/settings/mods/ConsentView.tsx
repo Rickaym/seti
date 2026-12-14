@@ -91,7 +91,7 @@ export function ConsentLine({
           {line.text}
           {line.detail !== null && !quoted && (
             <Hint text={line.detail}>
-              <Info aria-label="More" className="ml-1 inline size-3 text-muted-foreground" />
+              <Info aria-label="More" className="ml-1 inline size-3.5 text-muted-foreground" />
             </Hint>
           )}
         </p>

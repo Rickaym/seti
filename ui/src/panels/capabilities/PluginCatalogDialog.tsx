@@ -79,9 +79,9 @@ function CatalogRow({ plugin, onOpen }: { plugin: CatalogPlugin; onOpen: () => v
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate text-sm font-medium">{plugin.name}</span>
           {plugin.installed && <InstalledTag />}
-          <span className="ml-auto shrink-0 text-2xs text-muted-foreground">{plugin.version ?? ''}</span>
+          <span className="ml-auto shrink-0 text-meta text-muted-foreground">{plugin.version ?? ''}</span>
         </span>
-        <span className="truncate text-2xs text-muted-foreground">{plugin.marketplace}</span>
+        <span className="truncate text-meta text-muted-foreground">{plugin.marketplace}</span>
         {plugin.description !== '' && <span className="line-clamp-2 text-muted-foreground">{plugin.description}</span>}
       </button>
     </li>

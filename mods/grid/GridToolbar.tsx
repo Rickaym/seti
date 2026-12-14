@@ -104,7 +104,7 @@ export function GridToolbar() {
     <div
       role="group"
       aria-label="Grid layout"
-      className="flex shrink-0 items-center border-b border-border bg-background h-[3.375rem] gap-1 py-0 pr-3.5 pl-4"
+      className="flex shrink-0 items-center border-b border-border bg-background h-12 gap-1 py-0 pr-3.5 pl-4"
     >
       <p className="mr-auto min-w-0 truncate text-xs text-muted-foreground tabular-nums">{panelCount(count)}</p>
       <Hint text="Add a terminal to the grid, in the home folder">

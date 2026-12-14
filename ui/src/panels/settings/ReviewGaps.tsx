@@ -9,7 +9,7 @@ export function ReviewGaps({ gaps, onChoose }: { gaps: readonly ReviewGap[]; onC
       {gaps.map((gap) => (
         <li
           key={gap.server}
-          className="flex min-h-8 items-center gap-2 border-b border-border px-3 py-1 text-2xs text-muted-foreground pointer-coarse:min-h-11"
+          className="flex min-h-8 items-center gap-2 border-b border-border px-3 py-1 text-meta text-muted-foreground pointer-coarse:min-h-11"
         >
           <Info className="size-3.5 shrink-0" aria-hidden />
           <span className="min-w-0 flex-1">

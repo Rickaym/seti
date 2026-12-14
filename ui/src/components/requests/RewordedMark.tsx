@@ -7,11 +7,11 @@ export function RewordedMark({ updated }: { updated: boolean }) {
       aria-live="polite"
       aria-atomic="true"
       data-testid="request-updated"
-      className="flex items-center gap-1 text-2xs text-muted-foreground"
+      className="flex items-center gap-1 text-meta text-muted-foreground"
     >
       {updated && (
         <>
-          <RefreshCw className="size-3" aria-hidden />
+          <RefreshCw className="size-3.5" aria-hidden />
           Updated
         </>
       )}

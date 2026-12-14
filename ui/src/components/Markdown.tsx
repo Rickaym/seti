@@ -177,7 +177,10 @@ const components: Components = {
   code: ({ node: _node, ...props }) => (
     <code
       {...props}
-      className={cn('border border-border bg-code font-mono text-[0.85em] rounded-[5px] px-[5px] py-0.5', NO_LIGATURES)}
+      className={cn(
+        'border border-border bg-code font-mono text-[length:max(12px,round(0.875em,2px))] rounded-[5px] px-[5px] py-0.5',
+        NO_LIGATURES,
+      )}
     />
   ),
   pre: Pre,

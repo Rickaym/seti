@@ -39,7 +39,7 @@ function TemplateRow({ template, onPick }: { template: ConnectionTemplate; onPic
             </Badge>
           </span>
           <span className="line-clamp-2 text-muted-foreground">{template.description}</span>
-          <span className="truncate font-mono text-2xs text-muted-foreground">{whereOf(template)}</span>
+          <span className="truncate font-mono text-meta text-muted-foreground">{whereOf(template)}</span>
         </span>
       </button>
     </li>

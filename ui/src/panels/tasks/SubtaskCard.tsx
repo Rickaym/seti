@@ -101,7 +101,7 @@ function CardPrLink({ url, className }: { url: string; className?: string }) {
         data-testid="subtask-pr"
         className={cn('flex min-w-0 items-center gap-0.5 text-primary hover:underline', className)}
       >
-        <GitPullRequest className="size-3 shrink-0" />
+        <GitPullRequest className="size-3.5 shrink-0" />
         <span className="truncate">{prShortLabel(url, null)}</span>
       </a>
     </Hint>
@@ -201,7 +201,7 @@ export function SubtaskCard({ taskId, rowId, startedAt, block, result, subtask, 
       )}
       <details className="group border-t border-border">
         <summary className="flex cursor-pointer list-none items-center gap-2 px-2 py-1 text-muted-foreground">
-          <ChevronRight className="size-3 shrink-0 transition-transform group-open:rotate-90" />
+          <ChevronRight className="size-3.5 shrink-0 transition-transform group-open:rotate-90" />
           Agent call and report
         </summary>
         <div className="space-y-2 border-t border-border px-2 py-2">

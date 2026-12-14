@@ -38,7 +38,7 @@ interface RowProps {
 /** A row's second line: where the PR lives, its CI, threads, conflicts and last update. */
 function RowMeta({ item: { pr, slug, number } }: { item: LinkedPr }) {
   return (
-    <span className="mt-0.5 flex items-center gap-1 pl-5 text-2xs text-muted-foreground">
+    <span className="mt-0.5 flex items-center gap-1 pl-5 text-meta text-muted-foreground">
       <ScrollOnHover text={`${slug}#${String(number)}`} />
       {pr !== null && (
         <>
@@ -94,7 +94,7 @@ function LinkedPrRow({ item, path, owner, agent, onChanged, onSent }: RowProps) 
             aria-label={`Unlink ${item.label}`}
             onClick={() => void unlinkWithUndo(path, item.url, item.label, onChanged)}
           >
-            <X className="size-3" />
+            <X className="size-3.5" />
           </button>
         </Hint>
       </div>
@@ -308,7 +308,7 @@ export function MoreLinkedPrs({ prs, hidden, shown, bare = false, onOpen, ...res
           : undefined
       }
     >
-      <List className="size-3" />
+      <List className="size-3.5" />
       {shown === 0 ? count : `+${String(hidden)} more`}
     </button>
   )

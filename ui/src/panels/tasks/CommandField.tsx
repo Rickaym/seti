@@ -397,7 +397,7 @@ export function ComposerStatus(props: StatusProps) {
     <p
       role="status"
       aria-label="Composer status"
-      className={cn('flex min-h-5 items-center gap-2 px-1 text-2xs', TONE_STYLE[status.tone])}
+      className={cn('flex min-h-5 items-center gap-2 px-1 text-meta', TONE_STYLE[status.tone])}
     >
       {status.badge !== undefined && <Badge className="bg-queued/25 font-mono text-foreground">{status.badge}</Badge>}
       <span className="min-w-0 truncate">{status.text}</span>

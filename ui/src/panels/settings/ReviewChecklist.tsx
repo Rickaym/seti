@@ -40,10 +40,10 @@ function ToolRow({
           onToggle(next === true)
         }}
       />
-      <label htmlFor={id} className="min-w-0 flex-1 py-1 font-mono text-2xs break-all">
+      <label htmlFor={id} className="min-w-0 flex-1 py-1 font-mono text-meta break-all">
         {tool.name}
       </label>
-      {note !== null && <span className="shrink-0 text-2xs text-muted-foreground">{note}</span>}
+      {note !== null && <span className="shrink-0 text-meta text-muted-foreground">{note}</span>}
     </li>
   )
 }
@@ -116,7 +116,7 @@ export function ReviewChecklist({
             <label htmlFor={wholeId} className="font-medium">
               Every tool of {coverage.label}
             </label>
-            <p className="text-2xs text-muted-foreground">
+            <p className="text-meta text-muted-foreground">
               One rule for the server: reads and tools it adds later too.
             </p>
           </div>

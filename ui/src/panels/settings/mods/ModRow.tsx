@@ -102,11 +102,11 @@ export function ModRow({ mod, busy, onToggle }: { mod: ModInfo; busy: boolean; o
           >
             {mod.display_name}
           </button>
-          <span className="text-2xs text-muted-foreground tabular-nums">{mod.version}</span>
+          <span className="text-meta text-muted-foreground tabular-nums">{mod.version}</span>
           <ModBadges mod={mod} />
         </div>
         <p className="truncate">{mod.description}</p>
-        <p className="truncate text-2xs text-muted-foreground">{publisherOf(mod)}</p>
+        <p className="truncate text-meta text-muted-foreground">{publisherOf(mod)}</p>
       </div>
       <div className="relative z-10 flex shrink-0 items-center gap-1">
         <ModStart mod={mod} compact />

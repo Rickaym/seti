@@ -100,7 +100,7 @@ export function CellPicker({ tasks, placed, onPick, onCancel, focusOnMount = fal
           >
             <StatusLight status={status} place="grid" subagents={running} agent={task} />
             <span className="min-w-0 flex-1 truncate">{task.title}</span>
-            <span className="max-w-[40%] shrink-0 truncate text-2xs text-muted-foreground">
+            <span className="max-w-[40%] shrink-0 truncate text-meta text-muted-foreground">
               {placed.has(task.id) ? 'in grid' : seti().agents.placeLabel(task)}
             </span>
           </CommandItem>
@@ -116,7 +116,7 @@ export function CellPicker({ tasks, placed, onPick, onCancel, focusOnMount = fal
             >
               <Terminal />
               <span className="min-w-0 flex-1 truncate">{terminal.name}</span>
-              <span className="shrink-0 text-2xs text-muted-foreground">terminal</span>
+              <span className="shrink-0 text-meta text-muted-foreground">terminal</span>
             </CommandItem>
           ))}
         {onTerminal !== undefined && wantsTerminal(query) && (

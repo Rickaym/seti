@@ -108,7 +108,7 @@ function DialogFooter({
       data-slot="dialog-footer"
       className={cn(
         'flex flex-col-reverse gap-2 sm:flex-row sm:justify-end',
-        '-mx-4 -mb-4 border-t border-border bg-sidebar px-4 py-3',
+        '-mx-4 -mb-4 rounded-b-2xl border-t border-border bg-sidebar px-4 py-3',
         'in-[.p-0]:mx-0 in-[.p-0]:mb-0 max-md:border-t-0 max-md:bg-transparent',
         className,
       )}

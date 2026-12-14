@@ -74,7 +74,7 @@ export function SuggestionList({
         placement === 'above' ? 'absolute bottom-full left-0 mb-1' : 'mt-1',
       )}
     >
-      {heading !== undefined && <div className="px-2 py-1 text-2xs text-muted-foreground">{heading}</div>}
+      {heading !== undefined && <div className="px-2 py-1 text-meta text-muted-foreground">{heading}</div>}
       {rows.map((row, index) => (
         <Suggestion
           key={row.key}
@@ -92,7 +92,7 @@ export function SuggestionList({
         </div>
       )}
       {updating && (
-        <div className="px-2 pt-1 text-2xs text-muted-foreground italic">Updating the list for this directory...</div>
+        <div className="px-2 pt-1 text-meta text-muted-foreground italic">Updating the list for this directory...</div>
       )}
     </div>
   )

@@ -23,6 +23,6 @@ test('the Home and Requests headers share the page bar with its title type', asy
     const title = bar.getByRole('heading', { name, level: 1 })
     await expect(title).toHaveCSS('font-size', '18px')
     await expect(title).toHaveCSS('font-weight', '600')
-    expect(await bar.evaluate((el) => el.getBoundingClientRect().height)).toBe(56)
+    expect(await bar.evaluate((el) => el.getBoundingClientRect().height)).toBe(48)
   }
 })

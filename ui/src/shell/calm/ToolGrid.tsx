@@ -36,8 +36,8 @@ interface ToolProps {
 }
 
 const CELL: Record<GridShape, string> = {
-  row: 'h-11 w-11 min-w-0 shrink justify-center rounded-lg',
-  column: 'size-11 justify-center rounded-lg',
+  row: 'size-8 min-w-0 shrink justify-center rounded-lg pointer-coarse:size-11',
+  column: 'size-8 justify-center rounded-lg pointer-coarse:size-11',
   tiles: 'min-h-16 flex-col justify-center gap-1 rounded-xl px-1 text-meta',
 }
 
@@ -70,7 +70,7 @@ function Tool(props: ToolProps) {
         )}
       >
         <span className="relative">
-          <Icon className="size-[18px]" />
+          <Icon className={tiles ? 'size-[18px]' : 'size-4'} />
           {count !== null && (
             <SectionCount {...count} id={countId} className={cn(ICON_CORNER, 'bg-muted text-foreground')} />
           )}
@@ -81,7 +81,7 @@ function Tool(props: ToolProps) {
           <span
             aria-hidden
             data-current-mark=""
-            className="absolute inset-x-3 bottom-0.5 h-0.5 rounded-full bg-foreground"
+            className="absolute inset-x-2 bottom-0.5 h-0.5 rounded-full bg-foreground pointer-coarse:inset-x-3"
           />
         )}
       </button>

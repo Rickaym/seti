@@ -33,7 +33,7 @@ function EditLines({ draft, onReset }: { draft: MessageDraft; onReset: () => voi
   }
   return (
     <div className="flex flex-col gap-0.5 pl-2.5">
-      <div className="flex items-center gap-1 text-2xs text-muted-foreground">
+      <div className="flex items-center gap-1 text-meta text-muted-foreground">
         <span>Edited</span>
         <Hint text="Restore the agent's text">
           <Button size="xs" variant="ghost" className="text-muted-foreground" onClick={onReset}>
@@ -43,12 +43,12 @@ function EditLines({ draft, onReset }: { draft: MessageDraft; onReset: () => voi
         </Hint>
       </div>
       {problem !== null && (
-        <p role="alert" className="text-2xs text-destructive">
+        <p role="alert" className="text-meta text-destructive">
           {problem}
         </p>
       )}
-      {careful !== null && <p className="text-2xs text-warning-text">{careful}</p>}
-      {simplified !== null && <p className="text-2xs text-muted-foreground">{simplified}</p>}
+      {careful !== null && <p className="text-meta text-warning-text">{careful}</p>}
+      {simplified !== null && <p className="text-meta text-muted-foreground">{simplified}</p>}
     </div>
   )
 }
@@ -62,10 +62,10 @@ function KeepBreaks({ draft }: { draft: MessageDraft }) {
   }
   return (
     <Hint text={breaks.hint}>
-      <span className="flex w-fit items-center gap-1.5 pl-2.5 text-2xs text-muted-foreground pointer-coarse:min-h-11">
+      <span className="flex w-fit items-center gap-1.5 pl-2.5 text-meta text-muted-foreground pointer-coarse:min-h-11">
         <Switch id={id} size="sm" checked={draft.keep} onCheckedChange={draft.setKeep} />
         <label htmlFor={id} className="flex items-center gap-1">
-          <WrapText aria-hidden className="size-3" />
+          <WrapText aria-hidden className="size-3.5" />
           Line breaks
         </label>
       </span>
@@ -154,7 +154,10 @@ export function MessageEditor({ draft, shown, tool, clamp = false, onRead, onSub
             <span data-testid="plain-message" className={cn(QUOTE, 'block min-w-0 flex-1', cut && 'line-clamp-3')}>
               {shown}
             </span>
-            <Pencil aria-hidden className="mt-0.5 size-3 shrink-0 text-muted-foreground group-hover:text-foreground" />
+            <Pencil
+              aria-hidden
+              className="mt-0.5 size-3.5 shrink-0 text-muted-foreground group-hover:text-foreground"
+            />
           </button>
         </Hint>
       )}

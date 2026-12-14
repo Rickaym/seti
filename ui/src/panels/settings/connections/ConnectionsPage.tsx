@@ -53,10 +53,10 @@ function Row({ connection }: { connection: Connection }) {
         >
           {connection.name}
         </button>
-        <span className="shrink-0 text-2xs text-muted-foreground">{kindLabel(connection)}</span>
+        <span className="shrink-0 text-meta text-muted-foreground">{kindLabel(connection)}</span>
         <ChevronRight className="ml-auto size-4 shrink-0 text-muted-foreground" aria-hidden />
       </div>
-      <p className="mt-1 text-2xs wrap-anywhere text-muted-foreground">
+      <p className="mt-1 text-meta wrap-anywhere text-muted-foreground">
         {connection.hosts.length === 0 ? 'No hosts' : connection.hosts.join(', ')} -{' '}
         {carriers === '' ? 'In no credential' : `In ${carriers}`}
       </p>

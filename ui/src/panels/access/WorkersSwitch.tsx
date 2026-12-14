@@ -55,7 +55,7 @@ export function WorkersRow({
       <Hint text={idle === null ? WORKERS_HINT : `${idle}. ${WORKERS_HINT}`}>
         <label htmlFor={id} className="min-w-0 flex-1">
           <span className="block font-medium">Workers</span>
-          <span className="block text-2xs text-muted-foreground">{noteOf(idle, on)}</span>
+          <span className="block text-meta text-muted-foreground">{noteOf(idle, on)}</span>
         </label>
       </Hint>
       <Switch

@@ -102,7 +102,7 @@ export function ViewerHeader(props: ViewerHeaderProps) {
   return (
     <div
       data-testid="viewer-header"
-      className="@container/viewer flex shrink-0 items-center gap-2 border-b border-border px-3 py-1.5 max-md:gap-1 max-md:px-1.5"
+      className="@container/viewer flex h-12 shrink-0 items-center gap-2 border-b border-border px-3 max-md:h-auto max-md:gap-1 max-md:px-1.5 max-md:py-1.5"
     >
       <Hint text="Back to the folder">
         <Button variant="ghost" size="icon-sm" aria-label="Back to the folder" onClick={onBack}>
@@ -113,7 +113,7 @@ export function ViewerHeader(props: ViewerHeaderProps) {
         <Hint slow text={target.path}>
           <div className="truncate text-sm font-medium">{nameOf(target.path)}</div>
         </Hint>
-        <div className="truncate text-2xs text-muted-foreground">{detail ?? (creating ? 'New file' : '')}</div>
+        <div className="truncate text-meta text-muted-foreground">{detail ?? (creating ? 'New file' : '')}</div>
       </div>
       <div ref={actionsRef} className="flex shrink-0 items-center gap-1.5 empty:hidden @max-md/viewer:gap-1" />
       {meta !== null && (

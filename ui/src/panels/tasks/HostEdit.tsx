@@ -11,7 +11,7 @@ function Caution({ pattern }: { pattern: string }) {
   const caution = hostPatternCaution(pattern)
   return caution === null ? null : (
     <p className="flex items-start gap-1 text-warning-text">
-      <TriangleAlert className="mt-px size-3 shrink-0" aria-hidden />
+      <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
       {caution}
     </p>
   )
@@ -22,7 +22,7 @@ function Preview({ text, asked }: { text: string; asked: string }) {
   const checked = checkHost(text)
   if ('refusal' in checked) {
     return (
-      <p role="alert" className="text-2xs text-destructive">
+      <p role="alert" className="text-meta text-destructive">
         {checked.refusal}
       </p>
     )
@@ -32,9 +32,9 @@ function Preview({ text, asked }: { text: string; asked: string }) {
   return (
     <p
       aria-label="Preview"
-      className={`flex items-center gap-1 text-2xs ${matches ? 'text-success' : 'text-warning-text'}`}
+      className={`flex items-center gap-1 text-meta ${matches ? 'text-success' : 'text-warning-text'}`}
     >
-      <Icon className="size-3 shrink-0" aria-hidden />
+      <Icon className="size-3.5 shrink-0" aria-hidden />
       {matches ? 'Matches' : 'Does not match'} <code className="font-mono break-all">{asked}</code>
     </p>
   )
@@ -66,7 +66,7 @@ function HostField({
           onChange(event.target.value)
         }}
       />
-      <span className="text-2xs text-muted-foreground">
+      <span className="text-meta text-muted-foreground">
         * stands for any part of the first name, {'{n}'} for digits; the port stays as asked
       </span>
       <Preview text={value} asked={asked} />
@@ -104,7 +104,7 @@ function FamilySuggestion({
           {family.label}
         </Button>
       </Hint>
-      <code className="font-mono text-2xs break-all text-muted-foreground">{family.pattern}</code>
+      <code className="font-mono text-meta break-all text-muted-foreground">{family.pattern}</code>
       <Caution pattern={family.pattern} />
     </div>
   )

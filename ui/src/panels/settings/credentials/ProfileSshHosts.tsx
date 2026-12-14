@@ -32,12 +32,12 @@ function HostRow({
         }}
       >
         <span className="block truncate font-mono text-sm">{host.alias}</span>
-        <span className="block truncate text-2xs text-muted-foreground">
+        <span className="block truncate text-meta text-muted-foreground">
           {host.user} at {host.route}
         </span>
         {host.key_id === null && (
-          <span className="flex items-center gap-1 text-2xs text-warning-text">
-            <TriangleAlert className="size-3 shrink-0" aria-hidden />
+          <span className="flex items-center gap-1 text-meta text-warning-text">
+            <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
             No key yet
           </span>
         )}

@@ -15,10 +15,10 @@ const labelOf = (pr: RequestPr) => `${pr.repo.split('/').at(-1) ?? pr.repo}#${St
 /** The PR icon the agent header shows, or the linked-PR list's icon for a merged or closed one. */
 function StateIcon({ pr }: { pr: RequestPr }) {
   if (pr.state !== 'merged' && pr.state !== 'closed') {
-    return <GitPullRequest className="size-3 shrink-0" />
+    return <GitPullRequest className="size-3.5 shrink-0" />
   }
   const { icon: Icon, className, title } = PR_GROUPS[pr.state]
-  return <Icon className={cn('size-3 shrink-0', className)} role="img" aria-label={title} />
+  return <Icon className={cn('size-3.5 shrink-0', className)} role="img" aria-label={title} />
 }
 
 /** What Seti's words above already say of the one PR, shown on its line in place of a repeat. */
@@ -60,7 +60,7 @@ function RequestPrChip({ pr, facts }: { pr: RequestPr; facts: PrFacts | undefine
           rel="noreferrer"
           aria-label={`Open ${label} on GitHub`}
         >
-          <ExternalLink className="size-3" />
+          <ExternalLink className="size-3.5" />
         </a>
       </Hint>
     </span>

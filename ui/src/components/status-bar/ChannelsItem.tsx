@@ -38,7 +38,7 @@ export function ChannelsItem() {
         navigate('settings', 'channels')
       }}
     >
-      <RadioTower className="size-3" />
+      <RadioTower className="size-3.5" />
       <CalmWord>Channels</CalmWord>
       <span>{n}</span>
     </StatusBarItem>

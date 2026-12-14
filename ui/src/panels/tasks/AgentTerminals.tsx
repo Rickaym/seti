@@ -1,7 +1,7 @@
 import type { Task, TerminalRef } from '@seti/shared'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { cn } from '@/lib/utils'
-import { AgentTerminalBar, TerminalPlaceLine } from '@/panels/tasks/AgentTerminalBar'
+import { AgentTerminalBar } from '@/panels/tasks/AgentTerminalBar'
 import { drawerHome, useDrawerHome } from '@/panels/tasks/drawer-home'
 import { KeptTerminalView } from '@/panels/terminal/KeptTerminals'
 import { useKeptWhere } from '@/panels/terminal/kept-terminals'
@@ -89,6 +89,7 @@ export function AgentTerminals({ task, ask, narrow }: AgentTerminalsProps) {
         mine={mine}
         homes={homes}
         current={current}
+        where={where}
         onPick={(terminal) => {
           if (terminal.task === null) {
             pickHome(terminal)
@@ -110,7 +111,6 @@ export function AgentTerminals({ task, ask, narrow }: AgentTerminalsProps) {
           closeTerminal(terminal.id)
         }}
       />
-      {current !== null && <TerminalPlaceLine terminal={current} agent={task.title} where={where} />}
       <div className={cn('relative min-h-0 flex-1', current === null && 'hidden')}>
         {current !== null && (
           <KeptTerminalView key={current.id} tab={{ id: current.id, taskId: current.task }} softKeys={narrow} />

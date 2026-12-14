@@ -101,7 +101,7 @@ export function UsageFilters({
           }}
         >
           {filter.agent.name}
-          <X className="size-3" aria-hidden />
+          <X className="size-3.5" aria-hidden />
         </Button>
       )}
     </div>

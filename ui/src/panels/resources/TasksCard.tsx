@@ -48,7 +48,7 @@ function Flags({ row }: { row: TaskProcess }) {
               critical ? 'text-destructive' : 'text-warning-text',
             )}
           >
-            <Icon className="size-3" aria-hidden />
+            <Icon className="size-3.5" aria-hidden />
             {FLAG_LABEL[flag]}
           </span>
         )
@@ -78,7 +78,7 @@ function TaskTitle({ row }: { row: TaskProcess }) {
       {!task.sandboxed && (
         <Hint text={UNSANDBOXED}>
           <span role="img" aria-label={UNSANDBOXED} className="flex shrink-0 items-center text-warning-text">
-            <ShieldOff className="size-3" aria-hidden />
+            <ShieldOff className="size-3.5" aria-hidden />
           </span>
         </Hint>
       )}

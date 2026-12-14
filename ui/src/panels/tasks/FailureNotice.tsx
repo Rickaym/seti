@@ -40,7 +40,7 @@ export function FailureLine({ taskId, raw }: { taskId: string; raw: string }) {
         <span>{failure.title}</span>
         <span className="text-muted-foreground">Details</span>
       </summary>
-      <pre className="mt-1 ml-5.5 max-h-40 overflow-auto bg-muted p-2 font-mono text-2xs break-all whitespace-pre-wrap text-muted-foreground">
+      <pre className="mt-1 ml-5.5 max-h-40 overflow-auto bg-muted p-2 font-mono text-meta break-all whitespace-pre-wrap text-muted-foreground">
         {raw}
       </pre>
     </details>
@@ -61,7 +61,7 @@ function useResetLabel(failure: Failure): string | null {
   return `Resets ${resetClock(when, when.getTime() - now)}.`
 }
 
-const CALM_BUTTON = 'h-9 rounded-[10px] px-3.5 text-ui dense:h-8 dense:px-3'
+const CALM_BUTTON = 'h-8 rounded-[10px] px-3.5 text-ui dense:px-3'
 
 interface NoticeProps {
   failure: Failure

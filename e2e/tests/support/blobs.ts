@@ -174,7 +174,7 @@ export async function resetBlobs(request: APIRequestContext): Promise<void> {
 export const SIZE_PX = {
   Small: { fine: 20, coarse: 24 },
   Medium: { fine: 28, coarse: 32 },
-  Large: { fine: 34, coarse: 40 },
+  Large: { fine: 32, coarse: 40 },
 } as const
 
 /**

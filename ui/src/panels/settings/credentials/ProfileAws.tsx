@@ -61,7 +61,7 @@ function Code({ label, text }: { label: string; text: string }) {
   return (
     <pre
       aria-label={label}
-      className="max-h-72 overflow-auto bg-muted p-2 font-mono text-2xs break-all whitespace-pre-wrap"
+      className="max-h-72 overflow-auto bg-muted p-2 font-mono text-meta break-all whitespace-pre-wrap"
     >
       {text}
     </pre>

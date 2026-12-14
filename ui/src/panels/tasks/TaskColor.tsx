@@ -113,7 +113,7 @@ function ColorChip({
         aria-expanded={expanded}
         aria-controls={controls}
         onClick={onToggle}
-        className="focus-ring inline-flex h-7 max-w-full items-center gap-1.5 rounded-lg border border-input py-2 pr-2 pl-2.5 text-xs hover:bg-muted pointer-coarse:h-11"
+        className="focus-ring inline-flex h-7 max-w-full items-center gap-1.5 rounded-lg border border-input py-2 pr-2 pl-2.5 text-ui hover:bg-muted pointer-coarse:h-11"
       >
         {color === null ? (
           <NoneMark className="size-3.5" />
@@ -214,14 +214,14 @@ export function TaskColor({ task, onChanged }: { task: Task; onChanged: () => vo
           <div
             data-testid="agent-color-preview"
             {...agentColorAttr(preview)}
-            className="flex h-7 min-w-0 flex-1 items-center gap-1.5 bg-(--agent-faint) pr-1.5 pl-2 text-2xs inset-ring inset-ring-(--agent-hairline) pointer-coarse:h-11 overflow-hidden rounded-lg"
+            className="flex h-7 min-w-0 flex-1 items-center gap-1.5 bg-(--agent-faint) pr-1.5 pl-2 text-meta inset-ring inset-ring-(--agent-hairline) pointer-coarse:h-11 overflow-hidden rounded-lg"
           >
             <Planet state="idle" color={preview} label={null} />
             <span className="truncate">{task.title}</span>
           </div>
         </div>
         {invalid && (
-          <p id={hint} className="text-2xs text-muted-foreground">
+          <p id={hint} className="text-meta text-muted-foreground">
             Use a hex such as #3b82f6 or #38f.
           </p>
         )}

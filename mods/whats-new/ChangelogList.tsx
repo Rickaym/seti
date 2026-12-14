@@ -17,7 +17,7 @@ function EntryRow({ entry }: { entry: ChangelogEntry }) {
       {entry.unseen ? <NewsDot className="mt-1.5" /> : <span aria-hidden className="size-1.5 shrink-0" />}
       <span
         className={cn(
-          'w-14 shrink-0 text-2xs leading-5 font-medium tracking-normal normal-case',
+          'w-14 shrink-0 text-meta leading-5 font-medium tracking-normal normal-case',
           TYPE_TONE[entry.type ?? ''] ?? 'text-muted-foreground',
         )}
       >

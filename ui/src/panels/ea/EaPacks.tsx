@@ -42,8 +42,8 @@ function CapWarning({ prompt }: { prompt: EaPackPrompt | null }) {
     return null
   }
   return (
-    <p role="status" className="flex items-start gap-1 text-2xs text-warning-text">
-      <TriangleAlert className="mt-px size-3 shrink-0" aria-hidden />
+    <p role="status" className="flex items-start gap-1 text-meta text-warning-text">
+      <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
       {`The role and packs run to ${prompt.chars.toLocaleString()} characters; the EA reads the first ${prompt.max_chars.toLocaleString()}, so the rest is cut.`}
     </p>
   )
@@ -60,8 +60,8 @@ function PackChips({ linked }: { linked: ContextPackSummary[] | null }) {
   return (
     <ul aria-label="EA context packs" className="flex min-w-0 flex-1 flex-wrap gap-1">
       {references.map((pack) => (
-        <li key={pack.id} className="flex max-w-56 items-center gap-1 border border-border px-1.5 py-px text-2xs">
-          <BookOpen className="size-3 shrink-0" aria-hidden />
+        <li key={pack.id} className="flex max-w-56 items-center gap-1 border border-border px-1.5 py-px text-meta">
+          <BookOpen className="size-3.5 shrink-0" aria-hidden />
           <span className="truncate">{pack.name}</span>
         </li>
       ))}
@@ -163,7 +163,7 @@ export function EaPacksDialog({ onChanged, onClose }: { onChanged: () => void; o
         <DialogHeader>
           <DialogTitle>Context packs of the EA</DialogTitle>
         </DialogHeader>
-        <p className="-mt-1 text-2xs text-muted-foreground">
+        <p className="-mt-1 text-meta text-muted-foreground">
           Linked packs follow the EA&apos;s base prompt from its next turn, typed or spoken. Its role is under Role in
           the EA settings.
         </p>

@@ -91,7 +91,7 @@ export function TerminalSearch({
         }}
         onKeyDown={onKeyDown}
       />
-      <span role="status" className="min-w-16 text-center text-2xs text-muted-foreground">
+      <span role="status" className="min-w-16 text-center text-meta text-muted-foreground">
         {query === '' ? '' : matchLabel(results.index, results.count)}
       </span>
       <Button

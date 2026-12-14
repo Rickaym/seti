@@ -108,7 +108,7 @@ function ToolRow({ tool, onChanged, onView }: RowProps) {
         <ToolEffect tool={tool} />
         <ToolNeeds needs={tool.needs} />
         <Hint slow text={tool.sha256}>
-          <p className="text-2xs break-all text-muted-foreground">
+          <p className="text-meta break-all text-muted-foreground">
             Proposed by {tool.proposer_title} {relativeTime(tool.updated_at)}, sha256{' '}
             <code className="font-mono">{tool.sha256.slice(0, HASH_CHARS)}</code>
           </p>
@@ -122,7 +122,7 @@ function ToolRow({ tool, onChanged, onView }: RowProps) {
           </Button>
         </Hint>
         <Hint text={state} side="left">
-          <span className="flex shrink-0 items-center gap-1.5 text-2xs text-muted-foreground">
+          <span className="flex shrink-0 items-center gap-1.5 text-meta text-muted-foreground">
             On
             <Switch
               aria-label={`${tool.name} on`}

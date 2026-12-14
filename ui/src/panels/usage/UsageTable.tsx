@@ -52,7 +52,7 @@ function SortHead<T>({ column, sort, onSort }: { column: UsageColumn<T>; sort: S
         }}
       >
         {column.label}
-        <Icon className={cn('size-3', !active && 'opacity-40')} aria-hidden />
+        <Icon className={cn('size-3.5', !active && 'opacity-40')} aria-hidden />
       </button>
     </TableHead>
   )

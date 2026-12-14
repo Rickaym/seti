@@ -46,7 +46,7 @@ export function AddFolder({
           aria-label="Folder path"
           autoComplete="off"
           spellCheck={false}
-          className="h-8 min-w-0 flex-1 basis-48 font-mono text-xs"
+          className="h-8 min-w-0 flex-1 basis-48 font-mono"
           placeholder="/srv/team/hiring"
           value={path}
           aria-invalid={error !== null}

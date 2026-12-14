@@ -27,11 +27,11 @@ export function TerminalRow({
           <span className="min-w-0 truncate text-xs font-medium">Terminal</span>
         </div>
         <Hint slow text={terminal.cwd}>
-          <code className="block truncate font-mono text-2xs text-muted-foreground">
+          <code className="block truncate font-mono text-meta text-muted-foreground">
             {terminal.shell} -l in {terminal.cwd}
           </code>
         </Hint>
-        <div className="flex flex-wrap gap-x-3 text-2xs text-muted-foreground">
+        <div className="flex flex-wrap gap-x-3 text-meta text-muted-foreground">
           <span className="tabular-nums">{ageLabel(secondsSince(terminal.started_at, now))}</span>
           <span>{terminal.sandboxed ? 'sandbox' : 'host'}</span>
           <span className="tabular-nums">pid {terminal.pid}</span>

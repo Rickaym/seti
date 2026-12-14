@@ -53,7 +53,7 @@ const STALE_RELOAD_DETAIL = 'Loads the page again with the current version of Se
 
 function ErrorText({ error }: { error: Error }) {
   return (
-    <pre className="mt-1 max-h-40 overflow-auto bg-muted font-mono text-2xs break-all whitespace-pre-wrap text-muted-foreground rounded-lg p-2.5 text-left">
+    <pre className="mt-1 max-h-40 overflow-auto bg-muted font-mono text-meta break-all whitespace-pre-wrap text-muted-foreground rounded-lg p-2.5 text-left">
       {error.message}
     </pre>
   )
@@ -68,7 +68,7 @@ function ItemFallback({ name, onReload }: Pick<FallbackProps, 'name' | 'onReload
         className="flex h-full items-center px-2 text-destructive outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10"
         onClick={onReload}
       >
-        <TriangleAlert className="size-3" aria-hidden />
+        <TriangleAlert className="size-3.5" aria-hidden />
       </button>
     </Hint>
   )
@@ -101,7 +101,7 @@ function RowFallback({ name, error, componentStack, className }: Omit<FallbackPr
 
 /** A crashed panel: centred under a failure tile, with rounded controls. */
 const CALM_FALLBACK =
-  'items-center text-center [&_[data-slot=button]]:h-9 [&_[data-slot=button]]:px-3.5 [&_[data-slot=button]]:text-sm'
+  'items-center text-center [&_[data-slot=button]]:h-8 [&_[data-slot=button]]:px-3.5 [&_[data-slot=button]]:text-sm'
 
 /** A status bar slot and a transcript line stay quiet for the moment before the page reloads. */
 const UPDATING_CLASS: Record<FallbackKind, string> = { panel: 'p-6', inline: 'p-3', row: 'sr-only', item: 'sr-only' }

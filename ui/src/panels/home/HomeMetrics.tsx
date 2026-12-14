@@ -29,7 +29,7 @@ function DayLine({ label, unit, days }: { label: string; unit: DayMeasure; days:
     <div className="flex flex-col gap-0.5">
       <p className="flex items-baseline justify-between text-xs">
         <span className="font-medium">{label}</span>
-        <span className="text-2xs text-muted-foreground tabular-nums">peak {peak}</span>
+        <span className="text-meta text-muted-foreground tabular-nums">peak {peak}</span>
       </p>
       <Sparkline
         label={`${label} per day, last 30 days`}
@@ -57,7 +57,7 @@ function Streak({ summary }: { summary: HomeSummary }) {
       </p>
       <DayLine label="Turns" unit="turns" days={summary.days} />
       <DayLine label="Merged" unit="merged" days={summary.days} />
-      <p aria-hidden className="flex justify-between text-2xs text-muted-foreground">
+      <p aria-hidden className="flex justify-between text-meta text-muted-foreground">
         <span>30 days ago</span>
         <span>Today</span>
       </p>

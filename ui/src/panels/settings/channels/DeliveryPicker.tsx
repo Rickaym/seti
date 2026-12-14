@@ -38,7 +38,7 @@ export function DeliveryLabel({ delivery, className }: { delivery: DeliveryTimin
   const { label, icon: Icon } = OPTIONS[choiceOf(delivery)]
   return (
     <span className={cn('inline-flex items-center gap-1', className)} data-delivery={choiceOf(delivery)}>
-      <Icon className="size-3 shrink-0" aria-hidden />
+      <Icon className="size-3.5 shrink-0" aria-hidden />
       {label}
     </span>
   )

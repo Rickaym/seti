@@ -72,7 +72,7 @@ function CompactionGaps({ caps }: { caps: AgentCapabilities | null }) {
   }
   return (
     <Hint text={gaps}>
-      <span className="text-2xs text-muted-foreground">Partly on {caps.label}</span>
+      <span className="text-meta text-muted-foreground">Partly on {caps.label}</span>
     </Hint>
   )
 }

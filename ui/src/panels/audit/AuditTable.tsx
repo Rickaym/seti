@@ -26,7 +26,7 @@ function ViaIcon({ note }: { note: ViaNote }) {
   return (
     <Hint slow text={note.text}>
       <span data-via={note.via}>
-        <Icon className="size-3 shrink-0 text-muted-foreground" role="img" aria-label={note.text} />
+        <Icon className="size-3.5 shrink-0 text-muted-foreground" role="img" aria-label={note.text} />
       </span>
     </Hint>
   )
@@ -65,7 +65,7 @@ function SummaryToggle({
     >
       <ChevronRight
         aria-hidden
-        className={cn('mt-0.5 size-3 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')}
+        className={cn('mt-0.5 size-3.5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')}
       />
       <span className={wrap ? 'wrap-anywhere' : 'truncate'}>{event.summary}</span>
     </button>
@@ -102,7 +102,7 @@ function SentDetails({ event, sent }: { event: AuditEvent; sent: SentDetail }) {
         )}
         {sent.input !== null && (
           <SentField label="Input">
-            <pre className="max-h-80 overflow-auto bg-muted/60 p-2 font-mono text-2xs whitespace-pre-wrap wrap-anywhere">
+            <pre className="max-h-80 overflow-auto bg-muted/60 p-2 font-mono text-meta whitespace-pre-wrap wrap-anywhere">
               {sent.input}
             </pre>
           </SentField>
@@ -187,7 +187,7 @@ function EventKind({ event, outward }: { event: AuditEvent; outward: boolean }) 
         outward ? 'text-warning-text' : 'text-muted-foreground',
       )}
     >
-      {outward && <AlertTriangle className="size-3 shrink-0" aria-label="outward" />}
+      {outward && <AlertTriangle className="size-3.5 shrink-0" aria-label="outward" />}
       <span className="truncate">{event.kind}</span>
     </span>
   )

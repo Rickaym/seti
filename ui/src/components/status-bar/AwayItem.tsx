@@ -39,7 +39,7 @@ function TurnOn({ away, busy, onTurnOn }: { away: AwayState; busy: boolean; onTu
       }}
       tooltip={OFF_HINT}
     >
-      <Plane className="size-3" />
+      <Plane className="size-3.5" />
       <CalmWord>Away</CalmWord>
     </StatusBarItem>
   )
@@ -115,7 +115,7 @@ export function AwayItem() {
         </ItemHint>
       }
     >
-      <Plane className="size-3" />
+      <Plane className="size-3.5" />
       <span>{until === null ? word : `${word} until ${until}`}</span>
     </StatusBarItem>
   )

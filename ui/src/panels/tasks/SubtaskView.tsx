@@ -87,7 +87,7 @@ function PromptDetails({ prompt }: { prompt: string }) {
   return (
     <details className="group text-xs">
       <summary className="flex cursor-pointer list-none items-center gap-1 text-muted-foreground">
-        <ChevronRight className="size-3 transition-transform group-open:rotate-90" /> Prompt
+        <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" /> Prompt
       </summary>
       <pre className="mt-1 max-h-48 overflow-auto border-border whitespace-pre-wrap rounded-[10px] border bg-code px-3 py-2.5">
         {prompt}

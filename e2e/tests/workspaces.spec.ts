@@ -226,3 +226,16 @@ test('the workspace menu reads at the size of the row that opens it', async ({ p
   await expect(page.getByRole('menuitem', { name: 'New workspace' })).toHaveCSS('font-size', size)
   await expect(page.getByRole('menuitemradio').first()).toHaveCSS('font-size', size)
 })
+
+test("a dialog's footer follows the dialog's rounded bottom corners", async ({ page }) => {
+  await page.goto('/#agents')
+  await workspaceSwitcher(page).click()
+  await page.getByRole('menuitem', { name: 'New workspace' }).click()
+  const dialog = page.getByRole('dialog')
+  const footer = dialog.locator('[data-slot="dialog-footer"]')
+  await expect(footer).toBeVisible()
+  const radius = await dialog.evaluate((node) => getComputedStyle(node).borderBottomLeftRadius)
+  expect(radius).not.toBe('0px')
+  await expect(footer).toHaveCSS('border-bottom-left-radius', radius)
+  await expect(footer).toHaveCSS('border-bottom-right-radius', radius)
+})

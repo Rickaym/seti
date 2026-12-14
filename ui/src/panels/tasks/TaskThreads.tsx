@@ -105,7 +105,7 @@ function ThreadRow({
           {waiting !== null && thread.service !== 'whatsapp' && (
             <Hint text={waiting}>
               <span className="inline-flex items-center gap-0.5" data-testid="thread-waiting">
-                <Hourglass className="size-3" aria-hidden />
+                <Hourglass className="size-3.5" aria-hidden />
                 waiting
               </span>
             </Hint>
@@ -113,7 +113,7 @@ function ThreadRow({
           {thread.read_error !== null && thread.stopped_at === null && (
             <Hint text={`Seti could not read this thread: ${thread.read_error}`}>
               <span className="inline-flex items-center gap-0.5 text-destructive" data-testid="thread-read-error">
-                <MailWarning className="size-3" aria-hidden />
+                <MailWarning className="size-3.5" aria-hidden />
                 not read
               </span>
             </Hint>

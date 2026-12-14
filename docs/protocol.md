@@ -4250,11 +4250,21 @@ Optional and off by default: a maintenance session per agent that consolidates i
   controls; while a new build waits (API-20) an Update mark there reloads into it, so a page that
   hides the tab bar still offers it; the strip marks health only while something has failed, which
   opens Status as a sheet; and the other status items sit in one block under More, below the tools.
-  Text takes one of seven sizes, each with its line height: micro, meta, UI, prose,
-  subheading, heading and display; prose and headings are serif, the interface sans. A menu's
-  items read at the UI size, the size of the row or button that opens it, and at the meta size
-  under the compact density. A chat's message box laps the end of its transcript, so text that
-  scrolls down ends behind the box itself and never at a line above it.
+  Text takes one of six sizes, each with its line height: meta (12 px) for secondary text and
+  counts, UI (14 px) for every label, button, field, menu item, tab and navigation row, prose
+  (16 px) for chat text and the user's own messages, subheading (18 px), heading (22 px) and
+  display (32 px); prose and headings are serif, the interface sans, and nothing falls between
+  the steps. The compact density of an agent frame sets its labels and controls a step smaller.
+  On a wide screen with a mouse a control is 32 px tall: buttons, fields, selects, tabs, the
+  sidebar's section rows, the workspace switcher and the settings pages' rows, which share one
+  height, icon size, gap and padding. A small control inside a toolbar, such as an icon button
+  or a chip, is 28 px, and a tiny one inside a line of text 24 px. The page bar, the agent's
+  header and the side panel's tab bar are 48 px and level with each other. Icons are 16 px, and
+  14 px only inside a 24 px or meta-size control. On a touch screen every control still takes
+  44 px and a phone page keeps its 56 px header. A menu's items read at the UI size, the size of
+  the row or button that opens it, and at the meta size under the compact density. A chat's
+  message box laps the end of its transcript, so text that scrolls down ends behind the box
+  itself and never at a line above it.
 - API-25: An agent's one mark is its planet: a circle in its colour (API-29) that is also its
   state, the same in the list, the rail, Needs you, the header, a grid tile, Requests, the command
   palette and on Home's map. The planet is filled while the agent runs, with a thin arc that orbits
@@ -4321,10 +4331,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   opened in the agent's folder as sub-tabs, then, set apart from them, the home folder's running
   terminals, the same ones Terminals lists (API-24). New starts a shell in the agent's folder,
   inside its sandbox when it has one; Home starts one in the user's home folder, on the host as
-  the user and outside every sandbox. A home terminal's sub-tab carries a house, and the line under
-  the sub-tabs names where the shown shell runs: Home folder and the folder for a home shell, never
-  the agent's name, or the agent's name and its folder for the agent's own. The house takes the
-  warning colour, since a home shell reaches more than any agent; the agent's shell stays plain.
+  the user and outside every sandbox. A home terminal's sub-tab carries a house, and the shown
+  sub-tab's tooltip says where its shell runs and in which folder; no line of its own stands
+  between the sub-tabs and the terminal. The house takes the warning colour, since a home shell
+  reaches more than any agent; the agent's shell stays plain.
   A home terminal is the user's: it stays picked as the user moves to another agent's Terminal
   tab, and archiving, restarting or deleting an agent or changing its sandbox leaves it running.
   Nothing about a home terminal reaches an agent: not its prompt, its reach record, its Processes

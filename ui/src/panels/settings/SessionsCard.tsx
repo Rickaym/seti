@@ -35,13 +35,13 @@ function SessionRow({ session, onChange }: { session: AuthSessionInfo; onChange:
         <span className="flex min-w-0 items-center gap-2 text-sm">
           <span className="truncate">{session.device}</span>
           {session.current && (
-            <span className="flex shrink-0 items-center gap-1 text-2xs text-muted-foreground">
-              <Check className="size-3" />
+            <span className="flex shrink-0 items-center gap-1 text-meta text-muted-foreground">
+              <Check className="size-3.5" />
               This device
             </span>
           )}
         </span>
-        <span className="text-muted-foreground">
+        <span className="text-meta text-muted-foreground">
           {session.host}
           {session.ip === null ? '' : ` from ${session.ip}`}, {signedInWith(session)}, signed in{' '}
           <RelativeTime iso={session.created_at} />, used <RelativeTime iso={session.last_seen_at} />

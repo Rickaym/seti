@@ -43,8 +43,7 @@ test("on a phone Home in an agent's Terminal tab runs in the home folder and sta
   await expect(panel.getByRole('toolbar', { name: 'Terminal keys' })).toBeVisible()
   await run(panel, 'echo "at:$(pwd):"')
   await expect(screenOf(panel)).toContainText(`at:${paths.home}:`)
-  await expect(panel.getByTestId('terminal-place')).toContainText('Home folder')
-  await expect(panel.getByTestId('terminal-place')).not.toContainText(first)
+  await expect(panel.getByTestId('terminal-place')).toHaveCount(0)
 
   await terminalTabs(page).first().tap()
   await run(panel, 'echo "at:$(pwd):"')

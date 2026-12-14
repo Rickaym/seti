@@ -45,7 +45,7 @@ export function FailingChecks({ pr, agent, onSent }: FailingChecksProps) {
                   aria-label={`Open the ${check.name} log`}
                 >
                   Log
-                  <ExternalLink className="size-3" />
+                  <ExternalLink className="size-3.5" />
                 </a>
               )}
             </li>

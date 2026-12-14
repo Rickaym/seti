@@ -107,7 +107,7 @@ export function NewConnectionDialog({ onClose, onCreated }: { onClose: () => voi
           />
         </div>
       </Field>
-      <p className="col-span-full text-2xs text-muted-foreground">
+      <p className="col-span-full text-meta text-muted-foreground">
         Values go to Seti and never come back. Agents of the credentials switched on see the variable with a
         placeholder; the proxy puts the value only on these hosts.
       </p>

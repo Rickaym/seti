@@ -30,7 +30,7 @@ export function CalmArchivedHeader({ task, actions }: { task: Task; actions: Rea
         title={name}
         line={
           <span className="flex min-w-0 items-center gap-1.5 text-meta text-muted-foreground">
-            <Archive aria-hidden className="size-3 shrink-0" />
+            <Archive aria-hidden className="size-3.5 shrink-0" />
             <span className="truncate">{['Archived', crumb].filter((part) => part !== null).join(' \u00b7 ')}</span>
           </span>
         }

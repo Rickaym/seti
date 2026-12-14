@@ -20,7 +20,7 @@ import { sourceText } from './key-choice'
 import { KEY_ROUTE, openHost, openKey, useSshStatus, type SshState } from './ssh-state'
 
 const CHIP =
-  'relative flex max-w-44 shrink-0 items-center gap-1 justify-self-start border px-1.5 py-px text-2xs max-md:col-start-1 max-md:row-start-2 touch-hit'
+  'relative flex max-w-44 shrink-0 items-center gap-1 justify-self-start border px-1.5 py-px text-meta max-md:col-start-1 max-md:row-start-2 touch-hit'
 
 /** The one key a host logs in with, opening that key; a warning that opens the host when none. */
 function KeyChip({ host }: { host: SshHost }) {
@@ -35,7 +35,7 @@ function KeyChip({ host }: { host: SshHost }) {
             openHost(host.alias)
           }}
         >
-          <TriangleAlert className="size-3 shrink-0" aria-hidden />
+          <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
           No key
         </button>
       </Hint>
@@ -52,7 +52,7 @@ function KeyChip({ host }: { host: SshHost }) {
           openKey(keyId)
         }}
       >
-        <KeyRound className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+        <KeyRound className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
         <span className="truncate">{name}</span>
       </button>
     </Hint>
@@ -74,17 +74,17 @@ function HostRow({ host, onUpdate }: { host: SshHost; onUpdate: (next: SshStatus
         }}
       >
         <span className="block truncate text-sm font-medium">{host.alias}</span>
-        <span className="block truncate font-mono text-2xs text-muted-foreground">
+        <span className="block truncate font-mono text-meta text-muted-foreground">
           {host.user}@{host.route}
         </span>
         {host.sets.length > 0 && (
-          <span className="block truncate text-2xs text-muted-foreground">
+          <span className="block truncate text-meta text-muted-foreground">
             In {host.sets.map((set) => set.name).join(', ')}
           </span>
         )}
         {untrusted && (
-          <span className="flex items-center gap-1 text-2xs text-warning-text">
-            <TriangleAlert className="size-3 shrink-0" aria-hidden />
+          <span className="flex items-center gap-1 text-meta text-warning-text">
+            <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
             No trusted host key yet: check it
           </span>
         )}
@@ -122,7 +122,7 @@ function OtherKeysCard({ keys, onUpdate }: { keys: SshKnownHost[]; onUpdate: (ne
               {keys
                 .filter((entry) => entry.host === host)
                 .map((entry) => (
-                  <div key={entry.key_type} className="truncate font-mono text-2xs text-muted-foreground">
+                  <div key={entry.key_type} className="truncate font-mono text-meta text-muted-foreground">
                     {entry.key_type} {entry.fingerprint}
                   </div>
                 ))}
@@ -171,8 +171,8 @@ function KeyRow({ sshKey }: { sshKey: SshKey }) {
         >
           {sshKey.name}
         </button>
-        <div className="truncate font-mono text-2xs text-muted-foreground">{sshKey.fingerprint}</div>
-        <div className="text-2xs text-muted-foreground">
+        <div className="truncate font-mono text-meta text-muted-foreground">{sshKey.fingerprint}</div>
+        <div className="text-meta text-muted-foreground">
           {sourceText(sshKey)}. <HostLinks sshKey={sshKey} />
         </div>
       </div>
