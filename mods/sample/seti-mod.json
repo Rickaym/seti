@@ -2,7 +2,7 @@
   "id": "sample",
   "name": "Sample",
   "version": "1.3.0",
-  "seti": "^1.46",
+  "seti": "^1.47",
   "description": "Uses every contribution point Seti takes from mods, so tests can turn it on and off.",
   "author": "Seti",
   "icon": "flask-conical",

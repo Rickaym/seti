@@ -61,7 +61,7 @@ function readerApi(
     id,
     name: id,
     version: '1.0.0',
-    seti: '^1.46',
+    seti: '^1.47',
     description: 'Reads',
     securitySensitive: true,
     capabilities,

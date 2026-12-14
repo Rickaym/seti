@@ -1,17 +1,39 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
-import type { ChangeRequest, Envelope, MessagePage, Task } from '@seti/shared'
+import type { AwayState, ChangeRequest, Envelope, MessagePage, Task } from '@seti/shared'
 import { setiPrompt } from './fake-claude.js'
 import { PERMISSION_PROMPT } from './fake-permission.js'
 import { PUSH_PROMPT } from './fake-question.js'
 import { apiData, expect, unique } from './fixtures.js'
-import { reachStatusItem } from './frame.js'
+import { fromMore, healthSheet, reachHealthButton, reachStatusItem, sidebarButton } from './frame.js'
 import { acknowledgeMissed } from './requests.js'
 
 export const AWAY_WORDS = '[Away]'
 
-/** The Away switch where the user finds it: the status bar, its Status line or the Status list. */
-export const awayItem = async (page: Page, on: boolean): Promise<Locator> =>
-  reachStatusItem(page, on ? /^Away on/ : 'Away off')
+/** Whether the page is phone-wide, where Away's tile and row sit under More. */
+const narrow = (page: Page) => (page.viewportSize()?.width ?? Infinity) < 768
+
+/** Away's row in Status, which picks the mode as it turns on: the list, or its sheet on a phone. */
+export async function awayItem(page: Page, on: boolean): Promise<Locator> {
+  const name = on ? /^Away (Flow )?on/ : 'Away off'
+  if (!narrow(page)) {
+    return reachStatusItem(page, name)
+  }
+  await (await reachHealthButton(page)).tap()
+  return healthSheet(page).getByRole('button', { name })
+}
+
+/** The Away tool, which turns Away on or off in one click: the sidebar's tools, or More's tiles. */
+export async function awayTool(page: Page): Promise<Locator> {
+  if (narrow(page)) {
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    return fromMore(page, 'Away')
+  }
+  return sidebarButton(page, 'Away', { exact: true })
+}
+
+/** Away as the server has it. */
+export const awayState = async (request: APIRequestContext): Promise<AwayState> =>
+  apiData<AwayState>(request, '/notifications/away')
 
 const MEMORY_CHANGE = { kind: 'command', line: '/seti:memory 12g' }
 

@@ -89,7 +89,7 @@ with another top-level folder.
 | 16 Audit       | `audit.ts`, `store/audit.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | 17 Mods        | `mods/`, `shared/src/mods.ts`, `packages/mod-api/`; [Mods](mods.md) is the authoring guide                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | 18 Public      | `access.ts`, `routes/share-public.ts`, `share-preview/`, `converter.ts`, `rate-limit.ts`, `security-headers.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| 19 Client      | `http.ts`, `etag.ts`, `devices.ts`, `shared/src/lenient.ts`, `ui/src/lib/poll-loop.ts`, `ui/src/lib/stale-build.ts`, `ui/src/lib/app-update.ts`, `server/src/ui-shell.ts`, `ui/build/dist-swap.ts`, `ui/src/lib/uploader.ts`, `ui/src/shell/calm/` (API-24), `ui/src/panels/tasks/calm/`, `ui/src/components/Planet.tsx` and `ui/src/components/StatusGlyph.tsx` (API-25), `ui/src/panels/tasks/plan-progress.ts` (API-27), `ui/src/components/ChangingText.tsx` (API-43)                                                                                                                                                                                                                                                                        |
+| 19 Client      | `http.ts`, `etag.ts`, `devices.ts`, `shared/src/lenient.ts`, `ui/src/lib/poll-loop.ts`, `ui/src/lib/stale-build.ts`, `ui/src/lib/app-update.ts`, `server/src/ui-shell.ts`, `ui/build/dist-swap.ts`, `ui/src/lib/uploader.ts`, `ui/src/shell/calm/` (API-24), `ui/src/panels/tasks/calm/`, `ui/src/components/Planet.tsx` and `ui/src/components/StatusGlyph.tsx` (API-25), `ui/src/panels/tasks/plan-progress.ts` (API-27), `ui/src/components/ChangingText.tsx` (API-43), `ui/src/components/status-bar/UsageRow.tsx` (API-45)                                                                                                                                                                                                                  |
 
 ## Storage
 
@@ -193,7 +193,8 @@ with another top-level folder.
   result carries them, else a runtime's patch or the call's before and after text. The browser
   copy of a Claude Code result drops the structured output except an edit's kind, file and the
   `+` or `-` mark of each changed line (`server/src/runtimes/claude/wire.ts`). The chat shows the
-  summary as `TurnEditsLine` before the turn's result line, and `server/src/digest.ts` adds it
+  summary as `TurnEditsLine` in place of the turn's result line, with the facts that
+  `turnEndParts` (`ui/src/lib/turn-end.ts`) builds for both lines, and `server/src/digest.ts` adds it
   after the turn's end, so nothing is stored and no git runs per turn (API-28).
 - **Clean.** `server/src/rebuildable.ts` finds candidates up to six levels down without entering a
   `.git` folder, a symlink or a candidate, then asks each candidate's repository with one
@@ -230,7 +231,8 @@ with another top-level folder.
 - **Backups.** `server/src/backup-schedule.ts` records each run in `backup_run` through
   `server/src/store/backup.ts`, and `server/src/backup-health.ts` turns the newest run, the newest
   good run and a device-id comparison with the disk mounts into the backup line `/api/system` and
-  `/api/storage/backup` serve (RES-39, RES-40). `server/src/backup-folder.ts` checks and stores the
+  `/api/storage/backup` serve (RES-39, RES-40), with `alarm` for the sidebar (RES-46).
+  `server/src/backup-folder.ts` checks and stores the
   folder in `backup_settings` (RES-41); the EA reads the line through `resource_usage` and changes
   the folder through `set_auto_archive`'s `backup_folder`.
 - **Doctor.** `server/src/doctor-run.ts` lists the host checks in `seti doctor`'s order, which

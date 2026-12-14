@@ -75,6 +75,8 @@ export interface AwayState {
   /** The words agents read; the default when the user wrote none. */
   message: string
   mode: AwayMode
+  /** How long the last Away was set to last, which a one-click start uses again; null until off. */
+  hours: AwayHours | null
 }
 
 export const awayCount = (agent: Pick<AwayAgent, 'denied' | 'answered' | 'shelved' | 'allowed'>) =>

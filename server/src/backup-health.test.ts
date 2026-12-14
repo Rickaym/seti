@@ -89,6 +89,16 @@ describe('backupHealthOf', () => {
     expect(SAME_DISK_REASON).toContain('same disk as the data')
   })
 
+  it('raises an alarm only for a failed run or no good backup newer than two intervals', () => {
+    const alarm = (change: Partial<BackupFacts>) => backupHealthOf(facts(change)).alarm
+    expect(alarm({ lastRun: good(1), lastGood: good(1), sameDisk: true })).toBe(false)
+    expect(alarm({ since: NOW - 2 * HOUR })).toBe(false)
+    expect(alarm({ since: NOW - 25 * HOUR })).toBe(false)
+    expect(alarm({ since: NOW - 49 * HOUR })).toBe(true)
+    expect(alarm({ lastRun: good(49), lastGood: good(49) })).toBe(true)
+    expect(alarm({ since: NOW - HOUR, lastRun: failed(0.5) })).toBe(true)
+  })
+
   it('lists every reason that holds at once', () => {
     const health = backupHealthOf(facts({ lastRun: failed(1), lastGood: good(60), sameDisk: true }))
     expect(health.reasons).toHaveLength(3)

@@ -932,9 +932,10 @@ the grant applies when you turn the mod on. Such a mod is security-sensitive: on
 or off or change its settings, never the EA or an agent.
 
 What it can reach: the tools of those servers that the server's own listing marks read-only and
-not destructive, at the HTTPS address Seti's connector list names, with your sign-in, within the limits in [MOD-41](protocol.md#17-mods). Seti makes
-every call in its own process and adds your token there; the mod gets the tool's content and never
-the token, the server's headers or its raw error text.
+not destructive, at the HTTPS address Seti's connector list names, with your sign-in, within the
+limits in [MOD-41](protocol.md#17-mods). Seti makes every call in its own process and adds your
+token there; the mod gets the tool's content and never the token, the server's headers or its raw
+error text.
 
 What it cannot reach: a server its grant does not name, a server you have not signed in to, an
 agent's own MCP session or a credential bundle, a tool with no read-only mark or with a destructive

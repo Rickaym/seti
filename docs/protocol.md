@@ -1038,12 +1038,14 @@ interrupted only for that.
 
 ### 6.6 Away
 
-- AWAY-1: Away is one install-wide switch, off by default, that the user turns on from the status
-  bar (a tap opens the mode and Turn on, AWAY-9) or Settings, Notifications, and off in one tap from
-  either, on desktop and phone; the EA turns it
+- AWAY-1: Away is one install-wide switch, off by default, that the user turns on from the Away
+  tool among the sidebar's tools and on More (one click, AWAY-10), from Away's row in Status (a tap
+  opens the mode and Turn on, AWAY-9) or from Settings, Notifications, and off in one tap from
+  any of them, on desktop and phone; the EA turns it
   on or off on the user's word through `set_notifications` (in Hold only, AWAY-9), and agents MUST
   be refused both the switch and its settings. It MAY end by itself after 1, 2, 4, 8 or 24 hours, chosen when it turns
-  on. While on, the status bar marks it with its end time, if any. Its message is the user's own
+  on; Seti keeps the last choice, which the Away tool, Status's row and the card's Back in reuse.
+  While on, the Away tool marks it with its mode and end time, if any. Its message is the user's own
   words or, when they wrote none, "The user is currently away. Proceed with caution if the work is
   reversible; otherwise shelve it and ask for approval again when the user returns." Agents read
   it as "[Away] <message>".
@@ -1072,7 +1074,7 @@ interrupted only for that.
 - AWAY-6: When Away turns off, by the user, the EA or its end time, each agent it answered is told
   once, by a `seti` update of kind `back` that starts a turn when the agent is idle and joins its
   next turn when it runs, what Away answered for it and that it may ask again. Shelved change
-  requests return to Needs you. Turning Away off from the status bar opens Requests at Missed
+  requests return to Needs you. Turning Away off from the Away tool or Status opens Requests at Missed
   (AWAY-8) when it holds a row, and so does the switch in Settings; no dialog sums it up. One push sums it up and opens Requests.
 - AWAY-7: Requests the EA itself raises to the user (delegate asks) and calls with the EA are not
   agent requests, and Away leaves them alone.
@@ -1094,8 +1096,9 @@ interrupted only for that.
   Seti answered nothing for the user. No push is sent for a row.
   Why: the owner wanted what Seti answered while he was away or silent left in Requests for him to
   acknowledge later, much shorter than the return summary he had not noticed.
-- AWAY-9: Away has two modes, picked where it turns on (the status bar item, whose tap opens Hold
+- AWAY-9: Away has two modes, picked where it turns on (Away's row in Status, whose tap opens Hold
   or Flow and Turn on, and the Away card), as a two-option segmented control; Hold is the default.
+  The Away tool turns it on in the mode picked last.
   Hold is AWAY-2 to AWAY-4. In Flow, Seti MUST allow once, in the user's place, only a held call
   of a kind `FLOW_KINDS` marks as allowed: a read inside the agent's folders or a shell line on
   Seti's read-only list, a tool its server marks read-only and not destructive on a server Seti
@@ -1118,6 +1121,16 @@ interrupted only for that.
   agents.
   Why: the owner wanted one mode where work keeps flowing while he is away and one where it does
   not, and Flow grants, so its table is fixed in code and every allow shows afterwards.
+- AWAY-10: The Away tool is a toggle button (`aria-pressed`) in the sidebar's row of tools, its
+  rail and More's tiles. One click while off turns Away on with no dialog, in the mode picked last
+  and for the length chosen last (Hold until turned off on a fresh install); one click while on
+  turns it off as AWAY-6 says. While on, the tool is filled in the attention colour, and its
+  tooltip names the mode and the end time, such as "Away in Flow until 6:30 PM; click to turn
+  off"; while off it says what a click starts. The mode, the words and the history stay in Away's
+  row of Status and the Away card, so the Status section shows no Away item of its own. The tool
+  calls the same route as every other switch, so the EA's limits (Hold only) and the refusal of
+  agents (AWAY-1, AWAY-9) hold for it too.
+  Why: the owner wanted Away one click away, without a choice in between, where he looks first.
 
 ## 7. Trust and permissions
 
@@ -3461,7 +3474,16 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   states as the same disk as the data. Before the first good backup it reads "No backup yet" for
   one interval, with no warning unless a run failed. Without `SETI_BACKUP_PUBLIC_KEY` the line is
   muted and says backups are off. The Storage page shows the same line on a phone too, and the
-  EA's resource read and storage read state it.
+  EA's resource read and storage read state it. The sidebar raises the line (RES-46) only for an
+  alarm, not for advice.
+- RES-46: The backup line is an alarm (`alarm`) only when the last run failed, or when backups are
+  on and no good backup is newer than twice `SETI_BACKUP_INTERVAL_HOURS` (counted from the start
+  while none has succeeded). Only an alarm shows the backup item in the sidebar's Status section,
+  counts toward its health mark and colours it. A folder on the data's disk, no good backup yet
+  between the first interval and the second, and backups off are advice: Storage, `seti doctor` and the
+  first-day card list them, and in the sidebar the line waits quietly in Status. The phone's strip marks health only for a
+  failure, which a backup never is.
+  Why: the owner wanted the backup indicator only when it is really important.
 - RES-41: Backups go to `~/.seti/backups` unless the user, or the EA on the user's yes, picks
   another folder on the Storage page. Seti takes only an absolute path outside the folders it makes
   and cleans up itself, makes the folder owner-only when it is missing and refuses one it cannot
@@ -3879,8 +3901,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   windows reads as a muted "No usage read yet" with its reason in the hint, never as an error. The
   login in use adds one muted line with where its reading came from and the last agent rate limit
   event, and no other part of the card repeats its meters. The saved logins carry one Refresh. Codex and Gemini keys and custom endpoints report no windows and
-  show none. Settings, Usage lists no accounts. The plan meter adds the fullest window of any other
-  account once it reaches 80%, and its hint lists every account in one line.
+  show none. Settings, Usage lists no accounts. The plan's item in Status adds the fullest window
+  of any other account once it reaches 80%, and its hint and the usage row's (API-45) list every
+  account in one line.
 
 ## 17. Mods
 
@@ -4067,17 +4090,16 @@ Optional and off by default: a maintenance session per agent that consolidates i
   MUST NOT turn on or off, or change the settings of, a mod that asks for it, whatever its flag.
   The control room makes each call in its own process, over HTTPS to the URL its connector list
   names, with the host's own MCP sign-in saved for exactly that URL, never an agent's session or
-  a credential bundle, and the token
-  MUST NOT reach the mod, its UI half, an error, a log or the audit log. It MUST refuse a server
-  the grant does not name, one the user has not signed in to, and a tool the server's own
+  a credential bundle, and the token MUST NOT reach the mod, its UI half, an error, a log or the
+  audit log. It MUST refuse a server the grant does not name, one the user has not signed in to, and a tool the server's own
   `tools/list` does not mark `readOnlyHint: true`, or marks `destructiveHint: true`; a tool with no
   annotations is refused. The mod gets only the tool's content and structured content.
   Why: a status card can show the user's own calendar without a token in mod code, and a read-only
   hint is the server's claim, so the user's choice of server is the defence that remains.
 - MOD-41: A mod's MCP read MUST carry arguments of at most 16 KB and take an answer of at most
   256 KB, end within 10 seconds, and count against 10 reads a minute and 120 an hour per mod. It
-  speaks stateless MCP, one request per call with no session, offers no sampling, elicitation or roots, answers no question a server asks, follows no
-  redirect and never streams to the mod. A refusal reaches the mod as a status and the control
+  speaks stateless MCP, one request per call with no session, offers no sampling, elicitation or
+  roots, answers no question a server asks, follows no redirect and never streams to the mod. A refusal reaches the mod as a status and the control
   room's own words, with a server's message cleaned to one line without addresses, secrets or the
   token. Each read writes one line to the mod's log with the server, the tool, the outcome and the
   time, never the arguments or the answer.
@@ -4252,16 +4274,17 @@ Optional and off by default: a maintenance session per agent that consolidates i
   else. The other status items, which with the needs-you item stand in for the status bar wherever
   this document names it, sit in a Status section under the sidebar's tools: Update and
   mods' items on one line, which takes no room when empty, then a health mark in the worst health
-  state, every health item that warns or fails as itself, Away and the plan meter on the next.
+  state and every health item that warns or fails as itself on the next, then the plan usage row
+  (API-45). Away has no item there: the Away tool shows it (AWAY-10), and its row waits in Status.
   Each item there shows a word beside its icon, such as Away, Push or Sandbox, and names itself in
   a tooltip and to screen readers. Only a failure takes the failure colour there; warnings
   and the rest are muted, and the mark's shape says the state. While Seti's server does not
   answer, the mark says Reconnecting, muted, even when other items warn, since each of them then
   shows only what it last knew. The mark opens Status, a row per
-  item the section has no room for and per health item, each linking to its page; the palette's
-  Status command opens it too. The plan's row opens the login switcher as its item does, and
-  Alt+A, with the plan folded, opens Status and then the switcher on its row. Items never overlap or shrink: those a line has no room for fold
-  into Status, mods' items first, then Away, Update, the plan meter and last the warning
+  item the section has no room for, Away, the plan and each health item, each linking to its page; the palette's
+  Status command opens it too. The usage row and the plan's row in Status open the login
+  switcher, and Alt+A opens the one on screen. Items never overlap or shrink: those a line has no room for fold
+  into Status, mods' items first, then Update and last the warning
   health items, and the mark counts them. The EA is not among them: the sidebar has one EA row,
   at its foot directly above the tools. The row is one chip in one shape in every state:
   the light, EA and its state in a word, which open the EA page and are marked while it is open;
@@ -4287,14 +4310,16 @@ Optional and off by default: a maintenance session per agent that consolidates i
   alone and every item waits in Status. In an installed app that draws its own title bar the sky
   bar is that title bar: at least 48 px tall, clear of the window's own
   controls, draggable where it holds no control. Under it a sidebar holds the shown workspace as one row that switches it, New agent, search, Home and Requests, the agent list, and at
-  its foot the EA's row above one row of tools: Terminals, the views mods place in the navigation (such as Pad),
+  its foot the EA's row above one row of tools: Away (AWAY-10), the views mods place in the navigation (such as Pad),
   Context, the sections mods add, the group chat and Settings, each with its count and a mark on
-  the open page or the open group chat, which docks in the agent's right panel slot.
-  Terminals opens a page listing every running terminal, in the home folder or an agent's, with
+  the open page or the open group chat, which docks in the agent's right panel slot. A section a
+  mod keeps out of the sidebar, such as Dreams, is on More and in the palette only, and its mod's
+  page in Settings, Mods opens it. The Terminals page, which the palette's Terminals, an agent's
+  Terminal tab and More's Terminals tile open, lists every running terminal, in the home folder or an agent's, with
   whose folder it runs in and how long it has run, to open or close; `GET /api/terminals` lists
   them for it and for an agent's Terminal tab (API-34), and refuses the EA, as every terminal
   route does. While the agent grid fills the
-  page, Terminals adds a new terminal to it as a panel instead.
+  page, More's Terminals tile and the palette's Terminal (Ctrl+`) add a new terminal to it as a panel instead.
   Ctrl+B or the sidebar's Sidebar button collapses it to a rail of icons, kept per browser; below
   1100 px wide it starts as a rail. The open sidebar's width follows a splitter on its edge, kept
   per browser. The button ends the sidebar's first row, right of the workspace switcher or of a
@@ -4313,7 +4338,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   group holds Shortcuts and a Dark mode switch, which the palette also offers. On a
   phone a strip with the band sits under the system bar, and a tab bar holds
   Agents, Home, a filled New agent button that opens the start page and is never a tab, Requests
-  and More, which holds the tools with the group chat among them, the EA,
+  and More, which holds the tools as tiles with Away, Terminals, the mods' sections and the group chat among them, the EA,
   Shortcuts, a Dark mode switch and the mods' navigation views, and carries a dot while What's new
   has something unseen; an open agent or settings page takes the screen without the tab
   bar. The phone strip is the day's band alone, with no words: a tap opens Today, and its name
@@ -4337,6 +4362,15 @@ Optional and off by default: a maintenance session per agent that consolidates i
   the row or button that opens it, and at the meta size under the compact density. A chat's
   message box laps the end of its transcript, so text that scrolls down ends behind the box
   itself and never at a line above it.
+- API-45: The sidebar's usage row shows the plan of the login in use at a fixed height, so the
+  agent list never moves when its numbers change: the 5-hour window as a labelled bar with its
+  percent and reset time ("5-hour 62%, resets 4:10 PM") and, when reported, the weekly window as
+  a thin bar under it with its percent at the row's end; with only the weekly window reported, it
+  takes the bar. A fill is muted, takes the attention colour from 80 percent, and the failure
+  colour only once a window is used up. Its tooltip names the login and every window with its
+  reset, and the other accounts; a click opens the login switcher, or the account's settings
+  without saved logins. Without usage it says the account's state, such as Logged out. The rail
+  shows it as a ring with the same words in its tooltip; More keeps the plan's item in its status block.
 - API-25: An agent's one mark is its planet: a circle in its colour (API-29) that is also its
   state, the same in the list, the rail, Needs you, the header, a grid tile, Requests, the command
   palette and on Home's map. The planet is filled while the agent runs, with a thin arc that orbits
@@ -4476,12 +4510,20 @@ Optional and off by default: a maintenance session per agent that consolidates i
   phone) that Esc, a click outside or the item closes, and it starts closed on every visit
   whatever an older Seti remembered. A pending request has one frame, its card, in the chat
   column, the agent's right panel and the Requests page alike.
-- API-28: A turn that edited files ends, before its result line, with one quiet line: "Edited N
-  files" and the lines added and removed. The figures come from the turn's own edit and write
+- API-28: A turn that edited files ends with one quiet line in place of its result line: "Edited
+  N files", the lines added and removed, then the result line's facts (steps, time and cost),
+  without the words "Turn done". A turn that did not run to its end keeps its outcome in words
+  and in the result line's tone after the counts ("Turn failed: hit the step limit", "Turn
+  interrupted"). The line keeps the result line's Copy reply and ends with its Diff button, an
+  icon alone on a narrow line. It never wraps: a narrow line drops the cost, then the time, and
+  then cuts the rest from its end, so the file and line counts and the outcome's lead ("Turn
+  failed") stay whole while its reason may cut; the line's tooltip holds every fact. A turn that
+  edited nothing ends with its result line alone.
+  The figures come from the turn's own edit and write
   calls that finished, its subagents' included, summed per file over the calls since the previous
   turn ended; a command that changes files, such as a formatter, is not an edit call and is not
   counted, and a call whose counts are not on record leaves the totals out rather than guess. A
-  turn whose start is not among the rows read, and a turn that edited nothing, get no line.
+  turn whose start is not among the rows read keeps its plain result line.
   Opening the line lists the files with their status and counts. Its Diff
   button opens the agent's Diff tab (HST-15), and a listed file opens that tab on the file in the
   repository that holds it; on a phone the tab covers the screen as the panel does. The condensed
@@ -4511,8 +4553,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   grid tile) and stays put while the transcript scrolls; a wash of the colour behind the user's
   own messages; the caret, a faint ring round the focused message box and the Send control; the
   highlight of selected text, 32% of the colour over what it covers, with the text unchanged; and
-  small accents: the spinner of a running tool line, its plan's progress, the mark of its "Edited
-  N files" line and of its turn's result line, and the icon of a tool line under the pointer.
+  small accents: the spinner of a running tool line, its plan's progress, the mark of a turn's
+  end (the pen of its "Edited N files" line or the play mark of its result line), and the icon
+  of a tool line under the pointer.
   Body text and links never take it. Marks take the colour fitted to the theme at 3:1 on every
   surface they sit on and apart from the attention and failure colours; text on a wash or under
   the room keeps AA, and the icon on Send keeps 3:1. While the agent needs the user the ring and
