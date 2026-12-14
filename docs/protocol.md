@@ -4342,7 +4342,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   opened in the agent's folder as sub-tabs, then, set apart from them, the home folder's running
   terminals, the same ones Terminals lists (API-24). New starts a shell in the agent's folder,
   inside its sandbox when it has one; Home starts one in the user's home folder, on the host as
-  the user and outside every sandbox. A home terminal's sub-tab carries a house, and the shown
+  the user and outside every sandbox. The shown sub-tab carries its own Close, which ends that
+  shell. A home terminal's sub-tab carries a house, and the shown
   sub-tab's tooltip says where its shell runs and in which folder; no line of its own stands
   between the sub-tabs and the terminal. The house takes the warning colour, since a home shell
   reaches more than any agent; the agent's shell stays plain.
