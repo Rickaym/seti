@@ -2,11 +2,12 @@ import type { ModAgentPlace } from '@seti/mod-api'
 import type { AgentColor, TaskDisplayStatus, TodoStatus } from '@seti/shared'
 import { Hint } from '@/components/Hint'
 import { Planet } from '@/components/Planet'
+import { StatusGlyph } from '@/components/StatusGlyph'
 import { SUBTASK_LABEL, type SubagentMark } from '@/lib/subtasks'
 import { cn } from '@/lib/utils'
 import { ModStatusMarker } from './ModStatusMarker'
 import { stateWord } from './calm/header-crumb'
-import { GLYPH_COLOUR, statusLabel, statusLightTitle, subagentsHint, WAIT_LABELS, type WaitKind } from './status-label'
+import { statusLabel, statusLightTitle, subagentsHint, WAIT_LABELS, type WaitKind } from './status-label'
 
 /** A task's status; running subagents, which keep it running, show in the tooltip. */
 const TITLES: Partial<Record<TaskDisplayStatus, string>> = {
@@ -63,54 +64,6 @@ export function ArchivedPill() {
       archived
     </span>
   )
-}
-
-const OUTLINE = { x: 0.75, y: 0.75, width: 8.5, height: 8.5, fill: 'none', stroke: 'currentColor', strokeWidth: 1.5 }
-
-/** A shape per status, so the status never rests on colour alone. */
-function Glyph({ status }: { status: TaskDisplayStatus }) {
-  switch (status) {
-    case 'running':
-      return <circle cx={5} cy={5} r={4.25} fill="currentColor" className="motion-safe:animate-pulse" />
-    case 'idle':
-      return <rect {...OUTLINE} />
-    case 'complete':
-      return <rect width={10} height={10} fill="currentColor" />
-    case 'error':
-      return (
-        <>
-          <rect width={10} height={10} fill="currentColor" />
-          <rect x={4.25} y={1.75} width={1.5} height={4.25} className="fill-background" />
-          <rect x={4.25} y={7} width={1.5} height={1.5} className="fill-background" />
-        </>
-      )
-    case 'interrupted':
-      return (
-        <>
-          <rect {...OUTLINE} />
-          <path d="M10 0V10H0Z" fill="currentColor" />
-        </>
-      )
-    case 'stopped':
-      return (
-        <>
-          <rect {...OUTLINE} />
-          <rect x={3.25} y={3.25} width={3.5} height={3.5} fill="currentColor" />
-        </>
-      )
-    case 'asking':
-      return <path d="M0 0H10V7.5H5L2 10V7.5H0Z" fill="currentColor" />
-    case 'blocked':
-      return <path d="M5 0L10 5L5 10L0 5Z" fill="currentColor" />
-    case 'waiting':
-      return (
-        <>
-          <rect {...OUTLINE} />
-          <rect x={3} y={3} width={1.4} height={4} fill="currentColor" />
-          <rect x={5.6} y={3} width={1.4} height={4} fill="currentColor" />
-        </>
-      )
-  }
 }
 
 const LIGHT_SLOT = 'flex size-3 shrink-0 items-center justify-center'
@@ -189,14 +142,14 @@ export function TodoLight({ status, agent }: { status: TodoStatus; agent: TaskDi
   const glyph = status === 'completed' ? 'complete' : inProgressGlyph(agent)
   return (
     <Hint text={label}>
-      <span
-        role="img"
-        aria-label={label}
-        className={cn(LIGHT_SLOT, status === 'pending' ? 'text-muted-foreground/70' : GLYPH_COLOUR[glyph])}
-      >
-        <svg viewBox="0 0 10 10" className="size-2.5" aria-hidden>
-          {status === 'pending' ? <circle cx={5} cy={5} r={2} fill="currentColor" /> : <Glyph status={glyph} />}
-        </svg>
+      <span role="img" aria-label={label} className={cn(LIGHT_SLOT, 'text-muted-foreground/70')}>
+        {status === 'pending' ? (
+          <svg viewBox="0 0 10 10" className="size-2.5" aria-hidden>
+            <circle cx={5} cy={5} r={2} fill="currentColor" />
+          </svg>
+        ) : (
+          <StatusGlyph state={glyph} size="count" label={null} />
+        )}
       </span>
     </Hint>
   )
@@ -213,19 +166,13 @@ const SUBTASK_GLYPH: Record<Exclude<SubagentMark, 'unknown'>, TaskDisplayStatus>
   blocked: 'blocked',
 }
 
-/** A subagent's status as the same shapes agents use; one that never reported is a dashed square. */
+/** A subagent's status as the shapes agents use; one that never reported is a faint outline. */
 export function SubtaskLight({ status }: { status: SubagentMark }) {
-  const colour = status === 'unknown' ? 'text-muted-foreground' : GLYPH_COLOUR[SUBTASK_GLYPH[status]]
+  const unknown = status === 'unknown'
   return (
-    <Hint text={status === 'unknown' ? UNKNOWN_TITLE : SUBTASK_LABEL[status]}>
-      <span role="img" aria-label={SUBTASK_LABEL[status]} className={cn(LIGHT_SLOT, colour)}>
-        <svg viewBox="0 0 10 10" className="size-2.5" aria-hidden>
-          {status === 'unknown' ? (
-            <rect {...OUTLINE} strokeDasharray="2 1.5" />
-          ) : (
-            <Glyph status={SUBTASK_GLYPH[status]} />
-          )}
-        </svg>
+    <Hint text={unknown ? UNKNOWN_TITLE : SUBTASK_LABEL[status]}>
+      <span role="img" aria-label={SUBTASK_LABEL[status]} className={cn(LIGHT_SLOT, unknown && 'opacity-60')}>
+        <StatusGlyph state={unknown ? 'idle' : SUBTASK_GLYPH[status]} size="count" label={null} />
       </span>
     </Hint>
   )

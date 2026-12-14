@@ -263,7 +263,7 @@ function SubtaskChip({ taskId, subtask }: { taskId: string; subtask: InputSubtas
     <Hint text={`For subagent ${subtask.description}, handed to the parent agent with SendMessage${agent}`}>
       <button
         type="button"
-        className="relative flex max-w-40 min-w-0 shrink items-center gap-1 bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground hover:text-foreground touch-hit"
+        className="relative flex max-w-40 min-w-0 shrink items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-2xs text-muted-foreground hover:text-foreground touch-hit"
         data-testid="input-subtask"
         onClick={() => {
           navigate('agents', subtaskRouteId(taskId, subtask.tool_use_id))
