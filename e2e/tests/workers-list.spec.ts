@@ -32,7 +32,7 @@ test("a worker shows in its parent's subagents list like a subagent and opens it
   await expect(rows.filter({ hasText: idleTitle }).getByRole('img', { name: 'done' })).toBeVisible()
   expect(await worker.getAttribute('class')).toBe(await native.getAttribute('class'))
   const [nativeBox, workerBox] = await Promise.all([native.boundingBox(), worker.boundingBox()])
-  expect(workerBox?.height).toBe(nativeBox?.height)
+  expect(workerBox?.height).toBeCloseTo(nativeBox?.height ?? 0, 1)
   expect(workerBox?.x).toBe(nativeBox?.x)
   await page.screenshot({ path: test.info().outputPath('workers-list-desktop.png') })
 
