@@ -66,7 +66,7 @@ describe('no headline names a write that may not run as written', () => {
     ['a write behind if', 'if true; then gh pr merge 5; fi; echo "$?"'],
     ['a write with a substitution', 'gh pr merge $(gh pr list -q .[0].number) && echo ok'],
     ['a write with a variable', 'N=5; gh pr merge "$N" --squash'],
-    ['a write wrapped in timeout', 'timeout 60 gh pr merge 5; echo "$?"'],
+    ['a write behind a timeout with options', 'timeout -k 5 60 gh pr merge 5; echo "$?"'],
     ['a write run by bash -c', 'bash -c "gh pr merge 5"; echo "$?"'],
     ['a write fed by a pipe', 'echo y | gh pr merge 5; echo "$?"'],
     ['a write with an unknown option', 'gh pr merge 5 --no-such-flag; echo "$?"'],

@@ -161,7 +161,7 @@ const ADVERSARIAL = [
   'gh pr merge 5 --body "`id`"',
   "gh pr merge 5 --subject 'unclosed",
   'gh pr merge 5 \\; rm x',
-  'timeout 30 gh pr merge 5',
+  'timeout -s KILL 30 gh pr merge 5',
   'nohup gh pr merge 5',
   'sudo gh pr merge 5',
   'xargs gh pr merge <<< 5',

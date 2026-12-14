@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 /** A shell line as its steps, one per row in order, each as written; named writes marked. */
 export function ScriptSteps({ steps }: { steps: readonly PlainScriptStep[] }) {
   return (
-    <ol aria-label="Steps" className="flex flex-col gap-px bg-muted px-1.5 py-1 font-mono text-2xs">
+    <ol aria-label="Steps" className="flex flex-col gap-px font-mono text-2xs">
       {steps.map((step, at) => (
         <li
           key={`${String(at)}:${step.text}`}

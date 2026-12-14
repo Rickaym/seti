@@ -1,7 +1,8 @@
 import { fakeGhEnv } from './support/fake-gh-env.js'
 import { expect, test } from './support/fixtures.js'
-import { expectFitsPhone } from './support/phone-layout.js'
+import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
+import { flipsToJson } from './support/request-plain.js'
 import {
   addAskRule,
   AGENT_PRS,
@@ -84,6 +85,10 @@ test("on a phone the agent's description reads above the command and the PR line
   await expect(card).toContainText(LEASE_TITLE)
   await expect(card.getByRole('group', { name: 'Pull request tool#2136' })).toContainText('CI passing')
   await expectFitsPhone(page, 'request with a description')
+  await expect(card, 'the input has no row of its own').not.toContainText('Full input')
+  await card.getByText('Command', { exact: true }).click()
+  await expectTouchTarget(await flipsToJson(card, MERGE), 'JSON', 'both')
+  await expectFitsPhone(page, 'request with its command open')
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme })
     await card.screenshot({ path: test.info().outputPath(`order-phone-${scheme}.png`) })

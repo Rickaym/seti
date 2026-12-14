@@ -62,14 +62,50 @@ function gitPush(args: readonly string[], dir: string | null): PlainWrite | null
 const ghRead = (words: readonly string[]) =>
   words[0] === 'gh' && GH_READS.includes(words.slice(0, 3).join(' ')) && !words.some((w) => /^(-w|--web)$/.test(w))
 
-/** The write a command makes, if Seti names it in plain words. */
-export function recognise(words: readonly string[], dir: string | null): PlainWrite | null {
+/** The write a bare command makes, if Seti names it in plain words. */
+function recogniseBare(words: readonly string[], dir: string | null): PlainWrite | null {
   const [program, group = '', verb = ''] = words
   if (program === 'git') {
     return words[1] === 'push' ? gitPush(words.slice(2), dir) : null
   }
   const read = program === 'gh' ? ghRecognisers[`${group} ${verb}`] : undefined
   return read === undefined ? null : read(words.slice(3), dir)
+}
+
+/** A duration as GNU `timeout` reads it: whole or decimal seconds, or a number with s, m, h or d. */
+const DURATION = /^\d{1,6}(\.\d{1,3})?[smhd]?$/
+
+/**
+ * The command a leading `timeout <duration>` runs, and that limit; the words and no limit without
+ * one. Null for `timeout` with any option, a missing duration or no command: only a bare duration
+ * is read, since it limits how long the command runs and never changes which command runs.
+ */
+function unwrapped(words: readonly string[]): { command: readonly string[]; limit: string | null } | null {
+  if (words[0] !== 'timeout') {
+    return { command: words, limit: null }
+  }
+  const given = words[1] ?? ''
+  if (!DURATION.test(given) || words.length < 3) {
+    return null
+  }
+  if (Number.parseFloat(given) === 0) {
+    return { command: words.slice(2), limit: null }
+  }
+  const unit = /\d$/.test(given) ? 's' : ''
+  return { command: words.slice(2), limit: `${given}${unit}` }
+}
+
+/** The write a command makes, if Seti names it in plain words, read past a `timeout` before it. */
+export function recognise(words: readonly string[], dir: string | null): PlainWrite | null {
+  const call = unwrapped(words)
+  if (call === null) {
+    return null
+  }
+  const write = recogniseBare(call.command, dir)
+  const { limit } = call
+  return write === null || limit === null
+    ? write
+    : { ...write, say: (names) => `${write.say(names)}, stopped after ${limit} if still running` }
 }
 
 /** Where the line reads and what it may read without a word in the summary. */
@@ -124,9 +160,10 @@ function allNamed(line: string, ctx: PlainContext, writes: readonly PlainWrite[]
 /**
  * The writes a shell line makes, in plain words, only when the whole line is accounted for:
  * every command is one write Seti names (at most two) or a read on Seti's read-only lists, the
- * line is literal (no substitution, variable, glob, assignment, wrapper or nested shell), output
- * goes nowhere but the screen or /dev/null, and the push check finds no other write. Else null,
- * and the request shows the command as written.
+ * line is literal (no substitution, variable, glob, assignment, nested shell, or wrapper other
+ * than a bare `timeout <duration>` before a write), output goes nowhere but the screen or
+ * /dev/null, and the push check finds no other write. Else null, and the request shows the
+ * command as written.
  */
 export function plainCommand(line: string, ctx: PlainContext): PlainWrite[] | null {
   const steps = plainSteps(line, ctx.home)
