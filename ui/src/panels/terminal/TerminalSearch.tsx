@@ -71,13 +71,13 @@ export function TerminalSearch({
     }
   }
   return (
-    <search className="absolute top-2 right-3 z-10 flex items-center gap-1 rounded-xl border border-border bg-background p-1 shadow-md">
+    <search className="absolute top-2 right-3 z-10 flex max-w-[calc(100%-1.5rem)] items-center gap-1 rounded-xl border border-border bg-background p-1 shadow-md">
       <Input
         ref={field}
         type="search"
         aria-label="Find in terminal"
         placeholder="Find"
-        className="h-8 w-44"
+        className="h-8 w-44 min-w-0 shrink"
         value={query}
         onChange={(event) => {
           const next = event.target.value

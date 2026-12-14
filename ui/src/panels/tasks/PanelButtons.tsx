@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button'
 import type { AgentPanel, PanelTab } from '@/panels/tasks/agent-panel'
 import { TERMINAL_SHORTCUT } from '@/panels/terminal/terminal-shortcut'
 
+const TABS: ReadonlySet<string> = new Set<PanelTab>(['files', 'diff', 'terminal', 'processes'])
+
 interface PanelButtonProps {
   panel: AgentPanel
   tab: PanelTab
@@ -34,26 +36,32 @@ function PanelButton({ panel, tab, label, hint, icon: Icon, keys }: PanelButtonP
 }
 
 /**
- * The agent header's way into the drawer: Files, Diff and Terminal, always shown. Each is pressed
- * while the drawer shows its tab, and pressing it again closes the drawer.
+ * The agent header's way into the drawer: Files, Diff and Terminal. While the drawer shows its
+ * tabs they stand in for Files and Diff; Terminal always stays, pressed while its tab shows, and
+ * pressing it again closes the drawer.
  */
 export function PanelButtons({ panel }: { panel: AgentPanel }) {
+  const tabbed = panel.shown !== null && TABS.has(panel.shown)
   return (
     <>
-      <PanelButton
-        panel={panel}
-        tab="files"
-        label="Files"
-        icon={FolderOpen}
-        hint="Files: what the agent wrote, PDFs to read and notes to edit together"
-      />
-      <PanelButton
-        panel={panel}
-        tab="diff"
-        label="Diff"
-        icon={FileDiff}
-        hint="Diff: what the agent changed against its base branch"
-      />
+      {!tabbed && (
+        <>
+          <PanelButton
+            panel={panel}
+            tab="files"
+            label="Files"
+            icon={FolderOpen}
+            hint="Files: what the agent wrote, PDFs to read and notes to edit together"
+          />
+          <PanelButton
+            panel={panel}
+            tab="diff"
+            label="Diff"
+            icon={FileDiff}
+            hint="Diff: what the agent changed against its base branch"
+          />
+        </>
+      )}
       <PanelButton
         panel={panel}
         tab="terminal"

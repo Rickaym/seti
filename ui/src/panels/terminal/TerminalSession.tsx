@@ -90,7 +90,12 @@ function useXterm(themeKey: string): { ref: RefCallback<HTMLDivElement>; term: T
       }
     }
     refit()
-    void document.fonts.ready.then(() => {
+    void document.fonts.load(`${String(fontSize)}px ${family}`).then(() => {
+      if (!live) {
+        return
+      }
+      // xterm measures its cells only when the family changes, so step off it and back.
+      created.options.fontFamily = 'monospace'
       created.options.fontFamily = family
       refit()
     })
