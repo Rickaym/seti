@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Seti - control a swarm of coding agents by voice</title>
+    <title>Seti - a control room for your coding agents</title>
     <meta
       name="description"
-      content="Control a swarm of coding agents by voice, from any browser. Self-hosted, on Claude Code, Codex or Gemini."
+      content="A self-hosted control room for your coding agents on Claude Code, Codex or Gemini. See what needs you, answer it in a tap or out loud, and let the rest keep shipping."
     />
     <link rel="canonical" href="https://rickaym.dev/seti/" />
     <meta name="color-scheme" content="light dark" />
@@ -19,10 +19,10 @@
     <link rel="stylesheet" href="style.css" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Seti" />
-    <meta property="og:title" content="Seti - talk to your coding agents" />
+    <meta property="og:title" content="Seti - a control room for your coding agents" />
     <meta
       property="og:description"
-      content="Control a swarm of coding agents by voice, from any browser. Self-hosted, on Claude Code, Codex or Gemini."
+      content="A self-hosted control room for your coding agents on Claude Code, Codex or Gemini. See what needs you, answer it in a tap or out loud, and let the rest keep shipping."
     />
     <meta property="og:url" content="https://rickaym.dev/seti/" />
     <meta property="og:image" content="https://rickaym.dev/seti/og.png" />
@@ -30,10 +30,10 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Seti's agent list with two agents under Needs you" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Seti - talk to your coding agents" />
+    <meta name="twitter:title" content="Seti - a control room for your coding agents" />
     <meta
       name="twitter:description"
-      content="Control a swarm of coding agents by voice, from any browser. Self-hosted, on Claude Code, Codex or Gemini."
+      content="A self-hosted control room for your coding agents on Claude Code, Codex or Gemini. See what needs you, answer it in a tap or out loud, and let the rest keep shipping."
     />
     <meta name="twitter:image" content="https://rickaym.dev/seti/og.png" />
     <meta name="twitter:image:alt" content="Seti's agent list with two agents under Needs you" />
@@ -241,12 +241,12 @@
         <section class="hero" aria-labelledby="hero-title">
           <div>
             <h1 id="hero-title">
-              Control a swarm of coding agents
-              <span class="h1-more">by voice, from any browser.</span>
+              A control room for your coding agents
+              <span class="h1-more">on your own machine.</span>
             </h1>
             <p class="lead">
-              Call Seti and ask what needs you. Your coding agents work sandboxed on your own machine and keep shipping
-              while you're away.
+              See what needs you, answer it in a tap or out loud, and let the rest keep shipping. Claude Code, Codex and
+              Gemini agents work sandboxed, with no keys inside.
             </p>
             <div class="install" id="get">
               <div class="install-head">
@@ -255,7 +255,7 @@
                 >
                 <span>Tap to select</span>
               </div>
-              <pre><span class="prompt">$ </span><code>curl -fsSL https://<wbr />raw.githubusercontent.com/<wbr />rickaym/<wbr />seti/<wbr />main/<wbr />scripts/<wbr />install.sh <wbr />| bash -s <span class="flag">-- --with-redis</span> <span class="flag">--with-ea</span></code></pre>
+              <pre><span class="prompt">$ </span><code>curl -fsSL https://<wbr />github.com/<wbr />rickaym/<wbr />seti/<wbr />releases/<wbr />latest/<wbr />download/<wbr />install.sh <wbr />| bash -s <span class="flag">-- --with-ea</span></code></pre>
             </div>
             <div class="actions">
               <a class="button primary" href="https://github.com/rickaym/seti">
@@ -273,7 +273,7 @@
             <div
               class="panel"
               role="img"
-              aria-label="An example agent list: two agents under Needs you, three others running or done"
+              aria-label="An example agent list: three agents under Needs you, two others running"
             >
               <div class="panel-head">
                 <span class="title">Agents</span>
@@ -288,11 +288,18 @@
                 <svg class="icon" aria-hidden="true"><use href="#i-layers" /></svg>
                 Main
               </div>
-              <div class="group needs"><span>Needs you</span><span>2</span></div>
+              <div class="group needs"><span>Needs you</span><span>3</span></div>
               <ul class="rows">
                 <li class="row waits a-orange">
                   <span class="name">Upgrade staging Postgres to 17 <span class="why">Asks to use Bash</span></span>
                   <span class="meta">1m</span>
+                  <span class="light waits"></span>
+                </li>
+                <li class="row waits a-pink">
+                  <span class="name"
+                    >Write the v2 migration guide <span class="why">Asks to merge acme/docs#61</span></span
+                  >
+                  <span class="meta">2m</span>
                   <span class="light waits"></span>
                 </li>
                 <li class="row asks a-violet">
@@ -301,7 +308,7 @@
                   <span class="light asks"></span>
                 </li>
               </ul>
-              <div class="group"><span>Other agents</span></div>
+              <div class="group"><span>Running</span></div>
               <ul class="rows">
                 <li class="row a-green">
                   <span class="name">Paginate the orders endpoint</span>
@@ -313,18 +320,13 @@
                   <span class="meta">2m</span>
                   <span class="light running"></span>
                 </li>
-                <li class="row a-pink">
-                  <span class="name">Write the v2 migration guide</span>
-                  <span class="meta">47m</span>
-                  <span class="light done"></span>
-                </li>
               </ul>
               <div class="panel-foot">
                 <span
                   ><svg class="icon" aria-hidden="true"><use href="#i-headphones" /></svg> EA</span
                 >
                 <span class="alert"
-                  ><svg class="icon" aria-hidden="true"><use href="#i-alert" /></svg> 2 need you</span
+                  ><svg class="icon" aria-hidden="true"><use href="#i-alert" /></svg> 3 need you</span
                 >
               </div>
             </div>
@@ -492,25 +494,49 @@
                 </div>
                 <div class="body">
                   <h3 id="needs-you-title">What needs you comes first</h3>
-                  <p>Agents that wait on you rise to the top. Answer in a tap; the rest keep working.</p>
+                  <p>
+                    Agents that wait on you rise to the top, each with its reason. A request says in plain words what
+                    the call does, and you answer it in place or from the notification.
+                  </p>
                   <figure class="plate">
                     <picture>
-                      <source media="(prefers-color-scheme: dark)" srcset="screenshots/agents-grid-dark.webp" />
+                      <source media="(prefers-color-scheme: dark)" srcset="screenshots/requests-dark.webp" />
                       <img
-                        src="screenshots/agents-grid-light.webp"
+                        src="screenshots/requests-light.webp"
                         width="2880"
                         height="1800"
                         loading="lazy"
-                        alt="Three agents and a terminal in the grid: one agent with a green pull request, one waiting on a permission, one asking a question, and a shell showing the git log of the first agent's branch"
+                        alt="The Requests page: a merge of a docs pull request written in plain words with its CI and review state, and a terraform apply waiting on Allow"
                       />
                     </picture>
                     <figcaption>
-                      <span>Agents</span><span>three agents and a terminal</span
-                      ><a class="light-only" href="screenshots/agents-grid-light.webp">Full size</a
-                      ><a class="dark-only" href="screenshots/agents-grid-dark.webp">Full size</a>
+                      <span>Requests</span><span>a merge in plain words and an apply</span
+                      ><a class="light-only" href="screenshots/requests-light.webp">Full size</a
+                      ><a class="dark-only" href="screenshots/requests-dark.webp">Full size</a>
                     </figcaption>
                   </figure>
-                  <p>Home maps every agent to its repos, MCP servers and subagents.</p>
+                  <p>
+                    An agent's page keeps the chat in a reading column. Its drawer holds Files, Diff, Terminal and
+                    Processes, and stays open as you move between agents.
+                  </p>
+                  <figure class="plate">
+                    <picture>
+                      <source media="(prefers-color-scheme: dark)" srcset="screenshots/agent-dark.webp" />
+                      <img
+                        src="screenshots/agent-light.webp"
+                        width="2880"
+                        height="1800"
+                        loading="lazy"
+                        alt="An agent's page: the agent list with three agents under Needs you, the agent's chat with CI results waiting for its next turn, and the side drawer showing the diff of the retry it wrote"
+                      />
+                    </picture>
+                    <figcaption>
+                      <span>Agent</span><span>the chat and the drawer on Diff</span
+                      ><a class="light-only" href="screenshots/agent-light.webp">Full size</a
+                      ><a class="dark-only" href="screenshots/agent-dark.webp">Full size</a>
+                    </figcaption>
+                  </figure>
+                  <p>Home maps every agent to what it touches, and shows what each one shipped.</p>
                   <figure class="plate">
                     <picture>
                       <source media="(prefers-color-scheme: dark)" srcset="screenshots/home-dark.webp" />
@@ -519,11 +545,11 @@
                         width="2880"
                         height="1800"
                         loading="lazy"
-                        alt="Home: a graph of agents linked to their repos and MCP servers, a merge streak and the agents ranked by PRs merged"
+                        alt="Home: the agents that need you in a strip, a map of agents linked to their repositories, and what shipped over the last 30 days"
                       />
                     </picture>
                     <figcaption>
-                      <span>Home</span><span>every agent, repo and MCP server</span
+                      <span>Home</span><span>every agent and what it shipped</span
                       ><a class="light-only" href="screenshots/home-light.webp">Full size</a
                       ><a class="dark-only" href="screenshots/home-dark.webp">Full size</a>
                     </figcaption>
@@ -540,8 +566,8 @@
                   <h3 id="ea-title">It knows what can wait</h3>
                   <p>What needs you reaches you at once. Routine news waits for one since-you-left brief.</p>
                   <p>
-                    <strong>Channels</strong> turn webhooks, pollers and reminders into events that wake an agent or the
-                    EA.
+                    <strong>Channels</strong> turn webhooks from a catalog of senders, pollers for services that send
+                    nothing, and reminders into events that wake an agent or the EA. No model runs until one arrives.
                   </p>
                   <figure class="plate">
                     <picture>
@@ -577,7 +603,10 @@
                 </div>
                 <div class="body">
                   <h3 id="chat-title">One chat for the whole team</h3>
-                  <p>An @mention reaches an agent mid-turn. <code>/btw</code> asks one why, without interrupting it.</p>
+                  <p>
+                    An @mention reaches an agent mid-turn, and each agent can be muted or deafened.
+                    <code>/btw</code> asks one why, without interrupting it.
+                  </p>
                 </div>
               </article>
               <article class="msg post" id="mods" aria-labelledby="mods-title">
@@ -591,7 +620,8 @@
                 <div class="body">
                   <h3 id="mods-title">Mods you switch on and off</h3>
                   <p>
-                    Seti ships its own, from the agent grid to themes. Third-party mods run sandboxed with only the
+                    Seti ships its own: weather in the sky bar, your next meeting above the EA, pads with a runbook, the
+                    agent grid, nightly dreaming, drawings and themes. Third-party mods run sandboxed with only the
                     access you grant. <a href="https://github.com/rickaym/seti/blob/main/docs/mods.md">Build one</a>.
                   </p>
                   <ul class="blobs" aria-label="Blobs draws each agent as a face that shows its state">
@@ -668,26 +698,29 @@
                     </li>
                     <li>
                       <svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>
-                      <div><strong>No keys inside</strong><span>A proxy adds tokens on the way out.</span></div>
+                      <div>
+                        <strong>No keys inside</strong><span>A proxy adds a connection's value on its hosts only.</span>
+                      </div>
                     </li>
                     <li>
                       <svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>
                       <div>
-                        <strong>Guards that always hold</strong><span>Even in Bypass, which is off by default.</span>
+                        <strong>Requests in plain words</strong
+                        ><span>A call no rule allows waits on you, said as what it does.</span>
                       </div>
                     </li>
                     <li>
                       <svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>
                       <div>
                         <strong>Yours alone</strong
-                        ><span>The EA and agents cannot touch security settings or secrets.</span>
+                        ><span>The EA and agents are refused security settings and secrets.</span>
                       </div>
                     </li>
                     <li>
                       <svg class="icon" aria-hidden="true"><use href="#i-check" /></svg>
                       <div>
-                        <strong>Closed by default</strong
-                        ><span>Loopback only, behind a passkey, a token or Cloudflare Access.</span>
+                        <strong>Signed in by you</strong
+                        ><span>Passkeys, paired devices, sign-in notices, revocable sessions.</span>
                       </div>
                     </li>
                     <li>
@@ -706,7 +739,8 @@
                 <div class="body">
                   <h3 id="phone-title">The whole room fits in your pocket</h3>
                   <p>
-                    Every flow works on a phone, down to a terminal with its own key row.
+                    Every flow works on a phone, down to a terminal with its own key row. Android adds home screen
+                    widgets.
                     <a href="https://github.com/rickaym/seti/blob/main/docs/ios.md">Add it to your Home Screen</a>.
                   </p>
                   <div class="phones">
@@ -717,7 +751,7 @@
                           width="942"
                           height="1642"
                           loading="lazy"
-                          alt="The agent list on a phone, with two agents under Needs you"
+                          alt="The agent list on a phone, with three agents under Needs you, each with its reason"
                       /></a>
                       <a class="dark-only" href="screenshots/phone-agents-dark.webp"
                         ><img
@@ -725,28 +759,28 @@
                           width="942"
                           height="1642"
                           loading="lazy"
-                          alt="The agent list on a phone, with two agents under Needs you"
+                          alt="The agent list on a phone, with three agents under Needs you, each with its reason"
                       /></a>
                       <figcaption>Needs you</figcaption>
                     </figure>
                     <figure class="phone">
-                      <a class="light-only" href="screenshots/phone-permission-light.webp"
+                      <a class="light-only" href="screenshots/phone-request-light.webp"
                         ><img
-                          src="screenshots/phone-permission-light.webp"
+                          src="screenshots/phone-request-light.webp"
                           width="942"
                           height="1642"
                           loading="lazy"
-                          alt="A permission request for terraform apply on a phone, with Allow, Always and Deny"
+                          alt="A request to merge a docs pull request on a phone, with Yes, Always and No"
                       /></a>
-                      <a class="dark-only" href="screenshots/phone-permission-dark.webp"
+                      <a class="dark-only" href="screenshots/phone-request-dark.webp"
                         ><img
-                          src="screenshots/phone-permission-dark.webp"
+                          src="screenshots/phone-request-dark.webp"
                           width="942"
                           height="1642"
                           loading="lazy"
-                          alt="A permission request for terraform apply on a phone, with Allow, Always and Deny"
+                          alt="A request to merge a docs pull request on a phone, with Yes, Always and No"
                       /></a>
-                      <figcaption>A permission</figcaption>
+                      <figcaption>A request</figcaption>
                     </figure>
                     <figure class="phone">
                       <a class="light-only" href="screenshots/phone-terminal-light.webp"
@@ -755,7 +789,7 @@
                           width="942"
                           height="1642"
                           loading="lazy"
-                          alt="A terminal on a phone showing git status and git log, with the Esc, Tab, Ctrl, Alt and arrow key row"
+                          alt="A terminal in an agent's drawer on a phone, showing the agent's branch, its commits and the files it changed, above the Esc, Tab, Ctrl, Alt and arrow keys"
                       /></a>
                       <a class="dark-only" href="screenshots/phone-terminal-dark.webp"
                         ><img
@@ -763,7 +797,7 @@
                           width="942"
                           height="1642"
                           loading="lazy"
-                          alt="A terminal on a phone showing git status and git log, with the Esc, Tab, Ctrl, Alt and arrow key row"
+                          alt="A terminal in an agent's drawer on a phone, showing the agent's branch, its commits and the files it changed, above the Esc, Tab, Ctrl, Alt and arrow keys"
                       /></a>
                       <figcaption>A terminal</figcaption>
                     </figure>
@@ -801,8 +835,10 @@
                     <li class="row a-teal">
                       <svg class="icon" aria-hidden="true"><use href="#i-terminal" /></svg
                       ><span class="name"
-                        ><strong>Terminals</strong>
-                        <span class="why">Shells beside your agents; an agent's runs in its sandbox.</span></span
+                        ><strong>Runtimes</strong>
+                        <span class="why"
+                          >Claude Code, Codex and Gemini; the model pill switches model or runtime.</span
+                        ></span
                       >
                     </li>
                     <li class="row a-green">
@@ -845,10 +881,10 @@
               >
               <span>Tap to select</span>
             </div>
-            <pre><span class="prompt">$ </span><code>curl -fsSL https://<wbr />raw.githubusercontent.com/<wbr />rickaym/<wbr />seti/<wbr />main/<wbr />scripts/<wbr />install.sh <wbr />| bash -s <span class="flag">-- --with-redis</span> <span class="flag">--with-ea</span></code></pre>
+            <pre><span class="prompt">$ </span><code>curl -fsSL https://<wbr />github.com/<wbr />rickaym/<wbr />seti/<wbr />releases/<wbr />latest/<wbr />download/<wbr />install.sh <wbr />| bash -s <span class="flag">-- --with-ea</span></code></pre>
             <p class="install-note">
-              Drop <code>--with-redis</code> and <code>--with-ea</code> for the smallest install. Voice needs OpenAI,
-              Deepgram and ElevenLabs keys.
+              The installer checks the release against its checksums and asks before each step that needs sudo. Drop
+              <code>--with-ea</code> to skip the assistant; voice needs OpenAI, Deepgram and ElevenLabs keys.
             </p>
           </div>
           <ol class="next">
@@ -867,7 +903,7 @@
             <li>
               <span>Sign in with the token that <code>cat ~/.seti/credentials/local-token-user</code> prints.</span>
             </li>
-            <li><span>Start an agent: say what it should do and which repos to clone.</span></li>
+            <li><span>Start an agent: say what it should do. It clones the repositories it needs.</span></li>
           </ol>
           <div class="actions">
             <a class="button primary" href="https://github.com/rickaym/seti/blob/main/docs/setup.md">

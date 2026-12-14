@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test'
 import { test } from '../tests/support/fixtures.js'
+import { richStatusOn } from '../tests/support/mods.js'
 import { setSharing, shareByApi } from '../tests/support/shares.js'
+import { weatherOn } from '../tests/support/weather.js'
 import { newPage, openContext, shoot, type Device, type Theme } from './capture.js'
 import { showHostsAs } from './channel-mocks.js'
 import { SHOTS_SERVER_ENV } from './clock.js'
@@ -11,16 +13,17 @@ import { playGraphics } from './play.js'
 import * as scenes from './scenes.js'
 import { AGENTS, seedAgents, stampShares } from './seed.js'
 import { startSources } from './sources.js'
-import { gridTerminal, phoneTerminal, seedTerminalHome } from './terminal.js'
+import { drawerTerminal, seedStorefront } from './terminal.js'
 
 /** Each frame of the README: its file name, the device it shows and how to reach it. */
 const FRAMES: [name: string, device: Device, scene: (page: Page) => Promise<void>][] = [
-  ['agents-grid', 'desktop', gridTerminal],
+  ['agent', 'desktop', scenes.agentDiff],
+  ['requests', 'desktop', scenes.requests],
   ['home', 'desktop', scenes.home],
   ['channels', 'desktop', scenes.channels],
   ['phone-agents', 'phone', scenes.phoneList],
-  ['phone-permission', 'phone', scenes.phonePermission],
-  ['phone-terminal', 'phone', phoneTerminal],
+  ['phone-request', 'phone', scenes.phoneRequest],
+  ['phone-terminal', 'phone', drawerTerminal],
   ['ea-listening', 'desktop', eaListening],
   ['phone-ea-speaking', 'phone', eaSpeaking],
   ['phone-ea-asleep', 'phone', eaAsleep],
@@ -36,7 +39,9 @@ const ONLY = process.env.SETI_SHOTS_ONLY ?? ''
 test('README screenshots and Play listing graphics', async ({ browser, request, baseURL }) => {
   const base = baseURL ?? ''
   await seedAgents()
-  seedTerminalHome()
+  seedStorefront()
+  await richStatusOn(request, true)
+  await weatherOn(request)
   const sources = await startSources()
   await seedExtras(request, base, sources)
   showHostsAs(sources.replacements())

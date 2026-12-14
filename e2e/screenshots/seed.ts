@@ -6,10 +6,14 @@ import { openSeedDb, type SeedDb } from '../tests/support/db.js'
 import { paths } from '../tests/support/env.js'
 import { makePdf } from '../tests/support/share-files.js'
 import { NOW } from './clock.js'
+import { seedGuideMerge } from './merge.js'
 
 export { AGENTS, PR_URL } from '../../server/src/demo/content/cast.js'
 
 export const at = (minutesAgo: number) => new Date(NOW - minutesAgo * 60_000).toISOString()
+
+/** The storefront checkout the checkout and cart agents work in. */
+export const STOREFRONT = path.join(paths.root, 'storefront')
 
 /** The folder the guide agent wrote, which its Files panel lists. */
 function guideFolder(): string {
@@ -29,13 +33,19 @@ export function seedPlan(db: SeedDb, docs = ''): SeedPlan {
   return {
     run: db.run,
     now: NOW,
-    repoDir: (repo: DemoRepo) => (repo === 'acme/docs' ? docs : `/srv/${repo}`),
+    repoDir: (repo: DemoRepo) => {
+      if (repo === 'acme/docs') {
+        return docs
+      }
+      return repo === 'acme/storefront' ? STOREFRONT : `/srv/${repo}`
+    },
   }
 }
 
 export async function seedAgents(): Promise<void> {
   const db = openSeedDb()
   await seedCast(seedPlan(db, guideFolder()))
+  await seedGuideMerge(db)
   await db.close()
 }
 

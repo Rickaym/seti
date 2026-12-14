@@ -1,7 +1,9 @@
-import type { Page } from '@playwright/test'
+import type { Page, Route } from '@playwright/test'
 import type {
   AccountStatus,
+  DoctorReport,
   EaHealth,
+  PendingRequests,
   PermissionRequest,
   PrCheck,
   PullRequest,
@@ -10,6 +12,8 @@ import type {
 } from '@seti/shared'
 import { INFRA_COMMAND } from '../../server/src/demo/content/cast.js'
 import { mockChannels } from './channel-mocks.js'
+import { NOW } from './clock.js'
+import { GUIDE_MERGE } from './merge.js'
 import { AGENTS, at, PR_URL } from './seed.js'
 
 const envelope = <T>(data: T) => ({ data, meta: {} })
@@ -77,6 +81,14 @@ const PERMISSION: PermissionRequest = {
   timed_out: false,
 }
 
+/** The tool calls the agents wait on: the infra agent's apply and the docs agent's merge. */
+const HELD = [PERMISSION, GUIDE_MERGE]
+
+const TITLES: Record<string, string> = {
+  [AGENTS.infra]: 'Upgrade staging Postgres to 17',
+  [AGENTS.guide]: 'Write the v2 migration guide',
+}
+
 const CALM: ResourceSummary = {
   sampled_at: at(0),
   memory_percent: 38,
@@ -130,16 +142,65 @@ const EA_READY: EaHealth = {
   turn: true,
 }
 
+const HOUR = 3_600_000
+
+/** A mild autumn afternoon in Berlin, partly cloudy around NOW and clearing by the evening. */
+function weatherSample(hoursFromNow: number) {
+  const local = (((14 + hoursFromNow) % 24) + 24) % 24
+  const evening = hoursFromNow >= 4
+  return {
+    at: new Date(NOW + hoursFromNow * HOUR).toISOString(),
+    condition: evening ? 'clear' : 'partly_cloudy',
+    label: evening ? 'Clear' : 'Partly cloudy',
+    temperature: 12.4 - Math.abs(hoursFromNow) * 0.3,
+    cloud_cover: evening ? 10 : 45,
+    precipitation: 0,
+    wind_speed: 11,
+    wind_direction: 240,
+    visibility: 20_000,
+    is_day: local >= 7 && local < 17,
+  }
+}
+
+const WEATHER = {
+  lat: 52.5,
+  lon: 13.4,
+  current: weatherSample(0),
+  hours: Array.from({ length: 48 }, (_, n) => weatherSample(n - 24)),
+}
+
+/** Answers with the server's own data changed by `patch`; a call cut off by a closing page ends. */
+async function patchData<T>(route: Route, patch: (data: T) => T): Promise<void> {
+  const response = await route.fetch().catch(() => null)
+  const text = (await response?.text().catch(() => '')) ?? ''
+  if (response === null || !response.ok() || text === '') {
+    await route.abort().catch(() => undefined)
+    return
+  }
+  const body = JSON.parse(text) as { data: T }
+  await route.fulfill({ response, json: { ...body, data: patch(body.data) } })
+}
+
 /** Answers the calls that would reach GitHub, the host or a live agent with fixed data. */
 export async function mockLiveServices(page: Page): Promise<void> {
   await mockChannels(page)
+  await page.route(/\/api\/mods\/weather\/forecast\?/, async (route) => route.fulfill({ json: envelope(WEATHER) }))
   await page.route(/\/api\/prs\/lookup$/, async (route) => {
     const asked = new Set((route.request().postDataJSON() as { urls: string[] }).urls)
     await route.fulfill({ json: envelope({ prs: [STOREFRONT_PR].filter((pr) => asked.has(pr.url)), pending: [] }) })
   })
   await page.route(/\/api\/tasks\/[^/]+\/permission-requests$/, async (route) => {
-    const infra = route.request().url().includes(AGENTS.infra)
-    await route.fulfill({ json: envelope(infra ? [PERMISSION] : []) })
+    const url = route.request().url()
+    await route.fulfill({ json: envelope(HELD.filter((held) => url.includes(held.task_id))) })
+  })
+  await page.route(/\/api\/requests(\?.*)?$/, async (route) => {
+    const asked = new URL(route.request().url()).searchParams.get('task_id')
+    const permissions = HELD.filter((held) => asked === null || held.task_id === asked).map((held) => ({
+      ...held,
+      task_title: TITLES[held.task_id] ?? '',
+      digest: `digest-${held.id}`,
+    }))
+    await patchData<PendingRequests>(route, (data) => ({ ...data, permissions }))
   })
   await page.route(/\/api\/sandbox$/, async (route) => {
     if (route.request().method() !== 'GET') {
@@ -152,6 +213,9 @@ export async function mockLiveServices(page: Page): Promise<void> {
     await route.fulfill({ response, json: { ...body, data } })
   })
   await page.route(/\/api\/tasks\/[^/]+\/seen$/, async (route) => route.fulfill({ json: envelope(null) }))
+  await page.route('**/api/system/doctor', async (route) =>
+    patchData<DoctorReport>(route, (data) => ({ ...data, missing: [] })),
+  )
   await page.route('**/api/resources/summary', async (route) => route.fulfill({ json: envelope(CALM) }))
   await page.route('**/api/account', async (route) => route.fulfill({ json: envelope(ACCOUNT) }))
   await page.route('**/api/ea/health', async (route) => route.fulfill({ json: EA_READY }))
