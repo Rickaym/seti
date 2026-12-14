@@ -63,7 +63,7 @@ function Action({
 function Detail({ ack }: { ack: RequestAck }): ReactNode {
   const allowed = ack.outcome === 'allowed'
   return (
-    <div className="space-y-2 border-t border-border bg-muted/40 px-3 py-2 text-sm">
+    <div className="space-y-2 rounded-lg bg-muted/40 px-3 py-2 text-sm">
       <p className="break-words">{ack.what}</p>
       <p className="text-xs text-muted-foreground">
         {ackSentence(ack)}; first {fullTime(ack.first_at)}.{' '}

@@ -59,7 +59,7 @@ function PlanBody({ plan }: { plan: CleanPlan }) {
       </p>
       <ul
         aria-label="Folders to remove"
-        className="max-h-[min(20rem,45dvh)] divide-y divide-border overflow-y-auto border border-border"
+        className="max-h-[min(20rem,45dvh)] divide-y divide-border overflow-y-auto rounded-lg border border-border"
       >
         {plan.targets.map((target) => (
           <Hint key={target.dir} slow text={target.dir}>

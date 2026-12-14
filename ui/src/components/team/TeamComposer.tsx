@@ -157,7 +157,7 @@ export function TeamComposer({ members }: { members: readonly TeamMember[] }) {
               id={listId}
               role="listbox"
               aria-label="Mention suggestions"
-              className="absolute bottom-full left-0 z-20 mb-1 max-h-60 w-full overflow-y-auto border border-border bg-popover py-1 text-xs text-popover-foreground shadow-md"
+              className="absolute bottom-full left-0 z-20 mb-1 max-h-60 w-full overflow-y-auto rounded-xl border border-border bg-popover py-1 text-xs text-popover-foreground shadow-md"
             >
               {items.map((option, index) => (
                 <div

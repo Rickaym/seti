@@ -76,7 +76,7 @@ export function Legend() {
             <Fragment key={name}>
               <dt className={TERM}>
                 {Icon === 'dot' ? (
-                  <span className="mx-0.5 mt-1 size-2 shrink-0 bg-success" aria-hidden />
+                  <span className="mx-0.5 mt-1 size-2 shrink-0 rounded-full bg-success" aria-hidden />
                 ) : (
                   <Icon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
                 )}

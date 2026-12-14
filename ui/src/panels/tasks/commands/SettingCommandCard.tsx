@@ -133,7 +133,7 @@ export function SettingCommandCard({
         role="group"
         aria-label={`Command ${command.line.trim().split(/\s/)[0] ?? ''}`}
         data-testid="setting-command"
-        className="grid gap-1.5 border border-border bg-popover p-2 text-xs text-popover-foreground"
+        className="grid gap-1.5 rounded-lg border border-border bg-popover p-2 text-xs text-popover-foreground"
       >
         {ask === null ? (
           <p className="text-muted-foreground">{card.kind === 'refuse' ? card.reason : ''}</p>

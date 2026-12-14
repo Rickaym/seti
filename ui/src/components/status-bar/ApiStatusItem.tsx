@@ -95,7 +95,7 @@ export function ApiStatusItem() {
     >
       {waiting === undefined ? (
         <>
-          <span className={cn('size-2', DOT[state])} />
+          <span className={cn('size-2 rounded-full', DOT[state])} />
           API
         </>
       ) : (

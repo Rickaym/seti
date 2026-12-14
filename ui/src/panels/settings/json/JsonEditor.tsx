@@ -35,7 +35,11 @@ function Problems({ problems }: { problems: Problem[] }) {
     return null
   }
   return (
-    <ul role="alert" aria-label="Problems" className="space-y-1 border border-destructive/40 px-3 py-2 text-xs">
+    <ul
+      role="alert"
+      aria-label="Problems"
+      className="space-y-1 rounded-lg border border-destructive/40 px-3 py-2 text-xs"
+    >
       {problems.map((problem) => (
         <li key={`${String(problem.line)} ${problem.message}`} className="flex flex-wrap items-center gap-x-2 gap-y-1">
           {problem.line !== null && <span className="font-mono text-destructive">Line {problem.line}</span>}

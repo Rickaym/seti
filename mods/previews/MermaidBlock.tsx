@@ -16,7 +16,9 @@ export function MermaidBlock({ source, theme }: ModFenceProps) {
   const [showSource, setShowSource] = useState(false)
   const zoom = useZoom(drawn)
   const code = (
-    <pre className={cn(MONO, 'overflow-x-auto border border-border bg-code/60 px-3 py-2 text-xs')}>{source}</pre>
+    <pre className={cn(MONO, 'overflow-x-auto rounded-lg border border-border bg-code/60 px-3 py-2 text-xs')}>
+      {source}
+    </pre>
   )
   return (
     <figure className="space-y-1" aria-label="Mermaid diagram">
@@ -46,7 +48,7 @@ export function MermaidBlock({ source, theme }: ModFenceProps) {
         <div
           {...zoom.frame}
           data-testid="diagram-frame"
-          className="max-h-[70vh] cursor-grab overflow-auto border border-border p-3 active:cursor-grabbing"
+          className="max-h-[70vh] cursor-grab overflow-auto rounded-lg border border-border p-3 active:cursor-grabbing"
         >
           <div
             role="img"

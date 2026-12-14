@@ -128,7 +128,7 @@ export function SettingRow({
         'flex items-center justify-between border-b border-border py-3 last:border-b-0',
         'min-h-13 gap-4 px-4.5',
         stack && 'max-md:flex-col max-md:items-stretch',
-        marked && 'bg-accent',
+        marked && 'bg-accent last:rounded-b-[inherit]',
       )}
     >
       <div className="min-w-0">

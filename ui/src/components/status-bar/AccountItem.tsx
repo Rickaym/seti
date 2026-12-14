@@ -58,7 +58,7 @@ const FILL: Record<Level, string> = {
   danger: 'bg-destructive',
 }
 
-const BAR = 'relative h-1.5 w-10 overflow-hidden bg-foreground/15'
+const BAR = 'relative h-1.5 w-10 overflow-hidden rounded-full bg-foreground/15'
 const width = (fill: UsageFill) => `${String(fill.percent)}%`
 
 function WindowBar({

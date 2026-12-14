@@ -97,7 +97,7 @@ function TaskFailure({ status, onOpenTask }: { status: AccountStatus; onOpenTask
 }
 
 function Code({ children }: { children: ReactNode }) {
-  return <code className="bg-muted px-1 py-px">{children}</code>
+  return <code className="rounded-[5px] bg-muted px-1 py-px">{children}</code>
 }
 
 function LoginSteps() {

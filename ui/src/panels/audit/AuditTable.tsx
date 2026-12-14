@@ -102,7 +102,7 @@ function SentDetails({ event, sent }: { event: AuditEvent; sent: SentDetail }) {
         )}
         {sent.input !== null && (
           <SentField label="Input">
-            <pre className="max-h-80 overflow-auto bg-muted/60 p-2 font-mono text-meta whitespace-pre-wrap wrap-anywhere">
+            <pre className="max-h-80 overflow-auto rounded-lg bg-muted/60 p-2 font-mono text-meta whitespace-pre-wrap wrap-anywhere">
               {sent.input}
             </pre>
           </SentField>

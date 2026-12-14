@@ -1,4 +1,4 @@
-type ReachRule = 'name' | 'target' | 'scroll'
+export type ReachRule = 'name' | 'target' | 'scroll' | 'corners'
 
 interface ReachExemption {
   /** Elements, and everything inside them, the rules skip. */
