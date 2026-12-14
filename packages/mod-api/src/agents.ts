@@ -81,6 +81,8 @@ export interface ModAgentsLayout {
   acceptsAgents: boolean
   /** The group chat floats over it instead of beside it. */
   overlay: boolean
+  /** Takes in a terminal from an agent's Terminal tab, its "Open in" action; Seti turns it on first. */
+  adoptTerminal?: (terminal: TerminalRef) => void
   /** The workspace the agent list shows, and the first one, for a layout kept per workspace. */
   showWorkspace?: (workspace: { id: string; first: string | null }) => void
 }

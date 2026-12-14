@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { shellStarts, stopShell } from './shells'
 import { FIND_EVENT } from './terminal-find'
 import { knownTerminals } from './terminal-sources'
 import type { ShellTarget, ShellWhere } from './useTerminalSocket'
@@ -16,6 +17,8 @@ interface KeptView {
   /** A slot shows it now. */
   shown: boolean
   softKeys: boolean
+  /** Counts restarts, so each one mounts a new session for a new shell. */
+  run: number
 }
 
 interface Kept extends KeptView {
@@ -31,7 +34,13 @@ const listeners = new Set<() => void>()
 let views: readonly KeptView[] = []
 
 function emit(): void {
-  views = [...kept.values()].map(({ tab, container, shown, softKeys }) => ({ tab, container, shown, softKeys }))
+  views = [...kept.values()].map(({ tab, container, shown, softKeys, run }) => ({
+    tab,
+    container,
+    shown,
+    softKeys,
+    run,
+  }))
   for (const listener of listeners) {
     listener()
   }
@@ -93,7 +102,17 @@ function release(id: string, slot: HTMLElement): void {
 function newEntry(tab: ShellTarget): Kept {
   const container = document.createElement('div')
   container.className = 'size-full'
-  return { tab, container, shown: true, softKeys: false, slots: [], where: null, focused: null, parkedAt: null }
+  return {
+    tab,
+    container,
+    shown: true,
+    softKeys: false,
+    run: 0,
+    slots: [],
+    where: null,
+    focused: null,
+    parkedAt: null,
+  }
 }
 
 /**
@@ -146,6 +165,16 @@ export const keptTerminals = {
     }
   },
   where: (id: string | null): ShellWhere | null => (id === null ? null : (kept.get(id)?.where ?? null)),
+  /** Ends the kept terminal's shell and shows a new one in its place. */
+  restart: async (id: string) => {
+    await stopShell(id)
+    shellStarts.allow(id)
+    const entry = kept.get(id)
+    if (entry !== undefined) {
+      entry.run += 1
+      emit()
+    }
+  },
   /** Opens find in the kept terminal's output, as its find chord does. */
   find: (id: string) => {
     const xterm = kept.get(id)?.container.querySelector('.xterm')

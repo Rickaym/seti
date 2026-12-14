@@ -1,5 +1,5 @@
 import type { ModSignal } from '@seti/mod-api'
-import { Registry, type Disposer, type SubtaskBrief, type TaskListEntry } from '@seti/shared'
+import { Registry, type Disposer, type SubtaskBrief, type TaskListEntry, type TerminalRef } from '@seti/shared'
 import { useSyncExternalStore, type ComponentType } from 'react'
 import { chosenWorkspace } from '@/panels/tasks/workspaces/workspace-store'
 
@@ -48,6 +48,8 @@ export interface AgentsLayout {
   acceptsAgents: boolean
   /** The group chat floats over it instead of beside it. */
   overlay: boolean
+  /** Takes in a terminal from an agent's Terminal tab; Seti turns the layout on first. */
+  adoptTerminal?: (terminal: TerminalRef) => void
   /** The workspace the agent list shows, and the first one, for a layout kept per workspace. */
   showWorkspace?: (workspace: { id: string; first: string | null }) => void
 }

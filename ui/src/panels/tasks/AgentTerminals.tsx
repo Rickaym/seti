@@ -84,6 +84,7 @@ export function AgentTerminals({ task, narrow }: AgentTerminalsProps) {
         homes={homes.map((entry) => entry.terminal)}
         current={current}
         where={where}
+        narrow={narrow}
         on={{
           pick,
           newHere: () => {
@@ -105,6 +106,9 @@ export function AgentTerminals({ task, narrow }: AgentTerminalsProps) {
           },
           find: (terminal) => {
             keptTerminals.find(terminal.id)
+          },
+          restart: (terminal) => {
+            void keptTerminals.restart(terminal.id)
           },
         }}
       />

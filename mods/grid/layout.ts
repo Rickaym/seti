@@ -4,6 +4,7 @@ import { AgentGrid } from './AgentGrid'
 import type { Panel } from './grid-layout'
 import { gridStore, isInGrid } from './grid-store'
 import { seti } from './seti'
+import { terminalToGrid } from './tiles'
 
 let shown: { panels: readonly Panel[]; agents: string[] } = { panels: [], agents: [] }
 
@@ -38,6 +39,7 @@ export function gridLayout(): ModAgentsLayout {
     shownAgents: gridAgents,
     acceptsAgents: true,
     overlay: true,
+    adoptTerminal: terminalToGrid,
     showWorkspace: ({ id, first }) => {
       gridStore.showWorkspace(id, first)
     },

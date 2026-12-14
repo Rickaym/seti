@@ -1,11 +1,11 @@
 import type { TerminalRef } from '@seti/shared'
-import { EllipsisVertical, House, Pencil, Plus, Search, Terminal as TerminalIcon, X } from 'lucide-react'
+import { House, Plus, Terminal as TerminalIcon, X } from 'lucide-react'
 import { useState } from 'react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
-import { ModTerminalActions } from '@/mods/ModTerminalActions'
+import { TerminalActions } from '@/panels/tasks/TerminalActions'
 import { TerminalName } from '@/panels/terminal/TerminalName'
 import type { ShellWhere } from '@/panels/terminal/useTerminalSocket'
 
@@ -107,34 +107,6 @@ function NewTerminal({ agent, onNew, onHome }: { agent: string | null; onNew: ()
   )
 }
 
-/** The shown terminal's own actions: mods' icons, then Find and Rename in a menu. */
-function ShownActions({ terminal, onFind, onRename }: { terminal: string; onFind: () => void; onRename: () => void }) {
-  return (
-    <div className="ml-auto flex shrink-0 items-center gap-0.5">
-      <ModTerminalActions terminal={terminal} />
-      <DropdownMenu modal={false}>
-        <Hint text="More terminal actions">
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" aria-label="More terminal actions" className={ICON}>
-              <EllipsisVertical />
-            </Button>
-          </DropdownMenuTrigger>
-        </Hint>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={onFind}>
-            <Search />
-            Find
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={onRename}>
-            <Pencil />
-            Rename
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
-  )
-}
-
 /** What the bar's tabs and buttons do with a terminal. */
 interface TerminalBarActions {
   pick: (terminal: TerminalRef) => void
@@ -143,6 +115,7 @@ interface TerminalBarActions {
   close: (terminal: TerminalRef) => void
   rename: (terminal: TerminalRef, name: string) => void
   find: (terminal: TerminalRef) => void
+  restart: (terminal: TerminalRef) => void
 }
 
 interface AgentTerminalBarProps {
@@ -153,6 +126,8 @@ interface AgentTerminalBarProps {
   current: TerminalRef | null
   /** Where the shown shell runs, once it has said so. */
   where: ShellWhere | null
+  /** A phone's bar, which folds more of the shown terminal's actions into its menu. */
+  narrow: boolean
   on: TerminalBarActions
 }
 
@@ -160,7 +135,7 @@ interface AgentTerminalBarProps {
  * The agent's terminals, then the home folder's, as sub-tabs, then one plus that starts either;
  * the shown terminal's actions sit at the end.
  */
-export function AgentTerminalBar({ agent, mine, homes, current, where, on }: AgentTerminalBarProps) {
+export function AgentTerminalBar({ agent, mine, homes, current, where, narrow, on }: AgentTerminalBarProps) {
   const [editing, setEditing] = useState<string | null>(null)
   const tab = (terminal: TerminalRef, hint: string) =>
     editing === terminal.id ? (
@@ -191,7 +166,7 @@ export function AgentTerminalBar({ agent, mine, homes, current, where, on }: Age
       />
     )
   return (
-    <div className="flex shrink-0 items-center gap-1 border-b border-border px-2 py-1">
+    <div className="flex shrink-0 items-center gap-1 border-b border-border px-2 py-1 typing:not-focus-within:hidden">
       <div role="tablist" aria-label="Terminals" className="flex min-w-0 items-center gap-1 overflow-x-auto p-px">
         {mine.map((terminal) => tab(terminal, `In ${agent ?? 'the agent'}'s folder`))}
         {mine.length > 0 && homes.length > 0 && <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-border" />}
@@ -199,13 +174,19 @@ export function AgentTerminalBar({ agent, mine, homes, current, where, on }: Age
       </div>
       <NewTerminal agent={agent} onNew={on.newHere} onHome={on.newHome} />
       {current !== null && (
-        <ShownActions
-          terminal={current.id}
-          onFind={() => {
-            on.find(current)
-          }}
-          onRename={() => {
-            setEditing(current.id)
+        <TerminalActions
+          terminal={current}
+          narrow={narrow}
+          on={{
+            find: () => {
+              on.find(current)
+            },
+            restart: () => {
+              on.restart(current)
+            },
+            rename: () => {
+              setEditing(current.id)
+            },
           }}
         />
       )}

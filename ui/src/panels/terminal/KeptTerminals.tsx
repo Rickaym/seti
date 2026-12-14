@@ -23,9 +23,10 @@ export function KeptTerminals() {
   useEffect(() => {
     keptTerminals.prune()
   }, [known])
-  return views.map(({ tab, container, shown, softKeys }) =>
+  return views.map(({ tab, container, shown, softKeys, run }) =>
     createPortal(
       <TerminalBody
+        key={run}
         tab={tab}
         active={shown}
         softKeys={softKeys}

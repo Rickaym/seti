@@ -25,6 +25,7 @@ export function layoutOf(key: string, view: LayoutView, layout: ModAgentsLayout)
     shownAgents: layout.shownAgents,
     acceptsAgents: layout.acceptsAgents,
     overlay: layout.overlay,
+    ...(layout.adoptTerminal === undefined ? {} : { adoptTerminal: layout.adoptTerminal }),
     ...(layout.showWorkspace === undefined ? {} : { showWorkspace: layout.showWorkspace }),
   }
 }
