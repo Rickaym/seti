@@ -1,5 +1,4 @@
-import { inQuotes } from '@seti/shared'
-import { oneLineName, visible } from './plain-message.js'
+import { inQuotes, plainLine, withoutHidden } from '@seti/shared'
 
 /** What an earlier read in the agent's turn said of a message; Seti never fetches mail for it. */
 export interface SeenMessage {
@@ -29,7 +28,7 @@ const BARE = /^\s*([^<>\s@"]+@[^<>\s"]+)\s*$/
 export function senderOf(from: string): { address: string | null; shown: string } {
   const angled = ANGLED.exec(from)
   const found = angled?.[1] ?? BARE.exec(from)?.[1]
-  const address = found === undefined ? null : oneLineName(found, 120)
+  const address = found === undefined ? null : plainLine(found, 120)
   const named =
     angled === null
       ? ''
@@ -37,9 +36,9 @@ export function senderOf(from: string): { address: string | null; shown: string 
           .replace(angled[0], '')
           .trim()
           .replace(/^"(.*)"$/, '$1')
-  const name = oneLineName(named, 40)
+  const name = plainLine(named, 40)
   if (address === null) {
-    return { address, shown: `a sender shown as ${inQuotes(oneLineName(from, 40))}` }
+    return { address, shown: `a sender shown as ${inQuotes(plainLine(from, 40))}` }
   }
   return { address, shown: name === '' || name === address ? address : `${address} (${inQuotes(name)})` }
 }
@@ -71,21 +70,21 @@ export function threadOf(answers: boolean, seen: SeenMessage | null): { thread: 
   if (!answers || seen === null) {
     return { thread: null, hid: false }
   }
-  const hid = [seen.subject, seen.from, seen.date].some((one) => visible(one ?? '').hid)
-  const thread = oneLineName(seen.subject ?? '', 120)
+  const hid = [seen.subject, seen.from, seen.date].some((one) => withoutHidden(one ?? '').hid)
+  const thread = plainLine(seen.subject ?? '', 120)
     .replace(RE, '')
     .trim()
   return { thread: thread === '' ? null : thread, hid }
 }
 
-const dated = (seen: SeenMessage) => (seen.date === null ? '' : `, dated ${inQuotes(oneLineName(seen.date, 40))}`)
+const dated = (seen: SeenMessage) => (seen.date === null ? '' : `, dated ${inQuotes(plainLine(seen.date, 40))}`)
 
 /** What a forward carries as an earlier read in the turn named it, else that it is not shown. */
 export function forwardFact(seen: SeenMessage | null): string {
   if (seen === null || (seen.subject === null && seen.from === null)) {
     return 'Forwards a message Seti has not seen; its content is not shown here'
   }
-  const subject = seen.subject === null ? 'a message' : inQuotes(oneLineName(seen.subject, 120))
+  const subject = seen.subject === null ? 'a message' : inQuotes(plainLine(seen.subject, 120))
   const from = seen.from === null ? '' : ` from ${senderOf(seen.from).shown}`
   return `Forwards ${subject}${from}${dated(seen)}`
 }

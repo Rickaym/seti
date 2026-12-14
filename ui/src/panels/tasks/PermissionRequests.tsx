@@ -2,7 +2,7 @@ import {
   answerWords,
   githubRuleWords,
   DEFAULT_RUNTIME,
-  plainLine,
+  plainActionLine,
   type AnswerPermissionInput,
   type PermissionDecision,
   type PermissionRequest,
@@ -50,7 +50,7 @@ function titleOf(request: PermissionRequest): string {
   }
   const first = request.plain?.actions[0]
   if (first !== undefined) {
-    return plainLine(first)
+    return plainActionLine(first)
   }
   return request.kind === 'review' ? `Review ${toolLabel(request.tool_name)}` : `Allow ${toolLabel(request.tool_name)}?`
 }

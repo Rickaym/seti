@@ -1,5 +1,5 @@
 import {
-  plainLine,
+  plainActionLine,
   plainThread,
   REQUEST_ASK_LABELS,
   type PermissionRequest,
@@ -138,7 +138,7 @@ function Message({ plain, tool, draft, onRead, onSend }: Omit<PlainProps, 'raw'>
 /** The request in Seti's plain words, with the call as written under Command or Details. */
 function PlainText({ id, agent, onOpen, plain, raw, ...message }: TextProps & PlainProps) {
   const [shown, setShown] = useState(false)
-  const said = `${plain.actions.map(plainLine).join('; ')}${plainThread(plain)}`
+  const said = `${plain.actions.map(plainActionLine).join('; ')}${plainThread(plain)}`
   return (
     <>
       <button

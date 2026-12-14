@@ -116,3 +116,20 @@ test('stays away while every message of yours is in view', async ({ page }) => {
   await expect(transcript(page).locator('[data-own-message]')).toHaveCount(1)
   await expect(nav(page)).toHaveCount(0)
 })
+
+test('the highlight of the message you step to follows the bubble and its rounded corners', async ({ page }) => {
+  const id = await seedOwnMessages(unique('Own highlight'))
+  await page.goto(`/#agents/${id}`)
+  await expect(transcript(page).getByText(reply(4, REPLIES[3]))).toBeInViewport()
+  await back(page).click()
+  const stepped = transcript(page).locator('[data-own-flash]').first()
+  await expect(stepped).toBeVisible()
+  const bubble = stepped.locator('[data-find-text]').first()
+  const look = await bubble.evaluate((node) => {
+    const style = getComputedStyle(node)
+    return { outline: style.outlineStyle, radius: style.borderTopLeftRadius }
+  })
+  expect(look.outline).toBe('solid')
+  expect(look.radius).not.toBe('0px')
+  expect(await stepped.evaluate((node) => getComputedStyle(node).outlineStyle)).toBe('none')
+})

@@ -1,4 +1,4 @@
-import { plainLine, plainThread } from '@seti/shared'
+import { plainActionLine, plainThread } from '@seti/shared'
 import { middleTruncate, noticeText, type NoticeItem } from '@/lib/request-notices'
 import type { NoticeTone, ToastNotice } from '@/lib/toast'
 import type { AttentionScope } from '@/lib/workspace-scope'
@@ -98,7 +98,7 @@ function requestLine(item: NoticeItem): string {
     return `${who}: ${first?.prompt ?? ''}`
   }
   const plain = notice.kind === 'permission' ? notice.request.plain : null
-  const said = plain === null ? noticeText(notice) : plain.actions.map(plainLine).join('; ')
+  const said = plain === null ? noticeText(notice) : plain.actions.map(plainActionLine).join('; ')
   const room = LINE_CHARS - said.length - ' in ""'.length
   const thread = room >= THREAD_MIN ? plainThread(plain, room) : ''
   const line = thread === '' ? middleTruncate(said, LINE_CHARS) : said + thread

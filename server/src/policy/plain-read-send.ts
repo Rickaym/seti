@@ -1,7 +1,7 @@
-import { serverDisplayName, type PlainEmail, type RequestPlain } from '@seti/shared'
+import { plainLine, serverDisplayName, withoutHidden, type PlainEmail, type RequestPlain } from '@seti/shared'
 import { toolAction } from '../outward-detail.js'
 import { actionWords, plainMcp } from './plain-mcp.js'
-import { oneLineName, shownMessage, visible } from './plain-message.js'
+import { shownMessage } from './plain-message.js'
 import { readSend, type ReadMessage, type RecipientField, type ToolDeclaration } from './send-reading.js'
 
 /** The most characters an edited message may have when the tool's schema sets no limit. */
@@ -20,20 +20,20 @@ const addressesOf = (value: unknown): string[] =>
     .filter((text) => text !== '')
 
 function factOf(rawKey: string, value: unknown): string {
-  const key = oneLineName(rawKey, 40)
+  const key = plainLine(rawKey, 40)
   const text = textsOf(value).join(', ')
-  return typeof value === 'boolean' ? `${key}: ${String(value)}` : `${key}: "${oneLineName(text, 40)}"`
+  return typeof value === 'boolean' ? `${key}: ${String(value)}` : `${key}: "${plainLine(text, 40)}"`
 }
 
 /** Who the send goes to, as a line: the first recipient, then how many others. */
 function whoOf(recipients: readonly RecipientField[], input: Record<string, unknown>) {
   const all = recipients.flatMap((one) => textsOf(input[one.field]))
-  const first = oneLineName(all[0] ?? '', 60)
+  const first = plainLine(all[0] ?? '', 60)
   const rest = all.length - 1
   const others = rest === 1 ? 'other' : 'others'
   const more = rest > 0 ? ` and ${String(rest)} ${others}` : ''
   const on = recipients.every((one) => one.role === 'on')
-  return { line: `${on ? 'on' : 'to'} ${first}${more}`, hid: all.some((text) => visible(text).hid) }
+  return { line: `${on ? 'on' : 'to'} ${first}${more}`, hid: all.some((text) => withoutHidden(text).hid) }
 }
 
 /** An email's header when the send has a subject and goes to an address; null for any other. */
@@ -49,7 +49,7 @@ function emailOf(reading: ReadMessage, input: Record<string, unknown>): PlainEma
     to: [...of('to'), ...of('on')],
     cc: of('cc'),
     bcc: of('bcc'),
-    subject: typeof subject === 'string' ? oneLineName(subject, 300) : '',
+    subject: typeof subject === 'string' ? plainLine(subject, 300) : '',
     thread: null,
     answered: null,
     attachments: [],
@@ -68,8 +68,8 @@ export function plainReadSend(tool: string, input: Record<string, unknown>, read
   const who = whoOf(reading.recipients, input)
   const message = shownMessage(String(input[reading.body]))
   const subject = reading.subject === null ? '' : textsOf(input[reading.subject]).join('')
-  const keysHid = Object.keys(input).some((key) => visible(key).hid)
-  const hid = who.hid || message.hid || visible(subject).hid || keysHid
+  const keysHid = Object.keys(input).some((key) => withoutHidden(key).hid)
+  const hid = who.hid || message.hid || withoutHidden(subject).hid || keysHid
   const email = emailOf(reading, input)
   const titled = email === null && reading.subject !== null && reading.subject in input ? [reading.subject] : []
   const facts = [...titled, ...reading.others].map((key) => factOf(key, input[key])).join(', ')
@@ -119,7 +119,7 @@ export function plainUnknown(
   if (generic === null) {
     return null
   }
-  const why = reading.why === null ? {} : { reading: `${UNREAD}${oneLineName(reading.why, 300)}` }
+  const why = reading.why === null ? {} : { reading: `${UNREAD}${plainLine(reading.why, 300)}` }
   return { ...generic, unrecognised: true, ...why }
 }
 

@@ -201,7 +201,7 @@ export const requestPlainSchema = z.object({
 }) satisfies ResponseSchema<RequestPlain>
 
 /** One action as a line: its text, then GitHub's title or the agent's quoted one. */
-export function plainLine(action: PlainAction): string {
+export function plainActionLine(action: PlainAction): string {
   if (action.title === null) {
     return action.text
   }
@@ -211,7 +211,7 @@ export function plainLine(action: PlainAction): string {
 /** Every action as one sentence after "Asks to", for a reason line or a spoken announcement. */
 export function plainAsk(plain: RequestPlain): string {
   const lines = plain.actions.map((action) => {
-    const line = plainLine(action)
+    const line = plainActionLine(action)
     return `${line.charAt(0).toLowerCase()}${line.slice(1)}`
   })
   return `${lines.join(', then ')}${plainThread(plain)}${otherSteps(plain)}`

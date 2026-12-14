@@ -1,9 +1,8 @@
-import type { MessagingAdapter } from '@seti/shared'
+import { plainLine, type MessagingAdapter } from '@seti/shared'
 import { gmailSendFields } from '../gmail/fields.js'
 import { seenMessage } from '../gmail/reads.js'
 import { plainGmail } from '../policy/plain-gmail-manage.js'
 import { plainMcp } from '../policy/plain-mcp.js'
-import { oneLineName } from '../policy/plain-message.js'
 import { gmailSentIn } from '../threads/gmail-send.js'
 import { GMAIL_PROFILE } from './profiles.js'
 
@@ -12,7 +11,7 @@ export const GMAIL_ADAPTER: MessagingAdapter = {
   ...GMAIL_PROFILE,
   sendFields: gmailSendFields,
   namesIn: () => [],
-  display: (id, name) => oneLineName(name ?? id),
+  display: (id, name) => plainLine(name ?? id),
   words: async ({ taskId, tool, input }) => {
     const server = tool.split('__')[1] ?? ''
     const look = { message: (id: string) => seenMessage(taskId, server, id) }

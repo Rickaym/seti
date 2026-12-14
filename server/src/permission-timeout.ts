@@ -1,6 +1,6 @@
 import {
   otherSteps,
-  plainLine,
+  plainActionLine,
   plainThread,
   timedOutMessage,
   timeoutAt,
@@ -41,7 +41,7 @@ function disarm(requestId: string): void {
 function requestWhat(request: PermissionRequest): string {
   const [first] = request.plain?.actions ?? []
   if (request.plain !== null && first !== undefined) {
-    return `${plainLine(first)}${plainThread(request.plain)}${otherSteps(request.plain)}`
+    return `${plainActionLine(first)}${plainThread(request.plain)}${otherSteps(request.plain)}`
   }
   return request.summary === '' ? request.tool_name : `${request.tool_name}: ${request.summary}`
 }

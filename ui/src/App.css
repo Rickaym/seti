@@ -763,14 +763,14 @@ html[data-titlebar='overlay']
 }
 
 /* A message of yours that a step just landed on. */
-[data-own-flash] {
+[data-own-flash] [data-find-text] {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
   animation: own-flash 1.6s ease-out forwards;
 }
 
 /* A message just sent settles from its faded look to full strength, not in one step. */
-.own-settle:not([data-own-flash]) {
+.own-settle:not([data-own-flash] .own-settle) {
   animation: own-settle 0.9s ease-out;
 }
 
@@ -781,7 +781,7 @@ html[data-titlebar='overlay']
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .own-settle:not([data-own-flash]) {
+  .own-settle:not([data-own-flash] .own-settle) {
     animation: none;
   }
 }
@@ -835,7 +835,7 @@ html[data-titlebar='overlay']
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-own-flash] {
+  [data-own-flash] [data-find-text] {
     animation-timing-function: steps(1, end);
   }
 }

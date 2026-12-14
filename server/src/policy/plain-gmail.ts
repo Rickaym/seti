@@ -1,4 +1,4 @@
-import type { MessageEdit, PlainEmail, RequestPlain } from '@seti/shared'
+import { plainLine, withoutHidden, type MessageEdit, type PlainEmail, type RequestPlain } from '@seti/shared'
 import { lookAlikeHosts } from '../key-host-flags.js'
 import { htmlDiffers, readHtml } from './email-html.js'
 import type { GmailSpec as Spec, GmailVerb } from './plain-gmail-table.js'
@@ -13,7 +13,7 @@ import {
   type GmailLookup,
   type SeenMessage,
 } from './plain-gmail-thread.js'
-import { oneLineName, shownMessage, visible } from './plain-message.js'
+import { shownMessage } from './plain-message.js'
 
 /** The most recipients a notification may send to: three lines fit its card with no More. */
 const QUICK_RECIPIENTS = 3
@@ -51,7 +51,7 @@ function addressesOf(input: Record<string, unknown>) {
   let hid = false
   const shown = (key: string) =>
     listOf(input, key).map((one) => {
-      const seen = visible(one)
+      const seen = withoutHidden(one)
       hid ||= seen.hid
       return seen.text.trim()
     })
@@ -134,7 +134,7 @@ function attachmentNames(input: Record<string, unknown>): string[] {
   const value = input.attachments
   const list = Array.isArray(value) ? (value as Record<string, unknown>[]) : []
   return list.map((one) => {
-    const name = typeof one.filename === 'string' ? oneLineName(one.filename, 80) : ''
+    const name = typeof one.filename === 'string' ? plainLine(one.filename, 80) : ''
     return name === '' ? 'a file with no name' : name
   })
 }
@@ -173,7 +173,7 @@ function factsOf(verb: MailVerb, input: Record<string, unknown>, content: Return
 /** The subject as sent: the call's own, or for a reply "Re:" and its thread's subject. */
 function subjectOf(spec: Spec, own: string, thread: string | null): string | null {
   if ('subject' in spec.fields) {
-    return oneLineName(own, 300)
+    return plainLine(own, 300)
   }
   return spec.verb === 'reply' && thread !== null ? `Re: ${thread}` : null
 }
@@ -196,7 +196,7 @@ function contentOf(spec: Spec, verb: MailVerb, input: Record<string, unknown>, l
   const { thread, hid: hidThread } = threadOf(answers, seen)
   const body = bodyOf(input, BODY_FIELD[verb])
   const message = body.text.trim() === '' ? null : shownMessage(body.text)
-  const subject = visible(textOf(input, 'subject') ?? '')
+  const subject = withoutHidden(textOf(input, 'subject') ?? '')
   const hid = hidAddress || message?.hid === true || subject.hid || hidThread
   const leftOut = answers && leavesOutSender(seen, all, input.replyAll === true)
   const problems = [...problemsOf(body, all, hid, message?.cut === true), ...(leftOut ? [LEFT_OUT] : [])]

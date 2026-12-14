@@ -1,12 +1,13 @@
 import {
   notifiesEveryone,
+  plainLine,
   readableSlack,
   slackPlace,
   type MessageEdit,
   type MessagingTools,
   type RequestPlain,
 } from '@seti/shared'
-import { oneLineName, shownMessage } from './plain-message.js'
+import { shownMessage } from './plain-message.js'
 
 /** What Seti knows when it words a Slack call: names by id, and file names from earlier calls. */
 export interface SlackLookup {
@@ -88,7 +89,7 @@ export const SLACK_PATTERNS: MessagingTools = {
 
 /** A channel or person by the name Seti learned, else its id, saying the name is not known. */
 export const slackDisplay = (id: string, name: string | null): string =>
-  oneLineName(slackPlace(id, new Map(name === null ? [] : [[id, name]])))
+  plainLine(slackPlace(id, new Map(name === null ? [] : [[id, name]])))
 
 /** Every argument is one the tool's entry accounts for, of the type it expects. */
 function accounted(fields: Readonly<Record<string, Field>>, input: Record<string, unknown>): boolean {
@@ -157,7 +158,7 @@ function factsOf(verb: Verb, input: Record<string, unknown>, place: string, raw:
 function fileOf(input: Record<string, unknown>, look: SlackLookup): string {
   const id = text(input, 'file_id')
   const name = text(input, 'title') ?? (id === null ? null : look.fileName(id))
-  return name === null || oneLineName(name) === '' ? 'a file' : `"${oneLineName(name, 60)}"`
+  return name === null || plainLine(name) === '' ? 'a file' : `"${plainLine(name, 60)}"`
 }
 
 /** Slack's broadcast markup as its readers see it: `<!here>` reads `@here`. */

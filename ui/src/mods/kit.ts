@@ -1,5 +1,6 @@
 import type { ModKit } from '@seti/mod-api'
 import { errorText } from '@/api'
+import { ChangingText } from '@/components/ChangingText'
 import { Hint } from '@/components/Hint'
 import { InfoMark } from '@/components/InfoMark'
 import { InlineEdit } from '@/components/InlineEdit'
@@ -22,6 +23,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { copyText } from '@/lib/copy'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
@@ -58,6 +60,8 @@ export const MOD_KIT: ModKit = {
   copy: copyText,
   ViewerActions: ViewerActionsSlot,
   InfoMark,
+  ChangingText,
+  Popover: { Root: Popover, Trigger: PopoverTrigger, Content: PopoverContent },
   fetchRaw,
   errorText,
   cn,
