@@ -45,5 +45,6 @@ runs:
       env:
         ARCHIVES: ${{ steps.apt.outputs.archives }}
       run: |
+        sudo find /etc/apt/sources.list.d -maxdepth 1 -name 'microsoft*' -delete
         pnpm --filter @seti/e2e exec playwright install-deps chromium
         sudo chown -R "$(id -u):$(id -g)" "$ARCHIVES"
