@@ -120,6 +120,16 @@ describe('search across every agent', () => {
     expect((await find('zanzibar')).hits).toEqual([])
   })
 
+  it('redacts a secret on a line of its own, as the transcript does, though the index folds lines', async () => {
+    const value = 'Kq8vZ2mW9xL4pR7t'
+    const payload = JSON.stringify({ text: `set up the wallaby job\nexport DEPLOY_TOKEN=${value}\nthen run it` })
+    await sql`INSERT INTO task_message (task_id, kind, payload, created_at)
+      VALUES (${first}, 'prompt', ${payload}, ${new Date().toISOString()})`
+    const [hit] = (await find('wallaby')).hits
+    expect(hit?.snippet).toContain('wallaby job export DEPLOY_TOKEN=')
+    expect(hit?.snippet).not.toContain(value)
+  })
+
   it('never shows a credential in a snippet', async () => {
     const token = `ghp_${'Zx9Yw8Vu7T'.repeat(4)}`
     await say(first, prompt(`rotate the quokka token ${token} today`))
@@ -138,9 +148,9 @@ describe('search across every agent', () => {
 })
 
 describe('related hits from the EA index', () => {
-  let calls: string[][] = []
+  const calls: string[][] = []
   const withIndex = async (embedder: Embedder | null, vector = false) => {
-    calls = []
+    calls.length = 0
     configureIndex({ vector, embedder })
     for (const id of [first, second, elsewhere]) {
       await indexTask(id)
@@ -159,26 +169,36 @@ describe('related hits from the EA index', () => {
     expect(calls).toEqual([])
   })
 
-  it('fills in from stemmed words when embeddings are off, without the exact hits again', async () => {
+  it('answers related hits alone from stemmed words when embeddings are off, one per message', async () => {
     await withIndex(null)
     const found = await find('rolled backs', { related: true })
-    expect(found.hits).toEqual([])
-    expect(found.related_mode).toBe('words')
+    expect(found).toMatchObject({ hits: [], next: null, related_mode: 'words', timed_out: false })
     expect(found.related.map((hit) => hit.message_id)).toContain(said.phrase)
     const both = await find('roll back the canary', { related: true })
-    const exact = new Set(ids(both))
-    expect(both.related.filter((hit) => exact.has(hit.message_id))).toEqual([])
+    expect(both.hits).toEqual([])
+    const shown = both.related.map((hit) => hit.message_id)
+    expect(shown).toEqual([...new Set(shown)])
   })
 
   it('still answers from words when the index is stale or the embeddings fail', async () => {
     await withIndex(fakeEmbedder(calls), vectorAvailable)
-    const stale = await find('gateway retry', { related: true })
-    expect(stale.hits.map((hit) => hit.message_id)).toEqual([said.scattered])
+    expect(ids(await find('gateway retry'))).toEqual([said.scattered])
     const failing: Embedder = { embed: async () => Promise.reject(new Error('the embeddings API answered 500')) }
     await withIndex(failing, true)
-    const failed = await find('totals', { related: true })
-    expect(failed.hits.map((hit) => hit.message_id)).toEqual([said.unrelated])
+    const failed = await find('rolled backs', { related: true })
+    expect(failed.related.map((hit) => hit.message_id)).toContain(said.phrase)
     expect(failed.related_mode).toBe('words')
+  })
+
+  it('never sends a query that holds a credential to the embeddings provider', async () => {
+    await withIndex(fakeEmbedder(calls), true)
+    await find('billing totals', { related: true })
+    expect(calls).toEqual([['billing totals']])
+    calls.length = 0
+    const token = `ghp_${'Qr7St6Uv5W'.repeat(4)}`
+    const found = await find(`totals ${token}`, { related: true })
+    expect(calls).toEqual([])
+    expect(found.related_mode).toBe('words')
   })
 
   it.runIf(vectorAvailable)('adds a message that shares meaning but no word, marked related', async () => {

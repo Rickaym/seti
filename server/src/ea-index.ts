@@ -155,26 +155,45 @@ export async function indexStatus(): Promise<EaIndexStatus> {
   return { ...(await eaIndex.counts()), vector: vectorReady, embeddings: embedder !== null }
 }
 
-async function nearest(query: string, filter: SearchFilter): Promise<RankedDoc[] | null> {
+/** The query's embedding, or null without embeddings or when the call fails. */
+async function queryVector(query: string): Promise<number[] | null> {
   if (!vectorReady || embedQuery === null) {
     return null
   }
   try {
-    return await eaIndex.vectorSearch(await embedQuery(query), filter, CANDIDATES)
+    return await embedQuery(query)
   } catch (e) {
     process.stderr.write(`ea search: ${errorText(e)}; searching text only\n`)
     return null
   }
 }
 
-/** Full-text and, when available, vector search, with recent documents first among equals. */
-export async function searchIndex(input: SearchInput, now = Date.now()): Promise<EaSearchResult> {
+async function nearest(vector: number[] | null, filter: SearchFilter, signal?: AbortSignal) {
+  if (vector === null) {
+    return null
+  }
+  try {
+    return await eaIndex.vectorSearch(vector, filter, CANDIDATES, signal)
+  } catch (e) {
+    if (signal?.aborted === true) {
+      throw e
+    }
+    process.stderr.write(`ea search: ${errorText(e)}; searching text only\n`)
+    return null
+  }
+}
+
+/**
+ * Full-text and, when available, vector search, with recent documents first among equals. The
+ * query is embedded before any query runs and the queries run one at a time, so a search holds
+ * at most one pooled connection, and none while it waits on the embeddings call.
+ */
+export async function searchIndex(input: SearchInput, now = Date.now(), signal?: AbortSignal): Promise<EaSearchResult> {
   const words = queryWords(input.q)
   const filter = { task_id: input.task ?? null, repo: input.repo ?? null }
-  const [text, vector] = await Promise.all([
-    eaIndex.textSearch(words, filter, CANDIDATES),
-    input.mode === 'hybrid' ? nearest(input.q, filter) : Promise.resolve(null),
-  ])
+  const embedded = input.mode === 'hybrid' ? await queryVector(input.q) : null
+  const text = await eaIndex.textSearch(words, filter, CANDIDATES, signal)
+  const vector = await nearest(embedded, filter, signal)
   const minMatch = input.min_match ?? 0
   const ranked = fuse(text, vector ?? [], now)
     .filter((hit) => hit.text >= minMatch)
@@ -185,6 +204,7 @@ export async function searchIndex(input: SearchInput, now = Date.now()): Promise
       await eaIndex.details(
         ranked.map((hit) => hit.id),
         words,
+        signal,
       )
     ).map((doc) => [doc.id, doc]),
   )

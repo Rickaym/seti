@@ -6,6 +6,13 @@ const SNIPPET_LENGTH = 200
 const ELLIPSIS = '...'
 const WORD = String.raw`[\p{L}\p{N}_]`
 
+/** One line, as the index folds text, with runs too long to be words dropped as it drops them. */
+const folded = (text: string) =>
+  text
+    .replace(/\S{200,}/gu, ' ')
+    .replace(/\s+/gu, ' ')
+    .trim()
+
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`)
 
 /** Each token as a whole word, the last one also as the start of a longer word. */
@@ -28,11 +35,12 @@ export interface Snippet {
 }
 
 /**
- * A short stretch of the message around its first matched word, credentials redacted first, with
- * where each query word sits in it; the opening of the message when no word is found.
+ * A short stretch of the message around its first matched word, credentials redacted while the
+ * text still has its line breaks, with where each query word sits in it; the opening of the
+ * message when no word is found.
  */
 export function conversationSnippet(text: string, tokens: readonly string[]): Snippet {
-  const clean = redactCredentials(text)
+  const clean = folded(redactCredentials(text))
   const pattern = tokenPattern(tokens)
   const first = pattern === null ? -1 : clean.search(pattern)
   const start = Math.max(0, first - SNIPPET_LEAD)

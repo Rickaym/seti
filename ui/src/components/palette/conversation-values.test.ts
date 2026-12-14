@@ -1,6 +1,6 @@
 import type { ConversationHit } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
-import { completedQuery, conversationValues, groupByAgent, MORE_HITS } from './conversation-values'
+import { completedQuery, conversationValues, groupByAgent, MORE_HITS, relatedShown } from './conversation-values'
 import type { ConversationSearch } from './useConversationSearch'
 
 const hit = (task: string, id: number, snippet = '', matches: [number, number][] = []): ConversationHit => ({
@@ -49,5 +49,13 @@ describe('conversation results', () => {
     expect(completedQuery('marigold roll', found)).toBe('marigold rollout')
     expect(completedQuery('marigold', found)).toBe('marigold')
     expect(completedQuery('tulip', found)).toBe('tulip')
+  })
+})
+
+describe('related messages the palette shows', () => {
+  it('leaves out messages among the exact hits and keeps the best eight', () => {
+    const exact = [hit('a', 1), hit('b', 2)]
+    const related = [hit('a', 1), ...Array.from({ length: 10 }, (_, index) => hit('c', 10 + index)), hit('b', 2)]
+    expect(relatedShown(exact, related).map((found) => found.message_id)).toEqual([10, 11, 12, 13, 14, 15, 16, 17])
   })
 })

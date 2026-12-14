@@ -20,7 +20,8 @@ export const chatSearchQuery = z.object({
       z
         .string()
         .min(SEARCH_QUERY_MIN, `Search for at least ${String(SEARCH_QUERY_MIN)} characters`)
-        .max(SEARCH_QUERY_MAX),
+        .max(SEARCH_QUERY_MAX)
+        .refine((q) => !q.includes('\0'), 'A search cannot hold a null character'),
     ),
   mode: z.enum(SEARCH_MODES).default('text'),
   /** Only matches older than this message id, for the next page. */
@@ -50,6 +51,8 @@ export interface SearchResult {
 
 /** Hits on one page of a search across every agent's conversation. */
 export const CONVERSATION_PAGE = 30
+/** Related messages the palette shows, among those its exact hits do not hold. */
+export const CONVERSATION_RELATED = 8
 
 /** Where the next page starts: e for the phrase tier, w for the all-words tier, then a message id. */
 const conversationCursor = z.string().regex(/^[ew][1-9]\d{0,15}$/u)
@@ -57,7 +60,7 @@ const conversationCursor = z.string().regex(/^[ew][1-9]\d{0,15}$/u)
 export const conversationSearchQuery = z.object({
   q: chatSearchQuery.shape.q,
   cursor: conversationCursor.optional(),
-  /** Also ask the EA's index for related messages that may share no words; first page only. */
+  /** Ask the EA's index for related messages instead, which may share no words; no hits or pages. */
   related: z.stringbool().default(false),
 })
 export type ConversationSearchQuery = z.input<typeof conversationSearchQuery>
@@ -89,7 +92,7 @@ export interface ConversationSearchResult {
   hits: ConversationHit[]
   /** The cursor of the next page, or null on the last. */
   next: string | null
-  /** Messages the EA's index finds related, none of them among `hits`. */
+  /** With `related` alone: messages the EA's index finds related, best first, one per message. */
   related: ConversationHit[]
   related_mode: RelatedMode
   /** The search ran out of time before it finished; more words narrow it. */

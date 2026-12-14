@@ -167,6 +167,11 @@ export function ConversationResults({
           ))}
         </CommandGroup>
       )}
+      {search.relatedMode === 'semantic' && (
+        <p className="px-3 py-2 text-meta text-muted-foreground">
+          Related search sends the query to the embeddings provider.
+        </p>
+      )}
     </>
   )
 }

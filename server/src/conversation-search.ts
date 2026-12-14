@@ -11,6 +11,8 @@ import {
 import { conversationSnippet } from './conversation-snippet.js'
 import { searchIndex } from './ea-index.js'
 import { errorText } from './error-text.js'
+import { credentialFindings } from './scrub.js'
+import { inSearchTurn } from './search-gate.js'
 import {
   conversationQuery,
   conversationSearch,
@@ -20,15 +22,19 @@ import {
   type TaskCard,
 } from './store/conversation-search.js'
 
-/** Related hits asked of the EA's index; the merge keeps those not already found. */
+/** Related hits asked of the EA's index; the palette shows those its exact hits do not hold. */
 const RELATED_ASKED = 20
-const RELATED_SHOWN = 8
+/** How long a related lookup may take, the embeddings call included. */
+const RELATED_BUDGET_MS = 2000
 
 export interface ConversationSearchInput {
   q: string
   cursor?: string | undefined
+  /** Only the EA index's related messages, without the exact hits, which a separate call asks. */
   related: boolean
   limit?: number
+  /** Aborts when the caller goes away, which cancels the search's queries. */
+  signal?: AbortSignal
 }
 
 const EMPTY: ConversationSearchResult = { hits: [], next: null, related: [], related_mode: 'off', timed_out: false }
@@ -86,66 +92,65 @@ function relatedHit(hit: EaSearchHit, card: TaskCard, tokens: readonly string[])
   }
 }
 
-/** Messages the EA's index finds for the query, never failing the search when it cannot. */
-async function related(q: string, tokens: readonly string[]): Promise<Related> {
+/**
+ * Messages the EA's index finds for the query, never failing the search when it cannot. A query
+ * that holds a credential is never embedded, so it never leaves the machine.
+ */
+async function related(q: string, tokens: readonly string[], signal: AbortSignal): Promise<Related> {
   try {
-    const found = await searchIndex({ q, mode: 'hybrid', limit: RELATED_ASKED })
+    const mode = credentialFindings(q).length > 0 ? 'text' : 'hybrid'
+    const found = await searchIndex({ q, mode, limit: RELATED_ASKED }, Date.now(), signal)
     const inReach = found.hits.filter((hit) => hit.task_id !== null && hit.message_id !== null)
-    const cards = new Map(
-      (await conversationSearch.cards([...new Set(inReach.map((hit) => hit.task_id ?? ''))])).map((card) => [
-        card.id,
-        card,
-      ]),
-    )
+    const ids = [...new Set(inReach.map((hit) => hit.task_id ?? ''))]
+    const cards = new Map((await conversationSearch.cards(ids, signal)).map((card) => [card.id, card]))
+    const seen = new Set<number>()
     const hits = inReach.flatMap((hit) => {
       const card = cards.get(hit.task_id ?? '')
-      const made = card === undefined ? null : relatedHit(hit, card, tokens)
+      const made = card === undefined || seen.has(hit.message_id ?? 0) ? null : relatedHit(hit, card, tokens)
+      seen.add(hit.message_id ?? 0)
       return made === null ? [] : [made]
     })
     return { hits, mode: found.mode === 'hybrid' ? 'semantic' : 'words' }
   } catch (e) {
-    process.stderr.write(`conversation search: related hits skipped: ${errorText(e)}\n`)
+    if (!signal.aborted) {
+      process.stderr.write(`conversation search: related hits skipped: ${errorText(e)}\n`)
+    }
     return { hits: [], mode: 'off' }
   }
 }
 
-/** Related hits that are not exact hits, one per message, best first. */
-function merged(exact: readonly ConversationHit[], found: readonly ConversationHit[]): ConversationHit[] {
-  const seen = new Set(exact.map((hit) => hit.message_id))
-  return found
-    .filter((hit) => {
-      const fresh = !seen.has(hit.message_id)
-      seen.add(hit.message_id)
-      return fresh
-    })
-    .slice(0, RELATED_SHOWN)
-}
+const KEPT = new AbortController().signal
 
 /**
  * Every live agent's conversation searched in one indexed query: the words as a phrase first,
- * then all of them in any order, newest first within each, paged by cursor. On the first page,
- * when asked, the EA's index adds related messages, which may share no word with the query.
+ * then all of them in any order, newest first within each, paged by cursor. With `related`, the
+ * EA's index instead finds related messages, which may share no word with the query. Each runs
+ * in its turn of the search gate, under its own time budget.
  */
 export async function searchConversations(input: ConversationSearchInput): Promise<ConversationSearchResult> {
-  const query = conversationQuery(await queryTokens(input.q))
-  if (query === null) {
-    return EMPTY
-  }
-  const limit = input.limit ?? CONVERSATION_PAGE
-  const cursor = parseCursor(input.cursor)
-  const asked = input.related && cursor === null
-  const [rows, found] = await Promise.all([
-    conversationSearch.page({ query, cursor, limit }),
-    asked ? related(input.q, query.tokens) : Promise.resolve(null),
-  ])
-  const page = rows ?? []
-  const last = page.length > limit ? page[limit - 1] : undefined
-  const hits = page.slice(0, limit).map((row) => hitOf(row, query.tokens))
-  return {
-    hits,
-    next: last === undefined ? null : cursorOf(last),
-    related: found === null ? [] : merged(hits, found.hits),
-    related_mode: found?.mode ?? 'off',
-    timed_out: rows === null,
-  }
+  const signal = input.signal ?? KEPT
+  return inSearchTurn(signal, async () => {
+    const query = conversationQuery(await queryTokens(input.q, signal))
+    if (query === null) {
+      return EMPTY
+    }
+    if (input.related) {
+      const found = await related(
+        input.q,
+        query.tokens,
+        AbortSignal.any([signal, AbortSignal.timeout(RELATED_BUDGET_MS)]),
+      )
+      return { ...EMPTY, related: found.hits, related_mode: found.mode }
+    }
+    const limit = input.limit ?? CONVERSATION_PAGE
+    const rows = await conversationSearch.page({ query, cursor: parseCursor(input.cursor), limit, signal })
+    const page = rows ?? []
+    const last = page.length > limit ? page[limit - 1] : undefined
+    return {
+      ...EMPTY,
+      hits: page.slice(0, limit).map((row) => hitOf(row, query.tokens)),
+      next: last === undefined ? null : cursorOf(last),
+      timed_out: rows === null,
+    }
+  })
 }

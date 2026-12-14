@@ -35,6 +35,12 @@ describe('a conversation snippet', () => {
     expect(marked(found)).toEqual(['deploy'])
   })
 
+  it('redacts while the text still has its lines, then folds it onto one', () => {
+    const found = conversationSnippet('deploy notes\n  export API_TOKEN=Zt5Lw8Qe2Rn6Vb1x\nthen deploy', ['deploy'])
+    expect(found.snippet).toBe('deploy notes export API_TOKEN=[redacted] then deploy')
+    expect(marked(found)).toEqual(['deploy', 'deploy'])
+  })
+
   it('shows the opening of the message when no word is in it, as for a related hit', () => {
     const found = conversationSnippet(`Rolled back the release. ${'z '.repeat(200)}`, ['deploy'])
     expect(found.snippet.startsWith('Rolled back the release.')).toBe(true)

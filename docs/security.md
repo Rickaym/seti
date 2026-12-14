@@ -1106,10 +1106,15 @@ for the ledger: an item exists only because the agent read it.
 
 Search across every agent's conversation ([API-44](protocol.md#19-client-contract)) is the user's
 alone for now: `GET /api/search` refuses the EA, agents' Seti tools and mods before any query runs,
-and neither the EA nor agents have a tool that reaches it. Snippets pass the same credential
-redaction as the transcript view. Related hits come from the EA's index, which embeds the query
-with the EA's OpenAI key only when that key is set and the user pauses typing; nothing else leaves
-the machine.
+and neither the EA nor agents have a tool that reaches it. It answers only Seti's own page: a
+browser request whose `Sec-Fetch-Site` is not `same-origin` is refused before any query, so a page
+on another loopback port cannot fire searches with the user's cookie, and a request without the
+header must carry its own credential. At most two searches run at once, each with a 2 second
+budget and cancelled when its caller goes away, so search never holds more than two pooled
+connections. Snippets pass the same credential redaction as the transcript view, on the text
+before its lines are folded. Related hits come from the EA's index, which embeds the query with
+the EA's OpenAI key only when that key is set, the user pauses typing and the query holds no
+credential; the palette says so when it happens, and nothing else leaves the machine.
 
 An agent searches only its own ledger, at every Seti control level, and the EA searches any agent's,
 as it already reads any transcript. Both get the text as data: a note says other people wrote it and

@@ -6,7 +6,8 @@ import {
   type RelatedMode,
 } from '@seti/shared'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { apiGet, errorText } from '@/api'
+import { apiGet, errorText, RequestError } from '@/api'
+import { relatedShown } from './conversation-values'
 
 /** Exact hits come soon after typing stops; related ones, after a pause. */
 const EXACT_DEBOUNCE_MS = 200
@@ -33,10 +34,15 @@ interface Found {
   key: string
   hits: readonly ConversationHit[]
   next: string | null
-  related: readonly ConversationHit[]
-  relatedMode: RelatedMode
   timedOut: boolean
   error: string | null
+}
+
+/** The EA index's related messages for a query, which a separate, later call asks for. */
+interface RelatedFound {
+  key: string
+  hits: readonly ConversationHit[]
+  mode: RelatedMode
 }
 
 const searchUrl = (q: string, extra: Record<string, string> = {}) =>
@@ -46,50 +52,39 @@ const fromResult = (key: string, result: ConversationSearchResult): Found => ({
   key,
   hits: result.hits,
   next: result.next,
-  related: result.related,
-  relatedMode: result.related_mode,
   timedOut: result.timed_out,
   error: null,
 })
 
-const EMPTY: Omit<Found, 'key'> = {
-  hits: [],
-  next: null,
-  related: [],
-  relatedMode: 'off',
-  timedOut: false,
-  error: null,
+const EMPTY: Omit<Found, 'key'> = { hits: [], next: null, timedOut: false, error: null }
+
+/** Seti answers 429 when newer searches took this one's turn; the next keystroke asks again. */
+const TOO_MANY = 429
+const skipped = (e: unknown) => e instanceof RequestError && e.status === TOO_MANY
+
+interface Setters {
+  setFound: (found: Found) => void
+  setRelated: (related: RelatedFound) => void
 }
 
-/** Related hits that already came for this query, kept when the exact ones arrive after them. */
-const relatedOf = (prev: Found | null, key: string): Partial<Found> =>
-  prev?.key === key ? { related: prev.related, relatedMode: prev.relatedMode } : {}
-
-type SetFound = (update: (prev: Found | null) => Found | null) => void
-
 /** Asks for exact hits after the debounce and related ones after the pause; returns the stop. */
-function startSearch(key: string, setFound: SetFound): () => void {
+function startSearch(key: string, { setFound, setRelated }: Setters): () => void {
   const controller = new AbortController()
-  const failed = (e: unknown) => {
-    if (!controller.signal.aborted) {
-      setFound((prev) => (prev?.key === key ? prev : { ...EMPTY, key, error: errorText(e) }))
-    }
-  }
   const exact = setTimeout(() => {
     apiGet<ConversationSearchResult>(searchUrl(key), controller.signal)
       .then((result) => {
-        setFound((prev) => ({ ...fromResult(key, result), ...relatedOf(prev, key) }))
+        setFound(fromResult(key, result))
       })
-      .catch(failed)
+      .catch((e: unknown) => {
+        if (!controller.signal.aborted) {
+          setFound({ ...EMPTY, key, error: errorText(e) })
+        }
+      })
   }, EXACT_DEBOUNCE_MS)
   const related = setTimeout(() => {
     apiGet<ConversationSearchResult>(searchUrl(key, { related: 'true' }), controller.signal)
       .then((result) => {
-        setFound((prev) =>
-          prev?.key === key
-            ? { ...prev, related: result.related, relatedMode: result.related_mode }
-            : fromResult(key, result),
-        )
+        setRelated({ key, hits: result.related, mode: result.related_mode })
       })
       .catch(() => undefined)
   }, RELATED_PAUSE_MS)
@@ -102,13 +97,14 @@ function startSearch(key: string, setFound: SetFound): () => void {
 
 type View = Omit<ConversationSearch, 'loadingMore' | 'more'>
 
-function viewOf(key: string | null, shown: Found | null): View {
-  const { hits, next, related, relatedMode, timedOut, error } = shown ?? { ...EMPTY, key: '' }
+function viewOf(key: string | null, shown: Found | null, related: RelatedFound | null): View {
+  const { hits, next, timedOut, error } = shown ?? { ...EMPTY, key: '' }
+  const extra = related !== null && related.key === key ? related : null
   return {
     query: key ?? '',
     hits,
-    related,
-    relatedMode,
+    related: shown === null || extra === null ? [] : relatedShown(hits, extra.hits),
+    relatedMode: extra?.mode ?? 'off',
     hasMore: next !== null && hits.length < SHOWN_MAX,
     searching: key !== null && shown === null,
     timedOut,
@@ -121,6 +117,7 @@ export function useConversationSearch(term: string): ConversationSearch {
   const q = normalizeSearchQuery(term)
   const key = q.length >= SEARCH_QUERY_MIN ? q : null
   const [found, setFound] = useState<Found | null>(null)
+  const [related, setRelated] = useState<RelatedFound | null>(null)
   const [loadingMore, setLoadingMore] = useState(false)
   const paging = useRef<AbortController | null>(null)
   const shown = found !== null && found.key === key ? found : null
@@ -129,7 +126,7 @@ export function useConversationSearch(term: string): ConversationSearch {
     if (key === null) {
       return
     }
-    const stop = startSearch(key, setFound)
+    const stop = startSearch(key, { setFound, setRelated })
     return () => {
       stop()
       paging.current?.abort()
@@ -151,7 +148,7 @@ export function useConversationSearch(term: string): ConversationSearch {
         )
       })
       .catch((e: unknown) => {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && !skipped(e)) {
           setFound((prev) => (prev?.key === shown.key ? { ...prev, error: errorText(e) } : prev))
         }
       })
@@ -161,5 +158,5 @@ export function useConversationSearch(term: string): ConversationSearch {
       })
   }, [shown])
 
-  return { ...viewOf(key, shown), loadingMore, more }
+  return { ...viewOf(key, shown, related), loadingMore, more }
 }

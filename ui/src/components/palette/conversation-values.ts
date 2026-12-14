@@ -1,4 +1,4 @@
-import type { ConversationHit } from '@seti/shared'
+import { CONVERSATION_RELATED, type ConversationHit } from '@seti/shared'
 import type { ConversationSearch } from './useConversationSearch'
 
 export const MORE_HITS = 'conversation:more'
@@ -13,6 +13,12 @@ export function groupByAgent(hits: readonly ConversationHit[]): ConversationHit[
     groups.set(hit.task_id, [...(groups.get(hit.task_id) ?? []), hit])
   }
   return [...groups.values()]
+}
+
+/** Related messages the exact hits do not hold, best first, as many as the palette shows. */
+export function relatedShown(hits: readonly ConversationHit[], related: readonly ConversationHit[]): ConversationHit[] {
+  const exact = new Set(hits.map((hit) => hit.message_id))
+  return related.filter((hit) => !exact.has(hit.message_id)).slice(0, CONVERSATION_RELATED)
 }
 
 /** The rows' values in the order they show, so the palette keeps a row selected. */
