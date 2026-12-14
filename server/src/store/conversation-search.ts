@@ -1,5 +1,5 @@
 import { sql, transaction } from '../db.js'
-import { errorCode, type Db } from '../pg.js'
+import { errorCode, type Db, type Tx } from '../pg.js'
 
 /** Query words kept; more narrow a search little and slow the phrase check. */
 const MAX_TOKENS = 8
@@ -101,19 +101,72 @@ function tierQuery(db: Db, { match, without, before, limit, reach }: Tier) {
     ORDER BY s.message_id DESC LIMIT ${limit}`
 }
 
+interface Estimate {
+  'QUERY PLAN': [{ Plan: { 'Plan Rows': number } }]
+}
+
+/**
+ * Walking messages newest first finds a common word's page at once but reads the whole history
+ * for a rare one; below this share of messages the word index is read instead.
+ */
+const COMMON_SHARE = 0.01
+
+/** Whether the planner expects `match` in so few messages that the word index must be read. */
+async function rare(db: Db, match: string): Promise<boolean> {
+  const [plan] = await db<Estimate[]>`EXPLAIN (FORMAT JSON) SELECT 1 FROM message_search s
+    WHERE s.talk IS NOT NULL AND ${words(match)}`
+  const [size] = await db<{ rows: number }[]>`SELECT reltuples::float8 AS rows FROM pg_class
+    WHERE oid = 'message_search'::regclass`
+  const expected = plan?.['QUERY PLAN'][0].Plan['Plan Rows'] ?? 0
+  const total = size?.rows ?? 0
+  return total > 0 && expected < total * COMMON_SHARE
+}
+
+/** How long the newest-first walk may look for a page before the word index is read instead. */
+const WALK_MS = 300
+
+/** One tier through the word index: every match is read, then the newest are kept. */
+async function fromIndex(db: Db, tier: Tier) {
+  await db`SELECT set_config('enable_indexscan', 'off', true)`
+  return tierQuery(db, tier)
+}
+
+/**
+ * Runs one tier with the scan its words call for: the word index for a rare word, else a walk
+ * newest first, which gives way to the index when the planner thought a rare word common.
+ */
+async function runTier(tx: Tx, tier: Tier) {
+  if (await rare(tx, tier.match)) {
+    return fromIndex(tx, tier)
+  }
+  try {
+    return await tx.savepoint(async (walk) => {
+      await walk`SELECT set_config('statement_timeout', ${String(WALK_MS)}, true)`
+      const rows = await tierQuery(walk, tier)
+      await walk`SELECT set_config('statement_timeout', ${String(SEARCH_TIMEOUT_MS)}, true)`
+      return rows
+    })
+  } catch (e) {
+    if (errorCode(e) !== QUERY_CANCELED) {
+      throw e
+    }
+  }
+  return fromIndex(tx, tier)
+}
+
 /** The phrase tier, then all the words in any order, each newest first, one row past `limit`. */
-async function pageRows(db: Db, { query, cursor, limit, reach }: ConversationSearch): Promise<ConversationRow[]> {
+async function pageRows(db: Tx, { query, cursor, limit, reach }: ConversationSearch): Promise<ConversationRow[]> {
   const want = limit + 1
   const before = cursor?.before ?? null
   const inPhrase = cursor === null || cursor.exact
   const phrase = inPhrase
-    ? await tierQuery(db, { match: query.phrase ?? query.all, without: null, before, limit: want, reach })
+    ? await runTier(db, { match: query.phrase ?? query.all, without: null, before, limit: want, reach })
     : []
   const exact = phrase.map((row) => ({ ...row, exact: true }))
   if (exact.length >= want || query.phrase === null) {
     return exact
   }
-  const rest = await tierQuery(db, {
+  const rest = await runTier(db, {
     match: query.all,
     without: query.phrase,
     before: inPhrase ? null : before,
@@ -127,7 +180,7 @@ export const conversationSearch = {
   /** The page of matches, or null when the search ran past its time limit. */
   page: async (search: ConversationSearch): Promise<ConversationRow[] | null> => {
     try {
-      return await transaction(async (tx) => {
+      return await sql.begin(async (tx) => {
         await tx`SELECT set_config('statement_timeout', ${String(SEARCH_TIMEOUT_MS)}, true)`
         return pageRows(tx, search)
       })
@@ -139,11 +192,15 @@ export const conversationSearch = {
     }
   },
   /** The plan Postgres picks for one tier, with timings when `analyze`, for tests and measures. */
-  plan: async (tier: Tier, analyze = false): Promise<string> => {
-    const explain = analyze ? sql`EXPLAIN (ANALYZE, BUFFERS)` : sql`EXPLAIN`
-    const rows = await sql<{ 'QUERY PLAN': string }[]>`${explain} ${tierQuery(sql, tier)}`
-    return rows.map((row) => row['QUERY PLAN']).join('\n')
-  },
+  plan: async (tier: Tier, analyze = false): Promise<string> =>
+    transaction(async (tx) => {
+      if (await rare(tx, tier.match)) {
+        await tx`SELECT set_config('enable_indexscan', 'off', true)`
+      }
+      const explain = analyze ? sql`EXPLAIN (ANALYZE, BUFFERS)` : sql`EXPLAIN`
+      const rows = await tx<{ 'QUERY PLAN': string }[]>`${explain} ${tierQuery(tx, tier)}`
+      return rows.map((row) => row['QUERY PLAN']).join('\n')
+    }),
   /** The agents' names, colours, workspaces and whether each is archived. */
   cards: async (ids: readonly string[]): Promise<TaskCard[]> =>
     ids.length === 0

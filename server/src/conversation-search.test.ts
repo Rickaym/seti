@@ -27,7 +27,15 @@ const update = (body: string): MessageBody =>
 
 async function agent(title: string, workspace?: string): Promise<string> {
   const id = randomUUID()
-  await tasks.insert({ id, title, repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [], workspace_id: workspace })
+  await tasks.insert({
+    id,
+    title,
+    repo_id: null,
+    cwd: '/tmp',
+    worktree: false,
+    pr_urls: [],
+    ...(workspace === undefined ? {} : { workspace_id: workspace }),
+  })
   return id
 }
 

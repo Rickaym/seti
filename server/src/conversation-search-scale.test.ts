@@ -93,6 +93,15 @@ describe('search across agents on a 200k-row history', () => {
     )
   })
 
+  it('answers a word no message holds without walking the whole history', async () => {
+    const started = performance.now()
+    expect(await searchConversations({ q: 'zzqqnothere', related: false, reach: null })).toMatchObject({
+      hits: [],
+      timed_out: false,
+    })
+    expect(performance.now() - started).toBeLessThan(1500)
+  })
+
   it('answers a two-word query of common words within its time limit', async () => {
     const found = await searchConversations({ q: 'the build', related: false, reach: null })
     expect(found.timed_out).toBe(false)
