@@ -1,7 +1,17 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { CanaryState, LaunchCanary } from '@seti/shared'
-import { CREDENTIALS, EA_SOCKET, EA_URL, HOST, NODE_SOCKET, NODE_SPLIT, PORT, PUBLIC_ACCESS } from './config.js'
+import {
+  CREDENTIALS,
+  EA_SOCKET,
+  EA_URL,
+  HOST,
+  NODE_SOCKET,
+  NODE_SPLIT,
+  PORT,
+  PUBLIC_ACCESS,
+  type PublicAccess,
+} from './config.js'
 import {
   claudeChecks,
   credentialsChecks,
@@ -24,6 +34,21 @@ import { checkOwnSocket } from './node/socket.js'
 const EA_KEYS = ['openai-api-key', 'deepgram-api-key', 'elevenlabs-api-key']
 const TURN_KEYS = ['cloudflare-turn-key-id', 'cloudflare-turn-api-token']
 
+/** The public host's gate, and a warning when Cloudflare Access fronts it with no email list. */
+export function publicAccessChecks(access: PublicAccess | null, s: string): Check[] {
+  if (access === null) {
+    return []
+  }
+  const gate = access.cloudflare === null ? 'passkey sign-in alone guards' : 'Cloudflare Access guards'
+  const checks: Check[] = [{ section: s, state: 'ok', label: `${gate} ${access.origin}` }]
+  if (access.cloudflare?.allowed === null) {
+    const label = 'SETI_ACCESS_EMAILS is empty: until Require passkey is on, anyone Cloudflare Access lets in gets in'
+    const fix = 'list the emails Seti admits in SETI_ACCESS_EMAILS, or turn on Settings, Sign-in: Require passkey'
+    checks.push({ section: s, state: 'warn', label, fix, key: 'access' })
+  }
+  return checks
+}
+
 async function exposureChecks(): Promise<Check[]> {
   const s = 'Network'
   const checks: Check[] = []
@@ -31,10 +56,7 @@ async function exposureChecks(): Promise<Check[]> {
     const label = `listens on ${HOST}, so other machines reach the API (the local token still applies)`
     checks.push({ section: s, state: 'warn', label, fix: 'SETI_HOST=127.0.0.1 and a reverse proxy (docs/setup.md)' })
   }
-  if (PUBLIC_ACCESS !== null) {
-    const gate = PUBLIC_ACCESS.cloudflare === null ? 'passkey sign-in alone guards' : 'Cloudflare Access guards'
-    checks.push({ section: s, state: 'ok', label: `${gate} ${PUBLIC_ACCESS.origin}` })
-  }
+  checks.push(...publicAccessChecks(PUBLIC_ACCESS, s))
   const token = path.join(CREDENTIALS.dir, 'local-token-user')
   const label = `open http://seti.localhost:${String(PORT)} and sign in with the token in ${token}`
   checks.push({ section: s, state: 'info', label })

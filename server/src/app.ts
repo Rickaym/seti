@@ -195,7 +195,7 @@ const localOnly: MiddlewareHandler = async (c, next) => {
   }
   if (c.req.method !== 'GET') {
     const origin = c.req.header('origin')
-    if (origin === undefined ? needsOrigin(c.req.path) : !isSameOrigin(origin)) {
+    if (origin === undefined ? needsOrigin(c.req.path) : !isSameOrigin(c, origin)) {
       return fail(c, 403, 'Forbidden', 'Cross-origin request')
     }
     const type = c.req.header('content-type') ?? ''

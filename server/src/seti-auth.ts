@@ -148,10 +148,15 @@ export async function revokeOtherSessions(keep: string | null): Promise<EndedSes
   return endSessions(others.map((row) => row.id))
 }
 
+const idleSinceOf = (at: Date, limits: SessionLimits) => new Date(at.getTime() - limits.idleMs).toISOString()
+
+/** Ends every session past its idle or absolute limit, and everything it holds open. */
+export const endExpiredSessions = async (at: Date = new Date(), limits: SessionLimits = LIMITS) =>
+  sessionsGone(await sessionRows.prune(at.toISOString(), idleSinceOf(at, limits)))
+
 export async function liveSessions(at: Date = new Date(), limits: SessionLimits = LIMITS): Promise<SessionListRow[]> {
-  const idleSince = new Date(at.getTime() - limits.idleMs).toISOString()
-  await sessionsGone(await sessionRows.prune(at.toISOString(), idleSince))
-  return sessionRows.list(at.toISOString(), idleSince)
+  await endExpiredSessions(at, limits)
+  return sessionRows.list(at.toISOString(), idleSinceOf(at, limits))
 }
 
 /** Tells a fresh install with a public host but no passkey for it how to enroll the first one. */

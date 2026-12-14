@@ -15,6 +15,7 @@ import type { PublicAccess } from '../config.js'
 import { androidAppSettings, createPairingCode, deviceInfo, pairDevice } from '../devices.js'
 import { notEa, refuseAgent } from '../ea-guard.js'
 import { fail, HttpError, ok, validJson } from '../http.js'
+import { requireStepUpWhileEnforced } from '../mods/consent-guard.js'
 import { clientAddress, clientKey, mayAuditRefusal, rateLimiter } from '../rate-limit.js'
 import { announce, quoted } from '../sign-in-notices.js'
 import { androidAppRows, deviceRows, type DeviceRow } from '../store/devices.js'
@@ -52,7 +53,10 @@ async function deviceOf(c: Context): Promise<DeviceRow> {
   return row
 }
 
-/** Paired devices: the app pairs with a one-time code; Settings lists, renames and revokes them. */
+/**
+ * Paired devices: the app pairs with a one-time code; Settings lists, renames and revokes them.
+ * A code takes a fresh passkey check while Require passkey is on, as its key outlives sessions.
+ */
 export function deviceRoutes(access: PublicAccess | null): Hono {
   const app = new Hono()
   app
@@ -89,6 +93,7 @@ export function deviceRoutes(access: PublicAccess | null): Hono {
     })
     .get('/', async (c) => ok(c, (await deviceRows.list()).map(deviceInfo)))
     .post('/pairing', async (c) => {
+      await requireStepUpWhileEnforced()
       const { code, expires_at } = await createPairingCode()
       const origin = access?.origin ?? `http://${c.req.header('host') ?? 'localhost'}`
       await audit.record({

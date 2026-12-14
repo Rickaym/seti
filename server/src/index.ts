@@ -83,6 +83,7 @@ import { recoverAtStart } from './root-move-recover.js'
 import { TERMINAL_FRAME_MAX } from './routes/terminal.js'
 import { loadSdkModule } from './runtimes/registry.js'
 import { storeBox } from './secrets.js'
+import { startSessionSweep } from './session-sweep.js'
 import { signInHint } from './seti-auth.js'
 import { shareFollower } from './share-follower.js'
 import { syncSharedTools } from './shared-tools.js'
@@ -248,6 +249,7 @@ if (!NODE_SPLIT) {
 }
 await resumeBypass()
 startRequestExpiry()
+startSessionSweep()
 startKnowledgeSweep()
 startLimitWaker()
 // A separate node keeps its turns across this restart and reports any it lost as it connects.

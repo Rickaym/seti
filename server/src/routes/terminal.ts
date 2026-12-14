@@ -41,7 +41,7 @@ const CLOSE_FAILED = 4001
 /** A browser's terminal socket needs Seti's own page: it carries the session cookie on its own. */
 const sameOriginSocket: MiddlewareHandler = async (c, next) => {
   const origin = c.req.header('origin')
-  if (origin === undefined || !isSameOrigin(origin)) {
+  if (origin === undefined || !isSameOrigin(c, origin)) {
     return fail(c, 403, 'Forbidden', 'Terminals open only from Seti itself')
   }
   if (c.req.header('upgrade')?.toLowerCase() !== 'websocket') {

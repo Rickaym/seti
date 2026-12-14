@@ -8,6 +8,7 @@ import { RelativeTime } from '@/components/RelativeTime'
 import { Button } from '@/components/ui/button'
 import { refreshNotifications } from '@/hooks/useNotifications'
 import { deviceId } from '@/lib/device'
+import { withStepUp } from '@/lib/passkeys'
 import { disablePush } from '@/lib/push'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
@@ -58,7 +59,7 @@ function DeviceRow({ device, own }: { device: PushDevice; own: boolean }) {
   }
   const remove = async () => {
     try {
-      await (own ? disablePush() : apiDelete(`/notifications/devices/${device.device_id}`))
+      await (own ? disablePush() : withStepUp(async () => apiDelete(`/notifications/devices/${device.device_id}`)))
     } catch (e) {
       toast.error(errorText(e))
     } finally {
