@@ -1,7 +1,6 @@
 import {
   answerWords,
   githubRuleWords,
-  mcpCallDetails,
   DEFAULT_RUNTIME,
   plainLine,
   type AnswerPermissionInput,
@@ -12,14 +11,11 @@ import {
 import { Check, CheckCheck, X } from 'lucide-react'
 import { useId, useState } from 'react'
 import { errorText } from '@/api'
-import { Fold } from '@/components/Fold'
 import { Hint } from '@/components/Hint'
-import { FOLD_TEXT } from '@/components/fold-text'
 import { EmailView } from '@/components/requests/EmailView'
 import { MessageEditor } from '@/components/requests/MessageEditor'
 import { ActionLine, PlainWords } from '@/components/requests/PlainWords'
 import { RewordedMark } from '@/components/requests/RewordedMark'
-import { ScriptSteps } from '@/components/requests/ScriptSteps'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
@@ -30,6 +26,7 @@ import { useSeenCard } from '@/hooks/useSeenCard'
 import { useSingleFlight } from '@/hooks/useSingleFlight'
 import { useTasks } from '@/hooks/useTasks'
 import { keptPlain } from '@/lib/message-edit'
+import { isPlan } from '@/lib/request-call'
 import { permissionCardKey } from '@/lib/request-notices'
 import { toast } from '@/lib/toast'
 import { toolLabel } from '@/lib/tool-label'
@@ -38,22 +35,12 @@ import { answerPermission } from '@/panels/requests/answer'
 import { CallFields, EditButton, EditedNote } from '@/panels/tasks/CallFields'
 import { NarrowOffer } from '@/panels/tasks/NarrowOffer'
 import { PermissionCountdown } from '@/panels/tasks/PermissionCountdown'
+import { RequestCall } from '@/panels/tasks/RequestCall'
 import { RequestMark } from '@/panels/tasks/RequestMark'
 import { RequestPrs, type PrFacts } from '@/panels/tasks/RequestPrs'
 import { SlackLookUp } from '@/panels/tasks/SlackLookUp'
-import { CALM_ANSWER, CALM_BUTTON, CALM_CARD, CALM_CODE, CALM_QUIET } from '@/panels/tasks/calm-classes'
+import { CALM_ANSWER, CALM_BUTTON, CALM_CARD, CALM_QUIET } from '@/panels/tasks/calm-classes'
 import { useCardEdits } from '@/panels/tasks/use-card-edits'
-
-const isPlan = (request: PermissionRequest) => request.tool_name === 'ExitPlanMode'
-
-function planText(request: PermissionRequest): string | null {
-  try {
-    const input = JSON.parse(request.input) as { plan?: unknown }
-    return typeof input.plan === 'string' ? input.plan : null
-  } catch {
-    return null
-  }
-}
 
 const REPEAT_ALWAYS = "Always stops asking about this exact call while the agent's process runs"
 
@@ -72,42 +59,6 @@ function titleOf(request: PermissionRequest): string {
 function RequestTitle({ request }: { request: PermissionRequest }) {
   const first = isPlan(request) ? undefined : request.plain?.actions[0]
   return first === undefined ? titleOf(request) : <ActionLine action={first} />
-}
-
-function Details({ request }: { request: PermissionRequest }) {
-  const plan = isPlan(request) ? planText(request) : null
-  const mcp = mcpCallDetails(request.tool_name, request.input)
-  const label = request.plain !== null && mcp !== null ? 'Details' : 'Full input'
-  return (
-    <Fold summary={plan === null ? label : 'Plan'} open={plan !== null}>
-      <pre className={FOLD_TEXT}>{plan ?? mcp ?? request.input}</pre>
-    </Fold>
-  )
-}
-
-/** Whether the command shows folded, under Seti's words for it, and so beside the full input. */
-const foldsCommand = (request: PermissionRequest) => request.plain !== null && request.plain.steps === null
-
-const COMMAND = cn('font-mono break-all whitespace-pre-wrap', CALM_CODE)
-
-/** The command as written, under Command when Seti words it above; a worded tool call has Details. */
-function Command({ request, folded }: { request: PermissionRequest; folded: boolean }) {
-  const worded = request.plain !== null && (request.tool_name.startsWith('mcp__') || request.kind === 'egress')
-  if (request.summary === '' || worded || foldsCommand(request) !== folded) {
-    return null
-  }
-  const steps = request.plain?.steps ?? null
-  if (steps !== null) {
-    return <ScriptSteps steps={steps} />
-  }
-  if (request.plain === null) {
-    return <code className={COMMAND}>{request.summary}</code>
-  }
-  return (
-    <Fold summary="Command">
-      <code className={cn('mt-1 block', COMMAND)}>{request.summary}</code>
-    </Fold>
-  )
 }
 
 interface LinesProps {
@@ -139,7 +90,7 @@ function CallLines({ request, draft, onSend }: LinesProps) {
           <p className="line-clamp-2 break-words text-foreground">{request.description}</p>
         </Hint>
       )}
-      <Command request={request} folded={false} />
+      <RequestCall request={request} folded={false} />
     </>
   )
 }
@@ -166,16 +117,6 @@ function Reason({ request }: { request: PermissionRequest }) {
       )}
       <RequestPrs prs={request.prs} facts={prFacts(request)} />
     </>
-  )
-}
-
-/** The command as written and the call's full input, folded side by side. */
-function Raw({ request }: { request: PermissionRequest }) {
-  return (
-    <div className="flex flex-wrap items-start gap-x-4 [&>details[open]]:basis-full">
-      <Command request={request} folded />
-      <Details request={request} />
-    </div>
   )
 }
 
@@ -321,7 +262,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
         />
         <Reason request={request} />
         <CallFields tool={request.tool_name} fields={fields} editing={editing} />
-        <Raw request={request} />
+        <RequestCall request={request} folded />
         {plain === null && <DenyNote note={note} onChange={setNote} />}
         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
           <Button

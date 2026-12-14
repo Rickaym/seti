@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import type { Task, TerminalStatus } from '@seti/shared'
 import { agentPanel, expectTab, panelTab, terminalTabs } from './support/calm-panel.js'
+import { newShell } from './support/drawer-terminal.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
@@ -33,11 +34,9 @@ test("on a phone Home in an agent's Terminal tab runs in the home folder and sta
   await openDrawerTerminal(page, firstId)
   const panel = agentPanel(page)
   await expect(terminalTabs(page)).toHaveText([first])
-  const home = panel.getByRole('button', { name: 'Home', exact: true })
-  await expectTouchTarget(home)
-  await expectTouchTarget(panel.getByRole('button', { name: 'New', exact: true }))
+  await expectTouchTarget(panel.getByRole('button', { name: 'New terminal' }))
   await expectTouchTarget(panel.getByRole('button', { name: 'Close terminal' }))
-  await home.tap()
+  await newShell(page, panel, 'Home')
   await expect(terminalTabs(page)).toHaveText([first, 'Home'])
   await expectTouchTarget(terminalTabs(page).nth(1))
   await expect(panel.getByRole('toolbar', { name: 'Terminal keys' })).toBeVisible()

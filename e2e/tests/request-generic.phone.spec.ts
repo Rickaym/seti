@@ -30,6 +30,7 @@ test('on a phone an MCP call no entry knows reads as its action and server, and 
   await expect(card.getByRole('button', { name: `Open: ${task.title}` })).toBeVisible()
   await expect(card.getByRole('button', { name: /^(Yes|No|Allow|Deny):/ })).toHaveCount(0)
   await card.getByRole('button', { name: 'Details' }).click()
+  await card.getByRole('button', { name: 'JSON' }).click()
   await expect(card.locator('code')).toContainText('"priority": 2')
   await expectFitsPhone(page, 'a generic request notification')
   for (const scheme of ['light', 'dark'] as const) {

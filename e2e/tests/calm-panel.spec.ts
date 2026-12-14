@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { agentPanel, expectBeside, expectTab, panelTab, terminalTabs } from './support/calm-panel.js'
+import { newShell } from './support/drawer-terminal.js'
 import { seedTreeAgent, treeRow } from './support/files-tree.js'
 import { expect, test, unique } from './support/fixtures.js'
 import { startAgent } from './support/grid.js'
@@ -61,7 +62,7 @@ test("Terminal holds the agent's terminals as sub-tabs, each a working shell", a
   await run(shell, 'echo seti-in-panel')
   await expect(screenOf(shell)).toContainText(/echo seti-in-panel.*seti-in-panel/u)
 
-  await shell.getByRole('button', { name: 'New', exact: true }).click()
+  await newShell(page, shell, 'This agent')
   await expect(terminalTabs(page)).toHaveCount(2)
   await expect(terminalTabs(page).nth(1)).toHaveAttribute('aria-selected', 'true')
   await terminalTabs(page).first().click()

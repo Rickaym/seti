@@ -958,7 +958,8 @@ interrupted only for that.
   (`write`). A call with plain words (PERM-19) gets Yes and No (Allow once and Deny) when Seti
   marked them quick, a write outside the user's organisations included, and only Open when it did
   not; a path outside the agent's directories still makes it serious, and an Ask rule or a review
-  rule holds it to PERM-21. A question that wants several picks or comes with other questions is
+  rule holds it to PERM-21, which a write behind a bare `timeout <duration>` meets as any worded
+  write does. A question that wants several picks or comes with other questions is
   serious too, and a secret is never typed into a notification. A serious notification is not
   styled as an error. The summary wraps to two lines before its middle is cut, so a command's
   start and end both show.
@@ -1671,7 +1672,7 @@ interrupted only for that.
   The proxy asks the same about such writes from any process the agent starts (EGR-19).
 - PERM-16: A request whose shell command names GitHub pull requests lists each once in `prs`
   (`url`, `repo`, `number`, `title`, `ci`), and its card shows up to three, then "+N", between the
-  reason and the full input: the repository's short name and number, the title on one line with
+  reason and the call: the repository's short name and number, the title on one line with
   the whole title in a tooltip, the CI state, and a link that opens the PR. The implementation
   reads them with the walker of PERM-15: `gh pr` `merge`, `view`, `close`, `reopen`, `ready`,
   `comment`, `review`, `checks`, `edit` or `diff` with a number, in the repository `-R` or
@@ -1730,11 +1731,18 @@ interrupted only for that.
   newlines and pipes, its only redirections merge output or send it to `/dev/null`, and every
   command is a write Seti names with every option one it reads, a read on the read-only lists
   (PERM-4's own list and the built-in GitHub reads, never with a browser), or a leading `cd` to a
-  literal folder followed by `&&`. A line with an assignment or wrapper before a command, input
-  piped into a write, an option Seti does not read, a repository it cannot name, more than two
+  literal folder followed by `&&`. One bare `timeout <duration>` directly before a write is read as
+  part of it, since it limits how long the write runs and never changes what runs: the duration is
+  digits with at most one decimal part and an optional `s`, `m`, `h` or `d`, and the summary adds
+  "with a 90s time limit" (nothing for a zero duration, which sets no limit); it never claims the
+  write stops, since a write already sent may land and `--auto` returns at once. `timeout`
+  with any option, a missing or computed duration, a second wrapper or a command string (`sh -c`)
+  is not read. A line with an assignment or any other wrapper before a command (`env`, `sudo`,
+  `nohup`, `nice`, `time`, `xargs` and the like), input piped into a write, an option Seti does not read, a repository it cannot name, more than two
   writes, or a write the push check finds that the summary does not name has no plain words and
   shows as written; when the push check finds a write in it, the request carries the caution
-  `write`, so a notification offers only Open. The command as written stays one tap away under Command, in full. A
+  `write`, so a notification offers only Open. The command as written stays one tap away under
+  Command, in full, in the call block of API-30. A
   notification answers it with Yes and No only when `quick` holds: no forced push, no admin merge,
   and a merge's PR open, not a draft, with passing checks or none at all ("No checks on this
   PR"). A PR the host's `gh` does not show as open reads "Seti could not read this PR as open"
@@ -1771,7 +1779,7 @@ interrupted only for that.
   never offers Always for a send, only its card does, beside the rule it adds; and when it cuts a
   long message short, Send stays disabled ("Read the whole message first") until More opens the
   whole message, which then stays open. The tool and its arguments stay
-  one tap away under Details, and the card's Edit still changes the fields before the send.
+  one tap away under Details, in the call block of API-30, and the card's Edit still changes the fields before the send.
   Why: half of all asks are Slack sends, and the owner reads where a message goes and what it
   says, not the tool's name and its JSON.
 - PERM-21: A call a review rule or one of the user's Ask rules holds MAY take its answers on the
@@ -1781,7 +1789,9 @@ interrupted only for that.
   Every standing reason for Open stays: a broadcast, an attachment or upload, a forced push, an
   admin or draft merge, checks failing or running, a PR Seti could not read, an unnamed destination, a path
   outside the agent's directories, a mode change. Such a notification never offers Always. A
-  held call without whole words gets only Open, and its card is unchanged.
+  held call without whole words gets only Open, and its card is unchanged. A merge behind a bare
+  `timeout <duration>` (PERM-19) is worded in full, so an Ask rule on `gh pr merge` that holds it
+  still gets Allow once and Deny on the notification while its checks pass.
   When several of Seti's checks would ask about one call (the push check of PERM-15, a review
   rule, an Ask rule), the user MUST be asked once: the request carries the strictest caution of
   them (an Ask rule's over the push check's, with both reasons) and one Allow lets the call
@@ -1798,8 +1808,9 @@ interrupted only for that.
   steps"), so the headline never reads as the whole story. When the push check finds a write the
   headline does not name, the `note` says "Other steps also write to GitHub" in the warning tone.
   Such a request is never `quick`, is `accounted` false so its card answers Allow and Deny, and
-  keeps the caution `write`, so a notification offers only Open. The card lists the steps in place of the command; the notification keeps the command one
-  tap away under Command. Every agent's prompt asks it to run an action that needs the user's yes
+  keeps the caution `write`, so a notification offers only Open. The card lists the steps in place
+  of the command, in the call block of API-30; the notification keeps the command one tap away
+  under Command. Every agent's prompt asks it to run an action that needs the user's yes
   as a call of its own.
   Why: agents wrapped most merges and pushes in substitutions, heredocs and loops, so the
   whole-line rule worded 13 of 83 merges and 1 of 28 pushes.
@@ -4112,7 +4123,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   replay together with it, so a chat shows the rows it missed in one step. A chat that was at its
   newest row shows the new newest row with no scroll in between; one scrolled up keeps its place
   and counts the new rows.
-- API-24: A list whose length the user does not choose MUST stay cheap at any length. The agent
+- API-42: A list whose length the user does not choose MUST stay cheap at any length. The agent
   stream sends the agent's subagents whole when it opens and after that only the ones that changed
   (`subtask-changes`: the changed subagents and the ids of any that went). A list of more than 100
   rows mounts only the rows near its viewport; its counts stay exact, each row tells screen
@@ -4342,9 +4353,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   and its card.
 - API-34: An agent's Terminal tab (API-26), a full-screen sheet on a phone, lists the terminals
   opened in the agent's folder as sub-tabs, then, set apart from them, the home folder's running
-  terminals, the same ones Terminals lists (API-24). New starts a shell in the agent's folder,
-  inside its sandbox when it has one; Home starts one in the user's home folder, on the host as
-  the user and outside every sandbox. A home terminal's sub-tab carries a house, and the shown
+  terminals, the same ones Terminals lists (API-24). One plus after the sub-tabs starts a shell:
+  This agent starts it in the agent's folder, inside its sandbox when it has one; Home starts it
+  in the user's home folder, on the host as the user and outside every sandbox. The shown sub-tab carries its own Close, which ends that
+  shell. A home terminal's sub-tab carries a house, and the shown
   sub-tab's tooltip says where its shell runs and in which folder; no line of its own stands
   between the sub-tabs and the terminal. The house takes the warning colour, since a home shell
   reaches more than any agent; the agent's shell stays plain.
@@ -4363,7 +4375,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   carry over. An archived agent and a subagent have no panel, and the next agent with one opens
   it again. The open tab lasts until the page reloads, while the width stays in the browser. On a
   phone, where the panel is a full-screen sheet over the chat, another agent opens on its chat.
-- API-36: A terminal in an agent's Terminal tab (API-34) keeps its view while it is out of sight:
+- API-39: A terminal in an agent's Terminal tab (API-34) keeps its view while it is out of sight:
   its screen, scrollback, cursor, selection and connection stay as they were. A home terminal
   therefore stays in place as another agent opens (API-35), with no reconnect, no repaint and
   focus where it was, and a keyboard move to another agent leaves focus in it rather than in the
@@ -4371,7 +4383,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   frame, empty state or reconnect. A view out of sight lasts ten minutes and at most six are kept,
   the one hidden longest going first; closing a terminal, or showing it alone or in a layout, ends
   its kept view.
-- API-37: A file open in Files shows one bar above its content: back, the file's name, then its
+- API-40: A file open in Files shows one bar above its content: back, the file's name, then its
   actions. The list's bar (place, search, order, hidden files, refresh), its folder path and a
   new-file form belong to the list and do not show while a file is open; back returns to them.
   Actions never take a second row: once the bar is narrow, as on a phone, Copy contents, Download
@@ -4451,8 +4463,19 @@ Optional and off by default: a maintenance session per agent that consolidates i
 - API-30: Every request card, a tool permission or a change an agent asks for,
   answers with Allow in the attention colour, the one colour on the card besides its mark; a
   host request asks whether every agent reaches the host with an All agents switch, as a tool
-  permission asks about its rule. Raw text on a card, such as a call's full input, folds under a
-  line whose chevron turns as it opens. Home keeps the graph's filters in one Show menu beside
+  permission asks about its rule. A permission card shows its call once, in one block that scrolls
+  inside itself: the command as written, the steps of PERM-22, a plan, or a tool call's one-line
+  summary. One quiet toggle at the block's top right (a braces icon named JSON, `aria-pressed`,
+  44 px on a phone, with a tooltip) switches that same block to the call's input as JSON, an MCP
+  call's server and tool first, and back: the input as stored, secrets removed and cut at 8000
+  characters with "..." where it is cut; the block opens on the readable form, and the toggle
+  shows even when the input holds nothing the card does not, since the input is what the user
+  approves. A call with only its input shows the JSON with no toggle. The card has no separate row
+  or fold for the input: the block stands in place where Seti has no words for the call or
+  lists its steps, and folds under Command (a shell call), Details (an MCP or network call) or
+  Plan (open) where Seti's words state it. The Requests page, the phone sheet and a notification's
+  Command or Details use the same block. Other raw text on a card folds under a line whose
+  chevron turns as it opens. Home keeps the graph's filters in one Show menu beside
   Fit, and its agents list reads as the sidebar does: the planet, the name over what the
   agent shipped in 30 days.
 - API-18: A file for a message uploads as one request before the message goes out, at most
@@ -4468,7 +4491,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   client, and that PNG takes the attachment's place through the API-18 upload, under the same
   name with a `.png` extension, which the draft's token follows. Marking up types nothing into the
   message, and Cancel leaves the attachment as it was.
-- API-34: On a phone turned sideways the sky strip of API-24 steps aside, so the page keeps the
+- API-41: On a phone turned sideways the sky strip of API-24 steps aside, so the page keeps the
   short height; the tab bar and the page header stay. A phone's agent header holds Back with the
   needs-you count, the agent's planet and name, its requests, its settings and More; the panel of
   files, diff, terminal and processes opens from More, so the name has the rest of the width

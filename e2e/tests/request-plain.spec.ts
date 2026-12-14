@@ -1,8 +1,17 @@
 import { fakeGhEnv } from './support/fake-gh-env.js'
 import { expect, test } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
-import { askedNotice, CHAINED, checkedMerge, MERGE_WORDS } from './support/request-plain.js'
 import {
+  askedNotice,
+  CHAINED,
+  checkedMerge,
+  flipsToJson,
+  MERGE_WORDS,
+  WRAPPED,
+  WRAPPED_WORDS,
+} from './support/request-plain.js'
+import {
+  addAskRule,
   archiveStarted,
   BARE_TITLE,
   LEASE_TITLE,
@@ -34,7 +43,7 @@ test('a merge reads as its repository, number and title, with Yes and No and the
   await expect(card.getByRole('button', { name: `No: ${task.title}` })).toBeVisible()
   await expect(card).not.toContainText(MERGE)
   await card.getByRole('button', { name: 'Command' }).click()
-  await expect(card.locator('code')).toHaveText(`Bash: ${MERGE}`)
+  await flipsToJson(card, MERGE)
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme })
     await card.screenshot({ path: test.info().outputPath(`plain-notice-desktop-${scheme}.png`) })
@@ -46,10 +55,39 @@ test('a merge reads as its repository, number and title, with Yes and No and the
   await expect(chat.getByRole('button', { name: 'No', exact: true })).toBeVisible()
   await expect(chat.locator('code')).toBeHidden()
   await chat.getByText('Command', { exact: true }).click()
-  await expect(chat.locator('code')).toHaveText(MERGE)
+  await flipsToJson(chat, MERGE)
+  await expect(chat).not.toContainText('Full input')
   await chat.screenshot({ path: test.info().outputPath('plain-card-desktop.png') })
   await chat.getByRole('button', { name: 'Yes', exact: true }).click()
   await expect(chat).toHaveCount(0)
+})
+
+test('a merge behind a timeout that an Ask rule holds takes Yes and No on its notification, never Always', async ({
+  page,
+  request,
+}) => {
+  const remove = await addAskRule(request, 'Bash(gh pr merge:*)')
+  try {
+    await page.goto('/#settings')
+    const { task, card } = await askedNotice(page, request, WRAPPED)
+    await expect(card).toContainText(WRAPPED_WORDS)
+    await expect(card).toContainText('CI passing')
+    await expect(card.getByRole('button', { name: `Yes: ${task.title}` })).toBeVisible()
+    await expect(card.getByRole('button', { name: `No: ${task.title}` })).toBeVisible()
+    await expect(card.getByRole('button', { name: `More answers: ${task.title}` })).toHaveCount(0)
+    await card.getByRole('button', { name: 'Command' }).click()
+    await flipsToJson(card, WRAPPED)
+    await card.screenshot({ path: test.info().outputPath('wrapped-notice-desktop.png') })
+
+    await page.goto(`/#agents/${task.id}`)
+    const chat = requestCard(page)
+    await expect(chat).toContainText('Your Ask rule holds this: Bash(gh pr merge:*)')
+    await expect(chat.getByRole('button', { name: 'Always' })).toHaveCount(0)
+    await chat.getByText('Command', { exact: true }).click()
+    await flipsToJson(chat, WRAPPED)
+  } finally {
+    await remove()
+  }
 })
 
 test('a merge chained to a command it cannot account for names only the merge, counts the rest, with only Open', async ({

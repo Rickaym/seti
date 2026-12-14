@@ -32,6 +32,7 @@ test('an MCP call no entry knows reads as its action and server, with its tellin
   await expect(card.getByRole('button', { name: `Open: ${task.title}` })).toBeVisible()
   await expect(card.getByRole('button', { name: /^(Yes|No|Allow|Deny):/ })).toHaveCount(0)
   await card.getByRole('button', { name: 'Details' }).click()
+  await card.getByRole('button', { name: 'JSON' }).click()
   await expect(card.locator('code')).toContainText('"priority": 2')
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme })
