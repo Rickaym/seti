@@ -36,6 +36,7 @@ import { useActiveLayout } from '@/panels/tasks/agents-layouts'
 import { useOwnStepChords } from '@/panels/tasks/own-steps'
 import { useNextUnseen } from '@/panels/tasks/useNextUnseen'
 import { WorkspaceCommands } from '@/panels/tasks/workspaces/WorkspaceCommands'
+import { KeptTerminals } from '@/panels/terminal/KeptTerminals'
 import { TerminalCommands } from '@/panels/terminal/TerminalNavButton'
 import { CalmFrame } from '@/shell/calm/CalmFrame'
 import { toggleCalmSidebar } from '@/shell/calm/sidebar-state'
@@ -195,6 +196,7 @@ function Layers({ route }: { route: Route }) {
       <ModAskToasts />
       <ModViewSheet />
       <InputHookOverlays />
+      <KeptTerminals />
     </>
   )
 }
