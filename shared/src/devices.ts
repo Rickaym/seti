@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isPlainName, PLAIN_NAME_REFUSAL } from './plain-name.js'
 
 /** Device pairing and proofs for the native app; API-11 in docs/protocol.md specifies them. */
 export const DEVICE_PAIR_PATH = '/api/devices/pair'
@@ -24,7 +25,7 @@ const deviceName = z
   .trim()
   .min(1, 'Type a name')
   .max(DEVICE_NAME_MAX, `Keep it under ${String(DEVICE_NAME_MAX)} characters`)
-  .refine((name) => !/\p{Cc}/u.test(name), 'Names cannot contain control characters')
+  .refine(isPlainName, PLAIN_NAME_REFUSAL)
 
 const B64URL = /^[A-Za-z0-9_-]+$/
 

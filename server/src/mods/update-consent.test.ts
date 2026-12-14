@@ -44,7 +44,9 @@ async function session(): Promise<string> {
     token_hash: randomUUID(),
     passkey_id: null,
     host: 'seti.example.com',
-    user_agent: 'test',
+    user_agent: '',
+    device: 'Browser',
+    local_key: null,
     ip: null,
     created_at: at,
     last_seen_at: at,
@@ -135,7 +137,7 @@ describe('consent to a new version of a third-party mod', () => {
 
   it('refuses the local token while Require passkey is on, since a program outside the sandbox can hold it', async () => {
     await storeEnforced(true)
-    source.current = { via: 'local' }
+    source.current = { via: 'local', sessionId: null }
     await expect(applyUpdate('coder', { hash: pending })).rejects.toThrow(LOCAL_STEP_UP_REFUSAL)
     source.current = null
     expect((await modLogicHost.target('coder'))?.script).toBe(OLD)
@@ -216,7 +218,7 @@ describe('rolling back', () => {
     await storeEnforced(true)
     source.current = { via: 'session', sessionId: id, passkey: 'Laptop' }
     await expect(rollbackMod('previewed', other.hash)).rejects.toThrow(STEP_UP_REFUSAL)
-    source.current = { via: 'local' }
+    source.current = { via: 'local', sessionId: null }
     await expect(rollbackMod('previewed', other.hash)).rejects.toThrow(LOCAL_STEP_UP_REFUSAL)
     await sessionRows.steppedUp(id, new Date().toISOString())
     source.current = { via: 'session', sessionId: id, passkey: 'Laptop' }

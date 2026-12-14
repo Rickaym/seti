@@ -53,7 +53,7 @@ import { wakeWaiting } from './inputs.js'
 import { startKnowledgeSweep } from './knowledge.js'
 import { runLaunchCanary } from './launch-canary.js'
 import { continueNow, startLimitWaker } from './limit-waker.js'
-import { readLocalTokens } from './local-auth.js'
+import { defaultLocalAuth, readLocalTokens } from './local-auth.js'
 import { startLoopWatch } from './loop-watch.js'
 import { startMcpLoginKeeper } from './mcp-login-keeper.js'
 import { startMemoryFloor } from './memory-floor.js'
@@ -86,6 +86,7 @@ import { storeBox } from './secrets.js'
 import { signInHint } from './seti-auth.js'
 import { shareFollower } from './share-follower.js'
 import { syncSharedTools } from './shared-tools.js'
+import { endOldTokenSessions } from './sign-in-notices.js'
 import { killSshAgents } from './ssh-agent.js'
 import { stopLeftoverScopes } from './stale-scopes.js'
 import { watchSilentSessions } from './stall-watch.js'
@@ -239,6 +240,7 @@ await sealLegacySecrets()
 relayTaskEvents()
 relayTeamEvents()
 await auditEvents.sealPending()
+await endOldTokenSessions(defaultLocalAuth().sessionKey)
 await stopLeftoverScopes()
 inBackground('docker slices', collectDockerSlices)
 if (!NODE_SPLIT) {

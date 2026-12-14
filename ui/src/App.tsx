@@ -18,6 +18,7 @@ import { armLanding, useFocusLanding } from '@/components/shortcuts/landing'
 import { useThemeSync } from '@/components/theme/theme-choice'
 import { useAppHeight } from '@/hooks/useAppHeight'
 import { useNarrow } from '@/hooks/useMedia'
+import { useSignInNotices } from '@/hooks/useSignInNotices'
 import { useTypingMode } from '@/hooks/useTypingMode'
 import { useWindowControlsOverlay } from '@/hooks/useWindowControlsOverlay'
 import { watchServerBuild } from '@/lib/app-update'
@@ -36,6 +37,7 @@ import { useActiveLayout } from '@/panels/tasks/agents-layouts'
 import { useOwnStepChords } from '@/panels/tasks/own-steps'
 import { useNextUnseen } from '@/panels/tasks/useNextUnseen'
 import { WorkspaceCommands } from '@/panels/tasks/workspaces/WorkspaceCommands'
+import { KeptTerminals } from '@/panels/terminal/KeptTerminals'
 import { TerminalCommands } from '@/panels/terminal/TerminalNavButton'
 import { CalmFrame } from '@/shell/calm/CalmFrame'
 import { toggleCalmSidebar } from '@/shell/calm/sidebar-state'
@@ -195,6 +197,7 @@ function Layers({ route }: { route: Route }) {
       <ModAskToasts />
       <ModViewSheet />
       <InputHookOverlays />
+      <KeptTerminals />
     </>
   )
 }
@@ -213,6 +216,7 @@ export function App() {
   useModHost()
   useInputHookKeys()
   useThemeSync()
+  useSignInNotices()
   useEffect(watchServerBuild, [])
   const chatOverLayout = useActiveLayout(narrow)?.overlay === true && route.section === 'agents'
 
