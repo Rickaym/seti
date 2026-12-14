@@ -157,7 +157,7 @@ function foundView(shown: Found | null): FoundView {
  * Find in one chat: debounced search against `path`, hits newest first and stepping through them.
  * With `toolRows`, the chat holds tool calls, which find skips unless the user turns them on.
  */
-function useChatFind(path: string, toolRows: boolean): ChatFind {
+function useChatFind(path: string, toolRows: boolean, ready: boolean): ChatFind {
   const [open, setOpen] = useState(false)
   const [query, setQueryText] = useState('')
   const [mode, setModeValue] = useState<SearchMode>('text')
@@ -177,7 +177,7 @@ function useChatFind(path: string, toolRows: boolean): ChatFind {
   })
   const loadingMore = useRef(false)
   const q = normalizeSearchQuery(query)
-  const key = searchKey(open, q, [path, mode, String(tools), String(focus)])
+  const key = searchKey(open && (focus === null || ready), q, [path, mode, String(tools), String(focus)])
   const shown = found !== null && found.key === key ? found : null
 
   useEffect(() => {
@@ -185,21 +185,18 @@ function useChatFind(path: string, toolRows: boolean): ChatFind {
       return
     }
     const controller = new AbortController()
-    const timer = setTimeout(
-      () => {
-        firstPage(path, { q, mode, tools }, focus, controller.signal)
-          .then(({ result, index, pinned }) => {
-            setFound({ key, hits: result.hits, hasMore: result.has_more, index, pinned, error: null })
-            setStep((value) => value + 1)
-          })
-          .catch((e: unknown) => {
-            if (!controller.signal.aborted) {
-              setFound({ key, hits: [], hasMore: false, index: -1, pinned: null, error: errorText(e) })
-            }
-          })
-      },
-      focus === null ? DEBOUNCE_MS : 0,
-    )
+    const timer = setTimeout(() => {
+      firstPage(path, { q, mode, tools }, focus, controller.signal)
+        .then(({ result, index, pinned }) => {
+          setFound({ key, hits: result.hits, hasMore: result.has_more, index, pinned, error: null })
+          setStep((value) => value + 1)
+        })
+        .catch((e: unknown) => {
+          if (!controller.signal.aborted) {
+            setFound({ key, hits: [], hasMore: false, index: -1, pinned: null, error: errorText(e) })
+          }
+        })
+    }, DEBOUNCE_MS)
     return () => {
       clearTimeout(timer)
       controller.abort()
@@ -302,11 +299,22 @@ interface ChatView {
   command: Pick<PaletteCommand, 'id' | 'title' | 'detail' | 'group' | 'when'>
   /** The chat shows tool calls and output, which find leaves out until the user turns them on. */
   toolRows?: boolean
+  /** The chat shows its first rows; find opened on a message from elsewhere waits for them. */
+  ready?: boolean
 }
 
 /** Find wired to a chat view: open on Ctrl+F, show each hit, close back to the newest messages. */
-export function useChatFindIn({ path, target, root, jumpTo, backToLatest, command, toolRows = false }: ChatView) {
-  const find = useChatFind(path, toolRows)
+export function useChatFindIn({
+  path,
+  target,
+  root,
+  jumpTo,
+  backToLatest,
+  command,
+  toolRows = false,
+  ready = true,
+}: ChatView) {
+  const find = useChatFind(path, toolRows, ready)
   const { openFind, close, current, step, open } = find
 
   const active = useCommandScope()
