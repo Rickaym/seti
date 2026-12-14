@@ -4140,7 +4140,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   every device with push whatever the notification settings, the devices of the browsers a
   sign-out ends included, and a notice every other signed-in
   browser shows until it is dismissed there. The notice names what changed, when and on which
-  device, and its Sessions button opens the list (API-34); the browser session that caused it shows
+  device, and its Sessions button opens the list (API-36); the browser session that caused it shows
   none. A browser shows only notices newer than its first read of them, from
   `GET /api/auth/notices`, which keeps 7 days and refuses the EA, agents and mods. Passkey and
   device names hold no control, direction or invisible characters, and a notice quotes a name so
