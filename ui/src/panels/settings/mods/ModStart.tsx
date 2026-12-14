@@ -4,15 +4,41 @@ import { useSyncExternalStore } from 'react'
 import { Hint } from '@/components/Hint'
 import { chordLabel } from '@/components/shortcuts/chords'
 import { Button } from '@/components/ui/button'
+import { navigate } from '@/lib/route'
+import { sectionRegistry, type SidebarItem } from '@/lib/sections'
 import { commandContext, runModCommand, uiCommands } from '@/mods/commands'
 import { parseModChord } from '@/mods/mod-chords'
 
 const shortcutOf = (command: ModCommand) =>
   command.chord === undefined ? null : chordLabel(parseModChord(command.chord))
 
+/** The sections the mod adds that are registered now, such as Dreams. */
+function useModSections(mod: ModInfo): SidebarItem[] {
+  const sections = useSyncExternalStore(sectionRegistry.subscribe, sectionRegistry.list)
+  const views = (mod.manifest?.contributes.views ?? []).filter((view) => view.where === 'section')
+  return sections.filter((item) => views.some((view) => modScoped(mod.id, view.id) === item.key))
+}
+
+function OpenSection({ item }: { item: SidebarItem }) {
+  const Icon = item.icon
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={() => {
+        navigate(item.key)
+      }}
+    >
+      <Icon />
+      Open {item.label}
+    </Button>
+  )
+}
+
 /**
  * The commands a running mod offers on its page and its row in the list, such as New drawing, as
- * how to start using it; `compact` shows each as an icon, its name and keys in the hint.
+ * how to start using it; `compact` shows each as an icon, its name and keys in the hint. Its page
+ * also opens each section it adds, such as Dreams.
  */
 export function ModStart({ mod, compact = false }: { mod: ModInfo; compact?: boolean }) {
   const ui = useSyncExternalStore(uiCommands.subscribe, uiCommands.list)
@@ -20,11 +46,16 @@ export function ModStart({ mod, compact = false }: { mod: ModInfo; compact?: boo
   const commands = (mod.manifest?.contributes.commands ?? []).filter(
     (command) => command.for.includes('modPage') && entryOf(command)?.when?.(commandContext(null)) !== false,
   )
-  if (!mod.running || commands.length === 0) {
+  const registered = useModSections(mod)
+  const sections = compact ? [] : registered
+  if (!mod.running || commands.length + sections.length === 0) {
     return null
   }
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {sections.map((item) => (
+        <OpenSection key={item.key} item={item} />
+      ))}
       {commands.map((command) => {
         const Icon = entryOf(command)?.icon ?? Puzzle
         const keys = shortcutOf(command)

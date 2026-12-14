@@ -24,6 +24,7 @@ const base = (change: Partial<BackupHealth>): BackupHealth => ({
   last_run: run(3),
   same_disk: false,
   reasons: [],
+  alarm: false,
   ...change,
 })
 
@@ -40,7 +41,11 @@ export const FAILED_BACKUP = base({
   last_run: run(1, { ok: false, file: null, bytes: null, reason: 'ENOSPC: no space left on device, write' }),
   same_disk: true,
   reasons: ['The last backup failed: ENOSPC: no space left on device, write', SAME_DISK_REASON],
+  alarm: true,
 })
+
+/** A good backup three hours old whose folder shares the database's disk: advice, not an alarm. */
+export const SAME_DISK_BACKUP = base({ level: 'warning', same_disk: true, reasons: [SAME_DISK_REASON] })
 
 /** Answers the system read with the real data and the given backup line. */
 export async function serveBackupHealth(page: Page, health: BackupHealth): Promise<void> {

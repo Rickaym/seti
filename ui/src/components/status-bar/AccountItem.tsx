@@ -1,5 +1,5 @@
 import type { AccountHealthState, AccountLimit, AccountStatus, UsageWindow } from '@seti/shared'
-import { Check, KeyRound, Save, Settings, UserRound, UserRoundX, type LucideIcon } from 'lucide-react'
+import { Check, Save, Settings } from 'lucide-react'
 import { useContext, useEffect, useId, useRef, type ReactNode } from 'react'
 import {
   accountWords,
@@ -11,15 +11,20 @@ import {
   usageLines,
   usageMeter,
   usageWords,
-  type Level,
   type UsageFill,
   type UsageMeter,
 } from '@/components/account/format'
 import { closeLoginMenu, registerLoginTrigger, showLoginMenu, useLoginMenu } from '@/components/account/login-menu'
-import { useLoginSwitching } from '@/components/account/useLoginSwitching'
 import { chordLabel, CHORDS } from '@/components/shortcuts/chords'
 import { CalmWord, ItemHint, StatusBarItem } from '@/components/status-bar/StatusBarItem'
-import { RowContext, type StatusTone } from '@/components/status-bar/tone'
+import {
+  ACCOUNT_ICON,
+  accountTone,
+  BADGE_WORDS,
+  openAccountSettings,
+  USAGE_FILL,
+} from '@/components/status-bar/account-face'
+import { RowContext } from '@/components/status-bar/tone'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,33 +35,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { activeLogin, switchLogin, useAccount } from '@/hooks/useAccount'
 import { useAccountLimits } from '@/hooks/useAccountLimits'
-import { openSettingsCard } from '@/lib/route'
 import { cn } from '@/lib/utils'
-
-const ICON: Record<AccountHealthState, LucideIcon> = {
-  ok: UserRound,
-  api_key: KeyRound,
-  logged_out: UserRoundX,
-  error: UserRoundX,
-}
-
-function tone(state: AccountHealthState): StatusTone {
-  switch (state) {
-    case 'logged_out':
-    case 'error':
-      return 'danger'
-    case 'api_key':
-      return 'warning'
-    case 'ok':
-      return 'default'
-  }
-}
-
-const FILL: Record<Level, string> = {
-  normal: 'bg-foreground/60',
-  warning: 'bg-warning-fill',
-  danger: 'bg-destructive',
-}
 
 const BAR = 'relative h-1.5 w-10 overflow-hidden rounded-full bg-foreground/15'
 const width = (fill: UsageFill) => `${String(fill.percent)}%`
@@ -79,7 +58,7 @@ function WindowBar({
       data-level={fill.level}
       data-percent={Math.round(fill.percent)}
     >
-      <span className={cn('absolute inset-y-0 left-0', FILL[fill.level])} style={{ width: width(fill) }} />
+      <span className={cn('absolute inset-y-0 left-0', USAGE_FILL[fill.level])} style={{ width: width(fill) }} />
     </span>
   )
 }
@@ -96,7 +75,7 @@ function MeterBar({ meter }: { meter: UsageMeter }) {
     >
       {weekly && (
         <span
-          className={cn('absolute inset-y-0 left-0 opacity-40', FILL[weekly.level])}
+          className={cn('absolute inset-y-0 left-0 opacity-40', USAGE_FILL[weekly.level])}
           style={{ width: width(weekly) }}
           data-testid="usage-weekly"
           data-level={weekly.level}
@@ -105,7 +84,7 @@ function MeterBar({ meter }: { meter: UsageMeter }) {
       )}
       {primary && (
         <span
-          className={cn('absolute inset-y-0 left-0', FILL[primary.level])}
+          className={cn('absolute inset-y-0 left-0', USAGE_FILL[primary.level])}
           style={{ width: width(primary) }}
           data-testid="usage-primary"
         />
@@ -113,7 +92,7 @@ function MeterBar({ meter }: { meter: UsageMeter }) {
       {/* Under the bright fill the weekly level shows as a notch in the bar background. */}
       {weekly && weekly.percent > 0 && (
         <span
-          className={cn('absolute inset-y-0 w-px', weeklyAbove ? FILL[weekly.level] : 'bg-muted')}
+          className={cn('absolute inset-y-0 w-px', weeklyAbove ? USAGE_FILL[weekly.level] : 'bg-muted')}
           style={{ left: `max(0px, calc(${width(weekly)} - 1px))` }}
           data-testid="usage-weekly-marker"
           data-position={weeklyAbove ? 'above' : 'under'}
@@ -130,20 +109,8 @@ const STATE_WORDS: Record<AccountHealthState, string> = {
   error: 'login unreadable',
 }
 
-/** The Status line's word for an account that needs a look; its meters speak when it is fine. */
-const BADGE_WORDS: Record<AccountHealthState, string | null> = {
-  ok: null,
-  api_key: 'API key',
-  logged_out: 'Logged out',
-  error: 'Login error',
-}
-
-const openSettings = () => {
-  openSettingsCard('runtimes', 'claude')
-}
-
 /** The saved logins, the one in use ticked; picking another switches Claude Code to it. */
-function LoginMenu({ status, children }: { status: AccountStatus; children: ReactNode }) {
+export function LoginMenu({ status, children }: { status: AccountStatus; children: ReactNode }) {
   const id = useId()
   const trigger = useRef<HTMLButtonElement>(null)
   const open = useLoginMenu(id)
@@ -199,13 +166,13 @@ function LoginMenu({ status, children }: { status: AccountStatus; children: Reac
           )
         })}
         {unsaved !== null && (
-          <DropdownMenuItem onSelect={picked(openSettings)}>
+          <DropdownMenuItem onSelect={picked(openAccountSettings)}>
             <Save />
             <span className="min-w-0 flex-1 truncate">Save {unsaved.email ?? 'current login'}</span>
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={picked(openSettings)}>
+        <DropdownMenuItem onSelect={picked(openAccountSettings)}>
           <Settings />
           Manage
         </DropdownMenuItem>
@@ -232,7 +199,7 @@ function OtherAccounts({ accounts }: { accounts: readonly AccountLimit[] }) {
   )
 }
 
-function AccountHint({
+export function AccountHint({
   status,
   accounts,
   switchable,
@@ -270,7 +237,7 @@ function hotOther(status: AccountStatus, accounts: readonly AccountLimit[]): Hot
 /** The bar's face: health icon, the login in use, its plan meters and the fullest other window. */
 function AccountBadge({ status, other }: { status: AccountStatus; other: HotOther }) {
   const { state } = status.health
-  const Icon = ICON[state]
+  const Icon = ACCOUNT_ICON[state]
   const meter = usageMeter(state === 'ok' ? (status.usage?.windows ?? []) : [])
   const hot = other ?? meter?.hottest ?? null
   const login = activeLogin(status.logins)
@@ -302,7 +269,6 @@ function summaryOf(status: AccountStatus, other: HotOther): string {
 export function AccountItem() {
   const { data } = useAccount()
   const accounts = useAccountLimits().data?.accounts ?? null
-  useLoginSwitching(data?.logins)
   if (!data) {
     return null
   }
@@ -312,9 +278,9 @@ export function AccountItem() {
     <StatusBarItem
       label={`Claude account${ofLogin(activeLogin(data.logins)?.name)}: ${summaryOf(data, other)}`}
       name="Plan usage"
-      tone={tone(data.health.state)}
+      tone={accountTone(data.health.state)}
       tooltip={<AccountHint status={data} accounts={accounts ?? []} switchable={switchable} />}
-      onClick={switchable ? undefined : openSettings}
+      onClick={switchable ? undefined : openAccountSettings}
       keepsList={switchable}
     >
       <AccountBadge status={data} other={other} />

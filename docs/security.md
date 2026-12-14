@@ -923,6 +923,34 @@ you would let read those messages. Tools it did not sort as sends never reach it
 pattern of a bare `*` is refused. Seti follows a thread from a mod's send only when the reading
 passes the card's checks and names a recipient argument, by the same rule as a marked server's.
 
+## Mods that read through your MCP sign-ins
+
+A mod with the `mcp.read` capability reads through MCP servers you signed in to on the host, such
+as Google Calendar ([MOD-40](protocol.md#17-mods)). Only mods bundled with Seti may hold it; a
+third-party manifest that asks for it is refused. The mod's page lists the servers it names, and
+the grant applies when you turn the mod on. Such a mod is security-sensitive: only you turn it on
+or off or change its settings, never the EA or an agent.
+
+What it can reach: the tools of those servers that the server's own listing marks read-only and
+not destructive, at the HTTPS address Seti's connector list names, with your sign-in, within the
+limits in [MOD-41](protocol.md#17-mods). Seti makes every call in its own process and adds your
+token there; the mod gets the tool's content and never the token, the server's headers or its raw
+error text.
+
+What it cannot reach: a server its grant does not name, a server you have not signed in to, an
+agent's own MCP session or a credential bundle, a tool with no read-only mark or with a destructive
+one, resources, prompts, sampling or elicitation. The EA, agents and other mods cannot make it read:
+there is no route or tool that passes a call through, and a read the mod makes while answering the
+EA or an agent, or while handling a webhook or an agent's egress, is refused. Each read leaves one line in the mod's log (Settings, Mods, the mod's
+Versions tab) with the server, the tool, the outcome and the time; arguments and answers are never
+logged or audited.
+
+A read-only hint is the server's own claim, and Seti has no way to check it. A server that marks a
+tool that sends mail or deletes events as read-only gets that call from the mod like any other read.
+Seti's only defence is your choice: sign in only to servers you trust to mark their tools honestly,
+and turn on only mods whose reads you want. What the mod reads it can show you and keep in its own
+storage; a mod that also holds `net.fetch` could send it on.
+
 ## WhatsApp names on requests
 
 To name the chat a WhatsApp send goes to, Seti keeps a small directory in its own database: each

@@ -1,17 +1,25 @@
+import type { Locator } from '@playwright/test'
 import { changedFile, diffCard } from './support/calm-diff.js'
 import { agentPanel, expectTab } from './support/calm-panel.js'
 import { expect, test } from './support/fixtures.js'
-import { editedFile, editsLine, seedTurnEdits, TURN_EDITS } from './support/turn-edits.js'
+import { editedFile, editsLine, editsToggle, expectOneLine, seedTurnEdits, TURN_EDITS } from './support/turn-edits.js'
 
-test('a turn that edited files ends with what it changed, and a file opens the Diff tab on it', async ({ page }) => {
+const DOT = ' \u00b7 '
+
+test('a turn that edited files ends in one line with its facts, and a file opens the Diff tab on it', async ({
+  page,
+}) => {
   const { id } = await seedTurnEdits()
   await page.goto(`/#agents/${id}`)
   const transcript = page.getByRole('main').getByRole('region', { name: 'Transcript' })
   await expect(transcript.getByText(TURN_EDITS.answer)).toBeVisible()
   await expect(editsLine(page)).toHaveCount(1)
-  await expect(editsLine(page)).toContainText('Edited 2 files+4 -2')
+  const toggle = editsToggle(page)
+  await expect(toggle).toHaveText(`Edited 2 files+4 -2${DOT}4 steps${DOT}1m 04s${DOT}$0.29`)
+  await expectOneLine(page)
+  await expect(editsLine(page).getByRole('button', { name: 'Copy reply' })).toBeVisible()
+  await expect(transcript.getByText(/^Turn done/)).toHaveText([`Turn done${DOT}4 steps${DOT}1m 04s${DOT}$0.29`])
 
-  const toggle = editsLine(page).getByRole('button', { expanded: false })
   await toggle.click()
   await expect(editsLine(page).getByRole('button', { expanded: true })).toBeVisible()
   await expect(editsLine(page).getByRole('listitem')).toHaveText([
@@ -33,4 +41,21 @@ test('a turn that edited files ends with what it changed, and a file opens the D
   await editsLine(page).getByRole('button', { name: 'Diff', exact: true }).click()
   await expectTab(page, 'Diff')
   await expect(changedFile(page, 'dump.log')).toHaveAttribute('aria-current', 'true')
+})
+
+test('a failed turn that edited files keeps its outcome in words on its one line', async ({ page }) => {
+  const { id } = await seedTurnEdits(true)
+  await page.goto(`/#agents/${id}`)
+  const transcript = page.getByRole('main').getByRole('region', { name: 'Transcript' })
+  await expect(transcript.getByText(TURN_EDITS.answer)).toBeVisible()
+  const toggle = editsToggle(page)
+  await expect(toggle).toHaveText(
+    `Edited 2 files+4 -2${DOT}Turn failed: hit the step limit${DOT}31 steps${DOT}4m 12s${DOT}$1.23`,
+  )
+  await expectOneLine(page, 'Turn failed')
+  const outcome = toggle.getByText('Turn failed', { exact: true })
+  const label = toggle.getByText('Edited 2 files', { exact: true })
+  const colour = async (part: Locator) => part.evaluate((el) => getComputedStyle(el).color)
+  expect(await colour(outcome), 'the outcome keeps the failure colour').not.toBe(await colour(label))
+  await expect(transcript.getByText(/^Turn done/)).toHaveCount(1)
 })

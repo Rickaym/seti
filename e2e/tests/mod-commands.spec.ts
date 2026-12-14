@@ -82,7 +82,10 @@ test('a mod command runs from the palette, the composer, for the EA and as an ag
   await expect(transcript(page)).toContainText(NO_SETI_TOOLS)
 })
 
-test('a command of a bundled mod that is off says so, with one tap to turn it on', async ({ page, request }) => {
+test('a command of a security-sensitive mod that is off says so, and turns it on once the user confirms', async ({
+  page,
+  request,
+}) => {
   const agent = await startAgent(request)
   await page.goto(`/#agents/${agent.id}`)
   await reply(page).fill('/sample hi')
@@ -94,6 +97,7 @@ test('a command of a bundled mod that is off says so, with one tap to turn it on
   expect(await refused.text()).toContain('/sample belongs to Sample, which is off')
 
   await status(page).getByRole('button', { name: 'Turn on' }).click()
+  await page.getByRole('dialog', { name: 'Confirm' }).getByRole('button', { name: 'Turn on' }).click()
   await expect(toasts(page).filter({ hasText: 'Sample is on' })).toBeVisible()
   await expect(status(page)).not.toContainText('Sample is off')
   await reply(page).press('Enter')
@@ -109,7 +113,8 @@ test('a command of a bundled mod that is off says so, with one tap to turn it on
   const notice = toasts(page).filter({ hasText: 'Sample is off' })
   await expect(notice).toContainText('Once on it may: Keeps up to 1 MB of its own data in Seti.')
   await notice.getByRole('button', { name: 'Turn on' }).click()
-  await expect(toasts(page).filter({ hasText: 'Sample is on' })).toBeVisible()
+  await expect(page).toHaveURL(/#settings\/mods$/)
+  await sampleToggle(page).click()
   await expect.poll(async () => (await apiData<{ running: boolean }>(request, '/mods/sample')).running).toBe(true)
 })
 

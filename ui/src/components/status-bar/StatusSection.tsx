@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { Item } from '@/components/status-bar/StatusBar'
 import { StatusMark, StatusPopover } from '@/components/status-bar/StatusList'
+import { UsageRow } from '@/components/status-bar/UsageRow'
 import { flaggedTone, useHealthToneMap } from '@/components/status-bar/health-tones'
 import { useListedItems, useStatusItems, type StatusItem } from '@/components/status-bar/items'
 import { useStatusFold } from '@/components/status-bar/useStatusFold'
@@ -23,10 +24,15 @@ function FoldBox({ item, folded }: { item: StatusItem; folded: boolean }) {
   )
 }
 
-type LineKey = 'work' | 'stats'
+/** Items with a place of their own: Away is a tool, and the open sidebar gives the plan a row. */
+const OWN_PLACE: Record<SectionShape, ReadonlySet<string>> = {
+  lines: new Set(['away', 'account']),
+  rail: new Set(['away']),
+  block: new Set(['away']),
+}
 
-/** Away sits with the stats on the second line; update and mods' items on the first. */
-const lineOf = (item: StatusItem): LineKey => (item.slot === 'work' && item.key !== 'away' ? 'work' : 'stats')
+/** Their rows stay in the Status list, which holds Away's mode and every account's details. */
+const ALWAYS_LISTED: ReadonlySet<string> = OWN_PLACE.lines
 
 const LINE: Record<SectionShape, string> = {
   lines: 'flex min-w-0 items-stretch',
@@ -35,11 +41,11 @@ const LINE: Record<SectionShape, string> = {
 }
 
 /**
- * Every status item the sky leaves out, in the sidebar under its tools: update and
- * mods' items on one line, then the health mark, any health item that wants a look, Away and the
- * plan on the next. An empty first line takes no room, so the section is then one line.
- * What a line has no room for folds into the Status list behind the mark, which counts it; the
- * rail keeps only the mark, and every item waits in the list.
+ * Every status item the sky leaves out, in the sidebar under its tools: Update and mods' items on
+ * one line, then the health mark and any health item that raises an alarm, then the plan usage
+ * row. An empty first line takes no room. What a line has no room for folds into the Status list
+ * behind the mark, which counts it; the rail keeps the mark and a usage ring, and every item
+ * waits in the list. More's block keeps the plan's item on its line instead of the row.
  */
 export function StatusSection({ shape }: { shape: SectionShape }) {
   const tones = useHealthToneMap()
@@ -52,7 +58,8 @@ export function StatusSection({ shape }: { shape: SectionShape }) {
   const rail = shape === 'rail'
   const folded = (key: string) => rail || top.folded.has(key) || bottom.folded.has(key)
   const box = (item: StatusItem) => <FoldBox key={item.key} item={item} folded={folded(item.key)} />
-  const onLine = (line: LineKey) => listed.filter((item) => lineOf(item) === line)
+  const own = OWN_PLACE[shape]
+  const inList = (item: StatusItem) => rail || ALWAYS_LISTED.has(item.key) || folded(item.key)
   return (
     <section
       aria-label="Status"
@@ -61,23 +68,20 @@ export function StatusSection({ shape }: { shape: SectionShape }) {
       className={cn('text-xs', rail ? 'pb-2' : 'px-2 pb-1.5', shape === 'block' && 'pt-1.5')}
     >
       <div ref={work} role="group" aria-label="Work" hidden={rail} className={LINE[shape]}>
-        {onLine('work').map(box)}
+        {listed.filter((item) => !own.has(item.key) && item.slot === 'work').map(box)}
       </div>
       <div ref={health} className={LINE[shape]}>
         <div role="group" aria-label="Health" className={shape === 'block' ? 'contents' : 'flex min-w-0 items-stretch'}>
           {shape === 'block' ? (
             <StatusMark />
           ) : (
-            <StatusPopover
-              rail={rail}
-              items={listed.filter((item) => folded(item.key))}
-              more={top.count + bottom.count}
-            />
+            <StatusPopover rail={rail} items={listed.filter(inList)} more={top.count + bottom.count} />
           )}
           {flagged.map(box)}
         </div>
-        {onLine('stats').map(box)}
+        {listed.filter((item) => !own.has(item.key) && item.slot !== 'work').map(box)}
       </div>
+      {shape !== 'block' && <UsageRow shape={rail ? 'ring' : 'row'} />}
     </section>
   )
 }

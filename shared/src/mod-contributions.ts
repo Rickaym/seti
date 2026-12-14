@@ -186,6 +186,8 @@ const view = z
      */
     where: z.enum(VIEW_PLACES),
     phone: z.boolean(),
+    /** False keeps a section out of the wide sidebar's tools, not More or the palette; else unused. */
+    sidebar: z.boolean().optional(),
     entry: z.string().max(200).optional(),
     /** Hidden on an agent whose runtime lacks one of these; only views placed on one agent. */
     needs,

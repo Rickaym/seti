@@ -1,7 +1,6 @@
-import { awayItem, clearAway, started, transcriptText } from './support/away.js'
+import { awayItem, awayState, awayTool, clearAway, started, transcriptText } from './support/away.js'
 import { COMMAND_PROMPT, PERMISSION_PROMPT } from './support/fake-permission.js'
 import { expect, test } from './support/fixtures.js'
-import { statusItem } from './support/frame.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
@@ -23,8 +22,9 @@ test('on a phone, Flow is picked as Away turns on, and Missed shows what it allo
   await expectFitsPhone(page, 'the Away mode picker')
   await page.screenshot({ path: test.info().outputPath('phone-flow-pick.png') })
   await pick.getByRole('button', { name: 'Turn on' }).tap()
-  const on = statusItem(page, /^Away Flow on/)
-  await expect(on).toBeVisible()
+  await expect.poll(async () => (await awayState(request)).mode).toBe('flow')
+  const on = await awayTool(page)
+  await expect(on).toHaveAttribute('aria-pressed', 'true')
 
   const reads = await started(request, 'Flow read', `${COMMAND_PROMPT} git log --oneline`)
   const deploys = await started(request, 'Flow deploy', `Please ${PERMISSION_PROMPT}`)

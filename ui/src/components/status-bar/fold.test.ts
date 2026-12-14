@@ -3,9 +3,8 @@ import { foldKeys } from './fold'
 
 const LINE = [
   { key: 'update', width: 50 },
-  { key: 'away', width: 30 },
   { key: 'sample.count', width: 70 },
-  { key: 'account', width: 120 },
+  { key: 'push', width: 30 },
   { key: 'disk', width: 50 },
 ]
 const total = LINE.reduce((sum, item) => sum + item.width, 0)
@@ -15,11 +14,11 @@ describe('foldKeys', () => {
     expect(foldKeys(LINE, total)).toEqual(new Set())
   })
 
-  it('folds mods first, then the informational items, keeping health to the end', () => {
+  it('folds mods first, then Update, keeping health to the end', () => {
     expect([...foldKeys(LINE, total - 1)]).toEqual(['sample.count'])
-    expect([...foldKeys(LINE, total - 80)]).toEqual(['sample.count', 'away'])
-    expect([...foldKeys(LINE, 99)]).toEqual(['sample.count', 'away', 'update', 'account'])
-    expect([...foldKeys(LINE, 0)]).toContain('disk')
+    expect([...foldKeys(LINE, total - 80)]).toEqual(['sample.count', 'update'])
+    expect([...foldKeys(LINE, 79)]).toEqual(['sample.count', 'update', 'disk'])
+    expect([...foldKeys(LINE, 0)]).toContain('push')
   })
 
   it('folds the rightmost of equal ranks first', () => {

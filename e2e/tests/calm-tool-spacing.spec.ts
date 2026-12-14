@@ -34,7 +34,9 @@ test('tool lines sit close to the prose and touch each other, while turns keep t
     expect(gap).toBeGreaterThanOrEqual(4)
     expect(gap).toBeLessThanOrEqual(10)
   }
-  const turn = await gapBetween(transcript(page).getByText(/^Turn done/), transcript(page).getByText(CALM_SPACING.next))
+  const end = transcript(page).getByTestId('turn-edits')
+  await expect(end).not.toContainText('Turn done')
+  const turn = await gapBetween(end, transcript(page).getByText(CALM_SPACING.next))
   expect(turn).toBeGreaterThanOrEqual(Math.max(...near) + 6)
 
   await group(page, 0).locator(':scope > button').click()

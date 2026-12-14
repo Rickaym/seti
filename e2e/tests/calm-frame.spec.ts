@@ -49,7 +49,10 @@ test('the frame has the sky bar, the primary rows and the agent list in the side
   await expect(page.getByRole('dialog', { name: 'Search Seti' })).toBeVisible()
 })
 
-test('the icon grid opens Pad, Context, mod sections and Settings, and marks the page', async ({ page, request }) => {
+test('the icon grid holds Away, Pad, Context, mod sections and Settings, and marks the page', async ({
+  page,
+  request,
+}) => {
   await setModEnabled(request, 'sample', true)
   await page.goto('/#home')
   await expect(tool(page, 'Sample')).toBeVisible()
@@ -57,7 +60,7 @@ test('the icon grid opens Pad, Context, mod sections and Settings, and marks the
   const names = await tools(page)
     .getByRole('button')
     .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')))
-  expect(names).toEqual(['Pad', 'Context', 'Sample', 'Group chat', 'Settings'])
+  expect(names).toEqual(['Away', 'Pad', 'Context', 'Sample', 'Group chat', 'Settings'])
 
   await tool(page, 'Sample').click()
   await expect.poll(() => hashOf(page)).toBe('#sample.home')

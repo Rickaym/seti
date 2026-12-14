@@ -388,6 +388,8 @@ too, or the manifest says why not:
 - A route other than `GET` names the command that does the same in `command`, which must list
   `ea`, or carries `eaReason`. A route's `command` must name one of the mod's commands, or the
   manifest is not valid.
+- A route marked `userOnly` carries `eaReason` and names no `command` (see Routes only the user
+  reaches).
 
 From mod API 1.25.0, Seti writes a warning to the mod's log for each command or route that does
 neither, every time it starts the mod, and the mod still runs. From mod API 2.0.0 Seti will refuse
@@ -400,6 +402,9 @@ opaque origin and a policy that runs only the inline scripts whose hashes it too
 markup a page builds later from data runs nothing. The page draws inside Seti's chrome, which names
 the mod; a page with `phone: false` is not shown on a phone, and Seti says it opens on a larger
 screen instead. Views fill their slot; file viewers may ask for a height between 48 and 1600 px.
+A `section` view's icon sits in the wide sidebar's row of tools and its rail, on the phone's More
+page and in the command palette; `"sidebar": false` keeps it out of the sidebar's row and rail
+only, for a page people open now and then, as Dreams does. Other places ignore the field.
 
 Seti injects `window.seti` before the page's own scripts. `@seti/mod-api/view` types it:
 
@@ -564,13 +569,16 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.46.0, which drops `api.terminals.openAlone`, a layout's `newTerminal`,
+This Seti offers mod API 1.48.0, which drops `api.terminals.openAlone`, a layout's `newTerminal`,
 the terminal the address names (`terminalId` and `route.terminal`) and a terminal source's
 `label`, since terminals live in agents' Terminal tabs and no longer show alone; a layout's
-`adoptTerminal` now takes a terminal from that tab's Open in. 1.45.0 added the `sidebarCard` view
-place (`registerSidebarCard`), the kit's `ChangingText` and `Popover`, and `plainLine` for text
-written by outsiders; 1.44.0 added the kit's `InfoMark`, a quiet info mark for a viewer's note
-that needs no row of its own; 1.43.0 added messaging adapters (`messaging.adapter`,
+`adoptTerminal` now takes a terminal from that tab's Open in. 1.47.0 added the bundled-only
+`mcp.read` capability (`api.mcp.call`, see Reading through the user's MCP sign-ins) and `userOnly`
+on routes (see Routes only the user reaches); 1.46.0 added `sidebar` to a `section` view, so a
+section can keep out of the wide sidebar's row of tools; 1.45.0 added the `sidebarCard` view place
+(`registerSidebarCard`), the kit's `ChangingText` and `Popover`, and `plainLine` for text written by
+outsiders; 1.44.0 added the kit's `InfoMark`, a quiet info mark for a viewer's note that needs no
+row of its own; 1.43.0 added messaging adapters (`messaging.adapter`,
 `messagingAdapters`, `onMessaging` and the server half's `registerMessagingAdapter`); 1.42.0 added
 the kit's `Page`, the page Seti draws its own sections with; 1.41.0 added `Today` and `settings` to the `sky` point; 1.40.0 added
 the bundled-only `sky` point (`registerSky`) and retired the `header` view place, whose one user was the Weather mod; 1.39.0 let the kit's
@@ -680,7 +688,8 @@ Every call on `api` runs as the mod and within its capabilities: `settings.get`,
 `cache` (a value that expires, shared by Seti's processes) with the `storage` capability, `notify`,
 `audit` for kinds the manifest lists, `fetch` for the hosts its `net.fetch` names, `version` for
 Seti's changelog and update check with `seti.version`, `aside` for side questions to agents with
-`tasks.ask`, and `route` for routes the manifest declares. A route marked `"stream": true` answers
+`tasks.ask`, `mcp.call` for read-only tools of the user's MCP servers with `mcp.read` (see below),
+and `route` for routes the manifest declares. A route marked `"stream": true` answers
 with `streamRoute` instead, writing server-sent events with `stream.send(event, data)` until the
 handler ends; `stream.signal` aborts when the caller leaves, and a throw before the first event is an
 ordinary refusal. `seti.version` and `tasks.ask` are for bundled mods only. `aside` acts as whoever
@@ -712,6 +721,90 @@ await api.registerMessagingAdapter('chat', {
 Registrations are undone when the mod is turned off; `api.onDispose` takes anything else to undo,
 such as a timer. A route marked `"demo": true` answers in the public demo, so a mod lists there
 exactly the routes the demo may use.
+
+### Routes only the user reaches
+
+A route marked `"userOnly": true` answers the user alone. Seti refuses the EA, agents' Seti tools
+and other mods with 403 before the mod's handler runs and before it reads the body, with the same
+refusal as Seti's own user-only routes (`userOnly` in `server/src/ea-guard.ts`), so a mod never
+checks `request.caller` itself to keep a route private. A paired device reaches no mod route at
+all, and the local token and a browser session reach it as the user, as they reach Seti's own
+user-only routes. A route without the flag behaves as before.
+
+```json
+{ "method": "GET", "path": "/agenda", "userOnly": true, "eaReason": "It shows your own calendar" }
+```
+
+A `userOnly` route says why in `eaReason`, or Seti writes a warning to the mod's log, and it names
+no `command`: a command the EA runs would do what the route keeps from it, so such a manifest is
+not valid. `parity.test.ts` asks every `userOnly` route of the mods Seti ships, as the EA, and
+fails unless it is refused.
+
+### Reading through the user's MCP sign-ins
+
+The bundled-only `mcp.read` capability lets a mod's server half read through an MCP server the
+user signed in to, without ever holding a token. The grant names servers by their id in Seti's
+connector list (`server/src/mcp-connector-list.ts`), and the mod's page lists it with the other
+grants: "Reads through your own sign-in to google-calendar, only with tools the server marks
+read-only. It never sees your token." The grant applies when the user turns the mod on.
+
+A manifest that asks for `mcp.read` sets `"securitySensitive": true`, or it is not valid. Seti
+treats a mod that asks for the grant as the user's alone whatever the flag says: the EA and agents
+cannot turn it on or off or change its settings.
+
+```json
+{ "name": "mcp.read", "servers": ["google-calendar"] }
+```
+
+```ts
+const day = await api.mcp.call('google-calendar', 'list_events', { days: 1 })
+// { content: [...], structuredContent: {...} }
+```
+
+`api.mcp.call(server, tool, args)` answers the tool's `content` and `structuredContent`, and
+nothing else of the response. Seti makes the call in its own process (`server/src/mods/mcp-read.ts`)
+and refuses it with a status and a short reason when:
+
+- the mod lacks the grant, or the grant does not name the server (403);
+- the server is not in the connector list (404), or the user has not signed in to it with Seti's
+  host sign-in, or that sign-in lapsed (409). Only the host's own MCP login counts, never an
+  agent's session or a credential bundle, and only one saved over HTTPS for exactly the URL the
+  connector list names: a login for another path on the same host, or for plain `http`, is not a
+  sign-in to the server. Seti posts to the connector list's URL, never to one a login names;
+- the server's own `tools/list`, kept for a minute, does not list the tool (404), does not mark it
+  `readOnlyHint: true`, or marks it `destructiveHint: true` (403). A tool with no annotations is
+  refused;
+- the arguments are not a JSON object (400) or are over 16 KB, or the answer is over 256 KB (413);
+- the mod made 10 reads in the last minute or 120 in the last hour (429);
+- the server takes more than 10 seconds for the listing and the call together (504), answers with
+  an error (502), refuses the sign-in (409), or asks a question before the read (403);
+- the EA, an agent or another mod set the read going, because the mod's route or command answered
+  one of them, or Seti ran the mod's code for an event from outside: a webhook delivery, a host
+  proxy lookup for an agent's egress, or a messaging adapter reading an agent's send (403).
+
+Only the mod's own server code causes a read. There is no Seti route, op or tool that calls an MCP
+tool for a mod, third-party logic and views have no `mcp` op, and the EA and agents get no tool for
+it; a read the mod makes while answering the EA or an agent is refused, whatever route or command
+asked. The check follows the request the mod's code runs in. The mod's server half starts outside
+the request that turned it on, so its own timers carry no caller and may read; a mod Seti ships
+never hands a request's or an event's work to such a loop to escape the check, and review holds
+bundled mods to that.
+
+Seti speaks stateless MCP: one JSON-RPC request per call to the server's URL, with no `initialize`
+handshake and no session id. A server that needs a session fails every read, so expect only
+servers that answer stateless requests to work. Seti offers no sampling, elicitation or roots,
+follows no redirect, reads the whole answer before the mod sees it and never streams to the
+mod. Errors carry the status and Seti's own words; a server's message is cut to one line by the
+same cleaning Gmail replies use (`plainReason`), with addresses, secrets and the token itself
+taken out. The token never reaches the mod, its UI half, an error, a log or the audit log. Each
+read writes one line to the mod's log, such as "Read list_events on google-calendar: ok in 180 ms",
+with the server, the tool, the outcome and the time, never the arguments or the answer.
+
+A read-only hint is the server's own claim. Seti cannot check that a tool marked read-only changes
+nothing, so a server that lies is not stopped beyond the user's choice of which servers to sign in
+to and which mods to turn on; see [Security](security.md#mods-that-read-through-your-mcp-sign-ins).
+Third-party mods cannot ask for `mcp.read`: a manifest that does is refused with "Only mods bundled
+with Seti may ask for mcp.read".
 
 ### Commands
 

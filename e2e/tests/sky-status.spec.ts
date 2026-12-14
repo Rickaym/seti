@@ -27,7 +27,7 @@ test('the sky keeps the needs-you count; the work items, the plan and the health
     page.getByRole('complementary', { name: 'Sidebar' }).locator('[data-slot="status-section"]'),
   ).toBeVisible()
   await expect(section.getByRole('group', { name: 'Work' })).toBeAttached()
-  await expect(section.getByRole('button', { name: /^Claude account/, includeHidden: true })).toBeAttached()
+  await expect(section.locator('[data-slot="usage-row"]').getByRole('button', { name: /^Plan usage/ })).toBeVisible()
   await expect(healthButton(page)).toHaveAccessibleName(/^Status: (healthy|\d+ to check)(, \d+ more)?$/)
   const flagged = await healthGroup(page)
     .locator(
