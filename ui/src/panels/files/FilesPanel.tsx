@@ -1,12 +1,7 @@
 import { FILES_TREE_ROOT, type FileListing, type FileRoot, type FileSort, type RecentFiles } from '@seti/shared'
-import { ArrowDownAZ, Eye, FileCog, RefreshCw, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { apiGet, errorText } from '@/api'
-import { Hint } from '@/components/Hint'
-import { OptionSelect } from '@/components/OptionSelect'
-import { ToggleButton } from '@/components/ToggleButton'
-import { FIND_SHORTCUT, isFindShortcut } from '@/components/shortcuts/find'
-import { Button } from '@/components/ui/button'
+import { isFindShortcut } from '@/components/shortcuts/find'
 import { mayLeave } from '@/lib/leave-guard'
 import { PANEL } from '@/lib/panels'
 import { startPolling } from '@/lib/poll-loop'
@@ -16,6 +11,7 @@ import { BrowseBody, RECENT, type Listing } from '@/panels/files/BrowseBody'
 import type { ListedEntry } from '@/panels/files/FileList'
 import { SearchBar, SearchResults } from '@/panels/files/FileSearch'
 import { FileViewer, type OpenFile } from '@/panels/files/FileViewer'
+import { CloseFiles, FilesToolbar } from '@/panels/files/FilesToolbar'
 import { NewFileButton, type NewFileKind } from '@/panels/files/NewFileButton'
 import { NewFileForm } from '@/panels/files/NewFileForm'
 import { filesPath, parentOf, type FileTarget } from '@/panels/files/files-api'
@@ -118,32 +114,6 @@ interface FilesPanelProps {
   onClose?: (() => void) | undefined
 }
 
-/** Closes Files once any unsaved edit is kept or let go; nothing where the frame closes it. */
-function CloseFiles({ onClose }: { onClose: (() => void) | undefined }) {
-  if (onClose === undefined) {
-    return null
-  }
-  return (
-    <Hint text="Close Files">
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label="Close Files"
-        className="ml-auto"
-        onClick={() => {
-          void mayLeave().then((ok) => {
-            if (ok) {
-              onClose()
-            }
-          })
-        }}
-      >
-        <X />
-      </Button>
-    </Hint>
-  )
-}
-
 /** The agent's files: what changed lately or a folder of one of its roots, and one open file. */
 export function FilesPanel({ taskId, request, readOnly, onClose }: FilesPanelProps) {
   const [roots, setRoots] = useState<FileRoot[]>([])
@@ -201,14 +171,15 @@ export function FilesPanel({ taskId, request, readOnly, onClose }: FilesPanelPro
     })
   }, [taskId])
 
-  const go = async (next: Place, file: OpenFile | null) => {
+  const go = async (next: Place, file: OpenFile | null): Promise<boolean> => {
     if (!(await mayLeave())) {
-      return
+      return false
     }
     setNaming(null)
     setResultsShown(false)
     setPlace(next)
     setOpen(file)
+    return true
   }
 
   const follow = useEffectEvent((next: FilesRequest) => {
@@ -229,8 +200,43 @@ export function FilesPanel({ taskId, request, readOnly, onClose }: FilesPanelPro
     void go(entry.type === 'dir' ? { root: entry.root, dir: entry.path } : place, fileOf(target))
   }
 
+  /** A picked file opens with the search put away, its query kept for the next Ctrl+F. */
   const pick = ({ line, ...target }: SearchPick) => {
-    void go(placeOf(target), target.type === 'file' ? { target, creating: false, line } : null)
+    const file = target.type === 'file' ? { target, creating: false, line } : null
+    void go(placeOf(target), file).then((went) => {
+      if (went && file !== null) {
+        setSearching(false)
+      }
+    })
+  }
+
+  const searchBar = searching && (
+    <SearchBar
+      search={search}
+      field={field}
+      onActive={() => {
+        setResultsShown(true)
+      }}
+      onSubmit={() => {
+        const first = firstPick(search.result)
+        if (first !== null) {
+          pick(first)
+        }
+      }}
+      onClose={closeSearch}
+    />
+  )
+  const results = showResults ? <SearchResults search={search} roots={roots} onPick={pick} /> : null
+  const view = {
+    sort,
+    dotfiles,
+    setiFiles,
+    setSort,
+    setDotfiles,
+    setSetiFiles: (show: boolean) => {
+      storeShowSetiFiles(show)
+      setSetiFiles(show)
+    },
   }
 
   return (
@@ -241,120 +247,57 @@ export function FilesPanel({ taskId, request, readOnly, onClose }: FilesPanelPro
       tabIndex={-1}
       className="flex h-full min-h-0 flex-col bg-background outline-none"
     >
-      {searching && (
-        <SearchBar
-          search={search}
-          field={field}
-          onActive={() => {
-            setResultsShown(true)
-          }}
-          onSubmit={() => {
-            const first = firstPick(search.result)
-            if (first !== null) {
-              pick(first)
-            }
-          }}
-          onClose={closeSearch}
-        />
-      )}
-      <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border px-3 py-2">
-        <OptionSelect
-          size="sm"
-          label="Root"
-          value={place.root}
-          choices={[
-            { value: RECENT, label: 'Recent' },
-            ...roots.map((entry) => ({ value: entry.id, label: entry.label, disabled: !entry.exists })),
-            { value: FILES_TREE_ROOT, label: 'Tree' },
-          ]}
-          onChange={(next) => void go({ root: next, dir: '' }, null)}
-          className="max-w-48 min-w-28 max-md:max-w-none max-md:basis-full"
-        />
-        <ToggleButton
-          pressed={searching}
-          onPressedChange={(show) => {
-            if (show) {
-              openSearch()
-            } else {
-              closeSearch()
-            }
-          }}
-          icon={Search}
-          label="Search files"
-          iconOnly
-          hint={searching ? 'Close the search (Esc)' : `Search names and text (${FIND_SHORTCUT})`}
-        />
-        <ToggleButton
-          pressed={sort === 'name'}
-          onPressedChange={(named) => {
-            setSort(named ? 'name' : 'recent')
-          }}
-          icon={ArrowDownAZ}
-          label="By name"
-          iconOnly
-          hint={sort === 'name' ? 'Sorted by name; click to sort by recent change' : 'Sort by name, not recent change'}
-        />
-        <ToggleButton
-          pressed={dotfiles}
-          onPressedChange={setDotfiles}
-          icon={Eye}
-          label="Dot files"
-          iconOnly
-          hint={dotfiles ? 'Showing dot files; hidden paths stay hidden' : 'Show dot files such as .env'}
-        />
-        <ToggleButton
-          pressed={setiFiles}
-          onPressedChange={(show) => {
-            storeShowSetiFiles(show)
-            setSetiFiles(show)
-          }}
-          icon={FileCog}
-          label="Seti files"
-          iconOnly
-          hint={setiFiles ? 'Showing files Seti writes, such as members.md' : 'Show files Seti writes, such as task.md'}
-        />
-        {open === null && place.root !== RECENT && writableRoot(place.root) && <NewFileButton onPick={setNaming} />}
-        <Hint text="Refresh">
-          <Button
-            variant="outline"
-            size="icon-sm"
-            aria-label="Refresh"
-            onClick={() => {
+      {open === null && (
+        <>
+          {searchBar}
+          <FilesToolbar
+            roots={roots}
+            root={place.root}
+            view={view}
+            searching={searching}
+            newFile={place.root !== RECENT && writableRoot(place.root) && <NewFileButton onPick={setNaming} />}
+            onRoot={(next) => void go({ root: next, dir: '' }, null)}
+            onSearch={(show) => {
+              if (show) {
+                openSearch()
+              } else {
+                closeSearch()
+              }
+            }}
+            onRefresh={() => {
               listing.refresh()
               setRefreshes((n) => n + 1)
             }}
-          >
-            <RefreshCw />
-          </Button>
-        </Hint>
-        <CloseFiles onClose={onClose} />
-      </div>
-      <Breadcrumb
-        root={root}
-        dir={place.dir}
-        onGo={(dir) => {
-          void go({ root: place.root, dir }, null).then(() => {
-            if (dir === '') {
-              // The folder row leaves at the top, so keep focus in the panel rather than on body.
-              section.current?.focus()
-            }
-          })
-        }}
-      />
-      {naming !== null && (
-        <NewFileForm
-          extension={naming.extension}
-          onCancel={() => {
-            setNaming(null)
-          }}
-          onCreate={(name) => {
-            const path = place.dir === '' ? name : `${place.dir}/${name}`
-            void go(place, { target: { root: place.root, path, type: 'file' }, creating: true })
-          }}
-        />
+            onClose={onClose}
+          />
+          <Breadcrumb
+            root={root}
+            dir={place.dir}
+            onGo={(dir) => {
+              void go({ root: place.root, dir }, null).then(() => {
+                if (dir === '') {
+                  // The folder row leaves at the top, so keep focus in the panel rather than on body.
+                  section.current?.focus()
+                }
+              })
+            }}
+          />
+          {naming !== null && (
+            <NewFileForm
+              extension={naming.extension}
+              onCancel={() => {
+                setNaming(null)
+              }}
+              onCreate={(name) => {
+                const path = place.dir === '' ? name : `${place.dir}/${name}`
+                void go(place, { target: { root: place.root, path, type: 'file' }, creating: true })
+              }}
+            />
+          )}
+          {results}
+        </>
       )}
-      {showResults && <SearchResults search={search} roots={roots} onPick={pick} />}
-      <div className={showResults ? 'hidden' : 'contents'}>
+      <div className={open === null && results !== null ? 'hidden' : 'contents'}>
         <BrowseBody
           taskId={taskId}
           listing={listing}
@@ -371,6 +314,14 @@ export function FilesPanel({ taskId, request, readOnly, onClose }: FilesPanelPro
             file={open}
             writable={writableRoot(open.target.root)}
             dotfiles={dotfiles}
+            finding={
+              <>
+                {searchBar}
+                {results}
+              </>
+            }
+            covered={results !== null}
+            end={<CloseFiles onClose={onClose} />}
             onBack={() => void go(place, null)}
             onCreated={() => {
               setOpen({ ...open, creating: false })

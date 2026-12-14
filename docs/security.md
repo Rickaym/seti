@@ -159,6 +159,39 @@ Report it privately through GitHub's private vulnerability reporting, never in a
    off.
 8. Check the audit chain now and then on the Audit log page against the chain head Seti writes
    to the journal each day.
+9. Turn Push on for at least one phone. A new passkey, a paired device and a first sign-in reach
+   it whatever the notification settings, so you hear of a sign-in that was not yours.
+
+## Sign-in notices and sessions
+
+Every browser that signs in, with a passkey or with the local token on loopback, gets a session
+the server keeps, and Settings, Sign-in lists them with their device, how they signed in and when
+they were last used ([API-36](protocol.md#19-client-contract)). Revoke ends one, and Revoke others
+ends every session but yours. Ending a session takes everything it holds with it at once: its next
+request answers 401, its terminals and event streams close, and the push subscription its browser
+turned on is dropped. Paired phones sign in with their own keys and stay until you revoke them
+under Phones. Writing a new local token ends every local-token session.
+
+While Require passkey is on, a stolen browser session cannot sign you out or swap your passkeys
+quietly: ending another session, Revoke others, and adding or removing a passkey need a passkey
+check from the last five minutes. The local token alone cannot end sessions or remove passkeys
+then, but it can still enroll a passkey, and `seti setup-code` on the host stays the way back in.
+
+A new or removed passkey, a paired device, browsers signed out, the first sign-in with a passkey
+or the local token on a kind of device it never signed in on, and the first request of a
+Cloudflare Access identity are each announced on every device and in the audit log
+([API-37](protocol.md#19-client-contract)). Turn push on for a phone, so the news reaches you even
+after a browser was signed out. "Never signed in on" is a coarse signal: Seti keeps one browser and
+system label, such as Safari on iPhone, per passkey and for the local token, so a second device
+with the same label or a forged user agent signs in without a notice. The Sessions list is the real
+control; check it when a notice surprises you. Seti keeps no fuller user agent and looks nothing up
+about an address. Notices, pushes and audit lines carry no token, cookie or passkey key, and names
+in them are cleaned and quoted. With Access and no `SETI_ACCESS_EMAILS`, every identity Access
+admits is you, so the notice of an identity you do not know is the sign to set that list and
+revoke the sessions you do not recognise.
+
+The EA, agents' Seti tools and mods get no tool for sessions or notices, and the server refuses
+them every sign-in route (`userOnly` in `server/src/ea-guard.ts`).
 
 ## What runs and listens where
 

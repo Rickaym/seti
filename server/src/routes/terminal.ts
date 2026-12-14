@@ -11,9 +11,11 @@ import type { WSContext, WSEvents } from 'hono/ws'
 import { WebSocket } from 'ws'
 import { isSameOrigin } from '../access.js'
 import { forgetProcesses } from '../agent-processes.js'
+import { currentBrowserSession } from '../browser-session.js'
 import { notEa } from '../ea-guard.js'
 import { errorText } from '../error-text.js'
 import { fail, ok, valid } from '../http.js'
+import { holdForSession } from '../session-holds.js'
 import { InputBudget } from '../terminal-io.js'
 import {
   attachTerminal,
@@ -137,14 +139,19 @@ class SocketClient implements TerminalClient {
   }
 }
 
-function terminalEvents({ request, size }: Opening): WSEvents {
+/** A terminal's socket events; `session` is the browser session whose end closes the socket. */
+function terminalEvents({ request, size }: Opening, session: string | null): WSEvents {
   const { id } = request
   let client: SocketClient | null = null
+  let release: () => void = () => undefined
   const budget = new InputBudget()
   return {
     onOpen: (_event, ws) => {
       const opened = new SocketClient(ws)
       client = opened
+      release = holdForSession(session, () => {
+        ws.close(CLOSE_POLICY, 'Signed out')
+      })
       attachTerminal(request, opened, size)
         .then(() => {
           if (opened.gone) {
@@ -176,6 +183,7 @@ function terminalEvents({ request, size }: Opening): WSEvents {
       writeTerminal(id, client, data)
     },
     onClose: () => {
+      release()
       if (client !== null) {
         client.ended()
         detachTerminal(id, client)
@@ -199,7 +207,7 @@ export const terminalRoutes = new Hono()
     valid('param', terminalParams),
     valid('query', terminalQuery),
     openable,
-    upgradeWebSocket((c) => terminalEvents(openingOf(c))),
+    upgradeWebSocket((c) => terminalEvents(openingOf(c), currentBrowserSession())),
   )
   .post('/:id/stop', valid('param', terminalParams), (c) => {
     const stopped = stopTerminal(c.req.valid('param').id)

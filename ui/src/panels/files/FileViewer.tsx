@@ -1,21 +1,16 @@
 import { FILE_TEXT_MAX, isTextKind, kindByName, type FileMeta } from '@seti/shared'
-import { ArrowLeft, Download } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { apiGet, errorText } from '@/api'
-import { Hint } from '@/components/Hint'
-import { Button } from '@/components/ui/button'
-import { relativeTime } from '@/lib/time'
 import { FileImages } from '@/panels/files/FileImages'
 import type { ViewerFile } from '@/panels/files/FileView'
 import { ModOffNote } from '@/panels/files/ModOffNote'
-import { ShareButton } from '@/panels/files/ShareDialog'
 import { TextFile } from '@/panels/files/TextFile'
+import { ViewerHeader } from '@/panels/files/ViewerHeader'
 import { Preview } from '@/panels/files/file-previews'
 import { useFileViewer } from '@/panels/files/file-viewers'
 import { filesPath, nameOf, rawUrl, type FileTarget } from '@/panels/files/files-api'
 import { useFileWatch } from '@/panels/files/useFileWatch'
-import { ViewerActions } from '@/panels/files/viewer-actions'
-import { bytesLabel } from '@/panels/resources/format'
+import { ViewerActions, ViewerCopy } from '@/panels/files/viewer-actions'
 
 export interface OpenFile {
   target: FileTarget
@@ -30,62 +25,30 @@ interface FileViewerProps {
   file: OpenFile
   writable: boolean
   dotfiles: boolean
+  /** The Files search while it is open: its bar under the header, and any results. */
+  finding: ReactNode
+  /** The search's results show in place of the file, which stays open behind them. */
+  covered: boolean
+  /** The frame's own control at the end of the header, such as Close Files. */
+  end?: ReactNode
   onBack: () => void
   onCreated: () => void
 }
 
+/** The open file's text for the header's Copy contents, offered by the view that shows it. */
+function useCopyReader() {
+  const [copy, setCopy] = useState<(() => string) | null>(null)
+  const offer = useCallback((read: () => string) => {
+    setCopy(() => read)
+    return () => {
+      setCopy(null)
+    }
+  }, [])
+  return { copy, offer }
+}
+
 /** Shown in the text view and editor rather than as a preview or a download. */
 const editable = (meta: FileMeta) => isTextKind(meta.kind) && meta.size <= FILE_TEXT_MAX
-
-/** The media type a file is served as, without its charset. */
-const typeOf = (meta: FileMeta) => meta.content_type.split(';')[0] ?? meta.content_type
-
-function ViewerHeader({
-  taskId,
-  target,
-  meta,
-  creating,
-  download,
-  actionsRef,
-  onBack,
-}: {
-  taskId: string
-  target: FileTarget
-  meta: FileMeta | null
-  creating: boolean
-  download: string
-  /** Receives the spot where the open file puts its own actions, such as Edit and Save. */
-  actionsRef: (element: HTMLElement | null) => void
-  onBack: () => void
-}) {
-  const detail = meta === null ? null : `${bytesLabel(meta.size)}, ${typeOf(meta)}, changed ${relativeTime(meta.mtime)}`
-  return (
-    <div data-testid="viewer-header" className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-1.5">
-      <Hint text="Back to the folder">
-        <Button variant="ghost" size="icon-sm" aria-label="Back to the folder" onClick={onBack}>
-          <ArrowLeft />
-        </Button>
-      </Hint>
-      <div className="min-w-0 flex-1">
-        <Hint slow text={target.path}>
-          <div className="truncate text-sm font-medium">{nameOf(target.path)}</div>
-        </Hint>
-        <div className="truncate text-2xs text-muted-foreground">{detail ?? (creating ? 'New file' : '')}</div>
-      </div>
-      <div ref={actionsRef} className="flex shrink-0 items-center gap-1.5 empty:hidden" />
-      {meta !== null && (
-        <Hint text={`Download ${meta.name}`}>
-          <Button variant="outline" size="icon-sm" asChild>
-            <a href={download} download={meta.name} aria-label={`Download ${meta.name}`}>
-              <Download />
-            </a>
-          </Button>
-        </Hint>
-      )}
-      {meta !== null && <ShareButton target={{ taskId, root: target.root, path: target.path, name: meta.name }} />}
-    </div>
-  )
-}
 
 function useMeta(taskId: string, target: FileTarget, dotfiles: boolean, creating: boolean) {
   const [meta, setMeta] = useState<FileMeta | null>(null)
@@ -149,11 +112,13 @@ function viewerFileOf(
 }
 
 /** One open file: its name and download, then a view that suits its kind. */
-export function FileViewer({ taskId, file, writable, dotfiles, onBack, onCreated }: FileViewerProps) {
+export function FileViewer(props: FileViewerProps) {
+  const { taskId, file, writable, dotfiles, finding, covered, end, onBack, onCreated } = props
   const { target, creating } = file
   const [created] = useState(creating)
   const { meta, error, reload } = useMeta(taskId, target, dotfiles, creating)
   const [actions, setActions] = useState<HTMLElement | null>(null)
+  const { copy, offer } = useCopyReader()
   const raw = (download: boolean, preview = false) =>
     rawUrl(taskId, target, { dotfiles, download, preview, version: meta?.mtime })
   const shown = viewerFileOf({ taskId, target }, meta, file.line, raw)
@@ -196,11 +161,18 @@ export function FileViewer({ taskId, file, writable, dotfiles, onBack, onCreated
         meta={meta}
         creating={creating}
         download={raw(true)}
+        copy={copy}
         actionsRef={setActions}
         onBack={onBack}
+        end={end}
       />
-      {meta !== null && viewer === undefined && <ModOffNote file={{ name, kind }} />}
-      <ViewerActions.Provider value={actions}>{body}</ViewerActions.Provider>
+      {finding}
+      <div className={covered ? 'hidden' : 'contents'}>
+        {meta !== null && viewer === undefined && <ModOffNote file={{ name, kind }} />}
+        <ViewerCopy.Provider value={offer}>
+          <ViewerActions.Provider value={actions}>{body}</ViewerActions.Provider>
+        </ViewerCopy.Provider>
+      </div>
     </div>
   )
 }

@@ -159,6 +159,31 @@ export async function expectAllBlocked(outcomes: Map<string, string>, local: str
 
 export const SCRIPTS_OFF_NOTE = 'This page has scripts, which are off. Turn on Scripts to run them.'
 
+export const OFFLINE_NOTE = "Previewed offline: web links, remote scripts and images don't load."
+
+/** The info mark beside Scripts, whose description says how the page previews. */
+export const previewNote = (page: Page) => filesPanel(page).getByRole('button', { name: 'About the preview' })
+
+/**
+ * The open page shows one bar under the panel's tabs: no list bar, folder path or search, and the
+ * page starts right under the file's header.
+ */
+export async function expectOneBar(page: Page, name: string): Promise<void> {
+  const panel = filesPanel(page)
+  await expect(panel.getByRole('button', { name: 'Search files' })).toHaveCount(0)
+  await expect(panel.getByRole('button', { name: 'Refresh' })).toHaveCount(0)
+  await expect(panel.getByRole('navigation', { name: 'Folder' })).toHaveCount(0)
+  await expect(panel.getByRole('search')).toHaveCount(0)
+  const tabs = await page.getByRole('tablist', { name: 'Panel tabs' }).locator('..').boundingBox()
+  const header = await panel.getByTestId('viewer-header').boundingBox()
+  const frame = await panel.locator(`iframe[title="Preview of ${name}"]`).boundingBox()
+  const tabsEnd = (tabs?.y ?? 0) + (tabs?.height ?? 0)
+  const bar = header?.height ?? 0
+  expect(bar).toBeGreaterThan(0)
+  expect(Math.abs((header?.y ?? 0) - tabsEnd)).toBeLessThanOrEqual(1)
+  expect((frame?.y ?? 0) - tabsEnd).toBeLessThanOrEqual(bar + 1)
+}
+
 /** Turns on the open page's scripts with the Scripts toggle, by click or by tap. */
 export async function turnOnScripts(page: Page, name: string, how: 'click' | 'tap'): Promise<void> {
   const panel = filesPanel(page)

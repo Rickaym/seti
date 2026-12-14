@@ -115,7 +115,10 @@ describe('turning Require passkey off', () => {
     expect(await detailOf(await turnOff({ ...LOOPBACK, ...USER_AUTH }))).toEqual({ status: 403, detail: RELAX_REFUSAL })
     expect((await turnOff({ ...LOOPBACK, ...EA_AUTH })).status).toBe(403)
     source.current = { via: 'agent', taskId: randomUUID(), title: 'Helper', scope: 'full', reach: [] }
-    expect(await detailOf(await turnOff({ ...LOOPBACK, ...USER_AUTH }))).toEqual({ status: 403, detail: RELAX_REFUSAL })
+    expect(await detailOf(await turnOff({ ...LOOPBACK, ...USER_AUTH }))).toEqual({
+      status: 403,
+      detail: 'Agents cannot change sign-in, passkeys or sessions; only the user does that, in Seti',
+    })
     source.current = null
     expect(await authEnforced()).toBe(true)
   })

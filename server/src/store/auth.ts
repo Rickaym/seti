@@ -27,7 +27,12 @@ export interface SessionRow {
   token_hash: string
   passkey_id: string | null
   host: string
+  /** Empty: only the coarse device label is kept. */
   user_agent: string
+  /** The browser and system families, such as Safari on iPhone. */
+  device: string
+  /** Set for a local-token session: a digest of the token, so a new token ends it. */
+  local_key: string | null
   ip: string | null
   created_at: string
   last_seen_at: string
@@ -96,10 +101,10 @@ export const passkeyRows = {
 
 export const sessionRows = {
   insert: async (row: SessionRow): Promise<void> => {
-    await sql`INSERT INTO auth_session (id, token_hash, passkey_id, host, user_agent, ip, created_at, last_seen_at,
-        expires_at)
-      VALUES (${row.id}, ${row.token_hash}, ${row.passkey_id}, ${row.host}, ${row.user_agent}, ${row.ip},
-        ${row.created_at}, ${row.last_seen_at}, ${row.expires_at})`
+    await sql`INSERT INTO auth_session (id, token_hash, passkey_id, host, user_agent, device, local_key, ip,
+        created_at, last_seen_at, expires_at)
+      VALUES (${row.id}, ${row.token_hash}, ${row.passkey_id}, ${row.host}, ${row.user_agent}, ${row.device},
+        ${row.local_key}, ${row.ip}, ${row.created_at}, ${row.last_seen_at}, ${row.expires_at})`
   },
   byTokenHash: async (hash: string): Promise<SessionListRow | undefined> =>
     (
@@ -122,14 +127,35 @@ export const sessionRows = {
   steppedUpAt: async (id: string): Promise<string | null> =>
     (await sql<{ stepped_up_at: string | null }[]>`SELECT stepped_up_at FROM auth_session WHERE id = ${id}`).at(0)
       ?.stepped_up_at ?? null,
-  delete: async (id: string): Promise<boolean> =>
-    (await sql`DELETE FROM auth_session WHERE id = ${id} RETURNING id`).length > 0,
-  deleteByTokenHash: async (hash: string): Promise<void> => {
-    await sql`DELETE FROM auth_session WHERE token_hash = ${hash}`
-  },
-  prune: async (now: string, idleSince: string): Promise<void> => {
-    await sql`DELETE FROM auth_session WHERE expires_at <= ${now} OR last_seen_at <= ${idleSince}`
-  },
+  /** Ends the sessions named; returns the ids that were still there. */
+  deleteIds: async (ids: readonly string[]): Promise<string[]> =>
+    ids.length === 0
+      ? []
+      : (await sql<{ id: string }[]>`DELETE FROM auth_session WHERE id IN ${sql(ids)} RETURNING id`).map(
+          (row) => row.id,
+        ),
+  idsForPasskey: async (passkeyId: string): Promise<string[]> =>
+    (await sql<{ id: string }[]>`SELECT id FROM auth_session WHERE passkey_id = ${passkeyId}`).map((row) => row.id),
+  /** Ends the local-token sessions another local token started; returns their ids. */
+  deleteLocalExcept: async (key: string | null): Promise<string[]> =>
+    (
+      await sql<{ id: string }[]>`DELETE FROM auth_session WHERE local_key IS NOT NULL
+        AND local_key IS DISTINCT FROM ${key} RETURNING id`
+    ).map((row) => row.id),
+  /** Drops the push subscriptions the ended sessions' browsers turned on; returns their labels. */
+  dropPush: async (ids: readonly string[]): Promise<string[]> =>
+    ids.length === 0
+      ? []
+      : (await sql<{ label: string }[]>`DELETE FROM push_device WHERE session_id IN ${sql(ids)} RETURNING label`).map(
+          (row) => row.label,
+        ),
+  deleteByTokenHash: async (hash: string): Promise<string | null> =>
+    (await sql<{ id: string }[]>`DELETE FROM auth_session WHERE token_hash = ${hash} RETURNING id`).at(0)?.id ?? null,
+  prune: async (now: string, idleSince: string): Promise<string[]> =>
+    (
+      await sql<{ id: string }[]>`DELETE FROM auth_session WHERE expires_at <= ${now} OR last_seen_at <= ${idleSince}
+        RETURNING id`
+    ).map((row) => row.id),
 }
 
 export const setupCodeRows = {

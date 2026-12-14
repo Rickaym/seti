@@ -9,6 +9,7 @@ import {
 } from '@seti/shared'
 import { Hono } from 'hono'
 import { awayState, setAway } from '../away.js'
+import { currentBrowserSession } from '../browser-session.js'
 import { refuseAgent } from '../ea-guard.js'
 import { ok, valid, validJson } from '../http.js'
 import {
@@ -30,7 +31,7 @@ export const notificationRoutes = new Hono()
     return ok(c, await changeNotificationSettings(change))
   })
   .put('/devices/:device_id', valid('param', pushDeviceParams), validJson(pushDeviceInput), async (c) =>
-    ok(c, await savePushDevice(c.req.valid('param').device_id, c.req.valid('json'))),
+    ok(c, await savePushDevice(c.req.valid('param').device_id, c.req.valid('json'), currentBrowserSession())),
   )
   .delete('/devices/:device_id', valid('param', pushDeviceParams), async (c) => {
     await removePushDevice(c.req.valid('param').device_id)

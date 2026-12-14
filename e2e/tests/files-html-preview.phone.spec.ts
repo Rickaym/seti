@@ -2,13 +2,16 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
 import {
   expectAllBlocked,
+  expectOneBar,
   expectProbeBlocked,
   FRESH_STORAGE,
   HTML_MOD_OFF_NOTE,
+  OFFLINE_NOTE,
   outsideRequests,
   PAGE_CONSOLE_ERRORS,
   PAGE_VIOLATIONS,
   previewFrame,
+  previewNote,
   previewStatus,
   SCRIPTS_OFF_NOTE,
   seedHtmlAgent,
@@ -17,7 +20,7 @@ import {
 } from './support/html-pages.js'
 import { longestTask, seedLongLineAgent, watchLongTasks } from './support/long-lines.js'
 import { setModEnabled } from './support/mods.js'
-import { expectFitsPhone } from './support/phone-layout.js'
+import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { filesPanel, openViewerFile } from './support/viewer-files.js'
 
 test.use({ allowedCspViolations: PAGE_VIOLATIONS, allowedConsoleErrors: PAGE_CONSOLE_ERRORS })
@@ -42,9 +45,25 @@ test('an HTML file previews with scripts off on a phone, and Scripts and Source 
     await openViewerFile(page, 'status.html')
     const status = previewFrame(page, 'status.html')
     await expect(status.locator('#out')).toHaveText('Waiting for the script')
-    await expect(panel.getByText(SCRIPTS_OFF_NOTE)).toBeVisible()
+    await expectOneBar(page, 'status.html')
+    await page.screenshot({ path: test.info().outputPath('html-preview-phone.png') })
+    await expect(previewNote(page)).toHaveAccessibleDescription(SCRIPTS_OFF_NOTE)
+    await expect(panel.getByText(SCRIPTS_OFF_NOTE)).toHaveCount(0)
     await turnOnScripts(page, 'status.html', 'tap')
     await expect(status.locator('#out')).toHaveText('Rendered by the page script')
+    await expectTouchTarget(previewNote(page), 'About the preview', 'both')
+    await previewNote(page).tap()
+    await expect(page.getByRole('dialog').filter({ hasText: OFFLINE_NOTE })).toBeVisible()
+    await expectFitsPhone(page, 'the preview note open')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog').filter({ hasText: OFFLINE_NOTE })).toHaveCount(0)
+    const actions = panel.getByRole('button', { name: 'File actions' })
+    await expectTouchTarget(actions, 'File actions', 'both')
+    await actions.tap()
+    await expect(page.getByRole('menuitem', { name: 'Download' })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: 'Share' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expectOneBar(page, 'status.html')
     const frame = await panel.locator('iframe').boundingBox()
     const viewport = page.viewportSize()
     expect(frame?.width).toBe(viewport?.width)
