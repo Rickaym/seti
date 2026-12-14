@@ -898,7 +898,8 @@ interrupted only for that.
   `Cut off by a restart`.
 - ATT-21: Re-notify, once each: `ask_remind` after a turn ended on a prose question still
   unanswered (`Still waits: <question>`); when a permission request reaches four fifths of its
-  timeout, and no later than 5 min before its end (reason line gains `, times out soon`).
+  timeout, no later than 5 min before its end and never before half of it (reason line gains
+  `, times out soon`).
 - ATT-38: Every push MUST keep its push service's answer on the device: a 2xx sets `delivered_at`
   and ends the device's failure streak; any other status, or no answer, sets `failed_at` and
   `last_error` (the status code in plain words, never the endpoint) and starts `failing_since`. A
@@ -1583,8 +1584,8 @@ interrupted only for that.
   the call when there is one. The reason line is the implementation's own words about why it
   asks: a call an `ask` rule holds names that rule ("Your Ask rule holds this: <rule>"); it never
   repeats the agent's description, and with no known reason there is no reason line.
-- PERM-7: Timeout is one install-wide setting: off, 15 min, 1 h (default), 4 h or 24 h from when
-  the request was raised. A new value applies to waiting requests.
+- PERM-7: Timeout is one install-wide setting: off, 3 min, 15 min, 1 h (default), 4 h or 24 h
+  from when the request was raised. A new value applies to waiting requests.
 - PERM-8: At the deadline the request MUST be denied with `timed_out`. The agent is told nobody
   answered, that it is no judgement on the action, and to carry on or ask again; for a call a
   review or Ask rule holds, also that the rule holds it, so it asks the user or waits for their
