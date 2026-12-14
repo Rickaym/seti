@@ -3,6 +3,9 @@ import { useSyncExternalStore } from 'react'
 /** Typed first to switch the palette from places to commands, as in VS Code. */
 export const COMMAND_PREFIX = '>'
 
+/** Typed first to search what every agent's conversation says. */
+export const CONVERSATION_PREFIX = '?'
+
 interface PaletteState {
   open: boolean
   /** What the input starts with when the palette opens. */

@@ -3,6 +3,7 @@ import { chatSearchQuery, transcriptWindowQuery, type MessageRow, type Task } fr
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { asAgent } from './access.js'
 import { createApp } from './app.js'
+import { searchConversations } from './conversation-search.js'
 import { messages, tasks } from './db.js'
 import { DIRECT_HIDDEN, hideDirect } from './direct-privacy.js'
 import { liveContext } from './ea-context.js'
@@ -157,6 +158,23 @@ describe('a direct message in a transcript', () => {
     expect((await messageSearch.search(sender.id, search)).hits.length).toBeGreaterThan(0)
     const res = await sendRaw('GET', `/tasks/${recipient.id}/search?q=vault%20slot%20nine`)
     expect(((await res.json()) as { data: { hits: unknown[] } }).data.hits).toEqual([])
+  })
+
+  it('never matches the EA or a third party in a search across agents, and matches for the user', async () => {
+    const across = async (auth: Record<string, string> = EA_AUTH) => {
+      const res = await sendRaw('GET', '/search?q=vault%20slot%20nine', undefined, auth)
+      return ((await res.json()) as { data: { hits: { task_id: string }[] } }).data.hits.map((hit) => hit.task_id)
+    }
+    expect(await across()).toEqual([])
+    expect(await across(USER_AUTH)).toContain(recipient.id)
+    const outsider = await asThird(async () =>
+      searchConversations({ q: 'vault slot nine', related: true, reach: null }),
+    )
+    expect(JSON.stringify(outsider)).not.toContain(SECRET)
+    const party = await asAgent(recipient, async () =>
+      searchConversations({ q: 'vault slot nine', related: false, reach: null }),
+    )
+    expect(party.hits.map((hit) => hit.task_id)).toContain(recipient.id)
   })
 
   it('stays out of the shared live context and the EA search index', async () => {

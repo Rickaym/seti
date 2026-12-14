@@ -107,6 +107,7 @@ import { revisionRoutes } from './routes/revisions.js'
 import { rootMoveRoutes } from './routes/root-moves.js'
 import { runtimeRoutes } from './routes/runtimes.js'
 import { sandboxRoutes } from './routes/sandbox.js'
+import { searchRoutes } from './routes/search.js'
 import { secretRoutes } from './routes/secrets.js'
 import { sessionRoutes } from './routes/sessions.js'
 import { setiCommandRoutes } from './routes/seti-commands.js'
@@ -306,6 +307,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaSocket
   app.route('/api/team', teamRoutes)
   app.route('/api/files', workspaceFileRoutes)
   app.route('/api/history', historyRoutes)
+  app.route('/api/search', searchRoutes)
   app.route('/api/home', homeRoutes)
   app.route('/api/tasks', taskContextRoutes)
   app.route('/api/tasks', taskChannelRoutes)

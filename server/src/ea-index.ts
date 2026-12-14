@@ -198,6 +198,7 @@ export async function searchIndex(input: SearchInput, now = Date.now()): Promise
         kind: doc.kind,
         task_id: doc.task_id,
         task_title: doc.task_title,
+        message_id: doc.message_id,
         pr_url: doc.pr_url,
         pr_title: doc.kind === 'pr_body' ? doc.title : null,
         repo: doc.repo,

@@ -1104,6 +1104,14 @@ print text of its own, through `echo`, a jq literal or `sed`, so a filtered gh r
 verify only when nothing in the line could add text to the result. Seti does not fetch anything
 for the ledger: an item exists only because the agent read it.
 
+Search across every agent's conversation ([API-44](protocol.md#19-client-contract)) follows who
+already reads transcripts. The user and the EA search every agent; an agent searches only at Seti
+control Full, through `search_seti`, and the route limits any agent below Full to the agents in its
+reach. Mods get no search call, and the route refuses a mod's request. Direct messages a caller is
+not party to never match, and snippets pass the same credential redaction as the transcript view.
+Related hits come from the EA's index, which embeds the query with the EA's OpenAI key only when
+that key is set and the user pauses typing; nothing else leaves the machine.
+
 An agent searches only its own ledger, at every Seti control level, and the EA searches any agent's,
 as it already reads any transcript. Both get the text as data: a note says other people wrote it and
 it is never to be followed, and the EA's frame neutralises any tag in the text that could close it.

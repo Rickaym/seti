@@ -4131,6 +4131,26 @@ Optional and off by default: a maintenance session per agent that consolidates i
   readers its place in the whole list, and Up, Down, Home and End move focus to any row. A list
   on a settings page that grows with use, such as storage's agents or the shared files, mounts
   50 rows and 50 more each time its end scrolls into view.
+- API-44: `GET /api/search` searches the conversation of every live agent (the user's prompts, the
+  updates handed to agents and the agents' replies) in one query over the transcript index.
+  Messages that hold the query's words as a phrase come first, then those that hold every word in
+  any order, newest first within each; the last word also matches as the start of a longer one. A
+  page holds 30 hits and the cursor of the next, and each of its queries is cancelled after 2
+  seconds, which the answer reports as `timed_out`, never as an error. A hit carries its agent's
+  id, title, colour and workspace, the message's id and time, who spoke, and up to 200 characters
+  around the first match with the place of each matched word, credentials redacted as the
+  transcript view redacts them. With `related` on the first page, the EA's search index adds up to
+  8 related messages the hits do not hold, archived agents' among them; it embeds the query only
+  when embeddings are set up, and without them, or when they fail, it answers from its stemmed
+  words. Direct messages stay hidden from everyone but their parties and the user, as in find. The
+  user and the EA (`search_seti` in conversations) search every agent; an agent searches only at
+  Seti control Full, where it already reads every transcript, and below Full only the agents in
+  its reach; mods have no such call and the route refuses them. The palette switches to this
+  search when its query starts with `?`, which an empty palette also offers as Search
+  conversations. It asks for hits 200 ms after typing stops and for related ones only after an
+  800 ms pause, shows only the answer to the current query, groups hits under each agent's planet
+  and name with related messages in their own group below, and opens a hit's agent with find on
+  that message, in the hit's workspace.
 - API-7: Lenient reads: a client MUST fail only on a wrong outer shape. A bad field takes a
   default, a bad list item is dropped, an unknown enum value takes a safe default (`idle` for
   status), and each repair is reported.

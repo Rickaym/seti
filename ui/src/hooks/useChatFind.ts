@@ -8,6 +8,7 @@ import {
 import { TextSearch } from 'lucide-react'
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { apiGet, errorText } from '@/api'
+import { clearFindSeed, useFindSeed, type FindSeed } from '@/components/find/find-seed'
 import { useCommandScope } from '@/components/palette/command-scope'
 import type { PaletteCommand } from '@/components/palette/registry'
 import { useCommands } from '@/components/palette/useCommands'
@@ -30,6 +31,8 @@ export interface ChatFind {
   /** The hit shown now, as an index into `hits`, or -1. */
   index: number
   current: SearchHit | null
+  /** A message find was opened on that its search does not list, shown until find steps. */
+  pinned: number | null
   searching: boolean
   error: string | null
   /** Changes each time find is asked to open, so the bar can focus its field again. */
@@ -53,6 +56,7 @@ interface Found {
   hits: readonly SearchHit[]
   hasMore: boolean
   index: number
+  pinned: number | null
   error: string | null
 }
 
@@ -89,22 +93,91 @@ function searchUrl(path: string, { q, mode, tools, before }: SearchParams): stri
 const searchKey = (open: boolean, q: string, parts: readonly string[]) =>
   open && q.length >= SEARCH_QUERY_MIN ? [...parts, q].join('\n') : null
 
+interface FirstPage {
+  result: SearchResult
+  index: number
+  /** The message to land on when the search does not list it. */
+  pinned: number | null
+}
+
+/** The first page of hits, starting at `focus` when find opened on that message. */
+async function firstPage(
+  path: string,
+  params: SearchParams,
+  focus: number | null,
+  signal: AbortSignal,
+): Promise<FirstPage> {
+  const result = await apiGet<SearchResult>(searchUrl(path, params), signal)
+  const first = result.hits.length > 0 ? 0 : -1
+  if (focus === null) {
+    return { result, index: first, pinned: null }
+  }
+  const at = result.hits.findIndex((hit) => hit.id === focus)
+  if (at >= 0) {
+    return { result, index: at, pinned: null }
+  }
+  const back = await apiGet<SearchResult>(searchUrl(path, { ...params, before: focus + 1 }), signal)
+  return back.hits[0]?.id === focus ? { result: back, index: 0, pinned: null } : { result, index: -1, pinned: focus }
+}
+
+/** One word typed alone is found anywhere, as find does; several are found as whole words. */
+const seededMode = (query: string): SearchMode => (/\s/u.test(query.trim()) ? 'words' : 'text')
+
+/** Applies a seed for this chat once, while rendering, so find opens on a hit picked elsewhere. */
+function useApplySeed(path: string, apply: (seed: FindSeed) => void): void {
+  const [applied, setApplied] = useState(0)
+  const seed = useFindSeed(path)
+  if (seed !== null && seed.serial !== applied) {
+    setApplied(seed.serial)
+    apply(seed)
+  }
+  useEffect(() => {
+    if (seed !== null) {
+      clearFindSeed(path, seed.serial)
+    }
+  }, [path, seed])
+}
+
+type FoundView = Pick<ChatFind, 'hits' | 'hasMore' | 'index' | 'current' | 'pinned' | 'error'>
+
+function foundView(shown: Found | null): FoundView {
+  const hits = shown?.hits ?? []
+  const index = shown?.index ?? -1
+  return {
+    hits,
+    hasMore: shown?.hasMore ?? false,
+    index,
+    current: hits[index] ?? null,
+    pinned: shown?.pinned ?? null,
+    error: shown?.error ?? null,
+  }
+}
+
 /**
  * Find in one chat: debounced search against `path`, hits newest first and stepping through them.
  * With `toolRows`, the chat holds tool calls, which find skips unless the user turns them on.
  */
 function useChatFind(path: string, toolRows: boolean): ChatFind {
   const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState('')
-  const [mode, setMode] = useState<SearchMode>('text')
-  const [withTools, setTools] = useState(false)
+  const [query, setQueryText] = useState('')
+  const [mode, setModeValue] = useState<SearchMode>('text')
+  const [withTools, setToolsValue] = useState(false)
   const tools = toolRows && withTools
   const [found, setFound] = useState<Found | null>(null)
   const [focusRequest, setFocusRequest] = useState(0)
   const [step, setStep] = useState(0)
+  const [focus, setFocus] = useState<number | null>(null)
+  useApplySeed(path, (seed) => {
+    setOpen(true)
+    setQueryText(seed.query)
+    setModeValue(seededMode(seed.query))
+    setToolsValue(false)
+    setFocus(seed.messageId)
+    setFocusRequest((value) => value + 1)
+  })
   const loadingMore = useRef(false)
   const q = normalizeSearchQuery(query)
-  const key = searchKey(open, q, [path, mode, String(tools)])
+  const key = searchKey(open, q, [path, mode, String(tools), String(focus)])
   const shown = found !== null && found.key === key ? found : null
 
   useEffect(() => {
@@ -112,32 +185,39 @@ function useChatFind(path: string, toolRows: boolean): ChatFind {
       return
     }
     const controller = new AbortController()
-    const timer = setTimeout(() => {
-      apiGet<SearchResult>(searchUrl(path, { q, mode, tools }), controller.signal)
-        .then((result) => {
-          setFound({
-            key,
-            hits: result.hits,
-            hasMore: result.has_more,
-            index: result.hits.length > 0 ? 0 : -1,
-            error: null,
+    const timer = setTimeout(
+      () => {
+        firstPage(path, { q, mode, tools }, focus, controller.signal)
+          .then(({ result, index, pinned }) => {
+            setFound({ key, hits: result.hits, hasMore: result.has_more, index, pinned, error: null })
+            setStep((value) => value + 1)
           })
-          setStep((value) => value + 1)
-        })
-        .catch((e: unknown) => {
-          if (!controller.signal.aborted) {
-            setFound({ key, hits: [], hasMore: false, index: -1, error: errorText(e) })
-          }
-        })
-    }, DEBOUNCE_MS)
+          .catch((e: unknown) => {
+            if (!controller.signal.aborted) {
+              setFound({ key, hits: [], hasMore: false, index: -1, pinned: null, error: errorText(e) })
+            }
+          })
+      },
+      focus === null ? DEBOUNCE_MS : 0,
+    )
     return () => {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [key, path, q, mode, tools])
+  }, [key, path, q, mode, tools, focus])
+
+  const changed =
+    <T>(set: (value: T) => void) =>
+    (value: T) => {
+      setFocus(null)
+      set(value)
+    }
+  const setQuery = changed(setQueryText)
+  const setMode = changed(setModeValue)
+  const setTools = changed(setToolsValue)
 
   const moveTo = useCallback((index: number) => {
-    setFound((prev) => prev && { ...prev, index })
+    setFound((prev) => prev && { ...prev, index, pinned: null })
     setStep((value) => value + 1)
   }, [])
 
@@ -191,19 +271,13 @@ function useChatFind(path: string, toolRows: boolean): ChatFind {
     setOpen(false)
   }, [])
 
-  const hits = shown?.hits ?? []
-  const index = shown?.index ?? -1
   return {
     open,
     query,
     mode,
     tools: toolRows ? tools : null,
-    hits,
-    hasMore: shown?.hasMore ?? false,
-    index,
-    current: hits[index] ?? null,
+    ...foundView(shown),
     searching: key !== null && shown === null,
-    error: shown?.error ?? null,
     focusRequest,
     step,
     openFind,
@@ -272,17 +346,18 @@ export function useChatFindIn({ path, target, root, jumpTo, backToLatest, comman
     },
   ])
 
+  const focusId = current?.id ?? find.pinned
   const show = useEffectEvent((id: number) => {
     jumpTo(id).catch((e: unknown) => toast.error(errorText(e)))
   })
   useEffect(() => {
-    if (open && current !== null) {
-      show(current.id)
+    if (open && focusId !== null) {
+      show(focusId)
     }
-  }, [open, current, step])
+  }, [open, focusId, step])
 
   const marks: FindMarks | null = open
-    ? { query: find.query, mode: find.mode, messagesOnly: find.tools === false, focusId: current?.id ?? null, step }
+    ? { query: find.query, mode: find.mode, messagesOnly: find.tools === false, focusId, step }
     : null
   return { find, closeFind, marks }
 }

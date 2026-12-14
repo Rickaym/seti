@@ -37,6 +37,7 @@ export interface DocDetail {
   kind: EaDocKind
   task_id: string | null
   task_title: string | null
+  message_id: number | null
   pr_url: string | null
   title: string
   repo: string | null
@@ -154,8 +155,8 @@ export const eaIndex = {
       return []
     }
     const query = words.length === 0 ? sql`NULL::tsquery` : sql`to_tsquery('english', ${words.join(' | ')})`
-    return sql<DocDetail[]>`SELECT d.id, d.kind, d.task_id, t.title AS task_title, d.pr_url, d.title, d.repo, d.at,
-        CASE WHEN ${query} IS NULL OR NOT (d.tsv @@ ${query}) THEN left(d.body, 500)
+    return sql<DocDetail[]>`SELECT d.id, d.kind, d.task_id, t.title AS task_title, d.message_id, d.pr_url, d.title,
+        d.repo, d.at, CASE WHEN ${query} IS NULL OR NOT (d.tsv @@ ${query}) THEN left(d.body, 500)
           ELSE ts_headline('english', d.body, ${query}, ${HEADLINE}) END AS snippet
       FROM ea_doc d LEFT JOIN task t ON t.id = d.task_id WHERE d.id = ANY(${ids}::bigint[]) ORDER BY d.id`
   },
