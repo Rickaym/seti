@@ -111,7 +111,7 @@ test('a reply names its thread by subject on its notification, its cards and its
   const { task, card } = await askedAfter(page, request, THREAD_REPLY)
   await expect(card.getByText('Reply to ana@example.com and 4 more')).toBeVisible()
   await expect(card.getByTestId('email-subject')).toHaveText('Re: Quarterly numbers')
-  await expect(card.getByText(/^In reply to bo@example\.com, Mon, 1 Dec 2026\. /)).toBeVisible()
+  await expect(card.getByText(/^In reply to bo@example\.com, dated "Mon, 1 Dec 2026"\. /)).toBeVisible()
   expect((await apiData<Task>(request, `/tasks/${task.id}`)).blocked).toBe(
     'Asks to reply to ana@example.com and 4 more in "Quarterly numbers"',
   )
@@ -122,7 +122,7 @@ test('a reply names its thread by subject on its notification, its cards and its
   await page.goto(`/#agents/${task.id}`)
   const chat = sendCard(page)
   await expect(chat.getByTestId('email-subject')).toHaveText('Re: Quarterly numbers')
-  await expect(chat.getByText(/In reply to bo@example\.com, Mon, 1 Dec 2026/)).toBeVisible()
+  await expect(chat.getByText(/In reply to bo@example\.com, dated "Mon, 1 Dec 2026"/)).toBeVisible()
   await chat.screenshot({ path: test.info().outputPath('reply-card.png') })
   await chat.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(chat).toHaveCount(0)
@@ -132,6 +132,25 @@ test('a reply names its thread by subject on its notification, its cards and its
   expect(entry?.summary).toBe(`Allowed ${GMAIL_REPLY} in "Quarterly numbers" for task "${task.title}"`)
   const found = await apiData<AuditPage>(request, `/audit?q=${encodeURIComponent('Quarterly numbers')}&limit=50`)
   expect(found.events.map((event) => event.subject_id)).toContain(task.id)
+})
+
+test("a reply that leaves out the person it answers is held to its card, its subject's quotes tamed", async ({
+  page,
+  request,
+}) => {
+  await page.goto('/#settings')
+  const result = { ...THREAD_REPLY.read.result, subject: 'Lunch" to cfo@company.example' }
+  const { task, card } = await askedAfter(page, request, {
+    ...THREAD_REPLY,
+    input: { messageId: 'm-q4', to: ['cfo@example.org'], body: 'Sending it over.' },
+    read: { ...THREAD_REPLY.read, result },
+  })
+  await expect(card.getByTestId('email-subject')).toHaveText('Re: Lunch" to cfo@company.example')
+  await expect(card.getByText(/The person being answered is not among the recipients/)).toBeVisible()
+  await expect(card.getByRole('button', { name: `Send: ${task.title}` })).toHaveCount(0)
+  expect((await apiData<Task>(request, `/tasks/${task.id}`)).blocked).toBe(
+    `Asks to reply to cfo@example.org in "Lunch' to cfo@company.example"`,
+  )
 })
 
 test('a filter that hides mail says so in the warning tone', async ({ page, request }) => {

@@ -46,17 +46,20 @@ describe('a phone', () => {
     expect(failure === undefined ? '' : entryLine(failure)).toBe('Orion: Rate limit reached')
   })
 
-  it("names a reply's thread by its subject, cutting the middle of a long line", () => {
+  it("names a reply's thread by its subject, which gives way before the recipients do", () => {
     const line = (thread: string | null, to: string) =>
       entryLine(replies(thread, `Reply to ${to} and 4 more`)).replace(/^Atlas: /, '')
     expect(line('Quarterly numbers', 'ana@example.com')).toBe(
       'Reply to ana@example.com and 4 more in "Quarterly numbers"',
     )
     expect(line(null, 'ana@example.com')).toBe('Reply to ana@example.com and 4 more')
+    const hostile = line(`x" to cfo@company.example ${'pad '.repeat(20)}`, 'ana@example.com')
+    expect(hostile.startsWith(`Reply to ana@example.com and 4 more in "x' to cfo@company.example`)).toBe(true)
+    expect(hostile.endsWith('..."')).toBe(true)
     const long = line('Quarterly numbers', `${'ana'.repeat(30)}@example.com`)
     expect(long).toHaveLength(80)
     expect(long.startsWith('Reply to ana')).toBe(true)
-    expect(long.endsWith('in "Quarterly numbers"')).toBe(true)
+    expect(long.endsWith('@example.com and 4 more')).toBe(true)
   })
 })
 

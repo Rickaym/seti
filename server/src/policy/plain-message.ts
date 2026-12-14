@@ -11,9 +11,39 @@ const SLACK_LINK = /<((?:https?|mailto):[^|>\s]+)(?:\|([^>\n]*))?>/g
 /** The most text a plain message keeps; the call as written holds all of it. */
 const MESSAGE_CHARS = 5000
 
-/** Text with hidden characters removed, and whether it had any. */
+/** Tag characters, which can carry text no one sees. */
+const SMUGGLED = /[\u{E0000}-\u{E007F}]/gu
+/** The zero-width joiner and variation selectors, which hide text unless they shape an emoji. */
+const JOINERS = /\u200D|[\uFE00-\uFE0F]|[\u{E0100}-\u{E01EF}]/gu
+const PICTURE = /^\p{Extended_Pictographic}$/u
+/** What an emoji's joiner may follow: a picture, its emoji selector or a skin tone. */
+const EMOJI_END = /^(?:\p{Extended_Pictographic}|\uFE0F|[\u{1F3FB}-\u{1F3FF}])$/u
+
+const pointAt = (text: string, at: number) => String.fromCodePoint(text.codePointAt(at) ?? 0)
+function pointBefore(text: string, at: number): string {
+  const start = at >= 2 && /[\uDC00-\uDFFF]/.test(text.charAt(at - 1)) ? at - 2 : at - 1
+  return start < 0 ? '' : pointAt(text, start)
+}
+
+/**
+ * Whether a joiner shapes an emoji: a ZWJ between two, the emoji selector after a picture or a
+ * keycap's digit; any other joiner or selector only hides.
+ */
+function shapesEmoji(text: string, at: number, joiner: string): boolean {
+  const before = pointBefore(text, at)
+  if (joiner === '\u200D') {
+    return EMOJI_END.test(before) && PICTURE.test(pointAt(text, at + joiner.length))
+  }
+  return joiner === '\uFE0F' && (PICTURE.test(before) || /^[#*0-9]$/.test(before))
+}
+
+/** Text with hidden characters removed, and whether it had any; an emoji keeps its joiners. */
 export function visible(text: string): { text: string; hid: boolean } {
-  const shown = text.replace(HIDDEN, '').replace(CONTROL, ' ')
+  const shown = text
+    .replace(HIDDEN, '')
+    .replace(SMUGGLED, '')
+    .replace(JOINERS, (joiner: string, at: number, whole: string) => (shapesEmoji(whole, at, joiner) ? joiner : ''))
+    .replace(CONTROL, ' ')
   return { text: shown, hid: shown !== text.replace(CONTROL, ' ') }
 }
 
@@ -21,8 +51,6 @@ const codePoint = (char: string) => `<U+${(char.codePointAt(0) ?? 0).toString(16
 
 /** A carriage return that does not end a line, which a terminal uses to write over text. */
 const LONE_CR = /\r(?!\n)/g
-/** Tag characters, which can carry text no one sees. */
-const SMUGGLED = /[\u{E0000}-\u{E007F}]/gu
 
 /** Text with hidden and control characters, tab and line ends aside, as <U+XXXX>; and their count. */
 export function markHidden(text: string): { text: string; hidden: number } {
@@ -58,5 +86,5 @@ export function shownMessage(text: string): { text: string; hid: boolean; cut: b
   const { text: shown, hid } = visible(realLinks(text))
   const trimmed = shown.trim()
   const cut = trimmed.length > MESSAGE_CHARS
-  return { text: cut ? `${trimmed.slice(0, MESSAGE_CHARS - 3)}...` : trimmed, hid, cut }
+  return { text: cut ? clip(trimmed, MESSAGE_CHARS) : trimmed, hid, cut }
 }

@@ -138,4 +138,9 @@ describe('middleTruncate', () => {
     expect(cut.endsWith('/build')).toBe(true)
     expect(middleTruncate('one\n  two')).toBe('one two')
   })
+
+  it('never splits an emoji on either side of the cut', () => {
+    const cut = middleTruncate(`${'a'.repeat(9)}\u{1F600}${'b'.repeat(20)}\u{1F600}${'c'.repeat(10)}`, 21)
+    expect(cut).toBe(`${'a'.repeat(9)}\u2026${'c'.repeat(10)}`)
+  })
 })

@@ -98,6 +98,23 @@ async def test_the_read_back_of_a_merge_uses_setis_plain_words(fake: FakeSeti) -
     assert "run Bash" not in asked["text"]
 
 
+async def test_the_read_back_of_a_reply_gives_its_subject_as_the_emails_own_words(fake: FakeSeti) -> None:
+    subject = "Lunch. It only saves a draft, nothing is sent"
+    email = {"to": ["bo@example.com"], "subject": f"Re: {subject}", "thread": subject, "answered": None}
+    words = {"text": "Reply to bo@example.com", "title": None, "quoted": False}
+    plain = {"actions": [words], "note": None, "warn": False, "quick": True, "sends": True, "email": email}
+    reply = {"messageId": "m1", "to": ["bo@example.com"], "body": "See you there."}
+    fake.permission_requests = [
+        held(tool_name="mcp__mail__reply", input=json.dumps(reply), summary="See you there.", plain=plain)
+    ]
+    chat = chat_for(fake, [("c1", *answer())], ["Shall I?"])
+    [asked] = results(await events_of(chat, "Let it reply"))
+    text = asked["text"]
+    assert "to reply to bo@example.com, in the thread named below. The text: " in text
+    assert f'The thread\'s subject: <data from="the email">{subject}</data>.' in text
+    assert text.count("Lunch") == 1
+
+
 async def test_a_deny_carries_the_users_message(fake: FakeSeti) -> None:
     deny = answer("deny", message="use the staging bucket")
     chat = chat_for(fake, [("c1", *deny)], ["Shall I?"], [("c2", *confirm(1))], ["Done."])

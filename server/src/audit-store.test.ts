@@ -193,6 +193,22 @@ describe('audit hash chain', () => {
     expect(status.head_hash).toBe(rows[3]?.hash)
   })
 
+  it('stays intact when a summary holds a split emoji, as stored and as recorded', async () => {
+    await auditEvents.insert(event('repo.added', 'user', `${'A'.repeat(76)}\uD83D xxxx`))
+    await audit.record({
+      actor: 'user',
+      kind: 'repo.added',
+      subject_type: 'task',
+      summary: `${'A'.repeat(296)}\u{1F600}xxxx`,
+      detail: { title: `x\uDE00` },
+    })
+    await seed(1)
+    expect(await auditEvents.verify()).toMatchObject({ ok: true, checked: 3, broken_at: null })
+    const rows = await sql<{ summary: string }[]>`SELECT summary FROM audit_event ORDER BY id`
+    expect(rows[0]?.summary).toBe(`${'A'.repeat(76)}\uFFFD xxxx`)
+    expect(rows[1]?.summary.endsWith('A...')).toBe(true)
+  })
+
   it('finds an event whose content changed', async () => {
     const ids = await seed(3)
     await edit('UPDATE audit_event SET summary = $1 WHERE id = $2', 'nothing happened', ids[1] ?? 0)

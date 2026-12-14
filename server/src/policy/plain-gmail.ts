@@ -2,18 +2,18 @@ import type { MessageEdit, PlainEmail, RequestPlain } from '@seti/shared'
 import { lookAlikeHosts } from '../key-host-flags.js'
 import { htmlDiffers, readHtml } from './email-html.js'
 import type { GmailSpec as Spec, GmailVerb } from './plain-gmail-table.js'
+import {
+  answeredOf,
+  forwardFact,
+  LEFT_OUT,
+  leavesOutSender,
+  senderOf,
+  threadFact,
+  threadOf,
+  type GmailLookup,
+  type SeenMessage,
+} from './plain-gmail-thread.js'
 import { oneLineName, shownMessage, visible } from './plain-message.js'
-
-/** What an earlier read in the agent's turn said of a message; Seti never fetches mail for it. */
-export interface SeenMessage {
-  subject: string | null
-  from: string | null
-  date: string | null
-}
-
-export interface GmailLookup {
-  message: (id: string) => SeenMessage | null
-}
 
 /** The most recipients a notification may send to: three lines fit its card with no More. */
 const QUICK_RECIPIENTS = 3
@@ -92,7 +92,7 @@ function replyHeadline({ whom, input, seen }: Heading): string {
     return 'Reply to everyone on the thread'
   }
   const from = seen?.from ?? null
-  return from === null ? 'Reply to the sender' : `Reply to ${oneLineName(from)}`
+  return from === null ? 'Reply to the sender' : `Reply to ${senderOf(from).shown}`
 }
 
 /** Each verb's headline: who the email goes to, as its first recipient and a count of the others. */
@@ -112,17 +112,6 @@ const HEADLINES: Readonly<Record<MailVerb, (heading: Heading) => string>> = {
 function headline(verb: MailVerb, all: readonly string[], heading: Omit<Heading, 'whom'>): string {
   const first = all[0]
   return HEADLINES[verb]({ ...heading, whom: first === undefined ? null : `${first}${more(all.length)}` })
-}
-
-/** What a forward carries as an earlier read in the turn named it, else that it is not shown. */
-function forwardFact(seen: SeenMessage | null): string {
-  if (seen === null || (seen.subject === null && seen.from === null)) {
-    return 'Forwards a message Seti has not seen; its content is not shown here'
-  }
-  const subject = seen.subject === null ? 'a message' : `"${oneLineName(seen.subject, 120)}"`
-  const from = seen.from === null ? '' : ` from ${oneLineName(seen.from)}`
-  const date = seen.date === null ? '' : `, ${oneLineName(seen.date, 40)}`
-  return `Forwards ${subject}${from}${date}`
 }
 
 /** The text readers see: the plain body, or the HTML's text with each link's address. */
@@ -161,57 +150,19 @@ function editOf(spec: Spec, input: Record<string, unknown>, field: string, rich:
   return { field, max: BODY_MAX, broadcasts: false, subject, html, simplifies: html !== null && rich }
 }
 
-/** The "Re:" marks a subject may start with, which a reply's subject carries once. */
-const RE = /^(?:re\s*:\s*)+/i
-
-/**
- * The subject of the thread an earlier read of the turn named, on one clean line with any "Re:"
- * taken off, and whether its subject or sender held hidden characters; null when Seti saw none.
- */
-function threadOf(answering: boolean, seen: SeenMessage | null): { thread: string | null; hid: boolean } {
-  if (!answering || seen === null) {
-    return { thread: null, hid: false }
+/** The fact on the message the email answers or forwards, which quotes its sender's words. */
+function answeredFact(verb: MailVerb, answers: boolean, seen: SeenMessage | null, thread: string | null) {
+  if (verb === 'forward') {
+    return forwardFact(seen)
   }
-  const hid = visible(seen.subject ?? '').hid || visible(seen.from ?? '').hid
-  const thread = oneLineName(seen.subject ?? '', 120)
-    .replace(RE, '')
-    .trim()
-  return { thread: thread === '' ? null : thread, hid }
+  return answers ? threadFact(verb, seen, thread) : null
 }
-
-/**
- * Whom and when a reply answers, as an earlier read named the message; a send or draft into a
- * thread names its subject too, since its own subject line is the agent's. Else it says so.
- */
-function threadFact(verb: MailVerb, seen: SeenMessage | null, thread: string | null): string {
-  if (seen === null || (seen.subject === null && seen.from === null)) {
-    const where = verb === 'reply' ? 'Replies in a thread' : 'In a thread'
-    return `${where} Seti has not seen; its subject is not shown here`
-  }
-  const named = verb === 'reply' || thread === null ? '' : `"${thread}" from `
-  const whom = seen.from === null ? named.replace(/ from $/, '') : `${named}${oneLineName(seen.from)}`
-  const date = seen.date === null ? '' : `, ${oneLineName(seen.date, 40)}`
-  return `In reply to ${whom === '' ? 'a message' : whom}${date}`
-}
-
-/** The message a reply or forward names, or the one a send or draft names as its thread. */
-function answeredId(verb: MailVerb, input: Record<string, unknown>): string | null {
-  if (verb === 'reply' || verb === 'forward') {
-    return textOf(input, 'messageId')
-  }
-  return textOf(input, 'replyToMessageId') ?? textOf(input, 'replyThreadId')
-}
-
-/** Whether the email answers a thread: a reply, or a send or draft that names one. */
-const answers = (verb: MailVerb, input: Record<string, unknown>) =>
-  verb === 'reply' || ((verb === 'send' || verb === 'draft') && answeredId(verb, input) !== null)
 
 /** The facts under the headline. */
 function factsOf(verb: MailVerb, input: Record<string, unknown>, content: ReturnType<typeof contentOf>) {
-  const { seen, email, problems } = content
+  const { answered, problems } = content
   const notes = [
-    verb === 'forward' ? forwardFact(seen) : '',
-    answers(verb, input) ? threadFact(verb, seen, email.thread) : '',
+    answered ?? '',
     verb === 'send' && textOf(input, 'draftId') !== null ? 'Sends the draft as saved; its text is not shown here' : '',
     verb === 'reply' && input.replyAll === true ? 'Also goes to everyone else on the thread' : '',
     ...problems,
@@ -227,33 +178,40 @@ function subjectOf(spec: Spec, own: string, thread: string | null): string | nul
   return spec.verb === 'reply' && thread !== null ? `Re: ${thread}` : null
 }
 
+/** What makes the email one to read with care: odd HTML or addresses, hidden text, a cut. */
+function problemsOf(body: ReturnType<typeof bodyOf>, all: readonly string[], hid: boolean, cut: boolean): string[] {
+  return [
+    ...(body.differs === null ? [] : [body.differs]),
+    ...addressFlags(all),
+    ...(hid ? ['Hidden characters removed here'] : []),
+    ...(cut ? ['The text is cut here; Details has all of it'] : []),
+  ]
+}
+
 /** What the email carries as its readers get it, and what keeps the request from being whole. */
 function contentOf(spec: Spec, verb: MailVerb, input: Record<string, unknown>, look: GmailLookup) {
   const { to, cc, bcc, hid: hidAddress } = addressesOf(input)
   const all = [...to, ...cc, ...bcc]
-  const answered = answeredId(verb, input)
-  const seen = answered === null ? null : look.message(answered)
-  const { thread, hid: hidThread } = threadOf(answers(verb, input), seen)
+  const { seen, answers } = answeredOf(verb, input, look)
+  const { thread, hid: hidThread } = threadOf(answers, seen)
   const body = bodyOf(input, BODY_FIELD[verb])
   const message = body.text.trim() === '' ? null : shownMessage(body.text)
   const subject = visible(textOf(input, 'subject') ?? '')
   const hid = hidAddress || message?.hid === true || subject.hid || hidThread
-  const problems = [
-    ...(body.differs === null ? [] : [body.differs]),
-    ...addressFlags(all),
-    ...(hid ? ['Hidden characters removed here'] : []),
-    ...(message?.cut === true ? ['The text is cut here; Details has all of it'] : []),
-  ]
+  const leftOut = answers && leavesOutSender(seen, all, input.replyAll === true)
+  const problems = [...problemsOf(body, all, hid, message?.cut === true), ...(leftOut ? [LEFT_OUT] : [])]
+  const answered = answeredFact(verb, answers, seen, thread)
   const email: PlainEmail = {
     to,
     cc,
     bcc,
     subject: subjectOf(spec, subject.text, thread),
     thread,
+    answered: seen === null ? null : answered,
     attachments: attachmentNames(input),
     signature: input.includeSignature === true,
   }
-  return { all, seen, body, message, problems, email }
+  return { all, seen, body, message, problems, email, answered }
 }
 
 const isMail = (verb: GmailVerb): verb is MailVerb => verb in BODY_FIELD

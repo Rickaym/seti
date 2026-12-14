@@ -58,11 +58,13 @@ test("on a phone a reply's thread shows by subject in the bar, the sheet and the
   await page.goto('/#settings')
   const { task, card } = await askedAfter(page, request, THREAD_REPLY)
   await expect(card.getByTestId('email-subject')).toHaveText('Re: Quarterly numbers')
-  await expect(card.getByText(/^In reply to bo@example\.com, Mon, 1 Dec 2026\. /)).toBeVisible()
+  await expect(card.getByText(/^In reply to bo@example\.com, dated "Mon, 1 Dec 2026"\. /)).toBeVisible()
   await expectFitsPhone(page, 'a reply notification')
   await card.screenshot({ path: test.info().outputPath('reply-sheet.png') })
   await page.keyboard.press('Escape')
-  await expect(page.locator('[data-notice-bar]').getByRole('button', { name: /in "Quarterly numbers"$/ })).toBeVisible()
+  await expect(
+    page.locator('[data-notice-bar]').getByRole('button', { name: /and 4 more in "Quarterly numbers"$/ }),
+  ).toBeVisible()
   await page.goto(`/#agents/${task.id}`)
   const chat = sendCard(page)
   await expect(chat.getByTestId('email-subject')).toHaveText('Re: Quarterly numbers')

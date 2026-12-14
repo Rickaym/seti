@@ -11,7 +11,7 @@ from typing import Any
 from seti_ea.consent import own_words
 from seti_ea.gate import ANSWER, Confirmations, Heard, ask_word, gate_key
 from seti_ea.question_tools import ID_CHARS, INPUT_CHARS, PROMPT_CHARS, data, pr_line
-from seti_ea.request_gist import body_of, call_gist, plain_words
+from seti_ea.request_gist import body_of, call_gist, outside_text, plain_words
 from seti_ea.seti import SetiClient, SetiError
 from seti_ea.toolkit import ToolError, ToolResult, arg_bool, arg_str, dicts
 
@@ -74,7 +74,7 @@ def _allow_text(request: Mapping[str, Any]) -> str:
             "You may still deny it if the user says so.",
             "Too long to read back",
         )
-    gist, outward, _ = call_gist(request)
+    gist, outward, _ = call_gist(request, fenced=True)
     body = body_of(request) if outward else None
     if body is not None:
         lines = [f"That allows {title} to {gist}. The text: {data(body, limit=READ_BACK_CHARS)}."]
@@ -84,6 +84,7 @@ def _allow_text(request: Mapping[str, Any]) -> str:
         lines = [
             f"That allows {title} to run {request.get('tool_name')}: {data(flat, limit=READ_BACK_CHARS)}."
         ]
+    lines += [f"{label.capitalize()}: {data(text, source)}." for label, text, source in outside_text(request)]
     if request.get("reason"):
         lines.append(f"Seti asked because: {data(request.get('reason'), 'Seti', PROMPT_CHARS)}.")
     prs = dicts(request.get("prs"))

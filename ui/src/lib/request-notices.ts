@@ -1,4 +1,4 @@
-import { changeTitle, isPlanRequest, type PendingRequests, type Question } from '@seti/shared'
+import { changeTitle, cutAfter, cutBefore, isPlanRequest, type PendingRequests, type Question } from '@seti/shared'
 import { createDismissals } from '@/lib/dismissals'
 import type { RequestNotice } from '@/lib/request-weight'
 import { toolLabel } from '@/lib/tool-label'
@@ -110,8 +110,8 @@ export function middleTruncate(text: string, max: number = SUMMARY_MAX): string 
   if (line.length <= max) {
     return line
   }
-  const head = Math.ceil((max - 1) / 2)
-  return `${line.slice(0, head)}\u2026${line.slice(line.length - (max - 1 - head))}`
+  const head = cutBefore(line, Math.ceil((max - 1) / 2))
+  return `${line.slice(0, head)}\u2026${line.slice(cutAfter(line, line.length - (max - 1 - head)))}`
 }
 
 /** What the request asks, in one line, before truncation. */

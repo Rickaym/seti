@@ -1759,7 +1759,8 @@ interrupted only for that.
   plane from the call's own arguments and the names Seti learned from Slack's answers (CHN-33),
   with two more fields: `message`, the text the send carries as its readers will see it (Slack
   markup and known ids as names, every link followed by the address it opens unless its label is
-  that address, zero-width and direction characters removed), and `sends`, which makes Allow read
+  that address, zero-width, direction and tag characters removed, and a joiner or variation
+  selector removed unless it shapes an emoji), and `sends`, which makes Allow read
   Send. Slack's `slack_send_message`, `slack_send_message_draft`, `slack_schedule_message` and
   `slack_complete_file_upload` read "Send to #deploys", "Reply in a thread in #deploys", "Message
   Dana", "Draft a message to ...", "Schedule a message to ..." with when, and "Upload "report.pdf"
@@ -1888,23 +1889,34 @@ text/plain`), the message quoted as written and the note then; the card offers i
   sets none), the attached files' names and whether the user's signature is added. It reads
   "Email ada@example.com and 2 more", "Reply to ...", "Forward to ...", "Draft to ..." or "Send a
   saved draft"; a reply without recipients and a forward name the sender and subject an earlier
-  Gmail read of the same turn gave the message, and Seti never fetches mail for this. A reply, and
-  a send or draft that names a thread (`replyToMessageId`, `replyThreadId`), names that thread by
-  the same read: `thread` holds its subject on one line, hidden characters and any "Re:" removed
-  and cut to 120 characters, and a reply's subject reads "Re: " and that subject, never a second
-  "Re:". The first fact says whom and when it answers, "In reply to bo@example.com, Mon, 1 Dec
-  2026", and for a send or draft, whose own subject line is the agent's, the thread's subject too
-  ("In reply to "Quarterly numbers" from ..."); hidden characters in the read's subject or sender
-  add the hidden-characters flag below. The thread's subject stays out of the facts of a reply,
-  so a subject written like Seti's own facts cannot pass for one. Without such a read the fact says
-  "Replies in a thread Seti has not seen; its subject is not shown here" ("In a thread ..." for a
-  send or draft), `thread` and a reply's subject are null, and `quick` is decided as for any
-  other email, as a forward of a message Seti has not seen is only noted. Every one-line form of
-  the request names a known thread after its words, as ` in "Quarterly numbers"` cut to 80
-  characters: the agent's reason line, the phone's notification line (cut in the middle past 80
-  characters, as other long lines), the audit summary of its answer or timeout, the transcript
-  note of an edit or timeout, and the EA's spoken words ("wants to reply in 'Quarterly numbers'
-  to ana@example.com and 4 more"). The
+  Gmail read of the same turn gave the message, and Seti never fetches mail for this. Only a read
+  through the same MCP server as the call counts, and a read through another server never stands
+  in for it. A reply, and a send or draft that names a thread (`replyToMessageId`,
+  `replyThreadId`), names that thread by the same read: `thread` holds its subject on one line,
+  hidden characters and any "Re:" removed and cut to 120 characters, and a reply's subject reads
+  "Re: " and that subject, never a second "Re:". A send or draft that names both a message and a
+  thread counts as unseen unless the read placed that message in that thread. The first fact says
+  whom and when it answers, the sender by address first with any display name after it, quoted
+  and cut to 40 characters, and the date quoted: `In reply to bo@example.com ("Bo"), dated "Mon,
+1 Dec 2026"`; a send or draft, whose own subject line is the agent's, quotes the thread's
+  subject too (`In reply to "Quarterly numbers" from ...`). `email.answered` repeats that fact,
+  which holds the sender's words, so a reader can set it apart. When the call names its
+  recipients, is no reply to everyone, and leaves out the sender it answers, the facts add "The
+  person being answered is not among the recipients" as one to read with care. Hidden
+  characters in the read's subject, sender or date add the hidden-characters flag below. A
+  reply's facts never hold its thread's subject, which shows on its own subject line. Without
+  such a read the fact says "Replies in a thread Seti has not seen; its subject is not shown
+  here" ("In a thread ..." for a send or draft), `thread` and a reply's subject are null, and
+  `quick` is decided as for any other email, as a forward of a message Seti has not seen is only
+  noted. Every one-line form of the request names a known thread after its words, as ` in
+"Quarterly numbers"` with the subject cut to 80 characters and its own double quotes made
+  single: the agent's reason line, the phone's notification line (where the subject is cut first
+  so the recipients stay whole, and a line still past 80 characters is cut in the middle), the
+  audit summary of its answer or timeout, and the transcript note of an edit or timeout. The EA
+  says the recipients first and then the thread, marked as its sender's words ("wants to reply
+  to ana@example.com and 4 more, in the thread titled, in its sender's words, 'Quarterly
+  numbers'"); what it hands its model leaves the thread's subject and the call's own subject out
+  of that line and gives them as data. The
   `message` is the plain text; HTML-only mail shows the HTML's text with each link as "text
   (url)". When both are given they MUST say the same: the HTML's visible text (tags dropped,
   entities decoded, list bullets and spacing set aside) equals the text, every link's address is
@@ -3820,7 +3832,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `summary`, `detail`. An EA action is `user` with `detail.via = ea`; sessions, identity proxies,
   devices and unauthenticated requests are marked in `via` likewise.
 - AUD-5: `hash = SHA-256(JSON([id, at, actor, kind, subject_type, subject_id, summary, detail, prev_hash]))`.
-  The first event links to 64 zeros. Appends are serialised under a lock on the head.
+  The first event links to 64 zeros. Appends are serialised under a lock on the head. Each text
+  field is hashed as it is stored: a lone surrogate becomes U+FFFD before both, and every cut
+  summary ends on a whole character.
 - AUD-7: Verification walks from the anchor to the head and reports the first event whose link or
   hash fails, as `{ok, checked, head_id, head_hash, broken_at, problem}`. Pruning after
   `audit_keep` moves the anchor to the last pruned hash.
