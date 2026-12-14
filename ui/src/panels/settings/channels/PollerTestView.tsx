@@ -7,7 +7,7 @@ export function PollerTestView({ result }: { result: PollerTestResult }) {
   const seconds = (result.duration_ms / 1000).toFixed(1)
   const count = `${String(result.items.length)} ${result.items.length === 1 ? 'item' : 'items'}`
   return (
-    <section aria-label="Test run result" className="col-span-full space-y-2 border border-border p-2">
+    <section aria-label="Test run result" className="col-span-full space-y-2 rounded-lg border border-border p-2">
       <p className={result.ok ? 'font-medium' : 'font-medium text-destructive'} data-testid="poller-test-status">
         {result.ok ? `${count} in ${seconds} s` : `Failed after ${seconds} s: ${result.error ?? 'unknown error'}`}
       </p>
@@ -33,7 +33,7 @@ export function PollerTestView({ result }: { result: PollerTestResult }) {
         </ul>
       )}
       {result.logs.length > 0 && (
-        <pre aria-label="Log" className="max-h-40 overflow-auto bg-muted p-2 text-meta whitespace-pre-wrap">
+        <pre aria-label="Log" className="max-h-40 overflow-auto rounded-lg bg-muted p-2 text-meta whitespace-pre-wrap">
           {result.logs.join('\n')}
         </pre>
       )}

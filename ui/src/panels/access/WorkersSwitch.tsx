@@ -49,7 +49,7 @@ export function WorkersRow({
     <section
       aria-label="Workers"
       data-reach-key="workers"
-      className="flex min-w-0 items-center gap-2 border border-input px-2.5 py-1.5 text-xs"
+      className="flex min-w-0 items-center gap-2 rounded-lg border border-input px-2.5 py-1.5 text-xs"
     >
       <Network className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
       <Hint text={idle === null ? WORKERS_HINT : `${idle}. ${WORKERS_HINT}`}>

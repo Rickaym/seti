@@ -11,12 +11,12 @@ function ErrorPanel({ error, source }: { error: DiagramError; source: string }) 
   const { cn } = useKit()
   const lines = source.split('\n')
   return (
-    <div role="alert" className="space-y-2 border border-destructive/40 bg-destructive/5 p-3 text-xs">
+    <div role="alert" className="space-y-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-xs">
       <p className="font-medium text-destructive">
         {error.line === null ? 'This diagram has an error' : `This diagram has an error on line ${String(error.line)}`}
       </p>
       <pre className={cn(MONO, 'break-words whitespace-pre-wrap text-foreground/85')}>{error.message}</pre>
-      <ol className={cn(MONO, 'max-h-64 overflow-auto border border-border bg-code/60 py-1')}>
+      <ol className={cn(MONO, 'max-h-64 overflow-auto rounded-lg border border-border bg-code/60 py-1')}>
         {lines.map((line, index) => (
           <li
             key={index}

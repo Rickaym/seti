@@ -70,7 +70,7 @@ function AddChannel({
               <li key={channel.id}>
                 <button
                   type="button"
-                  className="flex w-full items-center gap-1.5 px-2 py-1.5 text-left hover:bg-muted"
+                  className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left hover:bg-muted"
                   onClick={() => {
                     setOpen(false)
                     onAdd(channel)
@@ -151,7 +151,7 @@ export function SubscribedChannels({ listPath, subscriber, addHint, testId, onCo
     <div className="flex flex-wrap items-center gap-1" data-testid={testId}>
       {subs.length === 0 && <span className="text-muted-foreground">None</span>}
       {subs.map((sub) => (
-        <span key={sub.id} className="flex items-center gap-1 border border-border py-0.5 pl-1.5">
+        <span key={sub.id} className="flex items-center gap-1 rounded-md border border-border py-0.5 pl-1.5">
           <SourceIcon preset={sub.preset} />
           <Hint slow text={filterLabel(sub.events)}>
             <span className="max-w-40 truncate">{sub.channel_name}</span>

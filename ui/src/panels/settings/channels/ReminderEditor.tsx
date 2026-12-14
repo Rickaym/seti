@@ -66,22 +66,25 @@ function TestView({ result }: { result: ReminderTestResult }) {
   const failed = result.outcome === 'error' || result.outcome === 'timeout'
   const seconds = (result.duration_ms / 1000).toFixed(1)
   return (
-    <section aria-label="Test run result" className="col-span-full space-y-2 border border-border p-2">
+    <section aria-label="Test run result" className="col-span-full space-y-2 rounded-lg border border-border p-2">
       <p className={cn('font-medium', failed && 'text-destructive')} data-testid="reminder-test-status">
         {OUTCOME_TEXT[result.outcome]} in {seconds} s{failed ? `: ${result.error ?? 'unknown error'}` : ''}
       </p>
       {result.message !== null && (
-        <pre aria-label="Message" className="bg-muted p-2 text-xs break-words whitespace-pre-wrap">
+        <pre aria-label="Message" className="rounded-lg bg-muted p-2 text-xs break-words whitespace-pre-wrap">
           {result.message}
         </pre>
       )}
       {result.state !== null && (
-        <pre aria-label="State" className="max-h-24 overflow-auto bg-muted p-2 text-meta break-all whitespace-pre-wrap">
+        <pre
+          aria-label="State"
+          className="max-h-24 overflow-auto rounded-lg bg-muted p-2 text-meta break-all whitespace-pre-wrap"
+        >
           state: {JSON.stringify(result.state)}
         </pre>
       )}
       {result.logs.length > 0 && (
-        <pre aria-label="Log" className="max-h-40 overflow-auto bg-muted p-2 text-meta whitespace-pre-wrap">
+        <pre aria-label="Log" className="max-h-40 overflow-auto rounded-lg bg-muted p-2 text-meta whitespace-pre-wrap">
           {result.logs.join('\n')}
         </pre>
       )}
@@ -223,7 +226,7 @@ export function ReminderEditor({
           }}
         />
       </Field>
-      <details className="col-span-full border border-border p-2">
+      <details className="col-span-full rounded-lg border border-border p-2">
         <summary className="cursor-pointer font-medium">Script API</summary>
         <pre className="mt-2 text-meta leading-relaxed whitespace-pre-wrap text-muted-foreground">
           {REMINDER_API_DOC}

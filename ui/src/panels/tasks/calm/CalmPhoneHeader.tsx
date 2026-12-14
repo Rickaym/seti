@@ -1,6 +1,7 @@
 import type { AgentTodo, SubtaskBrief, TaskDisplayStatus, TaskListEntry } from '@seti/shared'
 import { GitPullRequest } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { ChangingText } from '@/components/ChangingText'
 import { FallbackMark } from '@/panels/tasks/FallbackMark'
 import { PhoneActions } from '@/panels/tasks/PhoneActions'
 import { CalmPhoneBack } from '@/panels/tasks/PhoneBack'
@@ -59,11 +60,7 @@ function SecondLine({ task, status, todos }: LineProps) {
   }
   const doing = status === 'running' ? liveLine(task, status) : null
   const words = doing ?? [stateWord(status), crumb].filter((part) => part !== null).join(' \u00b7 ')
-  return (
-    <span className={LINE}>
-      <span className="truncate">{words}</span>
-    </span>
-  )
+  return <ChangingText text={words} track={`phone:${task.id}`} className={LINE} />
 }
 
 interface PhoneRowProps {

@@ -59,7 +59,7 @@ function SessionFacts({ start, servers }: { start: EventOf<'session.started'>; s
   const errors = start.pluginErrors ?? []
   const plugins = start.plugins ?? []
   return (
-    <dl className="mt-1 ml-5.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 bg-muted p-2 text-meta">
+    <dl className="mt-1 ml-5.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-lg bg-muted p-2 text-meta">
       <Fact label="Session">
         <span className="font-mono">{start.sessionId}</span>
       </Fact>

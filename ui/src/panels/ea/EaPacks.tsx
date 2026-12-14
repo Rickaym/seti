@@ -60,7 +60,10 @@ function PackChips({ linked }: { linked: ContextPackSummary[] | null }) {
   return (
     <ul aria-label="EA context packs" className="flex min-w-0 flex-1 flex-wrap gap-1">
       {references.map((pack) => (
-        <li key={pack.id} className="flex max-w-56 items-center gap-1 border border-border px-1.5 py-px text-meta">
+        <li
+          key={pack.id}
+          className="flex max-w-56 items-center gap-1 rounded-md border border-border px-1.5 py-px text-meta"
+        >
           <BookOpen className="size-3.5 shrink-0" aria-hidden />
           <span className="truncate">{pack.name}</span>
         </li>

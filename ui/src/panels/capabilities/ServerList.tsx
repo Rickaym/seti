@@ -27,7 +27,7 @@ function McpStatusPill({ status }: { status: McpStatus }) {
 }
 
 function Flag({ label, className }: { label: string; className: string }) {
-  return <span className={cn('border px-1 text-meta leading-4 whitespace-nowrap', className)}>{label}</span>
+  return <span className={cn('rounded-md border px-1 text-meta leading-4 whitespace-nowrap', className)}>{label}</span>
 }
 
 function ToolFlags({ tool }: { tool: McpTool }) {
@@ -83,7 +83,7 @@ const origin = (server: McpServer) =>
 function SignInNote({ server, onAuthenticate }: { server: McpServer; onAuthenticate: () => void }) {
   return (
     <div className="flex flex-wrap items-center gap-2 px-3 pb-2 pl-9 max-md:pl-4">
-      <span className="bg-warning/20 px-1.5 py-0.5">Not signed in.</span>
+      <span className="rounded-md bg-warning/20 px-1.5 py-0.5">Not signed in.</span>
       <Hint text={`Sign in to ${server.name} through its OAuth page`}>
         <Button type="button" size="xs" onClick={onAuthenticate}>
           <KeyRound />
@@ -102,7 +102,7 @@ function ShortSignInNote({ server, onAuthenticate }: { server: McpServer; onAuth
     : `Short sign-in: ${server.name} gave no long-lived sign-in.`
   return (
     <div className="flex flex-wrap items-center gap-2 px-3 pb-2 pl-9 max-md:pl-4">
-      <span className="bg-warning/20 px-1.5 py-0.5">{text}</span>
+      <span className="rounded-md bg-warning/20 px-1.5 py-0.5">{text}</span>
       <Hint text={`Sign in to ${server.name} again for a sign-in that renews itself`}>
         <Button type="button" size="xs" onClick={onAuthenticate}>
           <KeyRound />
@@ -159,7 +159,7 @@ function StatusNote({ server, onAuthenticate, secretNote }: NoteProps) {
   if (server.status === 'needs-auth') {
     return (
       <p className="px-3 pb-2 pl-9">
-        <span className="bg-warning/20 px-1.5 py-0.5">
+        <span className="rounded-md bg-warning/20 px-1.5 py-0.5">
           Not signed in. Run /mcp in an interactive Claude Code session to sign in, then refresh.
         </span>
       </p>

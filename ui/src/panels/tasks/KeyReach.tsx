@@ -1,7 +1,7 @@
 import type { ExistingConnection, KeyChange } from '@seti/shared'
 import { Users } from 'lucide-react'
 
-const LINE = 'bg-muted px-1.5 py-1 font-mono text-meta break-all whitespace-pre-wrap'
+const LINE = 'rounded-md bg-muted px-1.5 py-1 font-mono text-meta break-all whitespace-pre-wrap'
 
 function othersLine(others: number, name: string): string {
   if (others === 0) {

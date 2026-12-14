@@ -39,7 +39,7 @@ function gitDetail(git: GitBadge): string {
 function GitChip({ git }: { git: GitBadge }) {
   return (
     <Hint slow text={gitDetail(git)}>
-      <span className="flex max-w-28 min-w-0 shrink items-center gap-0.5 border border-border px-1 text-meta text-muted-foreground">
+      <span className="flex max-w-28 min-w-0 shrink items-center gap-0.5 rounded-md border border-border px-1 text-meta text-muted-foreground">
         <GitBranch className="size-3.5 shrink-0" />
         <span className="truncate">{git.branch ?? 'detached'}</span>
         {git.dirty > 0 && <span className="shrink-0">+{git.dirty}</span>}

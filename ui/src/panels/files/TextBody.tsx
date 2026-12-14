@@ -109,7 +109,7 @@ export function TextBody({
         onChange={onDraft}
         onSave={onSave}
         find={find}
-        className="min-h-0 flex-1 resize-none border-0 focus-within:ring-0 md:text-xs"
+        className="min-h-0 flex-1 resize-none rounded-none border-0 focus-within:ring-0 md:text-xs"
       />
     </>
   )

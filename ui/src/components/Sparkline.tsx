@@ -88,7 +88,7 @@ export function Sparkline({
         )}
       </svg>
       {hovered !== undefined && hovered !== null && (
-        <div className="pointer-events-none absolute -top-6 right-0 border border-border bg-popover px-1.5 py-0.5 text-meta whitespace-nowrap text-popover-foreground tabular-nums">
+        <div className="pointer-events-none absolute -top-6 right-0 rounded-md border border-border bg-popover px-1.5 py-0.5 text-meta whitespace-nowrap text-popover-foreground tabular-nums">
           {when(hovered.at)} {hovered.value === null ? '-' : format(hovered.value)}
         </div>
       )}

@@ -32,7 +32,7 @@ function TestRow({ row }: { row: WebhookFilterTestRow }) {
         </span>
       </div>
       {detail.length > 0 && (
-        <pre className="mt-1 max-h-32 overflow-auto bg-muted p-1.5 text-meta break-all whitespace-pre-wrap">
+        <pre className="mt-1 max-h-32 overflow-auto rounded-md bg-muted p-1.5 text-meta break-all whitespace-pre-wrap">
           {detail.join('\n')}
         </pre>
       )}
@@ -43,7 +43,7 @@ function TestRow({ row }: { row: WebhookFilterTestRow }) {
 /** What the filter made of each recent delivery and of the pasted sample. */
 export function FilterTestView({ result }: { result: WebhookFilterTestResult }) {
   return (
-    <section aria-label="Filter test result" className="col-span-full space-y-1 border border-border p-2">
+    <section aria-label="Filter test result" className="col-span-full space-y-1 rounded-lg border border-border p-2">
       {result.sample_error !== null && <p className="text-destructive">{result.sample_error}</p>}
       {result.rows.length === 0 ? (
         <p className="text-muted-foreground">No recent deliveries to try yet; paste a sample.</p>

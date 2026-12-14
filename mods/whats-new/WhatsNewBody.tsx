@@ -87,7 +87,9 @@ function ChangelogBody({
 }) {
   if (error !== '') {
     return (
-      <div className="border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</div>
+      <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        {error}
+      </div>
     )
   }
   if (log === null) {
@@ -95,7 +97,7 @@ function ChangelogBody({
   }
   if (log.version === null) {
     return (
-      <p className="border border-border bg-card p-6 text-sm text-muted-foreground">
+      <p className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
         This Seti does not run from a git checkout, so it has no history to show.
       </p>
     )

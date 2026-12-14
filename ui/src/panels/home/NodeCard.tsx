@@ -7,6 +7,7 @@ import {
 } from '@seti/shared'
 import { ArrowUpRight, X } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { ChangingText } from '@/components/ChangingText'
 import { Button } from '@/components/ui/button'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { usd } from '@/lib/money'
@@ -62,7 +63,7 @@ function AgentBody({ task, ctx }: { task: TaskListEntry | ArchivedTaskEntry; ctx
         )}
         <span className="truncate">{shortRepoLabel(task)}</span>
       </div>
-      {reason !== null && <p className="line-clamp-2 text-muted-foreground">{reason}</p>}
+      <ChangingText text={reason} track={`card:${task.id}`} twoLines className="block text-muted-foreground" />
       <AgentFacts stats={stats} />
       {running > 0 && (
         <p className="text-muted-foreground">

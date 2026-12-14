@@ -77,7 +77,7 @@ export function UpdateStatus({ update, running }: { update: SetiUpdate | null; r
         </span>
       </p>
       {available && update.command !== '' && (
-        <div className="border border-border bg-muted/40">
+        <div className="rounded-lg border border-border bg-muted/40">
           <div className="flex items-center justify-between gap-2 border-b border-border py-0.5 pr-1 pl-2">
             <span className="text-muted-foreground">To update, run this on the Seti host</span>
             <CopyButton text={update.command} label="Update command" />

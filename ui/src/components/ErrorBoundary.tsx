@@ -65,7 +65,7 @@ function ItemFallback({ name, onReload }: Pick<FallbackProps, 'name' | 'onReload
       <button
         type="button"
         aria-label={`${name} could not be shown. Reload it`}
-        className="flex h-full items-center px-2 text-destructive outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10"
+        className="flex h-full items-center rounded-md px-2 text-destructive outline-none hover:bg-foreground/10 focus-visible:bg-foreground/10"
         onClick={onReload}
       >
         <TriangleAlert className="size-3.5" aria-hidden />

@@ -75,7 +75,7 @@ function summary(items: readonly ReachItem[]): string {
  */
 export function ReachGroups({ reach, act }: { reach: AgentReach; act: LeverActions }) {
   return (
-    <section aria-label="Reach" className="min-w-0 border border-input text-xs">
+    <section aria-label="Reach" className="min-w-0 rounded-lg border border-input text-xs">
       {reach.moving !== null && <MovingGroup moving={reach.moving} reach={reach} act={act} />}
       {REACH_GROUPS.map((group) => {
         const items = reach.items.filter((item) => item.group === group)
