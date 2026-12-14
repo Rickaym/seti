@@ -2,6 +2,7 @@ import type { TerminalRef } from '@seti/shared'
 import { House, Plus, Terminal as TerminalIcon, X } from 'lucide-react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import type { ShellWhere } from '@/panels/terminal/useTerminalSocket'
 
 const SUB_TAB =
@@ -28,17 +29,39 @@ interface SubTabProps {
   selected: boolean
   hint: string
   onPick: () => void
+  onClose: () => void
 }
 
-function SubTab({ terminal, selected, hint, onPick }: SubTabProps) {
+/** A terminal's tab; the shown one carries its own Close, so it is clear which shell it ends. */
+function SubTab({ terminal, selected, hint, onPick, onClose }: SubTabProps) {
   const home = terminal.task === null
   return (
-    <Hint slow text={hint}>
-      <button type="button" role="tab" aria-selected={selected} className={SUB_TAB} onClick={onPick}>
-        {home ? <House aria-hidden className="text-warning-text" /> : <TerminalIcon aria-hidden />}
-        <span className="truncate">{terminal.name}</span>
-      </button>
-    </Hint>
+    <span className="relative flex shrink-0">
+      <Hint slow text={hint}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={selected}
+          className={cn(SUB_TAB, selected && 'pr-7 pointer-coarse:pr-11')}
+          onClick={onPick}
+        >
+          {home ? <House aria-hidden className="text-warning-text" /> : <TerminalIcon aria-hidden />}
+          <span className="truncate">{terminal.name}</span>
+        </button>
+      </Hint>
+      {selected && (
+        <Hint text="Close and end the shell">
+          <button
+            type="button"
+            aria-label="Close terminal"
+            className="focus-ring absolute top-1/2 right-1 flex size-5 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:bg-background hover:text-foreground pointer-coarse:right-0 pointer-coarse:size-11 [&_svg]:size-3.5"
+            onClick={onClose}
+          >
+            <X aria-hidden />
+          </button>
+        </Hint>
+      )}
+    </span>
   )
 }
 
@@ -76,6 +99,9 @@ export function AgentTerminalBar({
       onPick={() => {
         onPick(terminal)
       }}
+      onClose={() => {
+        onClose(terminal)
+      }}
     />
   )
   return (
@@ -101,21 +127,6 @@ export function AgentTerminalBar({
           Home
         </Button>
       </Hint>
-      {current !== null && (
-        <Hint text="Close and end the shell">
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label="Close terminal"
-            className="shrink-0 pointer-coarse:size-11"
-            onClick={() => {
-              onClose(current)
-            }}
-          >
-            <X />
-          </Button>
-        </Hint>
-      )}
     </div>
   )
 }
