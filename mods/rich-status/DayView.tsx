@@ -1,0 +1,180 @@
+import type { ModKit, UiModApi } from '@seti/mod-api'
+import { DoorOpen, Settings2 } from 'lucide-react'
+import { useState } from 'react'
+import { cardState, clock, stateLine, untilLine } from './format.js'
+import { serviceName } from './join.js'
+import { Avatars, CallLink, KindTile } from './parts.js'
+import type { Presence, PresenceItem, SourceStatus } from './presence.js'
+
+/** Where the day shows: the panel beside the card, or the Today page with touch-sized targets. */
+type Place = 'panel' | 'page'
+
+const SETTINGS = '#settings/rich-status.settings'
+
+/** The link Open shows on a phone, naming the service: Open in Meet, Open in Zoom. */
+function openLabel(item: PresenceItem): string {
+  const name = serviceName(item.join)
+  return name === null ? 'Open' : `Open in ${name.replace(/^Google /, '').replace(/^Microsoft /, '')}`
+}
+
+function LeftButton({ api, item, refresh, place }: DayProps & { item: PresenceItem }) {
+  const [busy, setBusy] = useState(false)
+  const leave = () => {
+    setBusy(true)
+    api.request('POST', '/left', { id: item.id }).then(refresh, (e: unknown) => {
+      api.kit.fail('Could not hide the meeting', api.kit.errorText(e))
+      setBusy(false)
+    })
+  }
+  return (
+    <api.kit.Hint text="Hides this meeting from your status until it ends">
+      <api.kit.Button
+        variant="ghost"
+        size={place === 'page' ? 'sm' : 'xs'}
+        className={place === 'page' ? 'h-11 rounded-md' : 'rounded-md'}
+        disabled={busy}
+        onClick={leave}
+      >
+        <DoorOpen />I left
+      </api.kit.Button>
+    </api.kit.Hint>
+  )
+}
+
+/** The meeting on now: what it is, who is in it, its call and I left. */
+function NowBox(props: DayProps & { item: PresenceItem }) {
+  const { api, item, place } = props
+  const talks = item.kind === 'meeting' || item.kind === 'call'
+  return (
+    <section aria-label="Now" className="flex flex-col gap-2 rounded-lg border border-border p-2.5">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <KindTile kind={item.kind} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-ui font-medium">{item.title}</p>
+          <p className="truncate text-meta text-muted-foreground">{untilLine(item)}</p>
+        </div>
+      </div>
+      {place === 'page' ? (
+        <CallLink kit={api.kit} href={item.join} label={openLabel(item)} className="h-11 w-full text-ui" />
+      ) : null}
+      {(talks || item.people > 0) && (
+        <div className="flex min-w-0 items-center gap-2">
+          <Avatars initials={item.initials} people={item.people} />
+          <span className="ml-auto flex items-center gap-1">
+            {talks && <LeftButton {...props} item={item} />}
+            {place === 'panel' && <CallLink kit={api.kit} href={item.join} label="Open" />}
+          </span>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function AgendaRow({
+  kit,
+  item,
+  presence,
+  place,
+}: {
+  kit: ModKit
+  item: PresenceItem
+  presence: Presence
+  place: Place
+}) {
+  const current = presence.now?.id === item.id
+  const next = presence.next?.id === item.id
+  return (
+    <li
+      aria-current={current ? 'true' : undefined}
+      className={kit.cn(
+        'flex min-w-0 items-center gap-2.5 rounded-md px-1.5 py-1',
+        place === 'page' && 'min-h-11',
+        current && 'bg-muted',
+      )}
+    >
+      <span className="w-16 shrink-0 text-meta text-muted-foreground tabular-nums">{clock(item.started)}</span>
+      <KindTile kind={item.kind} small />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-ui">{item.title}</span>
+        {item.detail !== null && <span className="block truncate text-meta text-muted-foreground">{item.detail}</span>}
+      </span>
+      {current && <Avatars initials={item.initials.slice(0, 2)} people={item.people} />}
+      {next && (
+        <CallLink kit={kit} href={item.join} label="Join" className={place === 'page' ? 'h-11 text-ui' : undefined} />
+      )}
+    </li>
+  )
+}
+
+/** A quiet line for a source that is stale or failing; nothing while every source works. */
+/** What a stale or failing source says under the agenda, in plain words. */
+function sourceNote(source: SourceStatus): string {
+  if (source.state === 'error') {
+    return source.error ?? `${source.label} could not be read`
+  }
+  const synced = source.synced_at === null ? 'never' : clock(source.synced_at)
+  return `${source.label}: last synced ${synced}. ${source.error ?? 'Not updated lately.'}`
+}
+
+function SourceLines({ sources }: { sources: readonly SourceStatus[] }) {
+  const off = sources.filter((source) => source.state === 'stale' || source.state === 'error')
+  return off.map((source) => (
+    <p key={source.id} className="text-meta text-muted-foreground">
+      {sourceNote(source)}
+    </p>
+  ))
+}
+
+interface DayProps {
+  api: UiModApi
+  presence: Presence
+  now: number
+  refresh: () => void
+  place: Place
+}
+
+/** Your day: the status line, the meeting on now, today's agenda and who sees it. */
+export function DayView(props: DayProps) {
+  const { api, presence, now, place } = props
+  const state = cardState(presence)
+  const connected = presence.sources.length > 0
+  const busy = state === null ? 'Nothing on now' : stateLine(state, now)
+  const statusLine = connected ? busy : 'Not connected'
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <p className="text-ui font-medium">{statusLine}</p>
+      {presence.now !== null && <NowBox {...props} item={presence.now} />}
+      {connected ? (
+        <section aria-label="Today's agenda" className="flex flex-col gap-1">
+          <h3 className="text-meta font-medium text-muted-foreground">Agenda</h3>
+          {presence.agenda.length === 0 ? (
+            <p className="text-meta text-muted-foreground">Nothing else today.</p>
+          ) : (
+            <ul className="flex flex-col gap-0.5">
+              {presence.agenda.map((item) => (
+                <AgendaRow key={item.id} kit={api.kit} item={item} presence={presence} place={place} />
+              ))}
+            </ul>
+          )}
+          <SourceLines sources={presence.sources} />
+        </section>
+      ) : (
+        <p className="text-meta text-muted-foreground">
+          No source is on. Turn on Wispr Flow in Settings to see your meetings here.
+        </p>
+      )}
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border pt-2 text-meta text-muted-foreground">
+        Agents and the EA see nothing about your day.
+        <a href={SETTINGS} className={settingsLink(place)}>
+          <Settings2 className="size-3.5" />
+          Settings
+        </a>
+      </p>
+    </div>
+  )
+}
+
+const settingsLink = (place: Place) =>
+  place === 'page'
+    ? 'inline-flex min-h-11 items-center gap-1 rounded-md text-foreground underline-offset-2 hover:underline focus-ring'
+    : 'inline-flex items-center gap-1 rounded-md text-foreground underline-offset-2 hover:underline focus-ring'

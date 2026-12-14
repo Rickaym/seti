@@ -146,11 +146,11 @@ describe('a mod reading through your MCP sign-in from its route', () => {
     expect((op as HttpError).message).toBe('mcp.read is not an op a mod can call')
   })
 
-  it('is granted to no bundled mod but the sample, and to no third-party mod at all', () => {
+  it('is granted to no bundled mod but Rich status and the sample, and to no third-party mod', () => {
     const readers = [...BUNDLED_MODS, ...TEST_MODS]
       .map((definition) => modManifest.parse(definition.manifest))
       .filter((manifest) => manifest.capabilities.some((capability) => capability.name === 'mcp.read'))
-    expect(readers.map((manifest) => manifest.id)).toEqual(['sample'])
+    expect(readers.map((manifest) => manifest.id)).toEqual(['rich-status', 'sample'])
     const capabilities = [{ name: 'mcp.read', servers: ['google-calendar'] }]
     const reader = modManifest.parse({
       id: 'cal',

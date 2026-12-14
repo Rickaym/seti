@@ -10,6 +10,7 @@ import htmlPreview from '@seti/mod-html-preview/seti-mod.json' with { type: 'jso
 import { pollerTemplatesServer } from '@seti/mod-poller-templates/server'
 import { prPreviewsServer } from '@seti/mod-pr-previews/server'
 import previews from '@seti/mod-previews/seti-mod.json' with { type: 'json' }
+import { richStatusServer } from '@seti/mod-rich-status/server'
 import { sampleServer } from '@seti/mod-sample/server'
 import { sentryWebhooksServer } from '@seti/mod-sentry-webhooks/server'
 import { sideChatServer } from '@seti/mod-side-chat/server'
@@ -35,6 +36,7 @@ export const BUNDLED_MODS: readonly ModDefinition[] = [
   pollerTemplatesServer,
   prPreviewsServer,
   { manifest: previews },
+  richStatusServer,
   sentryWebhooksServer,
   sideChatServer,
   textPadServer,

@@ -11,6 +11,7 @@ export const UI_MODS: Readonly<Record<string, () => Promise<ModDefinition>>> = {
   'html-preview': async () => import('@seti/mod-html-preview/ui').then((m) => m.htmlPreviewUi),
   'pr-previews': async () => import('@seti/mod-pr-previews/ui').then((m) => m.prPreviewsUi),
   previews: async () => import('@seti/mod-previews/ui').then((m) => m.previewsUi),
+  'rich-status': async () => import('@seti/mod-rich-status/ui').then((m) => m.richStatusUi),
   sample: async () => import('@seti/mod-sample/ui').then((m) => m.sampleUi),
   'side-chat': async () => import('@seti/mod-side-chat/ui').then((m) => m.sideChatUi),
   'text-pad': async () => import('@seti/mod-text-pad/ui').then((m) => m.textPadUi),

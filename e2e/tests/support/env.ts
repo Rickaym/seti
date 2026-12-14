@@ -131,6 +131,7 @@ export function serverEnv(): NodeJS.ProcessEnv {
     SETI_PORT: '0',
     SETI_EA_URL: EA_URL,
     SETI_WEATHER_URL: 'off',
+    SETI_RICH_STATUS_DEMO: '1',
     SETI_POLLER_LOOPBACK: '1',
     SETI_TEST_MODS: '1',
     SETI_PLANNER_MODULE: path.join(import.meta.dirname, 'fake-planner.ts'),
