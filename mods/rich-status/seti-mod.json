@@ -1,7 +1,7 @@
 {
   "id": "rich-status",
   "name": "Rich status",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "seti": "^1.47",
   "description": "Shows what you are doing now from your calendar, as a card above the EA, to you alone.",
   "author": "Seti",
@@ -21,12 +21,6 @@
         "type": "boolean",
         "title": "Wispr Flow",
         "description": "Reads your meetings through your own sign-in to Wispr Flow",
-        "default": false
-      },
-      "demo": {
-        "type": "boolean",
-        "title": "Demo calendar",
-        "description": "A made-up day for Seti's own tests; real installs do not offer it",
         "default": false
       }
     },

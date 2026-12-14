@@ -1,5 +1,7 @@
 import type { ModMcpApi, ModMcpResult } from '@seti/mod-api'
 import { describe, expect, it } from 'vitest'
+import { presenceOf } from './presence.js'
+import { readingsCache } from './readings.js'
 import { eventsOf } from './wispr-events.js'
 import { NOT_OFFERED, NOT_READ, WISPR_SERVER, wisprProvider } from './wispr.js'
 
@@ -70,6 +72,7 @@ describe('reading Wispr Flow', () => {
           join: 'https://meet.google.com/abc-defg-hij',
         },
       ],
+      upcomingOnly: false,
     })
     expect(host.ran).toEqual(['search_calendar_events'])
   })
@@ -84,6 +87,32 @@ describe('reading Wispr Flow', () => {
     expect(host.ran).toEqual(['list_upcoming_meetings'])
     await provider.read(new Date(NOW.getTime() + 5 * MIN))
     expect(host.asked).toEqual(['search_calendar_events', 'list_upcoming_meetings', 'list_upcoming_meetings'])
+  })
+
+  it('keeps a meeting that was next up through its scheduled time when only upcoming meetings answer', async () => {
+    let clock = NOW.getTime()
+    const review = { ...MEETING, calendar_id: 'cal-2', title: 'Design review', start: at(2), end: at(32) }
+    const upcoming = () => (Date.parse(review.start) > clock ? [review] : [])
+    const host = fakeHost({
+      search_calendar_events: { readOnly: false, answer: () => structured({ events: [review] }) },
+      list_upcoming_meetings: { readOnly: true, answer: () => structured({ meetings: upcoming() }) },
+    })
+    const provider = wisprProvider(host.mcp)
+    const read = readingsCache()
+    const day = { start: clock - 12 * 60 * MIN, end: clock + 12 * 60 * MIN }
+    const card = async (minutes: number) => {
+      clock = NOW.getTime() + minutes * MIN
+      const reading = await read(provider, clock)
+      const presence = presenceOf([{ provider, reading }], clock, day, new Set())
+      return { now: presence.now?.title ?? null, next: presence.next?.title ?? null }
+    }
+    expect(await card(0)).toEqual({ now: null, next: 'Design review' })
+    expect(await card(4)).toEqual({ now: 'Design review', next: null })
+    expect(await card(20)).toEqual({ now: 'Design review', next: null })
+    expect(await card(31)).toEqual({ now: 'Design review', next: null })
+    expect(await card(35)).toEqual({ now: null, next: null })
+    expect(host.ran.every((tool) => tool === 'list_upcoming_meetings')).toBe(true)
+    expect(host.ran).toHaveLength(5)
   })
 
   it('says plainly when no readable calendar tool is listed, and asks again only after an hour', async () => {

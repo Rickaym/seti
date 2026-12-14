@@ -20,23 +20,26 @@ test.afterEach(async ({ request }) => {
   await resetRichStatus(request)
 })
 
-test('with no source the sidebar shows no card, and its settings say Not connected', async ({ page, request }) => {
+test('with no source the sidebar shows no card, and its settings say demo data stands in', async ({
+  page,
+  request,
+}) => {
   await richStatusOn(request, false)
   await page.goto('/#settings/rich-status.settings')
   const main = page.getByRole('main')
   await expect(main.getByRole('heading', { name: 'Rich status' })).toBeVisible()
-  const demo = main.getByRole('switch', { name: 'Demo calendar' })
-  await expect(demo).toHaveAttribute('aria-checked', 'false')
-  await expect(main.getByText('Not connected', { exact: true })).toHaveCount(2)
-  await expect(main.getByRole('switch', { name: 'Wispr Flow' })).toHaveAttribute('aria-checked', 'false')
+  const source = main.getByRole('switch', { name: 'Wispr Flow' })
+  await expect(source).toHaveAttribute('aria-checked', 'false')
+  await expect(main.getByText('Demo data, not connected', { exact: true })).toBeVisible()
+  await expect(main.getByRole('switch', { name: 'Demo calendar' })).toHaveCount(0)
   await expect(main.getByText('Arrives in a later version')).toBeVisible()
   await expect(main.getByText(/Nothing about your day is shared with agents or the EA/)).toBeVisible()
   await expect(card(page)).toHaveCount(1)
   await expect(card(page)).toBeHidden()
 
-  await demo.click()
-  await expect(demo).toHaveAttribute('aria-checked', 'true')
-  await expect(main.getByText(/^Connected, last synced/)).toBeVisible()
+  await source.click()
+  await expect(source).toHaveAttribute('aria-checked', 'true')
+  await expect(main.getByText('Demo data', { exact: true })).toBeVisible()
   await expect(card(page)).toContainText('In a meeting')
 })
 
@@ -71,6 +74,7 @@ test('the card shows the meeting on now above the EA row, and opens your day wit
     'href',
     'https://meet.google.com/abc-defg-hij',
   )
+  await expect(panel.getByText('Wispr Flow: Demo data')).toBeVisible()
   await expect(panel.getByText('Agents and the EA see nothing about your day.')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(panel).toHaveCount(0)
@@ -101,7 +105,7 @@ test('your day answers you alone: the EA gets 403 from every route', async ({ re
     expect(refused.status(), path).toBe(403)
     expect(await refused.text()).not.toContain('Platform weekly')
   }
-  const left = await request.post('/api/mods/rich-status/left', { headers: EA_HEADERS, data: { id: 'demo:weekly' } })
+  const left = await request.post('/api/mods/rich-status/left', { headers: EA_HEADERS, data: { id: 'wispr:weekly' } })
   expect(left.status()).toBe(403)
   const turnOff = await request.patch('/api/mods/rich-status', { headers: EA_HEADERS, data: { enabled: false } })
   expect(turnOff.status()).toBe(403)

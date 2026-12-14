@@ -386,7 +386,7 @@ Seti would refuse.
 | `NODE_ENV`                                         | unset                        | `development` makes a run create its own secrets (see below)      |
 | `SETI_DEV_CREDENTIALS_DIR`                         | `SETI_HOME/dev-credentials`  | Secrets of a development or test run                              |
 | `SETI_TEST_MODS`                                   | unset                        | `1` loads the mods Seti's own tests use, in a development run     |
-| `SETI_RICH_STATUS_DEMO`                            | unset                        | `1` offers Rich status's made-up demo calendar, for Seti's tests  |
+| `SETI_RICH_STATUS_DEMO`                            | unset                        | `1` puts a made-up day in place of Rich status's Wispr Flow       |
 
 `SETI_CLAUDE_BIN` defaults to a working `claude` on PATH, else the binary the Agent SDK ships.
 `SETI_AGENTS_ROOT` may name a folder on another disk. Each agent's root, `<SETI_AGENTS_ROOT>/<id>`,

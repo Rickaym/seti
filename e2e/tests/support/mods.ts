@@ -41,10 +41,10 @@ export async function resetPreviews(request: APIRequestContext): Promise<void> {
   expect(response.status(), await response.text()).toBe(200)
 }
 
-/** Turns the Rich status mod on, with its demo calendar connected or not. */
-export async function richStatusOn(request: APIRequestContext, demo: boolean): Promise<void> {
+/** Turns the Rich status mod on, with its source, the demo day under test, connected or not. */
+export async function richStatusOn(request: APIRequestContext, connected: boolean): Promise<void> {
   const response = await request.patch('/api/mods/rich-status', {
-    data: { enabled: true, settings: { demo, card: true } },
+    data: { enabled: true, settings: { wispr: connected, card: true } },
   })
   expect(response.status(), await response.text()).toBe(200)
 }
@@ -52,6 +52,6 @@ export async function richStatusOn(request: APIRequestContext, demo: boolean): P
 /** Turns the Rich status mod off and puts its settings back, so the next test starts clean. */
 export async function resetRichStatus(request: APIRequestContext): Promise<void> {
   await request.patch('/api/mods/rich-status', {
-    data: { enabled: false, settings: { demo: false, wispr: false, card: true } },
+    data: { enabled: false, settings: { wispr: false, card: true } },
   })
 }

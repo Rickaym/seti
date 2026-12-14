@@ -1,5 +1,5 @@
 import { defineMod, type ServerModApi } from '@seti/mod-api'
-import { DEMO_TITLE, demoProvider } from './demo.js'
+import { demoProvider } from './demo.js'
 import { leftIds, markLeft } from './left.js'
 import { presenceOf, sourceStatus, type Presence, type Provider, type SourceStatus } from './presence.js'
 import { readingsCache } from './readings.js'
@@ -18,12 +18,15 @@ function dayOf(query: Readonly<Record<string, string>>): { start: number; end: n
     : null
 }
 
-/** The user's day from the sources they turned on, and each offered source's state. */
+/**
+ * The user's day from the sources they turned on, and each offered source's state. Under
+ * `SETI_RICH_STATUS_DEMO=1` a made-up day replaces Wispr Flow, never mixing with real events.
+ */
 function dayReader(api: ServerModApi) {
   const read = readingsCache()
   const wispr = wisprProvider(api.mcp)
-  const offered = (): Provider[] =>
-    api.env('DEMO') === '1' ? [wispr, demoProvider(api.env('DEMO_TITLE') ?? DEMO_TITLE)] : [wispr]
+  const demo = demoProvider()
+  const offered = (): Provider[] => [api.env('DEMO') === '1' ? demo : wispr]
   const chosen = async () => {
     const settings = await api.settings.get()
     return offered().filter((provider) => settings[provider.id] === true)
