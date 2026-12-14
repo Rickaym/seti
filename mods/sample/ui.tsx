@@ -1,5 +1,5 @@
-import { defineMod, type ModFenceProps, type ModSectionProps, type UiModApi } from '@seti/mod-api'
-import { FlaskConical, Hand, Plus } from 'lucide-react'
+import { defineMod, plainLine, type ModFenceProps, type ModSectionProps, type UiModApi } from '@seti/mod-api'
+import { FlaskConical, Hand, Info, Plus } from 'lucide-react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import manifest from './seti-mod.json' with { type: 'json' }
 
@@ -63,6 +63,61 @@ function SampleFence({ source }: ModFenceProps) {
   return <p className="rounded-lg border border-border p-2 text-sm">Sample fence: {source.trim().toUpperCase()}</p>
 }
 
+/** What the card setting asks of the sample's sidebar card, and its greeting as one plain line. */
+function useCard(api: UiModApi): { mode: string; line: string } {
+  const settings = api.useSettings()
+  const mode = typeof settings?.card === 'string' ? settings.card : 'off'
+  if (mode === 'throw') {
+    throw new Error('The sample card failed on purpose')
+  }
+  const greeting = typeof settings?.greeting === 'string' ? settings.greeting : ''
+  return { mode, line: `${plainLine(greeting, 40)} from the sample card` }
+}
+
+/** The sample's card above the EA: nothing while its setting is off, else a line and details. */
+const cardView = (api: UiModApi) =>
+  function SampleCard() {
+    const { mode, line } = useCard(api)
+    const { kit } = api
+    if (mode === 'off') {
+      return null
+    }
+    return (
+      <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <kit.ChangingText text={line} track="sample.card" className="min-w-0 flex-1" hint />
+          <kit.Popover.Root>
+            <kit.Popover.Trigger asChild>
+              <kit.Button variant="ghost" size="icon-xs" aria-label="Sample details">
+                <Info />
+              </kit.Button>
+            </kit.Popover.Trigger>
+            <kit.Popover.Content align="start" side="right">
+              The sample card shows its greeting.
+            </kit.Popover.Content>
+          </kit.Popover.Root>
+        </div>
+        {mode === 'tall' && <p className="text-meta text-muted-foreground">A second line, so the card grows taller.</p>}
+      </div>
+    )
+  }
+
+/** The card's form in the collapsed rail: the sample's icon, with the line as its tooltip. */
+const cardCompact = (api: UiModApi) =>
+  function SampleCardCompact() {
+    const { mode, line } = useCard(api)
+    if (mode === 'off') {
+      return null
+    }
+    return (
+      <api.kit.Hint text={line}>
+        <span role="img" aria-label="Sample card" className="flex size-8 items-center justify-center">
+          <FlaskConical className="size-4" />
+        </span>
+      </api.kit.Hint>
+    )
+  }
+
 /** Registers a section, status item, viewer, fence, command icons and a key; Seti draws settings. */
 export const sampleUi = defineMod({
   manifest,
@@ -74,5 +129,6 @@ export const sampleUi = defineMod({
     api.registerCommand({ id: 'count', icon: Plus })
     api.registerCommand({ id: 'wave', icon: Hand })
     api.registerInputHook({ id: 'keys', onKeyDown })
+    api.registerSidebarCard({ id: 'card', view: cardView(api), compact: cardCompact(api) })
   },
 })

@@ -1,6 +1,7 @@
 import { Plus, Search } from 'lucide-react'
 import { useCallback, useId, useRef, useSyncExternalStore } from 'react'
 import { Hint } from '@/components/Hint'
+import { SidebarCards } from '@/components/SidebarCards'
 import { openPalette, PALETTE_SHORTCUT } from '@/components/palette/palette-store'
 import { PaneSplitter } from '@/components/resize/ResizablePane'
 import { usePaneResize } from '@/components/resize/usePaneResize'
@@ -165,6 +166,7 @@ export function CalmSidebar({ route }: { route: Route }) {
       <SidebarHead open={open} title={title} onBack={back} />
       {open ? <FullSidebar route={route} title={title} /> : <Rail route={route} />}
       <div className="shrink-0 border-t border-border">
+        <SidebarCards rail={!open} />
         <EaSlot route={route} rail={!open} />
         <ToolGrid shape={open ? 'row' : 'column'} route={route} />
         <StatusSection shape={open ? 'lines' : 'rail'} />

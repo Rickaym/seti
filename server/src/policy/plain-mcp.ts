@@ -1,6 +1,6 @@
-import { serverDisplayName, type RequestPlain } from '@seti/shared'
+import { plainLine, serverDisplayName, type RequestPlain } from '@seti/shared'
 import { toolAction } from '../outward-detail.js'
-import { oneLineName, shownMessage } from './plain-message.js'
+import { shownMessage } from './plain-message.js'
 
 /** Tool verbs that only read, so a call of one takes Yes and No on a notification. */
 const READ_VERBS = new Set(['list', 'get', 'search', 'read', 'find', 'query', 'fetch', 'view', 'count', 'whoami'])
@@ -48,7 +48,7 @@ const scalar = (value: unknown): string | null => {
   if (typeof value === 'number' || typeof value === 'boolean') {
     return String(value)
   }
-  return typeof value === 'string' && value.trim() !== '' ? oneLineName(value, 40) : null
+  return typeof value === 'string' && value.trim() !== '' ? plainLine(value, 40) : null
 }
 
 /** The first few telling arguments as `key: "value"`, and how many others stay under Details. */

@@ -1,5 +1,4 @@
-import type { SendFields } from '@seti/shared'
-import { oneLineName } from '../policy/plain-message.js'
+import { plainLine, type SendFields } from '@seti/shared'
 import { whatsappJid } from './jid.js'
 
 const textOf = (value: unknown): string | null => (typeof value === 'string' && value.trim() !== '' ? value : null)
@@ -19,7 +18,7 @@ export function whatsappSendFields(input: Record<string, unknown>): SendFields {
 /** A chat or person by the name Seti learned, else the number, else that the name is not known. */
 export function whatsappDisplay(id: string, name: string | null): string {
   if (name !== null) {
-    return oneLineName(name, 60)
+    return plainLine(name, 60)
   }
   const jid = whatsappJid(id)
   if (jid === null) {

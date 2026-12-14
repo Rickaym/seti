@@ -1,22 +1,21 @@
-import { isRecord, type RequestPlain } from '@seti/shared'
+import { isRecord, plainLine, type RequestPlain } from '@seti/shared'
 import { accountedGmail, GMAIL_TOOLS, gmailTool, type GmailVerb } from './plain-gmail-table.js'
 import { plainEmail, type GmailLookup } from './plain-gmail.js'
-import { oneLineName } from './plain-message.js'
 
 const words = (value: unknown): string[] =>
   Array.isArray(value)
-    ? value.filter((one): one is string => typeof one === 'string').map((one) => oneLineName(one, 60))
+    ? value.filter((one): one is string => typeof one === 'string').map((one) => plainLine(one, 60))
     : []
 
-const quotedOf = (value: unknown, max = 80) => (typeof value === 'string' ? `"${oneLineName(value, max)}"` : null)
+const quotedOf = (value: unknown, max = 80) => (typeof value === 'string' ? `"${plainLine(value, max)}"` : null)
 
 /** The mail a filter matches, as one clause per criterion it sets. */
 function criteriaOf(criteria: Record<string, unknown>): string[] {
   const size = typeof criteria.size === 'number' ? String(criteria.size) : null
   const than = criteria.sizeComparison === 'LARGER' ? 'larger' : 'smaller'
   const clauses = [
-    typeof criteria.from === 'string' ? `from ${oneLineName(criteria.from)}` : null,
-    typeof criteria.to === 'string' ? `to ${oneLineName(criteria.to)}` : null,
+    typeof criteria.from === 'string' ? `from ${plainLine(criteria.from)}` : null,
+    typeof criteria.to === 'string' ? `to ${plainLine(criteria.to)}` : null,
     criteria.subject === undefined ? null : `subject ${quotedOf(criteria.subject) ?? ''}`,
     words(criteria.containWords).length > 0 ? `with any of ${words(criteria.containWords).join(', ')}` : null,
     words(criteria.doesNotContainWords).length > 0 ? `without ${words(criteria.doesNotContainWords).join(', ')}` : null,
@@ -103,7 +102,7 @@ function targetOf(input: Record<string, unknown>, look: GmailLookup) {
   if (subject === null) {
     return { what, note: null }
   }
-  const sender = from === null ? '' : ` from ${oneLineName(from)}`
+  const sender = from === null ? '' : ` from ${plainLine(from)}`
   return { what, note: `${quotedOf(subject, 120) ?? ''}${sender}` }
 }
 
