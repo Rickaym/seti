@@ -5,15 +5,18 @@ import { createApp } from './app.js'
 import { messages, sql, tasks } from './db.js'
 import { SEARCHES_RUNNING } from './search-gate.js'
 import { SEARCH_BUDGET_MS } from './store/conversation-search.js'
+import { userApi } from './test-api.js'
 import { USER_AUTH } from './test-auth.js'
 
 const app = createApp()
 const NEEDLE = 'quandong'
 
+const { getRaw } = userApi(app)
+
 const search = async (q: string, init: { signal?: AbortSignal; site?: string } = {}) =>
-  app.request(`/api/search?${new URLSearchParams({ q }).toString()}`, {
-    headers: { host: 'localhost', ...USER_AUTH, ...(init.site === undefined ? {} : { 'sec-fetch-site': init.site }) },
-    ...(init.signal === undefined ? {} : { signal: init.signal }),
+  getRaw(`/search?${new URLSearchParams({ q }).toString()}`, {
+    auth: { ...USER_AUTH, ...(init.site === undefined ? {} : { 'sec-fetch-site': init.site }) },
+    signal: init.signal,
   })
 
 /** Backends of this test's database waiting on a lock: searches stuck behind the held table. */
