@@ -4409,9 +4409,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   therefore stays in place as another agent opens (API-35), with no reconnect, no repaint and
   focus where it was, and a keyboard move to another agent leaves focus in it rather than in the
   message box. An agent's own terminal shows again at once when its agent opens, with no blank
-  frame, empty state or reconnect. A view out of sight lasts ten minutes and at most six are kept,
-  the one hidden longest going first; closing a terminal, or showing it alone or in a layout, ends
-  its kept view.
+  frame, empty state or reconnect. A view out of sight holds the output its shell sends and draws
+  it as the view shows again, so a busy terminal out of sight does not slow the page. A view out
+  of sight lasts ten minutes and at most six are kept, the one hidden longest going first; closing
+  a terminal, or showing it alone or in a layout, ends its kept view.
 - API-40: A file open in Files shows one bar above its content: back, the file's name, then its
   actions. The list's bar (place, search, order, hidden files, refresh), its folder path and a
   new-file form belong to the list and do not show while a file is open; back returns to them.

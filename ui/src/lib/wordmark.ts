@@ -11,11 +11,19 @@ export const NOISE = ':-/.'
 export type Token =
   { kind: 'word'; capital: string; tail: string; letter: number; at: number } | { kind: 'link'; text: string }
 
-/** A tail letter: its own char, the noise mark shown over it while scrambling, and its state. */
-export interface Glyph {
+/** One noise mark a tail letter shows, from `start` until `end` ms after opening. */
+interface NoiseStep {
+  mark: string
+  start: number
+  end: number
+}
+
+/** A tail letter's decode: noise from `noiseAt`, its marks in turn, then itself from `lockAt`. */
+export interface Decode {
   char: string
-  noise: string
-  state: 'wait' | 'noise' | 'lock'
+  noiseAt: number
+  lockAt: number
+  steps: NoiseStep[]
 }
 
 function tokenize(phrase: string): Token[] {
@@ -46,16 +54,28 @@ const lockAt = (position: number) => LOCK_START_MS + position * LOCK_STEP_MS
 /** Milliseconds after opening by which every letter has locked. */
 export const SETTLE_MS = lockAt(PHRASE.length - 1)
 
-/** The tail of the word at `at` as it reads `elapsed` ms after opening: hidden, noise, itself. */
-export function decode(tail: string, at: number, elapsed: number): Glyph[] {
-  return Array.from(tail, (char, index): Glyph => {
+/** The mark the letter at `position` shows during the noise tick `tick`. */
+const markAt = (tick: number, position: number) => NOISE.charAt((tick + position * 3) % NOISE.length)
+
+/** The marks a letter shows between `from` and `to`, one per tick of the shared noise clock. */
+function noiseSteps(position: number, from: number, to: number): NoiseStep[] {
+  const steps: NoiseStep[] = []
+  for (let tick = Math.floor(from / TICK_MS); tick * TICK_MS < to; tick++) {
+    steps.push({
+      mark: markAt(tick, position),
+      start: Math.max(from, tick * TICK_MS),
+      end: Math.min(to, (tick + 1) * TICK_MS),
+    })
+  }
+  return steps
+}
+
+/** The tail of the word at `at` as a timeline, worked out once: wait, noise, then the letter. */
+export function decodeTimeline(tail: string, at: number): Decode[] {
+  return Array.from(tail, (char, index): Decode => {
     const position = at + 1 + index
     const lock = lockAt(position)
-    const tick = Math.floor(Math.min(elapsed, lock) / TICK_MS)
-    const noise = NOISE.charAt((tick + position * 3) % NOISE.length)
-    if (elapsed >= lock) {
-      return { char, noise, state: 'lock' }
-    }
-    return { char, noise, state: elapsed >= lock - SCRAMBLE_MS ? 'noise' : 'wait' }
+    const noiseAt = lock - SCRAMBLE_MS
+    return { char, noiseAt, lockAt: lock, steps: noiseSteps(position, noiseAt, lock) }
   })
 }
