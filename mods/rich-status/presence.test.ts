@@ -40,12 +40,14 @@ const reading = (events: CalendarEvent[], syncedAt: number | null = NOW, error: 
   error,
 })
 
+const NO_ANSWER = { ok: false as const, error: 'The calendar timed out' }
+
 const day = (events: CalendarEvent[], left: ReadonlySet<string> = new Set()) =>
   presenceOf([{ provider: DEMO, reading: reading(events) }], NOW, DAY, left)
 
 describe('the demo day', () => {
   it('has a meeting with five people on now, the next in 12 minutes, two more and a focus block', () => {
-    const presence = day(demoDay(new Date(NOW), 'Platform weekly'))
+    const presence = day(demoDay(new Date(NOW)))
     expect(presence.now).toMatchObject({
       id: 'demo:weekly',
       title: 'Platform weekly',
@@ -58,7 +60,14 @@ describe('the demo day', () => {
     expect(presence.next).toMatchObject({ title: 'Design review', started: at(12), detail: 'Google Meet' })
     expect(presence.agenda.map((item) => item.kind)).toEqual(['meeting', 'meeting', 'call', 'focus', 'meeting'])
     expect(presence.sources).toEqual([
-      { id: 'demo', label: 'Demo calendar', state: 'ok', synced_at: new Date(NOW).toISOString(), error: null },
+      {
+        id: 'demo',
+        label: 'Demo calendar',
+        state: 'ok',
+        synced_at: new Date(NOW).toISOString(),
+        error: null,
+        demo: false,
+      },
     ])
   })
 })
@@ -190,6 +199,29 @@ describe('how a source stands', () => {
     expect(failed.items.map((item) => item.id)).toEqual(['demo:kept'])
     const thrown = await readingsCache()({ ...DEMO, read: async () => Promise.reject(new Error('boom')) }, NOW)
     expect(thrown).toEqual({ items: [], syncedAt: null, error: 'boom' })
+  })
+
+  it('lets the kept events go once the last read that worked is older than the staleness window', async () => {
+    const read = readingsCache()
+    let calls = 0
+    const provider = {
+      ...DEMO,
+      read: async () => {
+        calls += 1
+        return Promise.resolve(
+          calls === 1 ? { ok: true as const, events: [event({ id: 'kept', end: at(60) })] } : NO_ANSWER,
+        )
+      },
+    }
+    await read(provider, NOW)
+    const stale = await read(provider, NOW + STALE_MS)
+    expect(stale.items.map((item) => item.id)).toEqual(['demo:kept'])
+    expect(sourceStatus(DEMO, stale, NOW + STALE_MS)).toMatchObject({ state: 'stale', synced_at: at(0) })
+    const expired = await read(provider, NOW + STALE_MS + REFRESH_MS)
+    expect(expired).toEqual({ items: [], syncedAt: NOW, error: 'The calendar timed out' })
+    expect(
+      presenceOf([{ provider: DEMO, reading: expired }], NOW + STALE_MS + REFRESH_MS, DAY, new Set()).now,
+    ).toBeNull()
   })
 
   it('shares one read among requests that arrive while it runs', async () => {

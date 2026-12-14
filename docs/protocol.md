@@ -4152,7 +4152,14 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `teams.microsoft.com`. Its Wispr Flow source reads only through `mcp.read` on `wispr-flow`
   (MOD-40), only while the user's own route asks, at most every three minutes, and a source with
   no readable calendar tool says so in the mod's settings. The mod and each source start off; with
-  no source on, its card renders nothing.
+  no source on, its card renders nothing. The card, the panel and Today judge what is on by the
+  browser's own clock, however old the last poll: an event drops at its end, and next up shows as
+  on from its start. When a source's read fails, the events it last read serve for 15 minutes from
+  its last good read and then expire; meanwhile the source is stale and the card shows dimmed, with
+  the time of that read in place of its timer. A read of upcoming events alone, such as Wispr
+  Flow's `list_upcoming_meetings`, keeps a meeting read before it began through its scheduled end.
+  With `SETI_RICH_STATUS_DEMO=1` a made-up day replaces Wispr Flow behind the same switch, never
+  beside it, and its row says Demo data; the mod has no demo setting.
   Why: a calendar names people and plans the user never chose to share with agents.
 
 ## 18. Public surfaces

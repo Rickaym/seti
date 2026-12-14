@@ -9,7 +9,7 @@ import { presenceSource, useNow, usePresence, type PresenceSource } from './useP
 /** Today as a page, for the phone's More and the palette, with touch-sized targets. */
 const todayPage = (api: UiModApi, source: PresenceSource) =>
   function TodayPage() {
-    const now = useNow(api, 1000)
+    const now = useNow(1000)
     const { presence, error, poll } = usePresence(source, now, api.useSettings())
     return (
       <api.kit.Page title="Today" icon={CalendarDays}>

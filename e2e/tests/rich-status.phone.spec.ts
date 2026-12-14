@@ -32,6 +32,7 @@ test('a phone mounts no card and shows your day as Today under More', async ({ p
   const join = agenda.getByRole('link', { name: 'Join' })
   await expect(join).toHaveAttribute('href', 'https://meet.google.com/xyz-abcd-efg')
   await expectTouchTarget(join, 'Join')
+  await expect(agenda.getByText('Wispr Flow: Demo data')).toBeVisible()
   await expectTouchTarget(main.getByRole('link', { name: 'Settings' }), 'Settings link')
   await expectFitsPhone(page, 'Today')
 })

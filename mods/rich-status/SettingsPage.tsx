@@ -62,6 +62,9 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 
 /** A source's mark and its last sync, in words. */
 function sourceLine(source: SourceStatus): string {
+  if (source.demo) {
+    return source.state === 'off' ? 'Demo data, not connected' : 'Demo data'
+  }
   if (source.state === 'off') {
     return 'Not connected'
   }

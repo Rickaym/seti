@@ -1,6 +1,4 @@
-import { generateKeyPairSync, randomBytes, type KeyObject } from 'node:crypto'
-import { manifestProblem, MOD_OPS, modManifest, type DevicePaired, type PairingCode } from '@seti/shared'
-import { SignJWT } from 'jose'
+import { manifestProblem, MOD_OPS, modManifest } from '@seti/shared'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { asAgent, asMod } from '../access.js'
 import { createApp } from '../app.js'
@@ -11,6 +9,7 @@ import { runModOp } from '../mods/ops/table.js'
 import { CALENDAR_TOOLS, CALENDAR_URL, CANARY, signIn } from '../mods/test-mcp-reads.js'
 import { userApi } from '../test-api.js'
 import { EA_AUTH } from '../test-auth.js'
+import { fromDevice, pairedDevice } from '../test-device.js'
 import { serveOriginFrom, startFakeMcp } from '../test-mcp-http.js'
 
 vi.mock(import('../mcp-connector-list.js'), async (original) => ({
@@ -18,9 +17,9 @@ vi.mock(import('../mcp-connector-list.js'), async (original) => ({
   connectorUrl: (name: string) => (name === 'google-calendar' ? new URL('https://calendarmcp.test/mcp/v1') : null),
 }))
 
-const HOST = 'localhost'
 const app = createApp()
-const { sendOk, sendRaw } = userApi(app)
+const user = userApi(app)
+const { sendOk, sendRaw } = user
 let server: Awaited<ReturnType<typeof startFakeMcp>>
 
 beforeAll(async () => {
@@ -48,27 +47,6 @@ const asModReq = async (method: string, path: string) =>
 
 const detail = async (res: Response) => ((await res.json()) as { error?: { detail?: string } }).error?.detail
 
-async function pairedDevice(): Promise<{ id: string; key: KeyObject }> {
-  const { code } = await sendOk<PairingCode>('POST', '/devices/pairing', {})
-  const keys = generateKeyPairSync('ec', { namedCurve: 'P-256' })
-  const public_key = keys.publicKey.export({ type: 'spki', format: 'der' }).toString('base64url')
-  const body = { code, name: 'Pixel', platform: 'android', public_key }
-  const paired = await sendOk<DevicePaired>('POST', '/devices/pair', body, NO_AUTH)
-  return { id: paired.device_id, key: keys.privateKey }
-}
-
-async function fromDevice(phone: { id: string; key: KeyObject }, method: string, path: string) {
-  const jws = await new SignJWT({
-    htm: method,
-    htu: `http://${HOST}/api${path}`,
-    jti: randomBytes(16).toString('base64url'),
-  })
-    .setProtectedHeader({ alg: 'ES256', typ: 'seti-device+jwt', kid: phone.id })
-    .setIssuedAt()
-    .sign(phone.key)
-  return sendRaw(method, path, bodyOf(method), { authorization: `SetiDevice ${jws}` })
-}
-
 describe("a mod's route marked userOnly", () => {
   it('refuses the EA, agents, mods and paired devices before its handler runs, and serves the user', async () => {
     expect(await sendOk('POST', '/mods/sample/mine', {})).toEqual({ visits: 1 })
@@ -81,7 +59,12 @@ describe("a mod's route marked userOnly", () => {
     const mod = await asModReq('POST', '/mods/sample/mine')
     expect(mod.status).toBe(403)
     expect(await detail(mod)).toBe('Mods cannot use this route of the sample mod; only the user does that, in Seti')
-    expect((await fromDevice(await pairedDevice(), 'POST', '/mods/sample/mine')).status).toBe(403)
+    const device = await fromDevice(user, await pairedDevice(user), {
+      method: 'POST',
+      path: '/mods/sample/mine',
+      body: {},
+    })
+    expect(device.status).toBe(403)
     expect(await sendOk('POST', '/mods/sample/mine', {})).toEqual({ visits: 2 })
   })
 
