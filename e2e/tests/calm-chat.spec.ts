@@ -64,6 +64,9 @@ test('the message box holds attach, model and mode, which open their settings', 
   await expect(mode).toHaveCount(0)
 
   await composer.getByRole('button', { name: 'Model: Default model' }).click()
+  const models = page.getByRole('menu', { name: 'Model' })
+  await expect(models.getByRole('menuitemcheckbox', { name: 'Default model' })).toBeChecked()
+  await models.getByRole('menuitem', { name: 'Session settings' }).click()
   const dialog = settingsDialog(page)
   await expect(dialog.getByRole('tab', { name: 'Session', exact: true })).toHaveAttribute('aria-selected', 'true')
 })

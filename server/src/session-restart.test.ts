@@ -184,6 +184,29 @@ describe('restarting a session', () => {
     expect(audited.events.filter((event) => event.subject_id === id)).toHaveLength(1)
   })
 
+  it('changes the model on the same runtime with a restart that resumes the same session', async () => {
+    const id = await newTask()
+    const first = await turn(id, 'fan out')
+    const sessionId = (await tasks.get(id))?.session_id
+    expect((await restart(id, { runtime: 'claude', model: 'sonnet' })).status).toBe(200)
+    expect(first.closed).toBe(true)
+    const warm = await warmSession(first)
+    expect(warm.options).toMatchObject({ resume: sessionId, model: 'sonnet' })
+    expect(sessionState(id)).toEqual({ open: true, background: 0 })
+    expect(await tasks.get(id)).toMatchObject({ runtime: 'claude', requested_model: 'sonnet', session_id: sessionId })
+    expect(await setiNotes(id)).toEqual([
+      { error: 'Session restarted on sonnet; the conversation continues', session: 'restarted' },
+    ])
+    expect((await latestRestart())?.detail).toMatchObject({ interrupted: false, model: 'sonnet', model_was: null })
+
+    const same = await restart(id, { runtime: 'claude', model: 'sonnet' })
+    expect(same.status).toBe(409)
+    expect(await same.text()).toContain('already runs on sonnet')
+    expect((await restart(id, { runtime: 'claude', model: 'no-such-model' })).status).toBe(400)
+    expect((await restart(id, { runtime: 'claude' })).status).toBe(200)
+    expect((await tasks.get(id))?.requested_model).toBeNull()
+  })
+
   it('names the EA as the actor when it asks', async () => {
     const id = await newTask()
     await turn(id, 'first')
