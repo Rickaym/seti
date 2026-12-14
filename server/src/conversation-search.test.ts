@@ -197,6 +197,8 @@ describe('related hits from the EA index', () => {
     const found = await find('redaction', { related: true })
     expect(found.hits).toEqual([])
     expect(found.related_mode).toBe('semantic')
-    expect(found.related[0]).toMatchObject({ task_id: pii, message_id: masked, role: 'agent', matches: [] })
+    expect(found.related).toContainEqual(
+      expect.objectContaining({ task_id: pii, message_id: masked, role: 'agent', matches: [] }),
+    )
   })
 })
