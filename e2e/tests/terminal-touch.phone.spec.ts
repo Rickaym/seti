@@ -1,6 +1,5 @@
 import type { CDPSession, Locator, Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
-import { menuButton } from './support/frame.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import {
   run,
@@ -10,15 +9,14 @@ import {
   terminalIn,
   terminalInput,
   typedInput,
-  openTerminalAlone,
+  openHomeTerminal,
 } from './support/terminal.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
 async function openTerminal(page: Page): Promise<Locator> {
   await page.goto('/#agents')
-  await menuButton(page).tap()
-  await openTerminalAlone(page)
+  await openHomeTerminal(page)
   return terminalIn(page)
 }
 
@@ -43,8 +41,8 @@ async function swipe(cdp: CDPSession, screen: Locator, from: number, to: number)
 const focusedTag = async (page: Page) => page.evaluate(() => document.activeElement?.tagName ?? '')
 
 test('a swipe scrolls back through the output, flings on and never raises the keyboard', async ({ page }) => {
-  const terminal = await openTerminal(page)
   const sent = typedInput(page)
+  const terminal = await openTerminal(page)
   await run(terminal, 'seq 1 600')
   await expect(screenOf(terminal)).toContainText('600')
   const input = terminalInput(terminal)
@@ -71,8 +69,8 @@ test('a swipe scrolls back through the output, flings on and never raises the ke
 })
 
 test('a swipe in a full-screen program sends it arrow keys, as a wheel does', async ({ page }) => {
-  const terminal = await openTerminal(page)
   const sent = typedInput(page)
+  const terminal = await openTerminal(page)
   await run(terminal, 'seq 1 300 | less')
   await expect(screenOf(terminal)).toContainText(':')
   await expect.poll(async () => topNumber(terminal)).toBe(1)
@@ -112,5 +110,6 @@ test('two fingers spreading on the terminal grow its font, and the shell hears t
   await expect.poll(async () => (await screenRows(terminal)).drawn).toBeLessThan(resting - 5)
   expect(await shellRows(terminal)).toBe((await screenRows(terminal)).drawn)
   await page.reload()
+  await openHomeTerminal(page)
   await expect.poll(async () => (await screenRows(terminal)).drawn).toBeLessThan(resting - 5)
 })

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { agentPanel, expectTab, panelTab, terminalTabs } from './support/calm-panel.js'
+import { newShell } from './support/drawer-terminal.js'
 import { seedTreeAgent, treeRow } from './support/files-tree.js'
 import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone } from './support/phone-layout.js'
@@ -41,6 +42,8 @@ test('the right panel is a full-screen sheet with its tabs, and Back returns to 
   await expectFitsPhone(page, 'files in the panel')
 
   await panelTab(page, 'Terminal').tap()
+  await expect(terminalTabs(page)).toHaveCount(0)
+  await newShell(page, panel, 'This agent')
   await expect(terminalTabs(page)).toHaveCount(1)
   await expect(panel.getByRole('toolbar', { name: 'Terminal keys' })).toBeVisible()
   await expect(panel.getByRole('textbox', { name: 'Shell input', exact: true })).toBeVisible()

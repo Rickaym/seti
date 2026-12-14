@@ -1,3 +1,4 @@
+import { newShell } from './support/drawer-terminal.js'
 import { expect, test, unique } from './support/fixtures.js'
 import { modToggle, setModEnabled } from './support/mods.js'
 import { tapMoreAction } from './support/phone-agent.js'
@@ -41,6 +42,7 @@ test('with Vim mode on, a phone terminal still sends Ctrl+\\ to its shell', asyn
   await page.goto(`/#agents/${id}`)
   await tapMoreAction(page, 'Terminal')
   const terminal = terminalIn(page)
+  await newShell(page, terminal, 'This agent')
   await run(terminal, 'sleep 30; echo woke-$((2+3))')
   await expect(screenOf(terminal)).toContainText('sleep 30; echo woke-')
   const mark = sent.length

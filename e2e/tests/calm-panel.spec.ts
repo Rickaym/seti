@@ -48,7 +48,10 @@ test('Files opens in the right panel beside the chat, resizes and closes with Es
   await expect(files).toBeVisible()
 })
 
-test("Terminal holds the agent's terminals as sub-tabs, each a working shell", async ({ page, request }) => {
+test("Terminal holds the agent's terminals as sub-tabs, each a working shell, and starts none itself", async ({
+  page,
+  request,
+}) => {
   await stopAllTerminals(request)
   const title = unique('Panel terminal')
   const id = await startIdleAgent(request, title)
@@ -56,9 +59,10 @@ test("Terminal holds the agent's terminals as sub-tabs, each a working shell", a
   await header(page).getByRole('button', { name: 'Terminal', exact: true }).click()
   await expectTab(page, 'Terminal')
   await expect(page).toHaveURL(new RegExp(`#agents/${id}$`, 'u'))
-  await expect(terminalTabs(page)).toHaveCount(1)
-  await expect(terminalTabs(page).first()).toHaveText(title)
   const shell = agentPanel(page)
+  await expect(terminalTabs(page)).toHaveCount(0)
+  await newShell(page, shell, 'This agent')
+  await expect(terminalTabs(page).first()).toHaveText(title)
   await run(shell, 'echo seti-in-panel')
   await expect(screenOf(shell)).toContainText(/echo seti-in-panel.*seti-in-panel/u)
 

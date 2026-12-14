@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import type { Task, WorkspaceEntry } from '@seti/shared'
+import { expectTab, terminalTabs } from './support/calm-panel.js'
+import { newShell } from './support/drawer-terminal.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
-import { menuButton } from './support/frame.js'
 import { mainGrid } from './support/grid.js'
 import { tapMoreAction } from './support/phone-agent.js'
 import { expectFitsPhone } from './support/phone-layout.js'
@@ -10,15 +11,20 @@ import {
   run,
   screenOf,
   startIdleAgent,
+  stopAllTerminals,
   terminalIn,
   terminalInput,
   typedInput,
-  openTerminalAlone,
+  openHomeTerminal,
 } from './support/terminal.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
-test("an agent's More sheet opens a terminal alone on the whole screen, with the keys and a switcher", async ({
+test.beforeEach(async ({ request }) => {
+  await stopAllTerminals(request)
+})
+
+test("an agent's More sheet opens its Terminal tab on the whole screen, with the keys, sub-tabs and actions", async ({
   page,
   request,
 }) => {
@@ -26,14 +32,15 @@ test("an agent's More sheet opens a terminal alone on the whole screen, with the
   const id = await startIdleAgent(request, title)
   await page.goto(`/#agents/${id}`)
   await tapMoreAction(page, 'Terminal')
-  await expect(page).toHaveURL(/#agents\/terminal\/[\w-]+$/u)
+  await expectTab(page, 'Terminal')
   const terminal = terminalIn(page)
-  const switcher = terminal.getByRole('button', { name: 'Switch terminal' })
-  await expect(switcher).toHaveText(title)
   const box = await terminal.boundingBox()
   const viewport = page.viewportSize()
   expect(box?.width).toBe(viewport?.width)
   expect(box?.height).toBeGreaterThan((viewport?.height ?? 0) * 0.8)
+  await expect(terminal.getByText('No terminal is open.')).toBeVisible()
+  await newShell(page, terminal, 'This agent')
+  await expect(terminalTabs(page)).toHaveText([title])
   const keys = terminal.getByRole('toolbar', { name: 'Terminal keys' })
   await expect(keys.getByRole('button').first()).toHaveText('Esc')
 
@@ -51,54 +58,47 @@ test("an agent's More sheet opens a terminal alone on the whole screen, with the
   await expect(terminal).toBeVisible()
   await expectFitsPhone(page, 'terminal')
 
-  await switcher.tap()
-  await page.getByRole('menuitem', { name: 'New terminal' }).tap()
-  await expect(switcher).toHaveText('Terminal')
+  await newShell(page, terminal, 'Home')
+  await expect(terminalTabs(page)).toHaveText([title, 'Home'])
   await run(terminal, 'echo second-$((2+2))')
   await expect(screenOf(terminal)).toContainText('second-4')
-  await switcher.tap()
-  await expect(page.getByRole('menuitem')).toHaveText([title, 'Terminal', 'New terminal', 'Rename'])
-  await expectFitsPhone(page, 'terminal switcher')
-  await page.getByRole('menuitem', { name: title }).tap()
-  await expect(switcher).toHaveText(title)
+  await terminal.getByRole('button', { name: 'More terminal actions' }).tap()
+  await expect(page.getByRole('menuitem')).toHaveText(['Find', 'Restart', 'Rename'])
+  await expectFitsPhone(page, 'terminal actions')
+  await page.keyboard.press('Escape')
+  await terminalTabs(page).first().tap()
   await expect(screenOf(terminal)).toContainText('phone-2')
   await expect(screenOf(terminal)).not.toContainText('second-4')
-  await switcher.tap()
-  await page.getByRole('menuitem', { name: 'Terminal', exact: true }).tap()
+  await terminalTabs(page).nth(1).tap()
   await expect(screenOf(terminal)).toContainText('second-4')
 
   await terminal.getByRole('button', { name: 'Close terminal', exact: true }).tap()
-  await expect(terminal).toHaveCount(0)
-  await expect(page).toHaveURL(/#agents\/terminal$/u)
-  const left = page
-    .getByRole('main')
-    .getByRole('list', { name: 'Terminals' })
-    .getByRole('button', { name: /^Open / })
-  await expect(left).toHaveCount(1)
-  await left.tap()
-  await expect(switcher).toHaveText(title)
+  await expect(terminalTabs(page)).toHaveText([title])
   await page.reload()
+  await tapMoreAction(page, 'Terminal')
   await expect(screenOf(terminal)).toContainText('phone-2')
-  await terminal.getByRole('button', { name: 'Back to terminals' }).tap()
+  await terminal.getByRole('button', { name: 'Back to the chat' }).tap()
   await expect(terminal).toHaveCount(0)
 })
 
-test('terminal tiles from the desktop grid open alone, since phones have no grid', async ({ page, request }) => {
+test("terminal tiles from the desktop grid show as home terminals in an agent's Terminal tab", async ({
+  page,
+  request,
+}) => {
   const [main] = await apiData<WorkspaceEntry[]>(request, '/workspaces')
   const tile = { id: randomUUID(), name: 'Grid shell', task: null }
   const layout = { panels: [{ i: 'p1', agent: null, terminal: tile, x: 0, y: 0, w: 12, h: 24 }], locked: false }
   expect((await request.put(`/api/mods/grid/layouts/${main?.id ?? ''}`, { data: { layout } })).ok()).toBe(true)
-  await page.goto('/#agents')
-  await menuButton(page).tap()
-  await openTerminalAlone(page)
+  await openHomeTerminal(page, { name: 'Grid shell' })
   const terminal = terminalIn(page)
-  await expect(terminal.getByRole('button', { name: 'Switch terminal' })).toHaveText('Grid shell')
+  await expect(terminalTabs(page)).toHaveText(['Grid shell'])
+  await expect(terminalTabs(page).first()).toHaveAttribute('aria-selected', 'true')
   await expect(terminal.getByRole('button', { name: 'Restart', exact: true })).toHaveCount(0)
   await run(terminal, 'echo tile-$((3+4))')
   await expect(screenOf(terminal)).toContainText('tile-7')
 
   await terminal.getByRole('button', { name: 'Close terminal', exact: true }).tap()
-  await expect(terminal).toHaveCount(0)
+  await expect(terminalTabs(page)).toHaveCount(0)
   await expect.poll(async () => (await mainGrid(request))?.layout.panels).toEqual([])
 })
 
@@ -108,9 +108,7 @@ test('Shift+Enter on the input line sends a new line, and an OSC 52 copy reaches
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   const sent = typedInput(page)
-  await page.goto('/#agents')
-  await menuButton(page).tap()
-  await openTerminalAlone(page, { fresh: true })
+  await openHomeTerminal(page, { fresh: true })
   const terminal = terminalIn(page)
   await run(terminal, 'echo ready-$((1+1))')
   await expect(screenOf(terminal)).toContainText('ready-2')

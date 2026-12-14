@@ -1,8 +1,7 @@
 import type { BrowserContext, Locator, Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
-import { menuButton } from './support/frame.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
-import { run, screenOf, terminalIn, terminalInput, typedInput, openTerminalAlone } from './support/terminal.js'
+import { run, screenOf, terminalIn, terminalInput, typedInput, openHomeTerminal } from './support/terminal.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
@@ -12,8 +11,7 @@ async function openTerminal(page: Page, context: BrowserContext): Promise<Locato
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await context.route('https://example.com/**', async (route) => route.fulfill({ body: 'docs' }))
   await page.goto('/#agents')
-  await menuButton(page).tap()
-  await openTerminalAlone(page)
+  await openHomeTerminal(page)
   return terminalIn(page)
 }
 
@@ -27,8 +25,8 @@ async function rowStart(terminal: Locator, text: string): Promise<{ x: number; y
 }
 
 test('a long press selects a word to copy, and Paste sends the clipboard to the shell', async ({ page, context }) => {
-  const terminal = await openTerminal(page, context)
   const sent = typedInput(page)
+  const terminal = await openTerminal(page, context)
   await run(terminal, 'echo copy-$((6*7))-done')
   await expect(
     screenOf(terminal)

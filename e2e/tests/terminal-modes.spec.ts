@@ -8,7 +8,7 @@ import {
   run,
   stopAllTerminals,
   terminalIn,
-  openTerminalAlone,
+  openHomeTerminal,
 } from './support/terminal.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
@@ -47,19 +47,20 @@ test('a program keeps the mouse after its terminal is shown again and after a re
   await stopAllTerminals(request)
   const sent = sentInput(page)
   await page.goto('/#settings')
-  await openTerminalAlone(page, { fresh: true })
+  await openHomeTerminal(page, { fresh: true })
   const terminal = terminalIn(page)
   await floodPastScrollback(terminal)
   await expect(mouseTracking(terminal)).toHaveCount(1)
 
   await sidebarButton(page, 'Settings').click()
   await expect(terminal).toHaveCount(0)
-  await openTerminalAlone(page)
+  await openHomeTerminal(page)
   await expect(terminal.getByText('Connecting...')).toHaveCount(0)
   await expect(mouseTracking(terminal), 'mouse tracking is on again after a remount').toHaveCount(1)
   await clickReports(terminal, sent, 'input', '\x1b[<0;')
 
   await page.reload()
+  await openHomeTerminal(page)
   await expect(terminal.getByText('Connecting...')).toHaveCount(0)
   await expect(mouseTracking(terminal), 'mouse tracking is on again after a reload').toHaveCount(1)
   await clickReports(terminal, sent, 'input', '\x1b[<0;')

@@ -7,7 +7,7 @@ import { expectClear, homeScreenApp, PORTRAIT, recordBadges, safeAreas } from '.
 import { expectFitsPhone } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { mockPushManager, PUSH_ENV, startPushService, type PushService } from './support/push.js'
-import { terminalIn, terminalInput, openTerminalAlone } from './support/terminal.js'
+import { terminalIn, terminalInput, openHomeTerminal } from './support/terminal.js'
 
 test.use({ serverEnv: { ...FAKE_CLAUDE_ENV, ...PUSH_ENV } })
 
@@ -98,8 +98,7 @@ test('the strip, the tabs and More clear the notch and the home indicator', asyn
 test('the terminal key bar sits on the home indicator inset without a second one', async ({ page }) => {
   await safeAreas(page, PORTRAIT)
   await page.goto('/#agents')
-  await menuButton(page).tap()
-  await openTerminalAlone(page)
+  await openHomeTerminal(page)
   const terminal = terminalIn(page)
   await expect(terminalInput(terminal)).toBeAttached()
   const keys = terminal.getByRole('toolbar', { name: 'Terminal keys' })

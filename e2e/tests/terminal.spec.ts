@@ -1,30 +1,37 @@
 import { randomUUID } from 'node:crypto'
-import type { AgentProcesses, Task, TerminalStatus, WorkspaceEntry } from '@seti/shared'
+import type { AgentProcesses, Task, TerminalRef, TerminalStatus, WorkspaceEntry } from '@seti/shared'
+import { seedIdleAgent } from './support/agent-chrome.js'
 import { agentHeader, moreRows } from './support/calm-header.js'
-import { openSeedDb } from './support/db.js'
-import { paths } from './support/env.js'
+import { agentPanel, expectTab, terminalTabs } from './support/calm-panel.js'
+import { newShell } from './support/drawer-terminal.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
 import { sidebarButton } from './support/frame.js'
 import { expectGridOn, openInGrid, toggleGrid } from './support/grid.js'
 import { expectHint } from './support/hint.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import {
+  openHomeTerminal,
+  openTerminalTab,
   run,
+  runningTerminals,
   screenOf,
   screenRows,
   shellPid,
   shellRows,
   startIdleAgent,
-  switchTo,
+  stopAllTerminals,
   terminalIn,
   tileIn,
   typedInput,
-  openTerminalAlone,
 } from './support/terminal.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
-test('with an agent open alone, Ctrl+` opens a terminal alone in its folder that a reload reattaches', async ({
+test.beforeEach(async ({ request }) => {
+  await stopAllTerminals(request)
+})
+
+test("Ctrl+` opens the agent's Terminal tab with no shell, and a shell in its folder reattaches after a reload", async ({
   page,
   request,
 }) => {
@@ -33,117 +40,135 @@ test('with an agent open alone, Ctrl+` opens a terminal alone in its folder that
   await page.goto(`/#agents/${id}`)
   await expect(agentHeader(page).getByRole('heading', { name: title })).toBeVisible()
   await page.keyboard.press('Control+Backquote')
-  await expect(page).toHaveURL(/#agents\/terminal\/[\w-]+$/u)
+  await expectTab(page, 'Terminal')
   const terminal = terminalIn(page)
-  await expect(terminal.getByRole('button', { name: 'Switch terminal' })).toHaveText(title)
-  await expectHint(page, terminal.getByText(title, { exact: true }).last(), /^On this machine: \//u)
-  await run(terminal, 'echo seti-alone && pwd')
-  await expect(screenOf(terminal)).toContainText(/echo seti-alone.*seti-alone/u)
+  await expect(terminal.getByText('No terminal is open.')).toBeVisible()
+  await expect(terminalTabs(page)).toHaveCount(0)
+  expect(await runningTerminals(request)).toEqual([])
+
+  await newShell(page, terminal, 'This agent')
+  await expect(terminalTabs(page)).toHaveText([title])
+  await run(terminal, 'echo seti-drawer && pwd')
+  await expect(screenOf(terminal)).toContainText(/echo seti-drawer.*seti-drawer/u)
   await expect(screenOf(terminal)).toContainText((await apiData<Task>(request, `/tasks/${id}`)).cwd)
+  await expectHint(page, terminalTabs(page).first(), /^On this machine: \//u)
   const shells = async () => (await apiData<AgentProcesses>(request, `/tasks/${id}/processes`)).terminals
   await expect.poll(shells).toMatchObject([{ attached: true, sandboxed: false, shell: '/bin/bash' }])
   const [{ pid }] = (await shells()) as [TerminalStatus]
 
   await page.reload()
-  await expect(screenOf(terminal)).toContainText(/echo seti-alone.*seti-alone/u)
+  await openTerminalTab(page)
+  await expect(screenOf(terminal)).toContainText(/echo seti-drawer.*seti-drawer/u)
   await expect.poll(async () => (await shells())[0]).toMatchObject({ pid, attached: true })
 
   await sidebarButton(page, 'Settings').click()
   await expect(terminal).toHaveCount(0)
-  await expect.poll(async () => (await shells())[0]).toMatchObject({ pid, attached: false })
   await page.keyboard.press('Control+Backquote')
-  await expect(screenOf(terminal)).toContainText('seti-alone')
+  await expect(terminal).toHaveCount(0)
+  await page.goto(`/#agents/${id}`)
+  await expectTab(page, 'Terminal')
+  await expect(screenOf(terminal)).toContainText('seti-drawer')
   await expect.poll(async () => (await shells())[0]).toMatchObject({ pid, attached: true })
 
   await terminal.getByRole('button', { name: 'Close terminal', exact: true }).click()
-  await expect(terminal).toHaveCount(0)
-  await expect(page).toHaveURL(/#agents\/terminal$/u)
+  await expect(terminalTabs(page)).toHaveCount(0)
   await expect.poll(shells).toEqual([])
+  await page.keyboard.press('Control+Backquote')
+  await expect(terminal).toHaveCount(0)
+  await expect(agentHeader(page).getByRole('button', { name: 'Terminal', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  )
 })
 
-test('the switcher opens, names and switches terminals, and a stopped shell restarts', async ({ page }) => {
-  await page.goto('/#settings')
-  await openTerminalAlone(page)
+test("the Terminal tab's bar renames, finds and switches terminals, and a stopped shell restarts", async ({ page }) => {
+  await openHomeTerminal(page)
   const terminal = terminalIn(page)
-  const switcher = terminal.getByRole('button', { name: 'Switch terminal' })
-  await expect(switcher).toHaveText('Terminal')
+  await expect(terminalTabs(page)).toHaveText(['Home'])
   await run(terminal, 'pwd; echo one-$((0+1))')
-  await expect(screenOf(terminal)).toContainText(paths.home)
   await expect(screenOf(terminal)).toContainText('one-1')
 
-  await switchTo(page, terminal, 'New terminal')
-  await expect(switcher).toHaveText('Terminal 2')
+  await newShell(page, terminal, 'Home')
+  await expect(terminalTabs(page)).toHaveText(['Home', 'Home 2'])
   await run(terminal, 'echo two-$((1+1)); echo pid-$$')
   await expect(screenOf(terminal)).toContainText('two-2')
   await expect(screenOf(terminal)).not.toContainText('one-1')
-  await switcher.click()
+  await terminal.getByRole('button', { name: 'More terminal actions' }).click()
   await page.getByRole('menuitem', { name: 'Rename' }).click()
   const name = terminal.getByRole('textbox', { name: 'Terminal name' })
   await name.fill('build')
   await name.press('Enter')
-  await expect(switcher).toHaveText('build')
+  await expect(name).toHaveCount(0)
+  await expect(terminalTabs(page)).toHaveText(['Home', 'build'])
 
-  await switchTo(page, terminal, 'Terminal')
+  await terminal.getByRole('button', { name: 'Find in terminal output' }).click()
+  const find = terminal.getByRole('searchbox', { name: 'Find in terminal' })
+  await expect(find).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(find).toHaveCount(0)
+
+  await terminalTabs(page).first().click()
   await expect(screenOf(terminal)).toContainText('one-1')
-  await switchTo(page, terminal, 'build')
+  await terminalTabs(page).nth(1).click()
   await expect(screenOf(terminal)).toContainText('two-2')
   const pid = await shellPid(screenOf(terminal))
 
-  const id = /#agents\/terminal\/([\w-]+)$/u.exec(page.url())?.[1] ?? ''
+  const id = await page.evaluate(() => {
+    const list = JSON.parse(localStorage.getItem('seti.terminals') ?? '{}') as { terminals?: TerminalRef[] }
+    return list.terminals?.find((entry) => entry.name === 'build')?.id ?? ''
+  })
   expect((await page.request.post(`/api/terminals/${id}/stop`, { data: {} })).ok(), 'stop the shell').toBe(true)
   await expect(terminal.getByRole('status')).toHaveText('Stopped from Seti')
   await terminal.getByRole('button', { name: 'Restart', exact: true }).click()
   await run(terminal, 'echo after-$((2+2)); echo pid-$$')
   await expect(screenOf(terminal)).toContainText('after-4')
-  expect(await shellPid(screenOf(terminal))).not.toBe(pid)
+  const restarted = await shellPid(screenOf(terminal))
+  expect(restarted).not.toBe(pid)
 
-  await page.goto('about:blank')
-  expect((await page.request.post(`/api/terminals/${id}/stop`, { data: {} })).ok(), 'stop it unseen').toBe(true)
-  await page.goto('/#settings')
-  await page.keyboard.press('Control+Backquote')
-  await expect(switcher).toHaveText('build')
-  await expect(terminal.getByRole('button', { name: 'Restart', exact: true })).toHaveCount(0)
-  await run(terminal, 'echo again-$((3+3))')
+  await terminal.getByRole('button', { name: 'Restart terminal' }).click()
+  await run(terminal, 'echo again-$((3+3)); echo pid-$$')
   await expect(screenOf(terminal)).toContainText('again-6')
+  expect(await shellPid(screenOf(terminal))).not.toBe(restarted)
 })
 
-test('a terminal moves into the grid and opens alone again, keeping its shell', async ({ page, request }) => {
+test('a home terminal moves into the grid from an empty panel and back, keeping its shell', async ({
+  page,
+  request,
+}) => {
   const [main] = await apiData<WorkspaceEntry[]>(request, '/workspaces')
   const empty = { layout: { panels: [], locked: false } }
   expect((await request.put(`/api/mods/grid/layouts/${main?.id ?? ''}`, { data: empty })).ok()).toBe(true)
-  await page.goto('/#settings')
-  await openTerminalAlone(page)
+  await openHomeTerminal(page)
   const terminal = terminalIn(page)
   await run(terminal, 'echo moving-$((6*7)); echo pid-$$')
   await expect(screenOf(terminal)).toContainText('moving-42')
   const pid = await shellPid(screenOf(terminal))
+  const agent = page.url()
 
-  await terminal.getByRole('button', { name: 'Open in grid' }).click()
-  const tile = tileIn(page)
+  await page.goto('/#agents')
+  await toggleGrid(page)
   await expectGridOn(page, true)
+  await page.getByRole('option', { name: /^Home terminal$/u }).click()
+  const tile = tileIn(page, 'Home')
   await run(tile, 'echo tile-pid-$$')
   await expect(screenOf(tile)).toContainText(`tile-pid-${pid}`)
 
   await tile.getByRole('button', { name: 'More terminal actions' }).click()
-  await page.getByRole('menuitem', { name: 'Open alone' }).click()
-  await expect(page).toHaveURL(/#agents\/terminal\//u)
-  await expectGridOn(page, false)
-  await expect(screenOf(terminal)).toContainText(`tile-pid-${pid}`)
-
-  await toggleGrid(page)
-  await expect(tile).toBeVisible()
-  await tile.getByRole('button', { name: 'More terminal actions' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Open alone' })).toHaveCount(0)
   await page.getByRole('menuitem', { name: 'Remove from grid' }).click()
   await expect(tile).toHaveCount(0)
-  await page.getByRole('option', { name: /^Terminal terminal$/u }).click()
-  await run(tile, 'echo back-pid-$$')
-  await expect(screenOf(tile)).toContainText(`back-pid-${pid}`)
-  await tile.getByRole('button', { name: 'Close terminal' }).click()
-  await expect(tile).toHaveCount(0)
+  await toggleGrid(page)
+  await expectGridOn(page, false)
+  await page.goto(agent)
+  await openTerminalTab(page)
+  await terminalTabs(page).filter({ hasText: 'Home' }).click()
+  await run(terminal, 'echo back-pid-$$')
+  await expect(screenOf(terminal)).toContainText(`back-pid-${pid}`)
 })
 
-test('the dock a viewer left becomes terminals Ctrl+` opens', async ({ page }) => {
-  await page.goto('/#settings')
+test("the dock a viewer left becomes terminals an agent's Terminal tab lists", async ({ page }) => {
+  const host = await seedIdleAgent(unique('Dock host'))
+  await page.goto(`/#agents/${host}`)
   const id = randomUUID()
   const dock = {
     open: true,
@@ -159,22 +184,18 @@ test('the dock a viewer left becomes terminals Ctrl+` opens', async ({ page }) =
     localStorage.setItem('seti.terminal.dock', stored)
   }, JSON.stringify(dock))
   await page.reload()
-  await expect(sidebarButton(page, 'Terminals')).toBeVisible()
-  await page.keyboard.press('Control+Backquote')
-  await expect(page).toHaveURL(new RegExp(`#agents/terminal/${id}$`, 'u'))
+  await openTerminalTab(page)
+  await expect(terminalTabs(page)).toHaveText(['Home', 'Old shell'])
+  await terminalTabs(page).nth(1).click()
   const terminal = terminalIn(page)
-  await expect(terminal.getByRole('button', { name: 'Switch terminal' })).toHaveText('Old shell')
   await run(terminal, 'echo kept-$((1+1))')
   await expect(screenOf(terminal)).toContainText('kept-2')
-  await terminal.getByRole('button', { name: 'Switch terminal' }).click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Home', 'Old shell', 'New terminal', 'Rename'])
-  await page.keyboard.press('Escape')
   const stored = await page.evaluate(() => [
     localStorage.getItem('seti.terminal.dock'),
     localStorage.getItem('seti.terminals'),
   ])
   expect(stored[0]).toBeNull()
-  expect(JSON.parse(stored[1] ?? '{}')).toMatchObject({ recent: id })
+  expect(JSON.parse(stored[1] ?? '{}')).toMatchObject({ terminals: [{ name: 'Home' }, { id, name: 'Old shell' }] })
 })
 
 test('the shell gets every row the view has, and Ctrl+C, Ctrl+V and copy work as in a desktop terminal', async ({
@@ -182,8 +203,7 @@ test('the shell gets every row the view has, and Ctrl+C, Ctrl+V and copy work as
   context,
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-  await page.goto('/#settings')
-  await openTerminalAlone(page)
+  await openHomeTerminal(page)
   const terminal = terminalIn(page)
   await run(terminal, 'echo ready-$((1+1))')
   await expect(screenOf(terminal)).toContainText('ready-2')
@@ -230,8 +250,7 @@ test('Shift+Enter sends a new line, and a program copies to the clipboard throug
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   const sent = typedInput(page)
-  await page.goto('/#settings')
-  await openTerminalAlone(page)
+  await openHomeTerminal(page)
   const terminal = terminalIn(page)
   await run(terminal, 'echo ready-$((1+1))')
   await expect(screenOf(terminal)).toContainText('ready-2')
@@ -252,18 +271,17 @@ test('Shift+Enter sends a new line, and a program copies to the clipboard throug
   ).toEqual([])
 })
 
-test("agents' own menus no longer carry a terminal row", async ({ page }) => {
-  const db = openSeedDb()
-  const id = randomUUID()
+test("agents' More menus carry no terminal row, and a grid tile's header has no Terminal button", async ({ page }) => {
   const title = unique('No terminal')
-  await db.idleTask(id, title, paths.checkout, new Date().toISOString())
-  await db.close()
+  const id = await seedIdleAgent(title)
   await page.goto(`/#agents/${id}`)
   await expect(agentHeader(page).getByRole('heading', { name: title })).toBeVisible()
   expect(await moreRows(page)).not.toContainEqual(expect.stringMatching(/Terminal/))
   await openInGrid(page)
   const cell = page.locator('[data-grid-panel]').filter({ has: page.getByRole('heading', { name: title }) })
+  await expect(cell.getByRole('button', { name: 'Terminal', exact: true })).toHaveCount(0)
   await cell.getByRole('button', { name: 'More actions' }).click()
   await expect(page.getByRole('menuitem', { name: 'Processes' })).toBeVisible()
   await expect(page.getByRole('menuitem', { name: /Terminal/ })).toHaveCount(0)
+  await expect(agentPanel(page)).toHaveCount(0)
 })

@@ -6,9 +6,8 @@ import type { Locator, Page } from '@playwright/test'
 import type { WorkspaceEntry } from '@seti/shared'
 import { paths } from '../tests/support/env.js'
 import { apiData, expect } from '../tests/support/fixtures.js'
-import { menuButton } from '../tests/support/frame.js'
 import { toggleGrid } from '../tests/support/grid.js'
-import { openTerminalAlone, run, screenOf, terminalIn, tileIn } from '../tests/support/terminal.js'
+import { openHomeTerminal, run, screenOf, terminalIn, tileIn } from '../tests/support/terminal.js'
 import { NOW } from './clock.js'
 import { AGENTS } from './seed.js'
 
@@ -110,9 +109,7 @@ export async function gridTerminal(page: Page): Promise<void> {
 /** A shell on a phone, with the key row above the input line. */
 export async function phoneTerminal(page: Page): Promise<void> {
   await putGrid(page, [])
-  await page.goto('/#agents')
-  await menuButton(page).tap()
-  await openTerminalAlone(page)
+  await openHomeTerminal(page)
   const terminal = terminalIn(page)
   await enterRepo(terminal)
   await run(terminal, 'git status -sb')

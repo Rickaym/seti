@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Locator, Page } from '@playwright/test'
 import { messageBox } from './support/calm-chat.js'
+import { agentPanel, expectTab } from './support/calm-panel.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { expect, test, unique } from './support/fixtures.js'
@@ -96,12 +97,12 @@ test('the agent view takes the screen from the tabs and still gives the chat mos
   await expect(tabBar(page)).toBeVisible()
 })
 
-test('the agent header matches the terminal bar, and the terminal opens from More', async ({ page }) => {
+test("the agent header matches the drawer's bar, and the Terminal tab opens from More", async ({ page }) => {
   await openAgent(page, unique('Room terminal'))
   const agentBar = await edgesAtRest(page, header(page))
   await tapMoreAction(page, 'Terminal')
-  await expect(page).toHaveURL(/#agents\/terminal\/[\w-]+$/u)
-  const bar = page.getByRole('region', { name: 'Terminal' }).locator('[data-slot="page-bar"]')
+  await expectTab(page, 'Terminal')
+  const bar = agentPanel(page).locator('[data-slot="page-bar"]')
   expect((await edgesAtRest(page, bar)).height).toBe(agentBar.height)
 })
 

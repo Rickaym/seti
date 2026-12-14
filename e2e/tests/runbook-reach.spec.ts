@@ -3,7 +3,7 @@ import type { WorkspaceEntry } from '@seti/shared'
 import { apiData, expect, test } from './support/fixtures.js'
 import { sidebarButton } from './support/frame.js'
 import { toggleGrid } from './support/grid.js'
-import { screenOf, terminalIn, tileIn, typedInput, openTerminalAlone, addTerminalTile } from './support/terminal.js'
+import { screenOf, terminalIn, tileIn, typedInput, openHomeTerminal, addTerminalTile } from './support/terminal.js'
 import { addRunbook, clearRunbook, runbookIn } from './support/text-pad.js'
 
 const CHORD = 'Control+Shift+Y'
@@ -57,7 +57,7 @@ test('Ctrl+Shift+Y opens the runbook with nothing focused, in a text field, in t
   await expect(reply, 'the chat box keeps its text').toHaveValue('draft')
 
   const sent = typedInput(page)
-  await openTerminalAlone(page)
+  await openHomeTerminal(page)
   const input = await shellReady(terminalIn(page))
   await input.focus()
   await opensRunbook(page, 'a terminal')
@@ -75,7 +75,7 @@ test.describe('on a Mac', () => {
   }) => {
     await page.goto('/#settings')
     await padReady(page)
-    await openTerminalAlone(page)
+    await openHomeTerminal(page)
     await (await shellReady(terminalIn(page))).focus()
     await page.keyboard.press('Meta+Shift+Y')
     await expect(runbookIn(page).getByRole('combobox')).toBeFocused()
