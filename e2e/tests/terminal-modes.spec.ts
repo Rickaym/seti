@@ -13,6 +13,10 @@ import {
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
+test.afterEach(async ({ request }) => {
+  await stopAllTerminals(request)
+})
+
 /** Every input frame the page sends a terminal, typed text and raw bytes alike. */
 function sentInput(page: Page): { type: string; data: string }[] {
   const sent: { type: string; data: string }[] = []

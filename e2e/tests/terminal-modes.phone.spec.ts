@@ -11,6 +11,10 @@ import {
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
+test.afterEach(async ({ request }) => {
+  await stopAllTerminals(request)
+})
+
 test('on a phone, a program keeps the mouse after a reload replays its terminal', async ({ page, request }) => {
   test.slow()
   await stopAllTerminals(request)
