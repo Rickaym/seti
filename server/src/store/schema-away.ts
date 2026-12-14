@@ -61,3 +61,8 @@ ALTER TABLE request_ack DROP CONSTRAINT request_ack_outcome_check;
 ALTER TABLE request_ack ADD CONSTRAINT request_ack_outcome_check
   CHECK (outcome IN ('denied', 'answered', 'shelved', 'expired', 'allowed'));
 `
+
+/** How long the last Away was set to last, so the sidebar's one-click Away starts the same. */
+export const AWAY_LAST_HOURS = `
+ALTER TABLE away_settings ADD COLUMN last_hours INTEGER CHECK (last_hours IN (1, 2, 4, 8, 24));
+`

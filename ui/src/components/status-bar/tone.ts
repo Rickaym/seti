@@ -72,11 +72,11 @@ const BACKUP_TONES: Record<BackupLevel, StatusTone> = {
   off: 'muted',
   waiting: 'default',
   ok: 'default',
-  warning: 'warning',
+  warning: 'default',
 }
 
-/** Backups that are off stay quiet; only a failed, old or same-disk backup asks for a look. */
-export const backupTone = (health: BackupHealth): StatusTone => BACKUP_TONES[health.level]
+/** Only an alarm asks for a look: a failed run or no good backup in two intervals, not advice. */
+export const backupTone = (health: BackupHealth): StatusTone => (health.alarm ? 'warning' : BACKUP_TONES[health.level])
 
 /** A lost link is the network's state, not a fault of the server, so it stays quiet. */
 export function apiTone(connection: Connection): StatusTone {

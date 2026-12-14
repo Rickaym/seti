@@ -31,6 +31,8 @@ export interface SidebarItem {
   /** Words besides its group that find it in the Go to palette. */
   keywords?: string
   badge?: SectionBadge
+  /** False keeps it out of the wide sidebar's tools and rail; More and the palette list it. */
+  sidebar?: boolean
   /** A mod's section view; Seti's own sections render from the app's lazy panels. */
   view?: ComponentType<ModSectionProps>
 }

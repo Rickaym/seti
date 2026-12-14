@@ -82,7 +82,7 @@ test('every status item but needs you sits under the tools, and folds into Statu
   await page.keyboard.press('Escape')
 })
 
-test('collapsed to the rail the section is one health mark, and every item waits in Status', async ({
+test('collapsed to the rail the section is a health mark and a usage ring, and every item waits in Status', async ({
   page,
   request,
 }) => {
@@ -93,7 +93,8 @@ test('collapsed to the rail the section is one health mark, and every item waits
   await expect(sidebar(page)).toHaveAttribute('data-shape', 'rail')
   const section = statusBar(page)
   await expect(section).toHaveAttribute('data-shape', 'rail')
-  await expect(section.getByRole('button').filter({ visible: true })).toHaveCount(1)
+  await expect(section.getByRole('button').filter({ visible: true })).toHaveCount(2)
+  await expect(section.getByRole('button', { name: 'Plan usage: Logged out' })).toBeVisible()
   await expect(healthButton(page)).toHaveAccessibleName(/^Status: 4 to check/)
   const mark = await healthButton(page).boundingBox()
   expect(Math.min(mark?.width ?? 0, mark?.height ?? 0)).toBeGreaterThanOrEqual(44)
@@ -109,13 +110,20 @@ test('collapsed to the rail the section is one health mark, and every item waits
   await expect(statusItem(page, 'Disk filling up')).toBeVisible()
 })
 
-test('Away sits on the stats line with the health mark and the plan', async ({ page, request }) => {
+test('the open sidebar shows Away as a tool and the plan as its usage row, never as line items', async ({
+  page,
+  request,
+}) => {
   await crowdSky(page, request)
   await page.setViewportSize({ width: 1920, height: 900 })
   await page.goto('/')
-  const stats = statusBar(page).getByRole('group', { name: 'Health' }).locator('..')
-  await expect(stats.locator('[data-fold-key="away"]')).toBeAttached()
-  await expect(statusBar(page).getByRole('group', { name: 'Work' }).locator('[data-fold-key="away"]')).toHaveCount(0)
+  await expect(
+    sidebar(page).getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Away' }),
+  ).toBeVisible()
+  for (const key of ['away', 'account']) {
+    await expect(statusBar(page).locator(`[data-fold-key="${key}"]`)).toHaveCount(0)
+  }
+  await expect(statusBar(page).locator('[data-slot="usage-row"]')).toHaveText('Logged out')
 })
 
 test('Update shows under the tools while a new build waits', async ({ page }) => {

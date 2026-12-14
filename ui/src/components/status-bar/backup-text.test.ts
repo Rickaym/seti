@@ -21,12 +21,18 @@ const health = (change: Partial<BackupHealth>): BackupHealth => ({
 })
 
 describe('the backup line', () => {
-  it('names each state, and only a warning takes the warning tone', () => {
+  it('names each state, and only an alarm takes the warning tone', () => {
     const off = health({})
     const waiting = health({ level: 'waiting' })
     const ok = health({ level: 'ok', last_good: good, last_run: good })
-    const failed = health({ level: 'warning', last_good: good, last_run: { ...good, ok: false, reason: 'x' } })
-    const old = health({ level: 'warning', last_good: good, last_run: good, reasons: ['old'] })
+    const failed = health({
+      level: 'warning',
+      last_good: good,
+      last_run: { ...good, ok: false, reason: 'x' },
+      alarm: true,
+    })
+    const old = health({ level: 'warning', last_good: good, last_run: good, reasons: ['old'], alarm: true })
+    const shared = health({ level: 'warning', last_good: good, last_run: good, reasons: ['disk'] })
     expect([off, waiting, ok, failed, old].map(backupTitle)).toEqual([
       'Backups off',
       'No backup yet',
@@ -34,7 +40,14 @@ describe('the backup line', () => {
       'Backup failed',
       'Backup to check',
     ])
-    expect([off, waiting, ok, failed].map(backupTone)).toEqual(['muted', 'default', 'default', 'warning'])
+    expect([off, waiting, ok, failed, old, shared].map(backupTone)).toEqual([
+      'muted',
+      'default',
+      'default',
+      'warning',
+      'warning',
+      'default',
+    ])
   })
 
   it('says when, how big and where the last good backup went', () => {

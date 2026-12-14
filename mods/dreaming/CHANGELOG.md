@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+
+Dreams leaves the wide sidebar's row of tools: the command palette opens it, the phone's More page
+keeps it as a tile, and the mod's page in Settings, Mods has Open Dreams. Needs mod API 1.46.
+
 ## 1.4.1
 
 With the Calm layout on, the log's figures and rows use the type scale's sizes.

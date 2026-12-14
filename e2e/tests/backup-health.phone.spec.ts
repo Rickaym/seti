@@ -1,6 +1,6 @@
-import { FAILED_BACKUP, scratchBackupFolder, serveBackupHealth } from './support/backup.js'
+import { FAILED_BACKUP, SAME_DISK_BACKUP, scratchBackupFolder, serveBackupHealth } from './support/backup.js'
 import { expect, test, toasts } from './support/fixtures.js'
-import { healthSheet, reachHealthButton } from './support/frame.js'
+import { failureMark, healthGroup, healthSheet, reachHealthButton } from './support/frame.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 
 test('on a phone a failed backup turns Health amber and its row opens the Backups card', async ({ page }) => {
@@ -20,6 +20,18 @@ test('on a phone a failed backup turns Health amber and its row opens the Backup
   await card.scrollIntoViewIfNeeded()
   await expect(card).toContainText('The last backup failed: ENOSPC: no space left on device, write.')
   await expectFitsPhone(page, 'the Storage page with a failed backup')
+})
+
+test('on a phone a backup folder on the data disk raises nothing, and waits in the Status sheet', async ({ page }) => {
+  await serveBackupHealth(page, SAME_DISK_BACKUP)
+  await page.goto('/#agents')
+  await expect(failureMark(page)).toHaveCount(0)
+  const health = await reachHealthButton(page)
+  await expect(healthGroup(page).locator('[data-fold-key="backup"]')).toHaveCount(0)
+  await health.tap()
+  const row = healthSheet(page).getByRole('button', { name: /^Backup to check/ })
+  await expect(row).toHaveAttribute('data-tone', 'default')
+  await expect(row).toContainText('same disk as the data')
 })
 
 test('a phone sets the backup folder by touch', async ({ page }) => {

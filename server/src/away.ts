@@ -33,6 +33,7 @@ export async function awayState(): Promise<AwayState> {
     until: on === null ? null : row.until,
     message: row.message ?? DEFAULT_AWAY_MESSAGE,
     mode: row.mode,
+    hours: row.last_hours,
   }
 }
 
@@ -56,10 +57,11 @@ function arm(since: string, until: string | null): void {
 
 const untilText = (until: string | null) => (until === null ? 'until turned off' : `until ${until}`)
 
-async function startAway(hours: AwayInput['hours']): Promise<void> {
+async function startAway(given: AwayInput['hours']): Promise<void> {
   const since = new Date().toISOString()
-  const until = hours === undefined || hours === null ? null : new Date(Date.now() + hours * HOUR_MS).toISOString()
-  if (!(await away.start(since, until))) {
+  const hours = given ?? null
+  const until = hours === null ? null : new Date(Date.now() + hours * HOUR_MS).toISOString()
+  if (!(await away.start(since, until, hours))) {
     return
   }
   await audit.record({
