@@ -76,7 +76,7 @@ export function OwnMessageNav({
       aria-label="Your messages"
       data-testid="own-message-nav"
       className={cn(
-        'absolute right-3 bottom-[calc(0.75rem+var(--notice-bar-room,0px))] flex flex-col items-center overflow-hidden rounded-xl border border-border bg-background shadow-md',
+        'absolute right-3 bottom-[calc(0.75rem+var(--notice-bar-room,0px)+var(--composer-lap,0px))] flex flex-col items-center overflow-hidden rounded-xl border border-border bg-background shadow-md',
         overCard && 'invisible',
       )}
     >

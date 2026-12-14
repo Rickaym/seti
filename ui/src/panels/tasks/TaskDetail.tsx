@@ -47,7 +47,7 @@ import { TaskSettings } from '@/panels/tasks/TaskSettings'
 import { HeaderUnseenDot } from '@/panels/tasks/UnseenDot'
 import type { ActionHandlers } from '@/panels/tasks/agent-actions'
 import { useAgentFrame, type AgentFrame } from '@/panels/tasks/agent-frame'
-import { diffOpenerOf, panelOpeners, rightPanel, useAgentPanel } from '@/panels/tasks/agent-panel'
+import { diffOpenerOf, panelOpeners, rightPanel, useAgentPanel, useRestoredTab } from '@/panels/tasks/agent-panel'
 import { HeaderState } from '@/panels/tasks/calm/HeaderState'
 import type { CommandHost, SettingsRequest } from '@/panels/tasks/commands/types'
 import { stepNow } from '@/panels/tasks/plan-progress'
@@ -125,14 +125,27 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
   const root = useRef<HTMLDivElement>(null)
   const [draft, setDraft] = useDraft(taskDraftKey(task.id))
   const [rewinding, setRewinding] = useState(false)
-  const filesPane = useFilesPane(task.id)
-  const requestsPane = useRequestsPane(task.id, filesPane)
-  const hasTerminal = useAgentHasTerminal(task.id)
   const narrow = useNarrow()
   const frame = useAgentFrame()
+  const openTab = useRestoredTab(frame === null && !narrow)
+  const filesPane = useFilesPane(task.id, openTab === 'files')
+  const requestsPane = useRequestsPane(task.id, filesPane)
+  const hasTerminal = useAgentHasTerminal(task.id)
   const { rows, pending } = usePanelRows(stream, frame)
-  const processes = useAgentProcesses(task.id, stream.session.open || hasTerminal, frame?.focused !== false)
-  const panel = useAgentPanel({ frame, taskId: task.id, files: filesPane, processes, requests: requestsPane })
+  const processes = useAgentProcesses(
+    task.id,
+    stream.session.open || hasTerminal,
+    frame?.focused !== false,
+    openTab === 'processes',
+  )
+  const panel = useAgentPanel({
+    frame,
+    taskId: task.id,
+    files: filesPane,
+    processes,
+    requests: requestsPane,
+    restored: openTab,
+  })
   const openers = panelOpeners(panel, filesPane, processes)
   const pin = usePin(task, onChanged)
   const [titleDraft, setTitleDraft] = useState<string | null>(null)

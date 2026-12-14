@@ -57,3 +57,16 @@ test('your message on a phone is set in the same size as the reply', async ({ pa
   const size = await outro.evaluate((node) => getComputedStyle(node).fontSize)
   await expect(transcript(page).locator('[data-own-message] [data-find-text]').first()).toHaveCSS('font-size', size)
 })
+
+test('the message box on a phone laps the transcript', async ({ page }) => {
+  const id = await seedCalmChat(unique('Calm lap phone'))
+  await page.goto(`/#agents/${id}`)
+  await expect(transcript(page).locator('p').filter({ hasText: CALM_CHAT.outro })).toBeVisible()
+  const pane = await transcript(page).boundingBox()
+  const top = await box(page).boundingBox()
+  if (pane === null || top === null) {
+    throw new Error('the chat is not laid out')
+  }
+  expect(pane.y + pane.height).toBeGreaterThan(top.y + 8)
+  expect(pane.y + pane.height).toBeLessThan(top.y + top.height)
+})
