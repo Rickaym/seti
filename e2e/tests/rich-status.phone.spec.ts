@@ -1,7 +1,9 @@
 import { expect, test } from './support/fixtures.js'
 import { menu, menuButton } from './support/frame.js'
-import { resetRichStatus, richStatusOn } from './support/mods.js'
+import { midMorningZone, resetRichStatus, richStatusOn } from './support/mods.js'
 import { expectFitsPhone, expectSwitchTarget, expectTouchTarget } from './support/phone-layout.js'
+
+test.use({ timezoneId: midMorningZone() })
 
 test.afterEach(async ({ request }) => {
   await resetRichStatus(request)
