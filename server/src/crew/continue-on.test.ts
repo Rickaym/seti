@@ -136,7 +136,7 @@ describe('Continue on another runtime', () => {
     expect(notes.map((row) => (row.payload as { session?: string }).session)).toContain('continued')
   })
 
-  it('refuses a move to its own runtime, to Codex while unsandboxed or off, and while a turn runs', async () => {
+  it('refuses its own model, to Codex while unsandboxed or off, and while a turn runs', async () => {
     const task = await make()
     expect((await move(task.id, { runtime: 'claude' })).status).toBe(409)
     expect((await move(task.id, { model: 'gpt-5.5' })).status).toBe(400)

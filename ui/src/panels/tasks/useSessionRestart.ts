@@ -27,6 +27,23 @@ export function restartQuestion(task: Task, running: boolean, caps: AgentCapabil
   }
 }
 
+/** The question before a restart on another model of the agent's own runtime. */
+export function modelQuestion(
+  task: Task,
+  model: string,
+  running: boolean,
+  caps: AgentCapabilities | null,
+): ConfirmOptions {
+  const effect = `${caps?.label ?? 'The runtime'} for "${task.title}" starts again on ${model}, resuming its session.`
+  return {
+    title: 'Switch model',
+    message: 'The conversation is kept.',
+    detail: [effect, ENDS, running ? STOPS : ''].filter((part) => part !== '').join(' '),
+    confirmLabel: running ? 'Stop and switch' : 'Switch',
+    icon: RotateCw,
+  }
+}
+
 /** Restarts the agent's session, stopping its turn first when `running`; false when it failed. */
 async function restartTask(task: Task, running: boolean, onChanged: () => void): Promise<boolean> {
   try {

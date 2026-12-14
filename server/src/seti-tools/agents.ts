@@ -23,7 +23,7 @@ import { HttpError } from '../http.js'
 import { deliverPending, dismissPending } from '../inputs.js'
 import { rewindTargets, rewindTask } from '../rewind-task.js'
 import { openQuerySince } from '../runner.js'
-import { restartSession } from '../session-restart.js'
+import { restartSession, restartVerb } from '../session-restart.js'
 import { subtaskBriefs } from '../subtask-cache.js'
 import {
   deleteTask,
@@ -328,11 +328,11 @@ const stopBackgroundWork = setiTool({
 const restartAgentSession = setiTool({
   name: 'restart_agent_session',
   description:
-    "Restart another agent's session, as when its MCP servers failed or it seems stuck: the conversation is kept and its background work ends; a running turn stops first. With runtime, continue it on that runtime instead: a new session there in the same folders, which gets a brief of its work.",
+    "Restart another agent's session, as when its MCP servers failed or it seems stuck: the conversation is kept and its background work ends; a running turn stops first. With another runtime, continue it there instead: a new session in the same folders, which gets a brief of its work. With its own runtime, restart it on the model named instead.",
   input: {
     task: taskRef,
     runtime: restartSessionInput.shape.runtime.describe(
-      'Only when the user asks for it: the runtime to continue the agent on, which Seti refuses while the user has it off.',
+      'Only when the user asks for it: the runtime to continue the agent on, or its own to change its model; Seti refuses one the user has off.',
     ),
     model: restartSessionInput.shape.model.describe(
       "Only with runtime and when the user names one; else that runtime's default.",
@@ -340,13 +340,15 @@ const restartAgentSession = setiTool({
   },
   run: async ({ task: ref, runtime, model }, ctx) => {
     const task = await liveTask(ref)
-    notSelf(ctx, task, runtime === undefined ? 'restart' : 'move to another runtime')
+    notSelf(ctx, task, restartVerb(task, runtime))
     await restartSession(task, { interrupt: true, runtime, model })
-    return done(
-      runtime === undefined
-        ? `Restarted the session of ${task.title}.`
-        : `${task.title} continues on ${RUNTIME_NAMES[runtime]}; its next message brings a brief of its work.`,
-    )
+    if (runtime === undefined) {
+      return done(`Restarted the session of ${task.title}.`)
+    }
+    if (runtime === task.runtime) {
+      return done(`Restarted the session of ${task.title} on ${model ?? 'its default model'}.`)
+    }
+    return done(`${task.title} continues on ${RUNTIME_NAMES[runtime]}; its next message brings a brief of its work.`)
   },
 })
 

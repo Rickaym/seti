@@ -248,16 +248,17 @@ ACTION_SPECS: list[ToolSpec] = [
         "restart_agent_session",
         "Restart an agent's session, as when its MCP servers failed to connect, a sign-in or config "
         "change should take effect, or it seems stuck: the conversation is kept, and its background "
-        "shells, processes and subagents end. A running turn stops first. With runtime, continue the "
-        "agent on that runtime instead: a new session there in the same folders, which gets a brief "
-        "of its work. Needs the user's yes.",
+        "shells, processes and subagents end. A running turn stops first. With another runtime, "
+        "continue the agent there instead: a new session in the same folders, which gets a brief "
+        "of its work. With its own runtime, restart it on the model named instead. Needs the "
+        "user's yes.",
         {
             "task": TASK_REF,
             "runtime": {
                 "type": "string",
                 "enum": ["claude", "codex", "gemini"],
-                "description": "Only when the user asks for it: the runtime to continue the agent on. "
-                "Seti refuses one the user has off.",
+                "description": "Only when the user asks for it: the runtime to continue the agent on, "
+                "or its own to change its model. Seti refuses one the user has off.",
             },
             "model": {
                 "type": "string",
@@ -511,8 +512,10 @@ CHANGE_TOOLS = frozenset(spec.name for spec in ACTION_SPECS) | SETTINGS_WRITES
 RUNTIME_NAMES = {"claude": "Claude Code", "codex": "Codex", "gemini": "Gemini"}
 
 
-def _restart_question(title: str, running: bool, runtime: str | None, model: str | None) -> tuple[str, str]:
-    """What restarting or moving the agent does, and the short form the user is asked."""
+def _restart_question(
+    title: str, running: bool, runtime: str | None, model: str | None, same: bool
+) -> tuple[str, str]:
+    """What restarting, switching the model of or moving the agent does, and the short form asked."""
     stop = " Its running turn stops first." if running else ""
     if runtime is None:
         effect = (
@@ -522,6 +525,13 @@ def _restart_question(title: str, running: bool, runtime: str | None, model: str
         )
         return effect, f"restart the session of {title}"
     name = RUNTIME_NAMES.get(runtime, runtime)
+    if same:
+        target = model or "its default model"
+        effect = (
+            f"This restarts the {name} session of {title} on {target}: the conversation is kept, "
+            f"and its background shells, processes and subagents end.{stop}"
+        )
+        return effect, f"switch {title} to {target}"
     on = f"{name} with {model}" if model else name
     effect = (
         f"This moves {title} to {on}: a new session in the same folders, with a brief of its work "
@@ -1000,19 +1010,27 @@ class AgentActions:
         running = task.get("status") == "running"
         runtime = arg_str(args, "runtime", required=False) or None
         model = arg_str(args, "model", required=False) or None
+        same = runtime is not None and runtime == task.get("runtime")
         key = gate_key("restart_agent_session", task.get("id"), running, runtime, model)
         if not await self._cleared(args, key):
-            return ask("restart_agent_session", args, *_restart_question(title, running, runtime, model))
+            question = _restart_question(title, running, runtime, model, same)
+            return ask("restart_agent_session", args, *question)
         body: dict[str, Any] = {"interrupt": running}
         if runtime is not None:
             body = {**body, "runtime": runtime, **({"model": model} if model else {})}
-        verb = "restart the session of" if runtime is None else "move"
+        verb = "move" if runtime is not None and not same else "restart the session of"
         try:
             await self._seti.post(f"/tasks/{task.get('id')}/session/restart", body)
         except SetiError as e:
             if e.status == 409:
                 raise ToolError(f"Could not {verb} {title}: {e.detail or e.title}", "Not restarted") from e
             raise
+        if same:
+            target = model or "its default model"
+            return ToolResult(
+                f"Restarted the session of {title} on {target}; the conversation continues.",
+                clip(f"Switched {title} to {target}", 70),
+            )
         if runtime is not None:
             name = RUNTIME_NAMES.get(runtime, runtime)
             return ToolResult(

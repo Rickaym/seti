@@ -365,6 +365,27 @@ async def test_continue_on_another_runtime_asks_and_moves_after_a_yes(
     ]
 
 
+async def test_naming_its_own_runtime_switches_the_model_with_a_restart(
+    tools: EaTools, fake_seti: FakeSeti
+) -> None:
+    args = {"task": "logout", "runtime": "claude", "model": "sonnet"}
+    asked, done = await confirm(tools, "restart_agent_session", args)
+    assert "This restarts the Claude Code session of Fix the logout button on sonnet" in asked.text
+    assert "Bypass" not in asked.text
+    assert asked.summary == "Asked first: switch Fix the logout button to sonnet"
+    assert (
+        done.text == "Restarted the session of Fix the logout button on sonnet; the conversation continues."
+    )
+    assert fake_seti.writes() == [
+        (
+            "POST",
+            f"{LOGOUT}/session/restart",
+            {},
+            {"interrupt": False, "runtime": "claude", "model": "sonnet"},
+        ),
+    ]
+
+
 async def test_a_yes_to_a_restart_does_not_cover_a_move(tools: EaTools, fake_seti: FakeSeti) -> None:
     await confirm(tools, "restart_agent_session", {"task": "logout"})
     moved = await tools.call(
