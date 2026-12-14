@@ -1,6 +1,6 @@
-import { AWAY_WORDS, askWhileAway, awayItem, clearAway, transcriptText } from './support/away.js'
+import { AWAY_WORDS, askWhileAway, awayState, awayTool, clearAway, transcriptText } from './support/away.js'
 import { expect, test } from './support/fixtures.js'
-import { expectFitsPhone } from './support/phone-layout.js'
+import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV, ownSeti: 'away.phone' })
@@ -14,9 +14,13 @@ test('Away is one tap on a phone, answers requests and leaves them in Requests, 
   request,
 }) => {
   await page.goto('/#agents')
-  await (await awayItem(page, false)).tap()
-  await page.getByRole('dialog').getByRole('button', { name: 'Turn on' }).tap()
-  await expect(await awayItem(page, true)).toBeVisible()
+  const tile = await awayTool(page)
+  await expectTouchTarget(tile, 'Away tile', 'both')
+  await expect(tile).toHaveAttribute('aria-pressed', 'false')
+  await tile.tap()
+  await expect(tile).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(await awayState(request)).toMatchObject({ on: true, mode: 'hold', until: null })
 
   const { deploy, ask, change } = await askWhileAway(request)
   expect(await transcriptText(request, deploy.id)).toContain(`Did not deploy: ${AWAY_WORDS}`)
@@ -27,8 +31,9 @@ test('Away is one tap on a phone, answers requests and leaves them in Requests, 
   await expectFitsPhone(page, 'notifications settings with Away on')
 
   await page.goto('/#agents')
-  await (await awayItem(page, true)).tap()
+  await (await awayTool(page)).tap()
   await expect(page).toHaveURL(/#requests$/)
+  expect((await awayState(request)).on).toBe(false)
   const missed = page.getByRole('main').getByRole('region', { name: 'Missed' })
   const deployRow = missed.getByRole('button', { name: /^Denied while you were away: Bash: make deploy/ })
   await expect(deployRow).toBeVisible()

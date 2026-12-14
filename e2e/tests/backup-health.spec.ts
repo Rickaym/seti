@@ -1,12 +1,20 @@
 import fs from 'node:fs'
 import type { BackupHealth } from '@seti/shared'
-import { FAILED_BACKUP, GOOD_BACKUP, scratchBackupFolder, serveBackupHealth, WAITING_BACKUP } from './support/backup.js'
+import {
+  FAILED_BACKUP,
+  GOOD_BACKUP,
+  SAME_DISK_BACKUP,
+  scratchBackupFolder,
+  serveBackupHealth,
+  WAITING_BACKUP,
+} from './support/backup.js'
 import { expect, test, toasts } from './support/fixtures.js'
-import { reachStatusItem, statusItemHint } from './support/frame.js'
+import { healthButton, healthGroup, reachStatusItem, statusItemHint } from './support/frame.js'
 
 test('a failed backup on the data disk warns in health with its reasons and opens Storage', async ({ page }) => {
   await serveBackupHealth(page, FAILED_BACKUP)
   await page.goto('/#agents')
+  await expect(healthGroup(page).locator('[data-fold-key="backup"]')).toBeAttached()
 
   const item = await reachStatusItem(page, /^Backup failed, last good 1d ago$/)
   await expect(item).toHaveAttribute('data-tone', 'warning')
@@ -19,6 +27,28 @@ test('a failed backup on the data disk warns in health with its reasons and open
 
   const card = page.getByRole('main').getByRole('region', { name: 'Backups' })
   await expect(card.getByText('Check', { exact: true })).toBeVisible()
+  await expect(card).toContainText('The backup folder is on the same disk as the data.')
+})
+
+test('a backup folder on the data disk is advice: the sidebar leaves it in Status, Storage lists it', async ({
+  page,
+}) => {
+  await serveBackupHealth(page, GOOD_BACKUP)
+  await page.goto('/#agents')
+  await expect(healthButton(page)).toBeVisible()
+  const quiet = await healthButton(page).getAttribute('aria-label')
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await serveBackupHealth(page, SAME_DISK_BACKUP)
+  await page.reload()
+  await expect(healthButton(page)).toBeVisible()
+  await expect(healthGroup(page).locator('[data-fold-key="backup"]')).toHaveCount(0)
+  await expect(healthButton(page)).toHaveAttribute('aria-label', quiet ?? '')
+
+  const item = await reachStatusItem(page, /^Backup to check, last good 3h ago$/)
+  await expect(item).toHaveAttribute('data-tone', 'default')
+  await expect(await statusItemHint(page, item)).toContainText('same disk as the data')
+  await item.click()
+  const card = page.getByRole('main').getByRole('region', { name: 'Backups' })
   await expect(card).toContainText('The backup folder is on the same disk as the data.')
 })
 

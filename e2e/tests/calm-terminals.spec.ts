@@ -2,9 +2,16 @@ import type { Page } from '@playwright/test'
 import { tokenColour } from './support/calm-layout.js'
 import { agentPanel } from './support/calm-panel.js'
 import { expect, test, unique } from './support/fixtures.js'
-import { sidebarButton } from './support/frame.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
-import { run, runningTerminals, screenOf, startIdleAgent, stopAllTerminals, terminalIn } from './support/terminal.js'
+import {
+  openTerminals,
+  run,
+  runningTerminals,
+  screenOf,
+  startIdleAgent,
+  stopAllTerminals,
+  terminalIn,
+} from './support/terminal.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
@@ -23,7 +30,7 @@ test('the Terminals page lists every terminal with its owner and age, and opens 
   const title = unique('Calm shells agent')
   const id = await startIdleAgent(request, title)
   await page.goto('/#home')
-  await sidebarButton(page, 'Terminals', { exact: true }).click()
+  await openTerminals(page)
   await expect(page).toHaveURL(/#agents\/terminal$/u)
   await expect(main(page).getByRole('heading', { name: 'Terminals', level: 1 })).toBeVisible()
   await expect(main(page)).toContainText('No terminals are open.')
@@ -41,15 +48,13 @@ test('the Terminals page lists every terminal with its owner and age, and opens 
   await run(agentPanel(page), 'echo calm-agent')
   await expect(screenOf(agentPanel(page))).toContainText('calm-agent')
   await expect.poll(async () => (await running(request)).length).toBe(2)
-  await sidebarButton(page, 'Terminals', { exact: true }).click()
+  await openTerminals(page)
   const rows = list(page).getByRole('listitem')
   await expect(rows).toHaveCount(2)
   await expect(rows.first()).toContainText('Home folder')
   await expect(rows.nth(1)).toContainText(title)
   await expect(rows.first()).toContainText(/\d[smh]/u)
   await expect(list(page)).toHaveCSS('border-top-left-radius', '16px')
-  const current = sidebarButton(page, 'Terminals', { exact: true })
-  await expect(current).toHaveAttribute('aria-current', 'page')
   await expect(main(page).getByRole('button', { name: 'New terminal' })).toHaveCSS(
     'background-color',
     await tokenColour(page, '--primary'),

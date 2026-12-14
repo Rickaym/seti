@@ -6,9 +6,7 @@ export interface FoldItem {
 
 /** How long each item stays on its line as room runs out; mods and unknown keys fold first (0). */
 const RANKS: Readonly<Record<string, number>> = {
-  away: 1,
   update: 2,
-  account: 3,
   resources: 4,
   disk: 4,
   memory: 4,

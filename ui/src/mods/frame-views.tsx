@@ -80,6 +80,7 @@ function registerView(manifest: ModManifest, view: View, track: (dispose: Dispos
           icon: Package,
           group: 'Mods',
           digit: null,
+          sidebar: view.sidebar ?? true,
           view: sectionView(manifest, view),
         }),
       )

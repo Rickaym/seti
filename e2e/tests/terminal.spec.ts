@@ -159,7 +159,7 @@ test('the dock a viewer left becomes terminals Ctrl+` opens', async ({ page }) =
     localStorage.setItem('seti.terminal.dock', stored)
   }, JSON.stringify(dock))
   await page.reload()
-  await expect(sidebarButton(page, 'Terminals')).toBeVisible()
+  await expect(sidebarButton(page, 'Away', { exact: true })).toBeVisible()
   await page.keyboard.press('Control+Backquote')
   await expect(page).toHaveURL(new RegExp(`#agents/terminal/${id}$`, 'u'))
   const terminal = terminalIn(page)
