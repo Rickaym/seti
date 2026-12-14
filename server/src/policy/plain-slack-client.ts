@@ -1,12 +1,13 @@
 import {
   notifiesEveryone,
+  plainLine,
   readableSlack,
   type KeepBreaks,
   type MessageEdit,
   type MessagingTools,
   type RequestPlain,
 } from '@seti/shared'
-import { oneLineName, shownMessage } from './plain-message.js'
+import { shownMessage } from './plain-message.js'
 import { MESSAGE_MAX, readableBroadcasts, SLACK_ID, slackDisplay, TS } from './plain-slack.js'
 import { slackMarkdown } from './slack-markdown.js'
 
@@ -124,7 +125,7 @@ function placeOf(target: ClientTarget, look: SlackClientLookup): Place {
     const shown = slackDisplay(target.id, look.names.get(target.id) ?? null)
     return { shown, person, hint: undefined, unknown: known ? null : '' }
   }
-  const shown = oneLineName(`${target.kind === 'channel' ? '#' : '@'}${target.name}`)
+  const shown = plainLine(`${target.kind === 'channel' ? '#' : '@'}${target.name}`)
   const person = target.kind === 'user'
   if (look.resolved === null) {
     return { shown, person, hint: undefined, unknown: `Seti does not know this ${person ? 'person' : 'channel'}` }

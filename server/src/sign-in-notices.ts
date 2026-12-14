@@ -1,10 +1,9 @@
-import { deviceLabel, type AuthNotice, type AuthNoticeKind } from '@seti/shared'
+import { deviceLabel, plainLine, type AuthNotice, type AuthNoticeKind } from '@seti/shared'
 import type { Context } from 'hono'
 import { audit } from './audit.js'
 import { inBackground } from './background.js'
 import { currentBrowserSession } from './browser-session.js'
 import { pushToEveryDevice } from './notifications.js'
-import { oneLineName } from './policy/plain-message.js'
 import { endStaleLocalSessions } from './seti-auth.js'
 import { signInKey, type SignInWho } from './sign-in-keys.js'
 import { noticeRows, seenRows } from './store/auth-notices.js'
@@ -19,7 +18,7 @@ const ACCESS_CHECKED_MAX = 1000
 const accessChecked = new Set<string>()
 
 /** A name as a notice quotes it: one line, nothing hidden, and no quote that could end the quote. */
-export const quoted = (name: string): string => `"${oneLineName(name, 60).replace(/"/g, "'")}"`
+export const quoted = (name: string): string => `"${plainLine(name, 60).replace(/"/g, "'")}"`
 
 /** The device the request comes from, as Seti names it: browser and system families only. */
 export const requestDevice = (c: Context): string => deviceLabel(c.req.header('user-agent') ?? '')
@@ -73,7 +72,7 @@ async function announceAccess(identity: string | null, device: string): Promise<
   if (!(await firstSignIn({ method: 'access', identity }))) {
     return
   }
-  const who = identity === null ? 'an identity without an email' : oneLineName(identity)
+  const who = identity === null ? 'an identity without an email' : plainLine(identity)
   await audit.record({
     actor: 'user',
     kind: 'system.access_identity_seen',

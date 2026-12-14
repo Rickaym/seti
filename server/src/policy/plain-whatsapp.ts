@@ -1,6 +1,6 @@
-import { mcpToolName, type MessagingTools, type RequestPlain, type SendFields } from '@seti/shared'
+import { mcpToolName, plainLine, type MessagingTools, type RequestPlain, type SendFields } from '@seti/shared'
 import { whatsappSendFields } from '../whatsapp/fields.js'
-import { oneLineName, shownMessage } from './plain-message.js'
+import { shownMessage } from './plain-message.js'
 import { chatOf, type Chat, type WhatsappLookup } from './plain-whatsapp-chat.js'
 import { sendTitle } from './plain-whatsapp-words.js'
 
@@ -85,7 +85,7 @@ function readOf(title: string, input: Record<string, unknown>, look: WhatsappLoo
   const chat = chatOf(input.chat_jid, look)
   const notes = [
     chat === null ? '' : `In your chat with ${chat.who}`,
-    query === null ? '' : `Matching "${oneLineName(query, 60)}"`,
+    query === null ? '' : `Matching "${plainLine(query, 60)}"`,
   ]
   const note = notes.filter((part) => part !== '').join('. ')
   return plainOf(title, null, { note: note === '' ? null : note, quick: true })

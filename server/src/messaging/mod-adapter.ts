@@ -3,6 +3,7 @@ import {
   messagingCallKind,
   modSendReading,
   oneLine,
+  plainLine,
   type MarkFields,
   type MessagingAdapter,
   type MessagingProfile,
@@ -10,7 +11,6 @@ import {
   type SentPlace,
 } from '@seti/shared'
 import { errorText } from '../error-text.js'
-import { oneLineName } from '../policy/plain-message.js'
 import {
   readingOf,
   recipientArgument,
@@ -209,7 +209,7 @@ async function summaryOf(entry: ModAdapterEntry, tool: string, input: Record<str
   }
   const to = reading.recipients.map((one) => input[one.field]).find((value) => typeof value === 'string')
   const body = input[reading.body]
-  return typeof to === 'string' && typeof body === 'string' ? `${oneLineName(to, 60)}: ${body}` : null
+  return typeof to === 'string' && typeof body === 'string' ? `${plainLine(to, 60)}: ${body}` : null
 }
 
 /** The profile of a mod's adapter: the mod's sorting, which only adds holds. */
@@ -264,7 +264,7 @@ export function modAdapter(entry: ModAdapterEntry): MessagingAdapter {
     ...profile,
     sendFields: () => ({ recipient: null, thread: null, body: null }),
     namesIn: () => [],
-    display: (id, shown) => oneLineName(shown ?? id),
+    display: (id, shown) => plainLine(shown ?? id),
     words: async ({ tool, input }) =>
       sortedWords(profile, { tool, input }, leads, async (sortedAsSend) =>
         sortedAsSend ? cardFields(entry, tool, input) : Promise.resolve(unread(UNASKED)),

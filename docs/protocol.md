@@ -4052,6 +4052,14 @@ Optional and off by default: a maintenance session per agent that consolidates i
   argument, by the rule TOOL-20 sets for a marked server's sends; never from a link in the answer's
   text, and never for an unsorted tool.
   Why: a reply reaches an agent only from a place that matches what the user approved.
+- MOD-39: A bundled mod MAY place one card in the sidebar of a wide screen, directly above the EA
+  row (`sidebarCard`). The control room shows at most two cards, of the mods first by id, draws
+  each card's frame, and contains a card that fails so the sidebar keeps working. A card that
+  renders nothing MUST take no room, and a card that appears or changes height MUST NOT move the
+  agent list. In the collapsed rail a card shows its compact form, if the mod gives one, else
+  nothing. A phone MUST NOT mount a card. A third-party mod MUST NOT place a card.
+  Why: the sidebar is the control room's own surface, where a mod's card must neither push the
+  user's agents around nor pass for the control room's own controls.
 
 ## 18. Public surfaces
 

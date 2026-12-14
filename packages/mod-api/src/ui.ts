@@ -220,6 +220,21 @@ export interface ModKit {
    * file: hover or focus shows `text`, a tap on a phone, and it is the mark's description.
    */
   InfoMark: ComponentType<{ label: string; text: string }>
+  /**
+   * A quiet line that writes its new text in when the text changes, while the old one fades;
+   * `track` names the line, such as `<mod>.status`, so a remount is not a change.
+   */
+  ChangingText: ComponentType<{
+    text: string | null
+    track: string
+    className?: string
+    /** Wraps over two lines at most, instead of cutting the line to one. */
+    twoLines?: boolean
+    /** Shows the whole line on hover, for a line cut to fit. */
+    hint?: boolean
+  }>
+  /** A panel opened from a trigger, such as a card's details; Esc or a click outside closes it. */
+  Popover: ModPopover
   /** A file's bytes from a viewer's `url`, failing with Seti's reason when it refuses. */
   fetchRaw: (url: string, signal: AbortSignal) => Promise<Response>
   /** The message of anything thrown, for a failure line. */
@@ -297,6 +312,17 @@ export interface ModDropdownMenu {
   Separator: ComponentType
   RadioGroup: ComponentType<{ value: string; onValueChange: (value: string) => void; children: ReactNode }>
   RadioItem: ComponentType<{ value: string; className?: string; children: ReactNode }>
+}
+
+export interface ModPopover {
+  Root: ComponentType<{ open?: boolean; onOpenChange?: (open: boolean) => void; children: ReactNode }>
+  Trigger: ComponentType<{ asChild?: boolean; children: ReactNode }>
+  Content: ComponentType<{
+    align?: 'start' | 'center' | 'end'
+    side?: 'top' | 'right' | 'bottom' | 'left'
+    className?: string
+    children: ReactNode
+  }>
 }
 
 export interface ModCommandList {
@@ -415,6 +441,17 @@ export interface ModDock {
   onClose?: (agent: string) => void
 }
 
+/**
+ * A card the manifest places in `sidebarCard`, above the EA row of a wide screen's sidebar. Seti
+ * draws its frame; a view that renders nothing takes no room, so an idle mod shows no card.
+ */
+export interface ModSidebarCard {
+  id: string
+  view: ComponentType
+  /** The collapsed rail's form: one icon-sized element with a `kit.Hint`; else the rail shows none. */
+  compact?: ComponentType
+}
+
 /** Keyboard behaviour a bundled mod adds, such as Vim mode; Seti calls it for every key. */
 export interface ModInputHook {
   id: string
@@ -531,6 +568,8 @@ export interface UiModApi {
    * sections, in the rail and the menu drawer).
    */
   registerView: (view: { id: string; view: ComponentType<ModViewProps> }) => Disposer
+  /** The card above the EA row, for a view the manifest places in `sidebarCard`; bundled only. */
+  registerSidebarCard: (card: ModSidebarCard) => Disposer
   /** A dot on the way to one of its `about` views, in the sidebar and Settings, while `news` is on. */
   registerNews: (news: { view: string; news: ModSignal }) => Disposer
   /** The mod's page in Settings, in place of the form Seti draws from its settings. */
