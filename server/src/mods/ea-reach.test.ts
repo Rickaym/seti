@@ -57,6 +57,19 @@ describe("a mod's reach for the EA", () => {
     expect(parsed.success ? null : parsed.error.issues[0]?.message).toBe('The route POST /x names no command nope')
   })
 
+  it("asks a route only the user reaches to say why, and refuses one that names the EA's command", () => {
+    const mine = { method: 'GET', path: '/mine', userOnly: true }
+    expect(warningsOf({ routes: [mine] })).toEqual([
+      "The route GET /mine is only the user's: say why the EA and agents never reach it, in eaReason",
+    ])
+    expect(warningsOf({ routes: [{ ...mine, method: 'POST', eaReason: 'It reads your calendar' }] })).toEqual([])
+    const command = { id: 'count', title: 'Count', for: ['palette', 'ea'] }
+    const parsed = modManifest.safeParse(manifest({ commands: [command], routes: [{ ...mine, command: 'count' }] }))
+    expect(parsed.success ? null : parsed.error.issues[0]?.message).toBe(
+      "The route GET /mine is only the user's, so it names no command for the EA",
+    )
+  })
+
   it("writes each warning to the mod's log when the mod starts, and still starts it", async () => {
     const commands = [{ id: 'go', title: 'Go', for: ['palette'] }]
     const host = new ModHost([{ definition: { manifest: manifest({ commands }) }, tier: 'bundled' }])

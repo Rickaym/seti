@@ -42,13 +42,26 @@ describe('mod tools', () => {
       ]),
     )
     expect(listed.mods.filter((mod) => mod.manifest !== undefined)).toEqual([])
-    const turned = await call(full.id, 'set_mod_enabled', { mod: 'Sample', enabled: true })
+    const turned = await call(full.id, 'set_mod_enabled', { mod: 'Vim mode', enabled: true })
     expect(turned.error).toBe(false)
-    expect(JSON.parse(turned.text)).toEqual({ ok: true, text: 'The Sample mod is on.' })
+    expect(JSON.parse(turned.text)).toEqual({ ok: true, text: 'The Vim mode mod is on.' })
     await auditEvents.settled()
     expect((await auditEvents.latest('mod.enabled'))?.detail).toMatchObject({ via: 'seti_tools', agent: 'Mod keeper' })
     expect((await call(full.id, 'set_mod_enabled', { mod: 'nothing', enabled: true })).error).toBe(true)
-    await call(full.id, 'set_mod_enabled', { mod: 'sample', enabled: false })
+    await call(full.id, 'set_mod_enabled', { mod: 'vim', enabled: false })
+  })
+
+  it('keeps an agent at Full from turning on or changing a mod that reads through MCP sign-ins', async () => {
+    for (const change of [{ enabled: true }, { settings: { greeting: 'Hi' } }]) {
+      const refused = await call(full.id, 'set_mod_enabled', { mod: 'sample', ...change })
+      expect(refused).toMatchObject({ error: true })
+      expect(refused.text).toContain('Only the user changes the Sample mod, in Seti')
+    }
+    const direct = await asAgent(full, async () => changeMod('sample', { enabled: true })).catch((e: unknown) =>
+      e instanceof Error ? e.message : '',
+    )
+    expect(direct).toBe('Only the user changes the Sample mod, in Seti')
+    expect(modHost.get('sample')?.enabled).toBe(false)
   })
 
   it('lets an agent at Full read and change one Previews format, checked against the manifest', async () => {
@@ -93,7 +106,7 @@ describe('mod tools', () => {
   })
 
   it('keeps an agent at Self from turning mods on or off', async () => {
-    const refused = await asAgent(self, async () => changeMod('sample', { enabled: true })).catch((e: unknown) =>
+    const refused = await asAgent(self, async () => changeMod('vim', { enabled: true })).catch((e: unknown) =>
       e instanceof Error ? e.message : '',
     )
     expect(refused).toBe(

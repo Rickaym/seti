@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { createApp } from '../app.js'
 import { BUNDLED_MODS, modHost, TEST_MODS } from '../mods/bundled.js'
 import { modCommands } from '../mods/points.js'
+import { EA_AUTH } from '../test-auth.js'
 import { SETI_TOOLS } from './catalog.js'
 import { KNOWLEDGE_TOOLS } from './knowledge.js'
 import { STARTS_AGENTS, toolsFor, toolsForAgent } from './levels.js'
@@ -164,6 +165,34 @@ describe('seti tools', () => {
           expect(tools('full').includes(name), name).toBe(command.for.includes('agents'))
           expect(tools('self').includes(name), name).toBe(command.for.includes('agents') && command.level === 'self')
         }
+      } finally {
+        await modHost.setEnabled(manifest.id, was)
+      }
+    }
+  })
+
+  it('keep every userOnly mod route from the EA, with no command doing the same and a reason why', async () => {
+    const app = createApp()
+    const mine = [...BUNDLED_MODS, ...TEST_MODS]
+      .map((definition) => modManifest.parse(definition.manifest))
+      .flatMap((manifest) =>
+        manifest.contributes.routes.filter((route) => route.userOnly).map((route) => ({ manifest, route })),
+      )
+    expect(mine.length).toBeGreaterThan(0)
+    for (const { manifest, route } of mine) {
+      const key = `${manifest.id} ${route.method} ${route.path}`
+      expect(route.command, key).toBeUndefined()
+      expect(route.eaReason?.trim().length ?? 0, key).toBeGreaterThanOrEqual(12)
+      const was = modHost.get(manifest.id)?.enabled ?? false
+      await modHost.setEnabled(manifest.id, true)
+      try {
+        const url = `/api/mods/${manifest.id}${route.path.replace(/:\w+/g, 'x')}`
+        const res = await app.request(url, {
+          method: route.method,
+          headers: { host: 'localhost', 'content-type': 'application/json', ...EA_AUTH },
+          ...(route.method === 'GET' ? {} : { body: '{}' }),
+        })
+        expect(res.status, key).toBe(403)
       } finally {
         await modHost.setEnabled(manifest.id, was)
       }

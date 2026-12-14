@@ -52,6 +52,7 @@ const NARROWER: Narrower = {
   'workspaces.layout': () => true,
   'tasks.ask': () => true,
   'tasks.dream': () => true,
+  'mcp.read': (next, old) => within(next.servers, old.servers),
 }
 
 const narrowerOrEqual = <K extends ModCapabilityName>(next: Scope<K>, old: Scope<K>): boolean =>
@@ -59,8 +60,8 @@ const narrowerOrEqual = <K extends ModCapabilityName>(next: Scope<K>, old: Scope
 
 const extra = <T extends string>(next: readonly T[], old: readonly T[]) => next.filter((entry) => !old.includes(entry))
 
-/** The part of a widened scope that is new, so the consent view shows only the difference. */
-function extraOf(next: ModCapability, old: ModCapability): ModCapability {
+/** The new hosts of a widened host grant; null for a capability with no hosts to compare. */
+function extraHosts(next: ModCapability, old: ModCapability): ModCapability | null {
   if (next.name === 'net.fetch' && old.name === 'net.fetch') {
     return { ...next, hosts: extra(next.hosts, old.hosts) }
   }
@@ -69,6 +70,18 @@ function extraOf(next: ModCapability, old: ModCapability): ModCapability {
   }
   if (next.name === 'messaging.adapter' && old.name === 'messaging.adapter') {
     return { ...next, hosts: extra(next.hosts, old.hosts) }
+  }
+  return null
+}
+
+/** The part of a widened scope that is new, so the consent view shows only the difference. */
+function extraOf(next: ModCapability, old: ModCapability): ModCapability {
+  const hosts = extraHosts(next, old)
+  if (hosts !== null) {
+    return hosts
+  }
+  if (next.name === 'mcp.read' && old.name === 'mcp.read') {
+    return { ...next, servers: extra(next.servers, old.servers) }
   }
   if (next.name === 'tasks.manage' && old.name === 'tasks.manage') {
     return { ...next, actions: extra(next.actions, old.actions) }

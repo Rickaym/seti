@@ -3918,7 +3918,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   does not exist to it. Third-party text reaches agents only labelled as the mod's.
 - MOD-8: Capabilities, each scoped: `tasks.read`, `tasks.manage`, `chat.post`, `files.read`,
   `net.fetch` (named public hosts), `connection` (a value the control room adds and redacts),
-  `storage`, `notify`, `agents.context`, `messaging.adapter` (MOD-34); bundled only `seti.version`, `workspaces.layout`,
+  `storage`, `notify`, `agents.context`, `messaging.adapter` (MOD-34); bundled only `mcp.read` (MOD-40), `seti.version`, `workspaces.layout`,
   `tasks.ask`, `tasks.dream` (reads the dream log and whether Dreaming is on or has run; its UI
   half starts Dream now and the log's Undo as the user who clicked, under DRM-16 and DRM-18). A mod's start or stop only records an ask for the user; an agent so started is
   sandboxed at `self` with the default credential and its first message marked as the mod's.
@@ -3955,7 +3955,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `restart`, `mcp` or `settings`, nor any name with `seti:`; a manifest that names one is invalid.
 - MOD-27: A mod's command offered on the palette, an agent's header or menu, or a view SHOULD also
   be offered to the EA or carry `eaReason`, and a mod's route other than `GET` SHOULD name a
-  command offered to the EA or carry `eaReason`. A route's `command` MUST name one of the mod's
+  command offered to the EA or carry `eaReason`; a route marked `userOnly` SHOULD carry `eaReason`
+  (MOD-43). A route's `command` MUST name one of the mod's
   commands. The control room writes a warning to the mod's log for each one that does neither when
   it starts the mod; mod API 2.0.0 makes these MUST and refuses such a manifest.
 - MOD-28: A bundled mod MAY place a view at the bottom of the navigation (`navBottom`). In the menu
@@ -4083,6 +4084,34 @@ Optional and off by default: a maintenance session per agent that consolidates i
   nothing. A phone MUST NOT mount a card. A third-party mod MUST NOT place a card.
   Why: the sidebar is the control room's own surface, where a mod's card must neither push the
   user's agents around nor pass for the control room's own controls.
+- MOD-40: A bundled mod MAY read through MCP servers the user signed in to with the `mcp.read`
+  capability, which names servers by their connector id; a third-party manifest that asks for it
+  MUST be refused, and one that asks for it MUST be marked `securitySensitive`; the EA and agents
+  MUST NOT turn on or off, or change the settings of, a mod that asks for it, whatever its flag.
+  The control room makes each call in its own process, over HTTPS to the URL its connector list
+  names, with the host's own MCP sign-in saved for exactly that URL, never an agent's session or
+  a credential bundle, and the token MUST NOT reach the mod, its UI half, an error, a log or the
+  audit log. It MUST refuse a server the grant does not name, one the user has not signed in to, and a tool the server's own
+  `tools/list` does not mark `readOnlyHint: true`, or marks `destructiveHint: true`; a tool with no
+  annotations is refused. The mod gets only the tool's content and structured content.
+  Why: a status card can show the user's own calendar without a token in mod code, and a read-only
+  hint is the server's claim, so the user's choice of server is the defence that remains.
+- MOD-41: A mod's MCP read MUST carry arguments of at most 16 KB and take an answer of at most
+  256 KB, end within 10 seconds, and count against 10 reads a minute and 120 an hour per mod. It
+  speaks stateless MCP, one request per call with no session, offers no sampling, elicitation or
+  roots, answers no question a server asks, follows no redirect and never streams to the mod. A refusal reaches the mod as a status and the control
+  room's own words, with a server's message cleaned to one line without addresses, secrets or the
+  token. Each read writes one line to the mod's log with the server, the tool, the outcome and the
+  time, never the arguments or the answer.
+- MOD-42: Only a mod's own server code causes an MCP read. No route, op or tool passes a call
+  through, and the control room MUST refuse a read made while the mod answers the EA, an agent or
+  another mod: its route or command answering one of them, or its code run for an event they
+  started or that came from outside, such as a webhook delivery, a host proxy lookup for an
+  agent's egress, or the reading of an agent's send.
+- MOD-43: A bundled mod's route MAY be marked `userOnly`. The control room MUST refuse the EA,
+  agents' Seti tools and mods with 403 before the mod's handler runs, as for its own user-only
+  routes; paired devices reach no mod route. Such a route MUST NOT name a `command`, and SHOULD
+  carry `eaReason` (MOD-27).
 
 ## 18. Public surfaces
 

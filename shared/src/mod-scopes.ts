@@ -111,6 +111,18 @@ export const modGlob = z
     }
   })
 
+/** The MCP servers an mcp.read grant names, by the id of their entry in Seti's connector list. */
+export const mcpServers = z
+  .array(
+    z
+      .string()
+      .max(40)
+      .regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/, 'Name a server by its connector id, such as google-calendar'),
+  )
+  .min(1)
+  .max(10)
+  .refine((servers) => new Set(servers).size === servers.length, 'Name each server once')
+
 /** A link a mod's notification may open: one of Seti's own hash routes, otherwise Seti's home. */
 export const modNotifyUrl = (url: string | undefined): string =>
   url !== undefined && url.startsWith('/#') && !/[\s\\]/.test(url) ? url : '/'
