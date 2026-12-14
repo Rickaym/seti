@@ -23,7 +23,6 @@ from seti_ea.asks import (
 )
 from seti_ea.changelog_tools import CHANGELOG_SCAN, WHATS_NEW, WHATS_NEW_OFF, changelog_lines
 from seti_ea.clock import CURRENT_CLOCK, zone_label
-from seti_ea.conversation_tools import search_conversations
 from seti_ea.doctor_view import doctor_lines, setup_line
 from seti_ea.forgotten import forgotten_line
 from seti_ea.format import (
@@ -402,9 +401,7 @@ TOOL_SPECS: list[ToolSpec] = [
         "Search what tasks, their subagents and PRs said: decisions, findings, reports, reviews and "
         "PR descriptions, with the task or PR each excerpt came from. Use it for what a task decided, "
         "found or was told, which the live context does not hold. With in knowledge, search the "
-        "approved knowledge notes agents share instead; with in conversations, find the messages in "
-        "every task's conversation that hold all the words, the exact phrase first; with in "
-        "proposals, list the notes waiting "
+        "approved knowledge notes agents share instead; with in proposals, list the notes waiting "
         "for the user to approve; with in questions, list the questions agents wait on the user for; "
         "with in requests, list everything that waits on the user, of every task or the one named: "
         "questions, access changes, and tool calls and plans with their id, Seti's reason, the "
@@ -417,10 +414,9 @@ TOOL_SPECS: list[ToolSpec] = [
             },
             "in": {
                 "type": "string",
-                "enum": ["tasks", "knowledge", "conversations", "proposals", "questions", "requests"],
-                "description": "tasks by default; knowledge for approved notes; conversations for the "
-                "exact words; proposals for waiting ones; questions for agents' open questions; "
-                "requests for every request that waits.",
+                "enum": ["tasks", "knowledge", "proposals", "questions", "requests"],
+                "description": "tasks by default; knowledge for approved notes; proposals for waiting "
+                "ones; questions for agents' open questions; requests for every request that waits.",
             },
         },
         [],
@@ -1405,8 +1401,6 @@ class EaTools:
         query = arg_str(args, "query")
         if scope == "knowledge":
             return await search_knowledge(self._seti, query, self._now())
-        if scope == "conversations":
-            return await search_conversations(self._seti, query, self._now())
         ref = arg_str(args, "task", required=False)
         params: dict[str, str | int] = {"q": query, "limit": SEARCH_LIMIT}
         task = await self.resolve_task(ref) if ref else None

@@ -18,13 +18,11 @@ async function plans(q: string): Promise<string[]> {
   if (query === null) {
     return []
   }
-  const tiers: Omit<Tier, 'before' | 'limit' | 'reach'>[] = [{ match: query.phrase ?? query.all, without: null }]
+  const tiers: Omit<Tier, 'before' | 'limit'>[] = [{ match: query.phrase ?? query.all, without: null }]
   if (query.phrase !== null) {
     tiers.push({ match: query.all, without: query.phrase })
   }
-  return Promise.all(
-    tiers.map(async (tier) => conversationSearch.plan({ ...tier, before: null, limit: 31, reach: null })),
-  )
+  return Promise.all(tiers.map(async (tier) => conversationSearch.plan({ ...tier, before: null, limit: 31 })))
 }
 
 beforeAll(async () => {
@@ -60,7 +58,7 @@ describe('search across agents on a 200k-row history', () => {
       expect(plan).toContain('message_search_talk_words')
       expect(plan).not.toMatch(/Seq Scan on message_search/u)
     }
-    const found = await searchConversations({ q: 'roll back the canary', related: false, reach: null })
+    const found = await searchConversations({ q: 'roll back the canary', related: false })
     expect(found.hits.map((hit) => hit.snippet.includes('roll back the canary'))).toEqual([
       true,
       true,
@@ -78,13 +76,12 @@ describe('search across agents on a 200k-row history', () => {
     for (const plan of await plans('build')) {
       expect(plan).not.toMatch(/Seq Scan on message_search/u)
     }
-    const first = await searchConversations({ q: 'build', related: false, reach: null })
+    const first = await searchConversations({ q: 'build', related: false })
     expect(first).toMatchObject({ timed_out: false })
     expect(first.hits).toHaveLength(30)
     const second = await searchConversations({
       q: 'build',
       related: false,
-      reach: null,
       cursor: first.next ?? undefined,
     })
     expect(second.hits).toHaveLength(30)
@@ -95,7 +92,7 @@ describe('search across agents on a 200k-row history', () => {
 
   it('answers a word no message holds without walking the whole history', async () => {
     const started = performance.now()
-    expect(await searchConversations({ q: 'zzqqnothere', related: false, reach: null })).toMatchObject({
+    expect(await searchConversations({ q: 'zzqqnothere', related: false })).toMatchObject({
       hits: [],
       timed_out: false,
     })
@@ -103,7 +100,7 @@ describe('search across agents on a 200k-row history', () => {
   })
 
   it('answers a two-word query of common words within its time limit', async () => {
-    const found = await searchConversations({ q: 'the build', related: false, reach: null })
+    const found = await searchConversations({ q: 'the build', related: false })
     expect(found.timed_out).toBe(false)
     expect(found.hits).toHaveLength(30)
   })

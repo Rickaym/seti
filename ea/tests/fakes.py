@@ -710,7 +710,6 @@ class FakeSeti:
     inbox: list[dict[str, Any]] = field(default_factory=list)
     live_context: dict[str, Any] | None = None
     search_hits: list[dict[str, Any]] = field(default_factory=list)
-    conversation_hits: list[dict[str, Any]] = field(default_factory=list)
     knowledge: list[dict[str, Any]] = field(default_factory=list)
     held_shares: list[dict[str, Any]] = field(default_factory=list)
     questions: list[dict[str, Any]] = field(default_factory=list)
@@ -1561,12 +1560,6 @@ class FakeSeti:
                         "notes": [n for n in self.knowledge if n["status"] == "proposed"],
                         "shares": [s for s in self.held_shares if _for_task(s, params)],
                     }
-                )
-            case ["search"]:
-                words = params.get("q", "").lower().split()
-                hits = [h for h in self.conversation_hits if all(w in h["snippet"].lower() for w in words)]
-                return ok(
-                    {"hits": hits, "next": None, "related": [], "related_mode": "off", "timed_out": False}
                 )
             case ["ea", "search"]:
                 task = params.get("task")

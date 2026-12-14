@@ -49,8 +49,6 @@ interface ConversationSearch {
   query: ConversationQuery
   cursor: ConversationCursor | null
   limit: number
-  /** Only these agents, for an agent below Seti control Full; null for every live agent. */
-  reach: readonly string[] | null
 }
 
 /** One tier's matches of live agents before the cursor, newest first. */
@@ -60,7 +58,6 @@ export interface Tier {
   without: string | null
   before: number | null
   limit: number
-  reach: readonly string[] | null
 }
 
 const literal = (lexeme: string) => `'${lexeme.replaceAll('\\', '\\\\').replaceAll("'", "''")}'`
@@ -90,14 +87,13 @@ export async function queryTokens(q: string): Promise<string[]> {
 const words = (query: string) => sql`to_tsvector('simple'::regconfig, s.talk) @@ ${query}::tsquery`
 
 // eslint-disable-next-line @typescript-eslint/promise-function-async -- unrun, so EXPLAIN can wrap it
-function tierQuery(db: Db, { match, without, before, limit, reach }: Tier) {
-  const within = reach === null ? sql`` : sql`AND s.task_id = ANY(${[...reach]}::text[])`
+function tierQuery(db: Db, { match, without, before, limit }: Tier) {
   const apart = without === null ? sql`` : sql`AND NOT ${words(without)}`
   const older = before === null ? sql`` : sql`AND s.message_id < ${before}`
   return db<Omit<ConversationRow, 'exact'>[]>`SELECT s.message_id AS id, s.task_id, s.kind, s.created_at,
       s.talk AS text, t.title, t.color, t.workspace_id
     FROM message_search s JOIN task t ON t.id = s.task_id
-    WHERE s.talk IS NOT NULL AND t.archived_at IS NULL ${within} AND ${words(match)} ${apart} ${older}
+    WHERE s.talk IS NOT NULL AND t.archived_at IS NULL AND ${words(match)} ${apart} ${older}
     ORDER BY s.message_id DESC LIMIT ${limit}`
 }
 
@@ -155,12 +151,12 @@ async function runTier(tx: Tx, tier: Tier) {
 }
 
 /** The phrase tier, then all the words in any order, each newest first, one row past `limit`. */
-async function pageRows(db: Tx, { query, cursor, limit, reach }: ConversationSearch): Promise<ConversationRow[]> {
+async function pageRows(db: Tx, { query, cursor, limit }: ConversationSearch): Promise<ConversationRow[]> {
   const want = limit + 1
   const before = cursor?.before ?? null
   const inPhrase = cursor === null || cursor.exact
   const phrase = inPhrase
-    ? await runTier(db, { match: query.phrase ?? query.all, without: null, before, limit: want, reach })
+    ? await runTier(db, { match: query.phrase ?? query.all, without: null, before, limit: want })
     : []
   const exact = phrase.map((row) => ({ ...row, exact: true }))
   if (exact.length >= want || query.phrase === null) {
@@ -171,7 +167,6 @@ async function pageRows(db: Tx, { query, cursor, limit, reach }: ConversationSea
     without: query.phrase,
     before: inPhrase ? null : before,
     limit: want - exact.length,
-    reach,
   })
   return [...exact, ...rest.map((row) => ({ ...row, exact: false }))]
 }

@@ -9,8 +9,6 @@ import {
   type RelatedMode,
 } from '@seti/shared'
 import { conversationSnippet } from './conversation-snippet.js'
-import { messages } from './db.js'
-import { hiddenIds, transcriptReader } from './direct-privacy.js'
 import { searchIndex } from './ea-index.js'
 import { errorText } from './error-text.js'
 import {
@@ -31,8 +29,6 @@ export interface ConversationSearchInput {
   cursor?: string | undefined
   related: boolean
   limit?: number
-  /** Only these agents, for an agent below Seti control Full; null for every agent. */
-  reach: readonly string[] | null
 }
 
 const EMPTY: ConversationSearchResult = { hits: [], next: null, related: [], related_mode: 'off', timed_out: false }
@@ -68,21 +64,6 @@ function hitOf(row: ConversationRow, tokens: readonly string[]): ConversationHit
   }
 }
 
-/** Drops direct messages the reader is not party to, as find in one agent does. */
-async function visible(hits: readonly ConversationHit[]): Promise<ConversationHit[]> {
-  if (transcriptReader().kind === 'user' || hits.length === 0) {
-    return [...hits]
-  }
-  const hidden = new Set<number>()
-  for (const taskId of new Set(hits.map((hit) => hit.task_id))) {
-    const ids = hits.filter((hit) => hit.task_id === taskId).map((hit) => hit.message_id)
-    for (const id of await hiddenIds(taskId, await messages.byIds(taskId, ids))) {
-      hidden.add(id)
-    }
-  }
-  return hits.filter((hit) => !hidden.has(hit.message_id))
-}
-
 interface Related {
   hits: ConversationHit[]
   mode: RelatedMode
@@ -106,12 +87,10 @@ function relatedHit(hit: EaSearchHit, card: TaskCard, tokens: readonly string[])
 }
 
 /** Messages the EA's index finds for the query, never failing the search when it cannot. */
-async function related(q: string, tokens: readonly string[], reach: readonly string[] | null): Promise<Related> {
+async function related(q: string, tokens: readonly string[]): Promise<Related> {
   try {
     const found = await searchIndex({ q, mode: 'hybrid', limit: RELATED_ASKED })
-    const inReach = found.hits.filter(
-      (hit) => hit.task_id !== null && hit.message_id !== null && (reach === null || reach.includes(hit.task_id)),
-    )
+    const inReach = found.hits.filter((hit) => hit.task_id !== null && hit.message_id !== null)
     const cards = new Map(
       (await conversationSearch.cards([...new Set(inReach.map((hit) => hit.task_id ?? ''))])).map((card) => [
         card.id,
@@ -156,16 +135,16 @@ export async function searchConversations(input: ConversationSearchInput): Promi
   const cursor = parseCursor(input.cursor)
   const asked = input.related && cursor === null
   const [rows, found] = await Promise.all([
-    conversationSearch.page({ query, cursor, limit, reach: input.reach }),
-    asked ? related(input.q, query.tokens, input.reach) : Promise.resolve(null),
+    conversationSearch.page({ query, cursor, limit }),
+    asked ? related(input.q, query.tokens) : Promise.resolve(null),
   ])
   const page = rows ?? []
   const last = page.length > limit ? page[limit - 1] : undefined
-  const hits = await visible(page.slice(0, limit).map((row) => hitOf(row, query.tokens)))
+  const hits = page.slice(0, limit).map((row) => hitOf(row, query.tokens))
   return {
     hits,
     next: last === undefined ? null : cursorOf(last),
-    related: found === null ? [] : await visible(merged(hits, found.hits)),
+    related: found === null ? [] : merged(hits, found.hits),
     related_mode: found?.mode ?? 'off',
     timed_out: rows === null,
   }

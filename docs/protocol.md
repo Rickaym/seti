@@ -4142,10 +4142,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   transcript view redacts them. With `related` on the first page, the EA's search index adds up to
   8 related messages the hits do not hold, archived agents' among them; it embeds the query only
   when embeddings are set up, and without them, or when they fail, it answers from its stemmed
-  words. Direct messages stay hidden from everyone but their parties and the user, as in find. The
-  user and the EA (`search_seti` in conversations) search every agent; an agent searches only at
-  Seti control Full, where it already reads every transcript, and below Full only the agents in
-  its reach; mods have no such call and the route refuses them. The palette switches to this
+  words. The search is the user's alone: the route refuses the EA, agents' Seti tools and mods
+  before any query runs, and neither the EA nor agents have a tool for it. The palette switches to this
   search when its query starts with `?`, which an empty palette also offers as Search
   conversations. It asks for hits 200 ms after typing stops and for related ones only after an
   800 ms pause, shows only the answer to the current query, groups hits under each agent's planet

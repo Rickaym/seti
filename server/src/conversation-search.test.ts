@@ -42,7 +42,7 @@ async function agent(title: string, workspace?: string): Promise<string> {
 const say = async (taskId: string, body: MessageBody) => (await messages.insert(taskId, body, [])).id
 
 const find = async (q: string, options: Partial<ConversationSearchInput> = {}) =>
-  searchConversations({ q, related: false, reach: null, ...options })
+  searchConversations({ q, related: false, ...options })
 
 const ids = (result: ConversationSearchResult) => result.hits.map((hit) => hit.message_id)
 
@@ -118,12 +118,6 @@ describe('search across every agent', () => {
     expect((await find('zanzibar')).hits).toHaveLength(1)
     await sql`UPDATE task SET archived_at = ${new Date().toISOString()} WHERE id = ${gone}`
     expect((await find('zanzibar')).hits).toEqual([])
-  })
-
-  it('searches only the agents in reach when the caller is below Full', async () => {
-    expect(new Set((await find('canary', { reach: [second] })).hits.map((hit) => hit.task_id))).toEqual(
-      new Set([second]),
-    )
   })
 
   it('never shows a credential in a snippet', async () => {
