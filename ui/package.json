@@ -32,6 +32,7 @@
     "@seti/mod-html-preview": "workspace:*",
     "@seti/mod-pr-previews": "workspace:*",
     "@seti/mod-previews": "workspace:*",
+    "@seti/mod-rich-status": "workspace:*",
     "@seti/mod-sample": "workspace:*",
     "@seti/mod-side-chat": "workspace:*",
     "@seti/mod-text-pad": "workspace:*",

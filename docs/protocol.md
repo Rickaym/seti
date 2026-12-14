@@ -4083,6 +4083,14 @@ Optional and off by default: a maintenance session per agent that consolidates i
   nothing. A phone MUST NOT mount a card. A third-party mod MUST NOT place a card.
   Why: the sidebar is the control room's own surface, where a mod's card must neither push the
   user's agents around nor pass for the control room's own controls.
+- MOD-44: The Rich status mod shows the user's day from the sources the user turned on, to the
+  user alone: its routes MUST refuse the EA and agents with 403, and nothing an event says (title,
+  people, place) may reach a log line, an audit event, mod storage or any context the EA or agents
+  read. It keeps events in memory only; I left stores the SHA-256 of the event's id and its end.
+  Every outside text passes `plainLine` and shows as text, and a Join or Open link shows only for
+  an https link on `meet.google.com`, `zoom.us` or its subdomains, or `teams.microsoft.com`. The
+  mod is security sensitive and starts off; with no source on, its card renders nothing.
+  Why: a calendar names people and plans the user never chose to share with agents.
 
 ## 18. Public surfaces
 

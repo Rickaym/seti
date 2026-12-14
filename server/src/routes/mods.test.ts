@@ -45,6 +45,7 @@ describe('Settings, Mods', () => {
       'poller-templates',
       'pr-previews',
       'previews',
+      'rich-status',
       'sentry-webhooks',
       'side-chat',
       'text-pad',

@@ -1,0 +1,99 @@
+import type { Presence, PresenceItem } from './presence.js'
+
+const MIN = 60_000
+
+const CLOCK = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' })
+
+/** A time of day in this browser's time zone, such as 3:30 PM. */
+export const clock = (iso: string) => CLOCK.format(new Date(iso))
+
+/** A time range such as 3:30 PM - 4:00 PM. */
+export const range = (item: Pick<PresenceItem, 'started' | 'ends'>) => `${clock(item.started)} - ${clock(item.ends)}`
+
+/** Where an event happens and until when, such as Google Meet, until 3:30 PM. */
+export const untilLine = (item: Pick<PresenceItem, 'detail' | 'ends'>) =>
+  item.detail === null ? `Until ${clock(item.ends)}` : `${item.detail}, until ${clock(item.ends)}`
+
+/** Whole minutes from `now` until `iso`, rounded up, never below zero. */
+export const minutesUntil = (iso: string, now: number) => Math.max(0, Math.ceil((Date.parse(iso) - now) / MIN))
+
+/** A span of minutes in words: 12 min, 1 h or 1 h 5 min. */
+export function minutes(count: number): string {
+  if (count < 60) {
+    return `${String(count)} min`
+  }
+  const rest = count % 60
+  const hours = `${String(Math.floor(count / 60))} h`
+  return rest === 0 ? hours : `${hours} ${String(rest)} min`
+}
+
+const two = (n: number) => String(n).padStart(2, '0')
+
+/** Time since `iso` as a running clock: 18:04, or 1:02:03 past an hour. */
+export function elapsed(iso: string, now: number): string {
+  const seconds = Math.max(0, Math.floor((now - Date.parse(iso)) / 1000))
+  const h = Math.floor(seconds / 3600)
+  const m = Math.floor((seconds % 3600) / 60)
+  const s = seconds % 60
+  return h > 0 ? `${String(h)}:${two(m)}:${two(s)}` : `${String(m)}:${two(s)}`
+}
+
+/** This browser's day around `now`: its local midnight and the next one. */
+export function dayAround(now: number): { from: string; to: string } {
+  const start = new Date(now)
+  start.setHours(0, 0, 0, 0)
+  const end = new Date(start)
+  end.setDate(end.getDate() + 1)
+  return { from: start.toISOString(), to: end.toISOString() }
+}
+
+/** What the card shows, one thing at a time: a meeting on now, then next up, then focus or away. */
+export type CardState =
+  | { kind: 'meeting'; item: PresenceItem }
+  | { kind: 'next'; item: PresenceItem }
+  | { kind: 'focus'; item: PresenceItem }
+  | { kind: 'away'; item: PresenceItem }
+
+export function cardState(presence: Presence | null | undefined): CardState | null {
+  const now = presence?.now ?? null
+  if (now !== null && (now.kind === 'meeting' || now.kind === 'call')) {
+    return { kind: 'meeting', item: now }
+  }
+  const next = presence?.next ?? null
+  if (next !== null) {
+    return { kind: 'next', item: next }
+  }
+  if (now !== null && (now.kind === 'focus' || now.kind === 'away')) {
+    return { kind: now.kind, item: now }
+  }
+  return null
+}
+
+const SOON = 15
+
+/** The one calendar fact a meeting on now shows: its end when near, else Organizer or Recurring. */
+export function factOf(item: PresenceItem, now: number): string | null {
+  const left = minutesUntil(item.ends, now)
+  if (left <= SOON) {
+    return `Ends in ${minutes(left)}`
+  }
+  if (item.flags.organizer) {
+    return 'Organizer'
+  }
+  return item.flags.recurring ? 'Recurring' : null
+}
+
+/** The kicker and title of a state in one line, as the rail's tooltip says it. */
+export function stateLine(state: CardState, now: number): string {
+  const { title } = state.item
+  switch (state.kind) {
+    case 'meeting':
+      return `In a meeting: ${title}`
+    case 'next':
+      return `Next up in ${minutes(minutesUntil(state.item.started, now))}: ${title}`
+    case 'focus':
+      return `Focus block until ${clock(state.item.ends)}`
+    case 'away':
+      return `Away until ${clock(state.item.ends)}`
+  }
+}

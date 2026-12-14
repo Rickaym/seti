@@ -1,0 +1,42 @@
+{
+  "id": "rich-status",
+  "name": "Rich status",
+  "version": "0.1.0",
+  "seti": "^1.46",
+  "description": "Shows what you are doing now from your calendar, as a card above the EA, to you alone.",
+  "author": "Seti",
+  "icon": "calendar",
+  "categories": ["integrations"],
+  "capabilities": [{ "name": "storage" }],
+  "securitySensitive": true,
+  "contributes": {
+    "settings": {
+      "card": {
+        "type": "boolean",
+        "title": "Sidebar card",
+        "description": "Shows your status as a card above the EA on a wide screen",
+        "default": true
+      },
+      "demo": {
+        "type": "boolean",
+        "title": "Demo calendar",
+        "description": "A made-up day for Seti's own tests; real installs do not offer it",
+        "default": false
+      }
+    },
+    "views": [
+      { "id": "card", "title": "Your status", "icon": "calendar", "where": "sidebarCard", "phone": false },
+      { "id": "today", "title": "Today", "icon": "calendar", "where": "section", "phone": true, "sidebar": false }
+    ],
+    "routes": [
+      { "method": "GET", "path": "/presence" },
+      { "method": "GET", "path": "/sources" },
+      {
+        "method": "POST",
+        "path": "/left",
+        "eaReason": "Your day is yours alone, so the EA sees nothing of it and hides nothing in it"
+      }
+    ],
+    "auditKinds": ["left"]
+  }
+}
