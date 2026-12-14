@@ -21,7 +21,10 @@ function searchOptions(term: Terminal): ISearchOptions {
   return { decorations }
 }
 
-/** Finds text in the output: Enter steps to the next match, Shift+Enter back, Esc closes. */
+/**
+ * Finds text in the output once xterm drew what it was given, such as a kept view's held backlog:
+ * Enter steps to the next match, Shift+Enter back, Esc closes.
+ */
 export function TerminalSearch({
   term,
   search,
@@ -38,11 +41,14 @@ export function TerminalSearch({
   useEffect(() => {
     field.current?.focus()
   }, [])
+  const open = useRef(true)
   useEffect(() => {
+    open.current = true
     const changed = search.onDidChangeResults(({ resultIndex, resultCount }) => {
       setResults({ index: resultIndex, count: resultCount })
     })
     return () => {
+      open.current = false
       changed.dispose()
       search.clearDecorations()
     }
@@ -51,13 +57,22 @@ export function TerminalSearch({
     onClose()
     term.focus()
   }
+  const afterOutput = (find: () => void) => {
+    term.write('', () => {
+      if (open.current) {
+        find()
+      }
+    })
+  }
   const step = (back: boolean) => {
     if (query !== '') {
-      if (back) {
-        search.findPrevious(query, options)
-      } else {
-        search.findNext(query, options)
-      }
+      afterOutput(() => {
+        if (back) {
+          search.findPrevious(query, options)
+        } else {
+          search.findNext(query, options)
+        }
+      })
     }
   }
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -82,12 +97,14 @@ export function TerminalSearch({
         onChange={(event) => {
           const next = event.target.value
           setQuery(next)
-          if (next === '') {
-            search.clearDecorations()
-            setResults({ index: -1, count: 0 })
-          } else {
-            search.findNext(next, { ...options, incremental: true })
-          }
+          afterOutput(() => {
+            if (next === '') {
+              search.clearDecorations()
+              setResults({ index: -1, count: 0 })
+            } else {
+              search.findNext(next, { ...options, incremental: true })
+            }
+          })
         }}
         onKeyDown={onKeyDown}
       />

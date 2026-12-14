@@ -83,6 +83,15 @@ test("an agent's terminal shows the output its shell sent while another agent wa
   await expect(screenOf(panel)).toContainText('while-away-300')
   expect(await terminalMark(panel), 'the same view').toBe('first')
   expect(sockets, 'no reconnect').toHaveLength(0)
+  await panel.getByRole('button', { name: 'Find in terminal output' }).click()
+  await panel.getByRole('searchbox', { name: 'Find in terminal' }).fill('while-away-150')
+  await expect(panel.getByRole('search').getByRole('status'), 'find reads the held output').toHaveText('1 of 1')
+  await page.keyboard.press('Escape')
+
+  await panel.getByRole('button', { name: 'Restart terminal' }).click()
+  await run(panel, 'echo fresh-$((1+1))')
+  await expect(screenOf(panel)).toContainText('fresh-2')
+  await expect(screenOf(panel), 'the new shell starts clean').not.toContainText('while-away')
   await stopAllTerminals(request)
 })
 
