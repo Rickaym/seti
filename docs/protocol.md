@@ -4137,7 +4137,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
 - API-35: A new passkey, a removed passkey, a newly paired device, another browser signed out, the
   first sign-in with a passkey or the local token on a kind of device it never signed in on, and
   the first request of an identity proxy's identity are each announced: one audit line, a push to
-  every device with push whatever the notification settings, and a notice every other signed-in
+  every device with push whatever the notification settings, the devices of the browsers a
+  sign-out ends included, and a notice every other signed-in
   browser shows until it is dismissed there. The notice names what changed, when and on which
   device, and its Sessions button opens the list (API-34); the browser session that caused it shows
   none. A browser shows only notices newer than its first read of them, from

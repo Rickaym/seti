@@ -337,14 +337,17 @@ export async function pushEaItem(item: EaInboxItem, at = Date.now()): Promise<nu
   return deliveredCount(await deliverAll(targets, payload, delivery))
 }
 
-/** Pushes to every device, whatever the settings: a mod's kind the host checked, disk, sign-in. */
+/**
+ * Pushes to every device, whatever the settings: a mod's kind the host checked, disk, sign-in.
+ * `targets` are the devices taken earlier, for news that drops some of them before it is sent.
+ */
 export async function pushToEveryDevice(
   payload: NotificationPayload,
   urgency: Delivery['urgency'] = 'normal',
+  targets?: readonly PushRecipient[],
 ): Promise<number> {
   const delivery: Delivery = { ttl: TURN_TTL_S, urgency, topic: topicOf(payload.tag) }
-  const targets = await pushDevices.targets()
-  return deliveredCount(await deliverAll(targets, payload, delivery))
+  return deliveredCount(await deliverAll(targets ?? (await pushDevices.targets()), payload, delivery))
 }
 
 /** Mutes or unmutes an agent's notifications for every device. */

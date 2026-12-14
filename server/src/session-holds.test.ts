@@ -3,12 +3,13 @@ import { once } from 'node:events'
 import fs from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import { serve, type WebSocketServerLike } from '@hono/node-server'
-import type { AuthSessionInfo, NotificationStatus } from '@seti/shared'
+import type { AuthSessionInfo, NotificationPayload, NotificationStatus } from '@seti/shared'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { WebSocket, WebSocketServer } from 'ws'
 import { createApp } from './app.js'
 import { credential } from './credentials.js'
-import { browser as pushBrowser, subscription } from './fake-push.js'
+import { decrypt, browser as pushBrowser, subscription, type Browser } from './fake-push.js'
+import { closeSessionHolds, holdForSession } from './session-holds.js'
 import type * as TerminalIo from './terminal-io.js'
 
 const scratch = await vi.hoisted(async () => {
@@ -31,7 +32,20 @@ const sockets = new WebSocketServer({ noServer: true }) as unknown as WebSocketS
 const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 0, websocket: { server: sockets } })
 let origin = ''
 
+/** What the push service got, by endpoint; requests to Seti itself go through. */
+const pushed = new Map<string, Buffer[]>()
+const realFetch = globalThis.fetch
+
 beforeAll(async () => {
+  vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input)
+    if (!url.startsWith('https://fcm.googleapis.com/')) {
+      return realFetch(input, init)
+    }
+    const body = init?.body instanceof Uint8Array ? Buffer.from(init.body) : Buffer.alloc(0)
+    pushed.set(url, [...(pushed.get(url) ?? []), body])
+    return new Response(null, { status: 201 })
+  })
   if (!server.listening) {
     await once(server, 'listening')
   }
@@ -39,6 +53,7 @@ beforeAll(async () => {
 })
 
 afterAll(() => {
+  vi.unstubAllGlobals()
   server.close()
   fs.rmSync(scratch, { recursive: true, force: true })
 })
@@ -84,6 +99,9 @@ async function stream(cookie: string): Promise<ReadableStreamDefaultReader<Uint8
   await reader.read()
   return reader
 }
+
+/** The pushes a browser's subscription received, decrypted. */
+const pushesTo = (b: Browser): NotificationPayload[] => (pushed.get(b.endpoint) ?? []).map((body) => decrypt(b, body))
 
 /** Reads until the stream ends; true when it ends within `ms`. */
 async function endsWithin(reader: ReadableStreamDefaultReader<Uint8Array>, ms: number): Promise<boolean> {
@@ -142,8 +160,25 @@ describe('revoking a session', () => {
     expect(await endsWithin(keeperStream, 300)).toBe(false)
     const status = ((await (await api(keeper, 'GET', '/notifications')).json()) as { data: NotificationStatus }).data
     expect(status.devices.map((device) => device.label)).not.toContain('Revoked phone')
+    await expect
+      .poll(() => pushesTo(phone).map((push) => push.title), { timeout: 2000 })
+      .toContain('Browser signed out')
     expect((await api(victim, 'GET', '/system')).status).toBe(401)
     keeperShell.close()
     await keeperStream.cancel()
+  })
+})
+
+describe('a connection that registers after its session ended', () => {
+  it('closes at once, and leaves connections of other sessions alone', async () => {
+    closeSessionHolds(['ended-session-1'])
+    const late = vi.fn()
+    const other = vi.fn()
+    holdForSession('ended-session-1', late)
+    const release = holdForSession('live-session-1', other)
+    await Promise.resolve()
+    expect(late).toHaveBeenCalledOnce()
+    expect(other).not.toHaveBeenCalled()
+    release()
   })
 })

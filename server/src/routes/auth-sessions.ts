@@ -5,7 +5,7 @@ import { currentBrowserSession } from '../browser-session.js'
 import { HttpError, ok, valid } from '../http.js'
 import { requireStepUpWhileEnforced } from '../mods/consent-guard.js'
 import { liveSessions, revokeOtherSessions, revokeSession } from '../seti-auth.js'
-import { announce, requestDevice } from '../sign-in-notices.js'
+import { announce, pushReach, requestDevice } from '../sign-in-notices.js'
 import type { SessionListRow } from '../store/auth.js'
 
 const deviceOf = (row: SessionListRow) => (row.device === '' ? 'Browser' : row.device)
@@ -39,6 +39,7 @@ export const authSessionRoutes = new Hono()
   .delete('/', async (c) => {
     await requireStepUpWhileEnforced()
     const keep = currentBrowserSession()
+    const reach = await pushReach()
     const ended = await revokeOtherSessions(keep)
     const count = ended.ids.length
     await audit.record({
@@ -55,6 +56,7 @@ export const authSessionRoutes = new Hono()
         title: 'Browsers signed out',
         body: `${String(count)} ${count === 1 ? 'browser was' : 'browsers were'} signed out from ${requestDevice(c)}`,
         sessionId: keep,
+        reach,
       })
     }
     return ok(c, { removed: count } satisfies SessionsRevoked)
@@ -69,6 +71,7 @@ export const authSessionRoutes = new Hono()
     if (removed.id !== current) {
       await requireStepUpWhileEnforced()
     }
+    const reach = await pushReach()
     const ended = await revokeSession(removed.id)
     if (ended.ids.length === 0) {
       throw new HttpError(404, 'No such session')
@@ -93,6 +96,7 @@ export const authSessionRoutes = new Hono()
         title: 'Browser signed out',
         body: `${deviceOf(removed)} on ${removed.host} was signed out from ${requestDevice(c)}`,
         sessionId: current,
+        reach,
       })
     }
     return ok(c, { removed: true })

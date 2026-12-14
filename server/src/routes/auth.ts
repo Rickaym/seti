@@ -38,7 +38,7 @@ import {
   startSession,
   storeEnforced,
 } from '../seti-auth.js'
-import { announce, firstSignIn, noticesFor, quoted, requestDevice } from '../sign-in-notices.js'
+import { announce, firstSignIn, noticesFor, pushReach, quoted, requestDevice } from '../sign-in-notices.js'
 import { requireSteppedUpSession } from '../step-up-guard.js'
 import { passkeyRows, sessionRows, type PasskeyRow } from '../store/auth.js'
 import { authSessionRoutes } from './auth-sessions.js'
@@ -329,6 +329,7 @@ export function authRoutes(access: PublicAccess | null): Hono {
       await requireStepUpWhileEnforced()
       const row = await passkeyOf(c)
       const signedIn = await sessionRows.idsForPasskey(row.id)
+      const reach = await pushReach()
       const outcome = await passkeyRows.deleteUnlessLast(row.id, await gatedHost(access))
       if (outcome === 'last') {
         return fail(
@@ -355,6 +356,7 @@ export function authRoutes(access: PublicAccess | null): Hono {
         title: 'Passkey removed',
         body: `The passkey ${quoted(row.name)} for ${row.rp_id} was removed from ${requestDevice(c)}`,
         sessionId: currentBrowserSession(),
+        reach,
       })
       return ok(c, { removed: true })
     })

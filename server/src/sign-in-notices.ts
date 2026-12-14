@@ -8,6 +8,7 @@ import { oneLineName } from './policy/plain-message.js'
 import { endStaleLocalSessions } from './seti-auth.js'
 import { signInKey, type SignInWho } from './sign-in-keys.js'
 import { noticeRows, seenRows } from './store/auth-notices.js'
+import { pushDevices, type PushRecipient } from './store/notifications.js'
 
 /** How long a notice waits for browsers that were away; the audit log keeps the event for good. */
 const KEPT_MS = 7 * 24 * 60 * 60 * 1000
@@ -29,7 +30,12 @@ interface Announcement {
   body: string
   /** The browser session that caused it, which does not show it. */
   sessionId: string | null
+  /** The push devices from `pushReach`, taken before a sign-out dropped those of its browsers. */
+  reach?: readonly PushRecipient[]
 }
+
+/** Every push device now; take it before ending sessions, so their browsers hear the news too. */
+export const pushReach = async (): Promise<readonly PushRecipient[]> => pushDevices.targets()
 
 /** Keeps the notice for every other signed-in browser and pushes it to every device. */
 export async function announce(notice: Announcement, at: Date = new Date()): Promise<void> {
@@ -44,7 +50,11 @@ export async function announce(notice: Announcement, at: Date = new Date()): Pro
   })
   const tag = `signin-${String(at.getTime())}`
   inBackground('sign-in notices', async () =>
-    pushToEveryDevice({ title: notice.title, body: notice.body, tag, url: SESSIONS_URL, kind: 'signin' }, 'high'),
+    pushToEveryDevice(
+      { title: notice.title, body: notice.body, tag, url: SESSIONS_URL, kind: 'signin' },
+      'high',
+      notice.reach,
+    ),
   )
 }
 
