@@ -10,7 +10,7 @@ import {
   seedFollowAgent,
 } from './support/share-follow.js'
 import { setSharing, shareByApi, stranger } from './support/shares.js'
-import { filesPanel, openViewerFile } from './support/viewer-files.js'
+import { openViewerFile, tapFileAction } from './support/viewer-files.js'
 
 test.use({ failureToasts: true })
 
@@ -29,7 +29,7 @@ test('a phone shares a file that then changes, and the link shows the change', a
   await page.getByRole('main').getByRole('button', { name: 'More actions' }).tap()
   await page.getByRole('dialog', { name: 'Agent actions' }).getByRole('button', { name: 'Files' }).tap()
   await openViewerFile(page, 'status.md')
-  await filesPanel(page).getByTestId('viewer-header').getByRole('button', { name: 'Share' }).tap()
+  await tapFileAction(page, 'Share')
   const dialog = page.getByRole('dialog', { name: 'Share status.md' })
   const follow = dialog.getByRole('switch', { name: /Follow file/ })
   await expect(follow).toBeChecked()

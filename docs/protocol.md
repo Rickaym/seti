@@ -4348,6 +4348,19 @@ Optional and off by default: a maintenance session per agent that consolidates i
   frame, empty state or reconnect. A view out of sight lasts ten minutes and at most six are kept,
   the one hidden longest going first; closing a terminal, or showing it alone or in a layout, ends
   its kept view.
+- API-37: A file open in Files shows one bar above its content: back, the file's name, then its
+  actions. The list's bar (place, search, order, hidden files, refresh), its folder path and a
+  new-file form belong to the list and do not show while a file is open; back returns to them.
+  Actions never take a second row: once the bar is narrow, as on a phone, Copy contents, Download
+  and Share move into one menu. The Files search shows only while it is open, from Ctrl+F (Cmd+F
+  on Apple) or Search, and Esc or its close puts it away; with a file open it sits under the
+  file's bar as the only second row, and picking a file from it opens the file with the search put
+  away and its query kept for the next Ctrl+F. Find in a file's text opens under the bar the same
+  way. A note on how a view shows its file, such as an HTML page's "Previewed offline: web links,
+  remote scripts and images don't load.", is a quiet info mark among the actions, never a row:
+  hover or focus shows it on a desktop, a tap on a phone, and it is the mark's accessible
+  description. A view's own working controls, such as a diagram's zoom, a PDF's pages or a
+  table's filter, MAY add a row of their own.
 - API-27: An agent's plan shows in its header, right after the state: "N/M",
   where N counts the steps completed and not the one under way. The header, the plan and the
   agent's row in the list word the count the same way, and the count keeps its width while the
