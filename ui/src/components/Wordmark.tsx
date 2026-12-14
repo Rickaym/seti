@@ -1,42 +1,54 @@
 import { Fragment, useEffect, useId, useState, type CSSProperties } from 'react'
-import { usePrefersReducedMotion } from '@/hooks/useMedia'
-import { decode, PHRASE, SETTLE_MS, TOKENS } from '@/lib/wordmark'
-
-/** Milliseconds since the logo opened, updated every frame until every letter locks. */
-function useElapsed(open: boolean, animate: boolean): number {
-  const [elapsed, setElapsed] = useState(0)
-  const [wasOpen, setWasOpen] = useState(open)
-  if (open !== wasOpen) {
-    setWasOpen(open)
-    setElapsed(0)
-  }
-  useEffect(() => {
-    if (!open || !animate) {
-      return undefined
-    }
-    let start: number | null = null
-    let frame = 0
-    const step = (now: number) => {
-      start ??= now
-      const ms = now - start
-      if (ms >= SETTLE_MS) {
-        setElapsed(SETTLE_MS)
-        return
-      }
-      setElapsed(ms)
-      frame = requestAnimationFrame(step)
-    }
-    frame = requestAnimationFrame(step)
-    return () => {
-      cancelAnimationFrame(frame)
-    }
-  }, [open, animate])
-  return animate ? elapsed : SETTLE_MS
-}
+import { decodeTimeline, PHRASE, TOKENS, type Decode } from '@/lib/wordmark'
 
 /** Where a capital sits in the SETI logo, relative to where it sits in the spelled-out phrase. */
 const logoOffset = (letter: number, at: number): CSSProperties =>
   ({ '--from': `calc(${String(letter)} * (1ch + 0.3em) - ${String(at)} * (1ch + 0.06em))` }) as CSSProperties
+
+const ms = (value: number) => `${String(value)}ms`
+
+/** A tail letter with its noise marks, each timed by CSS so the decode runs off the main thread. */
+function DecodingChar({ decode }: { decode: Decode }) {
+  const timing = { '--noise-at': ms(decode.noiseAt), '--lock-at': ms(decode.lockAt) } as CSSProperties
+  return (
+    <span className="wordmark-char" style={timing}>
+      <span className="wordmark-letter">{decode.char}</span>
+      <span className="wordmark-noise">
+        {decode.steps.map((step) => (
+          <span
+            key={step.start}
+            className="wordmark-mark"
+            data-mark={step.mark}
+            style={{ '--start': ms(step.start), '--span': ms(step.end - step.start) } as CSSProperties}
+          />
+        ))}
+      </span>
+    </span>
+  )
+}
+
+/** The spelled-out phrase, built once: opening the logo starts its CSS animations. */
+const PHRASE_TEXT = (
+  <span className="wordmark-text text-sm tracking-[0.06em]">
+    {TOKENS.map((token, index) => (
+      <Fragment key={token.kind === 'word' ? token.capital : token.text}>
+        {index > 0 && ' '}
+        {token.kind === 'link' ? (
+          <span className="wordmark-link">{token.text}</span>
+        ) : (
+          <span>
+            <span className="wordmark-cap font-semibold" style={logoOffset(token.letter, token.at)}>
+              {token.capital}
+            </span>
+            {decodeTimeline(token.tail, token.at).map((decode) => (
+              <DecodingChar key={decode.lockAt} decode={decode} />
+            ))}
+          </span>
+        )}
+      </Fragment>
+    ))}
+  </span>
+)
 
 /** The SETI logo; hovering or keyboard focus decodes it into the phrase it stands for. */
 export function Wordmark() {
@@ -44,7 +56,6 @@ export function Wordmark() {
   const [focused, setFocused] = useState(false)
   const open = hovered || focused
   const phraseId = useId()
-  const elapsed = useElapsed(open, !usePrefersReducedMotion())
 
   useEffect(() => {
     if (!open) {
@@ -94,27 +105,7 @@ export function Wordmark() {
       <span className="wordmark-logo text-sm font-semibold tracking-[0.3em]">SETI</span>
       <span aria-hidden className="wordmark-panel">
         <span className="wordmark-backdrop" />
-        <span className="wordmark-text text-sm tracking-[0.06em]">
-          {TOKENS.map((token, index) => (
-            <Fragment key={token.kind === 'word' ? token.capital : token.text}>
-              {index > 0 && ' '}
-              {token.kind === 'link' ? (
-                <span className="wordmark-link">{token.text}</span>
-              ) : (
-                <span>
-                  <span className="wordmark-cap font-semibold" style={logoOffset(token.letter, token.at)}>
-                    {token.capital}
-                  </span>
-                  {decode(token.tail, token.at, elapsed).map((glyph, position) => (
-                    <span key={position} className="wordmark-char" data-state={glyph.state} data-noise={glyph.noise}>
-                      <span className="wordmark-letter">{glyph.char}</span>
-                    </span>
-                  ))}
-                </span>
-              )}
-            </Fragment>
-          ))}
-        </span>
+        {PHRASE_TEXT}
       </span>
     </div>
   )

@@ -8,6 +8,12 @@ const header = (page: Page) => appHeader(page)
 const logo = (page: Page) => header(page).getByRole('img', { name: 'SETI', exact: true })
 const phrase = (page: Page) => header(page).getByText(PHRASE, { exact: true }).filter({ visible: true })
 
+/** The logo's animations still running, which is none once every letter has locked. */
+const decoding = async (page: Page) =>
+  logo(page).evaluate(
+    (node) => node.getAnimations({ subtree: true }).filter((animation) => animation.playState !== 'finished').length,
+  )
+
 async function rect(locator: Locator) {
   const box = await locator.boundingBox()
   expect(box).not.toBeNull()
@@ -53,7 +59,7 @@ test('the spelled-out phrase keeps the logo ink and its halo of the page colour,
     expect(halo).toBe([1, 2, 4, 8].map((blur) => `${paper} 0px 0px ${String(blur)}px`).join(', '))
     await logo(page).hover()
     await expect(phrase(page)).toBeVisible()
-    await expect(header(page).locator('[data-state="wait"], [data-state="noise"]')).toHaveCount(0)
+    await expect.poll(async () => decoding(page)).toBe(0)
     const inks = await phrase(page)
       .locator('*')
       .evaluateAll((nodes) =>
