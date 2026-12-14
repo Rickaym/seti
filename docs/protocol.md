@@ -4340,9 +4340,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   and its card.
 - API-34: An agent's Terminal tab (API-26), a full-screen sheet on a phone, lists the terminals
   opened in the agent's folder as sub-tabs, then, set apart from them, the home folder's running
-  terminals, the same ones Terminals lists (API-24). New starts a shell in the agent's folder,
-  inside its sandbox when it has one; Home starts one in the user's home folder, on the host as
-  the user and outside every sandbox. The shown sub-tab carries its own Close, which ends that
+  terminals, the same ones Terminals lists (API-24). One plus after the sub-tabs starts a shell:
+  This agent starts it in the agent's folder, inside its sandbox when it has one; Home starts it
+  in the user's home folder, on the host as the user and outside every sandbox. The shown sub-tab carries its own Close, which ends that
   shell. A home terminal's sub-tab carries a house, and the shown
   sub-tab's tooltip says where its shell runs and in which folder; no line of its own stands
   between the sub-tabs and the terminal. The house takes the warning colour, since a home shell
