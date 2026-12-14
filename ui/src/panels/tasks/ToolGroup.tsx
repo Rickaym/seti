@@ -1,5 +1,5 @@
 import type { WireRow } from '@seti/shared'
-import { ChevronRight, ShieldAlert, X } from 'lucide-react'
+import { ShieldAlert, X } from 'lucide-react'
 import { memo, useContext, useMemo, useState, type ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
 import { FindFocusContext } from '@/hooks/useFindMarks'
@@ -32,7 +32,7 @@ function KindIcon({
 }) {
   const [tally] = kindTallies(calls.map((call, n) => ({ call: call.block, failed: results[n]?.failed === true })))
   return (
-    <span aria-hidden className="flex shrink-0 items-center gap-1 max-sm:hidden text-muted-foreground/70">
+    <span aria-hidden className="flex shrink-0 items-center gap-1 text-muted-foreground/70">
       {tally !== undefined && (
         <Hint text={tallyTitle(tally)}>
           <span
@@ -124,19 +124,12 @@ function ToolGroupView({ rows, results, background, running, renderRow }: ToolGr
       <button
         type="button"
         aria-expanded={open}
+        data-tool-line=""
         className={cn('flex items-center py-1 text-left', CALM_ROW)}
         onClick={() => {
           setExpanded(!open)
         }}
       >
-        <ChevronRight
-          aria-hidden
-          data-tool-chevron=""
-          className={cn(
-            'size-3.5 shrink-0 transition-transform motion-reduce:transition-none text-muted-foreground/70',
-            open && 'rotate-90',
-          )}
-        />
         <KindIcon calls={calls} results={results} />
         <Hint slow text={label}>
           <span
