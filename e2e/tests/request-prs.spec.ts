@@ -4,6 +4,7 @@ import { PERMISSION_PROMPT } from './support/fake-permission.js'
 import { expect, test, unique } from './support/fixtures.js'
 import { needsYouList } from './support/frame.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
+import { flipsToJson } from './support/request-plain.js'
 import {
   addAskRule,
   AGENT_PRS,
@@ -127,6 +128,8 @@ test("the agent's description reads first, then the command and a merged PR, and
   ).toHaveCount(1)
   expect(await top(said)).toBeLessThan(await top(ran))
   expect(await top(ran)).toBeLessThan(await top(chip))
+  await expect(card, 'the input has no row of its own').not.toContainText('Full input')
+  await flipsToJson(card, command)
   await expect(chip).toContainText(RETRY_TITLE)
   await expect(chip.getByRole('img', { name: 'Merged' })).toBeVisible()
   for (const scheme of ['light', 'dark'] as const) {

@@ -40,6 +40,7 @@ test('a Slack send says where it goes and quotes its message; Send waits until a
   await expect(send).toHaveAttribute('aria-disabled', 'false')
   await expect(card.getByRole('button', { name: `No: ${task.title}` })).toBeVisible()
   await card.getByRole('button', { name: 'Details' }).click()
+  await card.getByRole('button', { name: 'JSON' }).click()
   await expect(card.locator('code')).toContainText(SLACK_SEND)
   await expect(card.locator('code')).toContainText(SLACK_CHANNEL)
   for (const scheme of ['light', 'dark'] as const) {

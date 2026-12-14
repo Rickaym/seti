@@ -1,11 +1,4 @@
-import {
-  mcpCallDetails,
-  plainLine,
-  REQUEST_ASK_LABELS,
-  type PermissionRequest,
-  type RequestAsk,
-  type RequestPlain,
-} from '@seti/shared'
+import { plainLine, REQUEST_ASK_LABELS, type PermissionRequest, type RequestAsk, type RequestPlain } from '@seti/shared'
 import {
   ChevronDown,
   ChevronUp,
@@ -28,9 +21,11 @@ import { useArming } from '@/hooks/useArming'
 import { useMessageEdit, type MessageDraft } from '@/hooks/useMessageEdit'
 import { keptPlain } from '@/lib/message-edit'
 import { messageClamps } from '@/lib/plain-message'
+import { callJson } from '@/lib/request-call'
 import { middleTruncate, noticeText, type NoticeItem } from '@/lib/request-notices'
 import { noticeAsk, quickAnswers } from '@/lib/request-weight'
 import { cn } from '@/lib/utils'
+import { CallBlock } from './CallBlock'
 import { EmailView } from './EmailView'
 import { MessageEditor } from './MessageEditor'
 import { NoticeActions } from './NoticeActions'
@@ -134,7 +129,7 @@ function Message({ plain, tool, draft, onRead, onSend }: Omit<PlainProps, 'raw'>
 }
 
 /** The request in Seti's plain words, with the call as written under Command or Details. */
-function PlainText({ id, agent, full, onOpen, plain, raw, ...message }: TextProps & PlainProps) {
+function PlainText({ id, agent, onOpen, plain, raw, ...message }: TextProps & PlainProps) {
   const [shown, setShown] = useState(false)
   const said = plain.actions.map(plainLine).join('; ')
   return (
@@ -164,9 +159,12 @@ function PlainText({ id, agent, full, onOpen, plain, raw, ...message }: TextProp
         </Button>
       </Hint>
       {shown && (
-        <code className="max-h-48 overflow-auto bg-muted px-1.5 py-1 font-mono text-meta break-all whitespace-pre-wrap">
-          {raw.text ?? full}
-        </code>
+        <CallBlock
+          readable={raw.text === null ? null : <code>{raw.text}</code>}
+          noun={raw.noun}
+          json={raw.json}
+          className="max-h-48 bg-muted px-1.5 py-1 text-meta"
+        />
       )}
     </>
   )
@@ -184,19 +182,28 @@ interface PlainProps {
   onSend: () => void
 }
 
-/** What the Command or Details toggle reveals: a shell line as written, or a tool and its input. */
+/** What the Command or Details toggle reveals: the call as one line, with its JSON one tap on. */
 interface Raw {
   label: string
   hint: string
   text: string | null
+  noun: string
+  json: string
 }
 
 function rawOf(request: PermissionRequest): Raw {
-  const details = mcpCallDetails(request.tool_name, request.input)
-  if (details !== null) {
-    return { label: 'Details', hint: 'The server, the tool and its arguments as the agent sent them', text: details }
+  const text = request.summary === '' ? null : request.summary
+  const json = callJson(request)
+  if (request.tool_name.startsWith('mcp__')) {
+    return {
+      label: 'Details',
+      hint: 'The server, the tool and its arguments as the agent sent them',
+      text,
+      noun: 'call',
+      json,
+    }
   }
-  return { label: 'Command', hint: 'The command as the agent wrote it', text: null }
+  return { label: 'Command', hint: 'The command as the agent wrote it', text, noun: 'command', json }
 }
 
 /**

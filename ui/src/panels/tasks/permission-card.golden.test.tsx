@@ -75,6 +75,32 @@ describe('the permission card', () => {
     expect(card({ ...REQUEST, prs })).not.toContain('>+')
   })
 
+  it('shows each call once, in one block with its JSON toggle off, and no row of its input', () => {
+    const blocks = (html: string) => html.match(/data-testid="call-block"/g)?.length ?? 0
+    const plain: PermissionRequest['plain'] = {
+      actions: [{ text: 'Merge acme/tool#2136 by merge commit', title: null, quoted: false }],
+      note: null,
+      warn: false,
+      quick: true,
+      message: null,
+      sends: false,
+      edit: null,
+      email: null,
+      others: 0,
+      steps: null,
+      accounted: true,
+    }
+    const mcp = { ...REQUEST, tool_name: 'mcp__linear__save_issue', summary: 'Fix login', input: '{"title":"x"}' }
+    for (const request of [REQUEST, { ...REQUEST, plain }, mcp, { ...mcp, plain }]) {
+      const html = card(request)
+      expect(html).not.toContain('Full input')
+      expect(blocks(html)).toBe(1)
+      expect(html).toContain('aria-label="JSON" aria-pressed="false"')
+    }
+    expect(card({ ...REQUEST, plain })).toContain('Command</summary>')
+    expect(card({ ...mcp, plain })).toContain('Details</summary>')
+  })
+
   it('offers no Always when an ask rule held the call', () => {
     const html = card({ ...REQUEST, suggestions: [] })
     expect(html).not.toContain('Always')
