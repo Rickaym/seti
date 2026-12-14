@@ -1,5 +1,5 @@
 import type { TerminalRef } from '@seti/shared'
-import { Folder, House, Plus, Terminal as TerminalIcon, X } from 'lucide-react'
+import { House, Plus, Terminal as TerminalIcon, X } from 'lucide-react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import type { ShellWhere } from '@/panels/terminal/useTerminalSocket'
@@ -11,6 +11,17 @@ const BAR_BUTTON = 'h-7 shrink-0 gap-1 px-2 text-xs pointer-coarse:h-11'
 
 const HOME_HINT = 'Your home folder on this machine, as you, outside every sandbox'
 const HOME_NEW = 'A new shell in your home folder on this machine, as you, outside every sandbox'
+
+/** The shown shell's hint also says its folder, and whether that is inside the agent's sandbox. */
+function shownHint(hint: string, terminal: TerminalRef, where: ShellWhere | null): string {
+  if (where === null) {
+    return hint
+  }
+  if (terminal.task === null) {
+    return `${hint}: ${where.cwd}`
+  }
+  return `${where.sandboxed ? "In the agent's sandbox" : 'On this machine'}: ${where.cwd}`
+}
 
 interface SubTabProps {
   terminal: TerminalRef
@@ -36,6 +47,8 @@ interface AgentTerminalBarProps {
   mine: readonly TerminalRef[]
   homes: readonly TerminalRef[]
   current: TerminalRef | null
+  /** Where the shown shell runs, once it has said so. */
+  where: ShellWhere | null
   onPick: (terminal: TerminalRef) => void
   onNew: () => void
   onHome: () => void
@@ -48,6 +61,7 @@ export function AgentTerminalBar({
   mine,
   homes,
   current,
+  where,
   onPick,
   onNew,
   onHome,
@@ -58,7 +72,7 @@ export function AgentTerminalBar({
       key={terminal.id}
       terminal={terminal}
       selected={terminal.id === current?.id}
-      hint={hint}
+      hint={terminal.id === current?.id ? shownHint(hint, terminal, where) : hint}
       onPick={() => {
         onPick(terminal)
       }}
@@ -103,44 +117,5 @@ export function AgentTerminalBar({
         </Hint>
       )}
     </div>
-  )
-}
-
-interface PlaceLineProps {
-  terminal: TerminalRef
-  agent: string
-  where: ShellWhere | null
-}
-
-function placeDetail({ terminal, agent, where }: PlaceLineProps): string {
-  if (terminal.task === null) {
-    return HOME_HINT
-  }
-  if (where === null) {
-    return `In ${agent}'s folder`
-  }
-  return `${where.sandboxed ? "In the agent's sandbox" : 'On this machine'}: ${where.cwd}`
-}
-
-/** Where the shown shell runs: the home folder on the host, or the agent's folder. */
-export function TerminalPlaceLine({ terminal, agent, where }: PlaceLineProps) {
-  const home = terminal.task === null
-  const owner = home ? 'Home folder' : agent
-  const detail = placeDetail({ terminal, agent, where })
-  return (
-    <Hint slow text={detail}>
-      <p
-        data-testid="terminal-place"
-        className="flex min-w-0 shrink-0 items-center gap-1.5 border-b border-border px-3 py-1 text-xs text-muted-foreground"
-      >
-        {home ? (
-          <House aria-hidden className="size-3.5 shrink-0 text-warning-text" />
-        ) : (
-          <Folder aria-hidden className="size-3.5 shrink-0" />
-        )}
-        <span className="shrink-0 font-medium text-foreground">{owner}</span>
-        {where !== null && <span className="min-w-0 truncate font-mono">{where.cwd}</span>}
-      </p>
-    </Hint>
   )
 }

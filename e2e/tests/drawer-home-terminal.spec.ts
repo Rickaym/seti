@@ -15,8 +15,6 @@ test.beforeEach(async ({ request }) => {
   await stopAllTerminals(request)
 })
 
-const place = (page: Page) => agentPanel(page).getByTestId('terminal-place')
-
 /** Opens the agent's Terminal tab from its header, or picks the tab when the panel shows already. */
 async function openDrawerTerminal(page: Page, id: string): Promise<void> {
   await page.goto(`/#agents/${id}`)
@@ -38,7 +36,7 @@ test("Home in an agent's Terminal tab runs in the home folder, stays across agen
   await openDrawerTerminal(page, firstId)
   const panel = agentPanel(page)
   await expect(terminalTabs(page)).toHaveText([first])
-  await expect(place(page)).toContainText(first)
+  await expect(agentPanel(page).getByTestId('terminal-place')).toHaveCount(0)
 
   await panel.getByRole('button', { name: 'Home', exact: true }).click()
   await expect(terminalTabs(page)).toHaveText([first, 'Home'])
@@ -46,14 +44,11 @@ test("Home in an agent's Terminal tab runs in the home folder, stays across agen
   await expectHint(page, terminalTabs(page).nth(1), /outside every sandbox/u)
   await run(panel, 'echo "at:$(pwd):"')
   await expect(screenOf(panel)).toContainText(`at:${paths.home}:`)
-  await expect(place(page)).toContainText('Home folder')
-  await expect(place(page)).toContainText(paths.home)
-  await expect(place(page)).not.toContainText(first)
+  await expectHint(page, terminalTabs(page).nth(1), new RegExp(`outside every sandbox: ${paths.home}`, 'u'))
 
   await terminalTabs(page).first().click()
   await run(panel, 'echo "at:$(pwd):"')
   await expect(screenOf(panel)).toContainText(`at:${cwd}:`)
-  await expect(place(page)).toContainText(first)
   await terminalTabs(page).nth(1).click()
   await expect(screenOf(panel)).toContainText(`at:${paths.home}:`)
 
