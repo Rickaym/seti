@@ -108,6 +108,10 @@ function focusInput(input: HTMLTextAreaElement | HTMLInputElement): void {
   input.scrollTo({ top: input.scrollHeight })
 }
 
+/** Focus stays in a terminal that the navigation left on screen, such as the drawer's home one. */
+const keptTerminalFocus = ({ from }: Intent) =>
+  from !== null && document.activeElement === from && from.closest('[data-terminal-place]') !== null
+
 const dialogOver = (root: HTMLElement) =>
   [...document.querySelectorAll(OPEN_DIALOG)].some((dialog) => shown(dialog) && !dialog.contains(root))
 
@@ -117,7 +121,7 @@ const dialogOver = (root: HTMLElement) =>
  */
 function land(root: HTMLElement, scope: LandingScope, intent: Intent): () => void {
   const left = WAIT_MS - (performance.now() - intent.at)
-  if (left <= 0) {
+  if (left <= 0 || keptTerminalFocus(intent)) {
     intents.delete(scope)
     return () => undefined
   }
