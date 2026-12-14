@@ -21,4 +21,9 @@ export const taskSessions = {
         model = NULL, session_id = ${sessionId}, updated_at = ${now()} WHERE id = ${taskId}`
       return sessionId
     }),
+  /** Keeps the agent on its runtime with another model, or the runtime's default with null. */
+  switchModel: async (taskId: string, model: string | null) => {
+    await sql`UPDATE task SET requested_model = ${model}, requested_effort = NULL, model = NULL,
+      updated_at = ${now()} WHERE id = ${taskId}`
+  },
 }

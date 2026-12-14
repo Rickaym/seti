@@ -1,7 +1,8 @@
 import { modelLabel, type Task } from '@seti/shared'
-import { ChevronDown, FastForward, ShieldCheck, Sparkles, type LucideIcon } from 'lucide-react'
-import type { ComponentProps } from 'react'
+import { ChevronDown, FastForward, ShieldCheck } from 'lucide-react'
+import type { ComponentProps, ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
+import { RuntimeIcon } from '@/components/RuntimeIcon'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useCapabilities } from '@/hooks/useCapabilities'
@@ -11,16 +12,16 @@ import { TaskBypass } from '@/panels/tasks/BypassToggle'
 import { ModelMenu } from '@/panels/tasks/ModelMenu'
 import type { CommandHost } from '@/panels/tasks/commands/types'
 import { useBypassOn } from '@/panels/tasks/use-bypass-on'
-import { useRuntimeMove } from '@/panels/tasks/useRuntimeMove'
+import { useModelSwitch } from '@/panels/tasks/useModelSwitch'
 
 interface PillProps extends ComponentProps<typeof Button> {
-  icon: LucideIcon
+  icon: ReactNode
   label: string
   /** Shows only the icon in a narrow message box, so the pill beside it keeps its whole label. */
   iconWhenNarrow?: boolean
 }
 
-function Pill({ icon: Icon, label, iconWhenNarrow = false, ...props }: PillProps) {
+function Pill({ icon, label, iconWhenNarrow = false, ...props }: PillProps) {
   return (
     <Button
       variant="ghost"
@@ -32,7 +33,7 @@ function Pill({ icon: Icon, label, iconWhenNarrow = false, ...props }: PillProps
       onMouseDown={keepFocus}
       {...props}
     >
-      <Icon aria-hidden />
+      {icon}
       <span className={cn('truncate', iconWhenNarrow && '@max-[30rem]/composer:sr-only')}>{label}</span>
       <ChevronDown
         aria-hidden
@@ -48,25 +49,26 @@ function shownModel(task: Pick<Task, 'model' | 'requested_model' | 'model_fallba
 }
 
 /**
- * The agent's model in the message box. It opens a menu that also moves the agent to another
- * runtime the user has on; with none on, it opens the Session tab of its settings.
+ * The agent's model in the message box, marked with its runtime. It opens a menu of every
+ * runtime's models; while the offers load, it opens the Session tab of its settings.
  */
 export function ModelPill({ host }: { host: CommandHost }) {
   const model = shownModel(host.task)
   const label = model === null ? 'Default model' : modelLabel(model)
-  const move = useRuntimeMove(host.task, host.running, host.onChanged)
+  const models = useModelSwitch(host.task, host.running, host.onChanged)
   const hint = model === null ? 'The runtime picks its default model' : `Runs on ${model}`
-  if (move.groups.length > 0) {
+  const icon = <RuntimeIcon runtime={host.task.runtime} className="size-3.5" />
+  if (models.groups.length > 0) {
     return (
-      <ModelMenu host={host} move={move}>
-        <Pill icon={Sparkles} label={label} aria-label={`Model: ${label}`} />
+      <ModelMenu host={host} models={models}>
+        <Pill icon={icon} label={label} aria-label={`Model: ${label}`} />
       </ModelMenu>
     )
   }
   return (
     <Hint text={hint} side="top">
       <Pill
-        icon={Sparkles}
+        icon={icon}
         label={label}
         aria-label={`Model: ${label}`}
         onClick={() => {
@@ -87,7 +89,12 @@ export function ModePill({ host }: { host: CommandHost }) {
     <Popover>
       <Hint text="Ask first, or Bypass for a while" side="top">
         <PopoverTrigger asChild>
-          <Pill icon={bypass ? FastForward : ShieldCheck} label={label} aria-label={`Mode: ${label}`} iconWhenNarrow />
+          <Pill
+            icon={bypass ? <FastForward aria-hidden /> : <ShieldCheck aria-hidden />}
+            label={label}
+            aria-label={`Mode: ${label}`}
+            iconWhenNarrow
+          />
         </PopoverTrigger>
       </Hint>
       <PopoverContent side="top" align="start" aria-label="Mode" className="w-80 space-y-2 rounded-xl p-3">

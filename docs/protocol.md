@@ -417,7 +417,8 @@ between two steps; an interrupt; a hook at subagent start.
   an optional `model`). The move MUST keep the agent, its title, folders, links, transcript and
   cost; MUST start the new runtime's session afresh, or resume the session the agent last had on
   that runtime; and MUST give the agent a brief of its work (DLG-4) once, with its next message.
-  It MUST be refused to the agent's own runtime, to a runtime that is off or whose key the agent's
+  Naming the agent's own runtime changes its model instead (RT-21). A move MUST be refused to a
+  runtime that is off or whose key the agent's
   credential lacks, to a runtime that runs only sandboxed while the agent runs unsandboxed, on
   itself (LVL-5), and while a turn runs unless `interrupt` stops it first. Background work ends as
   on a restart, and Bypass ends on every move. A move MUST NOT change the agent's sandbox,
@@ -505,6 +506,18 @@ between two steps; an interrupt; a hook at subagent start.
   the disk the transcripts take, which stay until the user removes them. Claude Code run by the
   user outside the control room applies its own setting to the same sessions folder, so ENT-31
   still applies.
+- RT-21: The model pill in an agent's message box shows its model with its runtime's mark and
+  opens one menu: every runtime the user has on with its offered models (RT-16), the agent's own
+  runtime first with the model it asked for checked, then Session settings. A model of another
+  runtime moves the agent (RT-15) after the Continue on question. A model of its own runtime,
+  its default model included, restarts its session on that model (TURN-15) after a Switch model
+  question that says the conversation is kept, that background shells, processes and subagents
+  end, and that a running turn stops first: `POST /api/tasks/:id/session/restart` with the
+  agent's own `runtime` and the `model`, which keeps the runtime, the session, Bypass and every
+  access, sets the requested model and drops a picked effort. The server MUST refuse the model
+  the agent already asked for and one its runtime does not offer. The change is audited as
+  `task.session_restarted` with the model and the model it replaced. The EA and an agent at
+  `full` change it the same way, with the user's yes for the EA.
 
 ### 3.6 What an agent is given
 
