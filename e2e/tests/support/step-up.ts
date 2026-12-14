@@ -1,10 +1,10 @@
 import { createECDH, randomBytes, randomUUID } from 'node:crypto'
 import type { APIRequestContext, BrowserContext, Page, Route } from '@playwright/test'
-import { STEP_UP_REFUSAL, type Envelope, type PasskeyInfo } from '@seti/shared'
+import { STEP_UP_REFUSAL, type AuthNotice, type Envelope, type PasskeyInfo } from '@seti/shared'
 import { LOCAL_TOKENS, USER_HEADERS } from './env.js'
 import { expect } from './fixtures.js'
-import { statusBar } from './frame.js'
 import { onLocalhost, virtualAuthenticator } from './setup-code.js'
+import { NOTICE_BASELINE_KEY } from './sign-in-sessions.js'
 
 /**
  * Signs the page in with a new passkey on localhost, as step-up needs a passkey session: the
@@ -18,17 +18,34 @@ export async function passkeySession(context: BrowserContext, page: Page, baseUR
     headers: { origin: home },
   })
   expect(local.ok(), await local.text()).toBe(true)
+  const before = (await passkeysOf(context.request, home)).length
   await page.goto(`${home}/#settings/signin`)
   const passkeys = page.getByRole('main').getByRole('region', { name: 'Passkeys' })
-  const rows = passkeys.getByTestId('passkey')
-  const before = await rows.count()
   await passkeys.getByRole('button', { name: 'Add' }).click()
-  await expect(rows).toHaveCount(before + 1)
+  await expect(passkeys.getByTestId('passkey')).toHaveCount(before + 1)
+  await page.evaluate(
+    ([key, newest]) => {
+      localStorage.setItem(key, newest)
+    },
+    [NOTICE_BASELINE_KEY, String(await newestNotice(context.request, home))] as const,
+  )
   await context.clearCookies()
   await page.reload()
   await page.getByRole('button', { name: 'Passkey' }).click()
-  await expect(statusBar(page)).toBeVisible()
+  await expect(passkeys).toBeVisible()
   return home
+}
+
+/** The newest sign-in notice, so the local sign-in that set the test up raises none later. */
+async function newestNotice(request: APIRequestContext, home: string): Promise<number> {
+  const res = await request.get(`${home}/api/auth/notices`, { headers: USER_HEADERS })
+  const { data } = (await res.json()) as Envelope<AuthNotice[]>
+  return Math.max(0, ...data.map((notice) => Number(notice.id)))
+}
+
+async function passkeysOf(request: APIRequestContext, home: string): Promise<PasskeyInfo[]> {
+  const res = await request.get(`${home}/api/auth/passkeys`, { headers: USER_HEADERS })
+  return ((await res.json()) as Envelope<PasskeyInfo[]>).data
 }
 
 /**
@@ -58,9 +75,7 @@ export async function expectStepUp(page: Page, method: string, path: RegExp, act
 
 /** Removes the passkey named `name` with the local token, so later specs start with none. */
 export async function removePasskey(request: APIRequestContext, home: string, name: string): Promise<void> {
-  const list = await request.get(`${home}/api/auth/passkeys`, { headers: USER_HEADERS })
-  const { data } = (await list.json()) as Envelope<PasskeyInfo[]>
-  for (const passkey of data.filter((each) => each.name === name)) {
+  for (const passkey of (await passkeysOf(request, home)).filter((each) => each.name === name)) {
     const res = await request.delete(`${home}/api/auth/passkeys/${passkey.id}`, { headers: USER_HEADERS })
     expect(res.ok(), await res.text()).toBe(true)
   }

@@ -101,7 +101,7 @@ test.describe('passkey checks before device changes', () => {
     await expectStepUp(page, 'PATCH', /\/api\/auth\/passkeys\/[^/]+$/, async () => {
       await added.getByRole('button', { name: 'Save' }).click()
     })
-    await expect(main.getByText('Checked key')).toBeVisible()
+    await expect(main.getByTestId('passkey').filter({ hasText: 'Checked key' })).toHaveCount(1)
 
     await expectStepUp(page, 'POST', /\/api\/devices\/pairing$/, async () => {
       await main.getByRole('region', { name: 'Phones' }).getByRole('button', { name: 'Pair phone' }).click()
@@ -113,6 +113,7 @@ test.describe('passkey checks before device changes', () => {
 
     const label = await otherPushDevice(request, home)
     await page.goto(`${home}/#settings/notifications`)
+    await page.reload()
     const devices = main.getByRole('region', { name: 'Push devices' })
     await expect(devices).toContainText(label)
     await expectStepUp(page, 'DELETE', /\/api\/notifications\/devices\/[^/]+$/, async () => {

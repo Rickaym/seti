@@ -61,7 +61,7 @@ export async function pairDevice(request: APIRequestContext, baseURL: string): P
 }
 
 /** Where the page keeps the newest notice of its first read; older notices never show. */
-const NOTICE_BASELINE_KEY = 'seti.signin-notices.after'
+export const NOTICE_BASELINE_KEY = 'seti.signin-notices.after'
 
 /**
  * Opens `path`, or reloads the page without one, and waits for its first read of the notices and
