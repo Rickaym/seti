@@ -5,7 +5,6 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { AUTH_IDLE_DAYS, AUTH_MAX_DAYS, type PublicAccess } from './config.js'
 import { closeSessionHolds } from './session-holds.js'
 import { authSettingsRows, passkeyRows, sessionRows, setupCodeRows, type SessionListRow } from './store/auth.js'
-import { pushDevices } from './store/notifications.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 /** Seen times are written at most this often, so polling does not write on every request. */
@@ -130,7 +129,7 @@ export async function sessionsGone(ids: readonly (string | null)[]): Promise<End
     return { ids: [], push: [] }
   }
   closeSessionHolds(gone)
-  return { ids: gone, push: await pushDevices.removeForSessions(gone) }
+  return { ids: gone, push: await sessionRows.dropPush(gone) }
 }
 
 /** Ends the sessions named, and everything they hold open. */

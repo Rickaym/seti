@@ -142,6 +142,13 @@ export const sessionRows = {
       await sql<{ id: string }[]>`DELETE FROM auth_session WHERE local_key IS NOT NULL
         AND local_key IS DISTINCT FROM ${key} RETURNING id`
     ).map((row) => row.id),
+  /** Drops the push subscriptions the ended sessions' browsers turned on; returns their labels. */
+  dropPush: async (ids: readonly string[]): Promise<string[]> =>
+    ids.length === 0
+      ? []
+      : (await sql<{ label: string }[]>`DELETE FROM push_device WHERE session_id IN ${sql(ids)} RETURNING label`).map(
+          (row) => row.label,
+        ),
   deleteByTokenHash: async (hash: string): Promise<string | null> =>
     (await sql<{ id: string }[]>`DELETE FROM auth_session WHERE token_hash = ${hash} RETURNING id`).at(0)?.id ?? null,
   prune: async (now: string, idleSince: string): Promise<string[]> =>

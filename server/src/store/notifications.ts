@@ -65,14 +65,6 @@ export const pushDevices = {
           last_error = CASE WHEN push_device.endpoint = excluded.endpoint THEN push_device.last_error END`
     })
   },
-  /** Drops the subscriptions the ended browser sessions turned on; returns their labels. */
-  removeForSessions: async (sessionIds: readonly string[]): Promise<string[]> =>
-    sessionIds.length === 0
-      ? []
-      : (
-          await sql<{ label: string }[]>`DELETE FROM push_device WHERE session_id IN ${sql(sessionIds)}
-            RETURNING label`
-        ).map((row) => row.label),
   /** Removes the device's subscription and returns its label, or null when it had none. */
   remove: async (deviceId: string): Promise<string | null> =>
     (await sql<{ label: string }[]>`DELETE FROM push_device WHERE device_id = ${deviceId} RETURNING label`).at(0)
