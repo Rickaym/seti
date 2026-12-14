@@ -4481,7 +4481,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   own messages; the caret, a faint ring round the focused message box and the Send control; the
   highlight of selected text, 32% of the colour over what it covers, with the text unchanged; and
   small accents: the spinner of a running tool line, its plan's progress, the mark of its "Edited
-  N files" line and of its turn's result line, and the chevron of a tool line under the pointer.
+  N files" line and of its turn's result line, and the icon of a tool line under the pointer.
   Body text and links never take it. Marks take the colour fitted to the theme at 3:1 on every
   surface they sit on and apart from the attention and failure colours; text on a wash or under
   the room keeps AA, and the icon on Send keeps 3:1. While the agent needs the user the ring and
