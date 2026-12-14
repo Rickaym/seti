@@ -3,7 +3,7 @@ import { isRecord, MOD_ID } from '@seti/shared'
 import { delegateAsked } from '../access.js'
 import { HttpError } from '../http.js'
 import { connectorUrl } from '../mcp-connector-list.js'
-import { holdsToken, loginFor } from '../mcp-oauth.js'
+import { holdsToken } from '../mcp-oauth.js'
 import { rateLimiter } from '../rate-limit.js'
 import { mcpTokens } from '../sandbox-mcp.js'
 import { modLogs } from '../store/mod-logic.js'
@@ -22,6 +22,8 @@ import { grantOf } from './scopes.js'
 
 type Run = <T>(fn: () => Promise<T>) => Promise<T>
 type Json = Record<string, unknown>
+
+const trimSlash = (path: string) => (path.endsWith('/') ? path.slice(0, -1) : path)
 
 const TOOL_NAME = /^[A-Za-z0-9_./-]{1,128}$/
 const MINUTE_MS = 60_000
@@ -53,24 +55,29 @@ function takeRead(modId: string): void {
   perHour.take(modId)
 }
 
+const sameUrl = (a: URL, b: URL) => a.origin === b.origin && trimSlash(a.pathname) === trimSlash(b.pathname)
+
 /**
- * The user's own sign-in to a connector: the host's MCP login for its URL, which agents never
- * hold. A credential bundle or an agent's own session is never a source of the token.
+ * The user's own sign-in to a connector: the host's HTTPS MCP login saved for exactly the URL the
+ * connector list names, which agents never hold. Reads go to that URL, never one the login names.
  */
 async function signedIn(server: string): Promise<{ target: McpTarget; key: string }> {
   const url = connectorUrl(server)
   if (url === null) {
     throw new HttpError(404, `Seti knows no MCP server ${server}`)
   }
-  const login = loginFor(mcpTokens.logins().filter(holdsToken), url)
-  if (login === null) {
+  if (url.protocol !== 'https:') {
+    throw new HttpError(409, `Seti reads ${server} only over HTTPS`)
+  }
+  const login = mcpTokens.logins().find((one) => holdsToken(one) && sameUrl(one.url, url))
+  if (login === undefined) {
     throw new HttpError(409, `You have not signed in to ${server}; sign in to it in Seti first`)
   }
-  const token = await mcpTokens.tokenFor(login.url, (one) => one.key === login.key)
+  const token = await mcpTokens.tokenFor(url, (one) => one.key === login.key)
   if (token === null) {
     throw new HttpError(409, `Your sign-in to ${server} has lapsed; sign in to it again`)
   }
-  return { target: { server, url: login.url, token, deadline: Date.now() + MCP_READ_LIMITS.timeoutMs }, key: login.key }
+  return { target: { server, url, token, deadline: Date.now() + MCP_READ_LIMITS.timeoutMs }, key: login.key }
 }
 
 const firstText = (result: Json) => {

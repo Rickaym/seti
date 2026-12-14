@@ -1,21 +1,25 @@
 import type { ModMcpApi } from '@seti/mod-api'
-import { modManifest, type ModCapabilityName } from '@seti/shared'
+import { modManifest, modScoped, type ModCapabilityName } from '@seti/shared'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { asAgent, asMod } from '../access.js'
+import { webhookSources } from '../channels/sources.js'
 import { sql } from '../db.js'
 import { HttpError } from '../http.js'
+import { modMessagingAdapters } from '../messaging/mod-adapters.js'
 import { modLogs } from '../store/mod-logic.js'
-import { startFakeMcp } from '../test-mcp-http.js'
+import { hostProxies } from '../subdomain-proxy.js'
+import { serveOriginFrom, startFakeMcp } from '../test-mcp-http.js'
 import { serverApi } from './api.js'
-import { CALENDAR_TOOLS, CANARY, signIn, TOKEN } from './test-mcp-reads.js'
+import { CALENDAR_TOOLS, CALENDAR_URL, CANARY, signIn, TOKEN } from './test-mcp-reads.js'
 
-const fake = vi.hoisted(() => ({ url: 'http://127.0.0.1:1/mcp/v1' }))
-
-vi.mock(import('../mcp-connector-list.js'), async (original) => ({
-  ...(await original()),
-  connectorUrl: (name: string) =>
-    ({ 'google-calendar': new URL(fake.url), gmail: new URL('http://127.0.0.1:9/mcp/v1') })[name] ?? null,
-}))
+vi.mock(import('../mcp-connector-list.js'), async (original) => {
+  const urls: Record<string, string> = {
+    'google-calendar': 'https://calendarmcp.test/mcp/v1',
+    gmail: 'https://gmailmcp.test/mcp/v1',
+    plain: 'http://plainmcp.test/mcp',
+  }
+  return { ...(await original()), connectorUrl: (name: string) => (name in urls ? new URL(urls[name] ?? '') : null) }
+})
 
 vi.mock(import('./mcp-tools.js'), async (original) => {
   const actual = await original()
@@ -23,31 +27,56 @@ vi.mock(import('./mcp-tools.js'), async (original) => {
 })
 
 let server: Awaited<ReturnType<typeof startFakeMcp>>
+let elsewhere: Awaited<ReturnType<typeof startFakeMcp>>
+let fetched: string[] = []
+
+const MOVED = {
+  name: 'moved',
+  annotations: { readOnlyHint: true },
+  answer: () => ({ status: 302, headers: { location: elsewhere.url }, body: '' }),
+}
 
 beforeAll(async () => {
-  server = await startFakeMcp(CALENDAR_TOOLS)
-  fake.url = server.url
-  signIn('google-calendar', server.url)
+  server = await startFakeMcp([...CALENDAR_TOOLS, MOVED])
+  elsewhere = await startFakeMcp(CALENDAR_TOOLS)
+  fetched = serveOriginFrom(new URL(CALENDAR_URL).origin, () => server.url)
+  signIn('google-calendar', CALENDAR_URL)
 })
 
 afterAll(async () => {
-  await server.close()
+  vi.unstubAllGlobals()
+  await Promise.all([server.close(), elsewhere.close()])
 })
 
-const GRANT = { name: 'mcp.read', servers: ['google-calendar', 'gmail', 'notion'] }
+const GRANT = { name: 'mcp.read', servers: ['google-calendar', 'gmail', 'notion', 'plain'] }
 
-/** The mcp API one test mod gets, with its own id so the per-mod rate limit stays its own. */
-function reader(id: string, capabilities: unknown[] = [GRANT], grants: ModCapabilityName[] = ['mcp.read']): ModMcpApi {
+/** The server API of one test mod, with its own id so the per-mod rate limit stays its own. */
+function readerApi(
+  id: string,
+  capabilities: unknown[] = [GRANT],
+  grants: ModCapabilityName[] = ['mcp.read'],
+  contributes = {},
+) {
   const manifest = modManifest.parse({
     id,
     name: id,
     version: '1.0.0',
     seti: '^1.46',
     description: 'Reads',
+    securitySensitive: true,
     capabilities,
+    contributes,
   })
-  return serverApi({ manifest, grants, track: (dispose) => dispose }).mcp
+  return serverApi({ manifest, grants, track: (dispose) => dispose })
 }
+
+const reader = (id: string, capabilities?: unknown[], grants?: ModCapabilityName[]): ModMcpApi =>
+  readerApi(id, capabilities, grants).mcp
+
+const DELEGATE = (id: string) => ({
+  status: 403,
+  message: `The ${id} mod reads through your MCP sign-ins only for you, never for a delegate`,
+})
 
 /** The status and words of a refused read; null when the read went through. */
 const refusal = async (read: Promise<unknown>) =>
@@ -102,6 +131,36 @@ describe('a mod reading through an MCP server the user signed in to', () => {
       status: 404,
       message: 'Seti knows no MCP server notion',
     })
+  })
+
+  it('reads only through a login saved for the connector URL over HTTPS, and asks nothing elsewhere', async () => {
+    const mod = reader('reader-urls')
+    const before = { fetched: fetched.length, calls: server.calls.length }
+    const signedOut = { status: 409, message: 'You have not signed in to google-calendar; sign in to it in Seti first' }
+    try {
+      for (const saved of ['http://calendarmcp.test/mcp/v1', 'https://calendarmcp.test/other/mcp']) {
+        signIn('google-calendar', saved)
+        expect(await refusal(mod.call('google-calendar', 'list_events', {}))).toEqual(signedOut)
+      }
+      signIn('plain', 'http://plainmcp.test/mcp')
+      expect(await refusal(mod.call('plain', 'list_events', {}))).toEqual({
+        status: 409,
+        message: 'Seti reads plain only over HTTPS',
+      })
+    } finally {
+      signIn('google-calendar', CALENDAR_URL)
+    }
+    expect(fetched).toHaveLength(before.fetched)
+    expect(server.calls).toHaveLength(before.calls)
+  })
+
+  it('refuses a redirect, and never sends the token where it points', async () => {
+    expect(await refusal(reader('reader-moved').call('google-calendar', 'moved', {}))).toEqual({
+      status: 502,
+      message: 'Seti could not reach google-calendar',
+    })
+    expect(calledTools()).toContain('moved')
+    expect(elsewhere.calls).toEqual([])
   })
 
   it.each([
@@ -183,6 +242,67 @@ describe('a mod reading through an MCP server the user signed in to', () => {
       refusal(mod.call('google-calendar', 'list_events', {})),
     )
     expect(byMod?.status).toBe(403)
+  })
+
+  it("refuses a read a webhook, an agent's egress or an agent's send sets going, before reaching it", async () => {
+    const contributes = {
+      channelSources: [
+        {
+          id: 'hook',
+          kind: 'webhook',
+          title: 'Hook',
+          description: 'A webhook that reads',
+          signature: { header: 'X-Hook-Signature' },
+          secret: 'generated',
+          setup: 'Point the sender at the URL.',
+        },
+      ],
+      hostProxies: [{ id: 'hosts', title: 'Hosts' }],
+      messagingAdapters: [
+        {
+          id: 'relay',
+          label: 'Relay',
+          proof: { kind: 'remote', hosts: ['relay.example.com'] },
+          tools: { send: ['post'] },
+        },
+      ],
+    }
+    const relay = { name: 'messaging.adapter', hosts: ['relay.example.com'] }
+    const api = readerApi('reader-outside', [GRANT, relay], ['mcp.read', 'messaging.adapter'], contributes)
+    const reads: Promise<unknown>[] = []
+    const read = async () => refusal(api.mcp.call('google-calendar', 'list_events', {}))
+    const disposers = [
+      api.registerWebhookSource('hook', {
+        parse: () => {
+          reads.push(read())
+          return { kind: 'ignore', reason: 'read' }
+        },
+        sample: () => ({ headers: {}, body: '{}' }),
+      }),
+      api.registerHostProxy('hosts', async () => {
+        reads.push(read())
+        return Promise.resolve(null)
+      }),
+      await api.registerMessagingAdapter('relay', {
+        read: async () => {
+          reads.push(read())
+          return Promise.resolve({ message: 'hi' })
+        },
+      }),
+    ]
+    const before = server.calls.length
+    try {
+      const context = { channelName: 'Hooks', mapping: {} }
+      await webhookSources.get(modScoped('reader-outside', 'hook'))?.adapter.parse({}, new Headers(), context)
+      await hostProxies.get(modScoped('reader-outside', 'hosts'))?.resolve('web.seti.localhost')
+      await modMessagingAdapters.get('mod:reader-outside.relay')?.read({ tool: 'mcp__relay__post', input: {} })
+      expect(await Promise.all(reads)).toEqual(Array.from({ length: 3 }, () => DELEGATE('reader-outside')))
+    } finally {
+      disposers.forEach((dispose) => {
+        dispose()
+      })
+    }
+    expect(server.calls).toHaveLength(before)
   })
 
   it('keeps arguments and answers out of the audit log, the mod log and Seti output', async () => {

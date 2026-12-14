@@ -3,7 +3,8 @@
 ## 1.3.0
 
 `GET /agenda` reads a day of the calendar through the user's own sign-in (`mcp.read`), and
-`POST /mine`, marked `userOnly`, counts the user's own visits. Needs mod API 1.46.
+`POST /mine`, marked `userOnly`, counts the user's own visits. It is security-sensitive, so only
+the user turns it on or changes it. Needs mod API 1.46.
 
 ## 1.2.0
 

@@ -6,6 +6,9 @@ import type { FakeMcpTool } from '../test-mcp-http.js'
 /** The user's token for the fake calendar; it must never reach a mod, a log or the audit. */
 export const TOKEN = 'ya29.mod-read-token-0123456789abcdefghijklmnop'
 
+/** The calendar's connector URL in tests; the fake serves it over plain HTTP on loopback. */
+export const CALENDAR_URL = 'https://calendarmcp.test/mcp/v1'
+
 /** A word only the fake's answer holds, to find wherever the answer lands. */
 export const CANARY = 'canary-result-7f3a9c'
 

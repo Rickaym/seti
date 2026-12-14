@@ -136,6 +136,10 @@ export const modManifest = z
     if (manifest.contributes.notifications.length > 0 && !names.includes('notify')) {
       ctx.addIssue({ code: 'custom', path: ['capabilities'], message: 'Notification kinds need the notify capability' })
     }
+    if (names.includes('mcp.read') && !manifest.securitySensitive) {
+      const message = 'A mod that asks for mcp.read sets securitySensitive, so only the user turns it on or changes it'
+      ctx.addIssue({ code: 'custom', path: ['securitySensitive'], message })
+    }
     const long = manifest.contributes.commands.find(
       (entry) => entry.for.includes('agents') && modToolName(manifest.id, entry.id).length > MOD_TOOL_NAME_MAX,
     )

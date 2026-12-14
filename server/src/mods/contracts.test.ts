@@ -94,7 +94,7 @@ describe('third-party manifest rules', () => {
     ],
     [
       'mcp.read',
-      { capabilities: [{ name: 'mcp.read', servers: ['google-calendar'] }] },
+      { securitySensitive: true, capabilities: [{ name: 'mcp.read', servers: ['google-calendar'] }] },
       'Only mods bundled with Seti may ask for mcp.read',
     ],
     // eslint-disable-next-line sonarjs/no-hardcoded-ip -- a public address the third-party rule must refuse
@@ -251,6 +251,15 @@ describe('capability scopes', () => {
     expect(capabilityError({ name: 'tasks.manage', actions: ['rename', 'start'] })).toBeNull()
     expect(capabilityError({ name: 'tasks.manage', actions: ['archive'] })).not.toBeNull()
     expect(capabilityError({ name: 'tasks.manage', actions: ['set_bypass'] })).not.toBeNull()
+  })
+
+  it('asks a manifest with mcp.read to be security-sensitive', () => {
+    const capabilities = [{ name: 'mcp.read', servers: ['google-calendar'] }]
+    const parsed = modManifest.safeParse({ ...base, capabilities })
+    expect(parsed.success ? null : parsed.error.issues[0]?.message).toBe(
+      'A mod that asks for mcp.read sets securitySensitive, so only the user turns it on or changes it',
+    )
+    expect(modManifest.safeParse({ ...base, securitySensitive: true, capabilities }).success).toBe(true)
   })
 
   it('names each mcp.read server once, by its connector id', () => {

@@ -1,5 +1,6 @@
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { vi } from 'vitest'
 
 type Json = Record<string, unknown>
 
@@ -15,8 +16,15 @@ export interface FakeMcpCall {
 export interface FakeMcpTool {
   name: string
   annotations?: Json
-  /** The JSON-RPC result of a call, or a raw HTTP answer, or a delay before the result. */
-  answer: (args: Json) => { result?: Json; error?: Json; status?: number; body?: string; delayMs?: number }
+  /** The JSON-RPC result of a call, or a raw HTTP answer with its headers, or a delay first. */
+  answer: (args: Json) => {
+    result?: Json
+    error?: Json
+    status?: number
+    headers?: Record<string, string>
+    body?: string
+    delayMs?: number
+  }
 }
 
 /**
@@ -25,8 +33,8 @@ export interface FakeMcpTool {
  */
 export async function startFakeMcp(tools: readonly FakeMcpTool[]) {
   const calls: FakeMcpCall[] = []
-  const reply = (res: http.ServerResponse, status: number, body: string) => {
-    res.writeHead(status, { 'content-type': 'application/json' })
+  const reply = (res: http.ServerResponse, status: number, body: string, headers: Record<string, string> = {}) => {
+    res.writeHead(status, { 'content-type': 'application/json', ...headers })
     res.end(body)
   }
   const server = http.createServer((req, res) => {
@@ -46,7 +54,7 @@ export async function startFakeMcp(tools: readonly FakeMcpTool[]) {
       const answer = tools.find((entry) => entry.name === tool)?.answer(rpc.params.arguments ?? {}) ?? {}
       const body = answer.body ?? JSON.stringify({ jsonrpc: '2.0', id: 1, ...answer })
       setTimeout(() => {
-        reply(res, answer.status ?? 200, body)
+        reply(res, answer.status ?? 200, body, answer.headers)
       }, answer.delayMs ?? 0)
     })
   })
@@ -63,4 +71,22 @@ export async function startFakeMcp(tools: readonly FakeMcpTool[]) {
         })
       }),
   }
+}
+
+/**
+ * Sends fetches for an HTTPS origin to a fake that serves plain HTTP on loopback, as if it were
+ * that origin, and notes every URL fetched, so a test sees each request Seti makes.
+ */
+export function serveOriginFrom(origin: string, fakeUrl: () => string): string[] {
+  const real = globalThis.fetch
+  const fetched: string[] = []
+  vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : input)
+    fetched.push(url.href)
+    if (url.origin !== origin) {
+      return real(input, init)
+    }
+    return real(new URL(`${url.pathname}${url.search}`, new URL(fakeUrl()).origin), init)
+  })
+  return fetched
 }

@@ -740,6 +740,10 @@ connector list (`server/src/mcp-connector-list.ts`), and the mod's page lists it
 grants: "Reads through your own sign-in to google-calendar, only with tools the server marks
 read-only. It never sees your token." The grant applies when the user turns the mod on.
 
+A manifest that asks for `mcp.read` sets `"securitySensitive": true`, or it is not valid. Seti
+treats a mod that asks for the grant as the user's alone whatever the flag says: the EA and agents
+cannot turn it on or off or change its settings.
+
 ```json
 { "name": "mcp.read", "servers": ["google-calendar"] }
 ```
@@ -756,7 +760,9 @@ and refuses it with a status and a short reason when:
 - the mod lacks the grant, or the grant does not name the server (403);
 - the server is not in the connector list (404), or the user has not signed in to it with Seti's
   host sign-in, or that sign-in lapsed (409). Only the host's own MCP login counts, never an
-  agent's session or a credential bundle;
+  agent's session or a credential bundle, and only one saved over HTTPS for exactly the URL the
+  connector list names: a login for another path on the same host, or for plain `http`, is not a
+  sign-in to the server. Seti posts to the connector list's URL, never to one a login names;
 - the server's own `tools/list`, kept for a minute, does not list the tool (404), does not mark it
   `readOnlyHint: true`, or marks it `destructiveHint: true` (403). A tool with no annotations is
   refused;
@@ -764,17 +770,22 @@ and refuses it with a status and a short reason when:
 - the mod made 10 reads in the last minute or 120 in the last hour (429);
 - the server takes more than 10 seconds for the listing and the call together (504), answers with
   an error (502), refuses the sign-in (409), or asks a question before the read (403);
-- the EA, an agent or another mod set the read going: the mod's route or command answered one of
-  them, or Seti ran the mod's code for an event such as an agent's call (403).
+- the EA, an agent or another mod set the read going, because the mod's route or command answered
+  one of them, or Seti ran the mod's code for an event from outside: a webhook delivery, a host
+  proxy lookup for an agent's egress, or a messaging adapter reading an agent's send (403).
 
 Only the mod's own server code causes a read. There is no Seti route, op or tool that calls an MCP
 tool for a mod, third-party logic and views have no `mcp` op, and the EA and agents get no tool for
 it; a read the mod makes while answering the EA or an agent is refused, whatever route or command
-asked. The check follows the request the mod's code runs in, so a mod Seti ships never hands a
-request's work to a background loop of its own to escape it; review holds bundled mods to that.
+asked. The check follows the request the mod's code runs in. The mod's server half starts outside
+the request that turned it on, so its own timers carry no caller and may read; a mod Seti ships
+never hands a request's or an event's work to such a loop to escape the check, and review holds
+bundled mods to that.
 
-Seti speaks one JSON-RPC request per call to the server's URL, offers no sampling, elicitation or
-roots, follows no redirect, reads the whole answer before the mod sees it and never streams to the
+Seti speaks stateless MCP: one JSON-RPC request per call to the server's URL, with no `initialize`
+handshake and no session id. A server that needs a session fails every read, so expect only
+servers that answer stateless requests to work. Seti offers no sampling, elicitation or roots,
+follows no redirect, reads the whole answer before the mod sees it and never streams to the
 mod. Errors carry the status and Seti's own words; a server's message is cut to one line by the
 same cleaning Gmail replies use (`plainReason`), with addresses, secrets and the token itself
 taken out. The token never reaches the mod, its UI half, an error, a log or the audit log. Each

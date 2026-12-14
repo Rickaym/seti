@@ -928,10 +928,11 @@ passes the card's checks and names a recipient argument, by the same rule as a m
 A mod with the `mcp.read` capability reads through MCP servers you signed in to on the host, such
 as Google Calendar ([MOD-40](protocol.md#17-mods)). Only mods bundled with Seti may hold it; a
 third-party manifest that asks for it is refused. The mod's page lists the servers it names, and
-the grant applies when you turn the mod on.
+the grant applies when you turn the mod on. Such a mod is security-sensitive: only you turn it on
+or off or change its settings, never the EA or an agent.
 
 What it can reach: the tools of those servers that the server's own listing marks read-only and
-not destructive, with your sign-in, within the limits in [MOD-41](protocol.md#17-mods). Seti makes
+not destructive, at the HTTPS address Seti's connector list names, with your sign-in, within the limits in [MOD-41](protocol.md#17-mods). Seti makes
 every call in its own process and adds your token there; the mod gets the tool's content and never
 the token, the server's headers or its raw error text.
 
@@ -939,7 +940,7 @@ What it cannot reach: a server its grant does not name, a server you have not si
 agent's own MCP session or a credential bundle, a tool with no read-only mark or with a destructive
 one, resources, prompts, sampling or elicitation. The EA, agents and other mods cannot make it read:
 there is no route or tool that passes a call through, and a read the mod makes while answering the
-EA or an agent is refused. Each read leaves one line in the mod's log (Settings, Mods, the mod's
+EA or an agent, or while handling a webhook or an agent's egress, is refused. Each read leaves one line in the mod's log (Settings, Mods, the mod's
 Versions tab) with the server, the tool, the outcome and the time; arguments and answers are never
 logged or audited.
 

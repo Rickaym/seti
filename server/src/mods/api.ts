@@ -9,7 +9,7 @@ import {
   type ModMessagingCall,
   type ModOp,
 } from '@seti/shared'
-import { asMod, forAsker } from '../access.js'
+import { asMod, forAsker, forDelegate } from '../access.js'
 import { modWebhookAdapter, modWebhookInfo, pollerTemplates, webhookSources } from '../channels/sources.js'
 import { HttpError } from '../http.js'
 import { cache } from '../redis.js'
@@ -157,12 +157,13 @@ export function serverApi(target: ApiTarget): ServerModApi {
     registerHostProxy: hostProxyApi(target),
     registerWebhookSource: (id, handler) => {
       const declared = declaredSource(manifest, 'webhook', id)
-      const adapter = modWebhookAdapter(manifest.name, declared, handler)
+      const parse: typeof handler.parse = (payload, headers) => forDelegate(() => handler.parse(payload, headers))
+      const adapter = modWebhookAdapter(manifest.name, declared, { ...handler, parse })
       return target.track(webhookSources.register({ info: modWebhookInfo(manifest.id, declared), adapter }))
     },
     registerMessagingAdapter: async (id, handler) => {
       const granted = manifest.capabilities.filter((capability) => target.grants.includes(capability.name))
-      const read = async (call: ModMessagingCall) => run(async () => handler.read(call))
+      const read = async (call: ModMessagingCall) => forDelegate(async () => run(async () => handler.read(call)))
       return registerModAdapter({ manifest, id, read, granted, track: target.track })
     },
     registerPollerTemplate: (id, { script }) => {

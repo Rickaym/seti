@@ -5,18 +5,17 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { asAgent, asMod } from '../access.js'
 import { createApp } from '../app.js'
 import { HttpError } from '../http.js'
+import { serverApi } from '../mods/api.js'
 import { BUNDLED_MODS, modHost, TEST_MODS } from '../mods/bundled.js'
 import { runModOp } from '../mods/ops/table.js'
-import { CALENDAR_TOOLS, CANARY, signIn } from '../mods/test-mcp-reads.js'
+import { CALENDAR_TOOLS, CALENDAR_URL, CANARY, signIn } from '../mods/test-mcp-reads.js'
 import { userApi } from '../test-api.js'
 import { EA_AUTH } from '../test-auth.js'
-import { startFakeMcp } from '../test-mcp-http.js'
-
-const fake = vi.hoisted(() => ({ url: 'http://127.0.0.1:1/mcp/v1' }))
+import { serveOriginFrom, startFakeMcp } from '../test-mcp-http.js'
 
 vi.mock(import('../mcp-connector-list.js'), async (original) => ({
   ...(await original()),
-  connectorUrl: (name: string) => (name === 'google-calendar' ? new URL(fake.url) : null),
+  connectorUrl: (name: string) => (name === 'google-calendar' ? new URL('https://calendarmcp.test/mcp/v1') : null),
 }))
 
 const HOST = 'localhost'
@@ -26,13 +25,14 @@ let server: Awaited<ReturnType<typeof startFakeMcp>>
 
 beforeAll(async () => {
   server = await startFakeMcp(CALENDAR_TOOLS)
-  fake.url = server.url
-  signIn('google-calendar', server.url)
+  serveOriginFrom(new URL(CALENDAR_URL).origin, () => server.url)
+  signIn('google-calendar', CALENDAR_URL)
   await sendOk('PATCH', '/mods/sample', { enabled: true })
 })
 
 afterAll(async () => {
   modHost.stopAll()
+  vi.unstubAllGlobals()
   await server.close()
 })
 
@@ -103,6 +103,32 @@ describe('a mod reading through your MCP sign-in from its route', () => {
     expect(server.calls).toHaveLength(before)
   })
 
+  it('refuses a read from a mod command the EA asks for, and reads for the user', async () => {
+    const commands = [{ id: 'peek', title: 'Peek', for: ['palette', 'ea'], changes: false }]
+    const manifest = modManifest.parse({
+      id: 'peek',
+      name: 'Peek',
+      version: '1.0.0',
+      seti: '^1.46',
+      description: 'Peeks at the calendar',
+      securitySensitive: true,
+      capabilities: [{ name: 'mcp.read', servers: ['google-calendar'] }],
+      contributes: { commands },
+    })
+    const api = serverApi({ manifest, grants: ['mcp.read'], track: (dispose) => dispose })
+    const dispose = api.registerCommand('peek', async () => api.mcp.call('google-calendar', 'list_events', {}))
+    try {
+      const before = server.calls.length
+      const ea = await sendRaw('POST', '/mods/peek/actions/peek', { args: {} }, EA_AUTH)
+      expect(ea.status).toBe(403)
+      expect(await detail(ea)).toBe('The peek mod reads through your MCP sign-ins only for you, never for a delegate')
+      expect(server.calls).toHaveLength(before)
+      expect((await sendRaw('POST', '/mods/peek/actions/peek', { args: {} })).status).toBe(200)
+    } finally {
+      dispose()
+    }
+  })
+
   it('offers no route, op or tool that passes a tool name through', async () => {
     const mounted = app.routes.map((route) => route.path)
     expect(mounted.filter((path) => /^\/api\/mods.*mcp/i.test(path))).toEqual([])
@@ -132,6 +158,7 @@ describe('a mod reading through your MCP sign-in from its route', () => {
       version: '1.0.0',
       seti: '^1.46',
       description: 'Cal',
+      securitySensitive: true,
       capabilities,
     })
     expect(manifestProblem(reader, 'bundled')).toBeNull()
