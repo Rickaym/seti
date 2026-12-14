@@ -1,17 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
   EMPTY_LIST,
-  HOME_PLACE,
   parseList,
-  placeFor,
   renamed,
   uniqueName,
+  withAgents,
   withoutTerminal,
   withTerminal,
   type TerminalList,
 } from './terminal-list'
-
-const agent = { taskId: 't1', name: 'Fix login' }
 
 const listOf = (...ids: string[]): TerminalList =>
   ids.reduce(
@@ -19,24 +16,11 @@ const listOf = (...ids: string[]): TerminalList =>
     EMPTY_LIST,
   )
 
-describe('placeFor', () => {
-  it("opens in the agent's folder on its page and in the home folder anywhere else", () => {
-    const tasks = [{ id: 't1', title: 'Fix login' }]
-    expect(placeFor({ section: 'agents', id: 't1' }, tasks)).toEqual(agent)
-    expect(placeFor({ section: 'agents', id: 'gone' }, tasks)).toEqual(HOME_PLACE)
-    expect(placeFor({ section: 'agents', id: null }, tasks)).toEqual(HOME_PLACE)
-    expect(placeFor({ section: 'settings', id: 't1' }, tasks)).toEqual(HOME_PLACE)
-  })
-})
-
 describe('terminal list', () => {
-  it('adds a terminal once, names it apart and makes it the recent one', () => {
+  it('adds a terminal once and names it apart', () => {
     const list = listOf('a', 'b', 'c')
     expect(list.terminals.map((t) => t.name)).toEqual(['Terminal', 'Terminal 2', 'Terminal 3'])
-    expect(list.recent).toBe('c')
-    const again = withTerminal(list, { id: 'a', name: 'other', task: null })
-    expect(again.terminals).toBe(list.terminals)
-    expect(again.recent).toBe('a')
+    expect(withTerminal(list, { id: 'a', name: 'other', task: null })).toBe(list)
   })
 
   it('stops at 16 terminals', () => {
@@ -44,14 +28,23 @@ describe('terminal list', () => {
     expect(withTerminal(full, { id: 'x', name: 'x', task: null })).toBe(full)
   })
 
-  it('makes the neighbour of a dropped recent terminal the recent one', () => {
-    let list: TerminalList = { ...listOf('a', 'b', 'c'), recent: 'b' }
-    list = withoutTerminal(list, 'b')
-    expect(list.recent).toBe('c')
-    list = withoutTerminal(list, 'c')
-    expect(list.recent).toBe('a')
-    expect(withoutTerminal(list, 'a')).toEqual(EMPTY_LIST)
+  it('drops a terminal, and keeps the list when it has no such terminal', () => {
+    const list = withoutTerminal(listOf('a', 'b', 'c'), 'b')
+    expect(list.terminals.map((t) => t.id)).toEqual(['a', 'c'])
     expect(withoutTerminal(list, 'gone')).toBe(list)
+    expect(withoutTerminal(withoutTerminal(list, 'a'), 'c')).toEqual(EMPTY_LIST)
+  })
+
+  it('forgets the terminals of agents no longer active and keeps home ones', () => {
+    const list: TerminalList = {
+      terminals: [
+        { id: 'a', name: 'Home', task: null },
+        { id: 'b', name: 'Fix login', task: 't1' },
+        { id: 'c', name: 'Gone', task: 't2' },
+      ],
+    }
+    expect(withAgents(list, new Set(['t1'])).terminals.map((t) => t.id)).toEqual(['a', 'b'])
+    expect(withAgents(list, new Set(['t1', 't2']))).toBe(list)
   })
 
   it('renames a terminal, keeping the old name for a blank one', () => {
@@ -68,14 +61,14 @@ describe('terminal list', () => {
 
 describe('parseList', () => {
   it('reads back a stored list and drops what it cannot use', () => {
-    const stored = { ...listOf('a', 'b'), recent: 'a' }
-    expect(parseList(JSON.stringify(stored))).toEqual(stored)
+    const stored = listOf('a', 'b')
+    expect(parseList(JSON.stringify({ ...stored, recent: 'a' }))).toEqual(stored)
     expect(parseList(JSON.stringify({ terminals: [{ id: 'a' }, 7], recent: 'x' }))).toEqual(EMPTY_LIST)
     expect(parseList('not json')).toEqual(EMPTY_LIST)
     expect(parseList(null)).toEqual(EMPTY_LIST)
   })
 
-  it('takes the tabs of the old terminal dock as terminals, its active tab as the recent one', () => {
+  it('takes the tabs of the old terminal dock as terminals', () => {
     const dock = {
       open: true,
       size: 'maximized',
@@ -91,11 +84,6 @@ describe('parseList', () => {
         { id: 'a', name: 'Home', task: null },
         { id: 'b', name: 'Fix login', task: 't1' },
       ],
-      recent: 'b',
     })
-  })
-
-  it('takes the last terminal as the recent one when the stored one is gone', () => {
-    expect(parseList(JSON.stringify({ ...listOf('a', 'b'), recent: 'gone' })).recent).toBe('b')
   })
 })

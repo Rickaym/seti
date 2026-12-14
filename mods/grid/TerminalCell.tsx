@@ -1,5 +1,5 @@
 import type { TerminalRef } from '@seti/mod-api'
-import { EllipsisVertical, GripVertical, Maximize2, Move, Pencil, RotateCcw, Search, Terminal, X } from 'lucide-react'
+import { EllipsisVertical, GripVertical, Move, Pencil, RotateCcw, Search, Terminal, X } from 'lucide-react'
 import { memo, useState } from 'react'
 import { gridStore } from './grid-store'
 import {
@@ -14,7 +14,7 @@ import {
   TerminalView,
 } from './parts'
 import { cn, seti } from './seti'
-import { closeTile, removeTile, tileAlone } from './tiles'
+import { closeTile, removeTile } from './tiles'
 
 /** Where a terminal's shell runs. */
 interface Where {
@@ -73,14 +73,6 @@ function TileMenu({ id, locked, onFind, onRename, onArrange }: TileMenuProps) {
             Arrange
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem
-          onSelect={() => {
-            tileAlone(id)
-          }}
-        >
-          <Maximize2 />
-          Open alone
-        </DropdownMenuItem>
         <DropdownMenuItem
           onSelect={() => {
             removeTile(id)

@@ -54,7 +54,7 @@ function BarAction({ mod, command, terminal, compact = false }: BarProps & { mod
   )
 }
 
-/** Icons running mods add to a terminal's bar, alone or in a panel, each run for that terminal. */
+/** Icons running mods add to a terminal's bar, in a drawer or a panel, run for that terminal. */
 export function ModTerminalActions({ terminal, compact }: BarProps) {
   const mods = useMods().data?.mods ?? []
   return barCommands(mods).map(({ mod, command }) => (

@@ -25,16 +25,14 @@ export function layoutOf(key: string, view: LayoutView, layout: ModAgentsLayout)
     shownAgents: layout.shownAgents,
     acceptsAgents: layout.acceptsAgents,
     overlay: layout.overlay,
-    ...(layout.adoptTerminal === undefined ? {} : { adoptTerminal: layout.adoptTerminal }),
-    ...(layout.newTerminal === undefined ? {} : { newTerminal: layout.newTerminal }),
     ...(layout.showWorkspace === undefined ? {} : { showWorkspace: layout.showWorkspace }),
   }
 }
 
 /** A mod's terminal source as the terminal list takes it. */
 export function terminalSourceOf(key: string, source: ModTerminalSource): TerminalSource {
-  const { label, list, subscribe, refresh, close, rename } = source
-  return { key, label, list, subscribe, close, rename, ...(refresh === undefined ? {} : { refresh }) }
+  const { list, subscribe, refresh, close, rename } = source
+  return { key, list, subscribe, close, rename, ...(refresh === undefined ? {} : { refresh }) }
 }
 
 /** Binds keys a mod's view takes while it shows, written as in the manifest. */

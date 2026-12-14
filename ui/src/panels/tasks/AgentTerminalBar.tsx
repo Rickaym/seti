@@ -136,7 +136,7 @@ function ShownActions({ terminal, onFind, onRename }: { terminal: string; onFind
 }
 
 /** What the bar's tabs and buttons do with a terminal. */
-export interface TerminalBarActions {
+interface TerminalBarActions {
   pick: (terminal: TerminalRef) => void
   newHere: () => void
   newHome: () => void

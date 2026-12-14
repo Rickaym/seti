@@ -20,5 +20,5 @@ Phones always show one agent at a time.
 ## When it is off
 
 Every device shows one agent at a time, and the grid's keys and buttons are gone. Saved layouts
-stay, and come back when the grid is turned on again. Terminal tiles leave the terminal lists while
-it is off, and their shells end 15 minutes after their last window closed.
+stay, and come back when the grid is turned on again. Terminal tiles leave agents' Terminal tabs
+while it is off, and their shells end 15 minutes after their last window closed.

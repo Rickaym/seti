@@ -1,5 +1,4 @@
 import type { ModTerminalSource, TerminalRef } from '@seti/mod-api'
-import { useEffect, useSyncExternalStore } from 'react'
 import { announce, focusInto, onAgentsPage, revealPanel, showInAddress } from './grid-dom'
 import type { Panel } from './grid-layout'
 import { gridStore } from './grid-store'
@@ -63,15 +62,6 @@ export function removeTile(id: string): void {
   announce(`Removed ${terminal.name} from the grid`)
 }
 
-/** Leaves the grid and shows the tile's terminal alone. */
-export function tileAlone(id: string): void {
-  const terminal = panelOf(id)?.terminal
-  if (terminal !== undefined) {
-    gridStore.setEnabled(false)
-    seti().terminals.openAlone(terminal.id)
-  }
-}
-
 /** Moves a terminal into the grid; its shell keeps running. */
 export function terminalToGrid(terminal: TerminalRef): void {
   seti().terminals.release(terminal.id)
@@ -96,7 +86,6 @@ function gridTerminals(): TerminalRef[] {
 /** The grid's tiles, which phones list too, since they show no grid. */
 export const gridTerminalSource: ModTerminalSource = {
   id: 'tiles',
-  label: 'in grid',
   list: gridTerminals,
   subscribe: gridStore.subscribe,
   refresh: gridStore.refresh,
@@ -112,17 +101,4 @@ export const gridTerminalSource: ModTerminalSource = {
       gridStore.renameTerminal(tile.i, name)
     }
   },
-}
-
-/** True while the grid holds terminal `id`. */
-export const holdsTerminal = (id: string): boolean => tileOf(id) !== undefined
-
-/** Focuses the tile of terminal `id` while the address names it, as the grid does for an agent. */
-export function useRoutedTile(id: string | null): void {
-  const tile = useSyncExternalStore(gridStore.subscribe, () => (id === null ? undefined : tileOf(id)?.i))
-  useEffect(() => {
-    if (tile !== undefined) {
-      focusTile(tile, 'focused')
-    }
-  }, [tile])
 }

@@ -10,7 +10,7 @@ const inHomeTerminal = (): boolean => (document.activeElement?.closest('[data-te
 /** The agent the page shows, which a chord's command acts on; null elsewhere or in a home shell. */
 function shownAgent(): string | null {
   const route = parseHash()
-  const agentPage = route.section === 'agents' && route.terminal === null && route.id !== 'new'
+  const agentPage = route.section === 'agents' && route.id !== 'new'
   return agentPage && !inHomeTerminal() ? route.id : null
 }
 

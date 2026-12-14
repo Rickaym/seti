@@ -1,7 +1,6 @@
 import type { ModSignal } from '@seti/mod-api'
-import { Registry, type Disposer, type SubtaskBrief, type TaskListEntry, type TerminalRef } from '@seti/shared'
+import { Registry, type Disposer, type SubtaskBrief, type TaskListEntry } from '@seti/shared'
 import { useSyncExternalStore, type ComponentType } from 'react'
-import { TERMINAL_ROUTE } from '@/lib/route'
 import { chosenWorkspace } from '@/panels/tasks/workspaces/workspace-store'
 
 /** What a layout gets to show: the shown workspace's agents and what the address names. */
@@ -11,18 +10,14 @@ interface AgentsLayoutProps {
   /** The agent the address names, which the layout shows and focuses. */
   routeId: string | null
   subId: string | null
-  /** The terminal the address names, which the layout holds and focuses. */
-  terminalId: string | null
   onChanged: () => void
   onSubtasks: (taskId: string, subtasks: readonly SubtaskBrief[]) => void
 }
 
 /** The address as a layout sees it, to say whether it shows it or hands it to one agent's view. */
 interface AgentsLayoutRoute {
-  /** The agent the address names; null on the bare Agents page or for a terminal. */
+  /** The agent the address names; null on the bare Agents page. */
   id: string | null
-  /** The terminal the address names, or null. */
-  terminal: string | null
   /** The agent is in the active list. */
   listed: boolean
   /** The agent list has loaded. */
@@ -45,7 +40,7 @@ export interface AgentsLayout {
   view: ComponentType<AgentsLayoutProps>
   /** Whether it shows this address; false hands it to one agent's view, as for archived agents. */
   shows: (route: AgentsLayoutRoute) => boolean
-  /** Tells it when what `shows`, `shownAgents` or `newTerminal` answer may have changed. */
+  /** Tells it when what `shows` or `shownAgents` answer may have changed. */
   subscribe: (listener: () => void) => Disposer
   /** The agents it shows, on screen for notices; the same array until they change. */
   shownAgents: () => readonly string[]
@@ -53,10 +48,6 @@ export interface AgentsLayout {
   acceptsAgents: boolean
   /** The group chat floats over it instead of beside it. */
   overlay: boolean
-  /** Takes in a terminal shown alone, from its "Open in" button; Seti turns the layout on first. */
-  adoptTerminal?: (terminal: TerminalRef) => void
-  /** What the Terminal button does while the layout is on screen, such as adding a panel. */
-  newTerminal?: () => void
   /** The workspace the agent list shows, and the first one, for a layout kept per workspace. */
   showWorkspace?: (workspace: { id: string; first: string | null }) => void
 }
@@ -116,41 +107,13 @@ const NONE: readonly string[] = []
 const noLayout = (): Disposer => () => undefined
 
 /** Whether the active layout shows this address, as what it holds changes. */
-function useLayoutShows(layout: AgentsLayout | null, route: AgentsLayoutRoute): boolean {
+export function useLayoutShows(layout: AgentsLayout | null, route: AgentsLayoutRoute): boolean {
   return useSyncExternalStore(layout?.subscribe ?? noLayout, () => layout?.shows(route) ?? false)
 }
 
 /** The agents the active layout shows now, none without one. */
 export function useLayoutAgents(layout: AgentsLayout | null): readonly string[] {
   return useSyncExternalStore(layout?.subscribe ?? noLayout, () => layout?.shownAgents() ?? NONE)
-}
-
-interface AddressAgents {
-  selectedId: string | null
-  terminalId: string | null
-  /** The agent the address names is in the active list. */
-  listed: boolean
-  loaded: boolean
-}
-
-/**
- * Where the address shows: in the active layout, which gets the agent or terminal it names, or
- * on its own, where `alone` names a terminal the layout does not hold.
- */
-export function useLayoutPlace(layout: AgentsLayout | null, { selectedId, terminalId, listed, loaded }: AddressAgents) {
-  const named = selectedId === TERMINAL_ROUTE ? (terminalId ?? '') : null
-  const inLayout = useLayoutShows(
-    layout,
-    named === null
-      ? { id: selectedId, terminal: null, listed, loaded }
-      : { id: null, terminal: named, listed: false, loaded },
-  )
-  return {
-    inLayout,
-    alone: named !== null && !inLayout ? named : null,
-    routeId: named === null ? selectedId : null,
-    terminalId: named,
-  }
 }
 
 const chosen = chosenWorkspace()

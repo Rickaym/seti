@@ -47,8 +47,6 @@ export interface ModAgentsLayoutProps {
   /** The agent the address names, which the layout shows and focuses. */
   routeId: string | null
   subId: string | null
-  /** The terminal the address names, which the layout holds and focuses. */
-  terminalId: string | null
   onChanged: () => void
   onSubtasks: (taskId: string, subtasks: readonly SubtaskBrief[]) => void
 }
@@ -56,7 +54,6 @@ export interface ModAgentsLayoutProps {
 /** The address as a layout sees it. */
 export interface ModAgentsLayoutRoute {
   id: string | null
-  terminal: string | null
   /** The agent is in the active list. */
   listed: boolean
   /** The agent list has loaded. */
@@ -76,7 +73,7 @@ export interface ModAgentsLayout {
   view: ModLazyView<ModAgentsLayoutProps>
   /** Whether it shows this address; false hands it to one agent's view, as for archived agents. */
   shows: (route: ModAgentsLayoutRoute) => boolean
-  /** Tells Seti when what `shows`, `shownAgents` or `newTerminal` answer may have changed. */
+  /** Tells Seti when what `shows` or `shownAgents` answer may have changed. */
   subscribe: (listener: () => void) => () => void
   /** The agents it shows, on screen for notices; the same array until they change. */
   shownAgents: () => readonly string[]
@@ -84,10 +81,6 @@ export interface ModAgentsLayout {
   acceptsAgents: boolean
   /** The group chat floats over it instead of beside it. */
   overlay: boolean
-  /** Takes in a terminal shown alone, from its "Open in" button; Seti turns the layout on first. */
-  adoptTerminal?: (terminal: TerminalRef) => void
-  /** What the Terminal button does while the layout is on screen. */
-  newTerminal?: () => void
   /** The workspace the agent list shows, and the first one, for a layout kept per workspace. */
   showWorkspace?: (workspace: { id: string; first: string | null }) => void
 }
@@ -95,8 +88,6 @@ export interface ModAgentsLayout {
 /** Terminals a mod keeps, such as a layout's panels; Seti lists them beside the device's own. */
 export interface ModTerminalSource {
   id: string
-  /** Shown beside its terminals in the terminal switcher, such as "in grid". */
-  label: string
   /** Its terminals; the same array until they change. */
   list: () => readonly TerminalRef[]
   subscribe: (listener: () => void) => () => void
@@ -199,8 +190,6 @@ export interface ModTerminals {
   stop: (id: string) => Promise<void>
   /** Lets the terminal start a new shell the next time it shows. */
   allowStart: (id: string) => void
-  /** Shows the terminal alone. */
-  openAlone: (id: string) => void
   /** This device's own terminals, outside every source; a hook. */
   useOwn: () => readonly TerminalRef[]
   /** The terminal the user last focused or used the bar of, while it shows; else the only one. */

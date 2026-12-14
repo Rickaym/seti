@@ -45,7 +45,7 @@ function dispose(entry: Kept): void {
 
 /** Ends the views out of sight past their time, past the cap, or of terminals no longer listed. */
 function prune(): void {
-  const listed = new Set(knownTerminals().map(({ terminal }) => terminal.id))
+  const listed = new Set(knownTerminals().map((terminal) => terminal.id))
   const now = Date.now()
   const parked = [...kept.values()].filter((entry) => entry.slots.length === 0)
   const stale = parked.filter(

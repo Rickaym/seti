@@ -72,8 +72,9 @@ const command = z
     args: z.record(localName, argument).default({}),
     /**
      * view: the mod's own views may run it through the bridge; agentHeader: an agent's header;
-     * agentMenu: an agent's More actions; terminalBar: the bar of a terminal shown alone;
-     * modPage: a button on the mod's page in Settings, Mods, for how to start using it.
+     * agentMenu: an agent's More actions; terminalBar: the bar of a terminal in an agent's drawer
+     * or a layout's panel; modPage: a button on the mod's page in Settings, Mods, for how to start
+     * using it.
      */
     for: z
       .array(z.enum(['palette', 'agentHeader', 'agentMenu', 'terminalBar', 'modPage', 'agents', 'ea', 'view']))

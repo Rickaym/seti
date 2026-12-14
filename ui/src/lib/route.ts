@@ -9,12 +9,7 @@ export interface Route {
   sub: string | null
   /** What a settings page shows, from `#settings/<page>/<detail>`. */
   detail: string | null
-  /** A terminal shown alone, from `#agents/terminal/<terminal id>`; `id` is then `terminal`. */
-  terminal: string | null
 }
-
-/** The id in `#agents/<id>` that opens a terminal alone; agent ids are UUIDs, so never this. */
-export const TERMINAL_ROUTE = 'terminal'
 
 const parts = (hash: string) => hash.replace(/^#\/?/, '').split('/')
 
@@ -27,7 +22,6 @@ export function parseHash(): Route {
     id: id === '' ? null : id,
     sub: child === 'sub' && sub !== '' ? sub : null,
     detail: key === 'settings' && detail !== '' ? detail : null,
-    terminal: key === 'agents' && id === TERMINAL_ROUTE && child !== '' ? child : null,
   }
 }
 
@@ -40,40 +34,11 @@ let card: string | null = null
 /** The card the next hash change opens at, set by `openSettingsCard`. */
 let nextCard: string | null = null
 
-const DEPTH_KEY = 'setiDepth'
-
-/** How many of Seti's own history entries lie behind the one whose state this is, if stamped. */
-function depthOf(state: unknown): number | null {
-  if (typeof state !== 'object' || state === null) {
-    return null
-  }
-  const depth = (state as Record<string, unknown>)[DEPTH_KEY]
-  return typeof depth === 'number' ? depth : null
-}
-
-function stampDepth(depth: number): void {
-  const state: unknown = window.history.state
-  const kept = typeof state === 'object' && state !== null ? state : {}
-  window.history.replaceState({ ...kept, [DEPTH_KEY]: depth }, '')
-}
-
-let depth = depthOf(window.history.state) ?? 0
-if (depthOf(window.history.state) === null) {
-  stampDepth(depth)
-}
-
 window.addEventListener('hashchange', () => {
   previousHash = currentHash
   currentHash = window.location.hash
   card = nextCard
   nextCard = null
-  const stamped = depthOf(window.history.state)
-  if (stamped === null) {
-    depth += 1
-    stampDepth(depth)
-  } else {
-    depth = stamped
-  }
 })
 
 /** The id of the card an old link to a merged page meant, such as the SSH hosts card. */
@@ -147,9 +112,33 @@ function settingsTarget(moved: string | Moved, tail: string[]): Target {
   return { hash: ['settings', page, ...(under === undefined ? [] : [under]), ...tail].join('/'), card: null }
 }
 
-/** Where an old `#tasks`, `#prs`, `#questions` or moved settings hash lives now, or null. */
-function movedTarget(hash: string): Target | null {
+/** Whose folder a terminal of this device runs in: an agent's id, or null for the home folder. */
+export type TerminalAgent = (terminal: string) => string | null
+
+/** The Terminals page and a terminal shown alone are gone: the terminal's agent, else Home. */
+function terminalTarget(rest: readonly string[], agentOf: TerminalAgent): Target {
+  const agent = rest[1] === undefined || rest[1] === '' ? null : agentOf(rest[1])
+  return { hash: agent === null ? 'home' : `agents/${agent}`, card: null }
+}
+
+/** Where a moved settings page or part, by its `#settings/...` pieces, lives now, or null. */
+function movedSettings(rest: readonly string[]): Target | null {
+  const pieces = rest.filter((piece) => piece !== '')
+  const [page = '', part = '', ...tail] = pieces
+  const moved = MOVED_PARTS[`${page}/${part}`]
+  if (moved !== undefined) {
+    return settingsTarget(moved, tail)
+  }
+  const merged = MERGED_PAGES[page]
+  return merged === undefined ? null : settingsTarget(merged, pieces.slice(1))
+}
+
+/** Where an old `#tasks`, `#prs`, `#questions`, terminal or settings hash lives now, or null. */
+function movedTarget(hash: string, agentOf: TerminalAgent): Target | null {
   const [section = '', ...rest] = parts(hash)
+  if (section === 'agents' && rest[0] === 'terminal') {
+    return terminalTarget(rest, agentOf)
+  }
   if (section === 'questions' || (section === 'agents' && rest[0] === 'questions')) {
     return { hash: 'requests', card: null }
   }
@@ -160,14 +149,7 @@ function movedTarget(hash: string): Target | null {
     return { hash: 'agents', card: null }
   }
   if (section === 'settings') {
-    const pieces = rest.filter((piece) => piece !== '')
-    const [page = '', part = '', ...tail] = pieces
-    const moved = MOVED_PARTS[`${page}/${part}`]
-    if (moved !== undefined) {
-      return settingsTarget(moved, tail)
-    }
-    const merged = MERGED_PAGES[page]
-    return merged === undefined ? null : settingsTarget(merged, pieces.slice(1))
+    return movedSettings(rest)
   }
   const page = MOVED[section]
   if (page === undefined) {
@@ -188,7 +170,7 @@ export function takeFilesLink(): FilesLink | null {
 }
 
 /** Replaces an old section hash with where it lives now, leaving no history entry behind. */
-export function redirectMovedHash(): void {
+export function redirectMovedHash(agentOf: TerminalAgent): void {
   const link = filesLinkOfHash(window.location.hash)
   if (link !== null) {
     window.history.replaceState(window.history.state, '', `#agents/${encodeURIComponent(link.task_id)}`)
@@ -196,7 +178,7 @@ export function redirectMovedHash(): void {
     filesLink = link
     return
   }
-  const target = movedTarget(window.location.hash)
+  const target = movedTarget(window.location.hash, agentOf)
   if (target !== null) {
     window.history.replaceState(window.history.state, '', `#${target.hash}`)
     currentHash = window.location.hash
@@ -223,19 +205,6 @@ export function goUp(section: SectionKey) {
     return
   }
   navigate(section)
-}
-
-/** Steps back to where the user was in Seti, or opens the section's list when Seti opened here. */
-export function goBack(section: SectionKey) {
-  if (depth === 0) {
-    navigate(section)
-    return
-  }
-  void mayLeave().then((ok) => {
-    if (ok) {
-      window.history.back()
-    }
-  })
 }
 
 /** Changes the hash after any leave guard agrees; `force` skips guards after a save or delete. */

@@ -18,7 +18,7 @@ export function TerminalBody(props: TerminalSessionProps) {
   )
 }
 
-/** A terminal's shell in a layout or alone; it ends a kept view of the same terminal first. */
+/** A terminal's shell in a layout's panel; it ends a kept view of the same terminal first. */
 export function TerminalView(props: TerminalSessionProps) {
   const { id } = props.tab
   useLayoutEffect(() => {

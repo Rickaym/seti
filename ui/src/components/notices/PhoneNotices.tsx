@@ -15,7 +15,7 @@ export function PhoneNotices({ route, main }: { route: Route; main: RefObject<HT
   const entries = useNoticeEntries(route)
   const split = useMemo(() => phoneSplit(entries.items), [entries.items])
   const [open, setOpen] = useState(false)
-  const place = [route.section, route.id, route.sub, route.detail, route.terminal].join('/')
+  const place = [route.section, route.id, route.sub, route.detail].join('/')
   const [shownAt, setShownAt] = useState(place)
   if (shownAt !== place) {
     setShownAt(place)

@@ -13,7 +13,7 @@ const command = (id: string, extra: Partial<PaletteCommand> = {}): PaletteComman
 })
 
 const context = (agentId: string | null): CommandContext => ({
-  route: { section: 'agents', id: agentId, sub: null, detail: null, terminal: null },
+  route: { section: 'agents', id: agentId, sub: null, detail: null },
   agent: agentId === null ? null : ({ id: agentId } as TaskListEntry),
 })
 

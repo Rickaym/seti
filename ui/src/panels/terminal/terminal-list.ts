@@ -1,10 +1,8 @@
-import { TERMINAL_NAME_MAX, type TerminalRef, type Task } from '@seti/shared'
-import type { Route } from '@/lib/route'
+import { TERMINAL_NAME_MAX, type TerminalRef } from '@seti/shared'
 
-/** This device's own terminals, and the one shown last. */
+/** This device's own terminals. */
 export interface TerminalList {
   terminals: TerminalRef[]
-  recent: string | null
 }
 
 /** Where a new shell opens: an agent's directory, or the home folder. */
@@ -18,13 +16,7 @@ export const HOME_PLACE: TerminalPlace = { taskId: null, name: 'Terminal' }
 /** The server runs 16 terminals at most, so a list never needs more. */
 const LIST_MAX = 16
 
-export const EMPTY_LIST: TerminalList = { terminals: [], recent: null }
-
-/** The agent in view opens shells in its directory; anywhere else they open in the home folder. */
-export function placeFor(route: Pick<Route, 'section' | 'id'>, tasks: readonly Pick<Task, 'id' | 'title'>[]) {
-  const task = route.section === 'agents' && route.id !== null ? tasks.find((t) => t.id === route.id) : undefined
-  return task === undefined ? HOME_PLACE : { taskId: task.id, name: task.title }
-}
+export const EMPTY_LIST: TerminalList = { terminals: [] }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
@@ -42,7 +34,7 @@ function parseTerminal(value: unknown): TerminalRef | null {
 
 /**
  * The list a viewer left, or the empty one when nothing usable was stored. It also reads the
- * terminal dock this list replaced: its tabs become terminals, its active tab the recent one.
+ * terminal dock this list replaced: its tabs become terminals.
  */
 export function parseList(raw: string | null): TerminalList {
   let value: unknown
@@ -59,9 +51,7 @@ export function parseList(raw: string | null): TerminalList {
     .map(parseTerminal)
     .filter((terminal): terminal is TerminalRef => terminal !== null)
     .slice(0, LIST_MAX)
-  const wanted = value.recent ?? value.active
-  const recent = terminals.find((terminal) => terminal.id === wanted)?.id ?? terminals.at(-1)?.id ?? null
-  return { terminals, recent }
+  return { terminals }
 }
 
 /** `base`, or `base 2` and up when a terminal already has that name. */
@@ -82,26 +72,24 @@ export function uniqueName(terminals: readonly Pick<TerminalRef, 'name'>[], base
 /** True while the list has room for one more terminal. */
 export const hasRoom = (list: TerminalList) => list.terminals.length < LIST_MAX
 
-/** Adds `terminal`, or keeps the one with its id, and makes it the recent one. */
+/** Adds `terminal`, or keeps the one with its id. */
 export function withTerminal(list: TerminalList, terminal: TerminalRef): TerminalList {
-  if (list.terminals.some((t) => t.id === terminal.id)) {
-    return list.recent === terminal.id ? list : { ...list, recent: terminal.id }
-  }
-  if (!hasRoom(list)) {
+  if (list.terminals.some((t) => t.id === terminal.id) || !hasRoom(list)) {
     return list
   }
-  return { terminals: [...list.terminals, terminal], recent: terminal.id }
+  return { terminals: [...list.terminals, terminal] }
 }
 
-/** Drops a terminal; the recent one falls to its neighbour. */
+/** Drops a terminal. */
 export function withoutTerminal(list: TerminalList, id: string): TerminalList {
-  const index = list.terminals.findIndex((terminal) => terminal.id === id)
-  if (index === -1) {
-    return list
-  }
   const terminals = list.terminals.filter((terminal) => terminal.id !== id)
-  const neighbour = terminals[Math.min(index, terminals.length - 1)]?.id ?? null
-  return { terminals, recent: list.recent === id ? neighbour : list.recent }
+  return terminals.length === list.terminals.length ? list : { terminals }
+}
+
+/** Drops the terminals of agents no longer active, whose shells the server ended with them. */
+export function withAgents(list: TerminalList, active: ReadonlySet<string>): TerminalList {
+  const terminals = list.terminals.filter((terminal) => terminal.task === null || active.has(terminal.task))
+  return terminals.length === list.terminals.length ? list : { terminals }
 }
 
 /** Renames a terminal; a blank name keeps the old one. */
@@ -110,5 +98,5 @@ export function renamed(list: TerminalList, id: string, name: string): TerminalL
   if (next === '' || !list.terminals.some((terminal) => terminal.id === id)) {
     return list
   }
-  return { ...list, terminals: list.terminals.map((t) => (t.id === id ? { ...t, name: next } : t)) }
+  return { terminals: list.terminals.map((t) => (t.id === id ? { ...t, name: next } : t)) }
 }

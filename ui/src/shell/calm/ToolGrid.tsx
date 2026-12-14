@@ -1,4 +1,4 @@
-import { MessagesSquare, SquareTerminal } from 'lucide-react'
+import { MessagesSquare } from 'lucide-react'
 import { useId, type ComponentType } from 'react'
 import { Hint } from '@/components/Hint'
 import { NavBottomViews } from '@/components/NavBottomViews'
@@ -9,11 +9,9 @@ import { TEAM_SHORTCUT, useTeamChat, useTeamChatStore } from '@/components/team/
 import { unreadCount } from '@/components/team/team-store'
 import { describedBy } from '@/lib/described-by'
 import { useNewsPages } from '@/lib/mod-views'
-import { navigate, TERMINAL_ROUTE, type Route } from '@/lib/route'
+import { navigate, type Route } from '@/lib/route'
 import { useSectionBadge, useSectionGroups, type SidebarItem } from '@/lib/sections'
 import { cn } from '@/lib/utils'
-import { useTerminalList } from '@/panels/terminal/terminal-store'
-import { useTerminalToLayout } from '@/panels/terminal/useOpenTerminal'
 
 /** A row at the sidebar's foot, a column in its rail, labelled tiles on the phone's More. */
 type GridShape = 'row' | 'column' | 'tiles'
@@ -118,30 +116,6 @@ function GroupChatTool({ shape, onPick }: Omit<GridProps, 'route'>) {
   )
 }
 
-const counted = (count: number) =>
-  count === 0 ? null : { count, description: count === 1 ? '1 terminal open' : `${String(count)} terminals open` }
-
-function TerminalsTool({ shape, route, onPick }: GridProps) {
-  const count = useTerminalList().terminals.length
-  const toLayout = useTerminalToLayout()
-  return (
-    <Tool
-      label="Terminals"
-      icon={SquareTerminal}
-      shape={shape}
-      current={route.section === 'agents' && route.id === TERMINAL_ROUTE}
-      hint="Terminals"
-      onPick={onPick}
-      count={counted(count)}
-      onSelect={() => {
-        if (!toLayout()) {
-          navigate('agents', TERMINAL_ROUTE)
-        }
-      }}
-    />
-  )
-}
-
 function SectionTool({ item, shape, route, dot, onPick }: GridProps & { item: SidebarItem; dot: boolean }) {
   const count = useSectionBadge(item)
   const chord = item.digit === null ? null : sectionChord(item.digit)
@@ -179,7 +153,7 @@ const GRID: Record<GridShape, string> = {
 }
 
 /**
- * Terminals, the mods' views such as Pad, Context, the mods' sections such as Dreams, the group
+ * The mods' views such as Pad, Context, the mods' sections such as Dreams, the group
  * chat and Settings, as icon buttons. On the phone the mods' views sit under More instead.
  */
 export function ToolGrid({ shape, route, onPick }: GridProps) {
@@ -197,7 +171,6 @@ export function ToolGrid({ shape, route, onPick }: GridProps) {
   )
   return (
     <nav aria-label="Tools" className={GRID[shape]}>
-      <TerminalsTool shape={shape} route={route} onPick={onPick} />
       {shape !== 'tiles' && <NavBottomViews layout="rail" bare />}
       {sections.map(section)}
       <GroupChatTool shape={shape} onPick={onPick} />

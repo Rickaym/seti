@@ -6,6 +6,7 @@ import {
   parseList,
   renamed,
   uniqueName,
+  withAgents,
   withoutTerminal,
   withTerminal,
   type TerminalList,
@@ -100,13 +101,15 @@ export const terminalStore = {
   rename: (id: string, name: string) => {
     set(renamed(state, id, name))
   },
-  /** Counts the terminal as the one shown last. */
-  touch: (id: string) => {
-    if (state.recent !== id && state.terminals.some((terminal) => terminal.id === id)) {
-      set({ ...state, recent: id })
-    }
+  /** Forgets the terminals of agents that are no longer active. */
+  keepAgents: (active: ReadonlySet<string>) => {
+    set(withAgents(state, active))
   },
 }
+
+/** The agent whose folder this device's terminal `id` runs in; null for home or unknown. */
+export const terminalAgent = (id: string): string | null =>
+  state.terminals.find((terminal) => terminal.id === id)?.task ?? null
 
 export const useTerminalList = (): TerminalList =>
   useSyncExternalStore(terminalStore.subscribe, terminalStore.getSnapshot)
