@@ -67,6 +67,7 @@ test("the phone shows a mod's file viewer, and offers to turn the mod on while i
   await expectFitsPhone(page, 'a file a mod that is off would show')
 
   await note.getByRole('button', { name: 'Turn on' }).tap()
+  await page.getByRole('dialog', { name: 'Confirm' }).getByRole('button', { name: 'Turn on' }).tap()
   await expect(panel.getByText('Sample notes: plan.samplenote')).toBeVisible()
   await expect(panel.getByText('SHIP IT', { exact: true })).toBeVisible()
   await expectFitsPhone(page, "a mod's file viewer")

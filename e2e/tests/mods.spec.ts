@@ -88,6 +88,7 @@ test("a mod's viewer and fence show what it adds, and once it is off a line offe
   await expect(panel.getByText('Sample notes: plan.samplenote')).toHaveCount(0)
   const note = panel.getByRole('note').filter({ hasText: 'Sample shows these files.' })
   await note.getByRole('button', { name: 'Turn on' }).click()
+  await page.getByRole('dialog', { name: 'Confirm' }).getByRole('button', { name: 'Turn on' }).click()
   await expect(panel.getByText('SHIP IT', { exact: true })).toBeVisible()
   await expect(note).toHaveCount(0)
 })
