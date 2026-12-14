@@ -15,8 +15,8 @@ export interface FilesPane {
 }
 
 /** Whether a task's Files panel is open and at what, and how its transcript opens files there. */
-export function useFilesPane(taskId: string): FilesPane {
-  const [request, setRequest] = useState<FilesRequest | null>(null)
+export function useFilesPane(taskId: string, initiallyOpen = false): FilesPane {
+  const [request, setRequest] = useState<FilesRequest | null>(() => (initiallyOpen ? { target: null, seq: 1 } : null))
   const links = useMemo<FileLinks>(
     () => ({
       taskId,

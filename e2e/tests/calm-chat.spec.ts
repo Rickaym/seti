@@ -118,3 +118,16 @@ test('find floats over the column without moving it, and the skeleton fills the 
   release()
   await expect(skeleton).toHaveCount(0)
 })
+
+test('the message box laps the transcript, so text ends behind the box', async ({ page }) => {
+  const id = await seedCalmChat(unique('Calm lap'))
+  await page.goto(`/#agents/${id}`)
+  await expect(transcript(page).locator('p').filter({ hasText: CALM_CHAT.outro })).toBeVisible()
+  const pane = await transcript(page).boundingBox()
+  const box = await messageBox(page).getByTestId('message-box').boundingBox()
+  if (pane === null || box === null) {
+    throw new Error('the chat is not laid out')
+  }
+  expect(pane.y + pane.height).toBeGreaterThan(box.y + 8)
+  expect(pane.y + pane.height).toBeLessThan(box.y + box.height)
+})

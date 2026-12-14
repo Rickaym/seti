@@ -847,3 +847,27 @@ html[data-resizing] iframe {
 .tok-meta {
   color: var(--syntax-function);
 }
+
+/* The message box laps the transcript, so text ends behind the box, not at a line above it. */
+[data-transcript-pane]:has(+ [data-composer]) {
+  --composer-lap: 1.375rem;
+}
+
+[data-transcript-pane] + [data-composer] {
+  position: relative;
+  z-index: 10;
+  margin-top: calc(-1 * 1.375rem);
+  pointer-events: none;
+}
+
+[data-transcript-pane] + [data-composer] > * {
+  pointer-events: auto;
+}
+
+[data-transcript-pane] + [data-composer]::before {
+  content: '';
+  position: absolute;
+  inset: 1.375rem 0 0;
+  z-index: -1;
+  background: var(--background);
+}

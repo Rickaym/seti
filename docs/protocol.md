@@ -4230,7 +4230,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   or a chip, is 28 px, and a tiny one inside a line of text 24 px. The page bar, the agent's
   header and the side panel's tab bar are 48 px and level with each other. Icons are 16 px, and
   14 px only inside a 24 px or meta-size control. On a touch screen every control still takes
-  44 px and a phone page keeps its 56 px header.
+  44 px and a phone page keeps its 56 px header. A menu's items read at the UI size, the size of
+  the row or button that opens it, and at the meta size under the compact density. A chat's
+  message box laps the end of its transcript, so text that scrolls down ends behind the box
+  itself and never at a line above it.
 - API-25: An agent's one mark is its planet: a circle in its colour (API-29) that is also its
   state, the same in the list, the rail, Needs you, the header, a grid tile, Requests, the command
   palette and on Home's map. The planet is filled while the agent runs, with a thin arc that orbits
@@ -4306,6 +4309,16 @@ Optional and off by default: a maintenance session per agent that consolidates i
   Nothing about a home terminal reaches an agent: not its prompt, its reach record, its Processes
   or its tools. On a touch screen every sub-tab and button takes a 44 px tap, and the terminal
   keys show under the shell.
+- API-35: On a wide screen the right panel (API-26) stays as the user left it when another agent
+  opens: open on the same tab of Files, Diff, Terminal and Processes, at the same width, and
+  showing the agent now open, as the chat does; closed, it stays closed. The Terminal tab shows
+  the new agent's terminals with the one picked last there, or a picked home terminal (API-34);
+  an agent with no terminal yet shows none until New, so moving between agents never starts a
+  shell. Moving between agents leaves every shell running, so coming back shows the agent's
+  terminals as they were. A mod's dock and the Requests drawer belong to their agent and do not
+  carry over. An archived agent and a subagent have no panel, and the next agent with one opens
+  it again. The open tab lasts until the page reloads, while the width stays in the browser. On a
+  phone, where the panel is a full-screen sheet over the chat, another agent opens on its chat.
 - API-27: An agent's plan shows in its header, right after the state: "N/M",
   where N counts the steps completed and not the one under way. The header, the plan and the
   agent's row in the list word the count the same way, and the count keeps its width while the

@@ -42,6 +42,20 @@ interface PanelParts {
   files: FilesPane
   processes: AgentProcessesState
   requests: RequestsPane
+  /** The tab the agent opens on, from `useRestoredTab`. */
+  restored: PanelTab | null
+}
+
+/** The tab the panel showed for the agent seen last, or null when it was closed. */
+const lastShown: { tab: PanelTab | null } = { tab: null }
+
+/**
+ * The tab an agent's view opens on: the one the panel showed for the agent seen before, so the
+ * panel stays open across agents. Off on a phone, where the panel would cover the chat.
+ */
+export function useRestoredTab(on: boolean): PanelTab | null {
+  const [tab] = useState(() => (on ? lastShown.tab : null))
+  return tab
 }
 
 /** The one thing the panel shows, by what was opened: a dock or Requests over the tabs. */
@@ -67,13 +81,15 @@ function shownOf(parts: PanelParts, dockOpen: boolean, tab: 'terminal' | 'diff' 
  * covers the panel while open; closing it shows the panel again.
  */
 export function useAgentPanel(parts: PanelParts): AgentPanel | null {
-  const { frame, taskId, files, processes, requests } = parts
+  const { frame, taskId, files, processes, requests, restored } = parts
   const on = frame === null
   useHoldTeamSlot(on)
   const dock = useAgentDock(taskId)
   const team = useTeamChatStore()
   const teamOpen = useTeamChat().open
-  const [tab, setTab] = useState<'terminal' | 'diff' | null>(null)
+  const [tab, setTab] = useState<'terminal' | 'diff' | null>(
+    restored === 'terminal' || restored === 'diff' ? restored : null,
+  )
   const [terminalAsk, setTerminalAsk] = useState(0)
   const [diffFocus, setDiffFocus] = useState<DiffFocus | null>(null)
   const selectNow = useRef<(tab: PanelTab) => void>(() => undefined)
@@ -93,14 +109,21 @@ export function useAgentPanel(parts: PanelParts): AgentPanel | null {
       setProcesses(false)
     }
   }
+  const [restoredFiles] = useState(files.request)
+  const opened = files.request === restoredFiles ? undefined : seq
   useEffect(() => {
-    if (on && seq !== undefined) {
+    if (on && opened !== undefined) {
       closeAgentDock(taskId)
     }
-  }, [on, seq, taskId])
+  }, [on, opened, taskId])
 
   const raw = shownOf(parts, dock !== null, tab)
   const shown = on && teamOpen ? null : raw
+  useEffect(() => {
+    if (on && raw !== 'dock' && raw !== 'requests') {
+      lastShown.tab = raw
+    }
+  }, [on, raw])
   const leaveTeam = useEffectEvent(() => {
     if (teamOpen) {
       team.setOpen(false)
@@ -108,10 +131,10 @@ export function useAgentPanel(parts: PanelParts): AgentPanel | null {
   })
   const dockFocus = dock?.focus
   useEffect(() => {
-    if (on && (seq !== undefined || dockFocus !== undefined || requests.open)) {
+    if (on && (opened !== undefined || dockFocus !== undefined || requests.open)) {
       leaveTeam()
     }
-  }, [on, seq, dockFocus, requests.open])
+  }, [on, opened, dockFocus, requests.open])
 
   const closeTabs = () => {
     closeAgentDock(taskId)
