@@ -51,12 +51,16 @@ export function scrollByTouch(term: Terminal, host: HTMLElement): () => void {
 
   let pending = 0
   const program = () => term.buffer.active.type === 'alternate' || term.modes.mouseTrackingMode !== 'none'
-  /** One wheel event per line, as xterm sends a program one arrow or report per event. */
-  const wheelLines = (screen: Element, lines: number) => {
+  /**
+   * One wheel event per line, as xterm sends a program one arrow or report per event. They go to
+   * xterm's root, past its scroll area, which can take them when a shrunk alternate screen kept
+   * rows it no longer shows.
+   */
+  const wheelLines = (root: Element, lines: number) => {
     // Line mode, since xterm scales small pixel deltas down as if they came from a trackpad.
     const deltaY = Math.sign(lines)
     for (let line = 0; line < Math.abs(lines); line++) {
-      screen.dispatchEvent(
+      root.dispatchEvent(
         new WheelEvent('wheel', {
           deltaY,
           deltaMode: WheelEvent.DOM_DELTA_LINE,
@@ -69,8 +73,9 @@ export function scrollByTouch(term: Terminal, host: HTMLElement): () => void {
     }
   }
   const scroll = (deltaY: number) => {
-    const screen = term.element?.querySelector('.xterm-screen')
-    if (screen === null || screen === undefined || term.rows === 0) {
+    const root = term.element
+    const screen = root?.querySelector('.xterm-screen')
+    if (root === undefined || screen === null || screen === undefined || term.rows === 0) {
       return
     }
     const cell = screen.clientHeight / term.rows
@@ -81,7 +86,7 @@ export function scrollByTouch(term: Terminal, host: HTMLElement): () => void {
     }
     pending -= lines * cell
     if (program()) {
-      wheelLines(screen, lines)
+      wheelLines(root, lines)
     } else {
       term.scrollLines(lines)
     }
