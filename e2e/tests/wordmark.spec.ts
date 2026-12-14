@@ -14,6 +14,21 @@ const decoding = async (page: Page) =>
     (node) => node.getAnimations({ subtree: true }).filter((animation) => animation.playState !== 'finished').length,
   )
 
+/** How far each capital of the phrase stands from its letter in the SETI logo, in pixels. */
+const capitalDrift = async (page: Page) =>
+  logo(page).evaluate((node) => {
+    const letters = node.querySelector('.wordmark-logo')?.firstChild ?? null
+    const range = document.createRange()
+    return [...node.querySelectorAll('.wordmark-cap')].map((capital, index) => {
+      if (letters === null) {
+        return Number.POSITIVE_INFINITY
+      }
+      range.setStart(letters, index)
+      range.setEnd(letters, index + 1)
+      return Math.abs(capital.getBoundingClientRect().left - range.getBoundingClientRect().left)
+    })
+  })
+
 async function rect(locator: Locator) {
   const box = await locator.boundingBox()
   expect(box).not.toBeNull()
@@ -41,6 +56,22 @@ test('hovering the logo spells out SETI over the band without moving it, and lea
   await page.mouse.move(700, 600)
   await expect(phrase(page)).toHaveCount(0)
   await expect(header(page).getByText('SETI', { exact: true })).toBeVisible()
+})
+
+test('the capitals leave from the letters of SETI as it opens and fold back onto them', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(async () => {
+    await document.fonts.ready
+  })
+  const resting = async () => Math.max(...(await capitalDrift(page)))
+  await expect.poll(resting, 'each capital waits on its letter of the logo').toBeLessThan(0.5)
+  await logo(page).hover()
+  await expect(phrase(page)).toBeVisible()
+  await expect.poll(async () => decoding(page)).toBe(0)
+  expect(await resting(), 'open, the capitals stand in the phrase').toBeGreaterThan(20)
+  await page.mouse.move(700, 600)
+  await expect(phrase(page)).toHaveCount(0)
+  await expect.poll(resting, 'folded, each capital is back on its letter').toBeLessThan(0.5)
 })
 
 test('the spelled-out phrase keeps the logo ink and its halo of the page colour, with no accent or glow', async ({

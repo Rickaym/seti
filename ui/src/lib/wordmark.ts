@@ -8,8 +8,7 @@ const TICK_MS = 70
 export const NOISE = ':-/.'
 
 /** A word of the phrase: its capital is a letter of SETI, or it is a small connecting word. */
-export type Token =
-  { kind: 'word'; capital: string; tail: string; letter: number; at: number } | { kind: 'link'; text: string }
+export type Token = { kind: 'word'; capital: string; tail: string; at: number } | { kind: 'link'; text: string }
 
 /** One noise mark a tail letter shows, from `start` until `end` ms after opening. */
 interface NoiseStep {
@@ -29,11 +28,9 @@ export interface Decode {
 function tokenize(phrase: string): Token[] {
   const tokens: Token[] = []
   let at = 0
-  let letter = 0
   for (const text of phrase.split(' ')) {
     if (/^[A-Z]/.test(text)) {
-      tokens.push({ kind: 'word', capital: text.slice(0, 1), tail: text.slice(1), letter, at })
-      letter += 1
+      tokens.push({ kind: 'word', capital: text.slice(0, 1), tail: text.slice(1), at })
     } else {
       tokens.push({ kind: 'link', text })
     }
