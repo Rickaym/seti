@@ -38,7 +38,7 @@ export function SidebarHead({ open, title, onBack }: SidebarHeadProps) {
       data-slot="sidebar-head"
       className={cn(
         'flex shrink-0 items-center gap-1 px-2 pt-2',
-        takeover && 'h-12 border-b border-border pt-0',
+        takeover && 'h-12 items-start border-b border-border',
         !open && 'justify-center',
       )}
     >
