@@ -25,6 +25,7 @@ const COLUMNS: Record<string, string | { state: string }> = {
   'away_settings.mode': state("Hold or Flow, picked as Away turns on; Flow is the user's alone"),
   'away_settings.ended_at': state('when an Away ended, for the return summary Missed replaced; no longer read'),
   'away_settings.last_since': state('which Away ended last, for the return summary Missed replaced; no longer read'),
+  'away_settings.last_hours': state('how long the last Away was set to last, which the next one-click start reuses'),
   'ea_settings.wake_enabled': 'app.ea.wake_enabled',
   'ea_settings.wake_phrase': 'app.ea.wake_phrase',
   'ea_settings.keep_awake_seconds': 'app.ea.keep_awake_seconds',

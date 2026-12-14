@@ -49,7 +49,7 @@ test('the frame has the sky bar, the primary rows and the agent list in the side
   await expect(page.getByRole('dialog', { name: 'Search Seti' })).toBeVisible()
 })
 
-test('the icon grid opens Terminals, Pad, Context, mod sections and Settings, and marks the page', async ({
+test('the icon grid holds Away, Pad, Context, mod sections and Settings, and marks the page', async ({
   page,
   request,
 }) => {
@@ -60,7 +60,7 @@ test('the icon grid opens Terminals, Pad, Context, mod sections and Settings, an
   const names = await tools(page)
     .getByRole('button')
     .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')))
-  expect(names).toEqual(['Terminals', 'Pad', 'Context', 'Sample', 'Group chat', 'Settings'])
+  expect(names).toEqual(['Away', 'Pad', 'Context', 'Sample', 'Group chat', 'Settings'])
 
   await tool(page, 'Sample').click()
   await expect.poll(() => hashOf(page)).toBe('#sample.home')
@@ -76,14 +76,6 @@ test('the icon grid opens Terminals, Pad, Context, mod sections and Settings, an
   expect(opened?.x ?? 0).toBeGreaterThanOrEqual((side?.x ?? 0) + (side?.width ?? 0))
   await tool(page, 'Pad').click()
   await expect(pad).toHaveCount(0)
-
-  await tool(page, 'Terminals').click()
-  await expect.poll(() => hashOf(page)).toBe('#agents/terminal')
-  await expect(tool(page, 'Terminals')).toHaveAttribute('aria-current', 'page')
-  await page.getByRole('main').getByRole('button', { name: 'New terminal' }).click()
-  await expect.poll(() => hashOf(page)).toMatch(/^#agents\/terminal\//)
-  await expect(tool(page, 'Terminals')).toHaveAttribute('aria-current', 'page')
-  await expect(tool(page, 'Terminals')).toHaveAccessibleDescription('1 terminal open')
 })
 
 test('Settings and Context take over the sidebar under a Back row', async ({ page }) => {

@@ -14,7 +14,7 @@ import { AGENT_GUIDE, SETI_GUIDE_PACK } from './schema-agent-guide.js'
 import { ARCHIVE_FILES, REPEAT_GUARD, RESTART_RESUME, TASK_ARCHIVE } from './schema-archive.js'
 import { TASK_ASIDE } from './schema-asides.js'
 import { AUTH_NOTICES, SETI_AUTH, seedAuthSeen } from './schema-auth.js'
-import { AWAY, AWAY_MODES, REQUEST_ACKS } from './schema-away.js'
+import { AWAY, AWAY_LAST_HOURS, AWAY_MODES, REQUEST_ACKS } from './schema-away.js'
 import { BACKUP_RUNS } from './schema-backup.js'
 import { CHANGE_REQUESTS } from './schema-change-requests.js'
 import { CHANGELOG } from './schema-changelog.js'
@@ -398,5 +398,6 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 209, name: 'socket_days', sql: SOCKET_DAYS },
   { version: 210, name: 'team_member_deafened', sql: TEAM_MEMBER_DEAFENED },
   { version: 211, name: 'auth_notices', sql: AUTH_NOTICES, run: seedAuthSeen },
-  { version: 212, name: 'message_search_stats', sql: MESSAGE_SEARCH_STATS },
+  { version: 212, name: 'away_last_hours', sql: AWAY_LAST_HOURS },
+  { version: 213, name: 'message_search_stats', sql: MESSAGE_SEARCH_STATS },
 ]

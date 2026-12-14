@@ -171,9 +171,10 @@ export function uiApi(manifest: ModManifest, { track, ownPage, switches }: UiApi
     id,
     manifest,
     registerSection: ({ id: view, icon, view: View }) => {
-      const { title } = declared(placed('section'), view, manifest)
+      const { title, sidebar = true } = declared(placed('section'), view, manifest)
       const key = modScoped(id, view)
-      return track(sectionRegistry.register({ key, label: title, icon, group: 'Mods', digit: null, view: View }))
+      const section = { key, label: title, icon, group: 'Mods' as const, digit: null, sidebar, view: View }
+      return track(sectionRegistry.register(section))
     },
     registerDock: ({ id: dock, icon, view, onClose }) => {
       const { title, description, needs } = declared(placed('agentDock'), dock, manifest)

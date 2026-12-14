@@ -1,7 +1,7 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import type { Envelope, Task, TerminalStatus } from '@seti/shared'
 import { apiData, expect } from './fixtures.js'
-import { menuItem, sidebarButton } from './frame.js'
+import { menuItem } from './frame.js'
 
 /** Starts an unsandboxed agent on the fake Claude Code and waits for its first turn to end. */
 export async function startIdleAgent(request: APIRequestContext, title: string): Promise<string> {
@@ -82,9 +82,32 @@ export async function screenRows(scope: Locator): Promise<{ drawn: number; fit: 
   })
 }
 
-/** Adds a terminal tile to the grid in view from the sidebar's Terminals tool. */
+/** Picks a palette entry, opened with Ctrl+K, which works from any field; `>` finds commands. */
+async function fromPalette(page: Page, words: string, name: RegExp): Promise<void> {
+  const palette = page.getByRole('dialog', { name: 'Search Seti' })
+  await expect(async () => {
+    if (!(await palette.isVisible())) {
+      await page.keyboard.press('Control+k')
+    }
+    await expect(palette).toBeVisible({ timeout: 1000 })
+  }).toPass()
+  await palette.getByRole('combobox').fill(words)
+  await palette.getByRole('option', { name }).first().click()
+  await expect(palette).toHaveCount(0)
+}
+
+/** Opens the Terminals page: from the palette on a wide screen, from More's tile on a phone. */
+export async function openTerminals(page: Page): Promise<void> {
+  if ((page.viewportSize()?.width ?? Infinity) < 768) {
+    await menuItem(page, 'Terminals', { exact: true }).click()
+    return
+  }
+  await fromPalette(page, 'Terminals', /^Terminals/)
+}
+
+/** Adds a terminal tile to the grid in view, as the palette's Terminal command does. */
 export async function addTerminalTile(page: Page): Promise<void> {
-  await sidebarButton(page, 'Terminals').click()
+  await fromPalette(page, '>Terminal', /^Terminal(?!s)/)
 }
 
 /**
@@ -93,8 +116,7 @@ export async function addTerminalTile(page: Page): Promise<void> {
  * earlier test typed into.
  */
 export async function openTerminalAlone(page: Page, { fresh = false }: { fresh?: boolean } = {}): Promise<void> {
-  const phone = (page.viewportSize()?.width ?? Infinity) < 768
-  await (phone ? menuItem(page, 'Terminals', { exact: true }) : sidebarButton(page, 'Terminals')).click()
+  await openTerminals(page)
   const main = page.getByRole('main')
   const listed = main.getByRole('list', { name: 'Terminals' }).getByRole('button', { name: /^Open / })
   const none = main.getByText('No terminals are open.')

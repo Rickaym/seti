@@ -400,6 +400,9 @@ opaque origin and a policy that runs only the inline scripts whose hashes it too
 markup a page builds later from data runs nothing. The page draws inside Seti's chrome, which names
 the mod; a page with `phone: false` is not shown on a phone, and Seti says it opens on a larger
 screen instead. Views fill their slot; file viewers may ask for a height between 48 and 1600 px.
+A `section` view's icon sits in the wide sidebar's row of tools and its rail, on the phone's More
+page and in the command palette; `"sidebar": false` keeps it out of the sidebar's row and rail
+only, for a page people open now and then, as Dreams does. Other places ignore the field.
 
 Seti injects `window.seti` before the page's own scripts. `@seti/mod-api/view` types it:
 
@@ -564,9 +567,11 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.45.0, which adds the `sidebarCard` view place (`registerSidebarCard`),
-the kit's `ChangingText` and `Popover`, and `plainLine` for text written by outsiders; 1.44.0 added
-the kit's `InfoMark`, a quiet info mark for a viewer's note that needs no row of its own; 1.43.0 added messaging adapters (`messaging.adapter`,
+This Seti offers mod API 1.46.0, which adds `sidebar` to a `section` view, so a section can keep
+out of the wide sidebar's row of tools; 1.45.0 added the `sidebarCard` view place
+(`registerSidebarCard`), the kit's `ChangingText` and `Popover`, and `plainLine` for text written by
+outsiders; 1.44.0 added the kit's `InfoMark`, a quiet info mark for a viewer's note that needs no
+row of its own; 1.43.0 added messaging adapters (`messaging.adapter`,
 `messagingAdapters`, `onMessaging` and the server half's `registerMessagingAdapter`); 1.42.0 added
 the kit's `Page`, the page Seti draws its own sections with; 1.41.0 added `Today` and `settings` to the `sky` point; 1.40.0 added
 the bundled-only `sky` point (`registerSky`) and retired the `header` view place, whose one user was the Weather mod; 1.39.0 let the kit's

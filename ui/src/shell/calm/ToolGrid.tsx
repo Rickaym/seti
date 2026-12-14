@@ -1,93 +1,15 @@
 import { MessagesSquare, SquareTerminal } from 'lucide-react'
-import { useId, type ComponentType } from 'react'
-import { Hint } from '@/components/Hint'
 import { NavBottomViews } from '@/components/NavBottomViews'
-import { NewsDot } from '@/components/NewsDot'
-import { ICON_CORNER, SectionCount } from '@/components/SectionCount'
 import { chordAria, chordLabel, sectionChord } from '@/components/shortcuts/chords'
 import { TEAM_SHORTCUT, useTeamChat, useTeamChatStore } from '@/components/team/team-context'
 import { unreadCount } from '@/components/team/team-store'
-import { describedBy } from '@/lib/described-by'
 import { useNewsPages } from '@/lib/mod-views'
 import { navigate, TERMINAL_ROUTE, type Route } from '@/lib/route'
 import { useSectionBadge, useSectionGroups, type SidebarItem } from '@/lib/sections'
-import { cn } from '@/lib/utils'
 import { useTerminalList } from '@/panels/terminal/terminal-store'
 import { useTerminalToLayout } from '@/panels/terminal/useOpenTerminal'
-
-/** A row at the sidebar's foot, a column in its rail, labelled tiles on the phone's More. */
-type GridShape = 'row' | 'column' | 'tiles'
-
-interface ToolProps {
-  label: string
-  icon: ComponentType<{ className?: string }>
-  shape: GridShape
-  current: boolean
-  /** Marks a panel it opens and closes as pressed, rather than the page it leads to as current. */
-  toggle?: boolean
-  /** The tooltip, such as the label with its shortcut. */
-  hint: string
-  keys?: string | undefined
-  count: { count: number; description: string } | null
-  dot?: boolean
-  onSelect: () => void
-  /** Runs after any tool is picked, as when More closes. */
-  onPick?: (() => void) | undefined
-}
-
-const CELL: Record<GridShape, string> = {
-  row: 'size-8 min-w-0 shrink justify-center rounded-lg pointer-coarse:size-11',
-  column: 'size-8 justify-center rounded-lg pointer-coarse:size-11',
-  tiles: 'min-h-16 flex-col justify-center gap-1 rounded-xl px-1 text-meta',
-}
-
-/** A panel's tool says it is pressed while open; a page's says it is the current page. */
-const stateAttrs = (current: boolean, toggle: boolean) =>
-  toggle ? { 'aria-pressed': current } : { 'aria-current': current ? ('page' as const) : undefined }
-
-/** One tool: an icon button with its name, count and the mark of the page it opens. */
-function Tool(props: ToolProps) {
-  const { label, icon: Icon, shape, current, toggle = false, hint, keys, count, dot = false, onSelect, onPick } = props
-  const countId = useId()
-  const newsId = useId()
-  const tiles = shape === 'tiles'
-  return (
-    <Hint text={tiles ? '' : hint} side={shape === 'column' ? 'right' : 'top'}>
-      <button
-        type="button"
-        aria-label={label}
-        {...stateAttrs(current, toggle)}
-        aria-keyshortcuts={keys}
-        aria-describedby={describedBy(count !== null && countId, dot && newsId)}
-        onClick={() => {
-          onSelect()
-          onPick?.()
-        }}
-        className={cn(
-          'focus-ring relative flex items-center text-muted-foreground transition-colors hover:bg-accent hover:text-foreground',
-          CELL[shape],
-          current && 'bg-accent text-accent-foreground',
-        )}
-      >
-        <span className="relative">
-          <Icon className={tiles ? 'size-[18px]' : 'size-4'} />
-          {count !== null && (
-            <SectionCount {...count} id={countId} className={cn(ICON_CORNER, 'bg-muted text-foreground')} />
-          )}
-          {dot && <NewsDot id={newsId} className="absolute -top-0.5 -right-1" />}
-        </span>
-        {tiles && <span className={cn(current && 'font-medium')}>{label}</span>}
-        {current && (
-          <span
-            aria-hidden
-            data-current-mark=""
-            className="absolute inset-x-2 bottom-0.5 h-0.5 rounded-full bg-foreground pointer-coarse:inset-x-3"
-          />
-        )}
-      </button>
-    </Hint>
-  )
-}
+import { AwayTool } from './AwayTool'
+import { Tool, type GridShape } from './Tool'
 
 interface GridProps {
   shape: GridShape
@@ -163,9 +85,14 @@ function SectionTool({ item, shape, route, dot, onPick }: GridProps & { item: Si
   )
 }
 
-/** The sections the grid holds: Context and the mods' sections, then Settings apart to go last. */
-function useGridSections(): { sections: SidebarItem[]; settings: SidebarItem[] } {
-  const items = useSectionGroups().flatMap((group) => (group.group === 'Work' ? [] : group.items))
+/**
+ * The sections the grid holds: Context and the mods' sections, then Settings apart to go last.
+ * The wide sidebar leaves out a section that keeps to More and the palette, such as Dreams.
+ */
+function useGridSections(shape: GridShape): { sections: SidebarItem[]; settings: SidebarItem[] } {
+  const items = useSectionGroups()
+    .flatMap((group) => (group.group === 'Work' ? [] : group.items))
+    .filter((item) => shape === 'tiles' || item.sidebar !== false)
   return {
     sections: items.filter((item) => item.key !== 'settings'),
     settings: items.filter((item) => item.key === 'settings'),
@@ -179,12 +106,13 @@ const GRID: Record<GridShape, string> = {
 }
 
 /**
- * Terminals, the mods' views such as Pad, Context, the mods' sections such as Dreams, the group
- * chat and Settings, as icon buttons. On the phone the mods' views sit under More instead.
+ * Away, the mods' views such as Pad, Context, the mods' sections, the group chat and Settings, as
+ * icon buttons. The phone's More adds Terminals and keeps the mods' views apart, under the tiles.
  */
 export function ToolGrid({ shape, route, onPick }: GridProps) {
   const news = useNewsPages().length > 0
-  const { sections, settings } = useGridSections()
+  const { sections, settings } = useGridSections(shape)
+  const tiles = shape === 'tiles'
   const section = (item: SidebarItem) => (
     <SectionTool
       key={item.key}
@@ -197,8 +125,9 @@ export function ToolGrid({ shape, route, onPick }: GridProps) {
   )
   return (
     <nav aria-label="Tools" className={GRID[shape]}>
-      <TerminalsTool shape={shape} route={route} onPick={onPick} />
-      {shape !== 'tiles' && <NavBottomViews layout="rail" bare />}
+      <AwayTool shape={shape} onPick={onPick} />
+      {tiles && <TerminalsTool shape={shape} route={route} onPick={onPick} />}
+      {!tiles && <NavBottomViews layout="rail" bare />}
       {sections.map(section)}
       <GroupChatTool shape={shape} onPick={onPick} />
       {settings.map(section)}

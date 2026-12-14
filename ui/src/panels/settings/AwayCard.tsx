@@ -75,7 +75,8 @@ function MessageRow({ message }: { message: string }) {
 export function AwayCard() {
   const away = useAway()
   const { busy, toggle } = useAwayToggle()
-  const [hours, setHours] = useState<AwayHours | null>(null)
+  const [picked, setHours] = useState<AwayHours | null | undefined>(undefined)
+  const hours = picked === undefined ? (away?.hours ?? null) : picked
   return (
     <SettingsCard title="Away">
       <SettingRow label="Away" description={awayDescription(away)}>

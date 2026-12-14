@@ -4,7 +4,7 @@ import { useEffect } from 'react'
 import { openLoginMenu } from '@/components/account/login-menu'
 import { useCommands } from '@/components/palette/useCommands'
 import { CHORDS, useChords } from '@/components/shortcuts/chords'
-import { switchLogin } from '@/hooks/useAccount'
+import { switchLogin, useAccount } from '@/hooks/useAccount'
 import { openSettingsCard } from '@/lib/route'
 import { toast } from '@/lib/toast'
 
@@ -29,7 +29,7 @@ const openAccountSettings = () => {
 }
 
 /** Ctrl+K "Switch to" commands, the Alt chord for the switcher, and the unsaved login notice. */
-export function useLoginSwitching(logins: ClaudeLogins | undefined): void {
+function useLoginSwitching(logins: ClaudeLogins | undefined): void {
   const accounts = logins?.accounts ?? []
   const switchable = accounts.filter((login) => login.id !== logins?.active_id)
   useChords([
@@ -67,4 +67,10 @@ export function useLoginSwitching(logins: ClaudeLogins | undefined): void {
       action: { label: 'Save', onClick: openAccountSettings },
     })
   }, [unsaved])
+}
+
+/** Login switching from anywhere, whichever account item or usage row is on screen. */
+export function LoginSwitching(): null {
+  useLoginSwitching(useAccount().data?.logins)
+  return null
 }

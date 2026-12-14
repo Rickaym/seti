@@ -44,6 +44,13 @@ function warnings(facts: BackupFacts, firstInterval: boolean): string[] {
   return reasons
 }
 
+/** A failed last run, or no good backup newer than two intervals: what the sidebar raises. */
+function alarmed(facts: BackupFacts): boolean {
+  const { lastRun, lastGood, intervalHours } = facts
+  const newerThan = lastGood === null ? facts.since : Date.parse(lastGood.at)
+  return (lastRun !== null && !lastRun.ok) || facts.at - newerThan > 2 * intervalHours * HOUR_MS
+}
+
 /**
  * The backup line: a warning when the last run failed, the last good backup is older than two
  * intervals or the folder shares the database's disk; with no backup yet, waiting one interval.
@@ -63,6 +70,7 @@ export function backupHealthOf(facts: BackupFacts): BackupHealth {
     last_run: facts.lastRun,
     same_disk: facts.sameDisk,
     reasons,
+    alarm: alarmed(facts),
   }
 }
 
