@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useId, useState, type CSSProperties } from 'react'
+import { Fragment, useEffect, useEffectEvent, useId, useRef, useState, type CSSProperties } from 'react'
+import { prefersReducedMotion } from '@/lib/motion'
 import { decodeTimeline, PHRASE, TOKENS, type Decode } from '@/lib/wordmark'
 
 /** Where a capital sits in the SETI logo, relative to where it sits in the spelled-out phrase. */
@@ -50,12 +51,65 @@ const PHRASE_TEXT = (
   </span>
 )
 
+/** How long the decoded letters take to fade as the logo closes. */
+const FOLD_MS = 80
+
+/**
+ * Fades what the decode shows from where it stands, holding the noise marks under their fading
+ * noise. Closing removes the CSS animations, which would drop each one to nothing at once.
+ */
+function fadeShown(root: HTMLElement): Animation[] {
+  const parts = root.querySelectorAll('.wordmark-letter, .wordmark-noise, .wordmark-mark, .wordmark-link')
+  const shown = [...parts].map((element) => [element, Number(getComputedStyle(element).opacity)] as const)
+  return shown.flatMap(([element, opacity]) => {
+    if (opacity === 0) {
+      return []
+    }
+    const to = element.classList.contains('wordmark-mark') ? opacity : 0
+    return [element.animate([{ opacity }, { opacity: to }], { duration: FOLD_MS, easing: 'ease-out' })]
+  })
+}
+
+/** Hover and keyboard focus, either of which opens the logo, with the fade as it closes. */
+function useOpen() {
+  const [hovered, setHoveredNow] = useState(false)
+  const [focused, setFocusedNow] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const fades = useRef<Animation[]>([])
+  const open = hovered || focused
+  const turn = (next: { hovered: boolean; focused: boolean }) => {
+    const opening = next.hovered || next.focused
+    if (open && !opening && root.current !== null && !prefersReducedMotion()) {
+      fades.current = fadeShown(root.current)
+    } else if (!open && opening) {
+      fades.current.forEach((fade) => {
+        fade.cancel()
+      })
+      fades.current = []
+    }
+    setHoveredNow(next.hovered)
+    setFocusedNow(next.focused)
+  }
+  return {
+    open,
+    root,
+    setHovered: (value: boolean) => {
+      turn({ hovered: value, focused })
+    },
+    setFocused: (value: boolean) => {
+      turn({ hovered, focused: value })
+    },
+    close: () => {
+      turn({ hovered: false, focused: false })
+    },
+  }
+}
+
 /** The SETI logo; hovering or keyboard focus decodes it into the phrase it stands for. */
 export function Wordmark() {
-  const [hovered, setHovered] = useState(false)
-  const [focused, setFocused] = useState(false)
-  const open = hovered || focused
+  const { open, root, setHovered, setFocused, close } = useOpen()
   const phraseId = useId()
+  const onEscape = useEffectEvent(close)
 
   useEffect(() => {
     if (!open) {
@@ -63,8 +117,7 @@ export function Wordmark() {
     }
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setHovered(false)
-        setFocused(false)
+        onEscape()
       }
     }
     window.addEventListener('keydown', onKey)
@@ -77,6 +130,7 @@ export function Wordmark() {
      The logo takes focus so the keyboard reveals what SETI stands for, as hover does. */
   return (
     <div
+      ref={root}
       data-slot="app-logo"
       data-open={open}
       role="img"

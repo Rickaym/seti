@@ -88,3 +88,37 @@ test('with reduced motion the phrase still shows on hover', async ({ page }) => 
   await page.mouse.move(700, 600)
   await expect(phrase(page)).toHaveCount(0)
 })
+
+test('the phrase decodes on its own clock, so a busy page cannot hold it back', async ({ page }) => {
+  await page.goto('/')
+  await expect(logo(page)).toBeVisible()
+  const shown = page.evaluate(async () => {
+    const root = document.querySelector('[data-slot="app-logo"]') ?? document.body
+    const last = [...root.querySelectorAll('.wordmark-letter')].at(-1)
+    const opacity = () => Number(last === undefined ? Number.NaN : getComputedStyle(last).opacity)
+    const frame = async () =>
+      new Promise((resolve) => {
+        requestAnimationFrame(resolve)
+      })
+    await new Promise((resolve) => {
+      new MutationObserver((_, observer) => {
+        observer.disconnect()
+        resolve(null)
+      }).observe(root, { attributes: true, attributeFilter: ['data-open'] })
+    })
+    await Promise.all(root.getAnimations({ subtree: true }).map(async (animation) => animation.ready))
+    const before = opacity()
+    const start = performance.now()
+    while (performance.now() - start < 1200) {
+      // The page's main thread stays busy past the moment the last letter locks.
+    }
+    // The first frame after the block may carry a time from before it; read in the next.
+    await frame()
+    await frame()
+    return { before, after: opacity() }
+  })
+  await logo(page).hover()
+  const { before, after } = await shown
+  expect(before, 'the last letter waits for its turn').toBeLessThan(0.5)
+  expect(after, 'it locked while the main thread was busy').toBe(1)
+})

@@ -544,11 +544,12 @@ html[data-titlebar='overlay']
   }
 
   .wordmark[data-open='true'] .wordmark-mark {
-    animation: wordmark-mark var(--span) linear var(--start);
+    animation: wordmark-mark var(--span) steps(1, end) var(--start);
   }
 
+  /* The last mark stays while the noise fades out over the locked letter. */
   .wordmark[data-open='true'] .wordmark-mark:last-child {
-    animation-fill-mode: forwards;
+    animation-duration: calc(var(--span) + 60ms);
   }
 
   .wordmark[data-open='true'] .wordmark-link {
@@ -596,13 +597,14 @@ html[data-titlebar='overlay']
   }
 }
 
+/* Stepped, a mark shows for its whole tick; a change of value lets it run on the compositor. */
 @keyframes wordmark-mark {
   from {
     opacity: 1;
   }
 
   to {
-    opacity: 1;
+    opacity: 0;
   }
 }
 
