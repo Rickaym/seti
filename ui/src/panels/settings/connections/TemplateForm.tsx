@@ -79,7 +79,7 @@ function Parts({
 }) {
   return (
     <Field label="APIs" full>
-      <ul aria-label="APIs" className="border border-border">
+      <ul aria-label="APIs" className="rounded-lg border border-border">
         {template.parts.map((part) => (
           <li key={part.id} className="flex items-center gap-3 border-b border-border px-3 py-2 last:border-b-0">
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -121,7 +121,7 @@ function Plan({ plan }: { plan: ReturnType<typeof expandTemplate> }) {
   }
   return (
     <Field label="Adds" full>
-      <ul aria-label="Adds" className="border border-border text-xs">
+      <ul aria-label="Adds" className="rounded-lg border border-border text-xs">
         {plan.connections.map((connection) => (
           <li key={connection.name} className="border-b border-border px-3 py-2 last:border-b-0">
             <span className="font-mono font-medium">{connection.name}</span>
@@ -229,7 +229,7 @@ export function TemplateForm({
         />
       )}
       <Field label="Credentials" full>
-        <div className="border border-border">
+        <div className="overflow-hidden rounded-lg border border-border">
           <CredentialSwitches
             connection={template.title}
             credentials={credentials}

@@ -20,7 +20,7 @@ const homeView = (api: UiModApi) =>
         {id !== null && <p>Opened at {id}</p>}
         <button
           type="button"
-          className="border border-border px-3 py-1"
+          className="rounded-md border border-border px-3 py-1"
           onClick={() => {
             void api.request<{ count: number }>('POST', '/count').then((answer) => {
               setCount(answer.count)
@@ -60,7 +60,7 @@ function SampleStatus() {
 }
 
 function SampleFence({ source }: ModFenceProps) {
-  return <p className="border border-border p-2 text-sm">Sample fence: {source.trim().toUpperCase()}</p>
+  return <p className="rounded-lg border border-border p-2 text-sm">Sample fence: {source.trim().toUpperCase()}</p>
 }
 
 /** Registers a section, status item, viewer, fence, command icons and a key; Seti draws settings. */

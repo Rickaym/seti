@@ -23,7 +23,7 @@ function SuggestionRow({
 }) {
   const count = suggestion.replaces.length
   return (
-    <li className="flex flex-wrap items-center gap-2 border border-border bg-muted/40 px-2 py-1.5">
+    <li className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/40 px-2 py-1.5">
       <span className="min-w-0 flex-1 break-all">
         {count} {count === 1 ? 'host matches' : 'hosts match'} <code className="font-mono">{suggestion.entry}</code>:
         replace with one pattern

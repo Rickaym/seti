@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import type { PublicAccess } from './config.js'
 import { mapChecks } from './doctor-map.js'
+import { publicAccessChecks } from './doctor-run.js'
 import type { Check } from './doctor.js'
 
 const AT = '2026-12-01T10:00:00.000Z'
@@ -75,5 +77,27 @@ describe('mapChecks', () => {
       { id: 'runtime-2', section: 'Runtime', state: 'fail', label: 'UI not built', fix: 'pnpm build' },
       { id: 'github', section: 'GitHub', state: 'ok', label: 'gh signed in to github.com', fix: null },
     ])
+  })
+})
+
+describe('the public access checks', () => {
+  const ACCESS: PublicAccess = { hostname: 'seti.example.com', origin: 'https://seti.example.com', cloudflare: null }
+  const CLOUDFLARE = { team: 'myteam.cloudflareaccess.com', aud: 'a'.repeat(64) }
+
+  it('warns on the first-day card of Cloudflare Access with an empty SETI_ACCESS_EMAILS, and only then', () => {
+    const open = publicAccessChecks({ ...ACCESS, cloudflare: { ...CLOUDFLARE, allowed: null } }, 'Network')
+    expect(mapChecks(open, AT).missing).toEqual([
+      {
+        id: 'access',
+        label: 'Access',
+        reason: 'SETI_ACCESS_EMAILS is empty: until Require passkey is on, anyone Cloudflare Access lets in gets in',
+        state: 'warn',
+        place: 'doctor',
+      },
+    ])
+    const listed = { ...CLOUDFLARE, allowed: new Set(['me@example.com']) }
+    expect(mapChecks(publicAccessChecks({ ...ACCESS, cloudflare: listed }, 'Network'), AT).missing).toEqual([])
+    expect(mapChecks(publicAccessChecks(ACCESS, 'Network'), AT).missing).toEqual([])
+    expect(publicAccessChecks(null, 'Network')).toEqual([])
   })
 })

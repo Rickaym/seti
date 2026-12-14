@@ -335,7 +335,7 @@ export function MoreLinkedPrs({ prs, hidden, shown, bare = false, onOpen, ...res
       <PopoverContent
         align="start"
         aria-label={title}
-        className="flex max-h-[min(32rem,var(--radix-popover-content-available-height))] w-[30rem] max-w-[calc(100vw-1rem)] flex-col p-0"
+        className="flex max-h-[min(32rem,var(--radix-popover-content-available-height))] w-[30rem] max-w-[calc(100vw-1rem)] flex-col overflow-hidden p-0"
         onPointerDownOutside={keepForToasts}
         onFocusOutside={keepForToasts}
         onOpenAutoFocus={focusFilter}

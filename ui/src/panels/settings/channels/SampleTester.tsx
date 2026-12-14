@@ -14,7 +14,7 @@ export type SampleTarget = Pick<SenderSampleInput, 'channel_id' | 'preset' | 'de
 
 function Result({ result }: { result: SenderSampleResult }) {
   return (
-    <div className="col-span-full border border-border p-2" data-testid="sample-result">
+    <div className="col-span-full rounded-lg border border-border p-2" data-testid="sample-result">
       <div className={cn('font-semibold', result.verified ? 'text-success' : 'text-destructive')}>
         {result.verified ? 'Signature verifies' : 'Does not verify'}
       </div>

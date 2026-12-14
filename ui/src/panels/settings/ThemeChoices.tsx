@@ -13,7 +13,7 @@ function ThemeSwatch({ theme, shown }: { theme: ThemeDefinition; shown: boolean 
   const { scheme } = useTheme()
   const swatch = shown ? LIVE : theme.swatch[schemeFor(theme.schemes, scheme)]
   return (
-    <span aria-hidden className="flex size-4 shrink-0 overflow-hidden border border-border">
+    <span aria-hidden className="flex size-4 shrink-0 overflow-hidden rounded-[5px] border border-border">
       {(['background', 'primary', 'foreground'] as const).map((part) => (
         <span key={part} className="h-full flex-1" style={{ background: swatch?.[part] }} />
       ))}
@@ -79,7 +79,7 @@ export function ThemeChoices() {
                     setAccent(option.id)
                   }}
                   className={cn(
-                    'focus-ring flex size-7 items-center justify-center border border-transparent hover:border-border',
+                    'focus-ring flex size-7 items-center justify-center rounded-full border border-transparent hover:border-border',
                     'aria-pressed:border-foreground pointer-coarse:size-11',
                   )}
                 >

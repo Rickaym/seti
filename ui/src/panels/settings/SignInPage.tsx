@@ -137,12 +137,14 @@ function PasskeyRow({ passkey, onChange }: { passkey: PasskeyInfo; onChange: () 
             setRenaming(false)
           }}
           onSave={(name) => {
-            void run(async () => apiPatch(`/auth/passkeys/${passkey.id}`, { name })).then((done) => {
-              if (done) {
-                setRenaming(false)
-                onChange()
-              }
-            })
+            void run(async () => withStepUp(async () => apiPatch(`/auth/passkeys/${passkey.id}`, { name }))).then(
+              (done) => {
+                if (done) {
+                  setRenaming(false)
+                  onChange()
+                }
+              },
+            )
           }}
         />
       ) : (

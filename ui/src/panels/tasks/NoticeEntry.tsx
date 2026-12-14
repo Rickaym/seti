@@ -24,7 +24,7 @@ export function NoticeEntry({ notice }: { notice: EaNotice }) {
   const { icon: Icon, label } = KIND[notice.kind]
   return (
     <div
-      className={cn('border-l-2 bg-muted/40 text-xs', SEVERITY[notice.severity])}
+      className={cn('rounded-r-md border-l-2 bg-muted/40 text-xs', SEVERITY[notice.severity])}
       data-kind="notice"
       data-notice={notice.kind}
       data-event={notice.event}

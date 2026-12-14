@@ -71,7 +71,7 @@ export function TerminalSearch({
     }
   }
   return (
-    <search className="absolute top-2 right-3 z-10 flex items-center gap-1 border border-border bg-background p-1 shadow-md">
+    <search className="absolute top-2 right-3 z-10 flex items-center gap-1 rounded-xl border border-border bg-background p-1 shadow-md">
       <Input
         ref={field}
         type="search"

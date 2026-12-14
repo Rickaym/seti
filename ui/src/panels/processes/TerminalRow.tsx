@@ -18,7 +18,7 @@ export function TerminalRow({
 }) {
   const endsIn = terminal.ends_at === null ? null : Math.max(0, (Date.parse(terminal.ends_at) - now) / 1000)
   return (
-    <div data-testid="terminal-row" className="flex items-start gap-2 border border-border p-2">
+    <div data-testid="terminal-row" className="flex items-start gap-2 rounded-lg border border-border p-2">
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="flex items-center gap-2">
           <Badge variant={terminal.attached ? 'primary' : 'muted'} strong={terminal.attached}>

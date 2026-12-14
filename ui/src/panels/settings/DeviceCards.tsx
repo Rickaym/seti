@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { useBusy } from '@/hooks/useBusy'
 import { useNow } from '@/hooks/useNow'
+import { withStepUp } from '@/lib/passkeys'
 import { startPolling } from '@/lib/poll-loop'
 import { toast } from '@/lib/toast'
 import { AndroidCard } from './AndroidCard'
@@ -37,7 +38,7 @@ function PairDialog({ known, onPaired, onClose }: { known: string[]; onPaired: (
   const [error, setError] = useState('')
   const now = useNow(true, 1000)
   const start = useCallback(() => {
-    apiPost<PairingCode>('/devices/pairing', {}).then(
+    withStepUp(async () => apiPost<PairingCode>('/devices/pairing', {})).then(
       (made) => {
         setError('')
         setPairing(made)

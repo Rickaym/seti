@@ -203,13 +203,30 @@ const publicHosts = new AsyncLocalStorage<PublicHost>()
 /** The public host of the current request; null for loopback requests. */
 export const currentPublicHost = (): PublicHost | null => publicHosts.getStore() ?? null
 
-/** The page that sent the request is Seti's own: its public origin, else a loopback host. */
-export function isSameOrigin(origin: string): boolean {
+/**
+ * The origin Seti is served on for this request: the public host's, else the loopback scheme,
+ * name and port the request names in its Host header; null for a Host that is not Seti's.
+ */
+function servedOrigin(c: Context): string | null {
   const publicHost = currentPublicHost()
   if (publicHost !== null) {
-    return origin === publicHost.origin
+    return publicHost.origin
   }
-  return URL.canParse(origin) && SETI_HOSTNAMES.has(new URL(origin).hostname)
+  const served = `${new URL(c.req.url).protocol}//${c.req.header('host') ?? ''}`
+  if (!URL.canParse(served)) {
+    return null
+  }
+  const url = new URL(served)
+  return SETI_HOSTNAMES.has(url.hostname) ? url.origin : null
+}
+
+/**
+ * The page that sent the request is Seti's own: scheme, host and port all match the origin Seti
+ * is served on, so a page on another loopback port, which shares the cookies, is refused.
+ */
+export function isSameOrigin(c: Context, origin: string): boolean {
+  const served = servedOrigin(c)
+  return served !== null && origin === served
 }
 
 /**

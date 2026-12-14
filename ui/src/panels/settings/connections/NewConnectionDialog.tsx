@@ -88,7 +88,7 @@ export function NewConnectionDialog({ onClose, onCreated }: { onClose: () => voi
         </Field>
       ))}
       <Field label="Credentials" full>
-        <div className="border border-border">
+        <div className="overflow-hidden rounded-lg border border-border">
           <CredentialSwitches
             connection={form.name.trim() === '' ? 'connection' : form.name.trim()}
             credentials={credentials}

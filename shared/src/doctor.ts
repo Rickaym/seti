@@ -7,9 +7,20 @@ export type DoctorState = (typeof DOCTOR_STATES)[number]
 /**
  * The checks the first-day card names on their own, each with the page that fixes it: a
  * signed-in runtime, GitHub for watching PRs, a passkey on a public hostname, push, the first
- * agent, and the launch canary, backup and disk floor the status bar already shows.
+ * agent, the launch canary, backup and disk floor the status bar already shows, and Cloudflare
+ * Access with no email list of Seti's own.
  */
-export const SETUP_KEYS = ['runtime', 'github', 'passkey', 'push', 'first-agent', 'canary', 'backup', 'disk'] as const
+export const SETUP_KEYS = [
+  'runtime',
+  'github',
+  'passkey',
+  'push',
+  'first-agent',
+  'canary',
+  'backup',
+  'disk',
+  'access',
+] as const
 export type SetupKey = (typeof SETUP_KEYS)[number]
 
 /** Where in Seti a missing item is fixed: a settings page, the start page, or the Doctor list. */

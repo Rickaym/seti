@@ -312,6 +312,7 @@ export function authRoutes(access: PublicAccess | null): Hono {
       return ok(c, passkeyInfo(row))
     })
     .patch('/passkeys/:id', validJson(passkeyNameInput), async (c) => {
+      await requireStepUpWhileEnforced()
       const row = await passkeyOf(c)
       const { name } = c.req.valid('json')
       await passkeyRows.rename(row.id, name)

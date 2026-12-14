@@ -7,7 +7,7 @@ import { PERMISSION_COMMAND, PERMISSION_PROMPT } from './support/fake-permission
 import { apiData, expect, test, unique } from './support/fixtures.js'
 import { appHeader, menuButton, statusBar } from './support/frame.js'
 import { mainGrid } from './support/grid.js'
-import { expectTouchTarget } from './support/phone-layout.js'
+import { expectTouchTarget, expectTranscriptAtRest } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import {
   run,
@@ -127,7 +127,7 @@ test('rows that grow as the transcript scrolls to the latest, as when a font loa
   const id = await seedAgent(title)
   await page.goto(`/#agents/${id}`)
   await expect(transcript(page).getByText(`Typing step 29 of ${title}.`)).toBeVisible()
-  await expect.poll(async () => atLatest(page)).toBe(true)
+  await expectTranscriptAtRest(transcript(page))
   await transcript(page).evaluate(async (scroller) => {
     const frame = async () =>
       new Promise((done) => {

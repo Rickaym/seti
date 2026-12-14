@@ -64,9 +64,18 @@ function sizeWatch(stack: HTMLElement | null, change: () => void) {
   return { watch, stop: () => observer?.disconnect() }
 }
 
+/** Whether the mutations added or removed something the stack stays clear of. */
+function touchesObstacle(records: readonly MutationRecord[], avoid: string): boolean {
+  return records.some((record) =>
+    [...record.addedNodes, ...record.removedNodes].some(
+      (node) => node instanceof Element && (node.matches(avoid) || node.querySelector(avoid) !== null),
+    ),
+  )
+}
+
 /**
- * The stack's spot, rechecked while it shows, as it or an obstacle resizes, and a count that
- * changes when a move carries the stack under or away from the mouse.
+ * The stack's spot, rechecked while it shows, as it or an obstacle resizes or one comes or goes,
+ * and a count that changes when a move carries the stack under or away from the mouse.
  */
 function useSpot(stack: RefObject<HTMLElement | null>, anchor: RefObject<HTMLElement | null> | null, avoid: string) {
   const [spot, setSpot] = useState<Spot>({ bottom: STACK_GAP, right: STACK_RIGHT, maxHeight: undefined })
@@ -103,6 +112,12 @@ function useSpot(stack: RefObject<HTMLElement | null>, anchor: RefObject<HTMLEle
       pointer = event.pointerType === 'mouse' ? { x: event.clientX, y: event.clientY } : null
     }
     const sizes = sizeWatch(stack.current, soon)
+    const arrivals = new MutationObserver((records) => {
+      if (touchesObstacle(records, avoid)) {
+        soon()
+      }
+    })
+    arrivals.observe(document.body, { childList: true, subtree: true })
     look()
     const timer = window.setInterval(look, LOOK_MS)
     window.addEventListener('resize', soon)
@@ -110,6 +125,7 @@ function useSpot(stack: RefObject<HTMLElement | null>, anchor: RefObject<HTMLEle
     return () => {
       window.clearInterval(timer)
       window.cancelAnimationFrame(frame)
+      arrivals.disconnect()
       sizes.stop()
       window.removeEventListener('resize', soon)
       document.removeEventListener('pointermove', track, true)

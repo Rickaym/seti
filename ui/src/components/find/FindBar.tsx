@@ -303,7 +303,15 @@ function OpenBar({ find, editable, text = '', label, testId, className }: FindBa
 
 /** Find and replace in a message box, laid across its composer above the box. */
 export function MessageFindBar({ find, editable }: { find: FindState; editable: boolean }) {
-  return <FindBar find={find} editable={editable} label="Find in message" testId="message-find" className="border" />
+  return (
+    <FindBar
+      find={find}
+      editable={editable}
+      label="Find in message"
+      testId="message-find"
+      className="rounded-xl border"
+    />
+  )
 }
 
 /** Find and replace, and go to line where the text offers it, laid on top of a text field. */
@@ -315,7 +323,7 @@ export function TextFindBar({ find, editable, text }: { find: FindState; editabl
       text={text}
       label="Find in text"
       testId="text-find"
-      className="border border-b-0"
+      className="rounded-t-lg border border-b-0"
     />
   )
 }

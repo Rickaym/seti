@@ -34,6 +34,30 @@ const recipient = (row: DeviceRecord): PushRecipient => ({
   label: row.label,
 })
 
+/** The device's row is held by another browser session than the one writing it. */
+class HeldElsewhere extends Error {}
+
+async function putIn(tx: Db, device: PushRecipient, sessionId: string | null, ownOnly: boolean) {
+  const at = now()
+  await tx`DELETE FROM push_device WHERE endpoint = ${device.endpoint} AND device_id <> ${device.device_id}`
+  const saved = await tx`INSERT INTO push_device (device_id, endpoint, p256dh, auth, label, created_at, updated_at,
+      seen_at, session_id)
+    VALUES (${device.device_id}, ${device.endpoint}, ${device.keys.p256dh}, ${device.keys.auth},
+      ${device.label}, ${at}, ${at}, ${at}, ${sessionId})
+    ON CONFLICT (device_id) DO UPDATE SET endpoint = excluded.endpoint, p256dh = excluded.p256dh,
+      auth = excluded.auth, label = excluded.label, updated_at = excluded.updated_at,
+      seen_at = excluded.seen_at, session_id = excluded.session_id,
+      delivered_at = CASE WHEN push_device.endpoint = excluded.endpoint THEN push_device.delivered_at END,
+      failed_at = CASE WHEN push_device.endpoint = excluded.endpoint THEN push_device.failed_at END,
+      failing_since = CASE WHEN push_device.endpoint = excluded.endpoint THEN push_device.failing_since END,
+      last_error = CASE WHEN push_device.endpoint = excluded.endpoint THEN push_device.last_error END
+    WHERE NOT ${ownOnly}::boolean OR push_device.session_id IS NOT DISTINCT FROM ${sessionId}::text
+    RETURNING device_id`
+  if (saved.length === 0) {
+    throw new HeldElsewhere()
+  }
+}
+
 export const pushDevices = {
   list: async (): Promise<PushDevice[]> =>
     sql<PushDevice[]>`SELECT device_id, label, created_at, delivered_at, failed_at, failing_since, last_error,
@@ -46,29 +70,33 @@ export const pushDevices = {
     ).map(recipient),
   /**
    * Saves the subscription; an endpoint another device held moves here, a new one starts over.
-   * `sessionId` is the browser session that turned it on, whose end turns it off again.
+   * `sessionId` is the browser session that turned it on, whose end turns it off again. With
+   * `ownOnly`, a row another session holds is left alone and the answer is false.
    */
-  put: async (device: PushRecipient, sessionId: string | null = null): Promise<void> => {
-    const at = now()
-    await transaction(async (tx) => {
-      await tx`DELETE FROM push_device WHERE endpoint = ${device.endpoint} AND device_id <> ${device.device_id}`
-      await tx`INSERT INTO push_device (device_id, endpoint, p256dh, auth, label, created_at, updated_at, seen_at,
-          session_id)
-        VALUES (${device.device_id}, ${device.endpoint}, ${device.keys.p256dh}, ${device.keys.auth},
-          ${device.label}, ${at}, ${at}, ${at}, ${sessionId})
-        ON CONFLICT (device_id) DO UPDATE SET endpoint = excluded.endpoint, p256dh = excluded.p256dh,
-          auth = excluded.auth, label = excluded.label, updated_at = excluded.updated_at,
-          seen_at = excluded.seen_at, session_id = excluded.session_id,
-          delivered_at = CASE WHEN push_device.endpoint = excluded.endpoint THEN push_device.delivered_at END,
-          failed_at = CASE WHEN push_device.endpoint = excluded.endpoint THEN push_device.failed_at END,
-          failing_since = CASE WHEN push_device.endpoint = excluded.endpoint THEN push_device.failing_since END,
-          last_error = CASE WHEN push_device.endpoint = excluded.endpoint THEN push_device.last_error END`
-    })
+  put: async (device: PushRecipient, sessionId: string | null = null, ownOnly = false): Promise<boolean> => {
+    try {
+      await transaction(async (tx) => putIn(tx, device, sessionId, ownOnly))
+    } catch (e) {
+      if (e instanceof HeldElsewhere) {
+        return false
+      }
+      throw e
+    }
+    return true
   },
-  /** Removes the device's subscription and returns its label, or null when it had none. */
-  remove: async (deviceId: string): Promise<string | null> =>
-    (await sql<{ label: string }[]>`DELETE FROM push_device WHERE device_id = ${deviceId} RETURNING label`).at(0)
-      ?.label ?? null,
+  /** The browser session that turned the device's push on; undefined when it has none saved. */
+  sessionOf: async (deviceId: string): Promise<string | null | undefined> =>
+    (await sql<{ session_id: string | null }[]>`SELECT session_id FROM push_device WHERE device_id = ${deviceId}`).at(0)
+      ?.session_id,
+  /**
+   * Removes the device's subscription and returns its label, or null when it had none. With
+   * `ownOnly`, only a row `sessionId` holds goes.
+   */
+  remove: async (deviceId: string, sessionId: string | null = null, ownOnly = false): Promise<string | null> =>
+    (
+      await sql<{ label: string }[]>`DELETE FROM push_device WHERE device_id = ${deviceId}
+        AND (NOT ${ownOnly}::boolean OR session_id IS NOT DISTINCT FROM ${sessionId}::text) RETURNING label`
+    ).at(0)?.label ?? null,
   /** Drops a subscription the push service no longer knows, unless the device subscribed again. */
   removeEndpoint: async (deviceId: string, endpoint: string): Promise<string | null> =>
     (

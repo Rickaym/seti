@@ -71,7 +71,7 @@ function CodeChunk({ text, language, chunk, line, digits }: ChunkProps) {
             const segments = runs?.[n]
             const body = segments === undefined ? text.slice(piece.from, piece.to) : renderSegments(segments)
             return piece.marked ? (
-              <mark key={piece.from} data-line={line} className="bg-warning/30 text-inherit">
+              <mark key={piece.from} data-line={line} className="rounded-xs bg-warning/30 text-inherit">
                 {body}
               </mark>
             ) : (

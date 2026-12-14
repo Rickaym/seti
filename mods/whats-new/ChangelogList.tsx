@@ -104,7 +104,7 @@ export function ChangelogList({ log, all, onMore }: { log: Changelog; all: boole
   const firstEarlier = shown.some((entry) => entry.current) ? shown.find((entry) => !entry.current) : undefined
   if (days.length === 0) {
     return (
-      <p className="border border-border bg-card p-6 text-sm text-muted-foreground">
+      <p className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
         No features or fixes in the last {log.entries.length} commits. Turn on All to see upkeep.
       </p>
     )
@@ -113,7 +113,11 @@ export function ChangelogList({ log, all, onMore }: { log: Changelog; all: boole
   return (
     <div className="space-y-4">
       {days.slice(0, shownDays).map((day) => (
-        <section key={day.key} aria-label={day.label} className="border border-border bg-card">
+        <section
+          key={day.key}
+          aria-label={day.label}
+          className="overflow-hidden rounded-xl border border-border bg-card"
+        >
           <h3 className="border-b border-border px-3 py-1.5 text-xs font-semibold text-muted-foreground">
             {day.label}
           </h3>

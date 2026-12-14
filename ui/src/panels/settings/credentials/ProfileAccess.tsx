@@ -60,7 +60,7 @@ function HostsRow({ profile, onChanged }: { profile: CredentialProfile; onChange
       {profile.access.hosts.length > 0 && (
         <ul className="flex min-w-0 flex-wrap gap-1">
           {profile.access.hosts.map((host) => (
-            <li key={host} className="flex min-w-0 items-center border border-border pl-1.5 text-meta">
+            <li key={host} className="flex min-w-0 items-center rounded-md border border-border pl-1.5 text-meta">
               <span className="truncate font-mono">{host}</span>
               <Button
                 size="icon-xs"
