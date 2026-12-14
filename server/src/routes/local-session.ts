@@ -4,7 +4,7 @@ import { deleteCookie, getCookie } from 'hono/cookie'
 import { currentPublicHost } from '../access.js'
 import { audit } from '../audit.js'
 import { currentBrowserSession } from '../browser-session.js'
-import { notEa } from '../ea-guard.js'
+import { userOnly } from '../ea-guard.js'
 import { fail, ok, validJson } from '../http.js'
 import type { LocalAuth } from '../local-auth.js'
 import { endSession, startSession } from '../seti-auth.js'
@@ -56,7 +56,7 @@ async function signIn(c: Context, local: LocalAuth, sessionKey: string): Promise
 export function localSessionRoutes(local: LocalAuth): Hono {
   const app = new Hono()
   app
-    .use('*', notEa('sign browsers in or out'))
+    .use('*', userOnly('sign browsers in or out'))
     .post('/', validJson(localSessionInput), async (c) => {
       if (currentPublicHost() !== null) {
         return fail(c, 400, 'Not here', 'The local token signs in only on loopback; use a passkey here')

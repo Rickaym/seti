@@ -195,11 +195,14 @@ describe("sessions and notices stay the user's", () => {
     'GET /api/auth/sessions',
     'DELETE /api/auth/sessions',
     'DELETE /api/auth/sessions/abcdefgh12345678',
+    'POST /api/local-session',
+    'DELETE /api/local-session',
   ]
+  const bodyOf = (route: string) => (route.startsWith('POST') ? { token: 'x'.repeat(40) } : undefined)
 
   it('refuses the EA every route', async () => {
     for (const route of ROUTES) {
-      const res = await call(app, route, { host: 'localhost', ...EA_AUTH })
+      const res = await call(app, route, { host: 'localhost', ...EA_AUTH }, bodyOf(route))
       expect(res.status, route).toBe(403)
     }
   })
@@ -207,7 +210,7 @@ describe("sessions and notices stay the user's", () => {
   it("refuses an agent's seti tools every route", async () => {
     const agent = { id: 'agent-1', title: 'Helper', seti_control: 'full' as const }
     for (const route of ROUTES) {
-      const res = await asAgent(agent, async () => call(app, route, { host: 'localhost' }))
+      const res = await asAgent(agent, async () => call(app, route, { host: 'localhost' }, bodyOf(route)))
       expect(res.status, route).toBe(403)
       expect(((await res.json()) as { error: { detail: string } }).error.detail).toMatch(/^Agents cannot/)
     }
