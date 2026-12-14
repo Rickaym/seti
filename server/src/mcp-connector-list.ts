@@ -13,8 +13,9 @@ interface Common {
 }
 
 const GOOGLE_NOTE =
-  'Google asks for your own OAuth client: create a Desktop app client in Google Cloud, enable this ' +
-  "product's MCP API, then enter the client ID and secret."
+  'Google asks for your own OAuth client: create a Web application client in Google Cloud, add the ' +
+  "Redirect URI this server's card shows to it, enable this product's MCP API, then enter the client " +
+  'ID and secret.'
 
 /** Remote servers their vendors run, all signing in with OAuth unless a header or note says so. */
 const COMMON: readonly Common[] = [
