@@ -109,7 +109,7 @@ export function AuditPage({ area: routeArea }: { area: string | null }) {
           onSearch={setSearch}
         />
         {error !== '' && (
-          <div className="border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {error}
           </div>
         )}

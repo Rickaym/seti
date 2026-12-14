@@ -3520,7 +3520,8 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   minutes old and refreshes it behind; a POST runs them again first. Each check has a section, a
   state (`ok`, `info`, `warn` or `fail`), a line and its fix. `missing` lists only what warns or
   fails among the first-day checks (a signed-in Claude, `gh` for watching PRs, the passkey, push,
-  the first agent, the canary, the backup and the floor), each with the page that fixes it, and
+  the first agent, the canary, the backup, the floor, and Cloudflare Access set up with an empty
+  `SETI_ACCESS_EMAILS`), each with the page that fixes it, and
   one line per host section with a failing check, which opens the Doctor list. An `info` check is
   never in it, so an off or least-privilege state is never a fault. Home shows `missing` first as
   a card with one line per item: an icon, one or two words, the reason and one action. The card is
@@ -4135,7 +4136,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   status), and each repair is reported.
   Why: an older client must survive a newer server.
 - API-8: Writes need a JSON content type and, from browser sessions, the control room's own
-  `Origin`. Bodies other than uploads are capped at `body_max`.
+  `Origin`: exactly the scheme, host and port the request reached it on (the public origin on the
+  public hostname), so a page on another loopback port, which browsers treat as the same site, is
+  refused. A terminal WebSocket needs that `Origin` from every caller. Bodies other than uploads
+  are capped at `body_max`.
 - API-9: Auth is one of: the local token (`Authorization: Bearer`, loopback only); a browser
   session a passkey started, or on loopback the local token (HttpOnly, SameSite cookie,
   `session_life`, user verification for a passkey); an identity proxy's signed assertion,
@@ -4149,16 +4153,22 @@ Optional and off by default: a maintenance session per agent that consolidates i
   local token started it. Settings, Sign-in lists each live one with its device (the browser and
   system families only, such as Safari on iPhone; no fuller user agent is kept), how it signed in,
   when it signed in and was last used, and marks This device. Revoke ends one session and Revoke
-  others every live session but the one asking. Ending a session, by Revoke, sign-out, expiry,
-  removing its passkey or a new local token, ends at once everything it holds: its next request
-  answers 401, the terminal sockets and event streams it opened close, and the push subscription
-  its browser turned on is dropped. Paired devices keep their own keys. While Require passkey is
-  on, ending another browser's session, Revoke others and removing a passkey need a passkey
-  session with a passkey check from the last five minutes, and so does adding a passkey from a
-  passkey session; the local token alone may still enroll a passkey (API-33), so the host stays
-  the way back in. A local-token session holds only on loopback.
+  others every live session but the one asking. Ending a session, by Revoke, sign-out, removing
+  its passkey or a new local token, ends at once everything it holds: its next request answers
+  401, the terminal sockets and event streams it opened close, and the push subscription its
+  browser turned on is dropped. A session that reaches its idle or absolute limit ends the same
+  way within a minute, by a sweep that is audited, even if its browser sends nothing more. Paired
+  devices keep their own keys. While Require passkey is on, ending another browser's session,
+  Revoke others, removing or renaming a passkey, making a device pairing code, and removing or
+  re-pointing push that another browser turned on need a passkey session with a passkey check
+  from the last five minutes, and so does adding a passkey from a passkey session; a browser's
+  own push needs none, and a write that skipped the check lands only while the row is still
+  unclaimed or that browser's. The local token alone may still enroll a passkey (API-33), so the
+  host stays the way back in. A local-token session holds only on loopback.
   `GET /api/auth/sessions`, `DELETE /api/auth/sessions` and `DELETE /api/auth/sessions/:id` refuse
-  the EA, agents' Seti tools and mods, and each revocation is audited.
+  the EA, agents' Seti tools and mods, and each revocation is audited. `PUT` and `DELETE
+/api/notifications/devices/:device_id` and its `/scope` refuse them too, whatever Require
+  passkey is, since push devices carry these notices and the alarms.
 - API-37: A new passkey, a removed passkey, a newly paired device, another browser signed out, the
   first sign-in with a passkey or the local token on a kind of device it never signed in on, and
   the first request of an identity proxy's identity are each announced: one audit line, a push to
@@ -4351,6 +4361,17 @@ Optional and off by default: a maintenance session per agent that consolidates i
   the agent view's own at compact density, with a shallower room (API-29). A tile is a rounded card on the page with a hairline border,
   firmer while focused; a tile that needs the user takes the attention colour only on its planet's ring
   and its card.
+- API-43: An agent's quiet line (its row's reason or live line (API-25), the header's reason and
+  the phone's line under the name (API-26), the Needs you strip and card on Home, a request
+  group's header and the share picker) is written in when its text changes while the user sees
+  it: the old text fades out in about 120 ms, then the new text reveals from left to right behind
+  a soft-edged mask as it fades in, over about 400 ms with an ease-out curve. A line that appears
+  is written in the same way, and one that goes away fades out. The line's text is the new text
+  at once, the line keeps its height and its cut-off with an ellipsis, and nothing is announced to
+  screen readers. Only a change of the shown text moves it: first sight of an agent in a page
+  load, the same text polled again, a row that reorders with the same text, scrolls into view or
+  comes back after the user left the page, and a line on a hidden page stay still. A reader who
+  asked for less motion sees the new text with no movement.
 - API-34: An agent's Terminal tab (API-26), a full-screen sheet on a phone, lists the terminals
   opened in the agent's folder as sub-tabs, then, set apart from them, the home folder's running
   terminals, the same ones Terminals lists (API-24). One plus after the sub-tabs starts a shell:

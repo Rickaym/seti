@@ -1,4 +1,3 @@
-import { SETI_HOSTNAMES } from '@seti/shared'
 import { Hono, type Context, type MiddlewareHandler } from 'hono'
 import { currentPublicHost, isSameOrigin } from '../access.js'
 import { audit } from '../audit.js'
@@ -19,11 +18,8 @@ const SESSIONS_MAX = 2000
 
 const hostnameOf = (c: Context) => (c.req.header('host') ?? '').replace(/:\d+$/, '').toLowerCase()
 
-/** Seti's own page on its own host: the public hostname, or a loopback name. */
-function sameSite(c: Context): boolean {
-  const known = currentPublicHost() !== null || SETI_HOSTNAMES.has(hostnameOf(c))
-  return known && isSameOrigin(c.req.header('origin') ?? '')
-}
+/** Seti's own page on its own host: the public origin, or the exact loopback origin. */
+const sameSite = (c: Context) => isSameOrigin(c, c.req.header('origin') ?? '')
 
 /** Signs a visitor in for the demo with a session no passkey started; it ends at the next reset. */
 export function demoLoginRoutes(): Hono {

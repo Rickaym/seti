@@ -145,12 +145,17 @@ export const PLATFORM_ROUTES: CoverageTable = {
   'PATCH /api/mods/:id': ea('set_mod_enabled'),
   'POST /api/mods/:id/actions/:action': ea('run_mod_action'),
   'GET /api/notifications': ea('set_notifications'),
-  'DELETE /api/notifications/devices/:device_id': plumbing(
-    'A browser drops its push subscription. The device does this itself',
+  'DELETE /api/notifications/devices/:device_id': user(
+    'signin',
+    'Push devices carry sign-in notices and alarms. A browser drops its own push itself',
   ),
-  'PUT /api/notifications/devices/:device_id': plumbing('A browser registers for push. The device does this itself'),
-  'PUT /api/notifications/devices/:device_id/scope': ui(
-    'Which workspace one browser is notified for. Per-device preference',
+  'PUT /api/notifications/devices/:device_id': user(
+    'signin',
+    'Push devices carry sign-in notices and alarms. A browser registers its own push itself',
+  ),
+  'PUT /api/notifications/devices/:device_id/scope': user(
+    'signin',
+    'Which workspace one browser is notified for, set from that browser. Push devices carry alarms',
   ),
   'PUT /api/notifications/focus': ui('The browser says which agent is on screen. View state'),
   'PUT /api/notifications/settings': ea('set_notifications'),

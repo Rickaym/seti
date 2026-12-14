@@ -51,13 +51,13 @@ test('a new workspace starts empty, lists only its agents and keeps its own pinn
   const sideId = side?.id ?? ''
   const sideOther = await seedAgent(`Side other ${tag}`, { workspaceId: sideId })
   const sidePinned = await seedAgent(`Side pinned ${tag}`, { workspaceId: sideId, pinned: true })
-  await expect(agentRow(page, sidePinned).getByLabel('Pinned', { exact: true })).toBeVisible({ timeout: 15_000 })
+  await expect(agentRow(page, sidePinned)).toHaveAttribute('data-pinned', 'true', { timeout: 15_000 })
   const ids = async () =>
     page.locator('[data-task-id]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-task-id')))
   await expect.poll(ids).toEqual([sidePinned, sideOther])
 
   await switchWorkspace(page, MAIN)
-  await expect(agentRow(page, mainPinned).getByLabel('Pinned', { exact: true })).toBeVisible()
+  await expect(agentRow(page, mainPinned)).toHaveAttribute('data-pinned', 'true')
   await expect(agentRow(page, sidePinned)).toHaveCount(0)
   await page.reload()
   await expect(workspaceSwitcher(page)).toHaveAccessibleName(`Workspace: ${MAIN}`)

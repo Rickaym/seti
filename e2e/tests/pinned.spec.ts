@@ -27,7 +27,8 @@ test('pinning an agent from its header lists it first and survives a reload', as
       return ids.includes(old) && ids.indexOf(old) < ids.indexOf(newer)
     })
     .toBe(true)
-  await expect(page.locator(`[data-task-id="${old}"]`).getByLabel('Pinned', { exact: true })).toBeVisible()
+  await expect(page.locator(`[data-task-id="${old}"]`)).toHaveAttribute('data-pinned', 'true')
+  await expect(page.locator(`[data-task-id="${old}"]`).getByLabel('Pinned', { exact: true })).toHaveCount(0)
 
   await pickMore(page, /^Unpin$/)
   await expect.poll(async () => (await apiData<Task>(request, `/tasks/${old}`)).pinned).toBe(false)

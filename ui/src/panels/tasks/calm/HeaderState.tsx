@@ -1,4 +1,5 @@
 import type { AgentTodo, TaskDisplayStatus, TaskListEntry } from '@seti/shared'
+import { ChangingText } from '@/components/ChangingText'
 import { Hint } from '@/components/Hint'
 import { StatusGlyph } from '@/components/StatusGlyph'
 import { useAgentRequestCount } from '@/hooks/useRequests'
@@ -84,16 +85,14 @@ export function HeaderState({ task, status, subagents, todos, tile, requests }: 
         <StatusPill status={status} subagents={subagents} wait={waitKind(task)} />
       )}
       <HeaderPlan todos={todos} agent={status} />
-      {reason !== null && (
-        <span className="flex min-w-0 shrink-[1000] items-center gap-2 text-meta text-muted-foreground @max-[48rem]/agent:hidden">
-          <FactDot />
-          <Hint text={reason}>
-            <span data-testid="status-line" className="min-w-0 truncate">
-              {reason}
-            </span>
-          </Hint>
-        </span>
-      )}
+      <ChangingText
+        text={reason}
+        track={`header:${task.id}`}
+        lead={<FactDot />}
+        testId="status-line"
+        hint
+        className="flex min-w-0 shrink-[1000] items-center gap-2 text-meta text-muted-foreground @max-[48rem]/agent:hidden"
+      />
     </>
   )
 }

@@ -104,7 +104,7 @@ export function PrPicker({ task, path, linked, onLinked }: PrPickerProps) {
           setQuery(e.target.value)
         }}
       />
-      <ul className="max-h-64 overflow-y-auto border border-border">
+      <ul className="max-h-64 overflow-y-auto rounded-lg border border-border">
         {prs === null && <li className="p-2 text-xs text-muted-foreground">Loading...</li>}
         {prs !== null && choices.length === 0 && (
           <li className="p-2 text-xs text-muted-foreground">

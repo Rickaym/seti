@@ -169,13 +169,24 @@ the server keeps, and Settings, Sign-in lists them with their device, how they s
 they were last used ([API-36](protocol.md#19-client-contract)). Revoke ends one, and Revoke others
 ends every session but yours. Ending a session takes everything it holds with it at once: its next
 request answers 401, its terminals and event streams close, and the push subscription its browser
-turned on is dropped. Paired phones sign in with their own keys and stay until you revoke them
-under Phones. Writing a new local token ends every local-token session.
+turned on is dropped. A session that passes its idle or absolute limit ends the same way within a
+minute, through a sweep (`server/src/session-sweep.ts`), even when its browser sends nothing more.
+Paired phones sign in with their own keys and stay until you revoke them under Phones. Writing a
+new local token ends every local-token session.
 
-While Require passkey is on, a stolen browser session cannot sign you out or swap your passkeys
-quietly: ending another session, Revoke others, and adding or removing a passkey need a passkey
-check from the last five minutes. The local token alone cannot end sessions or remove passkeys
-then, but it can still enroll a passkey, and `seti setup-code` on the host stays the way back in.
+While Require passkey is on, a stolen browser session cannot sign you out, swap your passkeys or
+silence your phone quietly: ending another session, Revoke others, adding, removing or renaming a
+passkey, making a pairing code for a phone, and removing or re-pointing the push another browser
+turned on need a passkey check from the last five minutes. A browser turning its own push on or
+off needs none. The local token alone cannot do these then, but it can still enroll a passkey, and
+`seti setup-code` on the host stays the way back in. The EA, agents' Seti tools and mods cannot
+add, re-point, scope or remove a push device at all, so none of them can silence your phone or
+plant a device of their own that hears every push.
+
+Every write from a browser session, and every terminal WebSocket, must carry Seti's exact origin:
+the scheme, host and port the request reached, or the public origin on the public hostname.
+Browsers treat every port of `localhost` as the same site and send its cookies along, so a page an
+agent's dev server serves on another port is refused all the same.
 
 A new or removed passkey, a paired device, browsers signed out, the first sign-in with a passkey
 or the local token on a kind of device it never signed in on, and the first request of a
@@ -188,7 +199,7 @@ control; check it when a notice surprises you. Seti keeps no fuller user agent a
 about an address. Notices, pushes and audit lines carry no token, cookie or passkey key, and names
 in them are cleaned and quoted. With Access and no `SETI_ACCESS_EMAILS`, every identity Access
 admits is you, so the notice of an identity you do not know is the sign to set that list and
-revoke the sessions you do not recognise.
+revoke the sessions you do not recognise; `seti doctor` and Home warn of that state.
 
 The EA, agents' Seti tools and mods get no tool for sessions or notices, and the server refuses
 them every sign-in route (`userOnly` in `server/src/ea-guard.ts`).

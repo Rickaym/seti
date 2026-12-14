@@ -20,7 +20,7 @@ import { sourceText } from './key-choice'
 import { KEY_ROUTE, openHost, openKey, useSshStatus, type SshState } from './ssh-state'
 
 const CHIP =
-  'relative flex max-w-44 shrink-0 items-center gap-1 justify-self-start border px-1.5 py-px text-meta max-md:col-start-1 max-md:row-start-2 touch-hit'
+  'relative flex max-w-44 shrink-0 items-center gap-1 justify-self-start rounded-md border px-1.5 py-px text-meta max-md:col-start-1 max-md:row-start-2 touch-hit'
 
 /** The one key a host logs in with, opening that key; a warning that opens the host when none. */
 function KeyChip({ host }: { host: SshHost }) {

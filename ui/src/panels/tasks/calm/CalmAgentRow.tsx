@@ -1,5 +1,5 @@
-import { Pin } from 'lucide-react'
 import { memo } from 'react'
+import { ChangingText } from '@/components/ChangingText'
 import { Hint } from '@/components/Hint'
 import { Planet } from '@/components/Planet'
 import { RuntimeBadge } from '@/components/RuntimeBadge'
@@ -67,15 +67,6 @@ function RowFact({ row, place }: Pick<CalmAgentRowProps, 'row' | 'place'>) {
   )
 }
 
-/** A row's second line: a Needs you reason, a running agent's live line, or when it continues. */
-function ReasonLine({ text }: { text: string | null }) {
-  return text === null ? null : (
-    <span data-testid="status-line" className="mt-0.5 block truncate text-meta text-muted-foreground">
-      {text}
-    </span>
-  )
-}
-
 /** The forgotten PR in the list row's tooltip, since Archive covers its mark under a pointer. */
 const quietHint = ({ task }: AgentRow, place: CalmAgentRowProps['place']) =>
   place === 'list' && task.quiet_pr !== null ? quietText(task.quiet_pr) : null
@@ -89,7 +80,7 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
   const hint = [rowHint(task, task.updated_at), light, unseen, quietHint(row, place), reason ?? live]
   const arrival = useRowArrival(task.id)
   return (
-    <div ref={arrival} className="group/row relative" data-task-id={task.id}>
+    <div ref={arrival} className="group/row relative" data-task-id={task.id} data-pinned={task.pinned || undefined}>
       <Hint slow text={hint.filter((line) => line !== null).join('\n')}>
         <button
           type="button"
@@ -118,7 +109,6 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex h-5 min-w-0 items-center gap-1.5">
-              {task.pinned && <Pin className="size-3.5 shrink-0 text-muted-foreground" aria-label="Pinned" />}
               <span
                 data-row-title=""
                 className={cn(
@@ -136,7 +126,12 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
                 <RowFact row={row} place={place} />
               </span>
             </span>
-            <ReasonLine text={reason ?? live} />
+            <ChangingText
+              text={reason ?? live}
+              track={`row:${task.id}`}
+              testId="status-line"
+              className="mt-0.5 block text-meta text-muted-foreground"
+            />
           </span>
         </button>
       </Hint>

@@ -7,7 +7,7 @@ function Progress({ className, value, ...props }: React.ComponentProps<typeof Pr
     <ProgressPrimitive.Root
       data-slot="progress"
       value={value}
-      className={cn('relative flex h-1 w-full items-center overflow-x-hidden rounded-none bg-muted', className)}
+      className={cn('relative flex h-1 w-full items-center overflow-x-hidden rounded-full bg-muted', className)}
       {...props}
     >
       <ProgressPrimitive.Indicator

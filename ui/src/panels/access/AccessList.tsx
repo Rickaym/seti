@@ -402,7 +402,7 @@ export function AccessList({
               <p className="text-muted-foreground">{group.empty}</p>
             ) : (
               <ul
-                className={cn('min-w-0 border border-input', columns === 2 && 'grid md:grid-cols-2')}
+                className={cn('min-w-0 rounded-lg border border-input', columns === 2 && 'grid md:grid-cols-2')}
                 aria-label={group.title}
               >
                 {rows.map((item) => (

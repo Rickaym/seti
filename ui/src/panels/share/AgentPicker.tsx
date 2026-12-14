@@ -2,12 +2,12 @@ import { listedStatus, type TaskListEntry } from '@seti/shared'
 import { Check, Plus, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { CardNote } from '@/components/CardNote'
+import { ChangingText } from '@/components/ChangingText'
 import { Hint } from '@/components/Hint'
 import { Input } from '@/components/ui/input'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { cn } from '@/lib/utils'
 import { ModAgentAccent } from '@/panels/tasks/ModAgentAccent'
-import { StatusLine } from '@/panels/tasks/StatusLine'
 import { StatusLight } from '@/panels/tasks/StatusPill'
 import { UnseenDot } from '@/panels/tasks/UnseenDot'
 import { filterAgents, groupAgents, repoLabel, type AgentRow } from '@/panels/tasks/agent-list'
@@ -51,7 +51,12 @@ function AgentOption({ row, picked, place, onPick }: RowProps) {
         <ModAgentAccent status={status} subagents={running} agent={task} place={place} className="-my-2 -ml-1.5" />
         <StatusLight status={status} place={place} subagents={running} agent={task} />
         <span className={cn('min-w-0 truncate text-sm font-medium', reason === null && 'flex-1')}>{task.title}</span>
-        <StatusLine text={reason} hint={false} className="min-w-[10ch] flex-1" />
+        <ChangingText
+          text={reason}
+          track={`picker:${task.id}`}
+          testId="status-line"
+          className="min-w-[10ch] flex-1 text-xs text-muted-foreground"
+        />
         {task.unseen && <UnseenDot />}
         {picked && <Check className="size-4 shrink-0 text-foreground" aria-hidden />}
       </button>

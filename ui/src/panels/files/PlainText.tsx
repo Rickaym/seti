@@ -19,7 +19,7 @@ export function PlainText({ text, line }: { text: string; line: number | undefin
   return (
     <pre className={cn(MONO, 'break-all whitespace-pre-wrap')}>
       {line > 1 && `${before}\n`}
-      <mark ref={marked} data-line={line} className="bg-warning/30 text-inherit">
+      <mark ref={marked} data-line={line} className="rounded-xs bg-warning/30 text-inherit">
         {lines[line - 1]}
       </mark>
       {line < lines.length && `\n${after}`}

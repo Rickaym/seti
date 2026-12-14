@@ -17,7 +17,7 @@ const FALLBACK = normalizeAgentColor('blue') ?? ''
 function NoneMark({ className }: { className: string }) {
   return (
     <svg viewBox="0 0 16 16" aria-hidden className={cn('shrink-0 text-muted-foreground', className)}>
-      <rect x={0.5} y={0.5} width={15} height={15} fill="none" stroke="currentColor" />
+      <rect x={0.5} y={0.5} width={15} height={15} rx={4.5} fill="none" stroke="currentColor" />
       <path d="M2 14 14 2" stroke="currentColor" strokeWidth={1.25} />
     </svg>
   )

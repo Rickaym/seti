@@ -48,7 +48,7 @@ export function MemoryRow({ scope }: { scope: MemoryScope }) {
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(percent)}
-          className="relative h-1.5 w-full bg-muted"
+          className="relative h-1.5 w-full overflow-hidden rounded-full bg-muted"
         >
           <div
             className={cn('h-full', over ? 'bg-warning-fill' : 'bg-primary')}

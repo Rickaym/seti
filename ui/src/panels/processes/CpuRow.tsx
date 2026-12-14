@@ -34,7 +34,7 @@ export function CpuRow({ scope }: { scope: CpuScope }) {
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(fill)}
-          className="h-1.5 w-full bg-muted"
+          className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
         >
           <div className="h-full bg-primary" style={{ width: `${String(fill)}%` }} />
         </div>

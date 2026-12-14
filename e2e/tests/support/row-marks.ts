@@ -114,7 +114,7 @@ async function calmRowLayout(page: Page, id: string): Promise<RowLayout> {
         (node) => node.getBoundingClientRect().width > 1,
       )
       const marks = [
-        ...[...row.querySelectorAll('[data-status-light], [aria-label="Pinned"]')].map(of),
+        ...[...row.querySelectorAll('[data-status-light]')].map(of),
         span(title, 'name', { left: named.left, right: Math.min(named.right, box.right) }),
         ...trailing.map(of),
       ]

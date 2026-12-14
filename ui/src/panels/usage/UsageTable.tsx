@@ -109,7 +109,7 @@ export function UsageTable<T>({
                 >
                   {column.render?.(row) ?? String(column.value(row))}
                   {i === 0 && (
-                    <span aria-hidden className="mt-1 block h-1 bg-muted">
+                    <span aria-hidden className="mt-1 block h-1 overflow-hidden rounded-full bg-muted">
                       <span
                         className="block h-full bg-primary/60"
                         style={{ width: `${String((bar(row) / top) * 100)}%` }}

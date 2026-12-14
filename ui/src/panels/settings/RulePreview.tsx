@@ -67,7 +67,7 @@ export function RulePreview({
                   key={listed.rule}
                   data-invalid={invalid || undefined}
                   className={cn(
-                    'flex max-w-full min-w-0 items-center gap-1.5 border border-border bg-muted/40 pl-2',
+                    'flex max-w-full min-w-0 items-center gap-1.5 rounded-md border border-border bg-muted/40 pl-2',
                     invalid && 'border-destructive/60',
                     outcome.kind === 'there' && 'opacity-60',
                   )}

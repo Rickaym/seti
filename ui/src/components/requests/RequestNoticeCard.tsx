@@ -163,7 +163,7 @@ function PlainText({ id, agent, onOpen, plain, raw, ...message }: TextProps & Pl
           readable={raw.text === null ? null : <code>{raw.text}</code>}
           noun={raw.noun}
           json={raw.json}
-          className="max-h-48 bg-muted px-1.5 py-1 text-meta"
+          className="max-h-48 rounded-md bg-muted px-1.5 py-1 text-meta"
         />
       )}
     </>
