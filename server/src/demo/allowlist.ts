@@ -48,6 +48,7 @@ const READS = [
   '/api/audit/status',
   '/api/attention',
   '/api/auth',
+  '/api/auth/notices',
   '/api/auth/passkeys',
   '/api/auth/settings',
   '/api/capabilities',

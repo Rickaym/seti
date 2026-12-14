@@ -93,3 +93,14 @@ export async function openViewerFile(page: Page, name: string): Promise<void> {
   await panel.getByRole('button', { name: new RegExp(name.replace('.', '\\.')) }).click()
   await panel.getByRole('region', { name: `File docs/${name}` }).waitFor()
 }
+
+/** On a phone the file header keeps Copy contents, Download and Share in its menu; opens it. */
+export async function openFileActions(page: Page): Promise<void> {
+  await filesPanel(page).getByRole('button', { name: 'File actions' }).tap()
+}
+
+/** Taps one of the actions a phone's file header keeps in its menu. */
+export async function tapFileAction(page: Page, name: 'Copy contents' | 'Download' | 'Share'): Promise<void> {
+  await openFileActions(page)
+  await page.getByRole('menuitem', { name }).tap()
+}

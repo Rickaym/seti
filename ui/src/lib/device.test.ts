@@ -1,5 +1,5 @@
+import { deviceLabel } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
-import { deviceLabel } from './device'
 
 describe('deviceLabel', () => {
   it('names the browser and the system', () => {

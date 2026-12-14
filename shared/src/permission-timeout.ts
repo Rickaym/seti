@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { orDefault, type ResponseSchema } from './lenient.js'
 
 /** Minutes a permission request waits for an answer before Seti denies it; 0 never denies. */
-export const PERMISSION_TIMEOUT_MINUTES = [0, 15, 60, 240, 1440] as const
+export const PERMISSION_TIMEOUT_MINUTES = [0, 3, 15, 60, 240, 1440] as const
 export type PermissionTimeoutMinutes = (typeof PERMISSION_TIMEOUT_MINUTES)[number]
 export const DEFAULT_PERMISSION_TIMEOUT_MINUTES: PermissionTimeoutMinutes = 60
 
@@ -17,7 +17,7 @@ export interface PermissionTimeoutSettings {
   updated_at: string | null
 }
 
-const minutes = z.union([z.literal(0), z.literal(15), z.literal(60), z.literal(240), z.literal(1440)])
+const minutes = z.union([z.literal(0), z.literal(3), z.literal(15), z.literal(60), z.literal(240), z.literal(1440)])
 
 export const permissionTimeoutInput = z.object({ request_timeout_minutes: minutes })
 export type PermissionTimeoutInput = z.infer<typeof permissionTimeoutInput>
@@ -55,8 +55,8 @@ export const timeoutMinutesOf = (request: Timed): number =>
     : Math.round((Date.parse(request.timeout_at) - Date.parse(request.created_at)) / MINUTE_MS)
 
 /**
- * When a request counts as about to time out: after four fifths of its time, and at least five
- * minutes before the end; null while it has no timeout.
+ * When a request counts as about to time out: after four fifths of its time, at least five
+ * minutes before the end, and never before half its time; null while it has no timeout.
  */
 export function timeoutWarnAt(request: Timed): number | null {
   if (request.timeout_at === null) {
@@ -64,7 +64,7 @@ export function timeoutWarnAt(request: Timed): number | null {
   }
   const end = Date.parse(request.timeout_at)
   const span = end - Date.parse(request.created_at)
-  return end - Math.max(span * WARN_SHARE, WARN_MIN_MS)
+  return end - Math.min(Math.max(span * WARN_SHARE, WARN_MIN_MS), span / 2)
 }
 
 /** Whether the request is about to time out at `at`. */

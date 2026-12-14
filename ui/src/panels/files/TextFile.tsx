@@ -14,6 +14,7 @@ import type { FileViewerEntry } from '@/panels/files/file-viewers'
 import { filesPath, type FileTarget } from '@/panels/files/files-api'
 import { useTextFind } from '@/panels/files/find/useTextFind'
 import { useFileWatch } from '@/panels/files/useFileWatch'
+import { useOfferCopy } from '@/panels/files/viewer-actions'
 import { firstDraft, ownSave, viewerSaves } from '@/panels/files/viewer-save'
 
 /** The file on disk when a save found it changed, or null for any other failure. */
@@ -187,6 +188,7 @@ export function TextFile(props: TextFileProps) {
     onChanged()
   }
 
+  useOfferCopy(draft, base)
   if (error !== null) {
     return <p className="p-4 text-sm text-destructive">{error}</p>
   }

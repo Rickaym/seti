@@ -25,7 +25,7 @@ import { FollowState, FollowSwitch, HeldChange, ShareFollow } from './ShareFollo
 import { LinkPreviewSwitch, PreviewFact, ShareLinkPreview, UnfurlFact } from './SharePreview'
 import { shareDiagrams } from './share-diagrams'
 
-interface ShareTarget {
+export interface ShareTarget {
   taskId: string
   root: string
   path: string
@@ -333,7 +333,7 @@ function ShareBody({ target }: { target: ShareTarget }) {
 }
 
 /** The Share button of the file viewer and the dialog it opens. */
-export function ShareButton({ target }: { target: ShareTarget }) {
+export function ShareButton({ target, className }: { target: ShareTarget; className?: string }) {
   const [open, setOpen] = useState(false)
   return (
     <>
@@ -342,6 +342,7 @@ export function ShareButton({ target }: { target: ShareTarget }) {
           variant="outline"
           size="icon-sm"
           aria-label="Share"
+          className={className}
           onClick={() => {
             setOpen(true)
           }}
@@ -350,17 +351,36 @@ export function ShareButton({ target }: { target: ShareTarget }) {
         </Button>
       </Hint>
       {open && (
-        <Dialog open onOpenChange={setOpen}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle className="truncate">Share {target.name}</DialogTitle>
-            </DialogHeader>
-            <div className="min-w-0 text-sm">
-              <ShareBody target={target} />
-            </div>
-          </DialogContent>
-        </Dialog>
+        <ShareFileDialog
+          target={target}
+          onClose={() => {
+            setOpen(false)
+          }}
+        />
       )}
     </>
+  )
+}
+
+/** The share dialog for one file, open until Esc, a click outside or its close. */
+export function ShareFileDialog({ target, onClose }: { target: ShareTarget; onClose: () => void }) {
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) {
+          onClose()
+        }
+      }}
+    >
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="truncate">Share {target.name}</DialogTitle>
+        </DialogHeader>
+        <div className="min-w-0 text-sm">
+          <ShareBody target={target} />
+        </div>
+      </DialogContent>
+    </Dialog>
   )
 }

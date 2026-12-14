@@ -1,8 +1,8 @@
 {
   "id": "html-preview",
   "name": "HTML preview",
-  "version": "1.0.0",
-  "seti": "^1.2",
+  "version": "1.1.0",
+  "seti": "^1.44",
   "description": "Shows HTML files as sandboxed pages, with scripts off until you turn them on.",
   "author": "Seti",
   "icon": "code-xml",

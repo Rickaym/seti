@@ -19,7 +19,7 @@ import { fail } from './http.js'
 import { defaultLocalAuth, type LocalAuth } from './local-auth.js'
 import { serveSurface, type PublicHost, type SurfaceLookup } from './public-surface.js'
 import { READ_METHODS } from './read-kinds.js'
-import { authEnforced, requestSession } from './seti-auth.js'
+import { authEnforced, requestSession, revokeSession, type SessionIdentity } from './seti-auth.js'
 import { isPublicShareRequest, redactSharePath } from './share-path.js'
 
 const ACCESS_JWT_HEADER = 'cf-access-jwt-assertion'
@@ -75,9 +75,11 @@ interface EaRequest {
   via: 'ea'
 }
 
-/** A loopback request with the user's local token or session cookie. */
+/** A loopback request with the user's local token, or a browser session that token started. */
 interface LocalRequest {
   via: 'local'
+  /** The browser session; null for a request that carried the token itself. */
+  sessionId: string | null
 }
 
 /** An agent calling one of its seti tools, inside Seti's own process. */
@@ -227,6 +229,18 @@ const OPEN_PATHS: ReadonlySet<string> = new Set([
 
 export const isOpenPath = (path: string) => OPEN_PATHS.has(path)
 
+/**
+ * Cookies ride along on their own, so writes they authenticate must name Seti's page as origin.
+ * Pairing sets no cookie and comes from the app, which sends none.
+ */
+export function needsOrigin(requestPath: string): boolean {
+  const source = currentRequestSource()
+  if (source === null) {
+    return requestPath !== DEVICE_PAIR_PATH
+  }
+  return source.via === 'session' || (source.via === 'local' && source.sessionId !== null)
+}
+
 /** Cloudflare adds cf-* headers to everything it proxies; a local browser request never has them. */
 function viaCloudflare(headers: Headers): boolean {
   for (const name of headers.keys()) {
@@ -258,6 +272,15 @@ async function servePublic(c: Context, next: Next, source: PublicRequest | Sessi
   return undefined
 }
 
+type AccessSeen = (c: Context, identity: AccessIdentity) => void
+
+let accessSeen: AccessSeen | null = null
+
+/** Hears each request Access let in, inside its source; sign-in notices, imported here in a cycle. */
+export function onAccessIdentity(listener: AccessSeen): void {
+  accessSeen = listener
+}
+
 async function serveAccess(c: Context, next: Next, access: CloudflareAccess, verify: AccessVerifier) {
   const token = c.req.header(ACCESS_JWT_HEADER) ?? ''
   if (token === '') {
@@ -274,7 +297,9 @@ async function serveAccess(c: Context, next: Next, access: CloudflareAccess, ver
     process.stderr.write(`access: refused ${c.req.method} ${loggedPath(c)} for ${identity ?? 'no identity'}\n`)
     return fail(c, 403, 'Forbidden', 'This Access identity is not allowed on this Seti')
   }
-  return servePublic(c, next, { via: 'public', identity }, identity ?? 'unknown')
+  const source: PublicRequest = { via: 'public', identity }
+  requestSources.run(source, () => accessSeen?.(c, identity))
+  return servePublic(c, next, source, identity ?? 'unknown')
 }
 
 /** A paired device's request, proven by its key; a refused proof never falls back to anything. */
@@ -319,7 +344,7 @@ async function servePublicHost(c: Context, next: Next, access: PublicAccess, ver
     return serveDevice(c, next, `${access.origin}${c.req.path}`)
   }
   const session = await requestSession(c, true)
-  if (session !== null) {
+  if (session !== null && session.localKey === null) {
     const source: SessionRequest = { via: 'session', sessionId: session.id, passkey: session.passkey }
     return servePublic(c, next, source, `passkey ${session.passkey ?? 'removed'}`)
   }
@@ -344,16 +369,29 @@ async function serveLoopback(c: Context, next: Next, local: LocalAuth) {
   }
   const caller = local.identify(c)
   if (caller !== null) {
-    await requestSources.run({ via: caller === 'ea' ? 'ea' : 'local' }, next)
+    await requestSources.run(caller === 'ea' ? { via: 'ea' } : { via: 'local', sessionId: null }, next)
     return undefined
   }
   const session = await requestSession(c, false)
-  if (session !== null) {
-    await requestSources.run({ via: 'session', sessionId: session.id, passkey: session.passkey }, next)
+  const source = session === null ? null : await loopbackSource(session, local)
+  if (source !== null) {
+    await requestSources.run(source, next)
     return undefined
   }
   await next()
   return undefined
+}
+
+/** A loopback session's source; a local-token one whose token changed since is ended. */
+async function loopbackSource(session: SessionIdentity, local: LocalAuth): Promise<RequestSource | null> {
+  if (session.localKey === null) {
+    return { via: 'session', sessionId: session.id, passkey: session.passkey }
+  }
+  if (session.localKey === local.sessionKey) {
+    return { via: 'local', sessionId: session.id }
+  }
+  await revokeSession(session.id)
+  return null
 }
 
 export interface AccessGuardOptions {

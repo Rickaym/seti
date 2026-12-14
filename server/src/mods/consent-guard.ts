@@ -18,7 +18,17 @@ export async function requireUserConsent({ stepUp }: { stepUp: boolean }, at: Da
   if (source?.via !== 'session' && source?.via !== 'local') {
     throw new HttpError(403, 'Only the user does this, signed in to Seti with a passkey or on this machine')
   }
-  if (stepUp && (await authEnforced())) {
+  if (stepUp) {
+    await requireStepUpWhileEnforced(at)
+  }
+}
+
+/**
+ * While Require passkey is on, passes only a passkey session with a check from the last five
+ * minutes, as consent with stepUp does; a new passkey from `seti setup-code` is the way back in.
+ */
+export async function requireStepUpWhileEnforced(at: Date = new Date()): Promise<void> {
+  if (await authEnforced()) {
     await requireSteppedUpSession(LOCAL_STEP_UP_REFUSAL, at)
   }
 }

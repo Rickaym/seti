@@ -2,7 +2,7 @@ import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { expectThinBar } from './support/share-bar.js'
 import { openShare, seedShareAgent, setSharing, shareByApi, stranger } from './support/shares.js'
-import { filesPanel, openViewerFile } from './support/viewer-files.js'
+import { filesPanel, openFileActions, openViewerFile } from './support/viewer-files.js'
 
 test.beforeEach(async ({ request }) => {
   await setSharing(request, true)
@@ -20,7 +20,9 @@ test('a phone shares a file from Files, and the link reads well on a phone', asy
   await page.getByRole('dialog', { name: 'Agent actions' }).getByRole('button', { name: 'Files' }).tap()
   await openViewerFile(page, 'notes.md')
 
-  const share = filesPanel(page).getByTestId('viewer-header').getByRole('button', { name: 'Share' })
+  await expectTouchTarget(filesPanel(page).getByRole('button', { name: 'File actions' }))
+  await openFileActions(page)
+  const share = page.getByRole('menuitem', { name: 'Share' })
   await expectTouchTarget(share)
   await share.tap()
   const dialog = page.getByRole('dialog', { name: 'Share notes.md' })
