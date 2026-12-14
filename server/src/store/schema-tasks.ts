@@ -284,3 +284,6 @@ ALTER TABLE task ADD COLUMN open_reason TEXT CHECK (open_reason IN ('non_http', 
 ALTER TABLE task ADD COLUMN open_note TEXT;
 ALTER TABLE task ADD COLUMN cloud_identity_ok BOOLEAN NOT NULL DEFAULT FALSE;
 `
+
+/** The list folder an agent sits in within its workspace, such as "Customers/Acme". */
+export const TASK_FOLDER = 'ALTER TABLE task ADD COLUMN folder TEXT;'

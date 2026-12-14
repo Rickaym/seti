@@ -1,4 +1,4 @@
-import type { Db } from '../pg.js'
+import type { Migration } from './migration.js'
 import {
   ACCESS_DEFAULTS,
   CREDENTIAL_ACCESS,
@@ -141,6 +141,7 @@ import {
   TASK_DELEGATED_BY,
   TASK_SESSION,
   TASK_DOCKER,
+  TASK_FOLDER,
   TASK_HOST_NETWORK,
   TASK_ROOT,
   TASK_TURN_ORIGIN,
@@ -180,15 +181,6 @@ import {
 } from './schema-webhooks.js'
 import { WHATSAPP_NAMES } from './schema-whatsapp-names.js'
 import { WORKSPACE_GRIDS, WORKSPACES } from './schema-workspaces.js'
-
-/** A schema change; startup applies the pending ones in version order, all in one transaction. */
-export interface Migration {
-  version: number
-  name: string
-  sql: string
-  /** Moves data SQL alone cannot, after `sql`, in the same transaction. */
-  run?: (tx: Db) => Promise<void>
-}
 
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, name: 'initial', sql: INITIAL },
@@ -400,4 +392,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 211, name: 'auth_notices', sql: AUTH_NOTICES, run: seedAuthSeen },
   { version: 212, name: 'away_last_hours', sql: AWAY_LAST_HOURS },
   { version: 213, name: 'message_search_stats', sql: MESSAGE_SEARCH_STATS },
+  { version: 214, name: 'task_folder', sql: TASK_FOLDER },
 ]

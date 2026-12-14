@@ -1,5 +1,5 @@
 import type { SubtaskBrief, TaskListEntry } from '@seti/shared'
-import { Ellipsis, GitPullRequestCreateArrow, Network, Settings } from 'lucide-react'
+import { Ellipsis, FolderInput, GitPullRequestCreateArrow, Network, Settings } from 'lucide-react'
 import { Fragment, useRef, useState } from 'react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
@@ -17,15 +17,19 @@ import { subagentsLabel } from '@/lib/subtasks'
 import { useModHeaderActions } from '@/mods/header-commands'
 import { useModAgentActions } from '@/mods/useModCommands'
 import { ActionItem } from '@/panels/tasks/AgentMenu'
+import { FolderPicker } from '@/panels/tasks/MoveToFolder'
 import { PrPicker } from '@/panels/tasks/PrPicker'
 import { SubagentsBody } from '@/panels/tasks/SubagentStrip'
 import { agentActions, type ActionHandlers, type AgentAction, type Running } from '@/panels/tasks/agent-actions'
 import type { AgentFrame } from '@/panels/tasks/agent-frame'
+import { MOVE_TO_FOLDER } from '@/panels/tasks/list-folder-actions'
 import { useModTabActions } from '@/panels/tasks/mod-tab-actions'
 import { prsPath } from '@/panels/tasks/pr-links'
 
 /** What a row of the menu opens beside it once the menu has closed, anchored to its button. */
-type Side = 'subagents' | 'link' | null
+type Side = 'subagents' | 'link' | 'folder' | null
+
+const SIDE_LABELS = { subagents: 'Subagents', link: 'Link PR', folder: MOVE_TO_FOLDER } as const
 
 /** What opens once the menu has closed: a side popover, or the agent's settings. */
 type Pending = Side | 'settings'
@@ -78,6 +82,13 @@ export function HeaderMenu(props: HeaderMenuProps) {
       setPending('link')
     },
   }
+  const folder: AgentAction = {
+    label: MOVE_TO_FOLDER,
+    icon: FolderInput,
+    onSelect: () => {
+      setPending('folder')
+    },
+  }
   const subagents = subagentsRow(rows, () => {
     setPending('subagents')
   })
@@ -88,7 +99,7 @@ export function HeaderMenu(props: HeaderMenuProps) {
       setPending('settings')
     },
   }
-  const actions = menuRows(props, [...mods, ...subagents], frame === null ? [link] : [link, settings])
+  const actions = menuRows(props, [...mods, ...subagents], frame === null ? [folder, link] : [folder, link, settings])
   const frameRows = frame?.menu ?? []
   const close = () => {
     setSide(null)
@@ -157,10 +168,11 @@ export function HeaderMenu(props: HeaderMenuProps) {
       </DropdownMenu>
       <PopoverContent
         align="end"
-        aria-label={side === 'link' ? 'Link PR' : 'Subagents'}
+        aria-label={side === null ? undefined : SIDE_LABELS[side]}
         data-testid={side === 'subagents' ? 'subagents-popover' : undefined}
         className={side === 'link' ? 'w-96 rounded-xl' : 'w-96 gap-0 overflow-hidden rounded-xl p-0'}
       >
+        {side === 'folder' && <FolderPicker task={task} onDone={close} />}
         {side === 'subagents' && <SubagentsBody taskId={task.id} rows={rows} onPick={close} />}
         {side === 'link' && (
           <PrPicker

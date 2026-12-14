@@ -2,7 +2,8 @@ import type { AuditChainStatus, DbShape } from '@seti/shared'
 import { fillToShape, type FillOptions, type FillReport } from './db-shape-fill.js'
 import { migrate, type Pool } from './pg.js'
 import { verifyAuditChain } from './store/audit.js'
-import { MIGRATIONS, type Migration } from './store/schema.js'
+import type { Migration } from './store/migration.js'
+import { MIGRATIONS } from './store/schema.js'
 
 /** Seti is down while migrations run at startup, so none may take longer at a shape's full scale. */
 export const MIGRATION_BUDGET_MS = 60_000

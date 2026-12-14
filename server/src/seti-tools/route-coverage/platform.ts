@@ -274,4 +274,7 @@ export const PLATFORM_ROUTES: CoverageTable = {
   'DELETE /api/workspaces/:id': ea('change_workspace'),
   'PATCH /api/workspaces/:id': ea('change_workspace'),
   'PUT /api/workspaces/:id/dreaming': ea('dreams'),
+  'POST /api/workspaces/:id/folders/rename': gap(
+    "Rename a list folder for every agent in it. The user's alone until EA tool changes for folders pass the EA simulation",
+  ),
 }
