@@ -1,5 +1,5 @@
 import type { SubtaskBrief, TaskListEntry } from '@seti/shared'
-import { EllipsisVertical, MessagesSquare, Network, TextSearch } from 'lucide-react'
+import { EllipsisVertical, FolderInput, MessagesSquare, Network, TextSearch } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 import { openPalette } from '@/components/palette/palette-store'
 import { useTeamChat, useTeamChatStore } from '@/components/team/team-context'
@@ -10,8 +10,10 @@ import { useSubagentRows } from '@/hooks/useSubagentRows'
 import { subagentMarks } from '@/lib/subagent-rows'
 import { subagentsLabel } from '@/lib/subtasks'
 import { useModAgentActions } from '@/mods/useModCommands'
+import { MoveToFolderSheet } from '@/panels/tasks/MoveToFolder'
 import { SubagentsSheet } from '@/panels/tasks/SubagentStrip'
 import { agentActions, type ActionHandlers, type AgentAction, type Running } from '@/panels/tasks/agent-actions'
+import { MOVE_TO_FOLDER } from '@/panels/tasks/list-folder-actions'
 import { useModTabActions } from '@/panels/tasks/mod-tab-actions'
 
 /** What the app header and its menu offer, which step aside in the phone agent view. */
@@ -75,6 +77,7 @@ interface PhoneActionsProps {
 export function PhoneActions({ task, subtasks, running, on, lead = [], extra = [] }: PhoneActionsProps) {
   const [open, setOpen] = useState(false)
   const [subagentsOpen, setSubagentsOpen] = useState(false)
+  const [folderOpen, setFolderOpen] = useState(false)
   const closeSubagents = useCallback(() => {
     setSubagentsOpen(false)
   }, [])
@@ -100,6 +103,13 @@ export function PhoneActions({ task, subtasks, running, on, lead = [], extra = [
     ...useModTabActions(task.id),
     ...subagents,
     ...agentActions(task, running, on, mods),
+    {
+      label: MOVE_TO_FOLDER,
+      icon: FolderInput,
+      onSelect: () => {
+        setFolderOpen(true)
+      },
+    },
     ...extra,
   ]
   const app = useAppActions()
@@ -160,6 +170,14 @@ export function PhoneActions({ task, subtasks, running, on, lead = [], extra = [
         </SheetContent>
       </Sheet>
       {subagentsOpen && <SubagentsSheet taskId={task.id} rows={rows} onClose={closeSubagents} />}
+      {folderOpen && (
+        <MoveToFolderSheet
+          task={task}
+          onClose={() => {
+            setFolderOpen(false)
+          }}
+        />
+      )}
     </>
   )
 }

@@ -25,6 +25,7 @@ function words(row: AgentRow): string {
   const { task, status } = row
   return [
     task.title,
+    task.folder ?? '',
     repoLabel(task),
     status,
     statusLabel(status),

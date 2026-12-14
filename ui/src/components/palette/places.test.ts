@@ -54,6 +54,7 @@ function task(id: string, extra: Partial<TaskListEntry> = {}): TaskListEntry {
     color: null,
     setup: null,
     workspace_id: 'w1',
+    folder: null,
     notifications_muted: false,
     status_line: null,
     status_line_at: null,

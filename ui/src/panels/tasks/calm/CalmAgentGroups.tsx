@@ -5,7 +5,9 @@ import { navigate } from '@/lib/route'
 import { useOpenFromNeedsYou } from '@/panels/requests/useRequestsPane'
 import { HeadingActions } from '@/panels/tasks/ListActions'
 import { byState, type AgentRow } from '@/panels/tasks/agent-list'
+import type { FolderTree } from '@/panels/tasks/folder-tree'
 import { CalmAgentRow } from './CalmAgentRow'
+import { FolderTreeView } from './FolderTree'
 import { useRowArrows } from './useRowArrows'
 
 const COUNT = 'font-medium text-muted-foreground/80 tabular-nums'
@@ -59,23 +61,35 @@ const showAgent = (taskId: string) => {
   navigate('agents', taskId)
 }
 
+/** The list below Needs you as folders, while an agent of the workspace has one. */
+export interface ListFolders {
+  tree: FolderTree
+  workspaceId: string
+  /** Every listed agent, Needs you included. */
+  rows: readonly AgentRow[]
+  /** Rows drag onto folders, on a desktop. */
+  droppable: boolean
+}
+
 interface CalmAgentGroupsProps {
   needsYou: readonly AgentRow[]
   others: readonly AgentRow[]
   selectedId: string | null
   draggable: boolean
   archiving: boolean
+  folders: ListFolders | null
   /** Shown above the groups, such as the note that nothing matches the filter. */
   children?: ReactNode
 }
 
-/** The agent list: Needs you, Running and Idle as plain groups. */
+/** The agent list: Needs you, then Running and Idle as plain groups, or the folders. */
 export function CalmAgentGroups({
   needsYou,
   others,
   selectedId,
   draggable,
   archiving,
+  folders,
   children,
 }: CalmAgentGroupsProps) {
   const { running, idle } = useMemo(() => byState(others), [others])
@@ -94,7 +108,7 @@ export function CalmAgentGroups({
       key={row.task.id}
       row={row}
       selected={row.task.id === selectedId}
-      draggable={draggable}
+      draggable={draggable || folders?.droppable === true}
       place={place}
       archiving={archiving}
       onOpen={place === 'needsYou' ? openFromTray : showAgent}
@@ -104,8 +118,21 @@ export function CalmAgentGroups({
     <div ref={scroller} data-calm-agents="" className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
       {children}
       {needsYou.length > 0 && <Group label="Needs you" glyph={DIAMOND} rows={needsYou.map(rowOf('needsYou'))} />}
-      {running.length > 0 && <Group label="Running" rows={running.map(rowOf('list'))} />}
-      {idle.length > 0 && <Group label="Idle" rows={idle.map(rowOf('list'))} />}
+      {folders === null ? (
+        <>
+          {running.length > 0 && <Group label="Running" rows={running.map(rowOf('list'))} />}
+          {idle.length > 0 && <Group label="Idle" rows={idle.map(rowOf('list'))} />}
+        </>
+      ) : (
+        <FolderTreeView
+          tree={folders.tree}
+          workspaceId={folders.workspaceId}
+          rows={folders.rows}
+          rowOf={rowOf('list')}
+          selectedId={selectedId}
+          droppable={folders.droppable}
+        />
+      )}
     </div>
   )
 }

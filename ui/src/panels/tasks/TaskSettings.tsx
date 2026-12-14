@@ -12,6 +12,7 @@ import { useSandboxed } from '@/hooks/useSandboxed'
 import { useScrollEdges } from '@/hooks/useScrollEdges'
 import { TaskAccessDialog } from '@/panels/access/TaskAccess'
 import { LifecycleActions } from '@/panels/tasks/LifecycleActions'
+import { TaskFolder } from '@/panels/tasks/MoveToFolder'
 import { NewRoleDialog, type RoleOwner } from '@/panels/tasks/RolePicker'
 import { SessionFields } from '@/panels/tasks/SessionFields'
 import { Fields, Row } from '@/panels/tasks/SettingsFields'
@@ -158,6 +159,9 @@ export const TaskSettings = memo(function TaskSettingsView({
     general: (
       <Fields>
         <SettingRows tab="general" context={context} />
+        <Row label="List folder">
+          <TaskFolder task={task} />
+        </Row>
         <Row label="Folders" stack>
           <TaskLocation task={task} onChanged={onChanged} />
         </Row>
