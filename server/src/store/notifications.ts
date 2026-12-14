@@ -44,17 +44,21 @@ export const pushDevices = {
       await sql<DeviceRecord[]>`SELECT device_id, endpoint, p256dh, auth, label FROM push_device
         ORDER BY created_at, device_id`
     ).map(recipient),
-  /** Saves the subscription; an endpoint another device held moves here, a new one starts over. */
-  put: async (device: PushRecipient): Promise<void> => {
+  /**
+   * Saves the subscription; an endpoint another device held moves here, a new one starts over.
+   * `sessionId` is the browser session that turned it on, whose end turns it off again.
+   */
+  put: async (device: PushRecipient, sessionId: string | null = null): Promise<void> => {
     const at = now()
     await transaction(async (tx) => {
       await tx`DELETE FROM push_device WHERE endpoint = ${device.endpoint} AND device_id <> ${device.device_id}`
-      await tx`INSERT INTO push_device (device_id, endpoint, p256dh, auth, label, created_at, updated_at, seen_at)
+      await tx`INSERT INTO push_device (device_id, endpoint, p256dh, auth, label, created_at, updated_at, seen_at,
+          session_id)
         VALUES (${device.device_id}, ${device.endpoint}, ${device.keys.p256dh}, ${device.keys.auth},
-          ${device.label}, ${at}, ${at}, ${at})
+          ${device.label}, ${at}, ${at}, ${at}, ${sessionId})
         ON CONFLICT (device_id) DO UPDATE SET endpoint = excluded.endpoint, p256dh = excluded.p256dh,
           auth = excluded.auth, label = excluded.label, updated_at = excluded.updated_at,
-          seen_at = excluded.seen_at,
+          seen_at = excluded.seen_at, session_id = excluded.session_id,
           delivered_at = CASE WHEN push_device.endpoint = excluded.endpoint THEN push_device.delivered_at END,
           failed_at = CASE WHEN push_device.endpoint = excluded.endpoint THEN push_device.failed_at END,
           failing_since = CASE WHEN push_device.endpoint = excluded.endpoint THEN push_device.failing_since END,

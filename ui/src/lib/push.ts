@@ -1,6 +1,6 @@
-import type { NotificationStatus, PushDeviceInput } from '@seti/shared'
+import { deviceLabel, type NotificationStatus, type PushDeviceInput } from '@seti/shared'
 import { apiDelete, apiPut } from '@/api'
-import { deviceId, deviceLabel } from '@/lib/device'
+import { deviceId } from '@/lib/device'
 import { needsHomeScreen } from '@/lib/ios'
 
 /** Why this browser cannot take push notifications, or null when it can ask for them. */

@@ -3,6 +3,7 @@ import { modActionInput, modActionParams, modChangeInput, modListInput, modParam
 import { Hono, type Context } from 'hono'
 import { streamSSE, type SSEStreamingApi } from 'hono/streaming'
 import { currentRequestSource } from '../access.js'
+import { holdForRequest } from '../browser-session.js'
 import { fail, HttpError, ok, valid, validJson } from '../http.js'
 import { changeMod, listMods, modDetail, setModSafeMode } from '../mods/actions.js'
 import { runModAction } from '../mods/commands.js'
@@ -58,7 +59,11 @@ async function streamed(c: Context, handle: ModStreamHandler, request: ModReques
   const work = handle(request, { send, signal: gone.signal })
   await Promise.race([work, started.promise])
   return streamSSE(c, async (stream) => {
+    const release = holdForRequest(() => {
+      stream.abort()
+    })
     stream.onAbort(() => {
+      release()
       gone.abort()
     })
     opened.resolve(stream)

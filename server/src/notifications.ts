@@ -235,7 +235,11 @@ export async function changeNotificationSettings(
 }
 
 /** Saves a device's subscription after checking Seti can encrypt to it and may reach it. */
-export async function savePushDevice(deviceId: string, input: PushDeviceInput): Promise<NotificationStatus> {
+export async function savePushDevice(
+  deviceId: string,
+  input: PushDeviceInput,
+  sessionId: string | null = null,
+): Promise<NotificationStatus> {
   const problem = endpointProblem(input.subscription.endpoint)
   if (problem !== null) {
     throw new HttpError(400, problem)
@@ -256,7 +260,7 @@ export async function savePushDevice(deviceId: string, input: PushDeviceInput): 
   } catch (e) {
     throw new HttpError(400, `The subscription keys do not work: ${errorText(e)}`)
   }
-  await pushDevices.put(target)
+  await pushDevices.put(target, sessionId)
   await audit.record({
     actor: 'user',
     kind: 'system.notifications_changed',
@@ -333,11 +337,17 @@ export async function pushEaItem(item: EaInboxItem, at = Date.now()): Promise<nu
   return deliveredCount(await deliverAll(targets, payload, delivery))
 }
 
-/** Pushes a mod's notification to every device; the mod host checked its kind is on. */
-export async function pushToEveryDevice(payload: NotificationPayload): Promise<number> {
-  const delivery: Delivery = { ttl: TURN_TTL_S, urgency: 'normal', topic: topicOf(payload.tag) }
-  const targets = await pushDevices.targets()
-  return deliveredCount(await deliverAll(targets, payload, delivery))
+/**
+ * Pushes to every device, whatever the settings: a mod's kind the host checked, disk, sign-in.
+ * `targets` are the devices taken earlier, for news that drops some of them before it is sent.
+ */
+export async function pushToEveryDevice(
+  payload: NotificationPayload,
+  urgency: Delivery['urgency'] = 'normal',
+  targets?: readonly PushRecipient[],
+): Promise<number> {
+  const delivery: Delivery = { ttl: TURN_TTL_S, urgency, topic: topicOf(payload.tag) }
+  return deliveredCount(await deliverAll(targets ?? (await pushDevices.targets()), payload, delivery))
 }
 
 /** Mutes or unmutes an agent's notifications for every device. */
