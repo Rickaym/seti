@@ -1,4 +1,3 @@
-import { Pin } from 'lucide-react'
 import { memo } from 'react'
 import { ChangingText } from '@/components/ChangingText'
 import { Hint } from '@/components/Hint'
@@ -81,7 +80,7 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
   const hint = [rowHint(task, task.updated_at), light, unseen, quietHint(row, place), reason ?? live]
   const arrival = useRowArrival(task.id)
   return (
-    <div ref={arrival} className="group/row relative" data-task-id={task.id}>
+    <div ref={arrival} className="group/row relative" data-task-id={task.id} data-pinned={task.pinned || undefined}>
       <Hint slow text={hint.filter((line) => line !== null).join('\n')}>
         <button
           type="button"
@@ -110,7 +109,6 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex h-5 min-w-0 items-center gap-1.5">
-              {task.pinned && <Pin className="size-3.5 shrink-0 text-muted-foreground" aria-label="Pinned" />}
               <span
                 data-row-title=""
                 className={cn(
