@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   Bot,
   Check,
-  ChevronRight,
   FilePen,
   FileText,
   Globe,
@@ -70,7 +69,7 @@ const ICONS: Record<ToolKind, LucideIcon> = {
 
 export function ToolKindIcon({ kind, className }: { kind: ToolKind; className?: string }) {
   const Icon = ICONS[kind]
-  return <Icon aria-hidden className={cn('size-3.5 shrink-0', className)} />
+  return <Icon aria-hidden data-tool-mark="" className={cn('size-3.5 shrink-0', className)} />
 }
 
 export function ToolOutput({ taskId, result }: { taskId: string; result: ToolResultRef }) {
@@ -104,11 +103,7 @@ export function ToolDetails({
       data-starts="tool"
       data-ends="tool"
     >
-      <summary className={cn('flex cursor-pointer list-none items-center py-1', CALM_ROW)}>
-        <ChevronRight
-          data-tool-chevron=""
-          className="size-3.5 shrink-0 transition-transform group-open/tool:rotate-90 motion-reduce:transition-none text-muted-foreground/70"
-        />
+      <summary data-tool-line="" className={cn('flex cursor-pointer list-none items-center py-1', CALM_ROW)}>
         {summary}
       </summary>
       <div className="space-y-2 border-border border-t-0 pt-1 pb-2 pr-0 pl-6 max-md:pl-0">{children}</div>

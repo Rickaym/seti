@@ -624,7 +624,7 @@ html[data-titlebar='overlay']
 
 [data-agent-color] [data-turn-mark],
 [data-agent-color] [data-edits-mark],
-[data-agent-color] :hover > [data-tool-chevron] {
+[data-agent-color] [data-tool-line]:hover [data-tool-mark] {
   color: var(--agent);
 }
 
