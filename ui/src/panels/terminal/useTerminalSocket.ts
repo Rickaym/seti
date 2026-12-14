@@ -1,6 +1,7 @@
 import type { TerminalClientMessage, TerminalClose } from '@seti/shared'
 import type { Terminal } from '@xterm/xterm'
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { outputHold } from './output-hold'
 import { shellStarts } from './shells'
 import {
   inputChunks,
@@ -44,6 +45,12 @@ export function retire(term: Terminal): void {
   })
 }
 
+function writeAll(term: Terminal, chunks: readonly Uint8Array[]): void {
+  for (const chunk of chunks) {
+    term.write(chunk)
+  }
+}
+
 /** Refusals of a reattach that mean the shell ended while no window showed it. */
 const ENDED_UNSEEN: ReadonlySet<TerminalClose> = new Set(['gone', 'settings'])
 
@@ -81,6 +88,15 @@ export function useTerminalSocket(
   const socket = useRef<WebSocket | null>(null)
   /** The shell this view shows and how many bytes of its output it drew, to resume from. */
   const shown = useRef<ShellPosition | null>(null)
+  const [hold] = useState(outputHold)
+  const hidden = useRef(!active)
+
+  useEffect(() => {
+    hidden.current = !active
+    if (active && term !== null) {
+      writeAll(term, hold.release())
+    }
+  }, [active, term, hold])
 
   const sendMessage = useCallback((message: TerminalClientMessage) => {
     const ws = socket.current
@@ -120,13 +136,14 @@ export function useTerminalSocket(
           if (shown.current !== null) {
             shown.current.at += event.data.byteLength
           }
-          term.write(new Uint8Array(event.data))
+          writeAll(term, hold.take(new Uint8Array(event.data), hidden.current))
           return
         }
         const message = typeof event.data === 'string' ? parseServerMessage(event.data) : null
         if (message?.type === 'ready') {
           attempt = 0
           if (!resumes(shown.current, message)) {
+            hold.clear()
             term.reset()
             term.write(message.modes)
           }
@@ -188,7 +205,7 @@ export function useTerminalSocket(
       socket.current?.close()
       socket.current = null
     }
-  }, [id, taskId, term, parked, generation, send, sendMessage, transform, ready])
+  }, [id, taskId, term, parked, generation, send, sendMessage, transform, ready, hold])
 
   const restart = useCallback(
     (fresh: boolean) => {
