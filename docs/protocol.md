@@ -3902,7 +3902,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   login in use adds one muted line with where its reading came from and the last agent rate limit
   event, and no other part of the card repeats its meters. The saved logins carry one Refresh. Codex and Gemini keys and custom endpoints report no windows and
   show none. Settings, Usage lists no accounts. The plan's item in Status adds the fullest window
-  of any other account once it reaches 80%, and its hint and the usage row's (API-44) list every
+  of any other account once it reaches 80%, and its hint and the usage row's (API-45) list every
   account in one line.
 
 ## 17. Mods
@@ -4238,7 +4238,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   this document names it, sit in a Status section under the sidebar's tools: Update and
   mods' items on one line, which takes no room when empty, then a health mark in the worst health
   state and every health item that warns or fails as itself on the next, then the plan usage row
-  (API-44). Away has no item there: the Away tool shows it (AWAY-10), and its row waits in Status.
+  (API-45). Away has no item there: the Away tool shows it (AWAY-10), and its row waits in Status.
   Each item there shows a word beside its icon, such as Away, Push or Sandbox, and names itself in
   a tooltip and to screen readers. Only a failure takes the failure colour there; warnings
   and the rest are muted, and the mark's shape says the state. While Seti's server does not
@@ -4325,7 +4325,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   the row or button that opens it, and at the meta size under the compact density. A chat's
   message box laps the end of its transcript, so text that scrolls down ends behind the box
   itself and never at a line above it.
-- API-44: The sidebar's usage row shows the plan of the login in use at a fixed height, so the
+- API-45: The sidebar's usage row shows the plan of the login in use at a fixed height, so the
   agent list never moves when its numbers change: the 5-hour window as a labelled bar with its
   percent and reset time ("5-hour 62%, resets 4:10 PM") and, when reported, the weekly window as
   a thin bar under it with its percent at the row's end; with only the weekly window reported, it
