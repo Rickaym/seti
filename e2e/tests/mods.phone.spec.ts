@@ -30,6 +30,11 @@ test('the phone lists mods, turns one on, opens its section and settings, and tu
   await main.getByRole('tab', { name: 'Settings' }).click()
   await expect(main.getByRole('textbox', { name: 'Greeting' })).toHaveValue('Hello')
   await expectFitsPhone(page, "a mod's settings tab")
+  await main.getByRole('tab', { name: 'Permissions' }).click()
+  await expect(main.getByRole('list', { name: 'What Sample may do' })).toContainText(
+    'Reads through your own sign-in to google-calendar',
+  )
+  await expectFitsPhone(page, "a mod's permissions tab")
 
   await page.goto('/#home')
   await menuButton(page).click()

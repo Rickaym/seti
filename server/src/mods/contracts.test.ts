@@ -32,8 +32,8 @@ const capabilityError = (input: unknown) => {
 }
 
 describe('the mod API version', () => {
-  it('is 1.44.0, which bundled ^1.0 manifests still match', () => {
-    expect(MOD_API_VERSION).toBe('1.44.0')
+  it('is 1.45.0, which bundled ^1.0 manifests still match', () => {
+    expect(MOD_API_VERSION).toBe('1.45.0')
     expect(manifestProblem(modManifest.parse({ ...base, seti: '^1.0' }), 'bundled')).toBeNull()
   })
 })
@@ -91,6 +91,11 @@ describe('third-party manifest rules', () => {
       'seti.version',
       { capabilities: [{ name: 'seti.version' }] },
       'Only mods bundled with Seti may ask for seti.version',
+    ],
+    [
+      'mcp.read',
+      { capabilities: [{ name: 'mcp.read', servers: ['google-calendar'] }] },
+      'Only mods bundled with Seti may ask for mcp.read',
     ],
     // eslint-disable-next-line sonarjs/no-hardcoded-ip -- a public address the third-party rule must refuse
     ['an IP literal host', { capabilities: [{ name: 'net.fetch', hosts: ['93.184.216.34'] }] }, 'not the address'],
@@ -246,6 +251,16 @@ describe('capability scopes', () => {
     expect(capabilityError({ name: 'tasks.manage', actions: ['rename', 'start'] })).toBeNull()
     expect(capabilityError({ name: 'tasks.manage', actions: ['archive'] })).not.toBeNull()
     expect(capabilityError({ name: 'tasks.manage', actions: ['set_bypass'] })).not.toBeNull()
+  })
+
+  it('names each mcp.read server once, by its connector id', () => {
+    expect(capabilityError({ name: 'mcp.read', servers: ['google-calendar'] })).toBeNull()
+    expect(capabilityError({ name: 'mcp.read', servers: [] })).not.toBeNull()
+    expect(capabilityError({ name: 'mcp.read', servers: ['Google Calendar'] })).toContain(
+      'Name a server by its connector id',
+    )
+    expect(capabilityError({ name: 'mcp.read', servers: ['gmail', 'gmail'] })).toBe('Name each server once')
+    expect(capabilityError({ name: 'mcp.read', servers: ['gmail'], tools: ['send_message'] })).not.toBeNull()
   })
 
   it('needs chat.post to say public, direct or both', () => {

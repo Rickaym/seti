@@ -14,6 +14,7 @@ import {
   type ModManifest,
   type ModTier,
 } from '@seti/shared'
+import { outsideRequest } from '../access.js'
 import { pollerTemplates, webhookSources } from '../channels/sources.js'
 import { errorText } from '../error-text.js'
 import { modLogs } from '../store/mod-logic.js'
@@ -320,7 +321,8 @@ export class ModHost {
       if (mod.installed !== null) {
         await startThirdParty(manifest, mod.installed, track)
       }
-      await mod.definition.server?.(serverApi({ manifest, grants: grantsOf(mod), track }))
+      const api = serverApi({ manifest, grants: grantsOf(mod), track })
+      await outsideRequest(async () => mod.definition.server?.(api))
       const thirdParty = mod.tier === 'third-party'
       const unregistered = thirdParty ? undefined : unregisteredSource(manifest)
       if (unregistered !== undefined) {

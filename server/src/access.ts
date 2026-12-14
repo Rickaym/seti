@@ -187,6 +187,17 @@ const askers = new AsyncLocalStorage<RequestSource | null>()
 export const forAsker = <T>(fn: () => T): T => askers.run(currentRequestSource(), fn)
 
 /**
+ * Whether someone acting for the user, not the user, set the mod's current work going: the EA,
+ * an agent or a mod asked its command, sent the request its route answers, or Seti runs the
+ * mod's code for an event such as an agent's call. False for the user and for no one.
+ */
+export function delegateAsked(): boolean {
+  const asker = askers.getStore()
+  const via = (asker === undefined ? currentRequestSource() : asker)?.via
+  return via === 'ea' || via === 'agent' || via === 'mod'
+}
+
+/**
  * Runs core work a mod hands Seti as whoever asked the mod: the caller of its command, or, in a
  * route, the request itself. Only bundled-only services that act for the asker use it.
  */

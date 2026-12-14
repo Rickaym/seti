@@ -1,8 +1,8 @@
 {
   "id": "sample",
   "name": "Sample",
-  "version": "1.1.0",
-  "seti": "^1.25",
+  "version": "1.2.0",
+  "seti": "^1.45",
   "description": "Uses every contribution point Seti takes from mods, so tests can turn it on and off.",
   "author": "Seti",
   "icon": "flask-conical",
@@ -13,6 +13,10 @@
     },
     {
       "name": "notify"
+    },
+    {
+      "name": "mcp.read",
+      "servers": ["google-calendar"]
     }
   ],
   "contributes": {
@@ -89,6 +93,16 @@
         "method": "POST",
         "path": "/count",
         "command": "count"
+      },
+      {
+        "method": "GET",
+        "path": "/agenda"
+      },
+      {
+        "method": "POST",
+        "path": "/mine",
+        "userOnly": true,
+        "eaReason": "It counts the user's own visits, which the EA and agents never make"
       }
     ],
     "auditKinds": ["counted"],

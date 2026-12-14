@@ -63,7 +63,12 @@ describe('Settings, Mods', () => {
         running: false,
         restart: false,
         problem: null,
-        capabilities: ['Keeps up to 1 MB of its own data in Seti.', 'Sends you notifications: Sample hello.'],
+        capabilities: [
+          'Keeps up to 1 MB of its own data in Seti.',
+          'Sends you notifications: Sample hello.',
+          'Reads through your own sign-in to google-calendar, only with tools the server marks read-only. ' +
+            'It never sees your token.',
+        ],
         notifications: [
           { id: 'hello', title: 'Sample hello', description: 'When the sample says hello', enabled: true },
         ],

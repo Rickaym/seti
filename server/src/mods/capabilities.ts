@@ -8,6 +8,7 @@ const BUNDLED_OPS = {
   'workspaces.layout': 'workspaces.layout',
   'tasks.ask': 'tasks.ask',
   'tasks.dream': 'tasks.dream',
+  'mcp.read': 'mcp.read',
 } as const satisfies Record<string, ModCapabilityName>
 
 /** Every call a mod can make into Seti; the op table in `MOD_OPS` is the whole third-party set. */

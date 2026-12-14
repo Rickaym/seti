@@ -2,10 +2,14 @@ import { defineMod } from '@seti/mod-api'
 import manifest from './seti-mod.json' with { type: 'json' }
 
 const COUNT = 'count'
+const VISITS = 'visits'
 
 const countOf = (value: unknown) => (typeof value === 'number' ? value : 0)
 
-/** Greets with its setting, keeps a count in its own storage and answers its two commands. */
+/**
+ * Greets with its setting, keeps a count in its own storage, answers its two commands, reads a
+ * day of the user's calendar and counts the user's own visits on a route only the user reaches.
+ */
 export const sampleServer = defineMod({
   manifest,
   server: (api) => {
@@ -21,6 +25,14 @@ export const sampleServer = defineMod({
       return next
     }
     api.route('POST', '/count', async () => ({ body: { count: await count() } }))
+    api.route('GET', '/agenda', async () => ({
+      body: await api.mcp.call('google-calendar', 'list_events', { days: 1 }),
+    }))
+    api.route('POST', '/mine', async () => {
+      const visits = countOf(await api.storage.get(VISITS)) + 1
+      await api.storage.set(VISITS, visits)
+      return { body: { visits } }
+    })
     api.registerCommand('count', async () => {
       const next = await count()
       return { count: next, text: `The sample counted to ${String(next)}` }

@@ -20,6 +20,7 @@ import { asideApi } from './aside.js'
 import { requireOp } from './capabilities.js'
 import { documentsApi } from './documents.js'
 import { dreamApi } from './dreams.js'
+import { mcpApi } from './mcp-read.js'
 import { registerModAdapter } from './messaging.js'
 import { runModOp } from './ops/table.js'
 import { modCommands, modRouteEntries } from './points.js'
@@ -89,7 +90,7 @@ function declaredRoute(manifest: ModManifest, method: RouteMethod, path: string,
     const how = stream ? 'streams' : 'answers JSON from'
     throw new Error(`${manifest.id} ${how} ${method} ${path}, which its manifest declares otherwise`)
   }
-  return { mod: manifest.id, method, path, demo: declared.demo }
+  return { mod: manifest.id, method, path, demo: declared.demo, userOnly: declared.userOnly }
 }
 
 function declaredSource<K extends ModChannelSource['kind']>(manifest: ModManifest, kind: K, id: string) {
@@ -133,6 +134,7 @@ export function serverApi(target: ApiTarget): ServerModApi {
       await op('audit.record', { kind, summary: clip(summary, 300), detail })
     },
     fetch: async (url, init) => (await op('net.fetch', { url, ...init })) as ModFetchResponse,
+    mcp: mcpApi(manifest.id, run),
     route: (method, path, handle) =>
       target.track(
         modRouteEntries.register({ ...declaredRoute(manifest, method, path, false), stream: false, handle }),
