@@ -2,14 +2,14 @@ import { z } from 'zod'
 import { requestHost } from './change-requests.js'
 import type { ModBisectState, ModInstallInfo } from './mod-admin.js'
 import { MOD_POINTS, modContributions, usedPoints, type ModPoint, type ModSettingField } from './mod-contributions.js'
-import { unknownRouteCommand } from './mod-ea-reach.js'
+import { routeCommandProblem } from './mod-ea-reach.js'
 import { modListingFields, type ModDocs, type ModIcon } from './mod-listing.js'
 import { AVAILABLE_VIEW_PLACES, THIRD_PARTY_VIEW_PLACES } from './mod-places.js'
-import { modAgentEntry, modGlob, modHost } from './mod-scopes.js'
+import { mcpServers, modAgentEntry, modGlob, modHost } from './mod-scopes.js'
 import { thirdPartyProblem } from './mod-third-party.js'
 
 /** The version of the mod API this Seti offers; a manifest's `seti` range must match it. */
-export const MOD_API_VERSION = '1.46.0'
+export const MOD_API_VERSION = '1.47.0'
 
 /** A mod's id: lowercase words joined by -, so `<mod>.<name>` never reads two ways. */
 export const MOD_ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
@@ -50,6 +50,7 @@ export const MOD_CAPABILITIES = [
   'workspaces.layout',
   'tasks.ask',
   'tasks.dream',
+  'mcp.read',
 ] as const
 export type ModCapabilityName = (typeof MOD_CAPABILITIES)[number]
 
@@ -89,6 +90,7 @@ export const modCapability = z.discriminatedUnion('name', [
   z.strictObject({ name: z.literal('workspaces.layout') }),
   z.strictObject({ name: z.literal('tasks.ask') }),
   z.strictObject({ name: z.literal('tasks.dream') }),
+  z.strictObject({ name: z.literal('mcp.read'), servers: mcpServers }),
 ])
 export type ModCapability = z.output<typeof modCapability>
 
@@ -134,6 +136,10 @@ export const modManifest = z
     if (manifest.contributes.notifications.length > 0 && !names.includes('notify')) {
       ctx.addIssue({ code: 'custom', path: ['capabilities'], message: 'Notification kinds need the notify capability' })
     }
+    if (names.includes('mcp.read') && !manifest.securitySensitive) {
+      const message = 'A mod that asks for mcp.read sets securitySensitive, so only the user turns it on or changes it'
+      ctx.addIssue({ code: 'custom', path: ['securitySensitive'], message })
+    }
     const long = manifest.contributes.commands.find(
       (entry) => entry.for.includes('agents') && modToolName(manifest.id, entry.id).length > MOD_TOOL_NAME_MAX,
     )
@@ -141,9 +147,9 @@ export const modManifest = z
       const message = `The agent tool ${modToolName(manifest.id, long.id)} is longer than ${String(MOD_TOOL_NAME_MAX)}`
       ctx.addIssue({ code: 'custom', path: ['contributes', 'commands'], message })
     }
-    const unknown = unknownRouteCommand(manifest.contributes)
-    if (unknown !== undefined) {
-      ctx.addIssue({ code: 'custom', path: ['contributes', 'routes'], message: unknown })
+    const routeProblem = routeCommandProblem(manifest.contributes)
+    if (routeProblem !== undefined) {
+      ctx.addIssue({ code: 'custom', path: ['contributes', 'routes'], message: routeProblem })
     }
   })
 export type ModManifest = z.output<typeof modManifest>
@@ -369,6 +375,9 @@ const DESCRIBERS: { [K in ModCapabilityName]: Describer<K> } = {
   'workspaces.layout': fixed('Keeps a panel layout for each workspace.'),
   'tasks.ask': fixed('Asks agents side questions, answered from their context without interrupting them.'),
   'tasks.dream': fixed("Reads agents' dreams and waiting clean-ups, and starts a dream under Seti's caps."),
+  'mcp.read': (c) =>
+    `Reads through your own sign-in to ${listOf(c.servers)}, only with tools the server marks read-only. ` +
+    'It never sees your token.',
 }
 
 /** A capability in plain words, written by Seti and never by the mod, as consent shows it. */

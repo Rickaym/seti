@@ -9,13 +9,40 @@ const USER_SURFACES = ['palette', 'agentHeader', 'agentMenu', 'terminalBar', 'mo
 
 type Reach = Pick<ModContributions, 'commands' | 'routes'>
 
-/** A route whose `command` names no command of the mod; the manifest is not valid then. */
-export function unknownRouteCommand({ commands, routes }: Reach): string | undefined {
+/**
+ * Why a route's `command` makes the manifest invalid: it names no command of the mod, or the
+ * route is only the user's, so no command may do the same for the EA. Undefined when none does.
+ */
+export function routeCommandProblem({ commands, routes }: Reach): string | undefined {
   const ids = new Set(commands.map((command) => command.id))
   const route = routes.find((entry) => entry.command !== undefined && !ids.has(entry.command))
-  return route === undefined
+  if (route !== undefined) {
+    return `The route ${route.method} ${route.path} names no command ${route.command ?? ''}`
+  }
+  const mine = routes.find((entry) => entry.userOnly && entry.command !== undefined)
+  return mine === undefined
     ? undefined
-    : `The route ${route.method} ${route.path} names no command ${route.command ?? ''}`
+    : `The route ${mine.method} ${mine.path} is only the user's, so it names no command for the EA`
+}
+
+/** What a route lacks to say how the EA reaches it, or why not; null when it says enough. */
+function routeWarning(route: Reach['routes'][number], forEa: ReadonlySet<string>): string | null {
+  const key = `${route.method} ${route.path}`
+  if (route.eaReason !== undefined) {
+    return null
+  }
+  if (route.userOnly) {
+    return `The route ${key} is only the user's: say why the EA and agents never reach it, in eaReason`
+  }
+  if (route.method === 'GET') {
+    return null
+  }
+  if (route.command === undefined) {
+    return `The route ${key} names no command that does the same for the EA: set command, or say why in eaReason`
+  }
+  return forEa.has(route.command)
+    ? null
+    : `The route ${key} names the command ${route.command}, which is not offered to the EA`
 }
 
 /**
@@ -34,16 +61,9 @@ export function modEaReachWarnings({ commands, routes }: Reach): string[] {
     }
   }
   for (const route of routes) {
-    if (route.method === 'GET' || route.eaReason !== undefined) {
-      continue
-    }
-    const key = `${route.method} ${route.path}`
-    if (route.command === undefined) {
-      warnings.push(
-        `The route ${key} names no command that does the same for the EA: set command, or say why in eaReason`,
-      )
-    } else if (!forEa.has(route.command)) {
-      warnings.push(`The route ${key} names the command ${route.command}, which is not offered to the EA`)
+    const warning = routeWarning(route, forEa)
+    if (warning !== null) {
+      warnings.push(warning)
     }
   }
   return warnings

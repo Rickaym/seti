@@ -70,6 +70,8 @@ export type ModRouteEntry = {
   path: string
   /** Answers in the public demo; nothing a mod adds answers there unless it says so. */
   demo: boolean
+  /** Only the user reaches it, from the manifest: the EA, agents and mods are refused first. */
+  userOnly: boolean
 } & ({ stream: false; handle: ModRouteHandler } | { stream: true; handle: ModStreamHandler })
 
 const routeKeyOf = (mod: string, method: string, path: string) => `${method} /api/mods/${mod}${path}`

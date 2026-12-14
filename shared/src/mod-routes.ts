@@ -16,6 +16,8 @@ export const modRoute = z.strictObject({
   /** The command that does the same, so the EA reaches what this route changes. */
   command: localName.optional(),
   eaReason,
+  /** Only the user reaches it: Seti refuses the EA, agents and mods before the handler runs. */
+  userOnly: z.boolean().default(false),
 })
 
 export const modPublicPath = z.strictObject({

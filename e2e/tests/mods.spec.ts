@@ -15,8 +15,11 @@ test('a mod turned on adds its section, status item, settings page and viewer, a
 }) => {
   await page.goto('/#settings/mods/sample/permissions')
   const main = page.getByRole('main')
-  await expect(main.getByRole('list', { name: 'What Sample may do' })).toContainText(
-    'Keeps up to 1 MB of its own data in Seti.',
+  const grants = main.getByRole('list', { name: 'What Sample may do' })
+  await expect(grants).toContainText('Keeps up to 1 MB of its own data in Seti.')
+  await expect(grants).toContainText(
+    'Reads through your own sign-in to google-calendar, only with tools the server marks read-only. ' +
+      'It never sees your token.',
   )
   await main.getByRole('button', { name: 'Back to mods' }).click()
   await expect(main.getByRole('heading', { name: 'Mods', level: 2 })).toBeVisible()
@@ -85,6 +88,7 @@ test("a mod's viewer and fence show what it adds, and once it is off a line offe
   await expect(panel.getByText('Sample notes: plan.samplenote')).toHaveCount(0)
   const note = panel.getByRole('note').filter({ hasText: 'Sample shows these files.' })
   await note.getByRole('button', { name: 'Turn on' }).click()
+  await page.getByRole('dialog', { name: 'Confirm' }).getByRole('button', { name: 'Turn on' }).click()
   await expect(panel.getByText('SHIP IT', { exact: true })).toBeVisible()
   await expect(note).toHaveCount(0)
 })

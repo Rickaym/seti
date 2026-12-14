@@ -77,7 +77,7 @@ describe('the mod host', () => {
     expect(notifyKinds.get('sample.hello')).toMatchObject({ mod: 'sample', default: true })
     expect(modAuditKinds.has('mod.sample.counted')).toBe(true)
     expect(kindByName('notes.samplenote')).toBe('text')
-    expect(modRouteEntries.list().filter((route) => route.mod === 'sample')).toHaveLength(2)
+    expect(modRouteEntries.list().filter((route) => route.mod === 'sample')).toHaveLength(4)
     expect(withSetiCommands([], setiCommands()).map((command) => command.name)).toEqual(['sample'])
     expect(setiCommandRefusal('/sample hi')).toBe('/sample is a command of the Sample mod and never goes to the agent')
     await host.setEnabled('sample', false)

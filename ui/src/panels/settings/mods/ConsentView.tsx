@@ -11,6 +11,7 @@ import {
   MessageCircleQuestionMark,
   MessageSquare,
   MessagesSquare,
+  Plug,
   ScrollText,
   TriangleAlert,
   Wrench,
@@ -36,6 +37,7 @@ const ICONS: Readonly<Record<ModCapabilityName, LucideIcon>> = {
   'workspaces.layout': LayoutGrid,
   'tasks.ask': MessageCircleQuestionMark,
   'tasks.dream': Moon,
+  'mcp.read': Plug,
 }
 
 function ConnectionPicker({
