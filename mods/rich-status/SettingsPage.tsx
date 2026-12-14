@@ -65,6 +65,9 @@ function sourceLine(source: SourceStatus): string {
   if (source.state === 'off') {
     return 'Not connected'
   }
+  if (source.state === 'error') {
+    return source.error ?? `${source.label} could not be read`
+  }
   const synced = source.synced_at === null ? 'not synced yet' : `last synced ${clock(source.synced_at)}`
   return source.state === 'ok'
     ? `Connected, ${synced}`
@@ -118,8 +121,8 @@ export function RichStatusSettings({ api }: { api: UiModApi }) {
         ))}
         <Row
           icon={<CalendarPlus className="size-3.5" />}
-          label="Calendar"
-          line="Not connected; a calendar source arrives in the next version"
+          label="Google Calendar"
+          line="Arrives in a later version"
           quiet
         />
       </Card>

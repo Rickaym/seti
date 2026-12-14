@@ -191,4 +191,19 @@ describe('how a source stands', () => {
     const thrown = await readingsCache()({ ...DEMO, read: async () => Promise.reject(new Error('boom')) }, NOW)
     expect(thrown).toEqual({ items: [], syncedAt: null, error: 'boom' })
   })
+
+  it('shares one read among requests that arrive while it runs', async () => {
+    const read = readingsCache()
+    let calls = 0
+    const provider = {
+      ...DEMO,
+      read: async () => {
+        calls += 1
+        return Promise.resolve({ ok: true as const, events: [event({ id: 'once' })] })
+      },
+    }
+    const [a, b] = await Promise.all([read(provider, NOW), read(provider, NOW + 10)])
+    expect(a).toBe(b)
+    expect(calls).toBe(1)
+  })
 })

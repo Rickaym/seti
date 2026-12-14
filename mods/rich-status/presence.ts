@@ -12,7 +12,10 @@ export interface CalendarEvent {
   /** UTC instants. */
   start: string
   end: string
+  /** Names of the people on it, where the source gives them. */
   attendees: readonly string[]
+  /** How many people are on it, when the source counts more than it names. */
+  people?: number
   organizer: boolean
   recurring: boolean
   join: string | null
@@ -25,6 +28,8 @@ export type ProviderResult = { ok: true; events: readonly CalendarEvent[] } | { 
 export interface Provider {
   id: string
   label: string
+  /** How long one read serves; a minute unless the source asks to be read less often. */
+  refreshMs?: number
   read: (now: Date) => Promise<ProviderResult>
 }
 
@@ -109,7 +114,7 @@ export function cleanEvent(provider: string, event: CalendarEvent): PresenceItem
     detail: serviceName(join) ?? (location === '' ? null : location),
     started: new Date(start).toISOString(),
     ends: new Date(end).toISOString(),
-    people: event.attendees.length,
+    people: Math.max(event.people ?? 0, event.attendees.length),
     initials: event.attendees
       .map(initialsOf)
       .filter((one) => one !== '')

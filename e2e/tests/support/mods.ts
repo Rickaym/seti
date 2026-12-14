@@ -51,5 +51,7 @@ export async function richStatusOn(request: APIRequestContext, demo: boolean): P
 
 /** Turns the Rich status mod off and puts its settings back, so the next test starts clean. */
 export async function resetRichStatus(request: APIRequestContext): Promise<void> {
-  await request.patch('/api/mods/rich-status', { data: { enabled: false, settings: { demo: false, card: true } } })
+  await request.patch('/api/mods/rich-status', {
+    data: { enabled: false, settings: { demo: false, wispr: false, card: true } },
+  })
 }

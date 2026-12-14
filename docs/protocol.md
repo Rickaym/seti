@@ -4113,12 +4113,15 @@ Optional and off by default: a maintenance session per agent that consolidates i
   routes; paired devices reach no mod route. Such a route MUST NOT name a `command`, and SHOULD
   carry `eaReason` (MOD-27).
 - MOD-44: The Rich status mod shows the user's day from the sources the user turned on, to the
-  user alone: its routes MUST refuse the EA and agents with 403, and nothing an event says (title,
-  people, place) may reach a log line, an audit event, mod storage or any context the EA or agents
-  read. It keeps events in memory only; I left stores the SHA-256 of the event's id and its end.
-  Every outside text passes `plainLine` and shows as text, and a Join or Open link shows only for
-  an https link on `meet.google.com`, `zoom.us` or its subdomains, or `teams.microsoft.com`. The
-  mod is security sensitive and starts off; with no source on, its card renders nothing.
+  user alone: its routes are `userOnly` (MOD-43), and nothing an event says (title, people, place)
+  may reach a log line, an audit event, mod storage or any context the EA or agents read. It keeps
+  events in memory only; I left stores the SHA-256 of the event's id and its end. Every outside
+  text passes `plainLine` and shows as text, people show only as initials, and a Join or Open link
+  shows only for an https link on `meet.google.com`, `zoom.us` or its subdomains, or
+  `teams.microsoft.com`. Its Wispr Flow source reads only through `mcp.read` on `wispr-flow`
+  (MOD-40), only while the user's own route asks, at most every three minutes, and a source with
+  no readable calendar tool says so in the mod's settings. The mod and each source start off; with
+  no source on, its card renders nothing.
   Why: a calendar names people and plans the user never chose to share with agents.
 
 ## 18. Public surfaces

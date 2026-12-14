@@ -951,6 +951,9 @@ Seti's only defence is your choice: sign in only to servers you trust to mark th
 and turn on only mods whose reads you want. What the mod reads it can show you and keep in its own
 storage; a mod that also holds `net.fetch` could send it on.
 
+Rich status is the one mod Seti ships with the grant, for `wispr-flow` alone. It holds no
+`net.fetch`, keeps what it reads in memory, and shows it only to you ([MOD-44](protocol.md#17-mods)).
+
 ## WhatsApp names on requests
 
 To name the chat a WhatsApp send goes to, Seti keeps a small directory in its own database: each

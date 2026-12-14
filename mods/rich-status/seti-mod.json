@@ -2,12 +2,12 @@
   "id": "rich-status",
   "name": "Rich status",
   "version": "0.1.0",
-  "seti": "^1.46",
+  "seti": "^1.47",
   "description": "Shows what you are doing now from your calendar, as a card above the EA, to you alone.",
   "author": "Seti",
   "icon": "calendar",
   "categories": ["integrations"],
-  "capabilities": [{ "name": "storage" }],
+  "capabilities": [{ "name": "storage" }, { "name": "mcp.read", "servers": ["wispr-flow"] }],
   "securitySensitive": true,
   "contributes": {
     "settings": {
@@ -16,6 +16,12 @@
         "title": "Sidebar card",
         "description": "Shows your status as a card above the EA on a wide screen",
         "default": true
+      },
+      "wispr": {
+        "type": "boolean",
+        "title": "Wispr Flow",
+        "description": "Reads your meetings through your own sign-in to Wispr Flow",
+        "default": false
       },
       "demo": {
         "type": "boolean",
@@ -29,11 +35,22 @@
       { "id": "today", "title": "Today", "icon": "calendar", "where": "section", "phone": true, "sidebar": false }
     ],
     "routes": [
-      { "method": "GET", "path": "/presence" },
-      { "method": "GET", "path": "/sources" },
+      {
+        "method": "GET",
+        "path": "/presence",
+        "userOnly": true,
+        "eaReason": "Your day is yours alone, so the EA sees nothing of it"
+      },
+      {
+        "method": "GET",
+        "path": "/sources",
+        "userOnly": true,
+        "eaReason": "Your day is yours alone, so the EA sees nothing of it"
+      },
       {
         "method": "POST",
         "path": "/left",
+        "userOnly": true,
         "eaReason": "Your day is yours alone, so the EA sees nothing of it and hides nothing in it"
       }
     ],

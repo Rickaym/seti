@@ -107,13 +107,20 @@ function AgendaRow({
 }
 
 /** A quiet line for a source that is stale or failing; nothing while every source works. */
+/** What a stale or failing source says under the agenda, in plain words. */
+function sourceNote(source: SourceStatus): string {
+  if (source.state === 'error') {
+    return source.error ?? `${source.label} could not be read`
+  }
+  const synced = source.synced_at === null ? 'never' : clock(source.synced_at)
+  return `${source.label}: last synced ${synced}. ${source.error ?? 'Not updated lately.'}`
+}
+
 function SourceLines({ sources }: { sources: readonly SourceStatus[] }) {
   const off = sources.filter((source) => source.state === 'stale' || source.state === 'error')
   return off.map((source) => (
     <p key={source.id} className="text-meta text-muted-foreground">
-      {source.label}: {source.state === 'stale' ? 'not updated lately' : 'did not answer'}
-      {source.synced_at === null ? '' : `, last synced ${clock(source.synced_at)}`}
-      {source.error === null ? '' : `. ${source.error}`}
+      {sourceNote(source)}
     </p>
   ))
 }
@@ -153,7 +160,7 @@ export function DayView(props: DayProps) {
         </section>
       ) : (
         <p className="text-meta text-muted-foreground">
-          No calendar is connected. A calendar source arrives in the next version.
+          No source is on. Turn on Wispr Flow in Settings to see your meetings here.
         </p>
       )}
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border pt-2 text-meta text-muted-foreground">
