@@ -4296,6 +4296,16 @@ Optional and off by default: a maintenance session per agent that consolidates i
   Nothing about a home terminal reaches an agent: not its prompt, its reach record, its Processes
   or its tools. On a touch screen every sub-tab and button takes a 44 px tap, and the terminal
   keys show under the shell.
+- API-35: On a wide screen the right panel (API-26) stays as the user left it when another agent
+  opens: open on the same tab of Files, Diff, Terminal and Processes, at the same width, and
+  showing the agent now open, as the chat does; closed, it stays closed. The Terminal tab shows
+  the new agent's terminals with the one picked last there, or a picked home terminal (API-34);
+  an agent with no terminal yet shows none until New, so moving between agents never starts a
+  shell. Moving between agents leaves every shell running, so coming back shows the agent's
+  terminals as they were. A mod's dock and the Requests drawer belong to their agent and do not
+  carry over. An archived agent and a subagent have no panel, and the next agent with one opens
+  it again. The open tab lasts until the page reloads, while the width stays in the browser. On a
+  phone, where the panel is a full-screen sheet over the chat, another agent opens on its chat.
 - API-27: An agent's plan shows in its header, right after the state: "N/M",
   where N counts the steps completed and not the one under way. The header, the plan and the
   agent's row in the list word the count the same way, and the count keeps its width while the

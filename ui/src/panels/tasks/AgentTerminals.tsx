@@ -13,6 +13,9 @@ import type { ShellWhere } from '@/panels/terminal/useTerminalSocket'
 
 const HOME_TAB: TerminalPlace = { taskId: null, name: 'Home' }
 
+/** The terminal picked last in each agent's Terminal tab, so coming back to the agent shows it. */
+const pickedIn = new Map<string, string>()
+
 interface AgentTerminalsProps {
   task: Pick<Task, 'id' | 'title'>
   /** Bumps each time the Terminal tab is picked; with no terminal yet it starts one. */
@@ -43,7 +46,11 @@ export function AgentTerminals({ task, ask, narrow }: AgentTerminalsProps) {
     .filter((terminal) => terminal.task === task.id)
   const { homes, pick: pickHome } = useHomeTerminals()
   const homePick = useDrawerHome()
-  const [picked, setPicked] = useState<string | null>(null)
+  const [picked, setPickedNow] = useState<string | null>(() => pickedIn.get(task.id) ?? null)
+  const setPicked = (id: string) => {
+    pickedIn.set(task.id, id)
+    setPickedNow(id)
+  }
   const [where, setWhere] = useState<{ id: string; where: ShellWhere } | null>(null)
   const current =
     homes.find((terminal) => terminal.id === homePick) ??
