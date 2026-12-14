@@ -2,13 +2,12 @@ import type { TerminalRef } from '@seti/shared'
 import { House, Plus, Terminal as TerminalIcon, X } from 'lucide-react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 import type { ShellWhere } from '@/panels/terminal/useTerminalSocket'
 
 const SUB_TAB =
   'inline-flex h-7 max-w-44 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-muted-foreground pointer-coarse:h-11 hover:text-foreground aria-selected:bg-accent aria-selected:text-foreground aria-selected:ring-1 aria-selected:ring-border [&_svg]:size-3.5'
-
-const BAR_BUTTON = 'h-7 shrink-0 gap-1 px-2 text-xs pointer-coarse:h-11'
 
 const HOME_HINT = 'Your home folder on this machine, as you, outside every sandbox'
 const HOME_NEW = 'A new shell in your home folder on this machine, as you, outside every sandbox'
@@ -78,7 +77,7 @@ interface AgentTerminalBarProps {
   onClose: (terminal: TerminalRef) => void
 }
 
-/** The agent's terminals, then the home folder's, as sub-tabs; New, Home and Close beside them. */
+/** The agent's terminals, then the home folder's, as sub-tabs, then one plus that starts either. */
 export function AgentTerminalBar({
   agent,
   mine,
@@ -105,28 +104,40 @@ export function AgentTerminalBar({
     />
   )
   return (
-    <div className="flex shrink-0 items-center gap-1 border-b border-border px-3 py-2">
-      <div
-        role="tablist"
-        aria-label="Terminals"
-        className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto p-px"
-      >
+    <div className="flex shrink-0 items-center gap-1 border-b border-border px-2 py-1">
+      <div role="tablist" aria-label="Terminals" className="flex min-w-0 items-center gap-1 overflow-x-auto p-px">
         {mine.map((terminal) => tab(terminal, `In ${agent}'s folder`))}
         {mine.length > 0 && homes.length > 0 && <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-border" />}
         {homes.map((terminal) => tab(terminal, HOME_HINT))}
       </div>
-      <Hint text={`A new shell in ${agent}'s folder`}>
-        <Button variant="ghost" size="sm" className={BAR_BUTTON} onClick={onNew}>
-          <Plus />
-          New
-        </Button>
-      </Hint>
-      <Hint text={HOME_NEW}>
-        <Button variant="ghost" size="sm" className={BAR_BUTTON} onClick={onHome}>
-          <House className="text-warning-text" />
-          Home
-        </Button>
-      </Hint>
+      <DropdownMenu>
+        <Hint text="New terminal">
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="New terminal"
+              className="shrink-0 pointer-coarse:size-11"
+            >
+              <Plus />
+            </Button>
+          </DropdownMenuTrigger>
+        </Hint>
+        <DropdownMenuContent align="start" className="max-w-64">
+          <Hint side="right" text={`A new shell in ${agent}'s folder`}>
+            <DropdownMenuItem onSelect={onNew}>
+              <TerminalIcon />
+              This agent
+            </DropdownMenuItem>
+          </Hint>
+          <Hint side="right" text={HOME_NEW}>
+            <DropdownMenuItem onSelect={onHome}>
+              <House className="text-warning-text" />
+              Home
+            </DropdownMenuItem>
+          </Hint>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   )
 }

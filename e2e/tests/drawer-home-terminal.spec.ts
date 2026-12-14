@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import type { Task, TerminalStatus } from '@seti/shared'
 import { agentHeader } from './support/calm-header.js'
 import { agentPanel, expectTab, panelTab, terminalTabs } from './support/calm-panel.js'
+import { newShell } from './support/drawer-terminal.js'
 import { drawingsIn, EXCALIDRAW_UNLOAD, seedDrawingAgent, withDrawMod } from './support/drawings.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, unique } from './support/fixtures.js'
@@ -38,7 +39,7 @@ test("Home in an agent's Terminal tab runs in the home folder, stays across agen
   await expect(terminalTabs(page)).toHaveText([first])
   await expect(agentPanel(page).getByTestId('terminal-place')).toHaveCount(0)
 
-  await panel.getByRole('button', { name: 'Home', exact: true }).click()
+  await newShell(page, panel, 'Home')
   await expect(terminalTabs(page)).toHaveText([first, 'Home'])
   await expect(terminalTabs(page).nth(1)).toHaveAttribute('aria-selected', 'true')
   await expectHint(page, terminalTabs(page).nth(1), /outside every sandbox/u)
@@ -76,7 +77,7 @@ test("a mod chord in a home terminal on an agent's page runs with no agent", asy
   await withDrawMod(request, async () => {
     await openDrawerTerminal(page, id)
     const panel = agentPanel(page)
-    await panel.getByRole('button', { name: 'Home', exact: true }).click()
+    await newShell(page, panel, 'Home')
     await expect(screenOf(panel)).toContainText('$ ')
     const before = drawingsIn(dir).length
     const picker = page.getByRole('dialog', { name: 'New drawing' })

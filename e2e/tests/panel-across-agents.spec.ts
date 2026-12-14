@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { agentHeader } from './support/calm-header.js'
 import { agentPanel, expectTab, panelTab, terminalTabs } from './support/calm-panel.js'
+import { newShell } from './support/drawer-terminal.js'
 import { seedTreeAgent, treeRow } from './support/files-tree.js'
 import { expect, test } from './support/fixtures.js'
 import { markTerminal, terminalMark, terminalSockets } from './support/kept-terminal.js'
@@ -36,7 +37,7 @@ test('the panel stays on Terminal across agents, each showing its own shells', a
   await expect(terminalTabs(page)).toHaveCount(0)
   await expect(panel.getByText("No terminal is open in this agent's folder.")).toBeVisible()
   expect(await runningTerminals(request), 'no shell starts on its own').toHaveLength(1)
-  await panel.getByRole('button', { name: 'New', exact: true }).click()
+  await newShell(page, panel, 'This agent')
   await run(panel, 'echo "at:$(pwd):"')
   await expect(screenOf(panel)).toContainText(`${second.label}:`)
   await expect(screenOf(panel)).not.toContainText(first.label)
@@ -68,7 +69,7 @@ test('the home terminal stays put across agents: same view, same text, same focu
   await agentHeader(page).getByRole('button', { name: 'Terminal', exact: true }).click()
   const panel = agentPanel(page)
   await expect(terminalTabs(page)).toHaveCount(1)
-  await panel.getByRole('button', { name: 'Home', exact: true }).click()
+  await newShell(page, panel, 'Home')
   await expect(terminalTabs(page).nth(1)).toHaveAttribute('aria-selected', 'true')
   await run(panel, 'echo home-$((6*7))')
   await expect(screenOf(panel)).toContainText('home-42')
