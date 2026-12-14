@@ -24,7 +24,7 @@ function BackupHint({ backup, title }: { backup: BackupHealth; title: string }) 
   )
 }
 
-/** The last good backup and its age; amber when it failed, is old or shares the data's disk. */
+/** The last good backup and its age; it asks for a look only for a failed or two-interval-old one. */
 export function BackupItem() {
   const backup = useSystem().data?.backup
   if (backup === undefined) {

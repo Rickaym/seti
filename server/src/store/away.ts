@@ -1,4 +1,4 @@
-import type { AwayAgent, AwayMode, AwayOutcome } from '@seti/shared'
+import type { AwayAgent, AwayHours, AwayMode, AwayOutcome } from '@seti/shared'
 import { now, sql } from '../db.js'
 
 /** Away as stored: on while `since` is set. */
@@ -7,9 +7,11 @@ export interface AwayRow {
   until: string | null
   message: string | null
   mode: AwayMode
+  /** The hours the last Away was set to last; null when it lasted until turned off. */
+  last_hours: AwayHours | null
 }
 
-const OFF: AwayRow = { since: null, until: null, message: null, mode: 'hold' }
+const OFF: AwayRow = { since: null, until: null, message: null, mode: 'hold', last_hours: null }
 
 /** A request Away answered, as the agent asked it within one Away. */
 export interface NewAwayItem {
@@ -52,12 +54,14 @@ function byAgent(rows: readonly ItemRecord[]): AwayAgent[] {
 
 export const away = {
   get: async (): Promise<AwayRow> =>
-    (await sql<AwayRow[]>`SELECT since, until, message, mode FROM away_settings WHERE id = 1`).at(0) ?? OFF,
-  /** Turns Away on from `since`; false when it was on already. */
-  start: async (since: string, until: string | null): Promise<boolean> =>
+    (await sql<AwayRow[]>`SELECT since, until, message, mode, last_hours FROM away_settings WHERE id = 1`).at(0) ?? OFF,
+  /** Turns Away on from `since` for `hours`, kept for the next start; false when it was on already. */
+  start: async (since: string, until: string | null, hours: AwayHours | null): Promise<boolean> =>
     (
-      await sql`INSERT INTO away_settings (id, since, until, updated_at) VALUES (1, ${since}, ${until}, ${now()})
-        ON CONFLICT (id) DO UPDATE SET since = excluded.since, until = excluded.until, updated_at = excluded.updated_at
+      await sql`INSERT INTO away_settings (id, since, until, last_hours, updated_at)
+        VALUES (1, ${since}, ${until}, ${hours}, ${now()})
+        ON CONFLICT (id) DO UPDATE SET since = excluded.since, until = excluded.until,
+          last_hours = excluded.last_hours, updated_at = excluded.updated_at
         WHERE away_settings.since IS NULL`
     ).count > 0,
   /** Turns off the Away that began at `since`; false when another change came first. */

@@ -93,7 +93,7 @@ export function AwayItem() {
     return null
   }
   if (!away.on) {
-    return <TurnOn away={away} busy={busy} onTurnOn={async () => toggle(true)} />
+    return <TurnOn away={away} busy={busy} onTurnOn={async () => toggle(true, away.hours)} />
   }
   const until = untilLabel(away.until)
   const word = away.mode === 'flow' ? 'Away Flow' : 'Away'

@@ -126,6 +126,60 @@ export function usageLines(windows: readonly UsageWindow[], now: number = Date.n
   )
 }
 
+/** One window on the sidebar's usage row; red only once the window is used up. */
+export interface UsageRowWindow {
+  label: string
+  percent: number
+  level: Level
+  /** When it resets, as a clock time; null when it is unknown or already due. */
+  resets: string | null
+}
+
+/** Attention near the limit, as the meter has it, and the failure colour only once it is used up. */
+function rowLevel(used: number): Level {
+  if (used >= 100) {
+    return 'danger'
+  }
+  return used >= WARN_PERCENT ? 'warning' : 'normal'
+}
+
+const rowWindow = (w: UsageWindow | undefined, now: number): UsageRowWindow | null => {
+  const used = w?.utilization ?? null
+  if (w === undefined || used === null) {
+    return null
+  }
+  const ms = w.resets_at === null ? 0 : Date.parse(w.resets_at) - now
+  const resets = w.resets_at === null || ms <= 0 ? null : resetClock(new Date(w.resets_at), ms)
+  return { label: windowName(w), percent: Math.min(100, Math.max(0, used)), level: rowLevel(used), resets }
+}
+
+/** The usage row's windows: the 5-hour one, or the weekly one alone, and then the weekly one. */
+export function usageRow(
+  windows: readonly UsageWindow[],
+  now: number = Date.now(),
+): { primary: UsageRowWindow; weekly: UsageRowWindow | null } | null {
+  const fiveHour = rowWindow(
+    windows.find((w) => w.key === FIVE_HOUR),
+    now,
+  )
+  const weekly = rowWindow(
+    windows.find((w) => w.key === WEEKLY),
+    now,
+  )
+  if (fiveHour === null) {
+    return weekly === null ? null : { primary: weekly, weekly: null }
+  }
+  return { primary: fiveHour, weekly }
+}
+
+/** The usage row in words, as in "5-hour 62%, resets 16:10; weekly 20%". */
+export function usageRowWords(row: NonNullable<ReturnType<typeof usageRow>>): string {
+  const { primary, weekly } = row
+  const reset = primary.resets === null ? '' : `, resets ${primary.resets}`
+  const second = weekly === null ? '' : `; ${lowerFirst(weekly.label)} ${percent(weekly.percent)}`
+  return `${primary.label} ${percent(primary.percent)}${reset}${second}`
+}
+
 export const clockTime = (iso: string) =>
   new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 

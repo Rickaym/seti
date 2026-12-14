@@ -1,6 +1,15 @@
 import type { AccountLimit } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
-import { accountWords, costBasis, hotElsewhere, usageLines, usageMeter, usageWords } from './format'
+import {
+  accountWords,
+  costBasis,
+  hotElsewhere,
+  usageLines,
+  usageMeter,
+  usageRow,
+  usageRowWords,
+  usageWords,
+} from './format'
 
 const NOW = Date.parse('2026-10-02T10:00:00Z')
 const HOUR = 3_600_000
@@ -90,6 +99,25 @@ describe('usageWords', () => {
 
   it('is empty without a reported window', () => {
     expect(usageWords([fiveHour(null)], NOW)).toBe('')
+  })
+})
+
+describe('usageRow', () => {
+  it('shows the 5-hour window with its reset, then the weekly one', () => {
+    const row = usageRow([fiveHour(62), weekly(20)], NOW)
+    expect(row).toMatchObject({ primary: { label: '5-hour', percent: 62, level: 'normal' }, weekly: { percent: 20 } })
+    expect(row && usageRowWords(row)).toMatch(/^5-hour 62%, resets \d\d:\d\d( [AP]M)?; weekly 20%$/)
+  })
+
+  it('turns to attention near the limit and to the failure colour only once it is used up', () => {
+    expect(usageRow([fiveHour(85)], NOW)?.primary.level).toBe('warning')
+    expect(usageRow([fiveHour(97)], NOW)?.primary.level).toBe('warning')
+    expect(usageRow([fiveHour(100)], NOW)?.primary.level).toBe('danger')
+  })
+
+  it('shows the weekly window alone when the 5-hour one is unreported, and nothing without either', () => {
+    expect(usageRow([fiveHour(null), weekly(40)], NOW)).toMatchObject({ primary: { label: 'Weekly' }, weekly: null })
+    expect(usageRow([fiveHour(null)], NOW)).toBeNull()
   })
 })
 
