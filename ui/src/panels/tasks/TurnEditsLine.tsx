@@ -1,8 +1,10 @@
 import { editedFiles, type EditedFile, type TurnEdits } from '@seti/shared'
 import { FileDiff, FilePen } from 'lucide-react'
-import { useContext, useState } from 'react'
+import { useContext, useState, type ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
+import { DOT } from '@/lib/session-labels'
+import { splitOutcome, turnEndText, type TurnEndParts } from '@/lib/turn-end'
 import { cn } from '@/lib/utils'
 import { ChangeCounts } from '@/panels/diff/ChangeCounts'
 import { CALM_ROW } from '@/panels/tasks/calm-classes'
@@ -47,39 +49,69 @@ function FileRow({ file, shown, open }: { file: EditedFile; shown: string; open:
   )
 }
 
-/** A turn's edits as one quiet line: files and lines, opening their list or the Diff tab. */
-export function TurnEditsLine({ edits }: { edits: TurnEdits }) {
+/** The outcome's lead stays whole; the rest cuts from its end, dropping cost, then time. */
+function TurnFacts({ end }: { end: TurnEndParts }) {
+  const [lead, reason] = end.outcome === null ? [null, ''] : splitOutcome(end.outcome)
+  const tone = cn(end.failed && 'text-destructive')
+  return (
+    <span className="-ml-1 flex min-w-0 grow">
+      {lead !== null && (
+        <span className="min-w-0 truncate">
+          {DOT}
+          <span className={tone}>{lead}</span>
+        </span>
+      )}
+      <span className="w-0 min-w-0 grow truncate">
+        <span className={tone}>{reason}</span>
+        {DOT}
+        {end.steps}
+        <span className="@max-xs/turn:hidden">
+          {DOT}
+          {end.duration}
+        </span>
+        {end.cost.length > 0 && <span className="@max-md/turn:hidden">{DOT + end.cost.join(DOT)}</span>}
+      </span>
+    </span>
+  )
+}
+
+/** The end of a turn that edited files: its edits and facts, opening the files or the Diff tab. */
+export function TurnEditsLine({ edits, end, action }: { edits: TurnEdits; end: TurnEndParts; action: ReactNode }) {
   const openDiff = useContext(DiffOpenerContext)
   const [expanded, setExpanded] = useState(false)
   const label = editedFiles(edits.files.length)
   const shown = shownPaths(edits.files)
   return (
     <div data-testid="turn-edits" className="text-muted-foreground text-ui">
-      <div className={cn('flex items-center', CALM_ROW)}>
-        <button
-          type="button"
-          aria-expanded={expanded}
-          className={cn(ROW, 'min-w-0 flex-1 text-left px-0')}
-          onClick={() => {
-            setExpanded(!expanded)
-          }}
-        >
-          <FilePen aria-hidden data-edits-mark="" className="size-3.5 shrink-0 text-muted-foreground/70" />
-          <span className="min-w-0 truncate">{label}</span>
-          <ChangeCounts added={edits.added} removed={edits.removed} className="text-ui" />
-        </button>
+      <div className={cn('@container/turn flex items-center', CALM_ROW)}>
+        <Hint slow text={turnEndText(end)}>
+          <button
+            type="button"
+            aria-expanded={expanded}
+            className={cn(ROW, 'min-w-0 flex-1 text-left px-0')}
+            onClick={() => {
+              setExpanded(!expanded)
+            }}
+          >
+            <FilePen aria-hidden data-edits-mark="" className="size-3.5 shrink-0 text-muted-foreground/70" />
+            <span className="min-w-0 truncate">{label}</span>
+            <ChangeCounts added={edits.added} removed={edits.removed} className="text-ui whitespace-nowrap" />
+            <TurnFacts end={end} />
+          </button>
+        </Hint>
+        {action}
         {openDiff !== null && (
           <Hint text="Open the Diff tab">
             <Button
               variant="ghost"
               size="xs"
-              className="shrink-0 rounded-md text-muted-foreground pointer-coarse:h-11"
+              className="shrink-0 rounded-md text-muted-foreground pointer-coarse:h-11 pointer-coarse:min-w-11"
               onClick={() => {
                 openDiff(null)
               }}
             >
               <FileDiff />
-              Diff
+              <span className="@max-md/turn:sr-only">Diff</span>
             </Button>
           </Hint>
         )}

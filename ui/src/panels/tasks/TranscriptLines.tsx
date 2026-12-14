@@ -13,10 +13,10 @@ import { CopyButton } from '@/components/CopyButton'
 import { Hint } from '@/components/Hint'
 import { compactFailure } from '@/lib/compacting'
 import type { RefusalChange } from '@/lib/model-fallback'
-import { usd } from '@/lib/money'
-import { DOT, lastSegment, permissionLabel, plural, turnOutcome } from '@/lib/session-labels'
+import { DOT, lastSegment, permissionLabel, plural } from '@/lib/session-labels'
 import { elapsedLabel } from '@/lib/time'
 import { localCommandOutput } from '@/lib/transcript'
+import { kiloTokens, turnEndParts, turnEndText } from '@/lib/turn-end'
 import { cn } from '@/lib/utils'
 import { ModelFallbackNotice } from '@/panels/tasks/ModelFallbackNotice'
 import { TurnEditsLine } from '@/panels/tasks/TurnEditsLine'
@@ -138,19 +138,8 @@ function InitLine({ start, rowId }: { start: EventOf<'session.started'>; rowId: 
 /** After the text, clear of the own-message nav; negative margins keep the line 16px tall. */
 const TURN_COPY = 'shrink-0 -my-1 pointer-coarse:-my-3.5'
 
-const kiloTokens = (tokens: number) => `${(tokens / 1000).toFixed(1)}k`
-
-/** The turn's cost; an estimate also shows the tokens it comes from. */
-function costParts(end: EventOf<'turn.ended'>): string[] {
-  if (end.costUsd === undefined) {
-    return []
-  }
-  if (end.costEstimated !== true || end.usage === undefined) {
-    return [usd(end.costUsd)]
-  }
-  const tokens = end.usage.input + end.usage.output
-  return [`${kiloTokens(tokens)} tokens`, `${usd(end.costUsd)} estimated`]
-}
+const copyReply = (reply: string | undefined) =>
+  reply !== undefined && <CopyButton text={reply} label="Copy reply" className={TURN_COPY} />
 
 /** The turn-done mark, which takes the agent's colour in its view. */
 function TurnMark({ className }: { className?: string }) {
@@ -167,19 +156,10 @@ function ResultLine({
   /** The turn's reply, which the line offers to copy. */
   reply: string | undefined
 }) {
-  const text = [
-    turnOutcome(end, interrupted),
-    plural(end.steps ?? 0, 'step'),
-    elapsedLabel(end.durationMs ?? 0),
-    ...costParts(end),
-  ].join(DOT)
+  const parts = turnEndParts(end, interrupted, false)
   return (
-    <Line
-      icon={TurnMark}
-      error={end.status === 'error' && !interrupted}
-      action={reply !== undefined && <CopyButton text={reply} label="Copy reply" className={TURN_COPY} />}
-    >
-      {text}
+    <Line icon={TurnMark} error={parts.failed} action={copyReply(reply)}>
+      {turnEndText(parts)}
     </Line>
   )
 }
@@ -220,11 +200,10 @@ export function RuntimeLine({
   }
   const [end] = eventsOf(events, 'turn.ended')
   if (end !== undefined) {
-    return (
-      <>
-        {edits !== undefined && <TurnEditsLine edits={edits} />}
-        <ResultLine end={end} interrupted={interrupted} reply={reply} />
-      </>
+    return edits === undefined ? (
+      <ResultLine end={end} interrupted={interrupted} reply={reply} />
+    ) : (
+      <TurnEditsLine edits={edits} end={turnEndParts(end, interrupted, true)} action={copyReply(reply)} />
     )
   }
   const done = eventsOf(events, 'compaction').find((event) => event.phase === 'done')
