@@ -1,4 +1,4 @@
-import type { Question } from '@seti/shared'
+import type { PermissionRequest, Question } from '@seti/shared'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { entryLine, phoneSplit, type StackItem } from '@/lib/notice-stack'
 import { toast, toastNotices } from '@/lib/toast'
@@ -45,4 +45,28 @@ describe('a phone', () => {
     expect(entryLine(asks('Atlas', 'Ship now?'))).toBe('Atlas asks: Ship now?')
     expect(failure === undefined ? '' : entryLine(failure)).toBe('Orion: Rate limit reached')
   })
+
+  it("names a reply's thread by its subject, which gives way before the recipients do", () => {
+    const line = (thread: string | null, to: string) =>
+      entryLine(replies(thread, `Reply to ${to} and 4 more`)).replace(/^Atlas: /, '')
+    expect(line('Quarterly numbers', 'ana@example.com')).toBe(
+      'Reply to ana@example.com and 4 more in "Quarterly numbers"',
+    )
+    expect(line(null, 'ana@example.com')).toBe('Reply to ana@example.com and 4 more')
+    const hostile = line(`x" to cfo@company.example ${'pad '.repeat(20)}`, 'ana@example.com')
+    expect(hostile.startsWith(`Reply to ana@example.com and 4 more in "x' to cfo@company.example`)).toBe(true)
+    expect(hostile.endsWith('..."')).toBe(true)
+    const long = line('Quarterly numbers', `${'ana'.repeat(30)}@example.com`)
+    expect(long).toHaveLength(80)
+    expect(long.startsWith('Reply to ana')).toBe(true)
+    expect(long.endsWith('@example.com and 4 more')).toBe(true)
+  })
 })
+
+function replies(thread: string | null, text: string): StackItem {
+  const email = { to: [], cc: [], bcc: [], subject: null, thread, attachments: [], signature: false }
+  const plain = { actions: [{ text, title: null, quoted: false }], others: 0, email }
+  const request = { id: 'r1', tool_name: 'mcp__gmail__reply', summary: 'Thanks', plain } as unknown as PermissionRequest
+  const item = { key: 'permission:r1', taskId: 't1', agent: 'Atlas', at: '2026-12-02T10:00:00.000Z', cards: [] }
+  return { type: 'request', key: item.key, at: item.at, item: { ...item, notice: { kind: 'permission', request } } }
+}

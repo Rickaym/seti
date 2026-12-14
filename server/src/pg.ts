@@ -8,6 +8,9 @@ export type Db = postgres.ISql<Types>
 
 export type Pool = postgres.Sql<Types>
 
+/** A transaction, which can also open savepoints. */
+export type Tx = postgres.TransactionSql<Types>
+
 /** A write that commits with a new row or not at all, given the row's id. */
 export type Alongside = (db: Db, id: number) => Promise<void>
 

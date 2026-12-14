@@ -1,13 +1,14 @@
-import { isRecord, plainLine, type RequestPlain } from '@seti/shared'
+import { inQuotes, isRecord, plainLine, type RequestPlain } from '@seti/shared'
 import { accountedGmail, GMAIL_TOOLS, gmailTool, type GmailVerb } from './plain-gmail-table.js'
-import { plainEmail, type GmailLookup } from './plain-gmail.js'
+import { senderOf, type GmailLookup } from './plain-gmail-thread.js'
+import { plainEmail } from './plain-gmail.js'
 
 const words = (value: unknown): string[] =>
   Array.isArray(value)
     ? value.filter((one): one is string => typeof one === 'string').map((one) => plainLine(one, 60))
     : []
 
-const quotedOf = (value: unknown, max = 80) => (typeof value === 'string' ? `"${plainLine(value, max)}"` : null)
+const quotedOf = (value: unknown, max = 80) => (typeof value === 'string' ? inQuotes(plainLine(value, max)) : null)
 
 /** The mail a filter matches, as one clause per criterion it sets. */
 function criteriaOf(criteria: Record<string, unknown>): string[] {
@@ -102,7 +103,7 @@ function targetOf(input: Record<string, unknown>, look: GmailLookup) {
   if (subject === null) {
     return { what, note: null }
   }
-  const sender = from === null ? '' : ` from ${plainLine(from)}`
+  const sender = from === null ? '' : ` from ${senderOf(from).shown}`
   return { what, note: `${quotedOf(subject, 120) ?? ''}${sender}` }
 }
 

@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { plainGmail } from './plain-gmail-manage.js'
 import { GMAIL_TOOLS, type GmailField } from './plain-gmail-table.js'
-import type { GmailLookup } from './plain-gmail.js'
+import type { GmailLookup } from './plain-gmail-thread.js'
 
 /** The argument names and types Gmail's MCP server lists for each tool, as recorded from it. */
 const SCHEMAS = JSON.parse(fs.readFileSync(new URL('gmail-schemas.json', import.meta.url), 'utf8')) as {
@@ -156,7 +156,9 @@ describe('an email in plain words', () => {
 })
 
 describe('replies, forwards and drafts', () => {
-  const seen = { message: () => ({ subject: 'Quarterly numbers', from: 'bo@example.com', date: 'Mon, 1 Dec 2026' }) }
+  const seen = {
+    message: () => ({ subject: 'Quarterly numbers', from: 'bo@example.com', date: 'Mon, 1 Dec 2026', thread: null }),
+  }
 
   it('names a reply by its recipient, or by the sender an earlier read gave', () => {
     expect(words('reply', { messageId: 'm1', body: 'Thanks!', to: ['bo@example.com'] })?.actions[0]?.text).toBe(
@@ -165,7 +167,7 @@ describe('replies, forwards and drafts', () => {
     expect(words('reply', { messageId: 'm1', body: 'Thanks!' }, seen)).toMatchObject({
       actions: [{ text: 'Reply to bo@example.com' }],
       quick: true,
-      email: { subject: null },
+      email: { subject: 'Re: Quarterly numbers', thread: 'Quarterly numbers' },
       edit: { field: 'body', subject: null },
     })
     expect(words('reply', { messageId: 'm1', body: 'Thanks!', replyAll: true })).toMatchObject({
@@ -177,8 +179,11 @@ describe('replies, forwards and drafts', () => {
   it('shows what a forward carries from an earlier read and never takes a quick answer', () => {
     const plain = words('forward', { messageId: 'm1', to: ['cy@example.com'], forwardText: 'FYI' }, seen)
     expect(plain).toMatchObject({ actions: [{ text: 'Forward to cy@example.com' }], quick: false, sends: true })
-    expect(plain?.note).toBe('Forwards "Quarterly numbers" from bo@example.com, Mon, 1 Dec 2026')
-    expect(words('forward', { messageId: 'm1', to: ['cy@example.com'] })?.note).toMatch(/has not seen/)
+    expect(plain?.note).toBe('Forwards "Quarterly numbers" from bo@example.com, dated "Mon, 1 Dec 2026"')
+    expect(plain?.email).toMatchObject({ subject: null, thread: null })
+    const unseen = words('forward', { messageId: 'm1', to: ['cy@example.com'] })
+    expect(unseen).toMatchObject({ quick: false, warn: false, email: { subject: null, thread: null } })
+    expect(unseen?.note).toBe('Forwards a message Seti has not seen; its content is not shown here')
   })
 
   it('keeps a draft light: nothing leaves', () => {
@@ -217,7 +222,7 @@ describe('filters, trash, spam and labels', () => {
 
   it('names moves to trash and spam, with the subject an earlier read gave', () => {
     expect(words('trash_thread', { threadId: 't1' })?.actions[0]?.text).toBe('Move a thread to trash')
-    const seen = { message: () => ({ subject: 'Hello', from: 'bo@example.com', date: null }) }
+    const seen = { message: () => ({ subject: 'Hello', from: 'bo@example.com', date: null, thread: null }) }
     expect(words('mark_message_spam', { messageId: 'm1' }, seen)).toMatchObject({
       actions: [{ text: 'Mark a message as spam' }],
       note: '"Hello" from bo@example.com',

@@ -1,7 +1,9 @@
-import { ChevronRight, XIcon } from 'lucide-react'
+import type { ConversationHit } from '@seti/shared'
+import { ChevronRight, MessageSquareText, XIcon } from 'lucide-react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { seedFind } from '@/components/find/find-seed'
 import { Button } from '@/components/ui/button'
 import { CALM_KBD } from '@/components/ui/calm-overlay'
 import {
@@ -18,10 +20,13 @@ import { useTasks } from '@/hooks/useTasks'
 import { inChordsFirst } from '@/lib/panels'
 import { navigate, type Route } from '@/lib/route'
 import { cn } from '@/lib/utils'
+import { ConversationNote, ConversationResults } from './ConversationResults'
 import { PaletteRow } from './PaletteRow'
+import { completedQuery, conversationValues } from './conversation-values'
 import {
   closePalette,
   COMMAND_PREFIX,
+  CONVERSATION_PREFIX,
   isPaletteShortcut,
   takeReturnFocus,
   togglePalette,
@@ -32,12 +37,15 @@ import { browse, search, type EntryGroup, type PaletteEntry } from './rank'
 import { loadRecent, rememberRecent } from './recent'
 import { availableCommands, type CommandContext, type PaletteCommand } from './registry'
 import { useRegisteredCommands } from './useCommands'
+import { useConversationSearch } from './useConversationSearch'
 import { usePlaces } from './usePlaces'
 
 const RESULT_LIMIT = 60
 const BROWSE_CAP = 8
 const BROWSE_GROUPS = [PLACE_GROUPS.section, PLACE_GROUPS.agent]
 const COMMANDS_HINT = 'hint:commands'
+const CONVERSATIONS_HINT = 'hint:conversations'
+const HINTS = [COMMANDS_HINT, CONVERSATIONS_HINT]
 
 const placeEntry = (place: Place): PaletteEntry => ({
   id: place.id,
@@ -95,6 +103,80 @@ function results(query: string, entries: readonly PaletteEntry[], recent: readon
     : browse(entries, recent, { cap: BROWSE_CAP, groups: BROWSE_GROUPS })
 }
 
+/** Opens the agent of a conversation hit, with find on its message unless the agent is archived. */
+function openHit(query: string, hit: ConversationHit): void {
+  if (!hit.archived) {
+    seedFind(`/tasks/${hit.task_id}/search`, completedQuery(query, hit), hit.message_id)
+  }
+  navigate('agents', hit.task_id)
+}
+
+function HintRow({
+  value,
+  label,
+  prefix,
+  onPick,
+}: {
+  value: string
+  label: string
+  prefix: string
+  onPick: () => void
+}) {
+  const Icon = value === COMMANDS_HINT ? ChevronRight : MessageSquareText
+  return (
+    <CommandItem value={value} onSelect={onPick}>
+      <Icon className="text-muted-foreground" />
+      <span className="flex-1">{label}</span>
+      <CommandShortcut>type {prefix}</CommandShortcut>
+    </CommandItem>
+  )
+}
+
+function PaletteFooter({ placesMode }: { placesMode: boolean }) {
+  return (
+    <div className="flex shrink-0 items-center border-t border-border text-muted-foreground max-md:hidden gap-2.5 px-3.5 py-2 text-meta">
+      <span>
+        <kbd className={KEY}>Enter</kbd> open
+      </span>
+      <span>
+        <kbd className={KEY}>Up/Down</kbd> move
+      </span>
+      <span>
+        <kbd className={KEY}>Esc</kbd> close
+      </span>
+      {placesMode ? (
+        <span className="ml-auto flex gap-2.5">
+          <span>
+            <kbd className={KEY}>{COMMAND_PREFIX}</kbd> commands
+          </span>
+          <span>
+            <kbd className={KEY}>{CONVERSATION_PREFIX}</kbd> conversations
+          </span>
+        </span>
+      ) : (
+        <span className="ml-auto">
+          <kbd className={KEY}>Backspace</kbd> places
+        </span>
+      )}
+    </div>
+  )
+}
+
+type PaletteMode = 'places' | 'commands' | 'conversations'
+
+const PLACEHOLDERS: Record<PaletteMode, string> = {
+  places: 'Search agents, PRs, pages...',
+  commands: 'Run a command',
+  conversations: "Search every agent's conversation",
+}
+
+function modeOf(query: string): PaletteMode {
+  if (query.startsWith(COMMAND_PREFIX)) {
+    return 'commands'
+  }
+  return query.startsWith(CONVERSATION_PREFIX) ? 'conversations' : 'places'
+}
+
 /** The palette's contents, mounted only while it is open so its lists poll only then. */
 function PaletteBody({ route, initialQuery, onPick }: BodyProps) {
   const [query, setQuery] = useState(initialQuery)
@@ -104,23 +186,36 @@ function PaletteBody({ route, initialQuery, onPick }: BodyProps) {
   const places = usePlaces()
   const commands = useRegisteredCommands()
   const context = useCommandContext(route)
-  const commandMode = query.startsWith(COMMAND_PREFIX)
+  const mode = modeOf(query)
+  const commandMode = mode === 'commands'
+  const conversationMode = mode === 'conversations'
+  const conversations = useConversationSearch(conversationMode ? query.slice(CONVERSATION_PREFIX.length) : '')
 
   const groups: EntryGroup[] = useMemo(() => {
+    if (conversationMode) {
+      return []
+    }
     const entries = commandMode
       ? availableCommands(commands, context).map((command) => commandEntry(command, context))
       : places.map(placeEntry)
     return results(query, entries, recent, commandMode)
-  }, [query, commandMode, commands, context, places, recent])
+  }, [query, commandMode, conversationMode, commands, context, places, recent])
 
-  const ids = groups.flatMap((group) => group.items.map((item) => item.entry.id))
-  const showHint = !commandMode && query.trim() === ''
+  const ids = conversationMode
+    ? conversationValues(conversations)
+    : groups.flatMap((group) => group.items.map((item) => item.entry.id))
+  const showHint = mode === 'places' && query.trim() === ''
   const first = ids[0] ?? (showHint ? COMMANDS_HINT : '')
-  const value = selected === COMMANDS_HINT || ids.includes(selected) ? selected : first
+  const value = (showHint && HINTS.includes(selected)) || ids.includes(selected) ? selected : first
 
   const pick = (entry: PaletteEntry) => {
     setRecent(rememberRecent(entry.id))
     onPick(entry.run)
+  }
+  const switchTo = (prefix: string) => () => {
+    setQuery(prefix)
+    setSelected('')
+    input.current?.focus()
   }
 
   return (
@@ -132,11 +227,25 @@ function PaletteBody({ route, initialQuery, onPick }: BodyProps) {
           setQuery(next)
           setSelected('')
         }}
-        placeholder={commandMode ? 'Run a command' : 'Search agents, PRs, pages...'}
+        placeholder={PLACEHOLDERS[mode]}
         className="max-md:pr-8"
       />
       <CommandList className="max-h-[min(28rem,60vh)] max-md:max-h-none max-md:flex-1">
-        <CommandEmpty>{commandMode ? 'No matching command.' : 'Nothing matches.'}</CommandEmpty>
+        {conversationMode ? (
+          <>
+            <ConversationNote search={conversations} />
+            <ConversationResults
+              search={conversations}
+              onOpen={(hit) => {
+                onPick(() => {
+                  openHit(conversations.query, hit)
+                })
+              }}
+            />
+          </>
+        ) : (
+          <CommandEmpty>{commandMode ? 'No matching command.' : 'Nothing matches.'}</CommandEmpty>
+        )}
         {groups.map((group) => (
           <CommandGroup key={group.heading} heading={group.heading}>
             {group.items.map((item) => (
@@ -151,44 +260,23 @@ function PaletteBody({ route, initialQuery, onPick }: BodyProps) {
           </CommandGroup>
         ))}
         {showHint && (
-          <CommandGroup heading="Commands">
-            <CommandItem
+          <CommandGroup heading="More">
+            <HintRow
               value={COMMANDS_HINT}
-              onSelect={() => {
-                setQuery(COMMAND_PREFIX)
-                setSelected('')
-                input.current?.focus()
-              }}
-            >
-              <ChevronRight className="text-muted-foreground" />
-              <span className="flex-1">Show commands</span>
-              <CommandShortcut>type {COMMAND_PREFIX}</CommandShortcut>
-            </CommandItem>
+              label="Show commands"
+              prefix={COMMAND_PREFIX}
+              onPick={switchTo(COMMAND_PREFIX)}
+            />
+            <HintRow
+              value={CONVERSATIONS_HINT}
+              label="Search conversations"
+              prefix={CONVERSATION_PREFIX}
+              onPick={switchTo(CONVERSATION_PREFIX)}
+            />
           </CommandGroup>
         )}
       </CommandList>
-      <div className="flex shrink-0 items-center border-t border-border text-muted-foreground max-md:hidden gap-2.5 px-3.5 py-2 text-meta">
-        <span>
-          <kbd className={KEY}>Enter</kbd> open
-        </span>
-        <span>
-          <kbd className={KEY}>Up/Down</kbd> move
-        </span>
-        <span>
-          <kbd className={KEY}>Esc</kbd> close
-        </span>
-        <span className="ml-auto">
-          {commandMode ? (
-            <>
-              <kbd className={KEY}>Backspace</kbd> places
-            </>
-          ) : (
-            <>
-              <kbd className={KEY}>{COMMAND_PREFIX}</kbd> commands
-            </>
-          )}
-        </span>
-      </div>
+      <PaletteFooter placesMode={mode === 'places'} />
     </Command>
   )
 }
@@ -227,7 +315,7 @@ const CALM_PHONE = cn(
   'max-md:w-auto max-md:pt-0 max-md:pb-0 max-md:border',
 )
 
-/** Go to places with Ctrl+K, or run commands after typing `>`, as in VS Code. */
+/** Ctrl+K goes to places, runs commands after `>` as in VS Code, or searches chats after `?`. */
 export function CommandPalette({ route }: { route: Route }) {
   const { open, initialQuery } = usePalette()
   const pending = useRef<(() => void) | null>(null)
@@ -242,7 +330,7 @@ export function CommandPalette({ route }: { route: Route }) {
         }
       }}
       title="Search Seti"
-      description="Go to an agent, pull request or page. Type > for commands."
+      description="Go to an agent, pull request or page. Type > for commands, ? to search conversations."
       className={cn(DESKTOP, PHONE, CALM_PHONE)}
       contentProps={{
         onCloseAutoFocus: (e) => {

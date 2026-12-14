@@ -1772,7 +1772,8 @@ interrupted only for that.
   plane from the call's own arguments and the names Seti learned from Slack's answers (CHN-33),
   with two more fields: `message`, the text the send carries as its readers will see it (Slack
   markup and known ids as names, every link followed by the address it opens unless its label is
-  that address, zero-width and direction characters removed), and `sends`, which makes Allow read
+  that address, zero-width, direction and tag characters removed, and a joiner or variation
+  selector removed unless it shapes an emoji), and `sends`, which makes Allow read
   Send. Slack's `slack_send_message`, `slack_send_message_draft`, `slack_schedule_message` and
   `slack_complete_file_upload` read "Send to #deploys", "Reply in a thread in #deploys", "Message
   Dana", "Draft a message to ...", "Schedule a message to ..." with when, and "Upload "report.pdf"
@@ -1897,11 +1898,38 @@ text/plain`), the message quoted as written and the note then; the card offers i
   `gmailmcp.googleapis.com`, whatever its name, and a call with an argument the table lacks, or
   any call of another server, gets the generic form (PERM-23). An email (`send_message`, `reply`,
   `forward`, `create_draft`, `update_draft`) carries `email`: To, Cc and Bcc with every address
-  in full (Bcc never hidden), the subject (empty reads "No subject"; null for a reply or forward,
-  which set none), the attached files' names and whether the user's signature is added. It reads
+  in full (Bcc never hidden), the subject (empty reads "No subject"; null for a forward, which
+  sets none), the attached files' names and whether the user's signature is added. It reads
   "Email ada@example.com and 2 more", "Reply to ...", "Forward to ...", "Draft to ..." or "Send a
   saved draft"; a reply without recipients and a forward name the sender and subject an earlier
-  Gmail read of the same turn gave the message, and Seti never fetches mail for this. The
+  Gmail read of the same turn gave the message, and Seti never fetches mail for this. Only a read
+  through the same MCP server as the call counts, and a read through another server never stands
+  in for it. A reply, and a send or draft that names a thread (`replyToMessageId`,
+  `replyThreadId`), names that thread by the same read: `thread` holds its subject on one line,
+  hidden characters and any "Re:" removed and cut to 120 characters, and a reply's subject reads
+  "Re: " and that subject, never a second "Re:". A send or draft that names both a message and a
+  thread counts as unseen unless the read placed that message in that thread. The first fact says
+  whom and when it answers, the sender by address first with any display name after it, quoted
+  and cut to 40 characters, and the date quoted: `In reply to bo@example.com ("Bo"), dated "Mon,
+1 Dec 2026"`; a send or draft, whose own subject line is the agent's, quotes the thread's
+  subject too (`In reply to "Quarterly numbers" from ...`). `email.answered` repeats that fact,
+  which holds the sender's words, so a reader can set it apart. When the call names its
+  recipients, is no reply to everyone, and leaves out the sender it answers, the facts add "The
+  person being answered is not among the recipients" as one to read with care. Hidden
+  characters in the read's subject, sender or date add the hidden-characters flag below. A
+  reply's facts never hold its thread's subject, which shows on its own subject line. Without
+  such a read the fact says "Replies in a thread Seti has not seen; its subject is not shown
+  here" ("In a thread ..." for a send or draft), `thread` and a reply's subject are null, and
+  `quick` is decided as for any other email, as a forward of a message Seti has not seen is only
+  noted. Every one-line form of the request names a known thread after its words, as ` in
+"Quarterly numbers"` with the subject cut to 80 characters and its own double quotes made
+  single: the agent's reason line, the phone's notification line (where the subject is cut first
+  so the recipients stay whole, and a line still past 80 characters is cut in the middle), the
+  audit summary of its answer or timeout, and the transcript note of an edit or timeout. The EA
+  says the recipients first and then the thread, marked as its sender's words ("wants to reply
+  to ana@example.com and 4 more, in the thread titled, in its sender's words, 'Quarterly
+  numbers'"); what it hands its model leaves the thread's subject and the call's own subject out
+  of that line and gives them as data. The
   `message` is the plain text; HTML-only mail shows the HTML's text with each link as "text
   (url)". When both are given they MUST say the same: the HTML's visible text (tags dropped,
   entities decoded, list bullets and spacing set aside) equals the text, every link's address is
@@ -1921,7 +1949,8 @@ text/plain`), the message quoted as written and the note then; the card offers i
   a message as spam", "Label a message: STARRED" and the like. A rule for `send_message`, `reply`
   or `forward` on that server is tagged `sends` (PERM-24).
   Why: the owner read an email request as its JSON, with the same text twice as text and HTML,
-  and wanted it to read as an email.
+  and wanted it to read as an email; a reply's card then named no subject, which is how the owner
+  tells threads apart and searches for them.
 - PERM-27: A question an MCP server asks its client during one of the agent's calls (MCP
   `elicitation/create`, or an `input_required` result's input request) MUST reach Seti on every
   runtime that lets a client answer it: Claude Code through the SDK's `onElicitation` answer (an
@@ -3825,7 +3854,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `summary`, `detail`. An EA action is `user` with `detail.via = ea`; sessions, identity proxies,
   devices and unauthenticated requests are marked in `via` likewise.
 - AUD-5: `hash = SHA-256(JSON([id, at, actor, kind, subject_type, subject_id, summary, detail, prev_hash]))`.
-  The first event links to 64 zeros. Appends are serialised under a lock on the head.
+  The first event links to 64 zeros. Appends are serialised under a lock on the head. Each text
+  field is hashed as it is stored: a lone surrogate becomes U+FFFD before both, and every cut
+  summary ends on a whole character.
 - AUD-7: Verification walks from the anchor to the head and reports the first event whose link or
   hash fails, as `{ok, checked, head_id, head_hash, broken_at, problem}`. Pruning after
   `audit_keep` moves the anchor to the last pruned hash.
@@ -4191,6 +4222,32 @@ Optional and off by default: a maintenance session per agent that consolidates i
   readers its place in the whole list, and Up, Down, Home and End move focus to any row. A list
   on a settings page that grows with use, such as storage's agents or the shared files, mounts
   50 rows and 50 more each time its end scrolls into view.
+- API-44: `GET /api/search` searches the conversation of every live agent (the user's prompts, the
+  updates handed to agents and the agents' replies) in one query over the transcript index.
+  Messages that hold the query's words as a phrase come first, then those that hold every word in
+  any order, newest first within each; the last word also matches as the start of a longer one. A
+  page holds 30 hits and the cursor of the next. A search has 2 seconds across all its queries,
+  enforced by transaction-local statement timeouts and the driver's cancellation, and running out
+  is reported as `timed_out`, never as an error; a caller that goes away cancels its queries. At
+  most two searches run at once, each on one pooled connection; up to two more wait, and a newer
+  search takes the place of the oldest waiting one, which answers 429. A hit carries its agent's
+  id, title, colour and workspace, the message's id and time, who spoke, and up to 200 characters
+  around the first match with the place of each matched word, credentials redacted as the
+  transcript view redacts them, on the message's text with its line breaks. With `related`, the
+  request runs no exact search and answers only what the EA's search index finds related, archived
+  agents' messages among them, under its own 2 second budget and the same cap. It embeds the query
+  only when embeddings are set up and the query holds no credential, and otherwise, or when the
+  embeddings call fails, it answers from its stemmed words. The route answers only Seti's own page:
+  a request whose `Sec-Fetch-Site` is anything but `same-origin` is refused before any query runs,
+  and one without the header must not ride a session cookie. A query holding a null character is
+  refused as invalid. The search is the user's alone: the route refuses the EA, agents' Seti tools
+  and mods before any query runs, and neither the EA nor agents have a tool for it. The palette
+  switches to this search when its query starts with `?`, which an empty palette also offers as
+  Search conversations. It asks for hits 200 ms after typing stops and for related ones in a
+  separate request only after an 800 ms pause, shows only the answer to the current query, groups
+  hits under each agent's planet and name with up to 8 related messages its hits do not hold in
+  their own group below, says in one quiet line when related search sent the query to the
+  embeddings provider, and opens a hit's agent with find on that message, in the hit's workspace.
 - API-7: Lenient reads: a client MUST fail only on a wrong outer shape. A bad field takes a
   default, a bad list item is dropped, an unknown enum value takes a safe default (`idle` for
   status), and each repair is reported.

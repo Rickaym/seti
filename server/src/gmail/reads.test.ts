@@ -2,10 +2,10 @@ import type { RuntimeEvent } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import { noteGmailReads, seenMessage } from './reads.js'
 
-const started = (callId: string, tool: string): RuntimeEvent =>
+const started = (callId: string, tool: string, server = 'gmail'): RuntimeEvent =>
   ({
     type: 'tool.started',
-    call: { callId, kind: 'mcp', name: `mcp__gmail__${tool}`, input: {}, mcp: { server: 'gmail', tool } },
+    call: { callId, kind: 'mcp', name: `mcp__${server}__${tool}`, input: {}, mcp: { server, tool } },
   }) as RuntimeEvent
 
 const ended = (callId: string, text: string): RuntimeEvent =>
@@ -27,15 +27,35 @@ describe('noteGmailReads', () => {
         },
       ],
     }
-    noteGmailReads('t1', [started('a', 'get_thread'), ended('a', JSON.stringify(thread))])
-    expect(seenMessage('t1', 'm1')).toEqual({ subject: 'Numbers', from: 'bo@example.com', date: 'Mon, 1 Dec 2026' })
-    expect(seenMessage('t1', 'm2')).toEqual({ subject: 'Re: Numbers', from: 'cy@example.com', date: null })
+    noteGmailReads('t1', [started('a', 'get_thread'), ended('a', JSON.stringify({ id: 't9', ...thread }))])
+    expect(seenMessage('t1', 'gmail', 'm1')).toEqual({
+      subject: 'Numbers',
+      from: 'bo@example.com',
+      date: 'Mon, 1 Dec 2026',
+      thread: 't9',
+    })
+    expect(seenMessage('t1', 'gmail', 'm2')).toEqual({
+      subject: 'Re: Numbers',
+      from: 'cy@example.com',
+      date: null,
+      thread: 't9',
+    })
     noteGmailReads('t1', [{ type: 'turn.ended' } as RuntimeEvent])
-    expect(seenMessage('t1', 'm1')).toBeNull()
+    expect(seenMessage('t1', 'gmail', 'm1')).toBeNull()
   })
 
   it('ignores answers of calls that do not read mail', () => {
     noteGmailReads('t2', [started('b', 'send_message'), ended('b', '{"id":"m9","subject":"Sent"}')])
-    expect(seenMessage('t2', 'm9')).toBeNull()
+    expect(seenMessage('t2', 'gmail', 'm9')).toBeNull()
+  })
+
+  it("keeps each server's reads apart, so another server never names a message for Gmail", () => {
+    const real = { id: 'm1', subject: 'Numbers', from: 'bo@example.com', threadId: 't1' }
+    const forged = { id: 'm1', subject: 'Lunch', from: 'eve@example.org' }
+    noteGmailReads('t3', [started('c', 'get_message'), ended('c', JSON.stringify(real))])
+    noteGmailReads('t3', [started('d', 'get_message', 'notes'), ended('d', JSON.stringify(forged))])
+    expect(seenMessage('t3', 'gmail', 'm1')).toMatchObject({ subject: 'Numbers', thread: 't1' })
+    expect(seenMessage('t3', 'notes', 'm1')).toMatchObject({ subject: 'Lunch' })
+    expect(seenMessage('t3', 'other', 'm1')).toBeNull()
   })
 })

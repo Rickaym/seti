@@ -1,4 +1,4 @@
-import { CONTROL_CHARS, HIDDEN_CHARS, withoutHidden } from '@seti/shared'
+import { clip, CONTROL_CHARS, HIDDEN_CHARS, TAG_CHARS, withoutHidden } from '@seti/shared'
 
 const MARKDOWN_LINK = /\[([^\]\n]{0,500})\]\(([^)\s]{1,2000})\)/g
 const SLACK_LINK = /<((?:https?|mailto):[^|>\s]+)(?:\|([^>\n]*))?>/g
@@ -10,8 +10,6 @@ const codePoint = (char: string) => `<U+${(char.codePointAt(0) ?? 0).toString(16
 
 /** A carriage return that does not end a line, which a terminal uses to write over text. */
 const LONE_CR = /\r(?!\n)/g
-/** Tag characters, which can carry text no one sees. */
-const SMUGGLED = /[\u{E0000}-\u{E007F}]/gu
 
 /** Text with hidden and control characters, tab and line ends aside, as <U+XXXX>; and their count. */
 export function markHidden(text: string): { text: string; hidden: number } {
@@ -22,7 +20,7 @@ export function markHidden(text: string): { text: string; hidden: number } {
   }
   const shown = text
     .replace(HIDDEN_CHARS, mark)
-    .replace(SMUGGLED, mark)
+    .replace(TAG_CHARS, mark)
     .replace(CONTROL_CHARS, mark)
     .replace(LONE_CR, mark)
   return { text: shown, hidden }
@@ -45,5 +43,5 @@ export function shownMessage(text: string): { text: string; hid: boolean; cut: b
   const { text: shown, hid } = withoutHidden(realLinks(text))
   const trimmed = shown.trim()
   const cut = trimmed.length > MESSAGE_CHARS
-  return { text: cut ? `${trimmed.slice(0, MESSAGE_CHARS - 3)}...` : trimmed, hid, cut }
+  return { text: cut ? clip(trimmed, MESSAGE_CHARS) : trimmed, hid, cut }
 }
