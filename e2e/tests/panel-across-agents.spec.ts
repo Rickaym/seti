@@ -69,12 +69,13 @@ test("an agent's terminal shows the output its shell sent while another agent wa
   await page.goto(`/#agents/${first.id}`)
   await agentHeader(page).getByRole('button', { name: 'Terminal', exact: true }).click()
   const panel = agentPanel(page)
+  await newShell(page, panel, 'This agent')
   await run(panel, 'sleep 1; seq 1 300 | sed "s/^/while-away-/"; echo done-$((40+2)); touch away-done')
   await markTerminal(panel, 'first')
   const sockets = terminalSockets(page)
 
   await page.goto(`/#agents/${second.id}`)
-  await expect(panel.getByText("No terminal is open in this agent's folder.")).toBeVisible()
+  await expect(panel.getByText('No terminal is open.')).toBeVisible()
   await expect.poll(() => fs.existsSync(path.join(paths.root, first.label, 'away-done'))).toBe(true)
 
   await page.goto(`/#agents/${first.id}`)

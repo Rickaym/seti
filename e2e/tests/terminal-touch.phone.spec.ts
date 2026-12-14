@@ -24,15 +24,22 @@ async function openTerminal(page: Page): Promise<Locator> {
 const topNumber = async (terminal: Locator) =>
   Number((await screenOf(terminal).locator('> div').first().innerText()).trim())
 
-/** A quick one-finger drag on the terminal's screen, from `from` to `to` px below its top. */
+/**
+ * A quick one-finger drag on the terminal's screen, from `from` to `to` px below its top; on a
+ * screen too short for it the drag keeps its direction within the screen.
+ */
 async function swipe(cdp: CDPSession, screen: Locator, from: number, to: number): Promise<void> {
   const steps = 8
   const box = await screen.boundingBox()
   const x = (box?.x ?? 0) + 100
-  const top = box?.y ?? 0
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: top + from }] })
+  const room = (box?.height ?? 0) - 20
+  const low = Math.min(from, to)
+  const fits = Math.max(from, to) <= room
+  const scale = Math.min(1, (room - 10) / Math.abs(to - from))
+  const at = (offset: number) => (box?.y ?? 0) + (fits ? offset : 10 + (offset - low) * scale)
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: at(from) }] })
   for (let step = 1; step <= steps; step++) {
-    const y = top + from + ((to - from) * step) / steps
+    const y = at(from + ((to - from) * step) / steps)
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] })
   }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
@@ -53,7 +60,7 @@ test('a swipe scrolls back through the output, flings on and never raises the ke
   const bottom = await topNumber(terminal)
 
   await swipe(cdp, screen, 100, 500)
-  await expect.poll(async () => bottom - (await topNumber(terminal)), 'a 400px drag scrolls back').toBeGreaterThan(15)
+  await expect.poll(async () => bottom - (await topNumber(terminal)), 'a long drag scrolls back').toBeGreaterThan(15)
   expect(await focusedTag(page)).not.toMatch(/^(INPUT|TEXTAREA)$/u)
   expect(sent.length, 'scrolling the output sends the shell nothing').toBe(sentBefore)
 

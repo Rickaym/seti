@@ -90,7 +90,8 @@ function useXterm(themeKey: string): { ref: RefCallback<HTMLDivElement>; term: T
       }
     }
     refit()
-    void document.fonts.load(`${String(fontSize)}px ${family}`).then(() => {
+    const loaded = family === '' ? document.fonts.ready : document.fonts.load(`${String(fontSize)}px ${family}`)
+    void loaded.then(() => {
       if (!live) {
         return
       }
