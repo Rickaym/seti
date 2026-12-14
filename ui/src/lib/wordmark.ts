@@ -12,7 +12,7 @@ export type Token =
   { kind: 'word'; capital: string; tail: string; letter: number; at: number } | { kind: 'link'; text: string }
 
 /** One noise mark a tail letter shows, from `start` until `end` ms after opening. */
-export interface NoiseStep {
+interface NoiseStep {
   mark: string
   start: number
   end: number
