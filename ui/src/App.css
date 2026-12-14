@@ -462,6 +462,14 @@ html[data-titlebar='overlay']
   position: relative;
 }
 
+.wordmark-letter {
+  display: inline-block;
+}
+
+.wordmark-noise {
+  display: none;
+}
+
 .wordmark-link {
   opacity: 0.55;
 }
@@ -504,37 +512,99 @@ html[data-titlebar='overlay']
     transition: transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  :is(.wordmark-letter, .wordmark-link) {
+  /* The decode runs as CSS animations timed per letter, so a busy main thread cannot stall it. */
+  :is(.wordmark-letter, .wordmark-link, .wordmark-noise) {
     opacity: 0;
     transition: opacity 80ms ease-out;
   }
 
-  .wordmark-char::after {
-    content: attr(data-noise);
+  .wordmark-noise {
+    display: block;
     position: absolute;
     inset: 0;
     text-align: center;
+  }
+
+  .wordmark-mark {
+    position: absolute;
+    inset: 0;
     opacity: 0;
-    transition: opacity 80ms ease-out;
   }
 
-  .wordmark[data-open='true'] .wordmark-char[data-state='noise']::after {
-    opacity: 0.3;
-    transition: opacity 90ms ease-out;
+  .wordmark-mark::before {
+    content: attr(data-mark);
   }
 
-  .wordmark[data-open='true'] .wordmark-char[data-state='lock'] .wordmark-letter {
-    opacity: 1;
-    transition: opacity 180ms ease-out;
+  .wordmark[data-open='true'] .wordmark-letter {
+    animation: wordmark-show 180ms ease-out var(--lock-at) both;
   }
 
-  .wordmark[data-open='true'] .wordmark-char[data-state='lock']::after {
-    transition: opacity 60ms linear;
+  .wordmark[data-open='true'] .wordmark-noise {
+    animation: wordmark-noise 180ms linear var(--noise-at) both;
+  }
+
+  .wordmark[data-open='true'] .wordmark-mark {
+    animation: wordmark-mark var(--span) steps(1, end) var(--start);
+  }
+
+  /* The last mark stays while the noise fades out over the locked letter. */
+  .wordmark[data-open='true'] .wordmark-mark:last-child {
+    animation-duration: calc(var(--span) + 60ms);
   }
 
   .wordmark[data-open='true'] .wordmark-link {
+    animation: wordmark-link 240ms ease-out 260ms both;
+  }
+}
+
+@keyframes wordmark-show {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes wordmark-link {
+  from {
+    opacity: 0;
+  }
+
+  to {
     opacity: 0.55;
-    transition: opacity 240ms ease-out 260ms;
+  }
+}
+
+/* Fades in over 90ms, holds while the marks change, then fades over 60ms as the letter locks. */
+@keyframes wordmark-noise {
+  0% {
+    opacity: 0;
+    animation-timing-function: ease-out;
+  }
+
+  50% {
+    opacity: 0.3;
+  }
+
+  66.667% {
+    opacity: 0.3;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Stepped, a mark shows for its whole tick; a change of value lets it run on the compositor. */
+@keyframes wordmark-mark {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
   }
 }
 
