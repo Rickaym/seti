@@ -8,6 +8,12 @@ const header = (page: Page) => appHeader(page)
 const logo = (page: Page) => header(page).getByRole('img', { name: 'SETI', exact: true })
 const phrase = (page: Page) => header(page).getByText(PHRASE, { exact: true }).filter({ visible: true })
 
+/** The logo's animations still running, which is none once every letter has locked. */
+const decoding = async (page: Page) =>
+  logo(page).evaluate(
+    (node) => node.getAnimations({ subtree: true }).filter((animation) => animation.playState !== 'finished').length,
+  )
+
 async function rect(locator: Locator) {
   const box = await locator.boundingBox()
   expect(box).not.toBeNull()
@@ -53,7 +59,7 @@ test('the spelled-out phrase keeps the logo ink and its halo of the page colour,
     expect(halo).toBe([1, 2, 4, 8].map((blur) => `${paper} 0px 0px ${String(blur)}px`).join(', '))
     await logo(page).hover()
     await expect(phrase(page)).toBeVisible()
-    await expect(header(page).locator('[data-state="wait"], [data-state="noise"]')).toHaveCount(0)
+    await expect.poll(async () => decoding(page)).toBe(0)
     const inks = await phrase(page)
       .locator('*')
       .evaluateAll((nodes) =>
@@ -81,4 +87,38 @@ test('with reduced motion the phrase still shows on hover', async ({ page }) => 
   await expect(phrase(page)).toBeVisible()
   await page.mouse.move(700, 600)
   await expect(phrase(page)).toHaveCount(0)
+})
+
+test('the phrase decodes on its own clock, so a busy page cannot hold it back', async ({ page }) => {
+  await page.goto('/')
+  await expect(logo(page)).toBeVisible()
+  const shown = page.evaluate(async () => {
+    const root = document.querySelector('[data-slot="app-logo"]') ?? document.body
+    const last = [...root.querySelectorAll('.wordmark-letter')].at(-1)
+    const opacity = () => Number(last === undefined ? Number.NaN : getComputedStyle(last).opacity)
+    const frame = async () =>
+      new Promise((resolve) => {
+        requestAnimationFrame(resolve)
+      })
+    await new Promise((resolve) => {
+      new MutationObserver((_, observer) => {
+        observer.disconnect()
+        resolve(null)
+      }).observe(root, { attributes: true, attributeFilter: ['data-open'] })
+    })
+    await Promise.all(root.getAnimations({ subtree: true }).map(async (animation) => animation.ready))
+    const before = opacity()
+    const start = performance.now()
+    while (performance.now() - start < 1200) {
+      // The page's main thread stays busy past the moment the last letter locks.
+    }
+    // The first frame after the block may carry a time from before it; read in the next.
+    await frame()
+    await frame()
+    return { before, after: opacity() }
+  })
+  await logo(page).hover()
+  const { before, after } = await shown
+  expect(before, 'the last letter waits for its turn').toBeLessThan(0.5)
+  expect(after, 'it locked while the main thread was busy').toBe(1)
 })

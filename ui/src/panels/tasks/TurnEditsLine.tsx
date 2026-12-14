@@ -1,5 +1,5 @@
 import { editedFiles, type EditedFile, type TurnEdits } from '@seti/shared'
-import { ChevronRight, FileDiff, FilePen } from 'lucide-react'
+import { FileDiff, FilePen } from 'lucide-react'
 import { useContext, useState } from 'react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
@@ -64,14 +64,6 @@ export function TurnEditsLine({ edits }: { edits: TurnEdits }) {
             setExpanded(!expanded)
           }}
         >
-          <ChevronRight
-            aria-hidden
-            data-tool-chevron=""
-            className={cn(
-              'size-3.5 shrink-0 transition-transform motion-reduce:transition-none text-muted-foreground/70',
-              expanded && 'rotate-90',
-            )}
-          />
           <FilePen aria-hidden data-edits-mark="" className="size-3.5 shrink-0 text-muted-foreground/70" />
           <span className="min-w-0 truncate">{label}</span>
           <ChangeCounts added={edits.added} removed={edits.removed} className="text-ui" />
