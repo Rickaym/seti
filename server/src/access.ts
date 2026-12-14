@@ -186,6 +186,27 @@ const askers = new AsyncLocalStorage<RequestSource | null>()
 /** Runs a mod's command handler, remembering who asked it, so `asAsker` can act as them. */
 export const forAsker = <T>(fn: () => T): T => askers.run(currentRequestSource(), fn)
 
+/** Set while Seti runs mod code for an event the user did not start. */
+const delegated = new AsyncLocalStorage<true>()
+
+/** Runs mod code for an event from outside, such as a webhook delivery or an agent's egress. */
+export const forDelegate = <T>(fn: () => T): T => delegated.run(true, fn)
+
+/**
+ * Whether someone acting for the user, not the user, set the mod's current work going: the EA,
+ * an agent or a mod asked its command or sent the request its route answers, or Seti runs the
+ * mod's code for an event from outside, such as a webhook or an agent's egress. False for the
+ * user and for the mod's own timers.
+ */
+export function delegateAsked(): boolean {
+  if (delegated.getStore() === true) {
+    return true
+  }
+  const asker = askers.getStore()
+  const via = (asker === undefined ? currentRequestSource() : asker)?.via
+  return via === 'ea' || via === 'agent' || via === 'mod'
+}
+
 /**
  * Runs core work a mod hands Seti as whoever asked the mod: the caller of its command, or, in a
  * route, the request itself. Only bundled-only services that act for the asker use it.

@@ -24,7 +24,7 @@ async function seedTask(): Promise<string> {
 
 const status = (page: Page) => page.getByRole('status', { name: 'Composer status' })
 
-test("the phone's composer says a mod is off, turns it on with one tap, then runs its command", async ({ page }) => {
+test("the phone's composer says a mod is off, turns it on once confirmed, then runs its command", async ({ page }) => {
   const id = await seedTask()
   await page.goto(`/#agents/${id}`)
   await expect(page.getByText('Seeded prompt for mod commands.')).toBeVisible()
@@ -36,6 +36,10 @@ test("the phone's composer says a mod is off, turns it on with one tap, then run
   await expectFitsPhone(page, 'the off notice in the composer')
 
   await turnOn.tap()
+  const confirm = page.getByRole('dialog', { name: 'Confirm' })
+  await expect(confirm).toBeVisible()
+  await expectFitsPhone(page, 'the confirmation to turn on a security-sensitive mod')
+  await confirm.getByRole('button', { name: 'Turn on' }).tap()
   await expect(toasts(page).filter({ hasText: 'Sample is on' })).toBeVisible()
   await page.getByRole('button', { name: 'Wave', exact: true }).tap()
   await expect(reply).toHaveValue('')

@@ -1,31 +1,18 @@
 import { isRecord } from '@seti/shared'
 import { elicitForm } from '../elicitation-form.js'
-import { redactSecrets } from '../scrub.js'
+import { MCP_PROTOCOL, plainReason, postMcp } from '../mcp-rpc.js'
 
-/** The MCP version Google's Gmail server asks its read confirmations in, as multi-round requests. */
-const PROTOCOL = '2026-07-28'
 const CLIENT = { name: 'seti-mail-replies', version: '1.0.0' }
 const META = {
-  'io.modelcontextprotocol/protocolVersion': PROTOCOL,
+  'io.modelcontextprotocol/protocolVersion': MCP_PROTOCOL,
   'io.modelcontextprotocol/clientInfo': CLIENT,
   'io.modelcontextprotocol/clientCapabilities': { elicitation: { form: {} } },
 }
 const ROUNDS = 3
 const CALL_MS = 30_000
-const REASON_MAX = 200
 
 /** Why Seti could not read a Gmail thread, in words the card, the follow and the agent show. */
 export class GmailReadError extends Error {}
-
-/** Google's own words, without addresses or secrets, short enough for one line. */
-export const plainReason = (text: string) =>
-  redactSecrets(
-    text
-      .split(/\s+/)
-      .filter((word) => word !== '')
-      .map((word) => (word.includes('@') ? 'an address' : word))
-      .join(' '),
-  ).slice(0, REASON_MAX)
 
 /** One tool call to a Gmail MCP server with the host's token. */
 export interface GmailCall {
@@ -37,57 +24,28 @@ export interface GmailCall {
 
 type Json = Record<string, unknown>
 
-/** The JSON-RPC message of a response, sent as JSON or as the data of a server-sent event. */
-function rpcOf(text: string): Json | null {
-  const bodies = text.trimStart().startsWith('{')
-    ? [text]
-    : text.split('\n').flatMap((line) => (line.startsWith('data:') ? [line.slice(5)] : []))
-  for (const body of bodies) {
-    try {
-      const parsed: unknown = JSON.parse(body)
-      if (isRecord(parsed) && ('result' in parsed || 'error' in parsed)) {
-        return parsed
-      }
-    } catch {
-      continue
-    }
-  }
-  return null
-}
-
 async function post(call: GmailCall, extra: Json): Promise<Json> {
-  const res = await fetch(call.url, {
-    method: 'POST',
-    headers: {
-      authorization: `Bearer ${call.token}`,
-      'content-type': 'application/json',
-      accept: 'application/json, text/event-stream',
-      'mcp-protocol-version': PROTOCOL,
-      'mcp-method': 'tools/call',
-      'mcp-name': call.name,
-    },
-    body: JSON.stringify({
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'tools/call',
-      params: { name: call.name, arguments: call.args, ...extra, _meta: META },
-    }),
-    signal: AbortSignal.timeout(CALL_MS),
+  const answer = await postMcp({
+    url: call.url,
+    token: call.token,
+    method: 'tools/call',
+    name: call.name,
+    params: { name: call.name, arguments: call.args, ...extra, _meta: META },
+    timeoutMs: CALL_MS,
   })
-  if (res.status === 401 || res.status === 403) {
-    throw new GmailReadError(`Google refused the host's Gmail sign-in (HTTP ${String(res.status)}); sign in again`)
+  switch (answer.kind) {
+    case 'result':
+      return answer.result
+    case 'signed-out':
+      throw new GmailReadError(`Google refused the host's Gmail sign-in (HTTP ${String(answer.status)}); sign in again`)
+    case 'status':
+      throw new GmailReadError(`Google's Gmail server answered HTTP ${String(answer.status)}`)
+    case 'error':
+      throw new GmailReadError(`Google's Gmail server refused ${call.name}: ${plainReason(answer.message)}`)
+    case 'none':
+    case 'too-large':
+      throw new GmailReadError(`Google's Gmail server sent no answer to ${call.name}`)
   }
-  if (!res.ok) {
-    throw new GmailReadError(`Google's Gmail server answered HTTP ${String(res.status)}`)
-  }
-  const rpc = rpcOf(await res.text())
-  if (rpc !== null && isRecord(rpc.error)) {
-    throw new GmailReadError(`Google's Gmail server refused ${call.name}: ${plainReason(String(rpc.error.message))}`)
-  }
-  if (rpc === null || !isRecord(rpc.result)) {
-    throw new GmailReadError(`Google's Gmail server sent no answer to ${call.name}`)
-  }
-  return rpc.result
 }
 
 /**
