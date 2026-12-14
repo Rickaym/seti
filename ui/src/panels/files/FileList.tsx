@@ -38,7 +38,7 @@ export function FileList({ entries, roots, showWhere, empty, onOpen, linkOf }: F
               <ContextMenuTrigger asChild>
                 <button
                   type="button"
-                  className="flex w-full items-center gap-2 border-b border-border px-3 py-1.5 text-left hover:bg-accent"
+                  className="flex w-full items-center gap-2 border-b border-border px-3 py-1.5 text-left hover:bg-accent pointer-coarse:min-h-11"
                   onClick={() => {
                     onOpen(entry)
                   }}

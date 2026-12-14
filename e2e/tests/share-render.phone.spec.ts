@@ -3,7 +3,7 @@ import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { expectDashboardCode, expectRenderedDashboard, FOLLOW_LINE, seedDashboard } from './support/render-dialog.js'
 import { expectThinBars, LONG_NAME, seedLongDashboard } from './support/share-bar.js'
 import { seedShareAgent, setSharing, shareByApi, stranger } from './support/shares.js'
-import { filesPanel, openViewerFile } from './support/viewer-files.js'
+import { openViewerFile, tapFileAction } from './support/viewer-files.js'
 
 test.beforeEach(async ({ request }) => {
   await setSharing(request, true)
@@ -25,7 +25,7 @@ test('a phone shares an HTML file, which renders as its page and fits the phone'
   await page.getByRole('main').getByRole('button', { name: 'More actions' }).tap()
   await page.getByRole('dialog', { name: 'Agent actions' }).getByRole('button', { name: 'Files' }).tap()
   await openViewerFile(page, 'dashboard.html')
-  await filesPanel(page).getByTestId('viewer-header').getByRole('button', { name: 'Share' }).tap()
+  await tapFileAction(page, 'Share')
   const dialog = page.getByRole('dialog', { name: 'Share dashboard.html' })
 
   await expect(dialog.getByRole('switch', { name: /Render/ })).toHaveCount(0)

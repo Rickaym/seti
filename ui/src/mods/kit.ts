@@ -1,6 +1,7 @@
 import type { ModKit } from '@seti/mod-api'
 import { errorText } from '@/api'
 import { Hint } from '@/components/Hint'
+import { InfoMark } from '@/components/InfoMark'
 import { InlineEdit } from '@/components/InlineEdit'
 import { Markdown } from '@/components/Markdown'
 import { NewsDot } from '@/components/NewsDot'
@@ -56,6 +57,7 @@ export const MOD_KIT: ModKit = {
   },
   copy: copyText,
   ViewerActions: ViewerActionsSlot,
+  InfoMark,
   fetchRaw,
   errorText,
   cn,

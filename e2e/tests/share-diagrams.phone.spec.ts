@@ -1,7 +1,7 @@
 import type { Locator } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
 import { openShare, seedShareAgent, seedShareDiagrams, setSharing, stranger } from './support/shares.js'
-import { filesPanel, openViewerFile } from './support/viewer-files.js'
+import { openViewerFile, tapFileAction } from './support/viewer-files.js'
 
 test.describe.configure({ timeout: 90_000 })
 
@@ -27,7 +27,7 @@ test('a phone shares a Markdown diagram, and its zoom scrolls inside the frame o
   await page.getByRole('main').getByRole('button', { name: 'More actions' }).tap()
   await page.getByRole('dialog', { name: 'Agent actions' }).getByRole('button', { name: 'Files' }).tap()
   await openViewerFile(page, 'diagrams.md')
-  await filesPanel(page).getByTestId('viewer-header').getByRole('button', { name: 'Share' }).tap()
+  await tapFileAction(page, 'Share')
   const dialog = page.getByRole('dialog', { name: 'Share diagrams.md' })
   await dialog.getByRole('button', { name: 'Create link' }).tap()
   const link = dialog.getByRole('textbox', { name: 'Share link' })
