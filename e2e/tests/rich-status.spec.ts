@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { EA_HEADERS } from './support/env.js'
 import { expect, test } from './support/fixtures.js'
 import { eaRow, sidebar } from './support/frame.js'
-import { resetRichStatus, richStatusOn } from './support/mods.js'
+import { midMorningZone, resetRichStatus, richStatusOn } from './support/mods.js'
 
 const card = (page: Page) => sidebar(page).locator('[data-slot="sidebar-card"][aria-label="Your status"]')
 
@@ -15,6 +15,8 @@ const day = () => {
   const from = Date.now() - 12 * 3_600_000
   return `from=${new Date(from).toISOString()}&to=${new Date(from + 24 * 3_600_000).toISOString()}`
 }
+
+test.use({ timezoneId: midMorningZone() })
 
 test.afterEach(async ({ request }) => {
   await resetRichStatus(request)
