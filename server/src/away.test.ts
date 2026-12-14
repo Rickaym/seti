@@ -270,10 +270,18 @@ describe('Away', () => {
       await vi.waitFor(async () => {
         expect(await lastAudit('system.away_changed')).toMatchObject({ actor: 'system', detail: { on: false } })
       })
-      expect((await sendOk<AwayState>('GET', '/notifications/away')).on).toBe(false)
+      const off = await sendOk<AwayState>('GET', '/notifications/away')
+      expect(off).toMatchObject({ on: false, hours: 1 })
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('keeps how long the last Away lasted for the next start, until turned off by default', async () => {
+    expect(await turnOn({ hours: 4 })).toMatchObject({ on: true, hours: 4 })
+    expect(await turnOff()).toMatchObject({ on: false, hours: 4 })
+    expect(await turnOn()).toMatchObject({ on: true, until: null, hours: null })
+    await turnOff()
   })
 
   it('lets the EA switch it on the user word, and refuses agents', async () => {

@@ -31,6 +31,11 @@ export interface BackupHealth {
   same_disk: boolean
   /** Each warning in plain words; empty unless the level is warning. */
   reasons: string[]
+  /**
+   * Whether the warning is an alarm the sidebar raises: the last run failed, or no good backup is
+   * newer than two intervals. A shared disk alone is advice, which Storage and doctor list.
+   */
+  alarm: boolean
 }
 
 export const BACKUP_OFF: BackupHealth = Object.freeze({
@@ -41,6 +46,7 @@ export const BACKUP_OFF: BackupHealth = Object.freeze({
   last_run: null,
   same_disk: false,
   reasons: [],
+  alarm: false,
 })
 
 /** The words for a folder on the database's own disk, which a disk failure takes with it. */
