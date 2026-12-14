@@ -218,3 +218,11 @@ test('the switcher fits the sidebar and cuts a long name short', async ({ page, 
   })
   expect(fit).toEqual({ inside: true, cut: true })
 })
+
+test('the workspace menu reads at the size of the row that opens it', async ({ page }) => {
+  await page.goto('/#agents')
+  const size = await workspaceSwitcher(page).evaluate((node) => getComputedStyle(node).fontSize)
+  await workspaceSwitcher(page).click()
+  await expect(page.getByRole('menuitem', { name: 'New workspace' })).toHaveCSS('font-size', size)
+  await expect(page.getByRole('menuitemradio').first()).toHaveCSS('font-size', size)
+})
