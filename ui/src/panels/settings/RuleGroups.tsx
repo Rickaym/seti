@@ -31,7 +31,7 @@ export interface RuleEntry {
 /** How often the rule matched, quiet, with a muted Stale mark once it has gone unused. */
 function Usage({ usage }: { usage: RuleUsage }) {
   return (
-    <span className="flex items-center gap-1.5 text-2xs text-muted-foreground" data-rule-usage>
+    <span className="flex items-center gap-1.5 text-meta text-muted-foreground" data-rule-usage>
       {usage.text}
       {usage.stale && (
         <Hint text={STALE_TIP}>
@@ -63,7 +63,7 @@ function RuleRow({ entry }: { entry: RuleEntry }) {
               setOpen(!open)
             }}
           >
-            <code className={cn('block font-mono text-2xs', open ? 'break-all whitespace-pre-wrap' : 'truncate')}>
+            <code className={cn('block font-mono text-meta', open ? 'break-all whitespace-pre-wrap' : 'truncate')}>
               {rule}
             </code>
           </button>
@@ -72,7 +72,7 @@ function RuleRow({ entry }: { entry: RuleEntry }) {
       </div>
       {note !== undefined && (
         <Hint text={note}>
-          <span className="max-w-[40%] shrink-0 truncate text-2xs text-muted-foreground">{note}</span>
+          <span className="max-w-[40%] shrink-0 truncate text-meta text-muted-foreground">{note}</span>
         </Hint>
       )}
       {onRemove !== undefined && (
@@ -98,7 +98,7 @@ export function RuleGroups({ entries, label }: { entries: readonly RuleEntry[]; 
         const title = BEHAVIOR_TITLE[behavior]
         return (
           <section key={behavior} aria-label={title} className="border-b border-border last:border-b-0">
-            <h4 className="flex h-6 items-center gap-1.5 border-b border-border bg-muted/40 px-3 text-2xs font-semibold text-muted-foreground">
+            <h4 className="flex h-6 items-center gap-1.5 border-b border-border bg-muted/40 px-3 text-meta font-semibold text-muted-foreground">
               <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', BEHAVIOR_MARK[behavior])} />
               {title}
               <span className="font-normal tabular-nums">{group.length}</span>

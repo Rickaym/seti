@@ -71,7 +71,7 @@ export function UpdateStatus({ update, running }: { update: SetiUpdate | null; r
               className="relative ml-2 inline-flex touch-hit items-center gap-1 underline underline-offset-2"
             >
               Compare
-              <ExternalLink aria-hidden className="size-3" />
+              <ExternalLink aria-hidden className="size-3.5" />
             </a>
           )}
         </span>

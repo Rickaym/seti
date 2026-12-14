@@ -74,7 +74,7 @@ function Tags({ tags }: { tags: readonly string[] }) {
   return tags.map((tag) => (
     <span
       key={tag}
-      className="shrink-0 text-2xs text-muted-foreground rounded-md border border-border bg-transparent px-1.5"
+      className="shrink-0 text-meta text-muted-foreground rounded-md border border-border bg-transparent px-1.5"
     >
       {tag}
     </span>
@@ -186,7 +186,7 @@ export function RunbookList({ kit, entries, ranked, query, onQuery, target, acti
           <Row key={entry.id} kit={kit} entry={entry} actions={actions} />
         ))}
       </kit.Command.List>
-      <div className="flex shrink-0 items-center gap-3 border-t border-border px-3 py-1.5 text-2xs text-muted-foreground max-md:hidden">
+      <div className="flex shrink-0 items-center gap-3 border-t border-border px-3 py-1.5 text-meta text-muted-foreground max-md:hidden">
         <span>
           <kbd className="font-mono">Enter</kbd> {target === null ? 'copy (no terminal open)' : 'paste, nothing runs'}
         </span>

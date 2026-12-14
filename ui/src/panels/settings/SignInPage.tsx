@@ -230,8 +230,8 @@ function SessionRow({ session, onChange }: { session: AuthSessionInfo; onChange:
         <span className="flex min-w-0 items-center gap-2 text-sm">
           <span className="truncate">{deviceLabel(session.user_agent)}</span>
           {session.current && (
-            <span className="flex shrink-0 items-center gap-1 text-2xs text-muted-foreground">
-              <Check className="size-3" />
+            <span className="flex shrink-0 items-center gap-1 text-meta text-muted-foreground">
+              <Check className="size-3.5" />
               This browser
             </span>
           )}

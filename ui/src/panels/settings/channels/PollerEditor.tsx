@@ -240,7 +240,7 @@ export function PollerEditor({
       </Field>
       <details className="col-span-full border border-border p-2">
         <summary className="cursor-pointer font-medium">Script API</summary>
-        <pre className="mt-2 text-2xs leading-relaxed whitespace-pre-wrap text-muted-foreground">{POLLER_API_DOC}</pre>
+        <pre className="mt-2 text-meta leading-relaxed whitespace-pre-wrap text-muted-foreground">{POLLER_API_DOC}</pre>
       </details>
       <div className="col-span-full flex items-center gap-2">
         <Hint text="Run the script once as edited; nothing is stored or sent to subscribers">

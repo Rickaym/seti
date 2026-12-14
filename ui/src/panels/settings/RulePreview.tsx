@@ -50,13 +50,13 @@ export function RulePreview({
   return (
     <div className="px-3 pb-2.5">
       {draft.error !== null && (
-        <p role="alert" className="pb-1.5 text-2xs text-destructive">
+        <p role="alert" className="pb-1.5 text-meta text-destructive">
           {draft.error}
         </p>
       )}
       {count > 0 && (
         <>
-          <p className="pb-1 text-2xs text-muted-foreground">{count === 1 ? '1 rule' : `${String(count)} rules`}</p>
+          <p className="pb-1 text-meta text-muted-foreground">{count === 1 ? '1 rule' : `${String(count)} rules`}</p>
           <ul aria-label="Rules to add" className="flex flex-wrap gap-1.5">
             {draft.items.map(({ listed, outcome }) => {
               const note = outcomeText(outcome, behavior)
@@ -73,16 +73,18 @@ export function RulePreview({
                   )}
                 >
                   <Hint text={listed.rule}>
-                    <code className="min-w-0 truncate font-mono text-2xs">{listed.rule}</code>
+                    <code className="min-w-0 truncate font-mono text-meta">{listed.rule}</code>
                   </Hint>
                   {effect !== undefined && (
                     <Hint text={EFFECT_TIP[effect]}>
-                      <span className="shrink-0 text-2xs text-muted-foreground">{effect}</span>
+                      <span className="shrink-0 text-meta text-muted-foreground">{effect}</span>
                     </Hint>
                   )}
                   {note !== null && (
                     <Hint text={note}>
-                      <span className={cn('max-w-48 shrink-0 truncate text-2xs', NOTE_TONE[outcome.kind])}>{note}</span>
+                      <span className={cn('max-w-48 shrink-0 truncate text-meta', NOTE_TONE[outcome.kind])}>
+                        {note}
+                      </span>
                     </Hint>
                   )}
                   <Hint text="Drop">

@@ -40,7 +40,7 @@ function About({ title, text }: { title: string; text: string }) {
   const coarse = useCoarsePointer()
   const button = (
     <button type="button" aria-label={`About ${title}`} className="relative hover:text-foreground touch-hit">
-      <Info className="size-3" />
+      <Info className="size-3.5" />
     </button>
   )
   if (!coarse) {
@@ -145,8 +145,8 @@ function MissingKey({ item }: { item: AccessItem }) {
     return null
   }
   return (
-    <div className="flex min-w-0 items-center gap-1 text-2xs text-destructive">
-      <TriangleAlert className="size-3 shrink-0" aria-hidden />
+    <div className="flex min-w-0 items-center gap-1 text-meta text-destructive">
+      <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
       <span className="truncate">{first === item.id ? 'No key' : `Jump host ${first} has no key`}</span>
       <button
         type="button"
@@ -167,8 +167,8 @@ function RowNotes({ item }: { item: AccessItem }) {
     !item.enabled && item.jump_for.length > 0 ? `Passed through as the jump host of ${item.jump_for.join(', ')}` : null
   return (
     <>
-      {item.detail !== null && <div className="truncate text-2xs text-muted-foreground">{item.detail}</div>}
-      {jumpNote !== null && <div className="truncate text-2xs text-muted-foreground">{jumpNote}</div>}
+      {item.detail !== null && <div className="truncate text-meta text-muted-foreground">{item.detail}</div>}
+      {jumpNote !== null && <div className="truncate text-meta text-muted-foreground">{jumpNote}</div>}
       <MissingKey item={item} />
     </>
   )
@@ -269,7 +269,7 @@ function BulkButtons({
   frozen: boolean
   onSetAll: (items: readonly AccessItem[], enabled: boolean) => void
 }) {
-  const button = 'h-6 gap-1 px-1.5 text-2xs font-normal pointer-coarse:h-11'
+  const button = 'h-6 gap-1 px-1.5 text-meta font-normal pointer-coarse:h-11'
   return (
     <span className="ml-auto flex shrink-0 items-center">
       <Button
@@ -374,7 +374,7 @@ export function AccessList({
         if (away !== undefined) {
           return (
             <section key={group.kind} aria-label={group.title} className="flex min-w-0 flex-col gap-1">
-              <h4 className="flex items-center gap-1.5 text-2xs font-medium text-muted-foreground">
+              <h4 className="flex items-center gap-1.5 text-meta font-medium text-muted-foreground">
                 <Icon className="size-3.5" aria-hidden />
                 {group.title}
                 <span className="font-normal">{away}</span>
@@ -387,7 +387,7 @@ export function AccessList({
         const free = rows.filter((item) => item.unusable === null && locked(item) === null)
         return (
           <section key={group.kind} aria-label={group.title} className="flex min-w-0 flex-col gap-1">
-            <h4 className="flex items-center gap-1.5 text-2xs font-medium text-muted-foreground">
+            <h4 className="flex items-center gap-1.5 text-meta font-medium text-muted-foreground">
               <Icon className="size-3.5" aria-hidden />
               {group.title}
               {usable.length > 0 && (

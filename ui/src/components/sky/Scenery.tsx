@@ -82,7 +82,7 @@ export function Scenery({ sky, plot, offset, sun, stars, veil }: SceneryProps) {
         clipPath={`url(#${pastId})`}
       />
       {labelled.map(({ at, anchor, left }) => (
-        <text key={anchor} x={left} y={horizon + 12} textAnchor={anchor} className="fill-muted-foreground text-2xs">
+        <text key={anchor} x={left} y={horizon + 12} textAnchor={anchor} className="fill-muted-foreground text-meta">
           {clock(at)}
         </text>
       ))}

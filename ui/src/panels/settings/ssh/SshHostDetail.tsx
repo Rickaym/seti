@@ -81,7 +81,7 @@ function CheckResult({ check, onUpdate }: { check: SshCheck; onUpdate: Update })
           No host keys found. Check the address, and for a jump host that it is trusted.
         </p>
       ) : (
-        <ul aria-label={`Host keys of ${check.alias}`} className="space-y-0.5 font-mono text-2xs">
+        <ul aria-label={`Host keys of ${check.alias}`} className="space-y-0.5 font-mono text-meta">
           {check.keys.map((key) => (
             <li key={key.line} className="break-all">
               {key.key_type} {key.fingerprint} {key.known ? '(trusted)' : ''}
@@ -139,7 +139,7 @@ function HostKeysCard({ host, checker, onUpdate }: { host: SshHost; checker: Hos
         <div className="flex items-start justify-between gap-3 p-3">
           <ul aria-label="Trusted host keys" className="min-w-0">
             {host.host_keys.map((entry) => (
-              <li key={entry.key_type} className="truncate font-mono text-2xs text-muted-foreground">
+              <li key={entry.key_type} className="truncate font-mono text-meta text-muted-foreground">
                 {entry.key_type} {entry.fingerprint}
               </li>
             ))}

@@ -23,7 +23,7 @@ const ROW = cn(
 /** A row's height before it is measured; the phone's touch rows measure taller. */
 const ROW_PX = 24
 
-const SIDE = 'shrink-0 text-2xs text-muted-foreground tabular-nums'
+const SIDE = 'shrink-0 text-meta text-muted-foreground tabular-nums'
 
 interface SubtaskRowProps {
   taskId: string

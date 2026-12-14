@@ -15,7 +15,7 @@ const SOURCE_ICONS = { poller: Radar, reminder: AlarmClock } as const
 
 function SourceIcon({ preset }: { preset: string }) {
   const Icon = preset === 'poller' || preset === 'reminder' ? SOURCE_ICONS[preset] : Webhook
-  return <Icon className="size-3 shrink-0 text-muted-foreground" />
+  return <Icon className="size-3.5 shrink-0 text-muted-foreground" />
 }
 
 function AddChannel({

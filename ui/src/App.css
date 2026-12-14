@@ -92,21 +92,13 @@
 /* Parts at compact density, inside an agent frame such as a grid tile; last so it wins. */
 @custom-variant dense (&:where([data-density='compact'] *));
 
-/* The one size below text-xs, 11px, for labels and meta; touch screens get 12px. */
-@theme {
-  --text-2xs: 0.6875rem;
-}
-
-/* The type scale: seven steps of size and line height; body steps inherit their weight. */
+/* The type scale: six steps of size and line height; body steps inherit their weight. */
 @theme static {
-  --text-micro: 0.6875rem;
-  --text-micro--line-height: 1rem;
-  --text-micro--font-weight: 500;
   --text-meta: 0.75rem;
   --text-meta--line-height: 1rem;
   --text-ui: 0.875rem;
   --text-ui--line-height: 1.25rem;
-  --text-prose: 1.03125rem;
+  --text-prose: 1rem;
   --text-prose--line-height: 1.625;
   --text-subheading: 1.125rem;
   --text-subheading--line-height: 1.5rem;
@@ -119,17 +111,8 @@
   --text-display--font-weight: 500;
 }
 
-@media (width < 48rem), (pointer: coarse) {
-  :root {
-    --text-2xs: 0.75rem;
-    --text-micro: 0.75rem;
-  }
-}
-
 /* The Tailwind sizes are the steps too, so inherited text lands on the scale. */
 :root {
-  --text-2xs: var(--text-micro);
-  --text-2xs--line-height: var(--text-micro--line-height);
   --text-xs: var(--text-meta);
   --text-xs--line-height: var(--text-meta--line-height);
   --text-sm: var(--text-ui);
@@ -223,7 +206,7 @@
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-ui text-foreground;
   }
 
   html {

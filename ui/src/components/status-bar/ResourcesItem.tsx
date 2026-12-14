@@ -52,7 +52,7 @@ export function ResourcesItem() {
       }}
     >
       <span className={cn('flex items-center gap-1', row && 'min-w-0 flex-1')}>
-        <Cpu className="size-3 shrink-0" aria-hidden />
+        <Cpu className="size-3.5 shrink-0" aria-hidden />
         <HypeMeter
           label="Host CPU and memory"
           percent={power.percent}
@@ -65,7 +65,7 @@ export function ResourcesItem() {
       </span>
       {data.anomalies > 0 && (
         <span className="flex items-center gap-0.5" data-testid="resource-anomalies">
-          <TriangleAlert className="size-3" aria-hidden />
+          <TriangleAlert className="size-3.5" aria-hidden />
           {data.anomalies}
         </span>
       )}

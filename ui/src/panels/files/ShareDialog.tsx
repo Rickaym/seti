@@ -77,7 +77,7 @@ function LinkOnce({ url }: { url: string }) {
           readOnly
           aria-label="Share link"
           value={url}
-          className="font-mono text-xs"
+          className="font-mono"
           onFocus={(e) => {
             e.target.select()
           }}

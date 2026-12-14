@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 function Table({ className, ...props }: React.ComponentProps<'table'>) {
   return (
     <ScrollFade className="relative w-full">
-      <table data-slot="table" className={cn('w-full caption-bottom text-xs', className)} {...props} />
+      <table data-slot="table" className={cn('w-full caption-bottom text-ui', className)} {...props} />
     </ScrollFade>
   )
 }
@@ -38,7 +38,7 @@ function TableHead({ className, ...props }: React.ComponentProps<'th'>) {
     <th
       data-slot="table-head"
       className={cn(
-        'h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0',
+        'h-8 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0',
         className,
       )}
       {...props}

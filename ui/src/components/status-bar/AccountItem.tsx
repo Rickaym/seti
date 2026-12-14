@@ -170,7 +170,7 @@ function LoginMenu({ status, children }: { status: AccountStatus; children: Reac
         {children}
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="end" className="min-w-56">
-        <p className="flex items-center justify-between gap-3 px-2.5 pt-1 pb-1.5 text-2xs text-muted-foreground">
+        <p className="flex items-center justify-between gap-3 px-2.5 pt-1 pb-1.5 text-meta text-muted-foreground">
           Claude login
           <kbd className="font-mono pointer-coarse:hidden">{chordLabel(CHORDS.switchLogin)}</kbd>
         </p>
@@ -190,7 +190,9 @@ function LoginMenu({ status, children }: { status: AccountStatus; children: Reac
               <Check className={cn(!active && 'invisible')} />
               <span className="grid min-w-0 flex-1">
                 <span className={cn('truncate', active && 'font-semibold')}>{login.name}</span>
-                {login.email !== null && <span className="truncate text-2xs text-muted-foreground">{login.email}</span>}
+                {login.email !== null && (
+                  <span className="truncate text-meta text-muted-foreground">{login.email}</span>
+                )}
               </span>
               {login.plan !== null && <DropdownMenuShortcut>{planName(login.plan)}</DropdownMenuShortcut>}
             </DropdownMenuItem>
@@ -274,7 +276,7 @@ function AccountBadge({ status, other }: { status: AccountStatus; other: HotOthe
   const login = activeLogin(status.logins)
   return (
     <>
-      <Icon className="size-3" />
+      <Icon className="size-3.5" />
       {login === null && BADGE_WORDS[state] !== null && <CalmWord>{BADGE_WORDS[state]}</CalmWord>}
       {login !== null && (
         <span className="max-w-24 truncate" data-testid="active-login">

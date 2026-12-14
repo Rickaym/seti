@@ -106,7 +106,7 @@ export function CompactFields({
           }}
         />
       </div>
-      <p id={explained} className="text-2xs text-muted-foreground">
+      <p id={explained} className="text-meta text-muted-foreground">
         {form.auto ? `${EXPLAIN.window} ${EXPLAIN.pct}` : EXPLAIN.off}
       </p>
       <FindableTextarea

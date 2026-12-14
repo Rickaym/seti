@@ -26,12 +26,12 @@ export function CalmPageBar({ title, heading, back, actions, description, below,
     <div
       data-slot="page-bar"
       className={cn(
-        'flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 border-b border-border py-1 pr-3 pl-5 max-md:py-0',
+        'flex min-h-12 shrink-0 flex-wrap items-center gap-x-2 border-b border-border py-1 pr-3 pl-5 max-md:min-h-14 max-md:py-0',
         back === undefined ? 'max-md:pl-4' : 'max-md:pl-3',
       )}
     >
       {back}
-      <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2">
+      <div className="flex min-h-8 min-w-0 flex-1 items-center gap-2 max-md:min-h-11">
         {heading ?? <Heading className={PAGE_TITLE}>{title}</Heading>}
       </div>
       {actions !== undefined && <div className="ml-auto flex shrink-0 items-center gap-1">{actions}</div>}

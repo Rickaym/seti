@@ -113,7 +113,7 @@ export function ProfileDetail({
         <ProfileAccess profile={profile} onChanged={reload} />
         <ProfileAgents profile={profile} />
         <p className="flex items-center gap-1 text-xs text-muted-foreground">
-          <Check className="size-3 shrink-0" />
+          <Check className="size-3.5 shrink-0" />
           Saved values are never shown again; changes restart the agents using them at their next turn.
         </p>
       </div>

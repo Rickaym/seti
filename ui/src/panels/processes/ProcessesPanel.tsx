@@ -88,22 +88,22 @@ function ShellOutputView({ taskId, shell, live }: { taskId: string; shell: Backg
   const path = `/tasks/${taskId}/shells/${shell.id}/output`
   const { data, error } = usePolledGet<ShellOutput>(path, live ? OPEN_POLL_MS : 60 * 60_000)
   if (error !== null && data === undefined) {
-    return <p className="px-2 pb-2 text-2xs text-destructive">{error}</p>
+    return <p className="px-2 pb-2 text-meta text-destructive">{error}</p>
   }
   if (data === undefined) {
-    return <p className="px-2 pb-2 text-2xs text-muted-foreground">Loading output...</p>
+    return <p className="px-2 pb-2 text-meta text-muted-foreground">Loading output...</p>
   }
   if (data.text === '') {
-    return <p className="px-2 pb-2 text-2xs text-muted-foreground">No output.</p>
+    return <p className="px-2 pb-2 text-meta text-muted-foreground">No output.</p>
   }
   return (
     <div className="px-2 pb-2">
       {data.truncated && (
-        <p className="mb-1 text-2xs text-muted-foreground">Last lines of {bytesLabel(data.size_bytes)} of output</p>
+        <p className="mb-1 text-meta text-muted-foreground">Last lines of {bytesLabel(data.size_bytes)} of output</p>
       )}
       <pre
         aria-label={`Output of ${shell.description ?? shell.id}`}
-        className="max-h-72 overflow-auto bg-muted/50 px-2 py-1.5 font-mono text-2xs whitespace-pre-wrap break-all"
+        className="max-h-72 overflow-auto bg-muted/50 px-2 py-1.5 font-mono text-meta whitespace-pre-wrap break-all"
       >
         {data.text}
       </pre>
@@ -141,9 +141,9 @@ function ShellRow({ taskId, shell, now, onStop }: ShellRowProps) {
             <span className="min-w-0 truncate text-xs font-medium">{title}</span>
           </div>
           <Hint slow text={shell.command}>
-            <code className="block truncate font-mono text-2xs text-muted-foreground">{shell.command}</code>
+            <code className="block truncate font-mono text-meta text-muted-foreground">{shell.command}</code>
           </Hint>
-          <div className="flex flex-wrap gap-x-3 text-2xs text-muted-foreground">
+          <div className="flex flex-wrap gap-x-3 text-meta text-muted-foreground">
             <span className="tabular-nums">{shellElapsed(shell, now)}</span>
             <span>{shell.tool}</span>
             {shell.pid !== null && <span className="tabular-nums">pid {shell.pid}</span>}
@@ -160,7 +160,7 @@ function ShellRow({ taskId, shell, now, onStop }: ShellRowProps) {
         )}
       </div>
       {open && shell.has_output && <ShellOutputView taskId={taskId} shell={shell} live={shell.status === 'running'} />}
-      {open && !shell.has_output && <p className="px-2 pb-2 text-2xs text-muted-foreground">No output file.</p>}
+      {open && !shell.has_output && <p className="px-2 pb-2 text-meta text-muted-foreground">No output file.</p>}
     </li>
   )
 }
@@ -171,7 +171,7 @@ function ProcessRow({ process, onStop }: { process: AgentProcess; onStop: (p: Ag
   return (
     <li
       data-testid="process-row"
-      className={cn('flex items-center gap-2 py-1 pr-1 text-2xs', helper && 'text-muted-foreground')}
+      className={cn('flex items-center gap-2 py-1 pr-1 text-meta', helper && 'text-muted-foreground')}
       style={{ paddingLeft: `${String(Math.min(process.depth, 8) * 12)}px` }}
     >
       <Hint slow text={`Host pid ${String(process.pid)}`}>
@@ -302,7 +302,10 @@ export function ProcessesBody({ taskId, view, error, refresh }: PanelBodyProps) 
           </p>
         ) : (
           <>
-            <div aria-hidden="true" className="flex items-center gap-2 pr-1 text-2xs text-muted-foreground normal-case">
+            <div
+              aria-hidden="true"
+              className="flex items-center gap-2 pr-1 text-meta text-muted-foreground normal-case"
+            >
               <span className="w-16 shrink-0">pid</span>
               <span className="flex-1">command</span>
               <span className="w-10 shrink-0 text-right">cpu</span>
@@ -328,7 +331,7 @@ export function ProcessesBody({ taskId, view, error, refresh }: PanelBodyProps) 
           </>
         )}
       </Section>
-      {error !== null && <p className="text-2xs text-destructive">{error}</p>}
+      {error !== null && <p className="text-meta text-destructive">{error}</p>}
     </div>
   )
 }
@@ -358,7 +361,7 @@ export function ProcessesSheet({
         <PaneSplitter label="Resize processes" side="end" control={pane.control} />
         <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3">
           <SheetTitle>Processes</SheetTitle>
-          {polled.data?.sandboxed === true && <span className="text-2xs text-muted-foreground">sandbox pids</span>}
+          {polled.data?.sandboxed === true && <span className="text-meta text-muted-foreground">sandbox pids</span>}
           <SheetDescription className="sr-only">
             Background shells and processes the agent started, with output and a stop button for each
           </SheetDescription>

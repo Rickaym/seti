@@ -142,7 +142,7 @@ export function FloatingWindow({ title, escapeCloses = true, place, onClose, hea
             type="button"
             aria-label={`Move ${title.toLowerCase()}`}
             className={cn(
-              'focus-ring-inset flex h-full cursor-move touch-none items-center gap-2 px-2 text-xs text-muted-foreground select-none rounded-lg',
+              'focus-ring-inset flex h-8 cursor-move touch-none items-center gap-2 px-2 text-ui text-muted-foreground select-none rounded-lg',
               header === undefined ? 'min-w-0 flex-1' : 'shrink-0',
             )}
             onPointerDown={begin(null)}

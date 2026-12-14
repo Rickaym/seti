@@ -76,7 +76,7 @@ export function LiveContextCard() {
           </SettingRow>
           <pre
             aria-label="Live context"
-            className="max-h-96 overflow-auto px-3 py-2 font-mono text-2xs leading-relaxed whitespace-pre-wrap"
+            className="max-h-96 overflow-auto px-3 py-2 font-mono text-meta leading-relaxed whitespace-pre-wrap"
           >
             {loaded.context.text}
           </pre>

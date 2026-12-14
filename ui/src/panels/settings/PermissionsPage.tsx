@@ -38,7 +38,7 @@ function Waiting({ requests }: { requests: readonly PermissionRequest[] }) {
           <li key={request.id} className="border-b border-border last:border-b-0">
             <button
               type="button"
-              className="flex min-h-9 w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-muted pointer-coarse:min-h-11"
+              className="flex min-h-8 w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-muted pointer-coarse:min-h-11"
               onClick={() => {
                 navigate('agents', request.task_id)
               }}
@@ -111,7 +111,7 @@ export function PermissionsPage() {
             empty={NO_RULES}
             onChange={load}
           />
-          <p data-testid="cli-sender-hint" className="px-3 pb-2.5 text-2xs text-muted-foreground">
+          <p data-testid="cli-sender-hint" className="px-3 pb-2.5 text-meta text-muted-foreground">
             A chat or mail command counts as a sender once an Ask rule names it, such as{' '}
             <code className="font-mono">Bash(chat-cli send:*)</code>: you then read and edit its message before it
             sends.

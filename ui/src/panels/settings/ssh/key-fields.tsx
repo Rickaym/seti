@@ -7,7 +7,7 @@ export function PrivateKeyField({ value, onChange }: { value: string; onChange: 
       aria-label="Private key"
       autoComplete="off"
       spellCheck={false}
-      className="font-mono text-2xs"
+      className="font-mono text-meta"
       rows={6}
       placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
       value={value}

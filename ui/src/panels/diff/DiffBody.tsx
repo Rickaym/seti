@@ -100,17 +100,17 @@ function FileRow({ file, picked, notes, onPick }: FileRowProps) {
         aria-current={picked || undefined}
         onClick={onPick}
         className={cn(
-          'focus-ring-inset flex h-[2.125rem] w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-muted-foreground hover:bg-accent/60 hover:text-foreground max-md:h-11',
+          'focus-ring-inset flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-muted-foreground hover:bg-accent/60 hover:text-foreground max-md:h-11',
           picked && 'bg-accent text-foreground',
         )}
       >
-        <span aria-hidden className={cn('w-3 shrink-0 font-mono text-micro font-semibold', mark.tone)}>
+        <span aria-hidden className={cn('w-3 shrink-0 font-mono text-meta font-semibold', mark.tone)}>
           {mark.letter}
         </span>
         <span className="min-w-0 flex-1 truncate font-mono text-ui">{file.path}</span>
         {notes > 0 && (
           <span aria-hidden className="flex items-center gap-0.5 text-meta text-muted-foreground tabular-nums">
-            <MessageSquareText className="size-3" />
+            <MessageSquareText className="size-3.5" />
             {notes}
           </span>
         )}

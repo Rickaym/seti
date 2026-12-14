@@ -20,7 +20,7 @@ function FileRow({ file, shown, open }: { file: EditedFile; shown: string; open:
   const mark = MARK[file.status]
   const body = (
     <>
-      <span aria-hidden className={cn('w-3 shrink-0 font-mono text-[11px] font-semibold', mark.tone)}>
+      <span aria-hidden className={cn('w-3 shrink-0 font-mono text-meta font-semibold', mark.tone)}>
         {mark.letter}
       </span>
       <span className="min-w-0 flex-1 truncate font-mono text-xs">{shown}</span>
@@ -68,7 +68,7 @@ export function TurnEditsLine({ edits }: { edits: TurnEdits }) {
             aria-hidden
             data-tool-chevron=""
             className={cn(
-              'size-3 shrink-0 transition-transform motion-reduce:transition-none text-muted-foreground/70',
+              'size-3.5 shrink-0 transition-transform motion-reduce:transition-none text-muted-foreground/70',
               expanded && 'rotate-90',
             )}
           />

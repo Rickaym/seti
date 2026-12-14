@@ -40,7 +40,7 @@ export function MarkToolRows({
           <div className="min-w-0 flex-1">
             <div className="font-mono text-xs break-all">{tool.name}</div>
             {tool.description !== '' && (
-              <div className="line-clamp-2 text-2xs text-muted-foreground">{tool.description}</div>
+              <div className="line-clamp-2 text-meta text-muted-foreground">{tool.description}</div>
             )}
           </div>
           <OptionSelect

@@ -9,7 +9,7 @@ import { SubagentList } from '@/panels/tasks/SubagentList'
 function SubagentCounts({ rows }: { rows: readonly SubagentRow[] }) {
   return (
     <>
-      <Network className="size-3 shrink-0" aria-hidden />
+      <Network className="size-3.5 shrink-0" aria-hidden />
       <span className="shrink-0 font-semibold text-foreground">
         {rows.length} {rows.length === 1 ? 'subagent' : 'subagents'}
       </span>
@@ -38,7 +38,7 @@ export function SubagentsBody({
 }) {
   return (
     <>
-      <div className="flex h-7 items-center gap-1.5 border-b border-border/60 px-3 text-2xs text-muted-foreground">
+      <div className="flex h-7 items-center gap-1.5 border-b border-border/60 px-3 text-meta text-muted-foreground">
         <SubagentCounts rows={rows} />
       </div>
       <SubagentList taskId={taskId} rows={rows} selected={null} className="max-h-72 [&_button]:px-3" onPick={onPick} />

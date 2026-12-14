@@ -78,7 +78,7 @@ export function sideChatView(api: UiModApi, chats: SideChats): ComponentType<Mod
   function Exchange({ question, answer, reads, label, answering, error, actions }: ExchangeProps) {
     return (
       <div className="space-y-2" data-testid="side-chat-exchange">
-        {label !== null && <p className="ml-6 text-2xs text-muted-foreground text-right">{label}</p>}
+        {label !== null && <p className="ml-6 text-meta text-muted-foreground text-right">{label}</p>}
         <div className="border-primary/30 whitespace-pre-wrap ml-auto w-fit max-w-[85%] rounded-[18px_18px_6px_18px] border-0 bg-accent px-3.5 py-2 text-ui">
           {question}
         </div>
@@ -132,7 +132,7 @@ export function sideChatView(api: UiModApi, chats: SideChats): ComponentType<Mod
         }}
       >
         {busy && text.trim() !== '' && (
-          <p role="status" aria-label="Side chat status" className="px-1 pb-1.5 text-2xs text-muted-foreground">
+          <p role="status" aria-label="Side chat status" className="px-1 pb-1.5 text-meta text-muted-foreground">
             {SIDE_BUSY}
           </p>
         )}
@@ -149,7 +149,7 @@ export function sideChatView(api: UiModApi, chats: SideChats): ComponentType<Mod
               setText(e.target.value)
             }}
             onKeyDown={onKeyDown}
-            className="max-h-32 min-h-9 resize-none text-base md:text-sm"
+            className="max-h-32 min-h-8 resize-none text-base md:text-sm"
           />
           <Button
             type="submit"
@@ -187,7 +187,7 @@ export function sideChatView(api: UiModApi, chats: SideChats): ComponentType<Mod
     return chat.asides.map((aside, index) => (
       <Fragment key={aside.id}>
         {startsChat(chat.asides, index) && (
-          <p className="text-center text-2xs text-muted-foreground tracking-normal normal-case">New chat</p>
+          <p className="text-center text-meta text-muted-foreground tracking-normal normal-case">New chat</p>
         )}
         <Exchange
           question={aside.question}
@@ -232,7 +232,7 @@ export function sideChatView(api: UiModApi, chats: SideChats): ComponentType<Mod
           )}
           <History agent={agent.id} chat={chat} />
           {chat.startNew && chat.asides.length > 0 && (
-            <p className="text-center text-2xs text-muted-foreground tracking-normal normal-case">New chat</p>
+            <p className="text-center text-meta text-muted-foreground tracking-normal normal-case">New chat</p>
           )}
           {pending !== null && (
             <Exchange

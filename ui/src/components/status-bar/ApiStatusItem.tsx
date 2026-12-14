@@ -100,7 +100,7 @@ export function ApiStatusItem() {
         </>
       ) : (
         <>
-          <waiting.icon className="size-3" aria-hidden />
+          <waiting.icon className="size-3.5" aria-hidden />
           {waiting.text}
         </>
       )}

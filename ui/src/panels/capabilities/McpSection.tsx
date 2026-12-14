@@ -84,7 +84,7 @@ export function McpSection({
               return (
                 <>
                   {localTo.length > 0 && (
-                    <span className="mr-2 max-w-56 truncate text-2xs text-muted-foreground">
+                    <span className="mr-2 max-w-56 truncate text-meta text-muted-foreground">
                       {localServerNote(localTo, entry?.default_enabled ?? false)}
                     </span>
                   )}

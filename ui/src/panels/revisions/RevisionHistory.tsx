@@ -72,7 +72,7 @@ function RevisionItem({
         )}
       </div>
       {revision.task_id !== null && (
-        <div className="truncate text-2xs text-muted-foreground">
+        <div className="truncate text-meta text-muted-foreground">
           from agent{' '}
           <a href={`#agents/${revision.task_id}`} className="text-primary hover:underline">
             {revision.task_title ?? revision.task_id}
@@ -86,7 +86,7 @@ function RevisionItem({
             revision.kind !== 'note' && 'text-muted-foreground',
           )}
         >
-          {revision.kind === 'note' && <StickyNote className="mt-0.5 size-3 shrink-0 text-actor-agent" aria-hidden />}
+          {revision.kind === 'note' && <StickyNote className="mt-0.5 size-3.5 shrink-0 text-actor-agent" aria-hidden />}
           <span className="min-w-0 break-words whitespace-pre-wrap">{revision.reason}</span>
         </p>
       )}

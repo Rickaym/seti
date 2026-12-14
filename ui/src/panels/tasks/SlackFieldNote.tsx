@@ -20,7 +20,7 @@ export function SlackFieldNote({ tool, field, value }: { tool: string; field: st
   const { names, asking } = useSlackLookup(ids)
   if (message) {
     return ids.length === 0 ? null : (
-      <p className="min-h-4 text-2xs text-muted-foreground" data-testid="slack-field-note">
+      <p className="min-h-4 text-meta text-muted-foreground" data-testid="slack-field-note">
         Mentions {slackMentions(value, names).join(', ')}
       </p>
     )
@@ -30,7 +30,7 @@ export function SlackFieldNote({ tool, field, value }: { tool: string; field: st
     return null
   }
   return (
-    <p className={cn('min-h-4 text-2xs', TONE[note.tone])} aria-live="polite" data-testid="slack-field-note">
+    <p className={cn('min-h-4 text-meta', TONE[note.tone])} aria-live="polite" data-testid="slack-field-note">
       {asking && note.tone === 'unknown' ? '' : note.text}
     </p>
   )

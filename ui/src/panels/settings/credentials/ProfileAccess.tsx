@@ -52,7 +52,7 @@ function HostsRow({ profile, onChanged }: { profile: CredentialProfile; onChange
   }
   return (
     <section aria-label="Hosts" className="flex min-w-0 flex-col gap-2 border-t border-border p-3 text-xs">
-      <span className="flex items-center gap-1 text-2xs font-medium text-muted-foreground">
+      <span className="flex items-center gap-1 text-meta font-medium text-muted-foreground">
         <Globe className="size-3.5" aria-hidden />
         Hosts
         <InfoTip label="About hosts" text={`Agents using ${profile.name} reach these beside the shared allowlist.`} />
@@ -60,7 +60,7 @@ function HostsRow({ profile, onChanged }: { profile: CredentialProfile; onChange
       {profile.access.hosts.length > 0 && (
         <ul className="flex min-w-0 flex-wrap gap-1">
           {profile.access.hosts.map((host) => (
-            <li key={host} className="flex min-w-0 items-center border border-border pl-1.5 text-2xs">
+            <li key={host} className="flex min-w-0 items-center border border-border pl-1.5 text-meta">
               <span className="truncate font-mono">{host}</span>
               <Button
                 size="icon-xs"

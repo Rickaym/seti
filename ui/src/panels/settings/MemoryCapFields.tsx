@@ -87,7 +87,7 @@ export function MemoryCapFields({
         />
         {form.throttle && <SizeField field="high" {...props} />}
       </div>
-      <p id={explained} className="text-2xs break-normal text-muted-foreground contain-inline-size">
+      <p id={explained} className="text-meta break-normal text-muted-foreground contain-inline-size">
         {EXPLAIN.sizes} {form.throttle ? EXPLAIN.on : EXPLAIN.off}
       </p>
     </div>

@@ -78,7 +78,7 @@ export function Legend() {
                 {Icon === 'dot' ? (
                   <span className="mx-0.5 mt-1 size-2 shrink-0 bg-success" aria-hidden />
                 ) : (
-                  <Icon className="mt-0.5 size-3 shrink-0 text-muted-foreground" aria-hidden />
+                  <Icon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
                 )}
                 {name}
               </dt>

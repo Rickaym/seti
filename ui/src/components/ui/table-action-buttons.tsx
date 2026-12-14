@@ -32,7 +32,7 @@ export function DeleteIconButton({
         {...props}
         disabled={busy || disabled === true}
       >
-        {busy ? <Loader2 className="size-3 animate-spin" aria-hidden /> : <Trash2 className="size-3" aria-hidden />}
+        {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Trash2 className="size-3.5" aria-hidden />}
       </Button>
     </Hint>
   )

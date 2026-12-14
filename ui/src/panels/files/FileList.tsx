@@ -38,26 +38,26 @@ export function FileList({ entries, roots, showWhere, empty, onOpen, linkOf }: F
               <ContextMenuTrigger asChild>
                 <button
                   type="button"
-                  className="flex w-full items-center gap-2 border-b border-border px-3 py-1.5 text-left hover:bg-accent"
+                  className="flex h-8 w-full items-center gap-2 border-b border-border px-3 text-left hover:bg-accent max-md:h-auto max-md:py-1.5"
                   onClick={() => {
                     onOpen(entry)
                   }}
                 >
                   <Icon className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm">{entry.name}</span>
+                  <span className="flex min-w-0 flex-1 items-baseline gap-2 max-md:flex-col max-md:gap-0">
+                    <span className="max-w-full shrink-0 truncate text-ui md:max-w-[70%]">{entry.name}</span>
                     {showWhere && (
-                      <span className="block truncate text-2xs text-muted-foreground">
+                      <span className="max-w-full min-w-0 truncate text-meta text-muted-foreground">
                         {[labelOf(entry.root), folder].filter((part) => part !== '').join(' / ')}
                       </span>
                     )}
                   </span>
                   {entry.type === 'file' && (
-                    <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">
+                    <span className="shrink-0 text-meta text-muted-foreground tabular-nums">
                       {bytesLabel(entry.size)}
                     </span>
                   )}
-                  <span className="w-16 shrink-0 text-right text-2xs text-muted-foreground tabular-nums">
+                  <span className="w-16 shrink-0 text-right text-meta text-muted-foreground tabular-nums">
                     {relativeTime(entry.mtime)}
                   </span>
                 </button>

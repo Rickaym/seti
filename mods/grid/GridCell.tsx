@@ -91,7 +91,7 @@ function PausedCell({ task, locked, onResume }: { task: TaskListEntry; locked: b
         <Button
           variant="outline"
           size="xs"
-          className="h-9 gap-1.5 rounded-[10px] px-3.5 text-ui [&_svg]:size-3.5"
+          className="h-8 gap-1.5 rounded-[10px] px-3.5 text-ui [&_svg]:size-3.5"
           onClick={onResume}
         >
           <Play />
@@ -144,7 +144,7 @@ function CellBody({ props, frame }: { props: CellProps; frame: Frame }) {
                 onPickTerminal(id, existing)
               }}
             />
-            <p className="shrink-0 text-2xs text-muted-foreground">or drag an agent here</p>
+            <p className="shrink-0 text-meta text-muted-foreground">or drag an agent here</p>
           </div>
         )}
       </div>
@@ -284,7 +284,7 @@ export const GridCell = memo(function GridCellView(props: CellProps) {
       {arranging && (
         <p
           aria-hidden
-          className="absolute inset-x-0 bottom-0 z-40 bg-primary px-2 py-1 text-2xs text-primary-foreground"
+          className="absolute inset-x-0 bottom-0 z-40 bg-primary px-2 py-1 text-meta text-primary-foreground"
         >
           Arrows move, Shift+Arrows resize, Enter keeps, Esc cancels
         </p>

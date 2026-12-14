@@ -14,7 +14,7 @@ export function RuntimeTag({ usable, why }: { usable: readonly StoredRuntime[] |
   }
   return (
     <Hint text={why ?? `${tag.missing} agents cannot use this.`}>
-      <span className="shrink-0 text-2xs whitespace-nowrap text-muted-foreground">{tag.label}</span>
+      <span className="shrink-0 text-meta whitespace-nowrap text-muted-foreground">{tag.label}</span>
     </Hint>
   )
 }

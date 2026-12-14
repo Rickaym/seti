@@ -40,7 +40,7 @@ function KindIcon({
             data-kind={tally.kind}
             className={cn('flex', tally.failed > 0 && 'text-destructive')}
           >
-            <ToolKindIcon kind={tally.kind} className="size-3" />
+            <ToolKindIcon kind={tally.kind} className="size-3.5" />
           </span>
         </Hint>
       )}
@@ -67,7 +67,7 @@ function GroupMarks({ outward, refused, failed }: { outward: number; refused: re
       {refused.length > 0 && (
         <Hint text={refused.join('\n')}>
           <span className="flex shrink-0 items-center gap-1 text-muted-foreground" data-testid="tool-group-blocked">
-            <ShieldAlert aria-hidden className="size-3" />
+            <ShieldAlert aria-hidden className="size-3.5" />
             {refused.length}
             <span className="max-sm:hidden">blocked</span>
           </span>
@@ -75,7 +75,7 @@ function GroupMarks({ outward, refused, failed }: { outward: number; refused: re
       )}
       {failed > 0 && (
         <span className="flex shrink-0 items-center gap-1 text-destructive" data-testid="tool-group-failed">
-          <X aria-hidden className="size-3" />
+          <X aria-hidden className="size-3.5" />
           {failed}
           <span className="max-sm:hidden">failed</span>
         </span>
@@ -133,7 +133,7 @@ function ToolGroupView({ rows, results, background, running, renderRow }: ToolGr
           aria-hidden
           data-tool-chevron=""
           className={cn(
-            'size-3 shrink-0 transition-transform motion-reduce:transition-none text-muted-foreground/70',
+            'size-3.5 shrink-0 transition-transform motion-reduce:transition-none text-muted-foreground/70',
             open && 'rotate-90',
           )}
         />

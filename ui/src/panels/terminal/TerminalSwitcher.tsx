@@ -51,7 +51,7 @@ export function TerminalSwitcher({
           >
             <EntryIcon terminal={terminal} current={terminal.id === current.id} />
             <span className="min-w-0 flex-1 truncate">{terminal.name}</span>
-            {label !== null && <span className="shrink-0 text-2xs text-muted-foreground">{label}</span>}
+            {label !== null && <span className="shrink-0 text-meta text-muted-foreground">{label}</span>}
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />

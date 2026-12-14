@@ -149,7 +149,7 @@ function NameRow({ hit, rootLabel, onPick }: { hit: FileNameHit; rootLabel: stri
         <span className="block truncate text-sm">
           <Marked text={nameOf(hit.path)} marks={rangesOf(hit.marks, nameStart, hit.path.length)} />
         </span>
-        <span className="block truncate text-2xs text-muted-foreground">
+        <span className="block truncate text-meta text-muted-foreground">
           {rootLabel}
           {folder !== '' && ' / '}
           <Marked text={folder} marks={rangesOf(hit.marks, 0, folder.length)} />
@@ -163,7 +163,7 @@ function TextRow({ hit, rootLabel, onPick }: { hit: FileTextHit; rootLabel: stri
   return (
     <button type="button" className={ROW} onClick={onPick}>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-2xs text-muted-foreground">
+        <span className="block truncate text-meta text-muted-foreground">
           {rootLabel} / {hit.path}:{hit.line}
         </span>
         <span className="block truncate font-mono text-xs [font-variant-ligatures:none]">
@@ -182,7 +182,9 @@ function Footer({ result }: { result: FileSearch }) {
   if (notes.length === 0) {
     return null
   }
-  return <p className="shrink-0 border-t border-border px-3 py-1.5 text-2xs text-muted-foreground">{notes.join(' ')}</p>
+  return (
+    <p className="shrink-0 border-t border-border px-3 py-1.5 text-meta text-muted-foreground">{notes.join(' ')}</p>
+  )
 }
 
 interface SearchResultsProps {

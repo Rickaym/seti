@@ -26,7 +26,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 function Tile({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg border border-border px-2.5 py-2">
-      <div className="text-2xs text-muted-foreground">{label}</div>
+      <div className="text-meta text-muted-foreground">{label}</div>
       <div className="font-prose text-base tabular-nums">{value}</div>
     </div>
   )

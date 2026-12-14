@@ -32,12 +32,12 @@ function FoundRow({ found, checked, onToggle }: { found: Found; checked: boolean
         className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-sm border border-border data-[on=true]:border-primary data-[on=true]:bg-primary data-[on=true]:text-primary-foreground"
         data-on={checked}
       >
-        {checked && <Check className="size-3" />}
+        {checked && <Check className="size-3.5" />}
       </span>
       <span className="min-w-0 flex-1">
         {found.draft.title !== '' && <span className="block truncate text-sm">{found.draft.title}</span>}
         <code className="block truncate font-mono text-xs text-muted-foreground">{found.draft.command}</code>
-        {found.known && <span className="text-2xs text-muted-foreground">Already in the runbook</span>}
+        {found.known && <span className="text-meta text-muted-foreground">Already in the runbook</span>}
       </span>
     </button>
   )

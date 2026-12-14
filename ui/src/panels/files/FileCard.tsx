@@ -118,17 +118,17 @@ export function FileCard({
         'focus-ring',
       )}
     >
-      <span className="grid size-9 shrink-0 place-items-center rounded-sm bg-primary/10 text-primary">
-        <Icon aria-hidden className="size-4.5" />
+      <span className="grid size-8 shrink-0 place-items-center rounded-sm bg-primary/10 text-primary">
+        <Icon aria-hidden className="size-4" />
       </span>
       <span className="block min-w-0 flex-1">
         <span className="block truncate text-sm leading-snug font-medium text-foreground">{nameOf(found.path)}</span>
-        <span className="block truncate text-2xs text-muted-foreground">{shown}</span>
-        {detail !== null && <span className="block text-2xs text-muted-foreground">{detail}</span>}
+        <span className="block truncate text-meta text-muted-foreground">{shown}</span>
+        {detail !== null && <span className="block text-meta text-muted-foreground">{detail}</span>}
         {head !== null && (
           <span
             data-file-head=""
-            className="mt-2 block overflow-hidden border-l-2 border-primary/30 bg-code/60 py-1 pr-2 pl-2 font-mono text-2xs leading-snug whitespace-pre text-foreground/80"
+            className="mt-2 block overflow-hidden border-l-2 border-primary/30 bg-code/60 py-1 pr-2 pl-2 font-mono text-meta leading-snug whitespace-pre text-foreground/80"
           >
             {head}
           </span>

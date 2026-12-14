@@ -94,7 +94,7 @@ export function AgentPicker({ tasks, picked, onPick, onNewAgent, newAgentBlocked
           type="search"
           aria-label="Search agents"
           placeholder="Search agents"
-          className="h-9 rounded-lg pl-8"
+          className="h-8 rounded-lg pl-8"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value)

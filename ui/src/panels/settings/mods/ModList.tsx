@@ -29,7 +29,7 @@ function SearchField({ value, onChange }: { value: string; onChange: (value: str
         type="search"
         aria-label="Search mods"
         placeholder="Search by name, publisher or category"
-        className="h-9 pr-8 pl-8"
+        className="h-8 pr-8 pl-8"
         value={value}
         onChange={(event) => {
           onChange(event.target.value)
@@ -78,11 +78,11 @@ function FilterTabs({
       }}
     >
       <div className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none]">
-        <TabsList variant="line" aria-label="Show" className="h-9">
+        <TabsList variant="line" aria-label="Show" className="h-8">
           {MOD_FILTERS.map((name) => (
             <TabsTrigger key={name} value={name} className="flex-none px-2">
               {FILTER_LABELS[name]}
-              <span className="text-2xs text-muted-foreground tabular-nums">{counts[name]}</span>
+              <span className="text-meta text-muted-foreground tabular-nums">{counts[name]}</span>
             </TabsTrigger>
           ))}
         </TabsList>

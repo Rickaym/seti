@@ -18,7 +18,7 @@ type Loaded =
 
 function MarkedText({ text, query }: { text: string; query: string }) {
   return (
-    <pre className="max-h-[60vh] overflow-y-auto border border-border bg-muted/30 p-2 font-mono text-2xs whitespace-pre-wrap wrap-anywhere">
+    <pre className="max-h-[60vh] overflow-y-auto border border-border bg-muted/30 p-2 font-mono text-meta whitespace-pre-wrap wrap-anywhere">
       {pieces(text, query).map((piece) =>
         piece.match ? (
           <mark key={piece.from} className="bg-warning/30 text-inherit">

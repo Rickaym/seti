@@ -117,7 +117,7 @@ function AgentRow({ agent, onClean }: { agent: AgentStorage; onClean: () => void
           {agent.root?.over_quota === true && <QuotaMark root={agent.root} />}
           {agent.move !== null && <MoveMark move={agent.move} />}
         </div>
-        <div className="text-2xs text-muted-foreground">
+        <div className="text-meta text-muted-foreground">
           {STATE_WORDS[agent.state]}, active {relativeTime(agent.last_activity)}, {rebuildableWords(agent)}
           {clonesWords(agent)}
           {measuredWords(agent)}

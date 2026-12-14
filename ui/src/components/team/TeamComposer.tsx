@@ -192,7 +192,7 @@ export function TeamComposer({ members }: { members: readonly TeamMember[] }) {
           </Button>
         )}
       </div>
-      <p role="status" aria-label="Group chat status" className="min-h-4 truncate px-1 text-2xs text-muted-foreground">
+      <p role="status" aria-label="Group chat status" className="min-h-4 truncate px-1 text-meta text-muted-foreground">
         {(posted === null ? null : outcomeText(posted)) ??
           (touch
             ? '@ mentions an agent and reaches it mid-turn'

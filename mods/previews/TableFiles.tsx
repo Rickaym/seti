@@ -207,7 +207,7 @@ export function WorkbookFile({ url, name, download }: { url: string; name: strin
               onClick={() => {
                 setActive(index)
               }}
-              className="shrink-0 border-r border-border px-3 py-1.5 text-xs whitespace-nowrap text-muted-foreground hover:bg-muted aria-selected:bg-background aria-selected:font-medium aria-selected:text-foreground aria-selected:shadow-[inset_0_-2px_0_var(--primary)]"
+              className="shrink-0 border-r border-border px-3 py-1.5 text-ui whitespace-nowrap text-muted-foreground hover:bg-muted aria-selected:bg-background aria-selected:font-medium aria-selected:text-foreground aria-selected:shadow-[inset_0_-2px_0_var(--primary)]"
             >
               {each.name}
             </button>

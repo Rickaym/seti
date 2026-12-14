@@ -70,7 +70,7 @@ function ViewerHeader({
         <Hint slow text={target.path}>
           <div className="truncate text-sm font-medium">{nameOf(target.path)}</div>
         </Hint>
-        <div className="truncate text-2xs text-muted-foreground">{detail ?? (creating ? 'New file' : '')}</div>
+        <div className="truncate text-meta text-muted-foreground">{detail ?? (creating ? 'New file' : '')}</div>
       </div>
       <div ref={actionsRef} className="flex shrink-0 items-center gap-1.5 empty:hidden" />
       {meta !== null && (

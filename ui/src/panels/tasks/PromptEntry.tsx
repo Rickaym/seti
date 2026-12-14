@@ -67,7 +67,7 @@ export function PromptEntry({ taskId, row, voice }: { taskId: string; row: Promp
       </Spoken>
       {handover !== null && <BriefFold parts={handover} />}
       <QueueNote taskId={taskId} row={row} />
-      {inputs > 0 && <div className="text-2xs text-muted-foreground">sent with {updates(inputs)} from outside</div>}
+      {inputs > 0 && <div className="text-meta text-muted-foreground">sent with {updates(inputs)} from outside</div>}
     </div>
   )
 }

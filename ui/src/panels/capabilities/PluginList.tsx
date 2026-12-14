@@ -87,7 +87,7 @@ function PluginRowView({
           <span className="min-w-0">
             <span className="block truncate text-sm font-medium">{row.name}</span>
             {row.version !== null && (
-              <span className="block truncate text-2xs text-muted-foreground">{row.version}</span>
+              <span className="block truncate text-meta text-muted-foreground">{row.version}</span>
             )}
           </span>
           <OriginTag row={row} />

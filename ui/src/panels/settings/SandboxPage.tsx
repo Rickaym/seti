@@ -185,7 +185,7 @@ function SandboxForm({ status, onSaved }: { status: SandboxStatus; onSaved: (nex
                 patch({ domains: e.target.value })
               }}
             />
-            <p className="text-2xs text-muted-foreground">
+            <p className="text-meta text-muted-foreground">
               One per line; *.example.com for subdomains, name*.example.com or name{'{n}'}.example.com for names that
               vary in their first part ({'{n}'} is digits). Claude itself is always reachable.
             </p>
@@ -205,7 +205,7 @@ function SandboxForm({ status, onSaved }: { status: SandboxStatus; onSaved: (nex
                 patch({ hidden: e.target.value })
               }}
             />
-            <p className="text-2xs text-muted-foreground">
+            <p className="text-meta text-muted-foreground">
               Extra files or folders no agent reads. Always hidden: {status.built_in_hidden.join(', ')}.
             </p>
           </div>

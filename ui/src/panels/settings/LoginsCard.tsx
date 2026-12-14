@@ -91,7 +91,7 @@ interface Limits {
 /** The in-use login's reading source and last rate limit event, which its bars do not show. */
 function ReadingLine({ reading }: { reading: string | null }) {
   return reading === null ? null : (
-    <span className="text-micro text-muted-foreground" data-testid="usage-source">
+    <span className="text-meta font-medium text-muted-foreground" data-testid="usage-source">
       {reading}
     </span>
   )
@@ -140,8 +140,8 @@ function LoginRow({ login, active, limits, reading }: LoginRowProps) {
           <span className="flex min-w-0 items-center gap-2 text-sm">
             <span className={cn('truncate', active && 'font-semibold')}>{login.name}</span>
             {active && (
-              <span className="flex shrink-0 items-center gap-1 text-2xs text-success">
-                <Check className="size-3" />
+              <span className="flex shrink-0 items-center gap-1 text-meta text-success">
+                <Check className="size-3.5" />
                 In use
               </span>
             )}
@@ -279,7 +279,7 @@ function AddLogin({ onDone }: { onDone: () => void }) {
             className="inline-flex items-center gap-1 font-medium text-primary underline-offset-4 hover:underline"
           >
             Open the login page
-            <ExternalLink className="size-3" />
+            <ExternalLink className="size-3.5" />
           </a>{' '}
           and log in to the account you want to add.
         </li>

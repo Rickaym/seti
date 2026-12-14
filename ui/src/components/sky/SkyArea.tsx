@@ -35,13 +35,13 @@ interface Overlay {
 }
 
 /** A glass pill behind an overlaid group, shorter than the bar, that lets the sky show through. */
-const SCRIM = 'sky-scrim pointer-events-none absolute inset-y-1.5 rounded-full'
+const SCRIM = 'sky-scrim pointer-events-none absolute top-1/2 h-8 -translate-y-1/2 rounded-full'
 
-/** An overlaid group, padded so its scrim sits inside the bar's height. */
-const GROUP = 'relative flex shrink-0 items-stretch py-1.5'
+/** An overlaid group, centred in the bar's height with its scrim. */
+const GROUP = 'relative flex shrink-0 items-center'
 
 /** Positioned after the scrim, so it paints over it. */
-const ON_SCRIM = 'relative flex min-w-0 items-stretch'
+const ON_SCRIM = 'relative flex h-8 min-w-0 items-stretch'
 
 /**
  * The sky as the bar's whole background with the groups laid over it. The day's path keeps to the

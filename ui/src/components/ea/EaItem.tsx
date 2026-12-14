@@ -71,7 +71,7 @@ export function EaItem() {
           onClick={need === null && !touch ? start : disclosure.toggle}
           className={cn(ITEM, 'text-muted-foreground')}
         >
-          <Headset className="size-3 shrink-0" aria-hidden="true" />
+          <Headset className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="font-semibold tracking-wider">EA</span>
         </button>
       )}

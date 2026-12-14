@@ -33,7 +33,7 @@ export function PollerTestView({ result }: { result: PollerTestResult }) {
         </ul>
       )}
       {result.logs.length > 0 && (
-        <pre aria-label="Log" className="max-h-40 overflow-auto bg-muted p-2 text-2xs whitespace-pre-wrap">
+        <pre aria-label="Log" className="max-h-40 overflow-auto bg-muted p-2 text-meta whitespace-pre-wrap">
           {result.logs.join('\n')}
         </pre>
       )}

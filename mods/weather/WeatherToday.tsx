@@ -25,7 +25,7 @@ export function WeatherToday({ report, now, units, part, Fact }: WeatherTodayPro
             aria-label={`${current ? 'Now' : hourOf(sample.at)}: ${sample.label}, ${degrees(sample, units)}`}
             className={`grid justify-items-center gap-1 rounded-lg py-1.5 ${current ? 'bg-accent' : ''}`}
           >
-            <span className="text-2xs text-muted-foreground">{current ? 'Now' : hourOf(sample.at)}</span>
+            <span className="text-meta text-muted-foreground">{current ? 'Now' : hourOf(sample.at)}</span>
             <Icon className="size-4" />
             <span className="tabular-nums">{degrees(sample, units)}</span>
           </li>

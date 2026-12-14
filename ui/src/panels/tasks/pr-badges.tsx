@@ -39,9 +39,9 @@ export function ThreadsBadge({ count, bare = false }: { count: number; bare?: bo
     <span
       role="img"
       aria-label={hint}
-      className="flex shrink-0 items-center gap-0.5 text-2xs font-semibold text-warning-text tabular-nums"
+      className="flex shrink-0 items-center gap-0.5 text-meta font-semibold text-warning-text tabular-nums"
     >
-      <MessageSquare className="size-3" aria-hidden />
+      <MessageSquare className="size-3.5" aria-hidden />
       {count}
     </span>
   )

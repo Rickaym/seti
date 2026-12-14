@@ -124,7 +124,7 @@ export function FilterEditor({
       </Field>
       <details className="col-span-full border border-border p-2">
         <summary className="cursor-pointer font-medium">Filter API</summary>
-        <pre className="mt-2 text-2xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
+        <pre className="mt-2 text-meta leading-relaxed whitespace-pre-wrap text-muted-foreground">
           {WEBHOOK_FILTER_API_DOC}
         </pre>
       </details>

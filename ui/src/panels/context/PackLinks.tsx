@@ -29,7 +29,7 @@ export function PackLinks({ pack }: { pack: Pick<ContextPack, 'id' | 'linked_by_
   }
   const text = readers(links)
   return (
-    <p aria-label="Linked to" className="shrink-0 truncate text-2xs text-muted-foreground">
+    <p aria-label="Linked to" className="shrink-0 truncate text-meta text-muted-foreground">
       {text === '' ? 'Linked to no agent and not to the EA' : `Linked to ${text}`}
     </p>
   )

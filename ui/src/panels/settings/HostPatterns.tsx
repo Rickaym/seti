@@ -55,7 +55,7 @@ function PatternRow({ entry }: { entry: string }) {
       <span className="text-muted-foreground">{describeHostPattern(host)}</span>
       {caution !== null && (
         <span className="flex items-start gap-1 text-warning-text">
-          <TriangleAlert className="mt-px size-3 shrink-0" aria-hidden />
+          <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
           {caution}
         </span>
       )}
@@ -79,7 +79,7 @@ export function HostPatterns({
     return null
   }
   return (
-    <div className="space-y-2 text-2xs">
+    <div className="space-y-2 text-meta">
       {suggestions.length > 0 && (
         <ul aria-label="Pattern suggestions" className="space-y-1">
           {suggestions.map((suggestion) => (

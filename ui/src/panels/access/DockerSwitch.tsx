@@ -94,7 +94,7 @@ export function DockerRow({
       <Hint text={hint.filter((part) => part !== '').join(' ')}>
         <label htmlFor={id} className="min-w-0 flex-1">
           <span className="block font-medium">Docker</span>
-          <span className="block text-2xs text-muted-foreground">{noteOf(docker)}</span>
+          <span className="block text-meta text-muted-foreground">{noteOf(docker)}</span>
         </label>
       </Hint>
       {docker.unavailable !== 'unsandboxed' && (

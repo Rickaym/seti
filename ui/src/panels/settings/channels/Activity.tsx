@@ -39,7 +39,7 @@ function Row({ summary, detail }: { summary: ReactNode; detail: string }) {
       ) : (
         <details>
           <summary className="flex cursor-pointer list-none">{summary}</summary>
-          <pre className="mt-2 max-h-40 overflow-auto bg-muted p-2 font-mono text-2xs break-all whitespace-pre-wrap">
+          <pre className="mt-2 max-h-40 overflow-auto bg-muted p-2 font-mono text-meta break-all whitespace-pre-wrap">
             {detail}
           </pre>
         </details>

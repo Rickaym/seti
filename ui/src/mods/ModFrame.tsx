@@ -121,7 +121,7 @@ function FrameBody(props: ModFrameProps & { hash: string; narrow: boolean; onRel
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-auto">
       {!bridge.ready && (
-        <p className="pointer-events-none absolute top-2 left-3 text-2xs text-muted-foreground" aria-live="polite">
+        <p className="pointer-events-none absolute top-2 left-3 text-meta text-muted-foreground" aria-live="polite">
           Loading
         </p>
       )}

@@ -160,7 +160,7 @@ export function RolePicker({ owner, focus, onChanged, onNew, onLeave }: RolePick
         )}
       </div>
       {pack !== null && (
-        <span data-testid="task-role" className="max-w-full truncate text-2xs text-muted-foreground">
+        <span data-testid="task-role" className="max-w-full truncate text-meta text-muted-foreground">
           {roleLabel(pack.name, pack.body)}
         </span>
       )}
@@ -227,7 +227,7 @@ export function NewRoleDialog({
             setBody(e.target.value)
           }}
         />
-        <span className="text-2xs text-muted-foreground">
+        <span className="text-meta text-muted-foreground">
           A role pack under Context, in its system prompt from the next turn; other agents see its first line.
         </span>
       </Field>

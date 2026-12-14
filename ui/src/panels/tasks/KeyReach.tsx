@@ -1,7 +1,7 @@
 import type { ExistingConnection, KeyChange } from '@seti/shared'
 import { Users } from 'lucide-react'
 
-const LINE = 'bg-muted px-1.5 py-1 font-mono text-2xs break-all whitespace-pre-wrap'
+const LINE = 'bg-muted px-1.5 py-1 font-mono text-meta break-all whitespace-pre-wrap'
 
 function othersLine(others: number, name: string): string {
   if (others === 0) {
@@ -28,11 +28,11 @@ export function KeyReach({ change, existing }: { change: KeyChange; existing: Ex
           </code>
         ))}
         {change.body === true && <code className={LINE}>+ request bodies too</code>}
-        <span className="text-2xs text-muted-foreground">Hosts the proxy sends {existing.name} to</span>
+        <span className="text-meta text-muted-foreground">Hosts the proxy sends {existing.name} to</span>
       </div>
-      <p className="text-2xs break-all text-muted-foreground">Sent now to {existing.hosts.join(', ')}</p>
+      <p className="text-meta break-all text-muted-foreground">Sent now to {existing.hosts.join(', ')}</p>
       <p className="flex items-center gap-1 text-muted-foreground">
-        <Users className="size-3 shrink-0" aria-hidden />
+        <Users className="size-3.5 shrink-0" aria-hidden />
         {othersLine(existing.others ?? 0, existing.name)}
       </p>
     </div>

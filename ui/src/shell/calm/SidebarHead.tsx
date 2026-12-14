@@ -9,7 +9,7 @@ import { lendTakeoverActions } from './takeover'
 /** A takeover's Back button, named after the area that holds the sidebar, with its actions. */
 function TakeoverStart({ title, onBack }: { title: string | null; onBack: () => void }) {
   return (
-    <div className={cn('h-9 min-w-0 flex-1 items-center gap-1', title === null ? 'hidden' : 'flex')}>
+    <div className={cn('h-8 min-w-0 flex-1 items-center gap-1', title === null ? 'hidden' : 'flex')}>
       <Hint text="Back to where you were">
         <Button variant="ghost" size="icon-sm" aria-label="Back" className="rounded-md" onClick={onBack}>
           <ChevronLeft />
@@ -38,7 +38,7 @@ export function SidebarHead({ open, title, onBack }: SidebarHeadProps) {
       data-slot="sidebar-head"
       className={cn(
         'flex shrink-0 items-center gap-1 px-2 pt-2',
-        takeover && 'border-b border-border pb-1',
+        takeover && 'h-12 border-b border-border pt-0',
         !open && 'justify-center',
       )}
     >
