@@ -2,18 +2,18 @@ import { plainLine, withoutHidden, type MessageEdit, type PlainEmail, type Reque
 import { lookAlikeHosts } from '../key-host-flags.js'
 import { htmlDiffers, readHtml } from './email-html.js'
 import type { GmailSpec as Spec, GmailVerb } from './plain-gmail-table.js'
+import {
+  answeredOf,
+  forwardFact,
+  LEFT_OUT,
+  leavesOutSender,
+  senderOf,
+  threadFact,
+  threadOf,
+  type GmailLookup,
+  type SeenMessage,
+} from './plain-gmail-thread.js'
 import { shownMessage } from './plain-message.js'
-
-/** What an earlier read in the agent's turn said of a message; Seti never fetches mail for it. */
-export interface SeenMessage {
-  subject: string | null
-  from: string | null
-  date: string | null
-}
-
-export interface GmailLookup {
-  message: (id: string) => SeenMessage | null
-}
 
 /** The most recipients a notification may send to: three lines fit its card with no More. */
 const QUICK_RECIPIENTS = 3
@@ -92,7 +92,7 @@ function replyHeadline({ whom, input, seen }: Heading): string {
     return 'Reply to everyone on the thread'
   }
   const from = seen?.from ?? null
-  return from === null ? 'Reply to the sender' : `Reply to ${plainLine(from)}`
+  return from === null ? 'Reply to the sender' : `Reply to ${senderOf(from).shown}`
 }
 
 /** Each verb's headline: who the email goes to, as its first recipient and a count of the others. */
@@ -112,17 +112,6 @@ const HEADLINES: Readonly<Record<MailVerb, (heading: Heading) => string>> = {
 function headline(verb: MailVerb, all: readonly string[], heading: Omit<Heading, 'whom'>): string {
   const first = all[0]
   return HEADLINES[verb]({ ...heading, whom: first === undefined ? null : `${first}${more(all.length)}` })
-}
-
-/** What a forward carries as an earlier read in the turn named it, else that it is not shown. */
-function forwardFact(seen: SeenMessage | null): string {
-  if (seen === null || (seen.subject === null && seen.from === null)) {
-    return 'Forwards a message Seti has not seen; its content is not shown here'
-  }
-  const subject = seen.subject === null ? 'a message' : `"${plainLine(seen.subject, 120)}"`
-  const from = seen.from === null ? '' : ` from ${plainLine(seen.from)}`
-  const date = seen.date === null ? '' : `, ${plainLine(seen.date, 40)}`
-  return `Forwards ${subject}${from}${date}`
 }
 
 /** The text readers see: the plain body, or the HTML's text with each link's address. */
@@ -161,44 +150,68 @@ function editOf(spec: Spec, input: Record<string, unknown>, field: string, rich:
   return { field, max: BODY_MAX, broadcasts: false, subject, html, simplifies: html !== null && rich }
 }
 
-/** The facts under the headline, and whether one of them asks for a careful read. */
-function factsOf(verb: GmailVerb, input: Record<string, unknown>, seen: SeenMessage | null, problems: string[]) {
-  const thread = textOf(input, 'replyThreadId') ?? textOf(input, 'replyToMessageId')
+/** The fact on the message the email answers or forwards, which quotes its sender's words. */
+function answeredFact(verb: MailVerb, answers: boolean, seen: SeenMessage | null, thread: string | null) {
+  if (verb === 'forward') {
+    return forwardFact(seen)
+  }
+  return answers ? threadFact(verb, seen, thread) : null
+}
+
+/** The facts under the headline. */
+function factsOf(verb: MailVerb, input: Record<string, unknown>, content: ReturnType<typeof contentOf>) {
+  const { answered, problems } = content
   const notes = [
-    verb === 'forward' ? forwardFact(seen) : '',
+    answered ?? '',
     verb === 'send' && textOf(input, 'draftId') !== null ? 'Sends the draft as saved; its text is not shown here' : '',
     verb === 'reply' && input.replyAll === true ? 'Also goes to everyone else on the thread' : '',
-    thread !== null && verb !== 'reply' ? 'In an existing thread' : '',
     ...problems,
   ].filter((note) => note !== '')
   return notes
+}
+
+/** The subject as sent: the call's own, or for a reply "Re:" and its thread's subject. */
+function subjectOf(spec: Spec, own: string, thread: string | null): string | null {
+  if ('subject' in spec.fields) {
+    return plainLine(own, 300)
+  }
+  return spec.verb === 'reply' && thread !== null ? `Re: ${thread}` : null
+}
+
+/** What makes the email one to read with care: odd HTML or addresses, hidden text, a cut. */
+function problemsOf(body: ReturnType<typeof bodyOf>, all: readonly string[], hid: boolean, cut: boolean): string[] {
+  return [
+    ...(body.differs === null ? [] : [body.differs]),
+    ...addressFlags(all),
+    ...(hid ? ['Hidden characters removed here'] : []),
+    ...(cut ? ['The text is cut here; Details has all of it'] : []),
+  ]
 }
 
 /** What the email carries as its readers get it, and what keeps the request from being whole. */
 function contentOf(spec: Spec, verb: MailVerb, input: Record<string, unknown>, look: GmailLookup) {
   const { to, cc, bcc, hid: hidAddress } = addressesOf(input)
   const all = [...to, ...cc, ...bcc]
-  const messageId = textOf(input, 'messageId')
-  const seen = messageId === null ? null : look.message(messageId)
+  const { seen, answers } = answeredOf(verb, input, look)
+  const { thread, hid: hidThread } = threadOf(answers, seen)
   const body = bodyOf(input, BODY_FIELD[verb])
   const message = body.text.trim() === '' ? null : shownMessage(body.text)
   const subject = withoutHidden(textOf(input, 'subject') ?? '')
-  const hid = hidAddress || message?.hid === true || subject.hid
-  const problems = [
-    ...(body.differs === null ? [] : [body.differs]),
-    ...addressFlags(all),
-    ...(hid ? ['Hidden characters removed here'] : []),
-    ...(message?.cut === true ? ['The text is cut here; Details has all of it'] : []),
-  ]
+  const hid = hidAddress || message?.hid === true || subject.hid || hidThread
+  const leftOut = answers && leavesOutSender(seen, all, input.replyAll === true)
+  const problems = [...problemsOf(body, all, hid, message?.cut === true), ...(leftOut ? [LEFT_OUT] : [])]
+  const answered = answeredFact(verb, answers, seen, thread)
   const email: PlainEmail = {
     to,
     cc,
     bcc,
-    subject: 'subject' in spec.fields ? plainLine(subject.text, 300) : null,
+    subject: subjectOf(spec, subject.text, thread),
+    thread,
+    answered: seen === null ? null : answered,
     attachments: attachmentNames(input),
     signature: input.includeSignature === true,
   }
-  return { all, seen, body, message, problems, email }
+  return { all, seen, body, message, problems, email, answered }
 }
 
 const isMail = (verb: GmailVerb): verb is MailVerb => verb in BODY_FIELD
@@ -239,7 +252,7 @@ export function plainEmail(spec: Spec, input: Record<string, unknown>, look: Gma
   }
   const content = contentOf(spec, verb, input, look)
   const { all, seen, body, message, problems, email } = content
-  const notes = [...factsOf(verb, input, seen, problems), ...wideFacts(verb, content)]
+  const notes = [...factsOf(verb, input, content), ...wideFacts(verb, content)]
   return {
     actions: [{ text: headline(verb, all, { input, seen }), title: null, quoted: false }],
     note: notes.length === 0 ? null : notes.join('. '),

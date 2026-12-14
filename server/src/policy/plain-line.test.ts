@@ -1,4 +1,4 @@
-import { plainLine } from '@seti/shared'
+import { plainLine, withoutHidden } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 
 const ZERO_WIDTH = String.fromCodePoint(0x200b)
@@ -23,6 +23,23 @@ describe('plainLine', () => {
   it('puts line breaks, tabs, controls and line separators on one line', () => {
     expect(plainLine('Planning\n\nwith\tthe team\r\n')).toBe('Planning with the team')
     expect(plainLine(`One${BELL}two${LINE_SEPARATOR}three`)).toBe('One two three')
+  })
+
+  it('drops tag characters, and joiners and selectors that shape no emoji, and says it did', () => {
+    const tagged = `Invoice${String.fromCodePoint(0xe0049, 0xe0047)}`
+    expect(withoutHidden(tagged)).toEqual({ text: 'Invoice', hid: true })
+    expect(withoutHidden(`In${String.fromCodePoint(0x200d)}voice`)).toEqual({ text: 'Invoice', hid: true })
+    expect(withoutHidden(`Invoice${String.fromCodePoint(0xfe0f)}`)).toEqual({ text: 'Invoice', hid: true })
+    expect(withoutHidden(`Kanji${String.fromCodePoint(0xe0100)}`)).toEqual({ text: 'Kanji', hid: true })
+  })
+
+  it('keeps an emoji whole, its joiners and selectors included, and calls nothing hidden', () => {
+    const family = String.fromCodePoint(0x1f468, 0x200d, 0x1f469, 0x200d, 0x1f467)
+    const heart = String.fromCodePoint(0x2764, 0xfe0f)
+    const toned = String.fromCodePoint(0x1f469, 0x1f3fd, 0x200d, 0x1f4bb)
+    const keycap = `1${String.fromCodePoint(0xfe0f, 0x20e3)}`
+    const text = `Launch ${family} ${heart} ${toned} ${keycap}`
+    expect(withoutHidden(text)).toEqual({ text, hid: false })
   })
 
   it('caps the length, ending a cut line in an ellipsis', () => {

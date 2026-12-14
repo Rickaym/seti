@@ -237,6 +237,22 @@ export interface ModAsideApi {
   clear: (task: string) => Promise<number>
 }
 
+/** What a read-only MCP tool answered: its content blocks, and its structured content when sent. */
+export interface ModMcpResult {
+  content: unknown[]
+  structuredContent: unknown
+}
+
+/**
+ * Reads through an MCP server the user signed in to, with the mcp.read capability, which only
+ * bundled mods get. Seti calls the server on its own side with the user's token, which the mod
+ * never sees, and only with a tool the server's own listing marks read-only and not destructive.
+ */
+export interface ModMcpApi {
+  /** Calls `tool` on `server`, a connector id the grant names, such as google-calendar. */
+  call: (server: string, tool: string, args: Record<string, unknown>) => Promise<ModMcpResult>
+}
+
 /** Blocks a mod draws in agents' transcripts, for a mod whose manifest declares transcriptBlocks. */
 export interface ModTranscriptApi {
   /**
@@ -315,6 +331,8 @@ export interface ServerModApi {
   audit: (kind: string, summary: string, detail?: AuditDetail) => Promise<void>
   /** HTTPS to a host its net.fetch capability names, never to this machine or its networks. */
   fetch: (url: string, init?: ModFetchInit) => Promise<ModFetchResponse>
+  /** Read-only tools of MCP servers the user signed in to; needs the mcp.read capability. */
+  readonly mcp: ModMcpApi
   /** Answers one route its manifest declares, under /api/mods/<id>/. */
   route: (
     method: ModManifest['contributes']['routes'][number]['method'],

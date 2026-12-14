@@ -1,5 +1,6 @@
 import type { HostResolver, ServerModApi } from '@seti/mod-api'
 import { modScoped, type ModManifest } from '@seti/shared'
+import { forDelegate } from '../access.js'
 import { prDecorators } from '../pr-decorators.js'
 import { cachedOpenPrs } from '../prs.js'
 import { hostProxies } from '../subdomain-proxy.js'
@@ -49,7 +50,7 @@ export function hostProxyApi(target: ApiTarget): ServerModApi['registerHostProxy
   return (id, resolve: HostResolver) => {
     declared(manifest.contributes.hostProxies, id, manifest, 'host proxy')
     const key = modScoped(manifest.id, id)
-    const checked = async (host: string) => httpsOrigin(await resolve(host).catch(() => null))
+    const checked = async (host: string) => httpsOrigin(await forDelegate(async () => resolve(host)).catch(() => null))
     return target.track(hostProxies.register({ key, resolve: checked }))
   }
 }

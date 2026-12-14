@@ -1772,7 +1772,8 @@ interrupted only for that.
   plane from the call's own arguments and the names Seti learned from Slack's answers (CHN-33),
   with two more fields: `message`, the text the send carries as its readers will see it (Slack
   markup and known ids as names, every link followed by the address it opens unless its label is
-  that address, zero-width and direction characters removed), and `sends`, which makes Allow read
+  that address, zero-width, direction and tag characters removed, and a joiner or variation
+  selector removed unless it shapes an emoji), and `sends`, which makes Allow read
   Send. Slack's `slack_send_message`, `slack_send_message_draft`, `slack_schedule_message` and
   `slack_complete_file_upload` read "Send to #deploys", "Reply in a thread in #deploys", "Message
   Dana", "Draft a message to ...", "Schedule a message to ..." with when, and "Upload "report.pdf"
@@ -1897,11 +1898,38 @@ text/plain`), the message quoted as written and the note then; the card offers i
   `gmailmcp.googleapis.com`, whatever its name, and a call with an argument the table lacks, or
   any call of another server, gets the generic form (PERM-23). An email (`send_message`, `reply`,
   `forward`, `create_draft`, `update_draft`) carries `email`: To, Cc and Bcc with every address
-  in full (Bcc never hidden), the subject (empty reads "No subject"; null for a reply or forward,
-  which set none), the attached files' names and whether the user's signature is added. It reads
+  in full (Bcc never hidden), the subject (empty reads "No subject"; null for a forward, which
+  sets none), the attached files' names and whether the user's signature is added. It reads
   "Email ada@example.com and 2 more", "Reply to ...", "Forward to ...", "Draft to ..." or "Send a
   saved draft"; a reply without recipients and a forward name the sender and subject an earlier
-  Gmail read of the same turn gave the message, and Seti never fetches mail for this. The
+  Gmail read of the same turn gave the message, and Seti never fetches mail for this. Only a read
+  through the same MCP server as the call counts, and a read through another server never stands
+  in for it. A reply, and a send or draft that names a thread (`replyToMessageId`,
+  `replyThreadId`), names that thread by the same read: `thread` holds its subject on one line,
+  hidden characters and any "Re:" removed and cut to 120 characters, and a reply's subject reads
+  "Re: " and that subject, never a second "Re:". A send or draft that names both a message and a
+  thread counts as unseen unless the read placed that message in that thread. The first fact says
+  whom and when it answers, the sender by address first with any display name after it, quoted
+  and cut to 40 characters, and the date quoted: `In reply to bo@example.com ("Bo"), dated "Mon,
+1 Dec 2026"`; a send or draft, whose own subject line is the agent's, quotes the thread's
+  subject too (`In reply to "Quarterly numbers" from ...`). `email.answered` repeats that fact,
+  which holds the sender's words, so a reader can set it apart. When the call names its
+  recipients, is no reply to everyone, and leaves out the sender it answers, the facts add "The
+  person being answered is not among the recipients" as one to read with care. Hidden
+  characters in the read's subject, sender or date add the hidden-characters flag below. A
+  reply's facts never hold its thread's subject, which shows on its own subject line. Without
+  such a read the fact says "Replies in a thread Seti has not seen; its subject is not shown
+  here" ("In a thread ..." for a send or draft), `thread` and a reply's subject are null, and
+  `quick` is decided as for any other email, as a forward of a message Seti has not seen is only
+  noted. Every one-line form of the request names a known thread after its words, as ` in
+"Quarterly numbers"` with the subject cut to 80 characters and its own double quotes made
+  single: the agent's reason line, the phone's notification line (where the subject is cut first
+  so the recipients stay whole, and a line still past 80 characters is cut in the middle), the
+  audit summary of its answer or timeout, and the transcript note of an edit or timeout. The EA
+  says the recipients first and then the thread, marked as its sender's words ("wants to reply
+  to ana@example.com and 4 more, in the thread titled, in its sender's words, 'Quarterly
+  numbers'"); what it hands its model leaves the thread's subject and the call's own subject out
+  of that line and gives them as data. The
   `message` is the plain text; HTML-only mail shows the HTML's text with each link as "text
   (url)". When both are given they MUST say the same: the HTML's visible text (tags dropped,
   entities decoded, list bullets and spacing set aside) equals the text, every link's address is
@@ -1921,7 +1949,8 @@ text/plain`), the message quoted as written and the note then; the card offers i
   a message as spam", "Label a message: STARRED" and the like. A rule for `send_message`, `reply`
   or `forward` on that server is tagged `sends` (PERM-24).
   Why: the owner read an email request as its JSON, with the same text twice as text and HTML,
-  and wanted it to read as an email.
+  and wanted it to read as an email; a reply's card then named no subject, which is how the owner
+  tells threads apart and searches for them.
 - PERM-27: A question an MCP server asks its client during one of the agent's calls (MCP
   `elicitation/create`, or an `input_required` result's input request) MUST reach Seti on every
   runtime that lets a client answer it: Claude Code through the SDK's `onElicitation` answer (an
@@ -3825,7 +3854,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `summary`, `detail`. An EA action is `user` with `detail.via = ea`; sessions, identity proxies,
   devices and unauthenticated requests are marked in `via` likewise.
 - AUD-5: `hash = SHA-256(JSON([id, at, actor, kind, subject_type, subject_id, summary, detail, prev_hash]))`.
-  The first event links to 64 zeros. Appends are serialised under a lock on the head.
+  The first event links to 64 zeros. Appends are serialised under a lock on the head. Each text
+  field is hashed as it is stored: a lone surrogate becomes U+FFFD before both, and every cut
+  summary ends on a whole character.
 - AUD-7: Verification walks from the anchor to the head and reports the first event whose link or
   hash fails, as `{ok, checked, head_id, head_hash, broken_at, problem}`. Pruning after
   `audit_keep` moves the anchor to the last pruned hash.
@@ -3918,7 +3949,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   does not exist to it. Third-party text reaches agents only labelled as the mod's.
 - MOD-8: Capabilities, each scoped: `tasks.read`, `tasks.manage`, `chat.post`, `files.read`,
   `net.fetch` (named public hosts), `connection` (a value the control room adds and redacts),
-  `storage`, `notify`, `agents.context`, `messaging.adapter` (MOD-34); bundled only `seti.version`, `workspaces.layout`,
+  `storage`, `notify`, `agents.context`, `messaging.adapter` (MOD-34); bundled only `mcp.read` (MOD-40), `seti.version`, `workspaces.layout`,
   `tasks.ask`, `tasks.dream` (reads the dream log and whether Dreaming is on or has run; its UI
   half starts Dream now and the log's Undo as the user who clicked, under DRM-16 and DRM-18). A mod's start or stop only records an ask for the user; an agent so started is
   sandboxed at `self` with the default credential and its first message marked as the mod's.
@@ -3955,7 +3986,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `restart`, `mcp` or `settings`, nor any name with `seti:`; a manifest that names one is invalid.
 - MOD-27: A mod's command offered on the palette, an agent's header or menu, or a view SHOULD also
   be offered to the EA or carry `eaReason`, and a mod's route other than `GET` SHOULD name a
-  command offered to the EA or carry `eaReason`. A route's `command` MUST name one of the mod's
+  command offered to the EA or carry `eaReason`; a route marked `userOnly` SHOULD carry `eaReason`
+  (MOD-43). A route's `command` MUST name one of the mod's
   commands. The control room writes a warning to the mod's log for each one that does neither when
   it starts the mod; mod API 2.0.0 makes these MUST and refuses such a manifest.
 - MOD-28: A bundled mod MAY place a view at the bottom of the navigation (`navBottom`). In the menu
@@ -4083,6 +4115,34 @@ Optional and off by default: a maintenance session per agent that consolidates i
   nothing. A phone MUST NOT mount a card. A third-party mod MUST NOT place a card.
   Why: the sidebar is the control room's own surface, where a mod's card must neither push the
   user's agents around nor pass for the control room's own controls.
+- MOD-40: A bundled mod MAY read through MCP servers the user signed in to with the `mcp.read`
+  capability, which names servers by their connector id; a third-party manifest that asks for it
+  MUST be refused, and one that asks for it MUST be marked `securitySensitive`; the EA and agents
+  MUST NOT turn on or off, or change the settings of, a mod that asks for it, whatever its flag.
+  The control room makes each call in its own process, over HTTPS to the URL its connector list
+  names, with the host's own MCP sign-in saved for exactly that URL, never an agent's session or
+  a credential bundle, and the token MUST NOT reach the mod, its UI half, an error, a log or the
+  audit log. It MUST refuse a server the grant does not name, one the user has not signed in to, and a tool the server's own
+  `tools/list` does not mark `readOnlyHint: true`, or marks `destructiveHint: true`; a tool with no
+  annotations is refused. The mod gets only the tool's content and structured content.
+  Why: a status card can show the user's own calendar without a token in mod code, and a read-only
+  hint is the server's claim, so the user's choice of server is the defence that remains.
+- MOD-41: A mod's MCP read MUST carry arguments of at most 16 KB and take an answer of at most
+  256 KB, end within 10 seconds, and count against 10 reads a minute and 120 an hour per mod. It
+  speaks stateless MCP, one request per call with no session, offers no sampling, elicitation or
+  roots, answers no question a server asks, follows no redirect and never streams to the mod. A refusal reaches the mod as a status and the control
+  room's own words, with a server's message cleaned to one line without addresses, secrets or the
+  token. Each read writes one line to the mod's log with the server, the tool, the outcome and the
+  time, never the arguments or the answer.
+- MOD-42: Only a mod's own server code causes an MCP read. No route, op or tool passes a call
+  through, and the control room MUST refuse a read made while the mod answers the EA, an agent or
+  another mod: its route or command answering one of them, or its code run for an event they
+  started or that came from outside, such as a webhook delivery, a host proxy lookup for an
+  agent's egress, or the reading of an agent's send.
+- MOD-43: A bundled mod's route MAY be marked `userOnly`. The control room MUST refuse the EA,
+  agents' Seti tools and mods with 403 before the mod's handler runs, as for its own user-only
+  routes; paired devices reach no mod route. Such a route MUST NOT name a `command`, and SHOULD
+  carry `eaReason` (MOD-27).
 
 ## 18. Public surfaces
 

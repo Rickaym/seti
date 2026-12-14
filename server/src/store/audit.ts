@@ -1,13 +1,14 @@
 import { createHash } from 'node:crypto'
-import type {
-  AuditChainStatus,
-  AuditDetail,
-  AuditEvent,
-  AuditKind,
-  AuditPage,
-  AuditQuery,
-  AuditSubjectType,
-  ModAuditKind,
+import {
+  type AuditChainStatus,
+  type AuditDetail,
+  type AuditEvent,
+  type AuditKind,
+  type AuditPage,
+  type AuditQuery,
+  type AuditSubjectType,
+  type ModAuditKind,
+  wellFormed,
 } from '@seti/shared'
 import { sql, transaction, type Db, type Pool } from '../db.js'
 
@@ -133,8 +134,16 @@ async function sealPending(): Promise<void> {
   })
 }
 
+/** The event as UTF-8 storage keeps it, so what is hashed is what is stored. */
+const storable = (event: NewAuditEvent): NewAuditEvent => ({
+  ...event,
+  summary: wellFormed(event.summary),
+  subject_id: event.subject_id === null ? null : wellFormed(event.subject_id),
+})
+
 /** Stores the event as the new head; the caller holds the chain's lock in `tx`. */
-async function sealNew(tx: Db, event: NewAuditEvent, headHash: string): Promise<number> {
+async function sealNew(tx: Db, given: NewAuditEvent, headHash: string): Promise<number> {
+  const event = storable(given)
   const detail = JSON.stringify(event.detail)
   const [row] = await tx<{ id: number }[]>`INSERT INTO audit_event
       (at, actor, kind, subject_type, subject_id, summary, detail, prev_hash)

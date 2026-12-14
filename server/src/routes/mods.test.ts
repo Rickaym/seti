@@ -63,7 +63,12 @@ describe('Settings, Mods', () => {
         running: false,
         restart: false,
         problem: null,
-        capabilities: ['Keeps up to 1 MB of its own data in Seti.', 'Sends you notifications: Sample hello.'],
+        capabilities: [
+          'Keeps up to 1 MB of its own data in Seti.',
+          'Sends you notifications: Sample hello.',
+          'Reads through your own sign-in to google-calendar, only with tools the server marks read-only. ' +
+            'It never sees your token.',
+        ],
         notifications: [
           { id: 'hello', title: 'Sample hello', description: 'When the sample says hello', enabled: true },
         ],
@@ -107,10 +112,10 @@ describe('Settings, Mods', () => {
   })
 
   it('lets the EA turn an ordinary bundled mod on, and keeps safe mode the user alone', async () => {
-    expect((await sendOk<ModDetail>('PATCH', '/mods/sample', { enabled: true }, EA_AUTH)).enabled).toBe(true)
+    expect((await sendOk<ModDetail>('PATCH', '/mods/vim', { enabled: true }, EA_AUTH)).enabled).toBe(true)
     await auditEvents.settled()
-    expect((await auditEvents.latest('mod.enabled'))?.detail).toMatchObject({ via: 'ea' })
-    await sendOk('PATCH', '/mods/sample', { enabled: false }, EA_AUTH)
+    expect((await auditEvents.latest('mod.enabled'))?.detail).toMatchObject({ via: 'ea', mod: 'vim' })
+    await sendOk('PATCH', '/mods/vim', { enabled: false }, EA_AUTH)
     const refused = await sendRaw('PUT', '/mods', { safe_mode: true }, EA_AUTH)
     expect(refused.status).toBe(403)
     const safe = await sendOk<ModList>('PUT', '/mods', { safe_mode: true })
@@ -120,6 +125,19 @@ describe('Settings, Mods', () => {
     await auditEvents.settled()
     expect(await auditEvents.latest('mod.safe_mode_changed')).toMatchObject({ summary: 'Turned mod safe mode on' })
     await sendOk('PUT', '/mods', { safe_mode: false })
+  })
+
+  it('keeps a mod that reads through your MCP sign-ins the user alone, on, off and in its settings', async () => {
+    const sample = await sendOk<ModDetail>('GET', '/mods/sample')
+    expect(sample.security_sensitive).toBe(true)
+    const refusal = 'Only the user changes the Sample mod, in Seti'
+    for (const change of [{ enabled: true }, { settings: { greeting: 'Hi' } }]) {
+      const res = await sendRaw('PATCH', '/mods/sample', change, EA_AUTH)
+      expect(res.status).toBe(403)
+      expect(((await res.json()) as { error?: { detail?: string } }).error?.detail).toBe(refusal)
+    }
+    expect((await sendOk<ModDetail>('GET', '/mods/sample')).settings[0]?.value).toBe(sample.settings[0]?.value)
+    expect(modHost.get('sample')?.enabled).toBe(false)
   })
 
   it('keeps required mods on for the user and the EA, while their settings still change', async () => {

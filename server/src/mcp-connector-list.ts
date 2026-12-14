@@ -235,6 +235,12 @@ const SECRET_URLS = new Set(
   COMMON.flatMap((entry) => (entry.google === true && entry.url !== undefined ? [entry.url] : [])),
 )
 
+/** The remote URL of the common connector with this name; null for a name the list does not hold. */
+export function connectorUrl(name: string): URL | null {
+  const url = COMMON.find((entry) => entry.name === name)?.url
+  return url === undefined ? null : new URL(url)
+}
+
 /** Whether a server URL is a common connector whose own OAuth client signs in with a secret. */
 export const needsClientSecret = (url: unknown): boolean => typeof url === 'string' && SECRET_URLS.has(trimSlash(url))
 

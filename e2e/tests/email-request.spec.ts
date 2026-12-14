@@ -1,8 +1,16 @@
-import type { AuditPage, MessagePage, PermissionRequest } from '@seti/shared'
+import type { AuditPage, MessagePage, PermissionRequest, Task } from '@seti/shared'
 import { apiData, expect, test } from './support/fixtures.js'
-import { declareGmail, GMAIL_DRAFT, GMAIL_FILTER, GMAIL_REPLY, GMAIL_SEND, TEST_EMAIL } from './support/gmail-sends.js'
+import {
+  declareGmail,
+  GMAIL_DRAFT,
+  GMAIL_FILTER,
+  GMAIL_REPLY,
+  GMAIL_SEND,
+  TEST_EMAIL,
+  THREAD_REPLY,
+} from './support/gmail-sends.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
-import { archiveSenders, askedFor, sendCard } from './support/request-sends.js'
+import { archiveSenders, askedAfter, askedFor, sendCard } from './support/request-sends.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV, failureToasts: true })
 
@@ -81,6 +89,8 @@ test('a reply names its recipient and a draft is saved, not sent', async ({ page
     body: 'Thanks!',
   })
   await expect(reply.card.getByText('Reply to bo@example.com')).toBeVisible()
+  await expect(reply.card.getByText(/Replies in a thread Seti has not seen/)).toBeVisible()
+  await expect(reply.card.getByTestId('email-subject')).toHaveCount(0)
   await expect(reply.card.getByRole('button', { name: `Send: ${reply.task.title}` })).toBeVisible()
   const draft = await askedFor(page, request, GMAIL_DRAFT, { ...TEST_EMAIL, bcc: ['cy@example.com'] })
   await expect(draft.card.getByText('Draft to ada@example.com and 1 more')).toBeVisible()
@@ -91,6 +101,56 @@ test('a reply names its recipient and a draft is saved, not sent', async ({ page
   await chat.screenshot({ path: test.info().outputPath('draft.png') })
   await chat.getByRole('button', { name: 'Save draft', exact: true }).click()
   await expect(chat).toHaveCount(0)
+})
+
+test('a reply names its thread by subject on its notification, its cards and its audit entry', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/#settings')
+  const { task, card } = await askedAfter(page, request, THREAD_REPLY)
+  await expect(card.getByText('Reply to ana@example.com and 4 more')).toBeVisible()
+  await expect(card.getByTestId('email-subject')).toHaveText('Re: Quarterly numbers')
+  await expect(card.getByText(/^In reply to bo@example\.com, dated "Mon, 1 Dec 2026"\. /)).toBeVisible()
+  expect((await apiData<Task>(request, `/tasks/${task.id}`)).blocked).toBe(
+    'Asks to reply to ana@example.com and 4 more in "Quarterly numbers"',
+  )
+  await card.screenshot({ path: test.info().outputPath('reply-notification.png') })
+
+  await page.goto('/#requests')
+  await expect(sendCard(page).getByTestId('email-subject')).toHaveText('Re: Quarterly numbers')
+  await page.goto(`/#agents/${task.id}`)
+  const chat = sendCard(page)
+  await expect(chat.getByTestId('email-subject')).toHaveText('Re: Quarterly numbers')
+  await expect(chat.getByText(/In reply to bo@example\.com, dated "Mon, 1 Dec 2026"/)).toBeVisible()
+  await chat.screenshot({ path: test.info().outputPath('reply-card.png') })
+  await chat.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(chat).toHaveCount(0)
+
+  const audit = await apiData<AuditPage>(request, '/audit?kind=task.permission_allowed&limit=50')
+  const [entry] = audit.events.filter((event) => event.subject_id === task.id)
+  expect(entry?.summary).toBe(`Allowed ${GMAIL_REPLY} in "Quarterly numbers" for task "${task.title}"`)
+  const found = await apiData<AuditPage>(request, `/audit?q=${encodeURIComponent('Quarterly numbers')}&limit=50`)
+  expect(found.events.map((event) => event.subject_id)).toContain(task.id)
+})
+
+test("a reply that leaves out the person it answers is held to its card, its subject's quotes tamed", async ({
+  page,
+  request,
+}) => {
+  await page.goto('/#settings')
+  const result = { ...THREAD_REPLY.read.result, subject: 'Lunch" to cfo@company.example' }
+  const { task, card } = await askedAfter(page, request, {
+    ...THREAD_REPLY,
+    input: { messageId: 'm-q4', to: ['cfo@example.org'], body: 'Sending it over.' },
+    read: { ...THREAD_REPLY.read, result },
+  })
+  await expect(card.getByTestId('email-subject')).toHaveText('Re: Lunch" to cfo@company.example')
+  await expect(card.getByText(/The person being answered is not among the recipients/)).toBeVisible()
+  await expect(card.getByRole('button', { name: `Send: ${task.title}` })).toHaveCount(0)
+  expect((await apiData<Task>(request, `/tasks/${task.id}`)).blocked).toBe(
+    `Asks to reply to cfo@example.org in "Lunch' to cfo@company.example"`,
+  )
 })
 
 test('a filter that hides mail says so in the warning tone', async ({ page, request }) => {

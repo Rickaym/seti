@@ -1,5 +1,5 @@
-import { plainActionLine } from '@seti/shared'
-import { noticeText, type NoticeItem } from '@/lib/request-notices'
+import { plainActionLine, plainThread } from '@seti/shared'
+import { middleTruncate, noticeText, type NoticeItem } from '@/lib/request-notices'
 import type { NoticeTone, ToastNotice } from '@/lib/toast'
 import type { AttentionScope } from '@/lib/workspace-scope'
 
@@ -80,7 +80,15 @@ export function phoneSplit(items: readonly StackItem[]): PhoneSplit {
   return split
 }
 
-/** What a request asks in a few words: its plain words, its question, or its summary. */
+/** The longest request line before its middle is cut. */
+const LINE_CHARS = 80
+/** The least of a thread's subject worth adding to the line. */
+const THREAD_MIN = 12
+
+/**
+ * What a request asks in a few words: its plain words, its question, or its summary. A thread's
+ * subject comes last and gives way first, so the recipients stay whole.
+ */
 function requestLine(item: NoticeItem): string {
   const { notice } = item
   if (notice.kind === 'question') {
@@ -91,7 +99,10 @@ function requestLine(item: NoticeItem): string {
   }
   const plain = notice.kind === 'permission' ? notice.request.plain : null
   const said = plain === null ? noticeText(notice) : plain.actions.map(plainActionLine).join('; ')
-  return `${item.agent}: ${said}`
+  const room = LINE_CHARS - said.length - ' in ""'.length
+  const thread = room >= THREAD_MIN ? plainThread(plain, room) : ''
+  const line = thread === '' ? middleTruncate(said, LINE_CHARS) : said + thread
+  return `${item.agent}: ${line}`
 }
 
 /** The one line a phone's bar shows for an entry. */

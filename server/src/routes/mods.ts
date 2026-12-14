@@ -4,6 +4,7 @@ import { Hono, type Context } from 'hono'
 import { streamSSE, type SSEStreamingApi } from 'hono/streaming'
 import { currentRequestSource } from '../access.js'
 import { holdForRequest } from '../browser-session.js'
+import { refuseDelegates } from '../ea-guard.js'
 import { fail, HttpError, ok, valid, validJson } from '../http.js'
 import { changeMod, listMods, modDetail, setModSafeMode } from '../mods/actions.js'
 import { runModAction } from '../mods/commands.js'
@@ -82,6 +83,9 @@ async function dispatch(c: Context): Promise<Response> {
   const found = findModRoute(id, c.req.method === 'HEAD' ? 'GET' : c.req.method, rest)
   if (found === null) {
     return fail(c, 404, 'Not found')
+  }
+  if (found.route.userOnly) {
+    refuseDelegates(`use this route of the ${id} mod`)
   }
   const body: unknown = READ_METHODS.has(c.req.method) ? null : await c.req.json().catch(() => null)
   const request = { params: found.params, query: c.req.query(), body, caller: requestCaller() }

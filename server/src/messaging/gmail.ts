@@ -12,8 +12,11 @@ export const GMAIL_ADAPTER: MessagingAdapter = {
   sendFields: gmailSendFields,
   namesIn: () => [],
   display: (id, name) => plainLine(name ?? id),
-  words: async ({ taskId, tool, input }) =>
-    Promise.resolve(plainGmail(tool, input, { message: (id) => seenMessage(taskId, id) }) ?? plainMcp(tool, input)),
+  words: async ({ taskId, tool, input }) => {
+    const server = tool.split('__')[1] ?? ''
+    const look = { message: (id: string) => seenMessage(taskId, server, id) }
+    return Promise.resolve(plainGmail(tool, input, look) ?? plainMcp(tool, input))
+  },
   sentIn: gmailSentIn,
   summary: async () => Promise.resolve(null),
 }
