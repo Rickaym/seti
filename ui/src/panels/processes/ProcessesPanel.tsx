@@ -103,7 +103,7 @@ function ShellOutputView({ taskId, shell, live }: { taskId: string; shell: Backg
       )}
       <pre
         aria-label={`Output of ${shell.description ?? shell.id}`}
-        className="max-h-72 overflow-auto bg-muted/50 px-2 py-1.5 font-mono text-meta whitespace-pre-wrap break-all"
+        className="max-h-72 overflow-auto rounded-lg bg-muted/50 px-2 py-1.5 font-mono text-meta whitespace-pre-wrap break-all"
       >
         {data.text}
       </pre>
@@ -122,7 +122,7 @@ function ShellRow({ taskId, shell, now, onStop }: ShellRowProps) {
   const [open, setOpen] = useState(false)
   const title = shell.description ?? shell.command
   return (
-    <li data-testid="shell-row" className="border border-border">
+    <li data-testid="shell-row" className="rounded-lg border border-border">
       <div className="flex items-start gap-2 p-2">
         <Button
           variant="ghost"

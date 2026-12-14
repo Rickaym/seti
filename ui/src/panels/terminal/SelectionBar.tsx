@@ -16,7 +16,7 @@ export function SelectionBar({ term, text, onDone }: { term: Terminal; text: str
     <div
       role="toolbar"
       aria-label="Selection"
-      className="absolute top-2 right-2 z-10 flex gap-1 border border-border bg-background p-1 shadow-md"
+      className="absolute top-2 right-2 z-10 flex gap-1 rounded-xl border border-border bg-background p-1 shadow-md"
     >
       <Button
         variant="ghost"

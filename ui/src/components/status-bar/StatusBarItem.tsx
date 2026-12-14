@@ -24,7 +24,7 @@ export function CalmWord({ children }: { children: ReactNode }) {
 }
 
 const ITEM =
-  'flex h-full items-center gap-1.5 px-1.5 whitespace-nowrap outline-none pointer-coarse:min-w-11 pointer-coarse:justify-center pointer-coarse:px-2'
+  'flex h-full items-center gap-1.5 rounded-md px-1.5 whitespace-nowrap outline-none pointer-coarse:min-w-11 pointer-coarse:justify-center pointer-coarse:px-2'
 
 const ROW =
   'grid w-full shrink-0 grid-cols-[4.5rem_minmax(0,1fr)] items-start gap-3 border-b border-border px-4 py-2.5 text-left text-xs outline-none last:border-b-0'

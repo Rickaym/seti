@@ -31,7 +31,7 @@ function SampleFields({
   onBody: (value: string) => void
 }) {
   return (
-    <details className="col-span-full border border-border p-2">
+    <details className="col-span-full rounded-lg border border-border p-2">
       <summary className="cursor-pointer font-medium">Sample</summary>
       <p className="mt-1 text-muted-foreground">
         Paste a request the app sent to try it too. Seti reads it as this webhook&apos;s sender would, without checking
@@ -122,7 +122,7 @@ export function FilterEditor({
       <Field label="Code" full>
         <CodeEditor label="Filter code" className="min-h-56" value={script} onChange={setScript} />
       </Field>
-      <details className="col-span-full border border-border p-2">
+      <details className="col-span-full rounded-lg border border-border p-2">
         <summary className="cursor-pointer font-medium">Filter API</summary>
         <pre className="mt-2 text-meta leading-relaxed whitespace-pre-wrap text-muted-foreground">
           {WEBHOOK_FILTER_API_DOC}

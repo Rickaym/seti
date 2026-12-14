@@ -18,7 +18,7 @@ export function ScriptCode({ name, content }: { name: string; content: string })
       aria-label={`Code of ${name}`}
       // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrolling region needs keyboard focus
       tabIndex={0}
-      className="max-h-72 max-w-full overflow-auto border border-border bg-muted/30 px-2 py-1 font-mono text-meta leading-relaxed whitespace-pre"
+      className="max-h-72 max-w-full overflow-auto rounded-lg border border-border bg-muted/30 px-2 py-1 font-mono text-meta leading-relaxed whitespace-pre"
     >
       {content}
     </pre>

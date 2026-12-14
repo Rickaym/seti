@@ -50,7 +50,10 @@ export function ProxyRow({ task, sandboxed, onSaved }: { task: Task; sandboxed: 
     }
   }
   return (
-    <section aria-label="Proxy" className="flex min-w-0 items-center gap-2 border border-input px-2.5 py-1.5 text-xs">
+    <section
+      aria-label="Proxy"
+      className="flex min-w-0 items-center gap-2 rounded-lg border border-input px-2.5 py-1.5 text-xs"
+    >
       <Route className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
       <Hint text={hintOf(sandboxed, on)}>
         <label htmlFor={id} className="min-w-0 flex-1">

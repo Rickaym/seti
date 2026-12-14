@@ -76,7 +76,7 @@ function AddAgent({ subs, onAdd }: { subs: readonly ChannelSubscription[]; onAdd
               <li key={task.id}>
                 <button
                   type="button"
-                  className="flex w-full items-center gap-1.5 px-2 py-1.5 text-left hover:bg-muted"
+                  className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left hover:bg-muted"
                   onClick={() => {
                     setOpen(false)
                     onAdd(task.id)

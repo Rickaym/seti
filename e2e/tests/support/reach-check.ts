@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import { PAGE_BAR_PX, PAGE_TITLE_TYPE, pageBarProblems } from './page-bars.js'
-import { REACH_EXEMPT } from './reach-allowlist.js'
+import { REACH_EXEMPT, type ReachRule } from './reach-allowlist.js'
+import { CORNER_PROBE, squareChips } from './reach-corners.js'
 import { CONTROLS, reachProblems, type ReachProbe } from './reach-probe.js'
 import { cutOffContent } from './reach-scroll.js'
 
@@ -19,7 +20,7 @@ export const settled = async (page: Page, limitMs = 0) =>
     await (limit > 0 ? Promise.race([done, new Promise((resolve) => setTimeout(resolve, limit))]) : done)
   }, limitMs)
 
-const exemptFor = (rule: keyof ReachProbe['exempt']) =>
+const exemptFor = (rule: ReachRule) =>
   REACH_EXEMPT.filter((entry) => entry.rules.includes(rule))
     .map((entry) => entry.selector)
     .join(',')
@@ -31,12 +32,14 @@ async function probe(page: Page, phone: boolean): Promise<string[]> {
   const named = await page.evaluate(reachProblems, args)
   const cut = await page.evaluate(cutOffContent, { controls: CONTROLS, exempt: exempt.scroll })
   const bars = phone ? await page.evaluate(pageBarProblems, { height: PAGE_BAR_PX, type: PAGE_TITLE_TYPE }) : []
-  return [...named, ...cut, ...bars]
+  const corners = await page.evaluate(squareChips, { ...CORNER_PROBE, exempt: exemptFor('corners') })
+  return [...named, ...cut, ...bars, ...corners]
 }
 
 /**
  * The page as a spec left it: every control has an accessible name, every control on a phone
- * takes taps on at least 44 by 44 pixels, and no clipping box hides content no scroll reaches.
+ * takes taps on at least 44 by 44 pixels, no clipping box hides content no scroll reaches, and
+ * no small filled chip, badge or dot keeps four square corners.
  * On a phone every page header also has the shared height and title type, and nothing scrolls
  * sideways.
  */

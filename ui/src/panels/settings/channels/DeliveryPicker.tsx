@@ -89,7 +89,7 @@ export function DeliveryPicker({
                   type="button"
                   aria-pressed={choice === current}
                   className={cn(
-                    'flex min-h-11 w-full items-start gap-2 px-2 py-1.5 text-left hover:bg-muted',
+                    'flex min-h-11 w-full items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted',
                     choice === current && 'bg-accent',
                   )}
                   onClick={() => {

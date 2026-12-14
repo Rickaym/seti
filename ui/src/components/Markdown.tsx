@@ -192,7 +192,7 @@ const components: Components = {
   th: ({ node: _node, ...props }) => <th {...props} className={`${CELL} bg-muted font-semibold`} />,
   td: ({ node: _node, ...props }) => <td {...props} className={CELL} />,
   details: ({ node: _node, ...props }) => (
-    <details {...props} className="space-y-2 border border-border px-2 py-1 [&[open]>summary]:mb-1" />
+    <details {...props} className="space-y-2 rounded-lg border border-border px-2 py-1 [&[open]>summary]:mb-1" />
   ),
   summary: ({ node: _node, ...props }) => (
     <summary {...props} className="cursor-pointer text-muted-foreground select-none hover:text-foreground" />

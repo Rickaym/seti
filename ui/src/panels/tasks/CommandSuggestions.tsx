@@ -70,7 +70,7 @@ export function SuggestionList({
       role="listbox"
       aria-label={label}
       className={cn(
-        'z-20 max-h-72 w-full overflow-y-auto border border-border bg-popover py-1 text-xs text-popover-foreground shadow-md',
+        'z-20 max-h-72 w-full overflow-y-auto rounded-xl border border-border bg-popover py-1 text-xs text-popover-foreground shadow-md',
         placement === 'above' ? 'absolute bottom-full left-0 mb-1' : 'mt-1',
       )}
     >

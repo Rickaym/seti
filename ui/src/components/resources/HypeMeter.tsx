@@ -25,7 +25,7 @@ export function HypeMeter({
       aria-valuemax={100}
       aria-valuenow={Math.round(value)}
       data-hype={state}
-      className={cn('hype-meter h-1.5', className)}
+      className={cn('hype-meter h-1.5 overflow-hidden rounded-full', className)}
     >
       <div className="hype-fill" style={{ width: `${String(value)}%` }}>
         {(state === 'flow' || state === 'rage') && <div className="hype-sweep" />}

@@ -47,7 +47,7 @@ export function HintBubble({
         top: place?.top ?? 0,
         visibility: place === null ? 'hidden' : undefined,
       }}
-      className="pointer-events-none w-fit max-w-xs animate-in bg-foreground px-3 py-1.5 text-xs whitespace-pre-line text-background fade-in-0 zoom-in-95"
+      className="pointer-events-none w-fit max-w-xs animate-in rounded-lg bg-foreground px-3 py-1.5 text-xs whitespace-pre-line text-background fade-in-0 zoom-in-95"
     >
       {children}
       <span aria-hidden className={cn('absolute size-2.5 rotate-45 bg-foreground', ARROW[place?.side ?? side])} />

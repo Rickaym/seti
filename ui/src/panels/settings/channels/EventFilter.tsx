@@ -93,7 +93,7 @@ export function EventFilter({
                   toggle(kind)
                 }}
                 className={cn(
-                  'border border-border px-1.5 py-0.5 font-mono text-meta hover:bg-muted',
+                  'rounded-md border border-border px-1.5 py-0.5 font-mono text-meta hover:bg-muted',
                   chosen.includes(kind) && 'border-primary bg-primary/10 text-primary',
                 )}
               >

@@ -129,7 +129,7 @@ function CardPrs({ urls }: { urls: readonly string[] }) {
         <ul aria-label="Pull requests of this subagent">
           {urls.map((url) => (
             <li key={url}>
-              <CardPrLink url={url} className="px-2 py-1 text-xs hover:bg-accent pointer-coarse:min-h-11" />
+              <CardPrLink url={url} className="rounded-md px-2 py-1 text-xs hover:bg-accent pointer-coarse:min-h-11" />
             </li>
           ))}
         </ul>

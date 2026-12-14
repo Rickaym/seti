@@ -44,7 +44,7 @@ export function TaskHostsRow({
       </Hint>
       <ul className="flex min-w-0 flex-wrap gap-1">
         {shown.map((entry) => (
-          <li key={entry} className="flex min-w-0 items-center border border-border pl-1.5 text-meta">
+          <li key={entry} className="flex min-w-0 items-center rounded-md border border-border pl-1.5 text-meta">
             <span className="truncate font-mono">{entry}</span>
             <Button
               size="icon-xs"

@@ -128,7 +128,7 @@ export function FileCard({
         {head !== null && (
           <span
             data-file-head=""
-            className="mt-2 block overflow-hidden border-l-2 border-primary/30 bg-code/60 py-1 pr-2 pl-2 font-mono text-meta leading-snug whitespace-pre text-foreground/80"
+            className="mt-2 block overflow-hidden rounded-r-md border-l-2 border-primary/30 bg-code/60 py-1 pr-2 pl-2 font-mono text-meta leading-snug whitespace-pre text-foreground/80"
           >
             {head}
           </span>

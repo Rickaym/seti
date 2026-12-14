@@ -193,7 +193,7 @@ function PluginDetail({
             )}
           </>
         )}
-        <p className="flex items-start gap-2 border border-warning/40 bg-warning/10 px-2 py-1.5">
+        <p className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-2 py-1.5">
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           Plugins run third-party code on this machine as you; install only ones you trust.
         </p>

@@ -238,7 +238,7 @@ export function PollerEditor({
           }}
         />
       </Field>
-      <details className="col-span-full border border-border p-2">
+      <details className="col-span-full rounded-lg border border-border p-2">
         <summary className="cursor-pointer font-medium">Script API</summary>
         <pre className="mt-2 text-meta leading-relaxed whitespace-pre-wrap text-muted-foreground">{POLLER_API_DOC}</pre>
       </details>

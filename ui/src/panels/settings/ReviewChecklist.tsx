@@ -111,7 +111,7 @@ export function ReviewChecklist({
           <DialogTitle>Review {coverage.label}</DialogTitle>
         </DialogHeader>
         <p className="text-muted-foreground">A review rule holds only the tool it names. {basisLine(coverage)}</p>
-        <div className="flex items-center gap-2.5 border border-border px-2.5 py-2">
+        <div className="flex items-center gap-2.5 rounded-lg border border-border px-2.5 py-2">
           <div className="min-w-0 flex-1">
             <label htmlFor={wholeId} className="font-medium">
               Every tool of {coverage.label}
@@ -125,7 +125,7 @@ export function ReviewChecklist({
         {!whole && (
           <ul
             aria-label={`${coverage.label} tools`}
-            className="max-h-[min(22rem,45dvh)] overflow-y-auto border border-border"
+            className="max-h-[min(22rem,45dvh)] overflow-y-auto rounded-lg border border-border"
           >
             {rows.map((tool) => (
               <ToolRow

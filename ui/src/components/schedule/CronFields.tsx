@@ -87,7 +87,7 @@ export function CronFields({ value, onChange }: { value: CronSchedule; onChange:
           />
         </Field>
       )}
-      <div className="col-span-full border border-border bg-muted/40 px-3 py-2">
+      <div className="col-span-full rounded-lg border border-border bg-muted/40 px-3 py-2">
         <SchedulePreview schedule={value} />
       </div>
     </>

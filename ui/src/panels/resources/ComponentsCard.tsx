@@ -14,7 +14,7 @@ const STATE_DOT: Record<ComponentResources['state'], string> = {
 function State({ component }: { component: ComponentResources }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span className={cn('size-2 shrink-0', STATE_DOT[component.state])} aria-hidden />
+      <span className={cn('size-2 shrink-0 rounded-full', STATE_DOT[component.state])} aria-hidden />
       <span className={cn(component.state === 'down' && 'font-semibold text-destructive')}>{component.state}</span>
     </span>
   )

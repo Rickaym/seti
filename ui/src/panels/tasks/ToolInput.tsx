@@ -24,7 +24,7 @@ function CommandInput({ block, source, taskId }: InputProps) {
         text={command}
         source={source === null ? null : { ...source, pick: fullCommandText }}
         label="Full command"
-        className="max-h-64 border border-border bg-background/60 py-1.5 pr-8 pl-2"
+        className="max-h-64 rounded-lg border border-border bg-background/60 py-1.5 pr-8 pl-2"
         copy="Copy command"
         language="bash"
       />

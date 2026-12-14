@@ -16,7 +16,7 @@ const CodeMirrorEditor = lazy(async () => import('./CodeMirrorEditor').then((m) 
 
 /** The textarea's frame, so the editor that replaces it keeps its size and focus ring. */
 const FRAME =
-  'flex w-full resize-y flex-col overflow-hidden rounded-none border border-input bg-transparent font-mono text-xs leading-relaxed [font-variant-ligatures:none] focus-within:border-ring focus-within:ring-1 focus-within:ring-ring/50 pointer-coarse:text-base dark:bg-input/30'
+  'flex w-full resize-y flex-col overflow-hidden rounded-lg border border-input group-has-[[data-testid=text-find]]/find:rounded-t-none bg-transparent font-mono text-xs leading-relaxed [font-variant-ligatures:none] focus-within:border-ring focus-within:ring-1 focus-within:ring-ring/50 pointer-coarse:text-base dark:bg-input/30'
 
 const NONE: Extension = []
 

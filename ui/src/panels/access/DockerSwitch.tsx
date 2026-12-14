@@ -88,7 +88,7 @@ export function DockerRow({
     <section
       aria-label="Docker"
       data-reach-key="docker"
-      className="flex min-w-0 items-center gap-2 border border-input px-2.5 py-1.5 text-xs"
+      className="flex min-w-0 items-center gap-2 rounded-lg border border-input px-2.5 py-1.5 text-xs"
     >
       <Container className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
       <Hint text={hint.filter((part) => part !== '').join(' ')}>

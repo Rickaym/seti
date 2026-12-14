@@ -34,7 +34,7 @@ export function ClientSecretNote({ server, onSaved }: { server: McpServer; onSav
       onSubmit={(event) => void save(event)}
     >
       <Hint text="Its sign-in needs the secret of the OAuth client it was added with. Copy it from that client in your provider's console; Seti stores it with Claude Code and never shows it again.">
-        <span className="bg-warning/20 px-1.5 py-0.5 max-md:col-span-2 max-md:justify-self-start">
+        <span className="rounded-md bg-warning/20 px-1.5 py-0.5 max-md:col-span-2 max-md:justify-self-start">
           Client secret missing.
         </span>
       </Hint>
