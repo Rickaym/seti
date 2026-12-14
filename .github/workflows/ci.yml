@@ -409,6 +409,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           playwright-deps: 'true'
+      - run: sudo find /etc/apt/sources.list.d -maxdepth 1 -name 'microsoft*' -delete
       - run: pnpm --filter @seti/e2e exec playwright install --with-deps webkit
       - run: pnpm build
       - run: pnpm e2e --project=webkit
