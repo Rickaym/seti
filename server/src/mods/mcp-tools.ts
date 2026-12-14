@@ -2,8 +2,11 @@ import { isRecord } from '@seti/shared'
 import { HttpError } from '../http.js'
 import { MCP_PROTOCOL, plainReason, postMcp, type McpAnswer, type McpRequest } from '../mcp-rpc.js'
 
+type McpReadLimit =
+  'argsBytes' | 'resultBytes' | 'listBytes' | 'listPages' | 'listTtlMs' | 'timeoutMs' | 'perMinute' | 'perHour'
+
 /** The caps on one mod read through an MCP server; none is a setting. */
-export const MCP_READ_LIMITS = {
+export const MCP_READ_LIMITS: Readonly<Record<McpReadLimit, number>> = {
   argsBytes: 16 * 1024,
   resultBytes: 256 * 1024,
   listBytes: 512 * 1024,
@@ -12,7 +15,7 @@ export const MCP_READ_LIMITS = {
   timeoutMs: 10_000,
   perMinute: 10,
   perHour: 120,
-} as const
+}
 
 /**
  * Seti's client info and no client capabilities: no sampling, no elicitation and no roots, so a
