@@ -4220,7 +4220,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   hides the tab bar still offers it; the strip marks health only while something has failed, which
   opens Status as a sheet; and the other status items sit in one block under More, below the tools.
   Text takes one of seven sizes, each with its line height: micro, meta, UI, prose,
-  subheading, heading and display; prose and headings are serif, the interface sans.
+  subheading, heading and display; prose and headings are serif, the interface sans. A menu's
+  items read at the UI size, the size of the row or button that opens it, and at the meta size
+  under the compact density. A chat's message box laps the end of its transcript, so text that
+  scrolls down ends behind the box itself and never at a line above it.
 - API-25: An agent's one mark is its planet: a circle in its colour (API-29) that is also its
   state, the same in the list, the rail, Needs you, the header, a grid tile, Requests, the command
   palette and on Home's map. The planet is filled while the agent runs, with a thin arc that orbits
