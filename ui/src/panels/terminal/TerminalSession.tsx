@@ -91,19 +91,15 @@ function useXterm(themeKey: string): { ref: RefCallback<HTMLDivElement>; term: T
     }
     refit()
     const loaded = family === '' ? document.fonts.ready : document.fonts.load(`${String(fontSize)}px ${family}`)
-    // The view connects once its cells are measured, so the shell starts at its real size.
-    void loaded
-      .catch(() => undefined)
-      .then(() => {
-        if (!live) {
-          return
-        }
-        // xterm measures its cells only when the family changes, so step off it and back.
-        created.options.fontFamily = 'monospace'
-        created.options.fontFamily = family
-        refit()
-        setTerm(created)
-      })
+    void loaded.then(() => {
+      if (!live) {
+        return
+      }
+      // xterm measures its cells only when the family changes, so step off it and back.
+      created.options.fontFamily = 'monospace'
+      created.options.fontFamily = family
+      refit()
+    })
     const observer = new ResizeObserver(refit)
     observer.observe(host)
     const unfont = terminalFont.subscribe(() => {
@@ -112,6 +108,7 @@ function useXterm(themeKey: string): { ref: RefCallback<HTMLDivElement>; term: T
     })
     host.addEventListener('keydown', keepKeys)
     opened.current = { term: created, host }
+    setTerm(created)
     return () => {
       live = false
       untouch()
