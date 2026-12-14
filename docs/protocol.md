@@ -4481,12 +4481,20 @@ Optional and off by default: a maintenance session per agent that consolidates i
   phone) that Esc, a click outside or the item closes, and it starts closed on every visit
   whatever an older Seti remembered. A pending request has one frame, its card, in the chat
   column, the agent's right panel and the Requests page alike.
-- API-28: A turn that edited files ends, before its result line, with one quiet line: "Edited N
-  files" and the lines added and removed. The figures come from the turn's own edit and write
+- API-28: A turn that edited files ends with one quiet line in place of its result line: "Edited
+  N files", the lines added and removed, then the result line's facts (steps, time and cost),
+  without the words "Turn done". A turn that did not run to its end keeps its outcome in words
+  and in the result line's tone after the counts ("Turn failed: hit the step limit", "Turn
+  interrupted"). The line keeps the result line's Copy reply and ends with its Diff button, an
+  icon alone on a narrow line. It never wraps: a narrow line drops the cost, then the time, and
+  then cuts the rest from its end, so the file and line counts and the outcome's lead ("Turn
+  failed") stay whole while its reason may cut; the line's tooltip holds every fact. A turn that
+  edited nothing ends with its result line alone.
+  The figures come from the turn's own edit and write
   calls that finished, its subagents' included, summed per file over the calls since the previous
   turn ended; a command that changes files, such as a formatter, is not an edit call and is not
   counted, and a call whose counts are not on record leaves the totals out rather than guess. A
-  turn whose start is not among the rows read, and a turn that edited nothing, get no line.
+  turn whose start is not among the rows read keeps its plain result line.
   Opening the line lists the files with their status and counts. Its Diff
   button opens the agent's Diff tab (HST-15), and a listed file opens that tab on the file in the
   repository that holds it; on a phone the tab covers the screen as the panel does. The condensed
@@ -4516,8 +4524,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   grid tile) and stays put while the transcript scrolls; a wash of the colour behind the user's
   own messages; the caret, a faint ring round the focused message box and the Send control; the
   highlight of selected text, 32% of the colour over what it covers, with the text unchanged; and
-  small accents: the spinner of a running tool line, its plan's progress, the mark of its "Edited
-  N files" line and of its turn's result line, and the icon of a tool line under the pointer.
+  small accents: the spinner of a running tool line, its plan's progress, the mark of a turn's
+  end (the pen of its "Edited N files" line or the play mark of its result line), and the icon
+  of a tool line under the pointer.
   Body text and links never take it. Marks take the colour fitted to the theme at 3:1 on every
   surface they sit on and apart from the attention and failure colours; text on a wash or under
   the room keeps AA, and the icon on Send keeps 3:1. While the agent needs the user the ring and

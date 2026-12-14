@@ -32,13 +32,16 @@ const FAILURE: Record<NonNullable<TurnEnd['ending']>, string | null> = {
   other: null,
 }
 
+/** The outcome of a turn that ran to its end. */
+export const TURN_DONE = 'Turn done'
+
 /** How a turn ended, in plain words: "Turn done", "Turn failed: hit the step limit". */
 export function turnOutcome(end: Pick<TurnEnd, 'status' | 'ending' | 'error'>, interrupted: boolean): string {
   if (interrupted) {
     return 'Turn interrupted'
   }
   if (end.status !== 'error') {
-    return 'Turn done'
+    return TURN_DONE
   }
   if (end.ending === undefined) {
     return 'Turn failed'

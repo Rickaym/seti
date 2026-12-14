@@ -193,7 +193,8 @@ with another top-level folder.
   result carries them, else a runtime's patch or the call's before and after text. The browser
   copy of a Claude Code result drops the structured output except an edit's kind, file and the
   `+` or `-` mark of each changed line (`server/src/runtimes/claude/wire.ts`). The chat shows the
-  summary as `TurnEditsLine` before the turn's result line, and `server/src/digest.ts` adds it
+  summary as `TurnEditsLine` in place of the turn's result line, with the facts that
+  `turnEndParts` (`ui/src/lib/turn-end.ts`) builds for both lines, and `server/src/digest.ts` adds it
   after the turn's end, so nothing is stored and no git runs per turn (API-28).
 - **Clean.** `server/src/rebuildable.ts` finds candidates up to six levels down without entering a
   `.git` folder, a symlink or a candidate, then asks each candidate's repository with one
