@@ -4309,7 +4309,15 @@ Optional and off by default: a maintenance session per agent that consolidates i
   carry over. An archived agent and a subagent have no panel, and the next agent with one opens
   it again. The open tab lasts until the page reloads, while the width stays in the browser. On a
   phone, where the panel is a full-screen sheet over the chat, another agent opens on its chat.
-- API-36: A file open in Files shows one bar above its content: back, the file's name, then its
+- API-36: A terminal in an agent's Terminal tab (API-34) keeps its view while it is out of sight:
+  its screen, scrollback, cursor, selection and connection stay as they were. A home terminal
+  therefore stays in place as another agent opens (API-35), with no reconnect, no repaint and
+  focus where it was, and a keyboard move to another agent leaves focus in it rather than in the
+  message box. An agent's own terminal shows again at once when its agent opens, with no blank
+  frame, empty state or reconnect. A view out of sight lasts ten minutes and at most six are kept,
+  the one hidden longest going first; closing a terminal, or showing it alone or in a layout, ends
+  its kept view.
+- API-37: A file open in Files shows one bar above its content: back, the file's name, then its
   actions. The list's bar (place, search, order, hidden files, refresh), its folder path and a
   new-file form belong to the list and do not show while a file is open; back returns to them.
   Actions never take a second row: once the bar is narrow, as on a phone, Copy contents, Download
