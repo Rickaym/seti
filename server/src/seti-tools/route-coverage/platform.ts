@@ -185,6 +185,9 @@ export const PLATFORM_ROUTES: CoverageTable = {
   'POST /api/revisions/:id/revert': ea('revert_change'),
   'POST /api/revisions/seen': ea('mark_changes_seen'),
   'GET /api/revisions/unseen': ea('list_changes'),
+  'GET /api/search': gap(
+    "Search across agents' conversations. The user's alone until search_seti changes pass the EA simulation",
+  ),
   'GET /api/sessions': ea('list_sessions'),
   'GET /api/sessions/:id': same('GET /api/sessions'),
   'POST /api/sessions/:id/import': same('POST /api/sessions/import'),

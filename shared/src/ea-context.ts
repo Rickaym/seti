@@ -42,6 +42,8 @@ export interface EaSearchHit {
   kind: EaDocKind
   task_id: string | null
   task_title: string | null
+  /** The transcript message the excerpt is from; null for a PR's description. */
+  message_id: number | null
   pr_url: string | null
   pr_title: string | null
   repo: string | null

@@ -85,7 +85,7 @@ import { SESSION_RESCRUB } from './schema-rescrub.js'
 import { RESTART_CUTS } from './schema-restart.js'
 import { PACK_KIND, retireBuiltinRoles, ROLE_RUNTIME, rolesToPacks } from './schema-roles.js'
 import { AGENT_ROOT_MOVES } from './schema-root-moves.js'
-import { MESSAGE_SEARCH, MESSAGE_SEARCH_TALK, MESSAGE_TIME } from './schema-search.js'
+import { MESSAGE_SEARCH, MESSAGE_SEARCH_STATS, MESSAGE_SEARCH_TALK, MESSAGE_TIME } from './schema-search.js'
 import {
   CLAUDE_LOGINS,
   PERMISSION_REQUEST_CALL,
@@ -399,4 +399,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 210, name: 'team_member_deafened', sql: TEAM_MEMBER_DEAFENED },
   { version: 211, name: 'auth_notices', sql: AUTH_NOTICES, run: seedAuthSeen },
   { version: 212, name: 'away_last_hours', sql: AWAY_LAST_HOURS },
+  { version: 213, name: 'message_search_stats', sql: MESSAGE_SEARCH_STATS },
 ]

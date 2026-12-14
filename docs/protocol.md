@@ -4222,6 +4222,32 @@ Optional and off by default: a maintenance session per agent that consolidates i
   readers its place in the whole list, and Up, Down, Home and End move focus to any row. A list
   on a settings page that grows with use, such as storage's agents or the shared files, mounts
   50 rows and 50 more each time its end scrolls into view.
+- API-44: `GET /api/search` searches the conversation of every live agent (the user's prompts, the
+  updates handed to agents and the agents' replies) in one query over the transcript index.
+  Messages that hold the query's words as a phrase come first, then those that hold every word in
+  any order, newest first within each; the last word also matches as the start of a longer one. A
+  page holds 30 hits and the cursor of the next. A search has 2 seconds across all its queries,
+  enforced by transaction-local statement timeouts and the driver's cancellation, and running out
+  is reported as `timed_out`, never as an error; a caller that goes away cancels its queries. At
+  most two searches run at once, each on one pooled connection; up to two more wait, and a newer
+  search takes the place of the oldest waiting one, which answers 429. A hit carries its agent's
+  id, title, colour and workspace, the message's id and time, who spoke, and up to 200 characters
+  around the first match with the place of each matched word, credentials redacted as the
+  transcript view redacts them, on the message's text with its line breaks. With `related`, the
+  request runs no exact search and answers only what the EA's search index finds related, archived
+  agents' messages among them, under its own 2 second budget and the same cap. It embeds the query
+  only when embeddings are set up and the query holds no credential, and otherwise, or when the
+  embeddings call fails, it answers from its stemmed words. The route answers only Seti's own page:
+  a request whose `Sec-Fetch-Site` is anything but `same-origin` is refused before any query runs,
+  and one without the header must not ride a session cookie. A query holding a null character is
+  refused as invalid. The search is the user's alone: the route refuses the EA, agents' Seti tools
+  and mods before any query runs, and neither the EA nor agents have a tool for it. The palette
+  switches to this search when its query starts with `?`, which an empty palette also offers as
+  Search conversations. It asks for hits 200 ms after typing stops and for related ones in a
+  separate request only after an 800 ms pause, shows only the answer to the current query, groups
+  hits under each agent's planet and name with up to 8 related messages its hits do not hold in
+  their own group below, says in one quiet line when related search sent the query to the
+  embeddings provider, and opens a hit's agent with find on that message, in the hit's workspace.
 - API-7: Lenient reads: a client MUST fail only on a wrong outer shape. A bad field takes a
   default, a bad list item is dropped, an unknown enum value takes a safe default (`idle` for
   status), and each repair is reported.

@@ -159,6 +159,7 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
     path: `/tasks/${task.id}/search`,
     target: 'agent',
     toolRows: true,
+    ready: stream.fresh,
     root,
     jumpTo: rows.jumpTo,
     backToLatest: stream.backToLatest,

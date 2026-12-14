@@ -39,6 +39,12 @@ export function userApi(target: App | (() => App), options: Options = {}) {
     })
   return {
     sendRaw,
+    /** A GET that `signal` can abort, with `auth` in place of the file's auth when named. */
+    getRaw: async (url: string, { auth = fileAuth, signal }: { auth?: Headers; signal?: AbortSignal | undefined }) =>
+      app().request(`${prefix}${url}`, {
+        headers: { ...headers, ...auth },
+        ...(signal === undefined ? {} : { signal }),
+      }),
     /** A body sent as it is, such as a signed webhook delivery, with exactly the headers given. */
     sendText: async (method: string, url: string, raw: string | Uint8Array<ArrayBuffer>, exact: Headers) =>
       app().request(`${prefix}${url}`, { method, headers: exact, body: raw }),

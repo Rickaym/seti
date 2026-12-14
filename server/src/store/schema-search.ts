@@ -191,3 +191,12 @@ CREATE INDEX message_search_talk_words ON message_search USING gin (task_id, to_
 
 /** Finds one agent's messages in a time window, for reading what it did on a day. */
 export const MESSAGE_TIME = 'CREATE INDEX task_message_created ON task_message(task_id, created_at);'
+
+/**
+ * Word statistics of the conversation text, so the planner sees how rare a searched word is and
+ * reads the word index for it instead of walking every message newest first.
+ */
+export const MESSAGE_SEARCH_STATS = `
+CREATE STATISTICS message_search_talk_lexemes ON (to_tsvector('simple'::regconfig, talk)) FROM message_search;
+ANALYZE message_search;
+`

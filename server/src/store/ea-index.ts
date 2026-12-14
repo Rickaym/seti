@@ -37,6 +37,7 @@ export interface DocDetail {
   kind: EaDocKind
   task_id: string | null
   task_title: string | null
+  message_id: number | null
   pr_url: string | null
   title: string
   repo: string | null
@@ -117,7 +118,12 @@ export const eaIndex = {
     return true
   },
   /** Any-word matches; the score is the share of the words a document holds, rank breaks ties. */
-  textSearch: async (words: readonly string[], filter: SearchFilter, limit: number): Promise<RankedDoc[]> => {
+  textSearch: async (
+    words: readonly string[],
+    filter: SearchFilter,
+    limit: number,
+    signal?: AbortSignal,
+  ): Promise<RankedDoc[]> => {
     if (words.length === 0) {
       return []
     }
@@ -134,10 +140,15 @@ export const eaIndex = {
       )
       SELECT r.id, r.at, r.archived = 1 AS archived, (SELECT COUNT(*) FROM unnest(q.lexemes) AS l WHERE l = ANY(tsvector_to_array(r.tsv)))::float
           / GREATEST(cardinality(q.lexemes), 1) AS score
-      FROM ranked r, q ORDER BY score DESC, r.rank DESC, r.id DESC LIMIT ${limit}`
+      FROM ranked r, q ORDER BY score DESC, r.rank DESC, r.id DESC LIMIT ${limit}`.signal(signal)
   },
   /** Documents nearest to `vector` by cosine; the score is their similarity. Needs pgvector. */
-  vectorSearch: async (vector: readonly number[], filter: SearchFilter, limit: number): Promise<RankedDoc[]> => {
+  vectorSearch: async (
+    vector: readonly number[],
+    filter: SearchFilter,
+    limit: number,
+    signal?: AbortSignal,
+  ): Promise<RankedDoc[]> => {
     const type = sql.unsafe(`vector(${String(EMBEDDING_DIMENSIONS)})`)
     const target = vectorLiteral(vector)
     const { task_id: task, repo } = filter
@@ -146,17 +157,19 @@ export const eaIndex = {
         archived = 1 AS archived
       FROM ea_doc WHERE embedding IS NOT NULL AND (${task}::text IS NULL OR task_id = ${task})
         AND (${repo}::text IS NULL OR repo = ${repo} OR repo LIKE ${byName})
-      ORDER BY embedding::${type} <=> ${target}::${type} LIMIT ${limit}`
+      ORDER BY embedding::${type} <=> ${target}::${type} LIMIT ${limit}`.signal(signal)
   },
   /** The documents with their task's current title and a snippet around the words, in id order. */
-  details: async (ids: readonly number[], words: readonly string[]): Promise<DocDetail[]> => {
+  details: async (ids: readonly number[], words: readonly string[], signal?: AbortSignal): Promise<DocDetail[]> => {
     if (ids.length === 0) {
       return []
     }
     const query = words.length === 0 ? sql`NULL::tsquery` : sql`to_tsquery('english', ${words.join(' | ')})`
-    return sql<DocDetail[]>`SELECT d.id, d.kind, d.task_id, t.title AS task_title, d.pr_url, d.title, d.repo, d.at,
-        CASE WHEN ${query} IS NULL OR NOT (d.tsv @@ ${query}) THEN left(d.body, 500)
+    return sql<DocDetail[]>`SELECT d.id, d.kind, d.task_id, t.title AS task_title, d.message_id, d.pr_url, d.title,
+        d.repo, d.at, CASE WHEN ${query} IS NULL OR NOT (d.tsv @@ ${query}) THEN left(d.body, 500)
           ELSE ts_headline('english', d.body, ${query}, ${HEADLINE}) END AS snippet
-      FROM ea_doc d LEFT JOIN task t ON t.id = d.task_id WHERE d.id = ANY(${ids}::bigint[]) ORDER BY d.id`
+      FROM ea_doc d LEFT JOIN task t ON t.id = d.task_id WHERE d.id = ANY(${ids}::bigint[]) ORDER BY d.id`.signal(
+      signal,
+    )
   },
 }
