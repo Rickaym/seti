@@ -1,10 +1,6 @@
-import { Fragment, useEffect, useEffectEvent, useId, useRef, useState, type CSSProperties } from 'react'
+import { Fragment, useEffect, useEffectEvent, useId, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { prefersReducedMotion } from '@/lib/motion'
 import { decodeTimeline, PHRASE, TOKENS, type Decode } from '@/lib/wordmark'
-
-/** Where a capital sits in the SETI logo, relative to where it sits in the spelled-out phrase. */
-const logoOffset = (letter: number, at: number): CSSProperties =>
-  ({ '--from': `calc(${String(letter)} * (1ch + 0.3em) - ${String(at)} * (1ch + 0.06em))` }) as CSSProperties
 
 const ms = (value: number) => `${String(value)}ms`
 
@@ -38,9 +34,7 @@ const PHRASE_TEXT = (
           <span className="wordmark-link">{token.text}</span>
         ) : (
           <span>
-            <span className="wordmark-cap font-semibold" style={logoOffset(token.letter, token.at)}>
-              {token.capital}
-            </span>
+            <span className="wordmark-cap font-semibold">{token.capital}</span>
             {decodeTimeline(token.tail, token.at).map((decode) => (
               <DecodingChar key={decode.lockAt} decode={decode} />
             ))}
@@ -50,6 +44,42 @@ const PHRASE_TEXT = (
     ))}
   </span>
 )
+
+/** Rests each capital of the phrase on its letter of the SETI logo, as measured in the page. */
+function placeCapitals(logo: Element, capitals: NodeListOf<HTMLElement>) {
+  const letters = logo.firstChild
+  if (!(letters instanceof Text)) {
+    return
+  }
+  const range = document.createRange()
+  capitals.forEach((capital, index) => {
+    range.setStart(letters, index)
+    range.setEnd(letters, index + 1)
+    const shift = new DOMMatrixReadOnly(getComputedStyle(capital).transform).m41
+    const from = range.getBoundingClientRect().left - (capital.getBoundingClientRect().left - shift)
+    capital.style.setProperty('--from', `${String(from)}px`)
+  })
+}
+
+/** The phrase's font is proportional, so each capital's rest is measured, and again on any resize. */
+function useCapitalsOnLogo(root: RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const logo = root.current?.querySelector('.wordmark-logo') ?? null
+    const text = root.current?.querySelector('.wordmark-text') ?? null
+    if (root.current === null || logo === null || text === null) {
+      return undefined
+    }
+    const capitals = root.current.querySelectorAll<HTMLElement>('.wordmark-cap')
+    const sizes = new ResizeObserver(() => {
+      placeCapitals(logo, capitals)
+    })
+    sizes.observe(logo)
+    sizes.observe(text)
+    return () => {
+      sizes.disconnect()
+    }
+  }, [root])
+}
 
 /** How long the decoded letters take to fade as the logo closes. */
 const FOLD_MS = 80
@@ -108,6 +138,7 @@ function useOpen() {
 /** The SETI logo; hovering or keyboard focus decodes it into the phrase it stands for. */
 export function Wordmark() {
   const { open, root, setHovered, setFocused, close } = useOpen()
+  useCapitalsOnLogo(root)
   const phraseId = useId()
   const onEscape = useEffectEvent(close)
 
