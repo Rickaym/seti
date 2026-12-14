@@ -36,7 +36,8 @@ describe('a conversation snippet', () => {
   })
 
   it('redacts while the text still has its lines, then folds it onto one', () => {
-    const found = conversationSnippet('deploy notes\n  export API_TOKEN=Zt5Lw8Qe2Rn6Vb1x\nthen deploy', ['deploy'])
+    const value = 'Zt5Lw8Qe'.repeat(2)
+    const found = conversationSnippet(`deploy notes\n  export API_TOKEN=${value}\nthen deploy`, ['deploy'])
     expect(found.snippet).toBe('deploy notes export API_TOKEN=[redacted] then deploy')
     expect(marked(found)).toEqual(['deploy', 'deploy'])
   })
