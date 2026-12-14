@@ -248,17 +248,16 @@ ACTION_SPECS: list[ToolSpec] = [
         "restart_agent_session",
         "Restart an agent's session, as when its MCP servers failed to connect, a sign-in or config "
         "change should take effect, or it seems stuck: the conversation is kept, and its background "
-        "shells, processes and subagents end. A running turn stops first. With another runtime, "
-        "continue the agent there instead: a new session in the same folders, which gets a brief "
-        "of its work. With its own runtime, restart it on the model named instead. Needs the "
-        "user's yes.",
+        "shells, processes and subagents end. A running turn stops first. With runtime, continue the "
+        "agent on that runtime instead: a new session there in the same folders, which gets a brief "
+        "of its work. Needs the user's yes.",
         {
             "task": TASK_REF,
             "runtime": {
                 "type": "string",
                 "enum": ["claude", "codex", "gemini"],
-                "description": "Only when the user asks for it: the runtime to continue the agent on, "
-                "or its own to change its model. Seti refuses one the user has off.",
+                "description": "Only when the user asks for it: the runtime to continue the agent on. "
+                "Seti refuses one the user has off.",
             },
             "model": {
                 "type": "string",
