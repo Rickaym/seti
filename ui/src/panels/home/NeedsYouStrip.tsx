@@ -1,4 +1,5 @@
 import { listedStatus, waitsOnYou, type TaskListEntry } from '@seti/shared'
+import { ChangingText } from '@/components/ChangingText'
 import { StatusGlyph } from '@/components/StatusGlyph'
 import { useNeedsYou } from '@/hooks/useNeedsYou'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
@@ -48,7 +49,11 @@ export function NeedsYouStrip({ tasks }: { tasks: readonly TaskListEntry[] }) {
         >
           <StatusLight status={status} place="home" agent={task} />
           <span className="shrink-0 font-semibold">{task.title}</span>
-          <span className="truncate text-muted-foreground">{reasonLine(task, status)}</span>
+          <ChangingText
+            text={reasonLine(task, status)}
+            track={`strip:${task.id}`}
+            className="min-w-0 text-muted-foreground"
+          />
         </button>
       ))}
       {waiting.length > SHOWN && (
