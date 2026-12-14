@@ -8,6 +8,26 @@ export const GMAIL_REPLY = `mcp__${SERVER}__reply`
 export const GMAIL_DRAFT = `mcp__${SERVER}__create_draft`
 export const GMAIL_FILTER = `mcp__${SERVER}__create_filter`
 
+/**
+ * A reply to everyone on a thread, Ana and four more, after the agent read the message it
+ * answers, which names the thread's subject.
+ */
+export const THREAD_REPLY = {
+  tool: GMAIL_REPLY,
+  input: {
+    messageId: 'm-q4',
+    to: ['ana@example.com'],
+    cc: ['bo@example.com', 'cy@example.com', 'dee@example.com', 'eve@example.com'],
+    body: 'The numbers are in the sheet.',
+    replyAll: true,
+  },
+  read: {
+    tool: `mcp__${SERVER}__get_message`,
+    input: { messageId: 'm-q4' },
+    result: { id: 'm-q4', subject: 'Quarterly numbers', from: 'bo@example.com', date: 'Mon, 1 Dec 2026' },
+  },
+}
+
 /** Declares the server at Google's Gmail MCP host, as the connector catalogue adds it. */
 export function declareGmail(): void {
   editClaudeConfig((config) => ({

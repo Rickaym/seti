@@ -259,6 +259,46 @@ def test_an_email_names_its_recipient_and_subject_and_offers_to_read_the_text() 
     assert said(bare) == ["Atlas wants to email ada@example.com. Shall I read it, or allow it?"]
 
 
+REPLY_EMAIL = {
+    "to": ["ana@example.com"],
+    "cc": ["bo@example.com", "cy@example.com", "dee@example.com", "eve@example.com"],
+    "bcc": [],
+    "subject": "Re: Quarterly numbers",
+    "thread": "Quarterly numbers",
+    "attachments": [],
+    "signature": False,
+}
+
+
+def test_a_reply_names_its_thread_by_subject_once() -> None:
+    words = sent("Reply to ana@example.com and 4 more", quick=False)
+    reply = call(
+        "mcp__mail__reply",
+        {"messageId": "m1", "body": "Numbers below.", "replyAll": True},
+        plain={**words, "email": REPLY_EMAIL},
+    )
+    assert said(reply) == [
+        "Atlas wants to reply in 'Quarterly numbers' to ana@example.com and 4 more."
+        " Shall I read it, or allow it?"
+    ]
+    unseen = {**REPLY_EMAIL, "subject": None, "thread": None}
+    bare = call("mcp__mail__reply", {"messageId": "m1", "body": "Hi"}, plain={**words, "email": unseen})
+    assert said(bare) == ["Atlas wants to reply to ana@example.com and 4 more. Shall I read it, or allow it?"]
+
+
+def test_a_send_into_a_thread_names_the_thread_and_its_own_subject() -> None:
+    email = {**REPLY_EMAIL, "cc": [], "subject": "Follow-up"}
+    send = call(
+        "mcp__mail__send_message",
+        {"to": ["ana@example.com"], "subject": "Follow-up", "body": "Hi", "replyToMessageId": "m1"},
+        plain={**sent("Email ana@example.com"), "email": email},
+    )
+    assert said(send) == [
+        "Atlas wants to email ana@example.com, in the thread 'Quarterly numbers', subject 'Follow up'."
+        " Shall I read it, or allow it?"
+    ]
+
+
 WRAPPED_TEXT = [
     ('gh pr comment 68 -R acme/plans --body "Ready"', "Comment on acme/plans#68"),
     ('gh pr review 68 -R acme/plans --approve --body "Looks right"', "Approve acme/plans#68"),

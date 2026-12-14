@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { clip } from './clip.js'
 import { orDefault, type ResponseSchema } from './lenient.js'
 
 /** One write a request's command makes, in plain words. */
@@ -73,8 +74,17 @@ export interface PlainEmail {
   to: string[]
   cc: string[]
   bcc: string[]
-  /** The subject as sent, empty for none; null when the tool sets none, as on a reply. */
+  /**
+   * The subject as sent, empty for none; a reply's is "Re:" and its thread's subject. Null when
+   * the tool sets none and Seti has not seen the thread, as on a forward.
+   */
   subject: string | null
+  /**
+   * The subject of the thread a reply, or a send or draft into a thread, answers, as an earlier
+   * read of the agent's turn named it: one clean line, without "Re:". Null when Seti has not seen
+   * it or the email answers no thread.
+   */
+  thread: string | null
   /** The names of the files it attaches. */
   attachments: string[]
   /** Whether Gmail adds the user's signature under the text. */
@@ -148,6 +158,7 @@ const plainEmailSchema = z.object({
   cc: orDefault('cc', z.array(z.string()), []),
   bcc: orDefault('bcc', z.array(z.string()), []),
   subject: orDefault('subject', z.string().nullable(), null),
+  thread: orDefault('thread', z.string().nullable(), null),
   attachments: orDefault('attachments', z.array(z.string()), []),
   signature: orDefault('signature', z.boolean(), false),
 }) satisfies ResponseSchema<PlainEmail>
@@ -197,7 +208,16 @@ export function plainAsk(plain: RequestPlain): string {
     const line = plainLine(action)
     return `${line.charAt(0).toLowerCase()}${line.slice(1)}`
   })
-  return `${lines.join(', then ')}${otherSteps(plain)}`
+  return `${lines.join(', then ')}${plainThread(plain)}${otherSteps(plain)}`
+}
+
+/** The most of a thread's subject a one-line summary keeps. */
+const THREAD_CHARS = 80
+
+/** The thread an email answers, as ` in "Quarterly numbers"`; empty when Seti does not know it. */
+export function plainThread(plain: Pick<RequestPlain, 'email'> | null): string {
+  const thread = plain?.email?.thread ?? null
+  return thread === null ? '' : ` in "${clip(thread, THREAD_CHARS)}"`
 }
 
 /** The steps the actions leave out, as ", and 3 other steps"; empty when there are none. */

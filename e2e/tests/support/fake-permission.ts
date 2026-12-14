@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { StepActor } from './fake-steps.js'
+import { released, type StepActor } from './fake-steps.js'
 
 export const PERMISSION_PROMPT = 'deploy once I allow it'
 export const PERMISSION_COMMAND = 'make deploy'
@@ -161,11 +161,31 @@ async function askToStart(
 
 /** Asks for any tool call written after it as JSON `{"tool": ..., "input": {...}}`. */
 export const TOOL_CALL_PROMPT = 'make this tool call:'
+
+/** A read the stand-in makes first, as an agent reads a thread before it replies. */
+export interface ReadFirst {
+  tool: string
+  input: Record<string, unknown>
+  /** The read's answer, sent as its result's text in JSON. */
+  result: unknown
+  /** The folder whose step 0 the test releases once Seti has the read. */
+  gate: string
+}
+
 const toolCallOf = (prompt: string) =>
   JSON.parse(prompt.slice(prompt.indexOf(TOOL_CALL_PROMPT) + TOOL_CALL_PROMPT.length)) as {
     tool: string
     input: Record<string, unknown>
+    read?: ReadFirst
   }
+
+/** Makes the read and holds until the test releases it; false when the session ended meanwhile. */
+async function readFirst(actor: StepActor, read: ReadFirst): Promise<boolean> {
+  const id = `toolu_read_${randomUUID().slice(0, 8)}`
+  actor.assistant([{ type: 'tool_use', id, name: read.tool, input: read.input }])
+  actor.toolResult(id, JSON.stringify(read.result))
+  return released(actor, read.gate, 0)
+}
 const TOOL_CALL_DONE = 'Made the call.'
 
 /** Asks Seti for the call the prompt names; on a yes, answers that it ran and with what input. */
@@ -218,6 +238,9 @@ export async function actPermission(
   const id = `toolu_perm_${randomUUID().slice(0, 8)}`
   if (prompt.includes(TOOL_CALL_PROMPT)) {
     const call = toolCallOf(prompt)
+    if (call.read !== undefined && !(await readFirst(actor, call.read))) {
+      return
+    }
     actor.assistant([{ type: 'tool_use', id, name: call.tool, input: call.input }])
     const { result, reply } = await askToCall(canUseTool, id, call.input, call.tool)
     if (!actor.ended()) {

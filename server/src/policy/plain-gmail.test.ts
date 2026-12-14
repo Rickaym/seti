@@ -165,7 +165,7 @@ describe('replies, forwards and drafts', () => {
     expect(words('reply', { messageId: 'm1', body: 'Thanks!' }, seen)).toMatchObject({
       actions: [{ text: 'Reply to bo@example.com' }],
       quick: true,
-      email: { subject: null },
+      email: { subject: 'Re: Quarterly numbers', thread: 'Quarterly numbers' },
       edit: { field: 'body', subject: null },
     })
     expect(words('reply', { messageId: 'm1', body: 'Thanks!', replyAll: true })).toMatchObject({
@@ -178,7 +178,10 @@ describe('replies, forwards and drafts', () => {
     const plain = words('forward', { messageId: 'm1', to: ['cy@example.com'], forwardText: 'FYI' }, seen)
     expect(plain).toMatchObject({ actions: [{ text: 'Forward to cy@example.com' }], quick: false, sends: true })
     expect(plain?.note).toBe('Forwards "Quarterly numbers" from bo@example.com, Mon, 1 Dec 2026')
-    expect(words('forward', { messageId: 'm1', to: ['cy@example.com'] })?.note).toMatch(/has not seen/)
+    expect(plain?.email).toMatchObject({ subject: null, thread: null })
+    const unseen = words('forward', { messageId: 'm1', to: ['cy@example.com'] })
+    expect(unseen).toMatchObject({ quick: false, warn: false, email: { subject: null, thread: null } })
+    expect(unseen?.note).toBe('Forwards a message Seti has not seen; its content is not shown here')
   })
 
   it('keeps a draft light: nothing leaves', () => {

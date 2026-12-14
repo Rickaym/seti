@@ -49,6 +49,7 @@ function emailOf(reading: CliMessage): PlainEmail | null {
     cc: of('cc'),
     bcc: of('bcc'),
     subject: oneLineName(reading.subject.value, 300),
+    thread: null,
     attachments: [],
     signature: false,
   }

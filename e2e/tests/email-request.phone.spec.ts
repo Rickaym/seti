@@ -1,8 +1,8 @@
 import { expect, test } from './support/fixtures.js'
-import { declareGmail, GMAIL_DRAFT, GMAIL_REPLY, GMAIL_SEND, TEST_EMAIL } from './support/gmail-sends.js'
+import { declareGmail, GMAIL_DRAFT, GMAIL_REPLY, GMAIL_SEND, TEST_EMAIL, THREAD_REPLY } from './support/gmail-sends.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
-import { archiveSenders, askedFor, sendCard } from './support/request-sends.js'
+import { archiveSenders, askedAfter, askedFor, sendCard } from './support/request-sends.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV, failureToasts: true })
 
@@ -52,4 +52,19 @@ test('on a phone a reply and a draft show their answers in the sheet', async ({ 
   const draft = await askedFor(page, request, GMAIL_DRAFT, TEST_EMAIL)
   await expect(draft.card.getByRole('button', { name: `Save draft: ${draft.task.title}` })).toBeVisible()
   await expectFitsPhone(page, 'email notifications')
+})
+
+test("on a phone a reply's thread shows by subject in the bar, the sheet and the card", async ({ page, request }) => {
+  await page.goto('/#settings')
+  const { task, card } = await askedAfter(page, request, THREAD_REPLY)
+  await expect(card.getByTestId('email-subject')).toHaveText('Re: Quarterly numbers')
+  await expect(card.getByText(/^In reply to bo@example\.com, Mon, 1 Dec 2026\. /)).toBeVisible()
+  await expectFitsPhone(page, 'a reply notification')
+  await card.screenshot({ path: test.info().outputPath('reply-sheet.png') })
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-notice-bar]').getByRole('button', { name: /in "Quarterly numbers"$/ })).toBeVisible()
+  await page.goto(`/#agents/${task.id}`)
+  const chat = sendCard(page)
+  await expect(chat.getByTestId('email-subject')).toHaveText('Re: Quarterly numbers')
+  await expectFitsPhone(page, 'a reply card')
 })

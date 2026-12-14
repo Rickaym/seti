@@ -161,29 +161,83 @@ function editOf(spec: Spec, input: Record<string, unknown>, field: string, rich:
   return { field, max: BODY_MAX, broadcasts: false, subject, html, simplifies: html !== null && rich }
 }
 
-/** The facts under the headline, and whether one of them asks for a careful read. */
-function factsOf(verb: GmailVerb, input: Record<string, unknown>, seen: SeenMessage | null, problems: string[]) {
-  const thread = textOf(input, 'replyThreadId') ?? textOf(input, 'replyToMessageId')
+/** The "Re:" marks a subject may start with, which a reply's subject carries once. */
+const RE = /^(?:re\s*:\s*)+/i
+
+/**
+ * The subject of the thread an earlier read of the turn named, on one clean line with any "Re:"
+ * taken off, and whether its subject or sender held hidden characters; null when Seti saw none.
+ */
+function threadOf(answering: boolean, seen: SeenMessage | null): { thread: string | null; hid: boolean } {
+  if (!answering || seen === null) {
+    return { thread: null, hid: false }
+  }
+  const hid = visible(seen.subject ?? '').hid || visible(seen.from ?? '').hid
+  const thread = oneLineName(seen.subject ?? '', 120)
+    .replace(RE, '')
+    .trim()
+  return { thread: thread === '' ? null : thread, hid }
+}
+
+/**
+ * Whom and when a reply answers, as an earlier read named the message; a send or draft into a
+ * thread names its subject too, since its own subject line is the agent's. Else it says so.
+ */
+function threadFact(verb: MailVerb, seen: SeenMessage | null, thread: string | null): string {
+  if (seen === null || (seen.subject === null && seen.from === null)) {
+    const where = verb === 'reply' ? 'Replies in a thread' : 'In a thread'
+    return `${where} Seti has not seen; its subject is not shown here`
+  }
+  const named = verb === 'reply' || thread === null ? '' : `"${thread}" from `
+  const whom = seen.from === null ? named.replace(/ from $/, '') : `${named}${oneLineName(seen.from)}`
+  const date = seen.date === null ? '' : `, ${oneLineName(seen.date, 40)}`
+  return `In reply to ${whom === '' ? 'a message' : whom}${date}`
+}
+
+/** The message a reply or forward names, or the one a send or draft names as its thread. */
+function answeredId(verb: MailVerb, input: Record<string, unknown>): string | null {
+  if (verb === 'reply' || verb === 'forward') {
+    return textOf(input, 'messageId')
+  }
+  return textOf(input, 'replyToMessageId') ?? textOf(input, 'replyThreadId')
+}
+
+/** Whether the email answers a thread: a reply, or a send or draft that names one. */
+const answers = (verb: MailVerb, input: Record<string, unknown>) =>
+  verb === 'reply' || ((verb === 'send' || verb === 'draft') && answeredId(verb, input) !== null)
+
+/** The facts under the headline. */
+function factsOf(verb: MailVerb, input: Record<string, unknown>, content: ReturnType<typeof contentOf>) {
+  const { seen, email, problems } = content
   const notes = [
     verb === 'forward' ? forwardFact(seen) : '',
+    answers(verb, input) ? threadFact(verb, seen, email.thread) : '',
     verb === 'send' && textOf(input, 'draftId') !== null ? 'Sends the draft as saved; its text is not shown here' : '',
     verb === 'reply' && input.replyAll === true ? 'Also goes to everyone else on the thread' : '',
-    thread !== null && verb !== 'reply' ? 'In an existing thread' : '',
     ...problems,
   ].filter((note) => note !== '')
   return notes
+}
+
+/** The subject as sent: the call's own, or for a reply "Re:" and its thread's subject. */
+function subjectOf(spec: Spec, own: string, thread: string | null): string | null {
+  if ('subject' in spec.fields) {
+    return oneLineName(own, 300)
+  }
+  return spec.verb === 'reply' && thread !== null ? `Re: ${thread}` : null
 }
 
 /** What the email carries as its readers get it, and what keeps the request from being whole. */
 function contentOf(spec: Spec, verb: MailVerb, input: Record<string, unknown>, look: GmailLookup) {
   const { to, cc, bcc, hid: hidAddress } = addressesOf(input)
   const all = [...to, ...cc, ...bcc]
-  const messageId = textOf(input, 'messageId')
-  const seen = messageId === null ? null : look.message(messageId)
+  const answered = answeredId(verb, input)
+  const seen = answered === null ? null : look.message(answered)
+  const { thread, hid: hidThread } = threadOf(answers(verb, input), seen)
   const body = bodyOf(input, BODY_FIELD[verb])
   const message = body.text.trim() === '' ? null : shownMessage(body.text)
   const subject = visible(textOf(input, 'subject') ?? '')
-  const hid = hidAddress || message?.hid === true || subject.hid
+  const hid = hidAddress || message?.hid === true || subject.hid || hidThread
   const problems = [
     ...(body.differs === null ? [] : [body.differs]),
     ...addressFlags(all),
@@ -194,7 +248,8 @@ function contentOf(spec: Spec, verb: MailVerb, input: Record<string, unknown>, l
     to,
     cc,
     bcc,
-    subject: 'subject' in spec.fields ? oneLineName(subject.text, 300) : null,
+    subject: subjectOf(spec, subject.text, thread),
+    thread,
     attachments: attachmentNames(input),
     signature: input.includeSignature === true,
   }
@@ -239,7 +294,7 @@ export function plainEmail(spec: Spec, input: Record<string, unknown>, look: Gma
   }
   const content = contentOf(spec, verb, input, look)
   const { all, seen, body, message, problems, email } = content
-  const notes = [...factsOf(verb, input, seen, problems), ...wideFacts(verb, content)]
+  const notes = [...factsOf(verb, input, content), ...wideFacts(verb, content)]
   return {
     actions: [{ text: headline(verb, all, { input, seen }), title: null, quoted: false }],
     note: notes.length === 0 ? null : notes.join('. '),

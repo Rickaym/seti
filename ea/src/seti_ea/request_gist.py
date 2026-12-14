@@ -209,6 +209,21 @@ READS = ("Read", "Glob", "Grep", "LS")
 EDITS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 
 
+def _email_words(lines: list[str], email: Mapping[str, Any]) -> None:
+    """Names the thread an email answers by its subject, then the subject it sets of its own."""
+    thread = email.get("thread")
+    subject = email.get("subject")
+    named = isinstance(thread, str) and bool(thread.strip())
+    if named:
+        where = f"'{spoken(thread, TITLE_CHARS)}'"
+        if lines[0].startswith("reply to "):
+            lines[0] = f"reply in {where} to {lines[0].removeprefix('reply to ')}"
+        else:
+            lines[-1] += f", in the thread {where}"
+    if isinstance(subject, str) and subject.strip() and not (named and subject == f"Re: {thread}"):
+        lines[-1] += f", subject '{spoken(subject, TITLE_CHARS)}'"
+
+
 def plain_words(request: Mapping[str, Any]) -> str | None:
     """Seti's plain words for the whole command, with the PR's title and facts; None without them."""
     plain = request.get("plain")
@@ -222,9 +237,8 @@ def plain_words(request: Mapping[str, Any]) -> str | None:
         named = f", '{spoken(title, TITLE_CHARS)}'" if isinstance(title, str) and title else ""
         lines.append(f"{text[:1].lower()}{text[1:]}{named}")
     email = plain.get("email")
-    subject = email.get("subject") if isinstance(email, dict) else None
-    if isinstance(subject, str) and subject.strip() and lines:
-        lines[-1] += f", subject '{spoken(subject, TITLE_CHARS)}'"
+    if isinstance(email, dict) and lines:
+        _email_words(lines, email)
     note = plain.get("note")
     facts = f" ({spoken(note, TITLE_CHARS)})" if isinstance(note, str) and note else ""
     others = plain.get("others")

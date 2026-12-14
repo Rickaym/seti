@@ -1884,11 +1884,27 @@ text/plain`), the message quoted as written and the note then; the card offers i
   `gmailmcp.googleapis.com`, whatever its name, and a call with an argument the table lacks, or
   any call of another server, gets the generic form (PERM-23). An email (`send_message`, `reply`,
   `forward`, `create_draft`, `update_draft`) carries `email`: To, Cc and Bcc with every address
-  in full (Bcc never hidden), the subject (empty reads "No subject"; null for a reply or forward,
-  which set none), the attached files' names and whether the user's signature is added. It reads
+  in full (Bcc never hidden), the subject (empty reads "No subject"; null for a forward, which
+  sets none), the attached files' names and whether the user's signature is added. It reads
   "Email ada@example.com and 2 more", "Reply to ...", "Forward to ...", "Draft to ..." or "Send a
   saved draft"; a reply without recipients and a forward name the sender and subject an earlier
-  Gmail read of the same turn gave the message, and Seti never fetches mail for this. The
+  Gmail read of the same turn gave the message, and Seti never fetches mail for this. A reply, and
+  a send or draft that names a thread (`replyToMessageId`, `replyThreadId`), names that thread by
+  the same read: `thread` holds its subject on one line, hidden characters and any "Re:" removed
+  and cut to 120 characters, and a reply's subject reads "Re: " and that subject, never a second
+  "Re:". The first fact says whom and when it answers, "In reply to bo@example.com, Mon, 1 Dec
+  2026", and for a send or draft, whose own subject line is the agent's, the thread's subject too
+  ("In reply to "Quarterly numbers" from ..."); hidden characters in the read's subject or sender
+  add the hidden-characters flag below. The thread's subject stays out of the facts of a reply,
+  so a subject written like Seti's own facts cannot pass for one. Without such a read the fact says
+  "Replies in a thread Seti has not seen; its subject is not shown here" ("In a thread ..." for a
+  send or draft), `thread` and a reply's subject are null, and `quick` is decided as for any
+  other email, as a forward of a message Seti has not seen is only noted. Every one-line form of
+  the request names a known thread after its words, as ` in "Quarterly numbers"` cut to 80
+  characters: the agent's reason line, the phone's notification line (cut in the middle past 80
+  characters, as other long lines), the audit summary of its answer or timeout, the transcript
+  note of an edit or timeout, and the EA's spoken words ("wants to reply in 'Quarterly numbers'
+  to ana@example.com and 4 more"). The
   `message` is the plain text; HTML-only mail shows the HTML's text with each link as "text
   (url)". When both are given they MUST say the same: the HTML's visible text (tags dropped,
   entities decoded, list bullets and spacing set aside) equals the text, every link's address is
@@ -1908,7 +1924,8 @@ text/plain`), the message quoted as written and the note then; the card offers i
   a message as spam", "Label a message: STARRED" and the like. A rule for `send_message`, `reply`
   or `forward` on that server is tagged `sends` (PERM-24).
   Why: the owner read an email request as its JSON, with the same text twice as text and HTML,
-  and wanted it to read as an email.
+  and wanted it to read as an email; a reply's card then named no subject, which is how the owner
+  tells threads apart and searches for them.
 - PERM-27: A question an MCP server asks its client during one of the agent's calls (MCP
   `elicitation/create`, or an `input_required` result's input request) MUST reach Seti on every
   runtime that lets a client answer it: Claude Code through the SDK's `onElicitation` answer (an

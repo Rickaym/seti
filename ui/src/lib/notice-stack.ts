@@ -1,5 +1,5 @@
-import { plainLine } from '@seti/shared'
-import { noticeText, type NoticeItem } from '@/lib/request-notices'
+import { plainLine, plainThread } from '@seti/shared'
+import { middleTruncate, noticeText, type NoticeItem } from '@/lib/request-notices'
 import type { NoticeTone, ToastNotice } from '@/lib/toast'
 import type { AttentionScope } from '@/lib/workspace-scope'
 
@@ -90,8 +90,8 @@ function requestLine(item: NoticeItem): string {
     return `${who}: ${first?.prompt ?? ''}`
   }
   const plain = notice.kind === 'permission' ? notice.request.plain : null
-  const said = plain === null ? noticeText(notice) : plain.actions.map(plainLine).join('; ')
-  return `${item.agent}: ${said}`
+  const said = plain === null ? noticeText(notice) : `${plain.actions.map(plainLine).join('; ')}${plainThread(plain)}`
+  return `${item.agent}: ${middleTruncate(said)}`
 }
 
 /** The one line a phone's bar shows for an entry. */
