@@ -5,6 +5,7 @@ import {
   classifyFailure,
   needsYou,
   NO_CLOSING_LINE,
+  STEP_UP_REFUSAL,
   type AgentNotifyKind,
   type EaInboxItem,
   type NotificationPayload,
@@ -234,11 +235,15 @@ export async function changeNotificationSettings(
   return notificationStatus()
 }
 
-/** Saves a device's subscription after checking Seti can encrypt to it and may reach it. */
+/**
+ * Saves a device's subscription after checking Seti can encrypt to it and may reach it. With
+ * `ownOnly`, a row another browser session took meanwhile is refused with a passkey check.
+ */
 export async function savePushDevice(
   deviceId: string,
   input: PushDeviceInput,
   sessionId: string | null = null,
+  ownOnly = false,
 ): Promise<NotificationStatus> {
   const problem = endpointProblem(input.subscription.endpoint)
   if (problem !== null) {
@@ -260,7 +265,9 @@ export async function savePushDevice(
   } catch (e) {
     throw new HttpError(400, `The subscription keys do not work: ${errorText(e)}`)
   }
-  await pushDevices.put(target, sessionId)
+  if (!(await pushDevices.put(target, sessionId, ownOnly))) {
+    throw new HttpError(403, STEP_UP_REFUSAL)
+  }
   await audit.record({
     actor: 'user',
     kind: 'system.notifications_changed',
@@ -271,8 +278,12 @@ export async function savePushDevice(
   return notificationStatus()
 }
 
-export async function removePushDevice(deviceId: string): Promise<void> {
-  const label = await pushDevices.remove(deviceId)
+/** Removes a device's push; with `ownOnly`, only while `sessionId` still holds it. */
+export async function removePushDevice(deviceId: string, sessionId: string | null = null, ownOnly = false) {
+  const label = await pushDevices.remove(deviceId, sessionId, ownOnly)
+  if (label === null && ownOnly && (await pushDevices.sessionOf(deviceId)) !== undefined) {
+    throw new HttpError(403, STEP_UP_REFUSAL)
+  }
   if (label === null) {
     throw new HttpError(404, 'That device gets no push notifications')
   }

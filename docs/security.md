@@ -179,7 +179,9 @@ silence your phone quietly: ending another session, Revoke others, adding, remov
 passkey, making a pairing code for a phone, and removing or re-pointing the push another browser
 turned on need a passkey check from the last five minutes. A browser turning its own push on or
 off needs none. The local token alone cannot do these then, but it can still enroll a passkey, and
-`seti setup-code` on the host stays the way back in.
+`seti setup-code` on the host stays the way back in. The EA, agents' Seti tools and mods cannot
+add, re-point, scope or remove a push device at all, so none of them can silence your phone or
+plant a device of their own that hears every push.
 
 Every write from a browser session, and every terminal WebSocket, must carry Seti's exact origin:
 the scheme, host and port the request reached, or the public origin on the public hostname.

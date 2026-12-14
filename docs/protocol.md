@@ -4162,10 +4162,13 @@ Optional and off by default: a maintenance session per agent that consolidates i
   Revoke others, removing or renaming a passkey, making a device pairing code, and removing or
   re-pointing push that another browser turned on need a passkey session with a passkey check
   from the last five minutes, and so does adding a passkey from a passkey session; a browser's
-  own push needs none. The local token alone may still enroll a passkey (API-33), so the host
-  stays the way back in. A local-token session holds only on loopback.
+  own push needs none, and a write that skipped the check lands only while the row is still
+  unclaimed or that browser's. The local token alone may still enroll a passkey (API-33), so the
+  host stays the way back in. A local-token session holds only on loopback.
   `GET /api/auth/sessions`, `DELETE /api/auth/sessions` and `DELETE /api/auth/sessions/:id` refuse
-  the EA, agents' Seti tools and mods, and each revocation is audited.
+  the EA, agents' Seti tools and mods, and each revocation is audited. `PUT` and `DELETE
+/api/notifications/devices/:device_id` and its `/scope` refuse them too, whatever Require
+  passkey is, since push devices carry these notices and the alarms.
 - API-37: A new passkey, a removed passkey, a newly paired device, another browser signed out, the
   first sign-in with a passkey or the local token on a kind of device it never signed in on, and
   the first request of an identity proxy's identity are each announced: one audit line, a push to

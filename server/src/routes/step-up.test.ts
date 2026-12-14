@@ -1,7 +1,7 @@
-import { STEP_UP_REFUSAL, type PasskeyInfo } from '@seti/shared'
+import { STEP_UP_REFUSAL, type NotificationStatus, type PasskeyInfo } from '@seti/shared'
 import type { Hono } from 'hono'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
-import type { AccessVerifier } from '../access.js'
+import { asAgent, type AccessVerifier } from '../access.js'
 import { createApp } from '../app.js'
 import type { PublicAccess } from '../config.js'
 import { browser as pushBrowser, subscription, type Browser } from '../fake-push.js'
@@ -9,6 +9,7 @@ import { modHost } from '../mods/bundled.js'
 import { LOCAL_STEP_UP_REFUSAL } from '../mods/consent-guard.js'
 import { storeEnforced } from '../seti-auth.js'
 import { auditEvents } from '../store/audit.js'
+import { pushDevices } from '../store/notifications.js'
 import { EA_AUTH, USER_AUTH } from '../test-auth.js'
 import { SoftAuthenticator } from '../test-authenticator.js'
 
@@ -190,5 +191,53 @@ describe('passkey step-up for pairing, push devices and passkey names', () => {
     }
     const local = await call(app, 'POST /api/devices/pairing', { ...LOCAL, ...USER_AUTH }, {})
     expect(await detail(local)).toBe(LOCAL_STEP_UP_REFUSAL)
+  })
+})
+
+describe('push device routes', () => {
+  const LOCAL = { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006' }
+  const AGENT = { id: 'agent-1', title: 'Helper', seti_control: 'full' as const }
+  const pushInput = (b: Browser, label: string) => ({ subscription: subscription(b), label })
+  const labels = async () =>
+    (await data<NotificationStatus>(await call(app, 'GET /api/notifications', { ...LOCAL, ...USER_AUTH }))).devices.map(
+      (device) => device.label,
+    )
+
+  it('refuse the EA and agents every change, a new device id included, with Require passkey off and on', async () => {
+    const owner = await signedIn(new SoftAuthenticator(ACCESS.origin, ACCESS.hostname))
+    const ownerPhone = pushBrowser()
+    const ownerPath = `/api/notifications/devices/${ownerPhone.id}`
+    expect((await call(app, `PUT ${ownerPath}`, owner, pushInput(ownerPhone, 'Alarm phone'))).status).toBe(200)
+    const planted = pushBrowser()
+    const writes: [string, unknown][] = [
+      [`PUT ${ownerPath}`, pushInput(planted, 'Alarm phone')],
+      [`PUT /api/notifications/devices/${planted.id}`, pushInput(planted, 'Planted phone')],
+      [`PUT ${ownerPath}/scope`, { workspace_only: true }],
+      [`DELETE ${ownerPath}`, undefined],
+    ]
+    for (const enforced of [false, true]) {
+      await storeEnforced(enforced)
+      for (const [route, body] of writes) {
+        const ea = await call(app, route, { ...LOCAL, ...EA_AUTH }, body)
+        expect(ea.status, `EA ${route} enforced=${String(enforced)}`).toBe(403)
+        const agent = await asAgent(AGENT, async () => call(app, route, { host: 'localhost' }, body))
+        expect(agent.status, `agent ${route} enforced=${String(enforced)}`).toBe(403)
+        expect(((await agent.json()) as { error: { detail: string } }).error.detail).toMatch(/^Agents cannot/)
+      }
+    }
+    expect(await labels()).toContain('Alarm phone')
+    expect(await labels()).not.toContain('Planted phone')
+  })
+
+  it('writes a row only while the asking session still holds it, when told to', async () => {
+    const phone = pushBrowser()
+    const target = { device_id: phone.id, ...subscription(phone), label: 'Held phone' }
+    expect(await pushDevices.put(target, 'session-a')).toBe(true)
+    expect(await pushDevices.put({ ...target, label: 'Taken phone' }, 'session-b', true)).toBe(false)
+    expect(await pushDevices.sessionOf(phone.id)).toBe('session-a')
+    expect(await pushDevices.remove(phone.id, 'session-b', true)).toBeNull()
+    expect(await labels()).toContain('Held phone')
+    expect(await pushDevices.put(target, 'session-a', true)).toBe(true)
+    expect(await pushDevices.remove(phone.id, 'session-a', true)).toBe('Held phone')
   })
 })
