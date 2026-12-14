@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { CalmPageBar } from '@/components/CalmPageBar'
 import { AgentListMenu } from '@/panels/tasks/AgentListMenu'
 
 interface Props {
@@ -12,12 +13,15 @@ interface Props {
 /** The phone's Agents list title, the workspace, with the list menu as its one control. */
 export function AgentsHeader({ searching, onSearching, title }: Props) {
   return (
-    <div className="flex items-center justify-between gap-2 border-b border-border py-1 pr-1.5 pl-4">
-      <h1 className="sr-only">Agents</h1>
-      {title}
-      <div className="flex shrink-0">
-        <AgentListMenu searching={searching} onSearching={onSearching} />
-      </div>
-    </div>
+    <CalmPageBar
+      title="Agents"
+      heading={
+        <>
+          <h1 className="sr-only">Agents</h1>
+          {title}
+        </>
+      }
+      actions={<AgentListMenu searching={searching} onSearching={onSearching} />}
+    />
   )
 }

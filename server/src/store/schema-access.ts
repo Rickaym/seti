@@ -199,3 +199,18 @@ UPDATE credential_profile SET aws_region = 'us-east-1'
 WHERE id = 'default' AND aws_role_arn IS NULL AND aws_region = 'eu-central-1' AND updated_at = created_at
   AND created_at = to_char(now() AT TIME ZONE 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
 `
+
+/**
+ * A mark that treats a server as the service of a mod's messaging adapter, `mod:<mod>.<id>`,
+ * which sorts the tools itself. It lives apart from `mcp_mark`, so a release rolled back to reads
+ * the server as unmarked instead of meeting a service it does not know.
+ */
+export const MCP_MOD_MARKS = `
+CREATE TABLE mcp_mod_mark (
+  name TEXT PRIMARY KEY,
+  fingerprint TEXT NOT NULL,
+  service TEXT NOT NULL
+    CHECK (service ~ '^mod:[a-z][a-z0-9]*(-[a-z0-9]+)*\\.[a-z][a-z0-9]*([-_][a-z0-9]+)*$'),
+  marked_at TEXT NOT NULL
+);
+`

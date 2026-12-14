@@ -1,6 +1,7 @@
 import { isDirect, type TeamMember, type TeamMessage } from '@seti/shared'
 import { ArrowDown, ArrowDownToLine, ArrowUp } from 'lucide-react'
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
+import { CopyButton } from '@/components/CopyButton'
 import { RelativeTime } from '@/components/RelativeTime'
 import { Button } from '@/components/ui/button'
 import { RETRYING_LABEL } from '@/hooks/useClientSend'
@@ -11,6 +12,7 @@ import type { PendingSend } from '@/lib/pending-sends'
 import { cn } from '@/lib/utils'
 import { ActiveReach } from './ActiveReach'
 import { DirectMark } from './DirectMark'
+import { MemberMarks } from './MemberMarks'
 import { MessageText } from './MessageText'
 import type { ColorOf } from './remark-mentions'
 import { useTeamSends } from './team-context'
@@ -175,6 +177,8 @@ export function TeamMessageList({
   const follow = { oldest: messages[0]?.id, latest: messages.at(-1)?.id, unsent: unsent.length, latestRequest, added }
   const { list, onScroll, unfollow, keepPlace } = useFollow(detached, follow)
   const handles = new Map(members.map((member) => [member.task_id, member.handle]))
+  const byTask = new Map(members.map((member) => [member.task_id, member]))
+  const memberOf = (taskId: string | null) => (taskId === null ? undefined : byTask.get(taskId))
   const { tasks } = useTasks()
   const colors = new Map(tasks.map((task) => [task.id, task.color]))
   const colorOf: ColorOf = (taskId) => colors.get(taskId) ?? null
@@ -222,11 +226,13 @@ export function TeamMessageList({
           >
             <div className="mb-0.5 flex items-center gap-2">
               <AuthorChip message={message} handles={handles} colorOf={colorOf} />
+              {message.author_kind === 'task' && <MemberMarks member={memberOf(message.author_task_id)} />}
               {isDirect(message) && <DirectMark message={message} handles={handles} />}
               <RelativeTime iso={message.created_at} className="text-2xs text-muted-foreground" />
+              <CopyButton text={message.text} label="Copy reply" className="ml-auto pointer-fine:hidden" />
             </div>
             <MessageText message={message} colorOf={colorOf} />
-            <ActiveReach message={message} />
+            <ActiveReach message={message} memberOf={memberOf} />
           </li>
         ))}
         {unsent.map((send) => (

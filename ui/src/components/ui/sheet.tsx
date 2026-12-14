@@ -27,7 +27,10 @@ function SheetOverlay({ className, style, ...props }: React.ComponentProps<typeo
   )
 }
 
-/** Sides clear the safe-area insets, so content stays off notches and the home indicator. */
+/**
+ * Sides clear the safe-area insets, so content stays off notches and the home indicator. No
+ * sheet dismisses by a swipe, so none draws a drag handle; Close, Esc and the overlay close it.
+ */
 function SheetContent({
   className,
   children,

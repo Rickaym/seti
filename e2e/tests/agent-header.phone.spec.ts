@@ -40,7 +40,7 @@ async function box(locator: Locator) {
 
 const viewport = (page: Page) => page.viewportSize() ?? { width: 0, height: 0 }
 
-test('the agent header is one row: back, the name over its PR, and three actions', async ({ page }) => {
+test('the agent header is one row: back, the name over its PR, and two actions', async ({ page }) => {
   await openAgent(page)
   const header = page.getByTestId('agent-header')
   const title = header.getByRole('heading', { name: TITLE, level: 2 })
@@ -48,7 +48,7 @@ test('the agent header is one row: back, the name over its PR, and three actions
   await expect(header.getByRole('group', { name: 'Pull requests' }).locator('[data-pr-chip]')).toHaveText('#412')
   expect(await title.evaluate((h) => h.scrollWidth > h.clientWidth)).toBe(true)
   const crumb = await box(header.locator('[data-slot="crumb"]'))
-  for (const name of ['Back to agents', 'Panel', 'Agent settings', 'More actions']) {
+  for (const name of ['Back to agents', 'Agent settings', 'More actions']) {
     await expectTouchTarget(header.getByRole('button', { name }), name, 'both')
     const button = await box(header.getByRole('button', { name }))
     expect(Math.abs(button.y + button.height / 2 - (crumb.y + crumb.height / 2)), name).toBeLessThan(2)

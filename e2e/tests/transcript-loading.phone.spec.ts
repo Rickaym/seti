@@ -1,3 +1,4 @@
+import { colourIn } from './support/agent-colour.js'
 import { expect, test, unique } from './support/fixtures.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { seedLoadingTask, stream } from './support/transcript-loading.js'
@@ -18,6 +19,11 @@ test('the transcript skeleton fits a phone under the agent header', async ({ pag
   await expect(main.getByRole('heading', { name: title })).toBeVisible()
   const skeleton = page.getByRole('status', { name: 'Loading transcript' })
   await expect(skeleton).toBeVisible()
+  const wash = await colourIn(skeleton, '--agent-bone')
+  await expect(skeleton.locator('[data-slot="skeleton"]:not(.bg-transparent)').first()).toHaveCSS(
+    'background-color',
+    wash,
+  )
   await expect(page.getByRole('combobox', { name: 'Reply' })).toBeVisible()
   await expectFitsPhone(page, 'transcript skeleton')
 

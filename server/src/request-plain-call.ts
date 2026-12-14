@@ -1,4 +1,11 @@
-import { isMarkedService, SHARED_TOOL_SERVER, shadowNote, type RequestPlain } from '@seti/shared'
+import {
+  addsHoldsOnly,
+  SHARED_TOOL_SERVER,
+  shadowNote,
+  sortedOutsideSeti,
+  type MessagingAdapter,
+  type RequestPlain,
+} from '@seti/shared'
 import { shadowedFor } from './mcp-folder-servers.js'
 import { messagingService, serviceAdapter, type MessagingService } from './mcp-identity.js'
 import { adapterCallKind } from './messaging/registry.js'
@@ -32,20 +39,29 @@ async function serviceWords(
     return undefined
   }
   const words = await adapter.words({ taskId, tool, input })
-  const sorted = adapter.sortedBy === 'user' && words?.sends !== true
-  return sorted ? (readAsSend(tool, input, declare(tool)) ?? words) : words
+  const sorted = sortedOutsideSeti(adapter) && words?.sends !== true
+  return sorted ? (readAsSend(tool, input, declare(tool), adapter.sortedBy) ?? words) : words
 }
+
+const READ_AS_SEND = {
+  user: 'You did not sort this as a send, but its call reads as a message, so it waits as one',
+  mod: 'The mod did not sort this as a send, but its call reads as a message, so it waits as one',
+} as const
 
 /**
- * A call the user sorted as no send on a server they marked, as a send when Seti would read it as
- * one on a server it does not know, so a sorting never hides a send card; null otherwise.
+ * A call the user or a mod sorted as no send, as a send when Seti would read it as one on a
+ * server it does not know, so a sorting never hides a send card; null otherwise.
  */
-function readAsSend(tool: string, input: Record<string, unknown>, declaration: ToolDeclaration): RequestPlain | null {
+function readAsSend(
+  tool: string,
+  input: Record<string, unknown>,
+  declaration: ToolDeclaration,
+  by: MessagingAdapter['sortedBy'],
+): RequestPlain | null {
   const unknown = plainUnknown(tool, input, declaration)
-  return unknown?.sends === true ? { ...unknown, quick: false, reading: READ_AS_SEND } : null
+  const reading = by === 'mod' ? READ_AS_SEND.mod : READ_AS_SEND.user
+  return unknown?.sends === true ? { ...unknown, quick: false, reading } : null
 }
-
-const READ_AS_SEND = 'You did not sort this as a send, but its call reads as a message, so it waits as one'
 
 /**
  * The service a call's server is for this agent, and the one its own folder's server of that
@@ -76,7 +92,7 @@ function otherWords(
     unknown,
   }: { service: MessagingService | null; shadowed: MessagingService | null; unknown: ToolDeclaration | null },
 ): RequestPlain | null {
-  if (service !== null && !isMarkedService(service)) {
+  if (service !== null && !addsHoldsOnly(service)) {
     return plainMcp(tool, input)
   }
   if (unknown !== null) {

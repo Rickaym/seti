@@ -143,19 +143,19 @@ test('opens the group chat beside any page, suggests handles, mutes an agent and
   await openAgentSettings(page, 'Team')
   const details = page.getByRole('dialog')
   await expect(details.getByRole('textbox', { name: 'Group chat handle' })).toHaveValue(HANDLE)
-  const mute = details.getByRole('button', { name: 'Mute' })
-  await mute.click()
-  await expect(mute).toHaveAttribute('aria-pressed', 'true')
+  const deafen = details.getByRole('button', { name: 'Deafen' })
+  await deafen.click()
+  await expect(deafen).toHaveAttribute('aria-pressed', 'true')
   await page.keyboard.press('Escape')
   const member = await apiData<TeamMember>(request, `/team/members/${id}`)
-  expect(member.muted).toBe(true)
+  expect(member).toMatchObject({ deafened: true, muted: false })
 
   await expect(panel(page)).toBeVisible()
   await composer.fill(`@${HANDLE} are you still on SIP?`)
   await composer.press('Enter')
   await expect(composer).toHaveValue('')
   await expect(panel(page).getByRole('status', { name: 'Group chat status' })).toHaveText(
-    `Posted: not sent to @${HANDLE}`,
+    `Posted: @${HANDLE} deafened, not sent`,
   )
   const mine = panel(page).getByTestId('team-message').filter({ hasText: 'are you still on SIP?' })
   await expect(mine).toHaveAttribute('data-author', 'user')

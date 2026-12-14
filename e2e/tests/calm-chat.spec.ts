@@ -38,6 +38,8 @@ test('the chat reads in one centred column with the prose in the reading typefac
   expect(await fontOf(outro)).toContain('Source Serif')
 
   await expectCentred(page)
+  const size = await outro.evaluate((node) => getComputedStyle(node).fontSize)
+  await expect(transcript(page).locator('[data-own-message] [data-find-text]').first()).toHaveCSS('font-size', size)
   const header = page.getByRole('main').locator('[data-status-mark]').first()
   await expect(header).toHaveText('Idle')
   await expect(page.getByRole('main').getByRole('button', { name: 'Terminal', exact: true })).toBeVisible()

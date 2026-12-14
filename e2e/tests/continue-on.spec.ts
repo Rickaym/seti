@@ -2,13 +2,12 @@ import { randomUUID } from 'node:crypto'
 import type { Task } from '@seti/shared'
 import { openAgentSettings } from './support/agent-settings.js'
 import { codexOff } from './support/codex.js'
-import { continueOnPicker, openModelMenu, runtimeMovePicker, seedIdleCodexAgent } from './support/continue-on.js'
+import { continueOnPicker, openModelMenu, seedIdleCodexAgent } from './support/continue-on.js'
 import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { transcript } from './support/restart.js'
-import { closeList, groupNames, openList, pickOption } from './support/select.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
@@ -21,12 +20,9 @@ test('the model menu moves a Codex agent to Claude Code, and settings offer no p
   await page.keyboard.press('Escape')
 
   const menu = await openModelMenu(page)
-  await expect(menu).toContainText('Codex')
-  await expect(menu).toContainText('Moves the agent, with a brief of its work')
-  const picker = runtimeMovePicker(menu)
-  expect(await groupNames(await openList(picker))).toEqual(['Claude Code'])
-  await closeList(page)
-  await pickOption(picker, 'Default model')
+  await expect(menu.getByRole('group')).toHaveAccessibleName('Claude Code')
+  await expect(menu.getByRole('menuitem', { name: 'Session settings' })).toBeVisible()
+  await menu.getByRole('menuitem', { name: 'Default model' }).click()
   const dialog = page.getByRole('dialog', { name: 'Continue on Claude Code' })
   await expect(dialog).toContainText('Background shells, processes and subagents end, and so does Bypass.')
   await dialog.getByRole('button', { name: 'Move', exact: true }).click()

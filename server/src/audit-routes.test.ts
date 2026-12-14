@@ -10,7 +10,6 @@ import {
   type ContextPack,
   type Disposer,
   type PreviewRequest,
-  type Repo,
   type Task,
 } from '@seti/shared'
 import { afterAll, describe, expect, it, vi } from 'vitest'
@@ -22,11 +21,10 @@ import type * as Prs from './prs.js'
 import { userApi } from './test-api.js'
 
 const scratch = await vi.hoisted(async () => {
-  const { mkdirSync, mkdtempSync } = await import('node:fs')
+  const { mkdtempSync } = await import('node:fs')
   const { tmpdir } = await import('node:os')
   const nodePath = await import('node:path')
   const root = mkdtempSync(nodePath.join(tmpdir(), 'seti-audit-routes-test-'))
-  mkdirSync(nodePath.join(root, 'checkout', '.git'), { recursive: true })
   process.env.SETI_HOME = nodePath.join(root, 'seti')
   process.env.SETI_CLAUDE_HOME = nodePath.join(root, 'claude')
   return root
@@ -105,7 +103,6 @@ afterAll(() => {
 })
 
 const app = createApp()
-const checkout = path.join(scratch, 'checkout')
 
 const { send } = userApi(app)
 
@@ -140,24 +137,6 @@ describe('audit API', () => {
     expect(data.retention_days).toBe(365)
     expect(data.chain).toMatchObject({ ok: true, head_id: await lastId(), broken_at: null, problem: null })
     expect(data.chain.head_hash).toMatch(/^[0-9a-f]{64}$/)
-  })
-})
-
-describe('repo routes', () => {
-  it('record added, updated and removed', async () => {
-    const start = await lastId()
-    const created = await send<Repo>('POST', '/repos', { slug: 'acme/app', path: checkout, base_branch: 'main' })
-    expect(await latest('repo.added')).toMatchObject({
-      actor: 'user',
-      subject_type: 'repo',
-      subject_id: created.data.id,
-      summary: 'Added repo acme/app',
-    })
-    await send('PUT', `/repos/${created.data.id}`, { slug: 'acme/app', path: checkout, base_branch: 'dev' })
-    expect((await latest('repo.updated'))?.detail).toMatchObject({ base_branch: 'dev' })
-    await send('DELETE', `/repos/${created.data.id}`)
-    await send('DELETE', `/repos/${created.data.id}`)
-    expect(await kindsSince(start)).toEqual(['repo.added', 'repo.updated', 'repo.removed'])
   })
 })
 

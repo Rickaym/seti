@@ -21,6 +21,8 @@ function userWhere(lever: ReachLever, isolation: ReachIsolation, whose: Whose): 
       return `in Settings, ${REACH_PAGE_LABELS[lever.page]}`
     case 'allow_host':
       return 'with Allow host'
+    case 'add_folder':
+      return `with Add folder in ${whose} settings`
     case 'sign_in':
       return `by signing in to ${lever.server}`
     case 'none':
@@ -156,5 +158,6 @@ export function reachForAgent(reach: AgentReach, level: SetiControlLevel) {
     counting_since: reach.counting_since,
     groups: [...groups].map(([group, items]) => ({ group, items })),
     reached: reach.reached,
+    sockets: reach.sockets,
   }
 }

@@ -26,11 +26,8 @@ export async function feedTheCall(page: Page): Promise<void> {
   await botSays(page, 'llm-function-call-in-progress', { function_name: 'list_agents', tool_call_id: 'c1' })
 }
 
-/** The live call's details, which open from the EA row's live chip. */
-export const eaCallDetails = (page: Page) => eaItem(page).getByRole('region', { name: 'EA call' })
-
-/** The EA row's own button, which opens the EA page and says what the EA is doing. */
-export const rowButton = (page: Page) => eaRow(page).getByRole('button', { name: /^EA/ }).first()
+/** The EA chip's own button, which opens the EA page and names the state, such as "EA, ready". */
+export const rowButton = (page: Page) => eaRow(page).getByRole('button', { name: /^EA, / })
 
 /** Starts a call from the EA row and waits for its live chip to listen. */
 export async function startCall(page: Page): Promise<void> {
@@ -38,11 +35,8 @@ export async function startCall(page: Page): Promise<void> {
   await expect(eaItem(page).getByTestId('ea-bar-status')).toHaveText('Listening')
 }
 
-/** Rests the pointer on the EA row's live chip until the call's details open. */
-export async function hoverCall(page: Page): Promise<void> {
-  await eaItem(page).getByTestId('ea-bar').hover()
-  await expect(eaCallDetails(page)).toBeVisible()
-}
+/** The live call's card on the EA page, which holds every call control. */
+export const liveCall = (page: Page) => page.getByRole('main').getByRole('region', { name: 'Live call' })
 
 /** Opens the EA page from its row, then Settings, EA from its settings, and gives that setup card. */
 export async function openSetup(page: Page): Promise<Locator> {

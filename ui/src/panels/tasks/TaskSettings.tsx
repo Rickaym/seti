@@ -257,7 +257,6 @@ export const TaskSettings = memo(function TaskSettingsView({
               onFocusOutside={keepForDialogs}
               onPointerDownOutside={keepForDialogs}
             >
-              <div aria-hidden className="mx-auto mt-2 h-1.25 w-9.5 shrink-0 rounded-full bg-input" />
               <div className={look.sheetHead}>
                 <SheetTitle className={look.sheetTitle}>Agent settings</SheetTitle>
                 <Button

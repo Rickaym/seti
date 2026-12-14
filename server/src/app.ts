@@ -101,7 +101,6 @@ import { prRoutes } from './routes/prs.js'
 import { publicAddressRoutes } from './routes/public-addresses.js'
 import { questionRoutes } from './routes/questions.js'
 import { taskReachRoutes } from './routes/reach.js'
-import { repoRoutes } from './routes/repos.js'
 import { requestRoutes } from './routes/requests.js'
 import { resourceRoutes } from './routes/resources.js'
 import { revisionRoutes } from './routes/revisions.js'
@@ -284,7 +283,6 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaSocket
   app.route('/api/mod-live', modLiveRoutes)
   app.route('/api/plugins', pluginRoutes)
   app.route('/api/prs', prRoutes)
-  app.route('/api/repos', repoRoutes)
   app.route('/api/resources', resourceRoutes)
   app.route('/api/storage', storageRoutes)
   app.route('/api/root-moves', rootMoveRoutes)

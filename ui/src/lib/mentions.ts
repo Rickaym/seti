@@ -2,8 +2,10 @@
 export interface MentionOption {
   handle: string
   detail: string
-  /** Muted tasks and inactive ones rank after the rest. */
+  /** Deafened tasks and inactive ones rank after the rest. */
   quiet: boolean
+  /** An agent's group chat states, each shown as its own mark beside the handle. */
+  marks?: { deafened: boolean; muted: boolean }
   /** Reserved handles, such as @all, come before agents that match as well. */
   pinned?: boolean
 }

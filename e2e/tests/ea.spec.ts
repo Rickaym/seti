@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { APIRequestContext, Page } from '@playwright/test'
 import type { AuditPage, EaHealth, EaLlmMessage, EaSettings } from '@seti/shared'
-import { eaCallDetails, hoverCall, openSetup, rowButton, startCall } from './support/calm-ea.js'
+import { liveCall, openSetup, rowButton, startCall } from './support/calm-ea.js'
 import { openSeedDb } from './support/db.js'
 import { EA_HEADERS, paths } from './support/env.js'
 import { botClosed, botReceived, botSays, fakeEa } from './support/fake-ea.js'
@@ -20,8 +20,6 @@ async function mockHealth(page: Page, health: EaHealth) {
 async function mockIce(page: Page) {
   await page.route('**/api/ea/ice', async (route) => route.fulfill({ json: { iceServers: [] } }))
 }
-
-const details = eaCallDetails
 
 async function saysBot(page: Page, segment: number, text: string) {
   await botSays(page, 'bot-output', {
@@ -54,7 +52,6 @@ test("the EA's sidebar row opens its chat and holds the button that calls it", a
 
   const start = eaRow(page).getByRole('button', { name: 'Start an EA call' })
   await expectHint(page, start, 'Start an EA call (Ctrl+Shift+E)')
-  await expect(details(page)).toHaveCount(0)
 })
 
 test('a press in the status bar starts a call that the bar mutes and ends on any page', async ({ page }) => {
@@ -97,42 +94,32 @@ test('a press in the status bar starts a call that the bar mutes and ends on any
   expect(offers).toHaveLength(1)
 })
 
-test('hovering the bar shows the call state, its level and the call buttons only', async ({ page }) => {
+test('the EA page holds the whole call: its state, level and every call button', async ({ page }) => {
   await mockHealth(page, READY)
   await mockIce(page)
   const { offers } = await fakeEa(page)
   await page.goto('/#agents')
   const item = eaItem(page)
-  await item.getByRole('button', { name: 'Start an EA call' }).click()
-  await expect(item.getByTestId('ea-bar-status')).toHaveText('Listening')
-  await botSays(page, 'user-input', {
-    text: 'How is the build?',
-    input_type: 'transcription',
-    final: false,
-    timestamp: '',
-  })
-
+  await startCall(page)
   await item.getByTestId('ea-bar').hover()
-  const popover = details(page)
-  const status = popover.getByTestId('ea-status')
+  await expect(page.getByRole('region', { name: 'EA call' })).toHaveCount(0)
+
+  await rowButton(page).click()
+  await expect(page).toHaveURL(/#ea$/)
+  const card = liveCall(page)
+  const status = card.getByTestId('ea-call-status')
   await expect(status).toHaveText('Listening')
-  const names = async () =>
-    popover
-      .getByRole('button')
-      .evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label') ?? b.textContent))
-  expect(await names()).toEqual(['EA settings', 'Mute', 'Sleep', 'Audio', 'Hang up'])
-  await expect(popover).not.toContainText('How is the build?')
-  await expect(popover).not.toContainText('gpt-4.1-mini')
-  await expect(popover.getByRole('list')).toHaveCount(0)
-  await expect(popover.getByRole('combobox')).toHaveCount(0)
-  await expect(popover.getByRole('textbox')).toHaveCount(0)
+  for (const name of ['Mute', 'Sleep', 'Audio', 'Hang up']) {
+    await expect(card.getByRole('button', { name, exact: true })).toBeVisible()
+  }
 
   await botSays(page, 'bot-started-speaking')
   await expect(status).toHaveText('EA speaking')
+  await expect(rowButton(page)).toHaveAccessibleName('EA, speaking')
   await botSays(page, 'bot-stopped-speaking')
   await expect(status).toHaveText('Listening')
 
-  const mute = popover.getByRole('button', { name: 'Mute', exact: true })
+  const mute = card.getByRole('button', { name: 'Mute', exact: true })
   await mute.click()
   await expect(mute).toHaveAttribute('aria-pressed', 'true')
   await expect(status).toHaveText('Mic muted')
@@ -140,42 +127,16 @@ test('hovering the bar shows the call state, its level and the call buttons only
   await mute.click()
   await expect(status).toHaveText('Listening')
 
-  await popover.getByRole('button', { name: 'Hang up', exact: true }).click()
-  await expect(details(page)).toHaveCount(0)
+  await card.getByRole('button', { name: 'Hang up', exact: true }).click()
+  await expect(card).toHaveCount(0)
   await expect(item.getByTestId('ea-bar')).toHaveCount(0)
   await expect.poll(async () => botClosed(page)).toBe(true)
   await startCall(page)
   expect(offers).toHaveLength(2)
-
-  await hoverCall(page)
-  await page.getByRole('main').hover()
-  await expect(details(page)).toHaveCount(0)
   await item.getByRole('button', { name: 'Hang up the EA call' }).click()
 })
 
-test('the gear in the popover opens Settings, EA and closes the popover', async ({ page }) => {
-  await mockHealth(page, READY)
-  await mockIce(page)
-  await fakeEa(page)
-  await page.goto('/#agents')
-  await startCall(page)
-  await hoverCall(page)
-  const gear = details(page).getByRole('button', { name: 'EA settings' })
-  await gear.hover()
-  await expect(page.getByRole('tooltip')).toContainText('Wake word, audio devices, model and relay')
-  await gear.click()
-  await expect(page).toHaveURL(/#settings\/ea$/)
-  await expect(details(page)).toHaveCount(0)
-  const main = page.getByRole('main')
-  await expect(main.getByRole('heading', { name: 'EA', level: 2, exact: true })).toBeVisible()
-  await expect(main.getByRole('group', { name: 'Wake word' })).toBeVisible()
-  await expect(main.getByRole('region', { name: 'Audio' }).getByRole('combobox', { name: 'Microphone' })).toBeVisible()
-  await expect(main.getByRole('button', { name: 'Test relay' })).toBeVisible()
-  await expect(main).toContainText('gpt-4.1-mini')
-  await eaItem(page).getByRole('button', { name: 'Hang up the EA call' }).click()
-})
-
-test('the popover never takes focus or keys from the task composer', async ({ page }) => {
+test('the EA chip never takes focus or keys from the task composer', async ({ page }) => {
   await mockHealth(page, READY)
   await mockIce(page)
   await fakeEa(page)
@@ -187,11 +148,12 @@ test('the popover never takes focus or keys from the task composer', async ({ pa
   await reply.click()
   await page.keyboard.type('Hello')
 
-  await hoverCall(page)
+  await eaItem(page).getByTestId('ea-bar').hover()
   await page.keyboard.type(' there')
   await expect(reply).toBeFocused()
   await expect(reply).toHaveValue('Hello there')
-  await expect(details(page)).toBeVisible()
+  await expect(page.getByRole('region', { name: 'EA call' })).toHaveCount(0)
+  await eaItem(page).getByRole('button', { name: 'Hang up the EA call' }).click()
 })
 
 test('Ctrl+Shift+E starts and ends a call, one offer per call', async ({ page }) => {
@@ -210,50 +172,7 @@ test('Ctrl+Shift+E starts and ends a call, one offer per call', async ({ page })
   }
 })
 
-test('the details stay open while the pointer is inside them', async ({ page }) => {
-  await page.clock.install()
-  await mockHealth(page, READY)
-  await mockIce(page)
-  await fakeEa(page)
-  await page.goto('/#agents')
-  await startCall(page)
-  await eaItem(page).getByTestId('ea-bar').hover()
-  await page.clock.runFor(300)
-  await expect(details(page)).toBeVisible()
-
-  const box = await details(page).boundingBox()
-  expect(box).not.toBeNull()
-  await page.mouse.move((box?.x ?? 0) + 40, (box?.y ?? 0) + (box?.height ?? 0) - 20, { steps: 8 })
-  await page.clock.runFor(1000)
-  await expect(details(page)).toBeVisible()
-
-  await page.getByRole('main').hover()
-  await page.clock.runFor(1000)
-  await expect(details(page)).toHaveCount(0)
-})
-
-test('keyboard focus opens the details, and Esc closes them', async ({ page }) => {
-  await mockHealth(page, READY)
-  await mockIce(page)
-  await fakeEa(page)
-  await page.goto('/#agents')
-  await startCall(page)
-  await page.getByRole('main').click({ position: { x: 5, y: 5 } })
-  const start = eaItem(page).getByRole('button', { name: 'EA call controls' })
-  await expect(start).toBeVisible()
-  for (let presses = 0; presses < 60 && !(await start.evaluate((el) => el === document.activeElement)); presses += 1) {
-    await page.keyboard.press('Tab')
-  }
-  await expect(start).toBeFocused()
-  await expect(details(page)).toBeVisible()
-  await expect(details(page).getByTestId('ea-status')).toHaveText('Listening')
-  await expect(details(page).getByRole('button', { name: 'Hang up', exact: true })).toBeEnabled()
-  await page.keyboard.press('Escape')
-  await expect(details(page)).toHaveCount(0)
-  await expect(start).toBeFocused()
-})
-
-test('missing keys turn the EA row into a setup warning that leads to the settings', async ({ page }) => {
+test('missing keys make the EA chip say it is not set up, and it leads to the settings', async ({ page }) => {
   await page.clock.install()
   await mockHealth(page, { ...READY, configured: false, missing: ['OPENAI_API_KEY', 'ELEVENLABS_API_KEY'] })
   const offers: string[] = []
@@ -263,10 +182,9 @@ test('missing keys turn the EA row into a setup warning that leads to the settin
     }
   })
   await page.goto('/#agents')
-  await expect(rowButton(page)).toHaveAccessibleName('EA Setup')
-  await expect(rowButton(page).locator('[data-glyph="interrupted"]')).toBeVisible()
+  await expect(rowButton(page)).toHaveAccessibleName('EA, not set up')
+  await expect(eaRow(page).getByTestId('ea-row-line')).toHaveText('Add its keys in Settings, EA')
   await expect(eaRow(page).getByRole('button', { name: 'Start an EA call' })).toHaveCount(0)
-  await expectHint(page, rowButton(page), /The EA needs setup before it can take a call/)
 
   await page.keyboard.press('Control+Shift+E')
   await expect(page).toHaveURL(/#ea$/)
@@ -286,7 +204,8 @@ test('missing keys turn the EA row into a setup warning that leads to the settin
 
 test('a bot that is not running says so, and the settings show how to start the service', async ({ page }) => {
   await page.goto('/#agents')
-  await expect(rowButton(page)).toHaveAccessibleName('EA Setup')
+  await expect(rowButton(page)).toHaveAccessibleName('EA, not running')
+  await expect(eaRow(page).getByTestId('ea-row-line')).toHaveText('Set it up in Settings, EA')
   const setup = await openSetup(page)
   await expect(setup).toContainText('The EA is not running')
   await expect(setup).toContainText('Nothing answers at')
@@ -296,7 +215,7 @@ test('a bot that is not running says so, and the settings show how to start the 
 test.describe('with the bot gone after the health check', () => {
   test.use({ allowedHttpStatuses: [503] })
 
-  test('a failed start toasts the reason and the details keep it', async ({ page }) => {
+  test('a failed start toasts the reason and the EA chip keeps it', async ({ page }) => {
     await mockHealth(page, READY)
     await page.route('**/api/ea/ice', async (route) =>
       route.fulfill({ status: 503, json: { error: { title: 'EA is not running', detail: 'bot stopped' } } }),
@@ -305,9 +224,10 @@ test.describe('with the bot gone after the health check', () => {
     await eaRow(page).getByRole('button', { name: 'Start an EA call' }).click()
     const toast = toasts(page).filter({ hasText: 'The EA call could not start' })
     await expect(toast).toContainText('EA is not running: bot stopped')
-    await expect(rowButton(page)).toHaveAccessibleName('EA Call failed')
-    await expect(rowButton(page).locator('[data-glyph="error"]')).toBeVisible()
-    await expectHint(page, rowButton(page), /EA is not running: bot stopped/)
+    await expect(rowButton(page)).toHaveAccessibleName('EA, call failed')
+    const line = eaRow(page).getByTestId('ea-row-line')
+    await expect(line).toHaveText('EA is not running: bot stopped')
+    await expectHint(page, line, 'EA is not running: bot stopped')
     await expect(eaRow(page).getByRole('button', { name: 'Start an EA call' })).toBeVisible()
   })
 })
@@ -373,7 +293,7 @@ test.describe('the EA conversation and wake word', () => {
     await expect(transcript).toContainText('Live answer.')
   })
 
-  test('the wake word set in settings reaches a live call, and Sleep in the popover rests the EA', async ({
+  test('the wake word set in settings reaches a live call, and Sleep on the EA page rests the EA', async ({
     page,
     request,
   }) => {
@@ -409,14 +329,16 @@ test.describe('the EA conversation and wake word', () => {
     await botSays(page, 'server-message', { type: 'ea-wake', enabled: true, awake: false, phrase: 'OK Computer' })
     await expect(status).toHaveText('Say "OK Computer"')
     await expect(item.getByTestId('ea-light')).toHaveAttribute('data-wake', 'asleep')
-    await item.getByTestId('ea-bar').hover()
-    await expect(details(page).getByTestId('ea-status')).toHaveText('Asleep')
-    await expect(details(page)).toContainText('Say "OK Computer" to wake it')
+    await expect(rowButton(page)).toHaveAccessibleName('EA, asleep')
+    await rowButton(page).click()
+    const card = liveCall(page)
+    await expect(card.getByTestId('ea-call-status')).toHaveText('Asleep')
+    await expect(card).toContainText('Say "OK Computer"')
     await botSays(page, 'server-message', { type: 'ea-wake', enabled: true, awake: true, phrase: 'OK Computer' })
     await expect(status).toHaveText('Listening')
     await expect(item.getByTestId('ea-light')).toHaveAttribute('data-wake', 'awake')
 
-    const sleep = details(page).getByRole('button', { name: 'Sleep', exact: true })
+    const sleep = card.getByRole('button', { name: 'Sleep', exact: true })
     await sleep.click()
     await expect.poll(async () => botReceived(page)).toEqual(['ea-settings-changed', 'ea-settings-changed', 'ea-sleep'])
     await botSays(page, 'server-message', {
@@ -427,9 +349,7 @@ test.describe('the EA conversation and wake word', () => {
       local: true,
     })
     await expect(sleep).toHaveAttribute('aria-pressed', 'true')
-    await expect(details(page).getByTestId('ea-local-hint')).toHaveText(
-      'Listening locally: no speech to text until the phrase',
-    )
+    await expect(card).toContainText('Say "OK Computer", listening locally')
     await sleep.click()
     await expect
       .poll(async () => botReceived(page))

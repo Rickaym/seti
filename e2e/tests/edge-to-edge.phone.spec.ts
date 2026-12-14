@@ -116,13 +116,18 @@ for (const [mode, insets] of [
   })
 }
 
-test('turned sideways, the header clears the status bar and the cutout', async ({ page }) => {
+test('turned sideways, the strip steps aside and the page clears the status bar and the cutout', async ({ page }) => {
   const size = page.viewportSize() ?? { width: 412, height: 839 }
   await page.setViewportSize({ width: size.height, height: size.width })
   await safeAreas(page, SIDEWAYS)
   await page.goto('/')
-  await expect(header(page)).toBeVisible()
-  await expectEdgeToEdge(page, SIDEWAYS)
+  await expect(page.getByRole('navigation', { name: 'Tabs' })).toBeVisible()
+  await expect(header(page)).toBeHidden()
+  const frame = page.locator('[data-frame="calm"]')
+  expect(await frame.evaluate((el) => getComputedStyle(el).paddingTop)).toBe(`${String(SIDEWAYS.top)}px`)
+  const bottom = await box(tabBar(page))
+  expect(Math.round(bottom.y + bottom.height)).toBe(page.viewportSize()?.height ?? 0)
+  expect(await page.evaluate(underSystemBars, SIDEWAYS)).toEqual([])
 })
 
 /** A painted background as #rrggbb, whatever colour space the theme writes it in. */

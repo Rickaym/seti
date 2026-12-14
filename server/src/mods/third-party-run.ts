@@ -2,6 +2,7 @@ import { grantScopes, type Disposer, type ModCapability, type ModManifest } from
 import { modVersions } from '../store/mod-packages.js'
 import { modFramePages } from './frames/source.js'
 import { scheduleModEvents } from './logic/service.js'
+import { registerLogicAdapters } from './messaging.js'
 import { modStatusItems } from './ops/basics.js'
 import { listenToTaskEvents } from './task-events.js'
 import { serveThemes } from './theme-tokens.js'
@@ -28,7 +29,8 @@ async function servePages(manifest: ModManifest, hash: string, track: (dispose: 
 
 /**
  * Starts what a third-party mod runs beyond its declarations: pages, commands, webhook sources,
- * schedules, task events and status items, each answered by its logic in the sandbox.
+ * messaging adapters, schedules, task events and status items, each answered by its logic in the
+ * sandbox.
  */
 export async function startThirdParty(
   manifest: ModManifest,
@@ -38,6 +40,7 @@ export async function startThirdParty(
   await servePages(manifest, installed.hash, track)
   await serveThemes(manifest, installed.hash, track)
   registerLogicPoints(manifest, track)
+  await registerLogicAdapters(manifest, installed.grants, track)
   listenToTaskEvents(manifest, grantScopes(installed.grants)['tasks.read']?.agents, track)
   if (manifest.main !== undefined && manifest.contributes.schedules.length > 0) {
     track(scheduleModEvents(manifest.id, manifest.contributes.schedules))

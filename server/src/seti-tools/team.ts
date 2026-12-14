@@ -21,7 +21,7 @@ import { accountLimits } from '../account-limits-read.js'
 import { accountStatus } from '../account.js'
 import { capOf, defaultsBeyond } from '../agent-cap.js'
 import { AUDIT_RETENTION_DAYS } from '../config.js'
-import { now, repos } from '../db.js'
+import { now } from '../db.js'
 import { doctorReport } from '../doctor-report.js'
 import { liveContext } from '../ea-context.js'
 import { searchIndex } from '../ea-index.js'
@@ -37,7 +37,8 @@ import { eaUsage } from '../store/ea-usage.js'
 import { policyShadow } from '../store/policy-shadow.js'
 import { teamSearch } from '../store/search.js'
 import { teamMessages } from '../store/team.js'
-import { authorLabel, postTeamMessage, updateMember } from '../team.js'
+import { updateMember } from '../team-member.js'
+import { authorLabel, postTeamMessage } from '../team.js'
 import { currentSettings } from '../user-settings.js'
 import { anyTask, liveTask, pickOne, taskRef } from './refs.js'
 import { setiTool, ToolRefusal } from './tool.js'
@@ -80,8 +81,9 @@ const postTeamChat = setiTool({
   name: 'post_team_chat',
   alwaysLoad: true,
   description:
-    'Post to the group chat as yourself. It reaches every active agent that is not muted at its next step; an @handle reaches that agent at once, @all also starts idle agents, @active reaches every agent that worked today like an @handle, @ea the EA and @user the user. ' +
-    'With to, the post is a direct message instead: it reaches only that agent, or ea, at its next step, and only you, they and the user see it. Answer a direct message with to set to its author, so the answer stays private.',
+    'Post to the group chat as yourself. It reaches every active agent that is not deafened at its next step; an @handle reaches that agent at once, @all also starts idle agents, @active reaches every agent that worked today like an @handle, @ea the EA and @user the user. ' +
+    'With to, the post is a direct message instead: it reaches only that agent, or ea, at its next step, and only you, they and the user see it. Answer a direct message with to set to its author, so the answer stays private. ' +
+    'While the user has muted you or the lead that started you, nothing is posted; carry on without posting.',
   input: {
     text: teamPostInput.shape.text,
     to: teamPostInput.shape.to.describe("One recipient's @handle, or @ea, for a direct message."),
@@ -110,14 +112,15 @@ const sendFile = setiTool({
 
 const setAgentGroupChat = setiTool({
   name: 'set_agent_group_chat',
-  description: 'Mute or unmute an agent in the group chat, or change its @handle there.',
-  input: { task: taskRef, ...teamMemberInput.shape },
-  run: async ({ task: ref, handle, muted }) => {
-    if (handle === undefined && muted === undefined) {
-      throw new ToolRefusal('Pass muted, a new handle, or both.')
+  description:
+    'Deafen or undeafen an agent in the group chat, so messages stop or start reaching it on its own, or change its @handle there. Only the user or the EA mutes an agent, which stops it posting.',
+  input: { task: taskRef, handle: teamMemberInput.shape.handle, deafened: teamMemberInput.shape.deafened },
+  run: async ({ task: ref, handle, deafened }) => {
+    if (handle === undefined && deafened === undefined) {
+      throw new ToolRefusal('Pass deafened, a new handle, or both.')
     }
     const task = await liveTask(ref)
-    return updateMember(task.id, { handle, muted }, 'user')
+    return updateMember(task.id, { handle, deafened }, 'user')
   },
 })
 
@@ -252,9 +255,8 @@ const importSessions = setiTool({
     'Import terminal or IDE sessions as agents, with their conversation and the PRs they opened. They get the default access, so this is refused when that reaches beyond your own.',
   input: {
     sessions: z.array(z.string().trim().min(1)).min(1).max(10).describe('Session ids or titles.'),
-    repo: z.string().trim().min(1).optional().describe('Run them in this registered repo, by slug or id.'),
   },
-  run: async ({ sessions, repo }, ctx) => {
+  run: async ({ sessions }, ctx) => {
     const beyond = await defaultsBeyond(await capOf(ctx.caller))
     if (beyond.length > 0) {
       throw new ToolRefusal(
@@ -263,9 +265,7 @@ const importSessions = setiTool({
     }
     const known = (await sessionService.list(sessionListQuery.parse({ limit: SESSION_SCAN }))).sessions
     const chosen = [...new Set(sessions.map((ref) => pickOne(known, ref, 'session', (s) => [s.id, s.title]).id))]
-    const repoField =
-      repo === undefined ? {} : { repo_id: pickOne(await repos.list(), repo, 'repo', (r) => [r.id, r.slug]).id }
-    return sessionService.importMany(chosen.map((id) => ({ session_id: id, ...importSessionInput.parse(repoField) })))
+    return sessionService.importMany(chosen.map((id) => ({ session_id: id, ...importSessionInput.parse({}) })))
   },
 })
 

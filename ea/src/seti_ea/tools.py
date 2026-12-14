@@ -93,16 +93,15 @@ from seti_ea.toolkit import (
     arg_str,
     context_file_name,
     dicts,
-    find_context_file,
     key_words,
     name_of,
     normalize,
     only,
     pick,
     queued_update_rows,
-    resolve_repo,
     running_subagents,
     title_of,
+    user_context_file,
     word_score,
 )
 from seti_ea.usage_view import USAGE_QUERY, limit_lines, usage_lines
@@ -560,13 +559,6 @@ TOOL_SPECS: list[ToolSpec] = [
         },
         ["prompt"],
     ),
-    ToolSpec("list_repos", "List the repos registered in Seti with their base branches."),
-    ToolSpec(
-        "get_repo",
-        "One registered repo: its tasks, open PRs and CLAUDE.md files.",
-        {"repo": {"type": "string", "description": "The repo's name or owner/name slug."}},
-        ["repo"],
-    ),
     ToolSpec(
         "list_context_packs",
         "List context packs, the reusable instructions tasks can include.",
@@ -584,20 +576,12 @@ TOOL_SPECS: list[ToolSpec] = [
     LIST_MY_PACKS_SPEC,
     ToolSpec(
         "list_context_files",
-        "List the CLAUDE.md files Seti manages: the user-level one and each repo's.",
+        "List the CLAUDE.md files Seti manages: the user-level one every agent reads.",
     ),
     ToolSpec(
         "read_context_file",
-        "Summarise one CLAUDE.md file: size, outline and opening, or the lines matching a query.",
-        {
-            "file": {
-                "type": "string",
-                "description": "user for the user-level CLAUDE.md, or a repo name, adding local for "
-                "CLAUDE.local.md.",
-            },
-            "query": QUERY,
-        },
-        ["file"],
+        "Summarise the user-level CLAUDE.md: size, outline and opening, or the lines matching a query.",
+        {"query": QUERY},
     ),
     ToolSpec(
         "list_mcp_servers",
@@ -719,7 +703,7 @@ TOOL_SPECS: list[ToolSpec] = [
     ToolSpec(
         "post_team_chat",
         "Post to the group chat as the EA; this is how you message agents, never as the user. "
-        "Public, it reaches every active task that is not muted at its next step, an @handle in the "
+        "Public, it reaches every active task that is not deafened at its next step, an @handle in the "
         "text reaches that task at once, mid-turn, @all also starts idle tasks, and @active reaches "
         "every task that worked today like an @handle: confirm a public "
         "post's text with the user first. With to, it is a direct message to that one agent: it "
@@ -883,9 +867,9 @@ def team_outcome(deliveries: list[dict[str, Any]], unknown: list[str], archived:
     for d in deliveries:
         by_mode.setdefault(str(d.get("mode")), []).append(f"@{d.get('handle')}")
     parts = [f"{verb}: {and_list(by_mode[mode])}" for mode, verb in TEAM_MODES if by_mode.get(mode)]
-    muted = [f"@{d.get('handle')}" for d in deliveries if d.get("reason") == "muted"]
-    if muted:
-        parts.append(f"muted, so not told: {and_list(muted)}")
+    deafened = [f"@{d.get('handle')}" for d in deliveries if d.get("reason") == "deafened"]
+    if deafened:
+        parts.append(f"deafened, so not told: {and_list(deafened)}")
     if parts:
         joined = "; ".join(parts)
         text = f"Posted to the group chat. {joined[:1].upper()}{joined[1:]}."
@@ -908,7 +892,7 @@ REPLY_OUTCOMES = {
     "next": "It reaches {who} at its next step.",
     "start": "It started a turn of {who}.",
     "held": "{who} sees it on its next turn.",
-    "skipped": "{who} muted the chat, so it sees the reply only when it reads the chat.",
+    "skipped": "{who} is deafened, so it sees the reply only when it reads the chat.",
 }
 
 
@@ -1049,6 +1033,8 @@ def recognised_words(server: Mapping[str, Any]) -> str:
     if "recognised_as" not in server:
         return ""
     kind = server.get("recognised_as")
+    if isinstance(kind, str) and kind.startswith("mod:"):
+        return f", read by the {kind.removeprefix('mod:').split('.')[0]} mod"
     return f", {RECOGNISED_WORDS.get(str(kind), 'generic') if kind else 'generic'}"
 
 
@@ -1103,8 +1089,6 @@ class EaTools:
             "stop_task": self.stop_task,
             "hand_over_updates": self.hand_over_updates,
             "start_task": self.start_task,
-            "list_repos": self.list_repos,
-            "get_repo": self.get_repo,
             "list_context_packs": self.list_context_packs,
             "get_context_pack": self.get_context_pack,
             "list_context_files": self.list_context_files,
@@ -1889,9 +1873,6 @@ class EaTools:
             f"Handed {plural(len(waiting), 'update')} to {clip(title, 50)}",
         )
 
-    async def _repos(self) -> list[dict[str, Any]]:
-        return await self._list("/repos")
-
     async def start_task(self, args: Mapping[str, Any]) -> ToolResult:
         prompt = arg_str(args, "prompt")
         title = arg_str(args, "title", required=False)
@@ -1924,54 +1905,6 @@ class EaTools:
             f"{note}{NOTIFY_NOTE if notify else ''}",
             f"Started agent {clip(title, 60)}",
         )
-
-    async def list_repos(self, args: Mapping[str, Any]) -> ToolResult:
-        repos = await self._repos()
-        if not repos:
-            return ToolResult("No repos are registered in Seti.", "No repos")
-        lines = [f"{plural(len(repos), 'repo')} registered:"]
-        lines.extend(f"- {r.get('slug')}, base branch {r.get('base_branch')}" for r in repos)
-        return ToolResult("\n".join(lines), f"Listed {plural(len(repos), 'repo')}")
-
-    async def get_repo(self, args: Mapping[str, Any]) -> ToolResult:
-        repo = resolve_repo(await self._repos(), arg_str(args, "repo"))
-        repo_id = str(repo.get("id"))
-        slug = str(repo.get("slug"))
-        tasks, prs, files = await asyncio.gather(
-            _attempt(self._tasks()),
-            _attempt(self._open_prs()),
-            _attempt(self._list("/context/files")),
-        )
-        lines = [f"{slug}, base branch {repo.get('base_branch')}."]
-        if isinstance(tasks, list):
-            mine = [t for t in tasks if any(r.get("id") == repo_id for r in dicts(t.get("repos")))]
-            counts: dict[str, int] = {}
-            for t in mine:
-                counts[shown_status(t)] = counts.get(shown_status(t), 0) + 1
-            tally = ", ".join(f"{n} {status_word(s)}" for s, n in counts.items())
-            lines.append(f"{plural(len(mine), 'task')}{': ' + tally if tally else ''}.")
-        if isinstance(prs, dict):
-            if prs.get("error"):
-                lines.append(f"Open PRs could not be loaded: {clip(str(prs.get('error')), 120)}")
-            else:
-                open_prs = [
-                    p for p in self._prs_of(prs) if str(p.get("repo_slug", "")).lower() == slug.lower()
-                ]
-                failing = [p for p in open_prs if p.get("ci") == "failure"]
-                conflicts = sum(1 for p in open_prs if p.get("mergeable") == "conflicting")
-                lines.append(
-                    f"{plural(len(open_prs), 'open PR')}, {len(failing)} failing CI, "
-                    f"{conflicts} with merge conflicts."
-                )
-        if isinstance(files, list):
-            own = [f for f in files if str(f.get("key", "")).startswith(f"repo:{repo_id}:")]
-            parts = [
-                f"{f.get('label')} {size_words(f.get('size')) if f.get('exists') else 'not created'}"
-                for f in own
-            ]
-            if parts:
-                lines.append(f"Context files: {', '.join(parts)}.")
-        return ToolResult("\n".join(lines), f"Read repo {clip(slug, 60)}")
 
     @staticmethod
     def _summarise_text(text: str, query: str) -> list[str]:
@@ -2040,7 +1973,8 @@ class EaTools:
         now = self._now()
         present = [f for f in files if f.get("exists") is True]
         missing = [context_file_name(f) for f in files if f.get("exists") is not True]
-        lines = [f"{plural(len(files), 'context file')}, {len(present)} exist:"]
+        exist = "exists" if len(present) == 1 else "exist"
+        lines = [f"{plural(len(files), 'context file')}, {len(present)} {exist}:"]
         for f in present[:LIST_LIMIT]:
             changed = ago(f.get("modified_at"), now)
             lines.append(f"- {context_file_name(f)}: {size_words(f.get('size'))}, changed {changed}")
@@ -2053,7 +1987,7 @@ class EaTools:
         return ToolResult("\n".join(lines), f"Listed {plural(len(files), 'context file')}")
 
     async def read_context_file(self, args: Mapping[str, Any]) -> ToolResult:
-        chosen = find_context_file(await self._list("/context/files"), arg_str(args, "file"))
+        chosen = user_context_file(await self._list("/context/files"))
         name = context_file_name(chosen)
         if chosen.get("exists") is not True:
             return ToolResult(f"{name} has not been created yet.", f"{clip(name, 50)} does not exist")

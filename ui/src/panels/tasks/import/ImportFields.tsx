@@ -1,52 +1,18 @@
-import type { ClaudeSession, ClaudeSessionDetail, Repo } from '@seti/shared'
+import type { ClaudeSession, ClaudeSessionDetail } from '@seti/shared'
 import { Hint } from '@/components/Hint'
-import { OptionSelect } from '@/components/OptionSelect'
 import { Field } from '@/components/crud/CrudForm'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { draftPrs, prOptions, type ImportDraft } from '@/panels/tasks/import/drafts'
 
-const SESSION_DIR = '__session__'
-
 interface FieldsProps {
   row: ClaudeSession
   detail: ClaudeSessionDetail | undefined
   draft: ImportDraft | undefined
-  repos: readonly Repo[]
   onChange: (draft: ImportDraft) => void
 }
 
-function LocationSelect({ row, draft, repos, onChange }: Omit<FieldsProps, 'detail'>) {
-  const value = draft?.repoId ?? (row.cwd_exists ? SESSION_DIR : '')
-  return (
-    <OptionSelect
-      label="Continue in"
-      placeholder="Pick a repo"
-      className="w-full overflow-hidden"
-      value={value}
-      choices={[
-        ...(row.cwd_exists
-          ? [
-              {
-                value: SESSION_DIR,
-                label: row.repo_slug === null ? 'Session folder' : `${row.repo_slug} (session folder)`,
-              },
-            ]
-          : []),
-        ...repos
-          .filter((repo) => !row.cwd_exists || repo.id !== row.repo_id)
-          .map((repo) => ({ value: repo.id, label: repo.slug })),
-      ]}
-      onChange={(next) => {
-        const rest = { ...draft }
-        delete rest.repoId
-        onChange(next === SESSION_DIR ? rest : { ...rest, repoId: next })
-      }}
-    />
-  )
-}
-
-function PrChecklist({ row, detail, draft, onChange }: Omit<FieldsProps, 'repos'>) {
+function PrChecklist({ row, detail, draft, onChange }: FieldsProps) {
   const chosen = new Set(draftPrs(detail, draft))
   const options = prOptions(row, detail)
   if (detail === undefined) {
@@ -93,9 +59,6 @@ export function ImportFields(props: FieldsProps) {
             onChange({ ...draft, title: e.target.value })
           }}
         />
-      </Field>
-      <Field label="Continue in">
-        <LocationSelect {...props} />
       </Field>
       <Field label="Pull requests">
         <div role="group" aria-label="Pull requests">

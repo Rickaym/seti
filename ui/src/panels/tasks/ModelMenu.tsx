@@ -1,71 +1,70 @@
 import { RUNTIME_NAMES } from '@seti/shared'
-import { ArrowRightLeft, Settings2 } from 'lucide-react'
-import { useState, type ReactElement } from 'react'
-import { ModelSelect } from '@/components/ModelSelect'
-import { Button } from '@/components/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Settings2 } from 'lucide-react'
+import type { ReactElement } from 'react'
+import { Hint } from '@/components/Hint'
+import { RuntimeIcon } from '@/components/RuntimeIcon'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import type { CommandHost } from '@/panels/tasks/commands/types'
 import { MOVE_HINT, type RuntimeMove } from '@/panels/tasks/useRuntimeMove'
 
 interface ModelMenuProps {
   host: CommandHost
-  /** The model the session runs on, as the pill shows it. */
-  model: string | null
-  label: string
   move: RuntimeMove
   /** The pill that opens the menu. */
   children: ReactElement
 }
 
 /**
- * The model pill's menu in the message box: the model this runtime runs, with its session
- * settings, and the other runtimes' models, any of which moves the agent there.
+ * The model pill's menu in the message box: the other runtimes' models at once, any of which
+ * moves the agent there, then the session's own settings.
  */
-export function ModelMenu({ host, model, label, move, children }: ModelMenuProps) {
-  const [open, setOpen] = useState(false)
+export function ModelMenu({ host, move, children }: ModelMenuProps) {
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent side="top" align="start" aria-label="Model" className="w-80 space-y-3 rounded-xl p-3">
-        <div className="space-y-1">
-          <p className="text-sm font-medium">{label}</p>
-          <p className="text-xs text-muted-foreground">
-            {RUNTIME_NAMES[host.task.runtime]}, {model ?? 'its default model'}
-          </p>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="-ml-2 text-muted-foreground pointer-coarse:min-h-11"
-            onClick={() => {
-              setOpen(false)
-              host.openSettings('session')
-            }}
-          >
-            <Settings2 />
-            Session settings
-          </Button>
-        </div>
-        <div className="space-y-1 border-t border-border pt-3" data-testid="runtime-move">
-          <ModelSelect
-            icon={<ArrowRightLeft className="size-3.5" />}
-            label="Move to another runtime"
-            hint={MOVE_HINT}
-            value=""
-            placeholder="Another runtime"
-            groups={move.groups}
-            disabled={move.busy}
-            size="default"
-            onChange={(value) => {
-              void move.move(value).then((moved) => {
-                if (moved) {
-                  setOpen(false)
-                }
-              })
-            }}
-          />
-          <p className="text-2xs text-muted-foreground">Moves the agent, with a brief of its work</p>
-        </div>
-      </PopoverContent>
-    </Popover>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
+      <DropdownMenuContent
+        side="top"
+        align="start"
+        aria-label="Model"
+        className="max-h-[60dvh] min-w-56 overflow-y-auto"
+      >
+        {move.groups.map((group) => (
+          <div key={group.runtime} role="group" aria-label={RUNTIME_NAMES[group.runtime]}>
+            <Hint text={MOVE_HINT} side="right">
+              <div className="flex items-center gap-1.5 px-2 py-1 text-2xs text-muted-foreground">
+                <RuntimeIcon runtime={group.runtime} className="size-3" />
+                {RUNTIME_NAMES[group.runtime]}
+              </div>
+            </Hint>
+            {group.options.map((option) => (
+              <DropdownMenuItem
+                key={option.value}
+                disabled={move.busy}
+                onSelect={() => {
+                  void move.move(option.value)
+                }}
+              >
+                {option.label}
+              </DropdownMenuItem>
+            ))}
+          </div>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onSelect={() => {
+            host.openSettings('session')
+          }}
+        >
+          <Settings2 />
+          Session settings
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

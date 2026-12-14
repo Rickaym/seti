@@ -1,7 +1,6 @@
-import { lineDiff, type ToolCall } from '@seti/shared'
+import { foldUnchanged, lineDiff, type DiffRow, type ToolCall } from '@seti/shared'
 import { FileCode } from 'lucide-react'
 import { useMemo, type ReactElement } from 'react'
-import { foldUnchanged, type DiffRow } from '@/lib/diff'
 import { editStat } from '@/lib/tool-sentence'
 import { inputString } from '@/lib/transcript'
 import { cn } from '@/lib/utils'

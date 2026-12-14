@@ -2,6 +2,8 @@ import {
   modDevInput,
   modDevModeInput,
   modBisectAnswerInput,
+  modDiffQuery,
+  modUpdateQuery,
   modHashInput,
   modInstallInput,
   modParams,
@@ -16,6 +18,7 @@ import { answerBisect, endBisect, startBisect } from '../mods/bisect.js'
 import { requireUserConsent } from '../mods/consent-guard.js'
 import { loadDev, setDevMode, stopWatching, watchIfDev } from '../mods/dev.js'
 import { installMod, previewInstall, rollbackMod, uninstallMod } from '../mods/install.js'
+import { updateChangelog, updateDiff } from '../mods/update-files.js'
 import { applyUpdate, checkForUpdate, skipUpdate } from '../mods/updates.js'
 import { modLogs } from '../store/mod-logic.js'
 
@@ -51,6 +54,13 @@ export const modAdminRoutes = new Hono()
     await requireUserConsent({ stepUp: false })
     return ok(c, await modLogs.newest(c.req.valid('param').id, 200))
   })
+  .get('/mods/:id/update/diff', param, valid('query', modDiffQuery), async (c) => {
+    const { hash, path } = c.req.valid('query')
+    return ok(c, await updateDiff(c.req.valid('param').id, hash, path))
+  })
+  .get('/mods/:id/update/changelog', param, valid('query', modUpdateQuery), async (c) =>
+    ok(c, await updateChangelog(c.req.valid('param').id, c.req.valid('query').hash)),
+  )
   .post('/mods/:id/update/check', param, async (c) => ok(c, { message: await checkForUpdate(c.req.valid('param').id) }))
   .post('/mods/:id/update/apply', param, validJson(modUpdateApplyInput), async (c) => {
     await applyUpdate(c.req.valid('param').id, c.req.valid('json'))

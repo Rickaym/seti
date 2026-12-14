@@ -15,7 +15,8 @@ test('the phone shows the sky strip and four tabs, and an open agent takes the w
   await page.goto('/')
   await expect(page.getByRole('banner').locator('[data-slot="sky-status"]')).toBeAttached()
   await expect(page.getByRole('button', { name: 'Menu' })).toHaveCount(0)
-  await expect(tabs(page).getByRole('button')).toHaveText(['Agents', 'Home', 'New agent', 'Requests', 'More'])
+  // A count from an agent an earlier spec in this worker left waiting may lead a tab's text.
+  await expect(tabs(page).getByRole('button')).toHaveText([/Agents$/, /Home$/, 'New agent', /Requests$/, /More$/])
   await expect(tab(page, 'Home')).toHaveAttribute('aria-current', 'page')
   for (const name of ['Agents', 'Home', 'Requests', 'More']) {
     await expectTouchTarget(tab(page, name), `${name} tab`, 'both')

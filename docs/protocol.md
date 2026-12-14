@@ -667,6 +667,18 @@ between two steps; an interrupt; a hook at subagent start.
   folder and tell the agent to clone what it needs there. Only the agent moves its working
   directory, to an existing directory inside its own folders (symlinks resolved), from its next
   turn.
+- TURN-27: The control room keeps no list of repositories: nothing adds, changes or removes one,
+  and no setting, MCP server, knowledge note, import or tool asks the user to pick one. An older
+  agent whose record still names a repository, its worktrees or extra folders keeps working as
+  before: it starts in its folder, and its PRs, changes, files and terminal read that folder.
+  Archiving and restoring such a worktree reads its main checkout from the worktree's own git
+  files and records it with the archive; an archive made before this rule falls back to the
+  repository the record names. Knowledge notes scoped to such a repository still reach its
+  agents, and a correction keeps the scope. Settings, Repos and its old links open Settings,
+  Lifecycle. Adding an MCP server writes the user scope, or the local scope of Claude Code run in
+  the home directory; the user-level `CLAUDE.md` is the one instruction file Seti edits; an
+  imported session runs in its own folder, which MUST exist on this machine, and its suggested PR
+  comes from that folder's GitHub remote.
 - TURN-11: A waiting message MAY be taken back until the agent read it; after that 409.
 - TURN-12: Stop takes `queued=remove` (default: drop queued messages, end `stopped`) or `deliver`
   (go on into written messages; updates are still taken back). A stopped turn MUST NOT start a
@@ -869,7 +881,7 @@ interrupted only for that.
 
 - ATT-14: A push (`finished`, `needs_you`, `ea`) goes out for a turn end ATT-39 announces, a
   status that needs the user, a new reason line, or agents left interrupted at startup, only to
-  known push service hosts over HTTPS. It MUST be skipped when the agent is muted or archived, the state was already
+  known push service hosts over HTTPS. It MUST be skipped when the agent's notifications are muted or it is archived, the state was already
   notified, the EA carries the agent, or the router did not return `push`.
 - ATT-16: A device hears about an agent when the event concerns no agent, the device reported no
   workspace, its "Active workspace only" setting (default on) is off, or the agent is in the
@@ -907,7 +919,7 @@ interrupted only for that.
 - ATT-25: The first report after an absence builds one brief: up to `brief_needs` agents that need
   the user, with reason lines; then up to `brief_changes` changes (agents whose turn ended since
   the user left and ATT-39 announces, quoting `closing_line`, then inbox items routed `push` or
-  `digest`); then a count of the rest. Muted agents, inbox items about them included, and tiers set `off` are left out. A
+  `digest`); then a count of the rest. Agents with notifications muted, inbox items about them included, and tiers set `off` are left out. A
   waiting brief grows across absences, is held in memory only, and closes on every device when
   dismissed or when a call takes it.
 
@@ -916,7 +928,7 @@ interrupted only for that.
 - ATT-29: A page MUST show a notification for each request that holds an agent (ENT-20, one per
   tool call, plan, change request or question call) that arrived after the browser first watched,
   unless its agent is on screen, a card of the request was in view, the notification was
-  dismissed, the agent is muted, or the device does not hear about the agent (ATT-16). It names the
+  dismissed, the agent's notifications are muted, or the device does not hear about the agent (ATT-16). It names the
   agent, the request's shared label, one line of what it asks with its middle cut to fit (in full
   on hover and on expand) and its age. Opening it opens the agent. No setting turns it off, as
   `urgent` is never below `toast` (ATT-13).
@@ -981,7 +993,10 @@ interrupted only for that.
   ATT-35 never applies to it. A request the client cannot read in full still shows a minimal card
   that opens the agent's requests, and the fault is logged to the browser console once. Open
   questions show their full form there, as the Requests section does (options, the user's own
-  words, a secret's field) with one Submit, unless the agent's Requests drawer holds them. The
+  words, a secret's field) with one Submit, unless the agent's Requests drawer holds them. On the
+  Requests page, once every open question has its answer, Submit all runs by itself after five
+  seconds, shown as a count beside it: a change to an answer starts the count again, writing in a
+  field holds it until the field is left, Hold stops it, and a secret is never sent this way. The
   question call in the transcript shows each question and, once settled, its answer: a call's
   questions are those recorded with the runtime's id of that call, which `ask_question` takes from
   the call's MCP `_meta` when the runtime sends it.
@@ -1151,8 +1166,15 @@ interrupted only for that.
   MUST run in its sandbox. An unsandboxed agent has the user's access to the host; credentials and
   the allowlist do not apply to it, except through Seti's proxy (SBX-21). Its processes (runtime,
   tools, shell, terminal and helpers) MUST NOT inherit the control room's own environment: they
-  start from the variables a sandbox passes, the account's names, home and session folders, and
-  the runtime's config folder, plus what Seti sets for the agent.
+  start from the variables a sandbox passes, the account's names, home and session folders, the
+  runtime's config folder, and the runtime's own settings named in the reference implementation
+  (the network's proxy and CA variables, Claude Code's login token, and its model, gateway,
+  Bedrock and Vertex settings), plus what Seti sets for the agent. A model login the runtime would
+  hand on to every MCP server it starts (an API key, a gateway token, AWS keys) is never passed.
+  The control room's own runtime helpers on the host (folder probes, the planner, account reads,
+  plugin commands, MCP configuration and sign-ins), which start the user's MCP servers, MUST
+  start from the same variables, plus only what one helper passes for its own command. When the
+  runtime then finds no login and the control room holds one back, the account read says which.
 - SBX-11: An agent MUST start another sandboxed, at level `self`, with at most its own access and
   approvals no looser than its own (PERM-13); what was withheld is recorded. Every item outside its
   starter's access is the new agent's own off choice, so no default or credential set lifts it.
@@ -1341,6 +1363,21 @@ interrupted only for that.
   already on Host network when it finds the same, so the user asks each again. The reason is
   stored on the agent until Host network goes off, and audited with the change and whether the
   metadata address answered; the transcript line (ACT-7) names the reason, never the note.
+- SBX-27: While an agent runs on Host network, the control plane MUST sample its sockets every
+  30 seconds: the socket inodes its processes hold, found as the process tree below the one the
+  control room started with the agent's id (the sandbox's PID namespace keeps that tree whole),
+  matched in the kernel's TCP and UDP tables of each network namespace those processes are in. A
+  pid whose start time differs from the walk's is left out, since another process took it over.
+  Each sample adds one to the agent's UTC day row for each distinct protocol, peer address class
+  (`loopback`, `private`, `metadata` for the addresses SBX-26 names, `public`, or `bound` for a
+  UDP port outside the machine's ephemeral range that it holds with no peer) and port (the
+  peer's, or the one it bound). Listening TCP sockets, the connections they accepted and those to
+  its own proxy are left out. No address beyond its class, no payload and
+  no process is stored; past 200 keys per agent and day further ports count as port 0. Rows are
+  kept 35 days and are not audited. It reads only the tables and the processes' fd links, never a
+  packet, and nothing it reads changes what the agent can reach.
+  Why: the traffic that is the reason an agent is on Host network goes around its proxy, so
+  without this nothing could say later whether the agent still needs this machine's network.
 
 ### 7.3 Egress
 
@@ -2197,9 +2234,9 @@ text/plain`), the message quoted as written and the note then; the card offers i
 - HST-1: Everything in an agent's folder is input the agent wrote and MUST NOT run code on the
   host. Code-host text (titles, branches, checks, comments) is rendered as text and reaches agents
   only as an update or tool result.
-- HST-2: The control room runs version control in an agent-writable folder, and in a registered
-  repository's own checkout whose git folder a sandbox can write (making, listing, removing and
-  restoring worktrees, warming caches), only in a jail with no network, no home folder and none
+- HST-2: The control room runs version control in an agent-writable folder, and in the main
+  checkout of an older agent's worktree whose git folder a sandbox can write (listing, removing
+  and restoring that worktree, TURN-27), only in a jail with no network, no home folder and none
   of its own data or environment, which sees the system folders and that repository's own
   folders: its files read-only, and its git folder writable only when the command writes; hooks,
   external commands, helpers and transports are disabled too, and system and user config ignored.
@@ -2313,11 +2350,45 @@ text/plain`), the message quoted as written and the note then; the card offers i
 - RCH-7: The agent's access dialog MUST show its reach in the six groups, each closed to a
   one-line summary of its states until opened. Each item not plainly on shows its reason's
   sentence and its lever as one button: Allow host, Sign in, the settings page, the item's
-  switch in the dialog, or the agent settings tab that holds the switch. The dialog offers no
-  lever that takes a sandboxed agent out of the sandbox. Other protocols, off in the sandbox,
-  name Host network as their lever for a Claude Code agent; on Host network the network mode,
-  other protocols and this machine's services read `host` with Host network as their lever. An
-  off item reads muted and a limited one in the warning tone, never as an error.
+  switch in the dialog, or the agent settings tab that holds the switch. For an agent outside
+  the sandbox a Moving heading comes first, closed to how many items would change in the sandbox,
+  listing each item of RCH-8 with its uses, what changes, its fix and that fix's lever. The
+  dialog offers no lever that takes a sandboxed agent out of the sandbox. Other protocols, off in
+  the sandbox, name Host network as their lever for a Claude Code agent; on Host network the
+  network mode, other protocols and this machine's services read `host` with Host network as
+  their lever. An off item reads muted and a limited one in the warning tone, never as an error.
+- RCH-8: For an agent outside the sandbox on an install whose sandbox is on, the record MUST say
+  what would change for it in the sandbox, from its last 30 days (from its first day when it is
+  younger): folders outside its own that its tool calls read or wrote, the user's logins they used
+  (the GitHub CLI login, git over SSH to GitHub, SSH keys, AWS, Google Cloud, Azure, Kubernetes,
+  package and registry tokens, stored passwords and tokens), SSH hosts, this machine's Docker,
+  chosen TCP ports it served, services on this machine by port, programs whose traffic is not
+  HTTP, web hosts off its allowlist (from its calls and from the hosts its proxy counted), Seti's
+  own data, its MCP servers whose config holds keys, and a working folder no sandbox opens. Each
+  item has the control room's sentence for what changes, a plain fix and that fix's one lever:
+  Add folder (read-write only where it wrote), the credentials page, Allow host, Host network
+  with its reason, the sandbox with Docker, the MCP servers page, or none where nothing replaces
+  it. What keeps working is left out: a login its credential covers, an SSH host its access
+  reaches, a host its allowlist holds. The scan runs in the control plane's own process, reads only
+  the transcript rows that start tool calls, cut in the database to each call's name and the
+  inputs that name a command, a path or an address (shell lines with the policy's shell parser,
+  file tools' paths and fetched addresses), never a tool's result, a file's contents or a file,
+  and keeps in memory only kinds, folders, hosts, ports and program names with their counts and
+  last days; it stores nothing, and a command line or value it read is never kept. A name is kept
+  on one line without control, bidirectional or zero-width characters, at most 200 characters,
+  and a name that reads as a credential is dropped. One read scans for at most a second, letting
+  the event loop run every 20 ms, and the rest of the window is read in the background; until it
+  is, the record says the history is still being read. The EA's text quotes each name and says
+  the names are data the agent wrote, not instructions. Only the user and the EA get the list;
+  agents' reads of reach carry none, and mods and devices are refused (RCH-3). It changes nothing
+  about the agent. On Host network the record lists the agent's sampled sockets (SBX-27) and
+  counts them as the use of other protocols, this machine's services and its cloud identity.
+- RCH-9: The list of RCH-8 is advisory. An agent can hide a need (a script file, an interpreter
+  that opens a socket) or invent one, so a move into the sandbox MUST NOT be held back
+  indefinitely because the list is not empty, and MUST NOT skip its seven-day notice because the
+  list is empty. An agent whose list has only SSH hosts, Docker or chosen TCP ports, and nothing whose fix
+  is Host network, moves into the normal sandbox, with Docker on where it used Docker, not onto
+  Host network.
 
 Why: each refusal used to explain itself where it happened, in its own words, so the reason an
 agent could not reach something existed in a place nobody looked.
@@ -2435,9 +2506,10 @@ agent could not reach something existed in a place nobody looked.
 - TOOL-17: Each MCP server of a probe that `GET /api/capabilities` and its refresh return carries
   `recognised_as`: the messaging service Seti knows it as by the identity of PERM-20, PERM-25,
   TOOL-16 and TOOL-18 (`slack`, `slack-client`, `gmail`, `whatsapp`, `marked-slack`, `marked-mail`
-  or `marked-whatsapp`), or null for any other server. Settings, MCP servers shows it on the
+  or `marked-whatsapp`), or a mod adapter's `mod:<mod>.<id>` (MOD-34), or null for any other
+  server. Settings, MCP servers shows it on the
   server's row as a quiet one- or two-word label with an icon (Slack, Slack client, Gmail,
-  WhatsApp, As Slack, As mail, As WhatsApp or Generic), and its tooltip says what that brings:
+  WhatsApp, As Slack, As mail, As WhatsApp, By mod or Generic), and its tooltip says what that brings:
   names, the message editor and thread or mail reply following for a messaging service, that every
   send and every unsorted tool waits for a marked one, and the call's own fields with no thread
   following for Generic. Generic is a normal state, never styled as an error. The EA's
@@ -2446,8 +2518,12 @@ agent could not reach something existed in a place nobody looked.
   any other signal.
 - TOOL-18: Treat as, on the row of each MCP server of the user scope of the user's Claude Code
   config (stdio, or remote over http or sse) that no host or program proves (PERM-20, PERM-25),
-  sets one mark per server: Generic (none, the default), Slack, Mail or WhatsApp, or Slack client
-  where TOOL-16 offers it. Picking a service lists the tools the newest probe names, each set to
+  sets one mark per server: Generic (none, the default), Slack, Mail or WhatsApp, Slack client
+  where TOOL-16 offers it, or the service of a running mod's messaging adapter (MOD-34), which
+  sorts the tools itself, so the user names no tools or arguments; that choice's note names the
+  mod's send patterns and that its code receives those calls' arguments, as its consent line does.
+  Such a mark is kept apart from the others, so a release rolled back to reads the server as
+  unmarked. Picking a service lists the tools the newest probe names, each set to
   Send, Read, Thread or Manage as Seti suggests by fixed matching of its name, description and
   annotations, with no model call: a send verb in its name, else words of a draft, label, trash,
   archive, pin or mark, else a name or description that says it sends, else a read-only name or
@@ -2753,7 +2829,7 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
 - CHAT-3: A mention reaches that agent; `@all` or an EA post every active agent. An idle agent
   starts a turn; a running one takes a user or EA mention now and others at its next step. Agent
   traffic is held past `chat_burst` deliveries to one agent and `chat_loop` exchanges between two.
-  Muted agents skip mentions.
+  Deafened agents skip mentions (CHAT-14).
 - CHAT-6: Only author, recipient and user see a direct message; others read
   `[direct message hidden]`, and the audit keeps sender, recipient and length only.
 - CHAT-8: Agents MAY post by appending to a chat file in their workspace, first line
@@ -2765,13 +2841,39 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   back.
 - CHAT-10: A side question MUST be refused when the agent's session holds a direct message the
   asker may not see (CHAT-6).
-- CHAT-11: A direct message to a muted agent waits for its next turn; it is not skipped.
+- CHAT-11: A direct message to a deafened agent waits for its next turn; it is not skipped.
 - CHAT-12: `@active` is a mention of every unarchived agent but the author that runs, or was
   created, ran or ended a turn since local midnight in the user's stored timezone, else the
   host's. The agents it reached are stored with the message and never re-resolved; none is valid.
 - CHAT-13: The group chat's reply box clears on Send and shows the message at once, faded until
   the stored message arrives; the stored message keeps the post's `client_id`, which tells the two
   apart. A refused post goes back into the box, before what was typed since, with a failure toast.
+- CHAT-14: Each agent has two separate group chat states, both off by default. Deafened stops
+  messages reaching it on its own: a public post skips it with the reason `deafened` and a direct
+  message waits (CHAT-11); it still reads the chat and posts. Muted blocks exactly three things in
+  the group chat: the agent's public posts, its direct messages (`post_team_chat`, its chat file,
+  a message to a worker) and its `send_file` handoffs, each refused before anything is stored,
+  copied or delivered. The same three MUST be refused from any agent whose chain of
+  `delegated_by` leads includes a muted agent, so a worker cannot post for its lead. A muted agent
+  still reads, receives and works. Mute does not cover anything outside the group chat: reminders
+  it creates, channels, context files, knowledge it proposes, its title, its status line and its
+  other tools go on as before, and its group chat line in other agents' `members.md` shows its
+  title instead of its latest words. The user, the EA and mods are never muted, and a handoff the
+  user or the EA starts for a muted agent goes ahead.
+  Why: the user quiets a noisy agent in the group chat without cutting it off from what it is
+  told; mute is not a gag on the agent's other work.
+- CHAT-15: A refused send MUST answer the agent with a plain result, not a tool error, saying the
+  user muted it (or the lead that started it) and to carry on without posting, and MUST be audited as `team.post_refused` with
+  the channel, the recipient and the file count, never the text.
+- CHAT-16: The user and the EA set both states. An agent deafens or undeafens itself, its workers
+  at `self` and any agent at `full` as for its handle (LVL-21); no agent at any level, no mod and
+  no paired device mutes or unmutes any agent, itself included. The chat file shows both states;
+  only `deafened` there is the agent's to change. Every change is audited with who made it, the
+  agent, and both states, and the member event carries both so open clients update live.
+- CHAT-17: Wherever a client shows a member (the mention list, a message's author chip, the agents
+  `@active` reached), it marks deafened and muted as two distinct marks with their own accessible
+  names, `deafened` and `muted`. The agent's settings hold the handle and two toggles, Deafen and
+  Mute, each with a tooltip saying what it does.
 
 ## 13. Agent-to-platform tools
 
@@ -3767,7 +3869,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   does not exist to it. Third-party text reaches agents only labelled as the mod's.
 - MOD-8: Capabilities, each scoped: `tasks.read`, `tasks.manage`, `chat.post`, `files.read`,
   `net.fetch` (named public hosts), `connection` (a value the control room adds and redacts),
-  `storage`, `notify`, `agents.context`; bundled only `seti.version`, `workspaces.layout`,
+  `storage`, `notify`, `agents.context`, `messaging.adapter` (MOD-34); bundled only `seti.version`, `workspaces.layout`,
   `tasks.ask`, `tasks.dream` (reads the dream log and whether Dreaming is on or has run; its UI
   half starts Dream now and the log's Undo as the user who clicked, under DRM-16 and DRM-18). A mod's start or stop only records an ask for the user; an agent so started is
   sandboxed at `self` with the default credential and its first message marked as the mod's.
@@ -3776,18 +3878,25 @@ Optional and off by default: a maintenance session per agent that consolidates i
   off. Its package is pinned by a SHA-256 checked before each start; its views run in an
   opaque-origin frame with hash-pinned scripts and no network.
 - MOD-15: Install, grant, consent to every update of a third-party mod (shown as a difference of
-  capabilities), enabling a third-party or security-sensitive mod, and safe mode are the user's
-  alone; consent copy comes from the manifest. No new version runs until the user consents, behind
-  the same passkey step-up as install; until then the running version stays, and an update can be
-  skipped or rolled back to a kept version, which is one that ran. While Require passkey is on,
-  every step-up action needs a passkey session and the local token alone is refused (API-33). The EA MAY
-  read that a version waits; the EA, agents, mods and paired devices are refused applying or
-  skipping it, and refused attempts for an installed mod are audited, the rest counted per minute. The EA and
-  agents at `full` MAY switch bundled and theme mods, never a `required` one off; safe mode holds
-  every third-party mod off.
+  capabilities and files), enabling a third-party or security-sensitive mod, and safe mode are the
+  user's alone; consent copy comes from the manifest. No new version runs until the user consents,
+  behind the same passkey step-up as install; until then the running version stays, and an update
+  can be skipped or rolled back to a kept version, which is one that ran. While Require passkey is
+  on, every step-up action needs a passkey session and the local token alone is refused (API-33).
+  The update's card lists each file it adds, removes or changes with its sizes, and the user alone
+  MAY read a file's diff, computed from the two stored versions Seti pinned, and the new changelog
+  as the author's words; both are third-party text, shown as text with hidden characters marked.
+  Reading, applying and skipping each name the package hash the user was shown, and the server MUST
+  refuse (409) when another version waits by then, so consent covers exactly the hash shown and its
+  audit row records that hash. The EA MAY read that a version waits and which files change, never
+  their contents; the EA, agents, mods and paired devices are refused applying, skipping or reading
+  its diff or changelog, and refused applies and skips for an installed mod are audited, the rest
+  counted per minute. The EA and agents at `full` MAY switch bundled and theme mods, never a
+  `required` one off; safe mode holds every third-party mod off.
 - MOD-23: Third-party mods MAY contribute settings, commands, slash commands, webhook senders,
   views, file viewers, status items, notification kinds, context text, themes, audit kinds,
-  schedules and agent events (type, agent id and time only); all else is bundled only.
+  schedules, agent events (type, agent id and time only) and messaging adapters (MOD-34); all else
+  is bundled only.
 - MOD-25: A mod's command that takes an agent, and its view beside or over one agent, MAY name
   runtime capabilities it needs (RT-13). On an agent whose runtime's adapter does not declare one,
   the control room MUST NOT offer the command or show the view there, its slash command says it is
@@ -3807,9 +3916,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   dialogs, menus and toasts. A third-party mod MUST NOT place a view there.
 - MOD-29: A bundled mod MAY put a command in the bar of a terminal (`terminalBar`), shown alone or
   as a layout's panel, whose header MUST then offer it too; the command's chord MUST work with focus
-  in a terminal, and the shell MUST NOT get it. The mod MAY paste text at the prompt of the
-  terminal the user works in: the one the user last focused or used the bar of while it shows,
-  else the only one showing. A paste MUST run only inside the user's own click or key press, MUST
+  in a terminal, and the shell MUST NOT get it. A chord pressed in a home-folder terminal (API-34)
+  MUST run its command with no agent, as in a terminal shown alone, even on an agent's page. The
+  mod MAY paste text at the prompt of the terminal the user works in: the one the user last
+  focused or used the bar of while it shows, else the only one showing. A paste MUST run only inside the user's own click or key press, MUST
   NOT press Enter or send control characters, and MUST refuse several lines unless the shell
   turned on bracketed paste. No route, agent, EA tool or background code of a mod pastes into a
   terminal.
@@ -3860,6 +3970,62 @@ Optional and off by default: a maintenance session per agent that consolidates i
   facts, its settings as its own page saves them, and links to that page. The bar, the band,
   Today and the sky mod's hours give times in 12-hour form, such as 2:42 PM and 3 PM, whatever
   the browser's language.
+- MOD-34: A mod MAY read the sends of a messaging service with the `messaging.adapter` capability,
+  scoped to named https hosts under the same host rule as `net.fetch`, and a `messagingAdapters`
+  entry per service: an id, a label, its tools as name patterns in `send`, `read`, `thread` and
+  `manage`, the thread service its sends follow (`slack`, `whatsapp` or none) and its proof. A
+  proof is `remote`, hosts that MUST lie in the capability's grant, or `marked`, a server only the
+  user's mark (TOOL-18) names; a manifest with any other proof, or a remote host outside the grant,
+  is invalid, so a mod never claims a server by its name or a program on the host. A `send`
+  pattern with `*` MUST name at least 4 other characters, so `*` alone is refused. A third-party
+  mod reads each call in its logic (`onMessaging`); a bundled mod registers the reading from its
+  server half (`registerMessagingAdapter`). The consent line names the send patterns and says
+  plainly that the mod's code receives the full arguments of every call to those tools, from every
+  agent, before the user decides on it, that a pattern such as `get_*` hands it read calls too, and,
+  when the mod also holds `net.fetch`, `connection` or `chat.post`, where it could send them on. Adding the capability, a host, or any change to an entry is an
+  update that waits for consent (MOD-15). The service reads as `mod:<mod>.<id>`.
+  Why: chat and mail servers Seti has no adapter for deserve a send card the user can check, and a
+  mod can supply that reading without being trusted to decide anything.
+- MOD-35: The control room MUST refuse a mod adapter whose remote host could name a host Seti's
+  own adapters prove (PERM-20, PERM-25), the host of a server whose mark (TOOL-18) counts and
+  chose anything but that adapter, or a host another running mod's adapter reads; the refusal and
+  its reason go to the mod's log, which never names the user's server, and the rest of the mod
+  runs. A server is identified by Seti's own proof first, then by the user's mark, and only then
+  by a running mod adapter's remote host, so a mark the user sets later wins too. A mod adapter
+  goes when its mod is turned off.
+  Why: the services Seti words itself and the user's own choices must win over third-party code.
+- MOD-36: A mod adapter only adds review, exactly as a mark does (TOOL-19): every tool its `send`
+  patterns name and every tool it does not sort is a send, held by its rule (PERM-24), a starter
+  set and Flow; a tool it sorts otherwise still reads as `sends` when its listing declares a send
+  and gets the send card when PERM-31 would read it as a message; no call of its server is
+  `quick`; Flow never takes its server as identified; a starter set allows only what the same
+  server's set would allow without it; and rules decide its calls as any other's. Nothing a mod
+  returns sets, matches or satisfies a rule or answers a request.
+  Why: a mod's sorting is third-party code describing a server it may not control.
+- MOD-37: A mod's reading of a send is for display only, and only a call of a tool its `send`
+  patterns name reaches it: a tool it left unsorted shows as written, still held, and its read,
+  thread and manage tools never reach it. The reading returns the recipient, copies, thread,
+  subject and message, each as the value of an argument of the call; the control room finds each
+  part's argument by that value and builds the card from the arguments themselves, under the
+  checks of TOOL-20, and the card says the mod chose the parts for this call. When the reading
+  throws, takes longer than 5 seconds, returns anything but text values, names a part that no
+  argument holds, names one argument for two parts, or leaves out an argument that reads as a
+  recipient, copy, message or HTML, the send shows in the generic form with `sends` and a
+  `reading` that says why, never with the mod's own words, and it still waits. A request waits at
+  most 750 ms for the reading: after that it shows the call as written and is worded again, once,
+  when the reading comes. A request card in an agent's chat whose answers or message change while shown says Updated
+  with an icon, announced politely to screen readers, keeps its buttons in their order, and ignores
+  taps on its answer buttons for half a second after the change; no notification of a mod's send
+  has a one-tap answer. The request's one-line summary is the checked recipient and message, else the
+  call's own text. A reading of the same call is kept for a minute. A reading that throws counts as
+  a failed event of the mod (`mod_limits`), so a mod that keeps failing backs off and is turned off.
+  Why: a card is what the user approves, so it MUST show only what the call itself will send.
+- MOD-38: The control room follows the thread of a mod adapter's send only for a tool the mod sorts
+  as a send that ended well, only when its reading passes the card's own checks (MOD-37) and its
+  recipient argument reads as a recipient by its name, by its thread service's own answer and that
+  argument, by the rule TOOL-20 sets for a marked server's sends; never from a link in the answer's
+  text, and never for an unsorted tool.
+  Why: a reply reaches an agent only from a place that matches what the user approved.
 
 ## 18. Public surfaces
 
@@ -4005,7 +4171,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   band keeps its size. A layout or grid list choice an older Seti stored in a browser is ignored
   and forgotten on the next load. The sky runs the bar's whole width as its background, under
   the window's own controls in an installed app; over it, each on a soft translucent pill,
-  sit the sidebar button and the wordmark at the left and the time and the weather in words and
+  sit the wordmark at the left and the time and the weather in words and
   the "N need you" item at the right; a live EA shows on its sidebar row. The day's path keeps to
   the room between the pills, and the weather drawn for an hour sits over that hour on the path,
   fading out past the path's ends; a click on the sky outside the pills opens Today. The bar holds nothing
@@ -4023,20 +4189,25 @@ Optional and off by default: a maintenance session per agent that consolidates i
   Alt+A, with the plan folded, opens Status and then the switcher on its row. Items never overlap or shrink: those a line has no room for fold
   into Status, mods' items first, then Away, Update, the plan meter and last the warning
   health items, and the mark counts them. The EA is not among them: the sidebar has one EA row,
-  at its foot directly above the tools. At rest it is a row like Home's that shows what the EA is
-  doing as a shape and a word or its inbox count, with the call button beside it; a press opens
-  the EA page, and the row is marked while that page is open. While the EA is live (a call is on
-  or starting, or the browser waits for a click before the EA can listen) the same row grows in
-  place into the live chip: the call's light, its state in words such as Listening or EA speaking
-  and the voice level, which open the call's details above it on hover, focus or a click; then
-  mute, hang up and Open; under them the call's latest line, two lines at most with the whole
-  line in a tooltip; and the click-to-listen prompt while the browser waits for one. The height
-  changes calmly, at once with reduced motion, and the agent list above gives up and takes back
-  the room without moving its scroll position. Each change of the live state is announced once,
-  politely, to screen readers, and the row returns when the EA goes quiet. Collapsed to a rail,
-  the EA's icon sits above the tools' column with the shape at its corner, breathing while the EA
-  is live, and its name states the live state; a press opens the EA page. More's EA row shows
-  the state as the row at rest does; while the EA needs setup, the call shortcut and the palette's Start EA
+  at its foot directly above the tools. The row is one chip in one shape in every state:
+  the light, EA and its state in a word, which open the EA page and are marked while it is open;
+  then the inbox count and the call buttons; under them one line, cut off with the whole of it in
+  a tooltip. At rest the chip is quiet, on the muted surface with a still light and no level: it
+  says Ready with no line, so it is one row, and the call button at its end; Not running or
+  Not set up with where to fix it, as an off state; or, only for a call the user started, Call
+  failed with the error, in the error colour. While the EA is live (a call is on or starting, or
+  the browser waits for a click before the EA can listen) the chip takes the card surface: the
+  state in words such as Listening or EA speaking with the voice level, mute and hang up where
+  the call button stood, and on its line the call's latest words or the click-to-listen prompt.
+  Colours change between states, gently and at once with reduced motion; a line, when there is
+  one, adds its height above the chip's foot, so the tools under the chip never move. The chip opens no card on hover or focus; its tooltip says only that it opens
+  the EA, and the EA page holds the call's state, level, Mute, Sleep, Audio and Hang up and the
+  EA's settings. The open button's name says the state, such as "EA, ready" or "EA, listening",
+  and each change of the live state is announced once, politely, to screen readers. Collapsed to
+  a rail, the EA's icon sits above the tools' column with the shape at its corner, breathing
+  while the EA is live, and its name states the state as the chip's does; a press opens the EA
+  page. More's EA row shows
+  the state as a shape and a word or its inbox count; while the EA needs setup, the call shortcut and the palette's Start EA
   call open the EA page, whose setup card says what is missing; More then leaves the EA out of its settings groups, since the EA's page
   opens its settings. Collapsed to a rail the section is the mark
   alone and every item waits in Status. In an installed app that draws its own title bar the sky
@@ -4047,13 +4218,14 @@ Optional and off by default: a maintenance session per agent that consolidates i
   the open page or the open group chat, which docks in the agent's right panel slot.
   Terminals opens a page listing every running terminal, in the home folder or an agent's, with
   whose folder it runs in and how long it has run, to open or close; `GET /api/terminals` lists
-  them for it and refuses the EA, as every terminal route does. While the agent grid fills the
+  them for it and for an agent's Terminal tab (API-34), and refuses the EA, as every terminal
+  route does. While the agent grid fills the
   page, Terminals adds a new terminal to it as a panel instead.
-  Ctrl+B or the sky bar's Sidebar button collapses it to a rail of icons, kept per browser; below
+  Ctrl+B or the sidebar's Sidebar button collapses it to a rail of icons, kept per browser; below
   1100 px wide it starts as a rail. The open sidebar's width follows a splitter on its edge, kept
-  per browser. The button sits at the sky bar's left end over the rail's
-  column, before the SETI wordmark, so it stays in one place whether the sidebar is open or a
-  rail. In the sidebar the agent list has no header of its own: its groups follow the section
+  per browser. The button ends the sidebar's first row, right of the workspace switcher or of a
+  takeover's Back row, and the rail keeps it as its first icon at the same height, so a second
+  press needs no move up or down and keyboard focus stays on it. In the sidebar the agent list has no header of its own: its groups follow the section
   rows, and each group heading holds the list's actions (Archive on every row, the archived agents,
   Import) on right-click, long-press and a More button shown on hover or focus; the palette has
   each too. A row's Archive shows on hover or focus over the marks after its name, so the row's
@@ -4123,7 +4295,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   in the failure colour only when CI failed, with "+N" for the rest, both opening every linked PR
   with Fix CI for the failing ones; Files, Diff and Terminal as icons with tooltips, each opening
   its tab of the right panel and standing aside while the panel shows those tabs; More, which
-  holds every other action of the agent and its mods; and the settings cog. The header never
+  holds every other action of the agent and its mods; and the settings cog. While the right panel
+  is open beside the chat, the header spans the chat alone and ends at the panel's edge, and the
+  panel runs the agent view's whole height with its tabs level with the header. The header never
   repeats what the agent asks, which its request card and the Needs you group carry. On a phone
   the planet and the name sit over one line: the state while the agent waits on the user, else that PR, else
   what it does or its state; Back carries the row's one needs-you count, and the agent's requests
@@ -4138,6 +4312,19 @@ Optional and off by default: a maintenance session per agent that consolidates i
   the agent view's own at compact density, with a shallower room (API-29). A tile is a rounded card on the page with a hairline border,
   firmer while focused; a tile that needs the user takes the attention colour only on its planet's ring
   and its card.
+- API-34: An agent's Terminal tab (API-26), a full-screen sheet on a phone, lists the terminals
+  opened in the agent's folder as sub-tabs, then, set apart from them, the home folder's running
+  terminals, the same ones Terminals lists (API-24). New starts a shell in the agent's folder,
+  inside its sandbox when it has one; Home starts one in the user's home folder, on the host as
+  the user and outside every sandbox. A home terminal's sub-tab carries a house, and the line under
+  the sub-tabs names where the shown shell runs: Home folder and the folder for a home shell, never
+  the agent's name, or the agent's name and its folder for the agent's own. The house takes the
+  warning colour, since a home shell reaches more than any agent; the agent's shell stays plain.
+  A home terminal is the user's: it stays picked as the user moves to another agent's Terminal
+  tab, and archiving, restarting or deleting an agent or changing its sandbox leaves it running.
+  Nothing about a home terminal reaches an agent: not its prompt, its reach record, its Processes
+  or its tools. On a touch screen every sub-tab and button takes a 44 px tap, and the terminal
+  keys show under the shell.
 - API-27: An agent's plan shows in its header, right after the state: "N/M",
   where N counts the steps completed and not the one under way. The header, the plan and the
   agent's row in the list word the count the same way, and the count keeps its width while the
@@ -4182,7 +4369,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   the colour as a room. The room is a faint wash of the colour, 8% of it in the page colour, at
   the top of the transcript under the header that fades into the page within 9rem (4.5rem in a
   grid tile) and stays put while the transcript scrolls; a wash of the colour behind the user's
-  own messages; the caret, a faint ring round the focused message box and the Send control; and
+  own messages; the caret, a faint ring round the focused message box and the Send control; the
+  highlight of selected text, 32% of the colour over what it covers, with the text unchanged; and
   small accents: the spinner of a running tool line, its plan's progress, the mark of its "Edited
   N files" line and of its turn's result line, and the chevron of a tool line under the pointer.
   Body text and links never take it. Marks take the colour fitted to the theme at 3:1 on every
@@ -4212,6 +4400,13 @@ Optional and off by default: a maintenance session per agent that consolidates i
   client, and that PNG takes the attachment's place through the API-18 upload, under the same
   name with a `.png` extension, which the draft's token follows. Marking up types nothing into the
   message, and Cancel leaves the attachment as it was.
+- API-34: On a phone turned sideways the sky strip of API-24 steps aside, so the page keeps the
+  short height; the tab bar and the page header stay. A phone's agent header holds Back with the
+  needs-you count, the agent's planet and name, its requests, its settings and More; the panel of
+  files, diff, terminal and processes opens from More, so the name has the rest of the width
+  before it is cut short. Quick answers under a question show the whole answer on up to two
+  lines. On a touch screen a group chat message keeps Copy reply on its author line. No sheet
+  dismisses by a swipe, so none draws a drag handle; Close, Esc and a tap outside close it.
 - API-19: A message in an agent's chat, a group chat or the assistant renders its sources as
   references. An http or https link inside a sentence keeps its text (a bare URL shows its service
   label, with the Slack channel's name when known) and gains a superscript `[n]` mark; `[^n]`
@@ -4361,8 +4556,8 @@ treat every agent as holding the user's access.
   database's Unix socket and Seti's data stay hidden as in the sandbox.
 - Where the sandbox cannot start on the host, no agent runs sandboxed and version control in an
   agent's folder runs on the host with only the settings of HST-2.
-- Version control in a registered repository's own checkout runs in the jail of HST-2 too, so a
-  worktree Seti makes runs none of the repository's hooks and only the filters its own config
+- Version control in the main checkout of an older agent's worktree runs in the jail of HST-2 too,
+  so a worktree Seti restores runs none of the repository's hooks and only the filters its own config
   names, in the jail; files tracked through a filter the user's global config defines, such as
   Git LFS, are checked out as stored. The user's own git there reads only config an agent cannot
   write (SBX-16), unless the user's config points `include.path` or `core.hooksPath` into the git
@@ -4385,8 +4580,8 @@ treat every agent as holding the user's access.
 
 - Multi-node: a control plane with remote nodes that run agent sessions. Affects ENT-13, SBX, CAP
   and RES-1 to RES-4.
-- Repository registry removal: agents clone for themselves (TURN-9); the remaining registry fields
-  on the agent and repository tools at `full` will go. PR-1 already needs no registry.
+- Repository registry removal: the registry is gone (TURN-27); the repository, worktree and
+  extra-folder fields on an older agent's record go next, and then its tables.
 - Public paths for mods: declared, not available.
 - Third-party mod install stays behind a developer switch until its runtime is reviewed.
 - Native device clients beyond the `widget` and `call` scopes.

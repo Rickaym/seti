@@ -72,7 +72,7 @@ function usePanelRows(stream: TaskStream, frame: AgentFrame | null) {
 }
 
 /** The view's root, the container its header and chat fold by. */
-const ROOT = 'flex h-full min-h-0 min-w-0 flex-1 flex-col @container/agent'
+const ROOT = 'flex h-full min-h-0 min-w-0 flex-1 flex-col'
 
 interface TaskDetailProps {
   task: TaskListEntry
@@ -304,32 +304,32 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
   return (
     <FilesSplit taskId={task.id} pane={filesPane} requests={requestsPane} readOnly={false} panelled={panel !== null}>
       <div ref={root} {...viewMarks(task, shownStatus)} {...(frame === null ? PANEL : {})} className={ROOT}>
-        <AgentHeader
-          task={task}
-          onChanged={onChanged}
-          frame={frame}
-          narrow={narrow}
-          status={shownStatus}
-          pill={pill}
-          planet={planet}
-          subtasks={subtasks}
-          titleDraft={titleDraft}
-          onTitleDraft={setTitleDraft}
-          settings={settings}
-          running={running}
-          on={handlers}
-          panel={panel}
-          todos={todos}
-        />
-        <ProcessesSheet taskId={task.id} processes={processes} held={panel !== null} />
-        <div className="relative z-20 h-0">
-          <ChatFindBar find={find} onClose={closeFind} className={CALM_FIND} />
-        </div>
         <AgentDockArea
           task={task}
           sheet={narrow && frame === null}
           panel={rightPanel({ task, panel, files: filesPane, processes, requests: requestsPane, narrow })}
         >
+          <AgentHeader
+            task={task}
+            onChanged={onChanged}
+            frame={frame}
+            narrow={narrow}
+            status={shownStatus}
+            pill={pill}
+            planet={planet}
+            subtasks={subtasks}
+            titleDraft={titleDraft}
+            onTitleDraft={setTitleDraft}
+            settings={settings}
+            running={running}
+            on={handlers}
+            panel={panel}
+            todos={todos}
+          />
+          <ProcessesSheet taskId={task.id} processes={processes} held={panel !== null} />
+          <div className="relative z-20 h-0">
+            <ChatFindBar find={find} onClose={closeFind} className={CALM_FIND} />
+          </div>
           <DiffOpenerContext value={diffOpenerOf(panel)}>
             <AgentChat
               task={task}

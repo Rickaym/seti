@@ -125,7 +125,7 @@ describe('agent setup tools', () => {
 })
 
 describe('team tools', () => {
-  it('posts to the group chat as the calling agent and mutes another', async () => {
+  it('posts to the group chat as the calling agent and deafens another', async () => {
     const caller = await newTask('Chat caller', path.join(scratch, 'chat-caller'), 'full')
     const target = await newTask('Chat target', path.join(scratch, 'chat-target'))
     const posted = await data<TeamPosted>(caller, 'post_team_chat', { text: 'Heads up: the build is green.' })
@@ -135,8 +135,8 @@ describe('team tools', () => {
     const read = await data<{ author: string; text: string }[]>(caller, 'read_team_chat', { limit: 5 })
     expect(read.at(-1)?.text).toBe('Heads up: the build is green.')
 
-    const member = await data<TeamMember>(caller, 'set_agent_group_chat', { task: target, muted: true })
-    expect(member.muted).toBe(true)
+    const member = await data<TeamMember>(caller, 'set_agent_group_chat', { task: target, deafened: true })
+    expect(member).toMatchObject({ deafened: true, muted: false })
     expect((await call(caller, 'set_agent_group_chat', { task: target })).isError).toBe(true)
   })
 

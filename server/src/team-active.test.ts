@@ -193,14 +193,14 @@ describe('@active', () => {
     await release(running)
   })
 
-  it('leaves the author out, paces agents and skips muted agents', async () => {
+  it('leaves the author out, paces agents and skips deafened agents', async () => {
     const author = await workedToday('Release author')
     const running = await workedToday('Busy worker')
     const muted = await workedToday('Muted listener')
     await app.request(`/api/team/members/${muted}`, {
       method: 'PATCH',
       headers: LOCAL,
-      body: JSON.stringify({ muted: true }),
+      body: JSON.stringify({ deafened: true }),
     })
     await busy(running)
     const posted = await postTeamMessage({ kind: 'task', taskId: author }, '@active main is green')

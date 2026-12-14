@@ -26,10 +26,6 @@ export function callbackUrlIssue(raw: string): string | null {
   return null
 }
 
-const withRepo = { repo_id: z.uuid().optional() }
-
-export const mcpScopeInput = z.object(withRepo)
-
 /** The Seti path a direct sign-in returns to: one of Seti's own pages, never another site. */
 const returnPath = z
   .string()
@@ -42,7 +38,6 @@ const returnPath = z
  * take the sign-in back itself.
  */
 export const mcpSignInInput = z.object({
-  ...withRepo,
   task_id: z.string().min(1).max(200).optional(),
   return_to: returnPath.optional(),
   paste: z.boolean().optional(),
@@ -92,8 +87,8 @@ const uniqueKeys = (pairs: { key: string }[]) => new Set(pairs.map((p) => p.key)
 
 const common = {
   name: z.string().trim().regex(NAME_PATTERN, 'name may only contain letters, numbers, hyphens and underscores'),
-  scope: z.enum(MCP_CONFIG_SCOPES),
-  ...withRepo,
+  /** Local means Claude Code run in the home directory; a project scope belongs to a checkout. */
+  scope: z.enum(['user', 'local']).default('user'),
 }
 
 /** A pre-registered OAuth app for a server that offers no dynamic client registration. */
@@ -113,7 +108,6 @@ export type McpOAuthClient = z.infer<typeof mcpOAuthClient>
 
 /** The client secret of a server's own OAuth client, for a server added without one. */
 export const mcpClientSecretInput = z.object({
-  ...withRepo,
   client_secret: z
     .string()
     .trim()
@@ -142,23 +136,13 @@ const stdio = z.object({
     .refine(uniqueKeys, 'Environment variable names must be unique'),
 })
 
-export const mcpServerInput = z
-  .discriminatedUnion('transport', [remote, stdio])
-  .refine((input) => input.scope !== 'project' || input.repo_id !== undefined, {
-    path: ['repo_id'],
-    message: 'project scope needs a repo',
-  })
+export const mcpServerInput = z.discriminatedUnion('transport', [remote, stdio])
 export type McpServerInput = z.input<typeof mcpServerInput>
 export type McpServerRequest = z.output<typeof mcpServerInput>
 
 export const mcpServerNameParam = z.object({ name: common.name })
 
-export const mcpServerRemoveQuery = z
-  .object({ scope: z.enum(MCP_CONFIG_SCOPES), ...withRepo })
-  .refine((input) => input.scope !== 'project' || input.repo_id !== undefined, {
-    path: ['repo_id'],
-    message: 'project scope needs a repo',
-  })
+export const mcpServerRemoveQuery = z.object({ scope: z.enum(MCP_CONFIG_SCOPES) })
 
 export interface McpServerChange {
   name: string

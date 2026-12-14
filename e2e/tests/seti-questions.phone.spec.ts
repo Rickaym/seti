@@ -16,7 +16,7 @@ test("on a phone the card answers an agent's ask_question", async ({ page, reque
   const card = agentQuestions(page, asker)
   await card.getByRole('radio', { name: /^No/ }).tap()
   await card.getByRole('checkbox', { name: /E2E/ }).tap()
-  await expect(sentLine(page)).toHaveText('2 of 2 answered')
+  await expect(sentLine(page)).toHaveText(/^2 of 2 answered/)
   await page.getByRole('button', { name: 'Submit all' }).tap()
   await expect
     .poll(async () => setiAnswers(request, asker.id))

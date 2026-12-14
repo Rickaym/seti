@@ -6,6 +6,7 @@ import { Hint } from '@/components/Hint'
 import { DetailPane, ListPane } from '@/components/SplitPane'
 import { Button } from '@/components/ui/button'
 import { useLeaveGuard } from '@/hooks/useLeaveGuard'
+import { useNarrow } from '@/hooks/useMedia'
 import { useUnseenChanges } from '@/hooks/useUnseenChanges'
 import { PANES } from '@/lib/pane-size'
 import { navigate } from '@/lib/route'
@@ -59,6 +60,7 @@ export function ContextPanel({ selectedId }: { selectedId: string | null }) {
   }
 
   const takeover = useListsInSidebar()
+  const narrow = useNarrow()
   const refresh = (
     <Hint text="Read the files and packs again">
       <Button size="icon-sm" variant="ghost" aria-label="Refresh" onClick={load}>
@@ -79,7 +81,7 @@ export function ContextPanel({ selectedId }: { selectedId: string | null }) {
     <ContextList
       files={files}
       packs={packs}
-      selected={selected}
+      selected={narrow && selectedId === null ? '' : selected}
       onSelect={select}
       onAddExample={addExample}
       agentChanged={isUnseen}
@@ -94,8 +96,11 @@ export function ContextPanel({ selectedId }: { selectedId: string | null }) {
         </SidebarTakeover>
       ) : (
         <ListPane detailOpen={selectedId !== null} pane={PANES.context} label="Resize context list">
-          <div className="flex items-center justify-between border-b border-border py-2 min-h-12 pr-2 pl-4 max-md:min-h-14">
-            <h1 className="text-sm font-semibold max-md:font-heading max-md:text-heading">Context</h1>
+          <div
+            data-slot="page-bar"
+            className="flex items-center justify-between border-b border-border py-2 min-h-12 pr-2 pl-4 max-md:min-h-14 max-md:py-1 max-md:pr-3"
+          >
+            <h1 className="text-sm font-semibold max-md:font-heading max-md:text-subheading">Context</h1>
             {refresh}
           </div>
           {list}

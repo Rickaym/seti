@@ -2,7 +2,7 @@ import type { Question } from '@seti/shared'
 import { CHECKS_PROMPT, PUSH_PROMPT, PUSH_QUESTION } from './support/fake-question.js'
 import { apiData, expect, test } from './support/fixtures.js'
 import { sectionHeading } from './support/frame.js'
-import { expectFitsPhone } from './support/phone-layout.js'
+import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import {
   agentQuestions,
@@ -41,7 +41,7 @@ test('on a phone the Requests tab leaves for Agents, and one Submit all answers 
   const checks = agentQuestions(page, checker)
   await checks.getByRole('checkbox', { name: /E2E/ }).tap()
   await checks.getByRole('radio', { name: /Chat/ }).tap()
-  await expect(sentLine(page)).toHaveText('3 of 3 answered')
+  await expect(sentLine(page)).toHaveText(/^3 of 3 answered/)
   await page.getByRole('button', { name: 'Submit all' }).tap()
 
   await expect(page).toHaveURL(/#requests$/)
@@ -52,4 +52,19 @@ test('on a phone the Requests tab leaves for Agents, and one Submit all answers 
   await expect.poll(async () => lastReply(request, pusher.id)).toBe(`Got your answers. ${PUSH_QUESTION} No`)
   await expect.poll(async () => lastReply(request, checker.id)).toContain('E2E')
   expect(await apiData<Question[]>(request, '/questions')).toEqual([])
+})
+
+test('on a phone the count to send shows with Hold big enough to tap, and it sends by itself', async ({
+  page,
+  request,
+}) => {
+  const pusher = await askingAgent(request, 'Phone counter', PUSH_PROMPT)
+  await page.goto('/#requests')
+  await agentQuestions(page, pusher).getByRole('radio', { name: 'Yes' }).tap()
+  await expect(sentLine(page)).toHaveText(/sends in \ds$/)
+  await expectTouchTarget(page.getByRole('button', { name: 'Hold', exact: true }), 'Hold')
+  await expectFitsPhone(page, 'Requests counting')
+  await expect
+    .poll(async () => lastReply(request, pusher.id), { timeout: 15_000 })
+    .toBe(`Got your answers. ${PUSH_QUESTION} Yes`)
 })

@@ -7,7 +7,7 @@ import { inBackground } from './background.js'
 import { capabilityCache } from './capabilities.js'
 import { ownProjects } from './mcp-borrowed.js'
 import { hostClaudeJson } from './sandbox-mcp.js'
-import { forgetMcpChoices, mcpConfigDirs, storedMcpNames } from './store/mcp.js'
+import { agentDirs, forgetMcpChoices, storedMcpNames } from './store/mcp.js'
 import { signalWorkspaces } from './workspace/dir.js'
 
 const serverNames = (entry: unknown): string[] =>
@@ -19,11 +19,9 @@ export interface McpConfigRead {
   complete: boolean
 }
 
-/** Where to look: the host's ~/.claude.json, repo checkouts and the directories agents run in. */
+/** Where to look: the host's ~/.claude.json and the directories agents run in. */
 export interface McpConfigSources {
   hostFile: string
-  /** A missing checkout leaves the read incomplete, since it may be back soon. */
-  repos: readonly string[]
   /** A missing directory is skipped: worktrees of finished agents come and go. */
   agents: readonly string[]
 }
@@ -50,11 +48,8 @@ export function readMcpConfigs(sources: McpConfigSources): McpConfigRead {
   } else {
     complete = false
   }
-  const repos = new Set(sources.repos)
-  const dirs = new Set([...sources.repos, ...sources.agents])
-  for (const dir of dirs) {
+  for (const dir of new Set(sources.agents)) {
     if (!fs.existsSync(dir)) {
-      complete &&= !repos.has(dir)
       continue
     }
     for (const root of ownProjects(dir)) {
@@ -110,12 +105,10 @@ export function goneServers(config: McpConfigRead, snapshots: readonly Capabilit
 }
 
 async function currentConfigs(): Promise<McpConfigRead> {
-  const dirs = await mcpConfigDirs()
   const probed = capabilityCache.all().map((snapshot) => snapshot.cwd)
   return readMcpConfigs({
     hostFile: hostClaudeJson(),
-    repos: dirs.repos,
-    agents: [...dirs.agents, ...probed, os.homedir()],
+    agents: [...(await agentDirs()), ...probed, os.homedir()],
   })
 }
 

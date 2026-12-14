@@ -29,7 +29,8 @@ import { AccessFooter } from './AccessFooter'
 import { AccessList, KIND_ICONS } from './AccessList'
 import { DockerRow } from './DockerSwitch'
 import { ProxyRow } from './ProxySwitch'
-import { ReachGroups, type SettingsTab } from './ReachGroups'
+import { ReachGroups } from './ReachGroups'
+import type { SettingsTab } from './ReachLever'
 import { SETI_CONTROL_ICONS, SetiControlRow } from './SetiControl'
 import { TaskHostsRow } from './TaskHosts'
 import { WorkersRow } from './WorkersSwitch'
@@ -410,7 +411,6 @@ export function TaskAccessDialog({
       {signIn !== null && (
         <McpAuthDialog
           serverName={signIn}
-          repoId={undefined}
           taskId={task.id}
           onClose={() => {
             setSignIn(null)

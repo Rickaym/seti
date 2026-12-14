@@ -126,7 +126,7 @@ export async function applyPack(edit: Edit, packId: string | undefined): Promise
 /** Writes a CLAUDE.md copy back to its file; `known` is false for a copy the agent created. */
 export async function applyContext(edit: Edit, key: string, known: boolean): Promise<Outcome> {
   return guarded(edit.taskId, async () => {
-    const current = await readContextFile(key)
+    const current = readContextFile(key)
     if (known && current.hash !== edit.stamp) {
       return stale('file')
     }

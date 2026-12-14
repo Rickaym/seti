@@ -78,8 +78,11 @@ function TeamChatContent({ titled }: { titled: boolean }) {
   const Title = titled ? SheetTitle : 'h2'
   return (
     <div ref={body} {...PANEL} className="flex h-full min-h-0 flex-1 flex-col">
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3">
-        <Title className="text-sm font-semibold">Group chat</Title>
+      <div
+        data-slot="page-bar"
+        className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3 max-md:h-14 max-md:pl-4"
+      >
+        <Title className="text-sm font-semibold max-md:font-heading max-md:text-subheading">Group chat</Title>
         {state.connected ? (
           <span className="size-1.5 rounded-full bg-success" aria-label="Live" role="img" />
         ) : (

@@ -1,24 +1,11 @@
-import {
-  PREVIEW_LABEL,
-  repoInput,
-  startAgentInput,
-  WARM_CACHE_MAX_MB,
-  warmCacheSettingsInput,
-  type PrRow,
-  type Repo,
-  type WarmCacheStatus,
-} from '@seti/shared'
+import { PREVIEW_LABEL, startAgentInput, type PrRow } from '@seti/shared'
 import { z } from 'zod'
 import { capOf } from '../agent-cap.js'
 import { startAgent } from '../agent-start.js'
-import { listContextFiles } from '../context-files.js'
-import { repos } from '../db.js'
 import { PREVIEWS_OFF, requestPreview } from '../pr-preview.js'
 import { findPr, listPrs } from '../prs.js'
-import { addRepo, removeRepo, requireRepo, setWarmCaches, updateRepo, warmCacheStatus } from '../repo-registry.js'
-import { taskListEntries } from '../task-actions.js'
 import { anyTask, pickOne } from './refs.js'
-import { done, setiTool, ToolRefusal } from './tool.js'
+import { setiTool, ToolRefusal } from './tool.js'
 
 const PR_URL = /github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)/i
 const NUMBER = /\d+/g
@@ -28,8 +15,6 @@ const prRef = z
   .trim()
   .min(1)
   .describe('The PR by URL, repo#number, number, title words, or the agent it is linked to.')
-
-const repoRef = z.string().trim().min(1).describe('The repo by slug (owner/name), name or id.')
 
 const openPrs = async () => (await listPrs()).prs
 
@@ -104,9 +89,6 @@ async function resolvePr(ref: string): Promise<PrRow> {
     return only
   }
 }
-
-const resolveRepo = async (ref: string): Promise<Repo> =>
-  pickOne(await repos.list(), ref, 'repo', (repo) => [repo.id, repo.slug])
 
 const listPrsTool = setiTool({
   name: 'list_prs',
@@ -189,149 +171,4 @@ const startAgentFromPr = setiTool({
   },
 })
 
-const listRepos = setiTool({
-  name: 'list_repos',
-  description: 'List the repos registered in Seti with their paths and base branches.',
-  input: {},
-  run: async () => (await repos.list()).map(({ id, slug, path, base_branch }) => ({ id, slug, path, base_branch })),
-})
-
-const getRepo = setiTool({
-  name: 'get_repo',
-  description: 'One registered repo: the agents working in it, its open PRs that Seti lists and its CLAUDE.md files.',
-  input: { repo: repoRef },
-  run: async ({ repo: ref }) => {
-    const repo = await resolveRepo(ref)
-    const [agents, list, files] = await Promise.all([taskListEntries(), listPrs(), listContextFiles()])
-    const slug = repo.slug.toLowerCase()
-    return {
-      ...repo,
-      agents: agents
-        .filter((task) => task.repos.some((entry) => entry.id === repo.id))
-        .map(({ id, title, status }) => ({ id, title, status })),
-      pr_error: list.error,
-      prs: list.prs.filter((pr) => pr.repo_slug.toLowerCase() === slug).map(prBrief),
-      context_files: files
-        .filter((file) => file.key.startsWith(`repo:${repo.id}:`))
-        .map(({ key, label, exists, size }) => ({ key, label, exists, size })),
-    }
-  },
-})
-
-const addRepoTool = setiTool({
-  name: 'add_repo',
-  description: 'Register a local checkout as a repo agents can run in.',
-  input: repoInput.shape,
-  run: async (input) => addRepo(input),
-})
-
-const updateRepoTool = setiTool({
-  name: 'update_repo',
-  description: "Change a registered repo's path, base branch or slug; what you leave out stays.",
-  input: {
-    repo: repoRef,
-    slug: repoInput.shape.slug.optional(),
-    path: repoInput.shape.path.optional(),
-    base_branch: repoInput.shape.base_branch.optional(),
-  },
-  run: async ({ repo: ref, ...change }) => {
-    const repo = await resolveRepo(ref)
-    const next = {
-      slug: change.slug ?? repo.slug,
-      path: change.path ?? repo.path,
-      base_branch: change.base_branch ?? repo.base_branch,
-    }
-    if (next.slug === repo.slug && next.path === repo.path && next.base_branch === repo.base_branch) {
-      throw new ToolRefusal(`That changes nothing in ${repo.slug}.`)
-    }
-    return updateRepo(repo.id, next)
-  },
-})
-
-const removeRepoTool = setiTool({
-  name: 'remove_repo',
-  description: 'Remove a repo from Seti; its checkout on disk stays.',
-  input: { repo: repoRef },
-  run: async ({ repo: ref }) => {
-    const repo = await resolveRepo(ref)
-    await removeRepo(repo.id)
-    return done(`Removed ${repo.slug} from Seti; its checkout stays on disk.`)
-  },
-})
-
-const getWarmCaches = setiTool({
-  name: 'get_warm_caches',
-  description:
-    "A repo's warm caches: whether Seti copies gitignored build caches into each new worktree so an agent's first typecheck starts warm, which patterns, the size cap, and a hint on warming its typecheck.",
-  input: { repo: repoRef },
-  run: async ({ repo: ref }) => warmCacheStatus(await requireRepo((await resolveRepo(ref)).id)),
-})
-
-const patternList = z.array(z.string().trim().min(1)).max(50)
-
-/** The patterns after the change: from the defaults or the current ones, less removed, plus added. */
-function nextPatterns(
-  status: WarmCacheStatus,
-  change: { add?: string[] | undefined; remove?: string[] | undefined; defaults: boolean },
-) {
-  const base = change.defaults ? [...status.defaults.patterns] : [...status.settings.patterns]
-  const unknown = (change.remove ?? []).filter((pattern) => !base.includes(pattern))
-  if (unknown.length > 0) {
-    const known = base.length === 0 ? 'none' : base.join(', ')
-    throw new ToolRefusal(`${unknown.join(', ')} not among the patterns: ${known}.`)
-  }
-  const kept = base.filter((pattern) => !(change.remove ?? []).includes(pattern))
-  return [...kept, ...(change.add ?? []).filter((pattern) => !kept.includes(pattern))]
-}
-
-const setWarmCachesTool = setiTool({
-  name: 'set_warm_caches',
-  description:
-    "Change a repo's warm caches: turn them on or off, add or remove cache patterns, go back to the default patterns, or set the size cap. New worktrees use the change.",
-  input: {
-    repo: repoRef,
-    enabled: z.boolean().optional(),
-    add_patterns: patternList.optional(),
-    remove_patterns: patternList.optional(),
-    default_patterns: z.boolean().default(false),
-    max_mb: z.number().int().min(1).max(WARM_CACHE_MAX_MB).optional(),
-  },
-  run: async ({
-    repo: ref,
-    enabled,
-    add_patterns: add,
-    remove_patterns: remove,
-    default_patterns: defaults,
-    max_mb,
-  }) => {
-    const repo = await requireRepo((await resolveRepo(ref)).id)
-    const status = await warmCacheStatus(repo)
-    const body = warmCacheSettingsInput.parse({
-      enabled: enabled ?? status.settings.enabled,
-      patterns: nextPatterns(status, { add, remove, defaults }),
-      max_mb: max_mb ?? status.settings.max_mb,
-    })
-    const same =
-      body.enabled === status.settings.enabled &&
-      body.max_mb === status.settings.max_mb &&
-      body.patterns.join('\n') === status.settings.patterns.join('\n')
-    if (same) {
-      throw new ToolRefusal(`That changes nothing in the warm caches of ${repo.slug}.`)
-    }
-    return setWarmCaches(repo, body)
-  },
-})
-
-export const PR_TOOLS = [
-  listPrsTool,
-  getPr,
-  requestPreviewTool,
-  startAgentFromPr,
-  listRepos,
-  getRepo,
-  addRepoTool,
-  updateRepoTool,
-  removeRepoTool,
-  getWarmCaches,
-  setWarmCachesTool,
-]
+export const PR_TOOLS = [listPrsTool, getPr, requestPreviewTool, startAgentFromPr]

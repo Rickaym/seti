@@ -1,0 +1,21 @@
+{
+  "id": "relay-adapter",
+  "name": "Relay adapter",
+  "version": "1.0.0",
+  "seti": "^1.43",
+  "author": "Seti tests",
+  "description": "Reads the sends of a made-up Relay messaging service for their send cards.",
+  "main": "logic.js",
+  "capabilities": [{ "name": "messaging.adapter", "hosts": ["relay.example.com"] }],
+  "activation": ["onMessaging"],
+  "contributes": {
+    "messagingAdapters": [
+      {
+        "id": "relay",
+        "label": "Relay",
+        "proof": { "kind": "remote", "hosts": ["relay.example.com"] },
+        "tools": { "send": ["post_message"], "read": ["list_rooms"], "thread": [], "manage": [] }
+      }
+    ]
+  }
+}

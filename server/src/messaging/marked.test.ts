@@ -107,7 +107,7 @@ describe('an adapter built from a mark', () => {
     for (const extra of [{ to: 'other@example.com' }, { bcc: 'other@example.com' }, { text: 'Another' }]) {
       const plain = await slack.words(call('post_note', { ...NOTE, ...extra }))
       expect(plain).toMatchObject({ sends: true, quick: false, edit: null })
-      expect(plain?.reading).toContain('looks like part of the send but is not one you named')
+      expect(plain?.reading).toContain('looks like part of the send but is not one named for it')
     }
     const copied = await slack.words(call('post_note', { ...NOTE, cc: ['lead@example.com'] }))
     expect(copied?.actions[0]?.text).toContain('to room-1 and 1 other')

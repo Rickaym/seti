@@ -1,4 +1,10 @@
-import type { McpServer, MessagingAdapter, RuleEffect, RuleEffectOf } from '@seti/shared'
+import {
+  sortedOutsideSeti,
+  type McpServer,
+  type MessagingAdapter,
+  type RuleEffect,
+  type RuleEffectOf,
+} from '@seti/shared'
 import { messagingService, serviceAdapter, type MessagingService } from './mcp-identity.js'
 import { adapterCallKind } from './messaging/registry.js'
 import { declaresSend, type ToolDeclaration } from './policy/send-reading.js'
@@ -15,7 +21,7 @@ function sendsBy(adapter: MessagingAdapter | null, rule: string, declaration: ()
   if (adapter === null) {
     return false
   }
-  return adapterCallKind(adapter, rule) === 'send' || (adapter.sortedBy === 'user' && declaresSend(declaration()))
+  return adapterCallKind(adapter, rule) === 'send' || (sortedOutsideSeti(adapter) && declaresSend(declaration()))
 }
 
 /** The tool's own MCP annotations mark it destructive, and not read-only. */

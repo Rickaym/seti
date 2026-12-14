@@ -22,6 +22,10 @@ test('an agent asks for a new value of a key it has, and Save lets it go on', as
     const asker = await askAgainAgent(request, 'Renter', env)
     expect(asker.blocked).toContain(`a new value of the secret ${env}`)
 
+    await page.goto(`/#agents/${asker.id}`)
+    const asked = page.getByRole('main').getByRole('heading', { name: `${asker.title} asks for a new value of ${env}` })
+    await expect(asked).toBeVisible()
+    await expect(page.getByRole('main').getByRole('button', { name: 'Submit', exact: true })).toHaveCount(0)
     await page.goto('/#agents')
     await requestsSection(page).click()
     const card = agentQuestions(page, asker)

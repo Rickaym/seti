@@ -11,7 +11,6 @@ import { EaPage } from '@/panels/settings/EaPage'
 import { GeneralPage } from '@/panels/settings/GeneralPage'
 import { NotificationsPage } from '@/panels/settings/NotificationsPage'
 import { PermissionsPage } from '@/panels/settings/PermissionsPage'
-import { ReposPage } from '@/panels/settings/ReposPage'
 import { ResourcesPage } from '@/panels/settings/ResourcesPage'
 import { RuntimesPage } from '@/panels/settings/RuntimesPage'
 import { SandboxPage } from '@/panels/settings/SandboxPage'
@@ -45,7 +44,6 @@ const PAGES: Record<Exclude<SettingsPageKey, ProbedPageKey>, (detail: string | n
   general: () => <GeneralPage />,
   agents: () => <AgentsPage />,
   notifications: () => <NotificationsPage />,
-  repos: () => <ReposPage />,
   ea: () => <EaPage />,
   resources: () => <ResourcesPage />,
   usage: () => <UsagePage />,
@@ -111,8 +109,11 @@ export function SettingsPanel({ page, detail }: { page: string | null; detail: s
           label="Resize settings list"
           className="bg-sidebar max-md:bg-background"
         >
-          <div className="flex h-10 shrink-0 items-center border-b border-border px-3 max-md:h-14 max-md:border-b-0 max-md:px-4.5">
-            <h1 className="text-sm font-semibold max-md:font-heading max-md:text-heading">Settings</h1>
+          <div
+            data-slot="page-bar"
+            className="flex h-10 shrink-0 items-center border-b border-border px-3 max-md:h-14 max-md:pr-3 max-md:pl-4"
+          >
+            <h1 className="text-sm font-semibold max-md:font-heading max-md:text-subheading">Settings</h1>
           </div>
           {nav}
         </ListPane>

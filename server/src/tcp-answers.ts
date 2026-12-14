@@ -9,7 +9,7 @@ export interface TcpTarget {
 }
 
 /** The cloud metadata addresses on HTTP: the common one, the IPv6 ones, AWS's containers'. */
-const METADATA: readonly TcpTarget[] = [
+export const METADATA: readonly TcpTarget[] = [
   // eslint-disable-next-line sonarjs/no-hardcoded-ip -- the clouds fix this address
   { host: '169.254.169.254', port: 80 },
   // eslint-disable-next-line sonarjs/no-hardcoded-ip -- AWS fixes this address

@@ -1,7 +1,7 @@
 import type { MessageRow, TeamMessage } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import { endsDirect, readChatEdit, readChatPost, renderChat, type ChatBase, type ChatView } from './chat.js'
-import { latestLine } from './members.js'
+import { latestLine, workingOn } from './members.js'
 
 const message = (id: number, fields: Partial<TeamMessage>): TeamMessage => ({
   id,
@@ -20,6 +20,7 @@ const message = (id: number, fields: Partial<TeamMessage>): TeamMessage => ({
 const view: ChatView = {
   taskId: 'me',
   handle: 'voicemail',
+  deafened: false,
   muted: false,
   messages: [
     message(7, { text: 'Morning, team' }),
@@ -41,7 +42,7 @@ const view: ChatView = {
       8,
       [
         { handle: 'webhook', mode: 'now', reason: null },
-        { handle: 'quiet', mode: 'skipped', reason: 'muted' },
+        { handle: 'quiet', mode: 'skipped', reason: 'deafened' },
       ],
     ],
   ]),
@@ -50,11 +51,11 @@ const view: ChatView = {
 describe('chat.md', () => {
   it('renders the header, messages and what the agent own messages reached', () => {
     const text = renderChat(view)
-    expect(text).toMatch(/^---\nmuted: false\n---\n# Group chat \(you are @voicemail\)\n/)
+    expect(text).toMatch(/^---\ndeafened: false\nmuted: false\n---\n# Group chat \(you are @voicemail\)\n/)
     expect(text).toContain('### 7 user, 2026-09-30 14:02Z\nMorning, team')
     expect(text).toContain('### 8 @voicemail (you), 2026-09-30 14:02Z')
     expect(text).toContain(
-      '> seti: @webhook joined its running turn; @quiet not delivered, muted; @ea inbox; ' +
+      '> seti: @webhook joined its running turn; @quiet not delivered, deafened; @ea inbox; ' +
         '@gone not reached (archived or deleted); @ghost unknown',
     )
     expect(renderChat({ ...view, messages: [] })).toContain('No messages yet.')
@@ -83,7 +84,7 @@ describe('chat.md', () => {
   it('finds text appended to the newest version, with or without a newline', () => {
     const base: ChatBase = { content: renderChat(view), consumed: '' }
     expect(readChatEdit(`${base.content}@webhook ping\n`, [base])).toMatchObject({
-      muted: false,
+      deafened: false,
       appended: '\n@webhook ping\n',
       base,
     })
@@ -92,10 +93,17 @@ describe('chat.md', () => {
     expect(readChatEdit(base.content, [base]).appended).toBe('\n')
   })
 
-  it('reads a mute toggle together with an append', () => {
+  it('reads a deafen toggle together with an append, and never a mute', () => {
     const base: ChatBase = { content: renderChat(view), consumed: '' }
-    const text = `${base.content.replace('muted: false', 'muted: true')}\nfocusing now`
-    expect(readChatEdit(text, [base])).toMatchObject({ muted: true, appended: '\n\nfocusing now' })
+    const text = `${base.content.replace('deafened: false', 'deafened: true')}\nfocusing now`
+    expect(readChatEdit(text, [base])).toMatchObject({ deafened: true, appended: '\n\nfocusing now' })
+    const muted = readChatEdit(base.content.replace('\nmuted: false', '\nmuted: true'), [base])
+    expect(muted).toMatchObject({ deafened: false })
+    expect(muted).not.toHaveProperty('muted')
+  })
+
+  it('shows a muted agent that the user muted it', () => {
+    expect(renderChat({ ...view, muted: true })).toMatch(/^---\ndeafened: false\nmuted: true\n---\n/)
   })
 
   it('leaves out text already posted when the agent wrote to an older version', () => {
@@ -141,8 +149,8 @@ describe('chat.md', () => {
   it('reports edits above the end', () => {
     const base: ChatBase = { content: renderChat(view), consumed: '' }
     const edit = readChatEdit(base.content.replace('Morning, team', 'Evening, team'), [base])
-    expect(edit).toMatchObject({ appended: null, base: null, muted: false })
-    expect(readChatEdit('no front matter at all', [base])).toMatchObject({ appended: null, muted: null })
+    expect(edit).toMatchObject({ appended: null, base: null, deafened: false })
+    expect(readChatEdit('no front matter at all', [base])).toMatchObject({ appended: null, deafened: null })
   })
 })
 
@@ -211,5 +219,21 @@ describe('members.md', () => {
       'Wiring the retry queue',
     )
     expect(latestLine([])).toBeNull()
+  })
+
+  it('shows only the title of a muted agent, never its words', () => {
+    const rows = [
+      {
+        kind: 'sdk',
+        payload: {
+          type: 'assistant',
+          parent_tool_use_id: null,
+          message: { content: [{ type: 'text', text: 'Leak' }] },
+        },
+      } as unknown as MessageRow,
+    ]
+    expect(workingOn({ title: 'Retry queue', muted: false }, rows)).toBe('Leak')
+    expect(workingOn({ title: 'Retry queue', muted: true }, rows)).toBe('Retry queue')
+    expect(workingOn({ title: 'Retry queue', muted: false }, [])).toBe('Retry queue')
   })
 })

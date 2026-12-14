@@ -1,6 +1,8 @@
 import type { Locator, Page, Route } from '@playwright/test'
 import type { Envelope, MessagePage } from '@seti/shared'
+import { colourAgent, colourIn, COLOURS } from './support/agent-colour.js'
 import { rowOf } from './support/calm-agents.js'
+import { tokenColour } from './support/calm-layout.js'
 import { expect, test, unique } from './support/fixtures.js'
 import { agentList } from './support/frame.js'
 import { seedLoadingTask, sse, stream } from './support/transcript-loading.js'
@@ -52,11 +54,17 @@ test('a slow transcript shows the header at once, then a skeleton that rows repl
     await held
     await route.continue()
   })
+  await colourAgent(id, COLOURS.teal)
   await openList(page, id)
   await listItem(page, id).click()
 
   await expect(page.getByRole('main').getByRole('heading', { name: title })).toBeVisible()
   await expect(skeleton(page)).toBeVisible()
+  const wash = await colourIn(skeleton(page), '--agent-bone')
+  expect(wash, 'the skeleton takes the agent colour').not.toBe(await tokenColour(page, '--muted'))
+  for (const block of await skeleton(page).locator('[data-slot="skeleton"]:not(.bg-transparent)').all()) {
+    await expect(block).toHaveCSS('background-color', wash)
+  }
   await expect(composer(page)).toBeVisible()
   const before = { pane: await box(transcript(page)), composer: await box(composer(page)) }
 

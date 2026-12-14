@@ -1,8 +1,9 @@
 import type { Locator, Page } from '@playwright/test'
 import { seedIdleAgent } from './support/agent-chrome.js'
 import { openAgentSettings, showSection } from './support/agent-settings.js'
+import { tokenColour, typeOf } from './support/calm-layout.js'
 import { expect, test } from './support/fixtures.js'
-import { listMenuButton, sidebar } from './support/frame.js'
+import { listMenuButton, sectionButton, sidebar } from './support/frame.js'
 
 /** The row atop the sidebar that holds New agent and Search. */
 const topRow = (page: Page) => sidebar(page).getByRole('button', { name: 'New agent', exact: true }).locator('..')
@@ -45,6 +46,19 @@ test('the sidebar keeps New agent, Search and one list menu, and fits the narrow
   await expect(top.getByRole('button')).toHaveCount(2)
   await expectFits(top, 'narrowest sidebar in grid mode')
   await page.keyboard.press('Alt+g')
+})
+
+test('the workspace row atop the sidebar is set like the section rows under it', async ({ page }) => {
+  const id = await seedIdleAgent('Workspace row type')
+  await page.goto(`/#agents/${id}`)
+  const workspace = sidebar(page).getByRole('button', { name: /^Workspace: / })
+  const requests = sectionButton(page, 'Requests', { exact: true })
+  await expect(requests).not.toHaveAttribute('aria-current', 'page')
+  expect(await typeOf(workspace)).toBe(await typeOf(requests))
+  expect(await typeOf(workspace)).toMatch(/^14px \| 20px \| 400 /)
+  const colour = await workspace.evaluate((el) => getComputedStyle(el).color)
+  expect(colour).toBe(await requests.evaluate((el) => getComputedStyle(el).color))
+  expect(colour).not.toBe(await tokenColour(page, '--foreground'))
 })
 
 test('the list menu works from the keyboard and switches to the archived list and back', async ({ page }) => {

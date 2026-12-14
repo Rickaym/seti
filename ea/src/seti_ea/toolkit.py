@@ -5,16 +5,13 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from seti_ea.format import clip, repo_name
+from seti_ea.format import clip
 
 STOPWORDS = frozenset(
     {"the", "a", "an", "task", "one", "that", "on", "for", "of", "to", "my", "pack", "subagent"}
 )
 NON_WORD = re.compile(r"[^a-z0-9]+")
 ID_LIKE = re.compile(r"^[0-9a-f-]{4,}$")
-USER_FILE_WORDS = frozenset(
-    {"claude", "md", "file", "context", "user", "level", "global", "personal", "home", "mine", "own"}
-)
 
 
 @dataclass(frozen=True)
@@ -120,30 +117,6 @@ def only[T](found: list[T], ref: str, noun: str, label: Callable[[T], str], hint
     )
 
 
-def resolve_repo(repos: list[dict[str, Any]], ref: str) -> dict[str, Any]:
-    """The one registered repo ref names by slug, name or id."""
-    found = pick(
-        repos,
-        ref,
-        lambda r: str(r.get("id", "")),
-        lambda r: str(r.get("slug", "")),
-        lambda r: [repo_name(str(r.get("slug", "")))],
-    )
-    if not found:
-        known = ", ".join(str(r.get("slug")) for r in repos) or "none"
-        raise ToolError(
-            f'No registered repo matches "{ref}". Registered repos: {known}.',
-            f'No repo matches "{clip(ref, 40)}"',
-        )
-    if len(found) > 1:
-        names = ", ".join(str(r.get("slug")) for r in found)
-        raise ToolError(
-            f'"{ref}" matches several repos: {names}. Ask the user which one.',
-            f'"{clip(ref, 40)}" is ambiguous',
-        )
-    return found[0]
-
-
 def arg_str(args: Mapping[str, Any], name: str, *, required: bool = True) -> str:
     value = args.get(name)
     if isinstance(value, str) and value.strip() != "":
@@ -216,24 +189,13 @@ def queued_update_rows(messages: list[Any]) -> list[dict[str, Any]]:
 
 
 def context_file_name(f: Mapping[str, Any]) -> str:
-    """A CLAUDE.md file as the user says it: the user-level one, or the repo and file name."""
-    if f.get("key") == "user":
-        return "user-level CLAUDE.md"
-    return f"{repo_name(str(f.get('group', '')))} {f.get('label')}"
+    """A CLAUDE.md file as the user says it."""
+    return "user-level CLAUDE.md" if f.get("key") == "user" else str(f.get("label") or f.get("key"))
 
 
-def find_context_file(files: list[dict[str, Any]], ref: str) -> dict[str, Any]:
-    """The one context file ref names: user for the user-level one, else a repo, adding local."""
-
-    def aliases(f: Mapping[str, Any]) -> list[str]:
-        if f.get("key") == "user":
-            return ["user"]
-        return [str(f.get("group", "")), f"{f.get('group')} {f.get('label')}"]
-
-    if not [w for w in key_words(ref) if w not in USER_FILE_WORDS]:
-        found = [f for f in files if f.get("key") == "user"]
-    else:
-        found = pick(files, ref, lambda f: str(f.get("key", "")), context_file_name, aliases)
-    if len(found) > 1 and "local" not in ref.lower():
-        found = [f for f in found if "local" not in str(f.get("label", "")).lower()] or found
-    return only(found, ref, "context file", context_file_name, "Call list_context_files to see which exist.")
+def user_context_file(files: list[dict[str, Any]]) -> dict[str, Any]:
+    """The user-level CLAUDE.md, the one context file Seti manages."""
+    found = [f for f in files if f.get("key") == "user"]
+    if not found:
+        raise ToolError("Seti lists no user-level CLAUDE.md.", "No CLAUDE.md")
+    return found[0]

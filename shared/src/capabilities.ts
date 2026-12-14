@@ -1,4 +1,3 @@
-import { z } from 'zod'
 import type { RecognisedAs } from './mcp-recognised.js'
 import type { StoredRuntime } from './runtimes/stored.js'
 
@@ -7,10 +6,6 @@ export type McpStatus = (typeof MCP_STATUSES)[number]
 
 /** The OAuth sign-in Seti offers: none, one the server needs, or a repeat over a stored token. */
 export type McpSignIn = 'none' | 'required' | 'again'
-
-export const capabilitiesScopeInput = z.object({
-  repo_id: z.uuid().optional(),
-})
 
 export interface McpTool {
   name: string

@@ -8,6 +8,7 @@ import { errorText } from '../error-text.js'
 import { describeIssues } from '../http.js'
 import type { HostTool } from '../runtimes/claude/tool-server.js'
 import { scrubValue } from '../scrub.js'
+import { MutedRefusal } from '../team-mute.js'
 import { leanToolsForAgent, STARTS_AGENTS, toolsForAgent } from './levels.js'
 import { noteProcessControl } from './process-control.js'
 import type { SetiTool } from './tool.js'
@@ -72,6 +73,9 @@ export async function callSetiTool(
     const result = await asAgent(caller, async () => current.call(args, ctx), workers)
     return { content: [{ type: 'text' as const, text: textOf(result) }] }
   } catch (e) {
+    if (e instanceof MutedRefusal) {
+      return { content: [{ type: 'text' as const, text: e.message }] }
+    }
     return { content: [{ type: 'text' as const, text: toolErrorText(e) }], isError: true }
   }
 }

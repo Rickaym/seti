@@ -22,6 +22,8 @@ const reach = (items: ReachItem[], isolation: AgentReach['isolation'] = 'closed'
   counting_since: '2026-12-12',
   items,
   reached: [],
+  sockets: [],
+  moving: null,
 })
 
 const REFUSED = item({

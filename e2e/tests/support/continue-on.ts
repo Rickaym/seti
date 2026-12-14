@@ -19,15 +19,12 @@ export async function seedIdleCodexAgent(title: string): Promise<string> {
 /** The agent settings' runtime picker, which moves the agent once a runtime is chosen. */
 export const continueOnPicker = (page: Page) => page.getByRole('combobox', { name: 'Continue on' })
 
-/** The message box's model menu, opened from its model pill. */
+/** The message box's model menu, opened from its model pill: the other runtimes' models at once. */
 export async function openModelMenu(page: Page, tap = false): Promise<Locator> {
   const pill = page
     .getByRole('main')
     .getByTestId('message-box')
     .getByRole('button', { name: /^Model: / })
   await (tap ? pill.tap() : pill.click())
-  return page.getByRole('dialog', { name: 'Model' })
+  return page.getByRole('menu', { name: 'Model' })
 }
-
-/** The model menu's list of other runtimes' models, which moves the agent once one is chosen. */
-export const runtimeMovePicker = (menu: Locator) => menu.getByRole('combobox', { name: 'Move to another runtime' })

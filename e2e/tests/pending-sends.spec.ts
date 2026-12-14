@@ -109,6 +109,7 @@ test('a held send shows at once, faded, and becomes one normal row in place', as
   await expect(reply(page)).toHaveValue('')
   await expect(row).toContainText('Sending...')
   expect(await opacityOf(row)).toBe('0.6')
+  await expect(row.locator('[data-sending-label]'), 'no visible Sending text widens the bubble').toHaveClass(/sr-only/)
   const before = await row.locator(':scope > div').first().boundingBox()
 
   sends.release()

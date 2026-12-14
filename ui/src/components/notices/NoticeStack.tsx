@@ -1,4 +1,4 @@
-import { useState, type RefObject } from 'react'
+import { useLayoutEffect, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { NOTICE_BUTTON } from '@/components/notices/NoticeCard'
 import { NoticeEntry } from '@/components/notices/NoticeEntry'
@@ -27,6 +27,14 @@ export function NoticeStackView({ route, anchor }: ViewProps) {
   const [expanded, setExpanded] = useState(false)
   const { ref, spot, layout } = useStack(entries.dismiss, anchor)
   const pause = usePause(ref)
+  const [tall, setTall] = useState(false)
+  useLayoutEffect(() => {
+    const el = ref.current
+    const room = spot.maxHeight
+    if (el !== null) {
+      setTall(room !== undefined && el.scrollHeight > room + 1)
+    }
+  }, [ref, layout, spot.maxHeight, items.length, expanded])
   const visible = expanded ? items : items.slice(-NOTICES_SHOWN)
   const hidden = items.slice(0, items.length - visible.length)
   if (expanded && items.length <= NOTICES_SHOWN) {
@@ -48,7 +56,9 @@ export function NoticeStackView({ route, anchor }: ViewProps) {
       aria-relevant="additions"
       data-notice-stack
       className={cn(
-        'pointer-events-none fixed flex w-96 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto transition-[bottom] duration-150 motion-reduce:transition-none',
+        'pointer-events-none fixed flex w-96 max-w-[calc(100vw-2rem)] flex-col gap-2 transition-[bottom] duration-150 motion-reduce:transition-none',
+        // Only a stack too tall for its room scrolls, since a scrolling box cuts its cards' shadows.
+        tall && 'overflow-y-auto',
         visible.length === 0 && 'hidden',
       )}
       style={{ bottom: spot.bottom, right: spot.right, maxHeight: spot.maxHeight, zIndex: Z_NOTICES }}

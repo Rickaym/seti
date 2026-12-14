@@ -48,17 +48,12 @@ interface SwitcherButtonProps extends ComponentProps<'button'> {
   choices: boolean
 }
 
-/** A sidebar row, or the heading-sized title of the phone's Agents page. */
+/** A sidebar row like the section rows, or the title of the phone's Agents page. */
 type SwitcherShape = 'row' | 'title'
 
 const BUTTON: Record<SwitcherShape, string> = {
-  row: 'h-9 gap-3 rounded-lg px-2.5 text-ui font-medium hover:bg-accent',
-  title: 'h-10 gap-1.5 rounded-md font-heading text-heading font-semibold',
-}
-
-const WRAP: Record<SwitcherShape, string> = {
-  row: 'px-2 pt-2',
-  title: 'min-w-0',
+  row: 'h-9 gap-3 rounded-lg px-2.5 text-ui text-foreground/85 hover:bg-accent hover:text-foreground',
+  title: 'h-10 gap-1.5 rounded-md font-heading text-subheading',
 }
 
 const MENU: Record<SwitcherShape, string> = {
@@ -127,7 +122,7 @@ export function WorkspaceSwitcher({ workspaces, current, inTitle = false }: Work
   }
 
   return (
-    <div className={WRAP[shape]}>
+    <div className="min-w-0">
       <DropdownMenu modal={false}>
         <Hint text={elsewhere > 0 ? `Switch workspace; ${elsewhereLabel(elsewhere)}` : 'Switch workspace'}>
           <DropdownMenuTrigger asChild>

@@ -8,6 +8,8 @@ import { expect, nextApiResponse, test } from './support/fixtures.js'
 
 const SESSION = 'rewind-session'
 
+const LONG_LINK = `https://chat.example.com/archives/${'D098S8DFN0Y'.repeat(12)}`
+
 const assistant = (text: string) => ({
   type: 'assistant',
   message: { id: randomUUID(), type: 'message', role: 'assistant', model: 'claude', content: [{ type: 'text', text }] },
@@ -35,7 +37,7 @@ async function seedTask(status: 'idle' | 'running'): Promise<string> {
   const ts = new Date().toISOString()
   await db.idleTask(id, `Rewind ${status}`, paths.checkout, { at: ts, status, sessionId: SESSION })
   const rows: [string, unknown][] = [
-    ['prompt', { text: 'Remember the code word PELICAN.' }],
+    ['prompt', { text: `Remember the code word PELICAN. ${LONG_LINK}` }],
     ['sdk', assistant('Noted: PELICAN.')],
     ['sdk', turnDone],
     ['prompt', { text: '/cost' }],
@@ -162,6 +164,14 @@ test('Esc Esc opens Rewind and rewinds the conversation to an earlier prompt', a
   await expect(dialog.getByRole('button', { name: 'Restore both' })).toBeDisabled()
   await dialog.getByRole('button', { name: 'Back' }).click()
   await expect(list).toBeVisible()
+  await list.press('ArrowDown')
+  await list.press('Enter')
+  const quote = dialog.locator('blockquote')
+  await expect(quote).toContainText(LONG_LINK)
+  expect(await quote.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await dialog.getByRole('button', { name: 'Back' }).click()
+  await list.press('ArrowUp')
   await list.press('Enter')
 
   const rewound = nextApiResponse(page, 'POST', `/tasks/${taskId}/rewind`)

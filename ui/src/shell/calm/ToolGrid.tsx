@@ -175,7 +175,7 @@ function useGridSections(): { sections: SidebarItem[]; settings: SidebarItem[] }
 const GRID: Record<GridShape, string> = {
   row: 'flex items-center justify-between gap-0.5 px-2 py-2',
   column: 'flex flex-col items-center gap-1 py-2',
-  tiles: 'grid grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))] gap-1 px-2 py-2',
+  tiles: 'grid grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))] gap-1 px-3 py-2',
 }
 
 /**

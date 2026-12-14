@@ -11,7 +11,7 @@ import {
 } from '@seti/shared'
 import { audit } from './audit.js'
 import { capabilityCache } from './capabilities.js'
-import { repos, tasks } from './db.js'
+import { tasks } from './db.js'
 import { refuseAgent, refuseDelegates } from './ea-guard.js'
 import { errorText } from './error-text.js'
 import { HttpError } from './http.js'
@@ -25,17 +25,8 @@ import { browserOwner, directSignIn } from './mcp-direct.js'
 import { forgetRemovedMcpServer } from './mcp-presence.js'
 import { configEntry, withSignIn } from './mcp-sign-in.js'
 
-/** The directory a scope's MCP config lives in: a registered repo's checkout, else the home. */
-export async function scopeCwd(repoId: string | undefined): Promise<string> {
-  if (repoId === undefined) {
-    return os.homedir()
-  }
-  const repo = await repos.get(repoId)
-  if (!repo) {
-    throw new HttpError(404, 'Repo not found')
-  }
-  return repo.path
-}
+/** The directory the user's MCP config is probed and changed in: the home directory. */
+export const scopeCwd = (): string => os.homedir()
 
 const findServer = (servers: McpServer[], name: string): McpServer => {
   const server = servers.find((s) => s.name === name)
@@ -46,8 +37,8 @@ const findServer = (servers: McpServer[], name: string): McpServer => {
 }
 
 /** The server in the asked scope, else in a probed directory that has it, with that directory. */
-async function locate(name: string, repoId: string | undefined): Promise<{ server: McpServer; cwd: string }> {
-  const cwd = await scopeCwd(repoId)
+async function locate(name: string): Promise<{ server: McpServer; cwd: string }> {
+  const cwd = scopeCwd()
   const own = withSignIn(await capabilityCache.refresh(cwd)).servers.find((s) => s.name === name)
   if (own !== undefined) {
     return { server: own, cwd }
@@ -94,7 +85,7 @@ const failureText = (e: unknown) => errorText(e)
 /** Adds a server to agents' configuration; agents never do, since its host joins the sandbox. */
 export async function addMcpServer(input: McpServerRequest): Promise<McpServerChange> {
   refuseAgent('add MCP servers')
-  const change = await mcpConfig.add(input, await scopeCwd(input.repo_id))
+  const change = await mcpConfig.add(input, scopeCwd())
   await auditMcp('mcp.server_added', input.name, `Added MCP server ${input.name} (${input.scope} scope)`, {
     scope: input.scope,
     transport: input.transport,
@@ -103,12 +94,8 @@ export async function addMcpServer(input: McpServerRequest): Promise<McpServerCh
   return change
 }
 
-export async function removeMcpServer(
-  name: string,
-  scope: McpConfigScope,
-  repoId: string | undefined,
-): Promise<McpServerChange> {
-  const change = await mcpConfig.remove(name, scope, await scopeCwd(repoId))
+export async function removeMcpServer(name: string, scope: McpConfigScope): Promise<McpServerChange> {
+  const change = await mcpConfig.remove(name, scope, scopeCwd())
   await auditMcp('mcp.server_removed', name, `Removed MCP server ${name} (${scope} scope)`, { scope })
   await forgetRemovedMcpServer(name)
   return change
@@ -129,8 +116,8 @@ interface SignInTarget {
 }
 
 /** The server as the host probe sees it, which must offer a sign-in. */
-async function hostTarget(name: string, repoId: string | undefined): Promise<SignInTarget> {
-  const { server, cwd } = await locate(name, repoId)
+async function hostTarget(name: string): Promise<SignInTarget> {
+  const { server, cwd } = await locate(name)
   assertCanSignIn(server)
   return { name: server.name, cwd, detail: { scope: server.scope, transport: server.transport?.type ?? null } }
 }
@@ -157,15 +144,14 @@ async function agentTarget(name: string, taskId: string): Promise<SignInTarget |
  */
 export async function startMcpSignIn(
   name: string,
-  repoId: string | undefined,
   taskId?: string,
   options: SignInOptions = {},
 ): Promise<McpAuthStart> {
-  const target = (taskId === undefined ? null : await agentTarget(name, taskId)) ?? (await hostTarget(name, repoId))
+  const target = (taskId === undefined ? null : await agentTarget(name, taskId)) ?? (await hostTarget(name))
   const owner = browserOwner()
   let fallback: string | null = null
   if (owner !== null && options.paste !== true) {
-    const scope = taskId === undefined ? `repo:${repoId ?? ''}` : `task:${taskId}`
+    const scope = taskId === undefined ? 'host' : `task:${taskId}`
     try {
       const returnTo = options.returnTo ?? '/'
       const origin = options.origin ?? null
@@ -197,9 +183,9 @@ export async function startMcpSignIn(
 }
 
 /** Stores the secret of a server's own OAuth client with Claude Code; only the user does this. */
-export async function setMcpClientSecret(name: string, secret: string, repoId: string | undefined) {
+export async function setMcpClientSecret(name: string, secret: string) {
   refuseDelegates("set an MCP server's client secret")
-  const { server, cwd } = await locate(name, repoId)
+  const { server, cwd } = await locate(name)
   const scope = server.scope
   const entry = isRemovableScope(scope) ? configEntry(server.name, scope, cwd) : null
   if (!isRemovableScope(scope) || entry === null) {
@@ -223,8 +209,8 @@ export async function cancelMcpSignIn(sessionId: string): Promise<void> {
 }
 
 /** Probes the scope again and reports how the server connects now. */
-export async function reconnectMcpServer(name: string, repoId: string | undefined): Promise<McpServer> {
-  const snapshot = withSignIn(await capabilityCache.refresh(await scopeCwd(repoId)))
+export async function reconnectMcpServer(name: string): Promise<McpServer> {
+  const snapshot = withSignIn(await capabilityCache.refresh(scopeCwd()))
   const server = findServer(snapshot.servers, name)
   await auditMcp('mcp.server_reconnected', server.name, `Reconnected MCP server ${server.name}: ${server.status}`, {
     scope: server.scope,

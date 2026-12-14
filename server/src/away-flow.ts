@@ -1,6 +1,6 @@
 import os from 'node:os'
 import path from 'node:path'
-import { isMarkedService, type PermissionCaution, type PermissionRequestKind, type Task } from '@seti/shared'
+import { addsHoldsOnly, type PermissionCaution, type PermissionRequestKind, type Task } from '@seti/shared'
 import { agentPaths } from './agent-paths.js'
 import { FLOW_KINDS, PROTECTED_NAMES, RUNS_CODE, type FlowKind } from './away-flow-kinds.js'
 import { shadowedFor } from './mcp-folder-servers.js'
@@ -152,7 +152,7 @@ export function flowContext(task: Task, sandboxed: boolean): FlowContext {
     sandboxed,
     identify: async (server) => {
       const service = await messagingService(server)
-      return isMarkedService(service) || (await shadowedFor(task.id, server)) ? null : service
+      return addsHoldsOnly(service) || (await shadowedFor(task.id, server)) ? null : service
     },
     readOnlyTool: (server, tool) =>
       servers.get(`mcp__${server}`)?.tools.some((each) => each.name === tool && each.read_only && !each.destructive) ===

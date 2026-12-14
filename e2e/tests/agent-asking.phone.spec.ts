@@ -28,7 +28,7 @@ test('an agent asking a question sits in Needs you on the phone and says so in i
   await expectFitsPhone(page, 'agent asking a question')
 })
 
-test('quick replies fit the phone and send the whole answer on a tap', async ({ page, request }) => {
+test('quick replies show the whole answer in up to two lines and send it on a tap', async ({ page, request }) => {
   const long = CHOICE_OPTIONS[1]
   const response = await request.post('/api/tasks', {
     data: { title: unique('Phone choice'), prompt: `Please ${CHOICE_PROMPT}`, cwd: paths.checkout, sandbox: false },
@@ -47,10 +47,13 @@ test('quick replies fit the phone and send the whole answer on a tap', async ({ 
   for (const button of await replies.getByRole('button').all()) {
     await expectTouchTarget(button, 'a quick reply is a touch target')
   }
+  const label = replies.getByRole('button', { name: long }).locator('span')
+  await expect(label).toHaveCSS('-webkit-line-clamp', '2')
+  expect(await label.evaluate((el) => el.textContent)).toBe(long)
   await expectFitsPhone(page, 'quick replies under a question')
 
   await expect(async () => {
-    await replies.getByRole('button', { name: `${long.slice(0, 25)}...` }).tap({ timeout: 1000 })
+    await replies.getByRole('button', { name: long }).tap({ timeout: 1000 })
     await expect(replies).toHaveCount(0, { timeout: 2000 })
   }, 'the view settles after it opens').toPass()
   await expect(page.getByRole('main').getByText('Done.', { exact: true })).toBeVisible()

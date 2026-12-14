@@ -1,6 +1,7 @@
 import type { Task } from '@seti/shared'
 import { ChevronLeft, Cpu, FileDiff, FolderOpen, MessageSquareText, SquareTerminal, X } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef } from 'react'
+import { PAGE_TITLE } from '@/components/CalmPageBar'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { ResizablePane } from '@/components/resize/ResizablePane'
 import { Button } from '@/components/ui/button'
@@ -81,7 +82,7 @@ interface TabCounts {
 /** Files, Diff, Terminal and Processes as tabs; Diff and Processes carry their counts. */
 function PanelTabs({ panel, counts, narrow }: { panel: Panel; counts: TabCounts; narrow: boolean }) {
   return (
-    <div className="flex shrink-0 items-center gap-0.5 border-b border-border py-2.5 pr-2.5 pl-3 pointer-coarse:py-1">
+    <div className="flex h-[3.375rem] shrink-0 items-center gap-0.5 border-b border-border pr-2.5 pl-3 dense:h-10">
       <div role="tablist" aria-label="Panel tabs" className="flex min-w-0 items-center gap-0.5 overflow-x-auto">
         {TABS.map(({ tab, label, icon: Icon }) => {
           const counted = tabCount(tab, counts)
@@ -144,13 +145,13 @@ function DockSlot({ task, panel }: { task: Pick<Task, 'id' | 'title'>; panel: Pa
 
 function PhoneBar({ title, what, onClose }: { title: string; what: string; onClose: () => void }) {
   return (
-    <div className="flex shrink-0 items-center gap-2 border-b border-border px-2 py-2">
-      <Button variant="ghost" size="icon" aria-label="Back to the chat" onClick={onClose}>
-        <ChevronLeft />
+    <div data-slot="page-bar" className="flex h-14 shrink-0 items-center gap-0.5 border-b border-border pr-3 pl-1">
+      <Button variant="ghost" size="icon" className="size-11" aria-label="Back to the chat" onClick={onClose}>
+        <ChevronLeft className="size-5" />
       </Button>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-base font-semibold">{title}</p>
-        <p className="text-sm text-muted-foreground">{what}</p>
+      <div className="flex min-w-0 flex-1 flex-col justify-center px-1">
+        <p className={PAGE_TITLE}>{title}</p>
+        <p className="truncate text-meta text-muted-foreground">{what}</p>
       </div>
     </div>
   )
@@ -244,7 +245,7 @@ export function AgentPanel({ task, panel, files, processes, requests, narrow }: 
       spec={PANES.files}
       side="end"
       label="Resize panel"
-      className={cn('flex flex-col border-l border-border bg-sidebar', PHONE, shown === null && 'hidden')}
+      className={cn('flex flex-col border-l border-border bg-background', PHONE, shown === null && 'hidden')}
     >
       <section ref={escape} aria-label="Agent panel" data-agent-panel={shown} className="flex min-h-0 flex-1 flex-col">
         {narrow && <PhoneBar title={task.title} what={shownLabel(panel)} onClose={panel.close} />}

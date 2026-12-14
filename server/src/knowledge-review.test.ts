@@ -44,11 +44,12 @@ async function newTask(repoId: string | null = null, level: SetiControlLevel = '
   return task
 }
 
-const fields = (title: string, repoId: string | null = null) =>
-  knowledgeFields.parse({ kind: 'how-to', title, body: 'Run pnpm build first.', verify: 'pnpm build', repo_id: repoId })
+const fields = (title: string) =>
+  knowledgeFields.parse({ kind: 'how-to', title, body: 'Run pnpm build first.', verify: 'pnpm build' })
 
+/** A proposal; with a repo, scoped to it as notes filed before the registry went are. */
 async function proposal(title = `Note ${randomUUID()}`, repoId: string | null = null): Promise<KnowledgeNote> {
-  return proposeKnowledge({ kind: 'agent', task: await newTask() }, fields(title, repoId))
+  return proposeKnowledge({ kind: 'agent', task: await newTask() }, fields(title), { repoId })
 }
 
 describe("knowledge approval is the user's alone", () => {
@@ -139,6 +140,7 @@ describe('the knowledge index', () => {
   const note = (n: number): KnowledgeNote => ({
     ...fields(`Lesson number ${String(n)} about the build and its caches`),
     id: `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`,
+    repo_id: null,
     repo_slug: null,
     status: 'approved',
     proposer: 'agent',

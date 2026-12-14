@@ -59,14 +59,14 @@ async def test_post_sends_the_text_and_says_what_it_reached(tools: EaTools, fake
         delivery("voicemail", "now"),
         delivery("dashboard", "next"),
         delivery("docs", "held", "idle"),
-        delivery("login", "skipped", "muted"),
+        delivery("login", "skipped", "deafened"),
     ]
     result = await tools.call("post_team_chat", {"text": "@voicemail the release is at 3pm @nobody"})
     assert result.ok
     assert fake_seti.posts() == [("/api/team/messages", {"text": "@voicemail the release is at 3pm @nobody"})]
     assert result.text == (
         "Posted to the group chat. Reached mid-turn: @voicemail; reached at the next step: @dashboard; "
-        "waiting for the next turn: @docs; muted, so not told: @login. No task has the handle @nobody."
+        "waiting for the next turn: @docs; deafened, so not told: @login. No task has the handle @nobody."
     )
     assert result.summary == "Posted to the group chat, 3 agents"
 

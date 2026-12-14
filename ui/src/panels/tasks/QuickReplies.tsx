@@ -6,9 +6,6 @@ import { Button } from '@/components/ui/button'
 import { sendAsUser } from '@/hooks/usePendingSends'
 import { askedInRows } from '@/lib/closing-question'
 
-/** The longest label an answer shows; its tooltip holds the whole answer. */
-const LABEL_MAX = 28
-
 interface QuickReply {
   label: string
   /** The message a tap sends. */
@@ -20,10 +17,8 @@ interface QuickReply {
 const YES: QuickReply = { label: 'Yes', text: 'Yes', hint: 'Sends "Yes" as your reply', icon: Check }
 const NO: QuickReply = { label: 'No', text: 'No', hint: 'Sends "No" as your reply', icon: X }
 
-const shortLabel = (text: string) => (text.length > LABEL_MAX ? `${text.slice(0, LABEL_MAX - 3).trimEnd()}...` : text)
-
 const optionReply = (text: string): QuickReply => ({
-  label: shortLabel(text),
+  label: text,
   text,
   hint: `Sends "${text}" as your reply`,
   icon: Reply,
@@ -47,14 +42,14 @@ export function QuickReplies({ taskId, messages }: { taskId: string; messages: r
           <Button
             size="sm"
             variant="outline"
-            className="max-w-full min-w-0 pointer-coarse:px-3"
+            className="h-auto min-h-7 max-w-full min-w-0 py-1 text-left whitespace-normal pointer-coarse:min-h-11 pointer-coarse:px-3"
             onClick={() => {
               setSent(true)
               void sendAsUser(taskId, text)
             }}
           >
             <Icon />
-            <span className="truncate">{label}</span>
+            <span className="line-clamp-2 wrap-anywhere">{label}</span>
           </Button>
         </Hint>
       ))}

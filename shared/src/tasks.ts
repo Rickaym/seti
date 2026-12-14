@@ -29,7 +29,6 @@ import type { ShellProgress, ShellResult } from './shell.js'
 import type { SubtaskBrief } from './subtasks.js'
 import type { AgentTodo } from './todos.js'
 import { TURN_ORIGINS, type TurnOrigin } from './turn-origin.js'
-import type { WarmCacheSeed } from './warm-caches.js'
 import { workspaceId } from './workspaces.js'
 
 export const TASK_STATUSES = ['idle', 'running', 'error', 'stopped', 'interrupted', 'waiting'] as const
@@ -332,8 +331,6 @@ export interface Task extends HostNetworkState {
   color: AgentColor | null
   /** What the planner chose when the agent started from a message; null otherwise. */
   setup: TaskSetup | null
-  /** Build caches copied into its worktrees when Seti made them. */
-  warm_caches: WarmCacheSeed[]
   /** The workspace the agent belongs to. */
   workspace_id: string
   /** Its turn ends and needs-you states notify no device. */
@@ -568,9 +565,6 @@ export const taskFields = {
   pinned: flag('pinned'),
   color: orDefault<AgentColor | null>('color', storedAgentColor.nullable(), null),
   setup: opaque<TaskSetup>('setup'),
-  warm_caches: lenientArray('warm cache', opaque<WarmCacheSeed>('warm cache')).transform((seeds) =>
-    seeds.filter((seed) => seed !== null),
-  ),
   workspace_id: text('workspace_id'),
   notifications_muted: flag('notifications_muted'),
   status_line: maybeText('status_line'),

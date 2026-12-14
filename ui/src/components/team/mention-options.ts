@@ -17,7 +17,8 @@ export const mentionOptions = (members: readonly TeamMember[]): MentionOption[] 
   { handle: 'ea', detail: 'The EA', quiet: false, pinned: true },
   ...members.map((member) => ({
     handle: member.handle,
-    detail: `${member.title}${member.muted ? ' (muted)' : ''}`,
-    quiet: member.muted || !member.active,
+    detail: member.title,
+    quiet: member.deafened || !member.active,
+    marks: { deafened: member.deafened, muted: member.muted },
   })),
 ]

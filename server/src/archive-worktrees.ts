@@ -6,7 +6,7 @@ import { busyReason } from './busy-dirs.js'
 import { repos, tasks } from './db.js'
 import { refuseUnderFloor } from './disk-hold.js'
 import { errorText } from './error-text.js'
-import { agentGit, directoryBytes, recreateWorktree, saveUncommitted, worktreeState } from './git.js'
+import { agentGit, directoryBytes, mainCheckout, recreateWorktree, saveUncommitted, worktreeState } from './git.js'
 import { HttpError } from './http.js'
 import { removalRefusal, removeWorktree } from './owned-dirs.js'
 import { within } from './path-within.js'
@@ -46,12 +46,12 @@ async function savePatch(taskId: string, dir: string): Promise<string | null> {
  * its branch or pushed. A dirty one stays, its changes saved as a patch in the archive bundle.
  */
 async function freeWorktree(taskId: string, entry: TaskRepo, others: readonly Task[]): Promise<ArchivedWorktree> {
-  const repo = await repos.get(entry.id)
-  if (!repo) {
-    return keptWorktree(entry, 'its repo is no longer registered')
-  }
   if (!fs.existsSync(entry.dir)) {
     return keptWorktree(entry, 'it was already gone')
+  }
+  const main = mainCheckout(entry.dir)
+  if (main === null) {
+    return keptWorktree(entry, 'it is no longer a worktree of a checkout on this machine')
   }
   const refusal = removalRefusal(entry.dir, 'worktrees', others)
   if (refusal !== null) {
@@ -71,8 +71,8 @@ async function freeWorktree(taskId: string, entry: TaskRepo, others: readonly Ta
       return { ...keptWorktree(entry, 'its commit is on no branch and not pushed'), head, branch }
     }
     const bytes = await directoryBytes(entry.dir)
-    await removeWorktree(repo.path, entry.dir)
-    return { ...keptWorktree(entry, ''), kept_because: null, removed: true, head, branch, bytes }
+    await removeWorktree(main, entry.dir)
+    return { ...keptWorktree(entry, ''), kept_because: null, removed: true, head, branch, bytes, main }
   } catch (e) {
     return keptWorktree(entry, `it could not be checked: ${errorText(e)}`)
   }
@@ -162,12 +162,12 @@ export async function recreateWorktrees(worktrees: readonly ArchivedWorktree[]):
     for (const worktree of worktrees) {
       const needed = worktree.removed && !fs.existsSync(worktree.dir)
       if (needed) {
-        const repo = await repos.get(worktree.repo_id)
-        if (repo === undefined || worktree.head === null) {
-          throw new Error(`the repo ${worktree.repo} is no longer registered`)
+        const repoPath = worktree.main ?? (await repos.get(worktree.repo_id))?.path
+        if (repoPath === undefined || worktree.head === null) {
+          throw new Error(`the checkout of ${worktree.repo} it came from is not known`)
         }
-        await recreateWorktree(repo.path, worktree.dir, worktree.branch, worktree.head)
-        made.push({ repoPath: repo.path, dir: worktree.dir })
+        await recreateWorktree(repoPath, worktree.dir, worktree.branch, worktree.head)
+        made.push({ repoPath, dir: worktree.dir })
       }
       restored.push({ repo: worktree.repo, dir: worktree.dir, recreated: needed })
     }

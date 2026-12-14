@@ -225,6 +225,7 @@ export const AUDIT_KINDS = [
   'team.direct_posted',
   'team.message_delivered',
   'team.member_changed',
+  'team.post_refused',
   'team.file_sent',
   'workspace.created',
   'workspace.renamed',

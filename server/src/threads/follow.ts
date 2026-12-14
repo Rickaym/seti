@@ -1,9 +1,11 @@
-import { isMarkedService, isRecord, type FollowedThread, type MessagingAdapter, type RuntimeEvent } from '@seti/shared'
+import { isMarkedService, isModService, isRecord, type FollowedThread, type RuntimeEvent } from '@seti/shared'
 import { audit } from '../audit.js'
 import { now, tasks } from '../db.js'
 import { shadowedFor } from '../mcp-folder-servers.js'
 import { messagingService, serviceAdapter, type MessagingService } from '../mcp-identity.js'
 import { mcpToolPrefix } from '../mcp-off-context.js'
+import { modSentIn } from '../messaging/mod-adapter.js'
+import { modMessagingAdapters } from '../messaging/mod-adapters.js'
 import { messagingAdapters } from '../messaging/registry.js'
 import { mcpMarks } from '../store/mcp-host.js'
 import { threadFollows, type SentMessage } from '../store/threads.js'
@@ -20,7 +22,7 @@ const ADAPTER_SENDS = messagingAdapters().map((adapter) => ({
   watch: createMcpSendWatcher(adapterSendReader(adapter)),
 }))
 
-/** An MCP call that ended well, kept until Seti knows whether the user marked its server. */
+/** An MCP call that ended well, kept until Seti knows whether the user or a mod sorted it. */
 interface EndedCall {
   server: string
   tool: string
@@ -95,27 +97,41 @@ async function markedServers(): Promise<Set<string>> {
   return new Set((await mcpMarks.all()).map((row) => mcpToolPrefix(row.name).slice('mcp__'.length, -'__'.length)))
 }
 
-/** The sends of servers the user marked, placed by the target service's own answer. */
-async function markedSends(
+/** Where a send of a server sorted outside Seti went, by the target service's own answer. */
+async function sortedSend(call: EndedCall, service: MessagingService | null): Promise<SentMessage | null> {
+  const entry = isModService(service) ? modMessagingAdapters.get(service) : undefined
+  const adapter = isMarkedService(service) ? await serviceAdapter(call.server, service) : null
+  const thread = entry?.declared.threads ?? adapter?.threadService ?? null
+  const place =
+    entry === undefined ? (adapter?.sentIn(call.tool, call.input, call.result) ?? null) : await modSentIn(entry, call)
+  if (thread === null || place === null) {
+    return null
+  }
+  const { space = '', ...rest } = place
+  return { service: thread, space, ...rest }
+}
+
+/**
+ * The sends of servers the user marked or a running mod's adapter reads, each placed by the
+ * target service's own answer and the arguments the mark or the mod's checked reading names.
+ */
+async function sortedSends(
   taskId: string,
   events: readonly RuntimeEvent[],
   identify: Identify,
 ): Promise<SentMessage[]> {
   const ended = watchEndedCalls(taskId, events)
   const marked = ended.length === 0 ? new Set<string>() : await markedServers()
-  const adapters = new Map<string, MessagingAdapter | null>()
+  const mods = modMessagingAdapters.list().length > 0
+  const services = new Map<string, MessagingService | null>()
   const sent: SentMessage[] = []
-  for (const call of ended.filter((one) => marked.has(one.server))) {
-    if (!adapters.has(call.server)) {
-      const service = await identify(call.server)
-      adapters.set(call.server, isMarkedService(service) ? await serviceAdapter(call.server, service) : null)
+  for (const call of ended.filter((one) => mods || marked.has(one.server))) {
+    if (!services.has(call.server)) {
+      services.set(call.server, await identify(call.server))
     }
-    const adapter = adapters.get(call.server) ?? null
-    const thread = adapter?.threadService ?? null
-    const place = adapter === null || thread === null ? null : adapter.sentIn(call.tool, call.input, call.result)
-    if (thread !== null && place !== null) {
-      const { space = '', ...rest } = place
-      sent.push({ service: thread, space, ...rest })
+    const send = await sortedSend(call, services.get(call.server) ?? null)
+    if (send !== null) {
+      sent.push(send)
     }
   }
   return sent
@@ -146,7 +162,7 @@ export async function followSentThreads(
   const sent = once([
     ...watchSlackSends(taskId, events),
     ...(await adapterSends(taskId, events, own)),
-    ...(await markedSends(taskId, events, own)),
+    ...(await sortedSends(taskId, events, own)),
   ])
   if (sent.length === 0) {
     return

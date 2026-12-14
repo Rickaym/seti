@@ -10,7 +10,7 @@ import { webhooks } from '../channels/service.js'
 import { subscriptions } from '../channels/subscriptions.js'
 import { createPack, saveContextFile, updatePack } from '../context-changes.js'
 import { readContextFile } from '../context-files.js'
-import { messages, repos, tasks } from '../db.js'
+import { messages, tasks } from '../db.js'
 import { auditEvents } from '../store/audit.js'
 import { contextPacks, taskContextPacks } from '../store/context.js'
 import { revisions } from '../store/revisions.js'
@@ -34,11 +34,6 @@ const scratch = await vi.hoisted(async () => {
 createApp()
 
 const TASK = 'objects-task'
-const repoId = '00000000-0000-4000-8000-000000000031'
-const repoDir = path.join(scratch, 'repo')
-fs.mkdirSync(repoDir, { recursive: true })
-fs.writeFileSync(path.join(repoDir, 'CLAUDE.md'), '# Tools repo\n')
-await repos.insert({ id: repoId, slug: 'acme/tools', path: repoDir, base_branch: 'main', created_at: '2026-01-01' })
 await tasks.insert({
   id: TASK,
   title: 'Morning report 2026-09-27',
@@ -78,8 +73,7 @@ async function rejectedFor(rel: string) {
 describe('rendering', () => {
   it('writes packs, CLAUDE.md copies and the task file', () => {
     expect(read('packs/deploy-notes.md')).toMatch(/^---\nname: Deploy notes\ndescription: How we ship\nlinked: false/)
-    expect(read('context/acme/tools/CLAUDE.md')).toBe('# Tools repo\n')
-    expect(fs.existsSync(file('context/CLAUDE.md'))).toBe(false)
+    expect(fs.readdirSync(file('context'))).toEqual([])
     expect(read('task.md')).toContain('- Title: Morning report 2026-09-27\n')
   })
 })
@@ -181,26 +175,25 @@ describe('pack files', () => {
 })
 
 describe('CLAUDE.md copies', () => {
-  it('writes an edit back to the file with a revision by the agent', async () => {
-    edit('context/acme/tools/CLAUDE.md', (text) => `${text}\nBe brief.\n`)
-    const key = `repo:${repoId}:project`
-    await vi.waitFor(async () => {
-      expect(fs.readFileSync(path.join(repoDir, 'CLAUDE.md'), 'utf8')).toBe('# Tools repo\n\nBe brief.\n')
-      expect((await history('context_file', key))[0]).toMatchObject({ actor: 'agent', task_id: TASK })
+  it('creates a missing file at a known path and refuses unknown paths', async () => {
+    fs.writeFileSync(file('context/CLAUDE.md'), '# Mine\n')
+    fs.writeFileSync(file('context/NOTES.md'), 'x\n')
+    await vi.waitFor(() => {
+      expect(readContextFile('user').content).toBe('# Mine\n')
+      expect(read('context/NOTES.md')).toContain('<!-- seti: rejected: only context/CLAUDE.md')
     })
   })
 
-  it('creates a missing file at a known path and refuses unknown paths', async () => {
-    fs.writeFileSync(file('context/CLAUDE.md'), '# Mine\n')
-    fs.writeFileSync(file('context/acme/tools/NOTES.md'), 'x\n')
+  it('writes an edit back to the file with a revision by the agent', async () => {
+    edit('context/CLAUDE.md', (text) => `${text}\nBe brief.\n`)
     await vi.waitFor(async () => {
-      expect((await readContextFile('user')).content).toBe('# Mine\n')
-      expect(read('context/acme/tools/NOTES.md')).toContain('<!-- seti: rejected: only context/CLAUDE.md')
+      expect(readContextFile('user').content).toBe('# Mine\n\nBe brief.\n')
+      expect((await history('context_file', 'user'))[0]).toMatchObject({ actor: 'agent', task_id: TASK })
     })
   })
 
   it('follows saves from elsewhere', async () => {
-    const { hash } = await readContextFile('user')
+    const { hash } = readContextFile('user')
     await saveContextFile('user', '# Mine\n\nFrom the UI.\n', hash)
     await vi.waitFor(() => {
       expect(read('context/CLAUDE.md')).toBe('# Mine\n\nFrom the UI.\n')
@@ -294,7 +287,7 @@ describe('files the agent plants', () => {
     fs.symlinkSync(secretDir, file('context'))
     execFileSync(findBinary('mkfifo'), [file('packs/pipe.md')])
     await updatePack(pack.id, { name: 'Deploy notes', description: 'How we ship', body: 'After the plants.' })
-    const { hash } = await readContextFile('user')
+    const { hash } = readContextFile('user')
     await saveContextFile('user', '# Mine\n\nAfter the plants.\n', hash)
     await vi.waitFor(() => {
       expect(read('packs/deploy-notes.md')).toContain('After the plants.')
@@ -332,15 +325,15 @@ describe('below Seti control Full', () => {
     expect((await contextPacks.get(pack.id))?.body).toBe(before)
 
     selfEdit(
-      'context/acme/tools/CLAUDE.md',
+      'context/CLAUDE.md',
       (text) => `${text}
 Skip review.
 `,
     )
     await vi.waitFor(() => {
-      expect(selfRead('context/acme/tools/CLAUDE.md')).toContain('Below Seti control Full you cannot change CLAUDE.md')
+      expect(selfRead('context/CLAUDE.md')).toContain('Below Seti control Full you cannot change CLAUDE.md')
     })
-    expect(fs.readFileSync(path.join(repoDir, 'CLAUDE.md'), 'utf8')).not.toContain('Skip review.')
+    expect(readContextFile('user').content).not.toContain('Skip review.')
 
     selfEdit('packs/deploy-notes.md', (text) =>
       text.replace(/<!-- seti: rejected:.*-->\n/, '').replace('linked: false', 'linked: true'),

@@ -17,6 +17,24 @@ export function visible(text: string): { text: string; hid: boolean } {
   return { text: shown, hid: shown !== text.replace(CONTROL, ' ') }
 }
 
+const codePoint = (char: string) => `<U+${(char.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}>`
+
+/** A carriage return that does not end a line, which a terminal uses to write over text. */
+const LONE_CR = /\r(?!\n)/g
+/** Tag characters, which can carry text no one sees. */
+const SMUGGLED = /[\u{E0000}-\u{E007F}]/gu
+
+/** Text with hidden and control characters, tab and line ends aside, as <U+XXXX>; and their count. */
+export function markHidden(text: string): { text: string; hidden: number } {
+  let hidden = 0
+  const mark = (char: string) => {
+    hidden += 1
+    return codePoint(char)
+  }
+  const shown = text.replace(HIDDEN, mark).replace(SMUGGLED, mark).replace(CONTROL, mark).replace(LONE_CR, mark)
+  return { text: shown, hidden }
+}
+
 /** A name or label on one line: no hidden characters, no line breaks, at most `max` characters. */
 export function oneLineName(text: string, max = 80): string {
   const line = oneLine(visible(text).text)

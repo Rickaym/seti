@@ -6,6 +6,7 @@ import {
   DEFAULT_CREDENTIAL_REGION,
   MCP_HOST_SERVERS,
   MCP_MARKS,
+  MCP_MOD_MARKS,
   MCP_SELECTION,
   MCP_SLACK_CLIENTS,
 } from './schema-access.js'
@@ -78,7 +79,7 @@ import { POLICY_SHADOW, STARTER_RULE_DECLINES } from './schema-policy.js'
 import { CHANNEL_EVENT_ROUTING, CHANNEL_RUN_DUE, POLLER_CHANNELS } from './schema-pollers.js'
 import { PR_LIST_CACHE, TASK_PR_QUIET_UNTIL } from './schema-prs.js'
 import { QUESTION_SECRETS, QUESTION_SERVER, QUESTIONS } from './schema-questions.js'
-import { EGRESS_DAYS } from './schema-reach.js'
+import { EGRESS_DAYS, SOCKET_DAYS } from './schema-reach.js'
 import { DROP_ROUTINES, REMINDER_CHANNELS, REMINDER_CRON } from './schema-reminders.js'
 import { SESSION_RESCRUB } from './schema-rescrub.js'
 import { RESTART_CUTS } from './schema-restart.js'
@@ -151,6 +152,7 @@ import {
   TEAM_ACTIVE_HANDLE,
   TEAM_CHAT,
   TEAM_DIRECT,
+  TEAM_MEMBER_DEAFENED,
   TEAM_MESSAGE_CLIENT_ID,
   TEAM_MESSAGE_SELF_HEADERS,
 } from './schema-team.js'
@@ -392,5 +394,8 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 205, name: 'task_host_network', sql: TASK_HOST_NETWORK },
   { version: 206, name: 'mcp_marks', sql: MCP_MARKS },
   { version: 207, name: 'mod_updates_wait', sql: MOD_UPDATES_WAIT },
-  { version: 208, name: 'auth_notices', sql: AUTH_NOTICES, run: seedAuthSeen },
+  { version: 208, name: 'mcp_mod_marks', sql: MCP_MOD_MARKS },
+  { version: 209, name: 'socket_days', sql: SOCKET_DAYS },
+  { version: 210, name: 'team_member_deafened', sql: TEAM_MEMBER_DEAFENED },
+  { version: 211, name: 'auth_notices', sql: AUTH_NOTICES, run: seedAuthSeen },
 ]

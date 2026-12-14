@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import type { Envelope, Repo } from '@seti/shared'
+import type { Envelope, SetiPlugin } from '@seti/shared'
 import { seedIdleAgent } from './support/agent-chrome.js'
 import { paths } from './support/env.js'
 import { apiData, expect, test, toasts, unique } from './support/fixtures.js'
@@ -97,30 +97,30 @@ test('an open dialog keeps the app chords from the page behind it', async ({ pag
 })
 
 test('a delete stays neutral until pointed at and still asks first', async ({ page, request }) => {
-  const slug = `e2e/${unique('shortcut-delete')}`
-  const created = await request.post('/api/repos', { data: { slug, path: paths.checkout, base_branch: 'main' } })
-  expect(created.ok(), 'POST /api/repos').toBe(true)
-  const repo = ((await created.json()) as Envelope<Repo>).data
-  const repoExists = async () => (await apiData<Repo[]>(request, '/repos')).some((entry) => entry.id === repo.id)
+  const added = await request.post('/api/plugins/defaults', { data: { path: paths.plugin } })
+  expect(added.ok(), 'POST /api/plugins/defaults').toBe(true)
+  const plugin = ((await added.json()) as Envelope<SetiPlugin>).data
+  const listed = async () => (await apiData<SetiPlugin[]>(request, '/plugins/defaults')).some((p) => p.id === plugin.id)
 
-  await page.goto('/#settings/repos')
-  const row = page.getByRole('row', { name: new RegExp(slug) })
-  const remove = row.getByRole('button', { name: 'Delete' })
+  await page.goto('/#settings/plugins')
+  const main = page.getByRole('main')
+  const remove = main.getByRole('button', { name: `Remove ${plugin.name}` })
+  const neutral = main.getByRole('button', { name: 'Add local plugin' })
   const colour = async () => remove.evaluate((element) => getComputedStyle(element).color)
-  const edit = row.getByRole('button', { name: 'Edit' })
+  const calm = async () => neutral.evaluate((element) => getComputedStyle(element).color)
   await expect(remove).toHaveAttribute('data-variant', 'outline')
-  expect(await colour()).toBe(await edit.evaluate((element) => getComputedStyle(element).color))
+  expect(await colour()).toBe(await calm())
   await remove.hover()
-  await expect.poll(colour).not.toBe(await edit.evaluate((element) => getComputedStyle(element).color))
+  await expect.poll(colour).not.toBe(await calm())
 
   await remove.click()
-  const confirm = page.getByRole('dialog', { name: 'Confirm' })
+  const confirm = page.getByRole('dialog', { name: 'Remove Seti default' })
   await confirm.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(confirm).toBeHidden()
-  expect(await repoExists()).toBe(true)
+  expect(await listed()).toBe(true)
 
   await remove.click()
-  await confirm.getByRole('button', { name: 'Confirm', exact: true }).click()
-  await expect(row).toBeHidden()
-  await expect.poll(repoExists).toBe(false)
+  await confirm.getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(remove).toBeHidden()
+  await expect.poll(listed).toBe(false)
 })

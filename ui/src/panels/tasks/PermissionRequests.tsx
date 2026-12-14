@@ -7,6 +7,7 @@ import {
   type AnswerPermissionInput,
   type PermissionDecision,
   type PermissionRequest,
+  type RequestPlain,
 } from '@seti/shared'
 import { Check, CheckCheck, X } from 'lucide-react'
 import { useId, useState } from 'react'
@@ -17,12 +18,14 @@ import { FOLD_TEXT } from '@/components/fold-text'
 import { EmailView } from '@/components/requests/EmailView'
 import { MessageEditor } from '@/components/requests/MessageEditor'
 import { ActionLine, PlainWords } from '@/components/requests/PlainWords'
+import { RewordedMark } from '@/components/requests/RewordedMark'
 import { ScriptSteps } from '@/components/requests/ScriptSteps'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import type { MessageDraft } from '@/hooks/useMessageEdit'
+import { useReworded } from '@/hooks/useReworded'
 import { useSeenCard } from '@/hooks/useSeenCard'
 import { useSingleFlight } from '@/hooks/useSingleFlight'
 import { useTasks } from '@/hooks/useTasks'
@@ -36,7 +39,7 @@ import { CallFields, EditButton, EditedNote } from '@/panels/tasks/CallFields'
 import { NarrowOffer } from '@/panels/tasks/NarrowOffer'
 import { PermissionCountdown } from '@/panels/tasks/PermissionCountdown'
 import { RequestMark } from '@/panels/tasks/RequestMark'
-import { RequestPrs } from '@/panels/tasks/RequestPrs'
+import { RequestPrs, type PrFacts } from '@/panels/tasks/RequestPrs'
 import { SlackLookUp } from '@/panels/tasks/SlackLookUp'
 import { CALM_ANSWER, CALM_BUTTON, CALM_CARD, CALM_CODE, CALM_QUIET } from '@/panels/tasks/calm-classes'
 import { useCardEdits } from '@/panels/tasks/use-card-edits'
@@ -82,12 +85,15 @@ function Details({ request }: { request: PermissionRequest }) {
   )
 }
 
+/** Whether the command shows folded, under Seti's words for it, and so beside the full input. */
+const foldsCommand = (request: PermissionRequest) => request.plain !== null && request.plain.steps === null
+
 const COMMAND = cn('font-mono break-all whitespace-pre-wrap', CALM_CODE)
 
 /** The command as written, under Command when Seti words it above; a worded tool call has Details. */
-function Command({ request }: { request: PermissionRequest }) {
+function Command({ request, folded }: { request: PermissionRequest; folded: boolean }) {
   const worded = request.plain !== null && (request.tool_name.startsWith('mcp__') || request.kind === 'egress')
-  if (request.summary === '' || worded) {
+  if (request.summary === '' || worded || foldsCommand(request) !== folded) {
     return null
   }
   const steps = request.plain?.steps ?? null
@@ -121,9 +127,7 @@ function CallLines({ request, draft, onSend }: LinesProps) {
   const email = plain?.email ?? null
   return (
     <>
-      {plain !== null && (
-        <PlainWords plain={{ ...plain, actions: plain.actions.slice(1) }} bare={draft !== null} className="text-sm" />
-      )}
+      {plain !== null && <PlainWords plain={restOf(plain, request)} bare={draft !== null} className="text-sm" />}
       {email !== null && request.plain !== null && (
         <EmailView plain={request.plain} email={email} tool={request.tool_name} draft={draft} onSubmit={onSend} />
       )}
@@ -135,9 +139,22 @@ function CallLines({ request, draft, onSend }: LinesProps) {
           <p className="line-clamp-2 break-words text-foreground">{request.description}</p>
         </Hint>
       )}
-      <Command request={request} />
+      <Command request={request} folded={false} />
     </>
   )
+}
+
+/** The words under the title: every action but the first, and no note its PR line carries. */
+const restOf = (plain: RequestPlain, request: PermissionRequest): RequestPlain => ({
+  ...plain,
+  actions: plain.actions.slice(1),
+  note: prFacts(request) === undefined ? plain.note : null,
+})
+
+/** The note of the one PR a worded command names, which its PR line carries in place of a repeat. */
+function prFacts(request: PermissionRequest): PrFacts | undefined {
+  const note = request.plain?.note ?? null
+  return note === null || request.prs.length !== 1 ? undefined : { text: note, warn: request.plain?.warn === true }
 }
 
 /** Why Seti asks, never a repeat of the agent's description, then the PRs its command names. */
@@ -147,8 +164,18 @@ function Reason({ request }: { request: PermissionRequest }) {
       {request.reason !== null && request.reason !== request.description && (
         <p className="text-muted-foreground">{request.reason}</p>
       )}
-      <RequestPrs prs={request.prs} />
+      <RequestPrs prs={request.prs} facts={prFacts(request)} />
     </>
+  )
+}
+
+/** The command as written and the call's full input, folded side by side. */
+function Raw({ request }: { request: PermissionRequest }) {
+  return (
+    <div className="flex flex-wrap items-start gap-x-4 [&>details[open]]:basis-full">
+      <Command request={request} folded />
+      <Details request={request} />
+    </div>
   )
 }
 
@@ -163,8 +190,8 @@ function DenyNote({ note, onChange }: { note: string; onChange: (note: string) =
         id={noteId}
         value={note}
         maxLength={2000}
-        placeholder="Note if you deny (optional)"
-        className="h-9 rounded-[10px] text-ui md:text-ui"
+        placeholder="Note if you deny"
+        className="h-9 rounded-[10px] text-ui md:text-ui dense:h-8"
         onChange={(e) => {
           onChange(e.target.value)
         }}
@@ -220,6 +247,12 @@ const alwaysWords = (rules: readonly string[]) =>
     ? rules.map((rule) => githubRuleWords('allow', rule)).join('; ')
     : `Adds ${rules.join(', ')}`
 
+/** What a tap on the card could act on: its answers and its message. */
+function tapKey(request: PermissionRequest): string {
+  const words = answerWords(request.plain)
+  return `${words.allow}/${words.deny}/${request.plain?.message ?? ''}`
+}
+
 /** One tool call the agent waits on, with Allow, Always and Deny. */
 export function PermissionCard({ request, onAnswered, className }: CardProps) {
   const seen = useSeenCard<HTMLElement>(permissionCardKey(request.id))
@@ -236,118 +269,123 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
   const always = rules || repeat
   const alwaysHint = repeat ? REPEAT_ALWAYS : alwaysWords(request.suggestions)
   const words = answerWords(request.plain)
+  const reworded = useReworded(tapKey(request))
 
   const answer = async (decision: PermissionDecision, extra: { lookUp?: string; narrow?: boolean } = {}) =>
-    flight(async () => {
-      const body: AnswerPermissionInput = {
-        decision,
-        scope: everyAgent ? 'global' : 'agent',
-        ...denial(decision, plain, extra.lookUp ?? note.trim()),
-        ...edits.answer(),
-        ...(extra.narrow === true ? { narrow: true } : {}),
-      }
-      try {
-        await answerPermission(request, body)
-        onAnswered()
-        return true
-      } catch (e) {
-        toast.error(errorText(e))
-        return false
-      }
-    })
+    reworded.guard(async () =>
+      flight(async () => {
+        const body: AnswerPermissionInput = {
+          decision,
+          scope: everyAgent ? 'global' : 'agent',
+          ...denial(decision, plain, extra.lookUp ?? note.trim()),
+          ...edits.answer(),
+          ...(extra.narrow === true ? { narrow: true } : {}),
+        }
+        try {
+          await answerPermission(request, body)
+          onAnswered()
+          return true
+        } catch (e) {
+          toast.error(errorText(e))
+          return false
+        }
+      }),
+    )
 
   return (
     <section
       ref={seen}
       data-request-card
+      data-settling={reworded.marker}
       aria-label={plan ? 'Plan approval' : `Permission request for ${toolLabel(request.tool_name)}`}
       className={cn('border', CALM_CARD, className)}
     >
-      <div className="flex items-start gap-2.5">
-        <RequestMark />
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <div className="flex flex-wrap items-baseline gap-x-2">
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <div className="flex items-start gap-2.5">
+          <RequestMark />
+          <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
             <p className="text-foreground text-ui font-semibold">
               <RequestTitle request={request} />
             </p>
-            <PermissionCountdown request={request} />
+            <RewordedMark updated={reworded.updated} />
           </div>
-          <CallLines
-            request={request}
-            draft={inPlace}
-            onSend={() => {
-              if (!stopped) {
-                void answer('allow')
-              }
-            }}
-          />
-          <Reason request={request} />
-          <CallFields tool={request.tool_name} fields={fields} editing={editing} />
-          <Details request={request} />
-          {plain === null && <DenyNote note={note} onChange={setNote} />}
-          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <Button
-              size="sm"
-              className={cn(CALM_BUTTON, CALM_ANSWER)}
-              disabled={busy || stopped}
-              onClick={() => void answer('allow')}
-            >
-              <Check />
-              {plan ? 'Approve' : words.allow}
-            </Button>
-            {always && (
-              <Hint text={alwaysHint}>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className={CALM_BUTTON}
-                  disabled={busy || stopped}
-                  onClick={() => void answer('always')}
-                >
-                  <CheckCheck />
-                  Always
-                </Button>
-              </Hint>
-            )}
-            <DenyButton plain={plain} label={words.deny} busy={busy} onDeny={() => void answer('deny')} />
-            <SlackLookUp
-              request={request}
-              busy={busy}
-              noted={plain === null}
-              className={CALM_BUTTON}
-              onLookUp={(lookUp) => void answer('deny', { lookUp })}
-            />
-            <EditButton
-              editable={request.editable && request.tool_name.startsWith('mcp__')}
-              editing={editing}
-              busy={busy}
-              className={CALM_BUTTON}
-              onEdit={edits.open}
-            />
-            {rules && (
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                <Switch id={scopeId} size="sm" checked={everyAgent} onCheckedChange={setEveryAgent} />
-                <label htmlFor={scopeId}>All agents</label>
-              </span>
-            )}
-          </div>
-          {rules && (
-            <p className="text-muted-foreground text-meta">
-              Always adds{' '}
-              <span className="font-mono break-all rounded-[5px] border border-border bg-code px-1.5 py-0.5">
-                {request.suggestions.join(', ')}
-              </span>
-            </p>
-          )}
-          <NarrowOffer
-            rule={request.narrow}
-            busy={busy}
-            stopped={stopped}
-            onKeep={() => void answer('always', { narrow: true })}
-          />
-          {repeat && <p className="text-2xs text-muted-foreground">{REPEAT_ALWAYS}.</p>}
-          <EditedNote edited={edited} />
         </div>
+        <CallLines
+          request={request}
+          draft={inPlace}
+          onSend={() => {
+            if (!stopped) {
+              void answer('allow')
+            }
+          }}
+        />
+        <Reason request={request} />
+        <CallFields tool={request.tool_name} fields={fields} editing={editing} />
+        <Raw request={request} />
+        {plain === null && <DenyNote note={note} onChange={setNote} />}
+        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+          <Button
+            size="sm"
+            className={cn(CALM_BUTTON, CALM_ANSWER)}
+            disabled={busy || stopped}
+            onClick={() => void answer('allow')}
+          >
+            <Check />
+            {plan ? 'Approve' : words.allow}
+          </Button>
+          {always && (
+            <Hint text={alwaysHint}>
+              <Button
+                size="sm"
+                variant="outline"
+                className={CALM_BUTTON}
+                disabled={busy || stopped}
+                onClick={() => void answer('always')}
+              >
+                <CheckCheck />
+                Always
+              </Button>
+            </Hint>
+          )}
+          <DenyButton plain={plain} label={words.deny} busy={busy} onDeny={() => void answer('deny')} />
+          <SlackLookUp
+            request={request}
+            busy={busy}
+            noted={plain === null}
+            className={CALM_BUTTON}
+            onLookUp={(lookUp) => void answer('deny', { lookUp })}
+          />
+          <EditButton
+            editable={request.editable && request.tool_name.startsWith('mcp__')}
+            editing={editing}
+            busy={busy}
+            className={CALM_BUTTON}
+            onEdit={edits.open}
+          />
+          {rules && (
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <Switch id={scopeId} size="sm" checked={everyAgent} onCheckedChange={setEveryAgent} />
+              <label htmlFor={scopeId}>All agents</label>
+            </span>
+          )}
+          <PermissionCountdown request={request} />
+        </div>
+        {rules && (
+          <p className="text-muted-foreground text-meta">
+            Always adds{' '}
+            <span className="font-mono break-all rounded-[5px] border border-border bg-code px-1.5 py-0.5">
+              {request.suggestions.join(', ')}
+            </span>
+          </p>
+        )}
+        <NarrowOffer
+          rule={request.narrow}
+          busy={busy}
+          stopped={stopped}
+          onKeep={() => void answer('always', { narrow: true })}
+        />
+        {repeat && <p className="text-2xs text-muted-foreground">{REPEAT_ALWAYS}.</p>}
+        <EditedNote edited={edited} />
       </div>
     </section>
   )

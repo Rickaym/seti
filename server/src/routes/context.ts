@@ -30,8 +30,8 @@ import { contextPacks, eaContextPacks, packLinks, taskContextPacks } from '../st
 import { requireTask } from '../tasks.js'
 
 export const contextRoutes = new Hono()
-  .get('/files', async (c) => ok(c, await listContextFiles()))
-  .get('/files/:key', async (c) => ok(c, await readContextFile(c.req.param('key'))))
+  .get('/files', (c) => ok(c, listContextFiles()))
+  .get('/files/:key', (c) => ok(c, readContextFile(c.req.param('key'))))
   .put('/files/:key', validJson(writeContextFileInput), async (c) => {
     const input = c.req.valid('json')
     return ok(c, (await saveContextFile(c.req.param('key'), input.content, input.base_hash)).value)

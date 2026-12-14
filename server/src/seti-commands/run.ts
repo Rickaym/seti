@@ -14,7 +14,7 @@ import { HttpError } from '../http.js'
 import { setTaskMemoryCap, taskMemoryCap } from '../memory-cap.js'
 import { restartSession } from '../session-restart.js'
 import { updateTask } from '../task-actions.js'
-import { updateMember } from '../team.js'
+import { updateMember } from '../team-member.js'
 import { runAccess } from './run-access.js'
 
 type Runner = (task: Task, words: readonly string[]) => Promise<unknown>
@@ -63,7 +63,7 @@ export const SETI_RUNNERS: Readonly<Record<string, Runner>> = {
   rename: field((value) => ({ title: value })),
   bypass: async (task, [value = '']) =>
     setBypass(task, setBypassInput.parse({ hours: value === 'off' ? null : Number(value) }).hours),
-  chat: async (task, [value = '']) => updateMember(task.id, { muted: !on(value) }, 'user'),
+  chat: async (task, [value = '']) => updateMember(task.id, { deafened: !on(value) }, 'user'),
   nightly: async (task, [value = '']) => setTaskDreaming(task, on(value)),
   memory: runMemory,
   cpu: runCpu,

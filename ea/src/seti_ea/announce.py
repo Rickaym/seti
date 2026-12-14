@@ -52,9 +52,6 @@ ACTION_LINES = {
     "create_context_pack": "Creating the pack.",
     "update_context_pack": "Updating the pack.",
     "delete_context_pack": "Deleting the pack.",
-    "add_repo": "Registering the repo.",
-    "update_repo": "Updating the repo.",
-    "remove_repo": "Removing the repo.",
     "set_agent_role": "Setting its role.",
     "change_my_context_packs": "Changing my context packs.",
     "set_mcp_default": "Changing that default.",
@@ -85,7 +82,6 @@ ACTION_LINES = {
     "start_mcp_sign_in": "Starting the sign-in.",
     "import_sessions": "Importing them.",
     "update_ea_settings": "Changing my settings.",
-    "set_warm_caches": "Changing the warm caches.",
     "set_memory_cap": "Changing the memory settings.",
     "change_workspace": "Changing the workspace.",
     "move_agent_to_workspace": "Moving it there.",
@@ -99,9 +95,12 @@ THINK_LINES = (
     "Working that out.",
     "Give me a moment on that one.",
 )
+GROUP_CHAT_FLAGS = ("deafened", "muted")
 GROUP_CHAT_LINES = {
-    True: "Muting it in the group chat.",
-    False: "Unmuting it.",
+    ("deafened", True): "Deafening it in the group chat.",
+    ("deafened", False): "Undeafening it.",
+    ("muted", True): "Muting it in the group chat.",
+    ("muted", False): "Unmuting it.",
 }
 
 SLEEP_TOOL = "go_to_sleep"
@@ -135,10 +134,17 @@ def action_line(call: ToolCall) -> str | None:
         return None
     if follows:
         return FOLLOW_LINE
-    muted = call.arguments.get("muted")
-    if call.name == "set_agent_group_chat" and isinstance(muted, bool) and not call.arguments.get("handle"):
-        return GROUP_CHAT_LINES[muted]
+    if call.name == "set_agent_group_chat":
+        return group_chat_line(call.arguments)
     return ACTION_LINES.get(call.name)
+
+
+def group_chat_line(arguments: Mapping[str, Any]) -> str | None:
+    """The line for a group chat change that sets exactly one flag; the general line otherwise."""
+    flags = [(name, arguments[name]) for name in GROUP_CHAT_FLAGS if isinstance(arguments.get(name), bool)]
+    if len(flags) == 1 and not arguments.get("handle"):
+        return GROUP_CHAT_LINES[flags[0]]
+    return ACTION_LINES.get("set_agent_group_chat")
 
 
 class ToolAnnouncer:

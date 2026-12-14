@@ -1,3 +1,4 @@
+import type { Locator, Page } from '@playwright/test'
 import { fakeGhEnv } from './support/fake-gh-env.js'
 import { PERMISSION_PROMPT } from './support/fake-permission.js'
 import { expect, test, unique } from './support/fixtures.js'
@@ -33,19 +34,34 @@ test.afterEach(async ({ request }) => {
   await archiveStarted(request)
 })
 
-test('a request whose command merges a PR shows the PR with its title, CI and a GitHub link', async ({
+/** The lines start under the diamond, not beside it, and the deny note has a row of its own. */
+async function expectCardRows(page: Page): Promise<void> {
+  const card = requestCard(page)
+  const left = async (target: Locator) => (await target.boundingBox())?.x ?? -1
+  const mark = await left(card.locator('svg').first())
+  const yes = card.getByRole('button', { name: 'Yes', exact: true })
+  const note = card.getByPlaceholder('Note if you deny')
+  expect(Math.abs((await left(card.getByText('No rule allows this command'))) - mark)).toBeLessThanOrEqual(2)
+  expect(Math.abs((await left(note)) - (await left(yes)))).toBeLessThanOrEqual(1)
+  const [noteBox, yesBox] = [await note.boundingBox(), await yes.boundingBox()]
+  expect((noteBox?.y ?? 0) + (noteBox?.height ?? 0)).toBeLessThanOrEqual(yesBox?.y ?? 0)
+}
+
+test('a request whose command merges a PR names it once, with its CI and a GitHub link on one line', async ({
   page,
   request,
 }) => {
   const id = await startAsking(request, MERGE)
   await page.goto(`/#agents/${id}`)
   const chip = requestCard(page).getByRole('group', { name: 'Pull request tool#2136' })
-  await expect(chip).toContainText(LEASE_TITLE)
-  await expect(chip).toContainText('CI pass')
+  await expect(requestCard(page).getByText(LEASE_TITLE), 'the title shows once, in the heading').toHaveCount(1)
+  await expect(chip).not.toContainText(LEASE_TITLE)
+  await expect(chip).toContainText('CI passing')
   const link = chip.getByRole('link', { name: 'Open tool#2136 on GitHub' })
   await expect(link).toHaveAttribute('href', LEASE_URL)
   await expect(link).toHaveAttribute('target', '_blank')
   await expect(requestCard(page).getByRole('button', { name: 'Always' })).toBeVisible()
+  await expectCardRows(page)
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme })
     await requestCard(page).screenshot({ path: test.info().outputPath(`request-pr-desktop-${scheme}.png`) })

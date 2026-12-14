@@ -116,6 +116,10 @@ const PRELUDE = `(host, input, logic) => {
       const { sourceId, headers: sent, body, receivedAt } = event
       return [own(own(logic, 'webhooks'), sourceId), 'onWebhook handler for ' + sourceId, { sourceId, headers: sent, body, receivedAt }]
     }
+    if (event.kind === 'messaging') {
+      const { adapterId, tool, input } = event
+      return [own(own(logic, 'messaging'), adapterId), 'onMessaging handler for ' + adapterId, { tool, input }]
+    }
     if (event.kind === 'schedule') {
       const { scheduleId, since, now } = event
       return [own(own(logic, 'schedules'), scheduleId), 'onSchedule handler for ' + scheduleId, { scheduleId, since, now }]

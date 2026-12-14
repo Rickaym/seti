@@ -6,7 +6,7 @@ import { startAgent } from './support/grid.js'
 import { FAKE_CLAUDE_ENV, startShellAgent } from './support/processes.js'
 import { pickOption } from './support/select.js'
 import { seedSession, sideChat } from './support/side-chat.js'
-import { run, screenOf, startIdleAgent } from './support/terminal.js'
+import { run, screenOf, startIdleAgent, stopAllTerminals } from './support/terminal.js'
 import { filesPanel } from './support/viewer-files.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
@@ -48,6 +48,7 @@ test('Files opens in the right panel beside the chat, resizes and closes with Es
 })
 
 test("Terminal holds the agent's terminals as sub-tabs, each a working shell", async ({ page, request }) => {
+  await stopAllTerminals(request)
   const title = unique('Panel terminal')
   const id = await startIdleAgent(request, title)
   await page.goto(`/#agents/${id}`)
@@ -67,6 +68,8 @@ test("Terminal holds the agent's terminals as sub-tabs, each a working shell", a
   await expect(screenOf(shell)).toContainText('seti-in-panel')
   await shell.getByRole('button', { name: 'Close terminal' }).click()
   await expect(terminalTabs(page)).toHaveCount(1)
+  await shell.getByRole('button', { name: 'Close terminal' }).click()
+  await expect(terminalTabs(page)).toHaveCount(0)
 })
 
 test('Processes, from More, lists what the agent runs, with Stop, in the same panel', async ({ page, request }) => {
@@ -111,4 +114,32 @@ test('the side chat and the group chat take the same slot, one at a time', async
   await header(page).getByRole('button', { name: 'Files', exact: true }).click()
   await expect(groupChat(page)).toHaveCount(0)
   await expectTab(page, 'Files')
+})
+
+test("the open panel's tabs sit level with the agent header, which ends at the panel's edge", async ({ page }) => {
+  const { id } = await seedTreeAgent()
+  await page.goto(`/#agents/${id}`)
+  const agentBar = page.getByTestId('agent-header')
+  const wide = await agentBar.boundingBox()
+  await header(page).getByRole('button', { name: 'Files', exact: true }).click()
+  await expectTab(page, 'Files')
+  const tabs = page.getByRole('tablist', { name: 'Panel tabs' }).locator('xpath=..')
+  const [bar, strip, panel] = await Promise.all([
+    agentBar.boundingBox(),
+    tabs.boundingBox(),
+    agentPanel(page).boundingBox(),
+  ])
+  if (wide === null || bar === null || strip === null || panel === null) {
+    throw new Error('the header and the panel are not laid out')
+  }
+  expect(Math.abs(strip.y - bar.y)).toBeLessThanOrEqual(1)
+  expect(Math.abs(strip.height - bar.height)).toBeLessThanOrEqual(1)
+  expect(Math.abs(panel.y - bar.y)).toBeLessThanOrEqual(1)
+  expect(bar.x + bar.width).toBeLessThanOrEqual(panel.x + 1)
+  expect(bar.width).toBeLessThan(wide.width)
+  await page.screenshot({ path: test.info().outputPath('panel-level-header.png') })
+  for (const name of ['Agent settings', 'More actions']) {
+    const button = await agentBar.getByRole('button', { name }).boundingBox()
+    expect((button?.x ?? 0) + (button?.width ?? 0), name).toBeLessThanOrEqual(panel.x)
+  }
 })

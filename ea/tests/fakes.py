@@ -19,7 +19,6 @@ TASK_LOGOUT = "22222222-aaaa-4bbb-8ccc-000000000002"
 TASK_DOCS = "33333333-aaaa-4bbb-8ccc-000000000003"
 REPO_SETI = "aaaaaaaa-1111-4222-8333-000000000001"
 REPO_WEB = "bbbbbbbb-1111-4222-8333-000000000002"
-REPO_WEB_ADMIN = "cccccccc-1111-4222-8333-000000000003"
 PR_SETI = "https://github.com/Octocat/seti/pull/28"
 PR_GONE = "https://github.com/Octocat/seti/pull/7"
 
@@ -124,32 +123,6 @@ def default_prs() -> dict[str, Any]:
         "previews_on": True,
         "clusters": [],
     }
-
-
-def default_repos() -> list[dict[str, Any]]:
-    return [
-        {
-            "id": REPO_SETI,
-            "slug": "Octocat/seti",
-            "path": "/home/u/seti",
-            "base_branch": "main",
-            "created_at": "x",
-        },
-        {
-            "id": REPO_WEB,
-            "slug": "Octocat/web",
-            "path": "/home/u/web",
-            "base_branch": "dev",
-            "created_at": "x",
-        },
-        {
-            "id": REPO_WEB_ADMIN,
-            "slug": "Octocat/web-admin",
-            "path": "/home/u/wa",
-            "base_branch": "main",
-            "created_at": "x",
-        },
-    ]
 
 
 def default_messages() -> list[dict[str, Any]]:
@@ -380,10 +353,6 @@ def context_file(key: str, group: str, label: str, size: int | None) -> dict[str
 def default_files() -> list[dict[str, Any]]:
     return [
         context_file("user", "User level", "CLAUDE.md", 5717),
-        context_file(f"repo:{REPO_SETI}:project", "Octocat/seti", "CLAUDE.md", 1200),
-        context_file(f"repo:{REPO_SETI}:local", "Octocat/seti", "CLAUDE.local.md", 300),
-        context_file(f"repo:{REPO_WEB}:project", "Octocat/web", "CLAUDE.md", None),
-        context_file(f"repo:{REPO_WEB}:local", "Octocat/web", "CLAUDE.local.md", None),
     ]
 
 
@@ -701,7 +670,6 @@ class FakeSeti:
 
     tasks: list[dict[str, Any]] = field(default_factory=default_tasks)
     prs: dict[str, Any] = field(default_factory=default_prs)
-    repos: list[dict[str, Any]] = field(default_factory=default_repos)
     messages: list[dict[str, Any]] = field(default_factory=default_messages)
     task_messages: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     digest: list[dict[str, Any]] | None = field(default_factory=default_digest)
@@ -1111,17 +1079,17 @@ class FakeSeti:
                     return err(409, "Conflict", "@taken is taken by another agent")
                 handle = body.get("handle") or self.handles.get(task_id, "login")
                 self.handles[task_id] = handle
-                muted = body.get("muted", False)
-                member = {"task_id": task_id, "handle": handle, "title": task["title"], "muted": muted}
+                member = {
+                    "task_id": task_id,
+                    "handle": handle,
+                    "title": task["title"],
+                    "deafened": body.get("deafened", False),
+                    "muted": body.get("muted", False),
+                }
                 return ok(member)
             case ["context", "packs", pack_id] | ["context", "packs", pack_id, "default"]:
                 found = next((p for p in self.packs if p["id"] == pack_id), None)
                 return ok({**found, **body}) if found else err(404, "Context pack not found")
-            case ["repos", repo_id]:
-                if not body["path"].startswith("/home/u/"):
-                    return err(400, "Invalid request", "path must be a local git checkout")
-                found = next((r for r in self.repos if r["id"] == repo_id), None)
-                return ok({**found, **body}) if found else err(404, "Repo not found")
             case _:
                 return self._post(parts, request)
 
@@ -1148,8 +1116,6 @@ class FakeSeti:
             case ["workspaces", workspace_id]:
                 return self._delete_workspace(workspace_id)
             case ["tasks", task_id] | ["context", "packs", task_id]:
-                return httpx.Response(204)
-            case ["repos", _]:
                 return httpx.Response(204)
             case ["tasks", task_id, "prs"] | ["tasks", task_id, "subtasks", _, "prs"]:
                 return ok(self._task(task_id))
@@ -1484,8 +1450,6 @@ class FakeSeti:
                 url = params.get("url")
                 found = [p for p in self.prs["prs"] if p["url"] == url]
                 return ok(found[0] if found else None)
-            case ["repos"]:
-                return ok(self.repos)
             case ["workspaces"]:
                 return ok(self.workspaces)
             case ["audit", "status"]:
@@ -1797,10 +1761,6 @@ class FakeSeti:
                 role = {"id": f"example-{example_id}", "name": example["name"], "kind": "role"}
                 self.packs.append(role)
                 return ok(role)
-            case ["repos"]:
-                if not body["path"].startswith("/home/u/"):
-                    return err(400, "Invalid request", "path must be a local git checkout")
-                return ok({"id": "new-repo", **body})
             case ["tasks", task_id, "inputs", "deliver"]:
                 task = self._task(task_id)
                 return ok({**task, "status": "running"}) if task else err(404, "Task not found")

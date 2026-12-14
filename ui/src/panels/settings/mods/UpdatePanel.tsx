@@ -10,6 +10,7 @@ import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { CALM_FRAME } from '@/panels/settings/card-style'
 import { ConsentLine } from './ConsentView'
+import { UpdateChangelog, UpdateFiles } from './UpdateReview'
 import { allBound, pendingNote, type Bindings } from './install-state'
 
 /** Runs a lifecycle call with a passkey step-up when asked, and says what Seti answered. */
@@ -33,7 +34,7 @@ function useRun() {
   return { busy, run }
 }
 
-/** A waiting update: what it changes in Seti's words, the connections it needs, and the choice. */
+/** A waiting update: what it asks for, the files it changes, the connections it needs, the choice. */
 export function PendingUpdate({ mod, install }: { mod: ModInfo; install: ModInstallInfo }) {
   const { busy, run } = useRun()
   const [bindings, setBindings] = useState<Bindings>({})
@@ -71,6 +72,13 @@ export function PendingUpdate({ mod, install }: { mod: ModInfo; install: ModInst
           ))}
         </ul>
       )}
+      <UpdateFiles
+        key={pending.hash}
+        modId={mod.id}
+        title={`${mod.display_name} ${pending.version}`}
+        pending={pending}
+      />
+      <UpdateChangelog modId={mod.id} hash={pending.hash} />
       <div className="flex flex-wrap gap-2">
         <Button
           size="sm"

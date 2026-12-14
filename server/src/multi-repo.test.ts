@@ -3,11 +3,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Options } from '@anthropic-ai/claude-agent-sdk'
 import type * as Sdk from '@anthropic-ai/claude-agent-sdk'
-import type { Repo, Task } from '@seti/shared'
+import type { ArchiveReport, Repo, RestoreReport, Task } from '@seti/shared'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from './app.js'
 import { WORKTREE_ROOT } from './config.js'
-import { repos, tasks } from './db.js'
+import { repos, sql, tasks } from './db.js'
 import { createWorktree } from './git.js'
 import { tokenOwner } from './github-token.js'
 import { taskFolderContext } from './task-location.js'
@@ -92,7 +92,7 @@ async function send<T>(method: 'POST' | 'PUT' | 'DELETE' | 'GET', url: string, b
 let count = 0
 
 /** An agent as Seti made them before agents cloned for themselves: a worktree of each repo. */
-async function worktreeAgent(list: readonly Repo[]): Promise<Task> {
+async function worktreeAgent(list: readonly Repo[], prUrls: string[] = []): Promise<Task> {
   const id = `repo-agent-${String(++count)}-${crypto.randomUUID().slice(0, 8)}`
   const dirs: string[] = []
   for (const repo of list) {
@@ -106,7 +106,7 @@ async function worktreeAgent(list: readonly Repo[]): Promise<Task> {
       repo_id: primary?.repo_id ?? null,
       cwd: primary?.dir ?? '',
       worktree: true,
-      pr_urls: [],
+      pr_urls: prUrls,
       sandbox: false,
       home_access: true,
     },
@@ -170,6 +170,33 @@ describe('an agent that Seti gave worktrees of several repos', () => {
   it('says nothing about folders to an agent with one repo', async () => {
     const task = await worktreeAgent([api])
     expect(await taskFolderContext(task.id)).toBeNull()
+    await send('DELETE', `/tasks/${task.id}`)
+  })
+})
+
+describe('an older agent now that Seti keeps no repo registry', () => {
+  it('shows its repo and PR, and archives and restores its worktree from its own git files', async () => {
+    const docs = await scratchRepo('docs')
+    const pr = 'https://github.com/acme/docs/pull/5'
+    const task = await worktreeAgent([docs], [pr])
+    const dir = task.cwd
+    const shown = await send<Task>('GET', `/tasks/${task.id}`)
+    expect(shown.body.data).toMatchObject({ repo_id: docs.id, repo_slug: 'acme/docs', pr_urls: [pr], worktree: true })
+
+    const archived = await send<ArchiveReport>('POST', `/tasks/${task.id}/archive`, { remove_worktree: true })
+    expect(archived.status).toBe(200)
+    expect(archived.body.data.worktrees).toEqual([
+      expect.objectContaining({ dir, removed: true, main: docs.path, kept_because: null }),
+    ])
+    expect(fs.existsSync(dir)).toBe(false)
+    expect(git(docs.path, 'worktree', 'list')).not.toContain(dir)
+
+    await sql`UPDATE repo SET path = ${path.join(scratch, 'moved-away')} WHERE id = ${docs.id}`
+    const restored = await send<RestoreReport>('POST', `/tasks/${task.id}/unarchive`)
+    expect(restored.status).toBe(200)
+    expect(fs.existsSync(path.join(dir, 'docs.txt'))).toBe(true)
+    expect(git(docs.path, 'worktree', 'list')).toContain(dir)
+    await sql`UPDATE repo SET path = ${docs.path} WHERE id = ${docs.id}`
     await send('DELETE', `/tasks/${task.id}`)
   })
 })

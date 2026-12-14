@@ -68,9 +68,8 @@ export async function forgetMcpChoices(names: readonly string[]): Promise<void> 
   })
 }
 
-/** Registered repos, whose checkouts must exist, and the directories agents run in. */
-export async function mcpConfigDirs(): Promise<{ repos: string[]; agents: string[] }> {
-  const repos = await sql<{ path: string }[]>`SELECT path FROM repo ORDER BY path`
+/** The directories agents that are not archived run in. */
+export async function agentDirs(): Promise<string[]> {
   const agents = await sql<{ cwd: string }[]>`SELECT DISTINCT cwd FROM task WHERE archived_at IS NULL ORDER BY cwd`
-  return { repos: repos.map((row) => row.path), agents: agents.map((row) => row.cwd) }
+  return agents.map((row) => row.cwd)
 }

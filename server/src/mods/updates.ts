@@ -19,6 +19,7 @@ import { modFootprint, modInstalls, modVersions, switchVersion, type ModInstallR
 import { modHost } from './bundled.js'
 import { requireUserConsent } from './consent-guard.js'
 import { boundByVariable, connectionChoices } from './consent.js'
+import { changedFiles } from './file-diff.js'
 import {
   checkedVersion,
   hostInstalled,
@@ -31,6 +32,7 @@ import {
 import { storedGrants } from './installed.js'
 import { readOrigin } from './package/read.js'
 import type { ValidPackage } from './package/validate.js'
+import { requireWaiting } from './update-files.js'
 import { auditUpdateRefusal } from './update-refusals.js'
 
 const HOUR_MS = 3_600_000
@@ -163,9 +165,7 @@ async function applyVersion(
 export async function applyUpdate(modId: string, input: ModUpdateApplyInput): Promise<void> {
   await updateConsent(modId, input.hash, true)
   const { install } = await installedVersion(modId)
-  if (install.pending_hash !== input.hash) {
-    throw new HttpError(409, 'That update is no longer pending')
-  }
+  requireWaiting(install, input.hash)
   await applyVersion(install, input.hash, input.connections ?? {}, 'user')
 }
 
@@ -173,9 +173,7 @@ export async function applyUpdate(modId: string, input: ModUpdateApplyInput): Pr
 export async function skipUpdate(modId: string, hash: string): Promise<void> {
   await updateConsent(modId, hash, false)
   const { install, manifest } = await installedVersion(modId)
-  if (install.pending_hash !== hash) {
-    throw new HttpError(409, 'That update is no longer pending')
-  }
+  requireWaiting(install, hash)
   await modInstalls.clearPending(modId)
   await pruneVersions(modId)
   await modLogs.system(modId, `You skipped the update ${shortModHash(hash)}`)
@@ -194,9 +192,12 @@ async function pendingOf(row: ModInstallRow, current: string): Promise<ModPendin
   if (row.pending_hash === null || row.pending_reason === null || row.pending_since === null) {
     return null
   }
-  const version = await modVersions.get(row.mod_id, row.pending_hash)
+  const [version, running] = await Promise.all([
+    modVersions.get(row.mod_id, row.pending_hash),
+    modVersions.get(row.mod_id, row.current_hash),
+  ])
   const manifest = modManifest.safeParse(version?.manifest)
-  if (!manifest.success) {
+  if (version === undefined || !manifest.success) {
     return null
   }
   const [{ changes }, granted, choices] = await Promise.all([
@@ -215,6 +216,7 @@ async function pendingOf(row: ModInstallRow, current: string): Promise<ModPendin
       (line) => line.capability.name === 'connection' && !bound.has(line.capability.variable),
     ),
     older: newer(current, manifest.data.version),
+    files: changedFiles(running?.files ?? new Map(), version.files),
   }
 }
 

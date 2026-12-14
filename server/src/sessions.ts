@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import { inBackground } from './background.js'
-import { repos, tasks } from './db.js'
-import { listWorktrees } from './git.js'
+import { tasks } from './db.js'
+import { remoteSlugs } from './git-state.js'
 import { planTitle } from './planner.js'
 import { prDiscovery } from './pr-discovery.js'
 import { cachedOpenPrs } from './prs.js'
@@ -12,8 +12,7 @@ import { createImportedTask } from './tasks.js'
 
 export const sessionService = createSessionService({
   sdk: claudeStoredSessions,
-  repos: repos.list,
-  worktrees: listWorktrees,
+  remoteSlugs,
   openPrs: cachedOpenPrs,
   knownSessions: sessionLinks.known,
   exists: fs.existsSync,

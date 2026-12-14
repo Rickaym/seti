@@ -60,9 +60,9 @@ export const loadPacks = async () => ({
 })
 
 /** Where each CLAUDE.md file Seti manages appears in a workspace. */
-export const contextEntries = async () =>
-  (await listContextFiles()).map((file) => ({
-    rel: file.key === 'user' ? `${CONTEXT}/CLAUDE.md` : `${CONTEXT}/${file.group}/${file.label}`,
+export const contextEntries = () =>
+  listContextFiles().map((file) => ({
+    rel: `${CONTEXT}/CLAUDE.md`,
     key: file.key,
     exists: file.exists,
   }))
@@ -118,10 +118,10 @@ export async function packFiles(taskId: string): Promise<Map<string, RenderedObj
   return files
 }
 
-export async function contextFiles(): Promise<Map<string, RenderedObject>> {
+export function contextFiles(): Map<string, RenderedObject> {
   const files = new Map<string, RenderedObject>()
-  for (const entry of (await contextEntries()).filter((found) => found.exists)) {
-    const file = await readContextFile(entry.key)
+  for (const entry of contextEntries().filter((found) => found.exists)) {
+    const file = readContextFile(entry.key)
     files.set(entry.rel, { text: file.content, stamp: file.hash, id: entry.key })
   }
   return files
@@ -138,7 +138,7 @@ export async function canonical(taskId: string, rel: string): Promise<Rendered |
   if (rel.startsWith(`${PACKS}/`)) {
     return (await packFiles(taskId)).get(rel) ?? null
   }
-  return (await contextFiles()).get(rel) ?? null
+  return contextFiles().get(rel) ?? null
 }
 
 export async function chatView(taskId: string): Promise<ChatView> {
@@ -149,5 +149,12 @@ export async function chatView(taskId: string): Promise<ChatView> {
   for (const row of await teamDeliveries.forMessages(own)) {
     deliveries.set(row.message_id, [...(deliveries.get(row.message_id) ?? []), row])
   }
-  return { taskId, handle: member.handle, muted: member.muted, messages: list, deliveries }
+  return {
+    taskId,
+    handle: member.handle,
+    deafened: member.deafened,
+    muted: member.muted,
+    messages: list,
+    deliveries,
+  }
 }
