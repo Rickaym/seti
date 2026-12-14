@@ -926,12 +926,12 @@ passes the card's checks and names a recipient argument, by the same rule as a m
 ## Mods that read through your MCP sign-ins
 
 A mod with the `mcp.read` capability reads through MCP servers you signed in to on the host, such
-as Google Calendar ([MOD-39](protocol.md#17-mods)). Only mods bundled with Seti may hold it; a
+as Google Calendar ([MOD-40](protocol.md#17-mods)). Only mods bundled with Seti may hold it; a
 third-party manifest that asks for it is refused. The mod's page lists the servers it names, and
 the grant applies when you turn the mod on.
 
 What it can reach: the tools of those servers that the server's own listing marks read-only and
-not destructive, with your sign-in, within the limits in [MOD-40](protocol.md#17-mods). Seti makes
+not destructive, with your sign-in, within the limits in [MOD-41](protocol.md#17-mods). Seti makes
 every call in its own process and adds your token there; the mod gets the tool's content and never
 the token, the server's headers or its raw error text.
 

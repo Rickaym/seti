@@ -36,18 +36,15 @@ afterAll(async () => {
   await server.close()
 })
 
-/** A request with no credential of its own, so it runs as whoever the test wraps it in. */
-const bare = async (method: string, path: string) =>
-  app.request(`/api${path}`, {
-    method,
-    headers: { host: HOST, 'content-type': 'application/json' },
-    ...(method === 'GET' ? {} : { body: '{}' }),
-  })
+/** No credential of its own, so a request runs as whoever the test wraps it in. */
+const NO_AUTH = {}
+const bodyOf = (method: string) => (method === 'GET' ? undefined : {})
 
 const AGENT = { id: 'agent-guard', title: 'Builder', seti_control: 'full' as const }
-const asAgentReq = async (method: string, path: string) => asAgent(AGENT, async () => bare(method, path))
+const asAgentReq = async (method: string, path: string) =>
+  asAgent(AGENT, async () => sendRaw(method, path, bodyOf(method), NO_AUTH))
 const asModReq = async (method: string, path: string) =>
-  asMod({ id: 'weather', grants: ['net.fetch'] }, async () => bare(method, path))
+  asMod({ id: 'weather', grants: ['net.fetch'] }, async () => sendRaw(method, path, bodyOf(method), NO_AUTH))
 
 const detail = async (res: Response) => ((await res.json()) as { error?: { detail?: string } }).error?.detail
 
@@ -55,30 +52,21 @@ async function pairedDevice(): Promise<{ id: string; key: KeyObject }> {
   const { code } = await sendOk<PairingCode>('POST', '/devices/pairing', {})
   const keys = generateKeyPairSync('ec', { namedCurve: 'P-256' })
   const public_key = keys.publicKey.export({ type: 'spki', format: 'der' }).toString('base64url')
-  const body = JSON.stringify({ code, name: 'Pixel', platform: 'android', public_key })
-  const res = await app.request('/api/devices/pair', {
-    method: 'POST',
-    headers: { host: HOST, 'content-type': 'application/json' },
-    body,
-  })
-  const paired = ((await res.json()) as { data: DevicePaired }).data
+  const body = { code, name: 'Pixel', platform: 'android', public_key }
+  const paired = await sendOk<DevicePaired>('POST', '/devices/pair', body, NO_AUTH)
   return { id: paired.device_id, key: keys.privateKey }
 }
 
 async function fromDevice(phone: { id: string; key: KeyObject }, method: string, path: string) {
   const jws = await new SignJWT({
     htm: method,
-    htu: `http://${HOST}${path}`,
+    htu: `http://${HOST}/api${path}`,
     jti: randomBytes(16).toString('base64url'),
   })
     .setProtectedHeader({ alg: 'ES256', typ: 'seti-device+jwt', kid: phone.id })
     .setIssuedAt()
     .sign(phone.key)
-  return app.request(path, {
-    method,
-    headers: { host: HOST, authorization: `SetiDevice ${jws}`, 'content-type': 'application/json' },
-    body: '{}',
-  })
+  return sendRaw(method, path, bodyOf(method), { authorization: `SetiDevice ${jws}` })
 }
 
 describe("a mod's route marked userOnly", () => {
@@ -93,7 +81,7 @@ describe("a mod's route marked userOnly", () => {
     const mod = await asModReq('POST', '/mods/sample/mine')
     expect(mod.status).toBe(403)
     expect(await detail(mod)).toBe('Mods cannot use this route of the sample mod; only the user does that, in Seti')
-    expect((await fromDevice(await pairedDevice(), 'POST', '/api/mods/sample/mine')).status).toBe(403)
+    expect((await fromDevice(await pairedDevice(), 'POST', '/mods/sample/mine')).status).toBe(403)
     expect(await sendOk('POST', '/mods/sample/mine', {})).toEqual({ visits: 2 })
   })
 
@@ -116,7 +104,7 @@ describe('a mod reading through your MCP sign-in from its route', () => {
   })
 
   it('offers no route, op or tool that passes a tool name through', async () => {
-    const mounted = createApp().routes.map((route) => route.path)
+    const mounted = app.routes.map((route) => route.path)
     expect(mounted.filter((path) => /^\/api\/mods.*mcp/i.test(path))).toEqual([])
     expect((await sendRaw('POST', '/mods/sample/mcp/call', { tool: 'create_event' })).status).toBe(404)
     await sendOk('GET', '/mods/sample/agenda?tool=create_event&server=gmail')
