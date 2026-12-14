@@ -23,19 +23,13 @@ describe('a bare timeout before a write Seti names', () => {
   it.each<[string, string]>([
     [
       'timeout 90 gh pr merge 68 --repo acme/plans --squash --delete-branch',
-      'Merge acme/plans#68 by squash, and delete its branch, stopped after 90s if still running',
+      'Merge acme/plans#68 by squash, and delete its branch, with a 90s time limit',
     ],
-    [
-      'timeout 5m gh pr merge 68 -R acme/plans --squash',
-      'Merge acme/plans#68 by squash, stopped after 5m if still running',
-    ],
-    ['timeout 2.5 git push origin feat/y', 'Push feat/y to acme/web, stopped after 2.5s if still running'],
-    ["timeout '90' gh pr merge 5", 'Merge acme/web#5, stopped after 90s if still running'],
+    ['timeout 5m gh pr merge 68 -R acme/plans --squash', 'Merge acme/plans#68 by squash, with a 5m time limit'],
+    ['timeout 2.5 git push origin feat/y', 'Push feat/y to acme/web, with a 2.5s time limit'],
+    ["timeout '90' gh pr merge 5", 'Merge acme/web#5, with a 90s time limit'],
     ['timeout 0 gh pr merge 5 --squash', 'Merge acme/web#5 by squash'],
-    [
-      'cd /work/agent/web && timeout 60 gh pr merge 5 -s',
-      'Merge acme/web#5 by squash, stopped after 60s if still running',
-    ],
+    ['cd /work/agent/web && timeout 60 gh pr merge 5 -s', 'Merge acme/web#5 by squash, with a 60s time limit'],
   ])('words %j in full', (line, sentence) => {
     expect(said(plainCommand(line, ctx))).toEqual([sentence])
   })
@@ -98,7 +92,7 @@ describe('wrapped lines the summary must not stand for', () => {
 
   it('names a wrapped merge chained to more only as a headline, which is never accounted', () => {
     const partial = partialCommand('timeout 90 gh pr merge 1; rm -rf x', ctx)
-    expect(said(partial?.writes ?? null)).toEqual(['Merge acme/web#1, stopped after 90s if still running'])
+    expect(said(partial?.writes ?? null)).toEqual(['Merge acme/web#1, with a 90s time limit'])
     expect(partial?.others).toBe(1)
     expect(partialCommand("timeout 90 sh -c 'gh pr merge 5'", ctx)).toBeNull()
     expect(partialCommand('timeout --signal=KILL 90 gh pr merge 5', ctx)).toBeNull()

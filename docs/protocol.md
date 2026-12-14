@@ -1720,7 +1720,8 @@ interrupted only for that.
   literal folder followed by `&&`. One bare `timeout <duration>` directly before a write is read as
   part of it, since it limits how long the write runs and never changes what runs: the duration is
   digits with at most one decimal part and an optional `s`, `m`, `h` or `d`, and the summary adds
-  "stopped after 90s if still running" (nothing for a zero duration, which sets no limit). `timeout`
+  "with a 90s time limit" (nothing for a zero duration, which sets no limit); it never claims the
+  write stops, since a write already sent may land and `--auto` returns at once. `timeout`
   with any option, a missing or computed duration, a second wrapper or a command string (`sh -c`)
   is not read. A line with an assignment or any other wrapper before a command (`env`, `sudo`,
   `nohup`, `nice`, `time`, `xargs` and the like), input piped into a write, an option Seti does not read, a repository it cannot name, more than two
@@ -4388,11 +4389,12 @@ Optional and off by default: a maintenance session per agent that consolidates i
   permission asks about its rule. A permission card shows its call once, in one block that scrolls
   inside itself: the command as written, the steps of PERM-22, a plan, or a tool call's one-line
   summary. One quiet toggle at the block's top right (a braces icon named JSON, `aria-pressed`,
-  44 px on a phone, with a tooltip) switches that same block to the call's full input as JSON, an
-  MCP call's server and tool first, and back; the block opens on the readable form, and the toggle
+  44 px on a phone, with a tooltip) switches that same block to the call's input as JSON, an MCP
+  call's server and tool first, and back: the input as stored, secrets removed and cut at 8000
+  characters with "..." where it is cut; the block opens on the readable form, and the toggle
   shows even when the input holds nothing the card does not, since the input is what the user
   approves. A call with only its input shows the JSON with no toggle. The card has no separate row
-  or fold for the full input: the block stands in place where Seti has no words for the call or
+  or fold for the input: the block stands in place where Seti has no words for the call or
   lists its steps, and folds under Command (a shell call), Details (an MCP or network call) or
   Plan (open) where Seti's words state it. The Requests page, the phone sheet and a notification's
   Command or Details use the same block. Other raw text on a card folds under a line whose

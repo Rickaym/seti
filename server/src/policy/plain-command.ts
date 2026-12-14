@@ -105,7 +105,7 @@ export function recognise(words: readonly string[], dir: string | null): PlainWr
   const { limit } = call
   return write === null || limit === null
     ? write
-    : { ...write, say: (names) => `${write.say(names)}, stopped after ${limit} if still running` }
+    : { ...write, say: (names) => `${write.say(names)}, with a ${limit} time limit` }
 }
 
 /** Where the line reads and what it may read without a word in the summary. */

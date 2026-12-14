@@ -19,6 +19,8 @@ NAME_CHARS = 40
 TITLE_CHARS = 60
 PROMPT_WORDS = 20
 SHELL_OPERATORS = re.compile(r"[;&|`<>]|\$\(")
+# The duration Seti's plain words read past in a bare `timeout <duration>` (PERM-19).
+TIMEOUT_DURATION = re.compile(r"\d{1,6}(\.\d{1,3})?[smhd]?")
 OUTWARD_WORDS = frozenset(
     {"send", "post", "reply", "comment", "email", "mail", "message", "publish", "review", "draft", "schedule"}
 )
@@ -110,6 +112,13 @@ def _slack(summary: str) -> str | None:
     return f"{verb} a Slack message to {where}"
 
 
+def _unwrapped(seg: list[str]) -> list[str]:
+    """The command one bare `timeout <duration>` runs, as Seti reads it; the words as they are else."""
+    if len(seg) > 2 and seg[0] == "timeout" and TIMEOUT_DURATION.fullmatch(seg[1]):
+        return seg[2:]
+    return seg
+
+
 def _segments(command: str) -> list[list[str]]:
     try:
         tokens = shlex.split(command, posix=True)
@@ -121,7 +130,7 @@ def _segments(command: str) -> list[list[str]]:
             segments.append([])
         else:
             segments[-1].append(token)
-    return [[t for t in seg if not re.match(r"^\w+=", t)] for seg in segments if seg]
+    return [_unwrapped([t for t in seg if not re.match(r"^\w+=", t)]) for seg in segments if seg]
 
 
 def _push(args: list[str], request: Mapping[str, Any]) -> tuple[str, bool]:

@@ -20,9 +20,9 @@ export const WRAPPED = 'timeout 90 gh pr merge 2136 -R acme/tool --squash --dele
 
 /** What Seti says of WRAPPED once GitHub answers. */
 export const WRAPPED_WORDS =
-  'Merge acme/tool#2136 by squash, and delete its branch, stopped after 90s if still running: Fix lease renewal after TTL'
+  'Merge acme/tool#2136 by squash, and delete its branch, with a 90s time limit: Fix lease renewal after TTL'
 
-/** Flips the call block in `scope` to its full input as JSON and back, in the same place. */
+/** Flips the call block in `scope` to its input as JSON and back, in the same place. */
 export async function flipsToJson(scope: Locator, written: string): Promise<Locator> {
   const block = scope.getByTestId('call-block')
   const toggle = block.getByRole('button', { name: 'JSON' })

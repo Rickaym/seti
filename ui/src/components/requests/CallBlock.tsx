@@ -16,7 +16,7 @@ interface CallBlockProps {
 
 /**
  * The call in one block that scrolls inside itself, with one quiet toggle at its top right that
- * shows the full input as JSON in the same place, since the input is what the user approves.
+ * shows the call's input as JSON in the same place, since the input is what the user approves.
  */
 export function CallBlock({ readable, noun, json, className }: CallBlockProps) {
   const [raw, setRaw] = useState(false)
@@ -29,7 +29,7 @@ export function CallBlock({ readable, noun, json, className }: CallBlockProps) {
       <div className={cn(frame, 'pe-10 pointer-coarse:min-h-11 pointer-coarse:pe-12')}>
         {raw ? <code className="block text-muted-foreground">{json}</code> : readable}
       </div>
-      <Hint text={raw ? `Show the ${noun}` : 'Show the full input as JSON'}>
+      <Hint text={raw ? `Show the ${noun}` : "Show the call's input as JSON"}>
         <Button
           size="icon-xs"
           variant="ghost"

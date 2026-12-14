@@ -75,7 +75,7 @@ describe('the permission card', () => {
     expect(card({ ...REQUEST, prs })).not.toContain('>+')
   })
 
-  it('shows each call once, in one block with its JSON toggle off, and no row of its full input', () => {
+  it('shows each call once, in one block with its JSON toggle off, and no row of its input', () => {
     const blocks = (html: string) => html.match(/data-testid="call-block"/g)?.length ?? 0
     const plain: PermissionRequest['plain'] = {
       actions: [{ text: 'Merge acme/tool#2136 by merge commit', title: null, quoted: false }],
