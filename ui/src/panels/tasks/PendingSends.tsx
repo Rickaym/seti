@@ -12,8 +12,8 @@ const ACTION = 'pointer-coarse:min-h-11 pointer-coarse:px-3'
 /** Why a message did not go out, with Retry, Edit and Delete; muted, since the agent is fine. */
 function FailedNote({ send, store }: { send: PendingSend; store: PendingStore }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-2 text-2xs text-muted-foreground">
-      <CircleSlash className="size-3 shrink-0" aria-hidden />
+    <div className="flex flex-wrap items-center gap-x-2 text-meta text-muted-foreground">
+      <CircleSlash className="size-3.5 shrink-0" aria-hidden />
       <span className="min-w-0">Not sent{send.error === null ? '' : `: ${send.error}`}</span>
       <Hint text="Send it again">
         <Button
@@ -87,7 +87,7 @@ function PendingRow({ send, store }: { send: PendingSend; store: PendingStore })
         <PendingText text={send.prompt} files={send.files} />
       </div>
       {send.state === 'retrying' && (
-        <p aria-hidden className="text-right text-2xs text-muted-foreground">
+        <p aria-hidden className="text-right text-meta text-muted-foreground">
           Retrying
         </p>
       )}

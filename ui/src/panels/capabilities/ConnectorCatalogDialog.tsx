@@ -51,7 +51,7 @@ function ConnectorRow({ connector, onOpen }: { connector: McpConnector; onOpen: 
               {needOf(connector)}
             </Badge>
           </span>
-          <span className="truncate font-mono text-2xs text-muted-foreground">{whereOf(connector)}</span>
+          <span className="truncate font-mono text-meta text-muted-foreground">{whereOf(connector)}</span>
           {connector.description !== '' && (
             <span className="line-clamp-2 text-muted-foreground">{connector.description}</span>
           )}

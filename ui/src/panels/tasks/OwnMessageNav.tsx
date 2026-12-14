@@ -86,9 +86,9 @@ export function OwnMessageNav({
         busy={seeking === 'back'}
         onStep={onStep}
       />
-      <span className="flex h-5 items-center px-1 text-2xs text-muted-foreground tabular-nums" aria-live="polite">
+      <span className="flex h-5 items-center px-1 text-meta text-muted-foreground tabular-nums" aria-live="polite">
         {position === null ? (
-          <UserRound className="size-3" aria-hidden />
+          <UserRound className="size-3.5" aria-hidden />
         ) : (
           <>
             <span aria-hidden>{`${String(position.at)}/${String(position.of)}`}</span>

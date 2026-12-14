@@ -41,7 +41,7 @@ export function Breadcrumb({ root, dir, onGo }: BreadcrumbProps) {
           const to = parts.slice(0, index + 1).join('/')
           return (
             <li key={to} className="flex min-w-0 items-center gap-0.5">
-              {index > 0 && <ChevronRight aria-hidden className="size-3 shrink-0 text-muted-foreground" />}
+              {index > 0 && <ChevronRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />}
               {index === parts.length - 1 ? (
                 <span aria-current="location" className="font-medium break-all">
                   {part}

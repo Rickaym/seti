@@ -8,7 +8,7 @@ export function SourceMark({ custom, hint, label }: { custom: boolean; hint: str
       {custom ? (
         <Badge variant="primary">{label ?? 'Custom'}</Badge>
       ) : (
-        <span className="shrink-0 text-2xs text-muted-foreground">{label ?? 'Inherited'}</span>
+        <span className="shrink-0 text-meta text-muted-foreground">{label ?? 'Inherited'}</span>
       )}
     </Hint>
   )

@@ -60,7 +60,7 @@ function Links({ manifest }: { manifest: ModManifest }) {
               className="inline-flex items-center gap-1 text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary"
             >
               {label}
-              <ExternalLink aria-hidden className="size-3" />
+              <ExternalLink aria-hidden className="size-3.5" />
             </a>
           </li>
         ))}

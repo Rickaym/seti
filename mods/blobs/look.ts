@@ -23,7 +23,7 @@ export type BlobSize = (typeof SIZES)[number]
 export const SIZE_PX: Readonly<Record<BlobSize, { fine: number; coarse: number }>> = {
   Small: { fine: 20, coarse: 24 },
   Medium: { fine: 28, coarse: 32 },
-  Large: { fine: 34, coarse: 40 },
+  Large: { fine: 32, coarse: 40 },
 }
 
 export interface BlobSettings {

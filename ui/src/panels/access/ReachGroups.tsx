@@ -36,7 +36,7 @@ function Used({ item }: { item: ReachItem }) {
   }
   const { requests, last_day: day } = item.used
   return (
-    <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">
+    <span className="shrink-0 text-meta text-muted-foreground tabular-nums">
       {`${String(requests)} ${requests === 1 ? 'use' : 'uses'}, last ${day}`}
     </span>
   )
@@ -51,8 +51,8 @@ function ReachRow({ item, reach, act }: { item: ReachItem; reach: AgentReach; ac
           <span className={cn('truncate font-medium', !plain && 'text-muted-foreground')}>{item.name}</span>
           <Badge variant={STATE_BADGE[item.state]}>{STATE_WORDS[item.state]}</Badge>
         </div>
-        {item.detail !== null && <div className="truncate text-2xs text-muted-foreground">{item.detail}</div>}
-        {item.why !== null && <p className="text-2xs text-muted-foreground">{item.why.text}</p>}
+        {item.detail !== null && <div className="truncate text-meta text-muted-foreground">{item.detail}</div>}
+        {item.why !== null && <p className="text-meta text-muted-foreground">{item.why.text}</p>}
       </div>
       <Used item={item} />
       {!plain && <Lever lever={item.lever} state={item.state} reach={reach} act={act} />}

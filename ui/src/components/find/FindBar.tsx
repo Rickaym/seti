@@ -106,7 +106,7 @@ function FindRow({ find, editable, label, testId }: { find: FindState; editable:
         <span
           aria-live="polite"
           data-testid={`${testId}-count`}
-          className="shrink-0 text-2xs text-muted-foreground tabular-nums"
+          className="shrink-0 text-meta text-muted-foreground tabular-nums"
         >
           {findCountLabel(find.text, find.count)}
         </span>

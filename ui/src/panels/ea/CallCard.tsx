@@ -26,7 +26,7 @@ function Speech({ item }: { item: SpeechItem }) {
     <li className="grid grid-cols-[2rem_minmax(0,1fr)] gap-2 py-1" data-kind={item.kind}>
       <span
         className={cn(
-          'pt-0.5 text-2xs font-medium tracking-normal normal-case',
+          'pt-0.5 text-meta font-medium tracking-normal normal-case',
           item.kind === 'bot' ? 'text-primary' : 'text-muted-foreground',
         )}
       >

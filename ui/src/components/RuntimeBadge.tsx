@@ -20,7 +20,7 @@ export function RuntimeBadge({ task }: { task: Pick<Task, 'runtime' | 'requested
   return (
     <Hint text={name}>
       <span role="img" aria-label={name} className="flex shrink-0 items-center text-muted-foreground">
-        <TerminalSquare className="size-3" aria-hidden />
+        <TerminalSquare className="size-3.5" aria-hidden />
       </span>
     </Hint>
   )

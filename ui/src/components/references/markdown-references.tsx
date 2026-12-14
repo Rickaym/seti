@@ -45,7 +45,7 @@ function QuoteSource({ reference }: { reference: Reference }) {
       className="flex min-w-0 items-center gap-1 pl-3 text-xs text-muted-foreground"
       data-testid="quote-source"
     >
-      <LinkIcon info={label} className="size-3" />
+      <LinkIcon info={label} className="size-3.5" />
       <span className="min-w-0 truncate">{label.label}</span>
       {facts === null ? (
         label.host !== null && <span className="shrink-0">{label.host}</span>

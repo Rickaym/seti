@@ -52,7 +52,7 @@ export function SandboxItem() {
         navigate('settings', 'sandbox')
       }}
     >
-      <Icon className="size-3" />
+      <Icon className="size-3.5" />
       <CalmWord>Sandbox</CalmWord>
     </StatusBarItem>
   )

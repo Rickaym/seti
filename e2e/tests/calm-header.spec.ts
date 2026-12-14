@@ -30,7 +30,7 @@ test('the header is one row: name and state phrase, then the PR, tools and the c
   const id = await busyAgent(page)
   await page.goto(`/#agents/${id}`)
   const header = agentHeader(page)
-  expect((await header.boundingBox())?.height).toBe(54)
+  expect((await header.boundingBox())?.height).toBe(48)
   await expect(header.locator('.agent-tint')).toHaveCount(0)
   await expect(page.getByRole('main').locator('.agent-tint')).toHaveCount(0)
   await expect(header.locator('[data-status-mark="blocked"]')).toHaveText('1 request')

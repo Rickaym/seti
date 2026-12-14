@@ -145,7 +145,7 @@ function KeyField({
           autoComplete="off"
           spellCheck={false}
           disabled={disabled}
-          className={`${CALM_BUTTON} font-mono md:text-ui`}
+          className={`${CALM_BUTTON} font-mono`}
           placeholder="Paste the key"
           value={value}
           onChange={(event) => {
@@ -158,7 +158,7 @@ function KeyField({
             variant="outline"
             aria-label={label}
             aria-pressed={shown}
-            className="size-9 rounded-[10px]"
+            className="size-8 rounded-[10px]"
             onClick={() => {
               setShown((prev) => !prev)
             }}
@@ -242,7 +242,7 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
         />
         {edit.flags.map((flag) => (
           <p key={flag} className="flex items-center gap-1 text-muted-foreground">
-            <TriangleAlert className="size-3 shrink-0" aria-hidden />
+            <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
             {flag}
           </p>
         ))}

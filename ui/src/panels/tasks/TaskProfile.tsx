@@ -88,7 +88,7 @@ export function TaskCredentials({ task, onChanged }: { task: Task; onChanged: ()
           </Button>
         </Hint>
       )}
-      <span className="text-2xs">
+      <span className="text-meta">
         <SettingsLink page="credentials" detail={task.profile_id} label="Manage in Settings, Credentials">
           Manage
         </SettingsLink>

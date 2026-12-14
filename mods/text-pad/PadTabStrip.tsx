@@ -86,7 +86,7 @@ function PadTabButton({ kit, pad, at, selected, touch, onDrag, onDropHere, onSel
         draggable={!touch}
         className={kit.cn(
           'focus-ring-inset max-w-40 shrink-0 truncate border-b-2',
-          touch ? 'h-11 px-4 text-sm' : 'px-3 text-xs my-1.5 h-auto',
+          touch ? 'h-11 px-4 text-sm' : 'px-3 text-ui my-1.5 h-auto',
           CALM_TAB,
           selected
             ? 'text-foreground border-input bg-background'

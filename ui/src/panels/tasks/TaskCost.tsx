@@ -16,7 +16,7 @@ export function TaskCost({ cost, estimated = false }: { cost: number; estimated?
   return (
     <span className="flex flex-col">
       <span className="tabular-nums">{usd(cost)}</span>
-      <span className="text-2xs break-normal text-muted-foreground">{estimated ? estimate : costBasis(data)}</span>
+      <span className="text-meta break-normal text-muted-foreground">{estimated ? estimate : costBasis(data)}</span>
     </span>
   )
 }

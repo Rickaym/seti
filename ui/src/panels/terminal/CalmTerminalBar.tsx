@@ -41,7 +41,7 @@ export function CalmTerminalBar({ terminal, narrow, where, name, actions }: Calm
     <div className="min-w-0">
       <h1 className="sr-only">{terminal.name}</h1>
       {name}
-      <p className="-mt-2 truncate px-1.5 text-micro text-muted-foreground">{owner}</p>
+      <p className="-mt-2 truncate px-1.5 text-meta font-medium text-muted-foreground">{owner}</p>
     </div>
   ) : (
     <>
@@ -57,7 +57,7 @@ export function CalmTerminalBar({ terminal, narrow, where, name, actions }: Calm
   const back = narrow ? (
     <Button
       variant="ghost"
-      size="icon-lg"
+      size="icon"
       className="-ml-2 size-11 rounded-lg"
       aria-label="Back to terminals"
       onClick={toList}

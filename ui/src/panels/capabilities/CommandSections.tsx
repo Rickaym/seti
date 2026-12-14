@@ -28,7 +28,7 @@ function NameRow({
     <li className={cn('grid gap-x-4 border-b border-border px-3 py-1.5 last:border-b-0', NAME_COLUMNS[width])}>
       <div className="min-w-0">
         <div className="font-medium break-words">{name}</div>
-        {meta !== '' && <div className="text-2xs break-words text-muted-foreground">{meta}</div>}
+        {meta !== '' && <div className="text-meta break-words text-muted-foreground">{meta}</div>}
       </div>
       <Hint slow text={description}>
         <p className="line-clamp-2 text-muted-foreground">{description === '' ? '-' : description}</p>

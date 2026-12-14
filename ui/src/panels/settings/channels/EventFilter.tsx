@@ -69,7 +69,7 @@ export function EventFilter({
         <Input
           aria-label="Event kinds"
           placeholder="All events"
-          className="h-7 text-xs"
+          className="h-7"
           value={text}
           onChange={(e) => {
             setText(e.target.value)
@@ -93,7 +93,7 @@ export function EventFilter({
                   toggle(kind)
                 }}
                 className={cn(
-                  'border border-border px-1.5 py-0.5 font-mono text-2xs hover:bg-muted',
+                  'border border-border px-1.5 py-0.5 font-mono text-meta hover:bg-muted',
                   chosen.includes(kind) && 'border-primary bg-primary/10 text-primary',
                 )}
               >

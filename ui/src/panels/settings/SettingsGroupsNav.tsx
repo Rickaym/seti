@@ -4,13 +4,14 @@ import { NewsDot } from '@/components/NewsDot'
 import { useNewsPages } from '@/lib/mod-views'
 import { navigate } from '@/lib/route'
 import { cn } from '@/lib/utils'
+import { NAV_ICON, NAV_ROW } from '@/shell/calm/nav-row'
 import { useSettingsGroups } from './pages'
 
 /** Compact rows in the sidebar's takeover, or labelled cards of rows on a phone. */
 type GroupsShape = 'rows' | 'cards'
 
 const GROUP: Record<GroupsShape, string> = {
-  rows: '',
+  rows: 'flex flex-col gap-0.5',
   cards: 'mx-3 flex flex-col divide-y divide-border overflow-hidden rounded-[1rem] border border-border bg-popover',
 }
 
@@ -20,7 +21,7 @@ const LABEL: Record<GroupsShape, string> = {
 }
 
 const ROW: Record<GroupsShape, string> = {
-  rows: 'mx-2 min-h-7 w-[calc(100%-1rem)] gap-2.5 rounded-lg px-2.5 text-ui',
+  rows: cn(NAV_ROW, 'mx-2 w-[calc(100%-1rem)]'),
   cards: 'min-h-12 w-full gap-3 px-4 text-ui',
 }
 
@@ -80,8 +81,7 @@ export function SettingsGroupsNav({
                 >
                   <Icon
                     className={cn(
-                      'shrink-0 text-muted-foreground',
-                      cards ? 'size-[18px]' : 'size-4',
+                      cards ? 'size-[18px] shrink-0 text-muted-foreground' : NAV_ICON,
                       current && 'text-foreground',
                     )}
                   />

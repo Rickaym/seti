@@ -15,7 +15,7 @@ export function DeafLine({ call, touch, className }: { call: CallState; touch: b
   }
   const button = (
     <Button
-      size={touch ? 'lg' : 'sm'}
+      size={touch ? 'default' : 'sm'}
       variant="outline"
       className={cn('rounded-lg', touch ? 'h-11 px-2 text-sm' : 'h-8')}
       onClick={() => void store.recover()}

@@ -107,7 +107,7 @@ export function ToolDetails({
       <summary className={cn('flex cursor-pointer list-none items-center py-1', CALM_ROW)}>
         <ChevronRight
           data-tool-chevron=""
-          className="size-3 shrink-0 transition-transform group-open/tool:rotate-90 motion-reduce:transition-none text-muted-foreground/70"
+          className="size-3.5 shrink-0 transition-transform group-open/tool:rotate-90 motion-reduce:transition-none text-muted-foreground/70"
         />
         {summary}
       </summary>
@@ -123,7 +123,7 @@ export function RunningFor({ since }: { since: string }) {
 }
 
 export function Spinner() {
-  return <Loader2 aria-hidden className="size-3 shrink-0 animate-spin text-(--agent) motion-reduce:animate-none" />
+  return <Loader2 aria-hidden className="size-3.5 shrink-0 animate-spin text-(--agent) motion-reduce:animate-none" />
 }
 
 /** Marks a call that acts beyond this machine, which the audit log records. */
@@ -138,7 +138,7 @@ export function OutwardMark({ count }: { count?: number }) {
         data-testid="tool-outward"
         className="flex shrink-0 items-center gap-0.5 text-muted-foreground"
       >
-        <AlertTriangle aria-hidden className="size-3" />
+        <AlertTriangle aria-hidden className="size-3.5" />
         {count !== undefined && count > 1 && <span className="tabular-nums">{count}</span>}
       </span>
     </Hint>
@@ -188,7 +188,7 @@ export function CallStatus({ block, startedAt, result, running, background }: St
     const code = exitCode(resultText(result))
     return (
       <span className="flex shrink-0 items-center gap-0.5 text-destructive" data-testid="tool-failed">
-        <X aria-hidden className="size-3" />
+        <X aria-hidden className="size-3.5" />
         {code === null ? 'failed' : `exit ${String(code)}`}
       </span>
     )
@@ -212,7 +212,7 @@ export function CallStatus({ block, startedAt, result, running, background }: St
   return (
     <span className="flex shrink-0 items-center gap-1 text-muted-foreground tabular-nums">
       {took}
-      <Check aria-label="Done" className="size-3 opacity-60" />
+      <Check aria-label="Done" className="size-3.5 opacity-60" />
     </span>
   )
 }
@@ -251,7 +251,7 @@ function CallName({ block, running, done, failed }: NameProps) {
   }
   return (
     <>
-      <ToolKindIcon kind={toolKind(block)} className="size-3 text-muted-foreground" />
+      <ToolKindIcon kind={toolKind(block)} className="size-3.5 text-muted-foreground" />
       <Hint slow text={block.name}>
         <span className="min-w-0 truncate font-semibold max-sm:hidden">
           {name.server !== null && <span className="font-normal text-muted-foreground">{name.server}.</span>}
@@ -335,7 +335,7 @@ export function ToolCall({
                 className="flex shrink-0 items-center gap-1 font-normal text-muted-foreground"
                 data-testid="sandbox-blocked"
               >
-                <ShieldAlert className="size-3" /> blocked
+                <ShieldAlert className="size-3.5" /> blocked
               </span>
             </Hint>
           )}

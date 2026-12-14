@@ -111,7 +111,7 @@ export function CommandField({ kit, value, boxRef, ...props }: CommandFieldProps
           <MarkedCommand parts={commandParts(value)} />{' '}
         </div>
       </div>
-      <p aria-live="polite" className="text-2xs text-muted-foreground">
+      <p aria-live="polite" className="text-meta text-muted-foreground">
         {names.length > 0 ? (
           <>
             Asks for: <span className="font-mono text-foreground">{names.join(', ')}</span>

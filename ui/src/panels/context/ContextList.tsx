@@ -206,7 +206,7 @@ function FileGroups({ files, selected, onSelect, agentChanged }: ListProps & { f
       <SectionHeader title="Claude Code files" />
       {groupFiles(files).map(([group, groupFilesList]) => (
         <div key={group}>
-          <div className="truncate pt-2 pb-1 text-2xs text-muted-foreground bg-transparent px-2.5 font-normal">
+          <div className="truncate pt-2 pb-1 text-meta text-muted-foreground bg-transparent px-2.5 font-normal">
             {group}
           </div>
           {groupFilesList.map((file) => (

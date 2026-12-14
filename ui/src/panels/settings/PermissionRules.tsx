@@ -72,7 +72,7 @@ function StaleFilter({
   return (
     <div className="border-b border-border">
       {stale.length > 0 && (
-        <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 text-2xs text-muted-foreground">
+        <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 text-meta text-muted-foreground">
           <ToggleButton
             size="xs"
             className="pointer-coarse:h-11 pointer-coarse:px-3"
@@ -250,7 +250,7 @@ export function RuleEditor({
       </form>
       {draft.listed && <RulePreview draft={draft} text={text} behavior={behavior} effects={effects} onText={setText} />}
       {unlisted !== '' && (
-        <p role="status" className="px-3 pb-2.5 text-2xs text-muted-foreground">
+        <p role="status" className="px-3 pb-2.5 text-meta text-muted-foreground">
           {unlisted}
         </p>
       )}
@@ -279,7 +279,7 @@ export function RuleEditor({
 export function InheritedRules({ rules }: { rules: readonly InheritedRule[] }) {
   return (
     <>
-      <p className="flex items-center gap-1.5 border-b border-border px-3 py-1.5 text-2xs text-muted-foreground">
+      <p className="flex items-center gap-1.5 border-b border-border px-3 py-1.5 text-meta text-muted-foreground">
         Claude Code, read-only
         <InfoTip
           label="About Claude Code rules"

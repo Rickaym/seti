@@ -27,7 +27,7 @@ export function PrReview({ agentId, url }: { agentId: string; url: string }) {
   return (
     <details className="pr-3 pb-2 pl-8 text-xs" data-testid="pr-review">
       <summary className="flex cursor-pointer list-none items-center gap-1 text-muted-foreground pointer-coarse:min-h-11">
-        <MessagesSquare aria-hidden className="size-3 shrink-0" />
+        <MessagesSquare aria-hidden className="size-3.5 shrink-0" />
         <span className="truncate">
           Reviewed by {review.model} on {RUNTIME_NAMES[review.runtime]}, {relativeTime(review.created_at)}
         </span>

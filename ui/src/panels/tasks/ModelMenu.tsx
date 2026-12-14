@@ -37,8 +37,8 @@ export function ModelMenu({ host, move, children }: ModelMenuProps) {
         {move.groups.map((group) => (
           <div key={group.runtime} role="group" aria-label={RUNTIME_NAMES[group.runtime]}>
             <Hint text={MOVE_HINT} side="right">
-              <div className="flex items-center gap-1.5 px-2 py-1 text-2xs text-muted-foreground">
-                <RuntimeIcon runtime={group.runtime} className="size-3" />
+              <div className="flex items-center gap-1.5 px-2 py-1 text-meta text-muted-foreground">
+                <RuntimeIcon runtime={group.runtime} className="size-3.5" />
                 {RUNTIME_NAMES[group.runtime]}
               </div>
             </Hint>

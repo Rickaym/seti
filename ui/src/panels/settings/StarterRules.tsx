@@ -55,7 +55,7 @@ function StarterSet({ set, onChange }: { set: StarterRuleSet; onChange: () => vo
             </dt>
             <dd className="text-muted-foreground">
               {STARTER_WORDS[behavior].does}{' '}
-              <code className="font-mono text-2xs wrap-anywhere">
+              <code className="font-mono text-meta wrap-anywhere">
                 {set[behavior].map((rule) => toolName(set, rule)).join(', ')}
               </code>
             </dd>

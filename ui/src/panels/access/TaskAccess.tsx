@@ -154,7 +154,7 @@ function chips({ items, aws, docker }: TaskAccessView, unavailable: Partial<Reco
 function CredentialsRow({ task, onChanged }: { task: Task; onChanged: () => void }) {
   return (
     <section aria-label="Credentials" className="flex flex-wrap items-center gap-2 text-xs">
-      <span className="text-2xs font-medium text-muted-foreground">Credentials</span>
+      <span className="text-meta font-medium text-muted-foreground">Credentials</span>
       <TaskCredentials task={task} onChanged={onChanged} />
     </section>
   )
@@ -194,7 +194,7 @@ export function AccessSummary({
                       CHIP_TONE[chip.state],
                     )}
                   >
-                    <Icon className="size-3 shrink-0" aria-hidden />
+                    <Icon className="size-3.5 shrink-0" aria-hidden />
                     <span className="truncate">{chip.label}</span>
                   </span>
                 </Hint>
@@ -297,7 +297,7 @@ export function TaskAccessDialog({
           data-fade-bottom={edges.end ? '' : undefined}
           className="-mx-4 -mt-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-4 pb-1"
         >
-          <p className="flex flex-wrap items-center gap-1.5 text-2xs text-muted-foreground">
+          <p className="flex flex-wrap items-center gap-1.5 text-meta text-muted-foreground">
             Applies next turn.
             <InfoTip
               label="About access"

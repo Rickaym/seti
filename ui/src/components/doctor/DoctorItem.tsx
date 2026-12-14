@@ -31,7 +31,7 @@ export function DoctorItem() {
         setDoctorOpen(true)
       }}
     >
-      <Stethoscope className="size-3" />
+      <Stethoscope className="size-3.5" />
     </StatusBarItem>
   )
 }

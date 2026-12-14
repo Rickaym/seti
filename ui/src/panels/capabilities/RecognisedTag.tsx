@@ -30,9 +30,9 @@ export function RecognisedTag({
     <Hint text={note ?? brings}>
       <span
         data-testid="mcp-recognised"
-        className="flex shrink-0 items-center gap-1 text-2xs whitespace-nowrap text-muted-foreground"
+        className="flex shrink-0 items-center gap-1 text-meta whitespace-nowrap text-muted-foreground"
       >
-        <Icon className="size-3" aria-hidden />
+        <Icon className="size-3.5" aria-hidden />
         {label}
       </span>
     </Hint>

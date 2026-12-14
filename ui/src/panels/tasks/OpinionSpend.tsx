@@ -20,7 +20,7 @@ export function OpinionSpend({ taskId }: { taskId: string }) {
     return null
   }
   return (
-    <ul className="mt-1 text-2xs text-muted-foreground" aria-label="Second opinions">
+    <ul className="mt-1 text-meta text-muted-foreground" aria-label="Second opinions">
       {spend.map((each) => (
         <li key={each.runtime}>
           Includes {usd(each.usd)}

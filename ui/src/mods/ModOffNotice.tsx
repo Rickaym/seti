@@ -22,7 +22,7 @@ export function ModOffNotice({ mod }: { mod: ModInfo }) {
     })
   }
   return (
-    <div role="status" aria-label="Composer status" className="flex min-h-5 items-center gap-2 px-1 text-2xs">
+    <div role="status" aria-label="Composer status" className="flex min-h-5 items-center gap-2 px-1 text-meta">
       <span className="min-w-0 truncate">{mod.name} is off</span>
       <Hint text={grants ?? `Turn ${mod.name} on, as Settings, Mods does`} side="top">
         <Button

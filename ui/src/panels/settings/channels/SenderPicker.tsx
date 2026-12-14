@@ -30,7 +30,7 @@ function SenderRow({ sender, onPick }: { sender: WebhookSourceInfo; onPick: () =
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="truncate text-sm font-medium">{sender.label}</span>
           <span className="line-clamp-2 text-muted-foreground">{sender.description}</span>
-          <span className="truncate font-mono text-2xs text-muted-foreground">{sender.signature}</span>
+          <span className="truncate font-mono text-meta text-muted-foreground">{sender.signature}</span>
         </span>
       </button>
     </li>

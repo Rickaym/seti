@@ -12,9 +12,9 @@ function Made({ connection, onOpen }: { connection: Connection; onOpen: () => vo
     <li aria-label={connection.name} className="border-b border-border px-4 py-3 last:border-b-0">
       <div className="flex min-w-0 items-center gap-2">
         <span className="min-w-0 truncate font-mono text-sm font-medium">{connection.name}</span>
-        <span className="shrink-0 text-2xs text-muted-foreground">{kindLabel(connection)}</span>
+        <span className="shrink-0 text-meta text-muted-foreground">{kindLabel(connection)}</span>
       </div>
-      <p className="mt-1 font-mono text-2xs wrap-anywhere text-muted-foreground">
+      <p className="mt-1 font-mono text-meta wrap-anywhere text-muted-foreground">
         {connection.hosts.join(', ')} - {connection.env}
       </p>
       <p className="mt-1 text-muted-foreground">

@@ -32,7 +32,7 @@ function PrLink({ url, tag }: { url: string; tag: string }) {
         {prLabel(url)}
       </a>
       <Tag tone="muted">{tag}</Tag>
-      <ExternalLink className="size-3 text-muted-foreground" />
+      <ExternalLink className="size-3.5 text-muted-foreground" />
     </li>
   )
 }

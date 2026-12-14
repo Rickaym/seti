@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 const CONSEQUENCE = 'text-muted-foreground text-meta'
 
 /** The lifecycle buttons: equal, roomy and centred over their consequence. */
-const CALM_LIFECYCLE = 'h-9 justify-center rounded-[10px] text-ui'
+const CALM_LIFECYCLE = 'h-8 justify-center rounded-[10px] text-ui'
 
 interface LifecycleProps {
   busy: boolean

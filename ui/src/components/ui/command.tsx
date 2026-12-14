@@ -51,7 +51,7 @@ function CommandDialog({
 function CommandInput({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Input>) {
   return (
     <div data-slot="command-input-wrapper" className="flex items-center border-b border-border h-12 gap-2.5 px-3.5">
-      <SearchIcon className="shrink-0 text-muted-foreground size-4.5" aria-hidden="true" />
+      <SearchIcon className="shrink-0 text-muted-foreground size-4" aria-hidden="true" />
       <CommandPrimitive.Input
         data-slot="command-input"
         className={cn(
@@ -104,7 +104,7 @@ function CommandItem({ className, ...props }: React.ComponentProps<typeof Comman
       data-slot="command-item"
       className={cn(
         "group/command-item relative flex cursor-default items-center gap-2.5 py-1.5 outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        'min-h-9 rounded-lg px-2.5 text-ui max-md:min-h-11',
+        'min-h-8 rounded-lg px-2.5 text-ui max-md:min-h-11',
         className,
       )}
       {...props}

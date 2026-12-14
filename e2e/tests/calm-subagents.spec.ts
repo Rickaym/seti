@@ -14,7 +14,7 @@ test('a subagent opens in the agent header row, its parents as the crumb and its
   await expect(mark.locator('[data-glyph="complete"]')).toBeVisible()
   await expect(page.getByRole('main').locator('[data-slot="badge"]')).toHaveCount(0)
   await expect(page.getByRole('main').getByRole('region', { name: 'Subagents' })).toHaveCount(0)
-  expect((await header.boundingBox())?.height).toBe(54)
+  expect((await header.boundingBox())?.height).toBe(48)
 
   const report = page.getByTestId('subtask-report')
   await expect(report).toHaveCSS('border-top-left-radius', '16px')
@@ -48,5 +48,5 @@ test('an archived agent keeps the agent header row with Restore and Delete', asy
   await expect(header).toContainText('Archived')
   await expect(header.getByRole('button', { name: 'Restore' })).toBeVisible()
   await expect(header.getByRole('button', { name: 'Delete agent' })).toBeVisible()
-  expect((await header.boundingBox())?.height).toBe(54)
+  expect((await header.boundingBox())?.height).toBe(48)
 })

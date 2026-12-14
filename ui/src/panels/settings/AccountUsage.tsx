@@ -85,14 +85,14 @@ export function AccountUsage({
   if (account === undefined || windows.length === 0) {
     return (
       <Hint slow text={account?.note ?? undefined}>
-        <span className="text-micro text-muted-foreground" data-testid="account-usage" data-state="unread">
+        <span className="text-meta font-medium text-muted-foreground" data-testid="account-usage" data-state="unread">
           No usage read yet
         </span>
       </Hint>
     )
   }
   return (
-    <div className="grid gap-1 text-micro" data-testid="account-usage" data-state="read">
+    <div className="grid gap-1 text-meta font-medium" data-testid="account-usage" data-state="read">
       <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
         {windows.map((w) => (
           <WindowMeter key={w.key} name={name} window={w} />

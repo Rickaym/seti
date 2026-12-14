@@ -164,7 +164,7 @@ function PlainText({ id, agent, full, onOpen, plain, raw, ...message }: TextProp
         </Button>
       </Hint>
       {shown && (
-        <code className="max-h-48 overflow-auto bg-muted px-1.5 py-1 font-mono text-2xs break-all whitespace-pre-wrap">
+        <code className="max-h-48 overflow-auto bg-muted px-1.5 py-1 font-mono text-meta break-all whitespace-pre-wrap">
           {raw.text ?? full}
         </code>
       )}

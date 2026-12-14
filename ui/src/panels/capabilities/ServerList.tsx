@@ -27,7 +27,7 @@ function McpStatusPill({ status }: { status: McpStatus }) {
 }
 
 function Flag({ label, className }: { label: string; className: string }) {
-  return <span className={cn('border px-1 text-2xs leading-4 whitespace-nowrap', className)}>{label}</span>
+  return <span className={cn('border px-1 text-meta leading-4 whitespace-nowrap', className)}>{label}</span>
 }
 
 function ToolFlags({ tool }: { tool: McpTool }) {
@@ -199,7 +199,7 @@ function ServerRow({ view, open, onToggle, onAuthenticate, actions, secretNote }
               <RecognisedTag recognised={server.recognised_as} note={server.recognised_note} />
             </span>
             {server.server_version !== null && (
-              <span className="block truncate text-2xs text-muted-foreground">{server.server_version}</span>
+              <span className="block truncate text-meta text-muted-foreground">{server.server_version}</span>
             )}
           </span>
           <span>
@@ -211,7 +211,7 @@ function ServerRow({ view, open, onToggle, onAuthenticate, actions, secretNote }
                 '-'
               ) : (
                 <>
-                  <span className="mr-2 text-2xs font-medium normal-case">{server.transport.type}</span>
+                  <span className="mr-2 text-meta font-medium normal-case">{server.transport.type}</span>
                   {server.transport.target}
                 </>
               )}

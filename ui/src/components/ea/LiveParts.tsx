@@ -58,7 +58,7 @@ export function UnreadBadge({ className }: { className?: string }) {
         }}
         className={cn('focus-ring flex shrink-0 items-center rounded-md px-1 hover:bg-accent', className)}
       >
-        <span className="min-w-4 rounded-full bg-primary px-1 text-center text-micro text-primary-foreground tabular-nums">
+        <span className="min-w-4 rounded-full bg-primary px-1 text-center text-meta font-medium text-primary-foreground tabular-nums">
           {unread + waiting}
         </span>
       </button>

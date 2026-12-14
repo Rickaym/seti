@@ -89,7 +89,7 @@ export function ModTabs({
   return (
     <Tabs value={tab} onValueChange={onTab} className="gap-4">
       <div className="-mx-1 overflow-x-auto border-b border-border px-1 [scrollbar-width:none]">
-        <TabsList variant="line" aria-label={`${mod.display_name} tabs`} className="h-9">
+        <TabsList variant="line" aria-label={`${mod.display_name} tabs`} className="h-8">
           {tabsOf(mod).map((key) => (
             <TabsTrigger key={key} value={key} className="flex-none px-2.5">
               {TAB_LABELS[key]}

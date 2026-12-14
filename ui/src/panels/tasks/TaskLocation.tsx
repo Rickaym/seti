@@ -76,9 +76,9 @@ function EntryRow({ entry, runsHere, onRemove }: EntryProps) {
             void copyText(entry.dir, 'Path')
           }}
         >
-          <Kind aria-hidden className="size-3 shrink-0 text-muted-foreground" />
+          <Kind aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
           <span className="min-w-0 truncate">{shown.name}</span>
-          {entry.worktree && <GitBranch aria-hidden className="size-3 shrink-0 text-muted-foreground" />}
+          {entry.worktree && <GitBranch aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />}
           <span dir="rtl" className="min-w-0 flex-1 truncate text-left text-muted-foreground pointer-coarse:hidden">
             <span dir="ltr">{shown.where}</span>
           </span>
@@ -87,7 +87,7 @@ function EntryRow({ entry, runsHere, onRemove }: EntryProps) {
       {entry.readOnly === true && (
         <Hint text="Read only: the agent can read it but not change it">
           <span role="img" aria-label="Read only" className="inline-flex size-6 shrink-0 items-center justify-center">
-            <Lock className="size-3 text-muted-foreground" />
+            <Lock className="size-3.5 text-muted-foreground" />
           </span>
         </Hint>
       )}
@@ -111,7 +111,7 @@ function EntryRow({ entry, runsHere, onRemove }: EntryProps) {
             aria-label="Runs here"
             className="inline-flex size-6 shrink-0 items-center justify-center text-primary"
           >
-            <MapPin className="size-3" />
+            <MapPin className="size-3.5" />
           </span>
         </Hint>
       )}

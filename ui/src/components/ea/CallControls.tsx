@@ -19,9 +19,9 @@ const HANG_UP = 'bg-destructive text-destructive-foreground hover:bg-destructive
 function Control({ hint, touch, ...props }: ComponentProps<typeof Button> & { hint: string; touch: boolean }) {
   const button: ReactElement = (
     <Button
-      size={touch ? 'lg' : 'sm'}
+      size={touch ? 'default' : 'sm'}
       {...props}
-      className={cn('flex-1 rounded-lg', touch ? 'h-11 px-1.5 text-sm' : 'h-8 text-meta', props.className)}
+      className={cn('flex-1 rounded-lg', touch ? 'h-11 px-1.5 text-sm' : 'h-8', props.className)}
     />
   )
   return touch ? button : <Hint text={hint}>{button}</Hint>

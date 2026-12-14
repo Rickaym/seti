@@ -12,7 +12,7 @@ export function UnsandboxedBadge({ task }: { task: Pick<Task, 'sandbox'> }) {
   return (
     <Hint text={why}>
       <span role="img" aria-label={why} className="flex shrink-0 items-center text-warning-text">
-        <ShieldOff className="size-3" aria-hidden />
+        <ShieldOff className="size-3.5" aria-hidden />
       </span>
     </Hint>
   )

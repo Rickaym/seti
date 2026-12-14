@@ -72,7 +72,7 @@ function MarketplaceActions({ marketplace, onChanged }: { marketplace: Marketpla
           disabled={busy}
           onClick={() => void run(async () => apiPost(`${path}/update`), `Updated ${marketplace.name}`)}
         >
-          {busy ? <Loader2 className="size-3 animate-spin" /> : <RefreshCw className="size-3" />}
+          {busy ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
         </Button>
       </Hint>
       {!marketplace.built_in && (

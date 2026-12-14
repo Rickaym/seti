@@ -88,7 +88,7 @@ export function MorePage({ route, onPick }: { route: Route; onPick: () => void }
         actions={
           <Button
             variant="ghost"
-            size="icon-lg"
+            size="icon"
             aria-label="Search"
             className="size-11 rounded-lg text-muted-foreground"
             onClick={() => {

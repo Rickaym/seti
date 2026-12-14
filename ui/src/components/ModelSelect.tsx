@@ -62,7 +62,7 @@ export const TOUCH_OPTION = 'pointer-coarse:min-h-12 pointer-coarse:text-sm'
 function GroupLabel({ runtime }: { runtime: StoredRuntime }) {
   return (
     <SelectLabel>
-      <RuntimeIcon runtime={runtime} className="size-3" />
+      <RuntimeIcon runtime={runtime} className="size-3.5" />
       {RUNTIME_NAMES[runtime]}
     </SelectLabel>
   )
@@ -99,7 +99,7 @@ function UnprovenGroup({ runtime }: { runtime: StoredRuntime }) {
   return (
     <SelectGroup>
       <GroupLabel runtime={runtime} />
-      <p className="max-w-72 px-2 pb-1.5 text-2xs text-muted-foreground">{noProvenModel(runtime)}</p>
+      <p className="max-w-72 px-2 pb-1.5 text-meta text-muted-foreground">{noProvenModel(runtime)}</p>
     </SelectGroup>
   )
 }

@@ -40,7 +40,7 @@ export function McpItem() {
         navigate('settings', 'mcp')
       }}
     >
-      <Blocks className="size-3" />
+      <Blocks className="size-3.5" />
       <CalmWord>MCP</CalmWord>
       <span>
         {connected}/{total}

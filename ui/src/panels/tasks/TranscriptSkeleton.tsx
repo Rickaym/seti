@@ -84,7 +84,7 @@ export function DetailSkeleton() {
   }
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="shrink-0 border-b border-border px-5 max-md:px-3 flex min-h-14 items-center py-0">
+      <div className="shrink-0 border-b border-border px-5 max-md:px-3 flex min-h-12 items-center py-0 max-md:min-h-14">
         <Skeleton className="mb-2 h-6 w-64 max-w-3/5 rounded-md" />
       </div>
       <div className="min-h-0 flex-1 overflow-hidden px-5 py-4 max-md:px-3 max-md:pb-3 pt-6">

@@ -30,7 +30,7 @@ const PLAIN_NOTES: Record<PlainReason, string> = {
 /** A note that a file stays plain and why, quiet enough to sit above its text. */
 function PlainNote({ reason }: { reason: PlainReason }) {
   return (
-    <p data-no-find="" className="shrink-0 border-b border-border px-4 py-1 text-2xs text-muted-foreground">
+    <p data-no-find="" className="shrink-0 border-b border-border px-4 py-1 text-meta text-muted-foreground">
       {PLAIN_NOTES[reason]}
     </p>
   )

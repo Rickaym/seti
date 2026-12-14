@@ -6,6 +6,7 @@ import { chordAria, chordLabel, sectionChord } from '@/components/shortcuts/chor
 import { navigate } from '@/lib/route'
 import { useSectionBadge, type SidebarItem } from '@/lib/sections'
 import { cn } from '@/lib/utils'
+import { NAV_ICON, NAV_ROW } from './nav-row'
 
 interface SectionRowProps {
   item: SidebarItem
@@ -20,8 +21,8 @@ interface SectionRowProps {
 }
 
 const ROW = {
-  rail: 'size-11 justify-center',
-  full: 'h-9 w-full gap-3 px-2.5',
+  rail: 'size-8 justify-center pointer-coarse:size-11',
+  full: cn(NAV_ROW, 'w-full'),
 }
 
 interface PartsProps extends Pick<SectionRowProps, 'item' | 'rail' | 'railMark'> {
@@ -31,7 +32,7 @@ interface PartsProps extends Pick<SectionRowProps, 'item' | 'rail' | 'railMark'>
 /** The icon with its marks on the rail; the icon, label and count on a full row. */
 function RowParts({ item, rail, railMark, count }: PartsProps) {
   const Icon = item.icon
-  const icon = <Icon className="size-[18px] text-muted-foreground" />
+  const icon = <Icon className={NAV_ICON} />
   if (rail) {
     return (
       <span className="relative">
@@ -67,7 +68,7 @@ export function SectionRow({ item, current, rail, name, railMark, detail }: Sect
         navigate(item.key)
       }}
       className={cn(
-        'focus-ring relative flex items-center rounded-lg text-sm text-foreground/85 transition-colors hover:bg-accent hover:text-foreground',
+        'focus-ring relative flex items-center rounded-lg text-foreground/85 transition-colors hover:bg-accent hover:text-foreground',
         rail ? ROW.rail : ROW.full,
         current && 'bg-accent font-medium text-accent-foreground',
       )}

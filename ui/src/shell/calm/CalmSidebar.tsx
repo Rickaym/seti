@@ -55,10 +55,10 @@ function NewAgentButton({ rail }: { rail: boolean }) {
     <Hint text={rail ? NEW_HINT : ''} side="right">
       <Button
         variant="outline"
-        size={rail ? 'icon-lg' : 'default'}
+        size={rail ? 'icon' : 'default'}
         aria-label={rail ? 'New agent' : undefined}
         aria-keyshortcuts={chordAria(CHORDS.newAgent)}
-        className={cn('rounded-lg bg-background', !rail && 'h-9 flex-1 justify-start gap-2 px-3 text-ui')}
+        className={cn('rounded-lg bg-background', !rail && 'flex-1 justify-start gap-2 px-3')}
         onClick={() => {
           openStartPage()
         }}
@@ -75,7 +75,7 @@ function SearchButton() {
     <Hint text={SEARCH_HINT} side="right">
       <Button
         variant="outline"
-        size="icon-lg"
+        size="icon"
         aria-label="Search"
         className="rounded-lg bg-background text-muted-foreground"
         onClick={() => {
