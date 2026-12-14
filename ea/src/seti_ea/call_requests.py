@@ -17,7 +17,7 @@ from seti_ea.consent import said_later
 from seti_ea.gate import Confirmations, gate_key
 from seti_ea.inbox import SilenceGate
 from seti_ea.question_tools import DATA_NOTE, ID_CHARS, answer_type, data
-from seti_ea.request_gist import Pending, parse_pending, sentence
+from seti_ea.request_gist import Pending, outside_text, parse_pending, sentence
 from seti_ea.seti import SetiClient, SetiError
 
 POLL_SECS = 2.0
@@ -88,9 +88,12 @@ def count_words(count: int) -> str:
     return NUMBERS[count - 2].capitalize() if 2 <= count <= len(NUMBERS) + 1 else str(count)
 
 
-def compose(pending: Pending, waiting: int, *, lead: bool, address: str) -> str:
-    """The spoken line: a courtesy and the count when it interrupts, else "Next,"."""
-    said = sentence(pending)
+def compose(pending: Pending, waiting: int, *, lead: bool, address: str, told: bool = False) -> str:
+    """The spoken line: a courtesy and the count when it interrupts, else "Next,".
+
+    With `told`, the line as the model reads it, an email's outside words left out (`sentence`).
+    """
+    said = sentence(pending, told=told)
     if not lead:
         return f"Next, {said}"
     courtesy = f"Excuse me, {address}." if address else "Excuse me."
@@ -106,6 +109,7 @@ def _details(row: Mapping[str, Any]) -> str:
     if "change" in row:
         return f"an access change only the user answers, in Seti; its reason: {data(row.get('reason') or '')}"
     parts = [f"the request: {data(row.get('summary') or '')}"]
+    parts += [f"{label}: {data(text, source)}" for label, text, source in outside_text(row)]
     if row.get("reason"):
         parts.append(f"why Seti asked: {data(row.get('reason'), 'Seti')}")
     if row.get("description"):
@@ -284,7 +288,8 @@ class CallRequests:
         self._awaiting = pending.id
         self._awaited_at = self._clock()
         row = self._rows.get(pending.id, {})
-        await self._voice.told(line, announced_note(line, pending, row, asks, len(self._queue)))
+        said = compose(pending, len(order), lead=lead, address=self._voice.address(), told=True)
+        await self._voice.told(said, announced_note(said, pending, row, asks, len(self._queue)))
         return True
 
     async def _ask(self, pending: Pending, decision: str, heard: str) -> int | None:

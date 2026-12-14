@@ -60,6 +60,8 @@ class Pending:
     digest: str = ""
     created_at: str = ""
     timeout_at: str = ""
+    # The gist as the model reads it, an email's outside words left out for outside_text to give.
+    told: str = ""
 
     @property
     def answerable(self) -> bool:
@@ -209,8 +211,63 @@ READS = ("Read", "Glob", "Grep", "LS")
 EDITS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 
 
-def plain_words(request: Mapping[str, Any]) -> str | None:
-    """Seti's plain words for the whole command, with the PR's title and facts; None without them."""
+def _text(value: object) -> str:
+    return value if isinstance(value, str) and value.strip() else ""
+
+
+def _email(request: Mapping[str, Any]) -> Mapping[str, Any]:
+    plain = request.get("plain")
+    email = plain.get("email") if isinstance(plain, dict) else None
+    return email if isinstance(email, dict) else {}
+
+
+def _own_subject(email: Mapping[str, Any]) -> str:
+    """The subject the call sets itself; a reply's "Re:" and its thread's subject is not one."""
+    subject, thread = _text(email.get("subject")), _text(email.get("thread"))
+    return "" if thread and subject == f"Re: {thread}" else subject
+
+
+def outside_text(request: Mapping[str, Any]) -> list[tuple[str, str, str]]:
+    """The words in an email's request that are not Seti's: what each is, the text, who wrote it."""
+    email = _email(request)
+    thread, subject = _text(email.get("thread")), _own_subject(email)
+    found = [("the thread's subject", thread, "the email"), ("the subject it sets", subject, "the agent")]
+    return [(label, text, source) for label, text, source in found if text]
+
+
+def _email_words(lines: list[str], email: Mapping[str, Any], fenced: bool) -> None:
+    """After the recipients: the thread an email answers, then the subject it sets of its own.
+
+    Spoken, the thread's subject is marked as its sender's words; for the model, both stay out of
+    the line and follow it as data.
+    """
+    thread, subject = _text(email.get("thread")), _own_subject(email)
+    if thread:
+        said = spoken(thread, TITLE_CHARS).replace(".", ",")
+        lines[-1] += (
+            ", in the thread named below"
+            if fenced
+            else f", in the thread titled, in its sender's words, '{said}'"
+        )
+    if subject:
+        lines[-1] += ", with the subject below" if fenced else f", subject '{spoken(subject, TITLE_CHARS)}'"
+
+
+def _facts(plain: Mapping[str, Any]) -> str:
+    """Seti's facts on the request, without the one that quotes the message an email answers."""
+    note = _text(plain.get("note"))
+    email = plain.get("email")
+    answered = _text(email.get("answered")) if isinstance(email, dict) else ""
+    if answered and note.startswith(answered):
+        note = note.removeprefix(answered).removeprefix(". ")
+    return f" ({spoken(note, TITLE_CHARS)})" if note else ""
+
+
+def plain_words(request: Mapping[str, Any], *, fenced: bool = False) -> str | None:
+    """Seti's plain words for the whole command, with the PR's title and facts; None without them.
+
+    With `fenced`, an email's words that are not Seti's stay out, for `outside_text` to give as data.
+    """
     plain = request.get("plain")
     actions = dicts(plain.get("actions")) if isinstance(plain, dict) else []
     if not isinstance(plain, dict) or not actions:
@@ -222,11 +279,9 @@ def plain_words(request: Mapping[str, Any]) -> str | None:
         named = f", '{spoken(title, TITLE_CHARS)}'" if isinstance(title, str) and title else ""
         lines.append(f"{text[:1].lower()}{text[1:]}{named}")
     email = plain.get("email")
-    subject = email.get("subject") if isinstance(email, dict) else None
-    if isinstance(subject, str) and subject.strip() and lines:
-        lines[-1] += f", subject '{spoken(subject, TITLE_CHARS)}'"
-    note = plain.get("note")
-    facts = f" ({spoken(note, TITLE_CHARS)})" if isinstance(note, str) and note else ""
+    if isinstance(email, dict) and lines:
+        _email_words(lines, email, fenced)
+    facts = _facts(plain)
     others = plain.get("others")
     rest = (
         f", and {others} other step{'' if others == 1 else 's'}"
@@ -236,16 +291,17 @@ def plain_words(request: Mapping[str, Any]) -> str | None:
     return f"{', then '.join(lines)}{rest}{facts}"
 
 
-def call_gist(request: Mapping[str, Any]) -> tuple[str, bool, bool]:
+def call_gist(request: Mapping[str, Any], *, fenced: bool = False) -> tuple[str, bool, bool]:
     """What a held call does in a few words, whether it sends text outward, and whether it is plain.
 
     Plain means the words state the whole effect, so a bare yes may allow it: Seti's plain words for
     a command that sends no text and that Seti marks quick, a push naming its repo and branch, an
-    edit naming its file, or a read. Anything else is read to the user first.
+    edit naming its file, or a read. Anything else is read to the user first. With `fenced`, an
+    email's words that are not Seti's stay out of the gist, as in `plain_words`.
     """
     tool = str(request.get("tool_name") or "")
     inputs = _input(request)
-    said = plain_words(request) if tool.startswith("mcp__") else None
+    said = plain_words(request, fenced=fenced) if tool.startswith("mcp__") else None
     if said is not None:
         plain = request.get("plain") or {}
         sends = plain.get("sends") is True
@@ -255,7 +311,7 @@ def call_gist(request: Mapping[str, Any]) -> tuple[str, bool, bool]:
         return slack, True, False
     if tool == "Bash":
         command = str(inputs.get("command") or request.get("summary") or "")
-        said = plain_words(request)
+        said = plain_words(request, fenced=fenced)
         gist, outward, plain = _shell(command, request)
         if said is None:
             return gist, outward, plain
@@ -293,18 +349,20 @@ def body_of(request: Mapping[str, Any]) -> str | None:
     return next((str(inputs[k]) for k in BODY_KEYS if isinstance(inputs.get(k), str) and inputs[k]), None)
 
 
-def _call(request: Mapping[str, Any]) -> tuple[Kind, str, Asks]:
-    if request.get("tool_name") == "ExitPlanMode":
-        return "plan", "has a plan ready", "word"
-    gist, _, plain = call_gist(request)
+def _wants(gist: str, request: Mapping[str, Any]) -> str:
     again = " again" if request.get("kind") == "repeat" else ""
     if not whole(request):
-        return (
-            "call",
-            f"wants to {gist}{again}; it is too long to read out, so it waits for you in Seti",
-            "none",
-        )
-    return "call", f"wants to {gist}{again}", "yes" if plain else "word"
+        return f"wants to {gist}{again}; it is too long to read out, so it waits for you in Seti"
+    return f"wants to {gist}{again}"
+
+
+def _call(request: Mapping[str, Any]) -> Pending:
+    if request.get("tool_name") == "ExitPlanMode":
+        return _base(request, "plan", "has a plan ready", "word")
+    gist, _, plain = call_gist(request)
+    told, _, _ = call_gist(request, fenced=True)
+    asks: Asks = "none" if not whole(request) else "yes" if plain else "word"
+    return _base(request, "call", _wants(gist, request), asks, told=_wants(told, request))
 
 
 def _change(request: Mapping[str, Any]) -> str:
@@ -318,7 +376,7 @@ def _prompt(text: object) -> str:
     return f"{line}{'...' if len(words) > PROMPT_WORDS else ''}".rstrip(".,") + "?"
 
 
-def _base(row: Mapping[str, Any], kind: Kind, gist: str, asks: Asks) -> Pending:
+def _base(row: Mapping[str, Any], kind: Kind, gist: str, asks: Asks, *, told: str = "") -> Pending:
     return Pending(
         id=str(row.get("id", "")),
         kind=kind,
@@ -329,6 +387,7 @@ def _base(row: Mapping[str, Any], kind: Kind, gist: str, asks: Asks) -> Pending:
         digest=str(row.get("digest") or ""),
         created_at=str(row.get("created_at") or ""),
         timeout_at=str(row.get("timeout_at") or ""),
+        told=told or gist,
     )
 
 
@@ -337,7 +396,7 @@ def parse_pending(data: object) -> list[Pending]:
     fields: Mapping[str, Any] = data if isinstance(data, dict) else {}
     rows: list[Pending] = []
     for request in dicts(fields.get("permissions")):
-        rows.append(_base(request, *_call(request)))
+        rows.append(_call(request))
     for question in dicts(fields.get("questions")):
         if question.get("kind") == "secret":
             rows.append(_base(question, "secret", "needs a secret, which you enter in Seti", "none"))
@@ -355,9 +414,12 @@ QUESTIONS: dict[Asks, dict[Kind, str]] = {
 }
 
 
-def sentence(pending: Pending) -> str:
-    """The request in one spoken sentence, with the question it takes."""
-    line = f"{pending.title} {pending.gist}"
+def sentence(pending: Pending, *, told: bool = False) -> str:
+    """The request in one spoken sentence, with the question it takes.
+
+    With `told`, the sentence as the model reads it: an email's words that are not Seti's stay out.
+    """
+    line = f"{pending.title} {(pending.told or pending.gist) if told else pending.gist}"
     question = QUESTIONS.get(pending.asks, {}).get(pending.kind)
     if question is None:
         return line if line.endswith("?") else f"{line}."

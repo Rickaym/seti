@@ -50,6 +50,8 @@ function emailOf(reading: ReadMessage, input: Record<string, unknown>): PlainEma
     cc: of('cc'),
     bcc: of('bcc'),
     subject: typeof subject === 'string' ? plainLine(subject, 300) : '',
+    thread: null,
+    answered: null,
     attachments: [],
     signature: false,
   }

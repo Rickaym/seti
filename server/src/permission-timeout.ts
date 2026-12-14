@@ -1,6 +1,7 @@
 import {
   otherSteps,
   plainActionLine,
+  plainThread,
   timedOutMessage,
   timeoutAt,
   timeoutLabel,
@@ -40,7 +41,7 @@ function disarm(requestId: string): void {
 function requestWhat(request: PermissionRequest): string {
   const [first] = request.plain?.actions ?? []
   if (request.plain !== null && first !== undefined) {
-    return `${plainActionLine(first)}${otherSteps(request.plain)}`
+    return `${plainActionLine(first)}${plainThread(request.plain)}${otherSteps(request.plain)}`
   }
   return request.summary === '' ? request.tool_name : `${request.tool_name}: ${request.summary}`
 }
@@ -51,12 +52,13 @@ async function deliverTimeout(request: PermissionRequest): Promise<void> {
   const task = await tasks.get(request.task_id)
   const title = task?.title ?? request.task_id
   const within = timeoutLabel(minutes)
+  const tool = `${request.tool_name}${plainThread(request.plain)}`
   await audit.record({
     actor: 'system',
     kind: 'task.permission_timed_out',
     subject_type: 'task',
     subject_id: request.task_id,
-    summary: `Denied ${request.tool_name} for task "${title}": no answer within ${within}`,
+    summary: `Denied ${tool} for task "${title}": no answer within ${within}`,
     detail: {
       title,
       tool: request.tool_name,
@@ -75,7 +77,7 @@ async function deliverTimeout(request: PermissionRequest): Promise<void> {
     what: requestWhat(request),
   })
   if (task?.archived_at === null) {
-    const error = `Denied ${request.tool_name}: timed out after ${within} with no answer`
+    const error = `Denied ${tool}: timed out after ${within} with no answer`
     const payload = { error, timed_out: request.decided_at ?? request.timeout_at ?? request.created_at }
     await inLane(task.id, async () => appendMessage(task.id, { kind: 'seti', payload }))
   }

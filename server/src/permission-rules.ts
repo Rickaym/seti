@@ -11,6 +11,7 @@ import {
   type ReviewCoverage,
   type Task,
   type UndoPermissionRulesInput,
+  plainThread,
   RUNTIME_NAMES,
 } from '@seti/shared'
 import { claudeRules } from './approval-ceiling.js'
@@ -224,7 +225,7 @@ async function auditAnswer(
     kind: allow ? 'task.permission_allowed' : 'task.permission_denied',
     subject_type: 'task',
     subject_id: task.id,
-    summary: `${by.verb} ${request.tool_name} for task "${task.title}"${changed}${always}`,
+    summary: `${by.verb} ${request.tool_name}${plainThread(request.plain)} for task "${task.title}"${changed}${always}`,
     detail: {
       ...by.detail,
       title: task.title,
