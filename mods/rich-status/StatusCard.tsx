@@ -1,5 +1,5 @@
 import type { ModKit, UiModApi } from '@seti/mod-api'
-import { CalendarClock, Video } from 'lucide-react'
+import { CalendarClock } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { DayView } from './DayView.js'
 import {
@@ -35,7 +35,9 @@ function Kicker({
 }) {
   return (
     <div className="flex min-w-0 items-center gap-1.5 text-meta">
-      <span className={attention ? 'flex text-attention' : 'flex text-muted-foreground'}>{icon}</span>
+      <span className={attention ? 'flex items-center text-attention' : 'flex items-center text-muted-foreground'}>
+        {icon}
+      </span>
       <span className={attention ? 'font-medium text-attention' : 'font-medium text-muted-foreground'}>{label}</span>
       <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">{right}</span>
     </div>
@@ -70,7 +72,7 @@ function Meeting({ kit, item, now, asOf }: StateProps) {
   return (
     <>
       <Kicker
-        icon={<Video className="size-3.5" />}
+        icon={<span className="size-1.5 rounded-full bg-current" />}
         label={item.kind === 'call' ? 'On a call' : 'In a meeting'}
         right={kickerTime(asOf, elapsed(item.started, now))}
         attention
