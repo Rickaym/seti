@@ -16,8 +16,8 @@ const PROVIDER_LOOPBACK: ReadonlySet<string> = new Set(['localhost', '127.0.0.1'
 
 /**
  * The origin the user started a sign-in on, so the provider sends the browser back there: Seti's
- * own public host when the request came through it, else the page's loopback origin. Never a
- * surface host for shares or webhooks, and never an origin outside Seti's own hostnames.
+ * own public host when the request came through it, else the page's plain-http loopback origin.
+ * Never a surface host for shares or webhooks, and never an origin outside Seti's own hostnames.
  */
 export function startOrigin(
   originHeader: string | undefined,
@@ -31,8 +31,7 @@ export function startOrigin(
     return null
   }
   const url = new URL(originHeader)
-  const web = url.protocol === 'http:' || url.protocol === 'https:'
-  return web && SETI_HOSTNAMES.has(url.hostname) && url.origin === originHeader ? url.origin : null
+  return url.protocol === 'http:' && SETI_HOSTNAMES.has(url.hostname) && url.origin === originHeader ? url.origin : null
 }
 
 const callbackUri = (origin: string) => `${origin}${MCP_CALLBACK_PATH}`
@@ -47,7 +46,7 @@ function elsewhere(main: PublicAccess | null): McpCallbackAddress {
 
 /**
  * Where an MCP sign-in started from a page returns, on the origin `startOrigin` picks. A loopback
- * name providers do not accept, such as seti.localhost, still serves a client Seti registers;
+ * name Google does not accept, such as seti.localhost, still serves a client Seti registers;
  * your own client is told where to open Seti instead.
  */
 export function callbackAddress(
@@ -65,6 +64,8 @@ export function callbackAddress(
   }
   const port = url.port === '' ? '' : `:${url.port}`
   const local = `${url.protocol}//localhost${port}`
-  const refusal = `Providers do not accept ${url.hostname} in a redirect URI. Open Seti on ${local} to sign in.`
+  const refusal =
+    `Google does not accept ${url.hostname} in a redirect URI, and other providers may not. ` +
+    `Open Seti on ${local} to sign in.`
   return { redirect_uri: callbackUri(origin), refusal }
 }
