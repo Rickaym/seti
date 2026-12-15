@@ -1,7 +1,7 @@
 import { isRecord, type ModOauthProvider } from '@seti/shared'
 import { HttpError } from '../http.js'
 import { sendOauth } from './oauth-http.js'
-import type { HeldTokens } from './oauth-store.js'
+import { grantFingerprint, type HeldTokens } from './oauth-store.js'
 
 const ERROR_CODE = /^[\w.-]{1,60}$/
 
@@ -28,15 +28,20 @@ function parsed(body: string): Record<string, unknown> {
 }
 
 /** One POST to the provider's token endpoint, with the form's values kept out of any error. */
-async function tokenCall(provider: ModOauthProvider, form: URLSearchParams, now: number): Promise<HeldTokens> {
+async function tokenCall(provider: ModOauthProvider, form: URLSearchParams, signal: AbortSignal): Promise<HeldTokens> {
+  const now = Date.now()
   const secrets = [...form.entries()].filter(([name]) => name !== 'grant_type').map(([, value]) => value)
-  const response = await sendOauth({
-    url: new URL(provider.token),
-    method: 'POST',
-    form,
-    secrets,
-    label: provider.label,
-  })
+  const response = await sendOauth(
+    {
+      url: new URL(provider.token),
+      method: 'POST',
+      form,
+      secrets,
+      label: provider.label,
+      keepAnswer: true,
+    },
+    signal,
+  )
   const json = parsed(response.body)
   const access = text(json.access_token)
   if (response.status !== 200 || access === null) {
@@ -48,6 +53,7 @@ async function tokenCall(provider: ModOauthProvider, form: URLSearchParams, now:
   return {
     access,
     refresh: text(json.refresh_token),
+    grant: grantFingerprint(provider),
     expiresAt: expiresIn === null ? null : now + expiresIn * 1000,
   }
 }
@@ -61,7 +67,7 @@ export interface CodeExchange {
 }
 
 /** Trades the authorization code for tokens, proving the sign-in with the PKCE verifier. */
-export async function exchangeCode(provider: ModOauthProvider, exchange: CodeExchange): Promise<HeldTokens> {
+export async function exchangeCode(provider: ModOauthProvider, exchange: CodeExchange, signal: AbortSignal) {
   const form = new URLSearchParams({
     grant_type: 'authorization_code',
     code: exchange.code,
@@ -69,16 +75,21 @@ export async function exchangeCode(provider: ModOauthProvider, exchange: CodeExc
     client_id: exchange.clientId,
     code_verifier: exchange.verifier,
   })
-  return tokenCall(provider, form, Date.now())
+  return tokenCall(provider, form, signal)
 }
 
 /** Renews the access token; a provider that sends no new refresh token keeps the old one. */
-export async function refreshTokens(provider: ModOauthProvider, clientId: string, held: HeldTokens) {
+export async function refreshTokens(
+  provider: ModOauthProvider,
+  clientId: string,
+  held: HeldTokens,
+  signal: AbortSignal,
+) {
   if (held.refresh === null) {
     throw new TokenRefused(`${provider.label} gave no way to renew the sign-in`, true)
   }
   const form = new URLSearchParams({ grant_type: 'refresh_token', refresh_token: held.refresh, client_id: clientId })
-  const renewed = await tokenCall(provider, form, Date.now())
+  const renewed = await tokenCall(provider, form, signal)
   return { ...renewed, refresh: renewed.refresh ?? held.refresh }
 }
 

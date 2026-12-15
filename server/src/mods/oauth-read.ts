@@ -6,10 +6,10 @@ import type { PollResponse } from '../pollers/fetch.js'
 import { rateLimiter } from '../rate-limit.js'
 import { modLogs } from '../store/mod-logic.js'
 import { requireOp, type ModCall } from './capabilities.js'
-import { freshTokens } from './oauth-held.js'
-import { headerOf, sendOauth } from './oauth-http.js'
+import { freshTokens, sameGrant } from './oauth-held.js'
+import { headerOf, oauthDeadline, sendOauth } from './oauth-http.js'
 import { loggedPath, readTarget } from './oauth-paths.js'
-import type { OauthKey } from './oauth-store.js'
+import { oauthStore, type OauthKey } from './oauth-store.js'
 import { signInAgain } from './oauth-tokens.js'
 import { grantOf } from './scopes.js'
 
@@ -78,11 +78,13 @@ function grantedProvider(call: ModCall, id: string): ModOauthProvider {
 
 /** One GET with the held access token; a 401 renews the token once and tries again. */
 async function readWith(key: OauthKey, provider: ModOauthProvider, url: URL): Promise<ModOauthResult> {
-  const get = async (bearer: string) => sendOauth({ url, method: 'GET', bearer, secrets: [], label: provider.label })
-  let tokens = await freshTokens(key, provider, null)
+  const deadline = oauthDeadline()
+  const get = async (bearer: string) =>
+    sendOauth({ url, method: 'GET', bearer, secrets: [], label: provider.label }, deadline)
+  let tokens = await freshTokens(key, provider, null, deadline)
   let response = await get(tokens.access)
   if (response.status === 401) {
-    tokens = await freshTokens(key, provider, tokens.access)
+    tokens = await freshTokens(key, provider, tokens.access, deadline)
     response = await get(tokens.access)
     if (response.status === 401) {
       throw signInAgain(provider)
@@ -107,8 +109,19 @@ interface Read {
   started: number
 }
 
-/** One line in the mod's log per read: provider, granted path, outcome and time, nothing read. */
+/** The last outcome logged for each mod's provider and path, so a run of the same is one line. */
+const lastLogged = new Map<string, string>()
+
+/**
+ * A line in the mod's log when a read's outcome differs from the last one: provider, granted
+ * path, outcome and time, nothing read. A read every few seconds then leaves other lines be.
+ */
 async function logRead({ modId, provider, path, started }: Read, outcome: string) {
+  const id = `${modId}:${provider}:${path}`
+  if (lastLogged.get(id) === outcome) {
+    return
+  }
+  lastLogged.set(id, outcome)
   const line = `Read ${path} on ${provider}: ${outcome} in ${String(Date.now() - started)} ms`
   await modLogs.system(modId, line, outcome === 'ok' ? 'info' : 'warn')
 }
@@ -126,6 +139,11 @@ function declared(manifest: ModManifest, id: unknown): ModOauthProvider | undefi
 export function oauthApi(manifest: ModManifest, run: Run): ModOauthApi {
   const modId = manifest.id
   return {
+    connected: async (provider) => {
+      const known = declared(manifest, provider)
+      const held = known === undefined ? null : await oauthStore.tokens({ mod: modId, provider: known.id })
+      return held !== null && known !== undefined && sameGrant(held, known)
+    },
     read: async (provider, path, query) => {
       const known = declared(manifest, provider)
       const read: Read = {

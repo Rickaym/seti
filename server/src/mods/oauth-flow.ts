@@ -1,11 +1,13 @@
-import type { ModOauthProvider, ModOauthSignInStart, ModOauthStatus } from '@seti/shared'
+import { oauthProviderWords, type ModOauthProvider, type ModOauthSignInStart, type ModOauthStatus } from '@seti/shared'
 import { MCP_SIGN_IN_TTL_MS } from '../config.js'
 import { refuseDelegates } from '../ea-guard.js'
 import { HttpError } from '../http.js'
 import { pkce } from '../mcp-direct-oauth.js'
 import { createSignInStates, type PendingSignIn } from '../mcp-direct-state.js'
 import { modHost } from './bundled.js'
-import { auditOauth } from './oauth-held.js'
+import { auditOauth, freshRun, sameGrant } from './oauth-held.js'
+import { oauthDeadline } from './oauth-http.js'
+import { revokeTokens } from './oauth-revoke.js'
 import { oauthStore, type OauthKey } from './oauth-store.js'
 import { exchangeCode, TokenRefused } from './oauth-tokens.js'
 
@@ -45,12 +47,16 @@ function runningProvider(key: OauthKey): ModOauthProvider {
 export async function oauthStatus(key: OauthKey, redirectUri: string | null): Promise<ModOauthStatus> {
   refuseDelegates(SIGN_IN)
   const provider = declaredProvider(key)
+  const held = await oauthStore.tokens(key)
+  const usable = held !== null && sameGrant(held, provider)
   return {
     mod: key.mod,
     provider: key.provider,
     label: provider.label,
     client_id_set: await oauthStore.hasClientId(key),
-    connected: await oauthStore.connected(key),
+    connected: usable,
+    grant_changed: held !== null && !usable,
+    asks: oauthProviderWords(provider),
     redirect_uri: redirectUri,
   }
 }
@@ -60,6 +66,7 @@ export async function setOauthClient(key: OauthKey, clientId: string | null, red
   refuseDelegates(SIGN_IN)
   const provider = declaredProvider(key)
   if (await oauthStore.setClientId(key, clientId)) {
+    freshRun(key)
     const signedOut = await oauthStore.removeTokens(key)
     const what = clientId === null ? 'Cleared' : 'Changed'
     const out = signedOut ? ' and signed it out' : ''
@@ -72,12 +79,27 @@ export async function setOauthClient(key: OauthKey, clientId: string | null, red
   return oauthStatus(key, redirectUri)
 }
 
-/** Removes the held tokens; Seti keeps the client ID so the user can sign in again. */
+/** How a revocation went, as the audit says it; nothing without a revocation endpoint. */
+function revokedWords(revoked: boolean | null, label: string): string {
+  if (revoked === null) {
+    return ''
+  }
+  return revoked ? ` and revoked it at ${label}` : `; ${label} did not confirm revoking it`
+}
+
+/**
+ * Revokes the held tokens at the provider where it offers revocation, then removes them; Seti
+ * keeps the client ID so the user can sign in again.
+ */
 export async function signOutOauth(key: OauthKey, redirectUri: string | null): Promise<ModOauthStatus> {
   refuseDelegates(SIGN_IN)
   const provider = declaredProvider(key)
+  const held = await oauthStore.tokens(key)
+  const clientId = await oauthStore.clientId(key)
+  const revoked = held === null || clientId === null ? null : await revokeTokens(provider, clientId, held)
   if (await oauthStore.removeTokens(key)) {
-    await auditOauth('mod.oauth_signin_removed', key, `Signed the ${key.mod} mod out of ${provider.label}`)
+    const summary = `Signed the ${key.mod} mod out of ${provider.label}${revokedWords(revoked, provider.label)}`
+    await auditOauth('mod.oauth_signin_removed', key, summary)
   }
   return oauthStatus(key, redirectUri)
 }
@@ -158,8 +180,9 @@ async function trade(pending: PendingSignIn<OauthPlan>, code: string): Promise<O
   if ((await oauthStore.clientId(plan)) !== plan.clientId) {
     return { ok: false, message: 'The client ID changed during the sign-in. Start it again.', pending }
   }
-  const tokens = await exchangeCode(provider, { ...plan, code })
+  const tokens = await exchangeCode(provider, { ...plan, code }, oauthDeadline())
   await oauthStore.putTokens(plan, tokens)
+  freshRun(plan)
   return { ok: true, message: `The ${plan.mod} mod is signed in to ${provider.label}.`, pending }
 }
 
@@ -182,5 +205,24 @@ export async function finishOauth(query: OauthCallbackQuery, owner: string): Pro
   } catch (e) {
     const reason = e instanceof HttpError || e instanceof TokenRefused ? e.message : 'The sign-in failed'
     return { ok: false, message: `${reason}. Start the sign-in again.`, pending }
+  }
+}
+
+/**
+ * Removes the client IDs and tokens Seti holds for a provider no hosted mod declares any more,
+ * such as after a release drops it, since no route could reach them to sign out.
+ */
+export async function sweepOauthSignIns(): Promise<void> {
+  for (const key of await oauthStore.held()) {
+    let declared = true
+    try {
+      declaredProvider(key)
+    } catch {
+      declared = false
+    }
+    if (!declared && (await oauthStore.removeAll(key))) {
+      const summary = `Removed the ${key.provider} sign-in Seti held for the ${key.mod} mod, which no longer declares it`
+      await auditOauth('mod.oauth_signin_removed', key, summary, 'system')
+    }
   }
 }

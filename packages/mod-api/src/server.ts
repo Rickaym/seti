@@ -267,6 +267,8 @@ export interface ModOauthResult {
  * 429 also carries `retryAfterSeconds`.
  */
 export interface ModOauthApi {
+  /** Whether Seti holds a sign-in it would use now; false once the user disconnects. */
+  connected: (provider: string) => Promise<boolean>
   /** GETs `path`, exactly as the grant names it, with only the query parameters it lists. */
   read: (provider: string, path: string, query?: Readonly<Record<string, string>>) => Promise<ModOauthResult>
 }

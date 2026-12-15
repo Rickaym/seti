@@ -4187,7 +4187,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
 - MOD-45: A bundled mod MAY read one HTTP API through an OAuth sign-in the control room holds,
   with the `oauth.read` capability. Each provider names https authorization and token endpoints on
   a host name, the exact scopes, one API host and exact GET paths with the query names each takes;
-  consent shows all of them, and an update that changes any MUST ask for consent again. A
+  consent shows all of them. Held tokens MUST carry a fingerprint of that declaration, and the
+  control room MUST NOT use them once the mod declares the provider differently, for any tier,
+  until the user connects again; the mod's settings then say so with the new consent words. A
   third-party manifest that asks for it MUST be refused, and one that asks for it MUST be marked
   `securitySensitive`. The sign-in is Authorization Code with PKCE (S256) on the user's own client
   ID, with no client secret; its state and verifier are bound to the browser session that started
@@ -4195,19 +4197,23 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `/api/mod-oauth/callback` on the address the sign-in started on. Tokens and the client ID MUST be
   sealed in the secret store and MUST NOT reach the mod, its UI half, an error, a log or the audit
   log. Only the user sets the client ID, connects or disconnects: the control room MUST refuse the
-  EA, agents, mods and paired devices, and the EA has no tool for it. The audit log records a client
-  ID change, a sign-in started, finished, failed or removed, and a failed renewal, without a value.
+  EA, agents, mods and paired devices, and the EA has no tool for it. Disconnect revokes the
+  sign-in where the provider declares an RFC 7009 endpoint, and the control room removes what it
+  holds for a provider no mod declares any more. The audit log records a client ID change, a
+  sign-in started, finished, failed, set aside or removed, and a failed renewal, without a value.
   Why: a service with no MCP server can still feed a mod the user turned on, without a token in
   mod code or a secret in Seti.
 - MOD-46: An `oauth.read` read MUST name a granted path exactly with only its listed query names,
   or be refused before any request. The control room sends the GET itself through the mods' fetch
   (https, public addresses, Seti's own names refused) to the declared API host alone, with no header
-  the mod chooses, follows no redirect, takes an answer of at most 256 KB within 10 seconds, and
+  the mod chooses, follows no redirect, takes an answer of at most 256 KB within one 10-second
+  deadline for the whole read, renewals included, and
   counts it against 6 reads a minute and 240 an hour per mod and provider; a provider's 429 reaches
   the mod with its Retry-After. A 401 renews the access token once; a renewal refused with
   `invalid_grant` ends the sign-in. A read the mod makes while answering the EA, an agent or another
-  mod is refused as in MOD-42. Each read writes one line to the mod's log with the path, the
-  outcome and the time, never the answer.
+  mod is refused as in MOD-42; a mod's own timers carry no caller and may read, as for MCP reads.
+  The token endpoint's answer is read unredacted on the server alone. A read writes a line to the
+  mod's log with the path, the outcome and the time when its outcome changes, never the answer.
 
 ## 18. Public surfaces
 

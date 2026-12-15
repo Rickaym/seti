@@ -53,6 +53,21 @@ describe("a mod's sign-in routes", () => {
     expect(await sendOk('GET', BASE)).toMatchObject({ client_id_set: true, connected: false })
   })
 
+  it("keep a mod sign-in's state apart from MCP sign-ins, and finish nothing without a credential", async () => {
+    const { authorization_url } = await sendOk<{ authorization_url: string }>('POST', `${BASE}/sign-in`, {})
+    const state = new URL(authorization_url).searchParams.get('state') ?? ''
+    const shown = async (res: Response) =>
+      (await sendRaw('GET', (res.headers.get('location') ?? '').replace(/^\/api/, ''))).text()
+    const atMcp = await sendRaw('GET', `/mcp/auth/callback?code=c&state=${state}`)
+    expect(await shown(atMcp)).toContain('not one Seti is waiting for')
+    const bare = await app.request(`/api/mod-oauth/callback?code=c&state=${state}`, { headers: { host: 'localhost' } })
+    expect(bare.status).not.toBe(303)
+    expect(await bare.text()).not.toContain('Signed in')
+    const atMod = await sendRaw('GET', `/mod-oauth/callback?code=c&state=${state}`)
+    expect(atMod.status).toBe(303)
+    expect(await shown(atMod)).not.toContain('not one Seti is waiting for')
+  })
+
   it('answer 404 for a mod or provider no grant declares', async () => {
     expect((await send('GET', '/mod-oauth/sample/other')).status).toBe(404)
     expect((await send('GET', '/mod-oauth/weather/tunes')).status).toBe(404)

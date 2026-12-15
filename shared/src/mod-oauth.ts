@@ -55,6 +55,8 @@ export const modOauthProvider = z.strictObject({
   label: z.string().trim().min(1).max(40),
   authorize: endpoint,
   token: endpoint,
+  /** The provider's RFC 7009 revocation endpoint, where it offers one; Disconnect calls it. */
+  revoke: endpoint.optional(),
   scopes: z
     .array(z.string().regex(/^[A-Za-z0-9._:-]{1,80}$/, 'A scope is letters, digits and . _ : -'))
     .min(1)
@@ -80,9 +82,13 @@ function pathWords(api: string, { path, query }: { path: string; query: readonly
  * A provider as consent names it: its label, the scopes its sign-in asks for, where the user
  * signs in and every URL a read may GET, so widening any of them shows as a change.
  */
-export const oauthProviderWords = (provider: ModOauthProvider) =>
-  `${provider.label} (scopes ${provider.scopes.join(', ')}; sign-in at ${new URL(provider.authorize).hostname}; ` +
-  `only ${provider.paths.map((one) => pathWords(provider.api, one)).join(', ')})`
+export function oauthProviderWords(provider: ModOauthProvider): string {
+  const signIn = new URL(provider.authorize).hostname
+  const tokens = new URL(provider.token).hostname
+  const where = tokens === signIn ? `sign-in at ${signIn}` : `sign-in at ${signIn}, tokens at ${tokens}`
+  const urls = provider.paths.map((one) => pathWords(provider.api, one)).join(', ')
+  return `${provider.label} (scopes ${provider.scopes.join(', ')}; ${where}; only ${urls})`
+}
 
 /** The providers an oauth.read grant names. */
 export const modOauthProviders = z
@@ -118,6 +124,10 @@ export interface ModOauthStatus {
   label: string
   client_id_set: boolean
   connected: boolean
+  /** Seti holds a sign-in made for an earlier grant of the mod, which it no longer uses. */
+  grant_changed: boolean
+  /** What connecting allows, in the words consent uses. */
+  asks: string
   /** Seti's callback on the address this page is on; null when Seti cannot tell that address. */
   redirect_uri: string | null
 }

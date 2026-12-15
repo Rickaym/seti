@@ -260,6 +260,8 @@ export const AUDIT_KINDS = [
   'mod.oauth_signin_failed',
   'mod.oauth_signin_removed',
   'mod.oauth_refresh_failed',
+  'mod.oauth_grant_changed',
+  'mod.oauth_signin_revoked',
   'system.started',
   'system.stopping',
   'system.launch_canary',

@@ -17,11 +17,19 @@ export interface OauthRequest {
   secrets: readonly string[]
   /** What the provider is called in Seti's own words. */
   label: string
+  /**
+   * The token endpoint's answer is read on the server alone, so it is not redacted: a provider
+   * may repeat the refresh token it was sent, which must be kept as it is.
+   */
+  keepAnswer?: boolean
 }
 
 const FORM_MAX_BYTES = 16 * 1024
 
-const isTimeout = (text: string) => /did not answer within|aborted|TimeoutError/i.test(text)
+const isTimeout = (text: string) => /did not answer within|aborted|TimeoutError|timed? ?out/i.test(text)
+
+/** The one deadline a read or a sign-in step has, renewals and retries included. */
+export const oauthDeadline = () => AbortSignal.timeout(MCP_READ_LIMITS.timeoutMs)
 
 /** A failed request in Seti's words: a status and a line naming the provider, never a value. */
 function refusalOf(request: OauthRequest, e: unknown): HttpError {
@@ -45,7 +53,7 @@ function refusalOf(request: OauthRequest, e: unknown): HttpError {
  * Sends one request on the poller's fetch: public addresses only, https only, Seti's own names
  * refused and no redirect followed. The answer has every secret cut out.
  */
-export async function sendOauth(request: OauthRequest): Promise<PollResponse> {
+export async function sendOauth(request: OauthRequest, signal: AbortSignal): Promise<PollResponse> {
   const named = new Map(request.secrets.map((value, i) => [`s${String(i)}`, value]))
   if (request.bearer !== undefined) {
     named.set('bearer', request.bearer)
@@ -60,6 +68,7 @@ export async function sendOauth(request: OauthRequest): Promise<PollResponse> {
     timeoutMs: MCP_READ_LIMITS.timeoutMs,
     httpsOnly: true,
     noRedirects: true,
+    keepAnswer: request.keepAnswer === true,
     testUpstream:
       MOD_TEST_UPSTREAM === null ? null : { matches: (host) => host.endsWith('.test'), port: MOD_TEST_UPSTREAM },
   })
@@ -71,7 +80,7 @@ export async function sendOauth(request: OauthRequest): Promise<PollResponse> {
     ...(request.bearer === undefined ? {} : { secretHeaders: { authorization: 'Bearer {{bearer}}' } }),
   }
   try {
-    return await fetcher({ url: request.url.href, init }, AbortSignal.timeout(MCP_READ_LIMITS.timeoutMs))
+    return await fetcher({ url: request.url.href, init }, signal)
   } catch (e) {
     throw refusalOf(request, e)
   }

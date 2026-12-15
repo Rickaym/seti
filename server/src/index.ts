@@ -59,6 +59,7 @@ import { startMcpLoginKeeper } from './mcp-login-keeper.js'
 import { startMemoryFloor } from './memory-floor.js'
 import { modHost } from './mods/bundled.js'
 import { watchDevMods } from './mods/dev.js'
+import { sweepOauthSignIns } from './mods/oauth-flow.js'
 import { startModUpdates } from './mods/updates.js'
 import { connectNode } from './node-split.js'
 import { notifyInterrupted } from './notifications.js'
@@ -295,6 +296,7 @@ watchSilentSessions()
 followLiveContext()
 await preparePush()
 await modHost.start()
+await sweepOauthSignIns()
 await watchDevMods()
 startModUpdates()
 notifyInterrupted(interrupted.notify)
