@@ -44,11 +44,10 @@ export const eaRow = (page: Page) =>
 export const needsYouItem = (page: Page) => appHeader(page).getByRole('button', { name: /agents? needs? you$/ })
 
 /**
- * The tools' Status button, shown only while something wants a look: the sidebar's tools, or
- * More's tiles on a phone. Its name says what, such as "2 things to check" or "Reconnecting".
+ * The tools' Status button, shown only while something wants a look: the sidebar's tools or its
+ * rail, or More's tiles on a phone. Its name says what, such as "2 things to check".
  */
-export const statusTool = (page: Page) =>
-  page.getByRole('navigation', { name: 'Tools' }).locator('[data-slot="status-tool"]')
+export const statusTool = (page: Page) => page.locator('[data-slot="status-tool"]')
 
 /** The Status button where a phone finds it: among More's tiles, opened first. */
 export async function reachStatusTool(page: Page): Promise<Locator> {
@@ -155,11 +154,30 @@ export const sectionButton = (page: Page, name: string, options: NameOptions = {
 /** The desktop sidebar: agents, rows and the icon grid. */
 export const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Sidebar' })
 
-/** A button on the sidebar's footer icon grid, such as Pad, Terminals or Group chat. */
+/** A button on the open sidebar's row of tools, such as Pad, Terminals or Group chat. */
 export const sidebarButton = (page: Page, name: string, options: NameOptions = {}) =>
   sidebar(page)
     .getByRole('navigation', { name: 'Tools' })
     .getByRole('button', { name, ...options })
+
+/** The collapsed rail's Tools button; its name adds ", Away on" while Away is on. */
+export const railToolsButton = (page: Page) => sidebar(page).locator('[data-slot="rail-tools"]')
+
+/** The menu the rail's Tools button opens beside the rail. */
+export const railToolsMenu = (page: Page) => page.getByRole('dialog', { name: 'Tools' })
+
+/** A tool where the desktop keeps it: the open sidebar's row, or the rail's Tools menu, opened. */
+export async function reachSidebarTool(page: Page, name: string, options: NameOptions = {}): Promise<Locator> {
+  if ((await sidebar(page).getAttribute('data-shape')) !== 'rail') {
+    return sidebarButton(page, name, options)
+  }
+  if (!(await railToolsMenu(page).isVisible())) {
+    await railToolsButton(page).click()
+  }
+  return railToolsMenu(page)
+    .getByRole('navigation', { name: 'Tools' })
+    .getByRole('button', { name, ...options })
+}
 
 /** The phone's More tab. */
 export const menuButton = (page: Page) =>

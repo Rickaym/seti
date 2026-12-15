@@ -5,7 +5,7 @@ import { openReadyEa, rowButton } from './support/calm-ea.js'
 import { tokenColour } from './support/calm-layout.js'
 import { botSays, fakeEa } from './support/fake-ea.js'
 import { expect, test } from './support/fixtures.js'
-import { appHeader, eaRow, sidebar } from './support/frame.js'
+import { appHeader, eaRow, railToolsButton, sidebar } from './support/frame.js'
 import { expectHint, openHint } from './support/hint.js'
 
 test.use({ permissions: ['microphone'] })
@@ -243,7 +243,7 @@ test('collapsed to a rail, the EA icon alone shows the live state and opens the 
   await expect(eaRow(page).getByRole('button')).toHaveCount(1)
   await expect(icon.locator('[data-glyph="running"]')).toBeVisible()
   const box = await boxOf(icon)
-  const grid = await boxOf(tools(page))
+  const grid = await boxOf(railToolsButton(page))
   expect(box.y + box.height).toBeLessThanOrEqual(grid.y + 1)
   await icon.click()
   await expect(page).toHaveURL(/#ea$/)

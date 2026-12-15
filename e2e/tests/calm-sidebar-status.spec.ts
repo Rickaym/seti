@@ -9,6 +9,8 @@ import {
   needsYouItem,
   statusBar,
   statusItem,
+  railToolsButton,
+  railToolsMenu,
   statusTool,
 } from './support/frame.js'
 import { crowdSky, quietSky } from './support/sky-crowd.js'
@@ -82,7 +84,7 @@ test('the work items and the plan sit under the tools, and health waits behind o
   await page.keyboard.press('Escape')
 })
 
-test('collapsed to the rail the section is a usage ring, the tools keep the button, and every item waits in Status', async ({
+test('collapsed to the rail the tools fold into one button beside the caution button, and every item waits in Status', async ({
   page,
   request,
 }) => {
@@ -91,11 +93,14 @@ test('collapsed to the rail the section is a usage ring, the tools keep the butt
   await expect(statusTool(page)).toBeVisible()
   await page.keyboard.press('Control+b')
   await expect(sidebar(page)).toHaveAttribute('data-shape', 'rail')
-  const section = statusBar(page)
-  await expect(section).toHaveAttribute('data-shape', 'rail')
-  await expect(section.getByRole('button').filter({ visible: true })).toHaveCount(1)
-  await expect(section.getByRole('button', { name: 'Plan usage: Logged out' })).toBeVisible()
+  await expect(statusBar(page)).toHaveCount(0)
   await expect(statusTool(page)).toHaveAccessibleName('4 things to check')
+  await railToolsButton(page).click()
+  const menu = railToolsMenu(page)
+  await expect(menu.getByRole('button', { name: 'Plan usage: Logged out' })).toBeVisible()
+  await expect(menu.getByText('Sample on')).toBeVisible()
+  await expect(menu.locator('[data-slot="status-tool"]')).toHaveCount(0)
+  await page.keyboard.press('Escape')
 
   await statusTool(page).click()
   const list = healthSheet(page)

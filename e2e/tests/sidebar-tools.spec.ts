@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { awayState, awayTool, clearAway } from './support/away.js'
 import { expect, test } from './support/fixtures.js'
-import { sidebar, statusBar } from './support/frame.js'
+import { railToolsButton, railToolsMenu, sidebar, statusBar } from './support/frame.js'
 import { planAccount, servePlan, showDreams } from './support/sidebar-tools.js'
 
 test.use({ ownSeti: 'sidebar-tools' })
@@ -11,7 +11,8 @@ test.afterEach(async ({ request }) => {
   await clearAway(request)
 })
 
-const tools = (page: Page) => sidebar(page).getByRole('navigation', { name: 'Tools' })
+const tools = (page: Page) =>
+  sidebar(page).or(railToolsMenu(page)).getByRole('navigation', { name: 'Tools' }).filter({ visible: true })
 const toolNames = async (page: Page) =>
   tools(page)
     .getByRole('button')
@@ -44,10 +45,15 @@ test('the tools hold Away, leave Dreams to the palette and have no Terminal, in 
   await expect.poll(() => hashOf(page)).toBe('#dreaming.dreams')
   for (const shape of ['open', 'rail']) {
     await expect(sidebar(page)).toHaveAttribute('data-shape', shape)
+    if (shape === 'rail') {
+      await railToolsButton(page).click()
+      await expect(railToolsMenu(page)).toBeVisible()
+    }
     const names = await toolNames(page)
     expect(names[0], shape).toBe('Away')
     expect(names, shape).not.toContain('Dreams')
     expect(names, shape).not.toContain('Terminal')
+    await page.keyboard.press('Escape')
     await page.keyboard.press('Control+b')
   }
   await expect(sidebar(page)).toHaveAttribute('data-shape', 'open')
@@ -99,11 +105,15 @@ test('Away turns on with one click in the mode and length used last, and off wit
   await expect(hint(page)).toHaveText(/^Away in Flow until \d\d:\d\d [AP]M; click to turn off$/)
 
   await page.keyboard.press('Control+b')
+  await expect(railToolsButton(page)).toHaveAccessibleName('Tools, Away on')
+  await expect(railToolsButton(page).locator('[data-slot="away-mark"]')).toBeVisible()
   const railAway = await awayTool(page)
   await expect(railAway).toHaveAttribute('aria-pressed', 'true')
   await railAway.click()
-  await expect(railAway).toHaveAttribute('aria-pressed', 'false')
-  expect((await awayState(request)).on).toBe(false)
+  await expect(railToolsMenu(page)).toHaveCount(0)
+  await expect.poll(async () => (await awayState(request)).on).toBe(false)
+  await expect(railToolsButton(page)).toHaveAccessibleName('Tools')
+  await expect(railToolsButton(page).locator('[data-slot="away-mark"]')).toHaveCount(0)
   await page.keyboard.press('Control+b')
 })
 
@@ -133,8 +143,11 @@ test('the usage row reads the plan window, its reset and the week at a fixed hei
   }
 
   await page.keyboard.press('Control+b')
-  const ring = row.getByTestId('usage-ring')
-  await expect(ring).toHaveAttribute('data-percent', '100')
-  await expect(row.getByRole('button')).toHaveAccessibleName(/^Plan usage: 5-hour 100%/)
+  await expect(sidebar(page).locator('[data-slot="usage-row"]')).toHaveCount(0)
+  await railToolsButton(page).click()
+  const railRow = railToolsMenu(page).locator('[data-slot="usage-row"]')
+  await expect(railRow.getByTestId('usage-row-bar')).toHaveAttribute('data-percent', '100')
+  await expect(railRow.getByRole('button')).toHaveAccessibleName(/^Plan usage: 5-hour 100%/)
+  await page.keyboard.press('Escape')
   await page.keyboard.press('Control+b')
 })

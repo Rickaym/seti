@@ -122,7 +122,8 @@ test('Ctrl+B collapses the sidebar to a rail and back, kept after a reload', asy
   const middle = (railBox?.x ?? 0) + (railBox?.width ?? 0) / 2
   expect(Math.abs(middle - ((sidebarBox?.x ?? 0) + (sidebarBox?.width ?? 0) / 2))).toBeLessThan(1)
   await expect(sidebar(page).getByRole('heading', { name: 'Agents', exact: true })).toHaveCount(0)
-  await expect(tool(page, 'Settings')).toBeVisible()
+  await expect(tools(page)).toHaveCount(0)
+  await expect(sidebar(page).getByRole('button', { name: 'Tools', exact: true })).toBeVisible()
 
   const rail = sidebar(page).getByRole('navigation', { name: 'Agents' })
   await rail.getByRole('button', { name: 'Agent beside the rail, idle' }).click()

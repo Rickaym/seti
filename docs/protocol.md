@@ -1155,8 +1155,8 @@ interrupted only for that.
   agents.
   Why: the owner wanted one mode where work keeps flowing while he is away and one where it does
   not, and Flow grants, so its table is fixed in code and every allow shows afterwards.
-- AWAY-10: The Away tool is a toggle button (`aria-pressed`) in the sidebar's row of tools, its
-  rail and More's tiles. One click while off turns Away on with no dialog, in the mode picked last
+- AWAY-10: The Away tool is a toggle button (`aria-pressed`) in the sidebar's row of tools, the
+  rail's Tools menu and More's tiles. One click while off turns Away on with no dialog, in the mode picked last
   and for the length chosen last (Hold until turned off on a fresh install); one click while on
   turns it off as AWAY-6 says. While on, the tool is filled in the attention colour, and its
   tooltip names the mode and the end time, such as "Away in Flow until 6:30 PM; click to turn
@@ -4480,8 +4480,14 @@ Optional and off by default: a maintenance session per agent that consolidates i
   page. More's EA row shows
   the state as a shape and a word or its inbox count; while the EA needs setup, the call shortcut and the palette's Start EA
   call open the EA page, whose setup card says what is missing; More then leaves the EA out of its settings groups, since the EA's page
-  opens its settings. Collapsed to a rail the section is the usage ring, the Status button
-  sits in the tools' column under the same rule, and every item waits in Status. In an installed app that draws its own title bar the sky
+  opens its settings. Collapsed to a rail, every item shares one centre line, scrolling agents
+  included, and the foot is, under the EA, the Status button under the same rule, the mods'
+  navigation views such as Pad, and one Tools button. Tools opens a menu beside the rail with
+  the tools as a labelled grid, which arrow keys move through, then the Update and mods' items
+  and the plan usage row; a tool acts as in the open sidebar and closes the menu, as Escape and
+  a click outside do, and focus returns to the button. The button carries one dot while any of
+  its tools has a count or news, and a mark in the attention colour while Away is on, which its
+  name also says ("Tools, Away on"). Every item waits in Status. In an installed app that draws its own title bar the sky
   bar is that title bar: at least 48 px tall, clear of the window's own
   controls, draggable where it holds no control. Under it a sidebar holds the shown workspace as one row that switches it, New agent, search, Home and Requests, the agent list, and at
   its foot the EA's row above one row of tools: Away (AWAY-10), the views mods place in the navigation (such as Pad),
@@ -4546,8 +4552,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   takes the bar. A fill is muted, takes the attention colour from 80 percent, and the failure
   colour only once a window is used up. Its tooltip names the login and every window with its
   reset, and the other accounts; a click opens the login switcher, or the account's settings
-  without saved logins. Without usage it says the account's state, such as Logged out. The rail
-  shows it as a ring with the same words in its tooltip; More keeps the plan's item in its status block.
+  without saved logins. Without usage it says the account's state, such as Logged out. The rail's
+  Tools menu shows the same row; More keeps the plan's item in its status block.
 - API-25: An agent's one mark is its planet: a circle in its colour (API-29) that is also its
   state, the same in the list, the rail, Needs you, the header, a grid tile, Requests, the command
   palette and on Home's map. The planet is filled while the agent runs, with a thin arc that orbits

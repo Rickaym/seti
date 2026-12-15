@@ -4,10 +4,13 @@ import { NewsDot } from '@/components/NewsDot'
 import { ICON_CORNER, SectionCount } from '@/components/SectionCount'
 import { describedBy } from '@/lib/described-by'
 import { cn } from '@/lib/utils'
-import { TOOL_CELL } from './tool-cell'
+import { labelled, TOOL_CELL } from './tool-cell'
 
-/** A row at the sidebar's foot, a column in its rail, labelled tiles on the phone's More. */
-export type GridShape = 'row' | 'column' | 'tiles'
+/**
+ * A row at the sidebar's foot, a lone icon on its rail, labelled tiles on the phone's More, or
+ * the labelled grid of the rail's Tools menu.
+ */
+export type GridShape = 'row' | 'column' | 'tiles' | 'menu'
 
 interface ToolProps {
   label: string
@@ -76,7 +79,7 @@ export function Tool(props: ToolProps) {
   const { dot = false, onSelect, onPick } = props
   const countId = useId()
   const newsId = useId()
-  const tiles = shape === 'tiles'
+  const tiles = labelled(shape)
   return (
     <Hint text={tiles ? '' : hint} side={shape === 'column' ? 'right' : 'top'}>
       <button
