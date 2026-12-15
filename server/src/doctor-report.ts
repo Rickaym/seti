@@ -2,7 +2,9 @@ import type { DoctorReport } from '@seti/shared'
 import { inBackground } from './background.js'
 import { mapChecks } from './doctor-map.js'
 import { hostChecks } from './doctor-run.js'
+import { searchChecks } from './doctor-search.js'
 import type { Check } from './doctor.js'
+import { indexStatus } from './ea-index.js'
 import { errorText } from './error-text.js'
 import { readSetupFacts, setupChecks } from './setup-checks.js'
 
@@ -40,5 +42,6 @@ export async function doctorReport({ fresh = false }: { fresh?: boolean } = {}):
   if (Date.now() - Date.parse(host.at) > HOST_MAX_AGE_MS) {
     inBackground('doctor', runHost)
   }
-  return mapChecks([...setupChecks(await readSetupFacts()), ...host.checks], host.at)
+  const search = searchChecks(await indexStatus())
+  return mapChecks([...setupChecks(await readSetupFacts()), ...host.checks, ...search], host.at)
 }

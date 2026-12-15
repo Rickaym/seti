@@ -3,6 +3,7 @@ import { ChevronRight, MessageSquareText, XIcon } from 'lucide-react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { SEARCH_CARD } from '@/components/ea/search-status'
 import { seedFind } from '@/components/find/find-seed'
 import { Button } from '@/components/ui/button'
 import { CALM_KBD } from '@/components/ui/calm-overlay'
@@ -18,7 +19,7 @@ import {
 } from '@/components/ui/command'
 import { useTasks } from '@/hooks/useTasks'
 import { inChordsFirst } from '@/lib/panels'
-import { navigate, type Route } from '@/lib/route'
+import { navigate, openSettingsCard, type Route } from '@/lib/route'
 import { cn } from '@/lib/utils'
 import { ConversationNote, ConversationResults } from './ConversationResults'
 import { PaletteRow } from './PaletteRow'
@@ -239,6 +240,11 @@ function PaletteBody({ route, initialQuery, onPick }: BodyProps) {
               onOpen={(hit) => {
                 onPick(() => {
                   openHit(conversations.query, hit)
+                })
+              }}
+              onSetup={() => {
+                onPick(() => {
+                  openSettingsCard('ea', SEARCH_CARD)
                 })
               }}
             />

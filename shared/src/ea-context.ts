@@ -55,11 +55,25 @@ export interface EaSearchHit {
   archived: boolean
 }
 
+/**
+ * Why a search matched by words alone: no embeddings endpoint, no pgvector in the database, a
+ * credential in the query, which never leaves the machine, or an endpoint that did not answer.
+ */
+export type MeaningOff = 'endpoint' | 'pgvector' | 'credential' | 'unanswered'
+
 export interface EaSearchResult {
   /** hybrid when embeddings took part; text when only full-text search did. */
   mode: EaSearchMode
+  /** Why a hybrid search fell back to text, or null; null too when text was asked for. */
+  meaning_off: MeaningOff | null
   hits: EaSearchHit[]
 }
+
+/** What matching by meaning needs that the install lacks, in the order to set it up. */
+export type MeaningMissing = 'endpoint' | 'pgvector'
+
+/** pgvector in Seti's database: created, on the server and ready to create, or not installed. */
+export type PgvectorState = 'installed' | 'available' | 'missing'
 
 export interface EaIndexStatus {
   documents: number
@@ -68,4 +82,11 @@ export interface EaIndexStatus {
   vector: boolean
   /** Whether Seti has a key to compute embeddings with. */
   embeddings: boolean
+  /** Empty when search matches by meaning; else what it needs first. */
+  missing: MeaningMissing[]
+  pgvector: PgvectorState
+  /** The commands a database superuser runs to give Seti pgvector, or null once it has it. */
+  pgvector_fix: string | null
+  /** Why the last embedding call failed, or null when it worked or none ran. */
+  embed_error: string | null
 }

@@ -3,6 +3,7 @@ import {
   SEARCH_QUERY_MIN,
   type ConversationHit,
   type ConversationSearchResult,
+  type MeaningOff,
   type RelatedMode,
 } from '@seti/shared'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -21,6 +22,8 @@ export interface ConversationSearch {
   hits: readonly ConversationHit[]
   related: readonly ConversationHit[]
   relatedMode: RelatedMode
+  /** Why related hits matched by words, once they came back. */
+  relatedOff: MeaningOff | null
   /** More exact hits exist past the shown ones. */
   hasMore: boolean
   searching: boolean
@@ -43,6 +46,7 @@ interface RelatedFound {
   key: string
   hits: readonly ConversationHit[]
   mode: RelatedMode
+  off: MeaningOff | null
 }
 
 const searchUrl = (q: string, extra: Record<string, string> = {}) =>
@@ -84,7 +88,7 @@ function startSearch(key: string, { setFound, setRelated }: Setters): () => void
   const related = setTimeout(() => {
     apiGet<ConversationSearchResult>(searchUrl(key, { related: 'true' }), controller.signal)
       .then((result) => {
-        setRelated({ key, hits: result.related, mode: result.related_mode })
+        setRelated({ key, hits: result.related, mode: result.related_mode, off: result.related_off })
       })
       .catch(() => undefined)
   }, RELATED_PAUSE_MS)
@@ -105,6 +109,7 @@ function viewOf(key: string | null, shown: Found | null, related: RelatedFound |
     hits,
     related: shown === null || extra === null ? [] : relatedShown(hits, extra.hits),
     relatedMode: extra?.mode ?? 'off',
+    relatedOff: extra?.off ?? null,
     hasMore: next !== null && hits.length < SHOWN_MAX,
     searching: key !== null && shown === null,
     timedOut,

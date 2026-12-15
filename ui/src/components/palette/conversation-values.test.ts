@@ -21,6 +21,7 @@ const search = (hits: ConversationHit[], related: ConversationHit[], hasMore: bo
   hits,
   related,
   relatedMode: 'words',
+  relatedOff: null,
   hasMore,
   searching: false,
   loadingMore: false,

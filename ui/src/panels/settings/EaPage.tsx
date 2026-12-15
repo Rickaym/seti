@@ -16,6 +16,7 @@ import { LiveContextCard } from '@/components/ea/LiveContextCard'
 import { PromptCard } from '@/components/ea/PromptCard'
 import { ProviderCard } from '@/components/ea/ProviderCard'
 import { RelayCheck } from '@/components/ea/RelayCheck'
+import { SearchCard } from '@/components/ea/SearchCard'
 import { SetupCard } from '@/components/ea/SetupCard'
 import { ToolsCard } from '@/components/ea/ToolsCard'
 import { UsageCard } from '@/components/ea/UsageCard'
@@ -242,6 +243,7 @@ export function EaPage() {
           </SettingRow>
         </SettingsCard>
         <UsageCard />
+        <SearchCard />
         <LiveContextCard />
         <ToolsCard />
         <PromptCard />

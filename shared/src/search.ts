@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { MeaningOff } from './ea-context.js'
 
 /** text: the query anywhere in a message, like a browser's find; words: every word, any order. */
 export const SEARCH_MODES = ['text', 'words'] as const
@@ -95,6 +96,8 @@ export interface ConversationSearchResult {
   /** With `related` alone: messages the EA's index finds related, best first, one per message. */
   related: ConversationHit[]
   related_mode: RelatedMode
+  /** With `related`: why the related hits matched by words, or null. */
+  related_off: MeaningOff | null
   /** The search ran out of time before it finished; more words narrow it. */
   timed_out: boolean
 }

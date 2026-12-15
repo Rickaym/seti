@@ -22,6 +22,7 @@ import {
 import { errorText } from './error-text.js'
 import { detectScopeHost } from './memory-scope.js'
 import { connect, databaseOf, errorCode, withDatabase, type Pool } from './pg.js'
+import { pgvectorFix } from './search-meaning.js'
 import { doctorProbes } from './store/doctor.js'
 import { MIGRATIONS } from './store/schema.js'
 
@@ -126,19 +127,12 @@ async function schemaChecks(pool: Pool, major: number): Promise<Check[]> {
     }
   }
   const vector = await within(DB_TIMEOUT_MS, doctorProbes.vector(pool))
-  const vectorFix = `sudo -u postgres psql -d ${databaseOf(DATABASE_URL)} -c 'CREATE EXTENSION IF NOT EXISTS vector'`
-  if (vector === 'installed') {
-    checks.push(check(s, 'ok', 'pgvector installed; the EA searches by embeddings'))
+  const fix = pgvectorFix(vector, major, databaseOf(DATABASE_URL))
+  if (fix === null) {
+    checks.push(check(s, 'ok', 'pgvector installed; search can match by meaning'))
   } else {
     const label = `pgvector ${vector === 'available' ? 'available but not created' : 'not installed'} (optional)`
-    checks.push(
-      check(
-        s,
-        'info',
-        label,
-        vector === 'available' ? vectorFix : `sudo apt-get install postgresql-${String(major)}-pgvector`,
-      ),
-    )
+    checks.push(check(s, 'info', label, fix))
   }
   return checks
 }

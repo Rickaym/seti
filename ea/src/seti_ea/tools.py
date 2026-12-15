@@ -913,6 +913,20 @@ def reply_outcome(deliveries: list[dict[str, Any]], archived: Sequence[str] = ()
     return f"Replied in the group chat. {template.format(who=f'@{first.get("handle")}')}"
 
 
+MEANING_OFF = {
+    "endpoint": "Seti has no embeddings endpoint",
+    "pgvector": "the database lacks pgvector",
+    "credential": "the query holds a credential, so it stayed on this machine",
+    "unanswered": "the embeddings endpoint did not answer",
+}
+
+
+def _matched_note(off: object) -> str:
+    """Says the search matched by words alone, and why, as the palette does."""
+    reason = MEANING_OFF.get(off) if isinstance(off, str) else None
+    return f" (Matched by words only: {reason}.)" if reason else ""
+
+
 def _waiting_reason(task: Mapping[str, Any]) -> str:
     if task.get("input_mode") != "wake":
         return "they go with the next message, or can be handed over now"
@@ -1409,10 +1423,11 @@ class EaTools:
         data = await self._seti.get("/ea/search", params)
         hits = dicts(data.get("hits")) if isinstance(data, dict) else []
         within = f" in {title_of(task)}" if task is not None else ""
+        matched = _matched_note(data.get("meaning_off") if isinstance(data, dict) else None)
         if not hits:
-            return ToolResult(f"Nothing in Seti's index matches {query}{within}.", "No matches")
+            return ToolResult(f"Nothing in Seti's index matches {query}{within}.{matched}", "No matches")
         now = self._now()
-        lines = [f"{plural(len(hits), 'excerpt')} for {query}{within}, best first:"]
+        lines = [f"{plural(len(hits), 'excerpt')} for {query}{within}, best first:{matched}"]
         for number, hit in enumerate(hits, 1):
             kind = str(hit.get("kind", "text")).replace("_", " ")
             if hit.get("task_id"):

@@ -9,6 +9,7 @@ import { useNearViewport } from '@/hooks/useNearViewport'
 import { useTasks } from '@/hooks/useTasks'
 import { ageLabel } from '@/lib/time'
 import { ArchivedPill } from '@/panels/tasks/StatusPill'
+import { MatchLine } from './MatchLine'
 import { groupByAgent, hitValue, MORE_HITS } from './conversation-values'
 import type { ConversationSearch } from './useConversationSearch'
 
@@ -119,9 +120,12 @@ function noteText(search: ConversationSearch): string | null {
 export function ConversationResults({
   search,
   onOpen,
+  onSetup,
 }: {
   search: ConversationSearch
   onOpen: (hit: ConversationHit) => void
+  /** Opens where matching by meaning is set up. */
+  onSetup: () => void
 }) {
   const glyphOf = useGlyphOf()
   return (
@@ -158,11 +162,7 @@ export function ConversationResults({
           ))}
         </CommandGroup>
       )}
-      {search.relatedMode === 'semantic' && (
-        <p className="px-3 py-2 text-meta text-muted-foreground">
-          Related search sends the query to the embeddings provider.
-        </p>
-      )}
+      <MatchLine mode={search.relatedMode} off={search.relatedOff} onSetup={onSetup} />
     </>
   )
 }

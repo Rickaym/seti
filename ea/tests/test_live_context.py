@@ -264,6 +264,17 @@ async def test_search_seti_within_a_task_and_with_nothing_found(tools: EaTools, 
     assert result.text == "Nothing in Seti's index matches redaction in Write deploy docs."
 
 
+async def test_search_seti_says_when_it_matched_by_words_alone(tools: EaTools, fake_seti: FakeSeti) -> None:
+    fake_seti.search_meaning_off = "pgvector"
+    fake_seti.search_hits = [search_hit("Deleted the customer's records.", task_id=TASK_DOCS)]
+
+    result = await tools.call("search_seti", {"query": "data destruction"})
+
+    assert result.text.splitlines()[0] == (
+        "1 excerpt for data destruction, best first: (Matched by words only: the database lacks pgvector.)"
+    )
+
+
 def test_the_prompt_answers_status_from_the_live_context() -> None:
     assert "Live Seti context" in SYSTEM_PROMPT
     assert "search_seti" in SYSTEM_PROMPT

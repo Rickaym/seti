@@ -103,10 +103,16 @@ export const eaIndex = {
       await sql<{ documents: number; embedded: number }[]>`SELECT COUNT(*)::int AS documents,
         COUNT(embedding)::int AS embedded FROM ea_doc`
     ).at(0) ?? { documents: 0, embedded: 0 },
-  /** Turns on vector search where pgvector is installed or this role may create it; else false. */
-  enableVector: async (): Promise<boolean> => {
+  /**
+   * Turns on vector search where pgvector is installed or, with `create`, this role may create it;
+   * else false. Only startup tries to create it, so a refused attempt is not logged every pass.
+   */
+  enableVector: async (create = true): Promise<boolean> => {
     const installed = async () => (await sql`SELECT 1 FROM pg_extension WHERE extname = 'vector'`).length > 0
     if (!(await installed())) {
+      if (!create) {
+        return false
+      }
       try {
         await sql`CREATE EXTENSION IF NOT EXISTS vector`
       } catch {

@@ -3322,6 +3322,20 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   Why: any process that takes a TCP port while the EA is down or restarting, another user's too,
   would receive a token the control room's API accepts as the EA; a socket in a folder only the
   control room's user may enter, and no sandbox mounts, cannot be taken that way.
+- EA-29: Search over the EA's index matches by words always and by meaning only when the control
+  room has an embeddings endpoint and pgvector is created in its database. `GET /api/ea/index`
+  says which of the two is missing, endpoint first, whether pgvector is on the database server,
+  the commands a database superuser runs to create it, how many documents are embedded of how
+  many, and why the last embedding call failed. The control room tries to create pgvector at start
+  and, after that, only checks for it on each indexing pass, so a superuser's `CREATE EXTENSION`
+  takes effect within a minute with no restart and a refused attempt is not repeated. Every
+  search over the index answers why it matched by words when meaning was asked for: no endpoint,
+  no pgvector, a credential in the query, or an endpoint that did not answer. The palette, the
+  EA's `search_seti` and agents' search say so in plain words; Settings, EA, Search and the
+  doctor's Search section show the state, the missing step with its command, and the first
+  embedding run's progress. Off is a normal state, shown muted and as info, never as an error;
+  only a failing embedding call warns.
+  Why: a search that silently falls back to words looks broken to someone asking about a topic.
 
 ## 15. Resilience
 
@@ -4361,8 +4375,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   Search conversations. It asks for hits 200 ms after typing stops and for related ones in a
   separate request only after an 800 ms pause, shows only the answer to the current query, groups
   hits under each agent's planet and name with up to 8 related messages its hits do not hold in
-  their own group below, says in one quiet line when related search sent the query to the
-  embeddings provider, and opens a hit's agent with find on that message, in the hit's workspace.
+  their own group below, says in one quiet line whether the related messages matched by words or
+  by meaning and, from `related_off`, why not by meaning (EA-29), with Set up opening the Search
+  card when an endpoint or pgvector is what is missing, and opens a hit's agent with find on that message, in the hit's workspace.
 - API-7: Lenient reads: a client MUST fail only on a wrong outer shape. A bad field takes a
   default, a bad list item is dropped, an unknown enum value takes a safe default (`idle` for
   status), and each repair is reported.
