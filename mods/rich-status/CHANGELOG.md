@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+Wispr Flow reads work with Wispr Flow's server, which opens a session before it answers. When a read fails, the Wispr Flow row says why and what to do: add Wispr Flow in Settings, MCP servers, sign in to it, or wait while it does not answer. Wispr Flow is found by its address, whatever name you gave it.
+
 ## 0.1.2
 
 The card's top line marks a meeting on now with a small dot, so the video icon shows once, on the tile.

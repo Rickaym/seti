@@ -4157,7 +4157,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   MUST be refused, and one that asks for it MUST be marked `securitySensitive`; the EA and agents
   MUST NOT turn on or off, or change the settings of, a mod that asks for it, whatever its flag.
   The control room makes each call in its own process, over HTTPS to the URL its connector list
-  names, with the host's own MCP sign-in saved for exactly that URL, never an agent's session or
+  names, whatever name the user's own server entry at that URL carries, with the host's own MCP
+  sign-in saved for exactly that URL, never an agent's session or
   a credential bundle, and the token MUST NOT reach the mod, its UI half, an error, a log or the
   audit log. It MUST refuse a server the grant does not name, one the user has not signed in to, and a tool the server's own
   `tools/list` does not mark `readOnlyHint: true`, or marks `destructiveHint: true`; a tool with no
@@ -4166,11 +4167,17 @@ Optional and off by default: a maintenance session per agent that consolidates i
   hint is the server's claim, so the user's choice of server is the defence that remains.
 - MOD-41: A mod's MCP read MUST carry arguments of at most 16 KB and take an answer of at most
   256 KB, end within 10 seconds, and count against 10 reads a minute and 120 an hour per mod. It
-  speaks stateless MCP, one request per call with no session, offers no sampling, elicitation or
-  roots, answers no question a server asks, follows no redirect and never streams to the mod. A refusal reaches the mod as a status and the control
-  room's own words, with a server's message cleaned to one line without addresses, secrets or the
-  token. Each read writes one line to the mod's log with the server, the tool, the outcome and the
-  time, never the arguments or the answer.
+  speaks stateless MCP first, one request per call with no session; when a server refuses the
+  stateless tool list and takes `initialize`, it reads in a session of the older revisions, ends
+  the session after the read and goes straight to one for that server for an hour. It offers no
+  sampling, elicitation or roots, answers no question a server asks, follows no redirect and never
+  streams to the mod. A refusal reaches the mod as a status, a reason from a fixed list (not
+  added, signed out, not listed, not read-only, timeout and the like) and the control room's own
+  words, with a server's message cleaned to one line without addresses, secrets or the token. Each
+  read writes one line to the mod's log with the server, the tool, the outcome with its reason
+  and the server's HTTP status, and the time, never the arguments, the answer or the server's
+  words; the control room's own log gets one such line each time the outcome of a mod's reads of
+  a server changes.
 - MOD-42: Only a mod's own server code causes an MCP read. No route, op or tool passes a call
   through, and the control room MUST refuse a read made while the mod answers the EA, an agent or
   another mod: its route or command answering one of them, or its code run for an event they
@@ -4187,8 +4194,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   text passes `plainLine` and shows as text, people show only as initials, and a Join or Open link
   shows only for an https link on `meet.google.com`, `zoom.us` or its subdomains, or
   `teams.microsoft.com`. Its Wispr Flow source reads only through `mcp.read` on `wispr-flow`
-  (MOD-40), only while the user's own route asks, at most every three minutes, and a source with
-  no readable calendar tool says so in the mod's settings. The mod and each source start off; with
+  (MOD-40), only while the user's own route asks, at most every three minutes. A source that
+  cannot be read says why in the mod's settings, with the next step: the server is not added or
+  not signed in to in Settings, MCP servers, offers no calendar tool, does not mark its calendar
+  tools read-only, or did not answer in time. The mod and each source start off; with
   no source on, its card renders nothing. The card, the panel and Today judge what is on by the
   browser's own clock, however old the last poll: an event drops at its end, and next up shows as
   on from its start. When a source's read fails, the events it last read serve for 15 minutes from
