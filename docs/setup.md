@@ -787,11 +787,16 @@ command line. Servers that sign in with OAuth show Sign in once added.
 Sign in sends you to the provider and the provider sends you straight back to the address you
 have Seti open on, on the phone app too, with nothing to paste. A server that offers client
 registration needs nothing more. A server with your own OAuth client, such as Google's, shows
-Redirect URI on its card: the callback on the address you are using, such as
-`https://seti.example.com/api/mcp/auth/callback`. Add it to the client's authorized redirect URIs
-at the provider (for Google, a client of type Web application). A VPN-only address works, since
-only your own browser follows the redirect; the public addresses for share links and webhooks
-never serve it. A server that accepts only `localhost` addresses keeps the paste box, and Paste
+Redirect URI on its card: the exact address its sign-in sends, the callback on the address you
+are using, such as `https://seti.example.com/api/mcp/auth/callback`. Add it to the authorized
+redirect URIs of the client whose ID the server was added with. For Google that client must be of
+type Web application; a Desktop app client has no redirect URIs to add, so a server added with one
+needs a new Web application client: remove the server and add it again with the new client's ID
+and secret. Google accepts `https` on a public domain, and plain `http` only on `localhost` and
+`127.0.0.1`. On `http://seti.localhost` the card says to open Seti on `http://localhost` with the
+same port instead, and Sign in stops before sending you to the provider. A VPN-only address works,
+since only your own browser follows the redirect; the public addresses for share links and
+webhooks never serve it. A server that accepts only `localhost` addresses keeps the paste box, and Paste
 instead in the sign-in dialog does the same on demand.
 
 ### An MCP server that needs your machine
