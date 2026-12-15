@@ -266,6 +266,7 @@ test('Vim mode steps back and forward through your own messages with { and }', a
   await page.getByRole('combobox', { name: 'Reply' }).click()
   await page.keyboard.press('Escape')
   await expect(mode(page)).toHaveText('NORMAL')
+  await expect(own(4)).toBeVisible()
 
   await page.keyboard.press('{')
   await expect(own(4)).toHaveAttribute('data-own-flash', '')
