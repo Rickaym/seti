@@ -238,9 +238,10 @@ with another top-level folder.
 - **Doctor.** `server/src/doctor-run.ts` lists the host checks in `seti doctor`'s order, which
   `doctor-cli.ts` prints and `doctor-report.ts` runs inside the server at most every ten minutes.
   `setup-checks.ts` adds the checks only the server can make, and `doctor-map.ts` gives each check
-  its id and picks what the Home card lists, with the page that fixes it (RES-44). The UI reads it
-  through `ui/src/hooks/useDoctor.ts`; the card's dismissal lives in this browser
-  (`ui/src/lib/first-day.ts`).
+  its id and picks what Home lists, with the page that fixes it (RES-44). The UI reads it through
+  `ui/src/hooks/useDoctor.ts` and draws it as `FirstDayCard.tsx` before the first agent and
+  `SetupCaution.tsx` after, both in `ui/src/panels/home/`; the list's dismissal lives in this
+  browser (`ui/src/lib/first-day.ts`).
 - **Database shape.** `server/src/db-shape-cli.ts` runs `takeShape` in `server/src/db-shape.ts`,
   which reads the catalog (`db-catalog.ts`) and describes each column with `db-shape-columns.ts`
   and `db-shape-json.ts` in one read-only transaction. `db-shape-words.ts` collects Seti's words

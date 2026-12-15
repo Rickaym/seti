@@ -1,5 +1,9 @@
+import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
 import type { DoctorCheck, DoctorItem, DoctorReport } from '@seti/shared'
+import { openSeedDb } from './db.js'
+import { paths } from './env.js'
+import { unique } from './fixtures.js'
 
 const check = (id: string, section: string, state: DoctorCheck['state'], label: string): DoctorCheck => ({
   id,
@@ -64,7 +68,27 @@ export async function serveDoctor(page: Page, current: () => DoctorReport): Prom
   await page.route('**/api/system/doctor', async (route) => route.fulfill({ json: { data: current() } }))
 }
 
+/** Home as on a brand-new install: no agent, live or archived. */
+export async function serveNoAgents(page: Page): Promise<void> {
+  await page.route('**/api/tasks', async (route) => route.fulfill({ json: { data: [] } }))
+  await page.route('**/api/tasks/archived', async (route) => route.fulfill({ json: { data: [] } }))
+}
+
+/** An idle agent, so Home is past the install's first day. */
+export async function seedAgent(): Promise<void> {
+  const db = openSeedDb()
+  await db.idleTask(randomUUID(), unique('Setup agent'), paths.checkout, new Date().toISOString())
+  await db.close()
+}
+
+/** The first-day card at the top of Home, shown while the install has no agent. */
 export const firstDayCard = (page: Page) => page.getByRole('main').getByRole('region', { name: 'Still to set up' })
+
+/** The caution button on Home's title row, named with the item count. */
+export const setupButton = (page: Page) => page.getByRole('main').getByRole('button', { name: /^Still to set up/ })
+
+/** The list the caution button opens: a popover, or a bottom sheet on a phone. */
+export const setupList = (page: Page) => page.getByRole('dialog', { name: 'Still to set up' })
 
 /** The next read of the doctor's report, started before the page asks for it. */
 export const doctorRead = async (page: Page) =>
