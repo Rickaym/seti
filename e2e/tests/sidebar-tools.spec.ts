@@ -30,7 +30,9 @@ async function goTo(page: Page, name: string, timeout = 10_000): Promise<void> {
     .click({ timeout })
 }
 
-test('the tools hold Away and leave Dreams to the palette, in the row and the rail', async ({ page }) => {
+test('the tools hold Away, leave Dreams to the palette and have no Terminal, in the row and the rail', async ({
+  page,
+}) => {
   await showDreams(page)
   const shown = page.waitForResponse('**/api/mods/dreaming/shown')
   await page.goto('/#home')
@@ -45,6 +47,7 @@ test('the tools hold Away and leave Dreams to the palette, in the row and the ra
     const names = await toolNames(page)
     expect(names[0], shape).toBe('Away')
     expect(names, shape).not.toContain('Dreams')
+    expect(names, shape).not.toContain('Terminal')
     await page.keyboard.press('Control+b')
   }
   await expect(sidebar(page)).toHaveAttribute('data-shape', 'open')

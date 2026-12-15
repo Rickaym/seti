@@ -38,6 +38,7 @@ import { useActiveLayout } from '@/panels/tasks/agents-layouts'
 import { useOwnStepChords } from '@/panels/tasks/own-steps'
 import { useNextUnseen } from '@/panels/tasks/useNextUnseen'
 import { WorkspaceCommands } from '@/panels/tasks/workspaces/WorkspaceCommands'
+import { HomeTerminalDialog } from '@/panels/terminal/HomeTerminalDialog'
 import { KeptTerminals } from '@/panels/terminal/KeptTerminals'
 import { terminalAgent } from '@/panels/terminal/terminal-store'
 import { CalmFrame } from '@/shell/calm/CalmFrame'
@@ -198,6 +199,7 @@ function Layers({ route }: { route: Route }) {
       <ModAskToasts />
       <ModViewSheet />
       <InputHookOverlays />
+      <HomeTerminalDialog />
       <KeptTerminals />
     </>
   )

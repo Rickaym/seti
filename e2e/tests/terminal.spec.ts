@@ -9,6 +9,7 @@ import { sidebarButton } from './support/frame.js'
 import { expectGridOn, openInGrid, toggleGrid } from './support/grid.js'
 import { expectHint } from './support/hint.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
+import { shownRows, slowWiderFont } from './support/terminal-rows.js'
 import {
   openHomeTerminal,
   openTerminalTab,
@@ -37,6 +38,7 @@ test("Ctrl+` opens the agent's Terminal tab with no shell, and a shell in its fo
 }) => {
   const title = unique('Terminal')
   const id = await startIdleAgent(request, title)
+  await slowWiderFont(page)
   await page.goto(`/#agents/${id}`)
   await expect(agentHeader(page).getByRole('heading', { name: title })).toBeVisible()
   await page.keyboard.press('Control+Backquote')
@@ -55,10 +57,14 @@ test("Ctrl+` opens the agent's Terminal tab with no shell, and a shell in its fo
   const shells = async () => (await apiData<AgentProcesses>(request, `/tasks/${id}/processes`)).terminals
   await expect.poll(shells).toMatchObject([{ attached: true, sandboxed: false, shell: '/bin/bash' }])
   const [{ pid }] = (await shells()) as [TerminalStatus]
+  await expect.poll(async () => (await shownRows(terminal)).at(-1)).toMatch(/\$$/u)
+  const live = await shownRows(terminal)
 
   await page.reload()
   await openTerminalTab(page)
-  await expect(screenOf(terminal)).toContainText(/echo seti-drawer.*seti-drawer/u)
+  await expect
+    .poll(async () => shownRows(terminal), { message: 'the replay reads as the shell wrote it' })
+    .toEqual(live)
   await expect.poll(async () => (await shells())[0]).toMatchObject({ pid, attached: true })
 
   await sidebarButton(page, 'Settings').click()

@@ -45,9 +45,17 @@ function fitKeepingScroll(term: Terminal, fit: FitAddon): void {
 /** Each terminal's search, loaded as it opens. */
 const searches = new WeakMap<Terminal, SearchAddon>()
 
+interface Xterm {
+  ref: RefCallback<HTMLDivElement>
+  term: Terminal | null
+  /** Its cells are measured in its own font, so its size is the one the shell should get. */
+  measured: boolean
+}
+
 /** Opens xterm where the returned ref lands, fitted as it resizes and in Seti's theme. */
-function useXterm(themeKey: string): { ref: RefCallback<HTMLDivElement>; term: Terminal | null } {
+function useXterm(themeKey: string): Xterm {
   const [term, setTerm] = useState<Terminal | null>(null)
+  const [measured, setMeasured] = useState(false)
   const opened = useRef<{ term: Terminal; host: HTMLElement } | null>(null)
   const ref = useCallback((host: HTMLDivElement | null) => {
     if (host === null) {
@@ -91,7 +99,7 @@ function useXterm(themeKey: string): { ref: RefCallback<HTMLDivElement>; term: T
     }
     refit()
     const loaded = family === '' ? document.fonts.ready : document.fonts.load(`${String(fontSize)}px ${family}`)
-    void loaded.then(() => {
+    const measure = () => {
       if (!live) {
         return
       }
@@ -99,7 +107,9 @@ function useXterm(themeKey: string): { ref: RefCallback<HTMLDivElement>; term: T
       created.options.fontFamily = 'monospace'
       created.options.fontFamily = family
       refit()
-    })
+      setMeasured(true)
+    }
+    void loaded.then(measure, measure)
     const observer = new ResizeObserver(refit)
     observer.observe(host)
     const unfont = terminalFont.subscribe(() => {
@@ -119,6 +129,7 @@ function useXterm(themeKey: string): { ref: RefCallback<HTMLDivElement>; term: T
       retire(created)
       opened.current = null
       setTerm(null)
+      setMeasured(false)
     }
   }, [])
   useEffect(() => {
@@ -127,7 +138,7 @@ function useXterm(themeKey: string): { ref: RefCallback<HTMLDivElement>; term: T
       current.term.options.theme = terminalTheme(current.host)
     }
   }, [themeKey])
-  return { ref, term }
+  return { ref, term, measured }
 }
 
 function Overlay({ children }: { children: ReactNode }) {
@@ -204,6 +215,30 @@ function usePasteTarget(id: string, view: PasteView, connection: Connection, foc
   }, [id, term])
 }
 
+/** Whether find is open in the terminal: from the bar's request or the find chord's event. */
+function useFind(term: Terminal | null, findRequest: number) {
+  const [finding, setFinding] = useState(false)
+  const [findsSeen, setFindsSeen] = useState(findRequest)
+  if (findRequest !== findsSeen) {
+    setFindsSeen(findRequest)
+    setFinding(true)
+  }
+  useEffect(() => {
+    const element = term?.element
+    if (element === undefined) {
+      return undefined
+    }
+    const open = () => {
+      setFinding(true)
+    }
+    element.addEventListener(FIND_EVENT, open)
+    return () => {
+      element.removeEventListener(FIND_EVENT, open)
+    }
+  }, [term])
+  return { finding, setFinding, search: term === null ? undefined : searches.get(term) }
+}
+
 export interface TerminalSessionProps {
   tab: ShellTarget
   /** The terminal shows: it takes focus on a desktop and shows the soft keys on a phone. */
@@ -231,7 +266,7 @@ export function TerminalSession({
   findRequest = 0,
 }: TerminalSessionProps) {
   const { scheme, themeId, flavour, accent } = useTheme()
-  const { ref, term } = useXterm([scheme, themeId, flavour, accent].join('/'))
+  const { ref, term, measured } = useXterm([scheme, themeId, flavour, accent].join('/'))
   const modifiers = useModifiers()
   const take = modifiers.take
   const transform = useRef((data: string) => (isOneChar(data) ? withModifiers(data, take()) : data))
@@ -240,7 +275,8 @@ export function TerminalSession({
     ready.current = onReady
   })
   const hooks = useMemo(() => ({ transform, ready }), [])
-  const { connection, send, restart } = useTerminalSocket(tab, term, active, hooks)
+  // Attach once cells are measured: a replay or redraw at the fallback's width comes out garbled.
+  const { connection, send, restart } = useTerminalSocket(tab, measured ? term : null, active, hooks)
   const lined = useCoarsePointer() && active
   const { line, focusInput } = useLineFocus(term, lined)
   const root = useRef<HTMLDivElement>(null)
@@ -274,26 +310,7 @@ export function TerminalSession({
     }
   }, [term])
 
-  const [finding, setFinding] = useState(false)
-  const [findsSeen, setFindsSeen] = useState(findRequest)
-  if (findRequest !== findsSeen) {
-    setFindsSeen(findRequest)
-    setFinding(true)
-  }
-  useEffect(() => {
-    const element = term?.element
-    if (element === undefined) {
-      return undefined
-    }
-    const open = () => {
-      setFinding(true)
-    }
-    element.addEventListener(FIND_EVENT, open)
-    return () => {
-      element.removeEventListener(FIND_EVENT, open)
-    }
-  }, [term])
-  const search = term === null ? undefined : searches.get(term)
+  const { finding, setFinding, search } = useFind(term, findRequest)
 
   useEffect(() => {
     if (active && takeFocus && !softKeys) {

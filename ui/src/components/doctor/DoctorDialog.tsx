@@ -1,6 +1,5 @@
 import type { DoctorCheck, DoctorState } from '@seti/shared'
 import { CircleCheck, CircleX, Info, RefreshCw, SquareTerminal, Stethoscope, TriangleAlert } from 'lucide-react'
-import { useState } from 'react'
 import { setDoctorOpen, useDoctorOpen } from '@/components/doctor/doctor-places'
 import { useCommands } from '@/components/palette/useCommands'
 import { Button } from '@/components/ui/button'
@@ -10,7 +9,7 @@ import { recheckDoctor, useDoctor } from '@/hooks/useDoctor'
 import { relativeTime } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { startHomeTerminal } from '@/panels/tasks/drawer-home'
-import { HomeTerminalDialog } from '@/panels/terminal/HomeTerminalDialog'
+import { setHomeTerminalOpen } from '@/panels/terminal/home-terminal'
 
 const MARKS: Readonly<Record<DoctorState, { icon: typeof Info; word: string; className: string }>> = {
   ok: { icon: CircleCheck, word: 'ok', className: 'text-muted-foreground' },
@@ -60,7 +59,7 @@ function useDoctorCommand(): void {
 }
 
 /** The list itself, which reads the report only while the dialog is open. */
-function DoctorBody({ onTerminal }: { onTerminal: () => void }) {
+function DoctorBody() {
   const { data, error } = useDoctor()
   const { busy, run } = useBusy()
   const recheck = async () => {
@@ -95,7 +94,7 @@ function DoctorBody({ onTerminal }: { onTerminal: () => void }) {
           onClick={() => {
             if (startHomeTerminal()) {
               setDoctorOpen(false)
-              onTerminal()
+              setHomeTerminalOpen(true)
             }
           }}
         >
@@ -114,22 +113,12 @@ function DoctorBody({ onTerminal }: { onTerminal: () => void }) {
 /** Every check `seti doctor` makes that the server can, passing ones included, with each fix. */
 export function DoctorDialog() {
   const open = useDoctorOpen()
-  const [terminal, setTerminal] = useState(false)
   useDoctorCommand()
   return (
-    <>
-      <Dialog open={open} onOpenChange={setDoctorOpen}>
-        <DialogContent aria-describedby={undefined} className="flex max-h-[85dvh] flex-col gap-3 sm:max-w-xl">
-          {open && (
-            <DoctorBody
-              onTerminal={() => {
-                setTerminal(true)
-              }}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
-      <HomeTerminalDialog open={terminal} onOpenChange={setTerminal} />
-    </>
+    <Dialog open={open} onOpenChange={setDoctorOpen}>
+      <DialogContent aria-describedby={undefined} className="flex max-h-[85dvh] flex-col gap-3 sm:max-w-xl">
+        {open && <DoctorBody />}
+      </DialogContent>
+    </Dialog>
   )
 }
