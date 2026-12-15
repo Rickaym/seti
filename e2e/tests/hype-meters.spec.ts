@@ -1,15 +1,16 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
-import { healthButton, healthSheet, statusItem } from './support/frame.js'
+import { healthSheet, openStatus, statusItemHint, statusTool } from './support/frame.js'
 import { mockHost } from './support/resources.js'
+import { serveMcp } from './support/status-health.js'
 
-const item = (page: Page) => statusItem(page, 'Resources')
+const item = (page: Page) => healthSheet(page).getByRole('button', { name: 'Resources' })
 const bar = (page: Page) => item(page).getByRole('meter', { name: 'Host CPU and memory' })
 
-/** The Resources row of the Status list, where a host that does not warn shows its bar. */
+/** The Resources row of the Status list, where the host's bar shows whether it warns or not. */
 async function listed(page: Page): Promise<Locator> {
-  await healthButton(page).click()
-  const row = healthSheet(page).getByRole('button', { name: 'Resources' })
+  await openStatus(page)
+  const row = item(page)
   await expect(row.getByRole('meter')).toBeVisible()
   return row
 }
@@ -87,7 +88,10 @@ test('a quiet host shows a calm bar that does not move', async ({ page }) => {
 
 test('memory under pressure holds the bar still as a warning, even beside a full CPU', async ({ page }) => {
   await mockHost(page, { cpu: 100, memory: 97, rules: ['host_memory'] })
+  await serveMcp(page, { connected: 2 })
   await page.goto('/#agents')
+  await expect(statusTool(page)).toHaveAccessibleName('1 thing to check')
+  await listed(page)
   await expect(bar(page)).toHaveAttribute('data-hype', 'warning')
   await expect(bar(page)).toHaveAttribute('aria-valuenow', '97')
   await expect(item(page).locator('.hype-sweep')).toHaveCount(0)
@@ -97,11 +101,12 @@ test('memory under pressure holds the bar still as a warning, even beside a full
     .locator('.hype-fill')
     .evaluate((fill) => ({
       fill: getComputedStyle(fill).backgroundColor,
-      text: getComputedStyle(fill.closest('button') ?? fill).color,
+      text: getComputedStyle(fill.closest('[data-tone]')?.firstElementChild ?? fill).color,
     }))
   expect(colours.fill).toBe(colours.text)
-  await item(page).hover()
-  await expect(page.getByRole('tooltip')).toContainText('Memory drives the bar as a warning: memory almost used up.')
+  await expect(await statusItemHint(page, item(page))).toContainText(
+    'Memory drives the bar as a warning: memory almost used up.',
+  )
 
   await item(page).click()
   await expect(host(page).getByRole('meter', { name: 'Host memory' })).toHaveAttribute('data-hype', 'warning')
@@ -115,10 +120,10 @@ test('an overloaded run queue and swap nearly full warn on the bar and on each p
   await expect(host(page).getByRole('meter', { name: 'Host CPU' })).toHaveAttribute('data-hype', 'warning')
   await expect(host(page).getByRole('meter', { name: 'Host memory' })).toHaveAttribute('data-hype', 'warning')
   await expect(host(page).locator('.hype-sweep')).toHaveCount(0)
+  await listed(page)
   await expect(bar(page)).toHaveAttribute('data-hype', 'warning')
   await expect(bar(page)).toHaveAttribute('aria-valuenow', '100')
-  await item(page).hover()
-  await expect(page.getByRole('tooltip')).toContainText(
+  await expect(await statusItemHint(page, item(page))).toContainText(
     'CPU drives the bar as a warning: run queue overloaded, swap almost full.',
   )
 })

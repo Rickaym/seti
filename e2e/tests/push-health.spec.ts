@@ -1,5 +1,5 @@
 import { expect, test } from './support/fixtures.js'
-import { healthGroup, reachStatusItem, statusItem, statusItemHint } from './support/frame.js'
+import { healthSheet, openStatus, reachStatusItem, statusItemHint } from './support/frame.js'
 import { FAILING_PUSH, servePushHealth } from './support/push-health.js'
 
 test('push failing on every device for a day warns in the status bar and opens Notifications', async ({ page }) => {
@@ -15,10 +15,11 @@ test('push failing on every device for a day warns in the status bar and opens N
   await expect(page).toHaveURL(/#settings\/notifications$/)
 })
 
-test('push that reaches a device shows nothing in the status bar', async ({ page }) => {
+test('push that reaches a device does not warn', async ({ page }) => {
   const system = page.waitForResponse((res) => res.url().endsWith('/api/system') && res.ok())
   await page.goto('/#agents')
   await system
-  await expect(healthGroup(page)).toBeVisible()
-  await expect(statusItem(page, 'Push failing')).toHaveCount(0)
+  await openStatus(page)
+  await expect(healthSheet(page).getByRole('status', { name: 'API up' })).toBeVisible()
+  await expect(healthSheet(page).getByRole('button', { name: /^Push/ })).toHaveCount(0)
 })

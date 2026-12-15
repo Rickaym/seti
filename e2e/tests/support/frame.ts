@@ -43,19 +43,19 @@ export const eaRow = (page: Page) =>
 /** The count of agents that need the user, at the sky's end. */
 export const needsYouItem = (page: Page) => appHeader(page).getByRole('button', { name: /agents? needs? you$/ })
 
-/** The health items: the health mark and its warnings. */
-export const healthGroup = (page: Page) => statusBar(page).getByRole('group', { name: 'Health' })
+/**
+ * The tools' Status button, shown only while something wants a look: the sidebar's tools, or
+ * More's tiles on a phone. Its name says what, such as "2 things to check" or "Reconnecting".
+ */
+export const statusTool = (page: Page) =>
+  page.getByRole('navigation', { name: 'Tools' }).locator('[data-slot="status-tool"]')
 
-/** The health mark that opens the Status list: the Status section's mark. */
-export const healthButton = (page: Page, name?: string | RegExp) =>
-  statusBar(page).getByRole('button', { name: name ?? /^Status:/ })
-
-/** The health mark where a phone finds it: in the More page's Status block, opened first. */
-export async function reachHealthButton(page: Page, name?: string | RegExp): Promise<Locator> {
-  if (!(await menu(page).isVisible())) {
+/** The Status button where a phone finds it: among More's tiles, opened first. */
+export async function reachStatusTool(page: Page): Promise<Locator> {
+  if ((await menuButton(page).isVisible()) && !(await menu(page).isVisible())) {
     await menuButton(page).tap()
   }
-  return healthButton(page, name)
+  return statusTool(page)
 }
 
 /** The mark the phone strip shows beside the sky only while something has failed. */
@@ -78,39 +78,55 @@ async function foldSettled(page: Page): Promise<void> {
   )
 }
 
+/** Opens the Status list: with the Status tool while it shows, else the palette's Status command. */
+export async function openStatus(page: Page): Promise<void> {
+  await expect(healthSheet(page).and(page.locator('[data-state="closed"]')), 'the Status list closes').toHaveCount(0)
+  if (await healthSheet(page).isVisible()) {
+    return
+  }
+  if (await statusTool(page).isVisible()) {
+    await statusTool(page).click()
+    await expect(healthSheet(page)).toBeVisible()
+    return
+  }
+  if (await menuButton(page).isVisible()) {
+    await (await fromMore(page, 'Search')).tap()
+  } else {
+    await page.keyboard.press('Control+k')
+  }
+  const palette = page.getByRole('dialog', { name: 'Search Seti' })
+  await palette.getByRole('combobox').fill('>Status')
+  await palette
+    .getByRole('option', { name: /^Status/ })
+    .first()
+    .click()
+  await expect(healthSheet(page)).toBeVisible()
+}
+
 /**
- * A status item where the user finds it: on its Status line or, once the line folded it, in the
- * Status list behind the health mark; on a phone in the More block.
+ * A status item where the user finds it: Update, mods' items and the plan on the Status line,
+ * or More's block on a phone; a health item, or what the line folded, in the Status list.
  */
 export async function reachStatusItem(page: Page, name: string | RegExp): Promise<Locator> {
   const item = statusItem(page, name)
-  const more = menuButton(page)
   await expect(appHeader(page)).toBeVisible()
-  if (await more.isVisible()) {
-    await more.click()
-    return item
+  if ((await menuButton(page).isVisible()) && !(await menu(page).isVisible())) {
+    await menuButton(page).tap()
   }
   const listed = healthSheet(page).getByRole('button', { name })
   await expect(async () => {
     if ((await statusBar(page).getByRole('button', { name, includeHidden: true }).count()) > 0) {
       return
     }
-    await openStatusList(page)
+    await openStatus(page)
     await expect(listed, 'a health item shows only in the Status list').toBeAttached({ timeout: 1000 })
   }).toPass()
   await foldSettled(page)
   if (await item.isVisible()) {
     return item
   }
-  await openStatusList(page)
+  await openStatus(page)
   return listed
-}
-
-async function openStatusList(page: Page): Promise<void> {
-  await expect(healthSheet(page).and(page.locator('[data-state="closed"]')), 'the Status list closes').toHaveCount(0)
-  if (!(await healthSheet(page).isVisible())) {
-    await healthButton(page).click()
-  }
 }
 
 /** What a reached status item says beyond its icon: its hover hint, or its row's own lines. */

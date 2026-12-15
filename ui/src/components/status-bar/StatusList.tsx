@@ -1,16 +1,14 @@
 import type { TaskDisplayStatus } from '@seti/shared'
 import { HeartPulse } from 'lucide-react'
-import type { ReactElement } from 'react'
-import { Hint } from '@/components/Hint'
+import type { ReactNode } from 'react'
 import { StatusGlyph } from '@/components/StatusGlyph'
 import { useCommands } from '@/components/palette/useCommands'
 import { Item, SlotItems } from '@/components/status-bar/StatusBar'
-import { useConnection, WAITING } from '@/components/status-bar/connection'
-import { flaggedTone, useHealthToneMap } from '@/components/status-bar/health-tones'
 import type { StatusItem } from '@/components/status-bar/items'
+import { useStatusAlert } from '@/components/status-bar/status-alert'
 import { setStatusListOpen, useStatusListOpen } from '@/components/status-bar/status-list'
-import { failedTone, RowContext, worstTone, type StatusTone } from '@/components/status-bar/tone'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { failedTone, RowContext, type StatusTone } from '@/components/status-bar/tone'
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
 
@@ -36,41 +34,24 @@ function StatusRows({ items }: { items: readonly StatusItem[] }) {
 
 interface Mark {
   label: string
-  words: string
   tone: StatusTone
   glyph: TaskDisplayStatus
 }
 
-/** The health mark's words: a lost link first, then how many items want a look, else all clear. */
-function useMark(more: number): Mark {
-  const waiting = WAITING[useConnection().state]
-  const tones = Object.values(useHealthToneMap())
-  const flagged = tones.filter(flaggedTone).length
-  const extra = more > 0 ? `, ${String(more)} more` : ''
-  if (flagged > 0 && waiting === undefined) {
-    const tone = worstTone(tones)
-    const words = `${String(flagged)} to check`
-    return { label: `Status: ${words}${extra}`, words, tone, glyph: failedTone(tone) ? 'error' : 'interrupted' }
+/** The strip's mark, only for a lost link or a real failure, which nothing else on a phone shows. */
+function useStripMark(): Mark | null {
+  const alert = useStatusAlert()
+  if (alert?.kind === 'link') {
+    return { label: `Status: ${alert.text.toLowerCase()}`, tone: 'muted', glyph: 'stopped' }
   }
-  const words = waiting?.text ?? 'Healthy'
-  return {
-    label: `Status: ${words.toLowerCase()}${extra}`,
-    words,
-    tone: 'muted',
-    glyph: waiting ? 'stopped' : 'complete',
+  if (alert === null || !failedTone(alert.tone)) {
+    return null
   }
+  return { label: `Status: ${String(alert.count)} to check`, tone: alert.tone, glyph: 'error' }
 }
 
-/** A line of the section, the rail's icon, or the phone strip's mark beside the sky. */
-type MarkShape = 'line' | 'rail' | 'strip'
-
-const SHAPE: Record<MarkShape, string> = {
-  line: 'h-6 gap-1.5 rounded-md px-1.5 pointer-coarse:h-11 pointer-coarse:px-2',
-  rail: 'size-11 justify-center rounded-lg',
-  strip: 'h-full min-w-11 justify-center',
-}
-
-function markButton(mark: Mark, shape: MarkShape, more: number, rest: Record<string, unknown>): ReactElement {
+/** The phone strip's mark beside the sky, which opens the Status sheet. */
+function StripMark({ mark }: { mark: Mark }) {
   const failed = failedTone(mark.tone)
   return (
     <button
@@ -79,23 +60,15 @@ function markButton(mark: Mark, shape: MarkShape, more: number, rest: Record<str
       aria-haspopup="dialog"
       data-tone={mark.tone}
       data-slot="health-dot"
-      data-more={more}
-      data-fold-fixed=""
       className={cn(
-        'focus-ring flex shrink-0 items-center whitespace-nowrap text-muted-foreground transition-colors hover:bg-accent hover:text-foreground',
-        SHAPE[shape],
+        'focus-ring flex h-full min-w-11 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-accent hover:text-foreground',
         failed && 'text-destructive hover:text-destructive',
       )}
-      {...rest}
+      onClick={() => {
+        setStatusListOpen(true)
+      }}
     >
-      <StatusGlyph
-        state={mark.glyph}
-        size={shape === 'rail' ? 'header' : 'count'}
-        label={null}
-        className={failed ? undefined : 'text-current'}
-      />
-      {shape === 'line' && mark.words}
-      {shape === 'line' && more > 0 && <span className="tabular-nums">+{more}</span>}
+      <StatusGlyph state={mark.glyph} size="count" label={null} className={failed ? undefined : 'text-current'} />
     </button>
   )
 }
@@ -120,28 +93,25 @@ interface PopoverProps {
   rail: boolean
   /** The section's items the Status list shows as rows, in the section's order. */
   items: readonly StatusItem[]
-  /** How many of them draw something now. */
-  more: number
+  /** The sidebar's foot, whose Status tool is the trigger while something wants a look. */
+  children: ReactNode
 }
 
-/** The section's health mark, which opens the Status list as a popover beside the sidebar. */
-export function StatusPopover({ rail, items, more }: PopoverProps) {
+/**
+ * The Status list as a popover beside the sidebar's foot. The Status tool opens it while
+ * something wants a look, and it opens from there; else the palette opens it over the foot.
+ */
+export function StatusPopover({ rail, items, children }: PopoverProps) {
   const open = useStatusListOpen()
-  const mark = useMark(more)
+  const quiet = useStatusAlert() === null
   useStatusCommand()
-  const trigger = <PopoverTrigger asChild>{markButton(mark, rail ? 'rail' : 'line', more, {})}</PopoverTrigger>
   return (
     <Popover open={open} onOpenChange={setStatusListOpen}>
-      {rail ? (
-        <Hint text={mark.label.replace(/^Status: /, 'Status, ')} side="right">
-          {trigger}
-        </Hint>
-      ) : (
-        trigger
-      )}
+      {children}
+      {quiet && <PopoverAnchor aria-hidden className="h-0" />}
       <PopoverContent
         side={rail ? 'right' : 'top'}
-        align={rail ? 'end' : 'start'}
+        align="end"
         aria-label="Status"
         className="max-h-[80dvh] w-80 gap-0 overflow-y-auto rounded-xl p-0"
         onFocusOutside={(event) => {
@@ -161,17 +131,11 @@ export function StatusPopover({ rail, items, more }: PopoverProps) {
  */
 export function StatusSheet({ items }: { items: readonly StatusItem[] }) {
   const open = useStatusListOpen()
-  const mark = useMark(0)
-  const reconnecting = WAITING[useConnection().state] !== undefined
+  const mark = useStripMark()
   useStatusCommand()
   return (
     <>
-      {(failedTone(mark.tone) || reconnecting) &&
-        markButton(mark, 'strip', 0, {
-          onClick: () => {
-            setStatusListOpen(true)
-          },
-        })}
+      {mark !== null && <StripMark mark={mark} />}
       <Sheet open={open} onOpenChange={setStatusListOpen}>
         <SheetContent side="bottom" className="max-h-[85dvh] gap-0 overflow-y-auto">
           <div className="border-b border-border px-4 py-3 pr-12">
@@ -182,14 +146,4 @@ export function StatusSheet({ items }: { items: readonly StatusItem[] }) {
       </Sheet>
     </>
   )
-}
-
-/** The health mark of the phone's More block, which opens the Status sheet the strip keeps. */
-export function StatusMark() {
-  const mark = useMark(0)
-  return markButton(mark, 'line', 0, {
-    onClick: () => {
-      setStatusListOpen(true)
-    },
-  })
 }

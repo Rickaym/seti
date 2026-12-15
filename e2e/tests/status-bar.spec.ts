@@ -11,12 +11,12 @@ import {
 import { expect, test } from './support/fixtures.js'
 import {
   eaRow,
-  healthButton,
-  healthGroup,
   healthSheet,
+  openStatus,
   reachStatusItem,
   statusBar,
   statusItemHint,
+  statusTool,
 } from './support/frame.js'
 
 const MINUTE = 60_000
@@ -24,12 +24,9 @@ const MINUTE = 60_000
 const bar = (page: Page) => statusBar(page)
 const hint = (page: Page) => page.getByRole('tooltip')
 
-/** Opens the Status list behind the health mark, where every health item is a row. */
+/** Opens the Status list from the palette, where every health item is a row. */
 async function openStatusList(page: Page) {
-  if (!(await healthSheet(page).isVisible())) {
-    await healthButton(page).click()
-  }
-  await expect(healthSheet(page)).toBeVisible()
+  await openStatus(page)
   return healthSheet(page)
 }
 
@@ -200,7 +197,7 @@ test('the API row measures latency to Seti only while the Status list shows, and
     }
   })
   await page.goto('/#agents')
-  await expect(healthButton(page)).toBeVisible()
+  await expect(eaRow(page)).toBeVisible()
   expect(pings).toHaveLength(0)
 
   const list = await openStatusList(page)
@@ -220,7 +217,7 @@ test('the API row measures latency to Seti only while the Status list shows, and
   expect(pings).toHaveLength(settled)
 })
 
-test('a warning leaves its item quiet in the Status section, a critical one takes the failure colour, and items are 24px tall', async ({
+test('a warning row stays quiet in Status and its button takes the warning colour; a critical one the failure colour', async ({
   page,
 }) => {
   const summary = (severity: 'warning' | 'critical') => ({
@@ -250,9 +247,9 @@ test('a warning leaves its item quiet in the Status section, a critical one take
   await serve(page, '/system', system)
   await page.goto('/#agents')
 
-  const resources = bar(page).getByRole('button', { name: 'Resources' })
-  const background = async (item: Locator) => item.evaluate((element) => getComputedStyle(element).backgroundColor)
+  const resources = healthSheet(page).getByRole('button', { name: 'Resources' })
   const colour = async (item: Locator) => item.evaluate((element) => getComputedStyle(element).color)
+  const icon = (row: Locator) => row.locator(':scope > span').first()
   const textOf = async (className: string) =>
     page.evaluate((name) => {
       const probe = document.createElement('span')
@@ -262,29 +259,31 @@ test('a warning leaves its item quiet in the Status section, a critical one take
       probe.remove()
       return color
     }, className)
-  await expect(resources).toHaveAttribute('data-tone', 'warning')
-  expect(await background(resources)).toBe('rgba(0, 0, 0, 0)')
-  expect(await background(healthButton(page))).toBe('rgba(0, 0, 0, 0)')
-  expect(await colour(resources)).toBe(await textOf('text-muted-foreground'))
-
+  await expect(statusTool(page)).toHaveAttribute('data-tone', 'warning')
+  expect(await colour(statusTool(page))).toBe(await textOf('text-warning-text'))
   for (const item of await bar(page).getByRole('button').all()) {
     const box = await item.boundingBox()
     expect(box?.height ?? 0, (await item.getAttribute('aria-label')) ?? '').toBeGreaterThanOrEqual(24)
   }
+  await statusTool(page).click()
+  await expect(resources).toHaveAttribute('data-tone', 'warning')
+  expect(await colour(icon(resources))).toBe(await textOf('text-muted-foreground'))
 
   severity = 'critical'
   await page.reload()
+  await expect(statusTool(page)).toHaveAttribute('data-tone', 'critical')
+  await expect.poll(async () => colour(statusTool(page))).toBe(await textOf('text-destructive'))
+  await statusTool(page).click()
   await expect(resources).toHaveAttribute('data-tone', 'critical')
-  expect(await background(resources)).toBe('rgba(0, 0, 0, 0)')
-  await expect.poll(async () => colour(resources)).toBe(await textOf('text-destructive'))
+  await expect.poll(async () => colour(icon(resources))).toBe(await textOf('text-destructive'))
 })
 
-test('the Status section holds the health mark, its list the health items, and no per-state agent counts', async ({
+test('the Status section holds no health line, its list the health items, and no per-state agent counts', async ({
   page,
 }) => {
   await page.goto('/#agents')
-  const health = healthGroup(page)
-  await expect(health.getByRole('button', { name: /^Status: / })).toBeVisible()
+  await expect(bar(page).locator('[data-slot="usage-row"]')).toBeVisible()
+  await expect(bar(page).getByRole('group', { name: 'Health' })).toHaveCount(0)
   await expect(bar(page).getByRole('group', { name: 'EA', exact: true })).toHaveCount(0)
   await expect(eaRow(page)).toBeVisible()
   const list = await openStatusList(page)

@@ -1,5 +1,5 @@
 import { expect, test } from './support/fixtures.js'
-import { healthSheet, reachHealthButton } from './support/frame.js'
+import { healthSheet, reachStatusTool } from './support/frame.js'
 import { FAILED_CANARY, serveCanary } from './support/launch-canary.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 
@@ -7,7 +7,7 @@ test('on a phone a failed launch check turns Health red and its row gives the re
   await serveCanary(page, FAILED_CANARY)
   await page.goto('/#agents')
 
-  const health = await reachHealthButton(page)
+  const health = await reachStatusTool(page)
   await expect(health).toHaveAttribute('data-tone', 'danger')
   await health.tap()
   const row = healthSheet(page).getByRole('button', { name: 'Agents cannot start' })

@@ -1,16 +1,16 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test, toasts } from './support/fixtures.js'
-import { healthButton, healthSheet, statusBar } from './support/frame.js'
+import { healthSheet, openStatus, statusTool } from './support/frame.js'
 import { DROPPED_REQUEST, loseLink, runClockUntil, seedListedAgent } from './support/lost-link.js'
+import { quietHealth } from './support/status-health.js'
 
 test.use({ allowedConsoleErrors: [DROPPED_REQUEST], allowedHttpStatuses: [500, 502] })
 
-const bar = (page: Page) => statusBar(page)
-const RECONNECTING = /^Status: reconnecting/
+const RECONNECTING = 'Reconnecting'
 
-/** The API row of the Status list, which the sidebar's health mark opens. */
+/** The API row of the Status list, which the palette's Status command opens. */
 async function openApi(page: Page, state: string): Promise<Locator> {
-  await healthButton(page).click()
+  await openStatus(page)
   const row = healthSheet(page).getByRole('status', { name: `API ${state}` })
   await expect(row).toBeVisible()
   return row
@@ -23,10 +23,11 @@ async function expectApi(page: Page, state: string): Promise<void> {
   await expect(healthSheet(page)).toBeHidden()
 }
 
-test('a lost link shows one quiet Reconnecting item, keeps the list, raises no toast and clears itself', async ({
+test('a lost link shows one quiet Reconnecting tool, keeps the list, raises no toast and clears itself', async ({
   page,
 }) => {
   const title = await seedListedAgent()
+  await quietHealth(page)
   await page.clock.install()
   await page.goto('/#agents')
   const agent = page.getByText(title).first()
@@ -35,9 +36,8 @@ test('a lost link shows one quiet Reconnecting item, keeps the list, raises no t
 
   const restore = await loseLink(page)
   await page.clock.runFor(5000)
-  const mark = healthButton(page)
+  const mark = statusTool(page)
   await expect(mark).toHaveAccessibleName(RECONNECTING)
-  await expect(mark).toHaveText(/^Reconnecting/)
   await expect(mark).toHaveAttribute('data-tone', 'muted')
 
   // Six more rounds of every 5 s poll, each of which once raised a toast of its own.
@@ -45,7 +45,7 @@ test('a lost link shows one quiet Reconnecting item, keeps the list, raises no t
     await page.clock.runFor(5000)
   }
   await expect(mark).toHaveAccessibleName(RECONNECTING)
-  await expect(bar(page).getByText('Reconnecting')).toHaveCount(1)
+  await expect(page.getByRole('button', { name: RECONNECTING })).toHaveCount(1)
   await expect(toasts(page)).toHaveCount(0)
   await expect(agent).toBeVisible()
   const row = await openApi(page, 'reconnecting')
@@ -54,8 +54,7 @@ test('a lost link shows one quiet Reconnecting item, keeps the list, raises no t
   await page.keyboard.press('Escape')
 
   await restore()
-  await runClockUntil(page, async () => expect(mark).not.toHaveAccessibleName(RECONNECTING, { timeout: 1000 }))
-  await expect(bar(page).getByText('Reconnecting')).toHaveCount(0)
+  await runClockUntil(page, async () => expect(mark).toHaveCount(0, { timeout: 1000 }))
   await expectApi(page, 'up')
   await expect(toasts(page)).toHaveCount(0)
   await expect(agent).toBeVisible()
@@ -63,6 +62,7 @@ test('a lost link shows one quiet Reconnecting item, keeps the list, raises no t
 
 test('polls the server never answers time out into the same Reconnecting item', async ({ page }) => {
   const title = await seedListedAgent()
+  await quietHealth(page)
   await page.goto('/#agents')
   await expect(page.getByText(title).first()).toBeVisible()
   await expectApi(page, 'up')
@@ -76,7 +76,7 @@ test('polls the server never answers time out into the same Reconnecting item', 
     await route.fallback()
   })
   // A poll goes out within 5 s and gives up 10 s later.
-  await expect(healthButton(page)).toHaveAccessibleName(RECONNECTING, { timeout: 25_000 })
+  await expect(statusTool(page)).toHaveAccessibleName(RECONNECTING, { timeout: 25_000 })
   await expect(toasts(page)).toHaveCount(0)
   await expect(page.getByText(title).first()).toBeVisible()
 
@@ -84,13 +84,14 @@ test('polls the server never answers time out into the same Reconnecting item', 
   for (const release of held) {
     release()
   }
-  await expect(healthButton(page)).not.toHaveAccessibleName(RECONNECTING, { timeout: 15_000 })
+  await expect(statusTool(page)).toHaveCount(0, { timeout: 15_000 })
   await expectApi(page, 'up')
   await expect(toasts(page)).toHaveCount(0)
 })
 
 test('an error the server answers with raises one toast that goes once the list loads again', async ({ page }) => {
   const title = await seedListedAgent()
+  await quietHealth(page)
   await page.clock.install()
   await page.goto('/#agents')
   await expect(page.getByText(title).first()).toBeVisible()
@@ -115,6 +116,7 @@ test('an error the server answers with raises one toast that goes once the list 
 
 test('a proxy answering 502 while Seti restarts reads as Reconnecting, with no toast', async ({ page }) => {
   const title = await seedListedAgent()
+  await quietHealth(page)
   await page.clock.install()
   await page.goto('/#agents')
   await expect(page.getByText(title).first()).toBeVisible()
@@ -124,13 +126,13 @@ test('a proxy answering 502 while Seti restarts reads as Reconnecting, with no t
   for (let round = 0; round < 4; round += 1) {
     await page.clock.runFor(5000)
   }
-  await expect(healthButton(page)).toHaveAccessibleName(RECONNECTING)
+  await expect(statusTool(page)).toHaveAccessibleName(RECONNECTING)
   await expect(toasts(page)).toHaveCount(0)
   await expect(page.getByText(title).first()).toBeVisible()
 
   await page.unroute('**/api/**')
   await page.clock.runFor(5000)
-  await expect(healthButton(page)).not.toHaveAccessibleName(RECONNECTING)
+  await expect(statusTool(page)).toHaveCount(0)
   await expectApi(page, 'up')
   await expect(toasts(page)).toHaveCount(0)
 })

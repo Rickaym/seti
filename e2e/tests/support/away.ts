@@ -4,7 +4,7 @@ import { setiPrompt } from './fake-claude.js'
 import { PERMISSION_PROMPT } from './fake-permission.js'
 import { PUSH_PROMPT } from './fake-question.js'
 import { apiData, expect, unique } from './fixtures.js'
-import { fromMore, healthSheet, reachHealthButton, reachStatusItem, sidebarButton } from './frame.js'
+import { fromMore, healthSheet, openStatus, reachStatusItem, sidebarButton } from './frame.js'
 import { acknowledgeMissed } from './requests.js'
 
 export const AWAY_WORDS = '[Away]'
@@ -18,7 +18,7 @@ export async function awayItem(page: Page, on: boolean): Promise<Locator> {
   if (!narrow(page)) {
     return reachStatusItem(page, name)
   }
-  await (await reachHealthButton(page)).tap()
+  await openStatus(page)
   return healthSheet(page).getByRole('button', { name })
 }
 

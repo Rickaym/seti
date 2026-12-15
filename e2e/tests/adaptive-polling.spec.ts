@@ -1,14 +1,12 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
-import { healthButton, healthSheet } from './support/frame.js'
+import { healthSheet, openStatus } from './support/frame.js'
 
 test.use({ allowedConsoleErrors: [/ERR_INTERNET_DISCONNECTED/] })
 
-/** The API row of the Status list behind the health mark, opening the list first. */
+/** The API row of the Status list, opening the list from the palette first. */
 async function apiRow(page: Page, state: string) {
-  if (!(await healthSheet(page).isVisible())) {
-    await healthButton(page).click()
-  }
+  await openStatus(page)
   return healthSheet(page).getByRole('status', { name: `API ${state}` })
 }
 

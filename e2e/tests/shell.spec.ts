@@ -3,9 +3,8 @@ import { expect, test } from './support/fixtures.js'
 import {
   agentsHeading,
   eaRow,
-  healthButton,
-  healthGroup,
   healthSheet,
+  openStatus,
   sectionButton,
   sectionHeading,
   sectionNav,
@@ -122,11 +121,11 @@ test('old #prs links land on Agents without errors, and the rail has no PRs item
   expect(errors).toEqual([])
 })
 
-test('the Status section shows the work and health groups, and its list the API item', async ({ page }) => {
+test('the Status section shows the work group, and its list the API item', async ({ page }) => {
   await page.goto('/')
   await expect(statusBar(page).getByRole('group', { name: 'Work' })).toBeAttached()
-  await expect(healthGroup(page)).toBeVisible()
-  await healthButton(page).click()
+  await expect(statusBar(page).getByRole('group', { name: 'Health' })).toHaveCount(0)
+  await openStatus(page)
   await expect(healthSheet(page).getByRole('status', { name: 'API up' })).toBeVisible()
   await expect(healthSheet(page).getByRole('status', { name: 'Permission mode auto' })).toBeVisible()
 })

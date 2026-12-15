@@ -1,16 +1,15 @@
 import { diskHealth, serveDiskHealth } from './support/disk.js'
 import { expect, test } from './support/fixtures.js'
-import { statusItem } from './support/frame.js'
+import { healthSheet, openStatus, reachStatusItem, statusItemHint } from './support/frame.js'
 
-test('a filling disk warns on the bar, says its trend on hover and opens Storage', async ({ page }) => {
+test('a filling disk warns in Status, says its trend and opens Storage', async ({ page }) => {
   await serveDiskHealth(page, diskHealth('warning'))
   await page.goto('/#agents')
 
-  const item = statusItem(page, 'Disk filling up')
+  const item = await reachStatusItem(page, 'Disk filling up')
   await expect(item).toHaveAttribute('data-tone', 'warning')
-  await expect(item).toHaveText('9%')
-  await item.hover()
-  await expect(page.getByRole('tooltip')).toContainText(
+  await expect(item).toContainText('9%')
+  await expect(await statusItemHint(page, item)).toContainText(
     "Seti's data and the agents' work: 44.0 GB free, losing about 14 GB a day; full in about 3 days.",
   )
   await item.click()
@@ -27,20 +26,22 @@ test('a filling disk warns on the bar, says its trend on hover and opens Storage
   await expect(disks).not.toContainText('Paused')
 })
 
-test('a nearly full disk fails on the bar and the Storage page lists the jobs it pauses', async ({ page }) => {
+test('a nearly full disk fails in Status and the Storage page lists the jobs it pauses', async ({ page }) => {
   await serveDiskHealth(page, diskHealth('failure'))
   await page.goto('/#settings/storage')
 
-  const item = statusItem(page, 'Disk nearly full')
+  const item = await reachStatusItem(page, 'Disk nearly full')
   await expect(item).toHaveAttribute('data-tone', 'danger')
-  await expect(item).toHaveText('4%')
+  await expect(item).toContainText('4%')
   const disks = page.getByRole('main').getByRole('region', { name: 'Disks' })
   await expect(disks).toContainText('Losing about 14 GB a day; full in about 1 day')
   await expect(disks).toContainText('Paused while a disk is nearly full: nightly dreams, EA search indexing.')
 })
 
-test('a disk with room shows no item on the bar', async ({ page }) => {
+test('a disk with room shows no item in Status', async ({ page }) => {
   await serveDiskHealth(page, { ...diskHealth('warning'), level: 'ok', disks: [] })
   await page.goto('/#agents')
-  await expect(statusItem(page, /^Disk/)).toHaveCount(0)
+  await openStatus(page)
+  await expect(healthSheet(page).getByRole('status', { name: 'API up' })).toBeVisible()
+  await expect(healthSheet(page).getByRole('button', { name: /^Disk/ })).toHaveCount(0)
 })

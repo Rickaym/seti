@@ -1,14 +1,9 @@
-import { useRef } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { Item } from '@/components/status-bar/StatusBar'
-import { StatusMark, StatusPopover } from '@/components/status-bar/StatusList'
+import { StatusPopover } from '@/components/status-bar/StatusList'
 import { UsageRow } from '@/components/status-bar/UsageRow'
-import { flaggedTone, useHealthToneMap } from '@/components/status-bar/health-tones'
-import { useListedItems, useStatusItems, type StatusItem } from '@/components/status-bar/items'
+import { useListedItems, type StatusItem } from '@/components/status-bar/items'
 import { useStatusFold } from '@/components/status-bar/useStatusFold'
-import { cn } from '@/lib/utils'
-
-/** Two quiet lines at the sidebar's foot, one health mark in its rail, a block under More. */
-type SectionShape = 'lines' | 'rail' | 'block'
 
 const BOX = 'flex h-6 shrink-0 items-stretch empty:hidden pointer-coarse:h-11'
 
@@ -24,64 +19,62 @@ function FoldBox({ item, folded }: { item: StatusItem; folded: boolean }) {
   )
 }
 
-/** Items with a place of their own: Away is a tool, and the open sidebar gives the plan a row. */
-const OWN_PLACE: Record<SectionShape, ReadonlySet<string>> = {
-  lines: new Set(['away', 'account']),
-  rail: new Set(['away']),
-  block: new Set(['away']),
-}
+/** Away is a tool everywhere, so its row stays in the Status list with its mode. */
+const AWAY = 'away'
 
-/** Their rows stay in the Status list, which holds Away's mode and every account's details. */
-const ALWAYS_LISTED: ReadonlySet<string> = OWN_PLACE.lines
-
-const LINE: Record<SectionShape, string> = {
-  lines: 'flex min-w-0 items-stretch',
-  rail: 'flex justify-center',
-  block: 'flex flex-wrap items-stretch',
-}
+/** The sidebar gives the plan its usage row, so its row too stays in the Status list. */
+const ALWAYS_LISTED: ReadonlySet<string> = new Set([AWAY, 'account'])
 
 /**
- * Every status item the sky leaves out, in the sidebar under its tools: Update and mods' items on
- * one line, then the health mark and any health item that raises an alarm, then the plan usage
- * row. An empty first line takes no room. What a line has no room for folds into the Status list
- * behind the mark, which counts it; the rail keeps the mark and a usage ring, and every item
- * waits in the list. More's block keeps the plan's item on its line instead of the row.
+ * The sidebar's foot: its cards, EA row and tools, then the Status section under them, which is
+ * Update and mods' items on one line, taking no room when empty, then the plan usage row. What
+ * the line has no room for folds into the Status list. The rail keeps only a usage ring, and
+ * every item waits in the list. Health keeps no line here: the Status tool in the tools opens
+ * the list while something wants a look, and the palette's Status command opens it any time.
  */
-export function StatusSection({ shape }: { shape: SectionShape }) {
-  const tones = useHealthToneMap()
+export function SidebarStatus({ rail, children }: { rail: boolean; children: ReactNode }) {
   const listed = useListedItems()
-  const flagged = useStatusItems('health').filter((item) => flaggedTone(tones[item.key]))
   const work = useRef<HTMLDivElement>(null)
-  const health = useRef<HTMLDivElement>(null)
-  const top = useStatusFold(work, shape === 'lines')
-  const bottom = useStatusFold(health, shape === 'lines')
-  const rail = shape === 'rail'
-  const folded = (key: string) => rail || top.folded.has(key) || bottom.folded.has(key)
-  const box = (item: StatusItem) => <FoldBox key={item.key} item={item} folded={folded(item.key)} />
-  const own = OWN_PLACE[shape]
-  const inList = (item: StatusItem) => rail || ALWAYS_LISTED.has(item.key) || folded(item.key)
+  const fold = useStatusFold(work, !rail)
+  const folded = (key: string) => rail || fold.has(key)
+  const inList = (item: StatusItem) => ALWAYS_LISTED.has(item.key) || folded(item.key)
+  return (
+    <StatusPopover rail={rail} items={listed.filter(inList)}>
+      <div className="shrink-0 border-t border-border">
+        {children}
+        <section
+          aria-label="Status"
+          data-slot="status-section"
+          data-shape={rail ? 'rail' : 'lines'}
+          className={rail ? 'pb-2 text-xs' : 'px-2 pb-1.5 text-xs'}
+        >
+          <div ref={work} role="group" aria-label="Work" hidden={rail} className="flex min-w-0 items-stretch">
+            {listed
+              .filter((item) => !ALWAYS_LISTED.has(item.key))
+              .map((item) => (
+                <FoldBox key={item.key} item={item} folded={folded(item.key)} />
+              ))}
+          </div>
+          <UsageRow shape={rail ? 'ring' : 'row'} />
+        </section>
+      </div>
+    </StatusPopover>
+  )
+}
+
+/** More's block under the tiles: Update, mods' items and the plan, wrapping onto more lines. */
+export function StatusBlock() {
+  const listed = useListedItems().filter((item) => item.key !== AWAY)
   return (
     <section
       aria-label="Status"
       data-slot="status-section"
-      data-shape={shape}
-      className={cn('text-xs', rail ? 'pb-2' : 'px-2 pb-1.5', shape === 'block' && 'pt-1.5')}
+      data-shape="block"
+      className="flex flex-wrap items-stretch px-2 py-1.5 text-xs empty:hidden"
     >
-      <div ref={work} role="group" aria-label="Work" hidden={rail} className={LINE[shape]}>
-        {listed.filter((item) => !own.has(item.key) && item.slot === 'work').map(box)}
-      </div>
-      <div ref={health} className={LINE[shape]}>
-        <div role="group" aria-label="Health" className={shape === 'block' ? 'contents' : 'flex min-w-0 items-stretch'}>
-          {shape === 'block' ? (
-            <StatusMark />
-          ) : (
-            <StatusPopover rail={rail} items={listed.filter(inList)} more={top.count + bottom.count} />
-          )}
-          {flagged.map(box)}
-        </div>
-        {listed.filter((item) => !own.has(item.key) && item.slot !== 'work').map(box)}
-      </div>
-      {shape !== 'block' && <UsageRow shape={rail ? 'ring' : 'row'} />}
+      {listed.map((item) => (
+        <FoldBox key={item.key} item={item} folded={false} />
+      ))}
     </section>
   )
 }

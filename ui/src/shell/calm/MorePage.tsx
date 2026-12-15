@@ -6,7 +6,7 @@ import { EaRowState } from '@/components/ea/EaNavState'
 import { useEaNavState } from '@/components/ea/ea-nav-state'
 import { openPalette } from '@/components/palette/palette-store'
 import { openGuide } from '@/components/shortcuts/guide-store'
-import { StatusSection } from '@/components/status-bar/StatusSection'
+import { StatusBlock } from '@/components/status-bar/StatusSection'
 import { useTheme } from '@/components/theme/theme-context'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -101,7 +101,7 @@ export function MorePage({ route, onPick }: { route: Route; onPick: () => void }
       />
       <ToolGrid shape="tiles" route={route} onPick={onPick} />
       <div className={cn(CARD, 'mt-1')}>
-        <StatusSection shape="block" />
+        <StatusBlock />
       </div>
       <div className={cn(CARD, 'my-2 flex flex-col divide-y divide-border overflow-hidden')}>
         <EaMoreRow onPick={onPick} />

@@ -1,13 +1,7 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { foldKeys, type FoldItem } from './fold'
 
-interface Fold {
-  folded: ReadonlySet<string>
-  /** How many folded items draw something now. */
-  count: number
-}
-
-const NONE: Fold = { folded: new Set(), count: 0 }
+const NONE: ReadonlySet<string> = new Set()
 
 const sameKeys = (a: ReadonlySet<string>, b: ReadonlySet<string>) =>
   a.size === b.size && [...a].every((key) => b.has(key))
@@ -32,12 +26,11 @@ function measure(wrappers: readonly HTMLElement[], widths: Map<string, number>):
 }
 
 /**
- * Which status items of one line fold into the Status list so the rest fit its width. The line
- * marks each item's box with `data-fold-key` and what never folds, such as the health mark, with
- * `data-fold-fixed`. A line that is off folds nothing and measures nothing.
+ * The keys of one line's status items that fold into the Status list so the rest fit its width.
+ * The line marks each item's box with `data-fold-key`. A line that is off folds nothing.
  */
-export function useStatusFold(line: RefObject<HTMLElement | null>, on: boolean): Fold {
-  const [state, setState] = useState<Fold>(NONE)
+export function useStatusFold(line: RefObject<HTMLElement | null>, on: boolean): ReadonlySet<string> {
+  const [state, setState] = useState<ReadonlySet<string>>(NONE)
   const widths = useRef(new Map<string, number>())
 
   useLayoutEffect(() => {
@@ -57,14 +50,8 @@ export function useStatusFold(line: RefObject<HTMLElement | null>, on: boolean):
         resize.observe(wrapper)
       }
       const items = measure(wrappers, widths.current)
-      const fixed = [...node.querySelectorAll('[data-fold-fixed]')].reduce(
-        (sum, part) => sum + part.getBoundingClientRect().width,
-        0,
-      )
-      const room = node.clientWidth - fixed - 1
-      const folded = foldKeys(items, room)
-      const count = items.filter((item) => folded.has(item.key)).length
-      setState((prev) => (prev.count === count && sameKeys(prev.folded, folded) ? prev : { folded, count }))
+      const folded = foldKeys(items, node.clientWidth - 1)
+      setState((prev) => (sameKeys(prev, folded) ? prev : folded))
     }
     const changes = new MutationObserver(update)
     changes.observe(node, { childList: true, subtree: true, characterData: true })
