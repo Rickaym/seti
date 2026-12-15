@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
+import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
 import { ARMING, NOTICE_BUTTON } from '@/components/notices/NoticeCard'
-import { NoticeMarkdown } from '@/components/notices/NoticeMarkdown'
 import { TONE_ICONS } from '@/components/notices/ToastNoticeCard'
 import { Button } from '@/components/ui/button'
 import { useArming } from '@/hooks/useArming'
@@ -84,7 +84,7 @@ function PassingLine({ notice, more }: { notice: ToastNotice; more: number }) {
     >
       <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       <span className="min-w-0 flex-1 truncate">
-        <NoticeMarkdown text={text(notice)} oneLine />
+        <MarkdownLine text={text(notice)} />
       </span>
       <Count more={more} />
       {action !== undefined && (

@@ -1,5 +1,5 @@
 import type { AttentionBrief, AttentionBriefLine, EaUnseenReply } from '@seti/shared'
-import { NoticeMarkdown } from '@/components/notices/NoticeMarkdown'
+import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
 import { navigate } from '@/lib/route'
 import { cn } from '@/lib/utils'
 import { focusEaMessage } from './useEaReplies'
@@ -23,7 +23,7 @@ function Line({
         <span className="line-clamp-2 min-w-0">
           <span className={cn('font-medium', urgent && 'text-destructive')}>{title}</span>{' '}
           <span className="text-muted-foreground">
-            <NoticeMarkdown text={text} oneLine />
+            <MarkdownLine text={text} />
           </span>
         </span>
       </button>
@@ -71,7 +71,7 @@ export function BriefToast({
   return (
     <div className="w-full space-y-1.5 font-normal" data-testid="attention-brief">
       <p className="font-medium">
-        <NoticeMarkdown text={heading(brief, replies.length + beyond)} oneLine />
+        <MarkdownLine text={heading(brief, replies.length + beyond)} />
       </p>
       <ul className="space-y-0.5 text-sm">
         {brief?.needs_you.map((line) => (
