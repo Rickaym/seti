@@ -8,7 +8,7 @@ import { failedTone } from '@/components/status-bar/tone'
 import { PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
 import type { GridShape } from './Tool'
-import { TOOL_CELL } from './tool-cell'
+import { labelled, TOOL_CELL } from './tool-cell'
 
 /** A failure takes the failure colour, a warning the warning colour, a lost link stays muted. */
 function toneClass(alert: StatusAlert): string {
@@ -32,7 +32,7 @@ export function StatusTool({ shape }: { shape: GridShape }) {
   if (alert === null) {
     return null
   }
-  const tiles = shape === 'tiles'
+  const tiles = labelled(shape)
   const words = alertWords(alert)
   const Icon = alert.kind === 'check' ? TriangleAlert : alert.icon
   const button = (

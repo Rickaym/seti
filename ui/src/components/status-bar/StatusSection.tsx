@@ -28,9 +28,10 @@ const ALWAYS_LISTED: ReadonlySet<string> = new Set([AWAY, 'account'])
 /**
  * The sidebar's foot: its cards, EA row and tools, then the Status section under them, which is
  * Update and mods' items on one line, taking no room when empty, then the plan usage row. What
- * the line has no room for folds into the Status list. The rail keeps only a usage ring, and
- * every item waits in the list. Health keeps no line here: the Status tool in the tools opens
- * the list while something wants a look, and the palette's Status command opens it any time.
+ * the line has no room for folds into the Status list. The rail has no section: its Tools menu
+ * holds the line and the plan (RailStatus), and every item waits in the list. Health keeps no
+ * line: the Status tool opens the list while something wants a look, and the palette's Status
+ * command opens it any time.
  */
 export function SidebarStatus({ rail, children }: { rail: boolean; children: ReactNode }) {
   const listed = useListedItems()
@@ -42,23 +43,35 @@ export function SidebarStatus({ rail, children }: { rail: boolean; children: Rea
     <StatusPopover rail={rail} items={listed.filter(inList)}>
       <div className="shrink-0 border-t border-border">
         {children}
-        <section
-          aria-label="Status"
-          data-slot="status-section"
-          data-shape={rail ? 'rail' : 'lines'}
-          className={rail ? 'pb-2 text-xs' : 'px-2 pb-1.5 text-xs'}
-        >
-          <div ref={work} role="group" aria-label="Work" hidden={rail} className="flex min-w-0 items-stretch">
-            {listed
-              .filter((item) => !ALWAYS_LISTED.has(item.key))
-              .map((item) => (
-                <FoldBox key={item.key} item={item} folded={folded(item.key)} />
-              ))}
-          </div>
-          <UsageRow shape={rail ? 'ring' : 'row'} />
-        </section>
+        {!rail && (
+          <section aria-label="Status" data-slot="status-section" data-shape="lines" className="px-2 pb-1.5 text-xs">
+            <div ref={work} role="group" aria-label="Work" className="flex min-w-0 items-stretch">
+              {listed
+                .filter((item) => !ALWAYS_LISTED.has(item.key))
+                .map((item) => (
+                  <FoldBox key={item.key} item={item} folded={folded(item.key)} />
+                ))}
+            </div>
+            <UsageRow />
+          </section>
+        )}
       </div>
     </StatusPopover>
+  )
+}
+
+/** The rail's Tools menu under its tools: Update and mods' items, wrapping, then the plan. */
+export function RailStatus() {
+  const listed = useListedItems().filter((item) => !ALWAYS_LISTED.has(item.key))
+  return (
+    <section aria-label="Status" data-slot="status-section" data-shape="menu" className="text-xs">
+      <div role="group" aria-label="Work" className="flex flex-wrap items-stretch empty:hidden">
+        {listed.map((item) => (
+          <FoldBox key={item.key} item={item} folded={false} />
+        ))}
+      </div>
+      <UsageRow />
+    </section>
   )
 }
 

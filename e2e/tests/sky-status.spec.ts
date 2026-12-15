@@ -112,9 +112,9 @@ test('collapsed to the rail the caution button sits in the tools column only whi
   await page.goto('/')
   await page.keyboard.press('Control+b')
   await expect(sidebar(page)).toHaveAttribute('data-shape', 'rail')
-  await expect(statusBar(page).getByRole('button').filter({ visible: true })).toHaveCount(1)
+  await expect(statusBar(page)).toHaveCount(0)
   await expect(statusTool(page)).toHaveCount(0)
-  expect(await toolsWithoutGaps(tools(page))).toBe(true)
+  expect(await toolsWithoutGaps(sidebar(page).locator('[data-slot="rail-tools-group"]'))).toBe(true)
 
   await serveDisk(page, () => 'warning')
   await page.reload()

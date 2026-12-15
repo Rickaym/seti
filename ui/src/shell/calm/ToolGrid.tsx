@@ -1,5 +1,6 @@
 import { MessagesSquare, SquareTerminal } from 'lucide-react'
 import { NavBottomViews } from '@/components/NavBottomViews'
+import { NewsDot } from '@/components/NewsDot'
 import { chordAria, chordLabel, sectionChord } from '@/components/shortcuts/chords'
 import { TEAM_SHORTCUT, useTeamChat, useTeamChatStore } from '@/components/team/team-context'
 import { unreadCount } from '@/components/team/team-store'
@@ -11,8 +12,11 @@ import { AwayTool } from './AwayTool'
 import { StatusTool } from './StatusTool'
 import { Tool, type GridShape } from './Tool'
 
+/** The grid's shapes: the rail shows no grid of its own, only its Tools menu. */
+type ToolGridShape = Exclude<GridShape, 'column'>
+
 interface GridProps {
-  shape: GridShape
+  shape: ToolGridShape
   route: Route
   onPick?: (() => void) | undefined
 }
@@ -81,7 +85,7 @@ function SectionTool({ item, shape, route, dot, onPick }: GridProps & { item: Si
  * The sections the grid holds: Context and the mods' sections, then Settings apart to go last.
  * The wide sidebar leaves out a section that keeps to More and the palette, such as Dreams.
  */
-function useGridSections(shape: GridShape): { sections: SidebarItem[]; settings: SidebarItem[] } {
+function useGridSections(shape: ToolGridShape): { sections: SidebarItem[]; settings: SidebarItem[] } {
   const items = useSectionGroups()
     .flatMap((group) => (group.group === 'Work' ? [] : group.items))
     .filter((item) => shape === 'tiles' || item.sidebar !== false)
@@ -91,21 +95,23 @@ function useGridSections(shape: GridShape): { sections: SidebarItem[]; settings:
   }
 }
 
-const GRID: Record<GridShape, string> = {
+const GRID: Record<ToolGridShape, string> = {
   row: 'flex items-center justify-between gap-0.5 px-2 py-2',
-  column: 'flex flex-col items-center gap-1 py-2',
   tiles: 'grid grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))] gap-1 px-3 py-2',
+  menu: 'grid grid-cols-3 gap-1',
 }
 
 /**
  * Away, the mods' views such as Pad, Context, the mods' sections, the group chat and Settings, as
  * icon buttons, then Status while something wants a look. The phone's More adds Terminal and
- * keeps the mods' views apart, under the tiles.
+ * keeps the mods' views apart, under the tiles. The rail's Tools menu keeps the mods' views and
+ * Status on the rail itself, beside it.
  */
 export function ToolGrid({ shape, route, onPick }: GridProps) {
   const news = useNewsPages().length > 0
   const { sections, settings } = useGridSections(shape)
   const tiles = shape === 'tiles'
+  const row = shape === 'row'
   const section = (item: SidebarItem) => (
     <SectionTool
       key={item.key}
@@ -120,11 +126,41 @@ export function ToolGrid({ shape, route, onPick }: GridProps) {
     <nav aria-label="Tools" className={GRID[shape]}>
       <AwayTool shape={shape} onPick={onPick} />
       {tiles && <TerminalTool shape={shape} onPick={onPick} />}
-      {!tiles && <NavBottomViews layout="rail" bare />}
+      {row && <NavBottomViews layout="rail" bare />}
       {sections.map(section)}
       <GroupChatTool shape={shape} onPick={onPick} />
       {settings.map(section)}
-      <StatusTool shape={shape} />
+      {shape !== 'menu' && <StatusTool shape={shape} />}
     </nav>
+  )
+}
+
+function SectionDot({ item }: { item: SidebarItem }) {
+  return useSectionBadge(item) === null ? null : <NewsDot />
+}
+
+function ChatDot() {
+  return unreadCount(useTeamChat()) === 0 ? null : <NewsDot />
+}
+
+/**
+ * One dot for the rail's Tools button while any tool in its menu has a count, unread messages or
+ * news: each source draws a dot and only the first shows, so the button carries one.
+ */
+export function ToolsDot() {
+  const news = useNewsPages().length > 0
+  const { sections, settings } = useGridSections('menu')
+  return (
+    <span
+      aria-hidden
+      className="absolute top-1 right-1 flex empty:hidden [&>*:nth-child(n+2)]:hidden"
+      data-slot="tools-dot"
+    >
+      {[...sections, ...settings].map((item) => (
+        <SectionDot key={item.key} item={item} />
+      ))}
+      <ChatDot />
+      {news && <NewsDot />}
+    </span>
   )
 }

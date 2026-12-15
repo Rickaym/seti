@@ -4,7 +4,7 @@ import { setiPrompt } from './fake-claude.js'
 import { PERMISSION_PROMPT } from './fake-permission.js'
 import { PUSH_PROMPT } from './fake-question.js'
 import { apiData, expect, unique } from './fixtures.js'
-import { fromMore, healthSheet, openStatus, reachStatusItem, sidebarButton } from './frame.js'
+import { fromMore, healthSheet, openStatus, reachSidebarTool, reachStatusItem } from './frame.js'
 import { acknowledgeMissed } from './requests.js'
 
 export const AWAY_WORDS = '[Away]'
@@ -28,7 +28,7 @@ export async function awayTool(page: Page): Promise<Locator> {
     await expect(page.getByRole('dialog')).toHaveCount(0)
     return fromMore(page, 'Away')
   }
-  return sidebarButton(page, 'Away', { exact: true })
+  return reachSidebarTool(page, 'Away', { exact: true })
 }
 
 /** Away as the server has it. */

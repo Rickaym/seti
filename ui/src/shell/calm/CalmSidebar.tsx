@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils'
 import { AgentList } from '@/panels/tasks/AgentList'
 import { AgentRail } from '@/panels/tasks/calm/AgentRail'
 import { EaRow } from './EaRow'
+import { RailTools } from './RailTools'
 import { SectionRow } from './SectionRow'
 import { SidebarHead } from './SidebarHead'
 import { ToolGrid } from './ToolGrid'
@@ -134,7 +135,7 @@ function FullSidebar({ route, title }: { route: Route; title: string | null }) {
 
 function Rail({ route }: { route: Route }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center gap-2 overflow-y-auto py-2">
+    <div className="flex min-h-0 flex-1 flex-col items-center gap-2 overflow-y-auto [scrollbar-gutter:stable_both-edges] py-2">
       <NewAgentButton rail />
       <SearchButton />
       <div aria-hidden className="h-px w-8 bg-border" />
@@ -168,7 +169,7 @@ export function CalmSidebar({ route }: { route: Route }) {
       <SidebarStatus rail={!open}>
         <SidebarCards rail={!open} />
         <EaSlot route={route} rail={!open} />
-        <ToolGrid shape={open ? 'row' : 'column'} route={route} />
+        {open ? <ToolGrid shape="row" route={route} /> : <RailTools route={route} />}
       </SidebarStatus>
       {open && <PaneSplitter label="Resize sidebar" side="start" control={control} />}
     </aside>
