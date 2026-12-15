@@ -138,15 +138,15 @@ test('streamed calls join the running group in place', async ({ page, request })
   releaseStep(gate, 0)
 
   const group = groups(page)
-  await expect(group).toContainText('Ran 2 commands')
+  await expect(group.getByTestId('tool-group-last')).toHaveText(`Running ${BURST_COMMANDS[1]}`)
   await expect(group.getByTestId('tool-group-running')).toBeVisible()
   const handle = await group.elementHandle()
   const height = (await group.boundingBox())?.height ?? 0
 
   for (let n = 1; n < BURST_COMMANDS.length - 1; n++) {
     releaseStep(gate, n)
-    await expect(group).toContainText(`Ran ${String(n + 2)} commands`)
-    await expect(group.getByTestId('tool-group-last')).toHaveText(BURST_COMMANDS[n + 1] ?? '')
+    await expect(group.getByTestId('tool-group-last')).toHaveText(`Running ${BURST_COMMANDS[n + 1] ?? ''}`)
+    await expect(group.getByTestId('tool-group-label')).toHaveCount(0)
     await expect(group.getByTestId('tool-group-running')).toBeVisible()
     expect(await group.evaluate((el, first) => el === first, handle)).toBe(true)
     expect(Math.abs(((await group.boundingBox())?.height ?? 0) - height)).toBeLessThan(1)

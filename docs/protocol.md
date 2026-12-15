@@ -4650,7 +4650,12 @@ Optional and off by default: a maintenance session per agent that consolidates i
   repository that holds it; on a phone the tab covers the screen as the panel does. The condensed
   transcript that `get_task` and `read_transcript` give the EA and agents follows the turn's end
   with the same summary and the files' paths.
-- API-46: A shell call in the chat reads by the agent's own sentence for it, such as a Bash
+- API-46: While a group of calls in the chat runs, its one line shows only what the running call
+  does and for how long, with the running mark: no count of the group's calls and no marks. Once
+  the group ends the same line, at the same height and place, shows the counts ("Ran 4 commands,
+  read 2 files"), the latest call, the marks and the duration. A call that runs reads as a short
+  plain phrase: "Reading src/db.ts", "Searching for TODO", "Calling github create issue".
+  A shell call in the chat reads by the agent's own sentence for it, such as a Bash
   call's description, wherever its one line shows: its row, and the header of the group it folds
   into while the call runs or is the group's latest. The sentence is plain text in the line's
   normal font, cut to one line with an ellipsis while the row is closed; the line never also
