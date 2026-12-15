@@ -1,7 +1,7 @@
 import { diskHealth, serveDiskHealth } from './support/disk.js'
 import { DOCKER_ENV, dockerCalls } from './support/fake-docker.js'
 import { expect, test } from './support/fixtures.js'
-import { statusItem } from './support/frame.js'
+import { reachStatusItem, statusItemHint } from './support/frame.js'
 
 test.use({ serverEnv: DOCKER_ENV })
 
@@ -35,9 +35,9 @@ test('the disk warning names Docker when it holds a large share of the disk', as
   }
   await serveDiskHealth(page, { ...health, disks: [{ ...data, docker_bytes: 128 * GB }, postgres] })
   await page.goto('/#settings/storage')
-  const item = statusItem(page, 'Disk filling up')
-  await item.hover()
-  await expect(page.getByRole('tooltip')).toContainText('Docker holds 128 GB of it.')
+  const item = await reachStatusItem(page, 'Disk filling up')
+  await expect(await statusItemHint(page, item)).toContainText('Docker holds 128 GB of it.')
+  await page.keyboard.press('Escape')
   const disks = page.getByRole('main').getByRole('region', { name: 'Disks' })
   await expect(disks.getByRole('listitem').filter({ hasText: "Seti's data" })).toContainText(
     'Docker holds 128 GB of it.',

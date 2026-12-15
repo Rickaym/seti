@@ -5,7 +5,16 @@ import { openSeedDb } from './support/db.js'
 import { paths } from './support/env.js'
 import { botClosed, fakeEa } from './support/fake-ea.js'
 import { expect, test } from './support/fixtures.js'
-import { eaItem, healthButton, healthSheet, menu, menuButton, newAgentButton, settingsNav } from './support/frame.js'
+import {
+  eaItem,
+  healthSheet,
+  menu,
+  menuButton,
+  newAgentButton,
+  openStatus,
+  reachStatusTool,
+  settingsNav,
+} from './support/frame.js'
 import { expectTouchTarget } from './support/phone-layout.js'
 import { HUNG_TASK, mockResources } from './support/resources.js'
 
@@ -257,8 +266,7 @@ test('settings is a list whose pages open full screen with a back button', async
   await expect(page).toHaveURL(/#settings$/)
   await expect(list).toBeVisible()
 
-  await menuButton(page).tap()
-  await healthButton(page).tap()
+  await openStatus(page)
   await healthSheet(page)
     .getByRole('button', { name: /^Sandbox (on|off)$/ })
     .tap()
@@ -271,8 +279,8 @@ test('settings is a list whose pages open full screen with a back button', async
 test('resources lists tasks as cards, and the Status mark counts the warning', async ({ page }) => {
   const stopped = await mockResources(page)
   await page.goto('/#agents')
-  await menuButton(page).tap()
-  const health = healthButton(page, /^Status: \d+ to check$/)
+  const health = await reachStatusTool(page)
+  await expect(health).toHaveAccessibleName(/^\d+ things? to check$/)
   await expect(health).toHaveAttribute('data-tone', /warning|critical/)
   await health.tap()
   const item = healthSheet(page).getByRole('button', { name: 'Resources' })

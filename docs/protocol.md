@@ -3547,8 +3547,8 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   alarm, not for advice.
 - RES-46: The backup line is an alarm (`alarm`) only when the last run failed, or when backups are
   on and no good backup is newer than twice `SETI_BACKUP_INTERVAL_HOURS` (counted from the start
-  while none has succeeded). Only an alarm shows the backup item in the sidebar's Status section,
-  counts toward its health mark and colours it. A folder on the data's disk, no good backup yet
+  while none has succeeded). Only an alarm counts the backup item toward the
+  sidebar's Status button. A folder on the data's disk, no good backup yet
   between the first interval and the second, and backups off are advice: Storage, `seti doctor` and the
   first-day card list them, and in the sidebar the line waits quietly in Status. The phone's strip marks health only for a
   failure, which a backup never is.
@@ -4443,19 +4443,21 @@ Optional and off by default: a maintenance session per agent that consolidates i
   fading out past the path's ends; a click on the sky outside the pills opens Today. The bar holds nothing
   else. The other status items, which with the needs-you item stand in for the status bar wherever
   this document names it, sit in a Status section under the sidebar's tools: Update and
-  mods' items on one line, which takes no room when empty, then a health mark in the worst health
-  state and every health item that warns or fails as itself on the next, then the plan usage row
-  (API-45). Away has no item there: the Away tool shows it (AWAY-10), and its row waits in Status.
-  Each item there shows a word beside its icon, such as Away, Push or Sandbox, and names itself in
-  a tooltip and to screen readers. Only a failure takes the failure colour there; warnings
-  and the rest are muted, and the mark's shape says the state. While Seti's server does not
-  answer, the mark says Reconnecting, muted, even when other items warn, since each of them then
-  shows only what it last knew. The mark opens Status, a row per
-  item the section has no room for, Away, the plan and each health item, each linking to its page; the palette's
-  Status command opens it too. The usage row and the plan's row in Status open the login
-  switcher, and Alt+A opens the one on screen. Items never overlap or shrink: those a line has no room for fold
-  into Status, mods' items first, then Update and last the warning
-  health items, and the mark counts them. The EA is not among them: the sidebar has one EA row,
+  mods' items on one line, which takes no room when empty, then the plan usage row (API-45).
+  Health items keep no line there. While a health item warns or fails, the tools end with one
+  Status button: a caution sign with the count of those items, in the warning colour, or in the
+  failure colour once any of them fails, never the attention colour, named and tooltipped as
+  "2 things to check". While Seti's server does not answer it shows the lost link's sign
+  instead, muted, named Reconnecting or Offline, even when other items warn, since each of them
+  then shows only what it last knew. With nothing to check and the link up the button is absent
+  and leaves no gap; informational states, such as MCP servers turned off, resources or the
+  sandbox mode, never show it. Away has no item there: the Away tool shows it (AWAY-10), and its
+  row waits in Status. Each item on the line shows a word beside its icon and names itself in a
+  tooltip and to screen readers. The Status button opens Status, a row per item the line has no
+  room for, Away, the plan and each health item, each with its reason and linking to its page;
+  the palette's Status command opens it at any time. The usage row and the plan's row in Status
+  open the login switcher, and Alt+A opens the one on screen. Items never overlap or shrink:
+  those the line has no room for fold into Status, mods' items first, then Update. The EA is not among them: the sidebar has one EA row,
   at its foot directly above the tools. The row is one chip in one shape in every state:
   the light, EA and its state in a word, which open the EA page and are marked while it is open;
   then the inbox count and the call buttons; under them one line, cut off with the whole of it in
@@ -4476,8 +4478,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   page. More's EA row shows
   the state as a shape and a word or its inbox count; while the EA needs setup, the call shortcut and the palette's Start EA
   call open the EA page, whose setup card says what is missing; More then leaves the EA out of its settings groups, since the EA's page
-  opens its settings. Collapsed to a rail the section is the mark
-  alone and every item waits in Status. In an installed app that draws its own title bar the sky
+  opens its settings. Collapsed to a rail the section is the usage ring, the Status button
+  sits in the tools' column under the same rule, and every item waits in Status. In an installed app that draws its own title bar the sky
   bar is that title bar: at least 48 px tall, clear of the window's own
   controls, draggable where it holds no control. Under it a sidebar holds the shown workspace as one row that switches it, New agent, search, Home and Requests, the agent list, and at
   its foot the EA's row above one row of tools: Away (AWAY-10), the views mods place in the navigation (such as Pad),
@@ -4517,7 +4519,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   that need the user; a live EA call is one small mark at the strip's end that opens the call's
   controls; while a new build waits (API-20) an Update mark there reloads into it, so a page that
   hides the tab bar still offers it; the strip marks health only while something has failed, which
-  opens Status as a sheet; and the other status items sit in one block under More, below the tools.
+  opens Status as a sheet; Update, mods' items and the plan sit in one block under More, below the
+  tools, and the tiles end with a To check tile under the Status button's rule, which opens the
+  Status sheet.
   Text takes one of six sizes, each with its line height: meta (12 px) for secondary text and
   counts, UI (14 px) for every label, button, field, menu item, tab and navigation row, prose
   (16 px) for chat text and the user's own messages, subheading (18 px), heading (22 px) and

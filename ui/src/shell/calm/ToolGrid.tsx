@@ -8,6 +8,7 @@ import { navigate, type Route } from '@/lib/route'
 import { useSectionBadge, useSectionGroups, type SidebarItem } from '@/lib/sections'
 import { openHomeTerminal } from '@/panels/terminal/home-terminal'
 import { AwayTool } from './AwayTool'
+import { StatusTool } from './StatusTool'
 import { Tool, type GridShape } from './Tool'
 
 interface GridProps {
@@ -98,7 +99,8 @@ const GRID: Record<GridShape, string> = {
 
 /**
  * Away, the mods' views such as Pad, Context, the mods' sections, the group chat and Settings, as
- * icon buttons. The phone's More adds Terminal and keeps the mods' views apart, under the tiles.
+ * icon buttons, then Status while something wants a look. The phone's More adds Terminal and
+ * keeps the mods' views apart, under the tiles.
  */
 export function ToolGrid({ shape, route, onPick }: GridProps) {
   const news = useNewsPages().length > 0
@@ -122,6 +124,7 @@ export function ToolGrid({ shape, route, onPick }: GridProps) {
       {sections.map(section)}
       <GroupChatTool shape={shape} onPick={onPick} />
       {settings.map(section)}
+      <StatusTool shape={shape} />
     </nav>
   )
 }

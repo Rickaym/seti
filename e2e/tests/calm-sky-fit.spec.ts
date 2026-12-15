@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { openReadyEa } from './support/calm-ea.js'
 import { chooseTheme } from './support/calm-themes.js'
 import { expect, test } from './support/fixtures.js'
-import { appHeader, eaItem, healthButton, healthSheet, needsYouItem, statusItem } from './support/frame.js'
+import { appHeader, eaItem, healthSheet, needsYouItem, statusItem, statusTool } from './support/frame.js'
 import { crowdSky, expectApart, expectClearOf, quietSky, visibleBoxes } from './support/sky-crowd.js'
 import { stubOverlay, windowsStrip } from './support/titlebar.js'
 
@@ -117,18 +117,20 @@ test('in a browser tab the crowded app keeps the bar short and 48 px tall, in ev
   }
 })
 
-test('the section folds what has no room into Status, the least urgent first', async ({ page, request }) => {
+test('the section keeps the work items on their line, and Status holds the plan, Away and health', async ({
+  page,
+  request,
+}) => {
   await crowdSky(page, request)
   await page.addInitScript(stubOverlay, windowsStrip(1280))
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/')
-  await expect(statusItem(page, 'Disk filling up')).toBeVisible()
+  await expect(statusItem(page, 'Disk filling up')).toHaveCount(0)
   await expect(statusItem(page, /^Claude account/)).toBeHidden()
   await expect(statusItem(page, 'Away off')).toBeHidden()
-  await expect(healthButton(page)).toHaveAccessibleName(/^Status: 4 to check, \d+ more$/)
-  await expect(healthButton(page)).toHaveAttribute('data-more', /^[1-9]/)
+  await expect(statusTool(page)).toHaveAccessibleName('4 things to check')
 
-  await healthButton(page).click()
+  await statusTool(page).click()
   const sheet = healthSheet(page)
   await expect(sheet.getByLabel(/^Claude account/)).toBeVisible()
   await expect(sheet.getByRole('button', { name: 'Away off' })).toBeVisible()

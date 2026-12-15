@@ -9,12 +9,14 @@ import {
   WAITING_BACKUP,
 } from './support/backup.js'
 import { expect, test, toasts } from './support/fixtures.js'
-import { healthButton, healthGroup, reachStatusItem, statusItemHint } from './support/frame.js'
+import { reachStatusItem, statusBar, statusItemHint, statusTool } from './support/frame.js'
+import { quietHealth } from './support/status-health.js'
 
 test('a failed backup on the data disk warns in health with its reasons and opens Storage', async ({ page }) => {
+  await quietHealth(page)
   await serveBackupHealth(page, FAILED_BACKUP)
   await page.goto('/#agents')
-  await expect(healthGroup(page).locator('[data-fold-key="backup"]')).toBeAttached()
+  await expect(statusTool(page)).toHaveAccessibleName('1 thing to check')
 
   const item = await reachStatusItem(page, /^Backup failed, last good 1d ago$/)
   await expect(item).toHaveAttribute('data-tone', 'warning')
@@ -35,14 +37,14 @@ test('a backup folder on the data disk is advice: the sidebar leaves it in Statu
 }) => {
   await serveBackupHealth(page, GOOD_BACKUP)
   await page.goto('/#agents')
-  await expect(healthButton(page)).toBeVisible()
-  const quiet = await healthButton(page).getAttribute('aria-label')
+  await expect(statusBar(page).locator('[data-slot="usage-row"]')).toBeVisible()
+  const quiet = await statusTool(page).count()
   await page.unrouteAll({ behavior: 'ignoreErrors' })
   await serveBackupHealth(page, SAME_DISK_BACKUP)
   await page.reload()
-  await expect(healthButton(page)).toBeVisible()
-  await expect(healthGroup(page).locator('[data-fold-key="backup"]')).toHaveCount(0)
-  await expect(healthButton(page)).toHaveAttribute('aria-label', quiet ?? '')
+  await expect(statusBar(page).locator('[data-slot="usage-row"]')).toBeVisible()
+  await expect(statusBar(page).getByRole('button', { name: /^Backup/ })).toHaveCount(0)
+  await expect(statusTool(page)).toHaveCount(quiet)
 
   const item = await reachStatusItem(page, /^Backup to check, last good 3h ago$/)
   await expect(item).toHaveAttribute('data-tone', 'default')

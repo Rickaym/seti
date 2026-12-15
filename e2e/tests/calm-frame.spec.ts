@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { seedIdleAgent } from './support/agent-chrome.js'
 import { expect, test } from './support/fixtures.js'
 import { resetSampleMod, setModEnabled } from './support/mods.js'
+import { quietHealth } from './support/status-health.js'
 
 const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Sidebar' })
 const sections = (page: Page) => sidebar(page).getByRole('navigation', { name: 'Sections' })
@@ -54,6 +55,7 @@ test('the icon grid holds Away, Pad, Context, mod sections and Settings, and mar
   request,
 }) => {
   await setModEnabled(request, 'sample', true)
+  await quietHealth(page)
   await page.goto('/#home')
   await expect(tool(page, 'Sample')).toBeVisible()
   await expect(tool(page, 'Pad')).toBeVisible()

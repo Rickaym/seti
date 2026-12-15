@@ -5,11 +5,11 @@ import { expect, test } from './support/fixtures.js'
 import {
   appHeader,
   failureMark,
-  healthButton,
   healthSheet,
   needsYouItem,
   statusBar,
   statusItem,
+  statusTool,
 } from './support/frame.js'
 import { crowdSky, quietSky } from './support/sky-crowd.js'
 import { reportPreloadError } from './support/stale-build.js'
@@ -55,7 +55,7 @@ test('the sky band is 47 px tall in a tab and in the installed app', async ({ pa
   expect(await bandHeight(page)).toBe(BAND_PX)
 })
 
-test('every status item but needs you sits under the tools, and folds into Status by priority', async ({
+test('the work items and the plan sit under the tools, and health waits behind one counted button', async ({
   page,
   request,
 }) => {
@@ -66,12 +66,12 @@ test('every status item but needs you sits under the tools, and folds into Statu
   const sky = appHeader(page).locator('[data-slot="sky-status"]')
   await expect(sky.getByRole('button')).toHaveCount(1)
   await expect(sidebar(page).locator('[data-slot="status-section"]')).toBeVisible()
-  await expect(statusItem(page, 'Disk filling up')).toBeVisible()
-  await expect(healthButton(page)).toHaveAccessibleName(/^Status: 4 to check, \d+ more$/)
+  await expect(statusBar(page).getByText('Sample on')).toBeVisible()
+  await expect(statusItem(page, 'Disk filling up')).toHaveCount(0)
+  await expect(statusTool(page)).toHaveAccessibleName('4 things to check')
 
-  await healthButton(page).click()
+  await statusTool(page).click()
   const list = healthSheet(page)
-  await expect(statusBar(page).getByText('Sample on').or(list.getByText('Sample on')).first()).toBeVisible()
   for (const name of LISTED) {
     const inSection = statusBar(page).getByRole('button', { name }).or(statusBar(page).getByRole('group', { name }))
     const inList = list.getByLabel(name)
@@ -82,32 +82,30 @@ test('every status item but needs you sits under the tools, and folds into Statu
   await page.keyboard.press('Escape')
 })
 
-test('collapsed to the rail the section is a health mark and a usage ring, and every item waits in Status', async ({
+test('collapsed to the rail the section is a usage ring, the tools keep the button, and every item waits in Status', async ({
   page,
   request,
 }) => {
   await crowdSky(page, request)
   await page.goto('/')
-  await expect(statusItem(page, 'Disk filling up')).toBeVisible()
+  await expect(statusTool(page)).toBeVisible()
   await page.keyboard.press('Control+b')
   await expect(sidebar(page)).toHaveAttribute('data-shape', 'rail')
   const section = statusBar(page)
   await expect(section).toHaveAttribute('data-shape', 'rail')
-  await expect(section.getByRole('button').filter({ visible: true })).toHaveCount(2)
+  await expect(section.getByRole('button').filter({ visible: true })).toHaveCount(1)
   await expect(section.getByRole('button', { name: 'Plan usage: Logged out' })).toBeVisible()
-  await expect(healthButton(page)).toHaveAccessibleName(/^Status: 4 to check/)
-  const mark = await healthButton(page).boundingBox()
-  expect(Math.min(mark?.width ?? 0, mark?.height ?? 0)).toBeGreaterThanOrEqual(44)
+  await expect(statusTool(page)).toHaveAccessibleName('4 things to check')
 
-  await healthButton(page).click()
+  await statusTool(page).click()
   const list = healthSheet(page)
-  for (const name of ['Away off', /^Claude account/, 'Disk filling up']) {
-    await expect(list.getByRole('button', { name }).first()).toBeVisible()
+  for (const name of ['Away off', /^Claude account/, 'Disk filling up', 'Sample on']) {
+    await expect(list.getByRole('button', { name }).or(list.getByText(name)).first()).toBeVisible()
   }
   await expect(list.getByText(/missed/i)).toHaveCount(0)
   await page.keyboard.press('Escape')
   await page.keyboard.press('Control+b')
-  await expect(statusItem(page, 'Disk filling up')).toBeVisible()
+  await expect(statusBar(page).getByText('Sample on')).toBeVisible()
 })
 
 test('the open sidebar shows Away as a tool and the plan as its usage row, never as line items', async ({

@@ -1,14 +1,12 @@
 import { expect, test } from './support/fixtures.js'
-import { healthButton, healthSheet, menuButton } from './support/frame.js'
+import { healthSheet, reachStatusTool } from './support/frame.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { FAILING_PUSH, servePushHealth } from './support/push-health.js'
 
 test('on a phone failing push turns Status amber and its row opens Notifications', async ({ page }) => {
   await servePushHealth(page, FAILING_PUSH)
   await page.goto('/#agents')
-  await menuButton(page).tap()
-
-  const health = healthButton(page)
+  const health = await reachStatusTool(page)
   await expect(health).toHaveAttribute('data-tone', 'warning')
   await health.tap()
   const sheet = healthSheet(page)

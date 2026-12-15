@@ -1,13 +1,14 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.js'
-import { healthSheet, reachHealthButton } from './support/frame.js'
+import { healthSheet, openStatus, reachStatusTool } from './support/frame.js'
 import { expectFitsPhone } from './support/phone-layout.js'
 import { mockHost } from './support/resources.js'
+import { serveMcp } from './support/status-health.js'
 
 const host = (page: Page) => page.getByRole('main').getByRole('region', { name: 'Host' })
 
 async function openHealth(page: Page) {
-  await (await reachHealthButton(page)).tap()
+  await openStatus(page)
   return healthSheet(page).getByRole('button', { name: 'Resources' })
 }
 
@@ -15,8 +16,9 @@ const BAR = { name: 'Host CPU and memory' }
 
 test('the Health sheet shows one bar lit by a busy CPU, with both numbers, and the page fits', async ({ page }) => {
   await mockHost(page, { cpu: 100, memory: 62, rules: [] })
+  await serveMcp(page, { connected: 2 })
   await page.goto('/#agents')
-  await expect(await reachHealthButton(page, 'Status: healthy')).toBeVisible()
+  await expect(await reachStatusTool(page)).toHaveCount(0)
   const row = await openHealth(page)
   await expect(row.getByRole('meter')).toHaveCount(1)
   const bar = row.getByRole('meter', BAR)
@@ -53,8 +55,11 @@ test('memory well used alone lights the Health sheet bar, and reduced motion hol
 
 test('memory pressure warns in the Health sheet, beside its count, even with a full CPU', async ({ page }) => {
   await mockHost(page, { cpu: 100, memory: 97, rules: ['host_memory'] })
+  await serveMcp(page, { connected: 2 })
   await page.goto('/#agents')
-  await expect(await reachHealthButton(page, 'Status: 1 to check')).toHaveAttribute('data-tone', 'warning')
+  const tool = await reachStatusTool(page)
+  await expect(tool).toHaveAccessibleName('1 thing to check')
+  await expect(tool).toHaveAttribute('data-tone', 'warning')
   const row = await openHealth(page)
   const bar = row.getByRole('meter', BAR)
   await expect(bar).toHaveAttribute('data-hype', 'warning')

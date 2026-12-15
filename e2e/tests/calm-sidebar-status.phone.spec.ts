@@ -25,7 +25,10 @@ test('on a phone the strip draws the band 47 px tall, a touch target tall', asyn
   await expectTouchTarget(appHeader(page).getByRole('button').first(), 'the sky')
 })
 
-test('on a phone More holds the status items as one block below the tools', async ({ page, request }) => {
+test('on a phone More holds the work items and the plan as one block below the tools, health as a tile', async ({
+  page,
+  request,
+}) => {
   await crowdSky(page, request)
   await page.goto('/')
   await menuButton(page).tap()
@@ -34,9 +37,12 @@ test('on a phone More holds the status items as one block below the tools', asyn
   const tools = await menu(page).getByRole('navigation', { name: 'Tools' }).boundingBox()
   const box = await block.boundingBox()
   expect((box?.y ?? 0) >= (tools?.y ?? 0) + (tools?.height ?? 0) - 1).toBe(true)
-  for (const name of ['Disk filling up', /^Claude account/, /^Status:/]) {
-    await expectTouchTarget(statusBar(page).getByRole('button', { name }).first(), String(name))
-  }
+  await expectTouchTarget(statusBar(page).getByRole('button', { name: /^Claude account/ }), 'the plan')
+  await expect(statusBar(page).getByRole('button', { name: /^Disk|^Status|to check/ })).toHaveCount(0)
+  const caution = menu(page)
+    .getByRole('navigation', { name: 'Tools' })
+    .getByRole('button', { name: '4 things to check' })
+  await expectTouchTarget(caution, 'the To check tile', 'both')
   await expect(statusBar(page).getByText('Sample on')).toBeVisible()
   await expect(statusBar(page).getByRole('button', { name: /^Away/ })).toHaveCount(0)
   const away = menu(page).getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Away' })

@@ -6,7 +6,7 @@ import { openPalette, PALETTE_SHORTCUT } from '@/components/palette/palette-stor
 import { PaneSplitter } from '@/components/resize/ResizablePane'
 import { usePaneResize } from '@/components/resize/usePaneResize'
 import { chordAria, chordLabel, CHORDS } from '@/components/shortcuts/chords'
-import { StatusSection } from '@/components/status-bar/StatusSection'
+import { SidebarStatus } from '@/components/status-bar/StatusSection'
 import { Button } from '@/components/ui/button'
 import { useScrollEdges } from '@/hooks/useScrollEdges'
 import { PANES } from '@/lib/pane-size'
@@ -165,12 +165,11 @@ export function CalmSidebar({ route }: { route: Route }) {
     >
       <SidebarHead open={open} title={title} onBack={back} />
       {open ? <FullSidebar route={route} title={title} /> : <Rail route={route} />}
-      <div className="shrink-0 border-t border-border">
+      <SidebarStatus rail={!open}>
         <SidebarCards rail={!open} />
         <EaSlot route={route} rail={!open} />
         <ToolGrid shape={open ? 'row' : 'column'} route={route} />
-        <StatusSection shape={open ? 'lines' : 'rail'} />
-      </div>
+      </SidebarStatus>
       {open && <PaneSplitter label="Resize sidebar" side="start" control={control} />}
     </aside>
   )

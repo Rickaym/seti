@@ -1,7 +1,7 @@
 import { NEEDS_YOU_STATUSES, type Task } from '@seti/shared'
 import { DISK_LINE, diskNotice, diskWaitingAgent, floorRegion, setFloor } from './support/disk-wait.js'
 import { apiData, expect, test } from './support/fixtures.js'
-import { healthButton, healthSheet } from './support/frame.js'
+import { healthSheet, openStatus } from './support/frame.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
@@ -23,7 +23,7 @@ test('a message under the disk floor waits quietly with the free space, and goes
   await expect(notice).toContainText(DISK_LINE)
   await expect(notice).toContainText('Seti holds your message and sends it once free space is back over the floor.')
   await expect(page.getByRole('main').getByText(DISK_LINE, { exact: true }).first()).toBeVisible()
-  await healthButton(page).click()
+  await openStatus(page)
   await expect(healthSheet(page).getByRole('button', { name: 'New work waits for disk space' })).toBeVisible()
   await page.keyboard.press('Escape')
 

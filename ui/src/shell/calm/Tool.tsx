@@ -4,6 +4,7 @@ import { NewsDot } from '@/components/NewsDot'
 import { ICON_CORNER, SectionCount } from '@/components/SectionCount'
 import { describedBy } from '@/lib/described-by'
 import { cn } from '@/lib/utils'
+import { TOOL_CELL } from './tool-cell'
 
 /** A row at the sidebar's foot, a column in its rail, labelled tiles on the phone's More. */
 export type GridShape = 'row' | 'column' | 'tiles'
@@ -25,12 +26,6 @@ interface ToolProps {
   onSelect: () => void
   /** Runs after any tool is picked, as when More closes. */
   onPick?: (() => void) | undefined
-}
-
-const CELL: Record<GridShape, string> = {
-  row: 'size-8 min-w-0 shrink justify-center rounded-lg pointer-coarse:size-11',
-  column: 'size-8 justify-center rounded-lg pointer-coarse:size-11',
-  tiles: 'min-h-16 flex-col justify-center gap-1 rounded-xl px-1 text-meta',
 }
 
 const ON = 'bg-accent text-accent-foreground'
@@ -96,7 +91,7 @@ export function Tool(props: ToolProps) {
         }}
         className={cn(
           'focus-ring relative flex items-center text-muted-foreground transition-colors hover:bg-accent hover:text-foreground',
-          CELL[shape],
+          TOOL_CELL[shape],
           current && (attention ? ON_ATTENTION : ON),
         )}
       >

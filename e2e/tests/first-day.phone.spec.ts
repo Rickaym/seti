@@ -10,7 +10,7 @@ import {
   setupList,
 } from './support/doctor.js'
 import { expect, test } from './support/fixtures.js'
-import { healthSheet, reachHealthButton } from './support/frame.js'
+import { healthSheet, openStatus } from './support/frame.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { expectReach } from './support/reach-check.js'
 
@@ -85,7 +85,7 @@ test.describe('a phone on an install with agents', () => {
 test('a phone opens Doctor from the Status sheet', async ({ page }) => {
   await serveDoctor(page, () => FIRST_DAY)
   await page.goto('/#agents')
-  await (await reachHealthButton(page)).tap()
+  await openStatus(page)
   const row = healthSheet(page).getByRole('button', { name: /^Doctor: 1 check passes, 2 warnings, 1 failing$/ })
   await expectTouchTarget(row)
   await row.tap()

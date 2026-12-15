@@ -1,6 +1,6 @@
 import { NEEDS_YOU_STATUSES, type Task } from '@seti/shared'
 import { apiData, expect, test } from './support/fixtures.js'
-import { healthButton, healthSheet } from './support/frame.js'
+import { healthSheet, openStatus } from './support/frame.js'
 import { MEMORY_LINE, memoryNotice, memoryWaitingAgent, setMemoryFloor } from './support/memory-wait.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 
@@ -23,7 +23,7 @@ test('a message under the memory floor waits quietly with the free memory, and s
   await expect(notice).toContainText(MEMORY_LINE)
   await expect(notice).toContainText('Seti holds your message and sends it once memory is back over what a turn needs.')
   await expect(page.getByRole('main').getByText(MEMORY_LINE, { exact: true }).first()).toBeVisible()
-  await healthButton(page).click()
+  await openStatus(page)
   const item = healthSheet(page).getByRole('button', { name: 'New turns wait for memory' })
   await expect(item).toContainText('1 agent waits for memory')
   await page.keyboard.press('Escape')

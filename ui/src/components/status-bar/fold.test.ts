@@ -4,8 +4,7 @@ import { foldKeys } from './fold'
 const LINE = [
   { key: 'update', width: 50 },
   { key: 'sample.count', width: 70 },
-  { key: 'push', width: 30 },
-  { key: 'disk', width: 50 },
+  { key: 'sample.clock', width: 30 },
 ]
 const total = LINE.reduce((sum, item) => sum + item.width, 0)
 
@@ -14,11 +13,10 @@ describe('foldKeys', () => {
     expect(foldKeys(LINE, total)).toEqual(new Set())
   })
 
-  it('folds mods first, then Update, keeping health to the end', () => {
-    expect([...foldKeys(LINE, total - 1)]).toEqual(['sample.count'])
-    expect([...foldKeys(LINE, total - 80)]).toEqual(['sample.count', 'update'])
-    expect([...foldKeys(LINE, 79)]).toEqual(['sample.count', 'update', 'disk'])
-    expect([...foldKeys(LINE, 0)]).toContain('push')
+  it('folds mods first, rightmost first, and Update last', () => {
+    expect([...foldKeys(LINE, total - 1)]).toEqual(['sample.clock'])
+    expect([...foldKeys(LINE, 50)]).toEqual(['sample.clock', 'sample.count'])
+    expect([...foldKeys(LINE, 0)]).toEqual(['sample.clock', 'sample.count', 'update'])
   })
 
   it('folds the rightmost of equal ranks first', () => {

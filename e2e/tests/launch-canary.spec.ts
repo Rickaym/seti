@@ -1,5 +1,5 @@
 import { expect, test } from './support/fixtures.js'
-import { reachStatusItem, statusItem, statusItemHint } from './support/frame.js'
+import { healthSheet, reachStatusItem, statusItemHint } from './support/frame.js'
 import { FAILED_CANARY, serveCanary, UNAVAILABLE_CANARY } from './support/launch-canary.js'
 
 test('a failed launch check turns the sandbox item red with its reason and opens Sandbox', async ({ page }) => {
@@ -25,5 +25,5 @@ test('a host without bubblewrap says the sandbox is unavailable as a plain line'
   await expect(item).not.toHaveAttribute('data-tone', 'warning')
   const hint = await statusItemHint(page, item)
   await expect(hint).toContainText('Sandbox unavailable when Seti started: bubblewrap is not installed.')
-  await expect(statusItem(page, 'Agents cannot start')).toHaveCount(0)
+  await expect(healthSheet(page).getByRole('button', { name: 'Agents cannot start' })).toHaveCount(0)
 })

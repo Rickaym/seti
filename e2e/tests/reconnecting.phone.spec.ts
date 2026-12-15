@@ -1,31 +1,35 @@
 import { expect, test, toasts } from './support/fixtures.js'
-import { healthButton, healthSheet, menuButton, statusBar } from './support/frame.js'
+import { healthSheet, menu, menuButton, reachStatusTool, statusBar } from './support/frame.js'
 import { DROPPED_REQUEST, loseLink, runClockUntil, seedListedAgent } from './support/lost-link.js'
 import { expectFitsPhone } from './support/phone-layout.js'
+import { quietHealth } from './support/status-health.js'
 
 test.use({ allowedConsoleErrors: [DROPPED_REQUEST] })
 
-test('a lost link on a phone turns Status into one Reconnecting item, with no toast and the list kept', async ({
+test('a lost link on a phone shows one Reconnecting tile under More, with no toast and the list kept', async ({
   page,
 }) => {
   const title = await seedListedAgent()
+  await quietHealth(page)
   await page.clock.install()
   await page.goto('/#agents')
   const agent = page.getByText(title).first()
   const agentsTab = page.getByRole('navigation', { name: 'Tabs' }).getByRole('button', { name: /^Agents/ })
   await expect(agent).toBeVisible()
-  await menuButton(page).tap()
-  const health = healthButton(page)
-  await expect(health).toBeVisible()
-  await expect(health).not.toContainText('Reconnecting')
+  const health = await reachStatusTool(page)
+  await expect(
+    menu(page).getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Settings' }),
+  ).toBeVisible()
+  await expect(health).toHaveCount(0)
 
   const restore = await loseLink(page)
   for (let round = 0; round < 6; round += 1) {
     await page.clock.runFor(5000)
   }
+  await expect(health).toHaveAccessibleName('Reconnecting')
   await expect(health).toContainText('Reconnecting')
-  await expect(health).not.toHaveAttribute('data-tone', 'danger')
-  await expect(statusBar(page).getByText('Reconnecting')).toHaveCount(1)
+  await expect(health).toHaveAttribute('data-tone', 'muted')
+  await expect(statusBar(page).getByText('Reconnecting')).toHaveCount(0)
   await expect(toasts(page)).toHaveCount(0)
   await expectFitsPhone(page, 'reconnecting')
 
@@ -40,7 +44,7 @@ test('a lost link on a phone turns Status into one Reconnecting item, with no to
 
   await restore()
   await menuButton(page).tap()
-  await runClockUntil(page, async () => expect(health).not.toContainText('Reconnecting', { timeout: 1000 }))
+  await runClockUntil(page, async () => expect(health).toHaveCount(0, { timeout: 1000 }))
   await expect(toasts(page)).toHaveCount(0)
   await agentsTab.tap()
   await expect(agent).toBeVisible()
