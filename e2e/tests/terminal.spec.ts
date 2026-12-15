@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import type { Locator, Page } from '@playwright/test'
 import type { AgentProcesses, Task, TerminalRef, TerminalStatus, WorkspaceEntry } from '@seti/shared'
 import { seedIdleAgent } from './support/agent-chrome.js'
 import { agentHeader, moreRows } from './support/calm-header.js'
@@ -10,6 +9,7 @@ import { sidebarButton } from './support/frame.js'
 import { expectGridOn, openInGrid, toggleGrid } from './support/grid.js'
 import { expectHint } from './support/hint.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
+import { shownRows, slowWiderFont } from './support/terminal-rows.js'
 import {
   openHomeTerminal,
   openTerminalTab,
@@ -31,43 +31,6 @@ test.use({ serverEnv: FAKE_CLAUDE_ENV })
 test.beforeEach(async ({ request }) => {
   await stopAllTerminals(request)
 })
-
-/**
- * Serves the terminal's font as one of other widths, as a machine whose fallback differs
- * would see it, and holds it until the terminal's socket brings output, as a slow network does.
- */
-async function slowWiderFont(page: Page): Promise<void> {
-  const seen: string[] = []
-  page.on('request', (request) => {
-    seen.push(request.url())
-  })
-  let output = Promise.resolve()
-  page.on('websocket', (ws) => {
-    if (ws.url().includes('/api/terminals/')) {
-      output = new Promise((resolve) => {
-        ws.on('framereceived', ({ payload }) => {
-          if (typeof payload !== 'string') {
-            resolve()
-          }
-        })
-      })
-    }
-  })
-  await page.route(/jetbrains-mono-latin-wght/u, async (route) => {
-    await output
-    const other = seen.find((url) => url.includes('instrument-sans-latin-wght'))
-    await route.fulfill({ response: await route.fetch(other === undefined ? {} : { url: other }) })
-  })
-}
-
-/** The terminal's rows as it shows them, without trailing blanks or empty rows at the end. */
-async function shownRows(scope: Locator): Promise<string[]> {
-  const rows = (await screenOf(scope).locator(':scope > div').allTextContents()).map((row) => row.trimEnd())
-  while (rows.at(-1) === '') {
-    rows.pop()
-  }
-  return rows
-}
 
 test("Ctrl+` opens the agent's Terminal tab with no shell, and a shell in its folder reattaches after a reload", async ({
   page,
