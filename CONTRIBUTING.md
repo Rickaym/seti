@@ -196,7 +196,9 @@ traces and the HTML report in `e2e/playwright-report`
 The README's screenshots come from `e2e/screenshots/`, a separate Playwright config that seeds
 fictional demo data, stops the clock and writes WebP frames to `docs/screenshots/`. After a change
 to a page the README shows, run `pnpm screenshots`; frames that only differ by antialiasing stay as
-they are.
+they are. The same run retakes the Play listing graphics in `android/play/listings/`;
+`SETI_SHOTS_ONLY=<name>` retakes only the README frames whose names contain it, and
+`SETI_SHOTS_ONLY=play` only the Play graphics.
 
 ## Code map
 

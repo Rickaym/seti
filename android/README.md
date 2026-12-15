@@ -135,8 +135,10 @@ script commits the edit without sending it for review, and you send it from the 
 
 `play/listings/en-US/` holds the listing: `title.txt` (up to 30 characters),
 `short-description.txt` (80), `full-description.txt` (4000), and under `graphics/` the 512x512
-`icon`, the 1024x500 `feature-graphic` and the `phone-screenshots`. `pnpm screenshots` regenerates
-the graphics from `ui/public` and seeded demo data, next to the README screenshots. Widget
+`icon`, the 1024x500 `feature-graphic` and the 1080x1920 `phone-screenshots`: the agent list with
+Needs you, a merge request in an agent's chat, and the EA answering on a call. `pnpm screenshots`
+regenerates the graphics from `ui/public` and seeded demo data, next to the README screenshots;
+`SETI_SHOTS_ONLY=play pnpm screenshots` retakes only the listing graphics. Widget
 screenshots come from a real phone; add them to `graphics/phone-screenshots/` by hand. The listing
 links the privacy policy in [`docs/privacy.md`](../docs/privacy.md).
 

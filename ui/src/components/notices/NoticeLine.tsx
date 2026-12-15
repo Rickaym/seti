@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ARMING, NOTICE_BUTTON } from '@/components/notices/NoticeCard'
+import { NoticeMarkdown } from '@/components/notices/NoticeMarkdown'
 import { TONE_ICONS } from '@/components/notices/ToastNoticeCard'
 import { Button } from '@/components/ui/button'
 import { useArming } from '@/hooks/useArming'
@@ -82,7 +83,9 @@ function PassingLine({ notice, more }: { notice: ToastNotice; more: number }) {
       style={{ zIndex: Z_NOTICES }}
     >
       <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-      <span className="min-w-0 flex-1 truncate">{text(notice)}</span>
+      <span className="min-w-0 flex-1 truncate">
+        <NoticeMarkdown text={text(notice)} oneLine />
+      </span>
       <Count more={more} />
       {action !== undefined && (
         <Button

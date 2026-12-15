@@ -8,12 +8,12 @@ import { expect, unique } from './fixtures.js'
 
 type SaidCall = (typeof SAID_CALLS)[number]
 
-/** What a call's line in the group's header reads: its own sentence, else the command it runs. */
-const liveLine = ({ command, description }: SaidCall) => description ?? command
-
 /** What a call's own row reads: its own sentence, else the command after the verb. */
 const rowLine = ({ command, description }: SaidCall, live: boolean) =>
   description ?? `${live ? 'Running' : 'Ran'} ${command}`
+
+/** Words that count calls, which a running group's line never shows. */
+const TALLY = /\b\d+ (?:command|file|search|call|tool)/u
 
 const transcript = (page: Page) => page.getByRole('region', { name: 'Transcript' })
 
@@ -48,22 +48,30 @@ export async function playSaid(page: Page, request: APIRequestContext): Promise<
   await expect(lone.getByTestId('tool-running')).toBeVisible()
 
   const group = pane.getByTestId('tool-group')
+  const line = group.getByRole('button')
   const last = group.getByTestId('tool-group-last')
+  const font = async (target: Locator) => target.evaluate((el) => getComputedStyle(el).fontFamily)
+  const bodyFont = await page.locator('body').evaluate((el) => getComputedStyle(el).fontFamily)
   for (const [n, call] of rest.entries()) {
     releaseStep(gate, n)
-    await expect(last).toHaveText(liveLine(call))
+    await expect(last).toHaveText(rowLine(call, true))
     await expect(group.getByTestId('tool-group-running')).toBeVisible()
+    await expect(line, 'a running group shows no count of its calls').not.toContainText(TALLY)
+    await expect(group.getByTestId('tool-group-label')).toHaveCount(0)
     if (call.description !== undefined) {
-      await expect(group.getByRole('button')).not.toContainText(call.command)
-      const font = async (target: Locator) => target.evaluate((el) => getComputedStyle(el).fontFamily)
-      expect(await font(last), 'a sentence reads as text, not code').toBe(
-        await font(group.getByTestId('tool-group-label')),
-      )
+      await expect(line).not.toContainText(call.command)
+      expect(await font(last), 'a sentence reads as text, not code').toBe(bodyFont)
     }
   }
+  const live = await line.boundingBox()
   releaseStep(gate, SAID_CALLS.length - 1)
   await expect(pane.getByText(BURST_DONE)).toBeVisible()
   await expect(group.getByTestId('tool-group-running')).toHaveCount(0)
+  await expect(group.getByTestId('tool-group-label')).toHaveText(`Ran ${String(SAID_CALLS.length)} commands`)
+  await expect(line).toContainText(TALLY)
+  const done = await line.boundingBox()
+  expect(Math.abs((done?.height ?? 0) - (live?.height ?? 0)), 'the line keeps its height').toBeLessThan(1)
+  expect(Math.abs((done?.x ?? 0) - (live?.x ?? 0)), 'the line keeps its place').toBeLessThan(1)
   return group
 }
 

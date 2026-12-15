@@ -1,6 +1,9 @@
+import type { ModMcpRefusal } from '@seti/mod-api'
 import { isRecord } from '@seti/shared'
+import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { HttpError } from '../http.js'
-import { MCP_PROTOCOL, plainReason, postMcp, type McpAnswer, type McpRequest } from '../mcp-rpc.js'
+import { MCP_PROTOCOL, plainReason, postMcp, type McpAnswer } from '../mcp-rpc.js'
+import { postByEra, sessionOf, type Post } from './mcp-session.js'
 
 type McpReadLimit =
   'argsBytes' | 'resultBytes' | 'listBytes' | 'listPages' | 'listTtlMs' | 'timeoutMs' | 'perMinute' | 'perHour'
@@ -29,6 +32,18 @@ const META = {
 
 type Json = Record<string, unknown>
 
+/** A refused read: its status, the reason a mod words it by, and the server's own HTTP status. */
+export class McpReadRefusal extends HttpError {
+  readonly reason: ModMcpRefusal
+  readonly upstream: number | null
+
+  constructor(status: ContentfulStatusCode, reason: ModMcpRefusal, message: string, upstream: number | null = null) {
+    super(status, message)
+    this.reason = reason
+    this.upstream = upstream
+  }
+}
+
 /** One server the user signed in to, as a read reaches it: its id, its URL and the user's token. */
 export interface McpTarget {
   server: string
@@ -48,50 +63,82 @@ export const reasonOf = (text: string, token: string) => plainReason(withoutToke
 export function answerRefusal(answer: Exclude<McpAnswer, { kind: 'result' }>, target: McpTarget, what: string) {
   switch (answer.kind) {
     case 'signed-out':
-      return new HttpError(409, `${target.server} refused your sign-in (HTTP ${String(answer.status)}); sign in again`)
+      return new McpReadRefusal(
+        409,
+        'signed-out',
+        `${target.server} refused your sign-in (HTTP ${String(answer.status)}); sign in again`,
+        answer.status,
+      )
     case 'status':
-      return new HttpError(502, `${target.server} answered HTTP ${String(answer.status)} to ${what}`)
+      return new McpReadRefusal(
+        502,
+        'failed',
+        `${target.server} answered HTTP ${String(answer.status)} to ${what}`,
+        answer.status,
+      )
     case 'error':
-      return new HttpError(502, `${target.server} refused ${what}: ${reasonOf(answer.message, target.token)}`)
+      return new McpReadRefusal(
+        502,
+        'failed',
+        `${target.server} refused ${what}: ${reasonOf(answer.message, target.token)}`,
+      )
     case 'too-large':
-      return new HttpError(413, `The answer of ${target.server} to ${what} is over the mod read limit`)
+      return new McpReadRefusal(
+        413,
+        'too-large',
+        `The answer of ${target.server} to ${what} is over the mod read limit`,
+      )
     case 'none':
-      return new HttpError(502, `${target.server} sent no answer to ${what}`)
+      return new McpReadRefusal(502, 'failed', `${target.server} sent no answer to ${what}`)
   }
 }
 
 const isTimeout = (e: unknown) => e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError')
 
-/** Posts one request within the read's deadline; a network failure reads as Seti's own words. */
-export async function postWithin(
-  target: McpTarget,
-  request: Pick<McpRequest, 'method' | 'name' | 'params' | 'maxBytes'>,
-): Promise<McpAnswer> {
+const late = (target: McpTarget) =>
+  new McpReadRefusal(
+    504,
+    'timeout',
+    `${target.server} did not answer within ${String(MCP_READ_LIMITS.timeoutMs / 1000)} seconds`,
+  )
+
+/** Time left of the read, or a refusal once it is spent. */
+function timeLeft(target: McpTarget): number {
   const timeoutMs = target.deadline - Date.now()
   if (timeoutMs <= 0) {
-    throw new HttpError(
-      504,
-      `${target.server} did not answer within ${String(MCP_READ_LIMITS.timeoutMs / 1000)} seconds`,
-    )
+    throw late(target)
   }
+  return timeoutMs
+}
+
+/** Posts one request as it stands: stateless with Seti's meta, or in the target's session. */
+async function send(target: McpTarget, request: Post): Promise<McpAnswer> {
+  const timeoutMs = timeLeft(target)
+  const session = sessionOf(target)
   try {
     return await postMcp({
       ...request,
       url: target.url,
       token: target.token,
-      params: { ...request.params, _meta: META },
+      params: session === null ? { ...request.params, _meta: META } : request.params,
       timeoutMs,
       noRedirects: true,
+      ...(session === null ? {} : { session }),
     })
   } catch (e) {
     if (isTimeout(e)) {
-      throw new HttpError(
-        504,
-        `${target.server} did not answer within ${String(MCP_READ_LIMITS.timeoutMs / 1000)} seconds`,
-      )
+      throw late(target)
     }
-    throw new HttpError(502, `Seti could not reach ${target.server}`)
+    throw new McpReadRefusal(502, 'unreachable', `Seti could not reach ${target.server}`)
   }
+}
+
+/**
+ * Posts one request within the read's deadline, stateless first, or in a session for a server
+ * that speaks the older revisions; a network failure reads as Seti's own words.
+ */
+export async function postWithin(target: McpTarget, request: Post): Promise<McpAnswer> {
+  return postByEra(target, request, send)
 }
 
 /** What a server's own listing says of one tool. */
@@ -150,12 +197,12 @@ export async function toolMarks(target: McpTarget, key: string): Promise<Readonl
 export function refuseUnlessReadOnly(tools: ReadonlyMap<string, ToolMark>, server: string, tool: string): void {
   const mark = tools.get(tool)
   if (mark === undefined) {
-    throw new HttpError(404, `${server} lists no tool ${tool}`)
+    throw new McpReadRefusal(404, 'not-listed', `${server} lists no tool ${tool}`)
   }
   if (!mark.readOnly) {
-    throw new HttpError(403, `${server} does not mark ${tool} read-only, so mods cannot call it`)
+    throw new McpReadRefusal(403, 'not-read-only', `${server} does not mark ${tool} read-only, so mods cannot call it`)
   }
   if (mark.destructive) {
-    throw new HttpError(403, `${server} marks ${tool} destructive, so mods cannot call it`)
+    throw new McpReadRefusal(403, 'not-read-only', `${server} marks ${tool} destructive, so mods cannot call it`)
   }
 }

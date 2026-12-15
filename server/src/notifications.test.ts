@@ -270,7 +270,7 @@ describe('turn notifications', () => {
     })
     const bodies = pushes.map((push) => decrypt(desk, push.body).body)
     expect(bodies).toEqual(['Opened the PR', 'Shipped the fix', NO_CLOSING_LINE])
-    expect((await send<Task>('GET', `/tasks/${quiet.id}`)).data.closing_line).toBe('Opened the PR')
+    expect((await send<Task>('GET', `/tasks/${quiet.id}`)).data.closing_line).toBe('**Opened the PR**')
     expect((await send<Task>('GET', `/tasks/${silent.id}`)).data.closing_line).toBeNull()
   })
 

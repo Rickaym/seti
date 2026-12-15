@@ -1,5 +1,6 @@
 import { Bell, CircleCheck, CircleX, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { ARMING, NOTICE_BUTTON, NoticeCard } from '@/components/notices/NoticeCard'
+import { NoticeMarkdown } from '@/components/notices/NoticeMarkdown'
 import { Button } from '@/components/ui/button'
 import { useArming } from '@/hooks/useArming'
 import { toastLabel } from '@/lib/notice-stack'
@@ -43,7 +44,7 @@ export function ToastNoticeCard({ notice, layout, onAct, onDismiss }: CardProps)
     >
       <div className="flex min-w-0 flex-col gap-0.5 text-sm">
         <div className={cn('min-w-0 break-words font-medium', typeof title === 'string' && 'line-clamp-2')}>
-          {title}
+          {typeof title === 'string' ? <NoticeMarkdown text={title} /> : title}
         </div>
         {description !== null && (
           <div
@@ -52,7 +53,7 @@ export function ToastNoticeCard({ notice, layout, onAct, onDismiss }: CardProps)
               typeof description === 'string' && 'line-clamp-3',
             )}
           >
-            {description}
+            {typeof description === 'string' ? <NoticeMarkdown text={description} /> : description}
           </div>
         )}
       </div>

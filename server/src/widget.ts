@@ -1,4 +1,11 @@
-import { listedStatus, waitsOnYou, WIDGET_LIMITS, type TaskListEntry, type WidgetSummary } from '@seti/shared'
+import {
+  listedStatus,
+  stripMarkdown,
+  waitsOnYou,
+  WIDGET_LIMITS,
+  type TaskListEntry,
+  type WidgetSummary,
+} from '@seti/shared'
 import { withinMs } from './ea-context.js'
 import { notifyBody } from './notifications.js'
 import { cachedOpenPrs } from './prs.js'
@@ -34,7 +41,9 @@ export interface WidgetOptions {
 /** The reason lines of the waiting agents the summary lists, by task id. */
 async function waitLines(waiting: readonly TaskListEntry[], showNames: boolean): Promise<Map<string, string>> {
   const lines = await Promise.all(
-    waiting.map(async (entry) => [entry.id, showNames ? await notifyBody(entry, 'needs_you') : ''] as const),
+    waiting.map(
+      async (entry) => [entry.id, showNames ? stripMarkdown(await notifyBody(entry, 'needs_you')) : ''] as const,
+    ),
   )
   return new Map(lines)
 }
