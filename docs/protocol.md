@@ -4211,11 +4211,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   most every 20 seconds while something plays, every 30 seconds to two minutes while nothing does,
   and no sooner than Spotify's Retry-After. Track titles and artists follow the same rule as event
   texts, held in memory as the last answer only and dropped as soon as the source is turned off or
-  the user disconnects. The card
-  shows Listening below a meeting on now or one starting within ten minutes and above anything
-  else; an episode shows its show, an ad or unknown item shows nothing, a pause of two minutes takes
-  it off, and the bar moves on by the browser's clock between reads. The demo switch replaces
-  Spotify with a made-up track the same way.
+  the user disconnects. The card shows Listening below a meeting on now or one starting within ten
+  minutes and above anything else; an episode shows its show, an ad or unknown item shows nothing,
+  a pause of two minutes takes it off, and the bar moves on by the browser's clock between reads.
+  The demo switch replaces Spotify with a made-up track the same way.
   Why: a calendar names people and plans, and a playlist tastes, the user never chose to share
   with agents.
 - MOD-45: A bundled mod MAY read one HTTP API through an OAuth sign-in the control room holds,

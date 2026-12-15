@@ -1,4 +1,4 @@
-import { plainLine } from '@seti/mod-api'
+import { isRecord, plainLine } from '@seti/mod-api'
 
 /** What plays now, as the card shows it; every text in it is Spotify's, cleaned to one line. */
 export interface Listening {
@@ -17,9 +17,6 @@ export interface NowPlaying extends Listening {
   /** Which item it is, to tell a pause from a change of track; kept in memory only. */
   key: string
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const text = (value: unknown, max: number) => (typeof value === 'string' ? plainLine(value, max) : '')
 
