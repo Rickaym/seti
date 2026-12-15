@@ -8,6 +8,7 @@ import type * as Capabilities from './capabilities.js'
 import type { PublicAccess } from './config.js'
 import type * as McpAuth from './mcp-auth.js'
 import type * as Direct from './mcp-direct.js'
+import { userApi } from './test-api.js'
 import { USER_AUTH } from './test-auth.js'
 
 const ACCESS = vi.hoisted((): PublicAccess => ({
@@ -135,15 +136,13 @@ async function data<T>(res: Response): Promise<T> {
   return ((await res.json()) as { data: T }).data
 }
 
+const { getRaw, sendRaw } = userApi(app, { headers: {} })
+
 const addressOn = async (headers: Headers) =>
-  data<McpCallbackAddress>(await app.request('/api/mcp/auth/address', { headers }))
+  data<McpCallbackAddress>(await getRaw('/mcp/auth/address', { auth: headers }))
 
 const start = async (headers: Headers) =>
-  app.request('/api/mcp/mail/auth/start', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', ...headers },
-    body: JSON.stringify({ return_to: '/#settings/mcp' }),
-  })
+  sendRaw('POST', '/mcp/mail/auth/start', { return_to: '/#settings/mcp' }, headers)
 
 const sentRedirect = (started: McpAuthStart) => new URL(started.authorization_url).searchParams.get('redirect_uri')
 
