@@ -1,4 +1,5 @@
 import type { Presence, PresenceItem } from './presence.js'
+import type { Heard } from './useListening.js'
 
 const MIN = 60_000
 
@@ -99,6 +100,25 @@ export function cardState(presence: Presence | null | undefined, now: number): C
     return null
   }
   return state(live.now.kind === 'away' ? 'away' : 'focus', live.now)
+}
+
+/** A meeting this close still outranks music on the card, so its Join stays in reach. */
+const JOIN_SOON_MS = 10 * MIN
+
+/** What the card shows: a calendar state, or what plays. */
+export type Shown = CardState | { kind: 'listening'; heard: Heard; asOf: null }
+
+/**
+ * One thing at a time: a meeting on now, then next up within ten minutes, then what plays, then
+ * next up later, focus or away.
+ */
+export function shownState(presence: Presence | null | undefined, heard: Heard | null, now: number): Shown | null {
+  const state = cardState(presence, now)
+  const soon = state?.kind === 'next' && Date.parse(state.item.started) - now <= JOIN_SOON_MS
+  if (state?.kind === 'meeting' || soon || heard === null) {
+    return state
+  }
+  return { kind: 'listening', heard, asOf: null }
 }
 
 const SOON = 15

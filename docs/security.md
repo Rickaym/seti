@@ -991,6 +991,10 @@ remove its access in your Spotify account's Apps page. A renewal the provider re
 provider no mod declares any more when it starts. A mod's own timers may read without a request
 behind them, as with `mcp.read`; review of the bundled mod is the control there.
 
+Rich status is the one mod Seti ships with the grant, for Spotify with the scope
+`user-read-currently-playing` and the one URL of what is playing now. What it reads stays in the
+server's memory and on your screen ([MOD-44](protocol.md#17-mods)).
+
 ## WhatsApp names on requests
 
 To name the chat a WhatsApp send goes to, Seti keeps a small directory in its own database: each

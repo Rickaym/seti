@@ -32,16 +32,16 @@ test('with no source the sidebar shows no card, and its settings say demo data s
   await expect(main.getByRole('heading', { name: 'Rich status' })).toBeVisible()
   const source = main.getByRole('switch', { name: 'Wispr Flow' })
   await expect(source).toHaveAttribute('aria-checked', 'false')
-  await expect(main.getByText('Demo data, not connected', { exact: true })).toBeVisible()
+  await expect(main.getByText('Demo data, not connected', { exact: true })).toHaveCount(2)
   await expect(main.getByRole('switch', { name: 'Demo calendar' })).toHaveCount(0)
   await expect(main.getByText('Arrives in a later version')).toBeVisible()
-  await expect(main.getByText(/Nothing about your day is shared with agents or the EA/)).toBeVisible()
+  await expect(main.getByText(/Nothing about your day or your music is shared with agents or the EA/)).toBeVisible()
   await expect(card(page)).toHaveCount(1)
   await expect(card(page)).toBeHidden()
 
   await source.click()
   await expect(source).toHaveAttribute('aria-checked', 'true')
-  await expect(main.getByText('Demo data', { exact: true })).toBeVisible()
+  await expect(main.getByText('Demo data', { exact: true })).toHaveCount(1)
   await expect(card(page)).toContainText('In a meeting')
 })
 
@@ -95,7 +95,7 @@ test('the card shows the meeting on now above the EA row, and opens your day wit
     'https://meet.google.com/abc-defg-hij',
   )
   await expect(panel.getByText('Wispr Flow: Demo data')).toBeVisible()
-  await expect(panel.getByText('Agents and the EA see nothing about your day.')).toBeVisible()
+  await expect(panel.getByText('Agents and the EA see nothing about your day or what you listen to.')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(panel).toHaveCount(0)
 })

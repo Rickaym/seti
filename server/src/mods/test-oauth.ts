@@ -72,6 +72,8 @@ function createTunes() {
     /** How long it waits before answering, by host; an aborted request fails at once. */
     delays: new Map<string, number>(),
     addresses: new Map<string, string[]>(),
+    /** The hosts and API path it answers as, the sample's made-up service unless a test names others. */
+    hosts: { token: TUNES.tokenHost as string, api: TUNES.apiHost as string, path: TUNES.path as string },
   }
   const mint = (renewal = false) => {
     service.count += 1
@@ -106,14 +108,14 @@ function createTunes() {
   }
   const answer = (seen: SeenRequest): Answer => {
     service.seen.push(seen)
-    if (seen.host === TUNES.tokenHost && seen.method === 'POST' && seen.path === '/api/revoke') {
+    if (seen.host === service.hosts.token && seen.method === 'POST' && seen.path === '/api/revoke') {
       service.revoked.push(new URLSearchParams(seen.body).get('token') ?? '')
       return { status: 200 }
     }
-    if (seen.host === TUNES.tokenHost && seen.method === 'POST' && seen.path === '/api/token') {
+    if (seen.host === service.hosts.token && seen.method === 'POST' && seen.path === '/api/token') {
       return token(new URLSearchParams(seen.body))
     }
-    if (seen.host === TUNES.apiHost && seen.method === 'GET' && seen.path.startsWith(TUNES.path)) {
+    if (seen.host === service.hosts.api && seen.method === 'GET' && seen.path.startsWith(service.hosts.path)) {
       return seen.headers.authorization === `Bearer ${service.access}` ? service.playing() : json(401, {})
     }
     return { status: 404 }
