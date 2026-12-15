@@ -61,12 +61,21 @@ describe('who may read your day', () => {
   it('keeps every route to the user alone, with a reason for the EA', () => {
     expect(manifest.contributes.routes.map((route) => [route.path, route.userOnly])).toEqual([
       ['/presence', true],
+      ['/listening', true],
       ['/sources', true],
       ['/left', true],
     ])
     expect(manifest.contributes.routes.every((route) => route.eaReason.length > 0)).toBe(true)
     expect(manifest.securitySensitive).toBe(true)
     expect(manifest.capabilities).toContainEqual({ name: 'mcp.read', servers: ['wispr-flow'] })
+    const oauth = manifest.capabilities.find((capability) => capability.name === 'oauth.read')
+    expect(oauth?.providers?.map((provider) => [provider.scopes, provider.api, provider.paths])).toEqual([
+      [
+        ['user-read-currently-playing'],
+        'api.spotify.com',
+        [{ path: '/v1/me/player/currently-playing', query: ['additional_types'] }],
+      ],
+    ])
   })
 })
 
@@ -76,14 +85,16 @@ describe('the presence route', () => {
     expect((await mod.call('GET /presence', today())).body).toEqual({ now: null, next: null, agenda: [], sources: [] })
     expect(await sourcesOf(mod)).toEqual([
       { id: 'wispr', label: 'Wispr Flow', state: 'off', synced_at: null, error: null, demo: false },
+      { id: 'spotify', label: 'Spotify', state: 'off', synced_at: null, error: null, demo: false },
     ])
+    expect((await mod.call('GET /listening')).body).toEqual({ listening: null })
     expect((await mod.call('GET /presence', {})).status).toBe(400)
     const long = { from: '2026-12-14T00:00:00Z', to: '2026-12-15T03:00:00Z' }
     expect((await mod.call('GET /presence', long)).status).toBe(400)
   })
 
   it('offers no demo setting, and under the demo switch reads a made-up day in place of Wispr Flow', async () => {
-    expect(Object.keys(manifest.contributes.settings)).toEqual(['card', 'wispr'])
+    expect(Object.keys(manifest.contributes.settings)).toEqual(['card', 'wispr', 'spotify'])
     const asked: string[] = []
     const mcp: ModMcpApi = {
       call: async (_server, tool) => {
@@ -93,12 +104,20 @@ describe('the presence route', () => {
     }
     expect(await sourcesOf(start(DEMO_ON.env, { wispr: false }, mcp))).toMatchObject([
       { id: 'wispr', label: 'Wispr Flow', state: 'off', demo: true },
+      { id: 'spotify', label: 'Spotify', state: 'off', demo: true },
     ])
     const on = start(DEMO_ON.env, DEMO_ON.settings, mcp)
     const presence = (await on.call('GET /presence', today())).body as Presence
     expect(presence.now?.title).toBe(TITLE)
     expect(presence.sources).toMatchObject([{ id: 'wispr', state: 'ok', demo: true }])
     expect(asked).toEqual([])
+  })
+
+  it('reads a made-up track in place of Spotify under the demo switch, only while Spotify is on', async () => {
+    expect((await start(DEMO_ON.env, DEMO_ON.settings).call('GET /listening')).body).toEqual({ listening: null })
+    const on = start(DEMO_ON.env, { ...DEMO_ON.settings, spotify: true })
+    const { listening } = (await on.call('GET /listening')).body as { listening: { title: string; by: string } }
+    expect(listening).toMatchObject({ title: 'Long Drive Home', by: 'The Placeholders', playing: true })
   })
 })
 

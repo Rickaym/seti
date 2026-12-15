@@ -64,6 +64,8 @@ function createTunes() {
     /** The OAuth error a renewal gets, such as invalid_grant for a revoked grant; null renews. */
     refuseRefresh: null as string | null,
     addresses: new Map<string, string[]>(),
+    /** The hosts and API path it answers as, the sample's made-up service unless a test names others. */
+    hosts: { token: TUNES.tokenHost as string, api: TUNES.apiHost as string, path: TUNES.path as string },
   }
   const mint = () => {
     service.count += 1
@@ -95,10 +97,10 @@ function createTunes() {
   }
   const answer = (seen: SeenRequest): Answer => {
     service.seen.push(seen)
-    if (seen.host === TUNES.tokenHost && seen.method === 'POST' && seen.path === '/api/token') {
+    if (seen.host === service.hosts.token && seen.method === 'POST' && seen.path === '/api/token') {
       return token(new URLSearchParams(seen.body))
     }
-    if (seen.host === TUNES.apiHost && seen.method === 'GET' && seen.path.startsWith(TUNES.path)) {
+    if (seen.host === service.hosts.api && seen.method === 'GET' && seen.path.startsWith(service.hosts.path)) {
       return seen.headers.authorization === `Bearer ${service.access}` ? service.playing() : json(401, {})
     }
     return { status: 404 }

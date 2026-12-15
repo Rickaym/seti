@@ -1,13 +1,40 @@
 {
   "id": "rich-status",
   "name": "Rich status",
-  "version": "0.1.2",
-  "seti": "^1.47",
-  "description": "Shows what you are doing now from your calendar, as a card above the EA, to you alone.",
+  "version": "0.2.0",
+  "seti": "^1.49",
+  "description": "Shows what you are doing now from your calendar and Spotify, as a card above the EA, to you alone.",
   "author": "Seti",
   "icon": "calendar",
   "categories": ["integrations"],
-  "capabilities": [{ "name": "storage" }, { "name": "mcp.read", "servers": ["wispr-flow"] }],
+  "capabilities": [
+    {
+      "name": "storage"
+    },
+    {
+      "name": "mcp.read",
+      "servers": ["wispr-flow"]
+    },
+    {
+      "name": "oauth.read",
+      "providers": [
+        {
+          "id": "spotify",
+          "label": "Spotify",
+          "authorize": "https://accounts.spotify.com/authorize",
+          "token": "https://accounts.spotify.com/api/token",
+          "scopes": ["user-read-currently-playing"],
+          "api": "api.spotify.com",
+          "paths": [
+            {
+              "path": "/v1/me/player/currently-playing",
+              "query": ["additional_types"]
+            }
+          ]
+        }
+      ]
+    }
+  ],
   "securitySensitive": true,
   "contributes": {
     "settings": {
@@ -22,11 +49,30 @@
         "title": "Wispr Flow",
         "description": "Reads your meetings through your own sign-in to Wispr Flow",
         "default": false
+      },
+      "spotify": {
+        "type": "boolean",
+        "title": "Spotify",
+        "description": "Shows what you are listening to through your own Spotify app",
+        "default": false
       }
     },
     "views": [
-      { "id": "card", "title": "Your status", "icon": "calendar", "where": "sidebarCard", "phone": false },
-      { "id": "today", "title": "Today", "icon": "calendar", "where": "section", "phone": true, "sidebar": false }
+      {
+        "id": "card",
+        "title": "Your status",
+        "icon": "calendar",
+        "where": "sidebarCard",
+        "phone": false
+      },
+      {
+        "id": "today",
+        "title": "Today",
+        "icon": "calendar",
+        "where": "section",
+        "phone": true,
+        "sidebar": false
+      }
     ],
     "routes": [
       {
@@ -34,6 +80,12 @@
         "path": "/presence",
         "userOnly": true,
         "eaReason": "Your day is yours alone, so the EA sees nothing of it"
+      },
+      {
+        "method": "GET",
+        "path": "/listening",
+        "userOnly": true,
+        "eaReason": "What you listen to is yours alone, so the EA sees nothing of it"
       },
       {
         "method": "GET",

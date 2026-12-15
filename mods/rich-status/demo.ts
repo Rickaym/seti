@@ -1,4 +1,5 @@
 import type { CalendarEvent, Provider } from './presence.js'
+import type { MusicRead } from './spotify.js'
 
 const MIN = 60_000
 
@@ -61,3 +62,20 @@ export const demoProvider = (): Provider => ({
   demo: true,
   read: async (now) => Promise.resolve({ ok: true, events: demoDay(now) }),
 })
+
+const DEMO_TRACK_MS = 225_000
+
+/** A made-up track that plays on a loop, in place of Spotify under the same demo switch. */
+export const demoMusic = async (): Promise<MusicRead> =>
+  Promise.resolve({
+    ok: true,
+    playing: {
+      kind: 'track',
+      title: 'Long Drive Home',
+      by: 'The Placeholders',
+      playing: true,
+      progress_ms: Date.now() % DEMO_TRACK_MS,
+      duration_ms: DEMO_TRACK_MS,
+      key: 'track:demo',
+    },
+  })

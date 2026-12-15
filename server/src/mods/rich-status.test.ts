@@ -125,7 +125,7 @@ describe('the Rich status mod', () => {
     await expect(asAgent(AGENT, async () => changeMod('rich-status', source))).rejects.toThrow(/Only the user/)
     expect((await send('PATCH', '/mods/rich-status', { settings: { demo: true } })).status).toBe(400)
     const detail = await sendOk<Detail>('GET', '/mods/rich-status')
-    expect(detail.settings.map((setting) => setting.key)).toEqual(['card', 'wispr'])
+    expect(detail.settings.map((setting) => setting.key)).toEqual(['card', 'wispr', 'spotify'])
     await sendOk('PATCH', '/mods/rich-status', { settings: { wispr: true } })
   })
 

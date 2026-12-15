@@ -3,8 +3,10 @@ import { DoorOpen, Settings2 } from 'lucide-react'
 import { useState } from 'react'
 import { cardState, clock, liveAt, stateLine, untilLine } from './format.js'
 import { serviceName } from './join.js'
+import { ListeningBox } from './music.js'
 import { Avatars, CallLink, KindTile } from './parts.js'
 import type { Presence, PresenceItem, SourceStatus } from './presence.js'
+import type { Heard } from './useListening.js'
 
 /** Where the day shows: the panel beside the card, or the Today page with touch-sized targets. */
 type Place = 'panel' | 'page'
@@ -131,6 +133,8 @@ function SourceLines({ sources }: { sources: readonly SourceStatus[] }) {
 interface DayProps {
   api: UiModApi
   presence: Presence
+  /** What plays, while the Spotify switch is on and something plays or rests. */
+  heard: Heard | null
   now: number
   refresh: () => void
   place: Place
@@ -138,16 +142,17 @@ interface DayProps {
 
 /** Your day: the status line, the meeting on now, today's agenda and who sees it. */
 export function DayView(props: DayProps) {
-  const { api, presence, now, place } = props
+  const { api, presence, heard, now, place } = props
   const state = cardState(presence, now)
   const live = liveAt(presence, now)
   const connected = presence.sources.length > 0
   const busy = state === null ? 'Nothing on now' : stateLine(state, now)
-  const statusLine = connected ? busy : 'Not connected'
+  const statusLine = connected || heard !== null ? busy : 'Not connected'
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <p className="text-ui font-medium">{statusLine}</p>
       {live.now !== null && <NowBox {...props} item={live.now} />}
+      {heard !== null && <ListeningBox kit={api.kit} heard={heard} now={now} />}
       {connected ? (
         <section aria-label="Today's agenda" className="flex flex-col gap-1">
           <h3 className="text-meta font-medium text-muted-foreground">Agenda</h3>
@@ -164,11 +169,11 @@ export function DayView(props: DayProps) {
         </section>
       ) : (
         <p className="text-meta text-muted-foreground">
-          No source is on. Turn on Wispr Flow in Settings to see your meetings here.
+          No calendar is on. Turn on Wispr Flow in Settings to see your meetings here.
         </p>
       )}
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border pt-2 text-meta text-muted-foreground">
-        Agents and the EA see nothing about your day.
+        Agents and the EA see nothing about your day or what you listen to.
         <a href={SETTINGS} className={settingsLink(place)}>
           <Settings2 className="size-3.5" />
           Settings

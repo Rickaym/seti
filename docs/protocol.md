@@ -4182,8 +4182,18 @@ Optional and off by default: a maintenance session per agent that consolidates i
   the time of that read in place of its timer. A read of upcoming events alone, such as Wispr
   Flow's `list_upcoming_meetings`, keeps a meeting read before it began through its scheduled end.
   With `SETI_RICH_STATUS_DEMO=1` a made-up day replaces Wispr Flow behind the same switch, never
-  beside it, and its row says Demo data; the mod has no demo setting.
-  Why: a calendar names people and plans the user never chose to share with agents.
+  beside it, and its row says Demo data; the mod has no demo setting. Its Spotify source reads only
+  through `oauth.read` (MOD-45) with the scope `user-read-currently-playing` and the one path
+  `/v1/me/player/currently-playing`, only while the user's own route asks from a visible page: at
+  most every 20 seconds while something plays, every 30 seconds to two minutes while nothing does,
+  and no sooner than Spotify's Retry-After. Track titles and artists follow the same rule as event
+  texts, held in memory as the last answer only and dropped when the source is turned off. The card
+  shows Listening below a meeting on now or one starting within ten minutes and above anything
+  else; an episode shows its show, an ad or unknown item shows nothing, a pause of two minutes takes
+  it off, and the bar moves on by the browser's clock between reads. The demo switch replaces
+  Spotify with a made-up track the same way.
+  Why: a calendar names people and plans, and a playlist tastes, the user never chose to share
+  with agents.
 - MOD-45: A bundled mod MAY read one HTTP API through an OAuth sign-in the control room holds,
   with the `oauth.read` capability. Each provider names https authorization and token endpoints on
   a host name, the exact scopes, one API host and exact GET paths with the query names each takes;

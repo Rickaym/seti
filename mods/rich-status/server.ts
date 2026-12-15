@@ -1,9 +1,10 @@
 import { defineMod, type ServerModApi } from '@seti/mod-api'
-import { demoProvider } from './demo.js'
+import { demoMusic, demoProvider } from './demo.js'
 import { leftIds, markLeft } from './left.js'
 import { presenceOf, sourceStatus, type Presence, type Provider, type SourceStatus } from './presence.js'
 import { readingsCache } from './readings.js'
 import manifest from './seti-mod.json' with { type: 'json' }
+import { listeningReader, spotifyRead, type ListeningReader } from './spotify.js'
 import { wisprProvider } from './wispr.js'
 
 const DAY_MAX_MS = 26 * 3_600_000
@@ -26,6 +27,7 @@ function dayReader(api: ServerModApi) {
   const read = readingsCache()
   const wispr = wisprProvider(api.mcp)
   const demo = demoProvider()
+  const music = musicReader(api)
   const offered = (): Provider[] => [api.env('DEMO') === '1' ? demo : wispr]
   const chosen = async () => {
     const settings = await api.settings.get()
@@ -43,11 +45,28 @@ function dayReader(api: ServerModApi) {
       const on = new Map((await readAll(now)).map(({ provider, reading }) => [provider.id, reading]))
       return offered().map((provider) => sourceStatus(provider, on.get(provider.id) ?? null, now))
     },
+    music,
     current: async (now: number, id: string) => {
       const items = (await readAll(now)).flatMap(({ reading }) => reading.items)
       return items.find((item) => item.id === id && Date.parse(item.started) <= now && now < Date.parse(item.ends))
     },
   }
+}
+
+/** What plays on Spotify, or a made-up track under `SETI_RICH_STATUS_DEMO=1`, never both. */
+function musicReader(api: ServerModApi): ListeningReader {
+  return api.env('DEMO') === '1'
+    ? listeningReader(demoMusic, 'Spotify', true)
+    : listeningReader(spotifyRead(api.oauth), 'Spotify')
+}
+
+/** What plays now while the user's Spotify switch is on; off, it forgets what it read. */
+async function listeningNow(api: ServerModApi, music: ListeningReader, now: number) {
+  if ((await api.settings.get()).spotify !== true) {
+    music.forget()
+    return null
+  }
+  return music.listening(now)
 }
 
 const idOf = (body: unknown) => {
@@ -56,8 +75,8 @@ const idOf = (body: unknown) => {
 }
 
 /**
- * Shows your day from your calendar to you alone: Seti refuses the EA and agents on every route
- * (`userOnly`), and events live in memory, never in storage.
+ * Shows your day from your calendar and what you listen to, to you alone: Seti refuses the EA and
+ * agents on every route (`userOnly`), and events and tracks live in memory, never in storage.
  */
 export const richStatusServer = defineMod({
   manifest,
@@ -69,7 +88,13 @@ export const richStatusServer = defineMod({
         ? { status: 400, body: 'Send from and to as the start and end of your day, at most 26 hours apart' }
         : { body: await day.presence(Date.now(), range) }
     })
-    api.route('GET', '/sources', async () => ({ body: { sources: await day.sources(Date.now()) } }))
+    api.route('GET', '/listening', async () => ({
+      body: { listening: await listeningNow(api, day.music, Date.now()) },
+    }))
+    api.route('GET', '/sources', async () => {
+      const spotify = (await api.settings.get()).spotify === true
+      return { body: { sources: [...(await day.sources(Date.now())), day.music.status(spotify)] } }
+    })
     api.route('POST', '/left', async ({ body }) => {
       const id = idOf(body)
       const now = Date.now()

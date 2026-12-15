@@ -1139,7 +1139,8 @@ and `Content`). Text written by someone outside Seti, such as a meeting title, g
 direction characters, puts the text on one line, and cuts it to `max` characters (80 by default),
 the same cleaning request cards give outside text. `mods/sample/` places a card behind its `card`
 setting, and `mods/rich-status/` shows what the user is doing now from their calendar, with a
-`section` named Today for the phone, `userOnly` routes and Wispr Flow read through `mcp.read`.
+`section` named Today for the phone, `userOnly` routes, Wispr Flow read through `mcp.read` and
+Spotify read through `oauth.read`, with its setup drawn on `api.signIns`.
 
 ### Transcript blocks
 

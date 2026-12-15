@@ -1,22 +1,25 @@
 import type { ModKit, UiModApi } from '@seti/mod-api'
-import { CalendarClock } from 'lucide-react'
+import { CalendarClock, Music } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { DayView } from './DayView.js'
 import {
-  cardState,
   clock,
   elapsed,
   factOf,
   minutes,
   minutesUntil,
   range,
+  shownState,
   stateLine,
   untilLine,
-  type CardState,
+  type Shown,
 } from './format.js'
 import { KIND_ICON } from './icons.js'
+import { listeningLine } from './music-format.js'
+import { ListeningBody } from './music.js'
 import { Avatars, CallLink, KindTile } from './parts.js'
 import type { PresenceItem } from './presence.js'
+import { useListening, type ListeningSource } from './useListening.js'
 import { useNow, usePresence, type PresenceSource } from './usePresence.js'
 
 const TITLE_TRACK = 'rich-status.title'
@@ -127,8 +130,10 @@ function OneRow({ kit, item, label }: { kit: ModKit; item: PresenceItem; label: 
   )
 }
 
-function CardBody({ kit, state, now }: { kit: ModKit; state: CardState; now: number }) {
+function CardBody({ kit, state, now }: { kit: ModKit; state: Shown; now: number }) {
   switch (state.kind) {
+    case 'listening':
+      return <ListeningBody kit={kit} heard={state.heard} now={now} />
     case 'meeting':
       return <Meeting kit={kit} item={state.item} now={now} asOf={state.asOf} />
     case 'next':
@@ -140,14 +145,39 @@ function CardBody({ kit, state, now }: { kit: ModKit; state: CardState; now: num
   }
 }
 
+interface CardProps {
+  api: UiModApi
+  source: PresenceSource
+  music: ListeningSource
+}
+
+/** A shown state in one line, for the card's label and the rail's tooltip. */
+const lineOf = (state: Shown, now: number) =>
+  state.kind === 'listening' ? listeningLine(state.heard) : stateLine(state, now)
+
+/** The rail's icon of a shown state; a meeting on now in the attention colour. */
+function MarkIcon({ state }: { state: Shown }) {
+  const loud = state.kind === 'meeting' && state.asOf === null
+  const className = loud ? 'size-4 text-attention' : 'size-4 text-muted-foreground'
+  if (state.kind === 'listening') {
+    return <Music className={className} />
+  }
+  if (state.kind === 'next') {
+    return <CalendarClock className={className} />
+  }
+  const Icon = KIND_ICON[state.item.kind]
+  return <Icon className={className} />
+}
+
 /** The card above the EA: one state at a time, the whole card opening your day beside it. */
-export function StatusCard({ api, source }: { api: UiModApi; source: PresenceSource }) {
+export function StatusCard({ api, source, music }: CardProps) {
   const { kit } = api
   const now = useNow(1000)
   const settings = api.useSettings()
   const { presence, poll } = usePresence(source, now, settings)
+  const heard = useListening(music, settings)
   const [open, setOpen] = useState(false)
-  const state = cardState(presence, now)
+  const state = shownState(presence, heard, now)
   if (settings?.card === false || presence === undefined || state === null) {
     return null
   }
@@ -157,7 +187,7 @@ export function StatusCard({ api, source }: { api: UiModApi; source: PresenceSou
         <kit.Popover.Trigger asChild>
           <button
             type="button"
-            aria-label={`${stateLine(state, now)}. Open your day`}
+            aria-label={`${lineOf(state, now)}. Open your day`}
             className="absolute -inset-x-2.5 -inset-y-2 rounded-lg hover:bg-accent/50 focus-ring"
           />
         </kit.Popover.Trigger>
@@ -171,31 +201,26 @@ export function StatusCard({ api, source }: { api: UiModApi; source: PresenceSou
         </div>
       </div>
       <kit.Popover.Content side="right" align="end" className="w-88 rounded-xl p-3">
-        <DayView api={api} presence={presence} now={now} refresh={poll.refresh} place="panel" />
+        <DayView api={api} presence={presence} heard={heard} now={now} refresh={poll.refresh} place="panel" />
       </kit.Popover.Content>
     </kit.Popover.Root>
   )
 }
 
 /** The card's form in the collapsed rail: one icon, saying the kicker and title in its tooltip. */
-export function StatusMark({ api, source }: { api: UiModApi; source: PresenceSource }) {
+export function StatusMark({ api, source, music }: CardProps) {
   const now = useNow(30_000)
   const settings = api.useSettings()
   const { presence } = usePresence(source, now, settings)
-  const state = cardState(presence, now)
+  const state = shownState(presence, useListening(music, settings), now)
   if (settings?.card === false || state === null) {
     return null
   }
-  const Icon = state.kind === 'next' ? CalendarClock : KIND_ICON[state.item.kind]
-  const line = stateLine(state, now)
+  const line = lineOf(state, now)
   return (
     <api.kit.Hint text={line}>
       <span role="img" aria-label={line} className="flex size-8 items-center justify-center rounded-lg">
-        <Icon
-          className={
-            state.kind === 'meeting' && state.asOf === null ? 'size-4 text-attention' : 'size-4 text-muted-foreground'
-          }
-        />
+        <MarkIcon state={state} />
       </span>
     </api.kit.Hint>
   )

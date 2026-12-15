@@ -985,6 +985,10 @@ Disconnect removes the tokens; the provider may still list Seti's app as connect
 it in your account there. A renewal the provider refuses as `invalid_grant` ends the sign-in, and
 the audit log says so.
 
+Rich status is the one mod Seti ships with the grant, for Spotify with the scope
+`user-read-currently-playing` and the one URL of what is playing now. What it reads stays in the
+server's memory and on your screen ([MOD-44](protocol.md#17-mods)).
+
 ## WhatsApp names on requests
 
 To name the chat a WhatsApp send goes to, Seti keeps a small directory in its own database: each
