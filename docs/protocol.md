@@ -77,7 +77,9 @@ between two steps; an interrupt; a hook at subagent start.
 - ENT-4: Every turn end MUST set `unseen`, `asking`, `closing_line` and, on error, `last_error`.
   `unseen` MUST read false while running and MUST clear only when the user views the agent while
   it is not running. `closing_line` is the first non-empty line of the result, else of the turn's
-  last text, redacted, at most 120 characters, null while running.
+  last text, redacted, null while running. It keeps its inline Markdown without the line's
+  heading, quote or list marks, and is cut to 120 shown characters with every mark it opened
+  closed (ATT-41).
 - ENT-7: An archived agent MUST refuse every write but delete, restore, a workspace move and the user
   marking it seen (409).
 - ENT-8: `home_access` MUST be false for every new agent and MUST only ever change to false.
@@ -928,7 +930,8 @@ interrupted only for that.
   `kind`, `badge` (Needs you count across workspaces). Body: finished -> `closing_line` or
   `Ended its turn without a reply`; blocked -> reason line; asking -> `Asks: <question>`; error ->
   the failure's cause as SBX-24 reads it, the line the agent's row shows; interrupted ->
-  `Cut off by a restart`.
+  `Cut off by a restart`. Every push's title and body, and a widget's reason lines, are plain
+  text: their Markdown is stripped as ATT-41 reads it, a link showing its text.
 - ATT-21: Re-notify, once each: `ask_remind` after a turn ended on a prose question still
   unanswered (`Still waits: <question>`); when a permission request reaches four fifths of its
   timeout, no later than 5 min before its end and never before half of it (reason line gains
@@ -1015,6 +1018,17 @@ interrupted only for that.
   the stack holds that time. Raising the same kind about the same agent,
   or the same text about nothing, again while it shows counts up on the one notice. Nothing about
   an agent on screen notifies, and a notice about it leaves when it comes into view.
+- ATT-41: A notice's text renders a safe subset of Markdown, read by one parser in `shared/`
+  that the server's push text uses too: bold, italics, strikethrough, inline code, links that
+  open in a new tab and only for http and https, short lists and line breaks. A heading reads as
+  a bold line at the notice's size, a fenced block as a small clipped code block, and a table,
+  an image or a block quote as one line of its text. Raw HTML stays text and nothing in the text
+  becomes markup. Code-like text stays literal: a `_` inside a word, a dunder such as
+  `__init__.py`, a mark beside a `/` as in a glob, and a mark nothing pairs with. A notice keeps
+  its size and clamp; text is cut by what it shows, never mid-mark. A phone's bar and passing
+  line show it on one line without links. This covers notice titles and details, the phone's bar,
+  line and sheet, and the lines of the since-you-left brief; request cards that show a command
+  do not change.
 - ATT-35: With "Active workspace only" on (ATT-16), a page's notification stack, Needs you, the
   status bar's "N need you", the Requests section, its count and its cards show only agents in
   the open workspace; a notice about no agent always shows. Nothing is lost: the workspace

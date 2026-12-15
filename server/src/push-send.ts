@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { VAPID_KEYS_SECRET, type NotificationPayload, type PushAnswer } from '@seti/shared'
+import { stripMarkdown, VAPID_KEYS_SECRET, type NotificationPayload, type PushAnswer } from '@seti/shared'
 import { generateRequestDetails, generateVAPIDKeys, type Urgency } from 'web-push'
 import { audit } from './audit.js'
 import { PUBLIC_ACCESS, PUSH_LOOPBACK } from './config.js'
@@ -213,13 +213,14 @@ async function deliver(target: PushRecipient, payload: NotificationPayload, deli
   return answer(res.status, reason)
 }
 
-/** Sends to each device and counts those whose push service took it. */
+/** Sends to each device, its title and body as plain text since the device draws them. */
 export async function deliverAll(
   targets: readonly PushRecipient[],
   payload: NotificationPayload,
   delivery: Delivery,
 ): Promise<PushAnswer[]> {
-  return Promise.all(targets.map(async (target) => deliver(target, payload, delivery)))
+  const plain = { ...payload, title: stripMarkdown(payload.title), body: stripMarkdown(payload.body) }
+  return Promise.all(targets.map(async (target) => deliver(target, plain, delivery)))
 }
 
 export const deliveredCount = (answers: readonly PushAnswer[]) => answers.filter((answer) => answer.delivered).length
