@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { devices, type Browser, type BrowserContext, type Page } from '@playwright/test'
+import { ANDROID_HOLD_PARAM, ANDROID_HOLD_VALUE, ANDROID_NOTIFY_PARAM } from '@seti/shared'
 import { USER_HEADERS } from '../tests/support/env.js'
 import { loadAssetsThroughNode } from '../tests/support/fixtures.js'
 import { NOW } from './clock.js'
@@ -25,6 +26,14 @@ const VIEWPORTS = {
     screen: { width: 432, height: 768 },
     deviceScaleFactor: 2.5,
   },
+}
+
+/** Marks the page as the Android app opens it: the app holds calls and may notify. */
+function launchedByApp({ param, value, notify }: Record<'param' | 'value' | 'notify', string>): void {
+  const url = new URL(window.location.href)
+  url.searchParams.set(param, value)
+  url.searchParams.set(notify, 'on')
+  history.replaceState(history.state, '', url)
 }
 
 /** Failure toasts only raise failures after this mark, as in the e2e fixtures. */
@@ -60,6 +69,13 @@ export async function openContext(
   })
   await context.clock.setFixedTime(NOW)
   await context.addInitScript(quietBrowser)
+  if (device === 'android') {
+    await context.addInitScript(launchedByApp, {
+      param: ANDROID_HOLD_PARAM,
+      value: ANDROID_HOLD_VALUE,
+      notify: ANDROID_NOTIFY_PARAM,
+    })
+  }
   if (signedIn) {
     await loadAssetsThroughNode(context, baseURL)
   }

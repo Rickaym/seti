@@ -1,8 +1,9 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { changedFile, diffCard } from '../tests/support/calm-diff.js'
 import { agentHeader } from '../tests/support/calm-header.js'
 import { agentPanel, expectTab } from '../tests/support/calm-panel.js'
 import { expect } from '../tests/support/fixtures.js'
+import { eaSpeaking } from './ea-call.js'
 import { AGENTS, CHECKOUT_TITLE } from './seed.js'
 
 const main = (page: Page) => page.getByRole('main')
@@ -37,34 +38,44 @@ export async function requests(page: Page): Promise<void> {
   await expect(main(page).getByText('Allow Bash?').first()).toBeVisible()
 }
 
-export async function phoneEa(page: Page): Promise<void> {
-  await page.goto('/#ea')
-  await expect(main(page).getByText('Tell the cart agent to take the second fix.')).toBeVisible()
-  await expect(main(page).getByText(/rolled back: health check failed/)).toHaveCount(1)
-}
-
 export async function phoneList(page: Page): Promise<void> {
   await page.goto('/#agents')
   await expect(main(page).getByRole('region', { name: 'Needs you' })).toBeVisible()
 }
 
-export async function phonePermission(page: Page): Promise<void> {
-  await openAgent(page, AGENTS.infra, 'Upgrade staging Postgres to 17')
-  await expect(page.getByText('Allow Bash?')).toBeVisible()
-}
-
-/** The docs agent's merge on a phone, in plain words with Yes and No. */
-export async function phoneRequest(page: Page): Promise<void> {
-  await openAgent(page, AGENTS.guide, 'Write the v2 migration guide')
-  const words = main(page).getByText('Merge acme/docs#61 by squash').filter({ visible: true }).first()
-  await expect(words).toBeVisible()
-  await words.evaluate((element) => {
+/** Scrolls the transcript round `target`: by a distance, or so the target starts `top` px down. */
+async function scrollTranscript(target: Locator, move: { by: number } | { top: number }): Promise<void> {
+  await expect(target).toBeVisible()
+  await target.page().evaluate(async () => document.fonts.ready)
+  await target.evaluate((element, step) => {
     let box = element.parentElement
     while (box !== null && !(box.scrollHeight > box.clientHeight && getComputedStyle(box).overflowY !== 'visible')) {
       box = box.parentElement
     }
-    box?.scrollBy(0, -120)
-  })
+    const offset = element.getBoundingClientRect().top - (box?.getBoundingClientRect().top ?? 0)
+    box?.scrollBy(0, 'by' in step ? step.by : offset - step.top)
+  }, move)
+}
+
+const mergeWords = (page: Page) =>
+  main(page).getByText('Merge acme/docs#61 by squash').filter({ visible: true }).first()
+
+/** The docs agent's merge on a phone, in plain words with Yes and No. */
+export async function phoneRequest(page: Page): Promise<void> {
+  await openAgent(page, AGENTS.guide, 'Write the v2 migration guide')
+  await scrollTranscript(mergeWords(page), { by: -120 })
+}
+
+/** The docs agent's merge for the Play listing, under the agent's word that CI passed. */
+export async function playRequest(page: Page): Promise<void> {
+  await openAgent(page, AGENTS.guide, 'Write the v2 migration guide')
+  await expect(mergeWords(page)).toBeVisible()
+}
+
+/** The EA answering on a call for the Play listing, the chat above it from the user's last ask. */
+export async function playCall(page: Page): Promise<void> {
+  await eaSpeaking(page)
+  await scrollTranscript(main(page).getByText('Tell the cart agent to take the second fix.'), { top: 10 })
 }
 
 export async function channels(page: Page): Promise<void> {
