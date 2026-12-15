@@ -710,6 +710,7 @@ class FakeSeti:
     inbox: list[dict[str, Any]] = field(default_factory=list)
     live_context: dict[str, Any] | None = None
     search_hits: list[dict[str, Any]] = field(default_factory=list)
+    search_meaning_off: str | None = None
     knowledge: list[dict[str, Any]] = field(default_factory=list)
     held_shares: list[dict[str, Any]] = field(default_factory=list)
     questions: list[dict[str, Any]] = field(default_factory=list)
@@ -1564,7 +1565,8 @@ class FakeSeti:
             case ["ea", "search"]:
                 task = params.get("task")
                 hits = [h for h in self.search_hits if task is None or h.get("task_id") == task]
-                return ok({"mode": params.get("mode", "hybrid"), "hits": hits})
+                mode = "text" if self.search_meaning_off else params.get("mode", "hybrid")
+                return ok({"mode": mode, "meaning_off": self.search_meaning_off, "hits": hits})
             case ["ea", "inbox", "due"]:
                 return ok([i for i in self.inbox if i["delivered_via"] is None])
             case ["ea", "brief"]:

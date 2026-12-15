@@ -172,7 +172,7 @@ describe('related hits from the EA index', () => {
   it('answers related hits alone from stemmed words when embeddings are off, one per message', async () => {
     await withIndex(null)
     const found = await find('rolled backs', { related: true })
-    expect(found).toMatchObject({ hits: [], next: null, related_mode: 'words', timed_out: false })
+    expect(found).toMatchObject({ hits: [], next: null, related_mode: 'words', related_off: 'endpoint' })
     expect(found.related.map((hit) => hit.message_id)).toContain(said.phrase)
     const both = await find('roll back the canary', { related: true })
     expect(both.hits).toEqual([])
@@ -188,6 +188,9 @@ describe('related hits from the EA index', () => {
     const failed = await find('rolled backs', { related: true })
     expect(failed.related.map((hit) => hit.message_id)).toContain(said.phrase)
     expect(failed.related_mode).toBe('words')
+    expect(failed.related_off).toBe('unanswered')
+    await withIndex(fakeEmbedder(calls), false)
+    expect((await find('rolled backs', { related: true })).related_off).toBe('pgvector')
   })
 
   it('never sends a query that holds a credential to the embeddings provider', async () => {
@@ -199,6 +202,7 @@ describe('related hits from the EA index', () => {
     const found = await find(`totals ${token}`, { related: true })
     expect(calls).toEqual([])
     expect(found.related_mode).toBe('words')
+    expect(found.related_off).toBe('credential')
   })
 
   it.runIf(vectorAvailable)('adds a message that shares meaning but no word, marked related', async () => {
@@ -211,6 +215,7 @@ describe('related hits from the EA index', () => {
     const found = await find('redaction', { related: true })
     expect(found.hits).toEqual([])
     expect(found.related_mode).toBe('semantic')
+    expect(found.related_off).toBeNull()
     expect(found.related).toContainEqual(
       expect.objectContaining({ task_id: pii, message_id: masked, role: 'agent', matches: [] }),
     )

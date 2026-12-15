@@ -25,7 +25,8 @@ async function main(): Promise<void> {
     process.loadEnvFile(values['env-file'])
   }
   const { closeDatabase, openDatabase } = await import('./db.js')
-  const { backfillIndex, configureDefaultIndex, indexPrs, indexStatus } = await import('./ea-index.js')
+  const { indexPrs, indexStatus } = await import('./ea-index.js')
+  const { backfillIndex, configureDefaultIndex } = await import('./ea-index-pass.js')
   const { cachedOpenPrs } = await import('./prs.js')
   const { closeRedis } = await import('./redis.js')
   try {

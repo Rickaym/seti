@@ -3,10 +3,12 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from './app.js'
 import { messages, sql, tasks } from './db.js'
 import { chunkText, taskDocs } from './ea-index-docs.js'
+import { backfillIndex } from './ea-index-pass.js'
 import {
-  backfillIndex,
   configureIndex,
   embedPending,
+  embedPendingNow,
+  indexStatus,
   fuse,
   indexPrs,
   indexTask,
@@ -203,7 +205,18 @@ describe('search', () => {
     await embedPending(fakeEmbedder())
     const found = await search('q=redaction&mode=hybrid')
     expect(found.mode).toBe('text')
+    expect(found.meaning_off).toBe('pgvector')
     expect(found.hits.length).toBeGreaterThan(0)
+  })
+
+  it('says why a search matched by words: no endpoint, an endpoint that failed, or text asked', async () => {
+    await seed()
+    configureIndex({ vector: true, embedder: null })
+    expect((await search('q=redaction')).meaning_off).toBe('endpoint')
+    const failing = { embed: async () => Promise.reject(new Error('the embeddings API answered 503')) }
+    configureIndex({ vector: true, embedder: failing })
+    expect((await search('q=redaction')).meaning_off).toBe('unanswered')
+    expect((await search('q=redaction&mode=text')).meaning_off).toBeNull()
   })
 
   it.runIf(vectorAvailable)('adds documents that share meaning but no words when vectors are on', async () => {
@@ -211,9 +224,14 @@ describe('search', () => {
     configureIndex({ vector: true, embedder })
     const { pii } = await seed()
     await embedPending(embedder)
-    expect(await searchIndex({ q: 'personal data', limit: 5, mode: 'text' })).toEqual({ mode: 'text', hits: [] })
+    expect(await searchIndex({ q: 'personal data', limit: 5, mode: 'text' })).toEqual({
+      mode: 'text',
+      meaning_off: null,
+      hits: [],
+    })
     const found = await search('q=personal data')
     expect(found.mode).toBe('hybrid')
+    expect(found.meaning_off).toBeNull()
     expect(found.hits[0]?.task_id).toBe(pii)
   })
 
@@ -222,7 +240,19 @@ describe('search', () => {
     await seed()
     const res = await sendRaw('GET', '/ea/index', undefined, LOCAL)
     const status = ((await res.json()) as { data: EaIndexStatus }).data
-    expect(status).toEqual({ documents: 3, embedded: 0, vector: false, embeddings: true })
+    expect(status).toMatchObject({ documents: 3, embedded: 0, vector: false, embeddings: true, embed_error: null })
+    expect(status.missing).toEqual(['pgvector'])
+    expect(status.pgvector_fix === null).toBe(status.pgvector === 'installed')
+  })
+
+  it('keeps why embedding failed, and clears it once a batch goes through', async () => {
+    await seed()
+    configureIndex({ vector: false, embedder: { embed: async () => Promise.reject(new Error('answered 401')) } })
+    await expect(embedPendingNow()).rejects.toThrow('401')
+    expect((await indexStatus()).embed_error).toBe('answered 401')
+    configureIndex({ vector: false, embedder: fakeEmbedder() })
+    expect(await embedPendingNow()).toBe(3)
+    expect(await indexStatus()).toMatchObject({ embedded: 3, embed_error: null, missing: ['pgvector'] })
   })
 })
 

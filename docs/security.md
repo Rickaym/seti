@@ -1188,7 +1188,16 @@ budget and cancelled when its caller goes away, so search never holds more than 
 connections. Snippets pass the same credential redaction as the transcript view, on the text
 before its lines are folded. Related hits come from the EA's index, which embeds the query with
 the EA's OpenAI key only when that key is set, the user pauses typing and the query holds no
-credential; the palette says so when it happens, and nothing else leaves the machine.
+credential; the palette says whether it matched by meaning or by words.
+
+Building that index sends text to the embeddings provider (api.openai.com) as soon as a key is set,
+whether or not pgvector is there yet. Each document is a chunk of at most 1,400 characters with its
+agent's title in front: the user's prompts (not automatic ones or slash commands), the agents'
+replies and turn results, subagent reports, the updates handed to agents (PR, CI and channel
+updates, not direct team messages or passing CI) and open PRs' descriptions. Every chunk passes the
+transcript view's credential redaction before it is stored or sent. Tool calls and their output,
+shell runs, Seti's own notes, knowledge notes and what subagents did inside their threads are not
+indexed. Removing the key stops new text from leaving; vectors already stored stay in the database.
 
 An agent searches only its own ledger, at every Seti control level, and the EA searches any agent's,
 as it already reads any transcript. Both get the text as data: a note says other people wrote it and

@@ -6,6 +6,7 @@ import {
   type ConversationSearchResult,
   type EaDocKind,
   type EaSearchHit,
+  type MeaningOff,
   type RelatedMode,
 } from '@seti/shared'
 import { conversationSnippet } from './conversation-snippet.js'
@@ -37,7 +38,14 @@ export interface ConversationSearchInput {
   signal?: AbortSignal
 }
 
-const EMPTY: ConversationSearchResult = { hits: [], next: null, related: [], related_mode: 'off', timed_out: false }
+const EMPTY: ConversationSearchResult = {
+  hits: [],
+  next: null,
+  related: [],
+  related_mode: 'off',
+  related_off: null,
+  timed_out: false,
+}
 
 const ROLE_BY_KIND: Readonly<Record<string, ConversationRole>> = { prompt: 'user', input: 'update' }
 const ROLE_BY_DOC: Readonly<Record<EaDocKind, ConversationRole>> = {
@@ -73,6 +81,7 @@ function hitOf(row: ConversationRow, tokens: readonly string[]): ConversationHit
 interface Related {
   hits: ConversationHit[]
   mode: RelatedMode
+  off: MeaningOff | null
 }
 
 function relatedHit(hit: EaSearchHit, card: TaskCard, tokens: readonly string[]): ConversationHit | null {
@@ -98,7 +107,8 @@ function relatedHit(hit: EaSearchHit, card: TaskCard, tokens: readonly string[])
  */
 async function related(q: string, tokens: readonly string[], signal: AbortSignal): Promise<Related> {
   try {
-    const mode = credentialFindings(q).length > 0 ? 'text' : 'hybrid'
+    const secret = credentialFindings(q).length > 0
+    const mode = secret ? 'text' : 'hybrid'
     const found = await searchIndex({ q, mode, limit: RELATED_ASKED }, Date.now(), signal)
     const inReach = found.hits.filter((hit) => hit.task_id !== null && hit.message_id !== null)
     const ids = [...new Set(inReach.map((hit) => hit.task_id ?? ''))]
@@ -110,12 +120,16 @@ async function related(q: string, tokens: readonly string[], signal: AbortSignal
       seen.add(hit.message_id ?? 0)
       return made === null ? [] : [made]
     })
-    return { hits, mode: found.mode === 'hybrid' ? 'semantic' : 'words' }
+    return {
+      hits,
+      mode: found.mode === 'hybrid' ? 'semantic' : 'words',
+      off: secret ? 'credential' : found.meaning_off,
+    }
   } catch (e) {
     if (!signal.aborted) {
       process.stderr.write(`conversation search: related hits skipped: ${errorText(e)}\n`)
     }
-    return { hits: [], mode: 'off' }
+    return { hits: [], mode: 'off', off: signal.aborted ? 'unanswered' : null }
   }
 }
 
@@ -140,7 +154,7 @@ export async function searchConversations(input: ConversationSearchInput): Promi
         query.tokens,
         AbortSignal.any([signal, AbortSignal.timeout(RELATED_BUDGET_MS)]),
       )
-      return { ...EMPTY, related: found.hits, related_mode: found.mode }
+      return { ...EMPTY, related: found.hits, related_mode: found.mode, related_off: found.off }
     }
     const limit = input.limit ?? CONVERSATION_PAGE
     const rows = await conversationSearch.page({ query, cursor: parseCursor(input.cursor), limit, signal })
