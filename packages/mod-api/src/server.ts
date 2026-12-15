@@ -244,12 +244,37 @@ export interface ModMcpResult {
 }
 
 /**
+ * Why Seti refused a read, as the `reason` of the error `call` rejects with, beside its `status`:
+ * not-added when the user has no server at the connector's URL, signed-out when they have one
+ * but no live sign-in, not-listed and not-read-only for a tool the server's own listing does not
+ * offer for reading, and timeout, unreachable or failed when the server did not answer well.
+ */
+export type ModMcpRefusal =
+  | 'not-granted'
+  | 'unknown-server'
+  | 'not-added'
+  | 'signed-out'
+  | 'not-listed'
+  | 'not-read-only'
+  | 'asks'
+  | 'invalid'
+  | 'too-often'
+  | 'too-large'
+  | 'timeout'
+  | 'unreachable'
+  | 'failed'
+
+/**
  * Reads through an MCP server the user signed in to, with the mcp.read capability, which only
  * bundled mods get. Seti calls the server on its own side with the user's token, which the mod
  * never sees, and only with a tool the server's own listing marks read-only and not destructive.
  */
 export interface ModMcpApi {
-  /** Calls `tool` on `server`, a connector id the grant names, such as google-calendar. */
+  /**
+   * Calls `tool` on `server`, a connector id the grant names, such as google-calendar, at the
+   * connector's URL whatever name the user gave the server. A refusal carries `status` and a
+   * `reason` (ModMcpRefusal).
+   */
   call: (server: string, tool: string, args: Record<string, unknown>) => Promise<ModMcpResult>
 }
 

@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { EA_HEADERS } from './support/env.js'
 import { expect, test } from './support/fixtures.js'
 import { eaRow, sidebar } from './support/frame.js'
-import { midMorningZone, resetRichStatus, richStatusOn } from './support/mods.js'
+import { midMorningZone, resetRichStatus, richStatusOn, wisprFails } from './support/mods.js'
 
 const card = (page: Page) => sidebar(page).locator('[data-slot="sidebar-card"][aria-label="Your status"]')
 
@@ -43,6 +43,24 @@ test('with no source the sidebar shows no card, and its settings say demo data s
   await expect(source).toHaveAttribute('aria-checked', 'true')
   await expect(main.getByText('Demo data', { exact: true })).toBeVisible()
   await expect(card(page)).toContainText('In a meeting')
+})
+
+test('the Wispr Flow row says why it cannot be read and what to do next', async ({ page, request }) => {
+  await richStatusOn(request, true)
+  const main = page.getByRole('main')
+  for (const error of [
+    'Wispr Flow is not added in Settings, MCP servers',
+    'Sign in to Wispr Flow in Settings, MCP servers',
+    "Wispr Flow's calendar tools are not marked read-only",
+    'Wispr Flow did not answer in time; Seti tries again in a few minutes',
+  ]) {
+    await page.unrouteAll()
+    await wisprFails(page, error)
+    await page.goto('/#settings/rich-status.settings')
+    await page.reload()
+    await expect(main.getByText(error, { exact: true })).toBeVisible()
+    await expect(main.getByRole('switch', { name: 'Wispr Flow' })).toHaveAttribute('aria-checked', 'true')
+  }
 })
 
 test('the card shows the meeting on now above the EA row, and opens your day with its Join link', async ({

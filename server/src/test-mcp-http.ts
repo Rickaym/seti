@@ -10,6 +10,48 @@ export interface FakeMcpCall {
   tool: string | null
   auth: string | undefined
   args: unknown
+  /** The session id and protocol version headers the request carried. */
+  session: string | undefined
+  version: string | undefined
+}
+
+/** The session id a fake that needs a session hands out. */
+export const FAKE_SESSION = 'fake-session-1'
+/** The revision a fake that needs a session speaks. */
+const SESSION_VERSION = '2025-06-18'
+
+type Reply = (status: number, body: string, headers?: Record<string, string>) => void
+
+const rpcError = (message: string) => JSON.stringify({ jsonrpc: '2.0', id: 1, error: { code: -32000, message } })
+
+/**
+ * What a server of the older revisions says before a request goes through: it opens a session on
+ * initialize and refuses any other request outside it, as the Python SDK's servers do.
+ */
+function sessionGate(method: string, req: http.IncomingMessage, reply: Reply, ended: string[]): boolean {
+  if (req.method === 'DELETE') {
+    ended.push(String(req.headers['mcp-session-id']))
+    reply(200, '')
+    return true
+  }
+  if (method === 'initialize') {
+    const result = { protocolVersion: SESSION_VERSION, capabilities: { tools: {} }, serverInfo: { name: 'fake' } }
+    reply(200, JSON.stringify({ jsonrpc: '2.0', id: 1, result }), { 'mcp-session-id': FAKE_SESSION })
+    return true
+  }
+  if (req.headers['mcp-session-id'] !== FAKE_SESSION) {
+    reply(400, rpcError('Bad Request: Missing session ID'))
+    return true
+  }
+  if (req.headers['mcp-protocol-version'] !== SESSION_VERSION) {
+    reply(400, rpcError('Bad Request: Unsupported protocol version'))
+    return true
+  }
+  if (method === 'notifications/initialized') {
+    reply(202, '')
+    return true
+  }
+  return false
 }
 
 /** A tool the fake lists, with the answer it gives; annotations as the listing carries them. */
@@ -29,10 +71,12 @@ export interface FakeMcpTool {
 
 /**
  * A remote MCP server over HTTP, as Google's servers speak it: one JSON-RPC request per POST,
- * no session. It lists its tools with their annotations and notes every request it takes.
+ * no session. With `session`, it speaks the older revisions instead and answers only inside a
+ * session it opened. It lists its tools with their annotations and notes every request it takes.
  */
-export async function startFakeMcp(tools: readonly FakeMcpTool[]) {
+export async function startFakeMcp(tools: readonly FakeMcpTool[], options: { session?: boolean } = {}) {
   const calls: FakeMcpCall[] = []
+  const ended: string[] = []
   const reply = (res: http.ServerResponse, status: number, body: string, headers: Record<string, string> = {}) => {
     res.writeHead(status, { 'content-type': 'application/json', ...headers })
     res.end(body)
@@ -43,9 +87,28 @@ export async function startFakeMcp(tools: readonly FakeMcpTool[]) {
       raw += chunk.toString()
     })
     req.on('end', () => {
-      const rpc = JSON.parse(raw) as { method: string; params: { name?: string; arguments?: Json } }
+      const rpc = (raw === '' ? { method: req.method ?? '', params: {} } : JSON.parse(raw)) as {
+        method: string
+        params: { name?: string; arguments?: Json }
+      }
       const tool = rpc.method === 'tools/call' ? (rpc.params.name ?? null) : null
-      calls.push({ method: rpc.method, tool, auth: req.headers.authorization, args: rpc.params.arguments })
+      const headers = req.headers
+      const session = typeof headers['mcp-session-id'] === 'string' ? headers['mcp-session-id'] : undefined
+      const version = typeof headers['mcp-protocol-version'] === 'string' ? headers['mcp-protocol-version'] : undefined
+      calls.push({
+        method: rpc.method,
+        tool,
+        auth: headers.authorization,
+        args: rpc.params.arguments,
+        session,
+        version,
+      })
+      const send: Reply = (status, body, extra) => {
+        reply(res, status, body, extra)
+      }
+      if (options.session === true && sessionGate(rpc.method, req, send, ended)) {
+        return
+      }
       if (rpc.method === 'tools/list') {
         const listed = tools.map(({ name, annotations }) => ({ name, inputSchema: { type: 'object' }, annotations }))
         reply(res, 200, JSON.stringify({ jsonrpc: '2.0', id: 1, result: { tools: listed } }))
@@ -63,6 +126,7 @@ export async function startFakeMcp(tools: readonly FakeMcpTool[]) {
   return {
     url: `http://127.0.0.1:${String(port)}/mcp/v1`,
     calls,
+    ended,
     close: async () =>
       new Promise<void>((resolve) => {
         server.closeAllConnections()
