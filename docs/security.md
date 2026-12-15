@@ -806,7 +806,9 @@ through it, else the page's loopback origin; it is never taken from a header Set
 against its own hostnames, and never a public address for share links or webhooks, which answer
 404 for the path. Seti runs the OAuth authorization-code flow itself, with PKCE and that redirect
 URI. It registers a client for that URI where the server offers registration, or uses the
-server's own client, whose card shows the redirect URI to add at its provider.
+server's own client, whose card shows the redirect URI to add at its provider. The card reads that
+address from `GET /api/mcp/auth/address`, which runs the same decision as the start, so the address
+you register is the one Seti sends; it reveals nothing but Seti's own address.
 
 The callback sits behind the same sign-in as the rest of the API. On loopback the local session
 cookie is `SameSite=Strict`, so the provider's redirect leaves it behind; a callback without a

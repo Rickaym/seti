@@ -167,8 +167,9 @@ Replies to agents' messages reach them only through a Slack webhook, so you also
 The email card and reply following work only with Google's hosted Gmail MCP server. It signs in
 with an OAuth client of your own:
 
-1. In Google Cloud, create an OAuth client of type Web application, and add Seti's Redirect URI
-   from the server's card in Settings, MCP servers to its authorized redirect URIs.
+1. In Google Cloud, create an OAuth client of type Web application, not Desktop app, and add
+   Seti's Redirect URI from the server's card in Settings, MCP servers to its authorized redirect
+   URIs: the address in your browser's address bar with `/api/mcp/auth/callback` after it.
 2. Add the Gmail server from the catalog in Settings, MCP servers, with that client's id and
    secret, and Sign in on its card. That sign-in is the host's, which Seti uses to read the threads
    agents follow.

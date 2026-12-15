@@ -2,8 +2,10 @@ import { startFakeOAuth, storedSignIn } from './support/fake-oauth.js'
 import { expect, test, unique } from './support/fixtures.js'
 import {
   DIRECT_ENV,
+  mockCallbackAddress,
   mockOwnClient,
   PUBLIC_ORIGIN,
+  REFUSED_ADDRESS,
   SIGN_IN_TTL_MS,
   START_TIMEOUT_MS,
   waitForSignIn,
@@ -132,4 +134,16 @@ test('a server with its own OAuth client shows the redirect URI of the address S
   await expect(gmail.getByText('Redirect URI')).toBeVisible()
   await expect(gmail.getByText(callbackOn(baseURL ?? ''))).toBeVisible()
   await expect(gmail.getByRole('button', { name: 'Copy redirect uri' })).toBeVisible()
+})
+
+test('a server with its own OAuth client says where to open Seti when this address cannot take it', async ({
+  page,
+}) => {
+  await mockOwnClient(page)
+  await mockCallbackAddress(page, REFUSED_ADDRESS)
+  await page.goto('/#settings/mcp')
+  const gmail = serverRow(page, 'gmail')
+  await expect(gmail.getByText(REFUSED_ADDRESS.refusal ?? '')).toBeVisible()
+  await expect(gmail.getByText('http://seti.localhost:3006/api/mcp/auth/callback')).toHaveCount(0)
+  await expect(gmail.getByRole('button', { name: 'Copy redirect uri' })).toHaveCount(0)
 })

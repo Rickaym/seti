@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { HttpError } from './http.js'
 import { DirectUnavailable } from './mcp-direct-oauth.js'
 import { createSignInStates } from './mcp-direct-state.js'
 import { loginKey } from './mcp-direct-store.js'
@@ -89,7 +90,7 @@ const start: DirectStart = {
   scope: 'repo:',
   owner: 'session:a',
   returnTo: '/#settings/mcp',
-  redirectUri: REDIRECT,
+  address: { redirect_uri: REDIRECT, refusal: null },
 }
 
 const KEY = loginKey('tracker', {
@@ -195,12 +196,28 @@ describe('a direct sign-in', () => {
   it.each([
     [{ registration: 'refuse' as const }, REDIRECT, /may accept only local ones/],
     [{ registration: 'none' as const }, REDIRECT, /offers no registration for Seti/],
-    [{}, null, /cannot tell which of its own addresses/],
+    [{}, null, /Open Seti on https:\/\/seti.example.com/],
   ])('falls back to pasting when %o and the callback is %s', async (options, redirectUri, reason) => {
     const { direct } = setup(options)
-    const failure = await direct.start({ ...start, redirectUri }).catch((e: unknown) => e)
+    const refusal = redirectUri === null ? 'Open Seti on https://seti.example.com to sign in.' : null
+    const failure = await direct
+      .start({ ...start, address: { redirect_uri: redirectUri, refusal } })
+      .catch((e: unknown) => e)
     expect(failure).toBeInstanceOf(DirectUnavailable)
     expect(String(failure)).toMatch(reason)
+  })
+
+  it('uses a loopback name providers refuse for a client it registers, never for your own', async () => {
+    const local = 'http://seti.localhost:3006/api/mcp/auth/callback'
+    const address = { redirect_uri: local, refusal: 'Open Seti on http://localhost:3006 to sign in.' }
+    const registered = await setup().direct.start({ ...start, address })
+    expect(new URL(registered.authorization_url).searchParams.get('redirect_uri')).toBe(local)
+
+    const { provider, direct } = setup({ oauth: { clientId: 'own-client.apps.example' } })
+    const refused = await direct.start({ ...start, address }).catch((e: unknown) => e)
+    expect(refused).toBeInstanceOf(HttpError)
+    expect(refused).toMatchObject({ status: 409, message: address.refusal })
+    expect(provider.seen).toEqual([])
   })
 
   it('changes nothing for another session, a refusal or a state it never issued', async () => {

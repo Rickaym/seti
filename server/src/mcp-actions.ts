@@ -8,6 +8,7 @@ import {
   type McpServerChange,
   type McpServerRequest,
   type McpAuthStart,
+  type McpCallbackAddress,
 } from '@seti/shared'
 import { audit } from './audit.js'
 import { capabilityCache } from './capabilities.js'
@@ -18,7 +19,6 @@ import { HttpError } from './http.js'
 import { taskMcpSession } from './mcp-access.js'
 import { mcpAuth } from './mcp-auth.js'
 import { serverDir } from './mcp-borrowed.js'
-import { callbackUri } from './mcp-callback-address.js'
 import { mcpConfig } from './mcp-config.js'
 import { DirectUnavailable } from './mcp-direct-oauth.js'
 import { browserOwner, directSignIn } from './mcp-direct.js'
@@ -105,9 +105,11 @@ export async function removeMcpServer(name: string, scope: McpConfigScope): Prom
 interface SignInOptions {
   returnTo?: string
   paste?: boolean
-  /** The origin of Seti's page that started it, from `startOrigin`; null when unknown. */
-  origin?: string | null
+  /** Where a sign-in from the page that started it returns, from `callbackAddress`. */
+  address?: McpCallbackAddress
 }
+
+const NO_PAGE: McpCallbackAddress = { redirect_uri: null, refusal: 'Seti did not start it from one of its pages.' }
 
 interface SignInTarget {
   name: string
@@ -154,20 +156,15 @@ export async function startMcpSignIn(
     const scope = taskId === undefined ? 'host' : `task:${taskId}`
     try {
       const returnTo = options.returnTo ?? '/'
-      const origin = options.origin ?? null
-      const redirectUri = origin === null ? null : callbackUri(origin)
-      const started = await directSignIn.start({
-        name: target.name,
-        cwd: target.cwd,
-        scope,
-        owner,
-        returnTo,
-        redirectUri,
-      })
+      const address = options.address ?? NO_PAGE
+      const started = await directSignIn.start({ name: target.name, cwd: target.cwd, scope, owner, returnTo, address })
       const summary = `Started a sign-in to MCP server ${target.name} that returns to Seti`
       await auditMcp('mcp.signin_started', target.name, summary, { ...target.detail, direct: true })
       return started
     } catch (e) {
+      if (e instanceof HttpError) {
+        throw e
+      }
       fallback = e instanceof DirectUnavailable ? e.message : 'Seti could not prepare a sign-in that returns here.'
     }
   }

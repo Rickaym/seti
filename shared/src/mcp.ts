@@ -72,6 +72,16 @@ export interface McpAuthDone {
   server: string
 }
 
+/**
+ * Where a sign-in started from the asking page returns. `redirect_uri` is the exact address Seti
+ * sends, null when it cannot return to this page. `refusal` says why a server with your own OAuth
+ * client cannot sign in from this page, and where to open Seti instead; null when it can.
+ */
+export interface McpCallbackAddress {
+  redirect_uri: string | null
+  refusal: string | null
+}
+
 const NAME_PATTERN = /^[A-Za-z0-9_-]+$/
 const HEADER_NAME_PATTERN = /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/
 const ENV_NAME_PATTERN = /^[A-Za-z_]\w*$/

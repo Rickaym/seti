@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { APIRequestContext, Page } from '@playwright/test'
-import type { CapabilitiesSnapshot, McpServer, McpSignIn } from '@seti/shared'
+import type { CapabilitiesSnapshot, McpCallbackAddress, McpServer, McpSignIn } from '@seti/shared'
 import { paths } from './env.js'
 import { expect } from './fixtures.js'
 
@@ -87,4 +87,15 @@ export async function mockOwnClient(page: Page): Promise<void> {
   await page.route(/\/api\/capabilities(\/refresh)?(\?.*)?$/, async (route) =>
     route.fulfill({ json: { data: snapshot, meta: {} } }),
   )
+}
+
+/** What Seti answers on a loopback name providers do not accept, such as seti.localhost. */
+export const REFUSED_ADDRESS: McpCallbackAddress = {
+  redirect_uri: 'http://seti.localhost:3006/api/mcp/auth/callback',
+  refusal: 'Providers do not accept seti.localhost in a redirect URI. Open Seti on http://localhost:3006 to sign in.',
+}
+
+/** Seti's answer for where a sign-in from this page returns, as on a page at another address. */
+export async function mockCallbackAddress(page: Page, address: McpCallbackAddress): Promise<void> {
+  await page.route(/\/api\/mcp\/auth\/address$/, async (route) => route.fulfill({ json: { data: address, meta: {} } }))
 }

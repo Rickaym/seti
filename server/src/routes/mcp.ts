@@ -12,7 +12,7 @@ import {
   mcpServerRemoveQuery,
 } from '@seti/shared'
 import { Hono } from 'hono'
-import { currentPublicHost } from '../access.js'
+import { currentPublicHost, servedOrigin } from '../access.js'
 import { PUBLIC_ACCESS } from '../config.js'
 import { fromEa, notEa, refuseEa } from '../ea-guard.js'
 import { errorText } from '../error-text.js'
@@ -27,7 +27,7 @@ import {
   startMcpSignIn,
 } from '../mcp-actions.js'
 import { mcpAuth } from '../mcp-auth.js'
-import { startOrigin } from '../mcp-callback-address.js'
+import { callbackAddress } from '../mcp-callback-address.js'
 import { listConnectors } from '../mcp-connectors.js'
 import { mcpCallback } from '../mcp-direct-callback.js'
 import { setHostServer } from '../mcp-host.js'
@@ -81,6 +81,7 @@ export const mcpRoutes = new Hono()
     return ok(c, await removeMcpServer(c.req.valid('param').name, c.req.valid('query').scope))
   })
   .get('/auth/callback', mcpCallback)
+  .get('/auth/address', (c) => ok(c, callbackAddress(servedOrigin(c), currentPublicHost(), PUBLIC_ACCESS)))
   .post('/auth/:session_id/complete', notEa('finish an OAuth sign-in'), validJson(mcpAuthCompleteInput), async (c) => {
     const id = c.req.param('session_id')
     const server = mcpAuth.serverOf(id)
@@ -101,9 +102,9 @@ export const mcpRoutes = new Hono()
   })
   .post('/:server/auth/start', validJson(mcpSignInInput), async (c) => {
     const { task_id, return_to, paste } = c.req.valid('json')
-    const origin = startOrigin(c.req.header('origin'), currentPublicHost(), PUBLIC_ACCESS)
+    const address = callbackAddress(c.req.header('origin') ?? null, currentPublicHost(), PUBLIC_ACCESS)
     const options = {
-      origin,
+      address,
       ...(return_to === undefined ? {} : { returnTo: return_to }),
       ...(paste === true ? { paste } : {}),
     }

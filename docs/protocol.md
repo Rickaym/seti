@@ -2388,9 +2388,14 @@ text/plain`), the message quoted as written and the note then; the card offers i
   public address for shares or webhooks, which answers 404 there. The control room runs the OAuth
   authorization-code flow with PKCE and that redirect URI, registering a client for it where the
   server offers registration, or using the server's own client, whose card shows the redirect URI
-  of the address in use to add at its provider. The callback MUST accept only a `state` it issued
-  in the last 10 minutes to that browser session, once, and acts only on the server and scope
-  (repository or agent) that `state` was issued for; on any mismatch it changes nothing. On
+  of the address in use to add at its provider. One decision gives that redirect URI for a page:
+  the card MUST show the address the sign-in sends, as the control room reports it, never one the
+  page works out itself. On a loopback name providers do not accept for a client of the user's
+  own (any but `localhost`, `127.0.0.1` and `[::1]`), the card MUST say so and name the address to
+  open instead, and that sign-in MUST be refused before the user is sent to the provider. The
+  callback MUST accept only a `state` it issued in the last 10 minutes to that browser session,
+  once, and acts only on the server and scope (repository or agent) that `state` was issued for;
+  on any mismatch it changes nothing. On
   loopback, a callback without a credential gets one page with no script that moves the browser
   to the same address, so the same-site session cookie goes along. The code is spent at once and
   the browser moves to a clean address showing a page of the control room's own with no script.

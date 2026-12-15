@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
-import type { McpAuthStart, McpConfigScope } from '@seti/shared'
+import type { McpAuthStart, McpCallbackAddress, McpConfigScope } from '@seti/shared'
 import { currentRequestSource } from './access.js'
 import { CLAUDE_HOME, MCP_SIGN_IN_TTL_MS } from './config.js'
+import { HttpError } from './http.js'
 import { readHostConfig } from './mcp-borrowed.js'
 import {
   authorizationUrl,
@@ -24,8 +25,6 @@ import {
 } from './mcp-direct-store.js'
 import type { Fetch } from './mcp-oauth.js'
 import { configEntry } from './mcp-sign-in.js'
-
-const NO_ADDRESS = 'Seti cannot tell which of its own addresses this page is on, so it cannot come back to it.'
 
 /** The user's own browser behind this request; null for the EA, agents, mods and devices. */
 export function browserOwner(): string | null {
@@ -106,20 +105,31 @@ export interface DirectStart {
   scope: string
   owner: string
   returnTo: string
-  /** Seti's callback on the address the sign-in started from; null when that is unknown. */
-  redirectUri: string | null
+  /** Where a sign-in started from the user's page returns, from `callbackAddress`. */
+  address: McpCallbackAddress
+}
+
+/**
+ * The redirect URI this sign-in sends; with none, it falls back to pasting. A client of the
+ * user's own is refused before the provider when the address cannot be registered at it.
+ */
+function redirectFor(address: McpCallbackAddress, ownClient: boolean): string {
+  if (address.redirect_uri === null) {
+    throw new DirectUnavailable(address.refusal ?? 'Seti cannot come back to this page.')
+  }
+  if (ownClient && address.refusal !== null) {
+    throw new HttpError(409, address.refusal)
+  }
+  return address.redirect_uri
 }
 
 /** A sign-in that returns to Seti: Seti's own client, PKCE and state, Seti's redirect URI. */
 async function startDirect(start: DirectStart, deps: DirectDeps): Promise<McpAuthStart> {
-  const { redirectUri } = start
-  if (redirectUri === null) {
-    throw new DirectUnavailable(NO_ADDRESS)
-  }
   const config = findConfig(start.name, start.cwd, deps.hostConfig())
   if (config === null) {
     throw new DirectUnavailable('Its config is not in a Claude Code config file Seti reads.')
   }
+  const redirectUri = redirectFor(start.address, config.clientId !== undefined)
   const key = loginKey(start.name, config)
   const found = await discover(config.url, deps.fetcher)
   const registerSeti = async () => register(found.auth, start.name, redirectUri, deps.fetcher)
@@ -138,7 +148,8 @@ async function startDirect(start: DirectStart, deps: DirectDeps): Promise<McpAut
     redirectUri,
     verifier,
   }
-  const pending: PendingSignIn<DirectPlan> = { ...start, server: start.name, plan }
+  const { owner, returnTo } = start
+  const pending: PendingSignIn<DirectPlan> = { owner, server: start.name, scope: start.scope, returnTo, plan }
   const state = deps.states.issue(pending)
   const scope = config.scope ?? (found.scopes.length > 0 ? found.scopes.join(' ') : undefined)
   const url = authorizationUrl({
