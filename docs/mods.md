@@ -843,25 +843,35 @@ manifest that asks for `oauth.read` sets `"securitySensitive": true`, and a mod 
 the user's alone whatever the flag says. Consent names every part, such as "Reads Spotify (scopes
 user-read-currently-playing; sign-in at accounts.spotify.com; only GET
 https://api.spotify.com/v1/me/player/currently-playing with additional_types) through a sign-in
-Seti holds for you", and an update that changes any of a provider's fields asks for consent again.
+Seti holds for you", with "tokens at" the token endpoint's host when it differs. Seti keeps a
+fingerprint of the provider's endpoints, scopes, API host and paths with the tokens. When a new
+version of the mod declares the provider differently, Seti stops using the held sign-in, a read
+gets 409, and `status` reports `grant_changed` with the new consent words in `asks`, so the user
+sees what changed and connects again to allow it. This holds for bundled mods too, whose grants
+otherwise change with a Seti release.
 
 The sign-in is Authorization Code with PKCE (S256) on a client ID the user registers with the
 provider, so there is no client secret to keep. The mod's settings page draws the user's controls
 with `api.signIns`: `status(provider)` answers whether a client ID is saved and a sign-in held,
 never either value, and the redirect URI to register, which is Seti's own callback
 `/api/mod-oauth/callback` on the address the page is on; `setClientId`, `connect`, which sends the
-browser to the provider and back, and `disconnect`. A new client ID ends the held sign-in. These
+browser to the provider and back, and `disconnect`, which also revokes the sign-in at a provider
+that declares an RFC 7009 `revoke` endpoint. A new client ID ends the held sign-in. On start, Seti
+removes the client ID and tokens of a provider no mod declares any more. These
 routes (`/api/mod-oauth/<mod>/<provider>`) answer the user alone: the EA, agents, mods and paired
 devices get 403, and no EA tool exists for them.
 
-`api.oauth.read(provider, path, query)` refuses with a status and Seti's own words when:
+`api.oauth.connected(provider)` answers whether Seti holds a sign-in it would use now, so a mod can
+drop what it read once the user disconnects. `api.oauth.read(provider, path, query)` refuses with
+a status and Seti's own words when:
 
 - the grant names no such provider, the path is not one it lists exactly, or the query names one
   it does not list (403, before any request); a query value is up to 200 printable characters;
-- the user has not signed in, or the sign-in lapsed (409);
+- the user has not signed in, the sign-in lapsed, or the mod's grant changed since (409);
 - the mod made 6 reads through the sign-in in the last minute or 240 in the last hour, or the
   provider answered 429 (429, with `retryAfterSeconds` from its Retry-After, at most an hour);
-- the answer is over 256 KB (413), takes more than 10 seconds (504), is not JSON, or has any status
+- the answer is over 256 KB (413), the read takes more than 10 seconds in all, renewals and the
+  retry after a 401 included (504), the answer is not JSON, or has any status
   but 200 or 204 (502); a redirect is that status, never followed;
 - the EA, an agent or another mod set the read going (403), as for `mcp.read`.
 
@@ -871,8 +881,10 @@ no header the mod chooses. A 401 renews the access token once and tries again. A
 provider refuses with `invalid_grant` ends the sign-in; any other failure keeps it. Tokens and the
 client ID are sealed in Seti's secret store beside its other held sign-ins (`server/src/mods/oauth-store.ts`).
 The audit log records a client ID change, a sign-in started, finished, failed or removed, and a
-failed renewal (once per run of failures), with the provider's error code at most. Each read writes
-one line to the mod's log with the path, the outcome and the time, never the answer. Third-party
+failed renewal (once per run of failures, which a new sign-in starts again) and a sign-in set aside
+because the grant changed, with the provider's error code at most. A read writes a line to the
+mod's log with the path, the outcome and the time when its outcome differs from the last read's,
+never the answer, so a mod that reads every few seconds keeps its other lines. Third-party
 mods cannot ask for `oauth.read`.
 
 ### Commands

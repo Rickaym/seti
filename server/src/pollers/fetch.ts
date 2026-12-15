@@ -30,6 +30,8 @@ export interface PollFetchConfig {
   httpsOnly?: boolean
   /** Hand back a redirect as the answer instead of following it. */
   noRedirects?: boolean
+  /** Hand back the answer's body unredacted, for a caller that keeps it on the server alone. */
+  keepAnswer?: boolean
   /** Test servers only: names it matches reach the fake upstream on this machine's port. */
   testUpstream?: { matches: (hostname: string) => boolean; port: number } | null
   lookup?: (host: string) => Promise<{ address: string; family: number }[]>
@@ -341,7 +343,10 @@ export function createPollFetch(config: PollFetchConfig) {
           status: raw.status,
           url: redacted(current.url.toString()),
           headers: responseHeaders(raw.headers, values),
-          body: redacted(new TextDecoder().decode(raw.body)),
+          body:
+            config.keepAnswer === true
+              ? new TextDecoder().decode(raw.body)
+              : redacted(new TextDecoder().decode(raw.body)),
         }
       }
       if (redirects >= REDIRECTS) {

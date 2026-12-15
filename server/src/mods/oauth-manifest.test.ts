@@ -69,6 +69,11 @@ describe('a manifest that asks for oauth.read', () => {
     )
   })
 
+  it('names the token endpoint too when it sits on another host than the sign-in', () => {
+    const grant = modCapability.parse(withProvider({ token: 'https://tokens.example.com/token' }))
+    expect(describeCapability(grant)).toContain('sign-in at accounts.spotify.com, tokens at tokens.example.com;')
+  })
+
   it.each<[string, Record<string, unknown>, string]>([
     // eslint-disable-next-line sonarjs/no-clear-text-protocols -- the plain http endpoint it must refuse
     ['a plain http endpoint', { token: 'http://accounts.spotify.com/api/token' }, 'https on a host name'],
@@ -119,7 +124,7 @@ describe('an update to an oauth.read grant', () => {
     ['a query name', { paths: [{ path: PROVIDER.paths[0]?.path, query: ['additional_types', 'market'] }] }, 'market'],
     ['another API host', { api: 'api.example.com' }, 'GET https://api.example.com/'],
     ['another sign-in page', { authorize: 'https://accounts.example.com/authorize' }, 'accounts.example.com'],
-    ['another token endpoint', { token: 'https://accounts.example.com/api/token' }, 'Spotify'],
+    ['another token endpoint', { token: 'https://accounts.example.com/api/token' }, 'tokens at accounts.example.com'],
   ])('asks for consent again on %s, naming the provider as it would be', (_what, change, shown) => {
     const diff = diffCapabilities(held, updated(change))
     expect(needsConsent(diff)).toBe(true)

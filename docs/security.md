@@ -965,7 +965,9 @@ its card or Today shows. Its Join and Open buttons take any https path on `meet.
 A mod with the `oauth.read` capability reads one HTTP API, such as Spotify's, through an OAuth
 sign-in that Seti's server runs and keeps ([MOD-45](protocol.md#17-mods)). Only mods bundled with
 Seti may hold it, the mod is security-sensitive, and consent names the provider, its scopes, where
-you sign in and every URL the mod may read; an update that changes any of them asks again.
+you sign in, where tokens are issued and every URL the mod may read. Seti ties the held sign-in to
+that declaration: when a new version of the mod declares the provider differently, Seti stops
+using the sign-in until you connect again, and the mod's settings show what it now asks for.
 
 You register an app with the provider and paste its client ID in the mod's settings, where Seti
 shows the redirect URI to register: its own `/api/mod-oauth/callback` on the address you use. The
@@ -981,9 +983,12 @@ What it cannot reach: any other path, host or method, the token, or a read on be
 agent or another mod. The scopes bound what the token could do even if Seti were tricked; the path
 list bounds what Seti will send with it.
 
-Disconnect removes the tokens; the provider may still list Seti's app as connected until you revoke
-it in your account there. A renewal the provider refuses as `invalid_grant` ends the sign-in, and
-the audit log says so.
+Disconnect removes the tokens, and revokes them first where the provider declares a revocation
+endpoint. Spotify offers none for PKCE apps, so it may still list Seti's app as connected until you
+remove its access in your Spotify account's Apps page. A renewal the provider refuses as
+`invalid_grant` ends the sign-in, and the audit log says so. Seti removes what it holds for a
+provider no mod declares any more when it starts. A mod's own timers may read without a request
+behind them, as with `mcp.read`; review of the bundled mod is the control there.
 
 Rich status is the one mod Seti ships with the grant, for Spotify with the scope
 `user-read-currently-playing` and the one URL of what is playing now. What it reads stays in the

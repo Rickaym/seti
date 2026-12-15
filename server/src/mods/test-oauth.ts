@@ -63,14 +63,24 @@ function createTunes() {
     playing: (): Answer => json(200, { is_playing: true, item: { name: TRACK_CANARY } }),
     /** The OAuth error a renewal gets, such as invalid_grant for a revoked grant; null renews. */
     refuseRefresh: null as string | null,
+    /** Set to answer a renewal with the same refresh token, as RFC 6749 allows. */
+    keepRefresh: false,
+    /** How many renewals it answered. */
+    refreshes: 0,
+    /** Tokens it was asked to revoke. */
+    revoked: [] as string[],
+    /** How long it waits before answering, by host; an aborted request fails at once. */
+    delays: new Map<string, number>(),
     addresses: new Map<string, string[]>(),
     /** The hosts and API path it answers as, the sample's made-up service unless a test names others. */
     hosts: { token: TUNES.tokenHost as string, api: TUNES.apiHost as string, path: TUNES.path as string },
   }
-  const mint = () => {
+  const mint = (renewal = false) => {
     service.count += 1
     service.access = `tunes-access-${String(service.count)}-${'a'.repeat(24)}`
-    service.refresh = `tunes-refresh-${String(service.count)}-${'r'.repeat(24)}`
+    if (!(renewal && service.keepRefresh)) {
+      service.refresh = `tunes-refresh-${String(service.count)}-${'r'.repeat(24)}`
+    }
     service.issued.push(service.access, service.refresh)
     return json(200, { access_token: service.access, refresh_token: service.refresh, expires_in: 3600 })
   }
@@ -83,7 +93,8 @@ function createTunes() {
         return json(400, { error: service.refuseRefresh })
       }
       const ok = form.get('refresh_token') === service.refresh && form.get('client_id') === CLIENT_ID
-      return ok ? mint() : json(400, { error: 'invalid_grant' })
+      service.refreshes += ok ? 1 : 0
+      return ok ? mint(true) : json(400, { error: 'invalid_grant' })
     }
     const grant = service.grants.get(form.get('code') ?? '')
     service.grants.delete(form.get('code') ?? '')
@@ -97,6 +108,10 @@ function createTunes() {
   }
   const answer = (seen: SeenRequest): Answer => {
     service.seen.push(seen)
+    if (seen.host === service.hosts.token && seen.method === 'POST' && seen.path === '/api/revoke') {
+      service.revoked.push(new URLSearchParams(seen.body).get('token') ?? '')
+      return { status: 200 }
+    }
     if (seen.host === service.hosts.token && seen.method === 'POST' && seen.path === '/api/token') {
       return token(new URLSearchParams(seen.body))
     }
@@ -127,7 +142,13 @@ export const heldValues = () => [CLIENT_ID, ...tunes.issued]
 
 /** The parts of node:https Seti's fetch uses, answering from the fake service. */
 export function httpsModule() {
-  const request = (options: { host: string; path: string; method: string; headers: Record<string, string> }) => {
+  const request = (options: {
+    host: string
+    path: string
+    method: string
+    headers: Record<string, string>
+    signal?: AbortSignal
+  }) => {
     const sent = Object.assign(new EventEmitter(), {
       destroy: (e?: Error) => {
         if (e !== undefined) {
@@ -135,7 +156,14 @@ export function httpsModule() {
         }
       },
       end: (body?: string) => {
-        queueMicrotask(() => {
+        const wait = tunes.delays.get(options.headers.host ?? '') ?? 0
+        options.signal?.addEventListener('abort', () => {
+          sent.emit('error', new Error('The operation was aborted'))
+        })
+        setTimeout(() => {
+          if (options.signal?.aborted === true) {
+            return
+          }
           const seen = {
             host: options.headers.host ?? '',
             address: options.host,
@@ -155,7 +183,7 @@ export function httpsModule() {
             response.emit('data', Buffer.from(answer.body))
           }
           response.emit('end')
-        })
+        }, wait)
       },
     })
     return sent

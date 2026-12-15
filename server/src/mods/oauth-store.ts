@@ -1,5 +1,7 @@
-import { isRecord, type ModOauthSecretName } from '@seti/shared'
+import { createHash } from 'node:crypto'
+import { isRecord, type ModOauthProvider, type ModOauthSecretName } from '@seti/shared'
 import { sealedSecrets, secret, secretStamp } from '../secrets.js'
+import { secretRows } from '../store/secrets.js'
 
 /** What a finished sign-in holds; it never leaves the server. */
 export interface HeldTokens {
@@ -7,7 +9,16 @@ export interface HeldTokens {
   refresh: string | null
   /** When the access token expires, as epoch ms; null when the provider did not say. */
   expiresAt: number | null
+  /** The fingerprint of the declaration the user signed in under; see `grantFingerprint`. */
+  grant: string
 }
+
+/**
+ * A provider declaration's fingerprint: its endpoints, scopes, API host and paths. A sign-in made
+ * under one fingerprint is never used under another, so a changed grant needs the user again.
+ */
+export const grantFingerprint = ({ authorize, token, scopes, api, paths }: ModOauthProvider) =>
+  createHash('sha256').update(JSON.stringify({ authorize, token, scopes, api, paths })).digest('hex')
 
 /** A mod's provider, as Seti keeps its sign-in. */
 export interface OauthKey {
@@ -18,7 +29,8 @@ export interface OauthKey {
 const clientName = ({ mod, provider }: OauthKey): ModOauthSecretName => `mod_oauth_client:${mod}:${provider}`
 const tokensName = ({ mod, provider }: OauthKey): ModOauthSecretName => `mod_oauth_tokens:${mod}:${provider}`
 
-const encode = ({ access, refresh, expiresAt }: HeldTokens) => JSON.stringify({ access, refresh, expiresAt })
+const encode = ({ access, refresh, expiresAt, grant }: HeldTokens) =>
+  JSON.stringify({ access, refresh, expiresAt, grant })
 
 function decode(text: string | null): HeldTokens | null {
   let parsed: unknown = null
@@ -34,6 +46,7 @@ function decode(text: string | null): HeldTokens | null {
     access: parsed.access,
     refresh: typeof parsed.refresh === 'string' && parsed.refresh !== '' ? parsed.refresh : null,
     expiresAt: typeof parsed.expiresAt === 'number' ? parsed.expiresAt : null,
+    grant: typeof parsed.grant === 'string' ? parsed.grant : '',
   }
 }
 
@@ -64,4 +77,22 @@ export const oauthStore = {
   replaceTokens: async (key: OauthKey, old: HeldTokens, next: HeldTokens): Promise<boolean> =>
     sealedSecrets.replaceIf(tokensName(key), encode(old), encode(next)),
   removeTokens: async (key: OauthKey): Promise<boolean> => sealedSecrets.remove(tokensName(key)),
+  /** Every mod and provider Seti holds a client ID or tokens for. */
+  held: async (): Promise<OauthKey[]> => {
+    const rows = await secretRows.withPrefix('mod_oauth_')
+    const keys = rows.flatMap(({ name }) => {
+      const [, mod, provider] = name.split(':')
+      return mod === undefined || provider === undefined ? [] : [`${mod}:${provider}`]
+    })
+    return [...new Set(keys)].map((id) => {
+      const [mod = '', provider = ''] = id.split(':')
+      return { mod, provider }
+    })
+  },
+  /** Forgets the client ID and the tokens of a sign-in. */
+  removeAll: async (key: OauthKey): Promise<boolean> => {
+    const tokens = await sealedSecrets.remove(tokensName(key))
+    const client = await sealedSecrets.remove(clientName(key))
+    return tokens || client
+  },
 }

@@ -27,6 +27,7 @@
           "label": "Tunes",
           "authorize": "https://accounts.tunes.test/authorize",
           "token": "https://accounts.tunes.test/api/token",
+          "revoke": "https://accounts.tunes.test/api/revoke",
           "scopes": ["tunes-read"],
           "api": "api.tunes.test",
           "paths": [{ "path": "/v1/now", "query": ["types"] }]
