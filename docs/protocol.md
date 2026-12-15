@@ -4607,8 +4607,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   hover or focus shows it on a desktop, a tap on a phone, and it is the mark's accessible
   description. A view's own working controls, such as a diagram's zoom, a PDF's pages or a
   table's filter, MAY add a row of their own.
-- API-38: A terminal's view that connects again where it left off gets only the output it missed.
-  Any other view starts its terminal over and gets the last 128 KB of output the server keeps,
+- API-38: A terminal's view connects once its cells are measured in the terminal font, so the
+  shell gets the view's real size and output the server replays wraps as the shell wrote it. A
+  view that connects again where it left off gets only the output it missed. Any other view starts its terminal over and gets the last 128 KB of output the server keeps,
   and `ready` carries the sequences that set the modes the program had in force where that output
   begins: mouse tracking (9, 1000, 1002, 1003) and its encoding (1005, 1006, 1015, 1016), the
   alternate screen (47, 1047, 1049), cursor keys (1) and the keypad (66, `ESC =`), focus reports
