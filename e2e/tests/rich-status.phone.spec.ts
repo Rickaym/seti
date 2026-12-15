@@ -1,6 +1,6 @@
 import { expect, test } from './support/fixtures.js'
 import { menu, menuButton } from './support/frame.js'
-import { midMorningZone, resetRichStatus, richStatusOn } from './support/mods.js'
+import { midMorningZone, resetRichStatus, richStatusOn, wisprFails } from './support/mods.js'
 import { expectFitsPhone, expectSwitchTarget, expectTouchTarget } from './support/phone-layout.js'
 
 test.use({ timezoneId: midMorningZone() })
@@ -48,4 +48,15 @@ test('Today says Not connected while no source is on', async ({ page, request })
   await page.goto('/#settings/rich-status.settings')
   await expectSwitchTarget(main.getByRole('switch', { name: 'Sidebar card' }), 'Sidebar card switch')
   await expectFitsPhone(page, 'Rich status settings')
+})
+
+test('on a phone the Wispr Flow row says why it cannot be read, within the screen', async ({ page, request }) => {
+  await richStatusOn(request, true)
+  const error = 'Wispr Flow did not answer in time; Seti tries again in a few minutes'
+  await wisprFails(page, error)
+  await page.goto('/#settings/rich-status.settings')
+  const main = page.getByRole('main')
+  await expect(main.getByText(error, { exact: true })).toBeVisible()
+  await expectSwitchTarget(main.getByRole('switch', { name: 'Wispr Flow' }), 'Wispr Flow switch')
+  await expectFitsPhone(page, 'Rich status settings with a failing source')
 })

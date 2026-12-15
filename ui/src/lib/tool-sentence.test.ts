@@ -1,6 +1,6 @@
 import { claudeToolCall } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
-import { editStat, shellPurpose, toolSentence } from '@/lib/tool-sentence'
+import { editStat, liveSentence, shellPurpose, toolSentence } from '@/lib/tool-sentence'
 
 const call = (name: string, input: Record<string, unknown>) => claudeToolCall(`toolu_${name}`, name, input)
 
@@ -40,6 +40,19 @@ describe('toolSentence', () => {
       detail: 'Bug',
       purpose: false,
     })
+  })
+})
+
+describe('liveSentence', () => {
+  it('says what a running call does in plain words, never as a count of calls', () => {
+    expect(liveSentence(call('Bash', { command: 'pnpm lint', description: 'Lint the sources' }))).toBe(
+      'Lint the sources',
+    )
+    expect(liveSentence(call('Bash', { command: 'pnpm lint' }))).toBe('Running pnpm lint')
+    expect(liveSentence(call('Read', { file_path: '/work/api/src/db.ts' }))).toBe('Reading api/src/db.ts')
+    expect(liveSentence(call('Grep', { pattern: 'TODO' }))).toBe('Searching for TODO')
+    expect(liveSentence(call('mcp__github__create_issue', { title: 'Bug' }))).toBe('Calling github create issue')
+    expect(liveSentence(call('Skill', { skill: 'review' }))).toBe('Using Skill')
   })
 })
 

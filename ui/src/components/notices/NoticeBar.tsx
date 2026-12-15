@@ -2,12 +2,13 @@ import { answerWords, type PermissionRequest } from '@seti/shared'
 import { Bell, Check, X } from 'lucide-react'
 import { createElement, useEffect, type RefObject } from 'react'
 import { ARMING, NOTICE_BUTTON } from '@/components/notices/NoticeCard'
+import { NoticeMarkdown } from '@/components/notices/NoticeMarkdown'
 import { TONE_ICONS } from '@/components/notices/ToastNoticeCard'
 import { ASK_ICONS } from '@/components/requests/RequestNoticeCard'
 import { useAnswer, type Settled } from '@/components/requests/use-answer'
 import { Button } from '@/components/ui/button'
 import { useArming } from '@/hooks/useArming'
-import { entryLine, type StackItem } from '@/lib/notice-stack'
+import { entryLine, toastText, type StackItem } from '@/lib/notice-stack'
 import { noticeAsk, quickAnswers } from '@/lib/request-weight'
 import { Z_NOTICES } from '@/lib/stacking'
 import { cn } from '@/lib/utils'
@@ -115,6 +116,20 @@ function BarIcon({ entry }: { entry: StackItem | undefined }) {
   })
 }
 
+/** The entry's line: a request's in plain words, a notice's with its Markdown drawn. */
+function BarText({ entry }: { entry: StackItem }) {
+  if (entry.type === 'request') {
+    return <>{entryLine(entry)}</>
+  }
+  const { notice } = entry
+  return (
+    <>
+      {notice.source !== null && `${notice.source}: `}
+      <NoticeMarkdown text={toastText(notice)} oneLine />
+    </>
+  )
+}
+
 /** A failure in the bar is dismissed in place; it stays until then. */
 function BarDismiss({ entry, onDismiss }: { entry: StackItem; onDismiss: (key: string) => void }) {
   return failed(entry) ? (
@@ -177,7 +192,7 @@ export function NoticeBar({ pending, entries, main, hidden, onOpen }: BarProps) 
         onClick={onOpen}
       >
         <BarIcon entry={newest} />
-        <span className="min-w-0 flex-1 truncate">{line}</span>
+        <span className="min-w-0 flex-1 truncate">{newest !== undefined && <BarText entry={newest} />}</span>
         {more > 0 && (
           <span className="shrink-0 bg-muted px-1.5 py-0.5 text-xs text-muted-foreground tabular-nums rounded-md">
             +{more}

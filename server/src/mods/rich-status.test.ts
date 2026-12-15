@@ -172,7 +172,9 @@ describe('the Rich status mod', () => {
     try {
       const stale = await agenda()
       expect(stale.titles).toEqual([WISPR_CANARY])
-      expect(stale.sources).toMatchObject([{ state: 'stale', error: 'Wispr Flow could not be read' }])
+      expect(stale.sources).toMatchObject([
+        { state: 'stale', error: 'Wispr Flow could not be read; Seti tries again in a few minutes' },
+      ])
       clock.mockRestore()
       clock = later(20)
       const expired = await agenda()

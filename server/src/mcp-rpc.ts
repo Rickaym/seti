@@ -18,11 +18,17 @@ export const plainReason = (text: string) =>
       .join(' '),
   ).slice(0, REASON_MAX)
 
+/** A session of a server that speaks the older MCP revisions: its id, if any, and version. */
+export interface McpSession {
+  id: string | null
+  version: string
+}
+
 /** One JSON-RPC request to a remote MCP server, made with the host's token for it. */
 export interface McpRequest {
   url: URL
   token: string
-  method: 'tools/call' | 'tools/list'
+  method: 'tools/call' | 'tools/list' | 'initialize' | 'notifications/initialized'
   /** The tool a call names, sent as the mcp-name header too. */
   name?: string
   params: Json
@@ -31,11 +37,13 @@ export interface McpRequest {
   maxBytes?: number
   /** Refuse a redirect rather than follow it. */
   noRedirects?: boolean
+  /** The session an older server opened; stateless when left out. */
+  session?: McpSession
 }
 
 /** What the server answered, sorted so each caller words its own refusal. */
 export type McpAnswer =
-  | { kind: 'result'; result: Json }
+  | { kind: 'result'; result: Json; sessionId: string | null }
   | { kind: 'signed-out'; status: number }
   | { kind: 'status'; status: number }
   | { kind: 'error'; message: string }
@@ -60,42 +68,79 @@ function rpcOf(text: string): Json | null {
   return null
 }
 
-/** The body as text, or null once it passes `max` bytes, read no further than that. */
-async function cappedText(res: Response, max: number | undefined): Promise<string | null> {
-  if (max === undefined) {
-    return res.text()
-  }
+/** Whether the complete lines of an event stream already hold the answer, so reading can stop. */
+const answered = (text: string) => rpcOf(text.slice(0, text.lastIndexOf('\n') + 1)) !== null
+
+/**
+ * The body as text, or null once it passes `max` bytes, read no further than that. An event
+ * stream is read only until its answer arrives, since a server may leave it open after.
+ */
+async function cappedText(res: Response, max = Infinity): Promise<string | null> {
   if (Number(res.headers.get('content-length') ?? 0) > max) {
     await res.body?.cancel()
     return null
   }
-  const reader = (res.body as ReadableStream<Uint8Array> | null)?.getReader()
+  const body = res.body as ReadableStream<Uint8Array> | null
+  if (body === null) {
+    return ''
+  }
+  const stream = (res.headers.get('content-type') ?? '').includes('text/event-stream')
+  const reader = body.getReader()
   const chunks: Uint8Array[] = []
   let size = 0
-  for (let read = await reader?.read(); read !== undefined && !read.done; read = await reader?.read()) {
+  for (let read = await reader.read(); !read.done; read = await reader.read()) {
     size += read.value.byteLength
     if (size > max) {
-      await reader?.cancel()
+      await reader.cancel()
       return null
     }
     chunks.push(read.value)
+    if (stream && answered(Buffer.concat(chunks).toString('utf8'))) {
+      await reader.cancel()
+      break
+    }
   }
   return Buffer.concat(chunks).toString('utf8')
 }
 
+function headersOf(request: Pick<McpRequest, 'token' | 'session'>): Record<string, string> {
+  const id = request.session?.id ?? null
+  return {
+    authorization: `Bearer ${request.token}`,
+    'mcp-protocol-version': request.session?.version ?? MCP_PROTOCOL,
+    ...(id === null ? {} : { 'mcp-session-id': id }),
+  }
+}
+
+/** Ends a session an older server opened; a server that keeps none may refuse, which is fine. */
+export async function endMcpSession(request: Pick<McpRequest, 'url' | 'token' | 'session' | 'timeoutMs'>) {
+  const res = await fetch(request.url, {
+    method: 'DELETE',
+    headers: headersOf(request),
+    signal: AbortSignal.timeout(request.timeoutMs),
+    redirect: 'error',
+  })
+  await res.body?.cancel()
+}
+
 /** Sends one request and sorts the answer; a network failure or timeout throws as fetch does. */
 export async function postMcp(request: McpRequest): Promise<McpAnswer> {
+  const notice = request.method.startsWith('notifications/')
   const res = await fetch(request.url, {
     method: 'POST',
     headers: {
-      authorization: `Bearer ${request.token}`,
+      ...headersOf(request),
       'content-type': 'application/json',
       accept: 'application/json, text/event-stream',
-      'mcp-protocol-version': MCP_PROTOCOL,
       'mcp-method': request.method,
       ...(request.name === undefined ? {} : { 'mcp-name': request.name }),
     },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: request.method, params: request.params }),
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      ...(notice ? {} : { id: 1 }),
+      method: request.method,
+      params: request.params,
+    }),
     signal: AbortSignal.timeout(request.timeoutMs),
     redirect: request.noRedirects === true ? 'error' : 'follow',
   })
@@ -115,5 +160,7 @@ export async function postMcp(request: McpRequest): Promise<McpAnswer> {
   if (rpc !== null && isRecord(rpc.error)) {
     return { kind: 'error', message: String(rpc.error.message) }
   }
-  return rpc === null || !isRecord(rpc.result) ? { kind: 'none' } : { kind: 'result', result: rpc.result }
+  return rpc === null || !isRecord(rpc.result)
+    ? { kind: 'none' }
+    : { kind: 'result', result: rpc.result, sessionId: res.headers.get('mcp-session-id') }
 }

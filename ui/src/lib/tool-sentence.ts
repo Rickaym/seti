@@ -46,12 +46,12 @@ type Verb = (summary: string, live: boolean) => string
 const VERBS: Record<ToolKind, Verb> = {
   command: (summary, live) => `${live ? 'Running' : 'Ran'} ${summary}`,
   monitor: (summary, live) => `${live ? 'Watching' : 'Watched'} ${summary}`,
-  read: (summary) => `Read ${summary}`,
-  edit: (summary) => `Edited ${summary}`,
-  search: (summary) => `Searched for ${summary}`,
-  web: (summary) => `Fetched ${summary}`,
+  read: (summary, live) => `${live ? 'Reading' : 'Read'} ${summary}`,
+  edit: (summary, live) => `${live ? 'Editing' : 'Edited'} ${summary}`,
+  search: (summary, live) => `${live ? 'Searching for' : 'Searched for'} ${summary}`,
+  web: (summary, live) => `${live ? 'Fetching' : 'Fetched'} ${summary}`,
   agent: (summary) => summary,
-  todo: () => 'Updated the plan',
+  todo: (_, live) => (live ? 'Updating the plan' : 'Updated the plan'),
   mcp: (summary) => summary,
   other: (summary) => summary,
 }
@@ -88,4 +88,15 @@ export function toolSentence(call: ToolCall, live: boolean): ToolSentence {
   const name = toolName(call.name).name
   const text = kind === 'mcp' || kind === 'other' ? name : VERBS[kind](subject, live)
   return { text, detail: detailOf(call, kind, summary), purpose: false }
+}
+
+/** What a running call does in plain words, for the line that stands in for its group. */
+export function liveSentence(call: ToolCall): string {
+  const kind = toolKind(call)
+  if (kind !== 'mcp' && kind !== 'other') {
+    return toolSentence(call, true).text
+  }
+  const { name, server } = toolName(call.name)
+  const words = (server === null ? name : `${server} ${name}`).replace(/_+/gu, ' ')
+  return kind === 'mcp' ? `Calling ${words}` : `Using ${words}`
 }

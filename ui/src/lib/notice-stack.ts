@@ -1,4 +1,4 @@
-import { plainActionLine, plainThread } from '@seti/shared'
+import { oneLine, plainActionLine, plainThread, stripMarkdown } from '@seti/shared'
 import { middleTruncate, noticeText, type NoticeItem } from '@/lib/request-notices'
 import type { NoticeTone, ToastNotice } from '@/lib/toast'
 import type { AttentionScope } from '@/lib/workspace-scope'
@@ -105,12 +105,16 @@ function requestLine(item: NoticeItem): string {
   return `${item.agent}: ${line}`
 }
 
-/** The one line a phone's bar shows for an entry. */
+/** What a notice says in words, as Markdown: its title, or its line where the title is not text. */
+export const toastText = (notice: ToastNotice): string =>
+  typeof notice.title === 'string' ? notice.title : (notice.line ?? toastLabel(notice))
+
+/** The one line of plain words a phone's bar says for an entry. */
 export function entryLine(item: StackItem): string {
   if (item.type === 'request') {
     return requestLine(item.item)
   }
   const { notice } = item
-  const what = typeof notice.title === 'string' ? notice.title : (notice.line ?? toastLabel(notice))
+  const what = oneLine(stripMarkdown(toastText(notice)))
   return notice.source === null ? what : `${notice.source}: ${what}`
 }

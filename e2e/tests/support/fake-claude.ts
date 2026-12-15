@@ -14,7 +14,7 @@ import { actPermission, PERMISSION_PROMPTS, type CanUseTool } from './fake-permi
 import { playPlanLimit } from './fake-plan-limit.js'
 import { actQuestions, QUESTION_PROMPT } from './fake-question.js'
 import type { FakeHooks } from './fake-repeat.js'
-import { ASK_REPLY, plainReply } from './fake-replies.js'
+import { ASK_REPLY, plainReply, resultFor } from './fake-replies.js'
 import { hookTurnOf } from './fake-review.js'
 import { sideChatQuery } from './fake-side-chat.js'
 import { actSteps, gateOf, type StepActor } from './fake-steps.js'
@@ -144,7 +144,7 @@ class FakeClaude {
     })
   }
 
-  private result(): void {
+  private result(said = 'done'): void {
     const cut = this.cut && !this.outbox.ended
     this.cut = false
     if (cut) {
@@ -154,7 +154,7 @@ class FakeClaude {
       type: 'result',
       subtype: cut ? 'error_during_execution' : 'success',
       is_error: cut,
-      result: 'done',
+      result: said,
       errors: [],
       total_cost_usd: 0,
       duration_ms: 1,
@@ -356,7 +356,7 @@ class FakeClaude {
         this.endOnFailure(e)
         return
       }
-      this.result()
+      this.result(resultFor(text(m)))
     }
     this.close()
   }

@@ -33,7 +33,7 @@ const THEMES: Theme[] = ['light', 'dark']
 
 test.use({ serverEnv: SHOTS_SERVER_ENV })
 
-/** SETI_SHOTS_ONLY=channels retakes only the README frames whose names contain it. */
+/** SETI_SHOTS_ONLY=channels retakes the README frames whose names contain it; play, the Play set. */
 const ONLY = process.env.SETI_SHOTS_ONLY ?? ''
 
 test('README screenshots and Play listing graphics', async ({ browser, request, baseURL }) => {
@@ -59,13 +59,15 @@ test('README screenshots and Play listing graphics', async ({ browser, request, 
       await shoot(page, encoder, name, { device, theme })
       await context.close()
     }
-    const viewer = await openContext(browser, base, { device: 'phone', theme, signedIn: false })
-    const page = await viewer.newPage()
-    await page.goto(shareUrl)
-    await shoot(page, encoder, 'phone-share', { device: 'phone', theme })
-    await viewer.close()
+    if ('phone-share'.includes(ONLY)) {
+      const viewer = await openContext(browser, base, { device: 'phone', theme, signedIn: false })
+      const page = await viewer.newPage()
+      await page.goto(shareUrl)
+      await shoot(page, encoder, 'phone-share', { device: 'phone', theme })
+      await viewer.close()
+    }
   }
-  if (ONLY === '') {
+  if (ONLY === '' || ONLY === 'play') {
     await playGraphics(browser, base, encoder)
   }
   await encoder.close()

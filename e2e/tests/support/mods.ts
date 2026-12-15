@@ -62,3 +62,14 @@ export function midMorningZone(now = new Date()): string {
   const ahead = ((10 - now.getUTCHours() + 36) % 24) - 12
   return ahead >= 0 ? `Etc/GMT-${String(ahead)}` : `Etc/GMT+${String(-ahead)}`
 }
+
+/**
+ * Answers the Rich status sources route with Wispr Flow failing for `error`, as a live Seti does
+ * when its read is refused; the demo day under test never fails on its own.
+ */
+export async function wisprFails(page: Page, error: string): Promise<void> {
+  const source = { id: 'wispr', label: 'Wispr Flow', state: 'error', synced_at: null, error, demo: false }
+  await page.route('**/api/mods/rich-status/sources', async (route) => {
+    await route.fulfill({ json: { data: { sources: [source] }, meta: {} } })
+  })
+}

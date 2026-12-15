@@ -4,6 +4,10 @@
 
 Spotify joins the sources, off until you turn it on. Its row in Settings shows the redirect URI to register in your own Spotify app, takes the app's client ID and connects; Seti holds the sign-in and reads only what is playing now. The card shows Listening with the track, the artist and a thin bar that moves on by your device's clock, under a meeting on now or one within ten minutes; the panel and Today show it beside your day. A podcast shows its show, an ad shows nothing, a pause leaves the card after two minutes, and Disconnect takes the track off at once. Needs mod API 1.49.
 
+## 0.1.3
+
+Wispr Flow reads work with Wispr Flow's server, which opens a session before it answers. When a read fails, the Wispr Flow row says why and what to do: add Wispr Flow in Settings, MCP servers, sign in to it, or wait while it does not answer. Wispr Flow is found by its address, whatever name you gave it.
+
 ## 0.1.2
 
 The card's top line marks a meeting on now with a small dot, so the video icon shows once, on the tile.

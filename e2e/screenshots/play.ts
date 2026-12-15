@@ -17,8 +17,8 @@ const FONT = path.join(
 /** The Play listing's phone screenshots, in the order the store shows them. */
 const FRAMES: [name: string, scene: (page: Page) => Promise<void>][] = [
   ['1-needs-you', scenes.phoneList],
-  ['2-permission', scenes.phonePermission],
-  ['3-assistant', scenes.phoneEa],
+  ['2-request', scenes.playRequest],
+  ['3-assistant', scenes.playCall],
 ]
 
 const FEATURE = { width: 1024, height: 500 }

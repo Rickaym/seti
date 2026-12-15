@@ -1,4 +1,15 @@
-import { agentTexts, clip, eventsOf, type MessageRow, rowEvents } from '@seti/shared'
+import {
+  agentTexts,
+  clipMarkdownLine,
+  eventsOf,
+  noticeBlocks,
+  oneLineNodes,
+  parseInline,
+  type InlineNode,
+  type MessageRow,
+  type NoticeBlock,
+  rowEvents,
+} from '@seti/shared'
 import { messages } from './db.js'
 import { redactSecrets } from './scrub.js'
 
@@ -6,20 +17,22 @@ const LINE_CHARS = 120
 /** Enough of the transcript's tail to reach a turn's result and the text before its tool calls. */
 const TURN_SCAN = 40
 
-/** The first line of text with markdown markers trimmed and credentials redacted, kept short. */
+/** The block's first line as inline nodes: up to its first break, or a list's first item. */
+function firstNodes(block: NoticeBlock): InlineNode[] {
+  const nodes = block.type === 'list' ? (block.items[0] ?? []) : oneLineNodes([block])
+  const end = nodes.findIndex((node) => node.type === 'break')
+  return end === -1 ? nodes : nodes.slice(0, end)
+}
+
+/**
+ * The first line of text as Markdown, without its heading, quote or list marks, credentials
+ * redacted, cut to a short line by what it shows so no mark is left open.
+ */
 export function firstLine(text: string): string {
-  const line =
-    text
-      .split('\n')
-      .map((part) =>
-        part
-          .replace(/^[\s#>*-]+/, '')
-          .replaceAll('**', '')
-          .trim(),
-      )
-      .find((part) => part !== '') ?? ''
-  const clean = redactSecrets(line)
-  return clip(clean, LINE_CHARS)
+  const line = noticeBlocks(text)
+    .map((block) => clipMarkdownLine(firstNodes(block), Number.POSITIVE_INFINITY).trim())
+    .find((each) => each !== '')
+  return line === undefined ? '' : clipMarkdownLine(parseInline(redactSecrets(line)), LINE_CHARS)
 }
 
 /** The text the turn's last result reports, or '' without one. */

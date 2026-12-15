@@ -121,11 +121,11 @@ describe('a mod reading through an MCP server the user signed in to', () => {
     expect(server.calls).toHaveLength(before)
   })
 
-  it('refuses a server the user is not signed in to, and one Seti does not know', async () => {
+  it('refuses a server the user has not added, and one Seti does not know', async () => {
     const mod = reader('reader-signed-out')
     expect(await refusal(mod.call('gmail', 'search_threads', {}))).toEqual({
-      status: 409,
-      message: 'You have not signed in to gmail; sign in to it in Seti first',
+      status: 404,
+      message: 'No MCP server of yours is at the address of gmail',
     })
     expect(await refusal(mod.call('notion', 'search', {}))).toEqual({
       status: 404,
@@ -136,7 +136,7 @@ describe('a mod reading through an MCP server the user signed in to', () => {
   it('reads only through a login saved for the connector URL over HTTPS, and asks nothing elsewhere', async () => {
     const mod = reader('reader-urls')
     const before = { fetched: fetched.length, calls: server.calls.length }
-    const signedOut = { status: 409, message: 'You have not signed in to google-calendar; sign in to it in Seti first' }
+    const signedOut = { status: 404, message: 'No MCP server of yours is at the address of google-calendar' }
     try {
       for (const saved of ['http://calendarmcp.test/mcp/v1', 'https://calendarmcp.test/other/mcp']) {
         signIn('google-calendar', saved)
@@ -331,7 +331,7 @@ describe('a mod reading through an MCP server the user signed in to', () => {
       expect(place).not.toContain(TOKEN)
     }
     expect((await modLogs.newest('reader-quiet', 2)).map((line) => line.line)).toEqual([
-      expect.stringMatching(/^Read leaky on google-calendar: refused with 502 in \d+ ms$/),
+      expect.stringMatching(/^Read leaky on google-calendar: refused with 502 \(failed\) in \d+ ms$/),
       expect.stringMatching(/^Read list_events on google-calendar: ok in \d+ ms$/),
     ])
   })

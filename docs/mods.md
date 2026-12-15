@@ -763,22 +763,29 @@ const day = await api.mcp.call('google-calendar', 'list_events', { days: 1 })
 ```
 
 `api.mcp.call(server, tool, args)` answers the tool's `content` and `structuredContent`, and
-nothing else of the response. Seti makes the call in its own process (`server/src/mods/mcp-read.ts`)
-and refuses it with a status and a short reason when:
+nothing else of the response. The grant's id names the connector, not the user's entry: Seti finds
+the server at the connector list's URL whatever name the user gave it in Settings, MCP servers, so
+`wispr-flow` reaches a server the user added as `WisprFlow`. Seti makes the call in its own process
+(`server/src/mods/mcp-read.ts`) and refuses it with a status, a `reason` (`ModMcpRefusal`) the mod
+words its own message by, and a short reason in Seti's words when:
 
-- the mod lacks the grant, or the grant does not name the server (403);
-- the server is not in the connector list (404), or the user has not signed in to it with Seti's
-  host sign-in, or that sign-in lapsed (409). Only the host's own MCP login counts, never an
-  agent's session or a credential bundle, and only one saved over HTTPS for exactly the URL the
-  connector list names: a login for another path on the same host, or for plain `http`, is not a
-  sign-in to the server. Seti posts to the connector list's URL, never to one a login names;
-- the server's own `tools/list`, kept for a minute, does not list the tool (404), does not mark it
-  `readOnlyHint: true`, or marks it `destructiveHint: true` (403). A tool with no annotations is
-  refused;
-- the arguments are not a JSON object (400) or are over 16 KB, or the answer is over 256 KB (413);
-- the mod made 10 reads in the last minute or 120 in the last hour (429);
-- the server takes more than 10 seconds for the listing and the call together (504), answers with
-  an error (502), refuses the sign-in (409), or asks a question before the read (403);
+- the mod lacks the grant, or the grant does not name the server (403, `not-granted`);
+- the server is not in the connector list (404, `unknown-server`); no server of the user's is at
+  the connector's URL (404, `not-added`); or the user added it but has not signed in to it with
+  Seti's host sign-in, or that sign-in lapsed (409, `signed-out`). Only the host's own MCP login
+  counts, never an agent's session or a credential bundle, and only one saved over HTTPS for
+  exactly the URL the connector list names: a login for another path on the same host, or for
+  plain `http`, is not a sign-in to the server. Seti posts to the connector list's URL, never to
+  one a login names;
+- the server's own `tools/list`, kept for a minute, does not list the tool (404, `not-listed`),
+  does not mark it `readOnlyHint: true`, or marks it `destructiveHint: true` (403,
+  `not-read-only`). A tool with no annotations is refused;
+- the arguments are not a JSON object (400) or are over 16 KB (413, both `invalid`), or the answer
+  is over 256 KB (413, `too-large`);
+- the mod made 10 reads in the last minute or 120 in the last hour (429, `too-often`);
+- the server takes more than 10 seconds for the listing and the call together (504, `timeout`),
+  cannot be reached (502, `unreachable`), answers with an error (502, `failed`), refuses the
+  sign-in (409, `signed-out`), or asks a question before the read (403, `asks`);
 - the EA, an agent or another mod set the read going, because the mod's route or command answered
   one of them, or Seti ran the mod's code for an event from outside: a webhook delivery, a host
   proxy lookup for an agent's egress, or a messaging adapter reading an agent's send (403).
@@ -791,15 +798,20 @@ the request that turned it on, so its own timers carry no caller and may read; a
 never hands a request's or an event's work to such a loop to escape the check, and review holds
 bundled mods to that.
 
-Seti speaks stateless MCP: one JSON-RPC request per call to the server's URL, with no `initialize`
-handshake and no session id. A server that needs a session fails every read, so expect only
-servers that answer stateless requests to work. Seti offers no sampling, elicitation or roots,
-follows no redirect, reads the whole answer before the mod sees it and never streams to the
-mod. Errors carry the status and Seti's own words; a server's message is cut to one line by the
+Seti speaks stateless MCP first: one JSON-RPC request per call to the server's URL, with no
+`initialize` handshake and no session id. A server of the older revisions refuses that tool list,
+and Seti then opens a session for the read as those revisions do (`initialize` with no client
+capabilities, the initialized notice, the session id on each request), ends it when the read is
+done and goes straight to a session for that server for the next hour. Seti offers no sampling,
+elicitation or roots, follows no redirect, reads the whole answer before the mod sees it and never
+streams to the mod. Errors carry the status and Seti's own words; a server's message is cut to one line by the
 same cleaning Gmail replies use (`plainReason`), with addresses, secrets and the token itself
 taken out. The token never reaches the mod, its UI half, an error, a log or the audit log. Each
-read writes one line to the mod's log, such as "Read list_events on google-calendar: ok in 180 ms",
-with the server, the tool, the outcome and the time, never the arguments or the answer.
+read writes one line to the mod's log, such as "Read list_events on google-calendar: ok in 180 ms"
+or "Read list_events on google-calendar: refused with 502 (failed, server HTTP 400) in 90 ms",
+with the server, the tool, the outcome and the time, never the arguments, the answer or the
+server's words. Seti's own log gets the same outcome when a mod's reads of a server start failing,
+change how they fail or recover, so a lasting failure writes one line there, not one per read.
 
 A read-only hint is the server's own claim. Seti cannot check that a tool marked read-only changes
 nothing, so a server that lies is not stopped beyond the user's choice of which servers to sign in

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { presenceOf } from './presence.js'
 import { readingsCache } from './readings.js'
 import { eventsOf } from './wispr-events.js'
-import { NOT_OFFERED, NOT_READ, WISPR_SERVER, wisprProvider } from './wispr.js'
+import { NOT_OFFERED, NOT_READ, NOT_READ_ONLY, REASONS, WISPR_SERVER, wisprProvider } from './wispr.js'
 
 const NOW = new Date('2026-12-14T15:18:00Z')
 const MIN = 60_000
@@ -11,9 +11,12 @@ const at = (offset: number) => new Date(NOW.getTime() + offset * MIN).toISOStrin
 
 type Answer = ModMcpResult | Error
 
+const refused = (message: string, status: number, reason: string) =>
+  Object.assign(new Error(message), { status, reason })
+
 /**
- * Seti's read as the mod meets it: the server's listing with its marks, a refusal with 403 or 404
- * for a tool it does not list as read-only, and the calls the server itself took.
+ * Seti's read as the mod meets it: the server's listing with its marks, a refusal for a tool it
+ * does not list or does not mark read-only, and the calls the server itself took.
  */
 function fakeHost(listing: Record<string, { readOnly: boolean; answer: () => Answer }>) {
   const ran: string[] = []
@@ -23,10 +26,10 @@ function fakeHost(listing: Record<string, { readOnly: boolean; answer: () => Ans
       asked.push(tool)
       const entry = listing[tool]
       if (server !== WISPR_SERVER || entry === undefined) {
-        return Promise.reject(Object.assign(new Error(`${server} does not list ${tool}`), { status: 404 }))
+        return Promise.reject(refused(`${server} does not list ${tool}`, 404, 'not-listed'))
       }
       if (!entry.readOnly) {
-        return Promise.reject(Object.assign(new Error(`${tool} is not marked read-only`), { status: 403 }))
+        return Promise.reject(refused(`${tool} is not marked read-only`, 403, 'not-read-only'))
       }
       ran.push(tool)
       const answer = entry.answer()
@@ -126,21 +129,38 @@ describe('reading Wispr Flow', () => {
     expect(host.asked).toHaveLength(4)
   })
 
-  it('says it could not be read when the sign-in is missing or the server fails', async () => {
-    const failing = (status: number) =>
-      fakeHost({
-        search_calendar_events: {
-          readOnly: true,
-          answer: () => Object.assign(new Error('refused'), { status }),
-        },
-      })
-    expect(await wisprProvider(failing(409).mcp).read(NOW)).toEqual({
-      ok: false,
-      error: `${NOT_READ}; sign in to it in Settings, MCP servers`,
+  it('says when the calendar tools are listed but not marked read-only', async () => {
+    const host = fakeHost({
+      search_calendar_events: { readOnly: false, answer: () => structured({}) },
+      list_upcoming_meetings: { readOnly: false, answer: () => structured({}) },
     })
-    for (const status of [429, 502, 504]) {
-      expect(await wisprProvider(failing(status).mcp).read(NOW)).toEqual({ ok: false, error: NOT_READ })
+    expect(await wisprProvider(host.mcp).read(NOW)).toEqual({ ok: false, error: NOT_READ_ONLY })
+    expect(host.ran).toEqual([])
+  })
+
+  it.each([
+    ['not-added', 404, 'Wispr Flow is not added in Settings, MCP servers'],
+    ['signed-out', 409, 'Sign in to Wispr Flow in Settings, MCP servers'],
+    ['timeout', 504, 'Wispr Flow did not answer in time; Seti tries again in a few minutes'],
+    ['unreachable', 502, 'Seti could not reach Wispr Flow; it tries again in a few minutes'],
+    ['too-often', 429, 'Wispr Flow was read too often; Seti tries again in a few minutes'],
+    ['failed', 502, NOT_READ],
+    ['unknown-server', 404, NOT_READ],
+  ])('says why a read refused as %s failed, with the next step', async (reason, status, words) => {
+    const host = fakeHost({
+      search_calendar_events: { readOnly: true, answer: () => refused('refused', status, reason) },
+    })
+    expect(await wisprProvider(host.mcp).read(NOW)).toEqual({ ok: false, error: words })
+    expect(host.asked).toEqual(['search_calendar_events'])
+  })
+
+  it('words every reason in under 120 characters, the most a source row shows', () => {
+    for (const words of [...Object.values(REASONS), NOT_READ, NOT_OFFERED, NOT_READ_ONLY]) {
+      expect(words.length).toBeLessThanOrEqual(120)
     }
+  })
+
+  it('says it could not be read when the failure carries no reason', async () => {
     const thrown = fakeHost({ search_calendar_events: { readOnly: true, answer: () => new Error('socket hang up') } })
     expect(await wisprProvider(thrown.mcp).read(NOW)).toEqual({ ok: false, error: NOT_READ })
   })
