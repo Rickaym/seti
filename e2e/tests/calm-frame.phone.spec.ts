@@ -56,7 +56,7 @@ test('More holds the tools, the EA and the pad, and opens Settings as a list the
   await expect(more(page)).toBeVisible()
   await expect(tab(page, 'More')).toHaveAttribute('aria-current', 'page')
   const grid = more(page).getByRole('navigation', { name: 'Tools' })
-  for (const name of ['Away', 'Context', 'Settings']) {
+  for (const name of ['Away', 'Terminal', 'Context', 'Settings']) {
     await expectTouchTarget(grid.getByRole('button', { name, exact: true }), `${name} tile`, 'both')
   }
   await expect(more(page).getByRole('textbox', { name: 'Pad' })).toBeVisible()

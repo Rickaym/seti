@@ -1,4 +1,4 @@
-import { MessagesSquare } from 'lucide-react'
+import { MessagesSquare, SquareTerminal } from 'lucide-react'
 import { NavBottomViews } from '@/components/NavBottomViews'
 import { chordAria, chordLabel, sectionChord } from '@/components/shortcuts/chords'
 import { TEAM_SHORTCUT, useTeamChat, useTeamChatStore } from '@/components/team/team-context'
@@ -6,6 +6,7 @@ import { unreadCount } from '@/components/team/team-store'
 import { useNewsPages } from '@/lib/mod-views'
 import { navigate, type Route } from '@/lib/route'
 import { useSectionBadge, useSectionGroups, type SidebarItem } from '@/lib/sections'
+import { openHomeTerminal } from '@/panels/terminal/home-terminal'
 import { AwayTool } from './AwayTool'
 import { Tool, type GridShape } from './Tool'
 
@@ -34,6 +35,22 @@ function GroupChatTool({ shape, onPick }: Omit<GridProps, 'route'>) {
       onSelect={() => {
         store.toggle()
       }}
+    />
+  )
+}
+
+/** The phone's way to a shell: the home folder's, the same one each time, over the page. */
+function TerminalTool({ shape, onPick }: Omit<GridProps, 'route'>) {
+  return (
+    <Tool
+      label="Terminal"
+      icon={SquareTerminal}
+      shape={shape}
+      current={false}
+      hint="Home terminal"
+      count={null}
+      onPick={onPick}
+      onSelect={openHomeTerminal}
     />
   )
 }
@@ -81,7 +98,7 @@ const GRID: Record<GridShape, string> = {
 
 /**
  * Away, the mods' views such as Pad, Context, the mods' sections, the group chat and Settings, as
- * icon buttons. The phone's More keeps the mods' views apart, under the tiles.
+ * icon buttons. The phone's More adds Terminal and keeps the mods' views apart, under the tiles.
  */
 export function ToolGrid({ shape, route, onPick }: GridProps) {
   const news = useNewsPages().length > 0
@@ -100,6 +117,7 @@ export function ToolGrid({ shape, route, onPick }: GridProps) {
   return (
     <nav aria-label="Tools" className={GRID[shape]}>
       <AwayTool shape={shape} onPick={onPick} />
+      {tiles && <TerminalTool shape={shape} onPick={onPick} />}
       {!tiles && <NavBottomViews layout="rail" bare />}
       {sections.map(section)}
       <GroupChatTool shape={shape} onPick={onPick} />

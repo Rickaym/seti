@@ -4413,7 +4413,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   lists them, and no address shows a terminal alone. An old `#agents/terminal` address, or one
   naming a terminal, opens the agent whose folder this browser knows the terminal runs in, else
   Home, leaving no history entry. `GET /api/terminals` lists the running terminals for the
-  Terminal tab and refuses the EA, as every terminal route does.
+  Terminal tab and refuses the EA, as every terminal route does. On a phone More's Terminal tile
+  opens the home terminal (API-34); a wide screen has no such tile, since the agent header's
+  Terminal and Ctrl+` reach the terminals there.
   Ctrl+B or the sidebar's Sidebar button collapses it to a rail of icons, kept per browser; below
   1100 px wide it starts as a rail. The open sidebar's width follows a splitter on its edge, kept
   per browser. The button ends the sidebar's first row, right of the workspace switcher or of a
@@ -4432,7 +4434,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   group holds Shortcuts and a Dark mode switch, which the palette also offers. On a
   phone a strip with the band sits under the system bar, and a tab bar holds
   Agents, Home, a filled New agent button that opens the start page and is never a tab, Requests
-  and More, which holds the tools as tiles with Away, the mods' sections and the group chat among them, the EA,
+  and More, which holds the tools as tiles with Away, Terminal, the mods' sections and the group chat among them, the EA,
   Shortcuts, a Dark mode switch and the mods' navigation views, and carries a dot while What's new
   has something unseen; an open agent or settings page takes the screen without the tab
   bar. The phone strip is the day's band alone, with no words: a tap opens Today, and its name
@@ -4567,8 +4569,12 @@ Optional and off by default: a maintenance session per agent that consolidates i
   shell's rows. On a touch screen every sub-tab and button takes a 44 px tap, and the terminal
   keys show under the shell. A browser forgets its terminals of agents archived or deleted, whose
   shells ended with them. With no agent open, Doctor's Terminal opens the home folder's
-  terminals in a dialog with the same bar, starting a home shell; any shell no window shows ends
-  15 minutes after its last window closed, so none runs out of sight.
+  terminals in a dialog with the same bar, starting a home shell. On a phone More's Terminal tile
+  opens the same dialog on the home shell picked last, else this browser's newest home shell, and
+  starts one only when there is none, so a second tap returns to the same shell with the output it
+  sent meanwhile (API-39). On a phone the dialog fills the screen above the keyboard, its title
+  steps aside while the keyboard is up, and closing it returns to the page open before More. Any
+  shell no window shows ends 15 minutes after its last window closed, so none runs out of sight.
 - API-35: On a wide screen the right panel (API-26) stays as the user left it when another agent
   opens: open on the same tab of Files, Diff, Terminal and Processes, at the same width, and
   showing the agent now open, as the chat does; closed, it stays closed. The Terminal tab shows
