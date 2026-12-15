@@ -1,6 +1,7 @@
 import { cutBefore } from './clip.js'
 import { plainOf, type InlineNode } from './notice-inline.js'
 import { noticeBlocks, type NoticeBlock } from './notice-markdown.js'
+import { oneLine } from './one-line.js'
 
 const ELLIPSIS = '\u2026'
 const BULLET = '\u2022'
@@ -32,7 +33,7 @@ export function oneLineNodes(blocks: readonly NoticeBlock[]): InlineNode[] {
     nodes.map((node) => (node.type === 'break' ? space : node))
   return blocks.flatMap((block, index): InlineNode[] => {
     const gap = index === 0 ? [] : [space]
-    const code = block.type === 'code' ? block.text.replace(/\s+/g, ' ').trim() : ''
+    const code = block.type === 'code' ? oneLine(block.text) : ''
     if (block.type === 'code') {
       return code === '' ? [] : [...gap, { type: 'code', text: code }]
     }
