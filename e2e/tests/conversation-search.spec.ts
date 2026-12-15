@@ -1,8 +1,10 @@
 import type { Page } from '@playwright/test'
 import {
   expectFoundFarBack,
+  expectSnippetDrawn,
   palette,
   paletteInput,
+  seedMarkdownChat,
   seedTwoAgents,
   type TwoAgents,
 } from './support/conversation-search.js'
@@ -68,4 +70,14 @@ test('Escape closes the conversation search and Backspace returns to places', as
   await expect(palette(page).getByRole('option', { name: /Search conversations/ })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(palette(page)).toBeHidden()
+})
+
+test('a hit draws its Markdown with the match marked inside bold text and code', async ({ page }) => {
+  const seeded = await seedMarkdownChat()
+  await page.goto('/#agents')
+  await openPalette(page)
+  await page.keyboard.type(`?${seeded.word}`)
+  const hit = palette(page).getByRole('group', { name: seeded.title }).getByRole('option')
+  await expect(hit).toHaveCount(1)
+  await expectSnippetDrawn(hit, seeded.word)
 })
