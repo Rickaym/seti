@@ -3,6 +3,7 @@ import { ShieldAlert, X } from 'lucide-react'
 import { memo, useContext, useMemo, useState, type ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
 import { FindFocusContext } from '@/hooks/useFindMarks'
+import { shellPurpose } from '@/lib/tool-sentence'
 import { durationOf, groupLabel, kindTallies, refusals, tallyTitle, toolSummary } from '@/lib/tool-summary'
 import { resultText, rowCalls, type BackgroundStatus, type ToolResultRef, type ToolUseBlock } from '@/lib/transcript'
 import { cn } from '@/lib/utils'
@@ -44,6 +45,19 @@ function KindIcon({
           </span>
         </Hint>
       )}
+    </span>
+  )
+}
+
+/** The group's latest call: a shell call's own sentence in plain text, else its summary in mono. */
+function LastCall({ block }: { block: ToolUseBlock }) {
+  const purpose = shellPurpose(block)
+  return (
+    <span
+      className={cn('min-w-0 flex-1 truncate', CALM_DETAIL, purpose !== undefined && 'font-sans')}
+      data-testid="tool-group-last"
+    >
+      {purpose ?? toolSummary(block)}
     </span>
   )
 }
@@ -139,11 +153,7 @@ function ToolGroupView({ rows, results, background, running, renderRow }: ToolGr
             {label}
           </span>
         </Hint>
-        {last !== undefined && (
-          <span className={cn('min-w-0 flex-1 truncate', CALM_DETAIL)} data-testid="tool-group-last">
-            {toolSummary(last.block)}
-          </span>
-        )}
+        {last !== undefined && <LastCall block={last.block} />}
         <GroupMarks outward={outward} refused={refused} failed={failed} />
         {live === undefined ? (
           <span className="flex shrink-0 items-center gap-1 text-muted-foreground tabular-nums">

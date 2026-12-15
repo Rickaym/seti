@@ -13,6 +13,17 @@ export const BURST_DONE = 'All checks pass.'
 /** What the burst says when an update joined the turn between two of its calls. */
 export const JOINED_REPLY = 'Noted the update; carrying on.'
 
+/** What a prompt asks for to get the burst's shell calls with a sentence on all but one. */
+const SAID_PROMPT = 'run the checks and say what each is for'
+const SAID_DESCRIPTIONS = [
+  'Lint the sources',
+  'Check the types',
+  undefined,
+  'Build the production bundle with source maps so the release step can upload it',
+] as const
+/** The burst with what each call says it is for; the third says nothing. */
+export const SAID_CALLS = BURST_COMMANDS.map((command, n) => ({ command, description: SAID_DESCRIPTIONS[n] }))
+
 /** What a prompt asks for to get a plan kept with Claude Code's task tools, a step at a time. */
 const PLAN_PROMPT = 'work through a plan'
 const PLAN_ITEMS = [
@@ -23,6 +34,9 @@ const PLAN_ITEMS = [
 
 /** The burst prompt; the result of call n waits until releaseStep(gate, n) runs. */
 export const burstPrompt = (gate: string) => `Please ${BURST_PROMPT}, release each through ${gate}`
+
+/** The burst prompt with descriptions; the result of call n waits until releaseStep(gate, n) runs. */
+export const saidPrompt = (gate: string) => `Please ${SAID_PROMPT}, release each through ${gate}`
 
 /** The plan prompt; step n waits until releaseStep(gate, n) runs, and the last one asks. */
 export const planPrompt = (gate: string) => `Please ${PLAN_PROMPT}, release each through ${gate}`
@@ -61,11 +75,12 @@ export async function released(actor: StepActor, gate: string, n: number): Promi
 }
 
 /** Streams the burst's calls one at a time; each result waits for its file in the gate folder. */
-async function burst(actor: StepActor, gate: string): Promise<void> {
+async function burst(actor: StepActor, gate: string, said: boolean): Promise<void> {
   actor.assistant([{ type: 'text', text: 'Running the checks.' }])
-  for (const [n, command] of BURST_COMMANDS.entries()) {
+  for (const [n, { command, description }] of SAID_CALLS.entries()) {
     const id = `toolu_burst_${String(n)}_${randomUUID().slice(0, 8)}`
-    actor.assistant([{ type: 'tool_use', id, name: 'Bash', input: { command } }])
+    const input = said && description !== undefined ? { command, description } : { command }
+    actor.assistant([{ type: 'tool_use', id, name: 'Bash', input }])
     if (!(await released(actor, gate, n))) {
       return
     }
@@ -116,5 +131,5 @@ async function plan(actor: StepActor, gate: string, question: string): Promise<v
 
 /** Plays the stepped turn the prompt asks for; a plan ends with `question`. */
 export async function actSteps(prompt: string, gate: string, actor: StepActor, question: string): Promise<void> {
-  await (prompt.includes(PLAN_PROMPT) ? plan(actor, gate, question) : burst(actor, gate))
+  await (prompt.includes(PLAN_PROMPT) ? plan(actor, gate, question) : burst(actor, gate, prompt.includes(SAID_PROMPT)))
 }

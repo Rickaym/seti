@@ -4640,6 +4640,14 @@ Optional and off by default: a maintenance session per agent that consolidates i
   repository that holds it; on a phone the tab covers the screen as the panel does. The condensed
   transcript that `get_task` and `read_transcript` give the EA and agents follows the turn's end
   with the same summary and the files' paths.
+- API-46: A shell call in the chat reads by the agent's own sentence for it, such as a Bash
+  call's description, wherever its one line shows: its row, and the header of the group it folds
+  into while the call runs or is the group's latest. The sentence is plain text in the line's
+  normal font, cut to one line with an ellipsis while the row is closed; the line never also
+  carries the command. A shell call with no sentence reads "Running" or "Ran" and its first
+  command line, as other calls read by their tool and main argument. Opening the row shows the
+  whole sentence, then the full command as code with its copy button, then the output. Request
+  and permission cards are not tool lines: they show the command as Seti reads it (API-30).
 - API-31: Any line of a file in the Diff tab (HST-15), added, removed or unchanged, MAY take a
   note: on desktop from an add control that shows on hover or focus of the line, on a phone from
   a tap on the line, with the field under the line so it never covers it. A note covers one line

@@ -24,7 +24,7 @@ test('tool calls read as quiet sentences that open to their diff', async ({ page
   await expect(group(page)).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   await group(page).getByRole('button').first().click()
   await expect(transcript(page).getByText('Read src/routes/orders.ts')).toBeVisible()
-  await expect(transcript(page).getByText('Ran pnpm test orders')).toBeVisible()
+  await expect(transcript(page).getByTestId('tool-sentence').filter({ hasText: 'Run the route tests' })).toBeVisible()
   const edit = transcript(page).locator('details').filter({ hasText: 'Edited src/routes/orders.ts' })
   await expect(edit.getByTestId('tool-summary')).toHaveText('+3 -2')
   await edit.locator('summary').click()
