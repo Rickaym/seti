@@ -1,7 +1,7 @@
 {
   "id": "rich-status",
   "name": "Rich status",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "seti": "^1.47",
   "description": "Shows what you are doing now from your calendar, as a card above the EA, to you alone.",
   "author": "Seti",
