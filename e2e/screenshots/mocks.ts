@@ -14,7 +14,7 @@ import { INFRA_COMMAND } from '../../server/src/demo/content/cast.js'
 import { mockChannels } from './channel-mocks.js'
 import { NOW } from './clock.js'
 import { GUIDE_MERGE } from './merge.js'
-import { AGENTS, at, PR_URL } from './seed.js'
+import { AGENTS, at, CHECKOUT_TITLE, PR_URL } from './seed.js'
 
 const envelope = <T>(data: T) => ({ data, meta: {} })
 
@@ -52,7 +52,7 @@ const STOREFRONT_PR: PullRequest = {
   unresolved_threads: 2,
   preview: { state: 'ready', url: 'https://pr-482.storefront.example', commit: '9c1e4b7', stale: false },
   preview_host: null,
-  tasks: [{ id: AGENTS.checkout, title: 'Retry card captures on gateway timeouts', status: 'running' }],
+  tasks: [{ id: AGENTS.checkout, title: CHECKOUT_TITLE, status: 'running' }],
   related: [],
 }
 

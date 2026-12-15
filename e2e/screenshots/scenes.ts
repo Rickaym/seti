@@ -3,7 +3,7 @@ import { changedFile, diffCard } from '../tests/support/calm-diff.js'
 import { agentHeader } from '../tests/support/calm-header.js'
 import { agentPanel, expectTab } from '../tests/support/calm-panel.js'
 import { expect } from '../tests/support/fixtures.js'
-import { AGENTS } from './seed.js'
+import { AGENTS, CHECKOUT_TITLE } from './seed.js'
 
 const main = (page: Page) => page.getByRole('main')
 
@@ -14,7 +14,7 @@ async function openAgent(page: Page, id: string, title: string): Promise<void> {
 
 /** The checkout agent's page with its drawer on Diff, showing the retry it wrote. */
 export async function agentDiff(page: Page): Promise<void> {
-  await openAgent(page, AGENTS.checkout, 'Retry card captures on gateway timeouts')
+  await openAgent(page, AGENTS.checkout, CHECKOUT_TITLE)
   await agentHeader(page).getByRole('button', { name: 'Diff', exact: true }).click()
   await expectTab(page, 'Diff')
   const file = 'src/checkout/capture.ts'
