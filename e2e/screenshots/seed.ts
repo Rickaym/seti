@@ -1,15 +1,27 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { GUIDE_MARKDOWN, type DemoRepo } from '../../server/src/demo/content/cast.js'
+import { AGENTS, GUIDE_MARKDOWN, type DemoRepo } from '../../server/src/demo/content/cast.js'
+import { FLEET } from '../../server/src/demo/content/history.js'
 import { seedAgents as seedCast, type SeedPlan } from '../../server/src/store/demo-seed.js'
 import { openSeedDb, type SeedDb } from '../tests/support/db.js'
 import { paths } from '../tests/support/env.js'
 import { makePdf } from '../tests/support/share-files.js'
 import { NOW } from './clock.js'
+import { seedGuideMerge } from './merge.js'
 
 export { AGENTS, PR_URL } from '../../server/src/demo/content/cast.js'
 
 export const at = (minutesAgo: number) => new Date(NOW - minutesAgo * 60_000).toISOString()
+
+/** The checkout agent's title, short enough to show whole beside an open drawer. */
+export const CHECKOUT_TITLE = 'Retry card captures'
+
+/** A fleet agent beside the checkout agent on Home's map, titled short so both labels fit. */
+const BUNDLE_AGENT = FLEET.find((seed) => seed.title === 'Cut the storefront bundle size')?.id ?? ''
+const BUNDLE_TITLE = 'Cut bundle size'
+
+/** The storefront checkout the checkout and cart agents work in. */
+export const STOREFRONT = path.join(paths.root, 'storefront')
 
 /** The folder the guide agent wrote, which its Files panel lists. */
 function guideFolder(): string {
@@ -29,13 +41,21 @@ export function seedPlan(db: SeedDb, docs = ''): SeedPlan {
   return {
     run: db.run,
     now: NOW,
-    repoDir: (repo: DemoRepo) => (repo === 'acme/docs' ? docs : `/srv/${repo}`),
+    repoDir: (repo: DemoRepo) => {
+      if (repo === 'acme/docs') {
+        return docs
+      }
+      return repo === 'acme/storefront' ? STOREFRONT : `/srv/${repo}`
+    },
   }
 }
 
 export async function seedAgents(): Promise<void> {
   const db = openSeedDb()
   await seedCast(seedPlan(db, guideFolder()))
+  await seedGuideMerge(db)
+  await db.run(`UPDATE task SET title = ? WHERE id = ?`, CHECKOUT_TITLE, AGENTS.checkout)
+  await db.run(`UPDATE task SET title = ? WHERE id = ?`, BUNDLE_TITLE, BUNDLE_AGENT)
   await db.close()
 }
 

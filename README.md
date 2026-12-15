@@ -6,115 +6,156 @@
   </picture>
 </p>
 
-<p align="center"><b>Control a swarm of coding agents by voice, from any browser.</b></p>
+<p align="center"><b>A self-hosted control room for your coding agents.<br>See what needs you, answer it in a tap or out loud, and let the rest keep shipping.</b></p>
 
 <p align="center">
   <a href="https://rickaym.dev/seti/">Website</a> &middot;
   <a href="docs/setup.md">Setup</a> &middot;
-  <a href="docs/providers.md">Providers</a> &middot;
   <a href="docs/security.md">Security</a> &middot;
+  <a href="docs/providers.md">Providers</a> &middot;
   <a href="docs/mods.md">Mods</a> &middot;
-  <a href="CONTRIBUTING.md">Contributing</a>
+  <a href="docs/protocol.md">Protocol</a>
 </p>
 
 <p align="center">
   <a href="https://github.com/rickaym/seti/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/rickaym/seti/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/rickaym/seti/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/rickaym/seti"></a>
   <a href="LICENSE"><img alt="Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
-  <img alt="Node 24" src="https://img.shields.io/badge/node-24-3c873a">
-  <img alt="Linux" src="https://img.shields.io/badge/platform-Linux-555">
+  <img alt="Linux" src="https://img.shields.io/badge/server-Linux-555">
 </p>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/agents-grid-dark.webp">
-  <img alt="Three agents and a terminal in the grid: one agent with a green pull request, one waiting on a permission, one asking a question, and a shell showing the git log of the first agent's branch" src="docs/screenshots/agents-grid-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/agent-dark.webp">
+  <img alt="An agent's page: the agent list with three agents under Needs you on the left, the agent's chat with CI results waiting for its next turn in the middle, and the side drawer showing the diff of the retry it wrote" src="docs/screenshots/agent-light.webp" width="100%">
 </picture>
 
-## What is Seti?
+Seti runs [Claude Code](https://github.com/anthropics/claude-code),
+[Codex](https://github.com/openai/codex) and [Gemini](https://github.com/google-gemini/gemini-cli)
+agents on your own Linux machine, each in a sandbox with no keys inside, and puts all of them in
+one web app that works as well on a phone as on a desktop. Every screen answers one question
+first: what needs you?
 
-Seti is a self-hosted control room for coding agents, whichever runtime they run on:
-[Claude Code](https://github.com/anthropics/claude-code), [Codex](https://github.com/openai/codex)
-or [Gemini](https://github.com/google-gemini/gemini-cli). It is for developers who hand work to
-several agents at once and want to answer them from a laptop or a phone. It runs every agent on
-your own Linux machine, each in a sandbox, and puts all of them in one web app.
+## What you get
 
-Every screen answers one question first: what needs you? Agents that wait on a permission or ask
-a question go to the top. You answer them in a tap, or call the Executive Assistant (EA) and ask
-out loud. The EA knows what each agent is doing, briefs you on what changed while you were away,
-and holds routine news until you ask for it.
-
-The agents keep shipping while you're away. Their pull requests come back to them with CI results
-and review threads, so a red check or a new comment becomes their next turn, not your next chore.
-
-## Highlights
-
-- **Voice first.** Call the EA from any browser, wake it with "Hey Seti", and hear answers with
-  live captions.
-- **Needs you, first.** One list of the agents that cannot go on without you, each with its
-  reason.
-- **Full control on a phone.** Permissions, terminals with a key row, files and every setting.
-- **A live graph of the team.** Home links every agent to its repos and subagents.
-- **Pull requests that close the loop.** CI, previews and reviews reach the agent as input.
-- **[Channels](docs/setup.md#channels-webhooks-pollers-and-reminders).** Webhooks, reminders and pollers turn any service into events
-  that wake an agent or the EA.
-- **One group chat.** You, the EA and every agent, where an @mention reaches an agent mid-turn.
-- **Ask aside.** `/btw` asks an agent a question from its context without interrupting its turn,
-  and the answer stays in its transcript as an aside.
-- **Requests in one place.** Agents' questions, access requests, plans, tool calls and knowledge
-  notes wait in the Requests section, where you answer each in place and one Submit all answers
-  every agent's questions at once, or in a drawer beside the agent.
-- **Shared knowledge.** Agents propose lessons for each other, and only the notes you approve reach
-  them.
-- **Survives restarts.** An agent cut off by an upgrade or a reboot picks up where it stopped.
-- **[Mods](docs/mods.md).** Turn features on and off, or build your own, sandboxed with only the
-  access you grant.
-
-## Phone, desktop and voice
-
-Every flow works on a phone, and the EA can do almost everything you can, except what stays yours.
-
-| What you do                              |  Phone  | Desktop | Voice (EA) |
-| :--------------------------------------- | :-----: | :-----: | :--------: |
-| Start, stop and message agents           |   Yes   |   Yes   |    Yes     |
-| Answer an agent's question               |   Yes   |   Yes   |    Yes     |
-| Allow or deny a permission               |   Yes   |   Yes   |     No     |
-| See pull requests, CI and reviews        |   Yes   |   Yes   |    Yes     |
-| Post in the group chat                   |   Yes   |   Yes   |    Yes     |
-| Hear what changed while you were away    |   Yes   |   Yes   |    Yes     |
-| Open a terminal                          |   Yes   |   Yes   |     No     |
-| Read and edit files, share a frozen copy |   Yes   |   Yes   |     No     |
-| Send files and links from other apps     | Android |   No    |     No     |
-| Change security settings and secrets     |   Yes   |   Yes   |     No     |
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/requests-dark.webp"><img alt="The Requests page: a merge of a docs pull request written in plain words with its CI and review state, and a terraform apply waiting on Allow" src="docs/screenshots/requests-light.webp" width="100%"></picture>
+      <br><b>Requests in plain words.</b> Every call an agent waits on, said as what it does, answered in place or from a notification.
+    </td>
+    <td width="50%" valign="top">
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/home-dark.webp"><img alt="Home: the agents that need you in a strip, a map of agents linked to their repositories, and what shipped over the last 30 days" src="docs/screenshots/home-light.webp" width="100%"></picture>
+      <br><b>Home.</b> A map of every agent and what it touches, and what each one shipped.
+    </td>
+  </tr>
+</table>
 
 <table>
   <tr>
     <td align="center" valign="top" width="25%">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-agents-dark.webp"><img alt="The agent list on a phone, with two agents under Needs you" src="docs/screenshots/phone-agents-light.webp" width="100%"></picture>
-      <br><sub>Needs you first</sub>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-agents-dark.webp"><img alt="The agent list on a phone, with three agents under Needs you, each with its reason" src="docs/screenshots/phone-agents-light.webp" width="100%"></picture>
+      <br><sub>Triage on a phone</sub>
     </td>
     <td align="center" valign="top" width="25%">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-permission-dark.webp"><img alt="A permission request for terraform apply on a phone, with Allow, Always and Deny" src="docs/screenshots/phone-permission-light.webp" width="100%"></picture>
-      <br><sub>Allow from the phone</sub>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-request-dark.webp"><img alt="A request to merge a docs pull request on a phone, with Yes, Always and No" src="docs/screenshots/phone-request-light.webp" width="100%"></picture>
+      <br><sub>Answer with Yes or No</sub>
     </td>
     <td align="center" valign="top" width="25%">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-ea-speaking-dark.webp"><img alt="The EA answering aloud on a phone, with captions and the list_prs tool call it made" src="docs/screenshots/phone-ea-speaking-light.webp" width="100%"></picture>
-      <br><sub>The EA answers aloud</sub>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-terminal-dark.webp"><img alt="A terminal in an agent's drawer on a phone, showing the agent's branch, its commits and the files it changed, above the Esc, Tab, Ctrl, Alt and arrow keys" src="docs/screenshots/phone-terminal-light.webp" width="100%"></picture>
+      <br><sub>A terminal with a key row</sub>
     </td>
     <td align="center" valign="top" width="25%">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-terminal-dark.webp"><img alt="A terminal on a phone showing git status and git log, with the Esc, Tab, Ctrl, Alt and arrow key row" src="docs/screenshots/phone-terminal-light.webp" width="100%"></picture>
-      <br><sub>Terminal with a key row</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" valign="top" colspan="2" width="50%">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/home-dark.webp"><img alt="Home: a graph of agents linked to their repos, a merge streak and the agents ranked by PRs merged" src="docs/screenshots/home-light.webp" width="100%"></picture>
-      <br><sub>Home</sub>
-    </td>
-    <td align="center" valign="top" colspan="2" width="50%">
-      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/ea-listening-dark.webp"><img alt="The EA page on a call, listening and captioning a question as it forms" src="docs/screenshots/ea-listening-light.webp" width="100%"></picture>
-      <br><sub>A call with the EA</sub>
+      <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/phone-ea-speaking-dark.webp"><img alt="The Executive Assistant answering aloud on a call, with captions and the list_prs tool call it made" src="docs/screenshots/phone-ea-speaking-light.webp" width="100%"></picture>
+      <br><sub>Ask the EA out loud</sub>
     </td>
   </tr>
 </table>
+
+- **Needs you, first.** Only agents that cannot go on without you, each with a one-line reason,
+  on the sidebar, the phone's tab bar and Android home screen widgets.
+- **An agent page built for reading.** The chat sits in a reading column; a side drawer holds the
+  agent's Files, Diff, Terminal and Processes and stays open as you move between agents.
+- **Pull requests that come back.** CI results, previews and review threads reach the agent that
+  opened the PR as its next turn.
+- **One group chat.** You, the EA and every agent; an @mention reaches an agent mid-turn, and each
+  agent can be muted or deafened.
+- **Find anything.** Ctrl+K opens the palette; start with `?` to search every agent's
+  conversation.
+- **Away.** One click hands requests to Away while you are out: Hold only ever withholds, Flow
+  allows only reads and edits it can prove are low-stakes.
+
+## Security
+
+Agents run code on your machine, so Seti treats every agent as untrusted and starts every access
+off.
+
+- **Sandboxed by default.** bubblewrap gives each agent its own namespaces and only its own folders,
+  inside a systemd scope that caps its memory and CPU.
+- **No keys inside.** An egress proxy is an agent's only way out; it adds a connection's value on
+  that connection's hosts only, and agents hold placeholders.
+- **Permission rules you can read.** A call no rule allows waits on you as a request card that
+  says what it does, such as which PR it merges and whether its CI passes.
+- **Yours alone.** The server refuses the EA, agents and mods on security settings, credentials and
+  secrets. An agent may only propose a change; your Allow applies it.
+- **Signed in by you.** Seti listens on loopback. Passkeys and paired devices sign you in, a new
+  passkey, device or sign-in is announced on every device, and any session can be revoked.
+- **Audited.** Every action lands in a hash-chained audit log you can verify.
+
+[Security](docs/security.md) has the trust model, hardening steps, where each secret lives and
+what Seti does not protect. To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
+## Channels and pollers
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/channels-dark.webp">
+  <img alt="A poller of a payments provider's status page, with its schedule, the hosts it may reach, and a changed component delivered to the EA and queued for an agent" src="docs/screenshots/channels-light.webp" width="100%">
+</picture>
+
+Channels turn the services around your work into events that wake an agent or the EA, and no
+model runs until one arrives.
+
+- **Webhooks** from a catalog of senders, among them GitHub, Linear, Jira, GitLab, PagerDuty,
+  Sentry, Slack, Stripe and Vercel, each signature checked; a custom sender is described as data.
+- **Pollers** for services that send nothing: a small script from the HTTP JSON or RSS/Atom
+  template, or a blank one, that reaches only allowed hosts with only the secrets you give it.
+- **Reminders** on a schedule, and a Schedule tab that shows the next runs of all three.
+- **Messaging.** Slack, mail and WhatsApp work through their MCP servers: a reply in a Slack
+  thread reaches the agent that wrote there, and a send shows as a card that names who it goes to
+  and quotes the message.
+
+Each subscriber picks its events and when they arrive: now, after the current turn, or with the
+next message. See [Channels](docs/setup.md#channels-webhooks-pollers-and-reminders).
+
+## Runtimes
+
+Claude Code agents run through your own Claude login. Codex and Gemini agents are off until you
+turn them on in Settings, Runtimes, and the model pill on any agent switches its model or its
+runtime from one menu. Seti offers a model only once it passed the [model proof](docs/model-proof.md).
+[Supported providers](docs/providers.md) lists what each runtime needs.
+
+## The Executive Assistant
+
+The EA is the hands-free way to run Seti, by voice or in chat. Call it from any browser, wake it
+with "Hey Seti", and hear answers with live captions. It knows what each agent is doing, briefs you
+on what changed while you were away, and holds routine news until you ask. It can allow a held
+call or approve a plan only after you say yes to its read-back. The EA is optional; voice needs
+Deepgram and ElevenLabs keys beside the chat model's.
+
+## Mods
+
+Features ship as mods you turn on and off in Settings, Mods. Seti bundles, among others:
+
+| Mod                          | What it adds                                                                  |
+| ---------------------------- | ----------------------------------------------------------------------------- |
+| Weather                      | The weather where you are, drawn into the sky bar                             |
+| Rich status                  | Your meeting now or next, from your calendar, as a card above the EA          |
+| Pad                          | Text pads, and a runbook of commands to paste into a terminal                 |
+| Grid                         | Agents and terminals side by side in panels you drag and resize               |
+| Dreaming                     | A nightly sandboxed session that tidies each agent's memory, with its log     |
+| HTML preview, Previews, Draw | HTML pages, PDFs, tables and Mermaid, and Excalidraw drawings beside the code |
+
+Third-party mods run in a locked-down sandbox with only the access you grant.
+[Mods](docs/mods.md) shows how to build one.
 
 ## Quick start
 
@@ -124,92 +165,33 @@ On Linux with systemd (Ubuntu 24.04 is the reference), as a user with sudo:
 curl -fsSL https://github.com/rickaym/seti/releases/latest/download/install.sh | bash -s -- --with-ea
 ```
 
-The installer downloads the latest release and checks it against its checksums, asks before each
-step that needs sudo, sets up PostgreSQL, Node.js, bubblewrap, `gh` and the Claude Code CLI, and
-starts Seti as a systemd user service on `127.0.0.1:3006`. Leave out `--with-ea` to skip the voice
-assistant, add `--with-redis` for Seti's own cache, or pin a release with `--version 0.1.0`. You
-can read the [install script](scripts/install.sh) before you run it. Later, `seti upgrade --check`
-shows what a new release brings and `seti upgrade` installs it; see
-[Upgrading](docs/setup.md#upgrading).
+The installer downloads the latest release, checks it against its checksums, asks before each step
+that needs sudo, and starts Seti as a systemd user service on `127.0.0.1:3006` with the `seti`
+command on your PATH. Leave out `--with-ea` to skip the assistant.
 
 1. Open a new shell, then sign in to Claude Code (`claude`, then `/login`) and to GitHub
    (`gh auth login`).
 2. Open `http://seti.localhost:3006`. From another machine, forward the port first:
    `ssh -L 3006:127.0.0.1:3006 <host>`.
 3. Sign in with the token that `cat ~/.seti/credentials/local-token-user` prints.
-4. Start an agent: say what it should do and which repos to clone.
+4. Start an agent: say what it should do. It clones the repositories it needs.
 
-[Setup](docs/setup.md) covers every option, remote access and upgrades, and
-[Supported providers](docs/providers.md) what each integration needs. `seti doctor` says what is
-wrong and how to fix it.
+`seti doctor` says what is missing and how to fix it, and `seti upgrade` moves to a new release.
 
-## How it works
+## Documentation
 
-1. **One server owns every session.** A Node server keeps one runtime process open per agent,
-   so follow-ups, interrupts and PR updates reach the same session.
-2. **Each agent runs in a sandbox.** bubblewrap gives it its own PID and network namespaces and
-   only its own folders, and a per-agent proxy is its only way out.
-3. **Keys stay outside.** Agents hold placeholders; the proxy adds the real token on allowed hosts
-   only.
-4. **The EA talks to the same API.** A Python voice and chat service acts through Seti's API, and
-   the server refuses it anything that touches security or secrets.
-5. **Everything is recorded.** PostgreSQL holds the state, and every action lands in an audit log
-   kept as a hash chain.
-
-[The SETI Protocol](docs/protocol.md) specifies this behaviour as numbered requirements that
-another implementation can follow, and [Implementation](docs/implementation.md) maps each part of
-it to the code.
-
-## Security
-
-Agents run code on your machine, so Seti treats every agent as untrusted.
-
-- **Sandboxed.** Agents see only their own folders and reach only the hosts you list.
-- **No keys inside.** GitHub tokens, cloud roles and API keys are added by the proxy on the way out.
-- **Guards that always hold.** `rm -r` outside the agent's folders, killing by name and writes to
-  credential folders are refused, even in Bypass, which is per agent, off by default and expires.
-- **Yours alone.** The EA and agents cannot change security settings, read secrets or approve
-  shared knowledge. An agent that needs a key asks, and you paste it on Allow.
-- **Closed by default.** Seti listens on loopback, and every call needs a passkey, the local token
-  or a Cloudflare Access login.
-- **Shares are copies.** A share link serves a frozen copy with no script and no route to the file
-  system.
-
-[Security](docs/security.md) has the trust model, hardening steps, where each secret lives, and rotation. To report a
-vulnerability, see [SECURITY.md](SECURITY.md).
-
-## FAQ
-
-**Does Seti run on macOS or Windows?** No. The server needs Linux with systemd, because the
-sandbox is built on bubblewrap. You can use it from any browser on any device.
-
-**Which accounts do I need?** A Claude subscription for Claude Code agents and a GitHub.com account
-for pull requests; everything else is optional. [Supported providers](docs/providers.md) lists what
-each runtime, messaging service and the EA need.
-
-**Which agents does it run?** Claude Code by default, through the Claude Agent SDK and your own
-Claude account. OpenAI's Codex and Google's Gemini are off until you turn them on in Settings,
-Runtimes, and Seti offers a model on any runtime only once it passed the
-[model proof](docs/model-proof.md).
-
-**Do I need the voice assistant?** No. Seti works without it. Chat with the EA needs an OpenAI key
-or another OpenAI-compatible endpoint, and voice also needs Deepgram and ElevenLabs keys.
-
-**Is there a phone app?** Seti is a web app that works in a phone browser, and you can add it to
-the Home Screen. [iPhone and iPad](docs/ios.md) shows how.
-
-**How do I reach it away from home?** Put it behind Cloudflare Access, or forward the port over
-SSH. [Setup](docs/setup.md) covers both.
-
-**Where does my code go?** It stays on your machine. Agents send what they read to their model's
-provider (Anthropic, OpenAI or Google), as their runtime does, and the EA sends what you say to
-the voice providers you set up.
+- [Setup](docs/setup.md): every install option, remote access, backups and upgrades
+- [Supported providers](docs/providers.md): the accounts and keys each part needs
+- [Security](docs/security.md): the trust model and hardening an install
+- [Mods](docs/mods.md): building third-party and bundled mods
+- [The SETI Protocol](docs/protocol.md): Seti's behaviour as numbered requirements, and
+  [Implementation](docs/implementation.md), which maps it to the code
+- [iPhone and iPad](docs/ios.md) and the [Android app](android/README.md)
 
 ## Contributing
 
 Issues and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the checks, the
-conventions and the security checklist. [Mods](docs/mods.md) and
-[Channels](docs/setup.md#channels-webhooks-pollers-and-reminders) are good places to start.
+conventions and the security checklist.
 
 ## License
 
