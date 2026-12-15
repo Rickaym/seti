@@ -1,4 +1,5 @@
 import type { AttentionBrief, AttentionBriefLine, EaUnseenReply } from '@seti/shared'
+import { NoticeMarkdown } from '@/components/notices/NoticeMarkdown'
 import { navigate } from '@/lib/route'
 import { cn } from '@/lib/utils'
 import { focusEaMessage } from './useEaReplies'
@@ -21,7 +22,9 @@ function Line({
       <button type="button" className="w-full rounded-sm py-0.5 text-left hover:bg-accent" onClick={open}>
         <span className="line-clamp-2 min-w-0">
           <span className={cn('font-medium', urgent && 'text-destructive')}>{title}</span>{' '}
-          <span className="text-muted-foreground">{text}</span>
+          <span className="text-muted-foreground">
+            <NoticeMarkdown text={text} oneLine />
+          </span>
         </span>
       </button>
     </li>
@@ -67,7 +70,9 @@ export function BriefToast({
   const more = (brief?.more ?? 0) + beyond + replies.length - shown.length
   return (
     <div className="w-full space-y-1.5 font-normal" data-testid="attention-brief">
-      <p className="font-medium">{heading(brief, replies.length + beyond)}</p>
+      <p className="font-medium">
+        <NoticeMarkdown text={heading(brief, replies.length + beyond)} oneLine />
+      </p>
       <ul className="space-y-0.5 text-sm">
         {brief?.needs_you.map((line) => (
           <Line key={`n-${line.url}`} urgent title={line.title} text={line.text} open={openLine(line)} />
