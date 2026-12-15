@@ -1,9 +1,11 @@
 import { listedStatus, type ConversationHit, type ConversationRole } from '@seti/shared'
 import { Bot, ChevronDown, Inbox, Sparkles, User } from 'lucide-react'
-import type { ComponentType } from 'react'
+import { useRef, type ComponentType } from 'react'
 import { Planet } from '@/components/Planet'
 import type { GlyphState } from '@/components/glyph-name'
+import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
+import { useNearViewport } from '@/hooks/useNearViewport'
 import { useTasks } from '@/hooks/useTasks'
 import { ageLabel } from '@/lib/time'
 import { ArchivedPill } from '@/panels/tasks/StatusPill'
@@ -18,26 +20,17 @@ const ROLE_ICONS: Record<ConversationRole, ComponentType<{ className?: string }>
 
 const ROLE_NAMES: Record<ConversationRole, string> = { user: 'You', agent: 'Agent', update: 'Update' }
 
-function Marked({ hit }: { hit: ConversationHit }) {
-  const parts: { text: string; hit: boolean }[] = []
-  let at = 0
-  for (const [start, end] of hit.matches) {
-    parts.push({ text: hit.snippet.slice(at, start), hit: false }, { text: hit.snippet.slice(start, end), hit: true })
-    at = end
-  }
-  parts.push({ text: hit.snippet.slice(at), hit: false })
+/** The words the search matched, as the snippet spells them. */
+const matchedWords = (hit: ConversationHit) => hit.matches.map(([start, end]) => hit.snippet.slice(start, end))
+
+/** The snippet with its Markdown drawn and its matches marked, parsed once it nears the screen. */
+function Snippet({ hit }: { hit: ConversationHit }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const near = useNearViewport(ref, true)
   return (
-    <>
-      {parts.map((part, index) =>
-        part.hit ? (
-          <mark key={index} className="bg-transparent font-semibold text-primary">
-            {part.text}
-          </mark>
-        ) : (
-          part.text
-        ),
-      )}
-    </>
+    <span ref={ref} className="line-clamp-2 break-words">
+      {near ? <MarkdownLine text={hit.snippet} marks={matchedWords(hit)} /> : hit.snippet}
+    </span>
   )
 }
 
@@ -76,9 +69,7 @@ function HitRow({ hit, related = false, glyph, onOpen }: RowProps) {
         <Icon className="mt-0.5 text-muted-foreground" aria-label={ROLE_NAMES[hit.role]} />
       )}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="line-clamp-2 break-words">
-          <Marked hit={hit} />
-        </span>
+        <Snippet hit={hit} />
         {related && <span className="truncate text-meta text-muted-foreground">{hit.task_title}</span>}
       </span>
       {hit.archived && <ArchivedPill />}

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { NEEDLE_TURNS, seedLongTranscript } from './chat-search.js'
 import { openSeedDb } from './db.js'
 import { paths } from './env.js'
@@ -62,4 +62,26 @@ export async function expectFoundFarBack(page: Page, seeded: TwoAgents): Promise
   const current = page.locator('[data-find-current]')
   await expect(current).toContainText(oldestNeedleReply(seeded.needle))
   await expect(current).toBeInViewport()
+}
+
+/** An agent whose reply has bold, code and a link around a unique word, and that word. */
+export async function seedMarkdownChat(): Promise<{ word: string; title: string }> {
+  const word = unique('larkspur')
+  const title = unique('Markdown search')
+  await seedShortChat(
+    title,
+    `**Shipped** the ${word} fix with \`pnpm check ${word}\` green, see [the PR](https://example.com/pull/7)`,
+  )
+  return { word, title }
+}
+
+/** A hit's snippet drawn: bold and code shown, the word marked in both, no Markdown marks left. */
+export async function expectSnippetDrawn(hit: Locator, word: string): Promise<void> {
+  const part = word.split('-')[0] ?? word
+  await expect(hit.locator('strong')).toHaveText('Shipped')
+  await expect(hit.locator('code')).toContainText('pnpm check')
+  await expect(hit.locator('code mark')).toContainText(part)
+  await expect(hit.locator(':not(code) > mark').first()).toContainText(part)
+  await expect(hit).toContainText('see the PR')
+  expect(await hit.innerText()).not.toMatch(/\*|`|\]\(/)
 }

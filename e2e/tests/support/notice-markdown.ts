@@ -52,9 +52,9 @@ export async function finishedNoticeDrawsMarkdown(page: Page, request: APIReques
   await expect(page.getByRole('main')).toBeVisible()
   await finishWith(request, ids[0] ?? '', MARKDOWN_PROMPT)
   const notice = toasts(page).filter({ hasText: title })
-  await expectDrawn(notice.locator('[data-notice-markdown]'), true)
+  await expectDrawn(notice.locator('[data-markdown-text]'), true)
   await finishWith(request, ids[1] ?? '', LONG_MARKDOWN_PROMPT)
-  await expectCut(toasts(page).filter({ hasText: long }).locator('[data-notice-markdown]'))
+  await expectCut(toasts(page).filter({ hasText: long }).locator('[data-markdown-text]'))
   await page.locator('[data-notice-stack]').screenshot({ path: test.info().outputPath('notices.png') })
   return ids
 }

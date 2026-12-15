@@ -1,8 +1,8 @@
 import { answerWords, type PermissionRequest } from '@seti/shared'
 import { Bell, Check, X } from 'lucide-react'
 import { createElement, useEffect, type RefObject } from 'react'
+import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
 import { ARMING, NOTICE_BUTTON } from '@/components/notices/NoticeCard'
-import { NoticeMarkdown } from '@/components/notices/NoticeMarkdown'
 import { TONE_ICONS } from '@/components/notices/ToastNoticeCard'
 import { ASK_ICONS } from '@/components/requests/RequestNoticeCard'
 import { useAnswer, type Settled } from '@/components/requests/use-answer'
@@ -125,7 +125,7 @@ function BarText({ entry }: { entry: StackItem }) {
   return (
     <>
       {notice.source !== null && `${notice.source}: `}
-      <NoticeMarkdown text={toastText(notice)} oneLine />
+      <MarkdownLine text={toastText(notice)} />
     </>
   )
 }
