@@ -69,6 +69,9 @@ describe('Settings, Mods', () => {
           'Sends you notifications: Sample hello.',
           'Reads through your own sign-in to google-calendar, only with tools the server marks read-only. ' +
             'It never sees your token.',
+          'Reads Tunes (scopes tunes-read; sign-in at accounts.tunes.test; only GET https://api.tunes.test/v1/now ' +
+            'with types) through a sign-in Seti holds for you. Seti sends each request itself and the mod never ' +
+            'sees your token.',
         ],
         notifications: [
           { id: 'hello', title: 'Sample hello', description: 'When the sample says hello', enabled: true },

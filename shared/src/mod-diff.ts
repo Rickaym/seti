@@ -33,6 +33,14 @@ const within = (next: readonly string[], old: readonly string[]) => next.every((
 
 const sameSet = (a: readonly string[], b: readonly string[]) => within(a, b) && within(b, a)
 
+const providerKeys = (providers: readonly unknown[]) => providers.map((provider) => JSON.stringify(provider))
+
+/** OAuth providers in `next` that the old grant does not hold exactly as they are. */
+const newProviders = (next: Scope<'oauth.read'>, old: Scope<'oauth.read'>) => {
+  const held = providerKeys(old.providers)
+  return next.providers.filter((provider) => !held.includes(JSON.stringify(provider)))
+}
+
 type Scope<K extends ModCapabilityName> = Extract<ModCapability, { name: K }>
 type Narrower = { [K in ModCapabilityName]: (next: Scope<K>, old: Scope<K>) => boolean }
 
@@ -53,6 +61,7 @@ const NARROWER: Narrower = {
   'tasks.ask': () => true,
   'tasks.dream': () => true,
   'mcp.read': (next, old) => within(next.servers, old.servers),
+  'oauth.read': (next, old) => newProviders(next, old).length === 0,
 }
 
 const narrowerOrEqual = <K extends ModCapabilityName>(next: Scope<K>, old: Scope<K>): boolean =>
@@ -82,6 +91,9 @@ function extraOf(next: ModCapability, old: ModCapability): ModCapability {
   }
   if (next.name === 'mcp.read' && old.name === 'mcp.read') {
     return { ...next, servers: extra(next.servers, old.servers) }
+  }
+  if (next.name === 'oauth.read' && old.name === 'oauth.read') {
+    return { ...next, providers: newProviders(next, old) }
   }
   if (next.name === 'tasks.manage' && old.name === 'tasks.manage') {
     return { ...next, actions: extra(next.actions, old.actions) }

@@ -62,6 +62,9 @@ export type ConnectionSecretName = `connection:${string}:${string}`
 /** The sealed Claude Code login of a saved Claude account, by account id. */
 export type ClaudeLoginSecretName = `claude_login:${string}`
 
+/** A mod's OAuth sign-in Seti holds, by mod and provider: its client ID, or its tokens as JSON. */
+export type ModOauthSecretName = `mod_oauth_client:${string}:${string}` | `mod_oauth_tokens:${string}:${string}`
+
 /** The key pair Seti signs push notifications with, as JSON; Seti makes it on first start. */
 export const VAPID_KEYS_SECRET = 'vapid_keys'
 
@@ -80,6 +83,7 @@ export type StoredSecretName =
   | NamedSecretName
   | ConnectionSecretName
   | ClaudeLoginSecretName
+  | ModOauthSecretName
 
 /** GitHub's rule for user and organization names: 39 characters, single inner hyphens. */
 const GITHUB_OWNER = /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/

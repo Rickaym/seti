@@ -278,6 +278,26 @@ export interface ModMcpApi {
   call: (server: string, tool: string, args: Record<string, unknown>) => Promise<ModMcpResult>
 }
 
+/** What a provider's API answered a read: its JSON body for 200, or null for 204, no content. */
+export interface ModOauthResult {
+  status: 200 | 204
+  body: unknown
+}
+
+/**
+ * Reads a provider's API with a sign-in Seti holds for the user, with the oauth.read capability,
+ * which only bundled mods get. Seti runs the sign-in, keeps and renews the tokens and sends the
+ * GET itself, only to a path the grant names; the mod never sees a token. A refusal throws an
+ * error with a `status`, such as 409 when the user has not signed in or must sign in again; a
+ * 429 also carries `retryAfterSeconds`.
+ */
+export interface ModOauthApi {
+  /** Whether Seti holds a sign-in it would use now; false once the user disconnects. */
+  connected: (provider: string) => Promise<boolean>
+  /** GETs `path`, exactly as the grant names it, with only the query parameters it lists. */
+  read: (provider: string, path: string, query?: Readonly<Record<string, string>>) => Promise<ModOauthResult>
+}
+
 /** Blocks a mod draws in agents' transcripts, for a mod whose manifest declares transcriptBlocks. */
 export interface ModTranscriptApi {
   /**
@@ -358,6 +378,8 @@ export interface ServerModApi {
   fetch: (url: string, init?: ModFetchInit) => Promise<ModFetchResponse>
   /** Read-only tools of MCP servers the user signed in to; needs the mcp.read capability. */
   readonly mcp: ModMcpApi
+  /** GETs a provider's API with a sign-in Seti holds; needs the oauth.read capability. */
+  readonly oauth: ModOauthApi
   /** Answers one route its manifest declares, under /api/mods/<id>/. */
   route: (
     method: ModManifest['contributes']['routes'][number]['method'],

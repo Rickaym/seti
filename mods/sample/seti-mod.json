@@ -1,8 +1,8 @@
 {
   "id": "sample",
   "name": "Sample",
-  "version": "1.3.0",
-  "seti": "^1.47",
+  "version": "1.4.0",
+  "seti": "^1.49",
   "description": "Uses every contribution point Seti takes from mods, so tests can turn it on and off.",
   "author": "Seti",
   "icon": "flask-conical",
@@ -18,6 +18,21 @@
     {
       "name": "mcp.read",
       "servers": ["google-calendar"]
+    },
+    {
+      "name": "oauth.read",
+      "providers": [
+        {
+          "id": "tunes",
+          "label": "Tunes",
+          "authorize": "https://accounts.tunes.test/authorize",
+          "token": "https://accounts.tunes.test/api/token",
+          "revoke": "https://accounts.tunes.test/api/revoke",
+          "scopes": ["tunes-read"],
+          "api": "api.tunes.test",
+          "paths": [{ "path": "/v1/now", "query": ["types"] }]
+        }
+      ]
     }
   ],
   "contributes": {
@@ -108,6 +123,10 @@
       {
         "method": "GET",
         "path": "/agenda"
+      },
+      {
+        "method": "GET",
+        "path": "/tunes"
       },
       {
         "method": "POST",

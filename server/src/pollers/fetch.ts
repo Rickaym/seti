@@ -28,6 +28,10 @@ export interface PollFetchConfig {
   allowLoopback?: boolean
   /** Refuse plain http on every hop, redirects included, as mods' requests do. */
   httpsOnly?: boolean
+  /** Hand back a redirect as the answer instead of following it. */
+  noRedirects?: boolean
+  /** Hand back the answer's body unredacted, for a caller that keeps it on the server alone. */
+  keepAnswer?: boolean
   /** Test servers only: names it matches reach the fake upstream on this machine's port. */
   testUpstream?: { matches: (hostname: string) => boolean; port: number } | null
   lookup?: (host: string) => Promise<{ address: string; family: number }[]>
@@ -334,12 +338,15 @@ export function createPollFetch(config: PollFetchConfig) {
         throw new PollFetchError(`The responses of one run are over ${limit} MB together`)
       }
       const location = raw.headers.location
-      if (!REDIRECT_STATUSES.has(raw.status) || location === undefined) {
+      if (!REDIRECT_STATUSES.has(raw.status) || location === undefined || config.noRedirects === true) {
         return {
           status: raw.status,
           url: redacted(current.url.toString()),
           headers: responseHeaders(raw.headers, values),
-          body: redacted(new TextDecoder().decode(raw.body)),
+          body:
+            config.keepAnswer === true
+              ? new TextDecoder().decode(raw.body)
+              : redacted(new TextDecoder().decode(raw.body)),
         }
       }
       if (redirects >= REDIRECTS) {

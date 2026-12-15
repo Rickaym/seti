@@ -4,6 +4,7 @@ import type {
   DreamUndoItem,
   FileKind,
   ModManifest,
+  ModOauthStatus,
   PullRequest,
   TaskDisplayStatus,
 } from '@seti/shared'
@@ -556,6 +557,19 @@ export interface ModUiDreams {
   undo: (item: Pick<DreamUndoItem, 'kind' | 'id'>) => Promise<void>
 }
 
+/**
+ * The user's own controls for a sign-in Seti holds for the mod (oauth.read): its state, the
+ * client ID, and connecting or disconnecting. Seti refuses these to the EA, agents and mods.
+ */
+export interface ModUiSignIns {
+  status: (provider: string) => Promise<ModOauthStatus>
+  /** Saves the client ID of the user's app with the provider; null clears it and signs out. */
+  setClientId: (provider: string, clientId: string | null) => Promise<ModOauthStatus>
+  /** Sends the browser to the provider's sign-in; it comes back to this page. */
+  connect: (provider: string) => Promise<void>
+  disconnect: (provider: string) => Promise<ModOauthStatus>
+}
+
 export interface UiModApi {
   readonly id: string
   readonly manifest: ModManifest
@@ -617,6 +631,8 @@ export interface UiModApi {
   readonly agents: ModAgents
   /** Dream now as the user; needs the bundled-only tasks.dream capability. */
   readonly dreams: ModUiDreams
+  /** The user's controls for its held sign-ins; needs the bundled-only oauth.read capability. */
+  readonly signIns: ModUiSignIns
   /** Seti's terminals; bundled mods only. */
   readonly terminals: ModTerminals
   /** Keys a view binds while it shows; a hook, and the manifest's `shortcuts` list them. */

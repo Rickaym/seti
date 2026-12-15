@@ -51,6 +51,7 @@ import { MOD_KIT } from './kit'
 import { layoutOf, MOD_KEYS, terminalSourceOf } from './layout-parts'
 import { modAssetUrl } from './mod-assets'
 import { saveModSettings, useModSettings } from './mod-settings'
+import { signInsOf } from './sign-ins'
 import type { ModSwitches } from './switches'
 
 const POLL_MIN_MS = 10_000
@@ -259,6 +260,7 @@ export function uiApi(manifest: ModManifest, { track, ownPage, switches }: UiApi
     app: APP,
     agents: agentsOf(id, manifest),
     dreams: dreamsOf(manifest),
+    signIns: signInsOf(manifest),
     terminals: MOD_TERMINALS,
     keys: MOD_KEYS,
     assetUrl: (name) => modAssetUrl(id, name),

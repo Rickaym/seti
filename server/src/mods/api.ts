@@ -22,6 +22,7 @@ import { documentsApi } from './documents.js'
 import { dreamApi } from './dreams.js'
 import { mcpApi } from './mcp-read.js'
 import { registerModAdapter } from './messaging.js'
+import { oauthApi } from './oauth-read.js'
 import { runModOp } from './ops/table.js'
 import { modCommands, modRouteEntries } from './points.js'
 import { hostProxyApi, prsApi } from './pr-api.js'
@@ -135,6 +136,7 @@ export function serverApi(target: ApiTarget): ServerModApi {
     },
     fetch: async (url, init) => (await op('net.fetch', { url, ...init })) as ModFetchResponse,
     mcp: mcpApi(manifest.id, run),
+    oauth: oauthApi(manifest, run),
     route: (method, path, handle) =>
       target.track(
         modRouteEntries.register({ ...declaredRoute(manifest, method, path, false), stream: false, handle }),

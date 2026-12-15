@@ -11,6 +11,7 @@ export type {
   ModCapability,
   ModManifest,
   ModManifestInput,
+  ModOauthStatus,
   ModSettingField,
   Preview,
   PreviewStatus,
