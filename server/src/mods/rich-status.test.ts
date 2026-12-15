@@ -20,6 +20,7 @@ vi.mock(import('../mcp-connector-list.js'), async (original) => ({
 const DEMO_TITLE = 'Platform weekly'
 const WISPR_CANARY = 'Canary standup 2c8d41'
 const PERSON = 'Quill Zebedee'
+const SELF = 'Canary Self 9a17'
 const MIN = 60_000
 
 interface Presence {
@@ -46,7 +47,10 @@ const meeting = () => ({
   start: new Date(Date.now() - 5 * MIN).toISOString(),
   end: new Date(Date.now() + 25 * MIN).toISOString(),
   conference_url: 'https://meet.google.com/wfx-abcd-efg',
-  attendees: [{ name: PERSON, email: 'qz@example.org' }],
+  attendees: [
+    { name: PERSON, email: 'qz@example.org' },
+    { name: SELF, email: 'me@example.org', self: true, response: 'accepted' },
+  ],
   attendee_count: 3,
 })
 
@@ -131,7 +135,7 @@ describe('the Rich status mod', () => {
 
   it('reads Wispr Flow through a read-only tool only, and shows initials, never names', async () => {
     const presence = await sendOk<Presence>('GET', `/mods/rich-status/presence?${day()}`)
-    expect(presence.now).toMatchObject({ title: WISPR_CANARY, initials: ['QZ'] })
+    expect(presence.now).toMatchObject({ title: WISPR_CANARY, initials: ['QZ', 'CA'], response: 'accepted' })
     expect(presence.sources).toEqual([expect.objectContaining({ id: 'wispr', state: 'ok', demo: false })])
     expect(JSON.stringify(presence)).not.toContain(PERSON)
     const run = wispr.calls.filter((call) => call.method === 'tools/call').map((call) => call.tool)
@@ -198,7 +202,7 @@ describe('the Rich status mod', () => {
   })
 
   it('writes no event title or name to a log line, audit event, mod storage or EA context', async () => {
-    const canaries = [DEMO_TITLE, WISPR_CANARY, PERSON]
+    const canaries = [DEMO_TITLE, WISPR_CANARY, PERSON, SELF]
     const leaks = (text: string) => canaries.filter((canary) => text.includes(canary))
     expect(leaks(written.join('\n'))).toEqual([])
     const audits = await sql<{ text: string }[]>`SELECT summary || ' ' || detail AS text FROM audit_event`

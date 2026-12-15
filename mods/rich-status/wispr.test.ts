@@ -72,6 +72,7 @@ describe('reading Wispr Flow', () => {
           people: 7,
           organizer: false,
           recurring: false,
+          response: null,
           join: 'https://meet.google.com/abc-defg-hij',
         },
       ],

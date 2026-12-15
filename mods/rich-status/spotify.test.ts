@@ -129,6 +129,7 @@ const meeting = (startsIn: number): PresenceItem => ({
   people: 0,
   initials: [],
   flags: { organizer: false, recurring: false },
+  response: null,
   join: null,
 })
 

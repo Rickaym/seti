@@ -128,7 +128,7 @@ describe('I left', () => {
     const id = before.now?.id ?? ''
     expect((await mod.call('POST /left', {}, { id })).body).toEqual({ ok: true })
     const after = (await mod.call('GET /presence', today())).body as Presence
-    expect(after.now).toBeNull()
+    expect(after.now).toMatchObject({ title: 'All-hands', response: 'needs_action' })
     expect(after.next?.title).toBe('Design review')
     expect(mod.store.get('left')).toEqual([{ hash: await hashOf(id), until: before.now?.ends }])
     expect(JSON.stringify([...mod.store.values(), mod.audits])).not.toContain(TITLE)

@@ -16,6 +16,7 @@ const item = (fields: Partial<PresenceItem>): PresenceItem => ({
   people: 0,
   initials: [],
   flags: { organizer: false, recurring: false },
+  response: null,
   join: null,
   ...fields,
 })
