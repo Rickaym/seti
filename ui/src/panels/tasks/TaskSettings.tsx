@@ -175,7 +175,6 @@ export const TaskSettings = memo(function TaskSettingsView({
             <HeldBack setup={task.setup} />
           </Row>
         )}
-        {task.outward_count > 0 && <Row label="Outward calls">{task.outward_count}</Row>}
       </Fields>
     ),
     team: (
