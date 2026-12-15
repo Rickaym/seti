@@ -212,14 +212,23 @@ export function CallStatus({ block, startedAt, result, running, background }: St
   )
 }
 
-/** The call as a sentence with its quiet detail, as the reading column shows it. */
+/** The call as a sentence with its quiet detail; an agent's own sentence wraps once opened. */
 function CallSentence({ block, live, failed }: { block: ToolUseBlock; live: boolean; failed: boolean }) {
-  const { text, detail } = toolSentence(block, live)
+  const { text, detail, purpose } = toolSentence(block, live)
   return (
     <>
       <ToolKindIcon kind={toolKind(block)} className="size-3.5 text-muted-foreground/70" />
-      <Hint slow text={block.name}>
-        <span className={cn('min-w-0 truncate font-medium text-foreground', failed && 'text-destructive')}>{text}</span>
+      <Hint slow text={purpose ? text : block.name}>
+        <span
+          className={cn(
+            'min-w-0 truncate font-medium text-foreground',
+            purpose && 'group-open/tool:whitespace-normal',
+            failed && 'text-destructive',
+          )}
+          data-testid="tool-sentence"
+        >
+          {text}
+        </span>
       </Hint>
       <span className={cn('min-w-0 flex-1 truncate', CALM_DETAIL)} data-testid="tool-summary">
         {detail}

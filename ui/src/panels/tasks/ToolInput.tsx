@@ -5,12 +5,11 @@ import { TrimmedText, type FullSource } from '@/panels/tasks/TrimmedText'
 
 const COMMAND_KEYS = new Set(['command', 'description'])
 
-/** The input of a shell call: its description, the full command to copy, and any other options. */
+/** The input of a shell call under its line: the full command to copy, and any other options. */
 function CommandInput({ block, source, taskId }: InputProps) {
   const { tasks } = useTasks()
   const cwd = tasks.find((task) => task.id === taskId)?.cwd
   const command = inputString(block.input, 'command') ?? ''
-  const description = inputString(block.input, 'description')
   const options =
     typeof block.input === 'object' && block.input !== null
       ? Object.entries(block.input).filter(
@@ -19,7 +18,6 @@ function CommandInput({ block, source, taskId }: InputProps) {
       : []
   return (
     <>
-      {description !== undefined && <p className="text-muted-foreground">{description}</p>}
       <TrimmedText
         text={command}
         source={source === null ? null : { ...source, pick: fullCommandText }}

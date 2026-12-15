@@ -6,6 +6,14 @@ import { inputString } from '@/lib/transcript'
 export interface ToolSentence {
   text: string
   detail: string
+  /** The text is the agent's own sentence for a shell call, not words built from the command. */
+  purpose: boolean
+}
+
+/** What a shell call says it is for, on one line; undefined when the call gave no sentence. */
+export function shellPurpose(call: ToolCall): string | undefined {
+  const line = (call.shell?.description ?? inputString(call.input, 'description'))?.replace(/\s+/gu, ' ').trim()
+  return line === '' ? undefined : line
 }
 
 /** Lines an edit adds and removes, from its old and new text or its patches. */
@@ -57,9 +65,6 @@ function detailOf(call: ToolCall, kind: ToolKind, summary: string): string {
   if (kind === 'edit') {
     return statText(call)
   }
-  if (isShell(kind)) {
-    return commandLine(call) === summary ? '' : summary
-  }
   return kind === 'todo' || kind === 'mcp' || kind === 'other' ? summary : ''
 }
 
@@ -71,12 +76,16 @@ function subjectOf(call: ToolCall, kind: ToolKind, summary: string): string {
   return isShell(kind) ? (commandLine(call) ?? summary) : summary
 }
 
-/** "Ran pnpm test" or "Edited src/app.ts" and its quiet detail, for a tool line. */
+/** A tool line's words: a shell call's own sentence, else "Ran pnpm test" or "Edited src/app.ts". */
 export function toolSentence(call: ToolCall, live: boolean): ToolSentence {
   const kind = toolKind(call)
+  const purpose = isShell(kind) ? shellPurpose(call) : undefined
+  if (purpose !== undefined) {
+    return { text: purpose, detail: '', purpose: true }
+  }
   const summary = toolSummary(call)
   const subject = subjectOf(call, kind, summary)
   const name = toolName(call.name).name
   const text = kind === 'mcp' || kind === 'other' ? name : VERBS[kind](subject, live)
-  return { text, detail: detailOf(call, kind, summary) }
+  return { text, detail: detailOf(call, kind, summary), purpose: false }
 }
