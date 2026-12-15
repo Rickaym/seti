@@ -5,6 +5,7 @@ import { SpotifySource } from './SpotifySource.js'
 import { clock } from './format.js'
 import type { SourceStatus } from './presence.js'
 import { Card, Row, Switch } from './settings-parts.js'
+import type { ListeningSource } from './useListening.js'
 
 /** When a source last read, in words. */
 const syncedLine = (source: SourceStatus) =>
@@ -45,7 +46,7 @@ function useSources(api: UiModApi) {
 }
 
 /** Rich status in Settings: its sources, where it shows, and who sees your day. */
-export function RichStatusSettings({ api }: { api: UiModApi }) {
+export function RichStatusSettings({ api, music }: { api: UiModApi; music: ListeningSource }) {
   const settings = api.useSettings()
   const { sources, load } = useSources(api)
   const save = (values: Record<string, unknown>) => {
@@ -67,6 +68,7 @@ export function RichStatusSettings({ api }: { api: UiModApi }) {
               api={api}
               source={source}
               synced={syncedLine(source)}
+              onSignIn={music.refresh}
               onToggle={(on) => {
                 save({ spotify: on })
               }}

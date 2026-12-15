@@ -3,6 +3,7 @@ import { shownState } from './format.js'
 import { nowPlayingOf, type NowPlaying } from './listening.js'
 import { listeningLine, playTime } from './music-format.js'
 import type { Presence, PresenceItem } from './presence.js'
+import { spotifyLine } from './spotify-line.js'
 import { listeningReader, PAUSED_HIDE_MS, PLAYING_MS, QUIET_MS, type MusicRead } from './spotify.js'
 import { progressAt, type Heard } from './useListening.js'
 
@@ -150,5 +151,32 @@ describe('the card with music', () => {
     const paused = { ...heard, listening: { ...heard.listening, playing: false } }
     expect(progressAt(paused, NOW + MIN)).toBe(61_000)
     expect(listeningLine(paused)).toBe('Paused: Slow Song by First, Second, Third')
+  })
+})
+
+describe("Spotify's row in Settings", () => {
+  const source = { id: 'spotify', label: 'Spotify', state: 'ok' as const, synced_at: null, error: null, demo: false }
+  const status = {
+    mod: 'rich-status',
+    provider: 'spotify',
+    label: 'Spotify',
+    client_id_set: true,
+    connected: false,
+    grant_changed: false,
+    asks: 'Spotify (scopes user-read-currently-playing)',
+    redirect_uri: null,
+  }
+
+  it('says what the user still has to do, and why a changed grant needs a new sign-in', () => {
+    expect(spotifyLine(source, { ...status, client_id_set: false }, 'not synced yet')).toBe(
+      "Needs your Spotify app's client ID",
+    )
+    expect(spotifyLine(source, status, 'not synced yet')).toBe('Not connected')
+    expect(spotifyLine(source, { ...status, grant_changed: true }, 'not synced yet')).toBe(
+      'Rich status now asks for different Spotify access; connect again to allow it',
+    )
+    expect(spotifyLine(source, { ...status, connected: true }, 'last synced 3:00 PM')).toBe(
+      'Connected, last synced 3:00 PM',
+    )
   })
 })

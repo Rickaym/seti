@@ -4,7 +4,7 @@ import { leftIds, markLeft } from './left.js'
 import { presenceOf, sourceStatus, type Presence, type Provider, type SourceStatus } from './presence.js'
 import { readingsCache } from './readings.js'
 import manifest from './seti-mod.json' with { type: 'json' }
-import { listeningReader, spotifyRead, type ListeningReader } from './spotify.js'
+import { listeningReader, SPOTIFY, spotifyRead, type ListeningReader } from './spotify.js'
 import { wisprProvider } from './wispr.js'
 
 const DAY_MAX_MS = 26 * 3_600_000
@@ -60,9 +60,14 @@ function musicReader(api: ServerModApi): ListeningReader {
     : listeningReader(spotifyRead(api.oauth), 'Spotify')
 }
 
-/** What plays now while the user's Spotify switch is on; off, it forgets what it read. */
+/**
+ * What plays now while the user's Spotify switch is on and Seti holds a sign-in it would use;
+ * once the switch is off or the user disconnects, it forgets what it read at once.
+ */
 async function listeningNow(api: ServerModApi, music: ListeningReader, now: number) {
-  if ((await api.settings.get()).spotify !== true) {
+  const on = (await api.settings.get()).spotify === true
+  const signedIn = api.env('DEMO') === '1' || (on && (await api.oauth.connected(SPOTIFY)))
+  if (!on || !signedIn) {
     music.forget()
     return null
   }

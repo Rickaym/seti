@@ -2,7 +2,7 @@
 
 ## 0.2.0
 
-Spotify joins the sources, off until you turn it on. Its row in Settings shows the redirect URI to register in your own Spotify app, takes the app's client ID and connects; Seti holds the sign-in and reads only what is playing now. The card shows Listening with the track, the artist and a thin bar that moves on by your device's clock, under a meeting on now or one within ten minutes; the panel and Today show it beside your day. A podcast shows its show, an ad shows nothing, and a pause leaves the card after two minutes. Needs mod API 1.49.
+Spotify joins the sources, off until you turn it on. Its row in Settings shows the redirect URI to register in your own Spotify app, takes the app's client ID and connects; Seti holds the sign-in and reads only what is playing now. The card shows Listening with the track, the artist and a thin bar that moves on by your device's clock, under a meeting on now or one within ten minutes; the panel and Today show it beside your day. A podcast shows its show, an ad shows nothing, a pause leaves the card after two minutes, and Disconnect takes the track off at once. Needs mod API 1.49.
 
 ## 0.1.2
 

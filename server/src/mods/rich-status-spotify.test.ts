@@ -105,6 +105,11 @@ describe('Rich status with Spotify', () => {
     expect(leaks(texts.join(''))).toEqual([])
   })
 
+  it('drops the track at once when the user disconnects', async () => {
+    await sendOk('DELETE', `${BASE}/sign-in`)
+    expect(await sendOk<Listening>('GET', '/mods/rich-status/listening')).toEqual({ listening: null })
+  })
+
   it('writes the track to no log line, audit event, stored row, EA context or agent context', async () => {
     expect(leaks(written.join('\n'))).toEqual([])
     const tables = await sql<{ name: string }[]>`

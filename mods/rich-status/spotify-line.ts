@@ -12,6 +12,9 @@ export function spotifyLine(source: SourceStatus, status: ModOauthStatus | null,
   if (!status.client_id_set) {
     return source.state === 'off' ? 'Not set up' : "Needs your Spotify app's client ID"
   }
+  if (status.grant_changed) {
+    return 'Rich status now asks for different Spotify access; connect again to allow it'
+  }
   if (!status.connected) {
     return 'Not connected'
   }

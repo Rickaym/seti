@@ -170,8 +170,15 @@ function Setup({
         Create an app in Spotify&apos;s developer dashboard with this redirect URI, then paste its client ID. Seti reads
         only what is playing now.
       </p>
+      <p className="text-meta text-muted-foreground">Connecting allows: {status.asks}</p>
       <RedirectUri api={api} uri={status.redirect_uri} />
       <ClientId api={api} saved={status.client_id_set} onSaved={reload} />
+      {status.connected && (
+        <p className="text-meta text-muted-foreground">
+          Disconnect makes Seti forget its sign-in. To end it on Spotify&apos;s side too, remove the app in your Spotify
+          account&apos;s Apps page.
+        </p>
+      )}
       <div>
         <SignInButton api={api} status={status} onChange={reload} />
       </div>
@@ -185,14 +192,18 @@ export function SpotifySource({
   source,
   synced,
   onToggle,
+  onSignIn,
 }: {
   api: UiModApi
   source: SourceStatus
   synced: string
   onToggle: (on: boolean) => void
+  /** Reads what plays again after the sign-in changes, so a disconnected track leaves at once. */
+  onSignIn: () => void
 }) {
   const { status, setStatus } = useSignIn(api)
   const reload = (next?: ModOauthStatus) => {
+    onSignIn()
     if (next !== undefined) {
       setStatus(next)
       return

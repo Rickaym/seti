@@ -4187,7 +4187,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `/v1/me/player/currently-playing`, only while the user's own route asks from a visible page: at
   most every 20 seconds while something plays, every 30 seconds to two minutes while nothing does,
   and no sooner than Spotify's Retry-After. Track titles and artists follow the same rule as event
-  texts, held in memory as the last answer only and dropped when the source is turned off. The card
+  texts, held in memory as the last answer only and dropped as soon as the source is turned off or
+  the user disconnects. The card
   shows Listening below a meeting on now or one starting within ten minutes and above anything
   else; an episode shows its show, an ad or unknown item shows nothing, a pause of two minutes takes
   it off, and the bar moves on by the browser's clock between reads. The demo switch replaces
