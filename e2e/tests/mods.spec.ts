@@ -21,6 +21,10 @@ test('a mod turned on adds its section, status item, settings page and viewer, a
     'Reads through your own sign-in to google-calendar, only with tools the server marks read-only. ' +
       'It never sees your token.',
   )
+  await expect(grants).toContainText(
+    'Reads Tunes (scopes tunes-read; sign-in at accounts.tunes.test; only GET https://api.tunes.test/v1/now ' +
+      'with types) through a sign-in Seti holds for you.',
+  )
   await main.getByRole('button', { name: 'Back to mods' }).click()
   await expect(main.getByRole('heading', { name: 'Mods', level: 2 })).toBeVisible()
   const sections = sectionNav(page)

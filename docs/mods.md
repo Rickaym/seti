@@ -569,7 +569,8 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.48.0, which drops `api.terminals.openAlone`, a layout's `newTerminal`,
+This Seti offers mod API 1.49.0, which adds the bundled-only `oauth.read` capability (`api.oauth.read`
+on the server and `api.signIns` in the UI, see Reading through a sign-in Seti holds). 1.48.0 dropped `api.terminals.openAlone`, a layout's `newTerminal`,
 the terminal the address names (`terminalId` and `route.terminal`) and a terminal source's
 `label`, since terminals live in agents' Terminal tabs and no longer show alone; a layout's
 `adoptTerminal` now takes a terminal from that tab's Open in. 1.47.0 added the bundled-only
@@ -689,7 +690,7 @@ Every call on `api` runs as the mod and within its capabilities: `settings.get`,
 `audit` for kinds the manifest lists, `fetch` for the hosts its `net.fetch` names, `version` for
 Seti's changelog and update check with `seti.version`, `aside` for side questions to agents with
 `tasks.ask`, `mcp.call` for read-only tools of the user's MCP servers with `mcp.read` (see below),
-and `route` for routes the manifest declares. A route marked `"stream": true` answers
+`oauth.read` for GETs through a sign-in Seti holds with `oauth.read` (see below), and `route` for routes the manifest declares. A route marked `"stream": true` answers
 with `streamRoute` instead, writing server-sent events with `stream.send(event, data)` until the
 handler ends; `stream.signal` aborts when the caller leaves, and a throw before the first event is an
 ordinary refusal. `seti.version` and `tasks.ask` are for bundled mods only. `aside` acts as whoever
@@ -805,6 +806,74 @@ nothing, so a server that lies is not stopped beyond the user's choice of which 
 to and which mods to turn on; see [Security](security.md#mods-that-read-through-your-mcp-sign-ins).
 Third-party mods cannot ask for `mcp.read`: a manifest that does is refused with "Only mods bundled
 with Seti may ask for mcp.read".
+
+### Reading through a sign-in Seti holds
+
+The bundled-only `oauth.read` capability lets a mod's server half read one HTTP API through an
+OAuth sign-in that Seti's server runs and keeps, for a service with no MCP server, such as Spotify.
+The mod never holds a token: Seti trades the code, renews the tokens, sends each GET itself and
+hands the mod the parsed answer.
+
+```json
+{
+  "name": "oauth.read",
+  "providers": [
+    {
+      "id": "spotify",
+      "label": "Spotify",
+      "authorize": "https://accounts.spotify.com/authorize",
+      "token": "https://accounts.spotify.com/api/token",
+      "scopes": ["user-read-currently-playing"],
+      "api": "api.spotify.com",
+      "paths": [{ "path": "/v1/me/player/currently-playing", "query": ["additional_types"] }]
+    }
+  ]
+}
+```
+
+```ts
+const now = await api.oauth.read('spotify', '/v1/me/player/currently-playing', { additional_types: 'episode' })
+// { status: 200, body: {...} } or { status: 204, body: null }
+```
+
+Each provider names its authorization and token endpoints (https on a host name, no port, query
+or credentials), the exact scopes, one API host and up to ten exact GET paths, each with the query
+names a read may send. A path is plain segments: no wildcard, no `.` or `..`, nothing encoded. A
+manifest that asks for `oauth.read` sets `"securitySensitive": true`, and a mod that asks for it is
+the user's alone whatever the flag says. Consent names every part, such as "Reads Spotify (scopes
+user-read-currently-playing; sign-in at accounts.spotify.com; only GET
+https://api.spotify.com/v1/me/player/currently-playing with additional_types) through a sign-in
+Seti holds for you", and an update that changes any of a provider's fields asks for consent again.
+
+The sign-in is Authorization Code with PKCE (S256) on a client ID the user registers with the
+provider, so there is no client secret to keep. The mod's settings page draws the user's controls
+with `api.signIns`: `status(provider)` answers whether a client ID is saved and a sign-in held,
+never either value, and the redirect URI to register, which is Seti's own callback
+`/api/mod-oauth/callback` on the address the page is on; `setClientId`, `connect`, which sends the
+browser to the provider and back, and `disconnect`. A new client ID ends the held sign-in. These
+routes (`/api/mod-oauth/<mod>/<provider>`) answer the user alone: the EA, agents, mods and paired
+devices get 403, and no EA tool exists for them.
+
+`api.oauth.read(provider, path, query)` refuses with a status and Seti's own words when:
+
+- the grant names no such provider, the path is not one it lists exactly, or the query names one
+  it does not list (403, before any request); a query value is up to 200 printable characters;
+- the user has not signed in, or the sign-in lapsed (409);
+- the mod made 6 reads through the sign-in in the last minute or 240 in the last hour, or the
+  provider answered 429 (429, with `retryAfterSeconds` from its Retry-After, at most an hour);
+- the answer is over 256 KB (413), takes more than 10 seconds (504), is not JSON, or has any status
+  but 200 or 204 (502); a redirect is that status, never followed;
+- the EA, an agent or another mod set the read going (403), as for `mcp.read`.
+
+Seti's request goes out through the same fetch mods' `net.fetch` uses: https only, to public
+addresses, Seti's own names refused, pinned to the API host or the token endpoint's host, and with
+no header the mod chooses. A 401 renews the access token once and tries again. A renewal the
+provider refuses with `invalid_grant` ends the sign-in; any other failure keeps it. Tokens and the
+client ID are sealed in Seti's secret store beside its other held sign-ins (`server/src/mods/oauth-store.ts`).
+The audit log records a client ID change, a sign-in started, finished, failed or removed, and a
+failed renewal (once per run of failures), with the provider's error code at most. Each read writes
+one line to the mod's log with the path, the outcome and the time, never the answer. Third-party
+mods cannot ask for `oauth.read`.
 
 ### Commands
 

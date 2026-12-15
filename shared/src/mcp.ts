@@ -27,7 +27,7 @@ export function callbackUrlIssue(raw: string): string | null {
 }
 
 /** The Seti path a direct sign-in returns to: one of Seti's own pages, never another site. */
-const returnPath = z
+export const returnPath = z
   .string()
   .max(500)
   .regex(/^\/(?![/\\])[^\s]*$/, 'return_to must be a path on Seti')

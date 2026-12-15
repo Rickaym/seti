@@ -34,6 +34,9 @@ test('the phone lists mods, turns one on, opens its section and settings, and tu
   await expect(main.getByRole('list', { name: 'What Sample may do' })).toContainText(
     'Reads through your own sign-in to google-calendar',
   )
+  await expect(main.getByRole('list', { name: 'What Sample may do' })).toContainText(
+    'only GET https://api.tunes.test/v1/now with types',
+  )
   await expectFitsPhone(page, "a mod's permissions tab")
 
   await page.goto('/#home')

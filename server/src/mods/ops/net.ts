@@ -33,7 +33,7 @@ interface FetchPlan {
 }
 
 /** Resolves a name for a mod's request; Seti's own names are refused on every hop. */
-async function modLookup(host: string): Promise<{ address: string; family: number }[]> {
+export async function modLookup(host: string): Promise<{ address: string; family: number }[]> {
   const seti = setiHostProblem(host)
   if (seti !== null) {
     throw new HttpError(403, seti)

@@ -8,7 +8,8 @@ const countOf = (value: unknown) => (typeof value === 'number' ? value : 0)
 
 /**
  * Greets with its setting, keeps a count in its own storage, answers its two commands, reads a
- * day of the user's calendar and counts the user's own visits on a route only the user reaches.
+ * day of the user's calendar and what plays through a held sign-in, and counts the user's own
+ * visits on a route only the user reaches.
  */
 export const sampleServer = defineMod({
   manifest,
@@ -28,6 +29,7 @@ export const sampleServer = defineMod({
     api.route('GET', '/agenda', async () => ({
       body: await api.mcp.call('google-calendar', 'list_events', { days: 1 }),
     }))
+    api.route('GET', '/tunes', async () => ({ body: await api.oauth.read('tunes', '/v1/now', { types: 'song' }) }))
     api.route('POST', '/mine', async () => {
       const visits = countOf(await api.storage.get(VISITS)) + 1
       await api.storage.set(VISITS, visits)

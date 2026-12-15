@@ -4,7 +4,7 @@ import { capabilityCache } from './capabilities.js'
 import { fromDelegate } from './ea-guard.js'
 import { errorText } from './error-text.js'
 import { auditMcp } from './mcp-actions.js'
-import { MCP_CALLBACK_PATH } from './mcp-callback-address.js'
+import { MCP_CALLBACK_PATH, SIGN_IN_CALLBACK_PATHS } from './mcp-callback-address.js'
 import { CALLBACK_PAGE_CSP, callbackPage, type CallbackPage, hopPage } from './mcp-direct-page.js'
 import { createSignInResults } from './mcp-direct-state.js'
 import { browserOwner, type DirectOutcome, directSignIn } from './mcp-direct.js'
@@ -16,7 +16,8 @@ const results = createSignInResults()
 
 const FAILED = 'Sign-in not finished'
 
-function respond(c: Context, status: 200 | 403 | 404 | 429, page: CallbackPage): Response {
+/** A sign-in callback's page of Seti's own: no script, no referrer, never cached. */
+export function callbackResponse(c: Context, status: 200 | 403 | 404 | 429, page: CallbackPage): Response {
   c.header('Content-Security-Policy', CALLBACK_PAGE_CSP)
   c.header('Referrer-Policy', 'no-referrer')
   c.header('Cache-Control', 'no-store')
@@ -52,20 +53,24 @@ const queryValue = (c: Context, name: string) => c.req.query(name)?.slice(0, 409
 const HOP = 'hop'
 
 /**
- * A loopback callback without a credential: the Strict local cookie stays behind on the
+ * A loopback sign-in callback without a credential: the Strict local cookie stays behind on the
  * provider's cross-site redirect. One page of Seti's own, with no script, moves the browser
  * to the same address, a same-site navigation that carries it. Null for anything else.
  */
 export function loopbackHop(c: Context): Response | null {
   const url = new URL(c.req.url)
-  if (c.req.method !== 'GET' || url.pathname !== MCP_CALLBACK_PATH || url.searchParams.has(HOP)) {
+  if (c.req.method !== 'GET' || !SIGN_IN_CALLBACK_PATHS.has(url.pathname) || url.searchParams.has(HOP)) {
     return null
   }
   if (currentPublicHost() !== null || !url.searchParams.has('state')) {
     return null
   }
   if (!perClient.take(clientKey(c, false))) {
-    return respond(c, 429, refusal('Too many sign-in attempts from here. Wait a few minutes, then start again.'))
+    return callbackResponse(
+      c,
+      429,
+      refusal('Too many sign-in attempts from here. Wait a few minutes, then start again.'),
+    )
   }
   url.searchParams.set(HOP, '1')
   const next = `${url.pathname}${url.search}`
@@ -81,20 +86,32 @@ export function loopbackHop(c: Context): Response | null {
  */
 export async function mcpCallback(c: Context): Promise<Response> {
   if (!perClient.take(clientKey(c, currentPublicHost() !== null))) {
-    return respond(c, 429, refusal('Too many sign-in attempts from here. Wait a few minutes, then start again.'))
+    return callbackResponse(
+      c,
+      429,
+      refusal('Too many sign-in attempts from here. Wait a few minutes, then start again.'),
+    )
   }
   const owner = browserOwner()
   if (owner === null || fromDelegate()) {
-    return respond(c, 403, refusal('Only you finish a sign-in, in the browser where you are signed in to Seti.'))
+    return callbackResponse(
+      c,
+      403,
+      refusal('Only you finish a sign-in, in the browser where you are signed in to Seti.'),
+    )
   }
   const resultId = c.req.query('result')
   if (resultId !== undefined) {
     const shown = results.read(resultId, owner)
     if (shown === null) {
-      return respond(c, 404, refusal('This sign-in result has expired. Check the server in Settings, MCP servers.'))
+      return callbackResponse(
+        c,
+        404,
+        refusal('This sign-in result has expired. Check the server in Settings, MCP servers.'),
+      )
     }
     const title = shown.ok && shown.server !== null ? `Signed in to ${shown.server}` : FAILED
-    return respond(c, 200, { title, message: shown.message, returnTo: shown.returnTo, ok: shown.ok })
+    return callbackResponse(c, 200, { title, message: shown.message, returnTo: shown.returnTo, ok: shown.ok })
   }
   const query = { state: queryValue(c, 'state'), code: queryValue(c, 'code'), error: queryValue(c, 'error') }
 

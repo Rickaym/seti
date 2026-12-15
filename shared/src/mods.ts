@@ -4,12 +4,13 @@ import type { ModBisectState, ModInstallInfo } from './mod-admin.js'
 import { MOD_POINTS, modContributions, usedPoints, type ModPoint, type ModSettingField } from './mod-contributions.js'
 import { routeCommandProblem } from './mod-ea-reach.js'
 import { modListingFields, type ModDocs, type ModIcon } from './mod-listing.js'
+import { modOauthProviders, oauthProviderWords, USER_ALONE_CAPABILITIES } from './mod-oauth.js'
 import { AVAILABLE_VIEW_PLACES, THIRD_PARTY_VIEW_PLACES } from './mod-places.js'
 import { mcpServers, modAgentEntry, modGlob, modHost } from './mod-scopes.js'
 import { thirdPartyProblem } from './mod-third-party.js'
 
 /** The version of the mod API this Seti offers; a manifest's `seti` range must match it. */
-export const MOD_API_VERSION = '1.48.0'
+export const MOD_API_VERSION = '1.49.0'
 
 /** A mod's id: lowercase words joined by -, so `<mod>.<name>` never reads two ways. */
 export const MOD_ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
@@ -51,6 +52,7 @@ export const MOD_CAPABILITIES = [
   'tasks.ask',
   'tasks.dream',
   'mcp.read',
+  'oauth.read',
 ] as const
 export type ModCapabilityName = (typeof MOD_CAPABILITIES)[number]
 
@@ -91,6 +93,7 @@ export const modCapability = z.discriminatedUnion('name', [
   z.strictObject({ name: z.literal('tasks.ask') }),
   z.strictObject({ name: z.literal('tasks.dream') }),
   z.strictObject({ name: z.literal('mcp.read'), servers: mcpServers }),
+  z.strictObject({ name: z.literal('oauth.read'), providers: modOauthProviders }),
 ])
 export type ModCapability = z.output<typeof modCapability>
 
@@ -136,8 +139,9 @@ export const modManifest = z
     if (manifest.contributes.notifications.length > 0 && !names.includes('notify')) {
       ctx.addIssue({ code: 'custom', path: ['capabilities'], message: 'Notification kinds need the notify capability' })
     }
-    if (names.includes('mcp.read') && !manifest.securitySensitive) {
-      const message = 'A mod that asks for mcp.read sets securitySensitive, so only the user turns it on or changes it'
+    const reads = names.find((name) => USER_ALONE_CAPABILITIES.has(name))
+    if (reads !== undefined && !manifest.securitySensitive) {
+      const message = `A mod that asks for ${reads} sets securitySensitive, so only the user turns it on or changes it`
       ctx.addIssue({ code: 'custom', path: ['securitySensitive'], message })
     }
     const long = manifest.contributes.commands.find(
@@ -378,6 +382,9 @@ const DESCRIBERS: { [K in ModCapabilityName]: Describer<K> } = {
   'mcp.read': (c) =>
     `Reads through your own sign-in to ${listOf(c.servers)}, only with tools the server marks read-only. ` +
     'It never sees your token.',
+  'oauth.read': (c) =>
+    `Reads ${listOf(c.providers.map(oauthProviderWords))} through a sign-in Seti holds for you. ` +
+    'Seti sends each request itself and the mod never sees your token.',
 }
 
 /** A capability in plain words, written by Seti and never by the mod, as consent shows it. */

@@ -7,6 +7,7 @@ import {
   modTitle,
   needsRestart,
   usedPoints,
+  USER_ALONE_CAPABILITIES,
   type ModChangeInput,
   type ModDetail,
   type ModInfo,
@@ -122,15 +123,15 @@ export async function modDetail(id: string): Promise<ModDetail> {
   return { ...(await infoOf(mod)), ...(await modDocs(mod)) }
 }
 
-/** A mod that reads through the user's MCP sign-ins is the user's alone, whatever its flag says. */
+/** A mod that reads through the user's own sign-ins is the user's alone, whatever its flag says. */
 const userAlone = (mod: HostedMod) =>
   mod.tier === 'third-party' ||
   mod.manifest?.securitySensitive === true ||
-  mod.manifest?.capabilities.some((capability) => capability.name === 'mcp.read') === true
+  mod.manifest?.capabilities.some((capability) => USER_ALONE_CAPABILITIES.has(capability.name)) === true
 
 /**
  * The EA and agents at Full may change themes and ordinary bundled mods; a third-party,
- * security-sensitive or MCP-reading mod stays the user's, and no mod ever changes a mod.
+ * security-sensitive or sign-in-reading mod stays the user's, and no mod ever changes a mod.
  */
 function refuseDelegates(mod: HostedMod): void {
   refuseMod('turn mods on or off or change them')

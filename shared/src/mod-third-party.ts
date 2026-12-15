@@ -21,6 +21,7 @@ const RESERVED_NAMES: ReadonlySet<string> = new Set(['seti', 'ea', 'executive as
 /** Capabilities that reach core services, held only by mods reviewed with Seti. */
 const BUNDLED_ONLY_CAPABILITIES: ReadonlySet<string> = new Set([
   'mcp.read',
+  'oauth.read',
   'seti.version',
   'tasks.ask',
   'tasks.dream',

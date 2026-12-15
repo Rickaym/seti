@@ -92,6 +92,7 @@ import { modAdminRoutes } from './routes/mod-admin.js'
 import { modAskRoutes } from './routes/mod-asks.js'
 import { modFrameRoutes } from './routes/mod-frames.js'
 import { modLiveRoutes } from './routes/mod-live.js'
+import { modOauthRoutes } from './routes/mod-oauth.js'
 import { modRoutes } from './routes/mods.js'
 import { notificationRoutes } from './routes/notifications.js'
 import { permissionRoutes, taskPermissionRoutes } from './routes/permissions.js'
@@ -282,6 +283,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaSocket
   app.route('/api/mod-asks', modAskRoutes)
   app.route('/api/mod-frames', modFrameRoutes)
   app.route('/api/mod-live', modLiveRoutes)
+  app.route('/api/mod-oauth', modOauthRoutes)
   app.route('/api/plugins', pluginRoutes)
   app.route('/api/prs', prRoutes)
   app.route('/api/resources', resourceRoutes)

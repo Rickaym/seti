@@ -5,6 +5,12 @@ import type { PublicHost } from './public-surface.js'
 /** The one path a direct sign-in comes back to, on the address the user started it on. */
 export const MCP_CALLBACK_PATH = '/api/mcp/auth/callback'
 
+/** The one path a mod's sign-in (oauth.read) comes back to, on the address it started on. */
+export const MOD_OAUTH_CALLBACK_PATH = '/api/mod-oauth/callback'
+
+/** Every path a provider sends the user's browser back to with a code and a state. */
+export const SIGN_IN_CALLBACK_PATHS: ReadonlySet<string> = new Set([MCP_CALLBACK_PATH, MOD_OAUTH_CALLBACK_PATH])
+
 /**
  * The origin the user started a sign-in on, so the provider sends the browser back there: Seti's
  * own public host when the request came through it, else the page's loopback origin. Never a

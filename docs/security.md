@@ -267,6 +267,7 @@ value that changed since it was read (CFG-5).
 | Secrets an unsandboxed agent asked | 0600 file in the agent's workspace     | that agent                  |
 | Push notification key pair         | sealed row, made on first start        | the push sender             |
 | EA provider key set in Settings    | sealed row                             | `seti.service`, `seti-ea`   |
+| Mods' held sign-ins (`oauth.read`) | sealed rows per mod and provider       | `seti.service`              |
 
 Key files sit in `~/.seti/credentials` (0600 files in a 0700 directory). Each unit loads only its
 own with systemd's `LoadCredential=`, so none reaches an environment variable or a command line,
@@ -958,6 +959,31 @@ writes as read-only under one of the two names Rich status calls, `search_calend
 `list_upcoming_meetings`, Rich status would call it with a date window every few minutes while
 its card or Today shows. Its Join and Open buttons take any https path on `meet.google.com`,
 `zoom.us` or its subdomains, and `teams.microsoft.com`; the host is checked, the path is not.
+
+## Mods that read through a sign-in Seti holds
+
+A mod with the `oauth.read` capability reads one HTTP API, such as Spotify's, through an OAuth
+sign-in that Seti's server runs and keeps ([MOD-45](protocol.md#17-mods)). Only mods bundled with
+Seti may hold it, the mod is security-sensitive, and consent names the provider, its scopes, where
+you sign in and every URL the mod may read; an update that changes any of them asks again.
+
+You register an app with the provider and paste its client ID in the mod's settings, where Seti
+shows the redirect URI to register: its own `/api/mod-oauth/callback` on the address you use. The
+sign-in uses PKCE with no client secret, so Seti holds no secret that could sign in as your app.
+The client ID and the tokens are sealed in Seti's secret store and never reach the mod, its page,
+a log or the audit log. Only you, signed in to Seti, set the client ID, connect or disconnect; the
+EA, agents, mods and paired devices are refused by the server, and the EA has no tool for it.
+
+What it can reach: GET requests Seti itself sends to the exact paths the grant lists on its one API
+host, with your token added by Seti and no header the mod picks, within the limits of
+[MOD-46](protocol.md#17-mods). Redirects are not followed, and the answer is cut off past 256 KB.
+What it cannot reach: any other path, host or method, the token, or a read on behalf of the EA, an
+agent or another mod. The scopes bound what the token could do even if Seti were tricked; the path
+list bounds what Seti will send with it.
+
+Disconnect removes the tokens; the provider may still list Seti's app as connected until you revoke
+it in your account there. A renewal the provider refuses as `invalid_grant` ends the sign-in, and
+the audit log says so.
 
 ## WhatsApp names on requests
 

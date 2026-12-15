@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0
+
+`GET /tunes` reads what plays on a made-up service through a sign-in Seti holds for the user
+(`oauth.read`), for tests. Needs mod API 1.49.
+
 ## 1.3.0
 
 `GET /agenda` reads a day of the calendar through the user's own sign-in (`mcp.read`), and

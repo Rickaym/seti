@@ -38,6 +38,7 @@ const ICONS: Readonly<Record<ModCapabilityName, LucideIcon>> = {
   'tasks.ask': MessageCircleQuestionMark,
   'tasks.dream': Moon,
   'mcp.read': Plug,
+  'oauth.read': KeyRound,
 }
 
 function ConnectionPicker({

@@ -228,7 +228,7 @@ export const currentPublicHost = (): PublicHost | null => publicHosts.getStore()
  * The origin Seti is served on for this request: the public host's, else the loopback scheme,
  * name and port the request names in its Host header; null for a Host that is not Seti's.
  */
-function servedOrigin(c: Context): string | null {
+export function servedOrigin(c: Context): string | null {
   const publicHost = currentPublicHost()
   if (publicHost !== null) {
     return publicHost.origin
