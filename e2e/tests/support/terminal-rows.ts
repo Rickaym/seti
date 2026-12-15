@@ -143,10 +143,13 @@ export async function expectRowsThrough(page: Page, flow: RowsFlow): Promise<voi
   if (!keyboard) {
     return
   }
+  const typing = page.locator('html')
   await terminalInput(scope).focus()
   await page.setViewportSize({ width: size.width, height: size.height - KEYBOARD_PX })
+  await expect(typing, 'typing mode hands the terminal the room').toHaveAttribute('data-typing', '')
   await expectRowsFit(scope, 'with the keyboard up')
   await terminalInput(scope).blur()
   await page.setViewportSize(size)
+  await expect(typing, 'typing mode ends a moment after the keyboard').not.toHaveAttribute('data-typing')
   await expectRowsFit(scope, 'with the keyboard down', resting)
 }
