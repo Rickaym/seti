@@ -4639,15 +4639,21 @@ Optional and off by default: a maintenance session per agent that consolidates i
   and its card.
 - API-43: An agent's quiet line (its row's reason or live line (API-25), the header's reason and
   the phone's line under the name (API-26), the Needs you strip and card on Home, a request
-  group's header and the share picker) is written in when its text changes while the user sees
-  it: the old text fades out in about 120 ms, then the new text reveals from left to right behind
-  a soft-edged mask as it fades in, over about 400 ms with an ease-out curve. A line that appears
-  is written in the same way, and one that goes away fades out. The line's text is the new text
-  at once, the line keeps its height and its cut-off with an ellipsis, and nothing is announced to
-  screen readers. Only a change of the shown text moves it: first sight of an agent in a page
-  load, the same text polled again, a row that reorders with the same text, scrolls into view or
-  comes back after the user left the page, and a line on a hidden page stay still. A reader who
-  asked for less motion sees the new text with no movement.
+  group's header and the share picker) is retyped when its text changes while the user sees it:
+  the old text is erased from its end, one character at a time, back to where old and new first
+  differ (all of it when they share no start), then the rest of the new text is typed, with a thin
+  caret in the agent's colour (the text colour for a line with none) that goes when it ends. A
+  character erases in 12 to 18 ms and types in 22 to 32 ms, varied slightly, and the whole change
+  takes at most about 900 ms, a long line going faster. A line that appears is typed only, one
+  that goes away is erased only. A newer text that arrives mid-change retypes from the characters
+  on screen; changes never queue. The line keeps its height, width and cut-off with an ellipsis,
+  and the motion runs inside its visible part. Screen readers hear the final text once, as a
+  polite live region; the moving characters are hidden from them. Only a change of the shown text
+  on screen moves it: first sight of an agent in a page load, the same text polled again, a row
+  that reorders with the same text, scrolls into view or comes back after the user left the page,
+  a row scrolled out of view and a line on a hidden page stay still and start no timers. At most
+  four lines retype at once on a page; a change beyond that shows its new text at once, as it
+  does for a reader who asked for less motion.
 - API-34: An agent's Terminal tab (API-26), a full-screen sheet on a phone, lists the terminals
   opened in the agent's folder as sub-tabs, then, set apart from them, the home folder's
   terminals: this browser's, a layout's terminal panels and those another device opened, every one
