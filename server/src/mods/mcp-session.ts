@@ -53,7 +53,7 @@ async function openSession(target: McpTarget, send: Send): Promise<boolean> {
     id: init.sessionId,
     version: typeof version === 'string' && VERSION.test(version) ? version : SESSION_VERSION,
   })
-  await send(target, { method: 'notifications/initialized', params: {} })
+  await send(target, { method: 'notifications/initialized', params: {}, maxBytes: INIT_BYTES })
   sessionServers.set(target.url.href, Date.now() + KEEP_MS)
   return true
 }

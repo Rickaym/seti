@@ -68,25 +68,37 @@ function rpcOf(text: string): Json | null {
   return null
 }
 
-/** The body as text, or null once it passes `max` bytes, read no further than that. */
-async function cappedText(res: Response, max: number | undefined): Promise<string | null> {
-  if (max === undefined) {
-    return res.text()
-  }
+/** Whether the complete lines of an event stream already hold the answer, so reading can stop. */
+const answered = (text: string) => rpcOf(text.slice(0, text.lastIndexOf('\n') + 1)) !== null
+
+/**
+ * The body as text, or null once it passes `max` bytes, read no further than that. An event
+ * stream is read only until its answer arrives, since a server may leave it open after.
+ */
+async function cappedText(res: Response, max = Infinity): Promise<string | null> {
   if (Number(res.headers.get('content-length') ?? 0) > max) {
     await res.body?.cancel()
     return null
   }
-  const reader = (res.body as ReadableStream<Uint8Array> | null)?.getReader()
+  const body = res.body as ReadableStream<Uint8Array> | null
+  if (body === null) {
+    return ''
+  }
+  const stream = (res.headers.get('content-type') ?? '').includes('text/event-stream')
+  const reader = body.getReader()
   const chunks: Uint8Array[] = []
   let size = 0
-  for (let read = await reader?.read(); read !== undefined && !read.done; read = await reader?.read()) {
+  for (let read = await reader.read(); !read.done; read = await reader.read()) {
     size += read.value.byteLength
     if (size > max) {
-      await reader?.cancel()
+      await reader.cancel()
       return null
     }
     chunks.push(read.value)
+    if (stream && answered(Buffer.concat(chunks).toString('utf8'))) {
+      await reader.cancel()
+      break
+    }
   }
   return Buffer.concat(chunks).toString('utf8')
 }

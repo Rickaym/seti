@@ -68,14 +68,19 @@ function takeRead(modId: string): void {
 
 const sameUrl = (a: URL, b: URL) => a.origin === b.origin && trimSlash(a.pathname) === trimSlash(b.pathname)
 
-/** Whether the user added a server at `url` to their own MCP servers, under whatever name. */
+const serversIn = (entry: unknown): unknown[] =>
+  isRecord(entry) && isRecord(entry.mcpServers) ? Object.values(entry.mcpServers) : []
+
+/** Whether the user added a server at `url` to their MCP servers, at any scope and under any name. */
 function added(url: URL): boolean {
   const host = readHostConfig()
-  const servers = isRecord(host.mcpServers) ? Object.values(host.mcpServers) : []
-  return servers.some(
-    (entry) =>
-      isRecord(entry) && typeof entry.url === 'string' && URL.canParse(entry.url) && sameUrl(new URL(entry.url), url),
-  )
+  const projects = isRecord(host.projects) ? Object.values(host.projects) : []
+  return [host, ...projects]
+    .flatMap(serversIn)
+    .some(
+      (entry) =>
+        isRecord(entry) && typeof entry.url === 'string' && URL.canParse(entry.url) && sameUrl(new URL(entry.url), url),
+    )
 }
 
 /**
