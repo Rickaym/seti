@@ -3,8 +3,8 @@ import { ShieldAlert, X } from 'lucide-react'
 import { memo, useContext, useMemo, useState, type ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
 import { FindFocusContext } from '@/hooks/useFindMarks'
-import { shellPurpose } from '@/lib/tool-sentence'
-import { durationOf, groupLabel, kindTallies, refusals, tallyTitle, toolSummary } from '@/lib/tool-summary'
+import { liveSentence, shellPurpose } from '@/lib/tool-sentence'
+import { durationOf, groupLabel, kindTallies, refusals, tallyTitle, toolKind, toolSummary } from '@/lib/tool-summary'
 import { resultText, rowCalls, type BackgroundStatus, type ToolResultRef, type ToolUseBlock } from '@/lib/transcript'
 import { cn } from '@/lib/utils'
 import { OutwardMark, RunningFor, Spinner, ToolKindIcon } from '@/panels/tasks/ToolCall'
@@ -103,26 +103,75 @@ function holds(rows: readonly WireRow[], results: ToolGroupProps['results'], id:
   return id !== null && (rows.some((row) => row.id === id) || results.some((result) => result?.rowId === id))
 }
 
+/** A running group's line: only what its current call does, in plain words, and for how long. */
+function LiveLine({ call }: { call: GroupCall }) {
+  const sentence = liveSentence(call.block)
+  return (
+    <>
+      <ToolKindIcon kind={toolKind(call.block)} className="size-3.5 text-muted-foreground/70" />
+      <Hint slow text={sentence}>
+        <span className="min-w-0 flex-1 truncate font-medium text-foreground" data-testid="tool-group-last">
+          {sentence}
+        </span>
+      </Hint>
+      <span
+        className="flex shrink-0 items-center gap-1 text-muted-foreground tabular-nums"
+        data-testid="tool-group-running"
+      >
+        <Spinner />
+        <RunningFor since={call.at} />
+      </span>
+    </>
+  )
+}
+
+interface DoneProps {
+  calls: readonly GroupCall[]
+  results: ToolGroupProps['results']
+  refused: readonly string[]
+  watching: boolean
+}
+
+/** A finished group's line: what its calls did in counts, its latest call, marks and duration. */
+function DoneLine({ calls, results, refused, watching }: DoneProps) {
+  const label = useMemo(() => groupLabel(calls.map((call) => call.block)), [calls])
+  const failed = results.filter((result) => result?.failed === true).length
+  const [first, last] = [calls[0], calls.at(-1)]
+  const lastResult = results.findLast((result) => result !== undefined)
+  const took = first === undefined ? null : durationOf(first.at, lastResult?.at)
+  return (
+    <>
+      <KindIcon calls={calls} results={results} />
+      <Hint slow text={label}>
+        <span
+          className={cn('min-w-0 truncate font-medium text-foreground', failed > 0 && 'text-destructive')}
+          data-testid="tool-group-label"
+        >
+          {label}
+        </span>
+      </Hint>
+      {last !== undefined && <LastCall block={last.block} />}
+      <GroupMarks outward={calls.filter((call) => call.outward).length} refused={refused} failed={failed} />
+      <span className="flex shrink-0 items-center gap-1 text-muted-foreground tabular-nums">
+        {watching && <Spinner />}
+        {took}
+      </span>
+    </>
+  )
+}
+
 /** A run of tool calls on one line; opening it lists each call as its own compact row. */
 function ToolGroupView({ rows, results, background, running, renderRow }: ToolGroupProps) {
   const [expanded, setExpanded] = useState(false)
   const focusId = useContext(FindFocusContext)
   const open = expanded || holds(rows, results, focusId)
   const calls = useMemo(() => groupCalls(rows), [rows])
-  const label = useMemo(() => groupLabel(calls.map((call) => call.block)), [calls])
-  const failed = results.filter((result) => result?.failed === true).length
-  const outward = calls.filter((call) => call.outward).length
   const refused = useMemo(
     () => results.flatMap((result) => (result === undefined ? [] : refusals(resultText(result)))),
     [results],
   )
-  const pending = running ? calls.findIndex((_, n) => results[n] === undefined) : -1
-  const live = calls[pending]
-  const last = live ?? calls.at(-1)
-  const first = calls[0]
-  const lastResult = results.findLast((result) => result !== undefined)
-  const took = first === undefined ? null : durationOf(first.at, lastResult?.at)
-  const watching = background.some((status) => status === 'running')
+  const live = running ? calls.find((_, n) => results[n] === undefined) : undefined
+  const failed = results.some((result) => result?.failed === true)
   return (
     <div
       data-tool-group=""
@@ -132,7 +181,7 @@ function ToolGroupView({ rows, results, background, running, renderRow }: ToolGr
       data-ends="tool"
       className={cn(
         'border-border border-l-0 bg-transparent text-ui',
-        (failed > 0 || refused.length > 0) && 'border-destructive',
+        (failed || refused.length > 0) && 'border-destructive',
       )}
     >
       <button
@@ -144,30 +193,15 @@ function ToolGroupView({ rows, results, background, running, renderRow }: ToolGr
           setExpanded(!open)
         }}
       >
-        <KindIcon calls={calls} results={results} />
-        <Hint slow text={label}>
-          <span
-            className={cn('min-w-0 truncate font-medium text-foreground', failed > 0 && 'text-destructive')}
-            data-testid="tool-group-label"
-          >
-            {label}
-          </span>
-        </Hint>
-        {last !== undefined && <LastCall block={last.block} />}
-        <GroupMarks outward={outward} refused={refused} failed={failed} />
         {live === undefined ? (
-          <span className="flex shrink-0 items-center gap-1 text-muted-foreground tabular-nums">
-            {watching && <Spinner />}
-            {took}
-          </span>
+          <DoneLine
+            calls={calls}
+            results={results}
+            refused={refused}
+            watching={background.some((status) => status === 'running')}
+          />
         ) : (
-          <span
-            className="flex shrink-0 items-center gap-1 text-muted-foreground tabular-nums"
-            data-testid="tool-group-running"
-          >
-            <Spinner />
-            <RunningFor since={live.at} />
-          </span>
+          <LiveLine call={live} />
         )}
       </button>
       {open && (
