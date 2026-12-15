@@ -3,12 +3,16 @@ import type { Page } from '@playwright/test'
 import { openSeedDb } from './db.js'
 import { paths } from './env.js'
 
-/** One line the page marked as changing, as it stood the moment it was marked. */
-export interface LineMark {
-  mode: string
+/** One text a changing line showed while it was retyped, with where it was and its box then. */
+export interface LineFrame {
   text: string
-  inRow: boolean
-  animations: number
+  /** The agent whose row holds the line; null for a line outside the agent list. */
+  task: string | null
+  /** The line's height, and the row's when it is in one, which retyping must not change. */
+  height: number
+  rowHeight: number | null
+  /** The thin caret showed behind the text. */
+  caret: boolean
 }
 
 /** Seeds a running agent with no session, so its status line changes only when a test sets it. */
@@ -28,56 +32,65 @@ export async function updateAgent(id: string, column: 'status_line' | 'title', v
   await db.close()
 }
 
-/** Records every line the page marks as changing, from the first paint on, in `__lineMarks`. */
-export async function watchLineMarks(page: Page): Promise<void> {
+/** Records every text a retyping line shows, from the first paint on, and the most at once. */
+export async function watchLineFrames(page: Page): Promise<void> {
   await page.addInitScript(() => {
-    const marks: LineMark[] = []
-    Reflect.set(window, '__lineMarks', marks)
-    const note = (element: Element) => {
-      const mode = element.getAttribute('data-changing')
-      if (mode !== null) {
-        marks.push({
-          mode,
-          text: element.textContent,
-          inRow: element.closest('[data-task-id]') !== null,
-          animations: element.getAnimations().length,
-        })
-      }
-    }
-    const onAdded = (node: Node) => {
-      if (node instanceof Element) {
-        note(node)
-        node.querySelectorAll('[data-changing]').forEach(note)
-      }
+    const frames: unknown[] = []
+    const state = { most: 0 }
+    Reflect.set(window, '__lineFrames', frames)
+    Reflect.set(window, '__lineMost', state)
+    const note = (typing: Element) => {
+      const line = typing.parentElement?.parentElement
+      const row = typing.closest('[data-task-id]')
+      frames.push({
+        text: typing.textContent,
+        task: row?.getAttribute('data-task-id') ?? null,
+        height: line?.getBoundingClientRect().height ?? 0,
+        rowHeight: row === null ? null : row.getBoundingClientRect().height,
+        caret: typing.querySelector('[data-line-caret]') !== null,
+      })
     }
     new MutationObserver((records) => {
+      const touched = new Set<Element>()
       for (const record of records) {
-        if (record.type === 'attributes' && record.target instanceof Element) {
-          note(record.target)
+        const target = record.target instanceof Element ? record.target : record.target.parentElement
+        const typing = target?.closest('[data-line-typing]')
+        if (typing !== null && typing !== undefined) {
+          touched.add(typing)
         }
-        record.addedNodes.forEach(onAdded)
+        record.addedNodes.forEach((node) => {
+          if (node instanceof Element) {
+            node.querySelectorAll('[data-line-typing]').forEach((each) => touched.add(each))
+            if (node.matches('[data-line-typing]')) {
+              touched.add(node)
+            }
+          }
+        })
       }
-    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-changing'] })
+      touched.forEach(note)
+      state.most = Math.max(state.most, document.querySelectorAll('[data-line-typing]').length)
+    }).observe(document, { subtree: true, childList: true, characterData: true })
   })
 }
 
-/** The marks recorded since the last call, which clears them. */
-export async function takeLineMarks(page: Page): Promise<LineMark[]> {
-  return page.evaluate(() => {
-    const marks = Reflect.get(window, '__lineMarks') as LineMark[]
-    return marks.splice(0)
-  })
+/** The frames recorded since the last call, which clears them. */
+export async function takeLineFrames(page: Page): Promise<LineFrame[]> {
+  return page.evaluate(() => (Reflect.get(window, '__lineFrames') as LineFrame[]).splice(0))
 }
 
-/** Animations running on agent lines now, the old line fading out included. */
+/** The most lines that retyped at once since the page loaded. */
+export async function mostRetyping(page: Page): Promise<number> {
+  return page.evaluate(() => (Reflect.get(window, '__lineMost') as { most: number }).most)
+}
+
+/** Lines retyping now. */
 export async function lineAnimations(page: Page): Promise<number> {
-  return page.evaluate(
-    () =>
-      document
-        .getAnimations()
-        .filter(
-          (animation) =>
-            animation instanceof CSSAnimation && ['line-write-in', 'line-fade-out'].includes(animation.animationName),
-        ).length,
-  )
+  return page.locator('[data-line-typing]').count()
 }
+
+/** The texts one line showed, in order, with repeats in a row dropped. */
+export const textsOf = (frames: readonly LineFrame[], inRow: boolean): string[] =>
+  frames
+    .filter((frame) => (frame.task !== null) === inRow)
+    .map((frame) => frame.text)
+    .filter((text, n, all) => n === 0 || all[n - 1] !== text)

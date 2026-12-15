@@ -1,14 +1,9 @@
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
+import { useRetype, type RetypeChange } from '@/hooks/useRetype'
 import { lineMemory } from '@/lib/line-memory'
 import { prefersReducedMotion } from '@/lib/motion'
 import { cn } from '@/lib/utils'
-
-/** One change being shown: its count, which restarts the animation, and the text it replaced. */
-interface Change {
-  run: number
-  was: string | null
-}
 
 /** Where the line was last drawn, and its parent, which stays while the line itself is gone. */
 interface Place {
@@ -16,15 +11,45 @@ interface Place {
   parent: HTMLElement | null
 }
 
-/** Whether the line is on screen at all; a hidden page or a narrow header shows no change. */
+interface Area {
+  top: number
+  bottom: number
+  left: number
+  right: number
+}
+
+const clip = (area: Area, box: Area): Area => ({
+  top: Math.max(area.top, box.top),
+  bottom: Math.min(area.bottom, box.bottom),
+  left: Math.max(area.left, box.left),
+  right: Math.min(area.right, box.right),
+})
+
+/** Whether any of the element shows in the window and in every box that scrolls or clips it. */
+function onScreen(element: HTMLElement): boolean {
+  let area = clip(element.getBoundingClientRect(), {
+    top: 0,
+    bottom: window.innerHeight,
+    left: 0,
+    right: window.innerWidth,
+  })
+  for (let node = element.parentElement; node !== null && node !== document.body; node = node.parentElement) {
+    if (getComputedStyle(node).overflow !== 'visible') {
+      area = clip(area, node.getBoundingClientRect())
+    }
+  }
+  return area.top < area.bottom && area.left < area.right
+}
+
+/** Whether the line is on screen: not on a hidden page, in a narrow header or scrolled away. */
 function drawn(place: Place | null): boolean {
   const target = place?.element.isConnected === true ? place.element : place?.parent
-  return target !== null && target !== undefined && target.getClientRects().length > 0
+  return target !== null && target !== undefined && target.getClientRects().length > 0 && onScreen(target)
 }
 
 /** The change a line is showing; a real change of its text starts one, its animation ends it. */
 function useLineChange(track: string, text: string | null) {
-  const [change, setChange] = useState<Change | null>(null)
+  const [change, setChange] = useState<RetypeChange | null>(null)
   const last = useRef<{ text: string | null } | null>(null)
   const place = useRef<Place | null>(null)
   useLayoutEffect(() => {
@@ -73,17 +98,9 @@ interface ChangingTextProps {
 
 const STACK = 'grid min-w-0 grid-cols-[minmax(0,1fr)] *:[grid-area:1/1] *:max-w-full *:justify-self-start'
 
-/** How the line enters: written in where there was none, or after the old one fades. */
-const entry = (change: Change | null) => {
-  if (change === null) {
-    return undefined
-  }
-  return change.was === null ? 'in' : 'swap'
-}
-
 /**
- * A quiet line whose new text is written in when it changes, while the old one fades out; the
- * text node holds the new text at once, and nothing moves on first sight or with reduced motion.
+ * A quiet line that, when its text changes, is erased back to where the texts differ and typed
+ * again behind a thin caret; nothing moves on first sight, off screen or with reduced motion.
  */
 export function ChangingText({
   text,
@@ -95,18 +112,17 @@ export function ChangingText({
   hint = false,
 }: ChangingTextProps) {
   const { change, settle, ref } = useLineChange(track, text)
-  const was = change?.was ?? null
-  if (text === null && was === null) {
+  const shown = useRetype(text ?? '', change, settle)
+  if (text === null && shown === null) {
     return null
   }
   const fit = twoLines ? 'line-clamp-2' : 'truncate'
   const line = text !== null && (
     <span
-      key={change?.run ?? 0}
       data-testid={testId}
-      data-changing={entry(change)}
-      className={fit}
-      onAnimationEnd={settle}
+      data-changing={shown === null ? undefined : 'retype'}
+      aria-live="polite"
+      className={cn(fit, shown !== null && 'opacity-0')}
     >
       {text}
     </span>
@@ -116,14 +132,13 @@ export function ChangingText({
       {lead}
       <span className={STACK}>
         {line !== false && hint ? <Hint text={text}>{line}</Hint> : line}
-        {was !== null && (
-          <span
-            aria-hidden
-            data-line-was=""
-            className={cn(fit, 'pointer-events-none select-none')}
-            onAnimationEnd={text === null ? settle : undefined}
-          >
-            {was}
+        {shown !== null && (
+          <span aria-hidden data-line-typing="" className={cn(fit, 'pointer-events-none select-none')}>
+            {shown}
+            <span
+              data-line-caret=""
+              className="ml-px inline-block h-[1em] w-px bg-[var(--agent-stripe,currentColor)] align-[-0.1em]"
+            />
           </span>
         )}
       </span>
