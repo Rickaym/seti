@@ -6,7 +6,8 @@ import { sql } from './db.js'
 import { runOnShape } from './migrations-on-shapes.js'
 import { migrate } from './pg.js'
 import { verifyAuditChain } from './store/audit.js'
-import { MIGRATIONS, type Migration } from './store/schema.js'
+import type { Migration } from './store/migration.js'
+import { MIGRATIONS } from './store/schema.js'
 
 const LATEST = MIGRATIONS.at(-1)?.version ?? 0
 const ROWS = 40

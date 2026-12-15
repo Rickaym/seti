@@ -71,6 +71,16 @@ function ContextMenuCheckboxItem({
   )
 }
 
+function ContextMenuSeparator({ className, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Separator>) {
+  return (
+    <ContextMenuPrimitive.Separator
+      data-slot="context-menu-separator"
+      className={cn('my-1 h-px bg-border', className)}
+      {...props}
+    />
+  )
+}
+
 function ContextMenuShortcut({ className, ...props }: React.ComponentProps<'kbd'>) {
   return (
     <kbd
@@ -86,6 +96,7 @@ export {
   ContextMenuCheckboxItem,
   ContextMenuContent,
   ContextMenuItem,
+  ContextMenuSeparator,
   ContextMenuShortcut,
   ContextMenuTrigger,
 }

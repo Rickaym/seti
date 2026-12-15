@@ -1,5 +1,5 @@
 import type { ModKit, UiModApi } from '@seti/mod-api'
-import { CalendarClock, Video } from 'lucide-react'
+import { CalendarClock } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { DayView } from './DayView.js'
 import {
@@ -35,7 +35,9 @@ function Kicker({
 }) {
   return (
     <div className="flex min-w-0 items-center gap-1.5 text-meta">
-      <span className={attention ? 'flex text-attention' : 'flex text-muted-foreground'}>{icon}</span>
+      <span className={attention ? 'flex items-center text-attention' : 'flex items-center text-muted-foreground'}>
+        {icon}
+      </span>
       <span className={attention ? 'font-medium text-attention' : 'font-medium text-muted-foreground'}>{label}</span>
       <span className="ml-auto shrink-0 text-muted-foreground tabular-nums">{right}</span>
     </div>
@@ -55,14 +57,24 @@ function Headline({ kit, item, line }: { kit: ModKit; item: PresenceItem; line: 
   )
 }
 
-function Meeting({ kit, item, now }: { kit: ModKit; item: PresenceItem; now: number }) {
+/** The kicker's time: the live one, or when the source last worked while it is stale. */
+const kickerTime = (asOf: string | null, live: string) => (asOf === null ? live : `as of ${clock(asOf)}`)
+
+interface StateProps {
+  kit: ModKit
+  item: PresenceItem
+  now: number
+  asOf: string | null
+}
+
+function Meeting({ kit, item, now, asOf }: StateProps) {
   const fact = factOf(item, now)
   return (
     <>
       <Kicker
-        icon={<Video className="size-3.5" />}
+        icon={<span className="size-1.5 rounded-full bg-current" />}
         label={item.kind === 'call' ? 'On a call' : 'In a meeting'}
-        right={elapsed(item.started, now)}
+        right={kickerTime(asOf, elapsed(item.started, now))}
         attention
       />
       <Headline kit={kit} item={item} line={untilLine(item)} />
@@ -80,13 +92,13 @@ function Meeting({ kit, item, now }: { kit: ModKit; item: PresenceItem; now: num
   )
 }
 
-function NextUp({ kit, item, now }: { kit: ModKit; item: PresenceItem; now: number }) {
+function NextUp({ kit, item, now, asOf }: StateProps) {
   return (
     <>
       <Kicker
         icon={<CalendarClock className="size-3.5" />}
         label="Next up"
-        right={`in ${minutes(minutesUntil(item.started, now))}`}
+        right={kickerTime(asOf, `in ${minutes(minutesUntil(item.started, now))}`)}
         attention={false}
       />
       <Headline kit={kit} item={item} line={range(item)} />
@@ -118,9 +130,9 @@ function OneRow({ kit, item, label }: { kit: ModKit; item: PresenceItem; label: 
 function CardBody({ kit, state, now }: { kit: ModKit; state: CardState; now: number }) {
   switch (state.kind) {
     case 'meeting':
-      return <Meeting kit={kit} item={state.item} now={now} />
+      return <Meeting kit={kit} item={state.item} now={now} asOf={state.asOf} />
     case 'next':
-      return <NextUp kit={kit} item={state.item} now={now} />
+      return <NextUp kit={kit} item={state.item} now={now} asOf={state.asOf} />
     case 'focus':
       return <OneRow kit={kit} item={state.item} label="Focus block" />
     case 'away':
@@ -131,11 +143,11 @@ function CardBody({ kit, state, now }: { kit: ModKit; state: CardState; now: num
 /** The card above the EA: one state at a time, the whole card opening your day beside it. */
 export function StatusCard({ api, source }: { api: UiModApi; source: PresenceSource }) {
   const { kit } = api
-  const now = useNow(api, 1000)
+  const now = useNow(1000)
   const settings = api.useSettings()
   const { presence, poll } = usePresence(source, now, settings)
   const [open, setOpen] = useState(false)
-  const state = cardState(presence)
+  const state = cardState(presence, now)
   if (settings?.card === false || presence === undefined || state === null) {
     return null
   }
@@ -149,7 +161,12 @@ export function StatusCard({ api, source }: { api: UiModApi; source: PresenceSou
             className="absolute -inset-x-2.5 -inset-y-2 rounded-lg hover:bg-accent/50 focus-ring"
           />
         </kit.Popover.Trigger>
-        <div className="pointer-events-none relative flex min-w-0 flex-col gap-2">
+        <div
+          className={kit.cn(
+            'pointer-events-none relative flex min-w-0 flex-col gap-2',
+            state.asOf !== null && 'opacity-60',
+          )}
+        >
           <CardBody kit={kit} state={state} now={now} />
         </div>
       </div>
@@ -162,10 +179,10 @@ export function StatusCard({ api, source }: { api: UiModApi; source: PresenceSou
 
 /** The card's form in the collapsed rail: one icon, saying the kicker and title in its tooltip. */
 export function StatusMark({ api, source }: { api: UiModApi; source: PresenceSource }) {
-  const now = useNow(api, 30_000)
+  const now = useNow(30_000)
   const settings = api.useSettings()
   const { presence } = usePresence(source, now, settings)
-  const state = cardState(presence)
+  const state = cardState(presence, now)
   if (settings?.card === false || state === null) {
     return null
   }
@@ -174,7 +191,11 @@ export function StatusMark({ api, source }: { api: UiModApi; source: PresenceSou
   return (
     <api.kit.Hint text={line}>
       <span role="img" aria-label={line} className="flex size-8 items-center justify-center rounded-lg">
-        <Icon className={state.kind === 'meeting' ? 'size-4 text-attention' : 'size-4 text-muted-foreground'} />
+        <Icon
+          className={
+            state.kind === 'meeting' && state.asOf === null ? 'size-4 text-attention' : 'size-4 text-muted-foreground'
+          }
+        />
       </span>
     </api.kit.Hint>
   )

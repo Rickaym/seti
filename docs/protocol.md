@@ -57,8 +57,8 @@ between two steps; an interrupt; a hook at subagent start.
 
 - ENT-1: An agent MUST have: `id`, `title`, `cwd`, `sandbox`, `home_access`, `profile_id`,
   `seti_control`, `bypass_until`, `pr_urls`, `input_mode`, `session_id`, `status`, `model`,
-  `cost_usd`, `last_error`, `archived_at`, `pinned`, `workspace_id`, `notifications_muted`,
-  `status_line`, `unseen`, `asking`, `closing_line`, `blocked`, `limit_wait`, `disk_wait`,
+  `cost_usd`, `last_error`, `archived_at`, `pinned`, `workspace_id`, `folder`,
+  `notifications_muted`, `status_line`, `unseen`, `asking`, `closing_line`, `blocked`, `limit_wait`, `disk_wait`,
   `delegated_by`.
 - ENT-2: Stored status. A turn start clears each; the turn end clears `running`.
 
@@ -291,6 +291,26 @@ between two steps; an interrupt; a hook at subagent start.
 - ENT-17: Workspace: `id`, `name` (at most 60, unique ignoring case), `position`, `created_at`. An
   agent started without one joins the first by position. The last workspace, and one holding any
   agent (archived included), MUST NOT be deleted.
+- ENT-32: An agent MAY sit in one list folder of its workspace: `folder`, a path of at most two
+  names joined by `/` ("Customers/Acme"), each 1 to 32 characters on one plain line, with no `/`
+  at either end. Case is kept and paths compare ignoring case. There are no folder records: a
+  folder exists while an agent of the workspace names it. The user, or the EA, sets it through
+  the agent's update (`folder`, null for none), audited as `task.folder_changed`; archiving,
+  restoring and a move to another workspace keep it. `POST /api/workspaces/<id>/folders/rename`
+  (`from`, `to`) renames a folder for every agent in it and in its folders, archived ones
+  included, as one `workspace.folder_renamed` entry, and is refused whole (400) when a folder
+  would nest three deep. While an agent of the shown workspace has a folder, the agent list keeps
+  Needs you at the top as it is, listing every agent that needs the user, and shows the rest as a
+  tree in place of Running and Idle: folders alphabetically as headings that fold, each with a
+  chevron, its name, how many agents it holds and, when some need the user, a diamond with how
+  many, kept while folded; second-level folders one step inside; the agents in a folder running
+  first, each part in list order; then the agents in none under no heading. Folds are kept per
+  browser, and going to an agent opens its folder. A filter lists its matches flat as before and
+  matches folder names. Move to folder, in the agent's settings and its More menu or actions
+  sheet, suggests the workspace's folders as the user types; on a desktop a row dropped on a
+  folder moves the agent there and one dropped below the folders takes it out; a folder
+  heading's menu renames it. With no folder in the workspace the list is unchanged; the rail and
+  the grid show no folders.
 - ENT-23: A role is a context text the user writes, at most one per agent; peers see its first
   line. Seti ships no roles of its own, only example texts the user may add as roles (ENT-27). A
   role MAY name a runtime and a model; only the user sets
@@ -4152,7 +4172,14 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `teams.microsoft.com`. Its Wispr Flow source reads only through `mcp.read` on `wispr-flow`
   (MOD-40), only while the user's own route asks, at most every three minutes, and a source with
   no readable calendar tool says so in the mod's settings. The mod and each source start off; with
-  no source on, its card renders nothing.
+  no source on, its card renders nothing. The card, the panel and Today judge what is on by the
+  browser's own clock, however old the last poll: an event drops at its end, and next up shows as
+  on from its start. When a source's read fails, the events it last read serve for 15 minutes from
+  its last good read and then expire; meanwhile the source is stale and the card shows dimmed, with
+  the time of that read in place of its timer. A read of upcoming events alone, such as Wispr
+  Flow's `list_upcoming_meetings`, keeps a meeting read before it began through its scheduled end.
+  With `SETI_RICH_STATUS_DEMO=1` a made-up day replaces Wispr Flow behind the same switch, never
+  beside it, and its row says Demo data; the mod has no demo setting.
   Why: a calendar names people and plans the user never chose to share with agents.
 
 ## 18. Public surfaces
@@ -4453,7 +4480,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   a diamond while it waits on the user, a speech shape for a question, a dot in a faint ring while
   it runs, outline, filled or marked squares for idle, done and failed. The
   agent list opens with the Needs you agents, each with its reason line, then Running and Idle,
-  each group with its count. The three are plain groups, the same in the sidebar and on a phone,
+  each group with its count, or the folders of ENT-32. The three are plain groups, the same in the sidebar and on a phone,
   with no box and no fold; their headings share one quiet style, and the diamond alone marks
   Needs you, which is absent when no agent needs the user. A row is at least 36 px tall, 44 px on a touch screen, with its
   name alone on the first line and its reason on a second. The sidebar uses two text sizes: one

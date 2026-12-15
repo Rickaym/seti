@@ -1,7 +1,9 @@
 import { expect, test } from './support/fixtures.js'
 import { menu, menuButton } from './support/frame.js'
-import { resetRichStatus, richStatusOn } from './support/mods.js'
+import { midMorningZone, resetRichStatus, richStatusOn } from './support/mods.js'
 import { expectFitsPhone, expectSwitchTarget, expectTouchTarget } from './support/phone-layout.js'
+
+test.use({ timezoneId: midMorningZone() })
 
 test.afterEach(async ({ request }) => {
   await resetRichStatus(request)
@@ -32,6 +34,7 @@ test('a phone mounts no card and shows your day as Today under More', async ({ p
   const join = agenda.getByRole('link', { name: 'Join' })
   await expect(join).toHaveAttribute('href', 'https://meet.google.com/xyz-abcd-efg')
   await expectTouchTarget(join, 'Join')
+  await expect(agenda.getByText('Wispr Flow: Demo data')).toBeVisible()
   await expectTouchTarget(main.getByRole('link', { name: 'Settings' }), 'Settings link')
   await expectFitsPhone(page, 'Today')
 })

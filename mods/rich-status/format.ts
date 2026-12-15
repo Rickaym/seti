@@ -47,26 +47,58 @@ export function dayAround(now: number): { from: string; to: string } {
   return { from: start.toISOString(), to: end.toISOString() }
 }
 
-/** What the card shows, one thing at a time: a meeting on now, then next up, then focus or away. */
-export type CardState =
-  | { kind: 'meeting'; item: PresenceItem }
-  | { kind: 'next'; item: PresenceItem }
-  | { kind: 'focus'; item: PresenceItem }
-  | { kind: 'away'; item: PresenceItem }
+/**
+ * What the card shows, one thing at a time: a meeting on now, then next up, then focus or away;
+ * `asOf` is when the source last worked while it is stale, else null.
+ */
+export interface CardState {
+  kind: 'meeting' | 'next' | 'focus' | 'away'
+  item: PresenceItem
+  asOf: string | null
+}
 
-export function cardState(presence: Presence | null | undefined): CardState | null {
-  const now = presence?.now ?? null
-  if (now !== null && (now.kind === 'meeting' || now.kind === 'call')) {
-    return { kind: 'meeting', item: now }
+const talks = (item: PresenceItem) => item.kind === 'meeting' || item.kind === 'call'
+const ended = (item: PresenceItem, now: number) => Date.parse(item.ends) <= now
+
+/**
+ * What is on and next at `now` on this browser's clock, from the last poll however old: an event
+ * drops at its end, and next up is on from its start, before focus or away.
+ */
+export function liveAt(presence: Presence, now: number): { now: PresenceItem | null; next: PresenceItem | null } {
+  const on = presence.now !== null && !ended(presence.now, now) ? presence.now : null
+  const next = presence.next !== null && !ended(presence.next, now) ? presence.next : null
+  if (next === null || Date.parse(next.started) > now) {
+    return { now: on, next }
   }
-  const next = presence?.next ?? null
-  if (next !== null) {
-    return { kind: 'next', item: next }
+  return { now: on !== null && talks(on) ? on : next, next: null }
+}
+
+/** When the source of `item` last worked, while it is stale; null while it works. */
+function staleAsOf(presence: Presence, item: PresenceItem): string | null {
+  const source = presence.sources.find((one) => item.id.startsWith(`${one.id}:`))
+  return source?.state === 'stale' ? source.synced_at : null
+}
+
+export function cardState(presence: Presence | null | undefined, now: number): CardState | null {
+  if (presence === null || presence === undefined) {
+    return null
   }
-  if (now !== null && (now.kind === 'focus' || now.kind === 'away')) {
-    return { kind: now.kind, item: now }
+  const live = liveAt(presence, now)
+  const state = (kind: CardState['kind'], item: PresenceItem): CardState => ({
+    kind,
+    item,
+    asOf: staleAsOf(presence, item),
+  })
+  if (live.now !== null && talks(live.now)) {
+    return state('meeting', live.now)
   }
-  return null
+  if (live.next !== null) {
+    return state('next', live.next)
+  }
+  if (live.now === null) {
+    return null
+  }
+  return state(live.now.kind === 'away' ? 'away' : 'focus', live.now)
 }
 
 const SOON = 15
@@ -85,6 +117,11 @@ export function factOf(item: PresenceItem, now: number): string | null {
 
 /** The kicker and title of a state in one line, as the rail's tooltip says it. */
 export function stateLine(state: CardState, now: number): string {
+  const line = kickerLine(state, now)
+  return state.asOf === null ? line : `${line}, as of ${clock(state.asOf)}`
+}
+
+function kickerLine(state: CardState, now: number): string {
   const { title } = state.item
   switch (state.kind) {
     case 'meeting':

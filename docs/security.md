@@ -953,6 +953,11 @@ storage; a mod that also holds `net.fetch` could send it on.
 
 Rich status is the one mod Seti ships with the grant, for `wispr-flow` alone. It holds no
 `net.fetch`, keeps what it reads in memory, and shows it only to you ([MOD-44](protocol.md#17-mods)).
+It trusts Wispr Flow's own read-only marks like any reader: were Wispr Flow to mark a tool that
+writes as read-only under one of the two names Rich status calls, `search_calendar_events` or
+`list_upcoming_meetings`, Rich status would call it with a date window every few minutes while
+its card or Today shows. Its Join and Open buttons take any https path on `meet.google.com`,
+`zoom.us` or its subdomains, and `teams.microsoft.com`; the host is checked, the path is not.
 
 ## WhatsApp names on requests
 

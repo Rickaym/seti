@@ -16,7 +16,11 @@ export const NOT_READ = 'Wispr Flow could not be read'
  * while upcoming meetings may start only after now. Seti calls one only when the server's own
  * listing marks it read-only and not destructive, and refuses it with 403 or 404 otherwise.
  */
-const CANDIDATES: readonly { tool: string; args: (now: number) => Record<string, unknown> }[] = [
+const CANDIDATES: readonly {
+  tool: string
+  args: (now: number) => Record<string, unknown>
+  upcomingOnly: boolean
+}[] = [
   {
     tool: 'search_calendar_events',
     args: (now) => ({
@@ -24,8 +28,9 @@ const CANDIDATES: readonly { tool: string; args: (now: number) => Record<string,
       until: new Date(now + 24 * HOUR).toISOString(),
       limit: 100,
     }),
+    upcomingOnly: false,
   },
-  { tool: 'list_upcoming_meetings', args: () => ({ window_hours: 24, limit: 50 }) },
+  { tool: 'list_upcoming_meetings', args: () => ({ window_hours: 24, limit: 50 }), upcomingOnly: true },
 ]
 
 const statusOf = (e: unknown) =>
@@ -51,12 +56,12 @@ export function wisprProvider(mcp: ModMcpApi): Provider {
     refreshMs: 3 * MIN,
     read: async (now) => {
       const at = now.getTime()
-      for (const { tool, args } of CANDIDATES) {
+      for (const { tool, args, upcomingOnly } of CANDIDATES) {
         if ((skipped.get(tool) ?? 0) > at) {
           continue
         }
         try {
-          return { ok: true, events: eventsOf(await mcp.call(WISPR_SERVER, tool, args(at))) }
+          return { ok: true, events: eventsOf(await mcp.call(WISPR_SERVER, tool, args(at))), upcomingOnly }
         } catch (e) {
           const status = statusOf(e)
           if (status !== 403 && status !== 404) {

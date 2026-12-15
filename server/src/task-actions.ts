@@ -27,6 +27,7 @@ import { refuseOnSelf, refuseOtherAgent, refusePromptAsUser } from './ea-guard.j
 import { hostNetworkChange, setTaskHostNetwork } from './host-network.js'
 import { HttpError } from './http.js'
 import { setInputMode } from './inputs.js'
+import { setTaskFolder } from './list-folders.js'
 import { slashRefusal } from './mods/commands.js'
 import { setTaskNotificationsMuted } from './notifications.js'
 import { setTaskUnsandboxedProxy } from './proxy-switch.js'
@@ -113,6 +114,7 @@ export async function updateTask(id: string, input: z.output<typeof updateTaskIn
     [input.docker, async (task) => setTaskDocker(task, input.docker ?? task.docker)],
     [input.color, async (task) => setTaskColor(task, input.color === undefined ? task.color : input.color)],
     [input.workspace_id, async (task) => setTaskWorkspace(task, input.workspace_id ?? task.workspace_id)],
+    [input.folder, async (task) => setTaskFolder(task, input.folder === undefined ? task.folder : input.folder)],
     [
       input.notifications_muted,
       async (task) => setTaskNotificationsMuted(task, input.notifications_muted ?? task.notifications_muted),

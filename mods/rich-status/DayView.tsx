@@ -1,7 +1,7 @@
 import type { ModKit, UiModApi } from '@seti/mod-api'
 import { DoorOpen, Settings2 } from 'lucide-react'
 import { useState } from 'react'
-import { cardState, clock, stateLine, untilLine } from './format.js'
+import { cardState, clock, liveAt, stateLine, untilLine } from './format.js'
 import { serviceName } from './join.js'
 import { Avatars, CallLink, KindTile } from './parts.js'
 import type { Presence, PresenceItem, SourceStatus } from './presence.js'
@@ -73,16 +73,16 @@ function NowBox(props: DayProps & { item: PresenceItem }) {
 function AgendaRow({
   kit,
   item,
-  presence,
+  live,
   place,
 }: {
   kit: ModKit
   item: PresenceItem
-  presence: Presence
+  live: ReturnType<typeof liveAt>
   place: Place
 }) {
-  const current = presence.now?.id === item.id
-  const next = presence.next?.id === item.id
+  const current = live.now?.id === item.id
+  const next = live.next?.id === item.id
   return (
     <li
       aria-current={current ? 'true' : undefined}
@@ -106,9 +106,11 @@ function AgendaRow({
   )
 }
 
-/** A quiet line for a source that is stale or failing; nothing while every source works. */
-/** What a stale or failing source says under the agenda, in plain words. */
+/** What a stale, failing or made-up source says under the agenda, in plain words. */
 function sourceNote(source: SourceStatus): string {
+  if (source.demo) {
+    return `${source.label}: Demo data`
+  }
   if (source.state === 'error') {
     return source.error ?? `${source.label} could not be read`
   }
@@ -116,8 +118,9 @@ function sourceNote(source: SourceStatus): string {
   return `${source.label}: last synced ${synced}. ${source.error ?? 'Not updated lately.'}`
 }
 
+/** A quiet line for a source that is stale, failing or made up; nothing while every source works. */
 function SourceLines({ sources }: { sources: readonly SourceStatus[] }) {
-  const off = sources.filter((source) => source.state === 'stale' || source.state === 'error')
+  const off = sources.filter((source) => source.demo || source.state === 'stale' || source.state === 'error')
   return off.map((source) => (
     <p key={source.id} className="text-meta text-muted-foreground">
       {sourceNote(source)}
@@ -136,14 +139,15 @@ interface DayProps {
 /** Your day: the status line, the meeting on now, today's agenda and who sees it. */
 export function DayView(props: DayProps) {
   const { api, presence, now, place } = props
-  const state = cardState(presence)
+  const state = cardState(presence, now)
+  const live = liveAt(presence, now)
   const connected = presence.sources.length > 0
   const busy = state === null ? 'Nothing on now' : stateLine(state, now)
   const statusLine = connected ? busy : 'Not connected'
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <p className="text-ui font-medium">{statusLine}</p>
-      {presence.now !== null && <NowBox {...props} item={presence.now} />}
+      {live.now !== null && <NowBox {...props} item={live.now} />}
       {connected ? (
         <section aria-label="Today's agenda" className="flex flex-col gap-1">
           <h3 className="text-meta font-medium text-muted-foreground">Agenda</h3>
@@ -152,7 +156,7 @@ export function DayView(props: DayProps) {
           ) : (
             <ul className="flex flex-col gap-0.5">
               {presence.agenda.map((item) => (
-                <AgendaRow key={item.id} kit={api.kit} item={item} presence={presence} place={place} />
+                <AgendaRow key={item.id} kit={api.kit} item={item} live={live} place={place} />
               ))}
             </ul>
           )}

@@ -13,9 +13,10 @@ import { AgentFilter } from '@/panels/tasks/AgentFilter'
 import { AgentsHeader } from '@/panels/tasks/AgentsHeader'
 import { ArchivedRows } from '@/panels/tasks/ArchivedRows'
 import { ListFailure } from '@/panels/tasks/ListFailure'
-import { listedGroups } from '@/panels/tasks/agent-list'
+import { listedGroups, type AgentRow } from '@/panels/tasks/agent-list'
 import { useActiveLayout } from '@/panels/tasks/agents-layouts'
-import { CalmAgentGroups } from '@/panels/tasks/calm/CalmAgentGroups'
+import { CalmAgentGroups, type ListFolders } from '@/panels/tasks/calm/CalmAgentGroups'
+import { anyFolder, folderTree } from '@/panels/tasks/folder-tree'
 import { ImportSessionsDialog } from '@/panels/tasks/import/ImportSessionsDialog'
 import { useLiveSubtasks, type LiveSubtasks } from '@/panels/tasks/live-subtasks'
 import { useAgentRows } from '@/panels/tasks/useAgentRows'
@@ -52,11 +53,26 @@ function StartLink({ label }: { label: string }) {
   )
 }
 
+/** The folders below Needs you, unless no agent has one or a filter lists matches flat. */
+function listFolders(
+  rows: readonly AgentRow[],
+  groups: { needsYou: readonly AgentRow[]; others: readonly AgentRow[] },
+  query: string,
+  place: { workspaceId: string; narrow: boolean },
+): ListFolders | null {
+  if (query.trim() !== '' || !anyFolder(rows)) {
+    return null
+  }
+  const tree = folderTree(groups.others, groups.needsYou)
+  return { tree, rows, workspaceId: place.workspaceId, droppable: !place.narrow }
+}
+
 /** Active agents under a filter: those that need the user first, then the rest. */
 function ActiveList({
   tasks,
   live,
   selectedId,
+  workspaceId,
   draggable,
   filter,
   archiving,
@@ -64,6 +80,7 @@ function ActiveList({
   tasks: readonly TaskListEntry[]
   live: LiveSubtasks | null
   selectedId: string | null
+  workspaceId: string
   draggable: boolean
   /** The filter shows only once opened from the header; `focusTick` focuses it again. */
   filter: { open: boolean; onClose: () => void; focusTick: number }
@@ -75,7 +92,12 @@ function ActiveList({
     setQuery('')
   }
   const rows = useAgentRows(tasks, live, selectedId)
+  const narrow = useNarrow()
   const { needsYou, others } = useMemo(() => listedGroups(rows, query), [rows, query])
+  const folders = useMemo(
+    () => listFolders(rows, { needsYou, others }, query, { workspaceId, narrow }),
+    [rows, needsYou, others, query, workspaceId, narrow],
+  )
   if (tasks.length === 0) {
     return (
       <p className="p-4 text-sm text-muted-foreground">
@@ -104,6 +126,7 @@ function ActiveList({
         selectedId={selectedId}
         draggable={draggable}
         archiving={archiving.on}
+        folders={folders}
       >
         {needsYou.length + others.length === 0 && <NoMatch query={query} />}
       </CalmAgentGroups>
@@ -202,9 +225,10 @@ export function AgentList({ selectedId }: { selectedId: string | null }) {
           }}
         />
       ) : (
-        listed && (
+        view.shownId !== null && (
           <ActiveList
             tasks={view.tasks}
+            workspaceId={view.shownId}
             live={live}
             selectedId={selectedId}
             draggable={layout?.acceptsAgents === true}

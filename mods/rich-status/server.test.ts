@@ -7,7 +7,7 @@ import manifest from './seti-mod.json' with { type: 'json' }
 
 const user: ModCaller = { source: 'user', agent: null }
 
-const TITLE = 'Canary review 4b1f'
+const TITLE = 'Platform weekly'
 
 const NO_MCP: ModMcpApi = { call: async () => Promise.reject(Object.assign(new Error('Not listed'), { status: 404 })) }
 
@@ -55,7 +55,7 @@ const today = () => {
 const sourcesOf = async (mod: ReturnType<typeof start>) =>
   ((await mod.call('GET /sources')).body as { sources: SourceStatus[] }).sources
 
-const DEMO_ON = { env: { DEMO: '1', DEMO_TITLE: TITLE }, settings: { demo: true, card: true } }
+const DEMO_ON = { env: { DEMO: '1' }, settings: { wispr: true, card: true } }
 
 describe('who may read your day', () => {
   it('keeps every route to the user alone, with a reason for the EA', () => {
@@ -75,24 +75,30 @@ describe('the presence route', () => {
     const mod = start({}, { card: true })
     expect((await mod.call('GET /presence', today())).body).toEqual({ now: null, next: null, agenda: [], sources: [] })
     expect(await sourcesOf(mod)).toEqual([
-      { id: 'wispr', label: 'Wispr Flow', state: 'off', synced_at: null, error: null },
+      { id: 'wispr', label: 'Wispr Flow', state: 'off', synced_at: null, error: null, demo: false },
     ])
     expect((await mod.call('GET /presence', {})).status).toBe(400)
     const long = { from: '2026-12-14T00:00:00Z', to: '2026-12-15T03:00:00Z' }
     expect((await mod.call('GET /presence', long)).status).toBe(400)
   })
 
-  it('offers the demo calendar only under the test switch, and reads it once the user turns it on', async () => {
-    expect((await sourcesOf(start({}, { demo: true }))).map((source) => source.id)).toEqual(['wispr'])
-    const off = start(DEMO_ON.env, { demo: false })
-    expect(await sourcesOf(off)).toMatchObject([
-      { id: 'wispr', state: 'off' },
-      { id: 'demo', label: 'Demo calendar', state: 'off', synced_at: null },
+  it('offers no demo setting, and under the demo switch reads a made-up day in place of Wispr Flow', async () => {
+    expect(Object.keys(manifest.contributes.settings)).toEqual(['card', 'wispr'])
+    const asked: string[] = []
+    const mcp: ModMcpApi = {
+      call: async (_server, tool) => {
+        asked.push(tool)
+        return NO_MCP.call('wispr-flow', tool, {})
+      },
+    }
+    expect(await sourcesOf(start(DEMO_ON.env, { wispr: false }, mcp))).toMatchObject([
+      { id: 'wispr', label: 'Wispr Flow', state: 'off', demo: true },
     ])
-    const on = start(DEMO_ON.env, DEMO_ON.settings)
+    const on = start(DEMO_ON.env, DEMO_ON.settings, mcp)
     const presence = (await on.call('GET /presence', today())).body as Presence
     expect(presence.now?.title).toBe(TITLE)
-    expect(presence.sources.map((source) => source.state)).toEqual(['ok'])
+    expect(presence.sources).toMatchObject([{ id: 'wispr', state: 'ok', demo: true }])
+    expect(asked).toEqual([])
   })
 })
 
@@ -113,7 +119,7 @@ describe('I left', () => {
   it('refuses an id that is not a meeting in progress', async () => {
     const mod = start(DEMO_ON.env, DEMO_ON.settings)
     await mod.call('GET /presence', today())
-    for (const body of [{ id: 'demo:review' }, { id: 'demo:nope' }, { id: 7 }, null, { id: 'x'.repeat(301) }]) {
+    for (const body of [{ id: 'wispr:review' }, { id: 'wispr:nope' }, { id: 7 }, null, { id: 'x'.repeat(301) }]) {
       expect((await mod.call('POST /left', {}, body)).status).toBe(404)
     }
     expect(mod.store.size).toBe(0)

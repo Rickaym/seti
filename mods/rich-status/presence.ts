@@ -21,8 +21,12 @@ export interface CalendarEvent {
   join: string | null
 }
 
-/** What one read of a provider gives: the events around now, or why it failed. */
-export type ProviderResult = { ok: true; events: readonly CalendarEvent[] } | { ok: false; error: string }
+/**
+ * What one read of a provider gives: the events around now, or why it failed. `upcomingOnly`
+ * marks a read that may leave out an event already under way.
+ */
+export type ProviderResult =
+  { ok: true; events: readonly CalendarEvent[]; upcomingOnly?: boolean } | { ok: false; error: string }
 
 /** A source of the user's day, such as a calendar; `read` answers the events around `now`. */
 export interface Provider {
@@ -30,6 +34,8 @@ export interface Provider {
   label: string
   /** How long one read serves; a minute unless the source asks to be read less often. */
   refreshMs?: number
+  /** A made-up day in place of the real source, which only the operator's environment turns on. */
+  demo?: boolean
   read: (now: Date) => Promise<ProviderResult>
 }
 
@@ -60,6 +66,8 @@ export interface SourceStatus {
   synced_at: string | null
   /** One cleaned line, or null. */
   error: string | null
+  /** Made-up data stands in for the source. */
+  demo: boolean
 }
 
 /** The user's day as the UI reads it: what is on now, what comes next, today and the sources. */
@@ -80,7 +88,7 @@ export interface Reading {
 const MIN = 60_000
 /** How far ahead an event counts as next. */
 const NEXT_WITHIN_MS = 60 * MIN
-/** A source that has not worked for this long is stale. */
+/** A source that has not worked for this long is stale, and the events it last read expire. */
 export const STALE_MS = 15 * MIN
 const INITIALS_MAX = 4
 
@@ -125,7 +133,7 @@ export function cleanEvent(provider: string, event: CalendarEvent): PresenceItem
 }
 
 /** Where a source stands now: working, stale, failing with nothing to show, or off. */
-export function sourceStatus(provider: Pick<Provider, 'id' | 'label'>, reading: Reading | null, now: number) {
+export function sourceStatus(provider: Pick<Provider, 'id' | 'label' | 'demo'>, reading: Reading | null, now: number) {
   const syncedAt = reading?.syncedAt ?? null
   const failure = reading?.error ?? null
   const synced = syncedAt === null ? null : new Date(syncedAt).toISOString()
@@ -136,6 +144,7 @@ export function sourceStatus(provider: Pick<Provider, 'id' | 'label'>, reading: 
     state,
     synced_at: synced,
     error,
+    demo: provider.demo === true,
   })
   if (reading === null) {
     return status('off')
@@ -161,7 +170,7 @@ function current(items: readonly PresenceItem[], now: number): PresenceItem | nu
 
 /** The day around `now` from every source's last read, without the events the user left. */
 export function presenceOf(
-  readings: readonly { provider: Pick<Provider, 'id' | 'label'>; reading: Reading }[],
+  readings: readonly { provider: Pick<Provider, 'id' | 'label' | 'demo'>; reading: Reading }[],
   now: number,
   day: { start: number; end: number },
   left: ReadonlySet<string>,

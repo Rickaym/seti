@@ -1,5 +1,6 @@
 import postgres from 'postgres'
-import { MIGRATIONS, type Migration } from './store/schema.js'
+import type { Migration } from './store/migration.js'
+import { MIGRATIONS } from './store/schema.js'
 
 type Types = Record<'bigint', number>
 

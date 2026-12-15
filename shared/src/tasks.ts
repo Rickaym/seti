@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { accessChoices } from './access.js'
 import { agentColorInput, storedAgentColor, type AgentColor } from './agent-color.js'
+import { agentFolder } from './agent-folders.js'
 import type { TaskSetup } from './agent-start.js'
 import { attachmentRefs, type AttachmentRef, type PromptAttachment } from './attachments.js'
 import type { AwayOutcome } from './away.js'
@@ -169,6 +170,8 @@ export const updateTaskInput = z
     color: agentColorInput.nullable().optional(),
     /** Moves the agent to this workspace; archived agents can move too. */
     workspace_id: workspaceId.optional(),
+    /** Puts the agent in a folder of the list, such as "Customers/Acme"; null takes it out. */
+    folder: agentFolder.nullable().optional(),
     /** Keeps the agent's turns from notifying any device. */
     notifications_muted: z.boolean().optional(),
     /** Only false: takes the user's home folders out of an older agent's sandbox for good. */
@@ -333,6 +336,8 @@ export interface Task extends HostNetworkState {
   setup: TaskSetup | null
   /** The workspace the agent belongs to. */
   workspace_id: string
+  /** The list folder it sits in within its workspace, such as "Customers/Acme"; null for none. */
+  folder: string | null
   /** Its turn ends and needs-you states notify no device. */
   notifications_muted: boolean
   /** A short live status the agent set during its turn, such as waiting on CI; null for none. */
@@ -566,6 +571,7 @@ export const taskFields = {
   color: orDefault<AgentColor | null>('color', storedAgentColor.nullable(), null),
   setup: opaque<TaskSetup>('setup'),
   workspace_id: text('workspace_id'),
+  folder: maybeText('folder'),
   notifications_muted: flag('notifications_muted'),
   status_line: maybeText('status_line'),
   status_line_at: maybeText('status_line_at'),

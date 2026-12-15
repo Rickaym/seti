@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.2
+
+The card's top line marks a meeting on now with a small dot, so the video icon shows once, on the tile.
+
+## 0.1.1
+
+The card lets go of a meeting at its end by your device's clock, even while Seti cannot be reached, and next up turns into the meeting on now when it starts. When Wispr Flow stops answering, the card shows dimmed with the time of the last good read, and its meetings drop after 15 minutes. A meeting read before it began stays on the card through its scheduled time when Wispr Flow only lists upcoming meetings. The demo calendar is no longer a setting: Seti's tests turn it on from the environment, and it replaces Wispr Flow with its row saying Demo data.
+
 ## 0.1.0
 
 The first version, bundled with Seti: the status card above the EA, its form in the collapsed rail, your day beside it, Today on a phone, and its settings page, with your meetings read from Wispr Flow.

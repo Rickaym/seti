@@ -2,14 +2,11 @@ import type { CalendarEvent, Provider } from './presence.js'
 
 const MIN = 60_000
 
-/** The title the meeting in progress has unless a test names its own. */
-export const DEMO_TITLE = 'Platform weekly'
-
 /**
  * A made-up day around `now`, the same at every read within a minute: a meeting with five people
  * that ends in 12 minutes, the next one right after it, two later events and a focus block.
  */
-export function demoDay(now: Date, title: string): CalendarEvent[] {
+export function demoDay(now: Date): CalendarEvent[] {
   const minute = Math.floor(now.getTime() / MIN) * MIN
   const at = (minutes: number) => new Date(minute + minutes * MIN).toISOString()
   const event = (fields: Partial<CalendarEvent> & Pick<CalendarEvent, 'id' | 'title' | 'start' | 'end'>) => ({
@@ -24,7 +21,7 @@ export function demoDay(now: Date, title: string): CalendarEvent[] {
   return [
     event({
       id: 'weekly',
-      title,
+      title: 'Platform weekly',
       start: at(-18),
       end: at(12),
       attendees: ['A K', 'B L', 'C M', 'D N', 'E O'],
@@ -54,9 +51,13 @@ export function demoDay(now: Date, title: string): CalendarEvent[] {
   ]
 }
 
-/** The made-up calendar Seti's own tests and screenshots use; `title` names its meeting on now. */
-export const demoProvider = (title: string): Provider => ({
-  id: 'demo',
-  label: 'Demo calendar',
-  read: async (now) => Promise.resolve({ ok: true, events: demoDay(now, title) }),
+/**
+ * The made-up day Seti's own tests and screenshots read in place of Wispr Flow, behind the same
+ * switch, when the operator sets `SETI_RICH_STATUS_DEMO=1`.
+ */
+export const demoProvider = (): Provider => ({
+  id: 'wispr',
+  label: 'Wispr Flow',
+  demo: true,
+  read: async (now) => Promise.resolve({ ok: true, events: demoDay(now) }),
 })

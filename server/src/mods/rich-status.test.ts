@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { asAgent } from '../access.js'
+import { asAgent, asMod } from '../access.js'
 import { createApp } from '../app.js'
 import { sql } from '../db.js'
 import { userApi } from '../test-api.js'
 import { EA_AUTH } from '../test-auth.js'
+import { fromDevice, pairedDevice } from '../test-device.js'
 import { serveOriginFrom, startFakeMcp } from '../test-mcp-http.js'
 import { changeMod } from './actions.js'
 import { modHost } from './bundled.js'
@@ -16,20 +17,23 @@ vi.mock(import('../mcp-connector-list.js'), async (original) => ({
   connectorUrl: (name: string) => (name === 'wispr-flow' ? new URL('https://wisprmcp.test/connect/mcp') : null),
 }))
 
-const DEMO_CANARY = 'Canary quarterly 7f3e9a'
+const DEMO_TITLE = 'Platform weekly'
 const WISPR_CANARY = 'Canary standup 2c8d41'
 const PERSON = 'Quill Zebedee'
 const MIN = 60_000
 
 interface Presence {
   now: { id: string; title: string; initials: string[]; join: string | null } | null
-  sources: { id: string; state: string }[]
+  agenda: { title: string }[]
+  sources: { id: string; state: string; error?: string | null }[]
 }
 
 const app = createApp()
-const { send, sendOk, sendRaw } = userApi(app)
+const api = userApi(app)
+const { send, sendOk, sendRaw } = api
 const written: string[] = []
 let wispr: Awaited<ReturnType<typeof startFakeMcp>>
+let wisprDown = false
 
 const day = () => {
   const from = Date.now() - 12 * 3_600_000
@@ -61,9 +65,19 @@ function captureOutput(): void {
   }
 }
 
+/** The meetings Wispr Flow lists, or a failure that names a canary while it is down. */
+const upcoming = () =>
+  wisprDown
+    ? { error: { code: -32000, message: `${WISPR_CANARY} is down` } }
+    : { result: { content: [{ type: 'text', text: JSON.stringify({ meetings: [meeting()] }) }] } }
+
+/** Moves Seti's clock `minutes` past the real one, so a read goes stale or expires. */
+const later = (minutes: number) => {
+  const real = Date.now()
+  return vi.spyOn(Date, 'now').mockReturnValue(real + minutes * MIN)
+}
+
 beforeAll(async () => {
-  process.env.SETI_RICH_STATUS_DEMO = '1'
-  process.env.SETI_RICH_STATUS_DEMO_TITLE = DEMO_CANARY
   wispr = await startFakeMcp([
     {
       name: 'search_calendar_events',
@@ -73,7 +87,7 @@ beforeAll(async () => {
     {
       name: 'list_upcoming_meetings',
       annotations: { readOnlyHint: true, destructiveHint: false },
-      answer: () => ({ result: { content: [{ type: 'text', text: JSON.stringify({ meetings: [meeting()] }) }] } }),
+      answer: upcoming,
     },
   ])
   serveOriginFrom(new URL(WISPR_URL).origin, () => wispr.url)
@@ -84,12 +98,20 @@ beforeAll(async () => {
 afterAll(async () => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
-  await send('PATCH', '/mods/rich-status', { enabled: false, settings: { demo: false, wispr: false } })
+  delete process.env.SETI_RICH_STATUS_DEMO
+  await send('PATCH', '/mods/rich-status', { enabled: false, settings: { wispr: false } })
   modHost.stopAll()
   await wispr.close()
 })
 
 const AGENT = { id: 'agent-rich', title: 'Builder', seti_control: 'full' as const }
+const SELF_AGENT = { id: 'agent-rich-self', title: 'Helper', seti_control: 'self' as const }
+const OTHER_MOD = { id: 'weather', grants: ['net.fetch'] as const }
+const NO_AUTH = {}
+
+interface Detail {
+  settings: { key: string }[]
+}
 
 describe('the Rich status mod', () => {
   it('is off, and only the user turns it or its sources on', async () => {
@@ -101,23 +123,24 @@ describe('the Rich status mod', () => {
     const source = { settings: { wispr: true } }
     expect((await send('PATCH', '/mods/rich-status', source, EA_AUTH)).status).toBe(403)
     await expect(asAgent(AGENT, async () => changeMod('rich-status', source))).rejects.toThrow(/Only the user/)
-    await sendOk('PATCH', '/mods/rich-status', { settings: { wispr: true, demo: true } })
+    expect((await send('PATCH', '/mods/rich-status', { settings: { demo: true } })).status).toBe(400)
+    const detail = await sendOk<Detail>('GET', '/mods/rich-status')
+    expect(detail.settings.map((setting) => setting.key)).toEqual(['card', 'wispr'])
+    await sendOk('PATCH', '/mods/rich-status', { settings: { wispr: true } })
   })
 
   it('reads Wispr Flow through a read-only tool only, and shows initials, never names', async () => {
     const presence = await sendOk<Presence>('GET', `/mods/rich-status/presence?${day()}`)
     expect(presence.now).toMatchObject({ title: WISPR_CANARY, initials: ['QZ'] })
-    expect(presence.sources).toEqual([
-      expect.objectContaining({ id: 'wispr', state: 'ok' }),
-      expect.objectContaining({ id: 'demo', state: 'ok' }),
-    ])
+    expect(presence.sources).toEqual([expect.objectContaining({ id: 'wispr', state: 'ok', demo: false })])
     expect(JSON.stringify(presence)).not.toContain(PERSON)
     const run = wispr.calls.filter((call) => call.method === 'tools/call').map((call) => call.tool)
     expect(run).toEqual(['list_upcoming_meetings'])
   })
 
-  it("answers the user's day to the user alone: the EA and agents get 403 from every route", async () => {
+  it("answers the user's day to the user alone: the EA, agents, mods and devices get 403", async () => {
     const presence = await sendOk<Presence>('GET', `/mods/rich-status/presence?${day()}`)
+    const phone = await pairedDevice(api)
     for (const [method, path, body] of [
       ['GET', `/mods/rich-status/presence?${day()}`, undefined],
       ['GET', '/mods/rich-status/sources', undefined],
@@ -125,15 +148,55 @@ describe('the Rich status mod', () => {
     ] as const) {
       const ea = await send(method, path, body, EA_AUTH)
       expect(ea.status, `EA ${method} ${path}`).toBe(403)
-      const agent = await asAgent(AGENT, async () => sendRaw(method, path, body, {}))
+      const agent = await asAgent(AGENT, async () => sendRaw(method, path, body, NO_AUTH))
       expect(agent.status, `agent ${method} ${path}`).toBe(403)
-      expect(JSON.stringify(ea.data) + (await agent.text())).not.toMatch(/Canary/)
+      const self = await asAgent(SELF_AGENT, async () => sendRaw(method, path, body, NO_AUTH))
+      expect(self.status, `self-level agent ${method} ${path}`).toBe(403)
+      const mod = await asMod(OTHER_MOD, async () => sendRaw(method, path, body, NO_AUTH))
+      expect(mod.status, `mod ${method} ${path}`).toBe(403)
+      const device = await fromDevice(api, phone, { method, path, body })
+      expect(device.status, `device ${method} ${path}`).toBe(403)
+      const answers = await Promise.all([agent, self, mod, device].map(async (res) => res.text()))
+      expect(JSON.stringify(ea.data) + answers.join('')).not.toMatch(/Canary/)
     }
     expect(await sendOk('POST', '/mods/rich-status/left', { id: presence.now?.id })).toEqual({ ok: true })
   })
 
+  it('keeps the last meetings, marked stale, while Wispr Flow fails, and lets them go after 15 minutes', async () => {
+    wisprDown = true
+    const agenda = async () => {
+      const presence = await sendOk<Presence>('GET', `/mods/rich-status/presence?${day()}`)
+      return { titles: presence.agenda.map((item) => item.title), sources: presence.sources }
+    }
+    let clock = later(4)
+    try {
+      const stale = await agenda()
+      expect(stale.titles).toEqual([WISPR_CANARY])
+      expect(stale.sources).toMatchObject([{ state: 'stale', error: 'Wispr Flow could not be read' }])
+      clock.mockRestore()
+      clock = later(20)
+      const expired = await agenda()
+      expect(expired.titles).toEqual([])
+      expect(expired.sources).toEqual([expect.objectContaining({ state: 'stale' })])
+      expect(JSON.stringify(expired.sources)).not.toMatch(/Canary/)
+    } finally {
+      clock.mockRestore()
+      wisprDown = false
+    }
+  })
+
+  it('shows a made-up day in place of Wispr Flow under the demo switch, never beside it', async () => {
+    process.env.SETI_RICH_STATUS_DEMO = '1'
+    const calls = wispr.calls.length
+    const presence = await sendOk<Presence>('GET', `/mods/rich-status/presence?${day()}`)
+    expect(presence.now?.title).toBe(DEMO_TITLE)
+    expect(presence.sources).toEqual([expect.objectContaining({ id: 'wispr', state: 'ok', demo: true })])
+    expect(JSON.stringify(presence)).not.toMatch(/Canary/)
+    expect(wispr.calls).toHaveLength(calls)
+  })
+
   it('writes no event title or name to a log line, audit event, mod storage or EA context', async () => {
-    const canaries = [DEMO_CANARY, WISPR_CANARY, PERSON]
+    const canaries = [DEMO_TITLE, WISPR_CANARY, PERSON]
     const leaks = (text: string) => canaries.filter((canary) => text.includes(canary))
     expect(leaks(written.join('\n'))).toEqual([])
     const audits = await sql<{ text: string }[]>`SELECT summary || ' ' || detail AS text FROM audit_event`
@@ -146,6 +209,7 @@ describe('the Rich status mod', () => {
     expect(logs.map((row) => row.line)).toContainEqual(
       expect.stringMatching(/^Read list_upcoming_meetings on wispr-flow: ok/),
     )
+    expect(logs.some((row) => /^Read list_upcoming_meetings on wispr-flow: (?!ok )/.test(row.line))).toBe(true)
     expect(logs.flatMap((row) => leaks(row.line))).toEqual([])
     const context = await send('GET', '/ea/context', undefined, EA_AUTH)
     expect(context.status).toBe(200)
