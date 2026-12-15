@@ -46,7 +46,7 @@ const day = (events: CalendarEvent[], left: ReadonlySet<string> = new Set()) =>
   presenceOf([{ provider: DEMO, reading: reading(events) }], NOW, DAY, left)
 
 describe('the demo day', () => {
-  it('has a meeting with five people on now, the next in 12 minutes, two more and a focus block', () => {
+  it('has a meeting with five people on now before an unanswered all-hands, the next in 12 minutes', () => {
     const presence = day(demoDay(new Date(NOW)))
     expect(presence.now).toMatchObject({
       id: 'demo:weekly',
@@ -58,7 +58,15 @@ describe('the demo day', () => {
       join: 'https://meet.google.com/abc-defg-hij',
     })
     expect(presence.next).toMatchObject({ title: 'Design review', started: at(12), detail: 'Google Meet' })
-    expect(presence.agenda.map((item) => item.kind)).toEqual(['meeting', 'meeting', 'call', 'focus', 'meeting'])
+    expect(presence.agenda.map((item) => [item.title, item.response])).toEqual([
+      ['Platform weekly', null],
+      ['All-hands', 'needs_action'],
+      ['Design review', 'accepted'],
+      ['Vendor sync', 'declined'],
+      ['Supplier call', null],
+      ['Focus block', null],
+      ['Sprint retro', null],
+    ])
     expect(presence.sources).toEqual([
       {
         id: 'demo',

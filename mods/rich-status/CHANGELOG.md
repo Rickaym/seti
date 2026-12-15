@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+The card is shorter: one row with the tile, a line for the state and its time over the title, and Join at its end. Who is in a meeting shows as a small stack of initials on the tile's corner, with the list in its tooltip; the panel and Today keep their people row. Your own answer to an invitation now counts, where Wispr Flow marks which attendee is you: a meeting you declined is never on now or next, and one you have not answered shows quietly as On your calendar now, with Join. Without that mark, every meeting counts as attended, as before.
+
 ## 0.2.0
 
 Spotify joins the sources, off until you turn it on. Its row in Settings shows the redirect URI to register in your own Spotify app, takes the app's client ID and connects; Seti holds the sign-in and reads only what is playing now. The card shows Listening with the track, the artist and a thin bar that moves on by your device's clock, under a meeting on now or one within ten minutes; the panel and Today show it beside your day. A podcast shows its show, an ad shows nothing, a pause leaves the card after two minutes, and Disconnect takes the track off at once. Needs mod API 1.49.

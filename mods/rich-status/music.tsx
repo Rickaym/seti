@@ -78,17 +78,27 @@ function Kicker({ heard, now }: { heard: Heard; now: number }): ReactNode {
   )
 }
 
-/** The card's Listening state: kicker, the drawn tile with title and artist, and the bar. */
+/**
+ * The card's Listening state in one row: the drawn tile, a line with Listening or Paused and the
+ * artist or show over the title, and the bar under them.
+ */
 export function ListeningBody({ kit, heard, now }: { kit: ModKit; heard: Heard; now: number }) {
+  const { playing, by, title } = heard.listening
+  const label = playing ? 'Listening' : 'Paused'
   return (
-    <>
-      <Kicker heard={heard} now={now} />
+    <div className="flex min-w-0 flex-col gap-1.5">
       <div className="flex min-w-0 items-center gap-2.5">
         <MusicTile heard={heard} />
-        <Lines kit={kit} heard={heard} place="card" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-meta text-muted-foreground">
+            <span className="font-medium">{label}</span>
+            {by === '' ? null : ` \u00b7 ${by}`}
+          </p>
+          <kit.ChangingText text={title} track={TITLE_TRACK} className="text-ui font-medium text-foreground" />
+        </div>
       </div>
       <ProgressBar heard={heard} now={now} />
-    </>
+    </div>
   )
 }
 

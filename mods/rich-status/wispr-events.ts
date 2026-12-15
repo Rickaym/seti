@@ -1,5 +1,5 @@
 import type { ModMcpResult } from '@seti/mod-api'
-import type { CalendarEvent } from './presence.js'
+import type { CalendarEvent, Answer } from './presence.js'
 
 type Json = Record<string, unknown>
 
@@ -102,6 +102,54 @@ function peopleOf(record: Json): { names: string[]; count: number } {
   return { names, count: Math.max(count, listed.length) }
 }
 
+const ANSWERS: Readonly<Record<string, Answer>> = {
+  accepted: 'accepted',
+  yes: 'accepted',
+  tentative: 'tentative',
+  maybe: 'tentative',
+  declined: 'declined',
+  no: 'declined',
+  needs_action: 'needs_action',
+  needsaction: 'needs_action',
+  'needs-action': 'needs_action',
+  none: 'needs_action',
+}
+
+const SELF_KEYS = ['self', 'is_self', 'isSelf', 'is_user'] as const
+const RESPONSE_KEYS = ['response', 'response_status', 'responseStatus'] as const
+const OWN_RESPONSE_KEYS = ['self_response', 'my_response', 'user_response'] as const
+
+const answerOf = (value: unknown): Answer | null =>
+  typeof value === 'string' ? (ANSWERS[value.trim().toLowerCase()] ?? null) : null
+
+/** The attendee entry the source marks as the user, never one guessed from a name or address. */
+const ownEntry = (record: Json) =>
+  (Array.isArray(record.attendees) ? record.attendees : [])
+    .filter(isJson)
+    .find((person) => SELF_KEYS.some((key) => person[key] === true))
+
+/**
+ * The user's own answer: an event-level field for it, else the response on the attendee entry
+ * the source marks as the user, or accepted when that entry organises it. Null when neither
+ * exists, so the event counts as attended, as before.
+ */
+function responseOf(record: Json): Answer | null {
+  for (const key of OWN_RESPONSE_KEYS) {
+    const answer = answerOf(record[key])
+    if (answer !== null) {
+      return answer
+    }
+  }
+  const own = ownEntry(record)
+  if (own === undefined) {
+    return null
+  }
+  if (own.organizer === true) {
+    return 'accepted'
+  }
+  return RESPONSE_KEYS.map((key) => answerOf(own[key])).find((answer) => answer !== null) ?? null
+}
+
 const isUrl = (text: string | null) => text !== null && /^https?:\/\//i.test(text.trim())
 
 function flagsOf(record: Json) {
@@ -138,6 +186,7 @@ function eventOf(item: unknown, index: number): CalendarEvent | null {
     attendees: people.names,
     people: people.count,
     ...flagsOf(item),
+    response: responseOf(item),
     join: firstText(item, JOIN_KEYS) ?? (isUrl(place) ? place : null),
   }
 }

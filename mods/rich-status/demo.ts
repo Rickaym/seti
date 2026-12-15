@@ -5,7 +5,8 @@ const MIN = 60_000
 
 /**
  * A made-up day around `now`, the same at every read within a minute: a meeting with five people
- * that ends in 12 minutes, the next one right after it, two later events and a focus block.
+ * that ends in 12 minutes, an all-hands on now the user has not answered, the next meeting right
+ * after the first, a declined one, two later events and a focus block.
  */
 export function demoDay(now: Date): CalendarEvent[] {
   const minute = Math.floor(now.getTime() / MIN) * MIN
@@ -38,6 +39,16 @@ export function demoDay(now: Date): CalendarEvent[] {
       organizer: true,
       join: 'https://meet.google.com/xyz-abcd-efg',
     }),
+    event({
+      id: 'all-hands',
+      title: 'All-hands',
+      start: at(-5),
+      end: at(25),
+      attendees: ['N W', 'O X', 'P Y', 'Q Z'],
+      response: 'needs_action',
+      join: 'https://meet.google.com/all-hand-sss',
+    }),
+    event({ id: 'vendor', title: 'Vendor sync', start: at(30), end: at(45), response: 'declined' }),
     event({ id: 'supplier', kind: 'call', title: 'Supplier call', location: 'Phone', start: at(50), end: at(65) }),
     event({ id: 'focus', kind: 'focus', title: 'Focus block', start: at(80), end: at(140) }),
     event({

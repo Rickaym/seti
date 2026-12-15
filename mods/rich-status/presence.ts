@@ -3,6 +3,9 @@ import { joinLink, serviceName } from './join.js'
 
 export type PresenceKind = 'meeting' | 'call' | 'focus' | 'away'
 
+/** The user's own answer to an invitation, where the source says which attendee is the user. */
+export type Answer = 'accepted' | 'tentative' | 'declined' | 'needs_action'
+
 /** One event as a provider reads it from a calendar; every text in it is the outside world's. */
 export interface CalendarEvent {
   id: string
@@ -19,6 +22,8 @@ export interface CalendarEvent {
   organizer: boolean
   recurring: boolean
   join: string | null
+  /** The user's own answer, where the source marks which attendee is the user. */
+  response?: Answer | null
 }
 
 /**
@@ -53,6 +58,8 @@ export interface PresenceItem {
   /** At most four. */
   initials: string[]
   flags: { organizer: boolean; recurring: boolean }
+  /** The user's own answer; null when unknown, which counts as attending, as before answers. */
+  response: Answer | null
   /** An https link on an allowed video service, else null. */
   join: string | null
 }
@@ -128,6 +135,7 @@ export function cleanEvent(provider: string, event: CalendarEvent): PresenceItem
       .filter((one) => one !== '')
       .slice(0, INITIALS_MAX),
     flags: { organizer: event.organizer, recurring: event.recurring },
+    response: event.organizer ? 'accepted' : (event.response ?? null),
     join,
   }
 }
@@ -155,16 +163,34 @@ export function sourceStatus(provider: Pick<Provider, 'id' | 'label' | 'demo'>, 
   return status(reading.error !== null || now - reading.syncedAt > STALE_MS ? 'stale' : 'ok')
 }
 
-const RANK: Readonly<Record<PresenceKind, number>> = { meeting: 0, call: 0, focus: 1, away: 2 }
-
 const startOf = (item: PresenceItem) => Date.parse(item.started)
 const endOf = (item: PresenceItem) => Date.parse(item.ends)
 const talks = (item: PresenceItem) => item.kind === 'meeting' || item.kind === 'call'
 
-/** The event on now: a meeting or call before focus before away, the latest to start first. */
+/** The user declined it, so it is neither on now nor next. */
+const declined = (item: PresenceItem) => item.response === 'declined'
+
+/** The user has not answered it: on the calendar, but not a sign of being in it. */
+export const unanswered = (item: PresenceItem) => item.response === 'needs_action'
+
+/** A meeting the user takes part in, or one whose answer the source does not tell. */
+const attended = (item: PresenceItem) => talks(item) && !unanswered(item)
+
+/** What is on now, first to last: an attended meeting or call, focus, an unanswered one, away. */
+function rankOf(item: PresenceItem): number {
+  if (attended(item)) {
+    return 0
+  }
+  if (item.kind === 'focus') {
+    return 1
+  }
+  return talks(item) ? 2 : 3
+}
+
+/** The event on now, by rank, the latest to start first; a declined one never. */
 function current(items: readonly PresenceItem[], now: number): PresenceItem | null {
-  const on = items.filter((item) => startOf(item) <= now && now < endOf(item))
-  on.sort((a, b) => (RANK[a.kind] === RANK[b.kind] ? startOf(b) - startOf(a) : RANK[a.kind] - RANK[b.kind]))
+  const on = items.filter((item) => !declined(item) && startOf(item) <= now && now < endOf(item))
+  on.sort((a, b) => (rankOf(a) === rankOf(b) ? startOf(b) - startOf(a) : rankOf(a) - rankOf(b)))
   return on[0] ?? null
 }
 
@@ -184,7 +210,9 @@ export function presenceOf(
   const items = [...byId.values()].sort((a, b) =>
     startOf(a) === startOf(b) ? endOf(a) - endOf(b) : startOf(a) - startOf(b),
   )
-  const next = items.find((item) => talks(item) && startOf(item) > now && startOf(item) - now <= NEXT_WITHIN_MS)
+  const next = items.find(
+    (item) => talks(item) && !declined(item) && startOf(item) > now && startOf(item) - now <= NEXT_WITHIN_MS,
+  )
   return {
     now: current(
       items.filter((item) => !left.has(item.id)),

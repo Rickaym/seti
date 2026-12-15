@@ -1,4 +1,4 @@
-import type { Presence, PresenceItem } from './presence.js'
+import { unanswered, type Presence, type PresenceItem } from './presence.js'
 import type { Heard } from './useListening.js'
 
 const MIN = 60_000
@@ -7,9 +7,6 @@ const CLOCK = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-dig
 
 /** A time of day in this browser's time zone, such as 3:30 PM. */
 export const clock = (iso: string) => CLOCK.format(new Date(iso))
-
-/** A time range such as 3:30 PM - 4:00 PM. */
-export const range = (item: Pick<PresenceItem, 'started' | 'ends'>) => `${clock(item.started)} - ${clock(item.ends)}`
 
 /** Where an event happens and until when, such as Google Meet, until 3:30 PM. */
 export const untilLine = (item: Pick<PresenceItem, 'detail' | 'ends'>) =>
@@ -49,11 +46,12 @@ export function dayAround(now: number): { from: string; to: string } {
 }
 
 /**
- * What the card shows, one thing at a time: a meeting on now, then next up, then focus or away;
- * `asOf` is when the source last worked while it is stale, else null.
+ * What the card shows, one thing at a time: a meeting on now, one on now the user has not
+ * answered (`calendar`), next up, then focus or away; `asOf` is when the source last worked
+ * while it is stale, else null.
  */
 export interface CardState {
-  kind: 'meeting' | 'next' | 'focus' | 'away'
+  kind: 'meeting' | 'calendar' | 'next' | 'focus' | 'away'
   item: PresenceItem
   asOf: string | null
 }
@@ -71,7 +69,8 @@ export function liveAt(presence: Presence, now: number): { now: PresenceItem | n
   if (next === null || Date.parse(next.started) > now) {
     return { now: on, next }
   }
-  return { now: on !== null && talks(on) ? on : next, next: null }
+  const keep = on !== null && talks(on) && (!unanswered(on) || unanswered(next))
+  return { now: keep ? on : next, next: null }
 }
 
 /** When the source of `item` last worked, while it is stale; null while it works. */
@@ -90,8 +89,11 @@ export function cardState(presence: Presence | null | undefined, now: number): C
     item,
     asOf: staleAsOf(presence, item),
   })
-  if (live.now !== null && talks(live.now)) {
+  if (live.now !== null && talks(live.now) && !unanswered(live.now)) {
     return state('meeting', live.now)
+  }
+  if (live.now !== null && talks(live.now)) {
+    return state('calendar', live.now)
   }
   if (live.next !== null) {
     return state('next', live.next)
@@ -109,13 +111,13 @@ const JOIN_SOON_MS = 10 * MIN
 export type Shown = CardState | { kind: 'listening'; heard: Heard; asOf: null }
 
 /**
- * One thing at a time: a meeting on now, then next up within ten minutes, then what plays, then
- * next up later, focus or away.
+ * One thing at a time: a meeting on now, attended or not yet answered, then next up within ten
+ * minutes, then what plays, then next up later, focus or away.
  */
 export function shownState(presence: Presence | null | undefined, heard: Heard | null, now: number): Shown | null {
   const state = cardState(presence, now)
   const soon = state?.kind === 'next' && Date.parse(state.item.started) - now <= JOIN_SOON_MS
-  if (state?.kind === 'meeting' || soon || heard === null) {
+  if (state?.kind === 'meeting' || state?.kind === 'calendar' || soon || heard === null) {
     return state
   }
   return { kind: 'listening', heard, asOf: null }
@@ -146,6 +148,8 @@ function kickerLine(state: CardState, now: number): string {
   switch (state.kind) {
     case 'meeting':
       return `In a meeting: ${title}`
+    case 'calendar':
+      return `On your calendar now: ${title}`
     case 'next':
       return `Next up in ${minutes(minutesUntil(state.item.started, now))}: ${title}`
     case 'focus':

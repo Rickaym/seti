@@ -72,6 +72,14 @@ function NowBox(props: DayProps & { item: PresenceItem }) {
   )
 }
 
+/** Where it happens, and the user's answer when it is not a yes, as an agenda row's second line. */
+function detailOf(item: PresenceItem): string | null {
+  const answer = { declined: 'Declined', needs_action: 'Not answered' } as const
+  const note = item.response === 'declined' || item.response === 'needs_action' ? answer[item.response] : null
+  const parts = [item.detail, note].filter((part): part is string => part !== null)
+  return parts.length === 0 ? null : parts.join(', ')
+}
+
 function AgendaRow({
   kit,
   item,
@@ -98,7 +106,9 @@ function AgendaRow({
       <KindTile kind={item.kind} small />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-ui">{item.title}</span>
-        {item.detail !== null && <span className="block truncate text-meta text-muted-foreground">{item.detail}</span>}
+        {detailOf(item) !== null && (
+          <span className="block truncate text-meta text-muted-foreground">{detailOf(item)}</span>
+        )}
       </span>
       {current && <Avatars initials={item.initials.slice(0, 2)} people={item.people} />}
       {next && (

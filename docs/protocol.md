@@ -4204,6 +4204,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   its last good read and then expire; meanwhile the source is stale and the card shows dimmed, with
   the time of that read in place of its timer. A read of upcoming events alone, such as Wispr
   Flow's `list_upcoming_meetings`, keeps a meeting read before it began through its scheduled end.
+  The user's own answer counts only where the source marks which attendee is the user, never by a
+  guessed name or address: a declined meeting is never on now or next, an unanswered one shows as
+  On your calendar now and never as busy, and without such a mark every meeting counts as attended.
   With `SETI_RICH_STATUS_DEMO=1` a made-up day replaces Wispr Flow behind the same switch, never
   beside it, and its row says Demo data; the mod has no demo setting. Its Spotify source reads only
   through `oauth.read` (MOD-45) with the scope `user-read-currently-playing` and the one path
