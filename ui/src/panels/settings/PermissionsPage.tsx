@@ -29,6 +29,7 @@ const APPLIES: Record<BuiltInScope, string> = {
 const NO_RULES =
   'Rules decide which calls agents make without asking, which wait for you and which are refused. None yet: Always allow on a request adds one, you can add one here, and Seti offers starter rules when it sees a chat or mail server.'
 
+/** What waits, as Seti reads each call, with the agent's own words for it under that. */
 function Waiting({ requests }: { requests: readonly PermissionRequest[] }) {
   const titles = new Map(useTasks().tasks.map((task) => [task.id, task.title]))
   return (
@@ -45,8 +46,16 @@ function Waiting({ requests }: { requests: readonly PermissionRequest[] }) {
             >
               <Hand className="size-3.5 shrink-0 text-warning-text" aria-hidden />
               <span className="shrink-0 font-medium">{titles.get(request.task_id) ?? 'Agent'}</span>
-              <span className="min-w-0 truncate text-muted-foreground">
-                {toolLabel(request.tool_name)}: {request.description ?? request.summary}
+              <span className="grid min-w-0 text-muted-foreground">
+                <span className="truncate">
+                  {toolLabel(request.tool_name)}
+                  {request.summary !== '' && (
+                    <>
+                      : <code>{request.summary}</code>
+                    </>
+                  )}
+                </span>
+                {request.description !== null && <span className="truncate text-meta">{request.description}</span>}
               </span>
             </button>
           </li>

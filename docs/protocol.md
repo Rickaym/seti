@@ -1644,7 +1644,9 @@ interrupted only for that.
   implementation's own reason line; the agent's reason line reads the description in place of
   the call when there is one. The reason line is the implementation's own words about why it
   asks: a call an `ask` rule holds names that rule ("Your Ask rule holds this: <rule>"); it never
-  repeats the agent's description, and with no known reason there is no reason line.
+  repeats the agent's description, and with no known reason there is no reason line. Settings,
+  Permissions lists the requests that wait by agent with the call as Seti reads it (`summary`),
+  and the agent's description, when there is one, as a muted line under it, never in its place.
 - PERM-7: Timeout is one install-wide setting: off, 3 min, 15 min, 1 h (default), 4 h or 24 h
   from when the request was raised. A new value applies to waiting requests.
 - PERM-8: At the deadline the request MUST be denied with `timed_out`. The agent is told nobody
