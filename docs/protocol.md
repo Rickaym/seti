@@ -3594,10 +3594,13 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   the first agent, the canary, the backup, the floor, and Cloudflare Access set up with an empty
   `SETI_ACCESS_EMAILS`), each with the page that fixes it, and
   one line per host section with a failing check, which opens the Doctor list. An `info` check is
-  never in it, so an off or least-privilege state is never a fault. Home shows `missing` first as
-  a card with one line per item: an icon, one or two words, the reason and one action. The card is
-  absent when nothing is missing; dismissed in a browser, it returns only when an item it did not
-  hold is missing, and an item that passes and fails again counts as new. The canary, backup,
+  never in it, so an off or least-privilege state is never a fault. Each item shows as one line:
+  an icon, one or two words, the reason and one action. While no agent exists, live or archived,
+  Home shows `missing` first as a card. Once one does, the items take no room of their own: a
+  caution sign in the warning colour with the item count sits on Home's title row and opens them
+  in a popover, a bottom sheet on a phone. The card and the sign are absent when nothing is
+  missing; dismissed in a browser, they return only when an item they did not hold is missing,
+  and an item that passes and fails again counts as new. The canary, backup,
   disk and push lines use the words of their status items and open the same pages. Health lists
   Doctor, which opens every check, passing ones included, with a button that runs them again and
   one that opens a terminal for a fix the host needs. The EA's overview ends with a setup line, and

@@ -47,7 +47,7 @@ const settings = (page: string) => () => {
   navigate('settings', page)
 }
 
-/** Each place's action on the card: its icon, its one or two words and where it goes. */
+/** Each place's action on the setup list: its icon, its one or two words and where it goes. */
 export const PLACES: Readonly<Record<DoctorPlace, { icon: LucideIcon; action: string; go: () => void }>> = {
   runtimes: { icon: Cpu, action: 'Runtimes', go: settings('runtimes') },
   signin: { icon: LockKeyhole, action: 'Sign-in', go: settings('signin') },

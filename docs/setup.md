@@ -1517,12 +1517,13 @@ cannot start.
 seti doctor
 ```
 
-The running Seti makes the same checks, so a phone needs no shell: Home shows a card with only
-what the install still needs, such as a Claude login, push on a device or the first agent, each
-with a button to the page that fixes it, and Health lists Doctor with every check and its fix
-(RES-44 in [the protocol](protocol.md#15-resilience)). The card goes away once nothing is
-missing, or when you dismiss it, until something new is missing. Fixes that need the host open a
-terminal from Doctor.
+The running Seti makes the same checks, so a phone needs no shell: Home lists only what the
+install still needs, such as a Claude login, push on a device or the first agent, each with a
+button to the page that fixes it, and Health lists Doctor with every check and its fix (RES-44 in
+[the protocol](protocol.md#15-resilience)). Until the first agent starts, the list is a card at
+the top of Home; after that, a caution sign beside Home's title opens it. The list goes away once
+nothing is missing, or when you dismiss it, until something new is missing. Fixes that need the
+host open a terminal from Doctor.
 
 | Symptom                                                                 | Fix                                                                                                                                  |
 | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |

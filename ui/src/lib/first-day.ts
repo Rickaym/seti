@@ -3,7 +3,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 
 const DISMISSED_KEY = 'seti.first-day.dismissed'
 
-/** Every missing item while any is new since the card was dismissed; none otherwise. */
+/** Every missing item while any is new since the list was dismissed; none otherwise. */
 export function shownItems(missing: readonly DoctorItem[], dismissed: readonly string[]): DoctorItem[] {
   return missing.some((item) => !dismissed.includes(item.id)) ? [...missing] : []
 }
@@ -63,7 +63,7 @@ const subscribe = (listener: () => void) => {
   }
 }
 
-/** What the first-day card shows from `missing`, and how to dismiss it until something new fails. */
+/** What the setup list shows from `missing`, and how to dismiss it until something new fails. */
 export function useFirstDay(missing: readonly DoctorItem[] | undefined): {
   items: DoctorItem[]
   dismiss: () => void

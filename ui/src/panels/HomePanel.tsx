@@ -1,6 +1,6 @@
 import { Orbit, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { CalmPageBar } from '@/components/CalmPageBar'
+import { CalmPageBar, PAGE_TITLE } from '@/components/CalmPageBar'
 import { Button } from '@/components/ui/button'
 import { useArchivedTasks, useTasks } from '@/hooks/useTasks'
 import { navigate } from '@/lib/route'
@@ -14,6 +14,7 @@ import { GraphView } from '@/panels/home/GraphView'
 import { HomeMetrics } from '@/panels/home/HomeMetrics'
 import { NeedsYouStrip } from '@/panels/home/NeedsYouStrip'
 import { NodeCard, type CardContext } from '@/panels/home/NodeCard'
+import { SetupCaution } from '@/panels/home/SetupCaution'
 import { buildGraph, type GraphModel, type GraphNodeSpec } from '@/panels/home/graph-model'
 import { useGraphFilters } from '@/panels/home/useGraphFilters'
 import { useHome } from '@/panels/home/useHome'
@@ -60,7 +61,8 @@ function EmptyGraph() {
 /** The landing page: a live graph of agents and what they reach, and what they shipped. */
 export function HomePanel() {
   const { tasks, loaded } = useTasks()
-  const { archived } = useArchivedTasks()
+  const { archived, loaded: archivedLoaded } = useArchivedTasks()
+  const hasAgents = tasks.length > 0 || archived.length > 0
   const { summary } = useHome()
   const [filters, setFilter] = useGraphFilters()
   const [highlight, setHighlight] = useState<string | null>(null)
@@ -84,6 +86,12 @@ export function HomePanel() {
     <div className="flex h-full min-h-0 flex-col">
       <CalmPageBar
         title="Home"
+        heading={
+          <>
+            <h1 className={PAGE_TITLE}>Home</h1>
+            {hasAgents && <SetupCaution />}
+          </>
+        }
         actions={
           <div className="flex items-center">
             <GraphToolbar
@@ -99,7 +107,7 @@ export function HomePanel() {
       />
       <div className="flex min-h-0 flex-1 flex-col max-md:overflow-y-auto">
         <NeedsYouStrip tasks={tasks} />
-        <FirstDayCard />
+        {loaded && archivedLoaded && !hasAgents && <FirstDayCard />}
         <div className="flex min-h-0 flex-1 max-md:flex-none max-md:flex-col">
           <div className="relative flex min-h-0 min-w-0 flex-1 max-md:h-[56dvh] max-md:flex-none">
             <GraphView
