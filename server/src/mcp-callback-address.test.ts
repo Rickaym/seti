@@ -38,7 +38,7 @@ describe('callbackAddress', () => {
     expect(callbackAddress('http://seti.localhost:3006', null, MAIN)).toEqual({
       redirect_uri: 'http://seti.localhost:3006/api/mcp/auth/callback',
       refusal:
-        'Providers do not accept seti.localhost in a redirect URI. Open Seti on http://localhost:3006 to sign in.',
+        'Google does not accept seti.localhost in a redirect URI, and other providers may not. Open Seti on http://localhost:3006 to sign in.',
     })
   })
 
@@ -46,6 +46,7 @@ describe('callbackAddress', () => {
     for (const origin of [
       'https://seti.vpn.example',
       'https://www.seti.vpn.example',
+      'https://localhost:3006',
       'http://attacker.example:3006',
       'http://127.0.0.1:3006/path',
       'not a url',
@@ -75,6 +76,7 @@ describe('startOrigin', () => {
   it('refuses an origin outside Seti, a malformed one or none', () => {
     expect(startOrigin('https://seti.vpn.example', null, MAIN)).toBeNull()
     expect(startOrigin('http://attacker.example:3006', null, MAIN)).toBeNull()
+    expect(startOrigin('https://localhost:3006', null, MAIN)).toBeNull()
     expect(startOrigin('http://127.0.0.1:3006/path', null, MAIN)).toBeNull()
     expect(startOrigin('not a url', null, MAIN)).toBeNull()
     expect(startOrigin(undefined, null, MAIN)).toBeNull()

@@ -173,11 +173,32 @@ describe('the redirect URI a sign-in sends', () => {
     const local = { host: 'seti.localhost:3006', ...USER_AUTH }
     const shown = await addressOn(local)
     const refusal =
-      'Providers do not accept seti.localhost in a redirect URI. Open Seti on http://localhost:3006 to sign in.'
+      'Google does not accept seti.localhost in a redirect URI, and other providers may not. Open Seti on http://localhost:3006 to sign in.'
     expect(shown.refusal).toBe(refusal)
     const res = await start({ ...local, origin: 'http://seti.localhost:3006' })
     expect(res.status).toBe(409)
     expect(await res.text()).toContain(refusal)
+    expect(fallbacks).toEqual([])
+  })
+
+  it('ignores a forged Origin on the public host: refused as cross-origin, and none still goes home', async () => {
+    const forged = await start({ ...PUBLIC, origin: 'https://evil.example' })
+    expect(forged.status).toBe(403)
+    const started = await data<McpAuthStart>(await start(PUBLIC))
+    expect(sentRedirect(started)).toBe('https://seti.example.com/api/mcp/auth/callback')
+    expect(fallbacks).toEqual([])
+  })
+
+  it('gives the GET (from Host) and the start (from Origin) one answer, since they must match', async () => {
+    const local = { host: '127.0.0.1:4000', ...USER_AUTH }
+    expect((await addressOn(local)).redirect_uri).toBe('http://127.0.0.1:4000/api/mcp/auth/callback')
+    for (const origin of ['http://127.0.0.1:3006', 'https://127.0.0.1:4000', 'http://localhost:4000']) {
+      expect((await start({ ...local, origin })).status, origin).toBe(403)
+    }
+    const started = await data<McpAuthStart>(await start({ ...local, origin: 'http://127.0.0.1:4000' }))
+    expect(sentRedirect(started)).toBe('http://127.0.0.1:4000/api/mcp/auth/callback')
+    const foreign = { host: 'evil.example:4000', ...USER_AUTH }
+    expect((await start({ ...foreign, origin: 'http://evil.example:4000' })).status).toBe(403)
     expect(fallbacks).toEqual([])
   })
 })

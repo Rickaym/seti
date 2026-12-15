@@ -89,10 +89,11 @@ export async function mockOwnClient(page: Page): Promise<void> {
   )
 }
 
-/** What Seti answers on a loopback name providers do not accept, such as seti.localhost. */
+/** What Seti answers on a loopback name Google does not accept, such as seti.localhost. */
 export const REFUSED_ADDRESS: McpCallbackAddress = {
   redirect_uri: 'http://seti.localhost:3006/api/mcp/auth/callback',
-  refusal: 'Providers do not accept seti.localhost in a redirect URI. Open Seti on http://localhost:3006 to sign in.',
+  refusal:
+    'Google does not accept seti.localhost in a redirect URI, and other providers may not. Open Seti on http://localhost:3006 to sign in.',
 }
 
 /** Seti's answer for where a sign-in from this page returns, as on a page at another address. */
