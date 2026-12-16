@@ -1,4 +1,5 @@
-import type { EgressWrite } from '@seti/shared'
+import { isRecord, type EgressWrite } from '@seti/shared'
+import { parseDocument, rootFields, type FieldNode, type Value } from './egress-graphql-parse.js'
 
 /** Skips a GraphQL string at `at`, block or plain: the index after it, or -1 if it never ends. */
 function skipString(doc: string, at: number): number {
@@ -26,12 +27,20 @@ const OPENS = new Set(['{', '(', '['])
 const CLOSES = new Set(['}', ')', ']'])
 const WRITE_OPERATIONS = new Set(['mutation', 'subscription'])
 
+/** Where the line at `at` ends, at a line feed or a carriage return as GraphQL reads one. */
+function lineEnd(doc: string, at: number): number {
+  let end = at
+  while (end < doc.length && doc.charAt(end) !== '\n' && doc.charAt(end) !== '\r') {
+    end++
+  }
+  return end
+}
+
 /** One token on: where the next one starts and the nesting there, or null to stop reading. */
 function step(doc: string, at: number, depth: number): { at: number; depth: number } | null {
   const c = doc.charAt(at)
   if (c === '#') {
-    const end = doc.indexOf('\n', at)
-    return { at: end === -1 ? doc.length : end, depth }
+    return { at: lineEnd(doc, at), depth }
   }
   if (c === '"') {
     const end = skipString(doc, at)
@@ -64,111 +73,150 @@ export const parsed = (body: Buffer): unknown => {
   }
 }
 
-/** A GraphQL document as tokens: names and punctuation, strings and comments left out. */
-function tokens(doc: string): string[] {
-  const out: string[] = []
-  let at = 0
-  while (at < doc.length) {
-    const c = doc.charAt(at)
-    if (c === '#') {
-      const end = doc.indexOf('\n', at)
-      at = end === -1 ? doc.length : end
-    } else if (c === '"') {
-      const end = skipString(doc, at)
-      out.push('"')
-      at = end === -1 ? doc.length : end
-    } else {
-      const name = /^[A-Za-z_]\w*/.exec(doc.slice(at))?.[0]
-      if (name !== undefined) {
-        out.push(name)
-      } else if (/[{}()[\]:]/.test(c)) {
-        out.push(c)
-      }
-      at += name?.length ?? 1
-    }
-  }
-  return out
-}
-
-/** The root fields of every mutation in a document, by field name, aliases left out. */
-export function mutationFields(doc: string): string[] {
-  const words = tokens(doc)
-  let scan: Scan = { depth: 0, pending: false, inside: false, fields: [] }
-  words.forEach((word, at) => {
-    scan = scanWord(scan, word, words[at + 1])
-  })
-  return scan.fields
-}
-
-/** Where a scan of a document stands: its nesting, and whether it is in a mutation's fields. */
-interface Scan {
-  depth: number
-  pending: boolean
-  inside: boolean
-  fields: string[]
-}
-
-/** The scan after one more word: nesting, whether a mutation began, and the root fields so far. */
-function scanWord(scan: Scan, word: string, next: string | undefined): Scan {
-  if (OPENS.has(word)) {
-    const inside = scan.inside || (scan.depth === 0 && scan.pending && word === '{')
-    return { ...scan, inside, depth: scan.depth + 1 }
-  }
-  if (CLOSES.has(word)) {
-    const depth = scan.depth - 1
-    const closed = word === '}' && depth === 0
-    return { ...scan, depth, inside: scan.inside && !closed, pending: scan.pending && !closed }
-  }
-  if (scan.depth === 0 && word === 'mutation') {
-    return { ...scan, pending: true }
-  }
-  const field = scan.inside && scan.depth === 1 && /^[A-Za-z_]/.test(word) && next !== ':'
-  return field ? { ...scan, fields: [...scan.fields, word] } : scan
-}
-
 const MERGES: Readonly<Record<string, boolean>> = {
   mergePullRequest: false,
   enablePullRequestAutoMerge: true,
   enqueuePullRequest: true,
 }
 
-const METHODS = { MERGE: 'merge', SQUASH: 'squash', REBASE: 'rebase' } as const
-
-/** A string a variable or the document gives for `key`, as gh sends it in `input` or inline. */
-function given(doc: string, variables: unknown, key: string): string | null {
-  const vars = typeof variables === 'object' && variables !== null ? (variables as Record<string, unknown>) : {}
-  const input = typeof vars.input === 'object' && vars.input !== null ? (vars.input as Record<string, unknown>) : {}
-  const value = input[key] ?? vars[key]
-  if (typeof value === 'string') {
-    return value
-  }
-  return new RegExp(`${key}\\s*:\\s*"?([A-Za-z0-9_=-]+)`).exec(doc)?.[1] ?? null
+const METHODS: Readonly<Record<string, 'merge' | 'squash' | 'rebase'>> = {
+  MERGE: 'merge',
+  SQUASH: 'squash',
+  REBASE: 'rebase',
 }
 
-/** The merge a GraphQL operation asks for: the pull request's node id and the method; else null. */
-function mergeOf(doc: string, variables: unknown, fields: readonly string[]): EgressWrite['merge'] {
-  const field = fields.find((name) => name in MERGES)
-  if (field === undefined) {
+/** A merge Seti cannot tie to one pull request: it asks as a merge and names none. */
+export const UNNAMED_MERGE: NonNullable<EgressWrite['merge']> = { number: null, node: null, method: null, auto: false }
+
+/** The most mutations a write carries; a request with more asks as a merge. */
+const MAX_MUTATIONS = 20
+
+/** A root field a request runs, with the variables its operation declares and the request gives. */
+interface Called {
+  field: FieldNode
+  declared: ReadonlyMap<string, Value | null>
+  variables: Readonly<Record<string, unknown>>
+}
+
+/** A number, boolean, null or enum value the document writes inline, which is never a string. */
+class Literal {
+  readonly value: string
+  constructor(value: string) {
+    this.value = value
+  }
+}
+
+/** A value as GitHub will read it, the request's variables filled in; undefined where it has none. */
+function resolved(value: Value | undefined, call: Called): unknown {
+  switch (value?.kind) {
+    case undefined:
+      return undefined
+    case 'variable':
+      if (!call.declared.has(value.name)) {
+        return undefined
+      }
+      return Object.hasOwn(call.variables, value.name)
+        ? call.variables[value.name]
+        : resolved(call.declared.get(value.name) ?? undefined, call)
+    case 'string':
+      return value.value ?? undefined
+    case 'scalar':
+      return new Literal(value.value)
+    case 'list':
+      return value.items.map((item) => resolved(item, call))
+    case 'object':
+      return Object.fromEntries([...value.fields].map(([key, field]) => [key, resolved(field, call)]))
+  }
+}
+
+const text = (input: unknown, key: string): string | null => {
+  const field = isRecord(input) ? input[key] : undefined
+  return typeof field === 'string' ? field : null
+}
+
+/** The `input` argument of a field as GitHub will read it. */
+const inputOf = (call: Called) => resolved(call.field.args.get('input'), call)
+
+/**
+ * The merge a request asks for: one pull request by node id when the request runs that merge and
+ * nothing else, else a merge it cannot name; null when it merges nothing.
+ */
+function mergeOf(calls: readonly Called[]): EgressWrite['merge'] {
+  const merges = calls.filter((call) => Object.hasOwn(MERGES, call.field.name))
+  const [only] = merges
+  if (only === undefined) {
     return null
   }
-  const method = given(doc, variables, 'mergeMethod')?.toUpperCase()
-  return {
-    number: null,
-    node: given(doc, variables, 'pullRequestId'),
-    method: method !== undefined && method in METHODS ? METHODS[method as keyof typeof METHODS] : null,
-    auto: MERGES[field] ?? false,
+  const input = inputOf(only)
+  const node = text(input, 'pullRequestId')
+  if (calls.length > 1 || node === null) {
+    return UNNAMED_MERGE
   }
+  const given = isRecord(input) ? input.mergeMethod : undefined
+  const method = given instanceof Literal ? given.value : text(input, 'mergeMethod')
+  const auto = MERGES[only.field.name] ?? false
+  return { number: null, node, method: method === null ? null : (METHODS[method] ?? null), auto }
 }
 
-const operationOf = (each: unknown) =>
-  typeof each === 'object' && each !== null && 'query' in each && typeof each.query === 'string'
-    ? { query: each.query, variables: 'variables' in each ? each.variables : null }
-    : null
+/** A commit a request makes straight onto a branch, where it names one, read as GitHub reads it. */
+interface GraphqlCommit {
+  repo: string
+  branch: string
+}
 
-/** A GraphQL request read: only queries, or the mutations it runs and the merge it asks for. */
-export type GraphqlRead = { reads: true } | { reads: false; mutations: string[]; merge: EgressWrite['merge'] }
+/** The one commit a request makes onto a branch; unnamed when it makes one Seti cannot place. */
+function commitOf(calls: readonly Called[]): GraphqlCommit | 'unnamed' | null {
+  const commits = calls.filter((call) => call.field.name === 'createCommitOnBranch')
+  const [only] = commits
+  if (only === undefined) {
+    return null
+  }
+  const input = inputOf(only)
+  const branch = isRecord(input) ? input.branch : undefined
+  const repo = text(branch, 'repositoryNameWithOwner')
+  const name = text(branch, 'branchName')?.replace(/^refs\/heads\//, '')
+  const named = repo !== null && /^[\w.-]+\/[\w.-]+$/.test(repo) && name !== undefined && name !== ''
+  return calls.length === 1 && named ? { repo, branch: name } : 'unnamed'
+}
 
-/** Reads a GraphQL request body, one operation or a batch; what it cannot read writes. */
+/** One operation of a request: its document and variables. */
+interface Op {
+  query: string
+  variables: unknown
+}
+
+const operationOf = (each: unknown): Op | null =>
+  isRecord(each) && typeof each.query === 'string' ? { query: each.query, variables: each.variables ?? null } : null
+
+/** The root fields every operation of a request that writes runs; null when one cannot be read. */
+function writeCalls(ops: readonly Op[]): Called[] | null {
+  const calls: Called[] = []
+  for (const op of ops) {
+    const doc = parseDocument(op.query)
+    if (doc === null) {
+      return null
+    }
+    const variables = isRecord(op.variables) ? op.variables : {}
+    for (const operation of doc.operations.filter((one) => one.type !== 'query')) {
+      const fields = rootFields(doc, operation)
+      if (fields === null) {
+        return null
+      }
+      calls.push(...fields.map((field) => ({ field, declared: operation.variables, variables })))
+    }
+  }
+  return calls
+}
+
+/**
+ * A GraphQL request read: only queries, or the mutations it runs by field name, fragments
+ * expanded, with the merge or the commit it asks for. A request Seti cannot read in full asks as
+ * a merge it cannot name.
+ */
+export type GraphqlRead =
+  { reads: true } | { reads: false; mutations: string[]; merge: EgressWrite['merge']; commit: GraphqlCommit | null }
+
+/** Reads a GraphQL request body, one operation or a batch. */
 export function readGraphql(body: Buffer): GraphqlRead {
   const json = parsed(body)
   const all = (Array.isArray(json) ? json : [json]).map(operationOf)
@@ -176,7 +224,13 @@ export function readGraphql(body: Buffer): GraphqlRead {
     return { reads: true }
   }
   const ops = all.flatMap((one) => (one === null ? [] : [one]))
-  const mutations = ops.flatMap((one) => mutationFields(one.query)).slice(0, 20)
-  const merge = ops.map((one) => mergeOf(one.query, one.variables, mutationFields(one.query))).find((m) => m !== null)
-  return { reads: false, mutations, merge: merge ?? null }
+  const calls = ops.length === all.length ? writeCalls(ops) : null
+  if (calls === null) {
+    return { reads: false, mutations: [], merge: UNNAMED_MERGE, commit: null }
+  }
+  const mutations = calls.map((call) => call.field.name)
+  const commit = commitOf(calls)
+  const unnamed = commit === 'unnamed' || mutations.length > MAX_MUTATIONS
+  const merge = mergeOf(calls) ?? (unnamed ? UNNAMED_MERGE : null)
+  return { reads: false, mutations, merge, commit: commit === 'unnamed' ? null : commit }
 }

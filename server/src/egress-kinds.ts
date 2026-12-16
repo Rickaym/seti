@@ -1,4 +1,5 @@
 import type { EgressWrite, GitHubKind, GitHubOrdinary } from '@seti/shared'
+import { repoTail } from './egress-repo-path.js'
 
 /** REST writes by the path after /repos/<owner>/<repo>, first match winning. */
 const REST_KINDS: readonly [RegExp, GitHubOrdinary][] = [
@@ -12,6 +13,7 @@ const REST_KINDS: readonly [RegExp, GitHubOrdinary][] = [
   [/^\/actions\/workflows\/[^/]+\/dispatches$|^\/dispatches$/, 'workflow'],
   [/^\/releases(?:\/\d+)?$/, 'release'],
   [/^\/git\/refs(?:\/.*)?$/, 'push'],
+  [/^\/contents\/./, 'push'],
 ]
 
 /** GraphQL mutations by the kind of write they make. */
@@ -43,26 +45,31 @@ const MUTATION_KINDS: Readonly<Record<string, GitHubKind>> = {
   mergePullRequest: 'merge',
   enablePullRequestAutoMerge: 'merge',
   enqueuePullRequest: 'merge',
+  mergeBranch: 'merge',
+  updateRef: 'merge',
+  updateRefs: 'merge',
+  createCommitOnBranch: 'push',
 }
 
 function restKind(write: EgressWrite): GitHubKind {
   if (write.host === 'uploads.github.com') {
     return 'release'
   }
-  const rest = write.repo === null ? null : write.path.slice(`/repos/${write.repo}`.length)
+  const rest = repoTail(write.path)
   return REST_KINDS.find(([shape]) => rest !== null && shape.test(rest))?.[1] ?? 'write'
 }
 
 /**
  * The kinds of GitHub write a request makes, which `GitHub(...)` rules name: its destructive
- * change, a merge (a push to the default branch counts as one), a push, the REST route's kind, or
- * each GraphQL mutation's; `write` for anything else.
+ * change and any merge beside it (an update of the default or a protected branch counts as one),
+ * a push, the REST route's kind, or each GraphQL mutation's; `write` for anything else.
  */
-export function writeKinds(write: EgressWrite, toDefault: boolean): GitHubKind[] {
+export function writeKinds(write: EgressWrite, toBase: boolean): GitHubKind[] {
+  const merges = write.merge !== null || toBase
   if (write.danger !== null) {
-    return [write.danger.kind]
+    return merges ? [write.danger.kind, 'merge'] : [write.danger.kind]
   }
-  if (write.merge !== null || toDefault) {
+  if (merges) {
     return ['merge']
   }
   if (write.kind === 'push') {

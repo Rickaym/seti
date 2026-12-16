@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { coveringCall, followCallGrants, forgetCallGrants, grantCall } from './egress-grants.js'
 
-const merge = { kinds: ['merge' as const], repo: 'acme/web' }
+const merge = { kinds: ['merge' as const], repo: 'acme/web', pr: 12 }
 const comment = { kinds: ['comment' as const], repo: 'acme/web' }
 
 describe("the proxy's call grants", () => {
@@ -24,12 +24,12 @@ describe("the proxy's call grants", () => {
   })
 
   it("lets a merge through only on a call the user's rule or answer let run", () => {
-    grantCall('g3', 'call-1', { writes: [{ kind: 'merge', repo: 'acme/web' }], ruled: null })
+    grantCall('g3', 'call-1', { writes: [{ kind: 'merge', repo: 'acme/web', pr: 12 }], ruled: null })
     expect(coveringCall('g3', merge)).toBeNull()
     expect(coveringCall('g3', merge, 'any'), 'it still names the merge').toBe('call-1')
-    grantCall('g3', 'call-1', { writes: [{ kind: 'merge', repo: 'acme/web' }], ruled: 'answer' })
+    grantCall('g3', 'call-1', { writes: [{ kind: 'merge', repo: 'acme/web', pr: 12 }], ruled: 'answer' })
     expect(coveringCall('g3', merge)).toBe('call-1')
-    grantCall('g3', 'call-1', { writes: [{ kind: 'merge', repo: 'acme/web' }], ruled: null })
+    grantCall('g3', 'call-1', { writes: [{ kind: 'merge', repo: 'acme/web', pr: 12 }], ruled: null })
     expect(coveringCall('g3', merge), 'a ruled call stays ruled').toBe('call-1')
   })
 
@@ -62,8 +62,17 @@ describe("the proxy's call grants", () => {
     expect(coveringCall('g5', { kinds: ['push'], repo: 'acme/web' }), "the PR's own branch delete").toBe('call-1')
     grantCall('g5', 'call-1', { writes: [], ruled: 'rule' })
     expect(coveringCall('g5', { ...merge, pr: 12 }, 'answered'), 'an answer stays an answer').toBe('call-1')
-    grantCall('g6', 'call-1', { writes: [{ kind: 'merge', repo: 'acme/web' }], ruled: 'rule' })
+    grantCall('g6', 'call-1', { writes: [{ kind: 'merge', repo: 'acme/web', pr: 12 }], ruled: 'rule' })
     expect(coveringCall('g6', merge)).toBe('call-1')
     expect(coveringCall('g6', merge, 'answered'), 'a standing rule is not an answer').toBeNull()
+  })
+
+  it('covers a merge only for the pull request the call names, never one that names none', () => {
+    grantCall('g7', 'call-1', { writes: [{ kind: 'merge', repo: 'acme/web', pr: 12 }], ruled: 'answer' })
+    expect(coveringCall('g7', merge)).toBe('call-1')
+    expect(coveringCall('g7', { ...merge, pr: null }), 'a branch moved or pushed to the base').toBeNull()
+    expect(coveringCall('g7', { kinds: ['merge'], repo: 'acme/web' }), 'a merge with no number').toBeNull()
+    grantCall('g8', 'call-1', { writes: [{ kind: 'merge', repo: 'acme/web' }], ruled: 'answer' })
+    expect(coveringCall('g8', merge), 'a command that names no pull request').toBeNull()
   })
 })

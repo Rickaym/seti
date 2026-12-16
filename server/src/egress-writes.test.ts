@@ -1,6 +1,6 @@
 import type { EgressWrite } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
-import { mutationFields, onlyQueries, readGraphql } from './egress-graphql.js'
+import { onlyQueries, readGraphql, UNNAMED_MERGE } from './egress-graphql.js'
 import { writeHeadline } from './egress-write-words.js'
 import { classifyGitHub, pushedRefs, settleWithBody } from './egress-writes.js'
 
@@ -130,6 +130,7 @@ describe('the GitHub request classifier', () => {
       reads: false,
       mutations: ['addComment'],
       merge: null,
+      commit: null,
     })
     expect(readGraphql(json({ query: create, variables: { input: {} } }))).toMatchObject({
       mutations: ['createPullRequest'],
@@ -140,6 +141,7 @@ describe('the GitHub request classifier', () => {
       reads: false,
       mutations: ['mergePullRequest'],
       merge: { number: null, node: 'PR_kwDO1', method: 'squash', auto: false },
+      commit: null,
     })
     expect(readGraphql(json({ query: auto, variables: { input: { pullRequestId: 'PR_kwDO2' } } }))).toMatchObject({
       merge: { node: 'PR_kwDO2', method: null, auto: true },
@@ -151,22 +153,52 @@ describe('the GitHub request classifier', () => {
     expect(readGraphql(json({ extensions: { persistedQuery: { sha256Hash: 'abc' } } }))).toEqual({
       reads: false,
       mutations: [],
-      merge: null,
+      merge: UNNAMED_MERGE,
+      commit: null,
     })
-    expect(readGraphql(Buffer.from('{not json'))).toMatchObject({ reads: false })
+    expect(readGraphql(Buffer.from('{not json'))).toMatchObject({ reads: false, merge: UNNAMED_MERGE })
     const write = writeOf('api.github.com', 'POST', '/graphql')
     expect(write).toMatchObject({ kind: 'api', repo: null, mutations: [] })
-    expect(settleWithBody(write, 'graphql', null)).toEqual(write)
+    expect(settleWithBody(write, 'graphql', null), 'a body Seti did not read').toEqual({
+      ...write,
+      merge: UNNAMED_MERGE,
+    })
     expect(settleWithBody(write, 'graphql', json({ query: view }))).toBeNull()
   })
 
   it('names the root fields of a mutation, past aliases, arguments and nested selections', () => {
-    expect(
-      mutationFields(
-        'mutation M($i: X!) { r: resolveReviewThread(input: $i) { thread { id } } addLabelsToLabelable(input: {}) { clientMutationId } }',
-      ),
-    ).toEqual(['resolveReviewThread', 'addLabelsToLabelable'])
-    expect(mutationFields('query { viewer { login } }')).toEqual([])
+    const both =
+      'mutation M($i: X!) { r: resolveReviewThread(input: $i) { thread { id } } addLabelsToLabelable(input: {}) { clientMutationId } }'
+    expect(readGraphql(json({ query: both }))).toMatchObject({
+      mutations: ['resolveReviewThread', 'addLabelsToLabelable'],
+      merge: null,
+    })
+  })
+
+  it('reads a repository the API names by id by the same rules as one it names by owner', () => {
+    const merged = classifyGitHub('api.github.com', 'PUT', '/repositories/123/pulls/12/merge')
+    expect(merged).toMatchObject({ need: 'merge', write: { repo: 'repository 123', merge: { number: 12 } } })
+    expect(writeOf('api.github.com', 'DELETE', '/repositories/123')).toMatchObject({ danger: { kind: 'repo_delete' } })
+    expect(classifyGitHub('api.github.com', 'PATCH', '/repositories/123')).toMatchObject({ need: 'visibility' })
+    expect(writeOf('api.github.com', 'PUT', '/repositories/123/branches/main/protection')).toMatchObject({
+      danger: { kind: 'protection', target: 'main' },
+    })
+    expect(classifyGitHub('api.github.com', 'GET', '/repositories/123/pulls')).toEqual({ read: true })
+  })
+
+  it('reads a contents commit onto the branch its body names, or the default one', () => {
+    const put = classifyGitHub('api.github.com', 'PUT', '/repos/acme/web/contents/docs/a.md')
+    expect(put).toMatchObject({ need: 'contents', write: { repo: 'acme/web' } })
+    const write = writeOf('api.github.com', 'PUT', '/repos/acme/web/contents/docs/a.md')
+    expect(settleWithBody(write, 'contents', json({ branch: 'refs/heads/feat', content: '' }))?.refs).toEqual(['feat'])
+    expect(settleWithBody(write, 'contents', json({ content: '' }))?.refs).toEqual(['HEAD'])
+    expect(settleWithBody(write, 'contents', json({ branch: 7 }))?.refs).toEqual(['HEAD'])
+    expect(settleWithBody(write, 'contents', null)?.refs).toEqual(['HEAD'])
+    expect(classifyGitHub('api.github.com', 'DELETE', '/repositories/9/contents/a.md')).toMatchObject({
+      need: 'contents',
+    })
+    expect(writeHeadline({ ...write, refs: ['HEAD'] })).toBe('Commit docs/a.md on the default branch of acme/web')
+    expect(writeHeadline({ ...write, method: 'DELETE', refs: ['feat'] })).toBe('Delete docs/a.md on feat of acme/web')
   })
 
   it('reads a REST merge with the method its body names', () => {
@@ -216,7 +248,7 @@ describe('the words of a held write', () => {
     const graphql = writeOf('api.github.com', 'POST', '/graphql')
     expect(writeHeadline({ ...graphql, mutations: ['resolveReviewThread'] })).toBe('Resolve review thread on GitHub')
     expect(writeHeadline({ ...graphql, mutations: ['addComment', 'addReaction'] })).toBe(
-      'Add comment and 1 more on GitHub',
+      'Add comment, add reaction on GitHub',
     )
   })
 })

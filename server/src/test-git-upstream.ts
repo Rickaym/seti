@@ -77,6 +77,20 @@ export function bareRepository(root: string, slug: string): string {
  * A fake GitHub and Slack behind HTTPS signed by a CA of the test's own: github.com serves real
  * git pushes, the API and Slack answer every call with success. It records every request.
  */
+/** GitHub's answers to the proxy's branch lookups: main is the default, no branch protected. */
+function apiAnswer(method: string, at: string): [number, string] {
+  if (method !== 'GET') {
+    return [200, '{}']
+  }
+  if (/^\/repos\/[^/]+\/[^/]+$/.test(at)) {
+    return [200, '{"default_branch":"main"}']
+  }
+  if (/^\/repos\/[^/]+\/[^/]+\/rules\/branches\//.test(at)) {
+    return [200, '[]']
+  }
+  return /^\/repos\/[^/]+\/[^/]+\/branches\//.test(at) ? [404, '{"message":"Branch not found"}'] : [200, '{}']
+}
+
 export async function startGitUpstream(dir: string) {
   const seen: SeenRequest[] = []
   const root = path.join(dir, 'git-root')
@@ -101,8 +115,9 @@ export async function startGitUpstream(dir: string) {
         return
       }
       req.resume()
-      res.writeHead(200, { 'content-type': 'application/json' })
-      res.end(host === 'slack.com' ? '{"ok":true}' : '{}')
+      const [status, body] = host === 'slack.com' ? [200, '{"ok":true}'] : apiAnswer(req.method ?? '', req.url ?? '')
+      res.writeHead(status, { 'content-type': 'application/json' })
+      res.end(body)
     },
   )
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))

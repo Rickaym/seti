@@ -47,7 +47,13 @@ function plantTests(cwd: string): void {
 vi.mock('./github.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   viewerLogin: async () => Promise.resolve('scratch'),
-  gh: async () => Promise.reject(new Error('offline')),
+  gh: async (args: string[]) => {
+    const line = args.join(' ')
+    if (line.endsWith('.default_branch')) {
+      return Promise.resolve('main\n')
+    }
+    return line.endsWith('.protected') ? Promise.resolve('false\n') : Promise.reject(new Error('offline'))
+  },
 }))
 
 /** The requests Seti raised for held writes, by their headline. */
@@ -104,6 +110,9 @@ describe.skipIf(!proofRuns())('a script an allowed command starts, in a real san
     await run.turn(task, tests)
     expect(seen(), 'the merge went on once the user allowed it, within the same command').toEqual([
       'github.com GET /scratch/web.git/info/refs?service=git-receive-pack auth=Basic',
+      'api.github.com GET /repos/scratch/web auth=Basic',
+      'api.github.com GET /repos/scratch/web/branches/feat/x auth=Basic',
+      'api.github.com GET /repos/scratch/web/rules/branches/feat/x auth=Basic',
       'github.com POST /scratch/web.git/git-receive-pack auth=Basic',
       'api.github.com PUT /repos/scratch/web/pulls/1/merge auth=Bearer',
       'api.github.com POST /repos/scratch/web/issues/1/comments auth=Bearer',
