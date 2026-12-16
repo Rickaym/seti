@@ -35,7 +35,7 @@ describe('why Spotify could not be read', () => {
   it('reads nothing playing as connected and healthy, never as an error', async () => {
     const reader = listeningReader(async () => Promise.resolve({ ok: true as const, playing: null }))
     expect(await reader.listening(Date.now())).toBeNull()
-    expect(reader.status(true)).toMatchObject({ state: 'ok', error: null, note: 'nothing playing' })
+    expect(reader.status(true)).toMatchObject({ state: 'ok', error: null, note: 'Nothing playing' })
   })
 
   it('shows the reason on the row when Spotify refuses the account', async () => {

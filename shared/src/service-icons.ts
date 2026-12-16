@@ -34,6 +34,7 @@ export const SERVICE_ICON_KEYS = [
   'replicate',
   'resend',
   'sentry',
+  'spotify',
   'stripe',
   'supabase',
   'vercel',

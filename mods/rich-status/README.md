@@ -8,8 +8,8 @@ On a phone, Today under More shows the same day as a page.
 
 - **Wispr Flow** reads your meetings through your own sign-in to Wispr Flow in Settings, MCP servers. Rich status asks for the day's calendar events with the first of `search_calendar_events` and `list_upcoming_meetings` that Wispr Flow marks read-only, at most every three minutes while a card or Today shows. When Wispr Flow lists neither as read-only, the source's row says so and the card stays hidden. `list_upcoming_meetings` may leave out a meeting once it starts, so a meeting it listed before it began stays on the card until its scheduled end.
 - **Spotify** reads what is playing now through a sign-in Seti holds for you, with the one scope `user-read-currently-playing` and the one URL `https://api.spotify.com/v1/me/player/currently-playing`. It needs the client ID of a Spotify app, which can be your own or one a friend shares:
-  - **Your own app:** create an app in Spotify's developer dashboard, add the redirect address the Spotify row shows, add your Spotify account under User Management, then paste the app's client ID and press Connect.
-  - **A friend's app:** paste the client ID they share, send them the redirect address the row shows and your Spotify account's email, and press Connect once they have added both to their app.
+  - **Your own app:** create an app in Spotify's developer dashboard, add the redirect URI the Spotify row shows, add your Spotify account under User Management, then paste the app's client ID and press Sign in.
+  - **A friend's app:** paste the client ID they share, send them the redirect URI the row shows and your Spotify account's email, and press Sign in once they have added both to their app.
 
   A client ID is not a secret, and Seti never needs or accepts a client secret. Spotify lets an app in development mode serve its owner and up to five other accounts listed under User Management, and its Web API needs a Premium account. If Spotify says the redirect URI is invalid, the address is not on the app yet. When a read fails, the row says the likely cause and what to do, such as adding your account under User Management.
 
@@ -23,7 +23,7 @@ A meeting leaves the card at its end by your device's clock, even while Seti can
 
 - **Sidebar card** shows the card above the EA on a wide screen. It starts on.
 - **Wispr Flow** connects or disconnects the source. It starts off.
-- **Spotify** turns the source on and shows its setup: the redirect URI, the client ID, Connect and Disconnect. It starts off. Disconnect makes Seti forget its sign-in; to end it on Spotify's side too, remove the app's access in your Spotify account.
+- **Spotify** turns the source on and shows its setup under its row, as an MCP server's sign-in shows: the client ID, Sign in and the redirect URI. Disconnect sits at the row's end and asks first; the row's chevron opens How. It starts off. Disconnect makes Seti forget its sign-in; to end it on Spotify's side too, remove the app's access in your Spotify account.
 
 ## What it may do
 
