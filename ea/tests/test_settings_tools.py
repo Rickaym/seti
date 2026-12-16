@@ -1753,8 +1753,8 @@ async def test_the_clones_an_agent_alone_can_clear_are_read_with_why_each_stays(
     lines = (await tools.call("resource_usage", {"storage": True})).text.splitlines()
     assert (
         "Clones older than a week only their agent can clear: Fix the logout button 9, such as "
-        "rw/work/a/widget (uncommitted changes), rw/work/b (3 unpushed commits) and rw/tmp/c (no pull request). "
-        "Each agent reads its own list; the nightly clean leaves them."
+        "rw/work/a/widget (uncommitted changes), rw/work/b (3 unpushed commits) and rw/tmp/c "
+        "(no pull request). Each agent reads its own list; the nightly clean leaves them."
     ) in lines
 
 

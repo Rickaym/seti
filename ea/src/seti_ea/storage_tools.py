@@ -285,9 +285,10 @@ def _over_quota_line(agents: list[dict[str, Any]]) -> str:
 
 
 def _stale_clones_line(agents: list[dict[str, Any]]) -> str:
-    """The agents keeping clones older than a week only they can clear, with a few of each; empty when none."""
+    """Agents keeping week-old clones only they can clear, with a few of each; empty when none."""
     keeping = sorted(
-        (a for a in agents if a.get("stale_clone_count")), key=lambda a: -int(a.get("stale_clone_count") or 0)
+        (a for a in agents if a.get("stale_clone_count")),
+        key=lambda a: -int(a.get("stale_clone_count") or 0),
     )
     if not keeping:
         return ""
