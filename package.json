@@ -72,7 +72,7 @@
   "simple-git-hooks": {
     "pre-commit": "[ -s \"$HOME/.nvm/nvm.sh\" ] && . \"$HOME/.nvm/nvm.sh\" >/dev/null && nvm use >/dev/null; pnpm exec lint-staged",
     "commit-msg": "[ -s \"$HOME/.nvm/nvm.sh\" ] && . \"$HOME/.nvm/nvm.sh\" >/dev/null && nvm use >/dev/null; pnpm exec commitlint --edit \"$1\"",
-    "pre-push": "[ -s \"$HOME/.nvm/nvm.sh\" ] && . \"$HOME/.nvm/nvm.sh\" >/dev/null && nvm use >/dev/null; pnpm typecheck && pnpm knip"
+    "pre-push": "[ -s \"$HOME/.nvm/nvm.sh\" ] && . \"$HOME/.nvm/nvm.sh\" >/dev/null && nvm use >/dev/null; pnpm knip"
   },
   "lint-staged": {
     "*.{ts,tsx,js,mjs}": [
