@@ -45,6 +45,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { navigate } from '@/lib/route'
 import { subtaskRouteId } from '@/lib/subtasks'
 import { cn } from '@/lib/utils'
+import { FoldedBody } from '@/panels/tasks/FoldedBody'
 
 const Markdown = lazy(async () => import('@/components/Markdown').then((m) => ({ default: m.Markdown })))
 
@@ -105,15 +106,15 @@ function TeamEntry({ input, queued }: { input: TeamInput; queued: boolean }) {
         <StateBadge input={input} queued={queued} />
       </div>
       {input.subject === 'user' ? (
-        <div className={cn(BODY, 'break-words whitespace-pre-wrap text-foreground')}>
+        <FoldedBody className={cn(BODY, 'break-words whitespace-pre-wrap text-foreground')}>
           <LinkedText text={input.body} />
-        </div>
+        </FoldedBody>
       ) : (
-        <div className={cn(BODY, 'break-words text-foreground')}>
+        <FoldedBody className={cn(BODY, 'break-words text-foreground')}>
           <Suspense fallback={<div className="whitespace-pre-wrap">{input.body}</div>}>
             <Markdown text={input.body} />
           </Suspense>
-        </div>
+        </FoldedBody>
       )}
     </div>
   )
@@ -128,9 +129,9 @@ function WorkspaceEntry({ input, queued }: { input: WorkspaceInput; queued: bool
         <span className="min-w-0 flex-1 font-medium text-foreground">{input.title}</span>
         <StateBadge input={input} queued={queued} />
       </div>
-      <div className={cn(BODY, 'break-words whitespace-pre-wrap text-foreground')}>
+      <FoldedBody className={cn(BODY, 'break-words whitespace-pre-wrap text-foreground')}>
         <LinkedText text={input.body} />
-      </div>
+      </FoldedBody>
     </div>
   )
 }
@@ -152,9 +153,9 @@ function SetiEntry({ input, queued }: { input: SetiInput; queued: boolean }) {
         <span className="min-w-0 flex-1 font-medium text-foreground">{input.title}</span>
         <StateBadge input={input} queued={queued} />
       </div>
-      <div className={cn(BODY, 'break-words whitespace-pre-wrap text-foreground')}>
+      <FoldedBody className={cn(BODY, 'break-words whitespace-pre-wrap text-foreground')}>
         <LinkedText text={input.body} />
-      </div>
+      </FoldedBody>
     </div>
   )
 }

@@ -22,6 +22,8 @@ import { OwnMessageNav } from '@/panels/tasks/OwnMessageNav'
 import { Transcript } from '@/panels/tasks/Transcript'
 import type { TranscriptMarks } from '@/panels/tasks/TranscriptMarks'
 import { TranscriptPlaceholder, type Placeholder } from '@/panels/tasks/TranscriptSkeleton'
+import { KeepViewContext } from '@/panels/tasks/fold-context'
+import { anchorShift, captureAnchor, isNearBottom, isUnderfilled, type Anchor } from '@/panels/tasks/transcript-scroll'
 import { useOwnMessages } from '@/panels/tasks/useOwnMessages'
 
 /** Loaded rows of a transcript and a way to load the page before them. */
@@ -128,42 +130,7 @@ export interface TranscriptLoad {
   onRetry: () => void
 }
 
-const NEAR_BOTTOM_PX = 80
 const LOAD_OLDER_PX = 400
-
-/** The row at the top of the view and its offset, kept in place when earlier rows load. */
-interface Anchor {
-  oldest: number
-  id: string | undefined
-  offset: number
-}
-
-const isNearBottom = (el: HTMLElement) => el.scrollHeight - el.scrollTop - el.clientHeight <= NEAR_BOTTOM_PX
-
-/** Rows that never leave the bottom zone, so no scroll up can ask for earlier ones. */
-const isUnderfilled = (el: HTMLElement) => el.scrollHeight - el.clientHeight <= NEAR_BOTTOM_PX
-
-/** A row, or the group of tool calls it folded into, which keeps the id when earlier calls join. */
-const rowNode = (el: HTMLElement, id: string) =>
-  el.querySelector<HTMLElement>(`[data-message-id="${id}"], [data-message-rows~="${id}"]`)
-
-/** Orphan results merge into their call once it loads, so they never serve as the anchor. */
-function captureAnchor(el: HTMLElement, oldest: number): Anchor {
-  const top = el.getBoundingClientRect().top
-  for (const node of el.querySelectorAll<HTMLElement>('[data-message-id]:not([data-orphan]), [data-message-rows]')) {
-    const rect = node.getBoundingClientRect()
-    if (rect.bottom > top) {
-      const id = node.dataset.messageId ?? node.dataset.messageRows?.split(' ').at(-1)
-      return { oldest, id, offset: rect.top - top }
-    }
-  }
-  return { oldest, id: undefined, offset: 0 }
-}
-
-function anchorShift(el: HTMLElement, anchor: Anchor): number {
-  const node = anchor.id === undefined ? null : rowNode(el, anchor.id)
-  return node ? node.getBoundingClientRect().top - el.getBoundingClientRect().top - anchor.offset : 0
-}
 
 /** What stands in for the rows until the first page arrives, or null once they show. */
 function usePlaceholder(load: TranscriptLoad | undefined): Placeholder | null {
@@ -346,6 +313,12 @@ export function TranscriptPane({
   const unstick = useCallback(() => {
     stick.current = false
   }, [])
+  const keepView = useCallback(() => {
+    stick.current = false
+    requestAnimationFrame(() => {
+      stick.current = scroller.current !== null && isNearBottom(scroller.current)
+    })
+  }, [])
   useFindMarks(content, find, messages, unstick)
 
   const requestNewer = (limit?: number): Promise<boolean> | null =>
@@ -427,17 +400,19 @@ export function TranscriptPane({
               )}
               <EmptyLine text={empty} shown={messages.length + unsentCount} older={hasOlder} running={running} />
               <FindFocusContext value={find?.focusId ?? null}>
-                <Transcript
-                  taskId={taskId}
-                  messages={messages}
-                  rewinds={rewinds}
-                  running={running}
-                  subtasks={subtasks}
-                  subagentRows={subagentRows}
-                  {...(marks === undefined ? {} : { marks })}
-                  blocks={blocks}
-                  edges={edges}
-                />
+                <KeepViewContext value={keepView}>
+                  <Transcript
+                    taskId={taskId}
+                    messages={messages}
+                    rewinds={rewinds}
+                    running={running}
+                    subtasks={subtasks}
+                    subagentRows={subagentRows}
+                    {...(marks === undefined ? {} : { marks })}
+                    blocks={blocks}
+                    edges={edges}
+                  />
+                </KeepViewContext>
               </FindFocusContext>
               {stretch.hasNewer ? (
                 <PageButton
