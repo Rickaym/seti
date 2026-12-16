@@ -1529,13 +1529,26 @@ interrupted only for that.
   carries the code-host token, whichever process in the sandbox sends it. A write is any method
   but GET, HEAD and OPTIONS on github.com, api.github.com and uploads.github.com, except a fetch
   (`git-upload-pack`), an LFS batch that only downloads and a GraphQL request whose every
-  operation is a query; a push's refs advertisement is a read. The proxy reads the refs a push
-  updates from the head of its body, a REST merge's method and a repository or release change from
-  its body, and a GraphQL request's mutations and their variables. Each write has kinds: `comment`,
-  `pr`, `review`, `issue`, `label`, `rerun`, `workflow`, `release`, `push` or `write`; `merge` for
-  `PUT .../pulls/<n>/merge`, `mergePullRequest`, `enablePullRequestAutoMerge`, `enqueuePullRequest`
-  and a push that updates the repository's default branch (read from GitHub and cached an hour,
-  `main` or `master` where it cannot be read); or a destructive kind: deleting a repository;
+  operation is a query; a push's refs advertisement is a read. A write that asks for a protocol
+  upgrade (`Upgrade` headers) is refused with 403 before it gets a token or a hold, since GitHub
+  has no write that needs one. A repository the API names by id
+  (`/repositories/<id>/...`) is read by the same rules as `/repos/<owner>/<repo>/...`, under the
+  name GitHub gives that id; one Seti cannot name asks as a merge. The proxy reads the refs a push
+  updates from the head of its body, a REST merge's method, a repository or release change and a
+  contents commit's branch from its body, and a GraphQL request by parsing its documents as GitHub
+  does: the root fields of each mutation, through fragments and inline fragments and by field
+  name, never an alias or a fragment's name, with each argument read from the variable the document
+  passes or its default. Each write has kinds: `comment`, `pr`, `review`, `issue`, `label`,
+  `rerun`, `workflow`, `release`, `push` (a commit through the contents API or
+  `createCommitOnBranch` too) or `write`; `merge` for `PUT .../pulls/<n>/merge`, `mergePullRequest`,
+  `enablePullRequestAutoMerge`, `enqueuePullRequest`, and a push or commit that updates the
+  repository's default branch or a protected one (read from GitHub, the default cached an hour and
+  protection ten minutes; a branch whose state Seti cannot read counts as protected, and a contents
+  commit that names no branch reaches the default). A GraphQL request asks as a merge that names no
+  pull request when Seti cannot parse it or expand a fragment, when it runs a merge or a commit
+  beside another mutation, when it runs more than 20 mutations, or when a merge's pull request or
+  a commit's repository and branch do not resolve to one value; such a merge never reads as one
+  pull request's merge. A write may instead have a destructive kind: deleting a repository;
   deleting a branch that is the default, protected or the head of an open PR by someone else;
   deleting a tag a release uses; changing branch protection or rulesets; changing visibility,
   collaborators or team access; publishing a release (a draft passes); deleting a release, asset or
@@ -1558,8 +1571,8 @@ interrupted only for that.
   again waits on that request. A merge reads as the command `gh pr merge <n> -R <o>/<r> --<method>`
   would under PERM-19, with the PR's title, checks and reviews read again every half minute, and
   takes Yes and No on a notification when PERM-19 makes it `quick`; any other held write reads as
-  Seti's headline ("Comment on acme/web#12", "Make acme/web public", a mutation's name in words),
-  never answerable from a notification. The reason line says why it asks, or names the Ask rule that
+  Seti's headline ("Comment on acme/web#12", "Make acme/web public", every mutation it runs in
+  words, also beside a destructive change), never answerable from a notification. The reason line says why it asks, or names the Ask rule that
   holds it, and which process sent it: "From <agent>'s own `<command>`", or "From a process
   <agent>'s `<command>` started". A write of ordinary kinds that no Ask rule holds offers Always,
   which adds `GitHub(<kind>: <owner>/<repo>)` for each kind, or with no repository `GitHub(<kind>)`,
@@ -1574,7 +1587,10 @@ interrupted only for that.
   way.
   Why: the push check reads only the agent's own calls, a script an allowed command starts reached
   GitHub with the agent's token for any method, and the owner wanted to allow GitHub work himself,
-  by kind and repository, with merges and destructive changes asking.
+  by kind and repository, with merges and destructive changes asking. A security review found that
+  an upgrade request, a repository named by id and a commit through the API reached the default
+  branch unheld, and that variables or a second alias could make a merge's card name another pull
+  request than the one GitHub merges.
 - EGR-20: An allowlist host MAY be a pattern: `*` stands for one or more letters, digits or hyphens
   and `{n}` for one or more digits, inside the first label only, one per pattern, never across a
   dot (`productionresultssa{n}.blob.core.windows.net`, `api*.example.com`). A leading `*.` keeps

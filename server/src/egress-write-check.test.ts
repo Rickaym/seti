@@ -17,6 +17,10 @@ const ghAnswers = vi.hoisted((): [string, string][] => [
   ['--head feat/mine', 'me\n'],
   ['--head shared', 'dana\n'],
   ['releases/tags/v1', '1\n'],
+  ['repos/my-org/app --jq .default_branch', 'main\n'],
+  ['repos/my-org/base --jq .default_branch', 'main\n'],
+  ['branches/release', 'true\n'],
+  ['repositories/123 --jq .full_name', 'my-org/app\n'],
 ])
 
 vi.mock('./github.js', async (importOriginal) => ({
@@ -210,5 +214,55 @@ describe('a GitHub write the proxy reads, whichever process sent it', () => {
     expect((await opened()).reason).toMatch(/^Your Ask rule holds this: GitHub\(merge\)/)
     await answerPermission(task, (await opened()).id, { decision: 'deny' })
     await asked
+  })
+
+  it('holds a write onto the default or a protected branch as a merge, and any branch where it cannot tell', async () => {
+    await permissionRules.add(ID, 'allow', 'GitHub(*)')
+    expect(await decideEgressWrite(ID, push('my-org/base', ['feat/x']))).toEqual({ allow: true })
+    const contents = (refs: string[], repo = 'my-org/base') => api('PUT', `/repos/${repo}/contents/docs/a.md`, { refs })
+    expect(await decideEgressWrite(ID, contents(['feat/x']))).toEqual({ allow: true })
+    for (const [write, text] of [
+      [push('my-org/base', ['release']), 'Push release to my-org/base'],
+      [contents(['HEAD']), 'Commit docs/a.md on the default branch of my-org/base'],
+      [contents(['feat/x'], 'my-org/unseen'), 'Commit docs/a.md on feat/x of my-org/unseen'],
+      [
+        api('POST', '/graphql', { repo: 'my-org/base', refs: ['main'], mutations: ['createCommitOnBranch'] }),
+        'Commit to main in my-org/base',
+      ],
+    ] as const) {
+      const held = decideEgressWrite(ID, write)
+      const request = await opened()
+      expect(request.plain?.actions[0]?.text).toBe(text)
+      expect(request.reason).toMatch(/^Merges ask unless your rule allows them/)
+      await answerPermission(task, request.id, { decision: 'deny' })
+      await held
+    }
+  })
+
+  it('reads a repository the path names by id by its name, and asks as a merge when it cannot name it', async () => {
+    await permissionRules.add(ID, 'allow', 'GitHub(comment: my-org/app)')
+    expect(
+      await decideEgressWrite(ID, api('POST', '/repositories/123/issues/1/comments', { repo: 'repository 123' })),
+    ).toEqual({
+      allow: true,
+    })
+    const unseen = decideEgressWrite(ID, api('POST', '/repositories/456/issues/1/comments', { repo: 'repository 456' }))
+    const request = await opened()
+    expect(request.reason).toMatch(/^Merges ask unless your rule allows them/)
+    expect(request.plain?.actions[0]?.text).toBe('Comment on repository 456#1')
+    await answerPermission(task, request.id, { decision: 'deny' })
+    await unseen
+  })
+
+  it('shows every mutation of a GraphQL write, beside the destructive change it makes', async () => {
+    const danger = { kind: 'branch_delete' as const, target: null, detail: 'deleteRef' }
+    const answer = decideEgressWrite(ID, api('POST', '/graphql', { mutations: ['addComment', 'deleteRef'], danger }))
+    const request = await opened()
+    expect(request.plain?.actions.map((action) => action.text)).toEqual([
+      'Delete a branch on a repository on GitHub, deleteRef',
+      'Add comment, delete ref on GitHub',
+    ])
+    await answerPermission(task, request.id, { decision: 'deny' })
+    await answer
   })
 })

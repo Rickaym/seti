@@ -1,10 +1,11 @@
 import { isGitHubOwner, type EgressWrite } from '@seti/shared'
 import { dangerWithBody, graphqlDanger, restDanger } from './egress-danger.js'
 import { parsed, readGraphql } from './egress-graphql.js'
+import { repoPathOf, repoTail } from './egress-repo-path.js'
 import { READ_METHODS } from './read-kinds.js'
 
 /** What the proxy reads of a request's body before it can tell a GitHub read from a write. */
-export type BodyNeed = 'graphql' | 'lfs' | 'pack' | 'merge' | 'visibility' | 'release'
+export type BodyNeed = 'graphql' | 'lfs' | 'pack' | 'merge' | 'visibility' | 'release' | 'contents'
 
 /** A GitHub request as the proxy classifies it from its head: a read, or a write. */
 export type Classified = { read: true } | { read: false; write: EgressWrite; need: BodyNeed | null }
@@ -22,10 +23,13 @@ function gitRepoOf(pathname: string): string | null {
   return git && isGitHubOwner(owner) && /^[\w.-]+$/.test(name) && name !== '' ? `${owner}/${name}` : null
 }
 
-/** `owner/repo` of an API path such as /repos/acme/web/pulls/1/merge, or null. */
+/** `owner/repo` of an API path such as /repos/acme/web/pulls/1/merge, its id form, or null. */
 function apiRepoOf(pathname: string): string | null {
-  const [root, owner = '', repo = ''] = pathname.split('/').filter((part) => part !== '')
-  return root === 'repos' && isGitHubOwner(owner) && /^[\w.-]+$/.test(repo) ? `${owner}/${repo}` : null
+  const [, owner = '', repo = '', id] = repoPathOf(pathname) ?? []
+  if (id !== undefined) {
+    return `repository ${id}`
+  }
+  return isGitHubOwner(owner) && /^[\w.-]+$/.test(repo) ? `${owner}/${repo}` : null
 }
 
 const writeOf = (
@@ -37,7 +41,13 @@ const writeOf = (
   need,
 })
 
-const REST_MERGE = /^\/repos\/[^/]+\/[^/]+\/pulls\/(\d+)\/merge$/
+const REST_MERGE = /^\/pulls\/(\d+)\/merge$/
+
+/** A commit through the contents API, onto the branch its body names or the default one. */
+const CONTENTS = /^\/contents\/./
+
+/** The branch a contents commit reaches when its body names none, or Seti cannot read it. */
+export const DEFAULT_REF = 'HEAD'
 
 /** A push's refs advertisement is a read; the push itself, with the refs it updates, writes. */
 function gitClass(method: string, pathname: string): Classified {
@@ -81,12 +91,16 @@ function apiClass(host: string, verb: string, pathname: string): Classified {
   if (host === 'api.github.com' && verb === 'POST' && pathname === '/graphql') {
     return { read: false, write, need: 'graphql' }
   }
-  const merged = verb === 'PUT' ? REST_MERGE.exec(pathname) : null
+  const tail = repoTail(pathname) ?? ''
+  const merged = verb === 'PUT' ? REST_MERGE.exec(tail) : null
   if (host === 'api.github.com' && merged !== null) {
     const merge = { number: Number(merged[1]), node: null, method: null, auto: false }
     return { read: false, write: { ...write, merge }, need: 'merge' }
   }
-  const danger = restDanger(verb, pathname, base.repo)
+  if ((verb === 'PUT' || verb === 'DELETE') && CONTENTS.test(tail)) {
+    return { read: false, write, need: 'contents' }
+  }
+  const danger = restDanger(verb, pathname)
   return danger === null
     ? { read: false, write, need: null }
     : { read: false, write: { ...write, danger: danger.danger }, need: danger.body }
@@ -133,6 +147,25 @@ export function pushedRefs(head: Buffer): string[] | null {
   return null
 }
 
+/** The branch a contents commit names, without refs/heads/; the default one where it names none. */
+function contentsBranch(body: Buffer | null): string {
+  const json = body === null ? null : parsed(body)
+  const branch = typeof json === 'object' && json !== null && 'branch' in json ? json.branch : undefined
+  return typeof branch === 'string' && branch !== '' ? branch.replace(/^refs\/heads\//, '') : DEFAULT_REF
+}
+
+/** A GraphQL write once read: its mutations, what they merge or destroy, the branch it commits to. */
+function withGraphql(write: EgressWrite, body: Buffer): EgressWrite | null {
+  const read = readGraphql(body)
+  if (read.reads) {
+    return null
+  }
+  const danger = graphqlDanger(read.mutations)
+  const mutations = read.mutations.slice(0, 20)
+  const settled = { ...write, mutations, merge: read.merge, danger }
+  return read.commit === null ? settled : { ...settled, repo: read.commit.repo, refs: [read.commit.branch] }
+}
+
 const MERGE_METHODS = new Set(['merge', 'squash', 'rebase'])
 
 /** A REST merge's method from its body, `merge` when it names none, as GitHub reads it. */
@@ -144,14 +177,14 @@ function restMethod(body: Buffer): 'merge' | 'squash' | 'rebase' {
 
 /** The write once its body is read: a GraphQL query or LFS download is a read after all. */
 export function settleWithBody(write: EgressWrite, need: BodyNeed, body: Buffer | null): EgressWrite | null {
+  if (need === 'contents') {
+    return { ...write, refs: [contentsBranch(body)] }
+  }
   if (body === null) {
     return write
   }
   if (need === 'graphql') {
-    const read = readGraphql(body)
-    return read.reads
-      ? null
-      : { ...write, mutations: read.mutations, merge: read.merge, danger: graphqlDanger(read.mutations) }
+    return withGraphql(write, body)
   }
   if (need === 'lfs') {
     return lfsDownloads(body) ? null : write

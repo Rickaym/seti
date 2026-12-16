@@ -20,6 +20,7 @@ import {
   refuseSocket,
   signInExpiredText,
   type Target,
+  UPGRADED_WRITE,
 } from './egress-answers.js'
 import { isAwsCredentialsPath, serveAwsCredentials, type EgressAws } from './egress-aws.js'
 import { headersForBody } from './egress-body.js'
@@ -29,6 +30,7 @@ import {
   directAddress,
   type EgressCredentials,
   INTERCEPTED_HOSTS,
+  isGitHub,
   withoutHopByHop,
 } from './egress-hosts.js'
 import { LoopbackSlot, type ProxyHandlers } from './egress-loopback.js'
@@ -279,6 +281,10 @@ class Egress {
     const keyed = await this.withKeys(target, req.url ?? '/', req.headers)
     if ('status' in keyed) {
       refuseSocket(socket, keyed.status, keyed.reason, keyed.body)
+      return
+    }
+    if (writes(target.host, req.method, keyed.path) && isGitHub(target.host)) {
+      refuseSocket(socket, 403, 'Forbidden', UPGRADED_WRITE)
       return
     }
     const prepared = await this.outgoing(target, keyed)

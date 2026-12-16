@@ -1,5 +1,6 @@
 import type { EgressDanger, EgressWrite } from '@seti/shared'
 import { parsed } from './egress-graphql.js'
+import { repoTail } from './egress-repo-path.js'
 
 type Danger = NonNullable<EgressWrite['danger']>
 
@@ -54,12 +55,8 @@ const ROOT_ROUTES: readonly Route[] = [
 ]
 
 /** A destructive REST route the request takes, and the body it needs to be sure; null for none. */
-export function restDanger(
-  method: string,
-  path: string,
-  repo: string | null,
-): { danger: Danger; body: DangerBody } | null {
-  const rest = repo === null ? null : path.slice(`/repos/${repo}`.length)
+export function restDanger(method: string, path: string): { danger: Danger; body: DangerBody } | null {
+  const rest = repoTail(path)
   const routes: [readonly Route[], string | null][] = [
     [REPO_ROUTES, rest],
     [ROOT_ROUTES, path],

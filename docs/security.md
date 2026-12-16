@@ -552,6 +552,14 @@ A held write offers Always, which adds the rule for that kind and repository. A 
 your Yes to the agent's own `gh pr merge` covers the merge it makes for that pull request, so the
 proxy does not ask again, while a merge from a script or another process asks.
 
+A merge is any write that lands on the default branch or a protected one: a pull request merge, a
+push, a commit through the contents API or GraphQL `createCommitOnBranch`, whichever way the
+request names the repository (by owner and name, or by id). Where Seti cannot read a branch's
+protection, it treats the branch as protected. The proxy parses a GraphQL request as GitHub does,
+so a fragment, an alias or a variable cannot hide a merge or change which pull request it names.
+A request it cannot parse in full, or one that runs a merge beside other mutations, asks as a
+merge without naming a pull request. A write to GitHub that asks for a protocol upgrade is refused.
+
 Destructive changes ask in Bypass too: deleting a repository, a release, a package, a tag a
 release uses or a branch that is the default, protected or someone else's open PR; changing
 branch protection, rulesets, visibility, collaborators or team access; publishing a release; and
