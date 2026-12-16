@@ -83,8 +83,9 @@ export async function dreamRow(page: Page, request: APIRequestContext, id: strin
 const memoryState = (text: string) => JSON.stringify({ text, sha256: createHash('sha256').update(text).digest('hex') })
 
 /**
- * An idle agent whose memory holds a line with an invented phone number that a dream wrote before
- * Seti filtered such lines, so Clean notes has one line to remove; answers the agent's title.
+ * An idle agent whose memory holds two lines with invented phone numbers that a dream wrote
+ * before Seti filtered such lines: Clean notes names one and drops the other, which Undo can put
+ * back. Answers the agent's title.
  */
 export async function dreamWrittenPhone(): Promise<string> {
   const db = openSeedDb()
@@ -94,7 +95,7 @@ export async function dreamWrittenPhone(): Promise<string> {
   const at = new Date().toISOString()
   await db.idleTask(id, title, cwd, at)
   const own = '- Releases go out on Tuesdays\n'
-  const written = `${own}- Call the vendor on +44 20 7946 0321 for outages\n`
+  const written = `${own}- Call the vendor on +44 20 7946 0321 for outages\n- Sam: +44 20 7946 0654\n`
   const memory = path.join(projectDir(cwd), 'memory')
   fs.mkdirSync(memory, { recursive: true })
   fs.writeFileSync(path.join(memory, 'MEMORY.md'), written)

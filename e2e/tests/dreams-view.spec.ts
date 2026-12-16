@@ -39,7 +39,7 @@ test('Clean notes removes the sensitive line a dream wrote and keeps an Undo for
   await notes.getByRole('button', { name: 'Clean notes' }).click()
   await expect(notes).toContainText(/Checked \d+ agents?: removed \d+ sensitive lines?\./)
   const row = notes.getByRole('list', { name: 'Cleaned notes' }).getByRole('listitem').filter({ hasText: title })
-  await expect(row).toContainText('removed 1 sensitive line dreams wrote')
+  await expect(row).toContainText('removed 2 sensitive lines dreams wrote')
   await row.getByRole('button', { name: 'Undo MEMORY.md' }).click()
   await expect(row).toContainText('MEMORY.md: Undone')
 })

@@ -94,6 +94,8 @@ function dreamValues(history: readonly Revision[]): Set<string> {
 class TaskCleanup {
   cleaned = 0
   own = 0
+  files = 0
+  /** Revisions of the files it changed that keep a line Undo can put back. */
   readonly revisions: number[] = []
   readonly scrubbed: number[] = []
 
@@ -101,9 +103,12 @@ class TaskCleanup {
     this.own += own
   }
 
-  changed(revision: number, lines: number): void {
-    this.revisions.push(revision)
+  changed(revision: number | null, lines: number): void {
+    this.files += 1
     this.cleaned += lines
+    if (revision !== null) {
+      this.revisions.push(revision)
+    }
   }
 }
 
@@ -117,18 +122,20 @@ interface Rewrite {
 }
 
 /**
- * Writes a file's cleaned text while it is still as read, and records it as one revision. The
- * revision keeps the earlier text with the values out, so its Undo puts back dropped lines only.
+ * Writes a file's cleaned text while it is still as read; false when it changed since. The
+ * revision keeps the earlier text with the values out, so its Undo puts back dropped lines only;
+ * a file where the clean-up only named values gets none, since there is nothing to put back.
  */
-async function rewrite(task: Task, memory: string, file: Rewrite): Promise<number | null> {
+async function rewrite(task: Task, memory: string, file: Rewrite): Promise<{ revision: number | null } | false> {
   const at = await memoryPath(memory, file.name)
   const now = at === null ? null : await readMemoryFile(at)
   if (at === null || now === null || sha256(now) !== file.sha256) {
-    return null
+    return false
   }
   await writeMemoryFile(at, file.text)
   const ref = { object_type: 'memory_file', object_id: memoryFileId(task.id, file.name) } as const
-  return recordRevision(bySystem(task.id, CLEANUP_REASON), ref, memoryState(file.earlier), memoryState(file.text))
+  const source = bySystem(task.id, CLEANUP_REASON)
+  return { revision: await recordRevision(source, ref, memoryState(file.earlier), memoryState(file.text)) }
 }
 
 /** A revision's kept text with the dream's values out, flagged as Seti keeping it redacted. */
@@ -175,9 +182,9 @@ async function cleanNotes(task: Task, result: TaskCleanup): Promise<void> {
     const out = filterLines(file.text, () => true, fresh)
     result.counted(out.kept)
     const change = { name, sha256: file.sha256, text: out.text, earlier: scrubValues(file.text, fresh) }
-    const revision = out.filtered === 0 ? null : await rewrite(task, memory, change)
-    if (revision !== null) {
-      result.changed(revision, out.filtered)
+    const written = out.filtered === 0 ? false : await rewrite(task, memory, change)
+    if (written !== false) {
+      result.changed(written.revision, out.filtered)
     }
   }
   await scrubHistory(history, fresh, result.scrubbed)
@@ -195,7 +202,7 @@ function cleanupEvent(task: Task, result: TaskCleanup, failed: boolean): Paramet
     detail: {
       cleaned: result.cleaned,
       own: result.own,
-      files: result.revisions.length,
+      files: result.files,
       revisions: result.revisions.map(String),
       scrubbed: result.scrubbed.length,
       scrubbed_revisions: result.scrubbed.slice(0, AUDIT_IDS).map(String),
@@ -216,7 +223,7 @@ async function cleanAgent(task: Task): Promise<TaskCleanup> {
     failed = false
     return result
   } finally {
-    const did = result.revisions.length + result.scrubbed.length + result.own > 0
+    const did = result.files + result.scrubbed.length + result.own > 0
     const row = { task_id: task.id, cleaned: result.cleaned, own: result.own, revisions: result.revisions }
     await audit.recordWith(
       async (tx) => memoryCleanups.record({ ...row, complete: !failed }, tx),

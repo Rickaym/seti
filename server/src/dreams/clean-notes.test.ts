@@ -166,6 +166,19 @@ describe('Clean notes', () => {
     )
   })
 
+  it('counts a file where it only named values, which leaves nothing to undo', async () => {
+    const own = '- Releases go out on Tuesdays\n'
+    const { id, memory } = await newAgent({ 'MEMORY.md': own })
+    await dream(id, memory, { 'MEMORY.md': `${own}- Call the vendor on ${PHONE} for outages\n` })
+    expect(await clean()).toMatchObject({ cleaned: 1 })
+    expect(fs.readFileSync(path.join(memory, 'MEMORY.md'), 'utf8')).toBe(
+      `${own}- Call the vendor on the phone number for outages\n`,
+    )
+    const row = (await send<DreamLog>('GET', '/dreams/log?days=2')).data.notes.done.find((d) => d.task_id === id)
+    expect(row).toMatchObject({ cleaned: 1, undo: [] })
+    expect(JSON.stringify(await memoryRevisions(id))).not.toContain(PHONE)
+  })
+
   it('runs once per agent, and a second press while one runs shares its result', async () => {
     const { id, memory } = await agent()
     const [first, second] = await Promise.all([clean(), clean()])

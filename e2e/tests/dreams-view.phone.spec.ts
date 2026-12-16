@@ -28,6 +28,6 @@ test('Clean notes fits a phone, from its consequence to the cleaned agent', asyn
   await expectFitsPhone(page, 'the Dreams log with Clean notes')
   await clean.tap()
   const row = notes.getByRole('list', { name: 'Cleaned notes' }).getByRole('listitem').filter({ hasText: title })
-  await expect(row).toContainText('removed 1 sensitive line dreams wrote')
+  await expect(row).toContainText('removed 2 sensitive lines dreams wrote')
   await expectFitsPhone(page, 'the cleaned notes')
 })
