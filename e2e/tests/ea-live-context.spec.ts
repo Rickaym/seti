@@ -30,7 +30,9 @@ test('settings show what the EA knows, and search finds what a task decided', as
   await expect(card.getByLabel('Live context')).toContainText('Seti live context as of')
   await expect(card.getByLabel('Live context')).toContainText('"Redact transcripts" IDLE')
   await expect(card).toContainText(' tokens, as of ')
-  await expect(card).toContainText(' documents, ')
+  const search = page.getByRole('region', { name: 'Search' })
+  await search.getByRole('button', { name: 'Show' }).click()
+  await expect(search.getByText(/ documents, /)).toBeVisible()
 
   await expect
     .poll(
