@@ -3,7 +3,7 @@ from collections.abc import Mapping
 import pytest
 
 from seti_ea.bot import voice_text_transforms
-from seti_ea.speech import SlackNames, slack_ids, speakable
+from seti_ea.speech import GithubKind, SlackNames, slack_ids, speakable
 
 NAMES = {"C0RELEASE01": "release-notes", "U0ANA000001": "Ana"}
 
@@ -24,9 +24,9 @@ CASES = [
     ("See <#C0UNKNOWN01> with <@U0UNKNOWN1>", "en", False, "See a Slack channel with someone on Slack"),
     ("Heads up <!here>", "en", True, "Heads up everyone here"),
     # Issue and PR numbers.
-    ("Merged #288 today", "en", False, "Merged number 288 today"),
+    ("Merged #288 today", "en", False, "Merged pull request 288 today"),
     ("PR #288 and Issue #12 are open", "en", False, "PR 288 and Issue 12 are open"),
-    ("Merge acme/web#582 by squash", "en", False, "Merge web number 582 by squash"),
+    ("Merge acme/web#582 by squash", "en", False, "Merge pull request 582 in web by squash"),
     ("It reported `#2248` ready", "en", False, "It reported number 2248 ready"),
     # Left as written: headings, code, URLs, addresses, languages' # and HTML entities.
     ("## Release plan", "en", False, "## Release plan"),
@@ -49,6 +49,34 @@ CASES = [
 @pytest.mark.parametrize(("text", "language", "slack", "said"), CASES)
 def test_references_are_said_in_words(text: str, language: str, slack: bool, said: str) -> None:
     assert speakable(text, language=language, slack=slack, names=NAMES) == said
+
+
+GITHUB_CASES: list[tuple[str, str, GithubKind | None, str]] = [
+    # A verb only a pull request takes says what the number is.
+    ("Merge acme/web#582 by squash", "en", None, "Merge pull request 582 in web by squash"),
+    ("Review web#9 today", "en", None, "Review pull request 9 in web today"),
+    # Else the call says, or it stays a number.
+    ("Comment on acme/web#5", "en", "pull request", "Comment on pull request 5 in web"),
+    ("Comment on acme/web#5", "en", "issue", "Comment on issue 5 in web"),
+    ("Comment on acme/web#5", "en", None, "Comment on number 5 in web"),
+    ("Close #41", "en", "issue", "Close issue 41"),
+    ("See PR seti#12", "en", None, "See pull request 12 in seti"),
+    ("Edit ticket #7", "en", "pull request", "Edit ticket 7"),
+    # Turkish: the repo, the number and what it is, never an English word.
+    ("Merge acme/web#582", "tr", None, "Merge web 582 numaral\u0131 PR"),
+    ("acme/web#5 kapand\u0131", "tr", "issue", "web 5 numaral\u0131 issue kapand\u0131"),
+    ("acme/web#5 kapand\u0131", "tr", None, "web 5 kapand\u0131"),
+    ("#288 numaral\u0131 PR", "tr", "pull request", "288 numaral\u0131 PR"),
+    # Any other language: the mark goes.
+    ("Merge acme/web#582", "de", "pull request", "Merge web 582"),
+]
+
+
+@pytest.mark.parametrize(("text", "language", "github", "said"), GITHUB_CASES)
+def test_numbered_references_say_what_they_are_and_where(
+    text: str, language: str, github: GithubKind | None, said: str
+) -> None:
+    assert speakable(text, language=language, github=github) == said
 
 
 def test_slack_ids_lists_unlabelled_ids_once() -> None:
