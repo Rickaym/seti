@@ -15,6 +15,7 @@ import { Check, Eye, EyeOff, PencilLine, TriangleAlert, X } from 'lucide-react'
 import { useId, useState } from 'react'
 import { apiPost, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
+import { MarkdownBody } from '@/components/markdown-text/MarkdownText'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
@@ -233,7 +234,7 @@ export function ChangeCard({ request, onAnswered, className }: CardProps) {
           <RequestMark label={label} />
           <p className="min-w-0 flex-1 text-foreground text-ui font-semibold">{title(edit.shown, scope)}</p>
         </div>
-        <p className="text-muted-foreground">{request.reason}</p>
+        <MarkdownBody text={request.reason} className="text-muted-foreground" />
         <ChangeDetail request={edit.shown} scope={scope} />
         <HostEditor
           edit={edit}

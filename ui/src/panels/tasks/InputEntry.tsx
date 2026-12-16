@@ -38,6 +38,8 @@ import {
 import { lazy, Suspense } from 'react'
 import { Hint } from '@/components/Hint'
 import { LinkedText } from '@/components/links/LinkedText'
+import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
+import { plainLine } from '@/components/markdown-text/parsed'
 import { Badge } from '@/components/ui/badge'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { navigate } from '@/lib/route'
@@ -102,9 +104,17 @@ function TeamEntry({ input, queued }: { input: TeamInput; queued: boolean }) {
         </span>
         <StateBadge input={input} queued={queued} />
       </div>
-      <div className={cn(BODY, 'break-words whitespace-pre-wrap text-foreground')}>
-        <LinkedText text={input.body} />
-      </div>
+      {input.subject === 'user' ? (
+        <div className={cn(BODY, 'break-words whitespace-pre-wrap text-foreground')}>
+          <LinkedText text={input.body} />
+        </div>
+      ) : (
+        <div className={cn(BODY, 'break-words text-foreground')}>
+          <Suspense fallback={<div className="whitespace-pre-wrap">{input.body}</div>}>
+            <Markdown text={input.body} />
+          </Suspense>
+        </div>
+      )}
     </div>
   )
 }
@@ -163,7 +173,7 @@ function ChannelEntry({ input, queued }: { input: ChannelInput; queued: boolean 
       <div className={HEAD}>
         <Webhook className="mt-0.5 size-3.5 shrink-0" />
         <span className="min-w-0 flex-1 text-foreground">
-          <span className="font-medium">{input.title}</span>
+          <MarkdownLine text={input.title} links className="font-medium" />
           <span className="block text-muted-foreground">
             {input.channel}, from {input.subject}
             {input.kind !== '' && <span className="font-mono"> {input.kind}</span>}
@@ -200,8 +210,8 @@ function ThreadEntry({ input, queued }: { input: ThreadInput; queued: boolean })
         <span className="min-w-0 flex-1 text-foreground">
           <span className="font-medium">{input.title}</span>
           {input.body !== '' && (
-            <Hint slow text={input.body}>
-              <span className="line-clamp-2 break-words text-muted-foreground">{input.body}</span>
+            <Hint slow text={plainLine(input.body)}>
+              <MarkdownLine text={input.body} className="line-clamp-2 break-words text-muted-foreground" />
             </Hint>
           )}
         </span>

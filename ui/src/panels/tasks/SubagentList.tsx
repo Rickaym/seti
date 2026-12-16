@@ -2,6 +2,8 @@ import { listedStatus, RUNTIME_NAMES, type SubtaskBrief, type TaskListEntry } fr
 import { memo } from 'react'
 import { Hint } from '@/components/Hint'
 import { VirtualList } from '@/components/VirtualList'
+import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
+import { plainLine } from '@/components/markdown-text/parsed'
 import { useNow } from '@/hooks/useNow'
 import { navigate } from '@/lib/route'
 import type { SubagentRow } from '@/lib/subagent-rows'
@@ -49,7 +51,7 @@ const SubtaskRow = memo(function SubtaskRowView({ taskId, subtask, depth, select
     >
       {depth > 0 && <span aria-hidden className="shrink-0" style={{ width: depth * INDENT_PX }} />}
       <SubtaskLight status={subtask.status} />
-      <span className="min-w-0 flex-1 truncate">{subtask.description}</span>
+      <MarkdownLine text={subtask.description} className="min-w-0 flex-1 truncate" />
       {elapsed !== null && <span className={SIDE}>{elapsed}</span>}
     </button>
   )
@@ -62,7 +64,11 @@ function workerHint(worker: TaskListEntry, mark: SubagentMark): string {
   const runtime = RUNTIME_NAMES[worker.runtime]
   const model = workerModel(worker)
   const reason = reasonLine(worker, listedStatus(worker))
-  return [model === runtime ? runtime : `${runtime}, ${model}`, SUBTASK_LABEL[mark], reason]
+  return [
+    model === runtime ? runtime : `${runtime}, ${model}`,
+    SUBTASK_LABEL[mark],
+    reason === null ? null : plainLine(reason),
+  ]
     .filter((line) => line !== null)
     .join('\n')
 }

@@ -5,6 +5,7 @@ import { Planet } from '@/components/Planet'
 import { RuntimeBadge } from '@/components/RuntimeBadge'
 import { UnsandboxedBadge } from '@/components/UnsandboxedBadge'
 import { glyphName } from '@/components/glyph-name'
+import { plainLine } from '@/components/markdown-text/parsed'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { quietText } from '@/lib/quiet-pr'
 import { ageLabel } from '@/lib/time'
@@ -77,7 +78,14 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
   const live = status === 'running' ? liveLine(task, status) : null
   const unseen = task.unseen ? UNSEEN_HINT : null
   const light = statusLightTitle(status, running)
-  const hint = [rowHint(task, task.updated_at), light, unseen, quietHint(row, place), reason ?? live]
+  const said = reason ?? live
+  const hint = [
+    rowHint(task, task.updated_at),
+    light,
+    unseen,
+    quietHint(row, place),
+    said === null ? null : plainLine(said),
+  ]
   const arrival = useRowArrival(task.id)
   return (
     <div ref={arrival} className="group/row relative" data-task-id={task.id} data-pinned={task.pinned || undefined}>

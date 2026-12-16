@@ -3,6 +3,8 @@ import { ChevronLeft } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Planet } from '@/components/Planet'
 import { StatusGlyph } from '@/components/StatusGlyph'
+import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
+import { plainLine } from '@/components/markdown-text/parsed'
 import { Button } from '@/components/ui/button'
 import { useNow } from '@/hooks/useNow'
 import { navigate } from '@/lib/route'
@@ -45,7 +47,7 @@ function parentOf(task: TaskListEntry, parent: SubtaskBrief | undefined): Parent
     }
   }
   return {
-    label: parent.description,
+    label: plainLine(parent.description),
     open: () => {
       navigate('agents', subtaskRouteId(task.id, parent.tool_use_id))
     },
@@ -85,7 +87,9 @@ export function CalmSubtaskHeader({ task, subtask, parent, narrow, stop }: CalmS
   const back = parentOf(task, parent)
   const title = (
     <>
-      <h2 className="min-w-0 truncate font-heading text-subheading dense:text-ui">{subtask.description}</h2>
+      <h2 className="min-w-0 truncate font-heading text-subheading dense:text-ui">
+        <MarkdownLine text={subtask.description} />
+      </h2>
       {!narrow && <SubtaskStateMark status={subtask.status} />}
     </>
   )
@@ -127,7 +131,7 @@ export function CalmSubtaskHeader({ task, subtask, parent, narrow, stop }: CalmS
               navigate('agents', task.id)
             }}
           />
-          {parent !== undefined && <CrumbLink label={parent.description} onOpen={back.open} />}
+          {parent !== undefined && <CrumbLink label={back.label} onOpen={back.open} />}
         </>
       }
       title={title}

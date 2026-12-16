@@ -4959,6 +4959,16 @@ Optional and off by default: a maintenance session per agent that consolidates i
   command line, as other calls read by their tool and main argument. Opening the row shows the
   whole sentence, then the full command as code with its copy button, then the output. Request
   and permission cards are not tool lines: they show the command as Seti reads it (API-30).
+- API-47: Text an agent, the EA, a mod or an outside service wrote renders its Markdown wherever
+  the interface shows it, through the parser of ATT-41 and one of two components. A one-line or
+  clamped surface draws bold, italics, strikethrough and inline code, shows a link as its text
+  unless the line sits outside a button or link, and drops block marks so the text reads as a
+  sentence; it is cut by what it shows. A body draws the block subset as notices do. A tooltip,
+  an aria label or the Home graph's canvas gets the same text without its marks. Conversation
+  search marks each matched word inside the rendered text, in code as in prose. The user's own
+  words, names and prompts, commands, code, paths and branch names, what a permission or tool
+  proposal card shows for approval, an MCP server's question, credential prompts, webhook and
+  inbox bodies, and the audit log stay as written.
 - API-31: Any line of a file in the Diff tab (HST-15), added, removed or unchanged, MAY take a
   note: on desktop from an add control that shows on hover or focus of the line, on a phone from
   a tap on the line, with the field under the line so it never covers it. A note covers one line

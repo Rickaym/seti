@@ -11,6 +11,7 @@ import type { ReactNode } from 'react'
 import { AgentChangedMark } from '@/components/AgentChangedMark'
 import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
+import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
 import { Button } from '@/components/ui/button'
 import { useKnowledgeWaiting } from '@/hooks/useKnowledgeWaiting'
 import { SECTION_LABEL } from '@/lib/section-label'
@@ -71,7 +72,7 @@ function Item({
           <span className={cn('min-w-0 truncate text-sm font-medium', muted && 'text-muted-foreground')}>{title}</span>
           {agentChanged && <AgentChangedMark />}
         </span>
-        <span className="block truncate text-muted-foreground mt-0 text-meta">{detail}</span>
+        <MarkdownLine text={detail} className="block truncate text-muted-foreground mt-0 text-meta" />
       </span>
     </button>
   )
