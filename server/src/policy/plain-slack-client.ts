@@ -182,7 +182,7 @@ const KEEP_HINT =
   'Sends it as plain text (content_type text/plain): Slack keeps every line break and shows ' +
   'Markdown marks such as **bold** as typed. The text itself does not change.'
 
-/** The content type for the muted line, with how many line breaks Markdown joins. */
+/** The send's format, with how many line breaks Markdown joins. */
 function kindOf(markdown: boolean, joined: number): string {
   if (!markdown) {
     return PLAIN_TEXT
@@ -194,9 +194,10 @@ function kindOf(markdown: boolean, joined: number): string {
 }
 
 /** The send as plain text, which keeps every line break, where Markdown would join some. */
-function keptBreaks(shown: string, joined: number, notes: readonly string[]): KeepBreaks | undefined {
-  const note = [...notes, PLAIN_TEXT].join('. ')
-  return joined === 0 ? undefined : { args: { content_type: 'text/plain' }, message: shown, note, hint: KEEP_HINT }
+function keptBreaks(shown: string, joined: number): KeepBreaks | undefined {
+  return joined === 0
+    ? undefined
+    : { args: { content_type: 'text/plain' }, message: shown, format: PLAIN_TEXT, hint: KEEP_HINT }
 }
 
 /**
@@ -219,11 +220,11 @@ function sendOf(input: Record<string, unknown>, place: Place, look: SlackClientL
   const careful = place.unknown !== null || broadcast || look.staleSince !== null || message.hid
   return {
     notes,
-    kind: kindOf(markdown, posted.joined),
+    format: kindOf(markdown, posted.joined),
     warn: broadcast || message.hid,
     quick: !careful,
     message: readable(posted.text).text,
-    breaks: keptBreaks(message.text, posted.joined, notes),
+    breaks: keptBreaks(message.text, posted.joined),
   }
 }
 
@@ -254,8 +255,8 @@ export function plainSlackClient(
     const quick = place.unknown === null && look.staleSince === null
     return { ...bare, note, warn: false, quick, message: null, sends: false, edit: null }
   }
-  const { notes, kind, breaks, ...sent } = sendOf(input, place, look)
-  const note = [...notes, kind].join('. ')
+  const { notes, breaks, ...sent } = sendOf(input, place, look)
+  const note = notes.length === 0 ? null : notes.join('. ')
   return { ...bare, ...sent, note, sends: true, edit: EDIT, ...(breaks === undefined ? {} : { breaks }) }
 }
 
