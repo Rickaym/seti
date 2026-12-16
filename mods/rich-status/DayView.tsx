@@ -50,7 +50,7 @@ function NowBox(props: DayProps & { item: PresenceItem }) {
   return (
     <section aria-label="Now" className="flex flex-col gap-2 rounded-lg border border-border p-2.5">
       <div className="flex min-w-0 items-center gap-2.5">
-        <KindTile kind={item.kind} />
+        <KindTile kit={api.kit} kind={item.kind} join={item.join} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-ui font-medium">{item.title}</p>
           <p className="truncate text-meta text-muted-foreground">{untilLine(item)}</p>
@@ -103,7 +103,7 @@ function AgendaRow({
       )}
     >
       <span className="w-16 shrink-0 text-meta text-muted-foreground tabular-nums">{clock(item.started)}</span>
-      <KindTile kind={item.kind} small />
+      <KindTile kit={kit} kind={item.kind} join={item.join} small />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-ui">{item.title}</span>
         {detailOf(item) !== null && (

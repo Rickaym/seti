@@ -223,6 +223,11 @@ export interface ModKit {
    */
   InfoMark: ComponentType<{ label: string; text: string }>
   /**
+   * A service's mark from Seti's set, such as `googlemeet` or `zoom`, in the text colour, or
+   * `fallback` for a key the set lacks; hidden from screen readers, so name it where it sits.
+   */
+  ServiceIcon: ComponentType<{ icon: string | null; fallback: ModIcon; className?: string }>
+  /**
    * A quiet line that writes its new text in when the text changes, while the old one fades;
    * `track` names the line, such as `<mod>.status`, so a remount is not a change.
    */

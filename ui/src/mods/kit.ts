@@ -10,6 +10,7 @@ import { ToggleButton } from '@/components/ToggleButton'
 import { FindableTextarea, PlainTextarea } from '@/components/find/FindableTextarea'
 import { KitFloatingWindow } from '@/components/floating-window/kit-window'
 import { kitWindowPlace } from '@/components/floating-window/window-place'
+import { ServiceIcon } from '@/components/service-icon/ServiceIcon'
 import { ItemHint, StatusBarItem } from '@/components/status-bar/StatusBarItem'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -60,6 +61,7 @@ export const MOD_KIT: ModKit = {
   copy: copyText,
   ViewerActions: ViewerActionsSlot,
   InfoMark,
+  ServiceIcon,
   ChangingText,
   Popover: { Root: Popover, Trigger: PopoverTrigger, Content: PopoverContent },
   fetchRaw,
