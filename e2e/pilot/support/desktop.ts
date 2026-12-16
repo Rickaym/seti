@@ -56,7 +56,8 @@ export interface Call {
   close: () => Promise<void>
 }
 
-const eaItem = (page: Page) => page.getByRole('contentinfo').getByRole('group', { name: 'EA', exact: true })
+/** The call button by its name, wherever the layout puts the EA's controls. */
+const callButton = (page: Page) => page.getByRole('button', { name: 'Start an EA call', exact: true }).first()
 
 const DEVTOOLS = /DevTools listening on (ws:\/\/\S+)/
 
@@ -154,7 +155,7 @@ export async function startCall(
   await page.goto(`${stack.origin}/#agents`)
   await timeline.begin()
   timeline.watch(page)
-  await eaItem(page).getByRole('button', { name: 'Start an EA call' }).click({ timeout: 60_000 })
+  await callButton(page).click({ timeout: 60_000 })
   const opened = timeline.mark('call-pressed')
   return { browser, context, page, timeline, opened, close }
 }
