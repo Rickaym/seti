@@ -23,7 +23,7 @@
     "prove": "pnpm --silent --filter @seti/server prove",
     "setup-code": "pnpm --silent --filter @seti/server setup-code",
     "mod": "node scripts/mod.mjs",
-    "typecheck": "tsc --noEmit -p tsconfig.json && pnpm -r run check-types",
+    "typecheck": "node scripts/typecheck.mjs",
     "lint": "node scripts/lint.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -67,7 +67,8 @@
     "prettier": "^3.10.1",
     "simple-git-hooks": "^2.14.0",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.73.0"
+    "typescript-eslint": "^8.73.0",
+    "typescript7": "npm:typescript@~7.0.2"
   },
   "simple-git-hooks": {
     "pre-commit": "[ -s \"$HOME/.nvm/nvm.sh\" ] && . \"$HOME/.nvm/nvm.sh\" >/dev/null && nvm use >/dev/null; pnpm exec lint-staged",

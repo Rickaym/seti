@@ -79,6 +79,13 @@ the unit tests, the EA's ruff, pyright and pytest, and the UI build. The git hoo
 subset: Prettier, ESLint and the text check on staged files before a commit, commitlint on the
 message, and `pnpm knip` before a push. CI runs the type check. Never skip them with `--no-verify`.
 
+`pnpm typecheck` runs TypeScript 7 (`typescript7` in the root `package.json`) through
+`scripts/typecheck.mjs`, one project after another: the root and every package with a
+`check-types` script. It runs single-threaded outside CI, since several checkers per project need
+more memory than a shared machine has. TypeScript 7 has no compiler API, so typescript-eslint,
+editors and each package's own `check-types` script keep TypeScript 6, and mods built outside this
+repository need only TypeScript 6.
+
 `pnpm lint` runs ESLint once per TypeScript project, each directory with a `tsconfig.json`, through
 `scripts/lint.mjs`. Typed linting keeps every project it opens in memory until the process ends, so
 one process per project keeps the peak at the largest project instead of the sum of all of them.
