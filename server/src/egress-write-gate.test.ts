@@ -165,12 +165,15 @@ describe('the proxy gate on GitHub writes', () => {
     github.set('/repos/acme/web', { default_branch: 'main' })
     github.set('/repos/acme/web/branches/release/2.0', { name: 'release/2.0', protected: true })
     github.set('/repos/acme/web/rules/branches/staged', [{ type: 'pull_request' }])
+    github.set('/repos/acme/web/rules/branches/checked', [{ type: 'deletion' }, { type: 'workflows' }])
+    github.set('/repos/acme/web/rules/branches/new-rule', [{ type: 'a_rule_seti_does_not_know' }])
+    github.set('/repos/acme/web/rules/branches/feat/x', [{ type: 'deletion' }, { type: 'non_fast_forward' }])
     github.set('/repos/acme/web/branches/odd', new Error('socket hang up'))
     const pkt = (ref: string) => {
       const line = `${'a'.repeat(40)} ${'b'.repeat(40)} refs/heads/${ref}\0 report-status\n`
       return `${(line.length + 4).toString(16).padStart(4, '0')}${line}`
     }
-    const refs = ['feat/x', 'main', 'release/2.0', 'staged', 'odd']
+    const refs = ['feat/x', 'main', 'release/2.0', 'staged', 'odd', 'checked', 'new-rule']
     await send('github.com', 'POST', '/acme/web.git/git-receive-pack', `${refs.map(pkt).join('')}0000PACK`)
     expect(checked[0]?.bases).toEqual([
       { branch: 'feat/x', base: false },
@@ -178,6 +181,8 @@ describe('the proxy gate on GitHub writes', () => {
       { branch: 'release/2.0', base: true },
       { branch: 'staged', base: true },
       { branch: 'odd', base: true },
+      { branch: 'checked', base: true },
+      { branch: 'new-rule', base: true },
     ])
     github.set('/repos/acme/web', new Error('timed out'))
     await send('github.com', 'POST', '/acme/web.git/git-receive-pack', `${pkt('feat/y')}0000PACK`)

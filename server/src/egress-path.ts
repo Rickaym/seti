@@ -19,12 +19,36 @@ export function routePath(pathname: string): string {
   return `/${parts.join('/')}`
 }
 
-/** The branch a ref path names, decoded as GitHub reads it; the path as given when it cannot. */
-export function branchOf(encoded: string): string {
+/**
+ * The branch or tag a `/git/refs/<ref>` route names, as GitHub reads it: decoded once, a leading
+ * `refs/` dropped and repeated slashes squeezed. Null for any other ref, or one that does not
+ * decode cleanly.
+ */
+export function refOf(encoded: string): { tag: boolean; name: string } | null {
+  let decoded: string
   try {
-    return decodeURIComponent(encoded)
+    decoded = decodeURIComponent(encoded)
   } catch {
-    return encoded
+    return null
+  }
+  const parts = decoded.split('/').filter((part) => part !== '')
+  if (parts[0] === 'refs') {
+    parts.shift()
+  }
+  const [space, ...name] = parts
+  const clean = !decoded.includes('%') && name.length > 0 && name.every((part) => part !== '.' && part !== '..')
+  if (!clean || (space !== 'heads' && space !== 'tags')) {
+    return null
+  }
+  return { tag: space === 'tags', name: name.join('/') }
+}
+
+/** The route fully decoded, as a server that decodes `%2F` too would read it; null if it cannot. */
+export function decodedRoute(route: string): string | null {
+  try {
+    return routePath(decodeURIComponent(route))
+  } catch {
+    return null
   }
 }
 

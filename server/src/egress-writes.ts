@@ -1,7 +1,7 @@
 import { isGitHubOwner, type EgressWrite } from '@seti/shared'
 import { dangerWithBody, graphqlDanger, restDanger } from './egress-danger.js'
 import { parsed, readGraphql, UNNAMED_MERGE } from './egress-graphql.js'
-import { branchOf, routePath, sentPath } from './egress-path.js'
+import { decodedRoute, refOf, routePath, sentPath } from './egress-path.js'
 import { repoPathOf, repoTail } from './egress-repo-path.js'
 import { READ_METHODS } from './read-kinds.js'
 
@@ -54,8 +54,8 @@ const REST_MERGE = /^\/pulls\/(\d+)\/merge$/
 /** Merging one branch into another through the API, which merges a pull request's head too. */
 const BRANCH_MERGE = /^\/merges$/
 
-/** Moving a branch to a commit through the API, as a push does. */
-const REF_MOVE = /^\/git\/refs\/heads\/(.+)$/
+/** A ref the API moves or deletes by name, in any spelling GitHub reads. */
+const REF_ROUTE = /^\/git\/refs\/(.+)$/
 
 /** A commit through the contents API, onto the branch its body names or the default one. */
 const CONTENTS = /^\/contents\/./
@@ -126,7 +126,13 @@ export function classifyGitHub(host: string, method: string, requestPath: string
   if (shaped.read && lower.read) {
     return shaped
   }
-  const plain = route === sentPath(requestPath) && sameShape(shaped, lower)
+  const decoded = decodedRoute(route)
+  const plain =
+    route === sentPath(requestPath) &&
+    !route.includes(';') &&
+    sameShape(shaped, lower) &&
+    decoded !== null &&
+    sameShape(shaped, byRoute(name, verb, decoded, url.search))
   return plain ? shaped : unnamed(name, verb, route, shaped)
 }
 
@@ -143,8 +149,28 @@ function branchWrite(verb: string, tail: string, write: EgressWrite): Write | nu
   if (verb === 'POST' && BRANCH_MERGE.test(tail)) {
     return { read: false, write: { ...write, merge: UNNAMED_MERGE }, need: null }
   }
-  const moved = verb === 'PATCH' ? REF_MOVE.exec(tail) : null
-  return moved === null ? null : { read: false, write: { ...write, refs: [branchOf(moved[1] ?? '')] }, need: null }
+  const named = verb === 'PATCH' || verb === 'DELETE' ? REF_ROUTE.exec(tail) : null
+  return named === null ? null : refWrite(verb, named[1] ?? '', write)
+}
+
+/**
+ * A ref moved or deleted through the API: a branch moved updates it as a push does, a branch or
+ * tag deleted is destructive, and a ref Seti cannot read as one asks as a merge.
+ */
+function refWrite(verb: string, encoded: string, write: EgressWrite): Write {
+  const ref = refOf(encoded)
+  if (ref === null) {
+    return { read: false, write: { ...write, merge: UNNAMED_MERGE }, need: null }
+  }
+  if (verb === 'PATCH') {
+    return { read: false, write: { ...write, refs: [ref.tag ? `tag ${ref.name}` : ref.name] }, need: null }
+  }
+  const danger = {
+    kind: ref.tag ? ('tag_delete' as const) : ('branch_delete' as const),
+    target: ref.name,
+    detail: null,
+  }
+  return { read: false, write: { ...write, danger }, need: null }
 }
 
 /** A write to GitHub's API: GraphQL, a merge, a destructive change, or an ordinary write. */

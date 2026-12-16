@@ -10,8 +10,26 @@ const MAX_KNOWN = 1000
 /** What GitHub said of branches lately, by credential, repository and branch; never a failure. */
 const known = new Map<string, { base: boolean; until: number }>()
 
-/** Ruleset rules that keep a branch's changes behind review, checks or a queue. */
-const GATING = new Set(['pull_request', 'required_status_checks', 'update', 'merge_queue', 'required_deployments'])
+/**
+ * Ruleset rules that leave a branch's changes ungated: they shape commits, names and files, or
+ * guard deletes and force pushes. Any other rule, one Seti does not know included, protects it.
+ */
+const UNGATED = new Set([
+  'creation',
+  'deletion',
+  'non_fast_forward',
+  'required_linear_history',
+  'required_signatures',
+  'commit_message_pattern',
+  'commit_author_email_pattern',
+  'committer_email_pattern',
+  'branch_name_pattern',
+  'tag_name_pattern',
+  'file_path_restriction',
+  'max_file_path_length',
+  'file_extension_restriction',
+  'max_file_size',
+])
 
 const REPO = /^[\w.-]+\/[\w.-]+$/
 
@@ -68,8 +86,11 @@ async function baseOf(lookup: GitHubLookup, repo: string, branch: string): Promi
   if (failed(rules)) {
     return null
   }
+  if (rules instanceof Error || rules.status !== 200) {
+    return false
+  }
   const list = json(rules)
-  return Array.isArray(list) && list.some((rule) => isRecord(rule) && GATING.has(String(rule.type)))
+  return Array.isArray(list) ? list.some((rule) => !isRecord(rule) || !UNGATED.has(String(rule.type))) : null
 }
 
 async function trusted(lookup: GitHubLookup, repo: string, branch: string, now: number): Promise<boolean> {

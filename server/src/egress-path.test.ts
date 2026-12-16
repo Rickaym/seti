@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { UNNAMED_MERGE } from './egress-graphql.js'
-import { branchPath, formOverrides, overridesMethod, routePath, sendsForm } from './egress-path.js'
+import { branchPath, formOverrides, overridesMethod, refOf, routePath, sendsForm } from './egress-path.js'
 import { classifyGitHub } from './egress-writes.js'
 
 describe('a GitHub request path as the router reads it', () => {
@@ -63,6 +63,75 @@ describe('a GitHub write spelled otherwise than plainly', () => {
     expect(classifyGitHub('api.github.com', 'GET', '/repos/o/r/pulls/12/')).toEqual({ read: true })
     expect(classifyGitHub('api.github.com', 'POST', '/graphql')).toMatchObject({ need: 'graphql' })
     expect(classifyGitHub('github.com', 'POST', '/acme/web.git/git-receive-pack')).toMatchObject({ need: 'pack' })
+  })
+})
+
+describe('a ref the API moves or deletes, in every spelling GitHub reads', () => {
+  it.each([
+    '/repos/o/r/git/refs/heads/main',
+    '/repos/o/r/git/refs/heads%2Fmain',
+    '/repos/o/r/git/refs/heads%2fmain',
+    '/repos/o/r/git/refs/refs/heads/main',
+    '/repos/o/r/git/refs/refs%2Fheads%2Fmain',
+  ])('reads PATCH %s as an update of main, and DELETE as deleting it', (at) => {
+    expect(classifyGitHub('api.github.com', 'PATCH', at)).toMatchObject({
+      read: false,
+      write: { refs: ['main'], merge: null, danger: null },
+    })
+    expect(classifyGitHub('api.github.com', 'DELETE', at)).toMatchObject({
+      read: false,
+      write: { merge: null, danger: { kind: 'branch_delete', target: 'main' } },
+    })
+  })
+
+  it('reads a branch with a slash and a tag in any spelling, and holds a ref it cannot read', () => {
+    expect(classifyGitHub('api.github.com', 'PATCH', '/repos/o/r/git/refs/heads/release%2F1.0')).toMatchObject({
+      write: { refs: ['release/1.0'] },
+    })
+    expect(classifyGitHub('api.github.com', 'DELETE', '/repos/o/r/git/refs/tags%2Fv1')).toMatchObject({
+      write: { danger: { kind: 'tag_delete', target: 'v1' } },
+    })
+    for (const at of [
+      '/repos/o/r/git/refs/heads%252Fmain',
+      '/repos/o/r/git/refs/heads%2F%2Fmain%2F..%2Fmain',
+      '/repos/o/r/git/refs/notes%2Fcommits',
+      '/repos/o/r/git/refs/heads%E0%A4%A',
+    ]) {
+      for (const method of ['PATCH', 'DELETE']) {
+        expect(classifyGitHub('api.github.com', method, at), `${method} ${at}`).toMatchObject({
+          read: false,
+          write: { merge: UNNAMED_MERGE },
+        })
+      }
+    }
+  })
+
+  it('reads the ref route itself as GitHub does: decoded once, refs/ dropped, slashes squeezed', () => {
+    expect(refOf('heads%2F%2Ffeat%2Fx')).toEqual({ tag: false, name: 'feat/x' })
+    expect(refOf('refs/tags/v1')).toEqual({ tag: true, name: 'v1' })
+    expect(refOf('heads%2F')).toBeNull()
+  })
+})
+
+describe('a REST write with a parameter or an escaped slash in its route', () => {
+  it.each([
+    ['PUT', '/repos/o/r/pulls/12%2Fmerge'],
+    ['PUT', '/repos/o/r/pulls/12;x=1/merge'],
+    ['PUT', '/repos/o/r/pulls/12/merge;x'],
+    ['DELETE', '/repos/o%2Fr'],
+  ])('asks about %s %s as a merge Seti cannot name', (method, at) => {
+    expect(classifyGitHub('api.github.com', method, at)).toMatchObject({ read: false, write: { merge: UNNAMED_MERGE } })
+  })
+
+  it('reads an escaped slash where a name holds one as before', () => {
+    expect(classifyGitHub('api.github.com', 'POST', '/repos/o/r/labels/type%2Fbug')).toMatchObject({
+      read: false,
+      write: { merge: null },
+    })
+    expect(classifyGitHub('api.github.com', 'PUT', '/repos/o/r/contents/docs%2Fa.md')).toMatchObject({
+      need: 'contents',
+      write: { merge: null },
+    })
   })
 })
 

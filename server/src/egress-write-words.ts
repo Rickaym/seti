@@ -1,13 +1,22 @@
 import type { EgressWrite, RequestPlain } from '@seti/shared'
-import { branchOf } from './egress-path.js'
+import { refOf } from './egress-path.js'
 import { repoTail } from './egress-repo-path.js'
 import { DEFAULT_REF } from './egress-writes.js'
+
+/** A ref moved through the API: "Move branch main in acme/web". */
+function moveWords(encoded: string, repo: string): string {
+  const ref = refOf(encoded)
+  if (ref === null) {
+    return `Move a ref in ${repo}`
+  }
+  return `Move ${ref.tag ? 'tag' : 'branch'} ${ref.name} in ${repo}`
+}
 
 /** API writes Seti names, by method and path after /repos/<owner>/<repo>, worded as in PERM-19. */
 const API_WRITES: readonly [string, RegExp, (repo: string, n: string) => string][] = [
   ['PUT', /^\/pulls\/(\d+)\/merge$/, (repo, n) => `Merge ${repo}#${n}`],
   ['POST', /^\/merges$/, (repo) => `Merge one branch into another in ${repo}`],
-  ['PATCH', /^\/git\/refs\/heads\/(.+)$/, (repo, branch) => `Move branch ${branchOf(branch)} in ${repo}`],
+  ['PATCH', /^\/git\/refs\/(.+)$/, (repo, ref) => moveWords(ref, repo)],
   ['POST', /^\/issues\/(\d+)\/comments$/, (repo, n) => `Comment on ${repo}#${n}`],
   ['POST', /^\/pulls\/(\d+)\/(?:comments|reviews)$/, (repo, n) => `Review ${repo}#${n}`],
   ['PATCH', /^\/(?:pulls|issues)\/(\d+)$/, (repo, n) => `Edit ${repo}#${n}`],

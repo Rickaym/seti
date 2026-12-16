@@ -1,6 +1,5 @@
 import type { EgressDanger, EgressWrite } from '@seti/shared'
 import { parsed } from './egress-graphql.js'
-import { branchOf } from './egress-path.js'
 import { repoTail } from './egress-repo-path.js'
 
 type Danger = NonNullable<EgressWrite['danger']>
@@ -21,8 +20,6 @@ const ANY_WRITE = ['POST', 'PUT', 'PATCH', 'DELETE']
 const REPO_ROUTES: readonly Route[] = [
   { methods: ['DELETE'], shape: /^$/, kind: 'repo_delete' },
   { methods: ['PATCH'], shape: /^$/, kind: 'visibility', body: 'visibility' },
-  { methods: ['DELETE'], shape: /^\/git\/refs\/heads\/(.+)$/, kind: 'branch_delete' },
-  { methods: ['DELETE'], shape: /^\/git\/refs\/tags\/(.+)$/, kind: 'tag_delete' },
   { methods: ANY_WRITE, shape: /^\/branches\/([^/]+)\/protection(?:\/.*)?$/, kind: 'protection' },
   { methods: ANY_WRITE, shape: /^\/rulesets(?:\/(\d+))?$/, kind: 'protection' },
   { methods: ['PUT', 'DELETE'], shape: /^\/collaborators\/([^/]+)$/, kind: 'access' },
@@ -67,7 +64,7 @@ export function restDanger(method: string, path: string): { danger: Danger; body
       const match = route.methods.includes(method) ? route.shape.exec(tail ?? '') : null
       if (match !== null) {
         return {
-          danger: { kind: route.kind, target: match[1] === undefined ? null : branchOf(match[1]), detail: null },
+          danger: { kind: route.kind, target: match[1] ?? null, detail: null },
           body: route.body ?? null,
         }
       }
