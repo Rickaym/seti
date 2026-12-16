@@ -5,6 +5,7 @@ import { within } from '../path-within.js'
 import { readOnly } from '../policy/read-only.js'
 import { credentialFindings } from '../scrub.js'
 import { asText, MEMORY_CAP } from './memory-files.js'
+import { addedKinds } from './note-filter.js'
 
 /** The tool server a dream reports through, and its one tool. */
 export const DREAM_SERVER = 'dream'
@@ -22,6 +23,8 @@ export interface DreamPlaces {
   memory: string
   /** The night's dream folder, which the dream may write. */
   night: string
+  /** The key of every sensitive value memory held before the dream, which it may keep. */
+  known?: ReadonlySet<string>
 }
 
 /** A refusal the model can act on, or null to let the call run. */
@@ -123,19 +126,33 @@ async function changeAnswer({ file, change }: Change, places: DreamPlaces, hostM
   if (credentialFindings(change.after ?? '').length > 0) {
     return 'That text holds a credential. Memory never keeps credentials: leave the value out and say where it lives instead.'
   }
-  return inMemory ? memoryAnswer(path.join(hostMemory, path.relative(places.memory, file)), change, hostMemory) : null
+  const host = path.join(hostMemory, path.relative(places.memory, file))
+  return inMemory ? memoryAnswer(host, change, hostMemory, places.known ?? new Set()) : null
 }
 
-/** Why a change to a memory file is refused: a file that is not text, or the folder's limit. */
-async function memoryAnswer(host: string, change: Change['change'], hostMemory: string): Promise<GateAnswer> {
+/** The start of the refusal for a memory line that holds a contact, a secret or a credential path. */
+const SENSITIVE = 'Memory never keeps contact details, secrets or credential paths; that text adds a line holding:'
+
+/** Why a change to a memory file is refused: not text, a sensitive line, or the folder's limit. */
+async function memoryAnswer(
+  host: string,
+  change: Change['change'],
+  hostMemory: string,
+  known: ReadonlySet<string>,
+): Promise<GateAnswer> {
   const existing = await fs.readFile(host).catch((e: unknown) => {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') {
       return null
     }
     throw e
   })
-  if (existing !== null && asText(existing) === null) {
+  const text = existing === null ? '' : asText(existing)
+  if (text === null) {
     return 'That file is not text; a dream changes only text files.'
+  }
+  const kinds = addedKinds(change.op === 'write' ? text : (change.before ?? ''), change.after ?? '', known)
+  if (kinds.length > 0) {
+    return `${SENSITIVE} ${kinds.join(', ')}. Write the line without it, such as "call the vendor's support line" or "the deploy key file", or leave it out.`
   }
   const now = await folderSize(hostMemory)
   const files = (now?.files ?? Infinity) + (existing === null ? 1 : 0)
@@ -200,6 +217,7 @@ const DENIAL_KINDS: [string, string][] = [
   ['A dream does not write hidden', 'hidden'],
   ['That text holds a credential', 'credential'],
   ['That file is not text', 'not_text'],
+  [SENSITIVE, 'sensitive'],
   ['The memory folder would pass its limit', 'memory_limit'],
   ['A dream does not delete or move', 'delete_or_move'],
   ['That edit names no file', 'no_file'],

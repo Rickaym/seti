@@ -14,6 +14,7 @@ import { dreamRuns } from '../store/dreams.js'
 import { sandboxPolicy } from '../store/sandbox.js'
 import { todayZone } from '../team-active.js'
 import { atWork } from './busy.js'
+import { cleaning, dreaming } from './claims.js'
 import { forgetBefore, keptBefore, recordAfter } from './kept.js'
 import { snapshotMemory, type MemorySnapshot } from './memory-snapshot.js'
 import { DREAM_LIMITS, runDream, type DreamLimits } from './run.js'
@@ -22,8 +23,8 @@ import { DREAM_LIMITS, runDream, type DreamLimits } from './run.js'
 const CLAUDE_LOCK = '.consolidate-lock'
 const LOCK_FRESH_MS = 60 * 60_000
 
-/** Agents whose dream is starting or running in this process, so two never start at once. */
-const dreaming = new Set<string>()
+/** Why a dream does not start on an agent whose notes Seti is cleaning. */
+const CLEANING = "Seti is cleaning the agent's notes; the dream waits until it is done."
 
 /** Whether the agent waits on the user: an open question, permission or change request. */
 async function waitsOnUser(taskId: string): Promise<boolean> {
@@ -100,15 +101,22 @@ export async function prepare(task: Task): Promise<Ready | string> {
   if (dream === null) {
     return "The agent's runtime keeps no memory Seti can find."
   }
-  const memory = dream.memory(task.cwd)
-  const before = await snapshotMemory(memory)
-  if (!before.ok) {
-    return `${before.reason} A dream leaves it as it is.`
-  }
   if (dreaming.has(task.id)) {
     return 'The agent is dreaming already.'
   }
+  if (cleaning.has(task.id)) {
+    return CLEANING
+  }
   dreaming.add(task.id)
+  const memory = dream.memory(task.cwd)
+  const before = await snapshotMemory(memory).catch((e: unknown) => {
+    dreaming.delete(task.id)
+    throw e
+  })
+  if (!before.ok) {
+    dreaming.delete(task.id)
+    return `${before.reason} A dream leaves it as it is.`
+  }
   return { dream, memory, before: before.files }
 }
 
@@ -162,7 +170,7 @@ export async function startNightly(
   const refusal = await dreamRefusal(task)
   const ready = refusal ?? (await prepare(task))
   if (typeof ready === 'string' || 'text' in ready) {
-    return typeof ready === 'string' ? { text: ready, wait: false } : ready
+    return typeof ready === 'string' ? { text: ready, wait: ready === CLEANING } : ready
   }
   const limits = { ...dreamLimits(task, settings), until }
   try {
@@ -180,14 +188,15 @@ export async function startNightly(
 }
 
 /** Records what a cut dream changed in memory, from the snapshot kept at its start, if any. */
-async function changesOfCut(run: DreamRun): Promise<number> {
+async function changesOfCut(run: DreamRun): Promise<{ changes: number; filtered: number }> {
   const before = await keptBefore(run.task_id, run.id)
   const task = await tasks.get(run.task_id)
   const memory = task === undefined ? null : (dreamsOf(task.runtime)?.memory(task.cwd) ?? null)
   if (before === null || memory === null) {
-    return 0
+    return { changes: 0, filtered: 0 }
   }
-  return (await recordAfter(run.task_id, run, memory, before)).changes
+  const { changes, filtered } = await recordAfter(run.task_id, run, memory, before)
+  return { changes, filtered }
 }
 
 /**
@@ -197,9 +206,10 @@ async function changesOfCut(run: DreamRun): Promise<number> {
  */
 export async function cutDreamsAtStart(): Promise<void> {
   for (const run of await dreamRuns.allRunning()) {
-    const changes = await changesOfCut(run)
+    const memory = await changesOfCut(run)
+    const changes = memory.changes
     await audit.recordWith(
-      async (tx) => dreamRuns.cut(run.id, 'Seti restarted during the dream.', changes, tx),
+      async (tx) => dreamRuns.cut(run.id, 'Seti restarted during the dream.', memory, tx),
       (cut) =>
         cut === undefined
           ? null
@@ -209,7 +219,7 @@ export async function cutDreamsAtStart(): Promise<void> {
               subject_type: 'task',
               subject_id: run.task_id,
               summary: `A restart cut a dream: ${String(changes)} memory files changed`,
-              detail: { run: run.id, state: cut.state, memory_changes: changes },
+              detail: { run: run.id, state: cut.state, memory_changes: changes, memory_filtered: memory.filtered },
             },
     )
     await forgetBefore(run.task_id, run.id)
