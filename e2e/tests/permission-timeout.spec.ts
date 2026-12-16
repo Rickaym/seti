@@ -7,7 +7,7 @@ import { needsYouList } from './support/frame.js'
 import { expectHint } from './support/hint.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { acknowledgeMissed, deployingAgent } from './support/requests.js'
-import { pickOption } from './support/select.js'
+import { closeList, openList, pickOption } from './support/select.js'
 
 test.use({ serverEnv: FAKE_CLAUDE_ENV })
 
@@ -74,4 +74,29 @@ test('a request counts down on its card and is denied as timed out once its time
   await expect(note.locator('time')).toHaveText(/\d{1,2}:\d{2}/)
   await page.goto('/#agents')
   await expect(needsYouList(page).locator(`[data-task-id="${task.id}"]`)).toHaveCount(0)
+})
+
+test('offers ten minutes in order and counts a request down from it', async ({ page, request }) => {
+  await page.clock.install()
+  await page.goto('/#settings/permissions')
+  await expect(timeout(page)).toHaveText('1 h')
+  await expect((await openList(timeout(page))).getByRole('option')).toHaveText([
+    'Off',
+    '3 min',
+    '10 min',
+    '15 min',
+    '1 h',
+    '4 h',
+    '24 h',
+  ])
+  await closeList(page)
+  await pickOption(timeout(page), '10 min')
+  await expect.poll(async () => savedMinutes(request)).toBe(10)
+
+  const task = await deployingAgent(request, 'Ten minute agent')
+  await page.goto(`/#agents/${task.id}`)
+  const left = card(page).getByText(/^denies in /)
+  await expect(left).toHaveText(/^denies in (10m|9m)$/)
+  await page.clock.fastForward(6 * MINUTE)
+  await expect(left).toHaveText(/^denies in (4m|3m)$/)
 })

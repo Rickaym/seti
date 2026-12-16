@@ -559,8 +559,8 @@ setting or deleting secrets, Actions variables, deploy keys and webhooks.
 
 An ask holds the request open while you decide, so the command waits instead of failing. The
 request reads as what it does and says which process sent it. Allow lets the command go on; Deny
-refuses it with your words; after 15 minutes without an answer it is refused with a status the
-client may retry, and the request waits under Missed.
+refuses it with your words; after 15 minutes without an answer, or the request timeout when that
+is shorter, it is refused with a status the client may retry, and the request waits under Missed.
 
 The check covers GitHub only. Other connections' hosts get their values on every method, as
 before, and hosts on the allowlist without a connection are tunnelled unread, carrying nothing of
