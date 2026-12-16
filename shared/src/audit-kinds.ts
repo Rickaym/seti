@@ -239,6 +239,7 @@ export const AUDIT_KINDS = [
   'mod.enabled',
   'mod.disabled',
   'mod.settings_changed',
+  'mod.data_forgotten',
   'mod.safe_mode_changed',
   'mod.installed',
   'mod.updated',

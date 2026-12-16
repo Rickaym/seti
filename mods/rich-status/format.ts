@@ -137,6 +137,12 @@ export function factOf(item: PresenceItem, now: number): string | null {
   return item.flags.recurring ? 'Recurring' : null
 }
 
+/** What a meeting on now makes you: in a meeting, or maybe in one when you answered maybe. */
+export function meetingWord(item: PresenceItem): string {
+  const word = item.kind === 'call' ? 'on a call' : 'in a meeting'
+  return item.response === 'tentative' ? `Maybe ${word}` : `${word.slice(0, 1).toUpperCase()}${word.slice(1)}`
+}
+
 /** The kicker and title of a state in one line, as the rail's tooltip says it. */
 export function stateLine(state: CardState, now: number): string {
   const line = kickerLine(state, now)
@@ -147,7 +153,7 @@ function kickerLine(state: CardState, now: number): string {
   const { title } = state.item
   switch (state.kind) {
     case 'meeting':
-      return `In a meeting: ${title}`
+      return `${state.item.response === 'tentative' ? 'Maybe in a meeting' : 'In a meeting'}: ${title}`
     case 'calendar':
       return `On your calendar now: ${title}`
     case 'next':

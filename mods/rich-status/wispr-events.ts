@@ -1,5 +1,6 @@
 import type { ModMcpResult } from '@seti/mod-api'
-import type { CalendarEvent, Answer } from './presence.js'
+import type { Answer, CalendarEvent, Guest } from './presence.js'
+import { guestKey } from './self-key.js'
 
 type Json = Record<string, unknown>
 
@@ -128,6 +129,24 @@ const ownEntry = (record: Json) =>
     .filter(isJson)
     .find((person) => SELF_KEYS.some((key) => person[key] === true))
 
+/** Each listed person with the key that identifies them, their name to show and their answer. */
+function guestsOf(record: Json): Guest[] {
+  const listed: unknown[] = Array.isArray(record.attendees) ? record.attendees : []
+  return listed.flatMap((person) => {
+    const entry = isJson(person) ? person : {}
+    const named = nameOf(person)
+    const address = named?.includes('@') === true ? named : null
+    const name = address === null ? named : null
+    const email = textOf(entry.email) ?? address
+    const key = guestKey(email, name)
+    if (key === null) {
+      return []
+    }
+    const response = RESPONSE_KEYS.map((field) => answerOf(entry[field])).find((answer) => answer !== null) ?? null
+    return [{ key, name, response, organizer: entry.organizer === true }]
+  })
+}
+
 /**
  * The user's own answer: an event-level field for it, else the response on the attendee entry
  * the source marks as the user, or accepted when that entry organises it. Null when neither
@@ -187,6 +206,7 @@ function eventOf(item: unknown, index: number): CalendarEvent | null {
     people: people.count,
     ...flagsOf(item),
     response: responseOf(item),
+    guests: guestsOf(item),
     join: firstText(item, JOIN_KEYS) ?? (isUrl(place) ? place : null),
   }
 }

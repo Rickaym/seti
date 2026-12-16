@@ -1,6 +1,7 @@
 import type { ModKit, UiModApi } from '@seti/mod-api'
 import { CalendarClock, CalendarDays, CalendarPlus, PanelLeft, ShieldCheck } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { SelfRow } from './SelfRow.js'
 import { SpotifySource } from './SpotifySource.js'
 import type { SourceStatus } from './presence.js'
 import { RowCells, SwitchRow } from './settings-parts.js'
@@ -42,7 +43,16 @@ function WisprRow({ kit, source, onToggle }: { kit: ModKit; source: SourceStatus
 }
 
 /** Rich status in Settings: its sources, where it shows, and who sees your day. */
-export function RichStatusSettings({ api, music }: { api: UiModApi; music: ListeningSource }) {
+export function RichStatusSettings({
+  api,
+  music,
+  onSelf,
+}: {
+  api: UiModApi
+  music: ListeningSource
+  /** Reads the day again after a pick, so the card follows it at once. */
+  onSelf: () => void
+}) {
   const { kit } = api
   const settings = api.useSettings()
   const { sources, load } = useSources(api)
@@ -51,6 +61,7 @@ export function RichStatusSettings({ api, music }: { api: UiModApi; music: Liste
       api.kit.fail('Could not save the setting', api.kit.errorText(e))
     })
   }
+  const calendarOn = (sources ?? []).some((source) => source.id !== 'spotify' && source.state !== 'off')
   return (
     <api.kit.Page
       title="Rich status"
@@ -82,6 +93,7 @@ export function RichStatusSettings({ api, music }: { api: UiModApi; music: Liste
               />
             ),
           )}
+          {calendarOn && <SelfRow api={api} onDone={onSelf} />}
           <kit.ListRow
             open={null}
             cells={
