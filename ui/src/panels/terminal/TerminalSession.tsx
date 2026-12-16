@@ -110,6 +110,8 @@ function useXterm(themeKey: string): Xterm {
       setMeasured(true)
     }
     void loaded.then(measure, measure)
+    // A face that loads later, such as the icon font, changes the glyph widths xterm cached.
+    document.fonts.addEventListener('loadingdone', measure)
     const observer = new ResizeObserver(refit)
     observer.observe(host)
     const unfont = terminalFont.subscribe(() => {
@@ -121,6 +123,7 @@ function useXterm(themeKey: string): Xterm {
     setTerm(created)
     return () => {
       live = false
+      document.fonts.removeEventListener('loadingdone', measure)
       untouch()
       unpinch()
       unfont()

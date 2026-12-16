@@ -19,8 +19,8 @@ const PRECACHE_PLACEHOLDER = /(["'`])__SETI_PRECACHE__\1/
 const MOD_NEEDS = modBuildNeeds(path.resolve(import.meta.dirname, '../mods'))
 /** Viewer libraries the precache leaves out; they load from the network when a viewer first opens. */
 const ON_DEMAND_MODULE = libraryPattern(MOD_NEEDS.onDemand)
-/** Mods' asset folders and the sheet worker load only when a view asks for them. */
-const ON_DEMAND_ASSET = /^(assets\/sheet-worker-[\w-]+\.js|mod-assets\/.+)$/
+/** Mods' asset folders, the sheet worker and the icon fonts load only when a view asks for them. */
+const ON_DEMAND_ASSET = /^(assets\/sheet-worker-[\w-]+\.js|assets\/nerd-symbols-[\w-]+\.woff2|mod-assets\/.+)$/
 
 /** Chunks only an on-demand library reaches, with their styles and files, and on-demand assets. */
 function onDemandFiles(bundle: Rolldown.OutputBundle): Set<string> {
