@@ -37,15 +37,14 @@ export const sentPath = (requestPath: string): string => requestPath.split(/[?#]
 /** Headers and parameters some servers read as another method than the request line's. */
 const OVERRIDES = ['x-http-method-override', 'x-http-method', 'x-method-override']
 
-/** Bodies some servers read a `_method` from, which no client of GitHub's API sends. */
+/** Bodies some servers read a `_method` field from. */
 const FORMS = /^\s*(?:application\/x-www-form-urlencoded|multipart\/form-data)\b/i
 
 /**
- * Whether a request to GitHub could be read as another method than the one it names: an override
- * header, a `_method` parameter, or a form body to the API.
+ * Whether a request to GitHub names another method than its own in its head: an override header
+ * or a `_method` parameter.
  */
 export function overridesMethod(
-  host: string,
   requestPath: string,
   headers: Readonly<Record<string, string | string[] | undefined>>,
 ): boolean {
@@ -53,9 +52,20 @@ export function overridesMethod(
     return true
   }
   const query = requestPath.includes('?') ? requestPath.slice(requestPath.indexOf('?') + 1) : ''
-  if (new URLSearchParams(query).has('_method')) {
-    return true
-  }
+  return new URLSearchParams(query).has('_method')
+}
+
+/** Whether a write to the API sends a form body, which may name another method in a field. */
+export const sendsForm = (host: string, headers: Readonly<Record<string, string | string[] | undefined>>) => {
   const type = headers['content-type']
   return host === 'api.github.com' && typeof type === 'string' && FORMS.test(type)
+}
+
+/** Whether a form body names another method, or could, since the proxy did not read it in full. */
+export function formOverrides(body: Buffer | null): boolean {
+  if (body === null) {
+    return true
+  }
+  const text = body.toString('utf8')
+  return new URLSearchParams(text).has('_method') || /name="?_method"?/i.test(text)
 }

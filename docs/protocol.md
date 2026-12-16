@@ -1533,72 +1533,73 @@ interrupted only for that.
   (`Upgrade` headers) is refused with 403 before it gets a token or a hold, since GitHub has no
   write that needs one. A request that names another method than its own (an
   `X-HTTP-Method-Override`, `X-HTTP-Method` or `X-Method-Override` header, a `_method` parameter, or
-  a form body to the API) is refused with 403 the same way. The proxy reads a path as GitHub's
-  router would: repeated and trailing slashes and dot segments gone and escapes of letters, digits
-  and `-._~` decoded. A write whose path is not already in that form, that reads otherwise in lower
-  case, or a request to `/graphql` with a query string, asks as a merge that names no pull request.
-  A repository the API names by id (`/repositories/<id>/...`) is read by the same rules as
-  `/repos/<owner>/<repo>/...`, under the name GitHub gives that id; one Seti cannot name asks as a
-  merge. A GraphQL write or a push whose body the proxy does not read in full (larger than 1 MiB,
-  compressed, or a push whose refs do not parse) asks as a merge that names no pull request. The
-  proxy reads the refs a push updates from the head of its body, a REST merge's method, a repository
-  or release change and a contents commit's branch from its body, and a GraphQL request by parsing
-  its documents as GitHub does: the root fields of each mutation, through fragments and inline
-  fragments and by field name, never an alias or a fragment's name, with each argument read from the
-  variable the document passes or its default. Each write has kinds: `comment`, `pr`, `review`,
-  `issue`, `label`, `rerun`, `workflow`, `release`, `push` (a commit through the contents API or
-  `createCommitOnBranch` too) or `write`; `merge` for `PUT .../pulls/<n>/merge`, `mergePullRequest`,
-  `enablePullRequestAutoMerge`, `enqueuePullRequest`, `mergeBranch`, `updateRef`, `updateRefs`,
-  `POST .../merges`, and a push, commit or branch moved through the API
-  (`PATCH .../git/refs/heads/<branch>`) that updates the repository's default branch or a protected
-  one. The proxy asks GitHub about each branch with the write's own credential, never showing or
-  logging it, and keeps an answer for a minute: the default branch, the branch's protection flag,
-  and its rulesets, which protect it when one requires a pull request, status checks, a merge queue
-  or deployments, or restricts updates. Where that credential cannot read rulesets, the default
-  branch and the protection flag decide. A branch GitHub does not answer about in time, or answers
-  about with an error, counts as protected and is asked about again next time. Where the proxy said
-  nothing, the host's gh decides the same way, its answers kept ten minutes. A contents commit that
-  names no branch reaches the default. A GraphQL request asks as a merge that names no pull request
-  when Seti cannot parse it or expand a fragment, when it runs a merge or a commit beside another
-  mutation, when it runs more than 20 mutations, or when a merge's pull request or a commit's
-  repository and branch do not resolve to one value; such a merge never reads as one pull request's
-  merge. A write may also have a destructive kind, and has `merge` beside it when it merges too:
-  deleting a repository; deleting a branch that is the default, protected or the head of an open PR
-  by someone else; deleting a tag a release uses; changing branch protection or rulesets; changing
-  visibility, collaborators or team access; publishing a release (a draft passes); deleting a
-  release, asset or package; or setting or deleting secrets, Actions variables, deploy keys or
-  webhooks. The user's rules decide first: `GitHub(<kind>)` or `GitHub(<kind>: <owner>/<repo>)`, the
-  repo part `*` for every repository of an owner, are Allow, Ask or Deny rules, global or per agent,
-  read only by Seti and never handed to a runtime; Deny wins over Ask over Allow, and an Allow
-  covers a write only when it covers every kind it makes. `GitHub(*)` covers every kind but `merge`
-  and the destructive ones, which a rule must name. When no rule decides, the write goes through on
-  an open shell call of the agent's own that names it as PERM-15 reads it, or as `gh api graphql`
-  mutations, `gh run rerun`, `gh run cancel` and `gh workflow run`, until that call or its turn ends
-  (a merge or destructive change only when the user's own allow rule or answer let that call run; a
-  merge's grant covers only the pull request the command names, by number or URL, and the delete of
-  that PR's own branch, and a merge through `gh api` counts as one); an Ask rule yields only to the
-  user's answer to that command, so one merge asks once; on a `PushTo(<owner>)` rule outside the
-  user's organisations; or in Bypass inside them, except a destructive change. Anything else asks,
-  as it does by default. A Deny rule answers 403 at once. An ask is held open at the proxy, with a
-  `102 Processing` line every 20 seconds so the client keeps waiting, while one request of kind
-  `egress` per write asks the user; the same write sent again with the same body (by its SHA-256)
-  waits on that request, and any other write asks on its own. A merge reads as the command
-  `gh pr merge <n> -R <o>/<r> --<method>` would under PERM-19, with the PR's title, checks and
-  reviews read again every half minute, and takes Yes and No on a notification when PERM-19 makes it
-  `quick`; any other held write reads as Seti's headline ("Comment on acme/web#12", "Make acme/web
-  public", every mutation it runs in words, also beside a destructive change), never answerable from
-  a notification. The reason line says why it asks, or names the Ask rule that holds it, and which
-  process sent it: "From <agent>'s own `<command>`", or "From a process <agent>'s `<command>`
-  started". A write of ordinary kinds that no Ask rule holds offers Always, which adds
-  `GitHub(<kind>: <owner>/<repo>)` for each kind, or with no repository `GitHub(<kind>)`, for the
-  agent or every agent, worded before it is added ("Always allow comments on acme/web"); a merge or
-  destructive change never offers it. A request has no edit, follows AWAY-2 and PERM-8 with a
-  timeout of at most 15 minutes, and leaves the AWAY-8 row when it times out. On Allow the held
-  write goes on; on Deny the client gets 403 with the user's words; when nobody answers it gets 503,
-  which it may retry. Each held write is audited once as `task.egress_write_held` and each that
-  Allow let on as `task.egress_write_allowed`, by `system`, with host, repository, kinds, why,
-  method, path, refs and mutations, never a header or body. When the control plane does not answer
-  the write is refused with 503. Other connections' hosts are not checked this way.
+  a `_method` field in a form body to the API, or a form body it cannot read in full) is refused
+  with 403 the same way. The proxy reads a path as GitHub's router would: repeated and trailing
+  slashes and dot segments gone and escapes of letters, digits and `-._~` decoded. A write whose
+  path is not already in that form, that reads otherwise in lower case, or a request to `/graphql`
+  with a query string, asks as a merge that names no pull request. A repository the API names by id
+  (`/repositories/<id>/...`) is read by the same rules as `/repos/<owner>/<repo>/...`, under the
+  name GitHub gives that id; one Seti cannot name asks as a merge. A GraphQL write or a push whose
+  body the proxy does not read in full (larger than 1 MiB, compressed, or a push whose refs do not
+  parse) asks as a merge that names no pull request. The proxy reads the refs a push updates from
+  the head of its body, a REST merge's method, a repository or release change and a contents
+  commit's branch from its body, and a GraphQL request by parsing its documents as GitHub does: the
+  root fields of each mutation, through fragments and inline fragments and by field name, never an
+  alias or a fragment's name, with each argument read from the variable the document passes or its
+  default. Each write has kinds: `comment`, `pr`, `review`, `issue`, `label`, `rerun`, `workflow`,
+  `release`, `push` (a commit through the contents API or `createCommitOnBranch` too) or `write`;
+  `merge` for `PUT .../pulls/<n>/merge`, `mergePullRequest`, `enablePullRequestAutoMerge`,
+  `enqueuePullRequest`, `mergeBranch`, `updateRef`, `updateRefs`, `POST .../merges`, and a push,
+  commit or branch moved through the API (`PATCH .../git/refs/heads/<branch>`) that updates the
+  repository's default branch or a protected one. The proxy asks GitHub about each branch with the
+  write's own credential, never showing or logging it, and keeps an answer for a minute: the default
+  branch, the branch's protection flag, and its rulesets, which protect it when one requires a pull
+  request, status checks, a merge queue or deployments, or restricts updates. Where that credential
+  cannot read rulesets, the default branch and the protection flag decide. A branch GitHub does not
+  answer about in time, or answers about with an error, counts as protected and is asked about again
+  next time. Where the proxy said nothing, the host's gh decides the same way, its answers kept ten
+  minutes. A contents commit that names no branch reaches the default. A GraphQL request asks as a
+  merge that names no pull request when Seti cannot parse it or expand a fragment, when it runs a
+  merge or a commit beside another mutation, when it runs more than 20 mutations, or when a merge's
+  pull request or a commit's repository and branch do not resolve to one value; such a merge never
+  reads as one pull request's merge. A write may also have a destructive kind, and has `merge`
+  beside it when it merges too: deleting a repository; deleting a branch that is the default,
+  protected or the head of an open PR by someone else; deleting a tag a release uses; changing
+  branch protection or rulesets; changing visibility, collaborators or team access; publishing a
+  release (a draft passes); deleting a release, asset or package; or setting or deleting secrets,
+  Actions variables, deploy keys or webhooks. The user's rules decide first: `GitHub(<kind>)` or
+  `GitHub(<kind>: <owner>/<repo>)`, the repo part `*` for every repository of an owner, are Allow,
+  Ask or Deny rules, global or per agent, read only by Seti and never handed to a runtime; Deny wins
+  over Ask over Allow, and an Allow covers a write only when it covers every kind it makes.
+  `GitHub(*)` covers every kind but `merge` and the destructive ones, which a rule must name. When
+  no rule decides, the write goes through on an open shell call of the agent's own that names it as
+  PERM-15 reads it, or as `gh api graphql` mutations, `gh run rerun`, `gh run cancel` and
+  `gh workflow run`, until that call or its turn ends (a merge or destructive change only when the
+  user's own allow rule or answer let that call run; a merge's grant covers only the pull request
+  the command names, by number or URL, and the delete of that PR's own branch, and a merge through
+  `gh api` counts as one); an Ask rule yields only to the user's answer to that command, so one
+  merge asks once; on a `PushTo(<owner>)` rule outside the user's organisations; or in Bypass inside
+  them, except a destructive change. Anything else asks, as it does by default. A Deny rule answers
+  403 at once. An ask is held open at the proxy, with a `102 Processing` line every 20 seconds so
+  the client keeps waiting, while one request of kind `egress` per write asks the user; the same
+  write sent again with the same body (by its SHA-256) waits on that request, and any other write
+  asks on its own. A merge reads as the command `gh pr merge <n> -R <o>/<r> --<method>` would under
+  PERM-19, with the PR's title, checks and reviews read again every half minute, and takes Yes and
+  No on a notification when PERM-19 makes it `quick`; any other held write reads as Seti's headline
+  ("Comment on acme/web#12", "Make acme/web public", every mutation it runs in words, also beside a
+  destructive change), never answerable from a notification. The reason line says why it asks, or
+  names the Ask rule that holds it, and which process sent it: "From <agent>'s own `<command>`", or
+  "From a process <agent>'s `<command>` started". A write of ordinary kinds that no Ask rule holds
+  offers Always, which adds `GitHub(<kind>: <owner>/<repo>)` for each kind, or with no repository
+  `GitHub(<kind>)`, for the agent or every agent, worded before it is added ("Always allow comments
+  on acme/web"); a merge or destructive change never offers it. A request has no edit, follows
+  AWAY-2 and PERM-8 with a timeout of at most 15 minutes, and leaves the AWAY-8 row when it times
+  out. On Allow the held write goes on; on Deny the client gets 403 with the user's words; when
+  nobody answers it gets 503, which it may retry. Each held write is audited once as
+  `task.egress_write_held` and each that Allow let on as `task.egress_write_allowed`, by `system`,
+  with host, repository, kinds, why, method, path, refs and mutations, never a header or body. When
+  the control plane does not answer the write is refused with 503. Other connections' hosts are not
+  checked this way.
   Why: the push check reads only the agent's own calls, a script an allowed command starts reached
   GitHub with the agent's token for any method, and the owner wanted to allow GitHub work himself,
   by kind and repository, with merges and destructive changes asking. A security review found that

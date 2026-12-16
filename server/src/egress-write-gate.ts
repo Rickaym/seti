@@ -7,8 +7,8 @@ import { BODY_LIMIT, identity, readUpTo, type BodyPlan } from './egress-body.js'
 import { withBranchFacts } from './egress-branch-facts.js'
 import { githubLookup, type GitHubLookup, type Route } from './egress-github-get.js'
 import { isGitHub } from './egress-hosts.js'
-import { overridesMethod } from './egress-path.js'
-import { classifyGitHub, settleWithBody, type BodyNeed } from './egress-writes.js'
+import { formOverrides, overridesMethod, sendsForm } from './egress-path.js'
+import { classifyGitHub, settleWithBody, type BodyNeed, type Classified } from './egress-writes.js'
 
 /** Decides a credentialed write the proxy read; rejects when Seti cannot say. */
 export type WriteCheck = (write: EgressWrite) => Promise<EgressWriteAnswer>
@@ -126,31 +126,54 @@ export async function gateWrite(
   if (check === undefined || !isGitHub(target.host)) {
     return plan
   }
-  if (overridesMethod(target.host.toLowerCase(), req.url ?? '/', req.headers)) {
-    refuse(res, OVERRIDDEN)
-    req.resume()
-    return null
+  if (overridesMethod(req.url ?? '/', req.headers)) {
+    return refused(req, res, OVERRIDDEN)
   }
   const classified = classifyGitHub(target.host, req.method ?? 'GET', req.url ?? '/')
   if (classified.read) {
     return plan
   }
-  const read = classified.need === null ? { plan, body: null } : await readFor(classified.need, req, plan)
-  if (read === null) {
-    return null
+  const read = await settle(classified, req, plan, sendsForm(target.host.toLowerCase(), req.headers))
+  if (read === null || read === 'overridden') {
+    return read === null ? null : refused(req, res, OVERRIDDEN)
   }
-  const settled =
-    classified.need === null ? classified.write : settleWithBody(classified.write, classified.need, read.body)
+  const settled = read.write
   if (settled === null) {
     return read.plan
   }
   const digest = read.body === null ? randomUUID() : sha256(read.body)
   const write = { ...(await withBranchFacts(settled, lookup)), digest }
   const answer = await waitFor(check, write, res, keepAliveMs)
-  if (answer.allow) {
-    return read.plan
+  return answer.allow ? read.plan : refused(req, res, answer)
+}
+
+/** What the gate read of a write: how its body goes on, and the write as its body settles it. */
+interface Settled extends Read {
+  write: EgressWrite | null
+}
+
+/** Reads what the write needs of its body, and a form's fields; null when the client went away. */
+async function settle(
+  classified: Extract<Classified, { read: false }>,
+  req: IncomingMessage,
+  plan: BodyPlan,
+  form: boolean,
+): Promise<Settled | 'overridden' | null> {
+  const need = classified.need ?? (form ? 'merge' : null)
+  const read = need === null ? { plan, body: null } : await readFor(need, req, plan)
+  if (read === null) {
+    return null
   }
-  refuse(res, answer)
+  if (form && formOverrides(read.body)) {
+    return 'overridden'
+  }
+  const { write, need: settles } = classified
+  return { ...read, write: settles === null ? write : settleWithBody(write, settles, read.body) }
+}
+
+/** Answers the client with the refusal and drops what is left of its body. */
+function refused(req: IncomingMessage, res: ServerResponse, refusal: Extract<EgressWriteAnswer, { allow: false }>) {
+  refuse(res, refusal)
   req.resume()
   return null
 }

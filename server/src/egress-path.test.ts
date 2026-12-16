@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { UNNAMED_MERGE } from './egress-graphql.js'
-import { branchPath, overridesMethod, routePath } from './egress-path.js'
+import { branchPath, formOverrides, overridesMethod, routePath, sendsForm } from './egress-path.js'
 import { classifyGitHub } from './egress-writes.js'
 
 describe('a GitHub request path as the router reads it', () => {
@@ -67,20 +67,20 @@ describe('a GitHub write spelled otherwise than plainly', () => {
 })
 
 describe('a request that could be read as another method', () => {
-  it('names an override header, a _method parameter, or a form body to the API', () => {
-    expect(overridesMethod('api.github.com', '/repos/o/r/pulls/1', { 'x-http-method-override': 'PUT' })).toBe(true)
-    expect(overridesMethod('api.github.com', '/repos/o/r/pulls/1', { 'x-http-method': 'DELETE' })).toBe(true)
-    expect(overridesMethod('api.github.com', '/repos/o/r/pulls/1/merge?%5Fmethod=PUT', {})).toBe(true)
-    expect(
-      overridesMethod('api.github.com', '/repos/o/r/pulls/1/merge', {
-        'content-type': 'application/x-www-form-urlencoded',
-      }),
-    ).toBe(true)
-    expect(overridesMethod('api.github.com', '/repos/o/r/pulls/1', { 'content-type': 'application/json' })).toBe(false)
-    expect(
-      overridesMethod('uploads.github.com', '/repos/o/r/releases/1/assets?name=a', {
-        'content-type': 'multipart/form-data',
-      }),
-    ).toBe(false)
+  it('names an override header or a _method parameter in its head', () => {
+    expect(overridesMethod('/repos/o/r/pulls/1', { 'x-http-method-override': 'PUT' })).toBe(true)
+    expect(overridesMethod('/repos/o/r/pulls/1', { 'x-http-method': 'DELETE' })).toBe(true)
+    expect(overridesMethod('/repos/o/r/pulls/1/merge?%5Fmethod=PUT', {})).toBe(true)
+    expect(overridesMethod('/repos/o/r/pulls/1', { 'content-type': 'application/json' })).toBe(false)
+  })
+
+  it('names a _method field in a form body to the API, or one it did not read; JSON sent as a form passes', () => {
+    const form = { 'content-type': 'application/x-www-form-urlencoded' }
+    expect(sendsForm('api.github.com', form)).toBe(true)
+    expect(sendsForm('uploads.github.com', { 'content-type': 'multipart/form-data' })).toBe(false)
+    expect(formOverrides(Buffer.from('_method=PUT&merge_method=squash'))).toBe(true)
+    expect(formOverrides(Buffer.from('--b\r\nContent-Disposition: form-data; name="_method"\r\n\r\nPUT'))).toBe(true)
+    expect(formOverrides(null)).toBe(true)
+    expect(formOverrides(Buffer.from('{"body":"hi"}'))).toBe(false)
   })
 })

@@ -129,11 +129,19 @@ describe('the proxy gate on GitHub writes', () => {
     for (const [at, headers] of [
       ['/repos/acme/web/pulls/1', { 'x-http-method-override': 'PUT' }],
       ['/repos/acme/web/pulls/1/merge?_method=PUT', {}],
-      ['/repos/acme/web/pulls/1/merge', { 'content-type': 'application/x-www-form-urlencoded' }],
     ] as const) {
       expect((await send('api.github.com', 'POST', at, { body: '{}', headers })).status, at).toBe(403)
     }
+    const form = { 'content-type': 'application/x-www-form-urlencoded' }
+    const overridden = { body: '_method=PUT', headers: form }
+    expect((await send('api.github.com', 'POST', '/repos/acme/web/pulls/1/merge', overridden)).status).toBe(403)
     expect(checked).toEqual([])
+    const curled = await send('api.github.com', 'POST', '/repos/acme/web/issues/1/comments', {
+      body: '{}',
+      headers: form,
+    })
+    expect(curled.body, 'JSON that curl -d sends as a form').toBe('{}')
+    expect(checked).toHaveLength(1)
   })
 
   it('names a body it read by its digest, and a write whose body it did not read by a value of its own', async () => {
