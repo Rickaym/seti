@@ -1,8 +1,9 @@
 import { splitHandover, type HandoverParts } from '@seti/shared'
 import { Bot, CircleStop, Inbox, RotateCcw, ScrollText } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { PromptText } from '@/panels/tasks/AttachmentChips'
+import { FoldedBody } from '@/panels/tasks/FoldedBody'
 import { QueueNote, type PromptRow } from '@/panels/tasks/QueueNote'
 import { Line } from '@/panels/tasks/TranscriptLines'
 import { Spoken } from '@/panels/tasks/TranscriptMarks'
@@ -20,6 +21,24 @@ function BriefFold({ parts }: { parts: HandoverParts }) {
       </summary>
       <div className="mt-1 border-l-2 border-border pl-3 whitespace-pre-wrap text-muted-foreground">{parts.brief}</div>
     </details>
+  )
+}
+
+/** The message's bubble; one another agent or the EA wrote folds to a few lines until opened. */
+function PromptBubble({ row, fresh, children }: { row: PromptRow; fresh: boolean; children: ReactNode }) {
+  const { payload } = row
+  return (
+    <div
+      data-find-text=""
+      className={cn(
+        'border-primary/30 whitespace-pre-wrap',
+        CALM_BUBBLE,
+        payload.queued === 'removed' && 'opacity-60',
+        fresh && 'own-settle',
+      )}
+    >
+      {payload.from === undefined ? children : <FoldedBody>{children}</FoldedBody>}
+    </div>
   )
 }
 
@@ -48,22 +67,15 @@ export function PromptEntry({ taskId, row, voice }: { taskId: string; row: Promp
     return <Line icon={RotateCcw}>Retry turn: sent {whose} again</Line>
   }
   const handover = splitHandover(payload.text)
+  const text = <PromptText taskId={taskId} text={handover?.prompt ?? payload.text} files={payload.attachments ?? []} />
   return (
     <div className="space-y-1" data-own-message={row.id}>
       {payload.interrupted === true && <Line icon={CircleStop}>agent stopped: interrupted by a new message</Line>}
       {payload.from !== undefined && <Line icon={Bot}>Written by {payload.from}, not you</Line>}
       <Spoken voice={voice}>
-        <div
-          data-find-text=""
-          className={cn(
-            'border-primary/30 whitespace-pre-wrap',
-            CALM_BUBBLE,
-            payload.queued === 'removed' && 'opacity-60',
-            fresh && 'own-settle',
-          )}
-        >
-          <PromptText taskId={taskId} text={handover?.prompt ?? payload.text} files={payload.attachments ?? []} />
-        </div>
+        <PromptBubble row={row} fresh={fresh}>
+          {text}
+        </PromptBubble>
       </Spoken>
       {handover !== null && <BriefFold parts={handover} />}
       <QueueNote taskId={taskId} row={row} />
