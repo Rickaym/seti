@@ -1,5 +1,4 @@
 import type { Task } from '@seti/shared'
-import { agentTokenStamp } from './github-token.js'
 import type { LaunchPlan } from './launch-plan.js'
 
 /** Whether each agent's latest process started with its GitHub traffic behind the write hold. */
@@ -16,13 +15,9 @@ export function noteMergeHold(taskId: string, launch: Pick<LaunchPlan, 'sandbox'
 
 /**
  * Whether the GitHub write hold sees the agent's merges, so `gh pr merge` need not ask at the
- * shell as well: its process started with GitHub's placeholder behind Seti's proxy and the agent
- * still runs that way. A process started before the proxy or the token, or before Seti itself
- * restarted, keeps asking at the shell until it starts again.
+ * shell as well: its process started with GitHub's placeholder behind Seti's proxy, which any
+ * request around the proxy carries to GitHub unswapped, and the agent still runs behind it. A
+ * process started before the proxy or the token, or before Seti itself restarted, keeps asking.
  */
-export async function mergeHoldOn(task: Pick<Task, 'id' | 'profile_id' | 'unsandboxed_proxy'>, sandboxed: boolean) {
-  if (started.get(task.id) !== true || !(sandboxed || task.unsandboxed_proxy)) {
-    return false
-  }
-  return (await agentTokenStamp(task.profile_id)) !== null
-}
+export const mergeHoldOn = (task: Pick<Task, 'id' | 'unsandboxed_proxy'>, sandboxed: boolean): boolean =>
+  started.get(task.id) === true && (sandboxed || task.unsandboxed_proxy)

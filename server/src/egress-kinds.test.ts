@@ -64,10 +64,16 @@ describe('the GitHub kind of each write, as rules name it', () => {
     expect(writeKinds(written('POST', '/graphql', mutation(name)), false)).toEqual([kind])
   })
 
-  it('reads a push as a push, and one that updates the default branch as a merge', () => {
-    const push = written('POST', '/acme/web.git/git-receive-pack', undefined, 'github.com')
+  it('reads a push as a push, and one that updates a base branch or whose refs it cannot read as a merge', () => {
+    const classified = classifyGitHub('github.com', 'POST', '/acme/web.git/git-receive-pack')
+    if (classified.read) {
+      throw new Error('a push read as a read')
+    }
+    const pushed = (head: string) => settleWithBody(classified.write, 'pack', Buffer.from(head)) ?? classified.write
+    const push = pushed('0000PACK')
     expect(writeKinds(push, false)).toEqual(['push'])
     expect(writeKinds(push, true)).toEqual(['merge'])
+    expect(writeKinds(pushed('PACK'), false)).toEqual(['merge'])
   })
 })
 

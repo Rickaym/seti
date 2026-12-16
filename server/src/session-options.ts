@@ -112,7 +112,7 @@ async function setiRules(task: Task): Promise<Omit<RuleSources, 'inherited'>> {
     builtIn: builtInRules(),
     sandboxed,
     hostNetwork: isolationOf(task, policy.enabled) === 'open',
-    mergeHold: await mergeHoldOn(task, sandboxed),
+    mergeHold: mergeHoldOn(task, sandboxed),
     workspace: `Edit(/${agentPaths(task).files}/**)`,
     stored: [...(await permissionRules.list(null)), ...(await permissionRules.list(task.id))],
     fixedDeny: sandboxed ? [...secrets, ...unsandboxedHookRules()] : secrets,

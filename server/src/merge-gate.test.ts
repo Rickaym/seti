@@ -2,7 +2,14 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { DEFAULT_PROFILE_ID, type EgressWrite, type RuntimeEvent, type Task, type ToolCall } from '@seti/shared'
+import {
+  claudeToolCall,
+  DEFAULT_PROFILE_ID,
+  type EgressWrite,
+  type RuntimeEvent,
+  type Task,
+  type ToolCall,
+} from '@seti/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userRuleAllows } from './ask-rule-held.js'
 import { decideRuledCall } from './codex-decide.js'
@@ -10,12 +17,16 @@ import { sql, tasks } from './db.js'
 import { coveringCall, followCallGrants, grantCall } from './egress-grants.js'
 import { decideEgressWrite } from './egress-write-check.js'
 import { classifyGitHub, settleWithBody } from './egress-writes.js'
+import { launchPlan } from './launch-plan.js'
 import { mergeHoldOn, noteMergeHold } from './merge-hold.js'
 import { HELD_MERGE } from './permission-policy.js'
 import { answerPermission } from './permission-rules.js'
+import { decide } from './policy/evaluate.js'
+import { sourcedRules } from './policy/sources.js'
+import { policyCall } from './policy/tool-call.js'
 import { pushCall } from './push-asks.js'
 import { githubTokens } from './secrets.js'
-import { permissionSettings } from './session-options.js'
+import { permissionSettings, ruleSources } from './session-options.js'
 import { codexSettings } from './store/codex-settings.js'
 import { permissionRequests, permissionRules } from './store/permissions.js'
 import { trackToolCalls } from './tool-calls.js'
@@ -323,24 +334,35 @@ describe('who let a command run, which decides whether its merge passes the hold
 
 describe('where the hold sees the merge', () => {
   it('drops the shell prompt only for a process started behind the proxy with the GitHub token', async () => {
-    const unsandboxed = { id: task.id, profile_id: DEFAULT_PROFILE_ID, unsandboxed_proxy: false }
+    const outside = { id: task.id, unsandboxed_proxy: false }
+    noteMergeHold(task.id, { sandbox: null, hostProxy: null })
+    expect(mergeHoldOn(outside, false), 'unsandboxed without the proxy').toBe(false)
+    expect(mergeHoldOn({ ...outside, unsandboxed_proxy: true }, false), 'started before the proxy').toBe(false)
+    noteMergeHold(task.id, { sandbox: null, hostProxy: { github: false } })
+    expect(mergeHoldOn({ ...outside, unsandboxed_proxy: true }, false), 'started with no token').toBe(false)
+    await sql`UPDATE task SET unsandboxed_proxy = TRUE WHERE id = ${task.id}`
     await githubTokens(DEFAULT_PROFILE_ID).setDefault('ghp_gate_token_value')
     try {
-      noteMergeHold(task.id, { sandbox: null, hostProxy: null })
-      expect(await mergeHoldOn(unsandboxed, false), 'unsandboxed without the proxy').toBe(false)
-      expect(await mergeHoldOn({ ...unsandboxed, unsandboxed_proxy: true }, false), 'started before it').toBe(false)
-      noteMergeHold(task.id, { sandbox: null, hostProxy: { github: true } })
-      expect(await mergeHoldOn({ ...unsandboxed, unsandboxed_proxy: true }, false)).toBe(true)
-      expect(await mergeHoldOn(unsandboxed, false), 'the proxy turned off since').toBe(false)
-      await sql`UPDATE task SET unsandboxed_proxy = TRUE WHERE id = ${task.id}`
       const now = await tasks.get(task.id)
-      expect(now === undefined ? [] : (await permissionSettings(now)).allow).toContain(HELD_MERGE)
-      await githubTokens(DEFAULT_PROFILE_ID).clearDefault()
-      expect(await mergeHoldOn({ ...unsandboxed, unsandboxed_proxy: true }, false), 'no token to hold').toBe(false)
-      expect(now === undefined ? [HELD_MERGE] : (await permissionSettings(now)).allow).not.toContain(HELD_MERGE)
+      if (now === undefined) {
+        throw new Error('the task went away')
+      }
+      expect((await permissionSettings(now)).allow).not.toContain(HELD_MERGE)
+      noteMergeHold(task.id, await launchPlan(now))
+      expect(mergeHoldOn(now, false)).toBe(true)
+      expect(mergeHoldOn({ ...now, unsandboxed_proxy: false }, false), 'the proxy turned off since').toBe(false)
+      expect((await permissionSettings(now)).allow).toContain(HELD_MERGE)
+      const rules = sourcedRules(await ruleSources(now))
+      const auto = { mode: 'auto' as const, rules, cwd, dirs: [cwd], home: cwd, classifier: true }
+      const call = policyCall(claudeToolCall('toolu_auto', 'Bash', { command: 'gh pr merge 12 --squash' }))
+      expect(decide(call, auto), 'decided before the classifier, which never sees it').toMatchObject({
+        verdict: 'allow',
+        rule: `builtin:allow:${HELD_MERGE}`,
+      })
     } finally {
       await githubTokens(DEFAULT_PROFILE_ID).clearDefault()
       await sql`UPDATE task SET unsandboxed_proxy = FALSE WHERE id = ${task.id}`
+      noteMergeHold(task.id, { sandbox: null, hostProxy: null })
     }
   })
 })
