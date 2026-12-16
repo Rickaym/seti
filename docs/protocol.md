@@ -1244,13 +1244,15 @@ interrupted only for that.
   own home, `/tmp` and proxy. It mounts the agent's folders, workspace and session folder
   read-only, except the agent's own memory folder and the folders the session names; a
   named folder under a hidden path MUST be refused.
-- SBX-13: A Codex agent MUST NOT be able to change how its runtime runs commands or asks about
-  them. Codex's settings, environment file, sign-in, execution environments, command rules, agent
-  roles and user-level instructions, the home's skills, the startup files of its shell in the
-  private home and the machine's Codex settings are empty and read-only in its sandbox; every
-  other setting and the command search path are passed on Codex's command line, and the approval
-  policy with every resume and turn, so stored session state cannot lower it. `AGENTS.md` in its
-  folders is input the agent wrote, read as a Claude agent reads `CLAUDE.md`.
+- SBX-13: A Codex agent MUST NOT be able to change how its runtime runs commands or asks about them.
+  Codex's settings, environment file, sign-in, execution environments, command rules, agent roles
+  and user-level instructions, the home's skills, the startup files of its shell in the private home
+  and the machine's Codex settings are empty and read-only in its sandbox; every other setting and
+  the command search path are passed on Codex's command line, and the approval policy with every
+  resume and turn, so stored session state cannot lower it. `AGENTS.md` in its folders is input the
+  agent wrote, read as a Claude agent reads `CLAUDE.md`. The startup files of the shell in a Claude
+  Code agent's private home are empty and read-only too, since its shell reads them before every
+  command, so nothing written there runs in place of a command a rule allows.
 - SBX-14: In every working folder of a sandboxed agent, on every runtime, the folder's runtime
   settings that exist (Claude Code's project and local settings and hooks folder, `.mcp.json` and
   Codex's folder config) MUST be read-only to the agent. A settings file of the agent's own folder
@@ -1680,9 +1682,12 @@ interrupted only for that.
   folders are allowed in the sandbox only, and on Host network (SBX-25) edits only, so a shell
   command there that no rule allows goes to the classifier, or to the user where the agent's regime
   has none (PERM-13); Bypass still runs it. `gh pr merge` is allowed in the sandbox where the GitHub
-  write hold sees the agent's merges (PERM-36). Killing by name is denied. Rules and these built-ins
-  match a call by what it does, so a shell command, an edit or a read of any runtime is matched as
-  `Bash`, `Edit` or `Write`, and `Read` are, whatever the runtime names its tool.
+  write hold sees the agent's merges (PERM-36). Killing by name is denied. Outside the sandbox an
+  edit asks of Claude Code's project and local settings and hooks folder, `.mcp.json`, a
+  repository's git hooks and the shell's startup files, all of which run code outside the sandbox.
+  Rules and these built-ins match a call by what it does, so a shell command, an edit or a read of
+  any runtime is matched as `Bash`, `Edit` or `Write`, and `Read` are, whatever the runtime names
+  its tool.
 - PERM-5: Request fields: `id`, `task_id`, `tool_name`, `call_id` (the runtime's id of the held
   call, or null where the runtime gives none; GRD-8), `kind`, `summary`, `description` (what
   the agent says the call is for, as one line of plain text of at most 200 characters, or null),
