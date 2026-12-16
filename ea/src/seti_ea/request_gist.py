@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from seti_ea.speech import speakable
 from seti_ea.toolkit import dicts
 
 Kind = Literal["call", "plan", "question", "secret", "access"]
@@ -26,6 +27,8 @@ OUTWARD_WORDS = frozenset(
 )
 READ_WORDS = frozenset({"get", "list", "read", "search", "find", "fetch", "view", "show", "lookup"})
 BODY_KEYS = ("text", "message", "body", "content", "comment")
+# The send and reaction tools of the slack-mcp-server package, whose server the user may name freely.
+SLACK_CLIENT_TOOLS = frozenset({"conversations_add_message", "reactions_add", "reactions_remove"})
 SLACK_SEND = re.compile(
     r"^(?:(?P<verb>Send|Draft|Schedule) (?:a )?(?P<dm>DM )?to|(?P<dm2>DM) to) (?P<place>.+?)"
     r"(?P<thread>, in a thread)?(?: \(name seen [\d-]+\))?: "
@@ -93,7 +96,7 @@ def _input(request: Mapping[str, Any]) -> dict[str, Any]:
 
 def _place(place: str) -> str:
     if place.startswith("#"):
-        return f"the {spoken(place[1:])} channel"
+        return f"the {spoken(place[1:])} Slack channel"
     if "name not known" in place:
         return (
             "a channel Seti cannot name yet"
@@ -253,14 +256,23 @@ def _email_words(lines: list[str], email: Mapping[str, Any], fenced: bool) -> No
         lines[-1] += ", with the subject below" if fenced else f", subject '{spoken(subject, TITLE_CHARS)}'"
 
 
-def _facts(plain: Mapping[str, Any]) -> str:
-    """Seti's facts on the request, without the one that quotes the message an email answers."""
+def slack_call(request: Mapping[str, Any]) -> bool:
+    """The held call is a Slack one, so a #name in its words is a Slack channel."""
+    tool = str(request.get("tool_name") or "")
+    return "slack" in tool.casefold() or tool.rsplit("__", 1)[-1] in SLACK_CLIENT_TOOLS
+
+
+def _facts(plain: Mapping[str, Any], slack: bool) -> str:
+    """Seti's facts on the request, without the one that quotes the message an email answers.
+
+    A send's format, such as Plain text, is for the page's muted line, never for speech.
+    """
     note = _text(plain.get("note"))
     email = plain.get("email")
     answered = _text(email.get("answered")) if isinstance(email, dict) else ""
     if answered and note.startswith(answered):
         note = note.removeprefix(answered).removeprefix(". ")
-    return f" ({spoken(note, TITLE_CHARS)})" if note else ""
+    return f" ({spoken(speakable(note, slack=slack), TITLE_CHARS)})" if note else ""
 
 
 def plain_words(request: Mapping[str, Any], *, fenced: bool = False) -> str | None:
@@ -272,16 +284,17 @@ def plain_words(request: Mapping[str, Any], *, fenced: bool = False) -> str | No
     actions = dicts(plain.get("actions")) if isinstance(plain, dict) else []
     if not isinstance(plain, dict) or not actions:
         return None
+    slack = slack_call(request)
     lines = []
     for action in actions:
-        text = str(action.get("text") or "")
+        text = speakable(str(action.get("text") or ""), slack=slack)
         title = action.get("title")
         named = f", '{spoken(title, TITLE_CHARS)}'" if isinstance(title, str) and title else ""
         lines.append(f"{text[:1].lower()}{text[1:]}{named}")
     email = plain.get("email")
     if isinstance(email, dict) and lines:
         _email_words(lines, email, fenced)
-    facts = _facts(plain)
+    facts = _facts(plain, slack)
     others = plain.get("others")
     rest = (
         f", and {others} other step{'' if others == 1 else 's'}"

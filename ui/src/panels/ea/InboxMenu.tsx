@@ -3,6 +3,8 @@ import { AlarmClock, BellRing, Eye, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { apiDelete, apiGet, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
+import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
+import { plainLine } from '@/components/markdown-text/parsed'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { SECTION_LABEL } from '@/lib/section-label'
@@ -36,8 +38,8 @@ function Line({
   onRemove,
 }: {
   icon: ReactNode
-  text: string
-  detail: string
+  text: ReactNode
+  detail: ReactNode
   remove: string
   onRemove: () => void
 }) {
@@ -106,9 +108,9 @@ export function InboxMenu({ className }: { className?: string }) {
                 icon={
                   item.kind === 'reminder' ? <BellRing className="size-3.5" /> : <AlarmClock className="size-3.5" />
                 }
-                text={item.title}
+                text={<MarkdownLine text={item.title} links />}
                 detail={`${item.kind === 'reminder' ? 'Reminder' : 'Follow-up'}, ${item.local_due}`}
-                remove={`Cancel ${item.title}`}
+                remove={`Cancel ${plainLine(item.title)}`}
                 onRemove={() => void remove(`/ea/followups/${String(item.id)}`)}
               />
             ))}
@@ -124,7 +126,9 @@ export function InboxMenu({ className }: { className?: string }) {
                 key={watch.id}
                 icon={<Eye className="size-3.5" />}
                 text={watch.task_title}
-                detail={watch.note === '' ? 'Turn ends, errors, PR and CI changes' : watch.note}
+                detail={
+                  watch.note === '' ? 'Turn ends, errors, PR and CI changes' : <MarkdownLine text={watch.note} links />
+                }
                 remove={`Stop watching ${watch.task_title}`}
                 onRemove={() => void remove(`/ea/watches/${encodeURIComponent(watch.task_id)}`)}
               />

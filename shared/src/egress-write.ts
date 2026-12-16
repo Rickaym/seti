@@ -56,6 +56,19 @@ export const egressWrite = z.object({
       auto: z.boolean(),
     })
     .nullable(),
+  /**
+   * Whether each branch the write updates is the default or a protected one, as GitHub told the
+   * proxy with the write's own credential; true where it could not tell.
+   */
+  bases: z
+    .array(z.object({ branch: z.string().max(300), base: z.boolean() }))
+    .max(50)
+    .optional(),
+  /**
+   * A SHA-256 of the body the proxy read, or a value of its own where it read none, so that only
+   * a byte-identical retry waits on another request's answer.
+   */
+  digest: z.string().max(80).optional(),
 })
 export type EgressWrite = z.infer<typeof egressWrite>
 

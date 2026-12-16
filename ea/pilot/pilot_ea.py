@@ -19,6 +19,7 @@ from services import EventLog, create_fakes
 
 from seti_ea import __main__ as ea_main
 from seti_ea import server as ea_server
+from seti_ea.seti import SetiClient
 
 
 class Udp:
@@ -80,6 +81,29 @@ def patch_udp(udp: Udp) -> None:
     protocol.connection_made = connection_made
 
 
+class HeldRequests:
+    """Invented held calls the rig adds to what Seti lists as waiting, so the EA announces them."""
+
+    def __init__(self) -> None:
+        self.rows: list[dict[str, Any]] = []
+
+    def hold(self, rows: list[dict[str, Any]]) -> None:
+        self.rows = rows
+
+
+def patch_requests(held: HeldRequests) -> None:
+    client: Any = SetiClient
+    get = client.get
+
+    async def with_held(self: Any, path: str, params: Any = None) -> Any:
+        data = await get(self, path, params)
+        if path != "/requests" or not isinstance(data, dict) or not held.rows:
+            return data
+        return {**data, "permissions": [*(data.get("permissions") or []), *held.rows]}
+
+    client.get = with_held
+
+
 def patch_services(fake: str) -> None:
     stt: Any = DeepgramSTTService
     tts: Any = ElevenLabsTTSService
@@ -137,8 +161,8 @@ def patch_sessions(held: Held, log: EventLog, advertise: str) -> None:
     sessions._run = logged_run
 
 
-def serve_fakes(port: int, log: EventLog, held: Held, udp: Udp) -> None:
-    app = create_fakes(log, held.end, udp.blackout)
+def serve_fakes(port: int, log: EventLog, held: Held, udp: Udp, requests: HeldRequests) -> None:
+    app = create_fakes(log, held.end, udp.blackout, requests.hold)
     config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning", ws_max_size=1 << 24)
     server = uvicorn.Server(config)
     threading.Thread(target=lambda: asyncio.run(server.serve()), daemon=True).start()
@@ -156,8 +180,10 @@ def main() -> None:
     held = Held()
     patch_udp(udp)
     patch_services(f"ws://127.0.0.1:{port}")
+    requests = HeldRequests()
+    patch_requests(requests)
     patch_sessions(held, log, os.environ.get("PILOT_ICE_ADDRESS", ""))
-    serve_fakes(port, log, held, udp)
+    serve_fakes(port, log, held, udp, requests)
     print(f"pilot speech services listening on 127.0.0.1:{port}", flush=True)
     ea_main.main()
 

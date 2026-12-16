@@ -1,4 +1,5 @@
 import { clipBlocks, clipInline, noticeBlocks, oneLineNodes, type InlineNode, type NoticeBlock } from '@seti/shared'
+import { shownText } from './shown-nodes'
 
 /** The most a body renders; its clamp shows far less, so long text costs nothing more. */
 const BODY_MAX = 600
@@ -30,6 +31,9 @@ export const lineNodes = (text: string, max = LINE_MAX): InlineNode[] =>
     return clipped ? [...nodes, { type: 'text', text: '\u2026', raw: '\u2026' }] : nodes
   })
 
-/** Text as blocks: headings, lists, code blocks and paragraphs, cut by what it shows. */
-export const bodyBlocks = (text: string): NoticeBlock[] =>
-  remembered(bodies, text, () => clipBlocks(noticeBlocks(text), BODY_MAX))
+/** Text as plain words on one line, its marks gone: for a tooltip, an aria label or a canvas. */
+export const plainLine = (text: string): string => shownText(lineNodes(text, Number.POSITIVE_INFINITY))
+
+/** Text as blocks: headings, lists, code blocks and paragraphs, cut to `max` shown characters. */
+export const bodyBlocks = (text: string, max = BODY_MAX): NoticeBlock[] =>
+  remembered(bodies, `${String(max)}:${text}`, () => clipBlocks(noticeBlocks(text), max))

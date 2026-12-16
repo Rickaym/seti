@@ -8,7 +8,7 @@ import { ASK_ICONS } from '@/components/requests/RequestNoticeCard'
 import { useAnswer, type Settled } from '@/components/requests/use-answer'
 import { Button } from '@/components/ui/button'
 import { useArming } from '@/hooks/useArming'
-import { entryLine, toastText, type StackItem } from '@/lib/notice-stack'
+import { entryLine, questionLine, toastText, type StackItem } from '@/lib/notice-stack'
 import { noticeAsk, quickAnswers } from '@/lib/request-weight'
 import { Z_NOTICES } from '@/lib/stacking'
 import { cn } from '@/lib/utils'
@@ -118,6 +118,15 @@ function BarIcon({ entry }: { entry: StackItem | undefined }) {
 
 /** The entry's line: a request's in plain words, a notice's with its Markdown drawn. */
 function BarText({ entry }: { entry: StackItem }) {
+  const question = entry.type === 'request' ? questionLine(entry.item) : null
+  if (question !== null) {
+    return (
+      <>
+        {`${question.who}: `}
+        <MarkdownLine text={question.prompt} />
+      </>
+    )
+  }
   if (entry.type === 'request') {
     return <>{entryLine(entry)}</>
   }

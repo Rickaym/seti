@@ -18,7 +18,7 @@ export default defineConfig({
   reporter: [['list']],
   outputDir: path.join(process.env.PILOT_RESULTS, 'playwright'),
   projects: [
-    { name: 'desktop', testMatch: /desktop\.spec\.ts$/ },
+    { name: 'desktop', testMatch: /desktop(-[a-z]+)?\.spec\.ts$/ },
     { name: 'android', testMatch: /android\.spec\.ts$/ },
   ],
 })

@@ -10,6 +10,8 @@ import { asleep, type CallState } from '@/components/ea/call-state'
 import { LIGHT, listeningLocally, LOCAL_HINT, meterTrack, statusOf } from '@/components/ea/call-status'
 import type { ActionItem, SpeechItem } from '@/components/ea/captions'
 import { backgroundLine } from '@/components/ea/hold-call'
+import { MarkdownBody, MarkdownLine } from '@/components/markdown-text/MarkdownText'
+import { plainLine } from '@/components/markdown-text/parsed'
 import { useNarrow } from '@/hooks/useMedia'
 import { cn } from '@/lib/utils'
 import { inFlight, settledCount, type FeedItem } from './call-feed'
@@ -32,7 +34,15 @@ function Speech({ item }: { item: SpeechItem }) {
       >
         {SPEAKER[item.kind]}
       </span>
-      <p className={cn('leading-relaxed whitespace-pre-wrap', !item.final && 'text-muted-foreground')}>{item.text}</p>
+      {item.kind === 'bot' ? (
+        <MarkdownBody
+          text={item.text}
+          max={Number.POSITIVE_INFINITY}
+          className={cn('leading-relaxed', !item.final && 'text-muted-foreground')}
+        />
+      ) : (
+        <p className={cn('leading-relaxed whitespace-pre-wrap', !item.final && 'text-muted-foreground')}>{item.text}</p>
+      )}
     </li>
   )
 }
@@ -63,10 +73,11 @@ function Action({ item }: { item: ActionItem }) {
       >
         <Wrench className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         <span className="shrink-0 font-semibold">{item.tool}</span>
-        <Hint text={item.summary ?? item.progress ?? undefined}>
-          <span className="min-w-0 flex-1 truncate text-muted-foreground">
-            {item.summary ?? item.progress ?? (item.running ? 'Working...' : '')}
-          </span>
+        <Hint text={plainLine(item.summary ?? item.progress ?? '')}>
+          <MarkdownLine
+            text={item.summary ?? item.progress ?? (item.running ? 'Working...' : '')}
+            className="min-w-0 flex-1 truncate text-muted-foreground"
+          />
         </Hint>
         <ActionState item={item} />
       </div>

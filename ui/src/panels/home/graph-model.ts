@@ -8,6 +8,7 @@ import {
   type TaskDisplayStatus,
   type TaskListEntry,
 } from '@seti/shared'
+import { plainLine } from '@/components/markdown-text/parsed'
 import { toolName } from '@/lib/tool-summary'
 
 export type GraphNodeKind = 'agent' | 'subagent' | 'repo' | 'tool'
@@ -72,7 +73,7 @@ const clip = (text: string, max = LABEL_MAX) => (text.length > max ? `${text.sli
 const lastSegment = (path: string) => path.split('/').filter(Boolean).at(-1) ?? path
 
 const subagentLabel = (subtask: SubtaskBrief) =>
-  subtask.description === '' ? (subtask.subagent_type ?? 'subagent') : subtask.description
+  subtask.description === '' ? (subtask.subagent_type ?? 'subagent') : plainLine(subtask.description)
 
 class Builder {
   readonly nodes = new Map<string, GraphNodeSpec>()

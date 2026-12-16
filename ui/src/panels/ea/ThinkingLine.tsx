@@ -1,5 +1,7 @@
 import { Brain } from 'lucide-react'
 import { Hint } from '@/components/Hint'
+import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
+import { plainLine } from '@/components/markdown-text/parsed'
 import type { LiveExchange } from './rows'
 
 /** What a running think is doing, shown under the transcript while the typed reply waits on it. */
@@ -10,7 +12,7 @@ export function ThinkingLine({ live }: { live: LiveExchange | null }) {
   }
   return (
     <div className="shrink-0 pt-2 px-8 max-md:px-2.5">
-      <Hint slow text={text}>
+      <Hint slow text={plainLine(text)}>
         <p
           role="status"
           aria-label="Thinking"
@@ -18,7 +20,7 @@ export function ThinkingLine({ live }: { live: LiveExchange | null }) {
         >
           <Brain className="size-3.5 shrink-0 animate-pulse text-running" aria-hidden="true" />
           <span className="shrink-0 font-semibold text-foreground">Thinking</span>
-          <span className="min-w-0 flex-1 truncate">{text}</span>
+          <MarkdownLine text={text} className="min-w-0 flex-1 truncate" />
         </p>
       </Hint>
     </div>

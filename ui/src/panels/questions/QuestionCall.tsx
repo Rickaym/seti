@@ -2,6 +2,7 @@ import { answerText, type Question } from '@seti/shared'
 import { MessageCircleQuestion } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiGet } from '@/api'
+import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
 import { useAgentQuestionCount } from '@/hooks/useRequests'
 import { callQuestions } from '@/lib/question-calls'
 import type { ToolUseBlock } from '@/lib/transcript'
@@ -85,7 +86,10 @@ export function QuestionCall({ taskId, block, done }: { taskId: string; block: T
           return (
             <div key={`${String(index)}-${question.header}`}>
               <dt className="wrap-anywhere text-muted-foreground">
-                <span className="font-semibold">{question.header}</span>: {question.prompt}
+                <span className="font-semibold">
+                  <MarkdownLine text={question.header} />
+                </span>
+                : <MarkdownLine text={question.prompt} />
               </dt>
               {line !== null && <dd className="pl-3 wrap-anywhere">{line}</dd>}
             </div>

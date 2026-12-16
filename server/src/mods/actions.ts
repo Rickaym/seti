@@ -178,10 +178,10 @@ async function saveSettings(mod: HostedMod, change: ModChangeInput): Promise<voi
     throw new HttpError(400, `${manifest.name} has no notification kind ${unknown}`)
   }
   await modSettings.put(manifest.id, parsed.data)
-  await forgetTurnedOff(manifest, parsed.data)
   await modNotifications.put(manifest.id, kinds)
   const keys = [...Object.keys(parsed.data), ...Object.keys(kinds).map((kind) => `notifications.${kind}`)]
   await auditModSettings(manifest, keys)
+  await forgetTurnedOff(manifest, parsed.data)
 }
 
 async function auditModSettings(manifest: ModManifest, keys: string[]): Promise<void> {

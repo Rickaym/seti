@@ -1,5 +1,6 @@
 import type { WireRow, ShellProgress, Task } from '@seti/shared'
 import { useEffect, useMemo, type ComponentProps } from 'react'
+import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
 import { usePendingSends } from '@/hooks/usePendingSends'
 import { useTranscriptBlocks } from '@/hooks/useTranscriptBlocks'
 import { confirmedIds } from '@/lib/pending-sends'
@@ -91,7 +92,7 @@ export function AgentChat({
       >
         {step !== null && (
           <p data-testid="plan-now" className="mt-2 truncate text-xs text-muted-foreground">
-            {step}
+            <MarkdownLine text={step} />
           </p>
         )}
         <RequestCards taskId={task.id} blocked={task.blocked} version={permissions} />

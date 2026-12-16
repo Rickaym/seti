@@ -1,5 +1,7 @@
 import { todoText, type AgentTodo, type TaskDisplayStatus } from '@seti/shared'
 import { Hint } from '@/components/Hint'
+import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
+import { plainLine } from '@/components/markdown-text/parsed'
 import { cn } from '@/lib/utils'
 import { TodoLight } from '@/panels/tasks/StatusPill'
 
@@ -25,22 +27,21 @@ export function PlanRows({ todos, agent, id, className, rowClassName }: PlanRows
   return (
     <ol id={id} className={className}>
       {doneLast(todos).map((todo) => (
-        <Hint key={todo.id} slow text={todo.content}>
+        <Hint key={todo.id} slow text={plainLine(todo.content)}>
           <li
             data-testid="todo-row"
             data-status={todo.status}
             className={cn('flex items-center gap-2 py-1 text-xs pointer-coarse:min-h-9', rowClassName)}
           >
             <TodoLight status={todo.status} agent={agent} />
-            <span
+            <MarkdownLine
+              text={todoText(todo)}
               className={cn(
                 'min-w-0 flex-1 truncate',
                 todo.status === 'completed' && 'text-muted-foreground line-through',
                 todo.status === 'in_progress' && 'font-medium',
               )}
-            >
-              {todoText(todo)}
-            </span>
+            />
           </li>
         </Hint>
       ))}
