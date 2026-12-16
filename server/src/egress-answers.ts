@@ -44,6 +44,10 @@ export const UPGRADED_WRITE =
 export const OVERRIDDEN_METHOD =
   'Seti sandbox proxy: a request to GitHub cannot name another method than its own. Send it as that method.'
 
+/** Why the proxy refuses a merge it cannot hold to the head commit the user approved. */
+export const UNBOUND_MERGE =
+  'Seti sandbox proxy: Seti could not tie this merge to the commit the user approved, so it sent nothing. Send it again with a JSON body, or with its GraphQL input in a variable.'
+
 export function refuseSocket(socket: Duplex, status: number, reason: string, body: string): void {
   const length = String(Buffer.byteLength(body))
   socket.end(

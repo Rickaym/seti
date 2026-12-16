@@ -21,6 +21,10 @@ export const EGRESS_DANGERS = [
 ] as const
 export type EgressDanger = (typeof EGRESS_DANGERS)[number]
 
+/** The most of a merge commit's subject and body the proxy reads for the card. */
+export const MERGE_SUBJECT_MAX = 1000
+export const MERGE_BODY_MAX = 8000
+
 /** A write a sandboxed process sends to GitHub: a git push, or an API or GraphQL write. */
 export const EGRESS_WRITE_KINDS = ['push', 'api'] as const
 export type EgressWriteKind = (typeof EGRESS_WRITE_KINDS)[number]
@@ -54,6 +58,13 @@ export const egressWrite = z.object({
       node: z.string().max(200).nullable(),
       method: z.enum(['merge', 'squash', 'rebase']).nullable(),
       auto: z.boolean(),
+      /** The merge commit's subject and body as the request sets them, the body cut at its cap. */
+      subject: z.string().max(MERGE_SUBJECT_MAX).nullable().optional(),
+      body: z
+        .string()
+        .max(MERGE_BODY_MAX + 40)
+        .nullable()
+        .optional(),
     })
     .nullable(),
   /**
@@ -72,9 +83,18 @@ export const egressWrite = z.object({
 })
 export type EgressWrite = z.infer<typeof egressWrite>
 
-/** What Seti answers the proxy for a write: let it through, or the refusal the client gets. */
+/**
+ * What Seti answers the proxy for a write: let it through, or the refusal the client gets. A
+ * merge the user allowed carries the head commit the card showed, which the proxy holds it to.
+ */
 export const egressWriteAnswer = z.discriminatedUnion('allow', [
-  z.object({ allow: z.literal(true) }),
+  z.object({
+    allow: z.literal(true),
+    head: z
+      .string()
+      .regex(/^[0-9a-f]{40}$/)
+      .optional(),
+  }),
   z.object({ allow: z.literal(false), status: z.int(), reason: z.string().max(200), body: z.string().max(2000) }),
 ])
 export type EgressWriteAnswer = z.infer<typeof egressWriteAnswer>

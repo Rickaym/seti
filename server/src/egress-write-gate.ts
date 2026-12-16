@@ -2,13 +2,14 @@ import { createHash, randomUUID } from 'node:crypto'
 import type { IncomingMessage, OutgoingHttpHeader, ServerResponse } from 'node:http'
 import type https from 'node:https'
 import type { EgressWrite, EgressWriteAnswer } from '@seti/shared'
-import { OVERRIDDEN_METHOD, type Target } from './egress-answers.js'
+import { OVERRIDDEN_METHOD, UNBOUND_MERGE, type Target } from './egress-answers.js'
 import { BODY_LIMIT, identity, readUpTo, type BodyPlan } from './egress-body.js'
 import { withBranchFacts } from './egress-branch-facts.js'
 import { githubLookup, type GitHubLookup, type Route } from './egress-github-get.js'
+import { bindGraphqlMerge } from './egress-graphql.js'
 import { isGitHub } from './egress-hosts.js'
 import { formOverrides, overridesMethod, sendsForm } from './egress-path.js'
-import { classifyGitHub, settleWithBody, type BodyNeed, type Classified } from './egress-writes.js'
+import { bindRestMerge, classifyGitHub, settleWithBody, type BodyNeed, type Classified } from './egress-writes.js'
 
 /** Decides a credentialed write the proxy read; rejects when Seti cannot say. */
 export type WriteCheck = (write: EgressWrite) => Promise<EgressWriteAnswer>
@@ -40,6 +41,13 @@ const OVERRIDDEN: Extract<EgressWriteAnswer, { allow: false }> = {
   status: 403,
   reason: 'Seti refuses another method than the request names',
   body: OVERRIDDEN_METHOD,
+}
+
+const UNBOUND: Extract<EgressWriteAnswer, { allow: false }> = {
+  allow: false,
+  status: 409,
+  reason: 'Seti could not tie the merge to the approved commit',
+  body: UNBOUND_MERGE,
 }
 
 const UNCHECKED: EgressWriteAnswer = {
@@ -126,10 +134,11 @@ export async function gateWrite(
   if (check === undefined || !isGitHub(target.host)) {
     return plan
   }
-  if (overridesMethod(req.url ?? '/', req.headers)) {
+  const at = req.url ?? '/'
+  if (overridesMethod(at, req.headers)) {
     return refused(req, res, OVERRIDDEN)
   }
-  const classified = classifyGitHub(target.host, req.method ?? 'GET', req.url ?? '/')
+  const classified = classifyGitHub(target.host, req.method ?? 'GET', at)
   if (classified.read) {
     return plan
   }
@@ -141,10 +150,34 @@ export async function gateWrite(
   if (settled === null) {
     return read.plan
   }
-  const digest = read.body === null ? randomUUID() : sha256(read.body)
-  const write = { ...(await withBranchFacts(settled, lookup)), digest }
+  const write = await stamped(settled, read.body, lookup)
   const answer = await waitFor(check, write, res, keepAliveMs)
-  return answer.allow ? read.plan : refused(req, res, answer)
+  return answer.allow
+    ? (allowed(answer.head, classified.need, read) ?? refused(req, res, UNBOUND))
+    : refused(req, res, answer)
+}
+
+/** The write as Seti reads it: what GitHub tells its credential, and its body's digest. */
+async function stamped(write: EgressWrite, body: Buffer | null, lookup: GitHubLookup | undefined) {
+  const digest = body === null ? randomUUID() : sha256(body)
+  return { ...(await withBranchFacts(write, lookup)), digest }
+}
+
+/** How an allowed write's body goes on, held to the approved head; null when it cannot be. */
+function allowed(head: string | undefined, need: BodyNeed | null, read: Read): BodyPlan | null {
+  if (head === undefined) {
+    return read.plan
+  }
+  const held = bound(need, read.body, head)
+  return held === null ? null : { kind: 'whole', body: held }
+}
+
+/** The merge's body held to the approved head: `sha` for REST, `expectedHeadOid` for GraphQL. */
+function bound(need: BodyNeed | null, body: Buffer | null, head: string): Buffer | null {
+  if (need === 'merge') {
+    return bindRestMerge(body, head)
+  }
+  return need === 'graphql' && body !== null ? bindGraphqlMerge(body, head) : null
 }
 
 /** What the gate read of a write: how its body goes on, and the write as its body settles it. */

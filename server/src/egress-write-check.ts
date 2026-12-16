@@ -17,6 +17,8 @@ import { byRepoName, readWrite, type Read, type Why } from './egress-write-read.
 import { deniedAnswer, unansweredAnswer, writeHeadline, writePlain } from './egress-write-words.js'
 import { allowedOwners } from './outward-push.js'
 import { askAboutEgressWrite } from './permission-requests.js'
+import { shellQuoted } from './policy/command-argv.js'
+import { HEAD } from './request-plain.js'
 import { countRuleHits } from './rule-hits.js'
 import { permissionRequests, timeoutSettings } from './store/permissions.js'
 import { currentToolCall, openCommand } from './tool-calls.js'
@@ -94,7 +96,13 @@ async function mergeCommand(task: Task, write: EgressWrite, read: Read & { pull:
   const asked = /(?:^|\s)--admin(?:=\S*)?(?:[\s;&|)]|$)/.test(ownCommand(task, read.held) ?? '')
   const admin = asked || (!auto && (await mergeBlocked(pull.repo, pull.number)))
   const method = write.merge?.method ?? 'merge'
-  return `gh pr merge ${String(pull.number)} -R ${pull.repo} --${method}${auto ? ' --auto' : ''}${admin ? ' --admin' : ''}`
+  const { subject, body } = write.merge ?? {}
+  const words = [
+    typeof subject === 'string' ? ` --subject ${shellQuoted(subject)}` : '',
+    typeof body === 'string' ? ` --body ${shellQuoted(body)}` : '',
+  ].join('')
+  const flags = `${auto ? ' --auto' : ''}${admin ? ' --admin' : ''}${words}`
+  return `gh pr merge ${String(pull.number)} -R ${pull.repo} --${method}${flags}`
 }
 
 type Pull = NonNullable<Read['pull']>
@@ -179,13 +187,22 @@ async function askUser(task: Task, write: EgressWrite, read: Read, held: string 
     },
     [],
   )
+  const [id] = ids
   if (result.behavior === 'allow') {
     await auditHeld(task, write, read, true)
-    return ALLOW
+    return read.pull === null || id === undefined ? ALLOW : shownHead(id)
   }
-  const [id] = ids
   const timedOut = id !== undefined && (await permissionRequests.get(id))?.timed_out === true
   return timedOut ? unansweredAnswer(write) : deniedAnswer(write, result.message)
+}
+
+/**
+ * The user's Allow for a merge, held to the head commit its card showed when they answered, so a
+ * push after it appeared fails the merge; a card that showed none lets it through as it is.
+ */
+async function shownHead(id: string): Promise<EgressWriteAnswer> {
+  const shown = (await permissionRequests.get(id))?.plain?.actions.find((action) => HEAD.test(action.hint ?? ''))
+  return shown?.hint === undefined ? ALLOW : { allow: true, head: shown.hint }
 }
 
 /** Writes waiting for the user, by agent, write and body; only a retry shares an answer. */

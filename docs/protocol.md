@@ -1596,7 +1596,13 @@ interrupted only for that.
   past branch rules" and is never `quick`), with the PR's title, checks and reviews read again every
   half minute, and takes Yes and No on a notification when PERM-19 makes it `quick`; its reason line
   says whether the PR is the agent's own, linked to it ("It is <agent>'s own PR", "It is not
-  <agent>'s own PR"). Any other held write reads as Seti's headline ("Comment on acme/web#12", "Make
+  <agent>'s own PR"). The card names the PR's head commit as GitHub reads it ("at 1a2b3c4") and
+  shows the commit subject and body the request sets in full, a body past 8000 characters cut with a
+  note. The user's Allow holds the merge to that head commit: the proxy sends it as the REST merge's
+  `sha` or GraphQL's `expectedHeadOid`, so GitHub refuses the merge when the head moved after the
+  card showed it. A merge the proxy cannot hold so (a GraphQL input not passed through a variable,
+  or a body it did not read) gets 409 and goes nowhere; a card that names no head commit lets the
+  merge go as it is. Any other held write reads as Seti's headline ("Comment on acme/web#12", "Make
   acme/web public", every mutation it runs in words, also beside a destructive change), never
   answerable from a notification. The reason line says why it asks, or names the Ask rule that holds
   it, and which process sent it: "From <agent>'s own `<command>`", or "From a process <agent>'s
@@ -2216,25 +2222,26 @@ text/plain`), the message quoted as written and the format then; the card offers
 - PERM-36: An agent's merge MUST ask the user once, at the GitHub write hold (EGR-19). Seti's
   built-in rule `Bash(gh pr merge:*)` (scope `held`) allows the agent's own `gh pr merge` only while
   the hold sees the agent's GitHub traffic: its process started in the sandbox with the credential's
-  GitHub token as a placeholder behind its egress proxy, the agent still runs sandboxed, and the
-  credential still has the token. Everywhere else, including an unsandboxed agent with Seti's proxy
-  on (SBX-21), whose own programs can reach GitHub some other way, and a process started before the
-  sandbox or the token or before the control plane last started, the command asks as before. The
-  rule does not cover a merge the hold cannot show in full: one that reads its commit body from a
-  file (`--body-file`, `-F`), names another host (`-R`/`--repo` or a URL off github.com), sets
-  `GH_HOST`, `GH_REPO`, `GH_CONFIG_DIR` or a token variable on its line, has a part the shell
-  computes (`$(...)`, backticks, `<(...)`) or redirects its output. Such a call asks at the shell
-  with the reason "Merges ask here when <why>, which the GitHub write hold cannot show", and the
-  user's Yes there covers that pull request's merge at the hold. The rule names that command family
-  only, never `gh api`, `git push` or a line with another step, and Claude Code applies an allow
-  rule before its classifier, so the classifier neither runs nor turns down such a call and the hold
-  always sees its merge. The same calls are tested against Claude Code itself, with its own rule
-  matcher, as well as Seti's evaluator. The rule is never the user's (EGR-19), so the proxy holds
-  every merge it lets run; the user's own Deny or Ask rule for `gh pr merge` wins over it, and the
-  user's Yes to a call their Ask rule holds covers its merge, so that merge too asks once. The
-  permissions page lists the rule with "merges are held once, at the GitHub write hold". The EA
-  approves no merge it could not before: it answers a held merge, as any request, only on the user's
-  word (PERM-17).
+  GitHub token as a placeholder behind its egress proxy, the agent still runs sandboxed on the
+  sandbox's own network, and the credential still has the token. On Host network (SBX-25) the
+  command asks as before, since a git hook `gh pr merge -d` runs would reach the host's network
+  unasked. Everywhere else, including an unsandboxed agent with Seti's proxy on (SBX-21), whose own
+  programs can reach GitHub some other way, and a process started before the sandbox or the token or
+  before the control plane last started, the command asks as before. The rule does not cover a merge
+  the hold cannot show in full: one that reads its commit body from a file (`--body-file`, `-F`),
+  names another host (`-R`/`--repo` or a URL off github.com), sets `GH_HOST`, `GH_REPO`,
+  `GH_CONFIG_DIR` or a token variable on its line, has a part the shell computes (`$(...)`,
+  backticks, `<(...)`) or redirects its output. Such a call asks at the shell with the reason
+  "Merges ask here when <why>, which the GitHub write hold cannot show", and the user's Yes there
+  covers that pull request's merge at the hold. The rule names that command family only, never
+  `gh api`, `git push` or a line with another step, and Claude Code applies an allow rule before its
+  classifier, so the classifier neither runs nor turns down such a call and the hold always sees its
+  merge. The same calls are tested against Claude Code itself, with its own rule matcher, as well as
+  Seti's evaluator. The rule is never the user's (EGR-19), so the proxy holds every merge it lets
+  run; the user's own Deny or Ask rule for `gh pr merge` wins over it, and the user's Yes to a call
+  their Ask rule holds covers its merge, so that merge too asks once. The permissions page lists the
+  rule with "merges are held once, at the GitHub write hold". The EA approves no merge it could not
+  before: it answers a held merge, as any request, only on the user's word (PERM-17).
   Why: two gates guarded one act. In 15 days the owner approved about 490 merges by hand, most at
   a shell prompt that named only the command, while the hold names the PR, its checks and reviews.
 
