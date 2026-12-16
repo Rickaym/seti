@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react'
+import type { ComponentType } from 'react'
 import { cn } from '@/lib/utils'
 import { serviceMark } from './service-marks'
 
@@ -9,7 +9,7 @@ export function ServiceIcon({
   className,
 }: {
   icon: string | null | undefined
-  fallback: LucideIcon
+  fallback: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
   className?: string
 }) {
   const path = serviceMark(icon)

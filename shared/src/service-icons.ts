@@ -16,11 +16,13 @@ export const SERVICE_ICON_KEYS = [
   'googlecalendar',
   'googledocs',
   'googledrive',
+  'googlemeet',
   'googlesheets',
   'googleslides',
   'grafana',
   'huggingface',
   'intercom',
+  'jitsi',
   'jira',
   'linear',
   'neon',
@@ -35,7 +37,9 @@ export const SERVICE_ICON_KEYS = [
   'stripe',
   'supabase',
   'vercel',
+  'webex',
   'webflow',
   'youtube',
+  'zoom',
 ] as const
 export type ServiceIconKey = (typeof SERVICE_ICON_KEYS)[number]

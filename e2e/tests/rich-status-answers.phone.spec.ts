@@ -21,9 +21,9 @@ test('Today on a phone keeps its people row, and shows an unanswered meeting qui
   await now.getByRole('button', { name: 'I left' }).click()
 
   await expect(main.getByText('On your calendar now: All-hands')).toBeVisible()
-  const open = now.getByRole('link', { name: 'Open in Meet' })
-  await expect(open).toHaveAttribute('href', 'https://meet.google.com/all-hand-sss')
-  await expectTouchTarget(open, 'Open in Meet')
+  const open = now.getByRole('link', { name: 'Open in Teams' })
+  await expect(open).toHaveAttribute('href', 'https://teams.microsoft.com/l/meetup-join/all-hands')
+  await expectTouchTarget(open, 'Open in Teams')
   await expectTouchTarget(now.getByRole('button', { name: 'I left' }), 'I left')
   await expectFitsPhone(page, 'Today with an unanswered meeting')
 })

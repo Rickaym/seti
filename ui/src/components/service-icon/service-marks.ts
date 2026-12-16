@@ -16,11 +16,13 @@ import {
   siGooglecalendar,
   siGoogledocs,
   siGoogledrive,
+  siGooglemeet,
   siGooglesheets,
   siGoogleslides,
   siGrafana,
   siHuggingface,
   siIntercom,
+  siJitsi,
   siJira,
   siLinear,
   siNeon,
@@ -35,8 +37,10 @@ import {
   siStripe,
   siSupabase,
   siVercel,
+  siWebex,
   siWebflow,
   siYoutube,
+  siZoom,
 } from 'simple-icons'
 
 /** One 24 by 24 path per service, from Simple Icons; drawn in the text colour, never the brand's. */
@@ -57,11 +61,13 @@ const SERVICE_MARKS: Record<ServiceIconKey, string> = {
   googlecalendar: siGooglecalendar.path,
   googledocs: siGoogledocs.path,
   googledrive: siGoogledrive.path,
+  googlemeet: siGooglemeet.path,
   googlesheets: siGooglesheets.path,
   googleslides: siGoogleslides.path,
   grafana: siGrafana.path,
   huggingface: siHuggingface.path,
   intercom: siIntercom.path,
+  jitsi: siJitsi.path,
   jira: siJira.path,
   linear: siLinear.path,
   neon: siNeon.path,
@@ -76,8 +82,10 @@ const SERVICE_MARKS: Record<ServiceIconKey, string> = {
   stripe: siStripe.path,
   supabase: siSupabase.path,
   vercel: siVercel.path,
+  webex: siWebex.path,
   webflow: siWebflow.path,
   youtube: siYoutube.path,
+  zoom: siZoom.path,
 }
 
 const BY_KEY: ReadonlyMap<string, string> = new Map(Object.entries(SERVICE_MARKS))
