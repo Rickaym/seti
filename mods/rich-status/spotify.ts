@@ -1,6 +1,7 @@
 import { plainLine, type ModOauthApi } from '@seti/mod-api'
 import { nowPlayingOf, type Listening, type NowPlaying } from './listening.js'
 import type { SourceStatus } from './presence.js'
+import { reasonOf, type ReadFailure } from './spotify-reason.js'
 
 /** Spotify's id in the mod's oauth.read grant, and the one path it reads. */
 export const SPOTIFY = 'spotify'
@@ -18,13 +19,8 @@ const STALE_MS = 120 * SECOND
 const FAILED_WAIT_MS = 60 * SECOND
 const SIGNED_OUT_WAIT_MS = 15 * SECOND
 
-const NOT_READ = 'Spotify could not be read'
-const SIGNED_OUT = 'Not connected; connect Spotify in Settings'
-const TOO_OFTEN = 'Spotify asked Seti to read less often'
-
 /** One read of a source of music: what plays, or nothing, or a status and how long to wait. */
-export type MusicRead =
-  { ok: true; playing: NowPlaying | null } | { ok: false; status: number | null; retryMs: number | null }
+export type MusicRead = { ok: true; playing: NowPlaying | null } | ({ ok: false; retryMs: number | null } & ReadFailure)
 
 const fieldOf = (e: unknown, name: string) =>
   typeof e === 'object' && e !== null ? (e as Record<string, unknown>)[name] : undefined
@@ -36,15 +32,29 @@ export function spotifyRead(oauth: ModOauthApi) {
       const answer = await oauth.read(SPOTIFY, CURRENTLY_PLAYING, { additional_types: 'episode' })
       return { ok: true, playing: answer.status === 204 ? null : nowPlayingOf(answer.body) }
     } catch (e) {
-      const status = fieldOf(e, 'status')
-      const retry = fieldOf(e, 'retryAfterSeconds')
+      const number = (name: string) => {
+        const value = fieldOf(e, name)
+        return typeof value === 'number' ? value : null
+      }
+      const hint = fieldOf(e, 'hint')
+      const retry = number('retryAfterSeconds')
       return {
         ok: false,
-        status: typeof status === 'number' ? status : null,
-        retryMs: typeof retry === 'number' ? retry * SECOND : null,
+        status: number('status'),
+        answered: number('answered'),
+        hint: typeof hint === 'string' ? hint : null,
+        retryMs: retry === null ? null : retry * SECOND,
       }
     }
   }
+}
+
+/** How a working source stands, in a fixed word or two; null before it has been read. */
+function noteOf(held: Held): string | null {
+  if (held.syncedAt === null) {
+    return null
+  }
+  return held.last === null ? 'nothing playing' : 'playing now'
 }
 
 interface Held {
@@ -54,13 +64,6 @@ interface Held {
   quiet: number
   nextAt: number
   error: string | null
-}
-
-const errorOf = (status: number | null) => {
-  if (status === 409) {
-    return SIGNED_OUT
-  }
-  return status === 429 ? TOO_OFTEN : NOT_READ
 }
 
 function waitAfter(read: MusicRead, quiet: number): number {
@@ -81,7 +84,7 @@ function afterRead(held: Held, read: MusicRead, now: number): Held {
       ...held,
       last: signedOut ? null : held.last,
       syncedAt: signedOut ? null : held.syncedAt,
-      error: errorOf(read.status),
+      error: reasonOf(read),
       nextAt: now + waitAfter(read, held.quiet),
     }
   }
@@ -163,6 +166,7 @@ export function listeningReader(read: () => Promise<MusicRead>, label = 'Spotify
         state,
         synced_at: synced === null ? null : new Date(synced).toISOString(),
         error: on && held.error !== null ? plainLine(held.error, 120) : null,
+        note: noteOf(held),
         demo,
       }
     },

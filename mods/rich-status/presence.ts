@@ -75,6 +75,8 @@ export interface SourceStatus {
   error: string | null
   /** Made-up data stands in for the source. */
   demo: boolean
+  /** A short fixed word on how the source stands, such as nothing playing; never outside text. */
+  note?: string | null
 }
 
 /** The user's day as the UI reads it: what is on now, what comes next, today and the sources. */

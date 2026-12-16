@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+The Spotify row says why a read fails and what to do, such as adding your account under User Management in your Spotify app or that Spotify's Web API needs Premium, and reads "Connected; nothing playing" when nothing plays. The row is shorter: connected, it is one line with Disconnect; not connected, the client ID, the redirect address with Copy, and Connect. How explains using your own Spotify app or a client ID a friend shares.
+
 ## 0.2.1
 
 The card is shorter: one row with the tile, a line for the state and its time over the title, and Join at its end. Who is in a meeting shows as a small stack of initials on the tile's corner, with the list in its tooltip; the panel and Today keep their people row. Your own answer to an invitation now counts, where Wispr Flow marks which attendee is you: a meeting you declined is never on now or next, and one you have not answered shows quietly as On your calendar now, with Join. Without that mark, every meeting counts as attended, as before.

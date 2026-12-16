@@ -59,3 +59,25 @@ test('the request timeout is set, counts down and denies on a phone', async ({ p
   await expect(main.getByText('Denied Bash: timed out after 15 min with no answer')).toBeVisible()
   await expectFitsPhone(page, 'transcript with the timed out note')
 })
+
+test('ten minutes is offered and counts down on a phone', async ({ page, request }) => {
+  await page.clock.install()
+  await page.goto('/#settings/permissions')
+  const timeout = page.getByRole('combobox', { name: 'Request timeout' })
+  await expect(timeout).toHaveText('1 h')
+  await tapOption(timeout, '10 min')
+  await expect(timeout).toHaveText('10 min')
+  await expectFitsPhone(page, 'permissions settings at ten minutes')
+  await expect
+    .poll(
+      async () => (await apiData<PermissionTimeoutSettings>(request, '/permissions/timeout')).request_timeout_minutes,
+    )
+    .toBe(10)
+
+  const task = await deployingAgent(request, 'Phone ten minutes')
+  await page.goto(`/#agents/${task.id}`)
+  const card = page.getByRole('main').getByRole('region', { name: 'Permission request for Bash' })
+  const left = card.getByText(/^denies in /)
+  await expect(left).toHaveText(/^denies in (10m|9m)$/)
+  await expectFitsPhone(page, 'permission request with a ten minute countdown')
+})

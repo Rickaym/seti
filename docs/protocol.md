@@ -1647,8 +1647,8 @@ interrupted only for that.
   repeats the agent's description, and with no known reason there is no reason line. Settings,
   Permissions lists the requests that wait by agent with the call as Seti reads it (`summary`),
   and the agent's description, when there is one, as a muted line under it, never in its place.
-- PERM-7: Timeout is one install-wide setting: off, 3 min, 15 min, 1 h (default), 4 h or 24 h
-  from when the request was raised. A new value applies to waiting requests.
+- PERM-7: Timeout is one install-wide setting: off, 3 min, 10 min, 15 min, 1 h (default), 4 h or
+  24 h from when the request was raised. A new value applies to waiting requests.
 - PERM-8: At the deadline the request MUST be denied with `timed_out`. The agent is told nobody
   answered, that it is no judgement on the action, and to carry on or ask again; for a call a
   review or Ask rule holds, also that the rule holds it, so it asks the user or waits for their
@@ -4303,7 +4303,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `invalid_grant` ends the sign-in. A read the mod makes while answering the EA, an agent or another
   mod is refused as in MOD-42; a mod's own timers carry no caller and may read, as for MCP reads.
   The token endpoint's answer is read unredacted on the server alone. A read writes a line to the
-  mod's log with the path, the outcome and the time when its outcome changes, never the answer.
+  mod's log and one line to the control room's own log with the path, the outcome and the time
+  when its outcome changes, never the answer. A provider's refusal reaches the mod as its status
+  and a fixed hint, never the provider's text, and Rich status words it on its source row with the
+  next step; a read that finds nothing playing is a healthy one.
 
 ## 18. Public surfaces
 

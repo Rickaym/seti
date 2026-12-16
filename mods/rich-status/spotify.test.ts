@@ -94,7 +94,10 @@ describe('reading Spotify', () => {
   })
 
   it("waits as long as Spotify's Retry-After says, and keeps the last track meanwhile", async () => {
-    const { read, reader } = scripted([playing(), { ok: false, status: 429, retryMs: 90 * SEC }])
+    const { read, reader } = scripted([
+      playing(),
+      { ok: false, status: 429, answered: null, hint: null, retryMs: 90 * SEC },
+    ])
     await reader.listening(NOW)
     expect(await reader.listening(NOW + PLAYING_MS)).toMatchObject({ title: 'Slow Song' })
     expect(reader.status(true)).toMatchObject({ state: 'stale', error: 'Spotify asked Seti to read less often' })
@@ -111,10 +114,13 @@ describe('reading Spotify', () => {
   })
 
   it('says to connect when Seti holds no sign-in, and forgets the track it read', async () => {
-    const { reader } = scripted([playing(), { ok: false, status: 409, retryMs: null }])
+    const { reader } = scripted([playing(), { ok: false, status: 409, answered: null, hint: null, retryMs: null }])
     await reader.listening(NOW)
     expect(await reader.listening(NOW + PLAYING_MS)).toBeNull()
-    expect(reader.status(true)).toMatchObject({ state: 'error', error: 'Not connected; connect Spotify in Settings' })
+    expect(reader.status(true)).toMatchObject({
+      state: 'error',
+      error: 'Not connected, or the sign-in lapsed; connect Spotify again',
+    })
     expect(reader.status(false)).toMatchObject({ state: 'off', error: null })
   })
 })
@@ -169,9 +175,7 @@ describe("Spotify's row in Settings", () => {
   }
 
   it('says what the user still has to do, and why a changed grant needs a new sign-in', () => {
-    expect(spotifyLine(source, { ...status, client_id_set: false }, 'not synced yet')).toBe(
-      "Needs your Spotify app's client ID",
-    )
+    expect(spotifyLine(source, { ...status, client_id_set: false }, 'not synced yet')).toBe('Needs a client ID')
     expect(spotifyLine(source, status, 'not synced yet')).toBe('Not connected')
     expect(spotifyLine(source, { ...status, grant_changed: true }, 'not synced yet')).toBe(
       'Rich status now asks for different Spotify access; connect again to allow it',

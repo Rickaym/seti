@@ -10,7 +10,7 @@ export function spotifyLine(source: SourceStatus, status: ModOauthStatus | null,
     return 'Loading...'
   }
   if (!status.client_id_set) {
-    return source.state === 'off' ? 'Not set up' : "Needs your Spotify app's client ID"
+    return source.state === 'off' ? 'Not set up' : 'Needs a client ID'
   }
   if (status.grant_changed) {
     return 'Rich status now asks for different Spotify access; connect again to allow it'
@@ -21,5 +21,8 @@ export function spotifyLine(source: SourceStatus, status: ModOauthStatus | null,
   if (source.state === 'off') {
     return 'Connected, off'
   }
-  return source.error === null ? `Connected, ${synced}` : `Connected, ${synced}; ${source.error}`
+  if (source.error !== null) {
+    return source.error
+  }
+  return source.note === null || source.note === undefined ? `Connected, ${synced}` : `Connected; ${source.note}`
 }
