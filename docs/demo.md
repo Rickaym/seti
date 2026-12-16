@@ -18,7 +18,7 @@ EA's chat. A visitor can:
   GitHub and links it, asking it to deploy or apply raises a permission prompt;
 - start a new agent from the start page, without a worktree;
 - chat with the EA, which answers with a fixed note;
-- browse PRs, the audit log and the files of the demo repos;
+- browse PRs, the audit log and the files of the demo repos, and pin files;
 - read the settings pages, whose changes the demo refuses;
 - pair the Android app and see its widget fill with the demo's agents.
 
