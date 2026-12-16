@@ -1,9 +1,24 @@
 import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
+import { openSeedDb } from './db.js'
 import { paths } from './env.js'
 
 const GB = 1024 ** 3
+
+/** A prune by the nightly clean three days ago that freed 25 GB, as Storage reads it back. */
+export async function seedNightlyDockerPrune(): Promise<void> {
+  const db = openSeedDb()
+  const at = new Date(Date.now() - 3 * 24 * 60 * 60_000).toISOString()
+  await db.run(
+    `INSERT INTO clone_sweep_result (night, task_id, path, action, why, bytes, folders, reason, at)
+     VALUES (?, NULL, 'docker', 'pruned', 'docker unused', ?, 1, 'unused images', ?)`,
+    at.slice(0, 10),
+    25 * GB,
+    at,
+  )
+  await db.close()
+}
 
 /** One call the fake daemon got, as method and path with its query decoded. */
 export const dockerCalls: string[] = []

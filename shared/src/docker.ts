@@ -102,6 +102,8 @@ export interface DockerUsage {
   root_dir: string | null
   /** The Disks row (its path) of the disk the data root is on; null for a disk Seti does not watch. */
   disk_path: string | null
+  /** When Storage's nightly clean last pruned the unused images and what it freed; null before. */
+  nightly_pruned: { at: string; freed_bytes: number } | null
 }
 
 /** Pruning removes images and build cache for good, so the caller says it means it. */

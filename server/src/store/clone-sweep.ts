@@ -1,5 +1,8 @@
 import { now, sql } from '../db.js'
 
+/** What a nightly prune of Docker records as why, so the next week's prune knows when it ran. */
+export const DOCKER_WHY = 'docker unused'
+
 /** A folder the clone sweep looked at: when, and since which night it has stayed finished. */
 export interface SweepRow {
   path: string
@@ -62,6 +65,12 @@ export const cloneSweep = {
     const rows = await sql<{ task_id: string | null; bytes: string | number | null }[]>`SELECT task_id,
         SUM(bytes) AS bytes FROM clone_sweep_result WHERE action <> 'kept' AND at >= ${since} GROUP BY task_id`
     return new Map(rows.map((row) => [row.task_id, Number(row.bytes ?? 0)]))
+  },
+  /** When the nightly clean last pruned Docker and what it freed; null before its first prune. */
+  lastDockerPrune: async (): Promise<{ at: string; freed_bytes: number } | null> => {
+    const [row] = await sql<{ at: string; bytes: string | number }[]>`SELECT at, bytes FROM clone_sweep_result
+      WHERE action = 'pruned' AND why = ${DOCKER_WHY} ORDER BY at DESC LIMIT 1`
+    return row === undefined ? null : { at: row.at, freed_bytes: Number(row.bytes) }
   },
   /** The finished clones the last ended night kept, by agent and why. */
   keptLastNight: async (whys: readonly string[]): Promise<Map<string, { why: string; count: number }[]>> => {

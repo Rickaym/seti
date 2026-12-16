@@ -183,7 +183,7 @@ def _docker_share(disk: Mapping[str, Any]) -> str:
 
 
 def docker_line(docker: Mapping[str, Any], now: datetime) -> str:
-    """Docker's disk use by kind, and what only the user's prune frees."""
+    """Docker's disk use by kind, what a prune frees, and the nightly clean's last weekly prune."""
     parts = [
         ("images", "images"),
         ("build cache", "build_cache"),
@@ -192,10 +192,17 @@ def docker_line(docker: Mapping[str, Any], now: datetime) -> str:
     ]
     named = ", ".join(f"{label} {size_words(_dict(docker.get(key)).get('bytes'))}" for label, key in parts)
     where = "" if docker.get("disk_path") else " on a disk Seti does not watch"
+    nightly = _dict(docker.get("nightly_pruned"))
+    weekly = (
+        f" The nightly clean last pruned them {ago(nightly.get('at'), now)}, freeing "
+        f"{size_words(nightly.get('freed_bytes'))}; it prunes once a week while its switch is on."
+        if nightly
+        else ""
+    )
     return (
         f"Docker takes {size_words(docker.get('total_bytes'))}{where}: {named}, measured "
         f"{ago(docker.get('measured_at'), now)}. Pruning its unused images and build cache would free "
-        f"{size_words(docker.get('prunable_bytes'))}; only the user prunes, in Settings, Storage."
+        f"{size_words(docker.get('prunable_bytes'))}; the user prunes now in Settings, Storage.{weekly}"
     )
 
 

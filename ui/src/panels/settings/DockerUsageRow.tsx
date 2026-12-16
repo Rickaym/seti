@@ -69,6 +69,8 @@ export function DockerUsageRow({ docker, elsewhere }: { docker: DockerUsage; els
         </div>
         <div className="text-xs text-muted-foreground" title={docker.root_dir ?? undefined}>
           {breakdown}; measured {relativeTime(docker.measured_at)}
+          {docker.nightly_pruned !== null &&
+            `; nightly clean freed ${bytesLabel(docker.nightly_pruned.freed_bytes)} ${relativeTime(docker.nightly_pruned.at)}`}
         </div>
       </div>
       <Hint text="Remove images no container uses and build cache no build uses; never volumes">

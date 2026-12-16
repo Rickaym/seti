@@ -21,12 +21,21 @@ vi.mock('../dreams/gates.js', async (importOriginal) => ({
   loadGate: () => load.busy,
 }))
 
+const docker = vi.hoisted(() => ({ nights: [] as string[] }))
+vi.mock('./docker-prune.js', () => ({
+  pruneDockerWeekly: async (night: string) => {
+    docker.nights.push(night)
+    return Promise.resolve(null)
+  },
+}))
+
 const DAY_MS = 24 * 60 * 60_000
 const ON = { enabled: false, idle_days: 14, nightly: true } as const
 const OFF = { enabled: false, idle_days: 14, nightly: false } as const
 
 afterEach(async () => {
   load.busy = null
+  docker.nights = []
   await sql`DELETE FROM storage_sweep_night`
   await storageSettings.set(OFF)
 })
@@ -80,6 +89,7 @@ describe("Storage's nightly clean", () => {
 
     expect(fs.existsSync(stale)).toBe(true)
     expect(await ranNights()).toEqual([])
+    expect(docker.nights).toEqual([])
     await dreamSettings.set({ ...(await dreamSettings.get()), enabled: false })
   })
 
@@ -98,6 +108,7 @@ describe("Storage's nightly clean", () => {
     const [night] = await ranNights()
     expect(night).toMatchObject({ night: localDate(new Date(at), await todayZone()) })
     expect(night?.ended_at).not.toBeNull()
+    expect(docker.nights).toEqual([night?.night])
 
     const again = await idleAgent()
     await nightlyClean(() => at + 60_000)

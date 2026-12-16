@@ -76,6 +76,7 @@ async function deviceOf(dir: string): Promise<number | null> {
 export async function dockerUsage(
   disks: readonly DiskWatch[],
   probe: DockerProbe | null = dockerProbe(),
+  nightly: DockerUsage['nightly_pruned'] = null,
 ): Promise<DockerUsage | null> {
   if (probe === null) {
     return null
@@ -90,6 +91,7 @@ export async function dockerUsage(
     measured_at: probe.measured_at,
     root_dir: probe.root_dir,
     disk_path: row?.path ?? null,
+    nightly_pruned: nightly,
   }
 }
 
@@ -107,10 +109,41 @@ async function prune(socket: string, route: string): Promise<Record<string, unkn
 const count = (value: unknown) => (Array.isArray(value) ? value.length : 0)
 const bytes = (value: unknown) => (typeof value === 'number' && value > 0 ? value : 0)
 
+/** Who prunes: the user from Storage, or Storage's nightly clean once a week. */
+type Pruner = { actor: 'user' } | { actor: 'system'; night: string }
+
 /**
  * Removes images no container uses and build cache no build uses; never volumes, containers or
- * an image a container uses. Only the user does this, after a confirmation that names the amount.
+ * an image a container uses. Reads Docker's use again and audits what went, by whom.
  */
+export async function pruneUnused(
+  socket: string,
+  by: Pruner,
+  remeasure: (socket: string) => Promise<void> = measureAgain,
+): Promise<DockerPruneResult> {
+  const images = await prune(socket, UNUSED_IMAGES)
+  const cache = await prune(socket, UNUSED_CACHE)
+  const result = {
+    images_deleted: count(images.ImagesDeleted),
+    freed_bytes: bytes(images.SpaceReclaimed) + bytes(cache.SpaceReclaimed),
+  }
+  await remeasure(socket)
+  const who = by.actor === 'user' ? 'Pruned' : "Storage's nightly clean pruned"
+  await audit.record({
+    actor: by.actor,
+    kind: 'system.docker_pruned',
+    subject_type: 'system',
+    summary: `${who} unused Docker images and build cache, ${String(result.freed_bytes)} bytes`,
+    detail: {
+      images_deleted: result.images_deleted,
+      freed_bytes: result.freed_bytes,
+      ...(by.actor === 'system' ? { night: by.night } : {}),
+    },
+  })
+  return result
+}
+
+/** The user's prune from Storage, after a confirmation that names the amount; never the EA's. */
 export async function pruneDocker(
   socket: string | null = DOCKER_SOCKET,
   remeasure: (socket: string) => Promise<void> = measureAgain,
@@ -119,19 +152,5 @@ export async function pruneDocker(
   if (socket === null) {
     throw new HttpError(409, 'Seti reads no Docker daemon')
   }
-  const images = await prune(socket, UNUSED_IMAGES)
-  const cache = await prune(socket, UNUSED_CACHE)
-  const result = {
-    images_deleted: count(images.ImagesDeleted),
-    freed_bytes: bytes(images.SpaceReclaimed) + bytes(cache.SpaceReclaimed),
-  }
-  await remeasure(socket)
-  await audit.record({
-    actor: 'user',
-    kind: 'system.docker_pruned',
-    subject_type: 'system',
-    summary: `Pruned unused Docker images and build cache, ${String(result.freed_bytes)} bytes`,
-    detail: { images_deleted: result.images_deleted, freed_bytes: result.freed_bytes },
-  })
-  return result
+  return pruneUnused(socket, { actor: 'user' }, remeasure)
 }
