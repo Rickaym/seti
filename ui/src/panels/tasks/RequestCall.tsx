@@ -1,5 +1,6 @@
 import type { PermissionRequest } from '@seti/shared'
 import { Fold } from '@/components/Fold'
+import { Markdown } from '@/components/Markdown'
 import { CallBlock } from '@/components/requests/CallBlock'
 import { ScriptSteps } from '@/components/requests/ScriptSteps'
 import { callJson, isPlan } from '@/lib/request-call'
@@ -23,7 +24,8 @@ function readableOf(request: PermissionRequest) {
   const plan = isPlan(request) ? planText(request) : null
   const steps = request.plain?.steps ?? null
   if (plan !== null) {
-    return { readable: plan, noun: 'plan' }
+    const readable = <Markdown text={plan} className="font-sans break-normal whitespace-normal" />
+    return { readable, noun: 'plan' }
   }
   if (steps !== null) {
     return { readable: <ScriptSteps steps={steps} />, noun: 'steps' }

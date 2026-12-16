@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0
+
+The Dreams view gains Friction: each agent's top friction patterns and the fleet's, with counts,
+cost and a trend over the days, each opening the transcript records that show it. Needs mod API
+1.55.
+
 ## 1.7.0
 
 The log no longer shows bytes freed or the nightly sweep's lines: the clone and root sweeps are

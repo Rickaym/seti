@@ -3,6 +3,8 @@ import { Check, Server, ShieldAlert, X } from 'lucide-react'
 import { useId } from 'react'
 import { Hint } from '@/components/Hint'
 import { Markdown } from '@/components/Markdown'
+import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
+import { plainLine } from '@/components/markdown-text/parsed'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -32,10 +34,12 @@ function OptionText({ option }: { option: QuestionOption }) {
   return (
     <span className="min-w-0 flex-1">
       <span className="flex flex-wrap items-center gap-1.5 font-medium">
-        {shownLabel(option.label)}
+        <MarkdownLine text={shownLabel(option.label)} />
         {isRecommended(option.label) && <Badge variant="outline">Recommended</Badge>}
       </span>
-      {option.description !== null && <span className="block text-xs text-muted-foreground">{option.description}</span>}
+      {option.description !== null && (
+        <MarkdownLine text={option.description} className="block text-xs text-muted-foreground" />
+      )}
     </span>
   )
 }
@@ -43,11 +47,11 @@ function OptionText({ option }: { option: QuestionOption }) {
 /** Yes and No side by side, as one pick. */
 function YesNo({ question, draft, onDraft }: FieldProps) {
   return (
-    <div role="radiogroup" aria-label={question.header} className="flex gap-2">
+    <div role="radiogroup" aria-label={plainLine(question.header)} className="flex gap-2">
       {question.options.map((option) => {
         const picked = draft.selected.includes(option.label)
         return (
-          <Hint key={option.label} text={option.description}>
+          <Hint key={option.label} text={option.description === null ? null : plainLine(option.description)}>
             <Button
               role="radio"
               aria-checked={picked}
@@ -58,7 +62,7 @@ function YesNo({ question, draft, onDraft }: FieldProps) {
               }}
             >
               {picked && <Check />}
-              {option.label}
+              <MarkdownLine text={option.label} />
             </Button>
           </Hint>
         )
@@ -70,7 +74,7 @@ function YesNo({ question, draft, onDraft }: FieldProps) {
 /** One pick of several options, each with what it means. */
 function SingleChoice({ question, draft, onDraft }: FieldProps) {
   return (
-    <div role="radiogroup" aria-label={question.header} className="space-y-1">
+    <div role="radiogroup" aria-label={plainLine(question.header)} className="space-y-1">
       {question.options.map((option) => {
         const picked = draft.selected.includes(option.label)
         return (
@@ -103,7 +107,7 @@ function SingleChoice({ question, draft, onDraft }: FieldProps) {
 function MultiChoice({ question, draft, onDraft }: FieldProps) {
   const id = useId()
   return (
-    <div role="group" aria-label={question.header} className="space-y-1">
+    <div role="group" aria-label={plainLine(question.header)} className="space-y-1">
       {question.options.map((option, index) => {
         const box = `${id}-${String(index)}`
         return (
@@ -171,7 +175,7 @@ export function QuestionField({ question, draft, onDraft, onDismiss }: FieldProp
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1 space-y-1">
           <h3 id={heading} className="text-xs font-semibold text-muted-foreground">
-            {question.header}
+            <MarkdownLine text={question.header} />
             {question.multi && <span className="font-normal"> (any that apply)</span>}
             {question.subagent_id !== null && <span className="font-normal"> (from a subagent)</span>}
           </h3>
@@ -188,7 +192,7 @@ export function QuestionField({ question, draft, onDraft, onDismiss }: FieldProp
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={`${server === null ? 'Dismiss' : 'Decline'} ${question.header}`}
+            aria-label={`${server === null ? 'Dismiss' : 'Decline'} ${plainLine(question.header)}`}
             onClick={onDismiss}
           >
             <X />
@@ -199,7 +203,7 @@ export function QuestionField({ question, draft, onDraft, onDismiss }: FieldProp
       <Control question={question} draft={draft} onDraft={onDraft} />
       {ownWords && (
         <Input
-          aria-label={`Other answer to ${question.header}`}
+          aria-label={`Other answer to ${plainLine(question.header)}`}
           placeholder={server === null ? 'Other: in your own words' : 'Your answer'}
           className="h-8 rounded-[11px]"
           value={draft.other}

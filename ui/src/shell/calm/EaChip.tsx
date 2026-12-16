@@ -8,6 +8,8 @@ import { callActive } from '@/components/ea/call-state'
 import { listeningLocally, LOCAL_HINT, meterTrack } from '@/components/ea/call-status'
 import type { EaNavState } from '@/components/ea/ea-nav-state'
 import { setupNeed, useEaHealth } from '@/components/ea/useEaHealth'
+import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
+import { plainLine } from '@/components/markdown-text/parsed'
 import { chordAria, chordLabel, sectionChord } from '@/components/shortcuts/chords'
 import { navigate } from '@/lib/route'
 import type { SidebarItem } from '@/lib/sections'
@@ -43,11 +45,11 @@ function Line({ look, prompt }: { look: ChipLook; prompt: boolean }) {
       data-testid={look.caption ? 'ea-bar-caption' : 'ea-row-line'}
       className="h-6 min-w-0 truncate px-2.5 pb-1 text-meta leading-5 text-muted-foreground"
     >
-      {look.line}
+      <MarkdownLine text={look.line} />
     </p>
   )
   return look.caption || look.tone === 'fault' ? (
-    <Hint text={look.line} slow>
+    <Hint text={plainLine(look.line)} slow>
       {text}
     </Hint>
   ) : (

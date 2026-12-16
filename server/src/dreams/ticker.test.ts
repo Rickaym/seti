@@ -37,6 +37,7 @@ async function agent(title: string, prompts: number, patch: { sandbox?: boolean 
 /** A clock, gates and a start that only claims the planned dream, so no session runs. */
 function harness(at: string) {
   const started: string[] = []
+  const ledgers: string[] = []
   const state = {
     now: Date.parse(at),
     gate: null as string | null,
@@ -54,6 +55,9 @@ function harness(at: string) {
       await nightRuns.claim(planned.id, 'claude-sonnet-5-5', new Date(state.now).toISOString())
       return null
     },
+    ledger: (night) => {
+      ledgers.push(night)
+    },
   }
   const tick = async (iso?: string) => {
     if (iso !== undefined) {
@@ -61,7 +65,7 @@ function harness(at: string) {
     }
     await dreamTick(deps)
   }
-  return { started, state, tick }
+  return { started, ledgers, state, tick }
 }
 
 const finish = async (taskId: string) => {
@@ -98,9 +102,10 @@ describe('nightly Dreaming', () => {
     const opted = await agent('Opted', 2)
     await dreamOptOuts.setTask(opted, false)
     await agent('Loose', 2, { sandbox: false })
-    const { started, tick } = harness('2026-11-24T22:30:00Z')
+    const { started, ledgers, tick } = harness('2026-11-24T22:30:00Z')
     await tick()
     expect(await dreamNights.latest()).toBeUndefined()
+    expect(ledgers).toEqual([])
     await dreamSettings.set(ISTANBUL)
     await tick()
     expect(started).toEqual(['Busy'])
@@ -206,5 +211,16 @@ describe('nightly Dreaming', () => {
       window_start: '2026-11-01T05:30:00.000Z',
       window_end: '2026-11-01T10:00:00.000Z',
     })
+  })
+
+  it('builds the friction ledger of the night only on a tick the gates let through', async () => {
+    const { ledgers, state, tick } = harness('2026-12-03T22:30:00Z')
+    await dreamSettings.set(ISTANBUL)
+    state.gate = 'The host is busy.'
+    await tick()
+    expect(ledgers).toEqual([])
+    state.gate = null
+    await tick('2026-12-03T22:30:30Z')
+    expect(ledgers).toEqual(['2026-12-04'])
   })
 })

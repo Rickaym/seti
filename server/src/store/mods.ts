@@ -107,4 +107,12 @@ export const modData = {
   delete: async (modId: string, key: string): Promise<void> => {
     await sql`DELETE FROM mod_data WHERE mod_id = ${modId} AND key = ${key}`
   },
+  /** Deletes the keys it holds of these, whatever their value, and answers which went. */
+  deleteKeys: async (modId: string, keys: readonly string[]): Promise<string[]> =>
+    keys.length === 0
+      ? []
+      : (
+          await sql<{ key: string }[]>`DELETE FROM mod_data WHERE mod_id = ${modId} AND key IN ${sql([...keys])}
+            RETURNING key`
+        ).map((row) => row.key),
 }

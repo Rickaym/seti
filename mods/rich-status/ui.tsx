@@ -45,7 +45,15 @@ export const richStatusUi = defineMod({
       icon: CalendarClock,
       keywords: 'calendar meeting status today spotify music listening',
       view: function Settings() {
-        return <RichStatusSettings api={api} music={music} />
+        return (
+          <RichStatusSettings
+            api={api}
+            music={music}
+            onSelf={() => {
+              source(Date.now()).refresh()
+            }}
+          />
+        )
       },
     })
   },

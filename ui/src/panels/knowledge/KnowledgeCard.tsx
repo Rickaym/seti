@@ -10,6 +10,8 @@ import { useState, type ReactNode } from 'react'
 import { apiPost, apiPut, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { RelativeTime } from '@/components/RelativeTime'
+import { MarkdownBody, MarkdownLine } from '@/components/markdown-text/MarkdownText'
+import { plainLine } from '@/components/markdown-text/parsed'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
@@ -94,9 +96,9 @@ function NoteText({ note }: { note: KnowledgeNote }) {
     <>
       <h3 className="font-semibold wrap-anywhere flex items-start gap-2 text-ui">
         <Lightbulb aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground block" />
-        {note.title}
+        <MarkdownLine text={note.title} links />
       </h3>
-      <p className="whitespace-pre-wrap wrap-anywhere font-prose text-prose">{note.body}</p>
+      <MarkdownBody text={note.body} max={Number.POSITIVE_INFINITY} className="wrap-anywhere font-prose text-prose" />
     </>
   )
 }
@@ -134,7 +136,7 @@ export function KnowledgeCard({ note, onChanged }: { note: KnowledgeNote; onChan
   const proposal = note.status === 'proposed'
   return (
     <article
-      aria-label={`Note: ${note.title}`}
+      aria-label={`Note: ${plainLine(note.title)}`}
       className="space-y-2 border border-border bg-card rounded-[16px] px-4 py-3.5"
     >
       {editing ? (
@@ -171,7 +173,7 @@ export function KnowledgeCard({ note, onChanged }: { note: KnowledgeNote; onChan
           <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
             <ListChecks className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             <span className="wrap-anywhere">
-              <span className="font-medium">Verify:</span> {note.verify}
+              <span className="font-medium">Verify:</span> <MarkdownLine text={note.verify} links />
             </span>
           </p>
           {note.sources.length > 0 && (

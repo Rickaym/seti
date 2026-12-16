@@ -23,6 +23,7 @@ import {
   DREAM_PROPOSALS,
   DREAM_RUNS,
   DREAM_TIDIES,
+  FRICTION_LEDGER,
 } from './schema-dreams.js'
 import {
   EA_ASK_WORD,
@@ -230,5 +231,6 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 217, name: 'dream_note_filter', sql: DREAM_NOTE_FILTER },
   { version: 218, name: 'task_file_pins', sql: TASK_FILE_PINS },
   { version: 219, name: 'storage_nightly_clean', sql: STORAGE_NIGHTLY_CLEAN },
-  { version: 220, name: 'stale_clones', sql: STALE_CLONES },
+  { version: 220, name: 'friction_ledger', sql: FRICTION_LEDGER },
+  { version: 221, name: 'stale_clones', sql: STALE_CLONES },
 ]

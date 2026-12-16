@@ -1,8 +1,11 @@
+import { createHash } from 'node:crypto'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import type { EgressWrite, EgressWriteAnswer } from '@seti/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { BodyPlan } from './egress-body.js'
+import type { GitHubLookup } from './egress-github-get.js'
+import { UNNAMED_MERGE } from './egress-graphql.js'
 import { gateWrite, type WriteCheck } from './egress-write-gate.js'
 
 const checked: EgressWrite[] = []
@@ -24,9 +27,24 @@ async function sent(req: http.IncomingMessage, plan: BodyPlan): Promise<Buffer> 
   return Buffer.concat(chunks)
 }
 
+/** What GitHub answers the write's own credential, by API path; anything else is not found. */
+const github = new Map<string, unknown>()
+const lookup: GitHubLookup = {
+  key: 'test',
+  get: async (at) => {
+    const answer = github.get(at)
+    return Promise.resolve(
+      answer instanceof Error
+        ? answer
+        : { status: answer === undefined ? 404 : 200, body: Buffer.from(JSON.stringify(answer ?? {})) },
+    )
+  },
+}
+
 const server = http.createServer((req, res) => {
   const host = req.headers['x-host'] as string
-  void gateWrite({ target: { host, port: 443 }, req, res, plan: { kind: 'stream' } }, check, 30).then(async (plan) => {
+  const gated = { target: { host, port: 443 }, req, res, plan: { kind: 'stream' } as const, lookup }
+  void gateWrite(gated, check, 30).then(async (plan) => {
     if (plan !== null) {
       res.end(await sent(req, plan))
     }
@@ -44,9 +62,15 @@ afterAll(() => {
 
 let informed = 0
 
-async function send(host: string, method: string, path: string, body = '') {
+async function send(
+  host: string,
+  method: string,
+  path: string,
+  given: { body?: string; headers?: object } | string = '',
+) {
+  const { body = '', headers = {} } = typeof given === 'string' ? { body: given } : given
   return new Promise<{ status: number; reason: string; body: string }>((resolve, reject) => {
-    const req = http.request({ port, method, path, headers: { 'x-host': host } }, (res) => {
+    const req = http.request({ port, method, path, headers: { 'x-host': host, ...headers } }, (res) => {
       const chunks: Buffer[] = []
       res.on('data', (chunk: Buffer) => chunks.push(chunk))
       res.on('end', () => {
@@ -85,6 +109,84 @@ describe('the proxy gate on GitHub writes', () => {
     expect(echoed.body).toHaveLength(pack.length)
     expect(echoed.body).toBe(pack)
     expect(checked).toEqual([expect.objectContaining({ kind: 'push', repo: 'acme/web', refs: ['feat/x'] })])
+  })
+
+  it('asks about a GraphQL write it did not read in full, too large or compressed, as a merge', async () => {
+    checked.length = 0
+    verdict = { allow: true }
+    const merge = 'mutation($id: ID!) { mergePullRequest(input: {pullRequestId: $id}) { clientMutationId } }'
+    const padded = JSON.stringify({ query: merge, variables: { id: 'PR_x', pad: 'p'.repeat(1_100_000) } })
+    expect((await send('api.github.com', 'POST', '/graphql', padded)).body).toHaveLength(padded.length)
+    await send('api.github.com', 'POST', '/graphql', {
+      body: JSON.stringify({ query: merge }),
+      headers: { 'content-encoding': 'gzip' },
+    })
+    expect(checked.map((write) => write.merge)).toEqual([UNNAMED_MERGE, UNNAMED_MERGE])
+  })
+
+  it('refuses a request that names another method, and asks Seti nothing', async () => {
+    checked.length = 0
+    for (const [at, headers] of [
+      ['/repos/acme/web/pulls/1', { 'x-http-method-override': 'PUT' }],
+      ['/repos/acme/web/pulls/1/merge?_method=PUT', {}],
+    ] as const) {
+      expect((await send('api.github.com', 'POST', at, { body: '{}', headers })).status, at).toBe(403)
+    }
+    const form = { 'content-type': 'application/x-www-form-urlencoded' }
+    const overridden = { body: '_method=PUT', headers: form }
+    expect((await send('api.github.com', 'POST', '/repos/acme/web/pulls/1/merge', overridden)).status).toBe(403)
+    expect(checked).toEqual([])
+    const curled = await send('api.github.com', 'POST', '/repos/acme/web/issues/1/comments', {
+      body: '{}',
+      headers: form,
+    })
+    expect(curled.body, 'JSON that curl -d sends as a form').toBe('{}')
+    expect(checked).toHaveLength(1)
+  })
+
+  it('names a body it read by its digest, and a write whose body it did not read by a value of its own', async () => {
+    checked.length = 0
+    verdict = { allow: true }
+    const body = JSON.stringify({ query: 'mutation { addComment(input: {}) { clientMutationId } }' })
+    await send('api.github.com', 'POST', '/graphql', body)
+    await send('api.github.com', 'POST', '/graphql', body)
+    await send('api.github.com', 'POST', '/repos/acme/web/issues', '{}')
+    await send('api.github.com', 'POST', '/repos/acme/web/issues', '{}')
+    const [first, second, issue, again] = checked.map((write) => write.digest)
+    expect(first).toBe(createHash('sha256').update(body).digest('hex'))
+    expect(second).toBe(first)
+    expect(issue).not.toBe(again)
+  })
+
+  it("tells Seti what GitHub says of a push's branches to the write's own credential", async () => {
+    checked.length = 0
+    verdict = { allow: true }
+    github.clear()
+    github.set('/repos/acme/web', { default_branch: 'main' })
+    github.set('/repos/acme/web/branches/release/2.0', { name: 'release/2.0', protected: true })
+    github.set('/repos/acme/web/rules/branches/staged', [{ type: 'pull_request' }])
+    github.set('/repos/acme/web/rules/branches/checked', [{ type: 'deletion' }, { type: 'workflows' }])
+    github.set('/repos/acme/web/rules/branches/new-rule', [{ type: 'a_rule_seti_does_not_know' }])
+    github.set('/repos/acme/web/rules/branches/feat/x', [{ type: 'deletion' }, { type: 'non_fast_forward' }])
+    github.set('/repos/acme/web/branches/odd', new Error('socket hang up'))
+    const pkt = (ref: string) => {
+      const line = `${'a'.repeat(40)} ${'b'.repeat(40)} refs/heads/${ref}\0 report-status\n`
+      return `${(line.length + 4).toString(16).padStart(4, '0')}${line}`
+    }
+    const refs = ['feat/x', 'main', 'release/2.0', 'staged', 'odd', 'checked', 'new-rule']
+    await send('github.com', 'POST', '/acme/web.git/git-receive-pack', `${refs.map(pkt).join('')}0000PACK`)
+    expect(checked[0]?.bases).toEqual([
+      { branch: 'feat/x', base: false },
+      { branch: 'main', base: true },
+      { branch: 'release/2.0', base: true },
+      { branch: 'staged', base: true },
+      { branch: 'odd', base: true },
+      { branch: 'checked', base: true },
+      { branch: 'new-rule', base: true },
+    ])
+    github.set('/repos/acme/web', new Error('timed out'))
+    await send('github.com', 'POST', '/acme/web.git/git-receive-pack', `${pkt('feat/y')}0000PACK`)
+    expect(checked[1]?.bases, 'no answer is not a known branch').toEqual([{ branch: 'feat/y', base: true }])
   })
 
   it("answers a held write with Seti's refusal and sends nothing on", async () => {

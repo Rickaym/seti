@@ -2,6 +2,8 @@ import type { AgentTodo, TaskDisplayStatus } from '@seti/shared'
 import { X } from 'lucide-react'
 import { useState } from 'react'
 import { Hint } from '@/components/Hint'
+import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
+import { plainLine } from '@/components/markdown-text/parsed'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
@@ -31,7 +33,7 @@ function PlanBody({ plan, todos, agent }: HeaderPlanProps & { plan: PlanProgress
         data-testid="plan-lead"
         className="mb-1 line-clamp-2 shrink-0 border-b border-border px-2.5 py-1.5 text-xs font-medium"
       >
-        {leadLine(plan)}
+        <MarkdownLine text={leadLine(plan)} />
       </p>
       <div data-testid="plan-list" className="min-h-0 flex-1 overflow-y-auto">
         <PlanRows todos={todos} agent={agent} rowClassName="rounded-md px-2.5" />
@@ -51,7 +53,7 @@ export function HeaderPlan({ todos, agent }: HeaderPlanProps) {
     <>
       <FactDot />
       <Popover open={open} onOpenChange={setOpen}>
-        <Hint text={leadLine(plan)}>
+        <Hint text={plainLine(leadLine(plan))}>
           <PopoverTrigger asChild>
             <button
               type="button"

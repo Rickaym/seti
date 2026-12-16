@@ -22,6 +22,8 @@ import {
 } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import { Hint } from '@/components/Hint'
+import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
+import { plainLine } from '@/components/markdown-text/parsed'
 import { NoticeCard } from '@/components/notices/NoticeCard'
 import { Button } from '@/components/ui/button'
 import { useArming } from '@/hooks/useArming'
@@ -76,29 +78,37 @@ function Outcome({ settled }: { settled: Settled }) {
 interface TextProps {
   id: string
   agent: string
-  /** The request as written: the tool and its command. */
+  /** The request as written: the tool and its command, or the agent's question. */
   full: string
+  /** The agent's own words, drawn as Markdown; a command is never. */
+  prose: boolean
   onOpen: () => void
 }
 
+/** The request's text in the button: a command as written, the agent's words with their Markdown. */
+function Written({ full, line, prose, expanded }: { full: string; line: string; prose: boolean; expanded: boolean }) {
+  return prose ? <MarkdownLine text={full} /> : <>{expanded ? full : line}</>
+}
+
 /** The request as written, cut to two lines with More to show all of it. */
-function WrittenText({ id, agent, full, onOpen }: TextProps) {
+function WrittenText({ id, agent, full, prose, onOpen }: TextProps) {
   const [expanded, setExpanded] = useState(false)
   const line = middleTruncate(full)
+  const words = prose ? plainLine(full) : full
   return (
     <>
-      <Hint text={<span className="break-all">{full}</span>}>
+      <Hint text={<span className="break-all">{words}</span>}>
         <button
           id={id}
           type="button"
-          aria-label={`Open ${agent}: ${full}`}
+          aria-label={`Open ${agent}: ${words}`}
           className={cn(
             'focus-ring text-left text-sm hover:underline pointer-coarse:min-h-11',
             expanded ? 'break-all whitespace-pre-wrap' : 'line-clamp-2 break-all',
           )}
           onClick={onOpen}
         >
-          {expanded ? full : line}
+          <Written full={full} line={line} prose={prose} expanded={expanded} />
         </button>
       </Hint>
       {line !== full && (
@@ -238,7 +248,7 @@ export function RequestNoticeCard({ item, layout, settled, onSettled, onOpen, on
   const { request, plain, draft, unread, setRead } = useNoticeMessage(item, answers.weight === 'light')
   const sendRef = useRef<HTMLButtonElement>(null)
   const done = settled?.ok === true
-  const text = { id: textId, agent: item.agent, full, onOpen }
+  const text = { id: textId, agent: item.agent, full, prose: item.notice.kind === 'question', onOpen }
   return (
     <NoticeCard
       kind="request"

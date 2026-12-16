@@ -28,7 +28,8 @@ describe('a call read as a message, in plain words', () => {
     const input = { chat_id: 1234, text: 'Build is green', parse_mode: 'Markdown' }
     expect(words('mcp__team_chat__send_message', input)).toEqual({
       actions: [{ text: 'Send message to 1234 in Team chat', title: null, quoted: false }],
-      note: 'parse_mode: "Markdown"',
+      note: null,
+      format: 'parse_mode: "Markdown"',
       warn: false,
       quick: false,
       message: 'Build is green',

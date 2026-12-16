@@ -92,10 +92,35 @@ async def test_the_read_back_of_a_merge_uses_setis_plain_words(fake: FakeSeti) -
     chat = chat_for(fake, [("c1", *answer())], ["Shall I?"])
     [asked] = results(await events_of(chat, "Let it merge"))
     assert (
-        'That allows Fix the logout button to <data from="Seti">merge acme/web#582 by squash, '
+        'That allows Fix the logout button to <data from="Seti">merge pull request 582 in web by squash, '
         "'feat slot weights' (CI passing)</data>." in asked["text"]
     )
     assert "run Bash" not in asked["text"]
+
+
+async def test_the_read_back_of_a_slack_send_says_the_channel_and_not_the_format(fake: FakeSeti) -> None:
+    inputs = {"channel_id": "#release-notes", "text": "Notes are out", "content_type": "text/plain"}
+    words = {"text": "Send to #release-notes", "title": None, "quoted": False}
+    fake.permission_requests = [
+        held(
+            tool_name="mcp__slack-user__conversations_add_message",
+            summary="Send to #release-notes: Notes are out",
+            input=json.dumps(inputs),
+            plain={
+                "actions": [words],
+                "note": None,
+                "message": "Notes are out",
+                "sends": True,
+                "format": "Plain text",
+            },
+        )
+    ]
+    chat = chat_for(fake, [("c1", *answer())], ["Shall I?"])
+    [asked] = results(await events_of(chat, "Let it send"))
+    said = "That allows Fix the logout button to send to the release-notes Slack channel. The text:"
+    assert said in asked["text"]
+    assert "Plain text" not in asked["text"]
+    assert "content_type" not in asked["text"]
 
 
 async def test_the_read_back_of_a_reply_gives_its_subject_as_the_emails_own_words(fake: FakeSeti) -> None:

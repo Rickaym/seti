@@ -3,7 +3,10 @@ import { ArrowUpRight, Bot, ChevronRight, FileText, GitPullRequest } from 'lucid
 import { useState } from 'react'
 import { apiGet, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
+import { Markdown } from '@/components/Markdown'
 import { StatusGlyph } from '@/components/StatusGlyph'
+import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
+import { plainLine } from '@/components/markdown-text/parsed'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useNow } from '@/hooks/useNow'
@@ -62,7 +65,11 @@ function BackgroundReport({ taskId, toolUseId }: { taskId: string; toolUseId: st
     }
   }
   if (report !== null) {
-    return <pre className="max-h-96 overflow-auto break-all whitespace-pre-wrap">{report}</pre>
+    return (
+      <div data-testid="subtask-report" className="max-h-96 overflow-auto">
+        <Markdown text={report} />
+      </div>
+    )
   }
   return (
     <Button variant="outline" size="xs" disabled={loading} onClick={() => void load()}>
@@ -175,7 +182,7 @@ export function SubtaskCard({ taskId, rowId, startedAt, block, result, subtask, 
       <div className="flex items-center gap-2 px-2 py-1.5">
         <Bot className="size-3.5 shrink-0 text-muted-foreground/70" />
         <SubtaskMark status={brief.status} />
-        <span className="min-w-0 flex-1 truncate font-medium">{brief.description}</span>
+        <MarkdownLine text={brief.description} className="min-w-0 flex-1 truncate font-medium" />
         <CardPrs urls={brief.pr_urls} />
         {kind.length > 0 && (
           <span className="min-w-0 truncate text-muted-foreground max-md:hidden">{kind.join(' | ')}</span>
@@ -185,7 +192,7 @@ export function SubtaskCard({ taskId, rowId, startedAt, block, result, subtask, 
           variant="outline"
           size="xs"
           className="rounded-lg"
-          aria-label={`Open subagent ${brief.description}`}
+          aria-label={`Open subagent ${plainLine(brief.description)}`}
           onClick={() => {
             navigate('agents', subtaskRouteId(taskId, block.callId))
           }}
@@ -196,7 +203,7 @@ export function SubtaskCard({ taskId, rowId, startedAt, block, result, subtask, 
       </div>
       {line !== null && (
         <div className="truncate px-2 pb-1.5 pl-7 text-muted-foreground" data-testid="subtask-progress">
-          {line}
+          <MarkdownLine text={line} />
         </div>
       )}
       <details className="group border-t border-border">

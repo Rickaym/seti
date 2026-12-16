@@ -53,7 +53,7 @@ def test_a_slack_send_names_the_place_and_offers_to_read_it_first() -> None:
         summary="Send to #deploys: Deploy is done",
     )
     assert said(send) == [
-        "Atlas wants to send a Slack message to the deploys channel. Shall I read it, or allow it?"
+        "Atlas wants to send a Slack message to the deploys Slack channel. Shall I read it, or allow it?"
     ]
     unknown = call(
         "mcp__slack__slack_send_message",
@@ -158,7 +158,7 @@ def test_seti_plain_words_name_the_pr_and_its_title_and_ask_a_plain_yes_when_qui
         ),
     )
     assert said(merge) == [
-        "Atlas wants to merge acme/web#582 by squash, 'feat slot weights' (CI passing, approved). "
+        "Atlas wants to merge pull request 582 in web by squash, 'feat slot weights' (CI passing, approved). "
         "Shall I allow it?"
     ]
     failing = call(
@@ -166,7 +166,9 @@ def test_seti_plain_words_name_the_pr_and_its_title_and_ask_a_plain_yes_when_qui
         {"command": command},
         plain=plain({"text": "Merge acme/web#582", "title": None}, note="CI failing", quick=False),
     )
-    assert said(failing) == ["Atlas wants to merge acme/web#582 (CI failing). Shall I read it, or allow it?"]
+    assert said(failing) == [
+        "Atlas wants to merge pull request 582 in web (CI failing). Shall I read it, or allow it?"
+    ]
 
 
 def test_plain_words_for_a_comment_still_offer_to_read_the_text_first() -> None:
@@ -175,7 +177,7 @@ def test_plain_words_for_a_comment_still_offer_to_read_the_text_first() -> None:
         {"command": 'gh pr comment 5 --body "Ready"'},
         plain=plain({"text": "Comment on acme/web#5", "title": None}),
     )
-    assert said(comment) == ["Atlas wants to comment on acme/web#5. Shall I read it, or allow it?"]
+    assert said(comment) == ["Atlas wants to comment on pull request 5 in web. Shall I read it, or allow it?"]
 
 
 def sent(text: str, note: str | None = None, quick: bool = True, sends: bool = True) -> dict[str, Any]:
@@ -189,15 +191,59 @@ def test_a_slack_send_in_plain_words_names_the_place_and_offers_to_read_the_text
         kind="review",
         plain=sent("Send to #deploys"),
     )
-    assert said(send) == ["Atlas wants to send to #deploys. Shall I read it, or allow it?"]
+    assert said(send) == ["Atlas wants to send to the deploys Slack channel. Shall I read it, or allow it?"]
     loud = call(
         "mcp__plugin_slack_slack__slack_send_message",
         {"channel_id": "C0123456789", "message": "<!here> Done"},
         plain=sent("Send to #deploys", note="Notifies everyone in #deploys", quick=False),
     )
     assert said(loud) == [
-        "Atlas wants to send to #deploys (Notifies everyone in deploys). Shall I read it, or allow it?"
+        "Atlas wants to send to the deploys Slack channel (Notifies everyone in the deploys Slack channel). "
+        "Shall I read it, or allow it?"
     ]
+
+
+FORMAT_LABELS = (
+    "plain text",
+    "plaintext",
+    "text/plain",
+    "markdown",
+    "mrkdwn",
+    "content_type",
+    "content type",
+)
+
+
+def client_send(note: str | None = None) -> dict[str, Any]:
+    """A send of the user's own Slack client server, as Seti words it: the format kept apart."""
+    words = {
+        **plain({"text": "Send to #release-notes", "title": None}, note=note, quick=note is None),
+        "message": "Notes are out",
+        "sends": True,
+        "format": "Markdown: Slack joins 1 line break",
+        "breaks": {
+            "args": {"content_type": "text/plain"},
+            "message": "x",
+            "format": "Plain text",
+            "hint": "",
+        },
+    }
+    inputs = {"channel_id": "#release-notes", "text": "Notes are out", "content_type": "text/plain"}
+    return call("mcp__slack-user__conversations_add_message", inputs, plain=words)
+
+
+def test_a_slack_client_send_says_the_channel_in_words_and_never_its_format() -> None:
+    for request in (client_send(), client_send(note="Notifies everyone in #release-notes")):
+        [pending] = parse_pending({"permissions": [request]})
+        spoken_lines = [sentence(pending), sentence(pending, told=True), call_gist(request, fenced=True)[0]]
+        for line in spoken_lines:
+            assert "the release-notes Slack channel" in line
+            assert "#" not in line
+            assert not [label for label in FORMAT_LABELS if label in line.casefold()]
+    [quiet] = parse_pending({"permissions": [client_send()]})
+    assert sentence(quiet) == (
+        "Atlas wants to send to the release-notes Slack channel. Shall I read it, or allow it?"
+    )
 
 
 def test_a_whatsapp_read_in_plain_words_takes_a_plain_yes() -> None:
@@ -224,7 +270,8 @@ def test_a_headline_counts_the_other_steps_and_is_read_first() -> None:
         plain={**plain({"text": "Merge acme/web#582 by squash", "title": None}, quick=False), "others": 1},
     )
     assert said(merge) == [
-        "Atlas wants to merge acme/web#582 by squash, and 1 other step. Shall I read it, or allow it?"
+        "Atlas wants to merge pull request 582 in web by squash, and 1 other step. "
+        "Shall I read it, or allow it?"
     ]
 
 
@@ -361,8 +408,8 @@ def test_a_merge_behind_a_bare_timeout_is_still_a_plain_yes() -> None:
     )
     assert call_gist(merge)[1:] == (False, True)
     assert said(merge) == [
-        "Atlas wants to merge acme/plans#68 by squash, and delete its branch, with a 90s time limit, "
-        "'plans go live checklist' (CI passing). Shall I allow it?"
+        "Atlas wants to merge pull request 68 in plans by squash, and delete its branch, "
+        "with a 90s time limit, 'plans go live checklist' (CI passing). Shall I allow it?"
     ]
 
 
@@ -370,3 +417,16 @@ def test_a_timeout_with_options_is_not_read_past() -> None:
     comment = call("Bash", {"command": 'timeout -s KILL 30 gh pr comment 68 --body "Ready"'})
     assert call_gist(comment) == ("run timeout", False, False)
     assert said(comment)[0].endswith("Shall I read it, or allow it?")
+
+
+def test_a_github_call_says_whether_its_number_is_a_pull_request_or_an_issue() -> None:
+    words = {"text": "Comment on acme/web#5", "title": None}
+    issue = call("Bash", {"command": 'gh issue comment 5 -R acme/web --body "Done"'}, plain=plain(words))
+    issue["summary"] = 'gh issue comment 5 -R acme/web --body "Done"'
+    pull = {**issue, "summary": 'gh pr comment 5 -R acme/web --body "Done"', "id": "req-pr"}
+    unknown = {**issue, "summary": "comment", "id": "req-other"}
+    assert [line.split(".")[0] for line in said(issue, pull, unknown)] == [
+        "Atlas wants to comment on issue 5 in web",
+        "Atlas wants to comment on pull request 5 in web",
+        "Atlas wants to comment on number 5 in web",
+    ]

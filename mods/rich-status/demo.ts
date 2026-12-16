@@ -1,13 +1,26 @@
-import type { CalendarEvent, Provider } from './presence.js'
+import type { Answer, CalendarEvent, Guest, Provider } from './presence.js'
+import { guestKey } from './self-key.js'
 import type { MusicRead } from './spotify.js'
 
 const MIN = 60_000
 
+/** The made-up user of the demo day, whom the user can pick as themselves. */
+const DEMO_SELF = 'Avery Kim'
+
+/** The people on a made-up event, each having accepted but the demo user, who answered `own`. */
+const guestsOf = (names: readonly string[], own: Answer = 'accepted'): Guest[] =>
+  names.map((name) => ({
+    key: guestKey(null, name) ?? name,
+    name,
+    response: name === DEMO_SELF ? own : 'accepted',
+    organizer: false,
+  }))
+
 /**
  * A made-up day around `now`, the same at every read within a minute: a meeting with five people
- * that ends in 12 minutes, an all-hands on now the user has not answered, the next meeting right
- * after the first, a declined one, two later events and a focus block; the calls are on Google
- * Meet, Zoom, Microsoft Teams and Webex, one each.
+ * that ends in 12 minutes, an all-hands under way that the demo user has not answered, the next
+ * meeting right after the first, one the demo user declined, two later events and a focus block;
+ * the calls are on Google Meet, Zoom, Microsoft Teams and Webex, one each.
  */
 export function demoDay(now: Date): CalendarEvent[] {
   const minute = Math.floor(now.getTime() / MIN) * MIN
@@ -27,7 +40,8 @@ export function demoDay(now: Date): CalendarEvent[] {
       title: 'Platform weekly',
       start: at(-18),
       end: at(12),
-      attendees: ['A K', 'B L', 'C M', 'D N', 'E O'],
+      attendees: [DEMO_SELF, 'Blake Lee', 'Casey Moss', 'Drew Nash', 'Ellis Ortiz'],
+      guests: guestsOf([DEMO_SELF, 'Blake Lee', 'Casey Moss', 'Drew Nash', 'Ellis Ortiz']),
       recurring: true,
       join: 'https://meet.google.com/abc-defg-hij',
     }),
@@ -36,17 +50,17 @@ export function demoDay(now: Date): CalendarEvent[] {
       title: 'Design review',
       start: at(12),
       end: at(42),
-      attendees: ['F P', 'G Q', 'H R'],
+      attendees: ['Finley Park', 'Gray Quinn', 'Harper Reed'],
       organizer: true,
       join: 'https://zoom.us/j/1234567890',
     }),
     event({
       id: 'all-hands',
       title: 'All-hands',
-      start: at(-5),
+      start: at(-25),
       end: at(25),
-      attendees: ['N W', 'O X', 'P Y', 'Q Z'],
-      response: 'needs_action',
+      attendees: ['Noel Ward', 'Oakley Xu', 'Parker Young', 'Quinn Zane', DEMO_SELF],
+      guests: guestsOf(['Noel Ward', 'Oakley Xu', 'Parker Young', 'Quinn Zane', DEMO_SELF], 'needs_action'),
       join: 'https://teams.microsoft.com/l/meetup-join/all-hands',
     }),
     event({
@@ -54,7 +68,8 @@ export function demoDay(now: Date): CalendarEvent[] {
       title: 'Vendor sync',
       start: at(30),
       end: at(45),
-      response: 'declined',
+      attendees: [DEMO_SELF, 'Rowan Sky'],
+      guests: guestsOf([DEMO_SELF, 'Rowan Sky'], 'declined'),
       join: 'https://example.webex.com/meet/vendor',
     }),
     event({ id: 'supplier', kind: 'call', title: 'Supplier call', location: 'Phone', start: at(50), end: at(65) }),
@@ -65,7 +80,7 @@ export function demoDay(now: Date): CalendarEvent[] {
       location: 'Room 2',
       start: at(150),
       end: at(180),
-      attendees: ['J S', 'K T', 'L U', 'M V'],
+      attendees: ['Jordan Sun', 'Kai Tran', 'Lane Uri', 'Morgan Vale'],
       recurring: true,
     }),
   ]

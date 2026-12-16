@@ -1,5 +1,7 @@
-import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
+import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
+import { plainLine } from '@/components/markdown-text/parsed'
 import { useRetype, type RetypeChange } from '@/hooks/useRetype'
 import { lineMemory } from '@/lib/line-memory'
 import { prefersReducedMotion } from '@/lib/motion'
@@ -99,8 +101,9 @@ interface ChangingTextProps {
 const STACK = 'grid min-w-0 grid-cols-[minmax(0,1fr)] *:[grid-area:1/1] *:max-w-full *:justify-self-start'
 
 /**
- * A quiet line that, when its text changes, is erased back to where the texts differ and typed
- * again behind a thin caret; nothing moves on first sight, off screen or with reduced motion.
+ * A quiet line of agent text, its Markdown drawn on one line, that when it changes is erased back
+ * to where the texts differ and typed again, as plain words, behind a thin caret; nothing moves
+ * on first sight, off screen or with reduced motion.
  */
 export function ChangingText({
   text,
@@ -112,7 +115,11 @@ export function ChangingText({
   hint = false,
 }: ChangingTextProps) {
   const { change, settle, ref } = useLineChange(track, text)
-  const shown = useRetype(text ?? '', change, settle)
+  const plainChange = useMemo(
+    () => (change === null ? null : { run: change.run, was: change.was === null ? null : plainLine(change.was) }),
+    [change],
+  )
+  const shown = useRetype(text === null ? '' : plainLine(text), plainChange, settle)
   if (text === null && shown === null) {
     return null
   }
@@ -124,14 +131,14 @@ export function ChangingText({
       aria-live="polite"
       className={cn(fit, shown !== null && 'opacity-0')}
     >
-      {text}
+      <MarkdownLine text={text} />
     </span>
   )
   return (
     <span ref={ref} className={className}>
       {lead}
       <span className={STACK}>
-        {line !== false && hint ? <Hint text={text}>{line}</Hint> : line}
+        {line !== false && hint ? <Hint text={plainLine(text)}>{line}</Hint> : line}
         {shown !== null && (
           <span aria-hidden data-line-typing="" className={cn(fit, 'pointer-events-none select-none')}>
             {shown}

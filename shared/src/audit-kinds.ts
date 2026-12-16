@@ -239,6 +239,8 @@ export const AUDIT_KINDS = [
   'mod.enabled',
   'mod.disabled',
   'mod.settings_changed',
+  'mod.data_forgotten',
+  'mod.data_forget_failed',
   'mod.safe_mode_changed',
   'mod.installed',
   'mod.updated',
@@ -387,5 +389,6 @@ export const AUDIT_KINDS = [
   'dream.tidy_undone',
   'dream.notes_cleaning',
   'dream.notes_cleaned',
+  'dream.friction_built',
 ] as const satisfies readonly `${AuditArea}.${string}`[]
 export type AuditKind = (typeof AUDIT_KINDS)[number]

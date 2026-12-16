@@ -116,6 +116,20 @@ rebuildable folders are Storage's nightly clean, which runs with no dream and no
 own switch on Storage is on, whether or not Dreaming is on (`server/src/sweeps/`, RES-18 and
 RES-47 to RES-51). Storage shows what it freed this week, in all and per agent.
 
+## The friction ledger
+
+Each night, after the night is planned, Seti counts what slowed each agent down from records it
+already holds, with no model (DRM-23 to DRM-28): calls fixed on retry, the same failure again,
+refusals, permission waits and timeouts, denials, loops, turn errors, long reading before an edit,
+and messages that stopped a turn. `server/src/friction/records.ts` reduces the transcript,
+requests and audit events to tool names, argument hashes, command words and structured error
+fields; `detect.ts` finds the signatures; `build.ts` writes one row per agent, day and signature;
+`ledger.ts` and `rules.ts` turn them into patterns, cases and rule candidates when they are read.
+Every threshold is in `thresholds.ts`. A new signature needs a structured field to key on: if the
+only signal is text, it stays out. Test a detector with records shaped as the runtime writes them:
+Claude Code reports a denied or timed-out call, and an interrupted turn, as errors, so
+`detect.ts` reads the request's outcome and the interrupt notice before it counts a failure.
+
 ## Tuning dreams
 
 Change the wording in `server/src/dreams/prompt.ts`, keep each change small, and compare reports

@@ -66,12 +66,12 @@ function Block({ block }: { block: NoticeBlock }) {
 
 /**
  * Agent text as a short body, as notices show it: paragraphs, bold lines for headings, short
- * lists, a small clipped code block, and links that open in a new tab.
+ * lists, a small clipped code block, and links that open in a new tab; `max` shown characters.
  */
-export function MarkdownBody({ text, className }: { text: string; className?: string }) {
+export function MarkdownBody({ text, max, className }: { text: string; max?: number; className?: string }) {
   return (
     <div data-markdown-text="body" className={cn('space-y-1', className)}>
-      {bodyBlocks(text).map((block, index) => (
+      {bodyBlocks(text, max).map((block, index) => (
         <Block key={index} block={block} />
       ))}
     </div>

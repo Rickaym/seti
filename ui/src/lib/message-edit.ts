@@ -52,7 +52,7 @@ export function editableMessage(request: PermissionRequest | null): EditableMess
 /** The request's words as the send will go: with its line breaks kept once the user picks that. */
 export function keptPlain(plain: RequestPlain, keep: boolean): RequestPlain {
   const breaks = plain.breaks
-  return keep && breaks !== undefined ? { ...plain, note: breaks.note, message: breaks.message } : plain
+  return keep && breaks !== undefined ? { ...plain, format: breaks.format, message: breaks.message } : plain
 }
 
 /** What an edit did to the message: changed, stopped it from sending, or asked for a careful read. */

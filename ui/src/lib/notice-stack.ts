@@ -89,13 +89,23 @@ const THREAD_MIN = 12
  * What a request asks in a few words: its plain words, its question, or its summary. A thread's
  * subject comes last and gives way first, so the recipients stay whole.
  */
+/** Who asks a question and its prompt as Markdown; null for a request that is no question. */
+export function questionLine(item: NoticeItem): { who: string; prompt: string } | null {
+  const { notice } = item
+  if (notice.kind !== 'question') {
+    return null
+  }
+  const [first] = notice.questions
+  const server = first?.server ?? null
+  const who = server === null ? `${item.agent} asks` : `The ${server} server asks ${item.agent}`
+  return { who, prompt: first?.prompt ?? '' }
+}
+
 function requestLine(item: NoticeItem): string {
   const { notice } = item
-  if (notice.kind === 'question') {
-    const [first] = notice.questions
-    const server = first?.server ?? null
-    const who = server === null ? `${item.agent} asks` : `The ${server} server asks ${item.agent}`
-    return `${who}: ${first?.prompt ?? ''}`
+  const question = questionLine(item)
+  if (question !== null) {
+    return `${question.who}: ${oneLine(stripMarkdown(question.prompt))}`
   }
   const plain = notice.kind === 'permission' ? notice.request.plain : null
   const said = plain === null ? noticeText(notice) : plain.actions.map(plainActionLine).join('; ')
