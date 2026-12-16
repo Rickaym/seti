@@ -101,6 +101,14 @@ typed rule can change its verdict on a file you did not touch when a file it rea
 changes, and neither the cache nor `--changed` sees that. CI runs the full lint with no cache, and
 its result decides.
 
+With several worktrees, a seed saves each new one its cold first check. `pnpm seed refresh` keeps
+one seed per repository, a worktree of `origin/main` under `~/.cache/seti-seed` (or
+`$XDG_CACHE_HOME/seti-seed`), and runs `pnpm install`, `pnpm typecheck` and `pnpm lint` in it so its
+tsbuildinfo files and ESLint cache are warm; run it again after `main` moves. In a new worktree,
+after `pnpm install`, `pnpm seed` copies the tsbuildinfo files and the ESLint cache it lacks from
+the seed. It copies and never links, so a worktree cannot change the seed, and a stale seed only
+costs time, since TypeScript and ESLint check again every file whose content differs.
+
 CI adds `pnpm audit`, a gitleaks scan of the PR's commits, the browser specs the change can affect
 in up to twelve shards and again in up to six split-mode shards, the EA's checks, the Android build,
 and the release archive and installer tests. A PR merges only when all of it passes. On CI a failed

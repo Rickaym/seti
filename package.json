@@ -25,6 +25,7 @@
     "mod": "node scripts/mod.mjs",
     "typecheck": "node scripts/typecheck.mjs",
     "lint": "node scripts/lint.mjs",
+    "seed": "node scripts/seed.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "knip": "knip",
