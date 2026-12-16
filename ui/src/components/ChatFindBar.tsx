@@ -48,7 +48,7 @@ function FindBar({ find, onClose, className }: FindBarProps) {
         placeholder="Find in this chat"
         aria-label="Find in this chat"
         data-testid="chat-find-input"
-        className="h-7 min-w-0 flex-1 border-none bg-transparent focus-visible:ring-0 max-md:min-w-12 dark:bg-transparent"
+        className="h-7 min-w-0 flex-1 rounded-none border-none bg-transparent focus-visible:ring-0 max-md:min-w-12 dark:bg-transparent"
         onChange={(e) => {
           find.setQuery(e.target.value)
         }}
