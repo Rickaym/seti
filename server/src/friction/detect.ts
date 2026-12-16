@@ -76,7 +76,11 @@ class FrictionDetector {
   private pendingInterrupt: Where | null = null
   private interruptCounted = false
 
-  constructor(private readonly refused: ReadonlySet<string>) {}
+  private readonly refused: ReadonlySet<string>
+
+  constructor(refused: ReadonlySet<string>) {
+    this.refused = refused
+  }
 
   private add(kind: FrictionKind, tool: string | null, fields: FrictionFields, where: Where & Cost): void {
     const { at, ref, count = 1, calls = 0, seconds = 0 } = where

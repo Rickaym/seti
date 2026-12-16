@@ -30,8 +30,10 @@ const ISSUE = `MCP error -32602: Invalid arguments for tool send_file: [{"code":
 
 let seq = 0
 
-const refused = (host: string): MessageBody =>
-  ({ kind: 'seti', payload: { text: 'refused', refused_host: host, refused_port: 443 } }) as MessageBody
+const refused = (host: string): MessageBody => ({
+  kind: 'seti',
+  payload: { error: 'refused', refused_host: host, refused_port: 443 },
+})
 
 /** A shell call and its failure, as Claude Code streams them. */
 const failing = (id: string, command: string, at: string): [MessageBody, string][] => [
