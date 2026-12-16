@@ -1,5 +1,6 @@
 import type { KnowledgeNote, Question } from '@seti/shared'
 import { BookOpen, SquareArrowOutUpRight } from 'lucide-react'
+import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
 import { Button } from '@/components/ui/button'
 import { useAgentRequests } from '@/hooks/useRequests'
 import { questionCalls } from '@/lib/agent-requests'
@@ -27,7 +28,7 @@ function PendingNotes({ taskId, notes }: { taskId: string; notes: readonly Knowl
       <ul className="min-w-0 flex-1 space-y-1">
         {notes.map((note) => (
           <li key={note.id} className="break-words">
-            <span className="font-semibold">Proposes a note:</span> {note.title}
+            <span className="font-semibold">Proposes a note:</span> <MarkdownLine text={note.title} />
           </li>
         ))}
       </ul>

@@ -748,6 +748,19 @@ health port behind `HealthOnly` only when `health_listener` can bind it.
 in `llm.py`) one offer at a time and stops the server, which `serve` starts again on the new
 settings and which asks Seti again after each start. The inbox pump waits for that ask.
 
+## Agent text in the interface
+
+Text an agent, the EA, a mod or a service wrote goes through `ui/src/components/markdown-text/`
+(API-47): `MarkdownLine` for a line or a clamp, with `marks` for search matches, `MarkdownBody`
+for a short body, and `plainLine` for a tooltip, an aria label or a canvas. `ChangingText` draws
+its line with `MarkdownLine`, so every quiet line gets it. The fields that hold such text, and
+that a new surface must never print as a bare string, are a task's `closing_line`,
+`status_line` and `blocked`, the reason and live lines built from them (`reasonLine`,
+`liveLine`, `stepNow`), a todo's content, a subagent's `description` and progress, a question's
+`header`, `prompt` and option labels, a conversation hit's `snippet`, an EA follow-up's title and
+a watch's note, and a knowledge note's title, body and verify line. Commands, paths, the user's
+own words and what a card shows for approval stay plain.
+
 ## Reference values
 
 Seti uses every value in [Appendix A](protocol.md#appendix-a-reference-constants) of the

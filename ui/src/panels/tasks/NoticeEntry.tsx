@@ -2,6 +2,8 @@ import type { EaInboxKind, EaNotice, EaNoticeSeverity } from '@seti/shared'
 import { AlarmClock, BellRing, ExternalLink, Eye, MessagesSquare, RadioTower, type LucideIcon } from 'lucide-react'
 import { RelayLines } from '@/components/ea/RelayLines'
 import { LinkedText } from '@/components/links/LinkedText'
+import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
+import { plainLine } from '@/components/markdown-text/parsed'
 import { cn } from '@/lib/utils'
 
 const KIND: Record<EaInboxKind, { icon: LucideIcon; label: (notice: EaNotice) => string }> = {
@@ -33,14 +35,14 @@ export function NoticeEntry({ notice }: { notice: EaNotice }) {
         <Icon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <div className="text-meta text-muted-foreground tracking-normal normal-case">{label(notice)}</div>
-          <div className="font-medium break-words text-foreground">{notice.title}</div>
+          <MarkdownLine text={notice.title} links className="block font-medium break-words text-foreground" />
         </div>
         {notice.url !== null && (
           <a
             href={notice.url}
             target="_blank"
             rel="noreferrer"
-            aria-label={`Open ${notice.title}`}
+            aria-label={`Open ${plainLine(notice.title)}`}
             className="relative shrink-0 touch-hit text-muted-foreground hover:text-foreground"
           >
             <ExternalLink className="size-3.5" />

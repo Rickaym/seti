@@ -1,5 +1,7 @@
 import { todoText, type AgentTodo, type TaskDisplayStatus } from '@seti/shared'
 import { Hint } from '@/components/Hint'
+import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
+import { plainLine } from '@/components/markdown-text/parsed'
 import { cn } from '@/lib/utils'
 import { TodoLight } from '@/panels/tasks/StatusPill'
 
@@ -25,7 +27,7 @@ export function PlanRows({ todos, agent, id, className, rowClassName }: PlanRows
   return (
     <ol id={id} className={className}>
       {doneLast(todos).map((todo) => (
-        <Hint key={todo.id} slow text={todo.content}>
+        <Hint key={todo.id} slow text={plainLine(todo.content)}>
           <li
             data-testid="todo-row"
             data-status={todo.status}
@@ -39,7 +41,7 @@ export function PlanRows({ todos, agent, id, className, rowClassName }: PlanRows
                 todo.status === 'in_progress' && 'font-medium',
               )}
             >
-              {todoText(todo)}
+              <MarkdownLine text={todoText(todo)} />
             </span>
           </li>
         </Hint>
