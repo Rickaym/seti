@@ -19,6 +19,8 @@ export interface PlainWrite {
   careful: boolean
   /** Whether it merges a PR, which a notification answers only while its checks pass. */
   merges?: boolean
+  /** Whether a merge waits on its checks as auto-merge, taking what is pushed until then. */
+  auto?: boolean
   /** The agent's own words the write sends in full, such as a merge commit's subject and body. */
   message?: string
   /** The sentence, from the repository's name and, for a push, the branch. */
@@ -167,7 +169,7 @@ function mergeSentence(parsed: Parsed, ref: string): string | null {
   if (method === null) {
     return null
   }
-  const auto = isOn(parsed, 'auto') ? ', once its checks pass' : ''
+  const auto = isOn(parsed, 'auto') ? ', once its checks pass, with any commits pushed to it until then' : ''
   const admin = isOn(parsed, 'admin') ? ', as admin past branch rules' : ''
   return `Merge ${ref}${METHODS[method] ?? ''}${deletes(parsed)}${auto}${admin}`
 }
@@ -215,6 +217,7 @@ const createRelease: Recogniser = (args, dir) => {
 export const ghRecognisers: Readonly<Record<string, Recogniser>> = {
   'pr merge': onPr('pr merge', MERGE, mergeSentence, (parsed) => ({
     merges: true,
+    auto: isOn(parsed, 'auto'),
     careful: isOn(parsed, 'admin'),
     ...commitMessage(parsed),
   })),

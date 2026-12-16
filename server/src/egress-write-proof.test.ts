@@ -112,6 +112,7 @@ describe.skipIf(!proofRuns())('a script an allowed command starts, in a real san
       'github.com GET /scratch/web.git/info/refs?service=git-receive-pack auth=Basic',
       'api.github.com GET /repos/scratch/web auth=Basic',
       'api.github.com GET /repos/scratch/web/branches/feat/x auth=Basic',
+      'api.github.com GET /repos/scratch/web/pulls?state=open&per_page=30&head=scratch%3Afeat%2Fx auth=Basic',
       'api.github.com GET /repos/scratch/web/rules/branches/feat/x auth=Basic',
       'github.com POST /scratch/web.git/git-receive-pack auth=Basic',
       'api.github.com PUT /repos/scratch/web/pulls/1/merge auth=Bearer',

@@ -559,14 +559,16 @@ the shell: one that reads its body from a file, names another host or account, h
 computes, or redirects its output. The one request names the repository, number, title, method,
 checks and reviews, says "as admin past branch rules" when the command passes `--admin` or GitHub
 does not confirm in time that branch rules let it through, says whether it is the agent's own PR,
-names the command that sent it, names the head commit and shows the commit subject and body in full.
-Your Allow holds the merge to that head commit, so a push after the card appeared makes GitHub
-refuse the merge instead of merging commits you did not see; an admin merge or one whose checks fail
-never takes Yes from a notification. Elsewhere, an unsandboxed agent with Proxy on included, the
-command asks at the shell as before. In Bypass the proxy holds no merge inside your organisations,
-by design; only destructive changes ask there. Your own Deny or Ask rule for `gh pr merge` wins over
-the built-in one; your Yes to a command your Ask rule holds covers the merge it makes for that pull
-request, so the proxy does not ask again.
+names the command that sent it, names the head commit it pins and shows the commit subject and body,
+with hidden characters shown as marks. Your Allow holds the merge to the head commit you saw: if the
+card changed before you answered, Seti refuses the answer so you look again, and a push after your
+Allow makes GitHub refuse the merge instead of merging commits you did not see. A card that cannot
+name the head says "not pinned to a commit"; an admin merge or one whose checks fail never takes Yes
+from a notification. Elsewhere, an unsandboxed agent with Proxy on included, the command asks at the
+shell as before. In Bypass the proxy holds no merge inside your organisations, by design; only
+destructive changes ask there. Your own Deny or Ask rule for `gh pr merge` wins over the built-in
+one; your Yes to a command your Ask rule holds covers the merge it makes for that pull request, so
+the proxy does not ask again.
 
 Only your own allow rules and answers let a merge through the proxy unasked: never a built-in rule,
 Seti's read-only list or a project's `.claude/settings.json`, which whoever writes the repository
@@ -592,6 +594,18 @@ whose path is spelled otherwise than plainly (a ref with an escaped slash is rea
 names) asks as a merge without naming a pull request. A write to GitHub that asks for a protocol
 upgrade, or that names another method than its own, is refused. Your Yes covers the request you saw:
 a request with another body asks on its own.
+
+An approved auto-merge (`gh pr merge --auto`) merges whatever the pull request holds once its
+checks pass, so its card says that commits pushed until then go with it, and its pin holds only
+as it starts. Where the proxy sees the agent's pushes, a push to the head of a pull request with
+auto-merge on asks as a merge.
+
+A merge someone or something else makes on GitHub never passes the proxy, so the hold cannot see
+it: a bot that merges on a comment or a label (such as Dependabot, Mergify or bors), a workflow
+the agent dispatches that merges, and an approving review that completes someone else's
+auto-merge. The requests that start them are ordinary kinds, a comment, a label, a `workflow` run
+or a `review`, which `GitHub(*)` lets through. Where your repositories merge that way, keep Ask
+rules for those kinds, such as Ask `GitHub(workflow)`.
 
 Destructive changes ask in Bypass too: deleting a repository, a release, a package, a tag a
 release uses or a branch that is the default, protected or someone else's open PR; changing

@@ -77,7 +77,7 @@ export function bareRepository(root: string, slug: string): string {
  * A fake GitHub and Slack behind HTTPS signed by a CA of the test's own: github.com serves real
  * git pushes, the API and Slack answer every call with success. It records every request.
  */
-/** GitHub's answers to the proxy's branch lookups: main is the default, no branch protected. */
+/** GitHub's answers to the proxy's branch lookups: main is the default, nothing protected. */
 function apiAnswer(method: string, at: string): [number, string] {
   if (method !== 'GET') {
     return [200, '{}']
@@ -85,7 +85,7 @@ function apiAnswer(method: string, at: string): [number, string] {
   if (/^\/repos\/[^/]+\/[^/]+$/.test(at)) {
     return [200, '{"default_branch":"main"}']
   }
-  if (/^\/repos\/[^/]+\/[^/]+\/rules\/branches\//.test(at)) {
+  if (/^\/repos\/[^/]+\/[^/]+\/(?:rules\/branches\/|pulls\?)/.test(at)) {
     return [200, '[]']
   }
   return /^\/repos\/[^/]+\/[^/]+\/branches\//.test(at) ? [404, '{"message":"Branch not found"}'] : [200, '{}']

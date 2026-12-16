@@ -129,12 +129,12 @@ const PATHS: [string, () => EgressWrite, string][] = [
   [
     'gh pr merge --auto',
     () => graphql(AUTO, { pullRequestId: 'PR_gate', mergeMethod: 'SQUASH' }),
-    'Merge my-org/gate#12 by squash, once its checks pass',
+    'Merge my-org/gate#12 by squash, once its checks pass, with any commits pushed to it until then',
   ],
   [
     'gh pr merge --auto into a merge queue',
     () => graphql(QUEUE, { pullRequestId: 'PR_gate' }),
-    'Merge my-org/gate#12 by merge commit, once its checks pass',
+    'Merge my-org/gate#12 by merge commit, once its checks pass, with any commits pushed to it until then',
   ],
   [
     'gh api to the REST merge endpoint, curl, a sandboxed MCP server',

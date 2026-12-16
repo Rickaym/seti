@@ -36,7 +36,10 @@ describe('commands Seti names in plain words', () => {
       ['Merge acme/web#5 by squash'],
     ],
     ['gh pr merge 5 --rebase -d', ['Merge acme/web#5 by rebase, and delete its branch']],
-    ['gh pr merge 5 --merge --auto', ['Merge acme/web#5 by merge commit, once its checks pass']],
+    [
+      'gh pr merge 5 --merge --auto',
+      ['Merge acme/web#5 by merge commit, once its checks pass, with any commits pushed to it until then'],
+    ],
     ['gh pr merge 5 -R other/tool --squash', ['Merge other/tool#5 by squash']],
     ['gh pr merge https://github.com/other/tool/pull/9', ['Merge other/tool#9']],
     ['gh pr merge 5 --admin', ['Merge acme/web#5, as admin past branch rules']],

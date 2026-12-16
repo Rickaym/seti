@@ -184,9 +184,15 @@ describe('the proxy gate on GitHub writes', () => {
       { branch: 'checked', base: true },
       { branch: 'new-rule', base: true },
     ])
+    const autoMerging = '/repos/acme/web/pulls?state=open&per_page=30&head=acme%3Afeat%2Fx'
+    github.set(autoMerging, [{ number: 3, auto_merge: { merge_method: 'squash' } }])
+    await send('github.com', 'POST', '/acme/web.git/git-receive-pack', `${pkt('feat/x')}0000PACK`)
+    expect(checked[1]?.bases, 'the head of a PR set to auto-merge, at its next push').toEqual([
+      { branch: 'feat/x', base: true },
+    ])
     github.set('/repos/acme/web', new Error('timed out'))
     await send('github.com', 'POST', '/acme/web.git/git-receive-pack', `${pkt('feat/y')}0000PACK`)
-    expect(checked[1]?.bases, 'no answer is not a known branch').toEqual([{ branch: 'feat/y', base: true }])
+    expect(checked[2]?.bases, 'no answer is not a known branch').toEqual([{ branch: 'feat/y', base: true }])
   })
 
   it('holds an allowed merge to the head commit the user approved, or sends nothing when it cannot', async () => {

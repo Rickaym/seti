@@ -5,6 +5,7 @@ changed after the read-back, a yes from another turn or a notification Allow doe
 """
 
 import json
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -113,6 +114,20 @@ def _heard(args: Mapping[str, Any]) -> Heard | None:
     return next(kind for kind in HEARD if kind == heard)
 
 
+_COMMIT_ID = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
+
+
+def _shown_head(request: Mapping[str, Any]) -> str:
+    """The head commit a merge's card shows, which an allow answers for; empty for none."""
+    plain = request.get("plain")
+    actions = plain.get("actions") if isinstance(plain, Mapping) else None
+    for action in actions if isinstance(actions, list) else []:
+        hint = action.get("hint") if isinstance(action, Mapping) else None
+        if isinstance(hint, str) and _COMMIT_ID.match(hint):
+            return hint
+    return ""
+
+
 class RequestAnswers:
     """Answers a held tool call or plan through the route the Requests page uses, on the user's word."""
 
@@ -165,6 +180,9 @@ class RequestAnswers:
         body: dict[str, Any] = {"decision": decision}
         if message:
             body["message"] = message
+        head = _shown_head(request)
+        if decision != "deny" and head:
+            body["head"] = head
         path = f"/tasks/{request.get('task_id')}/permission-requests/{request.get('id')}"
         try:
             await self._seti.post(path, body, headers={ASK_HEADER: str(ask_id)})
