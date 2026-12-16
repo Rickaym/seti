@@ -33,7 +33,7 @@ test('a meeting you have not answered shows quietly as on your calendar, with Jo
   await expect(card(page)).not.toContainText('In a meeting')
   await expect(card(page).getByRole('link', { name: 'Join' })).toHaveAttribute(
     'href',
-    'https://meet.google.com/all-hand-sss',
+    'https://teams.microsoft.com/l/meetup-join/all-hands',
   )
   const height = (await card(page).boundingBox())?.height ?? 0
   expect(height).toBeLessThanOrEqual(60)

@@ -42,7 +42,14 @@ interface RowProps {
 function EventRow({ kit, item, state, join, onOpen }: RowProps) {
   return (
     <div className="flex min-w-0 items-center gap-2.5">
-      <TileWithPeople kit={kit} kind={item.kind} initials={item.initials} people={item.people} onOpen={onOpen} />
+      <TileWithPeople
+        kit={kit}
+        kind={item.kind}
+        join={item.join}
+        initials={item.initials}
+        people={item.people}
+        onOpen={onOpen}
+      />
       <div className="min-w-0 flex-1">
         {state}
         <kit.ChangingText text={item.title} track={TITLE_TRACK} className="text-ui font-medium text-foreground" />
@@ -86,7 +93,7 @@ interface BodyProps {
 function OneRow({ kit, item, label }: { kit: ModKit; item: PresenceItem; label: string }) {
   return (
     <div className="flex min-w-0 items-center gap-2">
-      <KindTile kind={item.kind} small />
+      <KindTile kit={kit} kind={item.kind} small />
       <kit.ChangingText text={label} track={TITLE_TRACK} className="text-ui font-medium text-foreground" />
       <span className="ml-auto shrink-0 text-meta text-muted-foreground">until {clock(item.ends)}</span>
     </div>

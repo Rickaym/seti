@@ -569,9 +569,11 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.52.0, which adds the friction ledger to the server's `api.dreams`
+This Seti offers mod API 1.53.0, which adds the friction ledger to the server's `api.dreams`
 (`friction(days)`) and a record to `api.agents.open`, which opens the agent with find on that
-transcript row. 1.51.0 dropped from `api.dreams.log` each dream's and night's freed
+transcript row. 1.52.0 added the kit's `ServiceIcon`, a service's mark from Seti's
+set (such as `googlemeet`, `zoom`, `webex` or `jitsi`) in the text colour with a lucide fallback.
+1.51.0 dropped from `api.dreams.log` each dream's and night's freed
 bytes, the cost per GB, the nightly clone lines and their `DreamCloneLine` type, since Storage's
 nightly clean, not a dream, frees disk now. 1.50.0 added `api.dreams.cleanNotes()` to the UI half,
 the one clean-up of sensitive dream-written notes as the user who clicked, and `notes` and each

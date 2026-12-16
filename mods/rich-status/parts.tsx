@@ -1,25 +1,59 @@
 import type { ModKit } from '@seti/mod-api'
 import { ExternalLink, Video } from 'lucide-react'
+import { CallMark } from './CallMark.js'
 import { KIND_ICON } from './icons.js'
-import { joinLink } from './join.js'
+import { callService, joinLink } from './join.js'
 import { peopleLine, stackOf } from './people.js'
 import type { PresenceKind } from './presence.js'
 
-/** A rounded tile with the event's icon: 40 px on the card, 28 px on an agenda row. */
-export function KindTile({ kind, small = false }: { kind: PresenceKind; small?: boolean }) {
+/** The event's icon, or the mark of the service its link opens, named for screen readers. */
+function TileIcon({
+  kit,
+  kind,
+  join,
+  className,
+}: {
+  kit: ModKit
+  kind: PresenceKind
+  join: string | null
+  className: string
+}) {
+  const service = callService(join)
+  if (service !== null) {
+    return <CallMark kit={kit} service={service} className={className} />
+  }
   const Icon = KIND_ICON[kind]
-  return (
+  return <Icon aria-hidden className={className} />
+}
+
+/**
+ * A rounded tile with the event's icon or its call's mark: 40 px on the card, 28 px on an agenda
+ * row; a mark names its service in a tooltip.
+ */
+export function KindTile({
+  kit,
+  kind,
+  join = null,
+  small = false,
+}: {
+  kit: ModKit
+  kind: PresenceKind
+  join?: string | null
+  small?: boolean
+}) {
+  const tile = (
     <span
-      aria-hidden
       className={
         small
           ? 'flex size-7 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground'
           : 'flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground'
       }
     >
-      <Icon className={small ? 'size-3.5' : 'size-4'} />
+      <TileIcon kit={kit} kind={kind} join={join} className={small ? 'size-3.5' : 'size-4'} />
     </span>
   )
+  const service = callService(join)
+  return service === null ? tile : <kit.Hint text={service.name}>{tile}</kit.Hint>
 }
 
 /** Up to four people as overlapping initials, then how many more. */
@@ -73,27 +107,29 @@ export function CallLink({
 }
 
 /**
- * The card's event tile with who is on it as a small stack of initials at its bottom right; the
- * tooltip lists them. One person or none shows no stack.
+ * The card's event tile, with its call's mark, and who is on it as a small stack of initials at
+ * its bottom right; the tooltip names the service and lists them. One person or none shows none.
  */
 export function TileWithPeople({
   kit,
   kind,
+  join,
   initials,
   people,
   onOpen,
 }: {
   kit: ModKit
   kind: PresenceKind
+  join: string | null
   initials: readonly string[]
   people: number
   onOpen: () => void
 }) {
-  const Icon = KIND_ICON[kind]
   const stack = stackOf(initials, people)
+  const service = callService(join)
   const tile = (
     <span className="relative flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
-      <Icon aria-hidden className="size-4" />
+      <TileIcon kit={kit} kind={kind} join={join} className="size-4" />
       {stack.length > 0 && (
         <span aria-hidden className="absolute -right-1 -bottom-1 flex -space-x-1">
           {stack.map((one, index) => (
@@ -108,10 +144,12 @@ export function TileWithPeople({
       )}
     </span>
   )
-  if (stack.length === 0) {
+  const line = [service?.name, stack.length > 0 ? peopleLine(initials, people) : null]
+    .filter((part): part is string => part !== null && part !== undefined)
+    .join('; ')
+  if (line === '') {
     return tile
   }
-  const line = peopleLine(initials, people)
   return (
     <kit.Hint text={line}>
       <button

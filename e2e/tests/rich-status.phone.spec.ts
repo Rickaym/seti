@@ -32,7 +32,7 @@ test('a phone mounts no card and shows your day as Today under More', async ({ p
   const agenda = main.getByRole('region', { name: "Today's agenda" })
   await expect(agenda.getByRole('listitem').filter({ hasText: 'Platform weekly' })).toHaveCount(1)
   const join = agenda.getByRole('link', { name: 'Join' })
-  await expect(join).toHaveAttribute('href', 'https://meet.google.com/xyz-abcd-efg')
+  await expect(join).toHaveAttribute('href', 'https://zoom.us/j/1234567890')
   await expectTouchTarget(join, 'Join')
   await expect(agenda.getByText('Wispr Flow: Demo data')).toBeVisible()
   await expectTouchTarget(main.getByRole('link', { name: 'Settings' }), 'Settings link')

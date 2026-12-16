@@ -57,7 +57,7 @@ describe('the demo day', () => {
       ends: at(12),
       join: 'https://meet.google.com/abc-defg-hij',
     })
-    expect(presence.next).toMatchObject({ title: 'Design review', started: at(12), detail: 'Google Meet' })
+    expect(presence.next).toMatchObject({ title: 'Design review', started: at(12), detail: 'Zoom' })
     expect(presence.agenda.map((item) => [item.title, item.response])).toEqual([
       ['Platform weekly', null],
       ['All-hands', 'needs_action'],
