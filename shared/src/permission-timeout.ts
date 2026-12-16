@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { orDefault, type ResponseSchema } from './lenient.js'
 
 /** Minutes a permission request waits for an answer before Seti denies it; 0 never denies. */
-export const PERMISSION_TIMEOUT_MINUTES = [0, 3, 15, 60, 240, 1440] as const
+export const PERMISSION_TIMEOUT_MINUTES = [0, 3, 10, 15, 60, 240, 1440] as const
 export type PermissionTimeoutMinutes = (typeof PERMISSION_TIMEOUT_MINUTES)[number]
 export const DEFAULT_PERMISSION_TIMEOUT_MINUTES: PermissionTimeoutMinutes = 60
 
@@ -17,7 +17,15 @@ export interface PermissionTimeoutSettings {
   updated_at: string | null
 }
 
-const minutes = z.union([z.literal(0), z.literal(3), z.literal(15), z.literal(60), z.literal(240), z.literal(1440)])
+const minutes = z.union([
+  z.literal(0),
+  z.literal(3),
+  z.literal(10),
+  z.literal(15),
+  z.literal(60),
+  z.literal(240),
+  z.literal(1440),
+])
 
 export const permissionTimeoutInput = z.object({ request_timeout_minutes: minutes })
 export type PermissionTimeoutInput = z.infer<typeof permissionTimeoutInput>
