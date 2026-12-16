@@ -233,6 +233,7 @@ export const PLATFORM_ROUTES: CoverageTable = {
   'GET /api/storage/backup': ea('resource_usage'),
   'PUT /api/storage/backup': ea('set_auto_archive'),
   'GET /api/storage/agents/:id/clean': ea('resource_usage'),
+  'GET /api/storage/docker/unused': same('GET /api/storage'),
   'POST /api/storage/agents/:id/clean': ea('resource_usage'),
   'POST /api/storage/orphans/remove': user(
     'irreversible',

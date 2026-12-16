@@ -364,8 +364,11 @@ describe('the tree', () => {
 describe('Docker in Storage', () => {
   it("shows nothing without a daemon, and its prune is the user's alone", async () => {
     expect((await data<StorageOverview>(await request('GET', '/storage'))).docker).toBeNull()
-    expect((await sendRaw('POST', '/storage/docker/prune', { confirm: true }, EA_AUTH)).status).toBe(403)
-    expect((await request('POST', '/storage/docker/prune', {})).status).toBe(400)
-    expect((await request('POST', '/storage/docker/prune', { confirm: true })).status).toBe(409)
+    const listed = { confirm: true, images: [`sha256:${'a'.repeat(64)}`] }
+    expect((await sendRaw('POST', '/storage/docker/prune', listed, EA_AUTH)).status).toBe(403)
+    expect((await request('POST', '/storage/docker/prune', { confirm: true })).status).toBe(400)
+    expect((await request('POST', '/storage/docker/prune', { confirm: true, images: ['busybox'] })).status).toBe(400)
+    expect((await request('POST', '/storage/docker/prune', listed)).status).toBe(409)
+    expect((await request('GET', '/storage/docker/unused')).status).toBe(409)
   })
 })

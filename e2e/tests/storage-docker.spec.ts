@@ -18,14 +18,14 @@ test("Storage shows Docker's use on its disk, and Prune unused removes only what
   await docker.getByRole('button', { name: 'Prune unused' }).click()
   const dialog = page.getByRole('dialog', { name: 'Prune Docker' })
   await expect(dialog).toContainText('Remove about 108.0 GB of unused Docker images and build cache?')
-  await expect(dialog).toContainText('Every image no container uses goes')
+  await expect(dialog).toContainText('Only the images listed here go')
   await expect(dialog).toContainText('Images built on this machine cannot be downloaded again')
   await expect(dialog).toContainText('Images that go: shop-web:latest (60.0 GB, built here), postgres:16 (20.0 GB).')
   await dialog.getByRole('button', { name: 'Prune' }).click()
 
   await expect(page.getByText('Pruned Docker, freed 108.0 GB')).toBeVisible()
-  const posts = dockerCalls.filter((call) => call.startsWith('POST'))
-  expect(posts).toEqual(['POST /images/prune?filters={"dangling":["false"]}', 'POST /build/prune?all=true'])
+  const writes = dockerCalls.filter((call) => !call.startsWith('GET'))
+  expect(writes).toEqual(['DELETE /images/shop-web:latest', 'DELETE /images/postgres:16', 'POST /build/prune?all=true'])
   await expect(docker).toContainText('Docker 20.0 GB', { timeout: 20_000 })
 })
 

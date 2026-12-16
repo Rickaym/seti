@@ -10,7 +10,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import { updateBackupFolder } from '../backup-folder.js'
 import { backupHealth } from '../backup-health.js'
-import { pruneDocker } from '../docker-usage.js'
+import { dockerUnusedNow, pruneListed } from '../docker-prune.js'
 import { ok, valid, validJson } from '../http.js'
 import { startOrphanRemoval } from '../orphan-removal.js'
 import { cleanAgent, planClean } from '../storage-clean.js'
@@ -35,7 +35,8 @@ export const storageRoutes = new Hono()
   .post('/orphans/remove', validJson(removeOrphansInput), (c) =>
     ok(c, startOrphanRemoval(c.req.valid('json').paths, forgetOrphanLooks)),
   )
-  .post('/docker/prune', validJson(dockerPruneInput), async (c) => ok(c, await pruneDocker()))
+  .get('/docker/unused', async (c) => ok(c, await dockerUnusedNow()))
+  .post('/docker/prune', validJson(dockerPruneInput), async (c) => ok(c, await pruneListed(c.req.valid('json').images)))
   .put('/schedule', validJson(storageScheduleInput), async (c) =>
     ok(c, await updateStorageSchedule(c.req.valid('json'))),
   )

@@ -12,6 +12,10 @@ interface DaemonCall {
 export interface FakeDaemon {
   socket: string
   calls: DaemonCall[]
+  /** What `GET /system/df` answers from now on. */
+  setDiskUse: (df: unknown) => void
+  /** Image names whose removal Docker refuses, as for an image a container uses. */
+  inUse: Set<string>
   close: () => Promise<void>
 }
 
@@ -56,7 +60,7 @@ export const DF_SAMPLE = {
   ],
 }
 
-/** A Docker Engine on a unix socket that answers info, df and the two prunes, and notes each call. */
+/** A Docker Engine on a unix socket that answers info, df, removals and prunes, noting each call. */
 export async function startFakeDaemon(rootDir: string): Promise<FakeDaemon> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'seti-docker-'))
   const socket = path.join(dir, 'docker.sock')
@@ -67,10 +71,18 @@ export async function startFakeDaemon(rootDir: string): Promise<FakeDaemon> {
     'POST /images/prune': { ImagesDeleted: [{ Deleted: 'sha256:a' }, { Untagged: 'b:latest' }], SpaceReclaimed: 6000 },
     'POST /build/prune': { CachesDeleted: ['c1'], SpaceReclaimed: 5000 },
   }
+  const inUse = new Set<string>()
   const server = http.createServer((req, res) => {
     const url = req.url ?? '/'
     calls.push({ method: req.method ?? '', url })
-    const body = answers[`${req.method ?? ''} ${url.split('?')[0] ?? ''}`]
+    const route = url.split('?')[0] ?? ''
+    if (req.method === 'DELETE' && route.startsWith('/images/')) {
+      const refused = inUse.has(decodeURIComponent(route.slice('/images/'.length)))
+      res.writeHead(refused ? 409 : 200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify(refused ? { message: 'conflict: image is being used' } : [{ Untagged: route }]))
+      return
+    }
+    const body = answers[`${req.method ?? ''} ${route}`]
     res.writeHead(body === undefined ? 404 : 200, { 'content-type': 'application/json' })
     res.end(JSON.stringify(body ?? { message: 'page not found' }))
   })
@@ -80,6 +92,10 @@ export async function startFakeDaemon(rootDir: string): Promise<FakeDaemon> {
   return {
     socket,
     calls,
+    setDiskUse: (df) => {
+      answers['GET /system/df'] = df
+    },
+    inUse,
     close: async () => {
       await new Promise<void>((resolve) => {
         server.close(() => {

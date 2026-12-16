@@ -16,7 +16,7 @@ function df() {
     ? []
     : [
         {
-          Id: 'sha256:web',
+          Id: `sha256:${'a'.repeat(64)}`,
           Containers: 0,
           Size: 60 * GB,
           SharedSize: 0,
@@ -24,7 +24,7 @@ function df() {
           RepoDigests: [],
         },
         {
-          Id: 'sha256:pg',
+          Id: `sha256:${'b'.repeat(64)}`,
           Containers: 0,
           Size: 20 * GB,
           SharedSize: 0,
@@ -34,7 +34,10 @@ function df() {
       ]
   return {
     LayersSize: pruned ? 10 * GB : 90 * GB,
-    Images: [{ Id: 'sha256:app', Containers: 1, Size: 10 * GB, SharedSize: 0, RepoTags: ['app:1'] }, ...unused],
+    Images: [
+      { Id: `sha256:${'c'.repeat(64)}`, Containers: 1, Size: 10 * GB, SharedSize: 0, RepoTags: ['app:1'] },
+      ...unused,
+    ],
     Containers: [{ State: 'running', SizeRw: 2 * GB }],
     Volumes: [{ UsageData: { Size: 6 * GB, RefCount: 0 } }],
     BuildCache: [
@@ -50,11 +53,12 @@ function answer(route: string): unknown {
       return { DockerRootDir: paths.root }
     case 'GET /system/df':
       return df()
-    case 'POST /images/prune':
-      pruned = true
-      return { ImagesDeleted: [{ Deleted: 'sha256:e2e' }], SpaceReclaimed: 80 * GB }
     case 'POST /build/prune':
       return { CachesDeleted: ['e2e'], SpaceReclaimed: 28 * GB }
+    case 'DELETE /images/shop-web:latest':
+    case 'DELETE /images/postgres:16':
+      pruned = true
+      return [{ Untagged: route }]
     default:
       return undefined
   }

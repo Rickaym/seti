@@ -586,6 +586,7 @@ STORAGE = {
             {"name": "postgres:16", "bytes": 20_000_000_000, "built_here": False},
         ],
         "unused_image_count": 2,
+        "unused_built_here_count": 1,
     },
 }
 ROOTS = [

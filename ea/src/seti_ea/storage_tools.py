@@ -192,7 +192,7 @@ def docker_line(docker: Mapping[str, Any], now: datetime) -> str:
     ]
     named = ", ".join(f"{label} {size_words(_dict(docker.get(key)).get('bytes'))}" for label, key in parts)
     where = "" if docker.get("disk_path") else " on a disk Seti does not watch"
-    built = sum(1 for image in dicts(docker.get("unused_images")) if image.get("built_here"))
+    built = int(docker.get("unused_built_here_count") or 0)
     lost = (
         f" {plural(built, 'image it removes was', 'images it removes were')} built here and cannot "
         "be downloaded again."

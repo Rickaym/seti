@@ -37,7 +37,7 @@ const parse = (text: string): unknown => {
 /** One Engine API call over its socket; never a shell and never a TCP host. */
 export async function engineCall(
   socket: string,
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'DELETE',
   route: string,
   timeoutMs: number,
 ): Promise<EngineAnswer> {
@@ -116,16 +116,49 @@ export function dockerParts(df: unknown): DockerParts {
 const NO_TAG = '<none>:<none>'
 const textList = (value: unknown) => (Array.isArray(value) ? value.filter((item) => typeof item === 'string') : [])
 
-/** Images no container uses, largest first, by first tag and whether a registry has them. */
-function unusedImages(df: unknown): UnusedImage[] {
+/** The tags of one image id in a disk-use answer, none for an untagged image. */
+export function imageTags(df: unknown, id: string): string[] {
   const body = isRecord(df) ? df : {}
-  return list(body.Images)
-    .filter((image) => num(image.Containers) === 0)
-    .map((image) => {
-      const id = typeof image.Id === 'string' ? image.Id.replace(/^sha256:/, '').slice(0, 12) : 'unnamed'
-      const tag = textList(image.RepoTags).find((name) => name !== NO_TAG)
-      return { name: tag ?? id, bytes: num(image.Size), built_here: textList(image.RepoDigests).length === 0 }
-    })
+  const entries = list(body.Images).filter((image) => image.Id === id)
+  return [...new Set(entries.flatMap((entry) => textList(entry.RepoTags)))].filter((tag) => tag !== NO_TAG)
+}
+
+/** A tag or digest's repository: `postgres:16` and `postgres@sha256:...` are both `postgres`. */
+function repoOf(name: string): string {
+  const at = name.indexOf('@')
+  const plain = at === -1 ? name : name.slice(0, at)
+  const colon = plain.lastIndexOf(':')
+  return colon > plain.lastIndexOf('/') ? plain.slice(0, colon) : plain
+}
+
+/** The images of one id: its name, whether a registry has it, and whether a container uses it. */
+function imageOf(id: string, entries: readonly Json[]): { image: UnusedImage; used: boolean } {
+  const tags = imageTags({ Images: entries }, id)
+  const pulledFrom = new Set(entries.flatMap((entry) => textList(entry.RepoDigests)).map(repoOf))
+  const name = tags.find((tag) => pulledFrom.has(repoOf(tag))) ?? tags[0] ?? id.replace(/^sha256:/, '').slice(0, 12)
+  const bytes = Math.max(...entries.map((entry) => num(entry.Size)))
+  return {
+    image: { id, name, bytes, built_here: pulledFrom.size === 0 },
+    used: entries.some((entry) => num(entry.Containers) > 0),
+  }
+}
+
+/**
+ * Images no container uses, largest first. Entries of one id count as one image, so a pulled
+ * image under a local alias still counts as pulled and goes by the name its registry knows.
+ */
+export function unusedImages(df: unknown): UnusedImage[] {
+  const body = isRecord(df) ? df : {}
+  const byId = new Map<string, Json[]>()
+  for (const image of list(body.Images)) {
+    if (typeof image.Id === 'string') {
+      byId.set(image.Id, [...(byId.get(image.Id) ?? []), image])
+    }
+  }
+  return [...byId.entries()]
+    .map(([id, entries]) => imageOf(id, entries))
+    .filter((seen) => !seen.used)
+    .map((seen) => seen.image)
     .toSorted((a, b) => b.bytes - a.bytes)
 }
 
