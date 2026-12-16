@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from seti_ea.speech import speakable
+from seti_ea.speech import GithubKind, speakable
 from seti_ea.toolkit import dicts
 
 Kind = Literal["call", "plan", "question", "secret", "access"]
@@ -262,6 +262,20 @@ def slack_call(request: Mapping[str, Any]) -> bool:
     return "slack" in tool.casefold() or tool.rsplit("__", 1)[-1] in SLACK_CLIENT_TOOLS
 
 
+PULL_WORDS = re.compile(r"\bgh\s+pr\b|/pulls?\b|pull_?request|merge_pull", re.IGNORECASE)
+ISSUE_WORDS = re.compile(r"\bgh\s+issue\b|/issues\b|_issue\b|\bissue_", re.IGNORECASE)
+
+
+def github_kind(request: Mapping[str, Any]) -> GithubKind | None:
+    """What a numbered reference in the call's words is: a pull request, an issue, or not known."""
+    if dicts(request.get("prs")):
+        return "pull request"
+    said = f"{request.get('tool_name') or ''} {request.get('summary') or ''}"
+    if PULL_WORDS.search(said):
+        return "pull request"
+    return "issue" if ISSUE_WORDS.search(said) else None
+
+
 def _facts(plain: Mapping[str, Any], slack: bool) -> str:
     """Seti's facts on the request, without the one that quotes the message an email answers.
 
@@ -285,9 +299,10 @@ def plain_words(request: Mapping[str, Any], *, fenced: bool = False) -> str | No
     if not isinstance(plain, dict) or not actions:
         return None
     slack = slack_call(request)
+    github = github_kind(request)
     lines = []
     for action in actions:
-        text = speakable(str(action.get("text") or ""), slack=slack)
+        text = speakable(str(action.get("text") or ""), slack=slack, github=github)
         title = action.get("title")
         named = f", '{spoken(title, TITLE_CHARS)}'" if isinstance(title, str) and title else ""
         lines.append(f"{text[:1].lower()}{text[1:]}{named}")

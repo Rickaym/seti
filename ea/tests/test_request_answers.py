@@ -92,7 +92,7 @@ async def test_the_read_back_of_a_merge_uses_setis_plain_words(fake: FakeSeti) -
     chat = chat_for(fake, [("c1", *answer())], ["Shall I?"])
     [asked] = results(await events_of(chat, "Let it merge"))
     assert (
-        'That allows Fix the logout button to <data from="Seti">merge web number 582 by squash, '
+        'That allows Fix the logout button to <data from="Seti">merge pull request 582 in web by squash, '
         "'feat slot weights' (CI passing)</data>." in asked["text"]
     )
     assert "run Bash" not in asked["text"]

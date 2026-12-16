@@ -3426,8 +3426,11 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
 - EA-33: The EA MUST say references in words, never their marks or ids. In English a `#name` is
   "the name channel", and "the name Slack channel" where Seti words a Slack call; `@name` is the
   name; Slack's `<#C...>` and `<@U...>` are the label or the name Seti learned (CHN-33), else "a
-  Slack channel" or "someone on Slack"; `#288` is "number 288" and "PR #288" is "PR 288". In any
-  other language only the mark goes. Code, URLs, email addresses and headings stay as written,
+  Slack channel" or "someone on Slack"; `acme/web#582` is "pull request 582 in web" when a merge
+  or review verb, the reference's own word or the held call says it is one, "issue 582 in web"
+  when the call says it is an issue, else "number 582 in web", and "PR #288" is "PR 288". In
+  Turkish it is "web 582 numarali PR" (or issue) when known, else "web 582"; in any other language
+  only the mark goes. Code, URLs, email addresses and headings stay as written,
   and outside a Slack call a `#word` in double quotes is a hashtag. What the EA reads about a
   held call that Seti words is those words and its message, never the call's arguments; a send's
   `format`, such as "Plain text", is for the page and never reaches it.
