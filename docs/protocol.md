@@ -1912,13 +1912,13 @@ interrupted only for that.
   name up among the names it learned (CHN-33), and exactly one id shows in the line's tooltip;
   none or several add "Seti does not know this channel" (or person) and the request gets only
   Open. A send reads "Send to #team-core", "Message @dana" or "Reply in a thread in #team-core",
-  quotes `text` as Slack will show it, with its content type as the last fact: "Plain text"
-  quotes it as written; `text/markdown` (the server's default) quotes it as the server posts it,
+  quotes `text` as Slack will show it, with its content type as its `format`, shown after the
+  facts and never part of them: "Plain text" quotes it as written; `text/markdown` (the server's default) quotes it as the server posts it,
   which drops each line break inside a paragraph so the lines run together with nothing between,
-  while blank lines, list items, quotes, headings and code keep their lines, and the fact reads
+  while blank lines, list items, quotes, headings and code keep their lines, and the format reads
   "Markdown: Slack joins 3 line breaks" (or "Markdown" when it joins none). A send whose
   Markdown joins a line break carries `breaks`: the arguments that keep them (`content_type:
-text/plain`), the message quoted as written and the note then; the card offers it as the Line
+text/plain`), the message quoted as written and the format then; the card offers it as the Line
   breaks toggle, and an answer with `keep_breaks` sends those arguments and nothing else
   changes, the text byte for byte included. Seti never rewrites the text to keep its breaks.
   `keep_breaks` is an edit (GRD-13): the EA is refused it, and an agent with the server reads one
@@ -2071,7 +2071,8 @@ text/plain`), the message quoted as written and the note then; the card offers i
   message it answers), never a sender, reply address or filter; and every other argument is text,
   a number, a flag or a list of them, at most six. A read call carries `plain` (PERM-19) that
   reads "<action> to <first recipient> and N others in <server>" ("on" for what it is posted on),
-  quotes the message, lists every other argument as a fact, `sends` true, `quick` false and
+  quotes the message, lists every other argument as a fact, one that only sets the text's format
+  (such as `parse_mode` or `content_type`) as its `format` instead, `sends` true, `quick` false and
   `accounted` true, with an `edit` (GRD-13) of the message argument, at most the schema's
   `maxLength` characters (else 100,000). With a subject or title argument and an address among
   its recipients it carries `email` (To, Cc, Bcc, Subject), the subject editable too, and an HTML
@@ -3383,6 +3384,15 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   heard. The local spotter listens for the same greetings. Waking only starts listening: every
   action still passes the EA's gates (EA-3, EA-4, EA-17).
   Why: speech to text spells an invented name many ways, and a missed phrase leaves the EA deaf.
+- EA-33: The EA MUST say references in words, never their marks or ids. In English a `#name` is
+  "the name channel", and "the name Slack channel" where Seti words a Slack call; `@name` is the
+  name; Slack's `<#C...>` and `<@U...>` are the label or the name Seti learned (CHN-33), else "a
+  Slack channel" or "someone on Slack"; `#288` is "number 288" and "PR #288" is "PR 288". In any
+  other language only the mark goes. Code, URLs, email addresses and headings stay as written,
+  and outside a Slack call a `#word` in double quotes is a hashtag. What the EA reads about a
+  held call that Seti words is those words and its message, never the call's arguments; a send's
+  `format`, such as "Plain text", is for the page and never reaches it.
+  Why: a call that said "hashtag" or read out a content type sounded like data, not an answer.
 
 ## 15. Resilience
 

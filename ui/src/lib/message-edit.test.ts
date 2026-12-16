@@ -74,13 +74,13 @@ describe('a message edited in place', () => {
   })
 
   it('shows the message and note of the kept line breaks only once the user picks them', () => {
-    const breaks = { args: { content_type: 'text/plain' }, message: 'one\ntwo', note: 'Plain text', hint: 'Plain' }
-    const plain = { ...request().plain, message: 'onetwo', note: 'Markdown: Slack joins 1 line break', breaks }
+    const breaks = { args: { content_type: 'text/plain' }, message: 'one\ntwo', format: 'Plain text', hint: 'Plain' }
+    const plain = { ...request().plain, message: 'onetwo', format: 'Markdown: Slack joins 1 line break', breaks }
     const req = request({ plain: plain as PermissionRequest['plain'] })
     expect(editableMessage(req)?.breaks).toEqual(breaks)
     const p = req.plain
     expect(p === null ? null : keptPlain(p, false)).toMatchObject({ message: 'onetwo' })
-    expect(p === null ? null : keptPlain(p, true)).toMatchObject({ message: 'one\ntwo', note: 'Plain text' })
+    expect(p === null ? null : keptPlain(p, true)).toMatchObject({ message: 'one\ntwo', format: 'Plain text' })
   })
 
   it('sends on Ctrl or Cmd with Enter only', () => {
