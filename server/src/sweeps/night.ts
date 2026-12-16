@@ -7,7 +7,6 @@ import { storageSettings } from '../store/storage.js'
 import { todayZone } from '../team-active.js'
 import { sweptAgents } from './clone-places.js'
 import { sweepClones } from './clone-sweep.js'
-import { pruneDockerWeekly } from './docker-prune.js'
 import { sweepRebuildable } from './rebuildable.js'
 import { moveIdleAgents } from './root-moves.js'
 import { sweepRoots } from './root-sweep.js'
@@ -41,8 +40,7 @@ async function sweepAllRebuildable(night: string, deadline: number, now: () => n
 
 /**
  * One night's run, to the deadline its first start set: idle agents' moves into roots first,
- * then agents' roots, the finished clones within their share, the rebuildable folders, and once
- * a week Docker's unused images.
+ * then agents' roots, the finished clones within their share, and the rebuildable folders.
  */
 async function runNight(night: string, until: number, windowEnd: number, now: () => number): Promise<void> {
   const claimed = await sweepNights.begin(night, new Date(until).toISOString())
@@ -55,9 +53,6 @@ async function runNight(night: string, until: number, windowEnd: number, now: ()
   const clonesUntil = now() + Math.max(0, Math.floor((deadline - now()) * CLONE_SHARE))
   const outcome = await sweepClones({ night, deadline: clonesUntil, now })
   await sweepAllRebuildable(night, deadline, now)
-  if (now() < deadline) {
-    await pruneDockerWeekly(night, now())
-  }
   await sweepNights.end(night, outcome.cut)
 }
 

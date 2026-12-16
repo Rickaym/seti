@@ -1,5 +1,5 @@
 import { diskHealth, serveDiskHealth } from './support/disk.js'
-import { DOCKER_ENV, dockerCalls, seedNightlyDockerPrune } from './support/fake-docker.js'
+import { DOCKER_ENV, dockerCalls } from './support/fake-docker.js'
 import { expect, test } from './support/fixtures.js'
 import { reachStatusItem, statusItemHint } from './support/frame.js'
 
@@ -8,19 +8,19 @@ test.use({ serverEnv: DOCKER_ENV })
 const GB = 1024 ** 3
 
 test("Storage shows Docker's use on its disk, and Prune unused removes only what is unused", async ({ page }) => {
-  await seedNightlyDockerPrune()
   await page.goto('/#settings/storage')
   const docker = page.getByRole('main').getByRole('region', { name: 'Disks' }).getByLabel('Docker')
   await expect(docker).toContainText('Docker 128.0 GB', { timeout: 20_000 })
   await expect(docker).toContainText('108.0 GB unused')
   await expect(docker).toContainText('images 90.0 GB, build cache 30.0 GB, containers 2.0 GB, volumes 6.0 GB')
   await expect(docker).toContainText(/measured \d+s ago|measured \d+m ago/)
-  await expect(docker).toContainText('nightly clean freed 25.0 GB 3d ago')
 
   await docker.getByRole('button', { name: 'Prune unused' }).click()
   const dialog = page.getByRole('dialog', { name: 'Prune Docker' })
   await expect(dialog).toContainText('Remove about 108.0 GB of unused Docker images and build cache?')
-  await expect(dialog).toContainText('Both are rebuildable')
+  await expect(dialog).toContainText('Every image no container uses goes')
+  await expect(dialog).toContainText('Images built on this machine cannot be downloaded again')
+  await expect(dialog).toContainText('Images that go: shop-web:latest (60.0 GB, built here), postgres:16 (20.0 GB).')
   await dialog.getByRole('button', { name: 'Prune' }).click()
 
   await expect(page.getByText('Pruned Docker, freed 108.0 GB')).toBeVisible()

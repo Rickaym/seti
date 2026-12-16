@@ -88,6 +88,15 @@ export interface DockerPart {
   reclaimable_bytes: number
 }
 
+/** An image no container uses, which Prune unused removes. */
+export interface UnusedImage {
+  /** Its first tag, or its short id when it has none. */
+  name: string
+  bytes: number
+  /** It carries no registry digest: built or loaded on this machine, so it cannot be pulled again. */
+  built_here: boolean
+}
+
 /** Docker's disk use, read from the daemon by the storage worker; null fields Docker did not say. */
 export interface DockerUsage {
   images: DockerPart
@@ -102,8 +111,10 @@ export interface DockerUsage {
   root_dir: string | null
   /** The Disks row (its path) of the disk the data root is on; null for a disk Seti does not watch. */
   disk_path: string | null
-  /** When Storage's nightly clean last pruned the unused images and what it freed; null before. */
-  nightly_pruned: { at: string; freed_bytes: number } | null
+  /** The largest images Prune unused would remove, largest first. */
+  unused_images: UnusedImage[]
+  /** How many images Prune unused would remove; more than `unused_images` names when many. */
+  unused_image_count: number
 }
 
 /** Pruning removes images and build cache for good, so the caller says it means it. */

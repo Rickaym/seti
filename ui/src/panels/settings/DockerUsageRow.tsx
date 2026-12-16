@@ -18,6 +18,25 @@ const parts = (docker: DockerUsage) =>
     ['volumes', docker.volumes.bytes],
   ] as const
 
+/** The images a prune removes, by name and size, those built here marked; empty when none. */
+function imagesWords(docker: DockerUsage): string {
+  if (docker.unused_image_count === 0) {
+    return ''
+  }
+  const named = docker.unused_images.map(
+    (image) => `${image.name} (${bytesLabel(image.bytes)}${image.built_here ? ', built here' : ''})`,
+  )
+  const more = docker.unused_image_count - docker.unused_images.length
+  const rest = more > 0 ? `, and ${String(more)} more` : ''
+  return ` Images that go: ${named.join(', ')}${rest}.`
+}
+
+/** What a prune removes for good, said before it runs. */
+const pruneDetail = (docker: DockerUsage) =>
+  'Every image no container uses goes, including the images of a stack that is down, and all unused ' +
+  'build cache. Images built on this machine cannot be downloaded again; they must be rebuilt from ' +
+  `their source. Volumes, containers and the images containers use stay.${imagesWords(docker)}`
+
 function usePrune(docker: DockerUsage) {
   const confirm = useConfirm()
   const [busy, setBusy] = useState(false)
@@ -25,8 +44,7 @@ function usePrune(docker: DockerUsage) {
     const ok = await confirm({
       title: 'Prune Docker',
       message: `Remove about ${bytesLabel(docker.prunable_bytes)} of unused Docker images and build cache?`,
-      detail:
-        'Both are rebuildable: Docker pulls or builds them again when needed. Volumes, containers and the images containers use stay.',
+      detail: pruneDetail(docker),
       confirmLabel: 'Prune',
       variant: 'destructive',
     })
@@ -69,8 +87,6 @@ export function DockerUsageRow({ docker, elsewhere }: { docker: DockerUsage; els
         </div>
         <div className="text-xs text-muted-foreground" title={docker.root_dir ?? undefined}>
           {breakdown}; measured {relativeTime(docker.measured_at)}
-          {docker.nightly_pruned !== null &&
-            `; nightly clean freed ${bytesLabel(docker.nightly_pruned.freed_bytes)} ${relativeTime(docker.nightly_pruned.at)}`}
         </div>
       </div>
       <Hint text="Remove images no container uses and build cache no build uses; never volumes">

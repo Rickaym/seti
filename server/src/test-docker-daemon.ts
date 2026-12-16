@@ -19,9 +19,30 @@ export interface FakeDaemon {
 export const DF_SAMPLE = {
   LayersSize: 9000,
   Images: [
-    { Containers: 1, Size: 3000, SharedSize: 1000 },
-    { Containers: 0, Size: 4000, SharedSize: 1000 },
-    { Containers: 0, Size: 2000, SharedSize: 0 },
+    {
+      Id: 'sha256:aaa111',
+      Containers: 1,
+      Size: 3000,
+      SharedSize: 1000,
+      RepoTags: ['db:16'],
+      RepoDigests: ['db@sha256:1'],
+    },
+    {
+      Id: 'sha256:bbb222bbb222bbb',
+      Containers: 0,
+      Size: 4000,
+      SharedSize: 1000,
+      RepoTags: ['<none>:<none>'],
+      RepoDigests: [],
+    },
+    {
+      Id: 'sha256:ccc333',
+      Containers: 0,
+      Size: 2000,
+      SharedSize: 0,
+      RepoTags: ['cache:7'],
+      RepoDigests: ['cache@sha256:2'],
+    },
   ],
   Containers: [
     { State: 'running', SizeRw: 100 },

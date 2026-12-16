@@ -47,7 +47,12 @@ describe('dockerUsage', () => {
       prunable_bytes: 12_000,
       root_dir: root,
       disk_path: root,
+      unused_image_count: 2,
     })
+    expect(usage?.unused_images).toEqual([
+      { name: 'bbb222bbb222', bytes: 4000, built_here: true },
+      { name: 'cache:7', bytes: 2000, built_here: false },
+    ])
   })
 
   it('names no row when the data root is on a disk Seti does not watch', async () => {

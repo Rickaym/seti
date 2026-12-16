@@ -1,24 +1,9 @@
 import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
-import { openSeedDb } from './db.js'
 import { paths } from './env.js'
 
 const GB = 1024 ** 3
-
-/** A prune by the nightly clean three days ago that freed 25 GB, as Storage reads it back. */
-export async function seedNightlyDockerPrune(): Promise<void> {
-  const db = openSeedDb()
-  const at = new Date(Date.now() - 3 * 24 * 60 * 60_000).toISOString()
-  await db.run(
-    `INSERT INTO clone_sweep_result (night, task_id, path, action, why, bytes, folders, reason, at)
-     VALUES (?, NULL, 'docker', 'pruned', 'docker unused', ?, 1, 'unused images', ?)`,
-    at.slice(0, 10),
-    25 * GB,
-    at,
-  )
-  await db.close()
-}
 
 /** One call the fake daemon got, as method and path with its query decoded. */
 export const dockerCalls: string[] = []
@@ -27,10 +12,29 @@ let pruned = false
 
 /** `docker system df` of a host where agents' builds filled the disk, and of it after a prune. */
 function df() {
-  const unused = pruned ? [] : [{ Containers: 0, Size: 80 * GB, SharedSize: 0 }]
+  const unused = pruned
+    ? []
+    : [
+        {
+          Id: 'sha256:web',
+          Containers: 0,
+          Size: 60 * GB,
+          SharedSize: 0,
+          RepoTags: ['shop-web:latest'],
+          RepoDigests: [],
+        },
+        {
+          Id: 'sha256:pg',
+          Containers: 0,
+          Size: 20 * GB,
+          SharedSize: 0,
+          RepoTags: ['postgres:16'],
+          RepoDigests: ['postgres@sha256:16'],
+        },
+      ]
   return {
     LayersSize: pruned ? 10 * GB : 90 * GB,
-    Images: [{ Containers: 1, Size: 10 * GB, SharedSize: 0 }, ...unused],
+    Images: [{ Id: 'sha256:app', Containers: 1, Size: 10 * GB, SharedSize: 0, RepoTags: ['app:1'] }, ...unused],
     Containers: [{ State: 'running', SizeRw: 2 * GB }],
     Volumes: [{ UsageData: { Size: 6 * GB, RefCount: 0 } }],
     BuildCache: [

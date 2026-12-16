@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import http from 'node:http'
-import { isRecord, type DockerPart } from '@seti/shared'
+import { isRecord, type DockerPart, type UnusedImage } from '@seti/shared'
 
 /**
  * The Docker Engine's unix socket: SETI_DOCKER_SOCKET (`off` for none), else the one DOCKER_HOST
@@ -113,9 +113,26 @@ export function dockerParts(df: unknown): DockerParts {
   return { images: images(body), containers: containers(body), volumes: volumes(body), build_cache: buildCache(body) }
 }
 
+const NO_TAG = '<none>:<none>'
+const textList = (value: unknown) => (Array.isArray(value) ? value.filter((item) => typeof item === 'string') : [])
+
+/** Images no container uses, largest first, by first tag and whether a registry has them. */
+function unusedImages(df: unknown): UnusedImage[] {
+  const body = isRecord(df) ? df : {}
+  return list(body.Images)
+    .filter((image) => num(image.Containers) === 0)
+    .map((image) => {
+      const id = typeof image.Id === 'string' ? image.Id.replace(/^sha256:/, '').slice(0, 12) : 'unnamed'
+      const tag = textList(image.RepoTags).find((name) => name !== NO_TAG)
+      return { name: tag ?? id, bytes: num(image.Size), built_here: textList(image.RepoDigests).length === 0 }
+    })
+    .toSorted((a, b) => b.bytes - a.bytes)
+}
+
 /** What the storage worker read from the daemon; null when no daemon answers this user. */
 export interface DockerProbe {
   parts: DockerParts
+  unused: UnusedImage[]
   root_dir: string | null
   /** The device of the data root, to find its disk; null when Seti cannot stat it. */
   root_dev: number | null
@@ -145,6 +162,7 @@ export async function probeDocker(socket: string, timeoutMs: number): Promise<Do
   const stat = root === null ? null : await fs.promises.stat(root).catch(() => null)
   return {
     parts: dockerParts(df.body),
+    unused: unusedImages(df.body),
     root_dir: root,
     root_dev: stat?.dev ?? null,
     measured_at: new Date().toISOString(),

@@ -218,7 +218,7 @@ export async function storageOverview(): Promise<StorageOverview> {
     measuring: measuring() || behind,
     unmeasured: [...counted.values()].filter((size) => size === null).length,
     schedule: await storageSettings.get(),
-    docker: await dockerUsage(health.disks, undefined, await cloneSweep.lastDockerPrune()),
+    docker: await dockerUsage(health.disks),
     removal,
   }
 }
