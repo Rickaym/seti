@@ -124,13 +124,13 @@ export function prepareRuntime(task: Task, plan: SandboxPlan, layout: SandboxLay
     prepareGemini(own.dir, own.home, layout)
   } else if (layout.maintenance?.bare !== true) {
     prepareClaude(task, plan, layout, own.home)
-    prepareShellStartup(own.dir, own.home)
+    prepareShellStartup(own.home)
   }
 }
 
 /** The shell's startup files in the private home, which Claude Code's mounts cover with blanks. */
-function prepareShellStartup(dir: string, home: string): void {
-  for (const file of [...SHELL_STARTUP.map((name) => path.join(home, name)), path.join(dir, EMPTY_FILE)]) {
+function prepareShellStartup(home: string): void {
+  for (const file of SHELL_STARTUP.map((name) => path.join(home, name))) {
     fs.closeSync(fs.openSync(file, 'a', 0o600))
   }
 }

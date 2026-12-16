@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { canonicalRoot, gitDirs, repoTop } from './git-dirs.js'
 import { folderIndex, type FolderIndex, withinFolder } from './path-within.js'
-import { codexLocks, EMPTY_FILE, SHELL_STARTUP } from './sandbox-codex.js'
+import { codexLocks } from './sandbox-codex.js'
 import { folderSettingsGuards } from './sandbox-folder-settings.js'
 import { geminiLocks } from './sandbox-gemini.js'
 import { homeInside, inHomeInside, privateMounts, sshMounts } from './sandbox-home.js'
@@ -10,6 +10,7 @@ import { mountProblem, type AgentsRule } from './sandbox-mount-rules.js'
 import { inMovedWorktree, movedLinks, type MovedFrom } from './sandbox-moved.js'
 import { readOnlyWork } from './sandbox-read-only.js'
 import { resolverMounts } from './sandbox-resolver.js'
+import { shellStartupLocks } from './sandbox-startup.js'
 
 export type Mount =
   | { kind: 'bind' | 'ro-bind'; src: string; dest: string }
@@ -384,16 +385,6 @@ function claudeMounts(layout: SandboxLayout): Mount[] {
     mounts.push({ kind: 'bind', src: path.join(layout.claudeHome, history), dest: path.join(inside, history) })
   }
   return [...mounts, ...shellStartupLocks(layout)]
-}
-
-/**
- * The shell's startup files in the home, empty and read-only: Claude Code's shell reads them
- * before every command, so a function or trap written there would run in place of an allowed one.
- */
-function shellStartupLocks(layout: SandboxLayout): Mount[] {
-  const blank = path.join(layout.taskDir, EMPTY_FILE)
-  const home = homeInside(layout)
-  return SHELL_STARTUP.map((name): Mount => ({ kind: 'ro-bind', src: blank, dest: path.join(home, name) }))
 }
 
 const byDest = (a: Mount, b: Mount) => a.dest.localeCompare(b.dest, 'en')

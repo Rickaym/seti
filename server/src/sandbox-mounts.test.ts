@@ -19,6 +19,7 @@ import {
   WORK_DIR,
 } from './sandbox-mounts.js'
 import { resolverMounts } from './sandbox-resolver.js'
+import { STARTUP_BLANK } from './sandbox-startup.js'
 
 const mountsOf = (layout: SandboxLayout) => sandboxMounts(layout, hostView(layout))
 
@@ -360,7 +361,7 @@ describe('the home directory of an older agent with home access', () => {
       expect(all).not.toContain(skipped)
     }
     const zshrc = path.join(home, '.zshrc')
-    expect(find(mounts, zshrc)).toEqual([{ kind: 'ro-bind', src: path.join(taskDir, 'empty-file'), dest: zshrc }])
+    expect(find(mounts, zshrc)).toEqual([{ kind: 'ro-bind', src: path.join(taskDir, STARTUP_BLANK), dest: zshrc }])
     expect(all).not.toContain(path.join(home, '.ssh'))
     expect(all).not.toContain(setiHome)
   })
@@ -725,7 +726,7 @@ describe("a Codex agent's mounts", () => {
     const mounts = mountsOf(layout())
     for (const name of SHELL_STARTUP) {
       const dest = path.join(home, name)
-      expect(find(mounts, dest)).toEqual([{ kind: 'ro-bind', src: path.join(taskDir, 'empty-file'), dest }])
+      expect(find(mounts, dest)).toEqual([{ kind: 'ro-bind', src: path.join(taskDir, STARTUP_BLANK), dest }])
     }
     expect(mountsOf(layout({ maintenance: { bare: true, writable: [] } })).map((mount) => mount.dest)).not.toContain(
       path.join(home, '.bashrc'),

