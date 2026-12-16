@@ -7,8 +7,11 @@ import { DEFAULT_REF } from './egress-writes.js'
 const TRUST_MS = 60_000
 const MAX_KNOWN = 1000
 
-/** What GitHub said of branches lately, by credential, repository and branch; never a failure. */
-const known = new Map<string, { base: boolean; until: number }>()
+/**
+ * Branches GitHub said lately are base ones, by credential, repository and branch. Seti keeps no
+ * other answer, so a branch that gains protection or auto-merge is held at its next push.
+ */
+const known = new Map<string, number>()
 
 /**
  * Ruleset rules that leave a branch's changes ungated: they shape commits, names and files, or
@@ -60,9 +63,24 @@ async function defaultOf(lookup: GitHubLookup, repo: string): Promise<string | n
 }
 
 /**
- * Whether the branch is the default or protected, by branch protection or a ruleset that gates
- * its changes; null when GitHub gave no answer. Rules the credential cannot read leave the
- * default branch and the branch's own protection flag.
+ * Whether an open pull request of the repository has the branch as its head and auto-merge on,
+ * so a push to it merges once checks pass; null when GitHub gave no answer.
+ */
+async function autoMerging(lookup: GitHubLookup, repo: string, branch: string): Promise<boolean | null> {
+  const owner = repo.split('/')[0] ?? ''
+  const head = encodeURIComponent(`${owner}:${branch}`)
+  const pulls = await lookup.get(`/repos/${repo}/pulls?state=open&per_page=30&head=${head}`)
+  if (pulls instanceof Error || failed(pulls)) {
+    return null
+  }
+  const list = json(pulls)
+  return Array.isArray(list) && list.some((pr) => isRecord(pr) && isRecord(pr.auto_merge))
+}
+
+/**
+ * Whether the branch is the default or protected, by branch protection or a ruleset that
+ * gates its changes, or the head of a pull request set to auto-merge; null with no answer.
+ * Rules the credential cannot read leave the default branch and the branch's protection flag.
  */
 async function baseOf(lookup: GitHubLookup, repo: string, branch: string): Promise<boolean | null> {
   const fallback = await defaultOf(lookup, repo)
@@ -82,6 +100,10 @@ async function baseOf(lookup: GitHubLookup, repo: string, branch: string): Promi
       return true
     }
   }
+  const merging = await autoMerging(lookup, repo, branch)
+  if (merging !== false) {
+    return merging
+  }
   const rules = await lookup.get(`/repos/${repo}/rules/branches/${branchPath(branch)}`)
   if (failed(rules)) {
     return null
@@ -95,19 +117,18 @@ async function baseOf(lookup: GitHubLookup, repo: string, branch: string): Promi
 
 async function trusted(lookup: GitHubLookup, repo: string, branch: string, now: number): Promise<boolean> {
   const key = `${lookup.key}\0${repo.toLowerCase()}\0${branch}`
-  const kept = known.get(key)
-  if (kept !== undefined && kept.until > now) {
-    return kept.base
+  if ((known.get(key) ?? 0) > now) {
+    return true
   }
   const base = await baseOf(lookup, repo, branch)
-  if (base === null) {
-    return true
+  if (base !== true) {
+    return base === null
   }
   if (known.size >= MAX_KNOWN) {
     known.clear()
   }
-  known.set(key, { base, until: now + TRUST_MS })
-  return base
+  known.set(key, now + TRUST_MS)
+  return true
 }
 
 /** The repository a path names by id, as the credential reads it; null when it cannot. */

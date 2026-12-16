@@ -167,7 +167,7 @@ function mergeSentence(parsed: Parsed, ref: string): string | null {
   if (method === null) {
     return null
   }
-  const auto = isOn(parsed, 'auto') ? ', once its checks pass' : ''
+  const auto = isOn(parsed, 'auto') ? ', once its checks pass, with any commits pushed to it until then' : ''
   const admin = isOn(parsed, 'admin') ? ', as admin past branch rules' : ''
   return `Merge ${ref}${METHODS[method] ?? ''}${deletes(parsed)}${auto}${admin}`
 }
