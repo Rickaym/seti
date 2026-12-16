@@ -55,6 +55,7 @@ describe('realising a Codex session', () => {
         'features.unified_exec_tty=false',
         'features.hooks=false',
         'features.goals=false',
+        'features.config_tools=false',
         'features.memories=false',
         'features.shell_snapshot=false',
         'skills.include_instructions=false',

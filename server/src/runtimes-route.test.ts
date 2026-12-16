@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest'
 import { asAgent } from './access.js'
 import { createApp } from './app.js'
 import { setBypass } from './bypass.js'
+import { CODEX_PIN } from './codex-pin.js'
 import { updateCodexSettings } from './codex-status.js'
 import { sql, tasks } from './db.js'
 import { auditEvents } from './store/audit.js'
@@ -61,7 +62,7 @@ afterAll(async () => {
 describe('the Codex runtime in Settings', () => {
   it('starts off, with the pinned version and the price table date', async () => {
     await codexSettings.set(CODEX_SETTINGS_DEFAULTS)
-    expect(await status(EA_AUTH)).toMatchObject({ state: 'off', version: null, pinned: '0.171.0' })
+    expect(await status(EA_AUTH)).toMatchObject({ state: 'off', version: null, pinned: CODEX_PIN.version })
     expect((await status()).pricesAsOf).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     expect(await offered()).toEqual(['claude'])
     expect((await runtimes()).offers[0]?.models.map((model) => model.id)).toEqual(['opus', 'sonnet', 'haiku'])
@@ -89,14 +90,14 @@ describe('the Codex runtime in Settings', () => {
       version: '0.170.0',
       failure: { reason: 'program', message: expect.stringContaining('reports 0.170.0') as string },
     })
-    await change({ program: program('codex', '0.171.0') })
-    expect(await status()).toMatchObject({ state: 'no_key', version: '0.171.0', keyed: [] })
+    await change({ program: program('codex', CODEX_PIN.version) })
+    expect(await status()).toMatchObject({ state: 'no_key', version: CODEX_PIN.version, keyed: [] })
     await openaiKey()
     expect(await status()).toMatchObject({ state: 'ready', keyed: [DEFAULT_PROFILE_ID] })
     expect(await offered()).toEqual(['claude', 'codex'])
     const efforts = ['low', 'medium', 'high', 'xhigh', 'max']
     expect((await runtimes()).offers[1]?.models).toEqual([
-      ...['gpt-5.5', 'gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6-luna'].map((id) => ({
+      ...['gpt-5.5', 'gpt-6.3-astra', 'gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6-luna'].map((id) => ({
         id,
         label: id,
         efforts,
@@ -139,7 +140,7 @@ describe('a new Codex agent', () => {
 
   it('is refused on a credential without an OpenAI key, with where the user adds one', async () => {
     await clearConnections()
-    await codexSettings.set({ ...CODEX_SETTINGS_DEFAULTS, enabled: true, program: program('codex', '0.171.0') })
+    await codexSettings.set({ ...CODEX_SETTINGS_DEFAULTS, enabled: true, program: program('codex', CODEX_PIN.version) })
     const bare = await start({ title: 'Port', prompt: 'port it', runtime: 'codex' })
     expect(bare.status).toBe(409)
     expect(await bare.text()).toContain('has no OpenAI key')

@@ -68,12 +68,12 @@ const OPENAI = {
   hosts: ['api.openai.com'],
   key: 'connection',
   prices: {
-    asOf: '2026-11-24',
+    asOf: '2026-12-16',
     source: 'https://developers.openai.com/api/docs/pricing',
     models: {
       'gpt-5.5': openai(rate(5, 0.5, 30), rate(10, 1, 45)),
       'gpt-5.6-luna': openai(rate(0.2, 0.02, 1.2), rate(0.4, 0.04, 1.8)),
-      'gpt-5.6-sol': openai(rate(4, 0.4, 20), rate(8, 0.8, 30)),
+      'gpt-5.6-sol': openai(rate(5, 0.5, 30), rate(10, 1, 45)),
       'gpt-5.6-terra': openai(rate(2, 0.2, 12), rate(4, 0.4, 18)),
       'gpt-6-astra': openai(rate(10, 1, 50), rate(20, 2, 75)),
       'gpt-6-luna': openai(rate(0.1, 0.01, 0.5), rate(0.2, 0.02, 0.75)),
@@ -82,6 +82,7 @@ const OPENAI = {
       'gpt-6.1-terra': openai(rate(1, 0.05, 5), rate(2, 0.1, 7.5)),
       'gpt-6.2-astra': openai(rate(8, 0.4, 40), rate(16, 0.8, 60)),
       'gpt-6.2-sol': openai(rate(2, 0.1, 10), rate(4, 0.2, 15)),
+      'gpt-6.3-astra': openai(rate(8, 0.4, 40), rate(16, 0.8, 60)),
     },
   },
 } satisfies Provider
