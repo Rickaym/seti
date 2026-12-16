@@ -4309,8 +4309,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   may reach a log line, an audit event, mod storage or any context the EA or agents read. It keeps
   events in memory only; I left stores the SHA-256 of the event's id and its end. Every outside
   text passes `plainLine` and shows as text, people show only as initials, and a Join or Open link
-  shows only for an https link on `meet.google.com`, `zoom.us` or its subdomains, or
-  `teams.microsoft.com`. Its Wispr Flow source reads only through `mcp.read` on `wispr-flow`
+  shows only for an https link on `meet.google.com`, `zoom.us` or its subdomains,
+  `teams.microsoft.com`, `webex.com` or its subdomains, or `meet.jit.si`. Its Wispr Flow source reads only through `mcp.read` on `wispr-flow`
   (MOD-40), only while the user's own route asks, at most every three minutes. A source that
   cannot be read says why in the mod's settings, with the next step: the server is not added or
   not signed in to in Settings, MCP servers, offers no calendar tool, does not mark its calendar
@@ -4321,9 +4321,16 @@ Optional and off by default: a maintenance session per agent that consolidates i
   its last good read and then expire; meanwhile the source is stale and the card shows dimmed, with
   the time of that read in place of its timer. A read of upcoming events alone, such as Wispr
   Flow's `list_upcoming_meetings`, keeps a meeting read before it began through its scheduled end.
-  The user's own answer counts only where the source marks which attendee is the user, never by a
-  guessed name or address: a declined meeting is never on now or next, an unanswered one shows as
-  On your calendar now and never as busy, and without such a mark every meeting counts as attended.
+  The user's own answer counts only where the source marks which attendee is the user, or where
+  the user picked once, on the mod's sources page, which of the names on their meetings is them;
+  never by a guessed name or address. The pick is stored as the SHA-256 of that attendee's
+  address, else of their normalised name, or as none of them; the user changes or clears it from
+  the same row, and it is forgotten when the calendar source is turned off. Its audit events say
+  that it changed, never whom it names, and an attendee matches only when exactly one on an event
+  has that hash. An accepted meeting or one the user organises counts as busy; a tentative one
+  shows as Maybe in a meeting; a declined meeting is never on now or next; an unanswered one shows
+  as On your calendar now and never as busy; and without a mark or a pick every meeting counts as
+  attended.
   With `SETI_RICH_STATUS_DEMO=1` a made-up day replaces Wispr Flow behind the same switch, never
   beside it, and its row says Demo data; the mod has no demo setting. Its Spotify source reads only
   through `oauth.read` (MOD-45) with the scope `user-read-currently-playing` and the one path

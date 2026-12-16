@@ -1,5 +1,6 @@
 import type { ModMcpResult } from '@seti/mod-api'
-import type { CalendarEvent, Answer } from './presence.js'
+import type { Answer, CalendarEvent, Guest } from './presence.js'
+import { guestKey } from './self-key.js'
 
 type Json = Record<string, unknown>
 
@@ -133,6 +134,22 @@ const ownEntry = (record: Json) =>
  * the source marks as the user, or accepted when that entry organises it. Null when neither
  * exists, so the event counts as attended, as before.
  */
+/** Each listed person with the key that identifies them, their name to show and their answer. */
+function guestsOf(record: Json): Guest[] {
+  const listed: unknown[] = Array.isArray(record.attendees) ? record.attendees : []
+  return listed.flatMap((person) => {
+    const entry = isJson(person) ? person : {}
+    const name = nameOf(person)
+    const email = textOf(entry.email)
+    const key = guestKey(email, name)
+    if (key === null) {
+      return []
+    }
+    const response = RESPONSE_KEYS.map((field) => answerOf(entry[field])).find((answer) => answer !== null) ?? null
+    return [{ key, name: name ?? email ?? '', response, organizer: entry.organizer === true }]
+  })
+}
+
 function responseOf(record: Json): Answer | null {
   for (const key of OWN_RESPONSE_KEYS) {
     const answer = answerOf(record[key])
@@ -187,6 +204,7 @@ function eventOf(item: unknown, index: number): CalendarEvent | null {
     people: people.count,
     ...flagsOf(item),
     response: responseOf(item),
+    guests: guestsOf(item),
     join: firstText(item, JOIN_KEYS) ?? (isUrl(place) ? place : null),
   }
 }

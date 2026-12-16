@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+Pick once which of the names on your meetings is you, on the You row of the sources page, and the card follows your own answer to each meeting: accepted or organised shows as In a meeting, maybe as Maybe in a meeting, declined never shows, and no answer shows quietly as On your calendar now. Change or clear the pick from the same row. Seti keeps only a hash of it, and forgets it when Wispr Flow is off.
+
 ## 0.2.4
 
 The settings page is laid out like MCP servers: each source is a row with its mark, name, state (connected, needs auth, failed or disabled) and one quiet line, its switch and Disconnect at the right, and what still waits under it, such as the client ID, Sign in or the redirect URI with Copy. How is the row's detail, opened from its chevron, and Disconnect asks first. Needs mod API 1.53.

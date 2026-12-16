@@ -6,6 +6,18 @@ export type PresenceKind = 'meeting' | 'call' | 'focus' | 'away'
 /** The user's own answer to an invitation, where the source says which attendee is the user. */
 export type Answer = 'accepted' | 'tentative' | 'declined' | 'needs_action'
 
+/**
+ * One person on an event as the source lists them: a key that identifies them (their address,
+ * else their name), the name to show the user when they pick themselves, and their own answer.
+ * It stays in the server's memory and never reaches the page beyond the user's own picker.
+ */
+export interface Guest {
+  key: string
+  name: string
+  response: Answer | null
+  organizer: boolean
+}
+
 /** One event as a provider reads it from a calendar; every text in it is the outside world's. */
 export interface CalendarEvent {
   id: string
@@ -24,6 +36,8 @@ export interface CalendarEvent {
   join: string | null
   /** The user's own answer, where the source marks which attendee is the user. */
   response?: Answer | null
+  /** The people on it with their answers, for matching the attendee the user picked as theirs. */
+  guests?: readonly Guest[]
 }
 
 /**
@@ -92,6 +106,8 @@ export interface Reading {
   items: readonly PresenceItem[]
   syncedAt: number | null
   error: string | null
+  /** Each event's guests by item id, in memory only; never sent to the page. */
+  guests?: ReadonlyMap<string, readonly Guest[]>
 }
 
 const MIN = 60_000

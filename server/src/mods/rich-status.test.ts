@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { asAgent, asMod } from '../access.js'
 import { createApp } from '../app.js'
-import { sql } from '../db.js'
+import { systemAppend } from '../context-plan.js'
+import { sql, tasks } from '../db.js'
 import { userApi } from '../test-api.js'
 import { EA_AUTH } from '../test-auth.js'
 import { fromDevice, pairedDevice } from '../test-device.js'
@@ -166,6 +167,23 @@ describe('the Rich status mod', () => {
     expect(await sendOk('POST', '/mods/rich-status/left', { id: presence.now?.id })).toEqual({ ok: true })
   })
 
+  it('picks which attendee is you for the user alone, keeping only a hash of the pick', async () => {
+    const listed = await sendOk<{ candidates: { id: string; name: string }[] }>('GET', '/mods/rich-status/self')
+    const self = listed.candidates.find((one) => one.name === SELF)
+    expect(self?.id).toMatch(/^[0-9a-f]{64}$/)
+    for (const [method, body] of [
+      ['GET', undefined],
+      ['POST', { id: self?.id }],
+    ] as const) {
+      expect((await send(method, '/mods/rich-status/self', body, EA_AUTH)).status).toBe(403)
+      const agent = await asAgent(AGENT, async () => sendRaw(method, '/mods/rich-status/self', body, NO_AUTH))
+      expect(agent.status).toBe(403)
+    }
+    expect(await sendOk('POST', '/mods/rich-status/self', { id: self?.id })).toMatchObject({ picked: self?.id })
+    const presence = await sendOk<Presence>('GET', `/mods/rich-status/presence?${day()}`)
+    expect(presence.agenda).toEqual([expect.objectContaining({ title: WISPR_CANARY, response: 'accepted' })])
+  })
+
   it('keeps the last meetings, marked stale, while Wispr Flow fails, and lets them go after 15 minutes', async () => {
     wisprDown = true
     const agenda = async () => {
@@ -210,7 +228,10 @@ describe('the Rich status mod', () => {
     expect(audits.flatMap((row) => leaks(row.text))).toEqual([])
     const stored = await sql<{ text: string }[]>`
       SELECT key || ' ' || value::text AS text FROM mod_data WHERE mod_id = 'rich-status'`
-    expect(stored.map((row) => row.text)).toEqual([expect.stringMatching(/^left \[\{"hash": "[0-9a-f]{64}"/)])
+    expect(stored.map((row) => row.text).sort((a, b) => a.localeCompare(b))).toEqual([
+      expect.stringMatching(/^left \[\{"hash": "[0-9a-f]{64}"/),
+      expect.stringMatching(/^self \{"hash": "[0-9a-f]{64}"\}$/),
+    ])
     const logs = await sql<{ line: string }[]>`SELECT line FROM mod_log WHERE mod_id = 'rich-status'`
     expect(logs.map((row) => row.line)).toContainEqual(
       expect.stringMatching(/^Read list_upcoming_meetings on wispr-flow: ok/),
@@ -220,5 +241,15 @@ describe('the Rich status mod', () => {
     const context = await send('GET', '/ea/context', undefined, EA_AUTH)
     expect(context.status).toBe(200)
     expect(leaks(JSON.stringify(context.data))).toEqual([])
+    await tasks.insert({
+      id: 'agent-day',
+      title: 'Builder',
+      repo_id: null,
+      cwd: '/tmp',
+      worktree: false,
+      sandbox: true,
+      pr_urls: [],
+    })
+    expect(leaks(await systemAppend('agent-day'))).toEqual([])
   })
 })

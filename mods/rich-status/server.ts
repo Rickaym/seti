@@ -3,6 +3,7 @@ import { demoMusic, demoProvider } from './demo.js'
 import { leftIds, markLeft } from './left.js'
 import { presenceOf, sourceStatus, type Presence, type Provider, type SourceStatus } from './presence.js'
 import { readingsCache } from './readings.js'
+import { candidatesOf, savePick, storedPick, withOwnAnswers, type SelfPick } from './self.js'
 import manifest from './seti-mod.json' with { type: 'json' }
 import { listeningReader, SPOTIFY, spotifyRead, type ListeningReader } from './spotify.js'
 import { wisprProvider } from './wispr.js'
@@ -35,11 +36,35 @@ function dayReader(api: ServerModApi) {
   }
   const readAll = async (now: number) =>
     Promise.all((await chosen()).map(async (provider) => ({ provider, reading: await read(provider, now) })))
+  /** The user's pick while Wispr Flow is on; with it off, the pick is forgotten. */
+  const pickNow = async (): Promise<SelfPick> => {
+    const pick = await storedPick(api.storage)
+    if ((await api.settings.get()).wispr === true || pick === null) {
+      return pick
+    }
+    await savePick(api.storage, null)
+    await api.audit('self', 'Forgot which attendee is you, since Wispr Flow is off')
+    return null
+  }
   return {
     presence: async (now: number, day: { start: number; end: number }): Promise<Presence> => {
       const readings = await readAll(now)
-      const items = readings.flatMap(({ reading }) => reading.items)
-      return presenceOf(readings, now, day, await leftIds(api.storage, items, now))
+      const pick = await pickNow()
+      const own = await Promise.all(
+        readings.map(async ({ provider, reading }) => ({ provider, reading: await withOwnAnswers(reading, pick) })),
+      )
+      const items = own.flatMap(({ reading }) => reading.items)
+      return presenceOf(own, now, day, await leftIds(api.storage, items, now))
+    },
+    self: async (now: number) => {
+      const pick = await pickNow()
+      const readings = await readAll(now)
+      const candidates = await candidatesOf(readings.map(({ reading }) => reading))
+      return {
+        candidates,
+        picked: pick !== null && 'hash' in pick ? pick.hash : null,
+        none: pick !== null && 'none' in pick,
+      }
     },
     sources: async (now: number): Promise<SourceStatus[]> => {
       const on = new Map((await readAll(now)).map(({ provider, reading }) => [provider.id, reading]))
@@ -74,6 +99,34 @@ async function listeningNow(api: ServerModApi, music: ListeningReader, now: numb
   return music.listening(now)
 }
 
+type PickAsk = { kind: 'id'; id: string } | { kind: 'none' } | { kind: 'clear' }
+
+/** What a pick asks for: an attendee by the hash the list gave, none of them, or to forget. */
+function pickAsked(body: unknown): PickAsk | null {
+  const asked = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {}
+  if (asked.none === true) {
+    return { kind: 'none' }
+  }
+  if (asked.clear === true) {
+    return { kind: 'clear' }
+  }
+  return typeof asked.id === 'string' && /^[0-9a-f]{64}$/.test(asked.id) ? { kind: 'id', id: asked.id } : null
+}
+
+/** What a pick stores: the attendee's hash, that none is the user, or nothing. */
+function pickOf(asked: PickAsk): SelfPick {
+  if (asked.kind === 'id') {
+    return { hash: asked.id }
+  }
+  return asked.kind === 'none' ? { none: true } : null
+}
+
+const PICK_AUDIT = {
+  id: 'Identified which attendee is you',
+  none: 'Noted that none of the attendees is you',
+  clear: 'Forgot which attendee is you',
+} as const
+
 const idOf = (body: unknown) => {
   const id = typeof body === 'object' && body !== null ? (body as { id?: unknown }).id : undefined
   return typeof id === 'string' && id.length > 0 && id.length <= ID_MAX ? id : null
@@ -99,6 +152,22 @@ export const richStatusServer = defineMod({
     api.route('GET', '/sources', async () => {
       const spotify = (await api.settings.get()).spotify === true
       return { body: { sources: [...(await day.sources(Date.now())), day.music.status(spotify)] } }
+    })
+    api.route('GET', '/self', async () => ({ body: await day.self(Date.now()) }))
+    api.route('POST', '/self', async ({ body }) => {
+      const asked = pickAsked(body)
+      if (asked === null) {
+        return { status: 400, body: 'Send the id of one listed name, none: true or clear: true' }
+      }
+      if (asked.kind === 'id') {
+        const { candidates } = await day.self(Date.now())
+        if (!candidates.some((candidate) => candidate.id === asked.id)) {
+          return { status: 404, body: 'No listed name has that id' }
+        }
+      }
+      await savePick(api.storage, pickOf(asked))
+      await api.audit('self', PICK_AUDIT[asked.kind])
+      return { body: await day.self(Date.now()) }
     })
     api.route('POST', '/left', async ({ body }) => {
       const id = idOf(body)
