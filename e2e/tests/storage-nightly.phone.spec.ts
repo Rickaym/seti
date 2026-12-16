@@ -18,6 +18,7 @@ test("on a phone, Storage's nightly clean totals, an agent's line and its switch
   await row.scrollIntoViewIfNeeded()
   await expect(row).toContainText('nightly clean freed 40.0 GB this week')
   await expect(row).toContainText('kept 1 finished clone last night')
+  await expect(row.getByText('2 stale')).toBeVisible()
   await expectSwitchTarget(row.getByRole('switch', { name: `Nightly clean for ${title}` }))
   await expectFitsPhone(page, 'the Storage page with the nightly clean')
   await page.screenshot({ path: test.info().outputPath('storage-nightly-phone.png'), fullPage: true })

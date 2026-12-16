@@ -1,6 +1,6 @@
 import type { FolderSize } from '@seti/shared'
 import type { DockerProbe } from './docker-engine.js'
-import type { Candidate } from './folder-scans.js'
+import type { Candidate, ReposFound } from './folder-scans.js'
 import type { UseKind } from './idle-walk.js'
 import type { NestedIn } from './owned-dirs.js'
 import type { SplitSpec, SplitWire } from './root-split.js'
@@ -21,6 +21,7 @@ export type StorageJob =
   | { kind: 'scan'; roots: readonly string[] }
   | { kind: 'born'; dirs: readonly string[] }
   | { kind: 'repos'; dir: string }
+  | { kind: 'repos_each'; dirs: readonly string[] }
   | { kind: 'candidates'; inside: NestedIn; from?: string }
   | { kind: 'used'; dirs: readonly string[]; use: UseKind }
   | { kind: 'docker'; socket: string; timeoutMs: number }
@@ -48,6 +49,7 @@ export interface StorageJobResults {
   scan: ScanEntry[]
   born: (number | null)[]
   repos: string[] | null
+  repos_each: ReposFound
   candidates: { candidates: Candidate[]; capped: boolean }
   used: number[]
   docker: DockerProbe | null

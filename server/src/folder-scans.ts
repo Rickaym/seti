@@ -50,9 +50,24 @@ const REPO_DEPTH = 3
 const REPO_DIRS_MAX = 5000
 const SKIPPED = new Set<string>(['.git', ...REBUILDABLE_DIRS])
 
-/** The folders directly in `dir` a repository search enters, or null past `room` of them. */
+/** The folder opened for reading; null when it is gone, undefined when it cannot be read. */
+function openToSearch(dir: string): fs.Dir | null | undefined {
+  try {
+    return fs.opendirSync(dir)
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'ENOENT' ? null : undefined
+  }
+}
+
+/**
+ * The folders directly in `dir` a repository search enters; none when it is gone, null past
+ * `room` of them or when it cannot be read, so the search counts as incomplete.
+ */
 function subfolders(dir: string, room: number): string[] | null {
-  const handle = openOrNull(dir)
+  const handle = openToSearch(dir)
+  if (handle === undefined) {
+    return null
+  }
   if (handle === null) {
     return []
   }
@@ -67,20 +82,33 @@ function subfolders(dir: string, room: number): string[] | null {
       }
     }
   } catch {
-    return found
+    return null
   } finally {
     handle.closeSync()
   }
   return found
 }
 
-/** The repositories at or a few levels below `dir`; null when it held too many folders to look. */
+/** Whether `dir` tops a repository; null when it cannot be read to tell. */
+function repoTopOrUnread(dir: string): boolean | null {
+  try {
+    return isRepoRoot(dir)
+  } catch {
+    return null
+  }
+}
+
+/** The repositories a few levels into `dir`; null when it held too many or unreadable folders. */
 export function reposWithin(dir: string): string[] | null {
   const found: string[] = []
   const queue = [{ dir, depth: 0 }]
   let listed = 1
   for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
-    if (isRepoRoot(next.dir)) {
+    const top = repoTopOrUnread(next.dir)
+    if (top === null) {
+      return null
+    }
+    if (top) {
       found.push(next.dir)
     }
     if (next.depth >= REPO_DEPTH) {
@@ -93,6 +121,40 @@ export function reposWithin(dir: string): string[] | null {
     listed += inside.length
     const depth = next.depth + 1
     queue.push(...inside.map((sub) => ({ dir: sub, depth })))
+  }
+  return found
+}
+
+/** What a search of each entry of some folders found, and the folders it could not search. */
+export interface ReposFound {
+  repos: string[]
+  unsearched: string[]
+}
+
+/**
+ * The repositories in each folder directly in `dirs`, each entry searched as `reposWithin` does
+ * with room of its own. A folder in `dirs` that is missing or no real folder is skipped; one, or
+ * an entry, with too many folders to search is named in `unsearched`.
+ */
+export function reposInEntries(dirs: readonly string[]): ReposFound {
+  const found: ReposFound = { repos: [], unsearched: [] }
+  for (const dir of dirs) {
+    if (fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory() !== true) {
+      continue
+    }
+    const entries = subfolders(dir, REPO_DIRS_MAX)
+    if (entries === null) {
+      found.unsearched.push(dir)
+      continue
+    }
+    for (const entry of entries) {
+      const repos = reposWithin(entry)
+      if (repos === null) {
+        found.unsearched.push(entry)
+      } else {
+        found.repos.push(...repos)
+      }
+    }
   }
   return found
 }

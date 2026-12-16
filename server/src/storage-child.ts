@@ -3,7 +3,7 @@ import path from 'node:path'
 import { walkSize, type Walked } from './dir-size.js'
 import { probeDocker } from './docker-engine.js'
 import { errorText } from './error-text.js'
-import { bornMs, findCandidates, lastChange, reposWithin } from './folder-scans.js'
+import { bornMs, findCandidates, lastChange, reposInEntries, reposWithin } from './folder-scans.js'
 import { heapPressed } from './heap-watch.js'
 import { lastUses } from './idle-walk.js'
 import type { FromWorker, ScanEntry, StorageJob, ToWorker, WalkedWire } from './storage-worker-protocol.js'
@@ -125,6 +125,8 @@ async function perform({ id, job }: Queued): Promise<unknown> {
       return job.dirs.map(bornMs)
     case 'repos':
       return reposWithin(job.dir)
+    case 'repos_each':
+      return reposInEntries(job.dirs)
     case 'candidates':
       return findCandidates(job.inside, job.from)
     case 'used':

@@ -52,6 +52,8 @@ const agentStorage = (n: number): AgentStorage => ({
   nightly_freed_week_bytes: 0,
   nightly_out: null,
   nightly_kept: [],
+  stale_clones: [],
+  stale_clone_count: 0,
 })
 
 /** Opens a folded settings card, which stays open once this browser opened it. */

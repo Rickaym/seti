@@ -5,7 +5,7 @@ import { paths } from './env.js'
 
 const GB = 1024 ** 3
 
-/** Tonight's nightly clean of a new agent: two clones removed, one slimmed, one kept; an orphan. */
+/** Tonight's nightly clean of a new agent: 2 removed, 1 slimmed, 1 kept, 2 stale; an orphan. */
 export async function seedNightlyClean(title: string): Promise<string> {
   const db = openSeedDb()
   const id = randomUUID()
@@ -33,6 +33,21 @@ export async function seedNightlyClean(title: string): Promise<string> {
       action === 'slimmed' ? 1 : 0,
       reason,
       at,
+    )
+  }
+  const day = 24 * 60 * 60_000
+  const stale: [string, string, number][] = [
+    ['rw/work/plt-7/widget', 'uncommitted changes', 12],
+    ['rw/tmp/spike', 'no pull request', 9],
+  ]
+  for (const [rel, kept, days] of stale) {
+    await db.run(
+      `INSERT INTO stale_clone (task_id, path, kept, born_ms, night) VALUES (?, ?, ?, ?, ?)`,
+      id,
+      rel,
+      kept,
+      Date.now() - days * day,
+      night,
     )
   }
   await db.run(
