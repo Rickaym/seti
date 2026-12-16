@@ -92,7 +92,9 @@ test('wake: Hey Seti and a command wakes an asleep EA', async ({ stack }) => {
   const bare = 10 + WAKES * WAKE_GAP_SECS
   const secs = bare + WAKE_GAP_SECS
   const timeline = new Timeline(stack.fakes, path.join(RESULTS, 'wake'))
-  const call = await startCall(stack, timeline, callerWav(timeline.dir, secs, [...lines, [bare, BARE]]))
+  const call = await startCall(stack, timeline, callerWav(timeline.dir, secs, [...lines, [bare, BARE]]), {
+    joins: true,
+  })
   await until(call, secs - 5)
   await client.put('/api/ea/settings', { data: before })
   await client.dispose()

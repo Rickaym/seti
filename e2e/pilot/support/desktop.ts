@@ -143,19 +143,35 @@ interface Opened {
   close: () => Promise<void>
 }
 
-/** Opens Seti, starts a call and keeps sampling the page until the call is closed. */
+interface StartOptions {
+  /** Runs on the browser before Seti opens. */
+  prepare?: (context: BrowserContext) => Promise<void>
+  joins?: boolean
+}
+
+/**
+ * Opens Seti, starts a call and keeps sampling the page until the call is closed. With `joins`,
+ * Seti joins the call on its own as the page opens, as with the wake word on, so nothing is
+ * pressed and the call counts from the page's opening, when the microphone starts.
+ */
 export async function startCall(
   stack: Stack,
   timeline: Timeline,
   wav: string,
-  prepare?: (context: BrowserContext) => Promise<void>,
+  { prepare, joins = false }: StartOptions = {},
 ): Promise<Call> {
   const { browser, context, close } = await openBrowser(stack, wav)
   await prepare?.(context)
   const page = context.pages()[0] ?? (await context.newPage())
-  await page.goto(`${stack.origin}/#agents`)
   await timeline.begin()
+  const loaded = timeline.mark('page-open')
+  await page.goto(`${stack.origin}/#agents`)
   timeline.watch(page)
+  if (joins) {
+    await page.getByRole('button', { name: 'Hang up the EA call', exact: true }).first().waitFor({ timeout: 60_000 })
+    timeline.mark('call-joined')
+    return { browser, context, page, timeline, opened: loaded, close }
+  }
   await callButton(page).click({ timeout: 60_000 })
   const opened = timeline.mark('call-pressed')
   return { browser, context, page, timeline, opened, close }
