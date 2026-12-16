@@ -18,8 +18,9 @@ import { shareInbox, type LeftFile, type Share } from '@/lib/share-inbox'
 import { openStartPage } from '@/lib/start-context'
 import { AgentPicker } from '@/panels/share/AgentPicker'
 import { carryToStart, sharedText } from '@/panels/share/share-draft'
-import { AttachButton, DraftAttachments } from '@/panels/tasks/AttachmentChips'
+import { AttachButton } from '@/panels/tasks/AttachmentChips'
 import { CommandField, ComposerStatus } from '@/panels/tasks/CommandField'
+import { DraftAttachments } from '@/panels/tasks/DraftChip'
 
 const SHELL_IN_SHARE =
   "Shell commands only run from the agent's own reply box, so the agent gets this as a message. Send anyway?"

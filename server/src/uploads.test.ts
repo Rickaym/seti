@@ -19,7 +19,7 @@ import { auditEvents } from './store/audit.js'
 import { userApi } from './test-api.js'
 import { USER_AUTH } from './test-auth.js'
 import { imageSize, sniff } from './upload-sniff.js'
-import { checkStaged, safeName, stageUpload } from './uploads.js'
+import { checkStaged, stageUpload } from './uploads.js'
 import { waitIdle } from './wait-idle.js'
 
 const sdk = await vi.hoisted(async () => {
@@ -150,26 +150,6 @@ describe('POST /api/uploads', () => {
   })
 })
 
-describe('safeName', () => {
-  it.each([
-    ['../../etc/passwd', null, 'passwd'],
-    ['C:\\Users\\ada\\shot.png', null, 'shot.png'],
-    ['.env', null, 'env'],
-    ['my report (final).pdf', null, 'my-report-final.pdf'],
-    ['\u00dcn\u00efcode \u0444\u0430\u0439\u043b.txt', null, '\u00dcn\u00efcode-\u0444\u0430\u0439\u043b.txt'],
-    ['', 'png', 'file.png'],
-    ['scan', 'pdf', 'scan.pdf'],
-  ])('makes %j safe', (name, ext, safe) => {
-    expect(safeName(name, ext)).toBe(safe)
-  })
-
-  it('keeps long names short, with their extension', () => {
-    const name = safeName(`${'a'.repeat(300)}.json`, null)
-    expect(name.length).toBeLessThanOrEqual(100)
-    expect(name.endsWith('.json')).toBe(true)
-  })
-})
-
 describe('sniff', () => {
   it('reads image sizes from PNG, GIF, JPEG and WebP headers', () => {
     expect(imageSize('image/png', png(800, 600))).toEqual([800, 600])
@@ -291,6 +271,28 @@ describe('attachments on messages', () => {
     expect(
       fs.readdirSync(path.join(agentPathsOnDisk(id).files, 'uploads')).toSorted((a, b) => a.localeCompare(b)),
     ).toEqual(['report-2.pdf', 'report.pdf'])
+  })
+
+  it('stores a renamed file under its new name, cleaned, and refuses a name with a folder in it', async () => {
+    const id = await newTask()
+    const paste = (await upload(JSON_PASTE, 'paste-1.json', 'paste')).data
+    const sent = await post(`/tasks/${id}/messages`, {
+      prompt: 'Read [retry config.json]',
+      attachments: [{ id: paste.id, token: '[retry config.json]', name: 'retry config.json' }],
+    })
+    expect(sent.status).toBe(200)
+    await waitIdle(id)
+    const [payload] = await prompts(id)
+    expect(payload?.attachments?.map((file) => file.name)).toEqual(['retry-config.json'])
+    expect(payload?.text).toContain('/uploads/retry-config.json (JSON')
+    const pdf = (await upload(new Uint8Array(PDF), 'report.pdf')).data
+    for (const name of ['../report.pdf', 'a\\b.pdf', 'bell\u0007.pdf', ' ', `${'a'.repeat(101)}.pdf`]) {
+      const refused = await post(`/tasks/${id}/messages`, {
+        prompt: 'Read [report.pdf]',
+        attachments: [{ id: pdf.id, token: '[report.pdf]', name }],
+      })
+      expect(refused.status, name).toBe(400)
+    }
   })
 
   it('replaces a planted uploads link with a real folder, so nothing lands outside', async () => {

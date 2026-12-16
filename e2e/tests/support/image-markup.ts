@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'
-import type { MessagePage } from '@seti/shared'
+import type { MessagePage, PromptPayload } from '@seti/shared'
 import { openSeedDb } from './db.js'
 import { paths } from './env.js'
 import { apiData, expect } from './fixtures.js'
@@ -75,13 +75,18 @@ export async function canvasPoint(canvas: Locator, fx: number, fy: number): Prom
   return { x: x + width * fx, y: y + height * fy }
 }
 
-/** The file the agent's second prompt carried, as it landed in the agent's workspace. */
-export async function sentFile(page: Page, id: string): Promise<{ name: string; bytes: Buffer }> {
+/** The agent's second prompt once it arrived: the first is the seeded one. */
+export async function sentPrompt(page: Page, id: string): Promise<PromptPayload> {
   const prompts = async () =>
     (await apiData<MessagePage>(page.request, `/tasks/${id}/messages?limit=50`)).messages.flatMap((row) =>
       row.kind === 'prompt' ? [row.payload] : [],
     )
   await expect.poll(async () => (await prompts()).length).toBe(2)
-  const name = (await prompts())[1]?.attachments?.[0]?.name ?? ''
+  return (await prompts())[1] ?? { text: '' }
+}
+
+/** The file the agent's second prompt carried, as it landed in the agent's workspace. */
+export async function sentFile(page: Page, id: string): Promise<{ name: string; bytes: Buffer }> {
+  const name = (await sentPrompt(page, id)).attachments?.[0]?.name ?? ''
   return { name, bytes: fs.readFileSync(path.join(paths.setiHome, 'workspace', id, 'uploads', name)) }
 }
