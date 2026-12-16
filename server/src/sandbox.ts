@@ -49,12 +49,19 @@ const HOME_EXCLUDED = ['seti-live', 'actions-runner', 'snap'] as const
 /** Seti's files with keys, transcripts and backups; not all of its home, which holds worktrees. */
 const SETI_SECRETS = ['*.env', 'seti.db*', 'backups', 'credentials', 'dev-credentials', 'sandbox-ca'] as const
 
-/** Files whose settings or hooks run outside the sandbox, so sandboxed agents cannot edit them. */
+/**
+ * Files whose settings or hooks run outside the sandbox, so sandboxed agents cannot edit them
+ * with the file tools: Claude Code's, and a repository's git config and hooks, which name
+ * programs git runs (`core.fsmonitor` on every `git status`) for whoever works there next.
+ */
 const RUNS_UNSANDBOXED = [
   '**/.claude/settings.json',
   '**/.claude/settings.local.json',
   '**/.claude/hooks',
   '**/.mcp.json',
+  '**/.git/config',
+  '**/.git/config.worktree',
+  '**/.git/hooks',
 ]
 
 const inHome = (ctx: SandboxContext, relative: string) => path.join(ctx.home, relative)

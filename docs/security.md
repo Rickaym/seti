@@ -1220,11 +1220,21 @@ Rules are read from the agent's own folder only, so the settings of an added fol
 an agent's calls. The user settings in a sandboxed agent's home are read-only.
 
 The shell Claude Code runs commands in reads its startup files (`.bashrc`, `.zshrc` and the like)
-before every command, so a function or trap written there would run in place of a command a rule
-allows, such as `gh pr view`. In a sandboxed agent's private home those files are empty and
-read-only. Outside the sandbox they are your own, so an agent's edit of them, of a repository's git
-hooks, of Claude Code's project settings or hooks and of `.mcp.json` asks you first, whatever the
-classifier says.
+and Claude Code's shell snapshot before every command, so a function or trap written there would run
+in place of a command a rule allows, such as `gh pr view`. In a sandboxed agent's private home those
+files are empty and read-only, the snapshot folder is empty and read-only (Claude Code runs commands
+without one), and a folder on PATH under that home which this machine lacks is empty and read-only,
+so the agent cannot put a program there that runs in place of the real one. Its file tools cannot
+edit a repository's `.git/config` or hooks, whose programs (such as `core.fsmonitor`, which every
+`git status` runs) would run for whoever works there next; Claude Code's own settings and hooks and
+`.mcp.json` are kept the same way.
+
+An agent outside the sandbox is not contained: it works as your user. Its file tools ask you before
+they edit the startup files in your home, your `~/.gitconfig`, a repository's `.git/config` or
+hooks, Claude Code's project settings or hooks and `.mcp.json`, whatever the classifier says. That
+ask covers the file tools only: a shell command that writes the same files is decided like any other
+command, by your rules and then the classifier. The startup files of the agent's own checkouts, such
+as a dotfiles repository, are ordinary files to it.
 
 ## The evidence ledger
 

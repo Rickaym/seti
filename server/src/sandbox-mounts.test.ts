@@ -19,7 +19,7 @@ import {
   WORK_DIR,
 } from './sandbox-mounts.js'
 import { resolverMounts } from './sandbox-resolver.js'
-import { STARTUP_BLANK } from './sandbox-startup.js'
+import { STARTUP_BLANK, STARTUP_NONE } from './sandbox-startup.js'
 
 const mountsOf = (layout: SandboxLayout) => sandboxMounts(layout, hostView(layout))
 
@@ -731,6 +731,23 @@ describe("a Codex agent's mounts", () => {
     expect(mountsOf(layout({ maintenance: { bare: true, writable: [] } })).map((mount) => mount.dest)).not.toContain(
       path.join(home, '.bashrc'),
     )
+  })
+
+  it("covers Claude Code's shell snapshots with an empty read-only folder, which Claude Code runs without", () => {
+    const snapshots = path.join(home, '.claude', 'shell-snapshots')
+    expect(find(mountsOf(layout()), snapshots)).toEqual([
+      { kind: 'ro-bind', src: path.join(taskDir, STARTUP_NONE), dest: snapshots },
+    ])
+  })
+
+  it('covers a folder on PATH under the home that the host lacks, and leaves the rest of PATH alone', () => {
+    const missing = path.join(home, '.local', 'planted-bin')
+    const there = make(home, '.local', 'real-bin')
+    const pathEnv = [missing, there, '/opt/absent/bin', '/usr/bin'].join(':')
+    const mounts = mountsOf(layout({ pathEnv }))
+    expect(find(mounts, missing)).toEqual([{ kind: 'ro-bind', src: path.join(taskDir, STARTUP_NONE), dest: missing }])
+    expect(find(mounts, there)).toEqual([{ kind: 'ro-bind', src: there, dest: there }])
+    expect(find(mounts, '/opt/absent/bin')).toEqual([])
   })
 
   it("cover Codex's sign-in, environments, instructions, roles, skills and the shell's startup files", () => {

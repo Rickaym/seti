@@ -104,6 +104,14 @@ describe('credentials and protected files', () => {
     expect(bash('rm -rf build', { mode: 'bypass', sandboxed: false })).toMatchObject({ verdict: 'allow', step: 'mode' })
   })
 
+  it("asks an unsandboxed agent before it edits the home's startup files, not those of its own checkout", () => {
+    expect(decideClaude('Edit', { file_path: `${HOME}/.bashrc` }, unsandboxed)).toMatchObject({
+      verdict: 'ask',
+      step: 'ask-rule',
+    })
+    expect(decideClaude('Edit', { file_path: `${CWD}/dotfiles/.bashrc` }, unsandboxed).step).not.toBe('ask-rule')
+  })
+
   it('asks for a write to the user settings of an unsandboxed agent, and denies it to a sandboxed one', () => {
     const file = `${CWD}/.claude/settings.json`
     expect(decideClaude('Edit', { file_path: file }, unsandboxed)).toMatchObject({ verdict: 'ask', step: 'ask-rule' })
