@@ -23,6 +23,7 @@ import {
   undoDone,
   undoLabel,
 } from './format.js'
+import { FrictionSection } from './friction.js'
 import manifest from './seti-mod.json' with { type: 'json' }
 
 const SHOWN_POLL_MS = 30_000
@@ -222,6 +223,7 @@ function Log({ api, log, onChange }: { api: UiModApi; log: DreamLog; onChange: (
       </p>
       <Results log={log} />
       <Trend nights={log.nights} />
+      <FrictionSection api={api} />
       <section aria-label="Nights" className="flex flex-col gap-3">
         {log.nights.length === 0 && <p className="text-muted-foreground">No dreams in these days.</p>}
         {log.nights.map((night, i) => (

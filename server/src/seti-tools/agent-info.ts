@@ -31,6 +31,7 @@ import { requireSubtask, taskDigest } from '../task-actions.js'
 import { taskFileContext } from '../task-file-context.js'
 import { recentFiles } from '../task-files-list.js'
 import { brief as briefOf } from './agents.js'
+import { ownFriction } from './friction.js'
 import { anyTask, liveTask, pickOne, taskRef } from './refs.js'
 import { ownSources, SOURCE_FILTERS } from './sources.js'
 import { setiTool, ToolRefusal } from './tool.js'
@@ -328,8 +329,9 @@ const getSubtask = setiTool({
 
 const findInTranscript = setiTool({
   name: 'find_in_transcript',
+  alwaysLoad: true,
   description:
-    "Find messages in one agent's transcript with some text, however far back, newest first, each with a line around the match. It searches the user's prompts, updates and the agent's replies; set include_tools to search tool calls and output, shell runs and Seti's notes too. Set where to sources to search the source items you read.",
+    "Find messages in one agent's transcript with some text, however far back, newest first, each with a line around the match. It searches the user's prompts, updates and the agent's replies; set include_tools to search tool calls and output, shell runs and Seti's notes too. Set where to sources to search the source items you read, or to friction to read your own friction ledger before retrying a call that failed the same way or after a refusal.",
   input: {
     task: taskRef,
     query: z.string().trim().min(1).optional(),
@@ -341,6 +343,9 @@ const findInTranscript = setiTool({
     const task = await liveTask(ref)
     if (where === 'sources') {
       return ownSources(ctx, task, { query, ...filters })
+    }
+    if (where === 'friction') {
+      return ownFriction(ctx, task, { query, since: filters.since, until: filters.until })
     }
     if (query === undefined) {
       throw new ToolRefusal('Give the text to find in the transcript as query.')

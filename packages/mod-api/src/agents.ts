@@ -105,6 +105,12 @@ export interface ModAttachment {
   body: Blob
 }
 
+/** A record in an agent's transcript to open it at, with the words its find opens with. */
+export interface ModAgentRecord {
+  message: number
+  find: string
+}
+
 /** Seti's agents as a mod's UI half reaches them: their views and list pieces. */
 export interface ModAgents {
   /** One agent or subagent behind an error boundary. */
@@ -131,8 +137,8 @@ export interface ModAgents {
   DRAG_TYPE: string
   /** The agents the list shows, archived ones aside; a hook. */
   useList: () => readonly TaskListEntry[]
-  /** Shows the agent, as a link to it does, or the Agents section without one. */
-  open: (id?: string) => void
+  /** Shows the agent as a link to it does, or the Agents section; `at` opens find on a record. */
+  open: (id?: string, at?: ModAgentRecord) => void
   /** Sends the agent a message as the user, as its reply box does, with any files attached. */
   send: (agent: string, prompt: string, files?: readonly ModAttachment[]) => Promise<void>
   /**

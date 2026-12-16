@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0
+
+The Dreams view gains Friction: each agent's top friction patterns and the fleet's, with counts,
+cost and a trend over the days, each opening the transcript records that show it. Needs mod API
+1.50.
+
 ## 1.5.0
 
 Dreams leaves the wide sidebar's row of tools: the command palette opens it, the phone's More page

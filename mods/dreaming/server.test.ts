@@ -1,6 +1,7 @@
-import type { DreamLog, ModRouteHandler, ServerModApi } from '@seti/mod-api'
+import type { DreamLog, FrictionLedger, FrictionPattern, ModRouteHandler, ServerModApi } from '@seti/mod-api'
 import { describe, expect, it, vi } from 'vitest'
 import { bytesText, cloneLine, cloneOwner, nightLine, runLine, signedBytes, undoLabel } from './format.js'
+import { builtText, findWord, patternLine } from './friction-format.js'
 import { dreamingServer } from './server.js'
 
 const FREED = { rebuildable: 0, clone: 0, trash: 0 }
@@ -25,10 +26,13 @@ const LOG: DreamLog = {
   },
 }
 
+const LEDGER: FrictionLedger = { days: 14, built_at: null, building: false, dates: [], fleet: [], agents: [] }
+
 function start() {
   const routes = new Map<string, ModRouteHandler>()
   const dreams = {
     log: vi.fn(async () => Promise.resolve(LOG)),
+    friction: vi.fn(async () => Promise.resolve(LEDGER)),
     shown: vi.fn(async () => Promise.resolve(false)),
   }
   const api = {
@@ -79,11 +83,47 @@ describe('the Dreaming server half', () => {
     expect(dreams.log).toHaveBeenLastCalledWith(30)
   })
 
+  it('reads the friction ledger of the days asked for, and 14 past 30 days', async () => {
+    const { routes, dreams } = start()
+    expect((await routes.get('GET /friction')?.(request({ days: '7' })))?.body).toEqual(LEDGER)
+    expect(dreams.friction).toHaveBeenLastCalledWith(7)
+    await routes.get('GET /friction')?.(request({ days: '31' }))
+    expect(dreams.friction).toHaveBeenLastCalledWith(14)
+  })
+
   it('says whether the Dreams entry shows, which it does not while Dreaming is off and unused', async () => {
     const { routes, dreams } = start()
     expect((await routes.get('GET /shown')?.(request({})))?.body).toEqual({ shown: false })
     dreams.shown.mockResolvedValueOnce(true)
     expect((await routes.get('GET /shown')?.(request({})))?.body).toEqual({ shown: true })
+  })
+})
+
+describe('friction in words', () => {
+  const pattern: FrictionPattern = {
+    kind: 'bad_args',
+    tool: 'mcp__seti__send_file',
+    fields: { code: 'too_big' },
+    label: 'mcp__seti__send_file: arguments fixed on retry (code too_big)',
+    count: 3,
+    calls: 3,
+    seconds: 300,
+    days: 2,
+    first_at: '2026-12-13T09:00:00.000Z',
+    last_at: '2026-12-14T09:00:00.000Z',
+    trend: [1, 2],
+    case: true,
+    others: 4,
+    refs: [],
+  }
+
+  it('says what a pattern cost, how many others hit it, and what find opens with', () => {
+    expect(patternLine(pattern)).toBe('3 times, 3 calls, 5 min, 2 days; 4 other agents')
+    expect(patternLine({ ...pattern, calls: 0, seconds: 10, others: 0, count: 1, days: 1 })).toBe('1 time, 1 day')
+    expect(findWord(pattern)).toBe('send_file')
+    expect(findWord({ ...pattern, tool: null, kind: 'turn_error' })).toBe('turn error')
+    expect(builtText({ built_at: null, building: true })).toBe(', building now')
+    expect(builtText({ built_at: null, building: false })).toBe(', not built yet')
   })
 })
 

@@ -569,7 +569,9 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.49.0, which adds the bundled-only `oauth.read` capability (`api.oauth.read`
+This Seti offers mod API 1.50.0, which adds the friction ledger to the server's `api.dreams`
+(`friction(days)`) and a record to `api.agents.open`, which opens the agent with find on that
+transcript row. 1.49.0 added the bundled-only `oauth.read` capability (`api.oauth.read`
 on the server and `api.signIns` in the UI, see Reading through a sign-in Seti holds). 1.48.0 dropped `api.terminals.openAlone`, a layout's `newTerminal`,
 the terminal the address names (`terminalId` and `route.terminal`) and a terminal source's
 `label`, since terminals live in agents' Terminal tabs and no longer show alone; a layout's

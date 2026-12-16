@@ -1,7 +1,9 @@
 import type { DreamSettings } from '@seti/shared'
 import { audit } from '../audit.js'
+import { inBackground } from '../background.js'
 import { tasks } from '../db.js'
 import { errorText } from '../error-text.js'
+import { buildNightLedger } from '../friction/job.js'
 import { dreamNights, dreamSettings, nightRuns } from '../store/dream-nights.js'
 import { startCloneSweep } from './clone-sweep.js'
 import { dreamGates } from './gates.js'
@@ -25,6 +27,8 @@ export interface DreamTickDeps {
   start: typeof startNightly
   /** Starts the night's sweep of finished clones while the workspace tidy is on. */
   sweep?: (night: string, until: number) => void
+  /** Builds the night's friction ledger once, with no model. */
+  ledger?: (night: string) => void
   random?: () => number
 }
 
@@ -164,6 +168,7 @@ export async function dreamTick(deps: DreamTickDeps): Promise<void> {
   if (!planned) {
     await nightRuns.retryCut(night, new Date(at + DREAM_GAP_MS).toISOString())
   }
+  deps.ledger?.(night)
   await startNext(night, end.getTime(), settings, deps)
   if (settings.cleanups) {
     deps.sweep?.(night, end.getTime())
@@ -175,7 +180,15 @@ let ticking: Promise<void> | null = null
 /** Ticks the nightly schedule every minute; a tick still going is not doubled. */
 export function startDreamTicker(): void {
   const tick = () => {
-    ticking ??= dreamTick({ now: Date.now, gates: dreamGates, start: startNightly, sweep: startCloneSweep })
+    ticking ??= dreamTick({
+      now: Date.now,
+      gates: dreamGates,
+      start: startNightly,
+      sweep: startCloneSweep,
+      ledger: (night) => {
+        inBackground('friction: the nightly build', async () => buildNightLedger(night))
+      },
+    })
       .catch((e: unknown) => {
         process.stderr.write(`dreams: the nightly tick failed: ${errorText(e)}\n`)
       })

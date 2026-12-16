@@ -39,6 +39,7 @@ async function agent(title: string, prompts: number, patch: { sandbox?: boolean 
 function harness(at: string) {
   const started: string[] = []
   const swept: string[] = []
+  const ledgers: string[] = []
   const state = {
     now: Date.parse(at),
     gate: null as string | null,
@@ -59,6 +60,9 @@ function harness(at: string) {
     sweep: (night) => {
       swept.push(night)
     },
+    ledger: (night) => {
+      ledgers.push(night)
+    },
   }
   const tick = async (iso?: string) => {
     if (iso !== undefined) {
@@ -66,7 +70,7 @@ function harness(at: string) {
     }
     await dreamTick(deps)
   }
-  return { started, swept, state, tick }
+  return { started, swept, ledgers, state, tick }
 }
 
 const finish = async (taskId: string) => {
@@ -213,10 +217,11 @@ describe('nightly Dreaming', () => {
   })
 
   it('sweeps finished clones in the window only while the workspace tidy is on', async () => {
-    const { swept, tick } = harness('2026-12-03T22:30:00Z')
+    const { swept, ledgers, tick } = harness('2026-12-03T22:30:00Z')
     await dreamSettings.set(ISTANBUL)
     await tick()
     expect(swept).toEqual([])
+    expect(ledgers).toEqual(['2026-12-04'])
     await dreamSettings.set({ ...ISTANBUL, cleanups: true })
     await tick('2026-12-03T22:31:00Z')
     expect(swept).toEqual(['2026-12-04'])

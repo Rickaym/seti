@@ -60,6 +60,7 @@ import {
 import { MESSAGE_EVENTS } from './schema-events.js'
 import { FOLDER_SETTINGS_WATCH } from './schema-folder-settings.js'
 import { FOLDER_SIZES, ROOT_SIZES } from './schema-folder-sizes.js'
+import { FRICTION_LEDGER } from './schema-friction.js'
 import { INITIAL } from './schema-initial.js'
 import { KNOWLEDGE } from './schema-knowledge.js'
 import { MEMORY_CAPS } from './schema-memory.js'
@@ -395,4 +396,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 213, name: 'message_search_stats', sql: MESSAGE_SEARCH_STATS },
   { version: 214, name: 'task_folder', sql: TASK_FOLDER },
   { version: 215, name: 'search_embedder', sql: SEARCH_EMBEDDER },
+  { version: 216, name: 'friction_ledger', sql: FRICTION_LEDGER },
 ]

@@ -120,6 +120,8 @@ class SettingsFake(FakeSeti):
         self.trash: list[dict[str, Any]] = []
         self.dreams_off: dict[str, list[str]] = {"tasks": [], "workspaces": []}
         self.dream_log: dict[str, Any] = {"days": 30, "nights": [], "totals": {"dreams": 0}}
+        self.friction: dict[str, Any] = {"days": 14, "built_at": None, "dates": [], "fleet": [], "agents": []}
+        self.friction_asked: list[dict[str, str]] = []
         self.dream_settings: dict[str, Any] = {
             "enabled": False,
             "window_start": "01:00",
@@ -385,6 +387,9 @@ class SettingsFake(FakeSeti):
                 return ok(self.dreams_off)
             case "GET", ["dreams", "log"]:
                 return ok(self.dream_log)
+            case "GET", ["dreams", "friction"]:
+                self.friction_asked.append(dict(params))
+                return ok(self.friction)
             case "GET", ["dreams", "cleanups"]:
                 return ok(self.cleanups)
             case "GET", ["dreams", "tidies"]:
@@ -1157,6 +1162,36 @@ async def test_dreams_are_read_and_dream_now_started_for_every_agent_after_a_yes
     assert "one sandboxed dream of each agent" in asked.text
     assert started.text == "Dream now started for 3 agents, one after another."
     assert writes(fake)[-1][0:2] == ("POST", "/api/dreams/now")
+
+
+async def test_the_friction_ledger_is_read_for_the_fleet_and_one_agent_without_any_text(
+    tools: EaTools, fake: SettingsFake
+) -> None:
+    empty = await tools.call("dreams", {"friction": True})
+    assert empty.text == "No friction in the last 14 days."
+    merge = {"label": "Bash gh pr merge: asked the user (approved)", "count": 9, "calls": 0, "days": 3}
+    fake.friction = {
+        "days": 14,
+        "fleet": [{**merge, "seconds": 1500, "agents": 4, "case": True}],
+        "agents": [
+            {
+                "task_id": TASK_LOGOUT,
+                "title": "Fix the logout button",
+                "patterns": [{**merge, "seconds": 600, "others": 3, "case": True, "refs": [{"id": 4}]}],
+            }
+        ],
+    }
+    fleet = await tools.call("dreams", {"friction": True})
+    assert fleet.text.splitlines() == [
+        "Friction across agents, last 14 days, by cost:",
+        "- Bash gh pr merge: asked the user (approved): 9 times, 25 min, 3 days, 4 agents, repeats",
+        "Fix the logout button, last 14 days:",
+        "- Bash gh pr merge: asked the user (approved): 9 times, 10 min, 3 days, 3 other agents, repeats",
+    ]
+    one = await tools.call("dreams", {"friction": True, "task": "logout"})
+    assert "Fix the logout button, last 14 days:" in one.text
+    assert fake.friction_asked[-1] == {"days": "14", "task": TASK_LOGOUT}
+    assert fake.friction_asked[0] == {"days": "14"}
 
 
 async def test_dreaming_names_the_agents_and_workspaces_switched_out(

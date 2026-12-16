@@ -1,4 +1,4 @@
-import { dreamLogQuery, dreamNowInput, dreamSettingsInput, dreamToggle } from '@seti/shared'
+import { dreamLogQuery, dreamNowInput, dreamSettingsInput, dreamToggle, frictionQuery } from '@seti/shared'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { undoTidy } from '../dreams/config-undo.js'
@@ -7,6 +7,7 @@ import { dreamNight } from '../dreams/nights.js'
 import { dreamNow } from '../dreams/now.js'
 import { setTaskDreaming, setWorkspaceDreaming, updateDreamSettings } from '../dreams/settings.js'
 import { emptyTrash, restoreFromTrash } from '../dreams/trash.js'
+import { frictionFor } from '../friction/job.js'
 import { ok, valid, validJson } from '../http.js'
 import { dreamOptOuts, dreamSettings } from '../store/dream-nights.js'
 import { dreamCleanups, trashItems } from '../store/dream-proposals.js'
@@ -40,6 +41,10 @@ export const dreamRoutes = new Hono()
   .put('/settings', validJson(dreamSettingsInput), async (c) => ok(c, await updateDreamSettings(c.req.valid('json'))))
   .get('/log', valid('query', dreamLogQuery), async (c) => ok(c, await dreamLog(c.req.valid('query').days)))
   .post('/now', validJson(dreamNowInput), async (c) => ok(c, await dreamNow()))
+  .get('/friction', valid('query', frictionQuery), async (c) => {
+    const { task, days } = c.req.valid('query')
+    return ok(c, await frictionFor(days, task === undefined ? undefined : (await requireTask(task)).id))
+  })
   .get('/cleanups', valid('query', taskQuery), async (c) =>
     ok(c, await dreamCleanups.ofTask((await requireTask(c.req.valid('query').task)).id, LISTED)),
   )

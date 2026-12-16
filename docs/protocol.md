@@ -3071,7 +3071,7 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   framed as reference, not instructions. Notes go stale by `note_stale`.
 - LVL-16: The tools agents call most (`set_status`, `link_pr`, `post_team_chat`, `send_file`,
   `request_change`) and every seti tool Seti's instructions to agents name (`ask_question`,
-  `ask_secret`, `await_agent`) MUST be listed as always loaded, so a runtime that defers tools
+  `ask_secret`, `await_agent`, `find_in_transcript`) MUST be listed as always loaded, so a runtime that defers tools
   behind a tool search never has an agent call them without their input schema. `set_status` keeps the first
   60 characters of a longer text instead of refusing it.
 - LVL-17: An agent at `self` or `full` MUST be able to read every runtime and model the control
@@ -3930,6 +3930,57 @@ Optional and off by default: a maintenance session per agent that consolidates i
   agent moves in all, and it must have a session; after that, up to `root_moves` a night. The
   first turn after a move that ends idle records whether it carried on the session and is audited.
   An agent whose move the user took back is left where it is.
+- DRM-22: The control room keeps a friction ledger with no model: per agent, UTC day and
+  signature, the count, the calls and seconds it cost, the first and last time and at most
+  `refs_kept` transcript record ids. It reads only records it already holds: the transcript's
+  tool calls and their ends, policy denials, turn ends, the user's messages and its own notes,
+  permission requests, and the audit events of held egress writes, blocked keys and continues
+  after a usage limit. Every unarchived agent is covered, sandboxed or not; no session is needed.
+  A row MUST NOT hold an argument value, a message, file content, error text, a secret, a phone
+  number or an email address.
+- DRM-23: A signature is a kind, a tool and structured fields. The kinds: a failed call of a
+  tool other than a shell followed in the same turn by a call of it with other arguments that
+  succeeded (`bad_args`, with the argument names that changed); the same failing call again with
+  no edit between (`repeat_failure`); a host and port the sandbox refused, an egress write held,
+  a key blocked (`refusal`); a permission request by outcome (approved, denied, timed out) with
+  its wait, and after a timeout whether the agent asked again within `ask_again`, its turn ended
+  within `timeout_end` or it carried on (`permission`); a classifier denial (`classifier`) and any
+  other denial (`denied`); a turn that ended interrupted, cut by a restart and resumed, or in
+  error (`interrupted`, `restart`, `turn_error`); a wait for a usage limit with its time
+  (`limit_wait`); the same call with the same arguments `loop_repeats` times in one turn
+  (`loop`); `search_run` reads and searches before a turn's first edit (`search_run`); and an
+  owner message that stopped a running turn, or the same one sent again within `restate`
+  (`correction`). The fields kept: an issue code with its argument path, in the call's own
+  argument names, and its limit; a JSON-RPC code or a listed system error code; an HTTP status;
+  an exit code; a command's program and, for a listed program with commands such as git or gh,
+  the words that name the command; a refused host and port. Each field is kept only in its fixed
+  form; the text read to find it is not kept.
+  Why: a signature has to be the same on every day and in every agent to be counted, and it has
+  to be safe to show any agent and the EA.
+- DRM-24: Once a night, after the night is planned, the control room builds the ledger of every
+  covered agent and drops days older than `friction_keep`, and audits one line with the agents,
+  the signatures, the occurrences, the cases and the rows dropped. A build reads again from the day
+  the agent's last build ran, or the last `friction_first` days the first time, and replaces those
+  days in one transaction, so building again leaves the same rows. A read of one agent's ledger
+  first brings that agent up to date; a read of every agent's starts a build in the background
+  when the last is older than `friction_refresh`, and says while one runs.
+- DRM-25: A signature is a case when it came back on `case_days` days in one agent's window, or
+  hit `fleet_agents` agents within `fleet_days`. Approvals of the same tool and command words,
+  `rule_approvals` or more, are a rule candidate: the narrowest words first, and shorter words
+  only for the approvals the narrower ones leave out; a shell command with no plain words makes
+  none. Every threshold is in `server/src/friction/thresholds.ts`.
+- DRM-26: The Dreams view shows Friction: the fleet's signatures with the count of agents, never a
+  record or an agent's name, and each agent's top `top_patterns` with counts, cost and a trend
+  over the days, each opening its records in the agent's transcript. The EA's dreams tool reads
+  the same for every agent or one. An agent at Seti control Self or Full reads only its own ledger,
+  through `find_in_transcript` with `where` friction, by period or by words that match a tool,
+  error code, refusal or label, with per signature the count of other agents that hit it; naming
+  another agent MUST be refused. Such an agent is told in its context that the ledger exists and
+  to read it before retrying a call that failed the same way and after a refusal.
+- DRM-27: What the ledger cannot find mechanically is left out: a Retry turn is not a correction,
+  since the continue after a usage limit sends the same message; an owner message that rewrites
+  or corrects in other words, the user's edits to drafts, and commands the user runs for an agent
+  have no signal in the records but their text.
 
 ## 16. Audit
 
@@ -5088,6 +5139,7 @@ others.
 | Briefs       | `brief_chars` 12,000. Built from the first 20 and the newest 1,200 transcript rows.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Delegates    | `delegate_wait` 60 min. `delegates_running` 4 a caller. `delegates_install` 12. `delegate_budget` $10 a caller in 24 hours. Depth 1. Workers off by default (LVL-22). At `self`: `workers_live` 6, `workers_hour` 8.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | Dreams       | Window 01:00 to 05:00. `dream_gap` 2 min. `dream_retry` 10 min. `dream_steps` 60. `dream_time` 20 min. `dream_budget` $1. Night budget $5. `dream_gates`: five-hour use 60%, weekly 85%, load 0.75 x cores, 5 GB free. `dream_digest` 40,000 characters. `dream_log` 30 days. Memory folder 512 KB, 100 files. `dream_proposals` 10. `dream_quiet` 30 days. `dream_tidies` 5. `tidy_rebuildable` 7 days. `tidy_unused` 14 days. `clone_idle` 14 days. `clone_quiet` 24 h. `clone_slim_wait` 3 nights. `clone_sweep_time` 1 h. `move_quiet` 24 h. `move_grace` 14 days. `root_moves` 3 a night. `tmp_idle` 2 days. `cache_idle` 7 days. `tidy_listed` 30. `tidy_listed_min` 1 MB. `tidy_scan` 500,000 entries or 60 s. `trash_keep` 14 days. `trash_keep_tight` 3 days. `trash_item_max` 5 GB. |
+| Friction     | `refs_kept` 10. `friction_first` 7 days. `friction_keep` 35 days. `friction_refresh` 15 min. `ask_again` 60 min. `timeout_end` 5 min. `loop_repeats` 3. `search_run` 30. `restate` 10 min. `case_days` 2. `fleet_agents` 3 within `fleet_days` 7. `rule_approvals` 3. `top_patterns` 8.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 ## Appendix B. Retired identifiers
 

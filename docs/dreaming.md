@@ -131,6 +131,18 @@ For an agent with a root, the same sweep first looks into the root while the age
 days, unless one holds unsaved work, and the package caches in the agent's home once the agent did
 no work for a week. The same line on the Dreams view says what it cleared and pruned.
 
+## The friction ledger
+
+Each night, after the night is planned, Seti counts what slowed each agent down from records it
+already holds, with no model (DRM-22 to DRM-27): calls fixed on retry, the same failure again,
+refusals, permission waits and timeouts, denials, loops, turn errors, long reading before an edit,
+and messages that stopped a turn. `server/src/friction/records.ts` reduces the transcript,
+requests and audit events to tool names, argument hashes, command words and structured error
+fields; `detect.ts` finds the signatures; `build.ts` writes one row per agent, day and signature;
+`ledger.ts` and `rules.ts` turn them into patterns, cases and rule candidates when they are read.
+Every threshold is in `thresholds.ts`. A new signature needs a structured field to key on: if the
+only signal is text, it stays out.
+
 ## Tuning dreams
 
 Change the wording in `server/src/dreams/prompt.ts`, keep each change small, and compare reports
