@@ -12,7 +12,7 @@ import { assistant, toolResult, toolUse } from '../subtask-fixtures.js'
 import { userApi } from '../test-api.js'
 import { EA_AUTH } from '../test-auth.js'
 import { buildAgent, buildLedger } from './build.js'
-import { buildNightLedger } from './job.js'
+import { buildNightLedger, freshenAgent } from './job.js'
 import { readLedger } from './ledger.js'
 
 /** Values planted in arguments and error bodies, which must reach nothing the ledger serves. */
@@ -251,6 +251,21 @@ describe('retention', () => {
     expect(await buildAgent(B, NOW)).not.toBeNull()
     const days = await sql<{ day: string }[]>`SELECT day FROM friction_day WHERE task_id = ${B} ORDER BY day LIMIT 1`
     expect(days[0]?.day ?? '').toBe('2026-12-14')
+  })
+})
+
+describe('freshness', () => {
+  it('builds again when a request is decided after the last build, and reuses a fresh build', async () => {
+    await buildAgent(B, NOW)
+    expect(await buildAgent(B, NOW)).toBeNull()
+    const at = new Date(Date.now() + 1000).toISOString()
+    await sql`INSERT INTO permission_request (id, task_id, tool_name, summary, input, state, created_at, decided_at)
+      VALUES ('friction-b-late', ${B}, 'Bash', 'late', ${JSON.stringify({ command: 'git status' })}, 'allowed',
+        ${at}, ${at})`
+    expect(await buildAgent(B, NOW)).not.toBeNull()
+    const lastId = vi.spyOn(frictionStore, 'lastId')
+    await freshenAgent(B)
+    expect(lastId).not.toHaveBeenCalled()
   })
 })
 

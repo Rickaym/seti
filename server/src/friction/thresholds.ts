@@ -38,6 +38,8 @@ export const FRICTION = {
   fleetPatterns: 12,
   /** A read rebuilds the ledger in the background when its last build is older than this. */
   refreshMinutes: 15,
+  /** A read of one agent's ledger builds it again only when its last build is this old. */
+  readRefreshSeconds: 60,
   /** Transcript rows read per page while building, and the pause after each page. */
   pageRows: 100,
   pagePauseMs: 50,

@@ -91,9 +91,12 @@ function dayRows(taskId: string, found: readonly Occurrence[]): FrictionDayRow[]
  */
 export async function buildAgent(taskId: string, at = new Date(), pauseMs = FRICTION.pagePauseMs) {
   const today = utcDay(at)
-  const scan = await frictionStore.scan(taskId)
-  const lastId = await frictionStore.lastId(taskId)
-  if (scan?.from_day === today && scan.last_id === lastId) {
+  const [scan, lastId, changed] = await Promise.all([
+    frictionStore.scan(taskId),
+    frictionStore.lastId(taskId),
+    frictionStore.changedAt(taskId),
+  ])
+  if (scan?.from_day === today && scan.last_id === lastId && (changed === null || changed <= scan.built_at)) {
     return null
   }
   const oldest = addDays(today, -FRICTION.keepDays)

@@ -67,6 +67,8 @@ const threadTool = (call: Pick<OpenCall, 'thread' | 'tool'>) => `${call.thread}\
 class FrictionDetector {
   readonly found: Occurrence[] = []
   private readonly calls = new Map<string, OpenCall>()
+  /** Each call's command words, kept past its end for a policy row written after the result. */
+  private readonly prefixes = new Map<string, string | null>()
   private readonly failed = new Map<string, Failure>()
   private readonly fixes = new Map<string, Fix>()
   private readonly repeats = new Map<string, Map<string, Repeat>>()
@@ -150,6 +152,7 @@ class FrictionDetector {
       refusedBy: this.refusedBy(record),
     }
     this.calls.set(record.callId, call)
+    this.prefixes.set(record.callId, record.prefix)
     const fix = this.fixes.get(threadTool(call))
     if (fix?.next === null) {
       fix.next = record.callId
@@ -296,7 +299,7 @@ class FrictionDetector {
 
   private policy(record: Of<'policy'>): void {
     this.denied.add(record.callId)
-    const prefix = this.calls.get(record.callId)?.prefix ?? null
+    const prefix = this.prefixes.get(record.callId) ?? null
     this.add(record.classifier ? 'classifier' : 'denied', record.tool, prefixed(prefix), { ...record, calls: 1 })
   }
 

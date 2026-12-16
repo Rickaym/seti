@@ -196,4 +196,31 @@ describe('friction on transcripts shaped as Claude Code writes them', () => {
       `Sign-in needed for ${tool}`,
     )
   })
+
+  it('counts a classifier denial once even when its row comes after the error result', () => {
+    const denial = (callId: string): MessageBody =>
+      ({
+        kind: 'sdk',
+        payload: {
+          type: 'system',
+          subtype: 'permission_denied',
+          tool_use_id: callId,
+          tool_name: 'Bash',
+          decision_reason_type: 'classifier',
+          message: 'Denied by the classifier',
+        },
+      }) as MessageBody
+    const deny = { command: 'git push --force origin main' }
+    const rows = [
+      ...called('a', 'Bash', deny, { text: 'Denied by the classifier', isError: true }),
+      row(denial('a')),
+      ...called('b', 'Bash', deny, { text: 'Denied by the classifier', isError: true }),
+      row(denial('b')),
+      turnEnd(),
+    ]
+    expect(kinds(rows)).toEqual([
+      ['classifier', { prefix: 'git push' }],
+      ['classifier', { prefix: 'git push' }],
+    ])
+  })
 })

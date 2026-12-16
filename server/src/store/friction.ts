@@ -85,6 +85,16 @@ export const frictionStore = {
     sql<FrictionAuditRow[]>`SELECT at, kind, detail FROM audit_event
       WHERE kind = ANY(${[...FRICTION_AUDIT_KINDS]}) AND subject_type = 'task' AND subject_id = ${taskId}
         AND at >= ${fromIso} ORDER BY id`,
+  /** When the agent's last request or counted audit event was opened or decided, or null. */
+  changedAt: async (taskId: string): Promise<string | null> =>
+    (
+      await sql<{ at: string | null }[]>`SELECT greatest(
+          (SELECT max(greatest(created_at, coalesce(decided_at, created_at))) FROM permission_request
+            WHERE task_id = ${taskId}),
+          (SELECT max(at) FROM audit_event WHERE kind = ANY(${[...FRICTION_AUDIT_KINDS]})
+            AND subject_type = 'task' AND subject_id = ${taskId}),
+          (SELECT max(created_at) FROM away_item WHERE task_id = ${taskId})) AS at`
+    ).at(0)?.at ?? null,
   /** The calls Away denied for the agent, with when each Away began and, once over, ended. */
   awayDenials: async (taskId: string): Promise<AwayDenial[]> =>
     sql<AwayDenial[]>`SELECT i.ask_key, i.away_since AS since, (

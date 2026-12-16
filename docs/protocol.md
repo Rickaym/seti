@@ -4020,15 +4020,17 @@ Optional and off by default: a maintenance session per agent that consolidates i
   form; the text read to find it is not kept.
   Why: a signature has to be the same on every day and in every agent to be counted, and it has
   to be safe to show any agent and the EA.
-- DRM-25: Once a night, after the night is planned, the control room builds the ledger of every
+- DRM-25: Once a night, after the night is planned and on a tick the dream gates (plan use, host
+  load, free disk) and the night's budget let through, the control room builds the ledger of every
   covered agent and drops days older than `friction_keep`, and audits one line with the agents,
   the signatures, the occurrences, the cases and the rows dropped; a night whose build failed is
   built again on a later tick. While Dreaming is off the ledger is built only when it is read. A
   build reads again from the day the agent's last build ran, or the last `friction_first` days the
   first time, never more than `friction_keep` days back, replaces those days and drops the agent's
   days older than `friction_keep` in one transaction, so building again leaves the same rows. A
-  build rereads the current day in full. A read of one agent's ledger
-  first brings that agent up to date; a read of every agent's starts a build in the background
+  build rereads the current day in full, and runs only when the agent's transcript, requests,
+  counted audit events or Away's denials changed since its last build. A read of one agent's
+  ledger first brings that agent up to date, at most once per `friction_read`; a read of every agent's starts a build in the background
   when the last is older than `friction_refresh`, and says while one runs.
 - DRM-26: A signature is a case when it came back on `case_days` days in one agent's window, or
   hit `fleet_agents` agents within `fleet_days`. Approvals of the same tool and command words,
@@ -5209,7 +5211,7 @@ others.
 | Briefs       | `brief_chars` 12,000. Built from the first 20 and the newest 1,200 transcript rows.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Delegates    | `delegate_wait` 60 min. `delegates_running` 4 a caller. `delegates_install` 12. `delegate_budget` $10 a caller in 24 hours. Depth 1. Workers off by default (LVL-22). At `self`: `workers_live` 6, `workers_hour` 8.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | Dreams       | Window 01:00 to 05:00. `dream_gap` 2 min. `dream_retry` 10 min. `dream_steps` 60. `dream_time` 20 min. `dream_budget` $1. Night budget $5. `dream_gates`: five-hour use 60%, weekly 85%, load 0.75 x cores, 5 GB free. `dream_digest` 40,000 characters. `dream_log` 30 days. Memory folder 512 KB, 100 files. `dream_proposals` 10. `dream_quiet` 30 days. `dream_tidies` 5. `tidy_rebuildable` 7 days. `tidy_unused` 14 days. `clone_idle` 14 days. `clone_quiet` 24 h. `clone_slim_wait` 3 nights. `clone_sweep_time` 1 h. `move_quiet` 24 h. `move_grace` 14 days. `root_moves` 3 a night. `tmp_idle` 2 days. `cache_idle` 7 days. `tidy_listed` 30. `tidy_listed_min` 1 MB. `tidy_scan` 500,000 entries or 60 s. `trash_keep` 14 days. `trash_keep_tight` 3 days. `trash_item_max` 5 GB. |
-| Friction     | `refs_kept` 10. `friction_first` 7 days. `friction_keep` 35 days. `friction_refresh` 15 min. `ask_again` 60 min. `timeout_end` 5 min. `loop_repeats` 3. `search_run` 30. `restate` 10 min. `restate_words` 4. `fix_seconds` 5 min. `case_days` 2. `fleet_agents` 3 within `fleet_days` 7. `rule_approvals` 3. `top_patterns` 8.                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Friction     | `refs_kept` 10. `friction_first` 7 days. `friction_keep` 35 days. `friction_refresh` 15 min. `friction_read` 1 min. `ask_again` 60 min. `timeout_end` 5 min. `loop_repeats` 3. `search_run` 30. `restate` 10 min. `restate_words` 4. `fix_seconds` 5 min. `case_days` 2. `fleet_agents` 3 within `fleet_days` 7. `rule_approvals` 3. `top_patterns` 8.                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ## Appendix B. Retired identifiers
 

@@ -56,9 +56,15 @@ async function freshenFleet(at = new Date()): Promise<void> {
   }
 }
 
-/** Brings one agent's ledger up to date before it is read; cheap once its first build ran. */
+/**
+ * Brings one agent's ledger up to date before it is read, at most once per `readRefreshSeconds`,
+ * so frequent reads do not parse the agent's day again each time.
+ */
 export async function freshenAgent(taskId: string, at = new Date()): Promise<void> {
-  await buildOne(taskId, at)
+  const builtAt = (await frictionStore.scan(taskId))?.built_at
+  if (builtAt === undefined || at.getTime() - Date.parse(builtAt) >= FRICTION.readRefreshSeconds * 1000) {
+    await buildOne(taskId, at)
+  }
 }
 
 /** The ledger as the Dreams view and the EA read it: one agent brought up to date first. */

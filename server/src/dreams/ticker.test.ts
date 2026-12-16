@@ -218,10 +218,14 @@ describe('nightly Dreaming', () => {
     })
   })
 
-  it('sweeps finished clones in the window only while the workspace tidy is on', async () => {
-    const { swept, ledgers, tick } = harness('2026-12-03T22:30:00Z')
+  it('sweeps clones only while the workspace tidy is on, and builds friction only past the gates', async () => {
+    const { swept, ledgers, state, tick } = harness('2026-12-03T22:30:00Z')
     await dreamSettings.set(ISTANBUL)
+    state.gate = 'The host is busy.'
     await tick()
+    expect(ledgers).toEqual([])
+    state.gate = null
+    await tick('2026-12-03T22:30:30Z')
     expect(swept).toEqual([])
     expect(ledgers).toEqual(['2026-12-04'])
     await dreamSettings.set({ ...ISTANBUL, cleanups: true })

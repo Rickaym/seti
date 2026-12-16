@@ -29,12 +29,18 @@ export const withoutExit = (fields: FrictionFields): FrictionFields =>
 export const deniedWhileAway = (away: readonly AwayDenial[], call: Pick<Request, 'at'> & { askKey: string }) =>
   away.some((one) => one.ask_key === call.askKey && one.since <= call.at && (one.until === null || call.at < one.until))
 
-/** The calls a request turned down, timed out on or dropped: none of them failed by itself. */
+/**
+ * The calls a request turned down, timed out on or dropped, or a policy denied, whichever row
+ * comes first in the transcript: none of them failed by itself.
+ */
 export function refusedCalls(records: readonly FrictionRecord[]): Set<string> {
   const refused = new Set<string>()
   for (const record of records) {
-    if (record.type === 'request' && record.callId !== null && record.outcome !== 'approved') {
-      refused.add(record.callId)
+    if (
+      record.type === 'policy' ||
+      (record.type === 'request' && record.callId !== null && record.outcome !== 'approved')
+    ) {
+      refused.add(record.callId ?? '')
     }
   }
   return refused
