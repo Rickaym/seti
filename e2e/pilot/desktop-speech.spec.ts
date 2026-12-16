@@ -10,6 +10,8 @@ const UNSPOKEN = ['hashtag', 'plain text', 'plaintext', 'markdown', 'content typ
 const ANNOUNCE_WAIT_SECS = 80
 const WAKES = 10
 const WAKE_GAP_SECS = 20
+/** Said while asleep without the phrase, which the EA must not answer. */
+const BARE = 'What is on my list?'
 const COMMANDS = [
   'what is on my list',
   'read me the last update',
@@ -83,12 +85,14 @@ test('wake: Hey Seti and a command wakes an asleep EA', async ({ stack }) => {
     baseURL: stack.origin,
     extraHTTPHeaders: { authorization: `Bearer ${stack.userToken}` },
   })
-  const before = (await (await client.get('/api/ea/settings')).json()) as Record<string, unknown>
-  await client.put('/api/ea/settings', { data: { ...before, wake_enabled: true, keep_awake_seconds: 5 } })
+  const before = ((await (await client.get('/api/ea/settings')).json()) as { data: Record<string, unknown> }).data
+  const on = await client.put('/api/ea/settings', { data: { ...before, wake_enabled: true, keep_awake_seconds: 5 } })
+  expect(on.ok()).toBe(true)
   const lines: Script = COMMANDS.slice(0, WAKES).map((command, i) => [10 + i * WAKE_GAP_SECS, `Hey Seti, ${command}.`])
-  const secs = 10 + WAKES * WAKE_GAP_SECS + 10
+  const bare = 10 + WAKES * WAKE_GAP_SECS
+  const secs = bare + WAKE_GAP_SECS
   const timeline = new Timeline(stack.fakes, path.join(RESULTS, 'wake'))
-  const call = await startCall(stack, timeline, callerWav(timeline.dir, secs, lines))
+  const call = await startCall(stack, timeline, callerWav(timeline.dir, secs, [...lines, [bare, BARE]]))
   await until(call, secs - 5)
   await client.put('/api/ea/settings', { data: before })
   await client.dispose()
@@ -109,7 +113,14 @@ test('wake: Hey Seti and a command wakes an asleep EA', async ({ stack }) => {
   await verdict(
     call,
     'wake',
-    () => [check('woke on every phrase', woke() === WAKES, `${String(woke())} of ${String(WAKES)}`)],
+    () => {
+      const asleep = call.opened + bare * 1000
+      const answered = timeline.ea('model', asleep).map((row) => String(row.heard))
+      return [
+        check('woke on every phrase', woke() === WAKES, `${String(woke())} of ${String(WAKES)}`),
+        check('no answer without the phrase', answered.length === 0, answered.join(' / ')),
+      ]
+    },
     () => [`woke ${String(woke())} of ${String(WAKES)}`, ...written().map((text) => `heard: ${text}`)],
   )
 })
