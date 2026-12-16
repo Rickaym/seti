@@ -126,8 +126,8 @@ function AgentRow({ agent, onClean }: { agent: AgentStorage; onClean: () => void
   const running = agent.state === 'running'
   const nothing = agent.rebuildable_bytes === 0
   return (
-    <li className="flex min-h-11 items-center gap-3 px-3 py-2">
-      <div className="min-w-0 flex-1">
+    <li className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
+      <div className="min-w-40 flex-1">
         <div className="flex min-w-0 items-center gap-2">
           <a
             href={treeLink(agent.task_id)}
@@ -147,22 +147,24 @@ function AgentRow({ agent, onClean }: { agent: AgentStorage; onClean: () => void
           {measuredWords(agent)}
         </div>
       </div>
-      <span className="shrink-0 text-right tabular-nums">{sizeLabel(agent.size)}</span>
-      <StorageNightlySwitch agent={agent} />
-      <Hint text={running ? 'Clean waits until the agent stops' : 'Remove rebuildable folders after a preview'}>
-        <span>
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label={`Clean ${agent.title}`}
-            disabled={running || nothing}
-            onClick={onClean}
-          >
-            <BrushCleaning />
-            <span className="max-sm:sr-only">Clean</span>
-          </Button>
-        </span>
-      </Hint>
+      <div className="ml-auto flex shrink-0 items-center gap-3">
+        <span className="text-right tabular-nums">{sizeLabel(agent.size)}</span>
+        <StorageNightlySwitch agent={agent} />
+        <Hint text={running ? 'Clean waits until the agent stops' : 'Remove rebuildable folders after a preview'}>
+          <span>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label={`Clean ${agent.title}`}
+              disabled={running || nothing}
+              onClick={onClean}
+            >
+              <BrushCleaning />
+              <span className="max-sm:sr-only">Clean</span>
+            </Button>
+          </span>
+        </Hint>
+      </div>
     </li>
   )
 }
