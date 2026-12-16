@@ -103,6 +103,15 @@ third-party mod may use these contribution points:
 | `taskEvents`        | Agent events it hears, with the `tasks.read` capability                          |
 | `messagingAdapters` | The sends of a messaging service, with `messaging.adapter`; see below            |
 
+A boolean setting may name up to 10 keys of the mod's own storage in `forgets`, such as
+`"forgets": ["self"]`. When the setting is saved off, from its settings page, the API or the
+settings document, and whether the mod runs or not, Seti records the settings change and then
+deletes those keys, whatever they hold. The audit log names the keys that went
+(`mod.data_forgotten`), or the ones it could not delete (`mod.data_forget_failed`, and the save
+answers 500), never their values, and whoever saved it: the user, the EA or an agent. The EA and
+agents at Full may save it wherever they may change the mod at all, so declare `forgets` only on
+data a delegate may make the mod drop, or make the mod the user's alone.
+
 Routes, public paths, input hooks, shortcuts, status markers, agent accents, styles, host proxies,
 PR decorators, fence renderers, transcript blocks and PR chips stay with the mods Seti ships. A third-party command binds no key
 chord, and a third-party file viewer cannot take Seti's own file kinds, serve pages or sit behind a
@@ -569,9 +578,12 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.54.0, which adds the friction ledger to the server's `api.dreams`
+This Seti offers mod API 1.55.0, which adds the friction ledger to the server's `api.dreams`
 (`friction(days)`) and a record to `api.agents.open`, which opens the agent with find on that
-transcript row. 1.53.0 added the pieces of the MCP servers page to the kit, so a
+transcript row. 1.54.0 added `forgets` to a boolean setting: the storage keys Seti
+deletes the moment the user saves that setting off, whether the mod runs or not, recording which
+keys went in the audit log and never their values. Rich status uses it to forget which attendee is
+you when Wispr Flow is turned off. 1.53.0 added the pieces of the MCP servers page to the kit, so a
 mod's settings rows look and behave like Seti's own: `Section`, `ListRow` with its `RowNote`,
 `StatusBadge` in MCP servers' words, `Switch`, and `useConfirm` for Seti's confirm dialog.
 1.52.0 added the kit's `ServiceIcon`, a service's mark from Seti's set (such as `googlemeet`,

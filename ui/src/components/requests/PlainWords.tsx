@@ -1,4 +1,11 @@
-import { otherSteps, plainActionLine, UNRECOGNISED_NOTE, type PlainAction, type RequestPlain } from '@seti/shared'
+import {
+  otherSteps,
+  plainActionLine,
+  plainFacts,
+  UNRECOGNISED_NOTE,
+  type PlainAction,
+  type RequestPlain,
+} from '@seti/shared'
 import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import { Hint } from '@/components/Hint'
@@ -71,7 +78,7 @@ interface Props {
  * On a notification, a line whose PR facts may still arrive keeps room for two lines, cut there,
  * so the title landing never moves the buttons under the pointer.
  */
-const settles = (plain: RequestPlain) => (plain.note === null ? 'line-clamp-2' : 'line-clamp-2 min-h-[2lh]')
+const settles = (plain: RequestPlain) => (plainFacts(plain) === null ? 'line-clamp-2' : 'line-clamp-2 min-h-[2lh]')
 
 /**
  * An action's line, with what it names in a tooltip when Seti knows more than the line says, and
@@ -101,6 +108,7 @@ export function ActionLine({ action }: { action: PlainAction }) {
 }
 
 export function PlainWords({ plain, className, bare = false }: Props) {
+  const facts = plainFacts(plain)
   return (
     <div className={cn('flex min-w-0 flex-col gap-0.5', className)}>
       {plain.actions.map((action) => (
@@ -109,8 +117,8 @@ export function PlainWords({ plain, className, bare = false }: Props) {
         </p>
       ))}
       {plain.others > 0 && <p className="text-xs text-muted-foreground">{otherSteps(plain).replace(/^, /, '')}</p>}
-      {plain.note !== null && (
-        <p className={cn('text-xs', plain.warn ? 'text-warning-text' : 'text-muted-foreground')}>{plain.note}</p>
+      {facts !== null && (
+        <p className={cn('text-xs', plain.warn ? 'text-warning-text' : 'text-muted-foreground')}>{facts}</p>
       )}
       {plain.reading !== undefined && (
         <p data-testid="plain-reading" className="text-xs text-muted-foreground">

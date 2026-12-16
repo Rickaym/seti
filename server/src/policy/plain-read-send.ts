@@ -2,6 +2,7 @@ import { plainLine, serverDisplayName, withoutHidden, type PlainEmail, type Requ
 import { toolAction } from '../outward-detail.js'
 import { actionWords, plainMcp } from './plain-mcp.js'
 import { shownMessage } from './plain-message.js'
+import { snakeName } from './send-fields.js'
 import { readSend, type ReadMessage, type RecipientField, type ToolDeclaration } from './send-reading.js'
 
 /** The most characters an edited message may have when the tool's schema sets no limit. */
@@ -23,6 +24,17 @@ function factOf(rawKey: string, value: unknown): string {
   const key = plainLine(rawKey, 40)
   const text = textsOf(value).join(', ')
   return typeof value === 'boolean' ? `${key}: ${String(value)}` : `${key}: "${plainLine(text, 40)}"`
+}
+
+/** An argument that only says how the text is formatted, such as `parse_mode` or `content_type`. */
+const FORMAT_ARG = /^(?:(?:parse|content|text|body|message|markup|mime)_(?:format|mode|type)|format|markup)$/
+
+/** The other arguments as facts, and those that only set the text's format apart as its format. */
+function factsOf(keys: readonly string[], input: Record<string, unknown>) {
+  const formats = keys.filter((key) => FORMAT_ARG.test(snakeName(key)))
+  const facts = keys.filter((key) => !formats.includes(key))
+  const line = (some: string[]) => some.map((key) => factOf(key, input[key])).join(', ')
+  return { facts: line(facts), format: formats.length === 0 ? {} : { format: line(formats) } }
 }
 
 /** Who the send goes to, as a line: the first recipient, then how many others. */
@@ -72,7 +84,7 @@ export function plainReadSend(tool: string, input: Record<string, unknown>, read
   const hid = who.hid || message.hid || withoutHidden(subject).hid || keysHid
   const email = emailOf(reading, input)
   const titled = email === null && reading.subject !== null && reading.subject in input ? [reading.subject] : []
-  const facts = [...titled, ...reading.others].map((key) => factOf(key, input[key])).join(', ')
+  const { facts, format } = factsOf([...titled, ...reading.others], input)
   const notes = [
     facts,
     hid ? 'Hidden characters removed here' : '',
@@ -98,6 +110,7 @@ export function plainReadSend(tool: string, input: Record<string, unknown>, read
     steps: null,
     accounted: true,
     reading: `Read as a message ${who.line}; Seti does not know this server`,
+    ...format,
   }
 }
 

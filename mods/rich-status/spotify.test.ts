@@ -139,7 +139,13 @@ const meeting = (startsIn: number): PresenceItem => ({
   join: null,
 })
 
-const day = (fields: Partial<Presence>): Presence => ({ now: null, next: null, agenda: [], sources: [], ...fields })
+const day = (fields: Partial<Presence>): Presence => ({
+  now: null,
+  next: null,
+  agenda: [],
+  sources: [],
+  ...fields,
+})
 
 describe('the card with music', () => {
   const heard: Heard = { listening: parsedTrack(), heardAt: NOW }

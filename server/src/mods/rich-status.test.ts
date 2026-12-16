@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { asAgent, asMod } from '../access.js'
 import { createApp } from '../app.js'
-import { sql } from '../db.js'
+import { systemAppend } from '../context-plan.js'
+import { sql, tasks } from '../db.js'
 import { userApi } from '../test-api.js'
 import { EA_AUTH } from '../test-auth.js'
 import { fromDevice, pairedDevice } from '../test-device.js'
@@ -21,6 +22,8 @@ const DEMO_TITLE = 'Platform weekly'
 const WISPR_CANARY = 'Canary standup 2c8d41'
 const PERSON = 'Quill Zebedee'
 const SELF = 'Canary Self 9a17'
+const REVIEW = 'Canary review 5e1f'
+const ADDRESSES = ['qz@example.org', 'me@example.org']
 const MIN = 60_000
 
 interface Presence {
@@ -54,6 +57,18 @@ const meeting = () => ({
   attendee_count: 3,
 })
 
+/** A later meeting with no mark for the user, where the attendee the user picks answered maybe. */
+const review = () => ({
+  calendar_id: 'wf-2',
+  title: REVIEW,
+  start: new Date(Date.now() + 90 * MIN).toISOString(),
+  end: new Date(Date.now() + 120 * MIN).toISOString(),
+  attendees: [
+    { name: PERSON, email: 'qz@example.org', response: 'accepted' },
+    { name: SELF, email: 'me@example.org', response: 'tentative' },
+  ],
+})
+
 /** Keeps every line Seti writes to its output, so a test can look for the canaries in it. */
 function captureOutput(): void {
   for (const stream of [process.stdout, process.stderr]) {
@@ -73,7 +88,7 @@ function captureOutput(): void {
 const upcoming = () =>
   wisprDown
     ? { error: { code: -32000, message: `${WISPR_CANARY} is down` } }
-    : { result: { content: [{ type: 'text', text: JSON.stringify({ meetings: [meeting()] }) }] } }
+    : { result: { content: [{ type: 'text', text: JSON.stringify({ meetings: [meeting(), review()] }) }] } }
 
 /** Moves Seti's clock `minutes` past the real one, so a read goes stale or expires. */
 const later = (minutes: number) => {
@@ -86,7 +101,7 @@ beforeAll(async () => {
     {
       name: 'search_calendar_events',
       annotations: { readOnlyHint: false },
-      answer: () => ({ result: { content: [], structuredContent: { events: [meeting()] } } }),
+      answer: () => ({ result: { content: [], structuredContent: { events: [meeting(), review()] } } }),
     },
     {
       name: 'list_upcoming_meetings',
@@ -149,6 +164,8 @@ describe('the Rich status mod', () => {
       ['GET', `/mods/rich-status/presence?${day()}`, undefined],
       ['GET', '/mods/rich-status/sources', undefined],
       ['POST', '/mods/rich-status/left', { id: presence.now?.id }],
+      ['GET', '/mods/rich-status/self?names=1', undefined],
+      ['POST', '/mods/rich-status/self', { none: true }],
     ] as const) {
       const ea = await send(method, path, body, EA_AUTH)
       expect(ea.status, `EA ${method} ${path}`).toBe(403)
@@ -161,9 +178,22 @@ describe('the Rich status mod', () => {
       const device = await fromDevice(api, phone, { method, path, body })
       expect(device.status, `device ${method} ${path}`).toBe(403)
       const answers = await Promise.all([agent, self, mod, device].map(async (res) => res.text()))
-      expect(JSON.stringify(ea.data) + answers.join('')).not.toMatch(/Canary/)
+      expect(JSON.stringify(ea.data) + answers.join('')).not.toMatch(/Canary|@example\.org/)
     }
     expect(await sendOk('POST', '/mods/rich-status/left', { id: presence.now?.id })).toEqual({ ok: true })
+  })
+
+  it('picks which attendee is you for the user alone, keeping only a hash of the pick', async () => {
+    const answerOf = async (title: string) =>
+      (await sendOk<Presence>('GET', `/mods/rich-status/presence?${day()}`)).agenda.find((one) => one.title === title)
+    expect(await answerOf(REVIEW)).toMatchObject({ response: null })
+    const listed = await sendOk<{ candidates: { id: string; name: string }[] }>('GET', '/mods/rich-status/self?names=1')
+    const self = listed.candidates.find((one) => one.name === SELF)
+    expect(self?.id).toMatch(/^[0-9a-f]{64}$/)
+    expect(await sendOk('GET', '/mods/rich-status/self')).toEqual({ picked: null, picked_name: null, none: false })
+    expect(await sendOk('POST', '/mods/rich-status/self', { id: self?.id })).toMatchObject({ picked: self?.id })
+    expect(await answerOf(REVIEW)).toMatchObject({ response: 'tentative' })
+    expect(await answerOf(WISPR_CANARY)).toMatchObject({ response: 'accepted' })
   })
 
   it('keeps the last meetings, marked stale, while Wispr Flow fails, and lets them go after 15 minutes', async () => {
@@ -175,7 +205,7 @@ describe('the Rich status mod', () => {
     let clock = later(4)
     try {
       const stale = await agenda()
-      expect(stale.titles).toEqual([WISPR_CANARY])
+      expect(stale.titles).toEqual([WISPR_CANARY, REVIEW])
       expect(stale.sources).toMatchObject([
         { state: 'stale', error: 'Wispr Flow could not be read; Seti tries again in a few minutes' },
       ])
@@ -202,7 +232,7 @@ describe('the Rich status mod', () => {
   })
 
   it('writes no event title or name to a log line, audit event, mod storage or EA context', async () => {
-    const canaries = [DEMO_TITLE, WISPR_CANARY, PERSON, SELF]
+    const canaries = [DEMO_TITLE, WISPR_CANARY, REVIEW, PERSON, SELF, ...ADDRESSES]
     const leaks = (text: string) => canaries.filter((canary) => text.includes(canary))
     expect(leaks(written.join('\n'))).toEqual([])
     const audits = await sql<{ text: string }[]>`SELECT summary || ' ' || detail AS text FROM audit_event`
@@ -210,7 +240,10 @@ describe('the Rich status mod', () => {
     expect(audits.flatMap((row) => leaks(row.text))).toEqual([])
     const stored = await sql<{ text: string }[]>`
       SELECT key || ' ' || value::text AS text FROM mod_data WHERE mod_id = 'rich-status'`
-    expect(stored.map((row) => row.text)).toEqual([expect.stringMatching(/^left \[\{"hash": "[0-9a-f]{64}"/)])
+    expect(stored.map((row) => row.text).sort((a, b) => a.localeCompare(b))).toEqual([
+      expect.stringMatching(/^left \[\{"hash": "[0-9a-f]{64}"/),
+      expect.stringMatching(/^self \{"hash": "[0-9a-f]{64}"\}$/),
+    ])
     const logs = await sql<{ line: string }[]>`SELECT line FROM mod_log WHERE mod_id = 'rich-status'`
     expect(logs.map((row) => row.line)).toContainEqual(
       expect.stringMatching(/^Read list_upcoming_meetings on wispr-flow: ok/),
@@ -220,5 +253,28 @@ describe('the Rich status mod', () => {
     const context = await send('GET', '/ea/context', undefined, EA_AUTH)
     expect(context.status).toBe(200)
     expect(leaks(JSON.stringify(context.data))).toEqual([])
+    await tasks.insert({
+      id: 'agent-day',
+      title: 'Builder',
+      repo_id: null,
+      cwd: '/tmp',
+      worktree: false,
+      sandbox: true,
+      pr_urls: [],
+    })
+    expect(leaks(await systemAppend('agent-day'))).toEqual([])
+  })
+
+  it('forgets the pick the moment Wispr Flow is turned off, even with the mod off', async () => {
+    const held = async () => sql<{ key: string }[]>`
+      SELECT key FROM mod_data WHERE mod_id = 'rich-status' AND key = 'self'`
+    expect(await held()).toHaveLength(1)
+    await sendOk('PATCH', '/mods/rich-status', { enabled: false })
+    await sendOk('PATCH', '/mods/rich-status', { settings: { wispr: false } })
+    expect(await held()).toHaveLength(0)
+    const forgot = await sql<{ summary: string; detail: string }[]>`
+      SELECT summary, detail FROM audit_event WHERE kind = 'mod.data_forgotten' ORDER BY id DESC LIMIT 1`
+    expect(JSON.parse(forgot[0]?.detail ?? '{}')).toEqual({ mod: 'rich-status', setting: 'wispr', keys: ['self'] })
+    expect(JSON.stringify(forgot)).not.toMatch(/Canary|@example\.org|[0-9a-f]{64}/)
   })
 })

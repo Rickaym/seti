@@ -1912,13 +1912,13 @@ interrupted only for that.
   name up among the names it learned (CHN-33), and exactly one id shows in the line's tooltip;
   none or several add "Seti does not know this channel" (or person) and the request gets only
   Open. A send reads "Send to #team-core", "Message @dana" or "Reply in a thread in #team-core",
-  quotes `text` as Slack will show it, with its content type as the last fact: "Plain text"
-  quotes it as written; `text/markdown` (the server's default) quotes it as the server posts it,
+  quotes `text` as Slack will show it, with its content type as its `format`, shown after the
+  facts and never part of them: "Plain text" quotes it as written; `text/markdown` (the server's default) quotes it as the server posts it,
   which drops each line break inside a paragraph so the lines run together with nothing between,
-  while blank lines, list items, quotes, headings and code keep their lines, and the fact reads
+  while blank lines, list items, quotes, headings and code keep their lines, and the format reads
   "Markdown: Slack joins 3 line breaks" (or "Markdown" when it joins none). A send whose
   Markdown joins a line break carries `breaks`: the arguments that keep them (`content_type:
-text/plain`), the message quoted as written and the note then; the card offers it as the Line
+text/plain`), the message quoted as written and the format then; the card offers it as the Line
   breaks toggle, and an answer with `keep_breaks` sends those arguments and nothing else
   changes, the text byte for byte included. Seti never rewrites the text to keep its breaks.
   `keep_breaks` is an edit (GRD-13): the EA is refused it, and an agent with the server reads one
@@ -2071,7 +2071,8 @@ text/plain`), the message quoted as written and the note then; the card offers i
   message it answers), never a sender, reply address or filter; and every other argument is text,
   a number, a flag or a list of them, at most six. A read call carries `plain` (PERM-19) that
   reads "<action> to <first recipient> and N others in <server>" ("on" for what it is posted on),
-  quotes the message, lists every other argument as a fact, `sends` true, `quick` false and
+  quotes the message, lists every other argument as a fact, one that only sets the text's format
+  (such as `parse_mode` or `content_type`) as its `format` instead, `sends` true, `quick` false and
   `accounted` true, with an `edit` (GRD-13) of the message argument, at most the schema's
   `maxLength` characters (else 100,000). With a subject or title argument and an address among
   its recipients it carries `email` (To, Cc, Bcc, Subject), the subject editable too, and an HTML
@@ -3383,6 +3384,15 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   heard. The local spotter listens for the same greetings. Waking only starts listening: every
   action still passes the EA's gates (EA-3, EA-4, EA-17).
   Why: speech to text spells an invented name many ways, and a missed phrase leaves the EA deaf.
+- EA-33: The EA MUST say references in words, never their marks or ids. In English a `#name` is
+  "the name channel", and "the name Slack channel" where Seti words a Slack call; `@name` is the
+  name; Slack's `<#C...>` and `<@U...>` are the label or the name Seti learned (CHN-33), else "a
+  Slack channel" or "someone on Slack"; `#288` is "number 288" and "PR #288" is "PR 288". In any
+  other language only the mark goes. Code, URLs, email addresses and headings stay as written,
+  and outside a Slack call a `#word` in double quotes is a hashtag. What the EA reads about a
+  held call that Seti words is those words and its message, never the call's arguments; a send's
+  `format`, such as "Plain text", is for the page and never reaches it.
+  Why: a call that said "hashtag" or read out a content type sounded like data, not an answer.
 
 ## 15. Resilience
 
@@ -4373,10 +4383,11 @@ Optional and off by default: a maintenance session per agent that consolidates i
   user alone: its routes are `userOnly` (MOD-43), and nothing an event says (title, people, place)
   may reach a log line, an audit event, mod storage or any context the EA or agents read. It keeps
   events in memory only; I left stores the SHA-256 of the event's id and its end. Every outside
-  text passes `plainLine` and shows as text, people show only as initials, and a Join or Open link
-  shows only for an https link on `meet.google.com`, `zoom.us` or its subdomains, or
-  `teams.microsoft.com`. Its Wispr Flow source reads only through `mcp.read` on `wispr-flow`
-  (MOD-40), only while the user's own route asks, at most every three minutes. A source that
+  text passes `plainLine` and shows as text, people show only as initials outside the You row,
+  and a Join or Open link shows only for an https link on `meet.google.com`, `zoom.us` or its
+  subdomains, `teams.microsoft.com`, `webex.com` or its subdomains, or `meet.jit.si`. Its Wispr
+  Flow source reads only through `mcp.read` on `wispr-flow` (MOD-40), only while the user's own
+  route asks, at most every three minutes. A source that
   cannot be read says why in the mod's settings, with the next step: the server is not added or
   not signed in to in Settings, MCP servers, offers no calendar tool, does not mark its calendar
   tools read-only, or did not answer in time. The mod and each source start off; with
@@ -4386,9 +4397,23 @@ Optional and off by default: a maintenance session per agent that consolidates i
   its last good read and then expire; meanwhile the source is stale and the card shows dimmed, with
   the time of that read in place of its timer. A read of upcoming events alone, such as Wispr
   Flow's `list_upcoming_meetings`, keeps a meeting read before it began through its scheduled end.
-  The user's own answer counts only where the source marks which attendee is the user, never by a
-  guessed name or address: a declined meeting is never on now or next, an unanswered one shows as
-  On your calendar now and never as busy, and without such a mark every meeting counts as attended.
+  The user's own answer counts where the source marks which attendee is the user; where it gives
+  no answer of its own and the user does not organise the event, it counts where the user picked
+  once, on the mod's sources page, which of the names on their meetings is them; never by a
+  guessed name or address. That You row is the one place people show beyond initials: up to 12
+  names, each through `plainLine` and cut to 80 characters, or an address cut to its name part and
+  as little of its domain as still tells two people apart; the names load only when the user opens
+  the row. The pick is stored as the SHA-256 of that attendee's address, else of their normalised
+  name, or as none of them; the user changes or clears it from the same row. The Wispr Flow
+  setting declares the pick's key in `forgets`, so Seti deletes it the moment Wispr Flow is saved
+  off, whether the mod runs or not, and the mod also drops a pick it finds with Wispr Flow off.
+  Audit events say that the pick changed or went, never whom it names. On an event where exactly
+  one attendee has the picked hash, that attendee's answer counts; where several do, the answer
+  is unknown and the event shows as On your calendar now. A pick by name can match someone else of
+  the same name on another event. An accepted meeting or one the user organises counts as busy
+  and comes first; a tentative one shows as Maybe in a meeting and ranks after an accepted one on
+  at the same time; a declined meeting is never on now or next; an unanswered one shows as On your
+  calendar now and never as busy; and without a mark or a pick every meeting counts as attended.
   With `SETI_RICH_STATUS_DEMO=1` a made-up day replaces Wispr Flow behind the same switch, never
   beside it, and its row says Demo data; the mod has no demo setting. Its Spotify source reads only
   through `oauth.read` (MOD-45) with the scope `user-read-currently-playing` and the one path
@@ -4435,6 +4460,14 @@ Optional and off by default: a maintenance session per agent that consolidates i
   when its outcome changes, never the answer. A provider's refusal reaches the mod as its status
   and a fixed hint, never the provider's text, and Rich status words it on its source row with the
   next step; a read that finds nothing playing is a healthy one.
+- MOD-47: A boolean mod setting MAY name up to 10 keys of the mod's own storage in `forgets`.
+  When that setting is saved as false, by any path and whether the mod runs or not, the control
+  room MUST delete those keys, whatever value they hold, after it has recorded the settings change.
+  It records which keys went as `mod.data_forgotten`, or the keys it could not delete as
+  `mod.data_forget_failed` and refuses the save with a 500, never their values, and names whoever
+  saved the setting: the user, the EA or the agent. Who may save it follows the mod's own rule:
+  the user alone for a third-party, security-sensitive or sign-in-reading mod, else also the EA and
+  agents at Full.
 
 ## 18. Public surfaces
 
@@ -5017,6 +5050,18 @@ Optional and off by default: a maintenance session per agent that consolidates i
   client, and that PNG takes the attachment's place through the API-18 upload, under the same
   name with a `.png` extension, which the draft's token follows. Marking up types nothing into the
   message, and Cancel leaves the attachment as it was.
+- API-48: A file in a draft can be renamed from its chip before sending: Enter keeps the new name,
+  Esc puts the old one back, and the extension stays unless the user edits it. A name that is
+  empty, longer than `attachment_name`, or holds a path separator or a control character is
+  refused, in the client and again by the server; a name the draft already has is set apart as a
+  second upload's would be. The draft's token follows the name, the attachment carries it as
+  `name`, and the file lands in the workspace under it, made safe as an upload's name is. A text
+  file of at most `line_notes` lines opens from the same Mark up button as an image, with its
+  numbered lines, to put short notes on a line or a run of lines, by mouse, touch or keyboard; the
+  notes list with jump, edit and delete, the chip counts them, and they stay with the draft until
+  it is sent or the chip is dropped. The file goes unchanged; below the message the agent reads
+  one block per noted file, `Notes on <name>:` and a line `- lines 12-18: <note>` for each note,
+  in line order, and a noted file is sent under that name.
 - API-41: On a phone turned sideways the sky strip of API-24 steps aside, so the page keeps the
   short height; the tab bar and the page header stay. A phone's agent header holds Back with the
   needs-you count, the agent's planet and name, its requests, its settings and More; the panel of
@@ -5240,7 +5285,7 @@ others.
 | Sharing      | Preview pages 1 to 50. `share_rate` a minute per client: 30 misses, 120 pages or downloads, 600 images. `share_size` 10 MB. Expiry 1, 7 or 30 days.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Client       | `sse_keepalive` 15 s. `body_max` 8 MB. `session_life` idle 7 days, absolute 30 days. Setup code 15 min. Sign-in notices 7 days. Attempts per 10 min: 20 sign-in, 20 setup, 10 pairing. `pair_ttl` 5 min.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Diff         | `diff_file` 3000 lines or 256 KB. `diff_files` 500.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Uploads      | `upload_file` 25 MB. `upload_stall` 30 s. `upload_idle` 60 s. `upload_time` 30 min.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Uploads      | `upload_file` 25 MB. `upload_stall` 30 s. `upload_idle` 60 s. `upload_time` 30 min. `attachment_name` 100 characters. `line_notes` 5,000.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Opinions     | `opinion_sizes`: question 8,000, context 60,000, files 40,000 in all, answer 8,000 characters. `opinion_files` 5. `opinion_rate` 1 at a time, 20 an hour, 60 a day an agent. Time 5 min. 4,000 output tokens. $1 a call.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Briefs       | `brief_chars` 12,000. Built from the first 20 and the newest 1,200 transcript rows.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Delegates    | `delegate_wait` 60 min. `delegates_running` 4 a caller. `delegates_install` 12. `delegate_budget` $10 a caller in 24 hours. Depth 1. Workers off by default (LVL-22). At `self`: `workers_live` 6, `workers_hour` 8.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |

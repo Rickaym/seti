@@ -94,6 +94,7 @@ from seti_ea.prompt import (
 )
 from seti_ea.redact import scrub_value, secrets_of
 from seti_ea.rejoin import HANG_UP, Rejoin
+from seti_ea.speech import SlackNames, slack_ids, slack_names, speakable
 from seti_ea.spotter import LOCAL_SPOTTER
 from seti_ea.think import THINK_TOOL, Thinker, responses_ask
 from seti_ea.think_speech import QUIET_SECS, SpokenProgress
@@ -224,9 +225,17 @@ async def drop_unspoken(text: str, _text_type: str | TextType) -> str:
     return _STRAY_MARKS.sub("", _TABLE_ROW.sub("", text))
 
 
-def voice_text_transforms() -> list[tuple[TextType | str, TextTransform]]:
-    """Strips markdown, code blocks and tables from speech, in case a reply is written for the chat."""
-    return [("*", strip_markdown), ("*", drop_unspoken)]
+def voice_text_transforms(
+    language: Callable[[], str] = lambda: ENGLISH, names: SlackNames | None = None
+) -> list[tuple[TextType | str, TextTransform]]:
+    """Says references in words, then strips markdown, code blocks and tables from speech."""
+
+    async def references(text: str, _text_type: str | TextType) -> str:
+        ids = slack_ids(text)
+        known = await names.of(ids) if names is not None and ids else {}
+        return speakable(text, language=language(), names=known)
+
+    return [("*", references), ("*", strip_markdown), ("*", drop_unspoken)]
 
 
 def language_frames(language: str) -> tuple[STTUpdateSettingsFrame, TTSUpdateSettingsFrame]:
@@ -330,7 +339,7 @@ async def run_bot(
             model=settings.elevenlabs_model,
             language=tts_language(language),
         ),
-        text_transforms=voice_text_transforms(),
+        text_transforms=voice_text_transforms(lambda: speaking.now, slack_names(seti)),
     )
     packs = PackPrompt(seti, timeout_secs=VOICE_TIMEOUT_SECS)
     system = await packs.system_prompt()

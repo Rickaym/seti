@@ -4,7 +4,7 @@
 
 The Dreams view gains Friction: each agent's top friction patterns and the fleet's, with counts,
 cost and a trend over the days, each opening the transcript records that show it. Needs mod API
-1.54.
+1.55.
 
 ## 1.7.0
 
