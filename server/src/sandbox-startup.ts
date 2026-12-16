@@ -40,10 +40,14 @@ export function shellStartupLocks(layout: SandboxLayout): Mount[] {
 }
 
 /**
- * Folders on PATH under the sandbox's home that the host lacks, empty and read-only: the agent
- * could otherwise make one and put a program there that runs in place of the one a rule allows.
+ * On Host network, folders on PATH under the sandbox's home that the host lacks, empty and
+ * read-only: the agent could otherwise make one and put a program there that runs in place of the
+ * one a rule allows. In its own network the shell runs unasked anyway, so installs may make them.
  */
 export function pathLocks(layout: SandboxLayout): Mount[] {
+  if (layout.network !== 'host') {
+    return []
+  }
   const home = homeInside(layout)
   const missing = layout.pathEnv
     .split(':')

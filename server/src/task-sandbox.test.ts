@@ -17,6 +17,7 @@ import {
 } from '@seti/shared'
 import { spawn as spawnPty } from 'node-pty'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { agentPaths } from './agent-paths.js'
 import { readProcesses, stoppable, subtreeOf, terminate } from './agent-processes.js'
 import { binaryPath, findBinary } from './binaries.js'
 import { CLAUDE_HOME, SCRATCH_ROOT, SETI_HOME } from './config.js'
@@ -388,6 +389,36 @@ describe.skipIf(!available)('a real task sandbox', () => {
     expect(out).toBe('wrote\nrefused\nrefused too\nempty\nsnapshot refused\n')
     for (const name of ['.npmrc', '.zshrc', '.bash_profile']) {
       expect(fs.existsSync(path.join(home, name))).toBe(false)
+    }
+  })
+
+  it('makes the shell snapshot folder a plain folder before launch, whatever link was left there', async () => {
+    const snapshots = path.join(agentPaths(task).home, '.claude', 'shell-snapshots')
+    const elsewhere = path.join(root, 'snapshot-elsewhere')
+    fs.mkdirSync(elsewhere, { recursive: true })
+    fs.mkdirSync(path.dirname(snapshots), { recursive: true })
+    if (fs.lstatSync(snapshots, { throwIfNoEntry: false })?.isDirectory() === true) {
+      fs.rmdirSync(snapshots)
+    }
+    fs.symlinkSync(elsewhere, snapshots)
+    const { out } = await inSandbox('(echo x > ~/.claude/shell-snapshots/s.sh) 2>/dev/null || echo refused')
+    expect(out).toBe('refused\n')
+    expect(fs.readdirSync(elsewhere)).toEqual([])
+    expect(fs.lstatSync(snapshots).isSymbolicLink()).toBe(false)
+  })
+
+  it('lets a sandbox on its own network make a PATH folder this machine lacks, and run what it puts there', async () => {
+    const bin = path.join(home, '.local', 'install-bin')
+    const before = process.env.PATH
+    process.env.PATH = `${bin}:${before ?? ''}`
+    try {
+      const script = `mkdir -p '${bin}' && printf '#!/bin/sh\\necho installed\\n' > '${bin}/tool' && chmod +x '${bin}/tool' && tool`
+      const { code, out } = await inSandbox(script)
+      expect(code).toBe(0)
+      expect(out).toBe('installed\n')
+      expect(fs.existsSync(bin), 'made in the private home').toBe(false)
+    } finally {
+      process.env.PATH = before
     }
   })
 

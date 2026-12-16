@@ -128,9 +128,17 @@ export function prepareRuntime(task: Task, plan: SandboxPlan, layout: SandboxLay
   }
 }
 
-/** The shell's startup files in the private home, which Claude Code's mounts cover with blanks. */
+/**
+ * The shell's startup files in the private home, which Claude Code's mounts cover with blanks,
+ * and its snapshot folder as a plain folder: a link or file left there would steer that cover.
+ */
 function prepareShellStartup(home: string): void {
   for (const file of SHELL_STARTUP.map((name) => path.join(home, name))) {
     fs.closeSync(fs.openSync(file, 'a', 0o600))
+  }
+  const snapshots = path.join(home, '.claude', 'shell-snapshots')
+  const found = fs.lstatSync(snapshots, { throwIfNoEntry: false })
+  if (found !== undefined && !found.isDirectory()) {
+    fs.unlinkSync(snapshots)
   }
 }

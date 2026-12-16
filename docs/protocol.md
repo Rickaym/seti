@@ -1253,10 +1253,14 @@ interrupted only for that.
   agent wrote, read as a Claude agent reads `CLAUDE.md`. The startup files of the shell in a Claude
   Code agent's private home and Claude Code's shell snapshot folder are empty and read-only too,
   since its shell reads them before every command, so nothing written there runs in place of a
-  command a rule allows; Claude Code runs commands without a snapshot. On every runtime a folder on
-  PATH under the private home that the host lacks is empty and read-only, so no program the agent
-  writes there runs in place of the one a command names. A sandboxed agent's file tools MUST NOT
-  edit a repository's `.git/config`, `.git/config.worktree` or hooks.
+  command a rule allows; Claude Code runs commands without a snapshot. On Host network a folder on
+  PATH under the private home that the host lacks is empty and read-only on every runtime, so no
+  program the agent writes there runs in place of the one a command names; in its own network, where
+  its shell runs unasked anyway, an install may make it. PATH holds no empty or relative entry,
+  which the shell reads as the current folder, and the snapshot folder is made a plain folder before
+  launch. A sandboxed agent's file tools MUST NOT edit a repository's `.git/config` or
+  `config.worktree` (a linked worktree's too) or its hooks; its shell may still write git config
+  into a checkout it was given.
 - SBX-14: In every working folder of a sandboxed agent, on every runtime, the folder's runtime
   settings that exist (Claude Code's project and local settings and hooks folder, `.mcp.json` and
   Codex's folder config) MUST be read-only to the agent. A settings file of the agent's own folder

@@ -740,11 +740,12 @@ describe("a Codex agent's mounts", () => {
     ])
   })
 
-  it('covers a folder on PATH under the home that the host lacks, and leaves the rest of PATH alone', () => {
+  it('covers a folder on PATH under the home that the host lacks on Host network only', () => {
     const missing = path.join(home, '.local', 'planted-bin')
     const there = make(home, '.local', 'real-bin')
     const pathEnv = [missing, there, '/opt/absent/bin', '/usr/bin'].join(':')
-    const mounts = mountsOf(layout({ pathEnv }))
+    expect(find(mountsOf(layout({ pathEnv })), missing), 'its own network: installs may make it').toEqual([])
+    const mounts = mountsOf(layout({ pathEnv, network: 'host' }))
     expect(find(mounts, missing)).toEqual([{ kind: 'ro-bind', src: path.join(taskDir, STARTUP_NONE), dest: missing }])
     expect(find(mounts, there)).toEqual([{ kind: 'ro-bind', src: there, dest: there }])
     expect(find(mounts, '/opt/absent/bin')).toEqual([])

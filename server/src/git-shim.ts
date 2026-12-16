@@ -145,8 +145,11 @@ export function writeGitShim(dir: string): string {
 /** The shim folder for agents on the host, rewritten whenever it is stale. */
 export const hostShims = (): string => writeGitShim(path.join(SETI_HOME, 'bin', 'shims'))
 
-/** `dir` first on a search path, and nowhere else on it. */
+/**
+ * `dir` first on a search path, and nowhere else on it. Empty and relative entries go, since the
+ * shell reads them as the current folder, where an agent's own program would run.
+ */
 export function shimmedPath(dir: string, searchPath: string | undefined): string {
-  const rest = (searchPath ?? '').split(':').filter((entry) => entry !== dir)
+  const rest = (searchPath ?? '').split(':').filter((entry) => entry !== dir && path.isAbsolute(entry))
   return searchPath === undefined || searchPath === '' ? dir : [dir, ...rest].join(':')
 }

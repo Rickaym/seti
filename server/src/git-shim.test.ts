@@ -122,6 +122,9 @@ describe('the git shim', () => {
   it('puts its folder first on a search path once', () => {
     expect(shimmedPath('/s', '/usr/bin:/s:/bin')).toBe('/s:/usr/bin:/bin')
     expect(shimmedPath('/s', undefined)).toBe('/s')
+    expect(shimmedPath('/s', '/usr/bin::.:bin:/bin'), 'no entry the shell reads as the current folder').toBe(
+      '/s:/usr/bin:/bin',
+    )
     expect(shimmedPath('/s', '')).toBe('/s')
   })
 })

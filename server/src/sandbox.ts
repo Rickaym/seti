@@ -61,6 +61,7 @@ const RUNS_UNSANDBOXED = [
   '**/.mcp.json',
   '**/.git/config',
   '**/.git/config.worktree',
+  '**/.git/worktrees/*/config.worktree',
   '**/.git/hooks',
 ]
 
