@@ -1,4 +1,5 @@
 import {
+  isLocalHost,
   DEFAULT_EMBEDDING_DIMENSIONS,
   DEFAULT_EMBEDDING_MODEL,
   type SearchEmbedder,
@@ -50,15 +51,40 @@ export function isDirty(draft: EmbedderDraft, stored: SearchEmbedder | null): bo
   return stored === null || draft.key !== '' || fields.some((field) => draft[field].trim() !== saved[field])
 }
 
-/** Where conversation text goes to build the index, in one sentence. */
+const count = (n: number) => n.toLocaleString('en')
+const list = new Intl.ListFormat('en', { type: 'conjunction' })
+
+/** Where conversation text has gone to build the index, if anywhere off this machine. */
+function sentBefore(status: SearchEmbedderStatus): string | null {
+  const away = status.sent.filter((sent) => !isLocalHost(sent.host))
+  if (away.length === 0) {
+    return null
+  }
+  const hosts = list.format(away.map((sent) => `${sent.host} (${count(sent.documents)} documents)`))
+  return `Conversation text with credentials removed has been sent to ${hosts} to build the search index.`
+}
+
+/** Where conversation text has gone and where it goes now, said plainly. */
 export function privacyText(status: SearchEmbedderStatus): string {
+  const before = sentBefore(status)
+  if (before === null) {
+    if (status.host === null) {
+      return 'With no endpoint, no conversation text leaves this machine.'
+    }
+    return status.local
+      ? `The endpoint is on this machine (${status.host}), so conversation text stays here.`
+      : `To build the index, conversation text with credentials removed is sent to ${status.host} as agents talk, with each search query.`
+  }
   if (status.host === null) {
-    return 'With no endpoint, no conversation text leaves this machine.'
+    return `${before} Nothing is sent now.`
   }
   if (status.local) {
-    return `The endpoint is on this machine (${status.host}), so conversation text stays here.`
+    return `${before} New text now stays on this machine (${status.host}).`
   }
-  return `To build the index, conversation text with credentials removed is sent to ${status.host}.`
+  const still = status.sent.some((sent) => sent.host === status.host)
+  return still
+    ? `${before} It still goes to ${status.host} as agents talk, with each search query.`
+    : `${before} New text and each search query now go to ${status.host}.`
 }
 
 /** The endpoint in force: its model, host and vector length, and where it comes from. */

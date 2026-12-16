@@ -74,6 +74,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await sql`DELETE FROM search_embedder`
   await sql`DELETE FROM ea_index_space`
+  await sql`DELETE FROM ea_index_sent`
   await sql`DELETE FROM ea_provider`
   await sealedSecrets.remove(SEARCH_EMBEDDER_KEY_SECRET)
   await sealedSecrets.remove(EA_PROVIDER_KEY_SECRET)
@@ -177,6 +178,7 @@ describe("search's embeddings endpoint", () => {
     expect(row?.n).toBe(128)
     const same = await api.send<SearchEmbedderSaved>('PUT', '/embedder', local({ model: 'other', dimensions: 128 }))
     expect(same.data.reembedding).toBe(false)
+    expect(same.data.status.sent).toEqual([{ host: new URL(base).host, documents: 3 }])
   })
 
   it('goes back to no endpoint when removed, keeping no key', async () => {

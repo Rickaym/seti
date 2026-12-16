@@ -659,8 +659,10 @@ port.
 pgvector, with an embeddings endpoint, lets search match by meaning as well as by words: the palette's
 `?` search and the EA's search then find a conversation about a topic even when it never uses the
 query's words. Only a superuser can create the extension, so do it once Seti has created its
-database. Settings, EA, Search and `seti doctor` show the exact command for your database; Seti
-picks the extension up within a minute, with no restart:
+database. Settings, EA, Search and `seti doctor` show the exact commands for your database; Seti
+picks the extension up within a minute, with no restart. When the server lacks the package they
+show both steps, with the package for its major version; when it has the package (as the official
+`pgvector/pgvector` images do), only the second:
 
 ```sh
 sudo apt-get install postgresql-16-pgvector

@@ -24,6 +24,7 @@ import {
 } from './embeddings.js'
 import { HttpError } from './http.js'
 import { sealedSecrets, secret, secretStamp } from './secrets.js'
+import { eaIndex } from './store/ea-index.js'
 import { eaProviderRows } from './store/ea-provider.js'
 import { searchEmbedderRows, type SearchEmbedderRow } from './store/search-embedder.js'
 
@@ -74,12 +75,13 @@ export async function embedderStatus(): Promise<SearchEmbedderStatus> {
   const row = await searchEmbedderRows.get()
   const stored = row === null ? null : shown(row, (await secretStamp(SEARCH_EMBEDDER_KEY_SECRET)) !== null)
   const active = await activeEmbedder()
+  const sent = await eaIndex.sentHosts()
   if (active === null) {
-    return { stored, source: 'none', host: null, local: false, model: null, length: null }
+    return { stored, source: 'none', host: null, local: false, model: null, length: null, sent }
   }
   const host = new URL(active.config.base_url).host
   const { source, length } = active
-  return { stored, source, host, local: isLocalHost(host), model: active.config.model, length }
+  return { stored, source, host, local: isLocalHost(host), model: active.config.model, length, sent }
 }
 
 /** The EA provider's key when it serves the same host, so one resource needs its key once. */

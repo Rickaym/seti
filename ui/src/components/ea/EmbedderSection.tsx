@@ -157,7 +157,10 @@ export function EmbedderSection({ onChanged }: { onChanged: () => void }) {
   }
   return (
     <>
-      <SettingRow label="In use" stack description={privacyText(status)}>
+      <p data-testid="embedder-sent" className="border-b border-border px-3 py-2">
+        {privacyText(status)}
+      </p>
+      <SettingRow label="In use" stack description="The endpoint that embeds new documents and each search query.">
         <span data-testid="embedder-in-use">{inUseText(status)}</span>
       </SettingRow>
       <Field

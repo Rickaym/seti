@@ -90,10 +90,16 @@ export const eaIndex = {
   unembedded: async (limit: number) =>
     sql<{ id: number; title: string; body: string }[]>`SELECT id, title, body FROM ea_doc
       WHERE embedding IS NULL ORDER BY id DESC LIMIT ${limit}`,
-  /** Stores vectors made in `space`; false, storing none, once the index has moved to another. */
+  /**
+   * Stores vectors made in `space`, counting their documents as sent to its host; false, storing
+   * none, once the index has moved to another.
+   */
   setEmbeddings: async (rows: readonly { id: number; embedding: readonly number[] }[], space: string) =>
     transaction(async (tx) => {
       await tx`SELECT pg_advisory_xact_lock_shared(${SPACE_LOCK})`
+      const [host = ''] = space.split('|')
+      await tx`INSERT INTO ea_index_sent (host, documents) VALUES (${host}, ${rows.length})
+        ON CONFLICT (host) DO UPDATE SET documents = ea_index_sent.documents + EXCLUDED.documents`
       const [current] = await tx<{ space: string }[]>`SELECT space FROM ea_index_space WHERE id = 1`
       if (current !== undefined && current.space !== space) {
         return false
@@ -104,6 +110,10 @@ export const eaIndex = {
       }
       return true
     }),
+  /** Every host that has received documents to embed, and how many, most first. */
+  sentHosts: async () =>
+    sql<{ host: string; documents: number }[]>`SELECT host, documents::int AS documents FROM ea_index_sent
+      ORDER BY documents DESC, host`,
   counts: async () =>
     (
       await sql<{ documents: number; embedded: number }[]>`SELECT COUNT(*)::int AS documents,

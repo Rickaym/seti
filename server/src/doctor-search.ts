@@ -6,6 +6,22 @@ const ENDPOINT_FIX = 'Settings, EA, Search: save an embeddings endpoint'
 
 const count = (n: number) => n.toLocaleString('en')
 
+/** The step pgvector lacks: the package on the server, or the extension in the database. */
+function pgvectorCheck(status: EaIndexStatus): Check {
+  if (status.pgvector_fix === null) {
+    return {
+      section: SECTION,
+      state: 'info',
+      label: 'pgvector is in the database; search starts using it within a minute',
+    }
+  }
+  const label =
+    status.pgvector === 'available'
+      ? "matching by meaning is off: pgvector is installed but not created in Seti's database"
+      : 'matching by meaning is off: the pgvector package is not installed on the database server'
+  return { section: SECTION, state: 'info', label, fix: status.pgvector_fix }
+}
+
 /** Whether search matches by meaning, what it lacks, and how far the first embedding run is. */
 export function searchChecks(status: EaIndexStatus): Check[] {
   const checks: Check[] = []
@@ -14,15 +30,7 @@ export function searchChecks(status: EaIndexStatus): Check[] {
     checks.push({ section: SECTION, state: 'info', label, fix: ENDPOINT_FIX })
   }
   if (status.missing.includes('pgvector')) {
-    const label =
-      status.pgvector_fix === null
-        ? 'pgvector is in the database; search starts using it within a minute'
-        : "matching by meaning is off: pgvector is not created in Seti's database"
-    checks.push(
-      status.pgvector_fix === null
-        ? { section: SECTION, state: 'info', label }
-        : { section: SECTION, state: 'info', label, fix: status.pgvector_fix },
-    )
+    checks.push(pgvectorCheck(status))
   }
   if (status.embed_error !== null) {
     const label = `embedding fails: ${status.embed_error}`

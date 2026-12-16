@@ -1,6 +1,6 @@
 import type { EaIndexStatus } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
-import { embeddedShare, embeddedText, pgvectorText } from './search-status'
+import { embeddedShare, embeddedText, pgvectorHint, pgvectorText } from './search-status'
 
 const status = (over: Partial<EaIndexStatus> = {}): EaIndexStatus => ({
   documents: 108_181,
@@ -26,6 +26,10 @@ describe('search status', () => {
   it('names the pgvector state', () => {
     expect(pgvectorText(status())).toBe('Not created')
     expect(pgvectorText(status({ pgvector: 'missing' }))).toBe('Not installed')
+    expect(pgvectorHint(status())).toMatch(/^The package is on the database server; a database superuser creates/)
+    expect(pgvectorHint(status({ pgvector: 'missing' }))).toMatch(
+      /^The package is not on the database server\. Install it/,
+    )
     expect(pgvectorText(status({ pgvector: 'installed', pgvector_fix: null }))).toMatch(/within a minute/)
     expect(pgvectorText(status({ vector: true, pgvector: 'installed', pgvector_fix: null }))).toBe('Created')
   })

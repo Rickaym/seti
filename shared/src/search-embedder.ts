@@ -38,6 +38,8 @@ export interface SearchEmbedderStatus {
   model: string | null
   /** The length of the vectors the endpoint returns. */
   length: number | null
+  /** Every host that has received conversation text to embed, with how many documents, most first. */
+  sent: { host: string; documents: number }[]
 }
 
 /** A save's outcome: the new status and whether every document is embedded again. */

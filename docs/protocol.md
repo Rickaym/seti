@@ -3325,7 +3325,8 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
 - EA-29: Search over the EA's index matches by words always and by meaning only when the control
   room has an embeddings endpoint and pgvector is created in its database. `GET /api/ea/index`
   says which of the two is missing, endpoint first, whether pgvector is on the database server,
-  the commands a database superuser runs to create it, how many documents are embedded of how
+  the step it lacks (the package for the server's major version, then `CREATE EXTENSION`, or only
+  the latter when `pg_available_extensions` lists `vector`) with the commands for it, how many documents are embedded of how
   many, and why the last embedding call failed. The control room tries to create pgvector at start
   and, after that, only checks for it on each indexing pass, so a superuser's `CREATE EXTENSION`
   takes effect within a minute with no restart and a refused attempt is not repeated. Every
@@ -3352,9 +3353,11 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   index records the host, model and length its vectors came from; when the endpoint in force
   differs, every stored vector and the vector index are dropped in one transaction and the
   indexing pass embeds every document again, newest first, and a batch made for the old space is
-  refused, so vectors of two models never mix. The page names the host that receives conversation
-  text, or says it stays on this machine for a loopback host, and the save says when every
-  document is embedded again.
+  refused, so vectors of two models never mix. The control room counts the documents each host
+  has received; the page states, before and after any change, every host off this machine that
+  has received conversation text with that count, and where new text and queries go now, or that
+  they stay on this machine for a loopback host. The save says when every document is embedded
+  again.
   Why: the user picks who reads the agents' conversations, and a local model keeps them home.
 
 ## 15. Resilience

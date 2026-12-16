@@ -8,7 +8,7 @@ import { Progress } from '@/components/ui/progress'
 import { SettingRow, SettingsCard } from '@/panels/settings/layout'
 import { useMovedCard } from '@/panels/settings/use-moved-card'
 import { EmbedderSection } from './EmbedderSection'
-import { SEARCH_CARD, embeddedShare, embeddedText, pgvectorText } from './search-status'
+import { SEARCH_CARD, embeddedShare, embeddedText, pgvectorHint, pgvectorText } from './search-status'
 
 /** How often the card reads the index again while the first embedding run or pgvector is pending. */
 const POLL_MS = 10_000
@@ -56,14 +56,7 @@ function PgvectorRow({ index }: { index: EaIndexStatus }) {
   const fix = index.pgvector_fix
   return (
     <>
-      <SettingRow
-        label="pgvector"
-        description={
-          fix === null
-            ? 'The database extension that finds the nearest meanings.'
-            : 'Only a database superuser can create it. Run this on the host; Seti picks it up within a minute.'
-        }
-      >
+      <SettingRow label="pgvector" description={pgvectorHint(index)}>
         <span>{pgvectorText(index)}</span>
       </SettingRow>
       {fix !== null && (

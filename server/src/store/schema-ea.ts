@@ -248,8 +248,8 @@ CREATE INDEX ea_relay_task ON ea_relay(task_id, created_at);
 
 /**
  * The embeddings endpoint search uses, as saved (its key is in the secret store), and the
- * endpoint, model and length the stored vectors came from, so vectors of two models never mix.
- * Vectors stored before this came from OpenAI's text-embedding-3-small at 512 numbers.
+ * endpoint, model and length the stored vectors came from, so vectors of two models never mix,
+ * and how many documents each host has received. Earlier vectors came from OpenAI at 512 numbers.
  */
 export const SEARCH_EMBEDDER = `
 CREATE TABLE search_embedder (
@@ -268,4 +268,10 @@ CREATE TABLE ea_index_space (
 INSERT INTO ea_index_space (id, space)
   SELECT 1, 'api.openai.com|text-embedding-3-small|512'
   WHERE EXISTS (SELECT 1 FROM ea_doc WHERE embedding IS NOT NULL);
+CREATE TABLE ea_index_sent (
+  host TEXT PRIMARY KEY,
+  documents BIGINT NOT NULL
+);
+INSERT INTO ea_index_sent (host, documents)
+  SELECT 'api.openai.com', COUNT(*) FROM ea_doc WHERE embedding IS NOT NULL HAVING COUNT(*) > 0;
 `
