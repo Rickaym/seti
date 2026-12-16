@@ -1,4 +1,5 @@
 import {
+  COMMIT_ID,
   EGRESS_HOLD_MINUTES,
   GITHUB_KINDS,
   githubRuleText,
@@ -18,7 +19,6 @@ import { deniedAnswer, unansweredAnswer, writeHeadline, writePlain } from './egr
 import { allowedOwners } from './outward-push.js'
 import { askAboutEgressWrite } from './permission-requests.js'
 import { shellQuoted } from './policy/command-argv.js'
-import { HEAD } from './request-plain.js'
 import { countRuleHits } from './rule-hits.js'
 import { permissionRequests, timeoutSettings } from './store/permissions.js'
 import { currentToolCall, openCommand } from './tool-calls.js'
@@ -160,7 +160,7 @@ async function wordsOf(task: Task, write: EgressWrite, read: Read, from: string)
   }
   return read.pull === null
     ? { plain: writePlain(write, from) }
-    : { shell: { command: await mergeCommand(task, write, { ...read, pull: read.pull }) } }
+    : { shell: { command: await mergeCommand(task, write, { ...read, pull: read.pull }), pins: true } }
 }
 
 /** Asks the user and waits for the answer, while the proxy holds the request open. */
@@ -201,7 +201,7 @@ async function askUser(task: Task, write: EgressWrite, read: Read, held: string 
  * push after it appeared fails the merge; a card that showed none lets it through as it is.
  */
 async function shownHead(id: string): Promise<EgressWriteAnswer> {
-  const shown = (await permissionRequests.get(id))?.plain?.actions.find((action) => HEAD.test(action.hint ?? ''))
+  const shown = (await permissionRequests.get(id))?.plain?.actions.find((action) => COMMIT_ID.test(action.hint ?? ''))
   return shown?.hint === undefined ? ALLOW : { allow: true, head: shown.hint }
 }
 

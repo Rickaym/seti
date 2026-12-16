@@ -1,6 +1,6 @@
 import os from 'node:os'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { clip, type PermissionRequest, type PlainAction, type RequestPlain, type Task } from '@seti/shared'
+import { clip, COMMIT_ID, type PermissionRequest, type PlainAction, type RequestPlain, type Task } from '@seti/shared'
 import { tasks } from './db.js'
 import { agentGitSeen } from './git.js'
 import type { OpenPr } from './github.js'
@@ -125,8 +125,20 @@ function noteOf(pr: OpenPr | null | undefined): string {
 const mergeReady = (pr: OpenPr | null | undefined) =>
   pr !== null && pr !== undefined && !pr.draft && (pr.ci === null || pr.ci === 'success' || pr.ci === 'neutral')
 
-/** A full commit id, which a merge's action carries as the head it shows. */
-export const HEAD = /^[0-9a-f]{40}$/
+/**
+ * The head commit a merge's action names, the full id in its hint: where the card pins the merge
+ * to it, said so, for auto-merge only as it is enabled; where it cannot, said plainly.
+ */
+function headWords(head: string, pins: boolean, auto: boolean): Pick<PlainAction, 'detail' | 'hint'> {
+  if (!COMMIT_ID.test(head)) {
+    return pins ? { detail: 'not pinned to a commit' } : {}
+  }
+  const short = head.slice(0, 7)
+  if (!pins) {
+    return { detail: `at ${short}`, hint: head }
+  }
+  return { detail: auto ? `pinned at ${short} as auto-merge starts` : `pinned at ${short}`, hint: head }
+}
 
 /** A command's plain words, and whether they state facts of PRs, which change while it waits. */
 export interface Worded {
@@ -135,15 +147,14 @@ export interface Worded {
 }
 
 /** The plain words of a command whose writes Seti named, with what GitHub says of their PRs. */
-async function described(writes: readonly Named[], lookup: Lookup): Promise<Worded> {
+async function described(writes: readonly Named[], lookup: Lookup, pins = false): Promise<Worded> {
   const urls = writes.flatMap((one) => prUrl(one) ?? [])
   const details = urls.length === 0 ? new Map<string, OpenPr | null>() : await lookup(urls)
   const prOf = (one: Named) => details.get(prUrl(one) ?? '')
   const actions: PlainAction[] = writes.map((one) => {
     const title = one.write.quoted ?? prOf(one)?.title ?? null
     const text = one.write.say({ repo: one.repo, branch: one.branch })
-    const head = one.write.merges === true ? (prOf(one)?.head_oid ?? '') : ''
-    const at = HEAD.test(head) ? { detail: `at ${head.slice(0, 7)}`, hint: head } : {}
+    const at = one.write.merges === true ? headWords(prOf(one)?.head_oid ?? '', pins, one.write.auto === true) : {}
     return { text, title: title === null ? null : oneLine(title), quoted: one.write.quoted !== null, ...at }
   })
   const first = writes.find((one) => one.write.merges === true) ?? writes.find((one) => one.write.number !== null)
@@ -164,14 +175,19 @@ const UNSAID = 'Other steps also write to GitHub'
  * A headline for a line Seti cannot account for in full: the writes it names, the count of every
  * other step and the steps as written; never quick. Null when it names no write.
  */
-async function headlineNow(task: Task, line: string, ctx: PlainContext, lookup: Lookup): Promise<Worded | null> {
+async function headlineNow(
+  task: Task,
+  line: string,
+  { ctx, pins }: { ctx: PlainContext; pins: boolean },
+  lookup: Lookup,
+): Promise<Worded | null> {
   const partial = partialCommand(line, ctx)
   const found = partial === null ? [] : await Promise.all(partial.writes.map(async (write) => named(task, write)))
   const all = found.filter((one): one is Named => one !== null)
   if (partial === null || all.length === 0) {
     return null
   }
-  const { plain, prs } = await described(all, lookup)
+  const { plain, prs } = await described(all, lookup, pins)
   const unsaid = partial.unsaid || all.length < found.length
   const note = [plain.note, unsaid ? UNSAID : null].filter((part) => part !== null).join('. ')
   const steps = partial.steps.map((step) => ({ ...step, write: step.write && all.length === found.length }))
@@ -184,12 +200,13 @@ async function plainNow(task: Task, source: PrSource, lookup: Lookup): Promise<W
   const cwd = source.cwd === undefined ? task.cwd : source.cwd
   const ctx = contextOf(task, cwd)
   const writes = plainCommand(source.command, ctx)
+  const pins = source.pins === true
   if (writes === null) {
-    return headlineNow(task, source.command, ctx, lookup)
+    return headlineNow(task, source.command, { ctx, pins }, lookup)
   }
   const found = await Promise.all(writes.map(async (write) => named(task, write)))
   const all = found.filter((one): one is Named => one !== null)
-  return all.length === found.length ? described(all, lookup) : null
+  return all.length === found.length ? described(all, lookup, pins) : null
 }
 
 /** The work's answer, or null when it fails or takes longer than `ms`. */

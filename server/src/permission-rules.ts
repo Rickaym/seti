@@ -11,6 +11,7 @@ import {
   type ReviewCoverage,
   type Task,
   type UndoPermissionRulesInput,
+  COMMIT_ID,
   plainThread,
   RUNTIME_NAMES,
 } from '@seti/shared'
@@ -291,7 +292,16 @@ async function answerable(task: Task, requestId: string, input: AnswerPermission
   if (input.narrow === true && (input.decision !== 'always' || request.narrow === null)) {
     throw new HttpError(409, 'This call offers no narrower rule; allow it once or always instead')
   }
+  refuseMovedHead(request, input)
   return request
+}
+
+/** Refuses an allow for a merge whose card shows another head than the one the user saw. */
+function refuseMovedHead(request: PermissionRequest, input: AnswerPermissionInput): void {
+  const shown = request.plain?.actions.find((action) => COMMIT_ID.test(action.hint ?? ''))?.hint
+  if (input.decision !== 'deny' && input.head !== undefined && input.head !== shown) {
+    throw new HttpError(409, 'The pull request moved since you looked: look at its card again')
+  }
 }
 
 /** Refuses what a Codex or Gemini agent cannot take: Always, which no rule answers, or a note. */

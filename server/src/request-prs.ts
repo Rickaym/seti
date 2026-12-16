@@ -148,6 +148,8 @@ export const shellCommand = (tool: string, input: Record<string, unknown>): stri
 export interface PrSource {
   command: string
   cwd?: string | null
+  /** Whether Seti pins a merge the command makes to the head commit its card shows. */
+  pins?: boolean
 }
 
 /**

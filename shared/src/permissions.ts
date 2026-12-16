@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { COMMIT_ID } from './egress-write.js'
 import { GITHUB_HINT, githubRuleFits } from './github-rules.js'
 import { lenientArray, orDefault, type ResponseSchema } from './lenient.js'
 import { CI_STATES, type CiState } from './prs.js'
@@ -259,6 +260,8 @@ export const answerPermissionInput = z.object({
   careful: z.boolean().default(false),
   /** With `always`, adds the request's `narrow` rule in place of its suggestions. */
   narrow: z.boolean().default(false),
+  /** The head commit a merge's card showed, which an allow answers for; refused once it moved. */
+  head: z.string().regex(COMMIT_ID).optional(),
 })
 export type AnswerPermissionInput = z.input<typeof answerPermissionInput>
 

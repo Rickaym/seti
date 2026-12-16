@@ -21,6 +21,9 @@ export const EGRESS_DANGERS = [
 ] as const
 export type EgressDanger = (typeof EGRESS_DANGERS)[number]
 
+/** A full git commit id, SHA-1 or SHA-256, as a merge's card names the head it pins. */
+export const COMMIT_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/
+
 /** The most of a merge commit's subject and body the proxy reads for the card. */
 export const MERGE_SUBJECT_MAX = 1000
 export const MERGE_BODY_MAX = 8000
@@ -60,11 +63,7 @@ export const egressWrite = z.object({
       auto: z.boolean(),
       /** The merge commit's subject and body as the request sets them, the body cut at its cap. */
       subject: z.string().max(MERGE_SUBJECT_MAX).nullable().optional(),
-      body: z
-        .string()
-        .max(MERGE_BODY_MAX + 40)
-        .nullable()
-        .optional(),
+      body: z.string().max(MERGE_BODY_MAX).nullable().optional(),
     })
     .nullable(),
   /**
@@ -90,10 +89,7 @@ export type EgressWrite = z.infer<typeof egressWrite>
 export const egressWriteAnswer = z.discriminatedUnion('allow', [
   z.object({
     allow: z.literal(true),
-    head: z
-      .string()
-      .regex(/^[0-9a-f]{40}$/)
-      .optional(),
+    head: z.string().regex(COMMIT_ID).optional(),
   }),
   z.object({ allow: z.literal(false), status: z.int(), reason: z.string().max(200), body: z.string().max(2000) }),
 ])

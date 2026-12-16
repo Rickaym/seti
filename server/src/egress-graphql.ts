@@ -161,15 +161,34 @@ function mergeOf(calls: readonly Called[]): EgressWrite['merge'] {
 
 /** A merge commit's subject and body as the card shows them, a body past its cap cut and marked. */
 export function commitWords(subject: unknown, body: unknown): { subject?: string; body?: string } {
-  const cut = (value: unknown, max: number) =>
-    typeof value !== 'string' || value.length <= max
-      ? value
-      : `${value.slice(0, max)}\n[Seti cut ${String(value.length - max)} more characters]`
-  const shown = { subject: cut(subject, MERGE_SUBJECT_MAX), body: cut(body, MERGE_BODY_MAX) }
+  const shown = { subject: shownText(subject, MERGE_SUBJECT_MAX), body: shownText(body, MERGE_BODY_MAX) }
   return {
-    ...(typeof shown.subject === 'string' ? { subject: shown.subject } : {}),
-    ...(typeof shown.body === 'string' ? { body: shown.body } : {}),
+    ...(shown.subject === null ? {} : { subject: shown.subject }),
+    ...(shown.body === null ? {} : { body: shown.body }),
   }
+}
+
+/** Characters that hide or reorder text as it shows: zero-width, bidirectional and BOM. */
+const UNSEEN = /[\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g
+
+/**
+ * Text as the card shows it: each unseen character as a visible mark such as `<U+202E>`, cut to
+ * `max` characters with the cut said, so what shows is never what the text hides.
+ */
+function shownText(value: unknown, max: number): string | null {
+  if (typeof value !== 'string') {
+    return null
+  }
+  const marked = value.replace(
+    UNSEEN,
+    (char) => `<U+${(char.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}>`,
+  )
+  if (marked.length <= max) {
+    return marked
+  }
+  const note = (left: number) => `\n[Seti cut ${String(left)} more characters]`
+  const room = max - note(marked.length).length
+  return `${marked.slice(0, room)}${note(marked.length - room)}`
 }
 
 /** A commit a request makes straight onto a branch, where it names one, read as GitHub reads it. */
