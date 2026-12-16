@@ -1230,11 +1230,12 @@ edit a repository's `.git/config` or hooks, whose programs (such as `core.fsmoni
 `.mcp.json` are kept the same way.
 
 An agent outside the sandbox is not contained: it works as your user. Its file tools ask you before
-they edit the startup files in your home, your `~/.gitconfig`, a repository's `.git/config` or
-hooks, Claude Code's project settings or hooks and `.mcp.json`, whatever the classifier says. That
-ask covers the file tools only: a shell command that writes the same files is decided like any other
-command, by your rules and then the classifier. The startup files of the agent's own checkouts, such
-as a dotfiles repository, are ordinary files to it.
+they edit the startup files in your home, your `~/.gitconfig`, a repository's git hooks, Claude
+Code's project settings or hooks and `.mcp.json`, whatever the classifier says; a repository's
+`.git/config` asks as any write to repository state does, unless the mode decides. That ask covers
+the file tools only: a shell command that writes the same files is decided like any other command,
+by your rules and then the classifier. The startup files of the agent's own checkouts, such as a
+dotfiles repository, are ordinary files to it.
 
 ## The evidence ledger
 

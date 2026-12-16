@@ -1698,12 +1698,11 @@ interrupted only for that.
   has none (PERM-13); Bypass still runs it. `gh pr merge` is allowed in the sandbox where the GitHub
   write hold sees the agent's merges (PERM-36). Killing by name is denied. Outside the sandbox an
   edit with a file tool asks of Claude Code's project and local settings and hooks folder,
-  `.mcp.json`, a repository's git config and hooks, the user's `~/.gitconfig` and the shell's
-  startup files in the home, all of which run code outside the sandbox; a shell command that writes
-  them is decided as any other, and the startup files of the agent's own checkouts are ordinary
-  files. Rules and these built-ins match a call by what it does, so a shell command, an edit or a
-  read of any runtime is matched as `Bash`, `Edit` or `Write`, and `Read` are, whatever the runtime
-  names its tool.
+  `.mcp.json`, a repository's git hooks, the user's `~/.gitconfig` and the shell's startup files in
+  the home, all of which run code outside the sandbox; a shell command that writes them is decided
+  as any other, and the startup files of the agent's own checkouts are ordinary files. Rules and
+  these built-ins match a call by what it does, so a shell command, an edit or a read of any runtime
+  is matched as `Bash`, `Edit` or `Write`, and `Read` are, whatever the runtime names its tool.
 - PERM-5: Request fields: `id`, `task_id`, `tool_name`, `call_id` (the runtime's id of the held
   call, or null where the runtime gives none; GRD-8), `kind`, `summary`, `description` (what
   the agent says the call is for, as one line of plain text of at most 200 characters, or null),

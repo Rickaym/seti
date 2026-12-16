@@ -31,7 +31,7 @@ describe('permission rules', () => {
     expect(shell.filter((rule) => !rule.startsWith('Bash(gh ') && rule !== 'Bash(pnpm test:*)')).toEqual([])
     expect(rules.ask).toContain('Edit(//**/.claude/settings.json)')
     expect(rules.ask).toEqual(
-      expect.arrayContaining(['Edit(//**/.git/config)', 'Edit(~/.gitconfig)', 'Edit(~/.bashrc)']),
+      expect.arrayContaining(['Edit(//**/.git/hooks/**)', 'Edit(~/.gitconfig)', 'Edit(~/.bashrc)']),
     )
     expect(rules.ask, "a dotfiles checkout's startup files are the agent's own").not.toContain('Edit(//**/.bashrc)')
   })

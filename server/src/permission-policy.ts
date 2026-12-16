@@ -55,7 +55,7 @@ const KILL_COMMANDS = ['pkill', 'killall']
 
 /**
  * Files whose settings, hooks or startup code run outside the sandbox, as `Edit` rule paths:
- * Claude Code's, a repo's git config and hooks, the user's git config and the home's shell
+ * Claude Code's, a repo's git hooks, the user's git config and the home's shell
  * startup files, read before every command. An agent outside it asks to edit them with a file
  * tool; one in its own repository, such as a dotfiles checkout's `.bashrc`, it edits as any file.
  */
@@ -65,8 +65,6 @@ const RUNS_UNSANDBOXED = [
     '**/.claude/settings.local.json',
     '**/.claude/hooks/**',
     '**/.mcp.json',
-    '**/.git/config',
-    '**/.git/config.worktree',
     '**/.git/hooks/**',
   ].map((entry) => `//${entry}`),
   '~/.gitconfig',
