@@ -67,7 +67,7 @@ import { SHARED_TOOLS } from './schema-shared-tools.js'
 import { PUBLIC_ADDRESSES, SHARE_FOLLOW, SHARE_LIVE, SHARE_RENDER } from './schema-shares.js'
 import { SLACK_NAMES } from './schema-slack-names.js'
 import { SOURCE_ITEM_BRANCHES, SOURCE_ITEMS } from './schema-sources.js'
-import { STORAGE_SETTINGS, TASK_FILE_PINS, WORK_FOLDER_CLAIMS } from './schema-storage.js'
+import { STORAGE_NIGHTLY_CLEAN, STORAGE_SETTINGS, TASK_FILE_PINS, WORK_FOLDER_CLAIMS } from './schema-storage.js'
 import {
   TASK_HOME_ACCESS,
   TASK_TURN_ENDED_AT,
@@ -223,4 +223,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 216, name: 'ea_index_reread', sql: EA_INDEX_REREAD },
   { version: 217, name: 'dream_note_filter', sql: DREAM_NOTE_FILTER },
   { version: 218, name: 'task_file_pins', sql: TASK_FILE_PINS },
+  { version: 219, name: 'storage_nightly_clean', sql: STORAGE_NIGHTLY_CLEAN },
 ]

@@ -9,9 +9,8 @@ import { sql, tasks } from '../db.js'
 import { agentRoots } from '../store/agent-roots.js'
 import { auditEvents } from '../store/audit.js'
 import { cloneSweep } from '../store/clone-sweep.js'
-import { cloneLines } from './clone-log.js'
-import { DAY_MS } from './idle.js'
 import { sweepRoots } from './root-sweep.js'
+import { DAY_MS } from './uses.js'
 
 const GIT_ENV = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }
 
@@ -48,7 +47,7 @@ async function rootedAgent(title: string, lastWork: Date): Promise<{ task: Task;
 const night = (at: number) => new Date(at).toISOString().slice(0, 10)
 
 describe("the nightly sweep of agents' roots", () => {
-  it('empties /tmp entries untouched for two days, keeps fresh ones and unsaved work, and logs one line', async () => {
+  it('empties /tmp entries untouched for two days, keeps fresh ones and unsaved work, and records what it freed', async () => {
     const now = Date.now()
     const { task, root } = await rootedAgent('Sweep tmp', new Date(now))
     const tmp = path.join(root, 'rw', 'tmp')
@@ -67,12 +66,8 @@ describe("the nightly sweep of agents' roots", () => {
     await sweepRoots({ night: night(now), deadline: now + 60 * 60_000 })
 
     expect(fs.readdirSync(tmp).sort((a, b) => a.localeCompare(b))).toEqual(['fresh', 'scratch-clone'])
-    const [line] =
-      cloneLines(await cloneSweep.sums(night(now)))
-        .get(night(now))
-        ?.filter((l) => l.task_id === task.id) ?? []
-    expect(line).toMatchObject({ tmp: 2, tmp_bytes: 5000, caches: 0, removed: 0 })
-    expect((await auditEvents.latest('dream.cleaned'))?.detail).toMatchObject({
+    expect((await cloneSweep.freedSince(new Date(now - 60_000).toISOString())).get(task.id)).toBe(5000)
+    expect((await auditEvents.latest('system.storage_swept'))?.detail).toMatchObject({
       kind: 'tmp_emptied',
       target: tmp,
       paths: expect.arrayContaining([path.join(tmp, 'build-1'), path.join(tmp, 'download.tar')]) as unknown,
@@ -100,7 +95,7 @@ describe("the nightly sweep of agents' roots", () => {
     const left = (root: string) => fs.readdirSync(path.join(root, 'rw', 'home')).sort((a, b) => a.localeCompare(b))
     expect(left(idle.root)).toEqual(['.config', '.npm'])
     expect(left(busy.root)).toEqual(['.cache', '.config', '.npm'])
-    const event = await auditEvents.latest('dream.cleaned')
+    const event = await auditEvents.latest('system.storage_swept')
     expect(event).toMatchObject({ subject_id: idle.task.id, detail: { kind: 'cache_pruned', bytes: 2000 } })
   })
 })

@@ -116,7 +116,7 @@ function DreamingForm({ initial, night }: { initial: DreamSettings; night: Dream
     >
       <SettingRow
         label="Nightly"
-        description="Lets agents tidy their memory at night in a sandbox, one at a time: those active since their last dream, or every agent while Workspace is on."
+        description="Lets agents tidy their memory at night in a sandbox, one at a time: those active since their last dream."
       >
         <SettingSwitch
           checked={saved.enabled}
@@ -124,18 +124,6 @@ function DreamingForm({ initial, night }: { initial: DreamSettings; night: Dream
           onCheckedChange={(enabled) => void put(enabled ? { enabled, zone: form.zone } : { enabled })}
           label="Dreaming"
           hint={saved.enabled ? 'Turn nightly dreams off' : 'Turn nightly dreams on in the window below'}
-        />
-      </SettingRow>
-      <SettingRow
-        label="Workspace"
-        description="Each dream also tidies its agent's folders: rebuildable folders and merged clones unused 7 days are removed, other files unused 14 days go to the trash for 14 days."
-      >
-        <SettingSwitch
-          checked={saved.cleanups}
-          disabled={busy || dirty}
-          onCheckedChange={(cleanups) => void put({ cleanups })}
-          label="Tidy"
-          hint={saved.cleanups ? "Dreams leave agents' folders as they are" : "Let dreams tidy agents' folders"}
         />
       </SettingRow>
       <Field label="Window">

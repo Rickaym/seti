@@ -10,7 +10,7 @@ test('the Dreams log fits a phone, from Dream now to a folded night', async ({ p
   await dreamNow(request)
   await dreamt(request, id)
   await openDreams(page)
-  await expect(page.getByRole('region', { name: 'Results' })).toContainText('Freed')
+  await expect(page.getByRole('region', { name: 'Results' })).toContainText('Cost')
   await expectTouchTarget(page.getByRole('button', { name: 'Dream now' }))
   await expectFitsPhone(page, 'the Dreams log')
   const summary = page.getByRole('region', { name: 'Nights' }).locator('summary').first()

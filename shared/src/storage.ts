@@ -152,6 +152,7 @@ export interface RootStorage {
 export interface AgentStorage {
   task_id: string
   title: string
+  workspace_id: string
   state: AgentStorageState
   last_activity: string
   /** Null until every folder was measured once. */
@@ -165,6 +166,12 @@ export interface AgentStorage {
   clean_kept_until: string | null
   /** For an agent in the older layout, what its move into a root would do; null with a root. */
   move: RootMovePreview | null
+  /** What the nightly clean freed in its folders in the last 7 days. */
+  nightly_freed_week_bytes: number
+  /** Why the nightly clean leaves the agent out: its own switch or its workspace's; null when in. */
+  nightly_out: 'agent' | 'workspace' | null
+  /** The finished clones the last night's run kept in its folders, counted by why. */
+  nightly_kept: { why: string; count: number }[]
 }
 
 export const ORPHAN_KINDS = ['folder', 'worktree_record'] as const
@@ -187,10 +194,15 @@ export interface Orphan {
 export const SCHEDULE_IDLE_DAYS = [7, 14, 30] as const
 export type ScheduleIdleDays = (typeof SCHEDULE_IDLE_DAYS)[number]
 
-/** The automatic clean: off by default; when on, cleans agents idle longer than `idle_days`. */
+/**
+ * The automatic clean: off by default; when on, it cleans agents idle longer than `idle_days`.
+ * `nightly`, its own switch, runs the nightly clean of agents' roots, rebuildable folders and
+ * finished clones.
+ */
 export interface StorageSchedule {
   enabled: boolean
   idle_days: ScheduleIdleDays
+  nightly: boolean
   last_run_at: string | null
   last_freed_bytes: number | null
 }
@@ -198,6 +210,7 @@ export interface StorageSchedule {
 export const STORAGE_SCHEDULE_DEFAULTS: StorageSchedule = {
   enabled: false,
   idle_days: 14,
+  nightly: false,
   last_run_at: null,
   last_freed_bytes: null,
 }
@@ -212,10 +225,18 @@ export const storageScheduleInput = z
         message: 'pick 7, 14 or 30 days',
       })
       .optional(),
+    nightly: z.boolean().optional(),
   })
-  .refine((input) => input.enabled !== undefined || input.idle_days !== undefined, 'give enabled, idle_days or both')
+  .refine(
+    (input) => input.enabled !== undefined || input.idle_days !== undefined || input.nightly !== undefined,
+    'give enabled, idle_days, nightly or more',
+  )
 export type StorageScheduleInput = z.input<typeof storageScheduleInput>
 export type StorageScheduleChange = z.output<typeof storageScheduleInput>
+
+/** One agent's or one workspace's switch for the nightly clean. */
+export const nightlyCleanToggle = z.strictObject({ on: z.boolean() })
+export type NightlyCleanToggle = z.input<typeof nightlyCleanToggle>
 
 export interface StorageOverview {
   /** The disks holding Seti's data, the agents' work and PostgreSQL, with their trend. */
@@ -229,8 +250,8 @@ export interface StorageOverview {
   trash_bytes: number
   /** What mods keep as documents, such as drawings, in Seti's database. */
   mod_documents_bytes: number
-  /** What dreams removed in the last 7 days: finished clones and their tidies' folders. */
-  dream_freed_week_bytes: number
+  /** What the nightly clean freed in the last 7 days, folders no agent owns included. */
+  nightly_freed_week_bytes: number
   agents: AgentStorage[]
   orphans: Orphan[]
   /** Some sizes are still being measured; ask again shortly. */

@@ -1,9 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { DAY_MS, lastUses } from './dreams/idle.js'
 import { folderUnsavedWork, reposIn } from './git-state.js'
 import type { MergedPrCheck } from './merged-prs.js'
 import { rootMoves, type RootMoveRow } from './store/root-moves.js'
+import { DAY_MS, lastUses } from './sweeps/uses.js'
 
 /** `tmp_idle`: an entry of an agent's /tmp nobody touched this long goes while the agent is idle. */
 export const TMP_IDLE_MS = 2 * DAY_MS

@@ -91,7 +91,6 @@ export const PLATFORM_ROUTES: CoverageTable = {
   'PUT /api/context/packs/:id/runtime': ea('update_context_pack'),
   'GET /api/dreams': ea('dreams'),
   'GET /api/dreams/off': ea('dreams'),
-  'GET /api/dreams/cleanups': ea('dreams'),
   'GET /api/dreams/log': ea('dreams'),
   'POST /api/dreams/now': ea('dreams'),
   'POST /api/dreams/notes/clean': ea('dreams'),
@@ -245,6 +244,14 @@ export const PLATFORM_ROUTES: CoverageTable = {
   'PUT /api/storage/schedule': user(
     'irreversible',
     'Automatic clean schedule. Server refuses delegates: deletes on a timer',
+  ),
+  'PUT /api/storage/agents/:id/nightly': user(
+    'irreversible',
+    'An agent in or out of the nightly clean. Server refuses delegates: in lets the timer delete its folders',
+  ),
+  'PUT /api/storage/workspaces/:id/nightly': user(
+    'irreversible',
+    'A workspace in or out of the nightly clean. Server refuses delegates: in lets the timer delete folders',
   ),
   'GET /api/system': plumbing('Version and system info. Plumbing'),
   'POST /api/system/canary': plumbing('The launch canary that seti upgrade, roots move and doctor run'),

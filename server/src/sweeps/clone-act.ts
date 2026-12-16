@@ -8,7 +8,8 @@ import { forgetSizes, freshSize } from '../size-cache.js'
 import { storageWorker } from '../storage-worker.js'
 import { folderClaims } from '../store/folder-claims.js'
 import { taskLocation } from '../store/task-location.js'
-import { sweepJob, type FoundCheckout } from './clone-places.js'
+import type { FoundCheckout } from './clone-places.js'
+import { sweepJob } from './uses.js'
 
 /** How long the look for rebuildable folders in one clone may run in the storage worker. */
 const FIND_TIMEOUT_MS = 5 * 60_000
@@ -29,7 +30,7 @@ const othersThan = (all: readonly Task[], owner: string | null) => all.filter((t
 async function auditClone(checkout: FoundCheckout, summary: string, detail: Record<string, unknown>): Promise<void> {
   await audit.record({
     actor: 'system',
-    kind: 'dream.cleaned',
+    kind: 'system.storage_swept',
     ...(checkout.owner === null
       ? { subject_type: 'system' as const }
       : { subject_type: 'task' as const, subject_id: checkout.owner }),
@@ -67,7 +68,7 @@ export async function slimClone(
   if (slimmed.folders.length > 0) {
     await auditClone(
       checkout,
-      `A dream slimmed the finished clone ${checkout.dir}: ${String(slimmed.folders.length)} rebuildable folder(s), ${String(slimmed.bytes)} bytes`,
+      `Storage's nightly clean slimmed the finished clone ${checkout.dir}: ${String(slimmed.folders.length)} rebuildable folder(s), ${String(slimmed.bytes)} bytes`,
       {
         kind: 'clone_slimmed',
         night,
@@ -116,7 +117,7 @@ export async function removeClone(
   await forgetRecords(checkout)
   await auditClone(
     checkout,
-    `A dream removed the finished clone ${checkout.dir}, ${String(bytes)} bytes; ${NO_TRASH}`,
+    `Storage's nightly clean removed the finished clone ${checkout.dir}, ${String(bytes)} bytes; ${NO_TRASH}`,
     { kind: 'clone_removed', night, bytes, reason, trash: false },
   )
   return { bytes }

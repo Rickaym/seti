@@ -13,7 +13,7 @@ test('the Dreams log shows measured results and every agent of a night, and star
   await dreamt(request, id)
   await openDreams(page)
   const results = page.getByRole('region', { name: 'Results' })
-  for (const label of ['Freed', 'Cost', 'Memory', 'Loaded']) {
+  for (const label of ['Cost', 'Memory', 'Loaded']) {
     await expect(results).toContainText(label)
   }
   await expect(results).toContainText(/index \+\d+ lines/)

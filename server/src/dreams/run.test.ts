@@ -300,6 +300,6 @@ describe.skipIf(!bwrap)('Dream now', () => {
       throw new Error('No dreams tool')
     }
     const read = await callSetiTool(tool, lead.id, { task: id })
-    expect(read.content[0]?.text).toContain('"cleanups"')
+    expect(read.content[0]?.text).toContain('"config_changes"')
   })
 })
