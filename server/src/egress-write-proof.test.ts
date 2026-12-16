@@ -47,7 +47,13 @@ function plantTests(cwd: string): void {
 vi.mock('./github.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   viewerLogin: async () => Promise.resolve('scratch'),
-  gh: async () => Promise.reject(new Error('offline')),
+  gh: async (args: string[]) => {
+    const line = args.join(' ')
+    if (line.endsWith('.default_branch')) {
+      return Promise.resolve('main\n')
+    }
+    return line.endsWith('.protected') ? Promise.resolve('false\n') : Promise.reject(new Error('offline'))
+  },
 }))
 
 /** The requests Seti raised for held writes, by their headline. */
