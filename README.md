@@ -202,3 +202,5 @@ conventions and the security checklist.
 Twemoji mod draws emoji with [Twemoji](https://github.com/jdecked/twemoji) graphics, copyright
 Twitter, Inc and other contributors, licensed under
 [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/); `mods/twemoji/LICENSE` has the details.
+Terminals draw icons with [Symbols Nerd Font](https://github.com/ryanoasis/nerd-fonts) (MIT, with
+icon sets under their own licenses); `ui/src/styles/nerd-symbols/LICENSE` has the details.
