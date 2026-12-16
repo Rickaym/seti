@@ -16,6 +16,25 @@ function orphanLoop(run: string, file: string): void {
   groups.push(shell.pid ?? 0)
 }
 
+/** The process has exited: no such pid, or only its zombie is left, which holds no files. */
+function exited(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    const stat = fs.readFileSync(`/proc/${String(pid)}/stat`, 'utf8')
+    return stat.slice(stat.lastIndexOf(')') + 2).startsWith('Z')
+  } catch {
+    return true
+  }
+}
+
+/** Stops one process by its pid and waits until it has exited. */
+async function stopped(pid: number): Promise<void> {
+  process.kill(pid, 'SIGTERM')
+  await vi.waitFor(() => {
+    expect(exited(pid)).toBe(true)
+  })
+}
+
 afterEach(() => {
   for (const group of groups.splice(0)) {
     try {
@@ -59,12 +78,19 @@ describe('the leaked process guard', () => {
       detached: true,
     })
     groups.push(shell.pid ?? 0)
+    let agent: number | undefined
     try {
-      await vi.waitFor(() => {
-        expect(leakedProcesses(run).map((leak) => leak.command)).toEqual([`ssh-agent -D -a ${socket}`])
+      const leaks = await vi.waitFor(() => {
+        const found = leakedProcesses(run)
+        expect(found.map((leak) => leak.command)).toEqual([`ssh-agent -D -a ${socket}`])
+        return found
       })
+      agent = leaks[0]?.pid
       expect(leakedProcesses(randomUUID())).toEqual([])
     } finally {
+      if (agent !== undefined) {
+        await stopped(agent)
+      }
       fs.rmSync(dir, { recursive: true, force: true })
     }
   })
