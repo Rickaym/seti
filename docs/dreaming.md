@@ -14,11 +14,9 @@ Everything Seti tells a dream is in `server/src/dreams/prompt.ts`:
   treat what it reads.
 - `dreamMessage` is the one message the dream gets: the night, where its digest, its configuration
   list and memory folders are, and the seven steps.
-- `workspaceStep` holds the variants of step 6: tidy off, or tidy on with or without a list of
-  unused files.
 
-Two other texts reach the model and belong to the same review: the descriptions of the
-`dream_report` and `dream_propose` tools in `server/src/dreams/tools.ts` (with the report's field
+Two other texts reach the model and belong to the same review: the description of the
+`dream_report` tool in `server/src/dreams/tools.ts` (with the report's field
 limits in `shared/src/dreams.ts`), and the refusals the gate gives in `server/src/dreams/gate.ts`,
 which a dream reads when a call is denied.
 
@@ -51,7 +49,6 @@ part of it.
 | Step 4, review what is already there                                    | Early dreams added one to three notes and rarely pruned or merged. Removing what the day or the files disprove and merging what overlaps keeps the index worth trusting. "Never only because the day did not mention it", "keep feedback and the user's preferences unless contradicted" and "when unsure, keep" guard against pruning too much |
 | "To remove a topic file, write it empty"                                | The gate lets a dream write its memory folder but delete nothing. After the dream Seti removes a topic file the dream emptied, recorded with its text like any change, so Undo puts it back                                                                                                                                                     |
 | "Leave the folder valid after every write"                              | A turn of the agent or a restart can cut a dream at any point                                                                                                                                                                                                                                                                                   |
-| Step 6, the workspace read-only, Seti applies the tidy                  | The dream only picks from the list Seti made of files unused for two weeks; Seti checks each pick again and does the rebuildable folders itself, so a model never deletes anything                                                                                                                                                              |
 | Step 6, name each listed item to remove or leave it out                 | Seti's rule finds the candidates; the dream adds what only the agent's context shows. Nothing waits on the user, so leaving an item out keeps it                                                                                                                                                                                                |
 | Step 7, config entries, and Seti's own changes left out of tidied       | Seti applies the entries and lists what it applied under Tidied with an Undo, so the dream repeating them would show each change twice                                                                                                                                                                                                          |
 | Step 7, tidied lines with what and why                                  | The user judges the tuning from them: every removal, merge, move or correction with its reason, up to 20 (`shared/src/dreams.ts`)                                                                                                                                                                                                               |
@@ -112,24 +109,12 @@ and shows them as one timeline. When something had to be left out, its last line
 steps of which kind, so the dream knows the rest of the day is all there. A day with more steps
 than Seti reads starts at its first step read, and the header says so.
 
-## Finished clones
+## What dreams leave alone
 
-Agents clone a repository per ticket and leave the clone behind, so with the tidy on Seti sweeps
-finished clones once a night itself, with no dream and no model (`server/src/dreams/clone-sweep.ts`,
-DRM-19). A clone is finished when its branch's PR merged or closed, or when it has no PR and
-nothing in it changed for 14 days. Seti reads the PR state from what it already holds, the PR
-observer's last poll and the open PR list, and calls GitHub for nothing. A finished clone stays
-when it is a main checkout (on its default branch, given to an agent, or the oldest checkout of
-its repository in one agent's folders), changed in the last day, is in use, or holds unsaved work.
-The first night Seti removes its rebuildable folders; three nights later, still finished and
-unchanged, the clone goes whole, without a trash copy, since its work is on the remote. The
-Dreams view shows one line per agent per night with what was removed, slimmed and kept, and the
-Storage page what dreams removed this week.
-
-For an agent with a root, the same sweep first looks into the root while the agent is idle
-(`server/src/dreams/root-sweep.ts`, DRM-20). It removes `/tmp` entries nobody touched for two
-days, unless one holds unsaved work, and the package caches in the agent's home once the agent did
-no work for a week. The same line on the Dreams view says what it cleared and pruned.
+Dreams change no files outside the memory folder. Finished clones, idle `/tmp` entries, caches and
+rebuildable folders are Storage's nightly clean, which runs with no dream and no model while its
+own switch on Storage is on, whether or not Dreaming is on (`server/src/sweeps/`, RES-18 and
+RES-47 to RES-51). Storage shows what it freed this week, in all and per agent.
 
 ## The friction ledger
 
@@ -151,16 +136,16 @@ Change the wording in `server/src/dreams/prompt.ts`, keep each change small, and
 from before and after by their prompt version. Prefer saying why over adding a rule: the model
 follows a reason it understands into cases a rule does not name.
 
-| Complaint                                                           | What to change                                                                                                                                                                                                                                                                                                                                                                         |
-| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Memory keeps noise (status, things the code shows, one-off details) | Sharpen "Keep what changes behaviour" with the kind of note you keep seeing, and say why it is not worth a line. Step 4's review is the pruning lever, with step 3's "Delete what is now false, finished or derivable"                                                                                                                                                                 |
-| Dreams remove notes you wanted kept                                 | The tidied lines name each removal and its reason, and Undo puts the file back. Name that kind of note in step 4's guards and say why it must stay; "When unsure, keep the note" is the brake                                                                                                                                                                                          |
-| A dream dropped something you wanted                                | Name that kind of memory in the "Why memory exists" list (for example, the user's preferences about review). If it was merged away, the "only shorten or combine" bullet is where to say what a merge must keep                                                                                                                                                                        |
-| Reports say nothing useful                                          | Step 7 sets the report's parts. Say what a useful line is for you (an outcome, a file, a decision) and that an empty part is better than filler. The field limits are in `shared/src/dreams.ts`                                                                                                                                                                                        |
-| Dreams cost too much or take too many steps                         | The budget and steps are settings and limits, not wording. In the prompt, step 1's "open one when the digest, the review or your work needs it", step 4's review, step 2's "open what the digest points at" and step 6's workspace review are where the steps go. A dream of an agent whose transcript has nothing new since its last finished dream runs no session and costs nothing |
-| Dreams unsubscribe what you wanted kept                             | Undo puts it back and it is never listed again. If a kind keeps coming back, name it in the "Why configuration goes stale" paragraph and say why it stays, as with "something scheduled or still expected"                                                                                                                                                                             |
-| Unused subscriptions stay                                           | The found lines say when Seti refused a decision and why. If the dream keeps every item, step 6's "apply when nothing in the role, the memory or the day says the agent still waits on it" is the lever; the 30-day rule and the cap of 5 are limits in `server/src/dreams/config-stale.ts` and `config-apply.ts`, not wording                                                         |
-| Calls are refused                                                   | The audit's `dream.ended` event counts refusals by kind (`denied_by`). A kind that recurs means the prompt leads there; say so in the note rather than widening the gate                                                                                                                                                                                                               |
+| Complaint                                                           | What to change                                                                                                                                                                                                                                                                                                                                           |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Memory keeps noise (status, things the code shows, one-off details) | Sharpen "Keep what changes behaviour" with the kind of note you keep seeing, and say why it is not worth a line. Step 4's review is the pruning lever, with step 3's "Delete what is now false, finished or derivable"                                                                                                                                   |
+| Dreams remove notes you wanted kept                                 | The tidied lines name each removal and its reason, and Undo puts the file back. Name that kind of note in step 4's guards and say why it must stay; "When unsure, keep the note" is the brake                                                                                                                                                            |
+| A dream dropped something you wanted                                | Name that kind of memory in the "Why memory exists" list (for example, the user's preferences about review). If it was merged away, the "only shorten or combine" bullet is where to say what a merge must keep                                                                                                                                          |
+| Reports say nothing useful                                          | Step 7 sets the report's parts. Say what a useful line is for you (an outcome, a file, a decision) and that an empty part is better than filler. The field limits are in `shared/src/dreams.ts`                                                                                                                                                          |
+| Dreams cost too much or take too many steps                         | The budget and steps are settings and limits, not wording. In the prompt, step 1's "open one when the digest, the review or your work needs it", step 4's review, step 2's "open what the digest points at" are where the steps go. A dream of an agent whose transcript has nothing new since its last finished dream runs no session and costs nothing |
+| Dreams unsubscribe what you wanted kept                             | Undo puts it back and it is never listed again. If a kind keeps coming back, name it in the "Why configuration goes stale" paragraph and say why it stays, as with "something scheduled or still expected"                                                                                                                                               |
+| Unused subscriptions stay                                           | The found lines say when Seti refused a decision and why. If the dream keeps every item, step 6's "apply when nothing in the role, the memory or the day says the agent still waits on it" is the lever; the 30-day rule and the cap of 5 are limits in `server/src/dreams/config-stale.ts` and `config-apply.ts`, not wording                           |
+| Calls are refused                                                   | The audit's `dream.ended` event counts refusals by kind (`denied_by`). A kind that recurs means the prompt leads there; say so in the note rather than widening the gate                                                                                                                                                                                 |
 
 Every change to the wording changes the prompt version, so the next reports show it in their
 footer.

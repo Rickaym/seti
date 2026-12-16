@@ -4,8 +4,6 @@ import {
   bytesText,
   cleanedText,
   cleanupLine,
-  cloneLine,
-  cloneOwner,
   nightLine,
   pendingText,
   runLine,
@@ -15,8 +13,6 @@ import {
 import { builtText, findWord, patternLine } from './friction-format.js'
 import { dreamingServer } from './server.js'
 
-const FREED = { rebuildable: 0, clone: 0, trash: 0 }
-
 const LOG: DreamLog = {
   days: 30,
   nights: [],
@@ -25,15 +21,11 @@ const LOG: DreamLog = {
     dreams: 0,
     skipped: 0,
     cost_usd: 0,
-    freed: FREED,
-    cost_per_gb: null,
     memory_bytes: 0,
     index_lines: 0,
     loaded_bytes: 0,
     memory_changes: 0,
     unsubscribed: 0,
-    clones_removed: 0,
-    clones_slimmed: 0,
   },
   notes: { pending: 0, done: [] },
 }
@@ -79,8 +71,6 @@ const RUN = {
   memory_after: { bytes: 30_720, files: 5, index_lines: 41, loaded_bytes: 3200 },
   memory_changes: 3,
   filtered: 0,
-  freed: { rebuildable: 2 * 1024 ** 3, clone: 0, trash: 0 },
-  refused: 1,
   unsubscribed: 0,
   undo: [],
 }
@@ -144,7 +134,7 @@ describe('the log in words', () => {
   it('says sizes, changes, a dream and a night in short lines', () => {
     expect(bytesText(2 * 1024 ** 3)).toBe('2 GB')
     expect(signedBytes(-10_240)).toBe('-10 KB')
-    expect(runLine(RUN)).toBe('done, 42 s, $0.12, freed 2 GB, memory 40 KB to 30 KB, 1 kept')
+    expect(runLine(RUN)).toBe('done, 42 s, $0.12, memory 40 KB to 30 KB')
     expect(runLine({ ...RUN, state: 'skipped', reason: 'The agent waits on the user.' })).toBe(
       'skipped: The agent waits on the user.',
     )
@@ -154,16 +144,14 @@ describe('the log in words', () => {
       runs: [RUN],
       skipped: { nothing_new: 2 },
       cost_usd: 0.12,
-      freed: RUN.freed,
-      clones: [],
     }
-    expect(nightLine(night)).toBe('1 dreamt, 2 skipped, 42 s, $0.12, freed 2 GB')
+    expect(nightLine(night)).toBe('1 dreamt, 2 skipped, 42 s, $0.12')
     expect(undoLabel({ kind: 'trash', id: 3, label: '/w/old.zip', state: 'open' })).toBe('Restore /w/old.zip')
   })
 
   it('says what Clean notes will do, what it did, and each agent it changed', () => {
-    expect(runLine({ ...RUN, refused: 0, filtered: 2 })).toBe(
-      'done, 42 s, $0.12, freed 2 GB, memory 40 KB to 30 KB, 2 sensitive lines kept out of memory',
+    expect(runLine({ ...RUN, filtered: 2 })).toBe(
+      'done, 42 s, $0.12, memory 40 KB to 30 KB, 2 sensitive lines kept out of memory',
     )
     expect(pendingText(1)).toMatch(/^Dreams wrote into the memory of 1 agent before .* not the value\.$/)
     const row = { task_id: 't', title: 'Builder', at: '2026-12-15T00:00:00.000Z', cleaned: 3, own: 1, undo: [] }
@@ -171,33 +159,6 @@ describe('the log in words', () => {
     expect(cleanupLine({ ...row, cleaned: 1, own: 0 })).toBe('removed 1 sensitive line dreams wrote')
     expect(cleanedText({ agents: 2, cleaned: 3, own: 1, left: 1 })).toBe(
       'Checked 2 agents: removed 3 sensitive lines. 1 agent at work waits for the next Clean notes.',
-    )
-  })
-
-  it("says a night's sweep per agent: clones removed, slimmed and kept, /tmp cleared, caches pruned", () => {
-    const line = {
-      task_id: 't',
-      title: 'Builder',
-      removed: 14,
-      removed_bytes: 31 * 1024 ** 3,
-      slimmed: 6,
-      slimmed_bytes: 9 * 1024 ** 3,
-      tmp: 0,
-      tmp_bytes: 0,
-      caches: 0,
-      cache_bytes: 0,
-      kept: { 'unsaved work': 3 },
-    }
-    expect(cloneLine(line)).toBe(
-      'removed 14 finished clones, 31 GB, not trashed since their work is on the remote; slimmed 6, 9 GB; kept 3: unsaved work',
-    )
-    expect(cloneLine({ ...line, removed: 0, slimmed: 0, kept: { 'unsaved work': 2, 'in use': 1 } })).toBe(
-      'kept 3: 2 unsaved work, 1 in use',
-    )
-    expect(cloneOwner({ ...line, task_id: null, title: null })).toBe('Folders no agent owns')
-    const idle = { ...line, removed: 0, slimmed: 0, kept: {}, tmp: 3, tmp_bytes: 2 * 1024 ** 3, caches: 1 }
-    expect(cloneLine({ ...idle, cache_bytes: 512 * 1024 ** 2 })).toBe(
-      'cleared 3 items from /tmp, 2 GB; pruned 1 cache, 512 MB',
     )
   })
 })

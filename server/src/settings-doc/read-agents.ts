@@ -95,8 +95,8 @@ export const APP_AGENT_READERS: SectionReaders<Extract<SettingsSectionPath, `app
     }
   },
   'agents.storage': async () => {
-    const { enabled, idle_days } = await storageSettings.get()
-    return { auto_clean: { enabled, idle_days }, backup_folder: await backupFolder() }
+    const { enabled, idle_days, nightly } = await storageSettings.get()
+    return { auto_clean: { enabled, idle_days, nightly }, backup_folder: await backupFolder() }
   },
   'agents.channels': channels,
 }

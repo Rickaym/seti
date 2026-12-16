@@ -5,7 +5,6 @@ import { tasks } from '../db.js'
 import { errorText } from '../error-text.js'
 import { buildNightLedger } from '../friction/job.js'
 import { dreamNights, dreamSettings, nightRuns } from '../store/dream-nights.js'
-import { startCloneSweep } from './clone-sweep.js'
 import { dreamGates } from './gates.js'
 import { planNight } from './planner.js'
 import { stopDream } from './run.js'
@@ -25,8 +24,6 @@ export interface DreamTickDeps {
   /** The first gate on plan use, host load or free disk that holds dreams back now, or null. */
   gates: () => Promise<string | null>
   start: typeof startNightly
-  /** Starts the night's sweep of finished clones while the workspace tidy is on. */
-  sweep?: (night: string, until: number) => void
   /** Builds the night's friction ledger once, with no model, on a tick the gates let through. */
   ledger?: (night: string) => void
   random?: () => number
@@ -181,9 +178,6 @@ export async function dreamTick(deps: DreamTickDeps): Promise<void> {
   }
   await buildLedgerIfClear(night, settings, deps)
   await startNext(night, end.getTime(), settings, deps)
-  if (settings.cleanups) {
-    deps.sweep?.(night, end.getTime())
-  }
 }
 
 let ticking: Promise<void> | null = null
@@ -195,7 +189,6 @@ export function startDreamTicker(): void {
       now: Date.now,
       gates: dreamGates,
       start: startNightly,
-      sweep: startCloneSweep,
       ledger: (night) => {
         inBackground('friction: the nightly build', async () => buildNightLedger(night))
       },

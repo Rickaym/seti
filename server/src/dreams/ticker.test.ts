@@ -23,7 +23,6 @@ const ISTANBUL: DreamSettings = {
   dream_budget_usd: 1,
   night_budget_usd: 5,
   at_once: 1,
-  cleanups: false,
 }
 
 async function agent(title: string, prompts: number, patch: { sandbox?: boolean } = {}): Promise<string> {
@@ -38,7 +37,6 @@ async function agent(title: string, prompts: number, patch: { sandbox?: boolean 
 /** A clock, gates and a start that only claims the planned dream, so no session runs. */
 function harness(at: string) {
   const started: string[] = []
-  const swept: string[] = []
   const ledgers: string[] = []
   const state = {
     now: Date.parse(at),
@@ -57,9 +55,6 @@ function harness(at: string) {
       await nightRuns.claim(planned.id, 'claude-sonnet-5-5', new Date(state.now).toISOString())
       return null
     },
-    sweep: (night) => {
-      swept.push(night)
-    },
     ledger: (night) => {
       ledgers.push(night)
     },
@@ -70,7 +65,7 @@ function harness(at: string) {
     }
     await dreamTick(deps)
   }
-  return { started, swept, ledgers, state, tick }
+  return { started, ledgers, state, tick }
 }
 
 const finish = async (taskId: string) => {
@@ -218,20 +213,14 @@ describe('nightly Dreaming', () => {
     })
   })
 
-  it('sweeps clones only while the workspace tidy is on, and builds friction only past the gates', async () => {
-    const { swept, ledgers, state, tick } = harness('2026-12-03T22:30:00Z')
+  it('builds the friction ledger of the night only on a tick the gates let through', async () => {
+    const { ledgers, state, tick } = harness('2026-12-03T22:30:00Z')
     await dreamSettings.set(ISTANBUL)
     state.gate = 'The host is busy.'
     await tick()
     expect(ledgers).toEqual([])
     state.gate = null
     await tick('2026-12-03T22:30:30Z')
-    expect(swept).toEqual([])
     expect(ledgers).toEqual(['2026-12-04'])
-    await dreamSettings.set({ ...ISTANBUL, cleanups: true })
-    await tick('2026-12-03T22:31:00Z')
-    expect(swept).toEqual(['2026-12-04'])
-    await tick('2026-12-04T03:00:00Z')
-    expect(swept).toEqual(['2026-12-04'])
   })
 })

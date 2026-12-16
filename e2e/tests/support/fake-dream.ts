@@ -6,8 +6,6 @@ import { InProcessClient, type SdkServer } from './fake-mcp.js'
 /** The line every fake dream adds to the agent's MEMORY.md, with a path too long for a phone. */
 const DREAM_LINE =
   '- The user wants short replies, as in notes/replies/short-answers-for-every-channel-and-every-reviewer.md'
-/** The leftover a fake dream proposes for the trash when Seti lists it as unused. */
-export const LEFTOVER = 'old-export.zip'
 /** The summary every fake dream reports. */
 const DREAM_SUMMARY = 'Kept one rule about replies'
 /** Why a fake dream lets go of every subscription Seti lists as unused. */
@@ -50,17 +48,6 @@ function configDecisions(text: string) {
   return items.map((item) => ({ item, reason: UNSUBSCRIBE_REASON }))
 }
 
-/** The leftovers on the list of unused files Seti wrote, when there is one. */
-function leftovers(text: string): string[] {
-  const file = /Files unused for weeks: (\S+)\.\n/.exec(text)?.[1]
-  if (file === undefined || file === 'none' || !fs.existsSync(file)) {
-    return []
-  }
-  return [...fs.readFileSync(file, 'utf8').matchAll(/^- (\S+): /gm)]
-    .map((match) => match[1] ?? '')
-    .filter((listed) => path.basename(listed) === LEFTOVER)
-}
-
 /**
  * The fake's dream: adds one line to MEMORY.md in the memory folder its message names, when the
  * gate allows the write, reports through the dream server, and ends with a cost.
@@ -79,9 +66,6 @@ async function* dream(prompt: AsyncIterable<UserMessage>, options: DreamOptions)
     }
     const server = options.mcpServers?.dream?.instance
     const client = server === undefined ? null : new InProcessClient(server)
-    for (const target of client === null ? [] : leftovers(textOf(m))) {
-      await client?.call('dream_propose', { target, reason: 'An export nobody opened in weeks' })
-    }
     if (client !== null) {
       await client.call('dream_report', {
         summary: DREAM_SUMMARY,

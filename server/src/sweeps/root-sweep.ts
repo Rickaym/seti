@@ -20,9 +20,9 @@ import { forgetSizes, freshSize } from '../size-cache.js'
 import { cleanRefusal } from '../storage-clean.js'
 import { cloneSweep } from '../store/clone-sweep.js'
 import { rootMoves } from '../store/root-moves.js'
-import { sweepJob, sweptAgents } from './clone-places.js'
+import { sweptAgents } from './clone-places.js'
 import { heldMerged, heldPrs } from './clone-prs.js'
-import { DAY_MS, lastUses, REBUILDABLE_IDLE_DAYS } from './idle.js'
+import { DAY_MS, lastUses, REBUILDABLE_IDLE_DAYS, sweepJob } from './uses.js'
 
 /** `cache_idle`: an agent's caches go once it did no work this long, as rebuildable output does. */
 const CACHE_IDLE_MS = REBUILDABLE_IDLE_DAYS * DAY_MS
@@ -116,7 +116,7 @@ async function sweepCaches(sweep: RootSweep, home: string): Promise<Removed> {
   return removeAll(sweep, quiet, async () => Promise.resolve(false))
 }
 
-/** Records one kind of removal for the dream log, and audits its paths and bytes, never contents. */
+/** Records one kind of removal for Storage, and audits its paths and bytes, never contents. */
 async function report(sweep: RootSweep, kind: Kind, removed: Removed, where: string): Promise<void> {
   if (removed.length === 0) {
     return
@@ -129,10 +129,10 @@ async function report(sweep: RootSweep, kind: Kind, removed: Removed, where: str
   }
   await audit.record({
     actor: 'system',
-    kind: 'dream.cleaned',
+    kind: 'system.storage_swept',
     subject_type: 'task',
     subject_id: sweep.task.id,
-    summary: `The nightly sweep removed ${String(removed.length)} item(s), ${String(bytes)} bytes, from ${where}`,
+    summary: `Storage's nightly clean removed ${String(removed.length)} item(s), ${String(bytes)} bytes, from ${where}`,
     detail: {
       kind: words.audit,
       target: where,
@@ -144,7 +144,7 @@ async function report(sweep: RootSweep, kind: Kind, removed: Removed, where: str
   })
 }
 
-/** The dream log's line for a root the sweep leaves alone after its move. */
+/** Records a root the nightly clean leaves alone after its move, and what goes next night. */
 async function keptAfterMove(task: Task, root: string, night: string, times: { arrived: string; now: number }) {
   const ends = Date.parse(times.arrived) + MOVE_GRACE_MS
   const until = graceDay(ends)

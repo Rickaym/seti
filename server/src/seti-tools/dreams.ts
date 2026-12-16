@@ -3,7 +3,6 @@ import { nightLine } from '../dreams/brief.js'
 import { dreamLog } from '../dreams/log.js'
 import { setTaskDreaming } from '../dreams/settings.js'
 import { dreamNights, dreamOptOuts, dreamSettings, nightRuns } from '../store/dream-nights.js'
-import { dreamCleanups } from '../store/dream-proposals.js'
 import { dreamTidies } from '../store/dream-tidies.js'
 import { dreamRuns } from '../store/dreams.js'
 import { liveTask, taskRef } from './refs.js'
@@ -22,7 +21,7 @@ async function overview() {
         ? null
         : {
             night: night.night,
-            line: nightLine(await nightRuns.of(night.night), await dreamCleanups.freedOn(night.night)),
+            line: nightLine(await nightRuns.of(night.night)),
           },
     switched_out: { tasks: [...off.tasks], workspaces: [...off.workspaces] },
   }
@@ -31,7 +30,7 @@ async function overview() {
 const dreams = setiTool({
   name: 'dreams',
   description:
-    "Dreams: sandboxed sessions that tidy an agent's memory, its unused channel subscriptions and, when that is on, its workspace, each change undoable or restorable. Without task, Dreaming's settings, last night, and the agents and workspaces switched out. With task, that agent's recent dreams, reports, configuration changes and workspace clean-ups; with dreaming, switch another agent in or out of nightly Dreaming.",
+    "Dreams: sandboxed sessions that tidy an agent's memory and its unused channel subscriptions, each change undoable. Without task, Dreaming's settings, last night, and the agents and workspaces switched out. With task, that agent's recent dreams, reports and configuration changes; with dreaming, switch another agent in or out of nightly Dreaming.",
   input: {
     task: taskRef.optional(),
     dreaming: z.boolean().optional().describe('true to switch the agent into nightly Dreaming, false to switch it out'),
@@ -61,7 +60,6 @@ const dreams = setiTool({
     return {
       nightly: !off,
       runs,
-      cleanups: await dreamCleanups.ofTask(task.id, SHOWN * 4),
       config_changes: await dreamTidies.forTask(task.id, SHOWN),
     }
   },

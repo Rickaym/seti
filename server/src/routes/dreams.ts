@@ -18,7 +18,7 @@ import { emptyTrash, restoreFromTrash } from '../dreams/trash.js'
 import { frictionFor } from '../friction/job.js'
 import { ok, valid, validJson } from '../http.js'
 import { dreamOptOuts, dreamSettings } from '../store/dream-nights.js'
-import { dreamCleanups, trashItems } from '../store/dream-proposals.js'
+import { trashItems } from '../store/dream-proposals.js'
 import { dreamTidies } from '../store/dream-tidies.js'
 import { dreamRuns } from '../store/dreams.js'
 import { requireTask } from '../tasks.js'
@@ -54,9 +54,6 @@ export const dreamRoutes = new Hono()
     const { task, days } = c.req.valid('query')
     return ok(c, await frictionFor(days, task === undefined ? undefined : (await requireTask(task)).id))
   })
-  .get('/cleanups', valid('query', taskQuery), async (c) =>
-    ok(c, await dreamCleanups.ofTask((await requireTask(c.req.valid('query').task)).id, LISTED)),
-  )
   .get('/tidies', valid('query', taskQuery), async (c) =>
     ok(c, await dreamTidies.forTask((await requireTask(c.req.valid('query').task)).id, LISTED)),
   )

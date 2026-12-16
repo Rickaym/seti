@@ -1,7 +1,7 @@
 import type { FolderSize } from '@seti/shared'
 import type { DockerProbe } from './docker-engine.js'
 import type { Candidate } from './folder-scans.js'
-import type { Look, UnusedAsk, UnusedList, UseKind } from './idle-walk.js'
+import type { UseKind } from './idle-walk.js'
 import type { NestedIn } from './owned-dirs.js'
 import type { SplitSpec, SplitWire } from './root-split.js'
 
@@ -22,8 +22,6 @@ export type StorageJob =
   | { kind: 'born'; dirs: readonly string[] }
   | { kind: 'repos'; dir: string }
   | { kind: 'candidates'; inside: NestedIn; from?: string }
-  | { kind: 'unused'; ask: UnusedAsk }
-  | { kind: 'look'; target: string }
   | { kind: 'used'; dirs: readonly string[]; use: UseKind }
   | { kind: 'docker'; socket: string; timeoutMs: number }
 
@@ -51,8 +49,6 @@ export interface StorageJobResults {
   born: (number | null)[]
   repos: string[] | null
   candidates: { candidates: Candidate[]; capped: boolean }
-  unused: UnusedList
-  look: Look
   used: number[]
   docker: DockerProbe | null
 }

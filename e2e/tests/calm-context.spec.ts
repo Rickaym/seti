@@ -87,7 +87,7 @@ test('the Dreams log is a page with rounded figures and a card per night', async
   expect(await fontOf(title)).toContain('Source Serif 4')
   const results = main(page).getByRole('region', { name: 'Results' })
   const figures = results.locator(':scope > div')
-  await expect(figures).toHaveCount(4)
+  await expect(figures).toHaveCount(3)
   await expect(figures.first()).toHaveCSS('border-top-left-radius', '14px')
   const [first, last] = [await figures.first().boundingBox(), await figures.last().boundingBox()]
   expect(Math.round(first?.y ?? 0)).toBe(Math.round(last?.y ?? 1))

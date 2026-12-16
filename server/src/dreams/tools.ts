@@ -1,9 +1,9 @@
-import { dreamProposalInput, dreamReport, type DreamProposalInput, type DreamReport } from '@seti/shared'
+import { dreamReport, type DreamReport } from '@seti/shared'
 import { describeIssues } from '../http.js'
 import type { DreamTool } from '../runtimes/adapter.js'
 import { redactSecrets } from '../scrub.js'
 import { replaceSensitive } from '../sensitive.js'
-import { DREAM_PROPOSE, DREAM_REPORT, DREAM_SERVER } from './gate.js'
+import { DREAM_REPORT, DREAM_SERVER } from './gate.js'
 
 /** A report line with secrets, contacts and credential paths out, as memory keeps them out. */
 const clean = (text: string) => replaceSensitive(redactSecrets(text))
@@ -19,31 +19,9 @@ const redacted = (report: DreamReport): DreamReport => ({
     : { config: report.config.map((decision) => ({ ...decision, reason: clean(decision.reason) })) }),
 })
 
-/** The trash proposal tool: Seti checks each one again after the dream and decides. */
-function proposeTool(propose: (input: DreamProposalInput) => Promise<string>): DreamTool {
-  return {
-    server: DREAM_SERVER,
-    name: DREAM_PROPOSE,
-    description:
-      "Propose one item of Seti's list of unused files for the trash. Seti checks it again after the dream and moves it into the trash, where it stays restorable.",
-    input: dreamProposalInput.shape,
-    call: async (args) => {
-      const parsed = dreamProposalInput.safeParse(args)
-      return parsed.success ? propose(parsed.data) : `Not filed: ${describeIssues(parsed.error)}.`
-    },
-  }
-}
-
-/**
- * The tools the control room serves a dream: its report, stored redacted, the last one kept;
- * and, when the workspace tidy listed unused files, the proposal tool.
- */
-export function dreamTools(
-  store: (report: DreamReport) => Promise<void>,
-  propose: ((input: DreamProposalInput) => Promise<string>) | null = null,
-): DreamTool[] {
+/** The tool the control room serves a dream: its report, stored redacted, the last one kept. */
+export function dreamTools(store: (report: DreamReport) => Promise<void>): DreamTool[] {
   return [
-    ...(propose === null ? [] : [proposeTool(propose)]),
     {
       server: DREAM_SERVER,
       name: DREAM_REPORT,

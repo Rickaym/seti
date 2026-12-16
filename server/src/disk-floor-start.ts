@@ -1,10 +1,10 @@
 import { inBackground } from './background.js'
 import { onFloorChange, startDiskFloor, type FloorChange, type FloorNotice } from './disk-floor.js'
-import { sweepClonesNow } from './dreams/clone-sweep.js'
 import { continueNow } from './limit-waker.js'
 import { pushToEveryDevice } from './notifications.js'
 import { sweepIdleClean } from './storage-schedule.js'
-import { dreamSettings } from './store/dream-nights.js'
+import { storageSettings } from './store/storage.js'
+import { cleanNow } from './sweeps/night.js'
 
 /**
  * Runs the automatic clean-ups the user has on once, since they free space, when a disk goes
@@ -16,8 +16,8 @@ export async function onFloor(change: FloorChange): Promise<void> {
     return
   }
   await sweepIdleClean()
-  if ((await dreamSettings.get()).cleanups) {
-    sweepClonesNow()
+  if ((await storageSettings.get()).nightly) {
+    await cleanNow()
   }
 }
 

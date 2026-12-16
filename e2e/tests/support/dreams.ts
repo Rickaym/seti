@@ -5,11 +5,8 @@ import path from 'node:path'
 import type { APIRequestContext, Page } from '@playwright/test'
 import type { DreamRun, Envelope, Revision, Task } from '@seti/shared'
 import { openSeedDb } from './db.js'
-import { LEFTOVER } from './fake-dream.js'
 import { apiData, expect, unique } from './fixtures.js'
 import { projectDir } from './sessions.js'
-
-const DAY_MS = 24 * 60 * 60_000
 
 /** Starts a sandboxed agent and waits until its first turn ended, so it may dream. */
 export async function idleAgent(request: APIRequestContext): Promise<string> {
@@ -51,15 +48,6 @@ export async function dreamt(request: APIRequestContext, id: string): Promise<Dr
     throw new Error('no dream')
   }
   return last
-}
-
-/** A 2 MB file in the agent's folder that nobody touched for three weeks, as a dream lists it. */
-export async function staleLeftover(request: APIRequestContext, id: string): Promise<string> {
-  const file = path.join((await apiData<Task>(request, `/tasks/${id}`)).cwd, LEFTOVER)
-  fs.writeFileSync(file, Buffer.alloc(2 * 1024 ** 2, 'x'))
-  const then = new Date(Date.now() - 21 * DAY_MS)
-  fs.utimesSync(file, then, then)
-  return file
 }
 
 /** Opens the Dreams log afresh, so its sidebar entry has read that dreams ran. */
