@@ -1,57 +1,64 @@
+import type { ModConnectionStatus, ModKit } from '@seti/mod-api'
 import type { ReactNode } from 'react'
 
-/** An on/off switch at a settings row's right, as Seti's own rows have. */
-export function Switch({ on, label, onChange }: { on: boolean; label: string; onChange: (on: boolean) => void }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      onClick={() => {
-        onChange(!on)
-      }}
-      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors after:absolute after:-inset-x-3 after:-inset-y-2 pointer-coarse:after:-inset-y-4 focus-ring motion-reduce:transition-none ${on ? 'bg-primary' : 'bg-input'}`}
-    >
-      <span
-        className={`size-4 rounded-full bg-background shadow-sm transition-transform motion-reduce:transition-none ${on ? 'translate-x-4' : 'translate-x-0'}`}
-      />
-    </button>
-  )
-}
-
-export function Row({
+/** A row's cells in MCP servers' columns: its mark and name, its state, and a quiet line. */
+export function RowCells({
+  kit,
   icon,
-  label,
+  name,
+  status,
   line,
-  quiet = false,
-  children,
 }: {
+  kit: ModKit
   icon: ReactNode
-  label: string
-  line: string
-  quiet?: boolean
-  children?: ReactNode
+  name: string
+  status: ModConnectionStatus | null
+  line: string | null
 }) {
   return (
-    <div className={`flex min-h-11 min-w-0 items-center gap-3 py-2 ${quiet ? 'text-muted-foreground' : ''}`}>
-      <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted">
+    <>
+      <span className="flex min-w-0 items-center gap-2">
         {icon}
+        <span className="truncate text-sm font-medium">{name}</span>
       </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-ui font-medium">{label}</p>
-        <p className="text-meta text-muted-foreground">{line}</p>
-      </div>
-      {children}
-    </div>
+      <span>{status !== null && <kit.StatusBadge status={status} />}</span>
+      {line === null ? (
+        <span />
+      ) : (
+        <kit.Hint slow text={line}>
+          <span className="truncate text-muted-foreground">{line}</span>
+        </kit.Hint>
+      )}
+    </>
   )
 }
 
-export function Card({ title, children }: { title: string; children: ReactNode }) {
+/** A row with an on/off switch and nothing to unfold, such as the sidebar card. */
+export function SwitchRow({
+  kit,
+  icon,
+  name,
+  status,
+  line,
+  on,
+  onChange,
+  notes,
+}: {
+  kit: ModKit
+  icon: ReactNode
+  name: string
+  status: ModConnectionStatus | null
+  line: string | null
+  on: boolean
+  onChange: (on: boolean) => void
+  notes?: ReactNode
+}) {
   return (
-    <section aria-label={title} className="flex flex-col rounded-lg border border-border bg-card px-3 py-1">
-      <h3 className="pt-2 text-meta font-medium text-muted-foreground">{title}</h3>
-      <div className="flex flex-col divide-y divide-border">{children}</div>
-    </section>
+    <kit.ListRow
+      open={null}
+      cells={<RowCells kit={kit} icon={icon} name={name} status={status} line={line} />}
+      actions={<kit.Switch aria-label={name} checked={on} onCheckedChange={onChange} />}
+      notes={notes}
+    />
   )
 }

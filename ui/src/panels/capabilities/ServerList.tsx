@@ -1,10 +1,11 @@
-import type { McpServer, McpStatus, McpTool } from '@seti/shared'
-import { ChevronDown, ChevronRight, KeyRound } from 'lucide-react'
+import type { McpServer, McpTool } from '@seti/shared'
+import { KeyRound } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Fold } from '@/components/Fold'
 import { Hint } from '@/components/Hint'
 import { FOLD_TEXT } from '@/components/fold-text'
-import { Badge, type BadgeVariant } from '@/components/ui/badge'
+import { ListRow, RowNote } from '@/components/list-row/ListRow'
+import { StatusBadge } from '@/components/list-row/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { explainMcpError } from '@/lib/mcp-error'
 import { cn } from '@/lib/utils'
@@ -12,19 +13,6 @@ import { RecognisedTag } from './RecognisedTag'
 import { RedirectNote } from './RedirectNote'
 import { RuntimeTag } from './RuntimeTag'
 import type { ServerView } from './filter'
-
-const STATUS_STYLE: Record<McpStatus, { label: string; variant: BadgeVariant }> = {
-  connected: { label: 'connected', variant: 'success' },
-  'needs-auth': { label: 'needs auth', variant: 'warning' },
-  failed: { label: 'failed', variant: 'destructive' },
-  pending: { label: 'pending', variant: 'muted' },
-  disabled: { label: 'disabled', variant: 'muted' },
-}
-
-function McpStatusPill({ status }: { status: McpStatus }) {
-  const style = STATUS_STYLE[status]
-  return <Badge variant={style.variant}>{style.label}</Badge>
-}
 
 function Flag({ label, className }: { label: string; className: string }) {
   return <span className={cn('rounded-md border px-1 text-meta leading-4 whitespace-nowrap', className)}>{label}</span>
@@ -43,7 +31,7 @@ function ToolFlags({ tool }: { tool: McpTool }) {
 function ToolList({ tools }: { tools: McpTool[] }) {
   if (tools.every((tool) => tool.description === '')) {
     return (
-      <ul className="grid grid-cols-3 gap-x-6 border-t border-border bg-muted/30 py-1.5 pr-3 pl-9 max-md:grid-cols-1 max-md:pl-4">
+      <ul className="grid grid-cols-3 gap-x-6 py-1.5 pr-3 pl-9 max-md:grid-cols-1 max-md:pl-4">
         {tools.map((tool) => (
           <li key={tool.name} className="flex min-w-0 items-center justify-between gap-2 py-1">
             <Hint slow text={tool.name}>
@@ -56,7 +44,7 @@ function ToolList({ tools }: { tools: McpTool[] }) {
     )
   }
   return (
-    <ul className="border-t border-border bg-muted/30 py-1">
+    <ul className="py-1">
       {tools.map((tool) => (
         <li
           key={tool.name}
@@ -82,15 +70,14 @@ const origin = (server: McpServer) =>
 
 function SignInNote({ server, onAuthenticate }: { server: McpServer; onAuthenticate: () => void }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 px-3 pb-2 pl-9 max-md:pl-4">
-      <span className="rounded-md bg-warning/20 px-1.5 py-0.5">Not signed in.</span>
+    <RowNote flag="Not signed in.">
       <Hint text={`Sign in to ${server.name} through its OAuth page`}>
         <Button type="button" size="xs" onClick={onAuthenticate}>
           <KeyRound />
           Sign in
         </Button>
       </Hint>
-    </div>
+    </RowNote>
   )
 }
 
@@ -101,26 +88,24 @@ function ShortSignInNote({ server, onAuthenticate }: { server: McpServer; onAuth
     ? 'Signed in for one hour: Google gave no long-lived sign-in.'
     : `Short sign-in: ${server.name} gave no long-lived sign-in.`
   return (
-    <div className="flex flex-wrap items-center gap-2 px-3 pb-2 pl-9 max-md:pl-4">
-      <span className="rounded-md bg-warning/20 px-1.5 py-0.5">{text}</span>
+    <RowNote flag={text}>
       <Hint text={`Sign in to ${server.name} again for a sign-in that renews itself`}>
         <Button type="button" size="xs" onClick={onAuthenticate}>
           <KeyRound />
           Sign in
         </Button>
       </Hint>
-    </div>
+    </RowNote>
   )
 }
 
 function ErrorNote({ error }: { error: string }) {
   return (
-    <div className="space-y-1 px-3 pb-2 pl-9">
-      <p className="text-destructive">{explainMcpError(error)}</p>
+    <RowNote error={explainMcpError(error)} className="block space-y-1">
       <Fold summary="Raw error">
         <pre className={FOLD_TEXT}>{error}</pre>
       </Fold>
-    </div>
+    </RowNote>
   )
 }
 
@@ -157,13 +142,7 @@ function StatusNote({ server, onAuthenticate, secretNote }: NoteProps) {
     )
   }
   if (server.status === 'needs-auth') {
-    return (
-      <p className="px-3 pb-2 pl-9">
-        <span className="rounded-md bg-warning/20 px-1.5 py-0.5">
-          Not signed in. Run /mcp in an interactive Claude Code session to sign in, then refresh.
-        </span>
-      </p>
-    )
+    return <RowNote flag="Not signed in. Run /mcp in an interactive Claude Code session to sign in, then refresh." />
   }
   return error
 }
@@ -179,19 +158,13 @@ interface RowProps {
 
 function ServerRow({ view, open, onToggle, onAuthenticate, actions, secretNote }: RowProps) {
   const { server, tools } = view
-  const Chevron = open ? ChevronDown : ChevronRight
-  const expandable = server.tools.length > 0
   return (
-    <li className="border-b border-border last:border-b-0">
-      <div className="flex items-center pr-3 max-md:flex-wrap max-md:pb-2">
-        <button
-          type="button"
-          disabled={!expandable}
-          aria-expanded={expandable ? open : undefined}
-          onClick={onToggle}
-          className="grid min-w-0 flex-1 grid-cols-[1rem_minmax(0,16rem)_6.5rem_minmax(0,1fr)_9rem_7rem] items-center gap-x-3 px-3 py-2 text-left enabled:hover:bg-accent max-md:basis-full max-md:grid-cols-[1rem_minmax(0,1fr)_auto] max-md:gap-y-1"
-        >
-          <Chevron className={cn('size-4 text-muted-foreground', !expandable && 'invisible')} />
+    <ListRow
+      open={server.tools.length > 0 ? open : null}
+      onToggle={onToggle}
+      columns="grid-cols-[1rem_minmax(0,16rem)_6.5rem_minmax(0,1fr)_9rem_7rem] max-md:grid-cols-[1rem_minmax(0,1fr)_auto]"
+      cells={
+        <>
           <span className="min-w-0">
             <span className="flex min-w-0 items-center gap-2">
               <span className="truncate text-sm font-medium">{server.name}</span>
@@ -203,7 +176,7 @@ function ServerRow({ view, open, onToggle, onAuthenticate, actions, secretNote }
             )}
           </span>
           <span>
-            <McpStatusPill status={server.status} />
+            <StatusBadge status={server.status} />
           </span>
           <Hint slow text={server.transport?.target ?? undefined}>
             <span className="truncate text-muted-foreground max-md:col-span-2 max-md:col-start-2">
@@ -221,15 +194,18 @@ function ServerRow({ view, open, onToggle, onAuthenticate, actions, secretNote }
           <span className="text-right tabular-nums">
             {view.toolHit ? `${String(tools.length)} of ${String(server.tools.length)}` : server.tools.length} tools
           </span>
-        </button>
-        <div className="flex shrink-0 items-center max-md:ml-auto max-md:max-w-full max-md:flex-wrap max-md:justify-end max-md:gap-y-1">
-          {actions}
-        </div>
-      </div>
-      <StatusNote server={server} onAuthenticate={onAuthenticate} secretNote={secretNote} />
-      <RedirectNote server={server} />
-      {open && <ToolList tools={tools} />}
-    </li>
+        </>
+      }
+      actions={actions}
+      notes={
+        <>
+          <StatusNote server={server} onAuthenticate={onAuthenticate} secretNote={secretNote} />
+          <RedirectNote server={server} />
+        </>
+      }
+    >
+      <ToolList tools={tools} />
+    </ListRow>
   )
 }
 

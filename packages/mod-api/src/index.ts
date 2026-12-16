@@ -69,6 +69,7 @@ export {
 export type * from './agents.js'
 export type * from './server.js'
 export type * from './sky.js'
+export type * from './kit.js'
 export type * from './ui.js'
 
 /**

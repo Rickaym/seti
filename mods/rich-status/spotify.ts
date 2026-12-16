@@ -54,7 +54,7 @@ function noteOf(held: Held): string | null {
   if (held.syncedAt === null) {
     return null
   }
-  return held.last === null ? 'nothing playing' : 'playing now'
+  return held.last === null ? 'Nothing playing' : 'Playing now'
 }
 
 interface Held {
