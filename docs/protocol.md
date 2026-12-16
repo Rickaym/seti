@@ -4835,7 +4835,11 @@ Optional and off by default: a maintenance session per agent that consolidates i
   terminal font falls back to Nerd Font symbols that Seti serves itself, so the icons programs
   such as nvim print draw; their file downloads only once a page shows such an icon, stays out of
   the offline cache, and the view measures its cells again whenever a face finishes loading, so
-  text after an icon keeps its column. A
+  text after an icon keeps its column. The terminal font is kept per device and applies to every
+  open terminal at once: JetBrains Mono by default, or Fira Code, Cascadia Code, IBM Plex Mono or
+  Source Code Pro, each downloaded only once chosen, or a family installed on the device, used
+  only when the device has it and it is monospaced. A chosen font that fails to download gives
+  way to the default with one notice, and the icon symbols follow every choice. A
   view that connects again where it left off gets only the output it missed. Any other view starts its terminal over and gets the last 128 KB of output the server keeps,
   and `ready` carries the sequences that set the modes the program had in force where that output
   begins: mouse tracking (9, 1000, 1002, 1003) and its encoding (1005, 1006, 1015, 1016), the

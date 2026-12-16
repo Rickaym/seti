@@ -12,6 +12,7 @@ import { SelectionBar } from './SelectionBar'
 import { TerminalInputs } from './TerminalLine'
 import { TerminalSearch } from './TerminalSearch'
 import { clipboardKeys } from './terminal-clipboard'
+import { faceStack, loadFace, terminalFace } from './terminal-face'
 import { FIND_EVENT, findKeys } from './terminal-find'
 import { fontKeys, terminalFont } from './terminal-font'
 import { isOneChar, newlineKeys, withModifiers } from './terminal-keys'
@@ -42,6 +43,9 @@ function fitKeepingScroll(term: Terminal, fit: FitAddon): void {
   }
 }
 
+/** The family a terminal draws with: the font chosen on this device, else the page's mono. */
+const terminalFamily = (host: HTMLElement) => faceStack(terminalFace.get()) ?? getComputedStyle(host).fontFamily
+
 /** Each terminal's search, loaded as it opens. */
 const searches = new WeakMap<Terminal, SearchAddon>()
 
@@ -61,7 +65,7 @@ function useXterm(themeKey: string): Xterm {
     if (host === null) {
       return undefined
     }
-    const family = getComputedStyle(host).fontFamily
+    let family = terminalFamily(host)
     const fontSize = terminalFont.get()
     // The search addon highlights matches through xterm's decorations, still a proposed API.
     const created = new Terminal({
@@ -98,7 +102,6 @@ function useXterm(themeKey: string): Xterm {
       }
     }
     refit()
-    const loaded = family === '' ? document.fonts.ready : document.fonts.load(`${String(fontSize)}px ${family}`)
     const measure = () => {
       if (!live) {
         return
@@ -109,7 +112,15 @@ function useXterm(themeKey: string): Xterm {
       refit()
       setMeasured(true)
     }
-    void loaded.then(measure, measure)
+    const settle = () => {
+      family = terminalFamily(host)
+      const size = terminalFont.get()
+      void loadFace(terminalFace.get(), size)
+      const loaded = family === '' ? document.fonts.ready : document.fonts.load(`${String(size)}px ${family}`)
+      void loaded.then(measure, measure)
+    }
+    settle()
+    const unface = terminalFace.subscribe(settle)
     // A face that loads later, such as the icon font, changes the glyph widths xterm cached.
     document.fonts.addEventListener('loadingdone', measure)
     const observer = new ResizeObserver(refit)
@@ -127,6 +138,7 @@ function useXterm(themeKey: string): Xterm {
       untouch()
       unpinch()
       unfont()
+      unface()
       host.removeEventListener('keydown', keepKeys)
       observer.disconnect()
       retire(created)

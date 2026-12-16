@@ -3,9 +3,9 @@ import { expect } from './fixtures.js'
 import { openHomeTerminal, run, screenOf, terminalIn } from './terminal.js'
 
 /** Nerd Font icons as nvim draws them: a powerline arrow, Seti, Font Awesome and Material Design. */
-const ICONS = ['\u{E0B0}', '\u{E5FF}', '\u{F07B}', '\u{F0214}']
+export const ICONS = ['\u{E0B0}', '\u{E5FF}', '\u{F07B}', '\u{F0214}']
 /** The same icons as the octal bytes printf writes, so the shell's locale cannot change them. */
-const ICON_BYTES = String.raw`\356\202\260 \356\227\277 \357\201\273 \363\260\210\224`
+export const ICON_BYTES = String.raw`\356\202\260 \356\227\277 \357\201\273 \363\260\210\224`
 
 const FONT_FILE = /\/assets\/nerd-symbols-[\w-]+\.woff2$/
 
@@ -20,10 +20,10 @@ function fontRequests(page: Page): string[] {
   return asked
 }
 
-/** Whether each icon draws from the icon font in the terminal's own font family. */
-const drawnFromIcons = async (terminal: Locator) =>
-  terminal.locator('.xterm').evaluate((xterm, icons) => {
-    const family = getComputedStyle(xterm).fontFamily
+/** Whether each icon draws from the icon font in the font family the terminal's rows use. */
+export const drawnFromIcons = async (terminal: Locator) =>
+  screenOf(terminal).evaluate((rows, icons) => {
+    const family = getComputedStyle(rows).fontFamily
     const canvas = document.createElement('canvas').getContext('2d')
     const width = (font: string, text: string) => {
       if (canvas === null) {

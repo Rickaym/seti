@@ -197,8 +197,12 @@ conventions and the security checklist.
 
 [Apache License 2.0](LICENSE). The UI shell is adapted from the Homer 11 UI; the favicon is the
 [Full moon icon](https://www.flaticon.com/free-icon/full-moon_2204369) from Flaticon; the
-[Catppuccin palette](https://github.com/catppuccin/palette) (MIT) and
-[JetBrains Mono](https://www.jetbrains.com/lp/mono/) (SIL OFL 1.1) are used under their licenses. The
+[Catppuccin palette](https://github.com/catppuccin/palette) (MIT) and the terminal fonts
+[JetBrains Mono](https://www.jetbrains.com/lp/mono/), [Fira Code](https://github.com/tonsky/FiraCode),
+[Cascadia Code](https://github.com/microsoft/cascadia-code),
+[IBM Plex Mono](https://github.com/IBM/plex) and
+[Source Code Pro](https://github.com/adobe-fonts/source-code-pro) (SIL OFL 1.1) are used under their
+licenses. The
 Twemoji mod draws emoji with [Twemoji](https://github.com/jdecked/twemoji) graphics, copyright
 Twitter, Inc and other contributors, licensed under
 [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/); `mods/twemoji/LICENSE` has the details.

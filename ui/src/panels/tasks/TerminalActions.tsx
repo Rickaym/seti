@@ -1,11 +1,12 @@
 import type { TerminalRef } from '@seti/shared'
-import { EllipsisVertical, Pencil, RotateCcw, Search } from 'lucide-react'
-import type { ComponentType } from 'react'
+import { EllipsisVertical, Pencil, RotateCcw, Search, Type } from 'lucide-react'
+import { useState, type ComponentType } from 'react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { ModTerminalActions } from '@/mods/ModTerminalActions'
 import { setLayoutActive, useLayouts } from '@/panels/tasks/agents-layouts'
+import { TerminalFontDialog } from '@/panels/terminal/TerminalFontDialog'
 
 const ICON = 'shrink-0 text-muted-foreground pointer-coarse:size-11 hover:text-foreground'
 
@@ -44,11 +45,12 @@ interface TerminalActionsProps {
 
 /**
  * The shown terminal's actions at the bar's end: mods' icons such as the runbook, Find and
- * Restart, then one menu with Rename and a layout's Open in. On a phone Find and Restart fold
- * into the menu.
+ * Restart, then one menu with Rename, Font and a layout's Open in. On a phone Find and Restart
+ * fold into the menu.
  */
 export function TerminalActions({ terminal, narrow, on }: TerminalActionsProps) {
   const layouts = useLayouts(narrow).filter((layout) => layout.adoptTerminal !== undefined)
+  const [fontOpen, setFontOpen] = useState(false)
   const shown: Action[] = [
     { label: 'Find', hint: 'Find in terminal output', icon: Search, run: on.find },
     { label: 'Restart', hint: 'Restart terminal', icon: RotateCcw, run: on.restart },
@@ -56,6 +58,14 @@ export function TerminalActions({ terminal, narrow, on }: TerminalActionsProps) 
   const folded: Action[] = [
     ...(narrow ? shown : []),
     { label: 'Rename', hint: 'Rename terminal', icon: Pencil, run: on.rename },
+    {
+      label: 'Font',
+      hint: 'Terminal font on this device',
+      icon: Type,
+      run: () => {
+        setFontOpen(true)
+      },
+    },
     ...layouts.map((layout) => ({
       label: `Open in ${layout.title.toLowerCase()}`,
       hint: `Move to the ${layout.title.toLowerCase()}; the shell keeps running`,
@@ -92,6 +102,7 @@ export function TerminalActions({ terminal, narrow, on }: TerminalActionsProps) 
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
+      <TerminalFontDialog open={fontOpen} onOpenChange={setFontOpen} />
     </div>
   )
 }
