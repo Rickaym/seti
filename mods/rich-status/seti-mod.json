@@ -1,8 +1,8 @@
 {
   "id": "rich-status",
   "name": "Rich status",
-  "version": "0.2.4",
-  "seti": "^1.53",
+  "version": "0.3.0",
+  "seti": "^1.54",
   "description": "Shows what you are doing now from your calendar and Spotify, as a card above the EA, to you alone.",
   "author": "Seti",
   "icon": "calendar",
@@ -48,7 +48,8 @@
         "type": "boolean",
         "title": "Wispr Flow",
         "description": "Reads your meetings through your own sign-in to Wispr Flow",
-        "default": false
+        "default": false,
+        "forgets": ["self"]
       },
       "spotify": {
         "type": "boolean",
@@ -94,12 +95,24 @@
         "eaReason": "Your day is yours alone, so the EA sees nothing of it"
       },
       {
+        "method": "GET",
+        "path": "/self",
+        "userOnly": true,
+        "eaReason": "Which attendee is you is yours alone, so the EA sees nothing of it"
+      },
+      {
+        "method": "POST",
+        "path": "/self",
+        "userOnly": true,
+        "eaReason": "Which attendee is you is yours alone, so the EA neither sees nor sets it"
+      },
+      {
         "method": "POST",
         "path": "/left",
         "userOnly": true,
         "eaReason": "Your day is yours alone, so the EA sees nothing of it and hides nothing in it"
       }
     ],
-    "auditKinds": ["left"]
+    "auditKinds": ["left", "self"]
   }
 }

@@ -9,6 +9,7 @@ import {
   attachmentReference,
   formatBytes,
   lineCount,
+  safeFileName,
   UPLOADS_DIR,
   type AttachmentRef,
   type PromptAttachment,
@@ -28,7 +29,6 @@ import { moveInto } from './workspace/files.js'
 const STAGING = path.join(SETI_HOME, 'uploads')
 /** A draft keeps its attachments this long; the composer saves them with the draft. */
 const STAGED_TTL_MS = 24 * 60 * 60 * 1000
-const NAME_MAX = 100
 
 const dataFile = (id: string) => path.join(STAGING, id)
 const metaFile = (id: string) => path.join(STAGING, `${id}.json`)
@@ -85,22 +85,6 @@ function readHead(file: string): Buffer {
   }
 }
 
-/** A name safe on any filesystem and in a shell: no folders, no leading dot, no odd characters. */
-export function safeName(name: string, ext: string | null): string {
-  const base = name.split(/[/\\]/).pop() ?? ''
-  const clean = base
-    .normalize('NFC')
-    .replace(/[^\p{L}\p{N}._-]+/gu, '-')
-    .replace(/-{2,}/g, '-')
-    .replace(/^[.-]+/, '')
-  const known = extensionOf(clean)
-  const stem = known === '' ? clean : clean.slice(0, clean.length - known.length - 1)
-  const suffix = known === '' ? (ext ?? '') : known
-  const trimmed = stem.endsWith('-') || stem.endsWith('.') ? stem.slice(0, -1) : stem
-  const kept = (trimmed === '' ? 'file' : trimmed).slice(0, NAME_MAX - suffix.length - 1)
-  return suffix === '' ? kept : `${kept}.${suffix}`
-}
-
 /** Streams an upload to the staging folder, capped and given up when it stops, then sniffs it. */
 export async function stageUpload(
   body: ReadableStream<Uint8Array> | null,
@@ -128,7 +112,7 @@ export async function stageUpload(
     const sniffed = sniff(readHead(file), query.name, source === 'paste', read)
     const staged: StagedUpload = {
       id,
-      name: source === 'paste' ? `paste.${sniffed.ext ?? 'txt'}` : safeName(query.name, sniffed.ext),
+      name: source === 'paste' ? `paste.${sniffed.ext ?? 'txt'}` : safeFileName(query.name, sniffed.ext),
       source,
       kind: sniffed.kind,
       type: sniffed.type,
@@ -194,6 +178,10 @@ const stamp = (at: Date) =>
 /** Pastes are named by when they were sent, since their text has no name of its own. */
 const pasteName = (at: Date, n: number, name: string) => `${stamp(at)}-${String(n)}.${extensionOf(name)}`
 
+/** The name a file lands under when the user did not rename it. */
+const placedName = (file: StagedUpload, at: Date, n: number) =>
+  file.source === 'paste' ? pasteName(at, n, file.name) : file.name
+
 /** Puts each reference where its token is in the prompt, or after it when the token is gone. */
 function substitute(prompt: string, tokens: readonly string[], references: readonly string[]): string {
   let text = prompt
@@ -225,9 +213,10 @@ export async function placeAttachments(
   const root = (await agentPathsById(taskId)).files
   fs.mkdirSync(root, { recursive: true, mode: 0o700 })
   let pastes = 0
-  const attachments = staged.map((file): PromptAttachment => {
+  const attachments = staged.map((file, i): PromptAttachment => {
     pastes += file.source === 'paste' ? 1 : 0
-    const name = file.source === 'paste' ? pasteName(at, pastes, file.name) : file.name
+    const given = refs[i]?.name
+    const name = given === undefined ? placedName(file, at, pastes) : safeFileName(given, null)
     const rel = moveInto(root, path.join(UPLOADS_DIR, name), stagedPath(file.id))
     removeStaged(file.id)
     const where = path.join(root, rel)

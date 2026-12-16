@@ -301,8 +301,10 @@ test('deploy: a new build and a server restart mid-call', async ({ stack }) => {
     extraHTTPHeaders: { authorization: `Bearer ${stack.userToken}` },
   })
   let deploy: Awaited<ReturnType<typeof serveOldBuild>> | undefined
-  const call = await startCall(stack, timeline, wav, async (context) => {
-    deploy = await serveOldBuild(context, client)
+  const call = await startCall(stack, timeline, wav, {
+    prepare: async (context) => {
+      deploy = await serveOldBuild(context, client)
+    },
   })
   let loads = 0
   call.page.on('load', () => {

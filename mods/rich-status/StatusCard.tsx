@@ -2,7 +2,17 @@ import type { ModKit, UiModApi } from '@seti/mod-api'
 import { CalendarClock, Music } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { DayView } from './DayView.js'
-import { clock, elapsed, factOf, minutes, minutesUntil, shownState, stateLine, type Shown } from './format.js'
+import {
+  clock,
+  elapsed,
+  factOf,
+  meetingWord,
+  minutes,
+  minutesUntil,
+  shownState,
+  stateLine,
+  type Shown,
+} from './format.js'
 import { KIND_ICON } from './icons.js'
 import { listeningLine } from './music-format.js'
 import { ListeningBody } from './music.js'
@@ -122,7 +132,7 @@ function CardBody({ kit, state, now, onOpen }: BodyProps) {
   )
   switch (state.kind) {
     case 'meeting':
-      return row(item.kind === 'call' ? 'On a call' : 'In a meeting', meetingTime(item, now), true, false)
+      return row(meetingWord(item), meetingTime(item, now), true, false)
     case 'calendar':
       return row('On your calendar now', null, false, true)
     case 'next':

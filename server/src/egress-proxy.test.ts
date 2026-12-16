@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { Duplex } from 'node:stream'
 import tls from 'node:tls'
-import { AWS_CREDENTIALS_PATH, mintSettingsInput } from '@seti/shared'
+import { AWS_CREDENTIALS_PATH, mintSettingsInput, type EgressWrite } from '@seti/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { ContainerCredentials } from './aws-credentials.js'
 import { grantConnection } from './connection-egress.js'
@@ -27,6 +27,7 @@ import {
 import { swapPlaceholders, type EgressPlaceholder } from './egress-placeholders.js'
 import { startEgressProxy, type EgressOptions, type EgressProxy } from './egress-proxy.js'
 import type { EgressRule } from './egress-rules.js'
+import type { WriteCheck } from './egress-write-gate.js'
 import type { McpTokens } from './mcp-oauth.js'
 import { loadSandboxCa, type SandboxCa } from './sandbox-ca.js'
 import { mcpTargets } from './sandbox-mcp.js'
@@ -219,14 +220,15 @@ async function upgradeThroughTunnel(
   socketPath: string,
   host: string,
   headers: OutgoingHttpHeaders,
-  requestPath: string,
+  sent: string | { method: string; at: string },
 ): Promise<{ status: number; headers: IncomingHttpHeaders; body: string }> {
+  const { method, at: requestPath } = typeof sent === 'string' ? { method: 'GET', at: sent } : sent
   const { status, socket } = await connect(socketPath, `${host}:443`)
   expect(status).toBe(200)
   const secure = tls.connect({ socket, servername: host, ca: caPem })
   const upgrade = { ...headers, connection: 'Upgrade', upgrade: 'websocket' }
   return new Promise((resolve, reject) => {
-    const req = https.request({ host, path: requestPath, headers: upgrade, createConnection: () => secure })
+    const req = https.request({ host, method, path: requestPath, headers: upgrade, createConnection: () => secure })
     req.on('upgrade', (res, upgraded) => {
       upgraded.destroy()
       resolve({ status: res.statusCode ?? 0, headers: res.headers, body: '' })
@@ -474,6 +476,28 @@ describe('egress proxy', () => {
     const git = await throughTunnel(running.socketPath, 'github.com', {})
     const basic = Buffer.from(`x-access-token:${GITHUB}`).toString('base64')
     expect(git.authorization).toBe(`Basic ${basic}`)
+    await running.close()
+  })
+
+  it.each([
+    ['PUT', 'api.github.com', '/repos/acme/web/pulls/12/merge'],
+    ['DELETE', 'api.github.com', '/repos/acme/web'],
+    ['POST', 'api.github.com', '/graphql'],
+    ['POST', 'github.com', '/acme/web.git/git-receive-pack'],
+  ])('refuses a %s to %s%s that asks for an upgrade, before any token or hold', async (method, host, at) => {
+    const checked: EgressWrite[] = []
+    const writeCheck: WriteCheck = async (write) => {
+      checked.push(write)
+      return Promise.resolve({ allow: true })
+    }
+    const running = await proxy(allowAll, both, [], { writeCheck })
+    const upgraded = await upgradeThroughTunnel(running.socketPath, host, {}, { method, at })
+    expect(upgraded.status).toBe(403)
+    expect(upgraded.headers['x-seen-path']).toBeUndefined()
+    expect(upgraded.body).not.toContain(GITHUB)
+    expect(checked).toEqual([])
+    const read = await upgradeThroughTunnel(running.socketPath, host, {}, '/repos/acme/web/pulls')
+    expect(read.status).toBe(101)
     await running.close()
   })
 

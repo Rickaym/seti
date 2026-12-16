@@ -7,6 +7,7 @@ from typing import Any
 from seti_ea.format import ago, and_list, duration, plural, until
 from seti_ea.gate import CONFIRMED
 from seti_ea.missed_tools import MissedAnswers, missed_lines, missed_rows
+from seti_ea.request_gist import plain_words
 from seti_ea.seti import SetiClient, SetiError
 from seti_ea.toolkit import ToolError, ToolResult, ToolSpec, arg_bool, arg_list, arg_str, dicts, normalize
 
@@ -170,6 +171,23 @@ def _permission_what(request: Mapping[str, Any]) -> str:
     return f"asks to use {request.get('tool_name')}"
 
 
+def _call_lines(request: Mapping[str, Any]) -> list[str]:
+    """What the call does: Seti's plain words and the message it sends where Seti has them, so no
+    argument name, enum or format label reads as content; else the input as the agent wrote it."""
+    said = plain_words(request, fenced=True)
+    plain = request.get("plain")
+    if said is not None and isinstance(plain, dict):
+        message = plain.get("message")
+        sent = isinstance(message, str) and message != ""
+        lines = [f"  In Seti's words: {data(said, 'Seti')}"]
+        return [*lines, f"  Message: {data(message, limit=INPUT_CHARS)}"] if sent else lines
+    shown = request.get("input") or request.get("summary")
+    if not shown:
+        return []
+    label = "Plan" if request.get("tool_name") == "ExitPlanMode" else "Input"
+    return [f"  {label}: {data(shown, limit=INPUT_CHARS)}"]
+
+
 def _permission_lines(request: Mapping[str, Any], now: datetime) -> list[str]:
     short = str(request.get("id", ""))[:ID_CHARS]
     left = request.get("timeout_at")
@@ -179,10 +197,7 @@ def _permission_lines(request: Mapping[str, Any], now: datetime) -> list[str]:
         lines.append(f"  Why Seti asked: {verbatim(request.get('reason'), PROMPT_CHARS)}")
     if request.get("description"):
         lines.append(f"  What the agent says it is for: {data(request.get('description'))}")
-    shown = request.get("input") or request.get("summary")
-    if shown:
-        label = "Plan" if request.get("tool_name") == "ExitPlanMode" else "Input"
-        lines.append(f"  {label}: {data(shown, limit=INPUT_CHARS)}")
+    lines += _call_lines(request)
     prs = dicts(request.get("prs"))
     if prs:
         lines.append(f"  PRs it names: {'; '.join(pr_line(pr) for pr in prs)}")

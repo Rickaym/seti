@@ -1525,56 +1525,95 @@ interrupted only for that.
   the proxy MUST answer that server's calls itself with 403 and a body naming the server, saying
   retrying will not help and the user signs in again on its card, instead of sending them without
   a token; the service log names the agent and the server, at the pace of EGR-16.
-- EGR-19: On GitHub's hosts the proxy MUST apply one policy to every request that writes and
-  carries the code-host token, whichever process in the sandbox sends it. A write is any method
-  but GET, HEAD and OPTIONS on github.com, api.github.com and uploads.github.com, except a fetch
-  (`git-upload-pack`), an LFS batch that only downloads and a GraphQL request whose every
-  operation is a query; a push's refs advertisement is a read. The proxy reads the refs a push
-  updates from the head of its body, a REST merge's method and a repository or release change from
-  its body, and a GraphQL request's mutations and their variables. Each write has kinds: `comment`,
-  `pr`, `review`, `issue`, `label`, `rerun`, `workflow`, `release`, `push` or `write`; `merge` for
-  `PUT .../pulls/<n>/merge`, `mergePullRequest`, `enablePullRequestAutoMerge`, `enqueuePullRequest`
-  and a push that updates the repository's default branch (read from GitHub and cached an hour,
-  `main` or `master` where it cannot be read); or a destructive kind: deleting a repository;
-  deleting a branch that is the default, protected or the head of an open PR by someone else;
-  deleting a tag a release uses; changing branch protection or rulesets; changing visibility,
-  collaborators or team access; publishing a release (a draft passes); deleting a release, asset or
-  package; or setting or deleting secrets, Actions variables, deploy keys or webhooks.
-  The user's rules decide first: `GitHub(<kind>)` or `GitHub(<kind>: <owner>/<repo>)`, the repo
-  part `*` for every repository of an owner, are Allow, Ask or Deny rules, global or per agent, read
-  only by Seti and never handed to a runtime; Deny wins over Ask over Allow, and an Allow covers a
-  write only when it covers every kind it makes. `GitHub(*)` covers every kind but `merge` and the
-  destructive ones, which a rule must name. When no rule decides, the write goes through on an open
-  shell call of the agent's own that names it as PERM-15 reads it, or as `gh api graphql`
-  mutations, `gh run rerun`, `gh run cancel` and `gh workflow run`, until that call or its turn ends
-  (a merge or destructive change only when the user's own allow rule or answer let that call run;
-  a merge's grant covers only the pull request the command names, by number or URL, and the delete
-  of that PR's own branch, and a merge through `gh api` counts as one); an Ask rule yields only to
-  the user's answer to that command, so one merge asks once;
-  on a `PushTo(<owner>)` rule outside the user's organisations; or in Bypass inside them, except a
-  destructive change. Anything else asks, as it does by default. A Deny rule answers 403 at once.
-  An ask is held open at the proxy, with a `102 Processing` line every 20 seconds so the client
-  keeps waiting, while one request of kind `egress` per write asks the user; the same write sent
-  again waits on that request. A merge reads as the command `gh pr merge <n> -R <o>/<r> --<method>`
-  would under PERM-19, with the PR's title, checks and reviews read again every half minute, and
-  takes Yes and No on a notification when PERM-19 makes it `quick`; any other held write reads as
-  Seti's headline ("Comment on acme/web#12", "Make acme/web public", a mutation's name in words),
-  never answerable from a notification. The reason line says why it asks, or names the Ask rule that
-  holds it, and which process sent it: "From <agent>'s own `<command>`", or "From a process
-  <agent>'s `<command>` started". A write of ordinary kinds that no Ask rule holds offers Always,
-  which adds `GitHub(<kind>: <owner>/<repo>)` for each kind, or with no repository `GitHub(<kind>)`,
-  for the agent or every agent, worded before it is added ("Always allow comments on acme/web");
-  a merge or destructive change never offers it. A request has no edit, follows AWAY-2 and PERM-8
-  with a timeout of at most 15 minutes, and leaves the AWAY-8 row when it times out. On Allow the
-  held write goes on; on Deny the client gets 403 with the user's words; when nobody answers it
-  gets 503, which it may retry. Each held write is audited once as `task.egress_write_held` and
-  each that Allow let on as `task.egress_write_allowed`, by `system`, with host, repository,
-  kinds, why, method, path, refs and mutations, never a header or body. When the control plane
-  does not answer the write is refused with 503. Other connections' hosts are not checked this
-  way.
+- EGR-19: On GitHub's hosts the proxy MUST apply one policy to every request that writes and carries
+  the code-host token, whichever process in the sandbox sends it. A write is any method but GET,
+  HEAD and OPTIONS on github.com, api.github.com and uploads.github.com, except a fetch
+  (`git-upload-pack`), an LFS batch that only downloads and a GraphQL request whose every operation
+  is a query; a push's refs advertisement is a read. A write that asks for a protocol upgrade
+  (`Upgrade` headers) is refused with 403 before it gets a token or a hold, since GitHub has no
+  write that needs one. A request that names another method than its own (an
+  `X-HTTP-Method-Override`, `X-HTTP-Method` or `X-Method-Override` header, a `_method` parameter, or
+  a `_method` field in a form body to the API, or a form body it cannot read in full) is refused
+  with 403 the same way. The proxy reads a path as GitHub's router would: repeated and trailing
+  slashes and dot segments gone and escapes of letters, digits and `-._~` decoded. A write whose
+  path is not already in that form, that reads otherwise in lower case or with every escape decoded,
+  or that has a `;` in its path, and a request to `/graphql` with a query string, ask as a merge
+  that names no pull request. A ref the API moves or deletes (`/git/refs/<ref>`) is read as GitHub
+  reads it: decoded once, with an optional `refs/` dropped and repeated slashes squeezed, so
+  `heads%2Fmain` and `refs/heads/main` are the branch `main`; a ref that does not decode cleanly to
+  a branch or tag asks as a merge. A repository the API names by id (`/repositories/<id>/...`) is
+  read by the same rules as `/repos/<owner>/<repo>/...`, under the name GitHub gives that id; one
+  Seti cannot name asks as a merge. A GraphQL write or a push whose body the proxy does not read in
+  full (larger than 1 MiB, compressed, or a push whose refs do not parse) asks as a merge that names
+  no pull request. The proxy reads the refs a push updates from the head of its body, a REST merge's
+  method, a repository or release change and a contents commit's branch from its body, and a GraphQL
+  request by parsing its documents as GitHub does: the root fields of each mutation, through
+  fragments and inline fragments and by field name, never an alias or a fragment's name, with each
+  argument read from the variable the document passes or its default. Each write has kinds:
+  `comment`, `pr`, `review`, `issue`, `label`, `rerun`, `workflow`, `release`, `push` (a commit
+  through the contents API or `createCommitOnBranch` too) or `write`; `merge` for
+  `PUT .../pulls/<n>/merge`, `mergePullRequest`, `enablePullRequestAutoMerge`, `enqueuePullRequest`,
+  `mergeBranch`, `updateRef`, `updateRefs`, `POST .../merges`, and a push, commit or branch moved
+  through the API (`PATCH .../git/refs/heads/<branch>`) that updates the repository's default branch
+  or a protected one. The proxy asks GitHub about each branch with the write's own credential, never
+  showing or logging it, and keeps an answer for a minute: the default branch, the branch's
+  protection flag, and its rulesets, which protect it with any rule but those that only shape
+  commits, names and files or guard deletes and force pushes, a rule Seti does not know included.
+  Where that credential cannot read rulesets, the default branch and the protection flag decide. A
+  branch GitHub does not answer about in time, or answers about with an error, counts as protected
+  and is asked about again next time. Where the proxy said nothing, the host's gh decides the same
+  way, its answers kept ten minutes. A contents commit that names no branch reaches the default. A
+  GraphQL request asks as a merge that names no pull request when Seti cannot parse it or expand a
+  fragment, when it runs a merge or a commit beside another mutation, when it runs more than 20
+  mutations, or when a merge's pull request or a commit's repository and branch do not resolve to
+  one value; such a merge never reads as one pull request's merge. A write may also have a
+  destructive kind, and has `merge` beside it when it merges too: deleting a repository; deleting a
+  branch that is the default, protected or the head of an open PR by someone else; deleting a tag a
+  release uses; changing branch protection or rulesets; changing visibility, collaborators or team
+  access; publishing a release (a draft passes); deleting a release, asset or package; or setting or
+  deleting secrets, Actions variables, deploy keys or webhooks. The user's rules decide first:
+  `GitHub(<kind>)` or `GitHub(<kind>: <owner>/<repo>)`, the repo part `*` for every repository of an
+  owner, are Allow, Ask or Deny rules, global or per agent, read only by Seti and never handed to a
+  runtime; Deny wins over Ask over Allow, and an Allow covers a write only when it covers every kind
+  it makes. `GitHub(*)` covers every kind but `merge` and the destructive ones, which a rule must
+  name. When no rule decides, the write goes through on an open shell call of the agent's own that
+  names it as PERM-15 reads it, or as `gh api graphql` mutations, `gh run rerun`, `gh run cancel`
+  and `gh workflow run`, until that call or its turn ends (a merge or destructive change only when
+  the user's own allow rule or answer let that call run; a merge's grant covers only the pull
+  request the command names, by number or URL, and the delete of that PR's own branch, and a merge
+  through `gh api` counts as one); an Ask rule yields only to the user's answer to that command, so
+  one merge asks once; on a `PushTo(<owner>)` rule outside the user's organisations; or in Bypass
+  inside them, except a destructive change. Anything else asks, as it does by default. A Deny rule
+  answers 403 at once. An ask is held open at the proxy, with a `102 Processing` line every 20
+  seconds so the client keeps waiting, while one request of kind `egress` per write asks the user;
+  the same write sent again with the same body (by its SHA-256) waits on that request, and any other
+  write asks on its own. A merge reads as the command `gh pr merge <n> -R <o>/<r> --<method>` would
+  under PERM-19, with the PR's title, checks and reviews read again every half minute, and takes Yes
+  and No on a notification when PERM-19 makes it `quick`; any other held write reads as Seti's
+  headline ("Comment on acme/web#12", "Make acme/web public", every mutation it runs in words, also
+  beside a destructive change), never answerable from a notification. The reason line says why it
+  asks, or names the Ask rule that holds it, and which process sent it: "From <agent>'s own
+  `<command>`", or "From a process <agent>'s `<command>` started". A write of ordinary kinds that no
+  Ask rule holds offers Always, which adds `GitHub(<kind>: <owner>/<repo>)` for each kind, or with
+  no repository `GitHub(<kind>)`, for the agent or every agent, worded before it is added ("Always
+  allow comments on acme/web"); a merge or destructive change never offers it. A request has no
+  edit, follows AWAY-2 and PERM-8 with a timeout of at most 15 minutes, and leaves the AWAY-8 row
+  when it times out. On Allow the held write goes on; on Deny the client gets 403 with the user's
+  words; when nobody answers it gets 503, which it may retry. Each held write is audited once as
+  `task.egress_write_held` and each that Allow let on as `task.egress_write_allowed`, by `system`,
+  with host, repository, kinds, why, method, path, refs and mutations, never a header or body. When
+  the control plane does not answer the write is refused with 503. Other connections' hosts are not
+  checked this way.
   Why: the push check reads only the agent's own calls, a script an allowed command starts reached
   GitHub with the agent's token for any method, and the owner wanted to allow GitHub work himself,
-  by kind and repository, with merges and destructive changes asking.
+  by kind and repository, with merges and destructive changes asking. A security review found that
+  an upgrade request, a repository named by id and a commit through the API reached the default
+  branch unheld, and that variables or a second alias could make a merge's card name another pull
+  request than the one GitHub merges. A second review found that a padded or compressed GraphQL
+  body, a path spelled with an extra slash, and a request riding on another's Yes passed unheld, and
+  that reading branches with the host's own login held every push to a repository it could not see.
+  A re-check found that a ref route with an escaped slash escaped both the merge and the delete
+  holds.
 - EGR-20: An allowlist host MAY be a pattern: `*` stands for one or more letters, digits or hyphens
   and `{n}` for one or more digits, inside the first label only, one per pattern, never across a
   dot (`productionresultssa{n}.blob.core.windows.net`, `api*.example.com`). A leading `*.` keeps
@@ -1912,13 +1951,13 @@ interrupted only for that.
   name up among the names it learned (CHN-33), and exactly one id shows in the line's tooltip;
   none or several add "Seti does not know this channel" (or person) and the request gets only
   Open. A send reads "Send to #team-core", "Message @dana" or "Reply in a thread in #team-core",
-  quotes `text` as Slack will show it, with its content type as the last fact: "Plain text"
-  quotes it as written; `text/markdown` (the server's default) quotes it as the server posts it,
+  quotes `text` as Slack will show it, with its content type as its `format`, shown after the
+  facts and never part of them: "Plain text" quotes it as written; `text/markdown` (the server's default) quotes it as the server posts it,
   which drops each line break inside a paragraph so the lines run together with nothing between,
-  while blank lines, list items, quotes, headings and code keep their lines, and the fact reads
+  while blank lines, list items, quotes, headings and code keep their lines, and the format reads
   "Markdown: Slack joins 3 line breaks" (or "Markdown" when it joins none). A send whose
   Markdown joins a line break carries `breaks`: the arguments that keep them (`content_type:
-text/plain`), the message quoted as written and the note then; the card offers it as the Line
+text/plain`), the message quoted as written and the format then; the card offers it as the Line
   breaks toggle, and an answer with `keep_breaks` sends those arguments and nothing else
   changes, the text byte for byte included. Seti never rewrites the text to keep its breaks.
   `keep_breaks` is an edit (GRD-13): the EA is refused it, and an agent with the server reads one
@@ -2071,7 +2110,8 @@ text/plain`), the message quoted as written and the note then; the card offers i
   message it answers), never a sender, reply address or filter; and every other argument is text,
   a number, a flag or a list of them, at most six. A read call carries `plain` (PERM-19) that
   reads "<action> to <first recipient> and N others in <server>" ("on" for what it is posted on),
-  quotes the message, lists every other argument as a fact, `sends` true, `quick` false and
+  quotes the message, lists every other argument as a fact, one that only sets the text's format
+  (such as `parse_mode` or `content_type`) as its `format` instead, `sends` true, `quick` false and
   `accounted` true, with an `edit` (GRD-13) of the message argument, at most the schema's
   `maxLength` characters (else 100,000). With a subject or title argument and an address among
   its recipients it carries `email` (To, Cc, Bcc, Subject), the subject editable too, and an HTML
@@ -3383,6 +3423,15 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   heard. The local spotter listens for the same greetings. Waking only starts listening: every
   action still passes the EA's gates (EA-3, EA-4, EA-17).
   Why: speech to text spells an invented name many ways, and a missed phrase leaves the EA deaf.
+- EA-33: The EA MUST say references in words, never their marks or ids. In English a `#name` is
+  "the name channel", and "the name Slack channel" where Seti words a Slack call; `@name` is the
+  name; Slack's `<#C...>` and `<@U...>` are the label or the name Seti learned (CHN-33), else "a
+  Slack channel" or "someone on Slack"; `#288` is "number 288" and "PR #288" is "PR 288". In any
+  other language only the mark goes. Code, URLs, email addresses and headings stay as written,
+  and outside a Slack call a `#word` in double quotes is a hashtag. What the EA reads about a
+  held call that Seti words is those words and its message, never the call's arguments; a send's
+  `format`, such as "Plain text", is for the page and never reaches it.
+  Why: a call that said "hashtag" or read out a content type sounded like data, not an answer.
 
 ## 15. Resilience
 
@@ -4308,10 +4357,11 @@ Optional and off by default: a maintenance session per agent that consolidates i
   user alone: its routes are `userOnly` (MOD-43), and nothing an event says (title, people, place)
   may reach a log line, an audit event, mod storage or any context the EA or agents read. It keeps
   events in memory only; I left stores the SHA-256 of the event's id and its end. Every outside
-  text passes `plainLine` and shows as text, people show only as initials, and a Join or Open link
-  shows only for an https link on `meet.google.com`, `zoom.us` or its subdomains, or
-  `teams.microsoft.com`. Its Wispr Flow source reads only through `mcp.read` on `wispr-flow`
-  (MOD-40), only while the user's own route asks, at most every three minutes. A source that
+  text passes `plainLine` and shows as text, people show only as initials outside the You row,
+  and a Join or Open link shows only for an https link on `meet.google.com`, `zoom.us` or its
+  subdomains, `teams.microsoft.com`, `webex.com` or its subdomains, or `meet.jit.si`. Its Wispr
+  Flow source reads only through `mcp.read` on `wispr-flow` (MOD-40), only while the user's own
+  route asks, at most every three minutes. A source that
   cannot be read says why in the mod's settings, with the next step: the server is not added or
   not signed in to in Settings, MCP servers, offers no calendar tool, does not mark its calendar
   tools read-only, or did not answer in time. The mod and each source start off; with
@@ -4321,9 +4371,23 @@ Optional and off by default: a maintenance session per agent that consolidates i
   its last good read and then expire; meanwhile the source is stale and the card shows dimmed, with
   the time of that read in place of its timer. A read of upcoming events alone, such as Wispr
   Flow's `list_upcoming_meetings`, keeps a meeting read before it began through its scheduled end.
-  The user's own answer counts only where the source marks which attendee is the user, never by a
-  guessed name or address: a declined meeting is never on now or next, an unanswered one shows as
-  On your calendar now and never as busy, and without such a mark every meeting counts as attended.
+  The user's own answer counts where the source marks which attendee is the user; where it gives
+  no answer of its own and the user does not organise the event, it counts where the user picked
+  once, on the mod's sources page, which of the names on their meetings is them; never by a
+  guessed name or address. That You row is the one place people show beyond initials: up to 12
+  names, each through `plainLine` and cut to 80 characters, or an address cut to its name part and
+  as little of its domain as still tells two people apart; the names load only when the user opens
+  the row. The pick is stored as the SHA-256 of that attendee's address, else of their normalised
+  name, or as none of them; the user changes or clears it from the same row. The Wispr Flow
+  setting declares the pick's key in `forgets`, so Seti deletes it the moment Wispr Flow is saved
+  off, whether the mod runs or not, and the mod also drops a pick it finds with Wispr Flow off.
+  Audit events say that the pick changed or went, never whom it names. On an event where exactly
+  one attendee has the picked hash, that attendee's answer counts; where several do, the answer
+  is unknown and the event shows as On your calendar now. A pick by name can match someone else of
+  the same name on another event. An accepted meeting or one the user organises counts as busy
+  and comes first; a tentative one shows as Maybe in a meeting and ranks after an accepted one on
+  at the same time; a declined meeting is never on now or next; an unanswered one shows as On your
+  calendar now and never as busy; and without a mark or a pick every meeting counts as attended.
   With `SETI_RICH_STATUS_DEMO=1` a made-up day replaces Wispr Flow behind the same switch, never
   beside it, and its row says Demo data; the mod has no demo setting. Its Spotify source reads only
   through `oauth.read` (MOD-45) with the scope `user-read-currently-playing` and the one path
@@ -4370,6 +4434,14 @@ Optional and off by default: a maintenance session per agent that consolidates i
   when its outcome changes, never the answer. A provider's refusal reaches the mod as its status
   and a fixed hint, never the provider's text, and Rich status words it on its source row with the
   next step; a read that finds nothing playing is a healthy one.
+- MOD-47: A boolean mod setting MAY name up to 10 keys of the mod's own storage in `forgets`.
+  When that setting is saved as false, by any path and whether the mod runs or not, the control
+  room MUST delete those keys, whatever value they hold, after it has recorded the settings change.
+  It records which keys went as `mod.data_forgotten`, or the keys it could not delete as
+  `mod.data_forget_failed` and refuses the save with a 500, never their values, and names whoever
+  saved the setting: the user, the EA or the agent. Who may save it follows the mod's own rule:
+  the user alone for a third-party, security-sensitive or sign-in-reading mod, else also the EA and
+  agents at Full.
 
 ## 18. Public surfaces
 
@@ -4956,6 +5028,18 @@ Optional and off by default: a maintenance session per agent that consolidates i
   client, and that PNG takes the attachment's place through the API-18 upload, under the same
   name with a `.png` extension, which the draft's token follows. Marking up types nothing into the
   message, and Cancel leaves the attachment as it was.
+- API-48: A file in a draft can be renamed from its chip before sending: Enter keeps the new name,
+  Esc puts the old one back, and the extension stays unless the user edits it. A name that is
+  empty, longer than `attachment_name`, or holds a path separator or a control character is
+  refused, in the client and again by the server; a name the draft already has is set apart as a
+  second upload's would be. The draft's token follows the name, the attachment carries it as
+  `name`, and the file lands in the workspace under it, made safe as an upload's name is. A text
+  file of at most `line_notes` lines opens from the same Mark up button as an image, with its
+  numbered lines, to put short notes on a line or a run of lines, by mouse, touch or keyboard; the
+  notes list with jump, edit and delete, the chip counts them, and they stay with the draft until
+  it is sent or the chip is dropped. The file goes unchanged; below the message the agent reads
+  one block per noted file, `Notes on <name>:` and a line `- lines 12-18: <note>` for each note,
+  in line order, and a noted file is sent under that name.
 - API-41: On a phone turned sideways the sky strip of API-24 steps aside, so the page keeps the
   short height; the tab bar and the page header stay. A phone's agent header holds Back with the
   needs-you count, the agent's planet and name, its requests, its settings and More; the panel of
@@ -5179,7 +5263,7 @@ others.
 | Sharing      | Preview pages 1 to 50. `share_rate` a minute per client: 30 misses, 120 pages or downloads, 600 images. `share_size` 10 MB. Expiry 1, 7 or 30 days.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Client       | `sse_keepalive` 15 s. `body_max` 8 MB. `session_life` idle 7 days, absolute 30 days. Setup code 15 min. Sign-in notices 7 days. Attempts per 10 min: 20 sign-in, 20 setup, 10 pairing. `pair_ttl` 5 min.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Diff         | `diff_file` 3000 lines or 256 KB. `diff_files` 500.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Uploads      | `upload_file` 25 MB. `upload_stall` 30 s. `upload_idle` 60 s. `upload_time` 30 min.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Uploads      | `upload_file` 25 MB. `upload_stall` 30 s. `upload_idle` 60 s. `upload_time` 30 min. `attachment_name` 100 characters. `line_notes` 5,000.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Opinions     | `opinion_sizes`: question 8,000, context 60,000, files 40,000 in all, answer 8,000 characters. `opinion_files` 5. `opinion_rate` 1 at a time, 20 an hour, 60 a day an agent. Time 5 min. 4,000 output tokens. $1 a call.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | Briefs       | `brief_chars` 12,000. Built from the first 20 and the newest 1,200 transcript rows.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Delegates    | `delegate_wait` 60 min. `delegates_running` 4 a caller. `delegates_install` 12. `delegate_budget` $10 a caller in 24 hours. Depth 1. Workers off by default (LVL-22). At `self`: `workers_live` 6, `workers_hour` 8.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |

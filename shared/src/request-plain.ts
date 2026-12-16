@@ -63,8 +63,8 @@ export interface KeepBreaks {
   args: Record<string, string>
   /** The message as its readers will see it with those arguments. */
   message: string
-  /** The muted line then, such as "Plain text". */
-  note: string
+  /** The format then, such as "Plain text". */
+  format: string
   /** What picking it changes, for its tooltip. */
   hint: string
 }
@@ -117,6 +117,11 @@ export interface RequestPlain {
   edit: MessageEdit | null
   /** How the send keeps the line breaks its destination joins; absent when it joins none. */
   breaks?: KeepBreaks
+  /**
+   * How a send's text is formatted as it goes, such as "Markdown" or "Plain text", shown after the
+   * note; absent when Seti does not say. A label for the page, never a fact to read aloud.
+   */
+  format?: string
   /** The email's header for a mail call; null for any other call. */
   email: PlainEmail | null
   /** How many steps of the line the actions leave out; 0 when they account for all of it. */
@@ -154,7 +159,7 @@ const messageEditSchema = z.object({
 const keepBreaksSchema = z.object({
   args: z.record(z.string(), z.string()),
   message: z.string(),
-  note: z.string(),
+  format: orDefault('format', z.string(), 'Plain text'),
   hint: z.string(),
 }) satisfies ResponseSchema<KeepBreaks>
 
@@ -191,6 +196,7 @@ export const requestPlainSchema = z.object({
   sends: orDefault('sends', z.boolean(), false),
   edit: orDefault('edit', messageEditSchema.nullable(), null),
   breaks: keepBreaksSchema.exactOptional(),
+  format: z.string().exactOptional(),
   email: orDefault('email', plainEmailSchema.nullable(), null),
   others: orDefault('others', z.number().int().nonnegative(), 0),
   steps: orDefault('steps', z.array(plainStepSchema).nullable(), null),
@@ -206,6 +212,12 @@ export function plainActionLine(action: PlainAction): string {
     return action.text
   }
   return action.quoted ? `${action.text}: "${action.title}"` : `${action.text}: ${action.title}`
+}
+
+/** The muted line under the actions: the facts, then the send's format; null when it has neither. */
+export function plainFacts(plain: Pick<RequestPlain, 'note' | 'format'>): string | null {
+  const parts = [plain.note, plain.format ?? null].filter((part) => part !== null && part !== '')
+  return parts.length === 0 ? null : parts.join('. ')
 }
 
 /** Every action as one sentence after "Asks to", for a reason line or a spoken announcement. */

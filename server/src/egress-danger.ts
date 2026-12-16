@@ -1,5 +1,6 @@
 import type { EgressDanger, EgressWrite } from '@seti/shared'
 import { parsed } from './egress-graphql.js'
+import { repoTail } from './egress-repo-path.js'
 
 type Danger = NonNullable<EgressWrite['danger']>
 
@@ -19,8 +20,6 @@ const ANY_WRITE = ['POST', 'PUT', 'PATCH', 'DELETE']
 const REPO_ROUTES: readonly Route[] = [
   { methods: ['DELETE'], shape: /^$/, kind: 'repo_delete' },
   { methods: ['PATCH'], shape: /^$/, kind: 'visibility', body: 'visibility' },
-  { methods: ['DELETE'], shape: /^\/git\/refs\/heads\/(.+)$/, kind: 'branch_delete' },
-  { methods: ['DELETE'], shape: /^\/git\/refs\/tags\/(.+)$/, kind: 'tag_delete' },
   { methods: ANY_WRITE, shape: /^\/branches\/([^/]+)\/protection(?:\/.*)?$/, kind: 'protection' },
   { methods: ANY_WRITE, shape: /^\/rulesets(?:\/(\d+))?$/, kind: 'protection' },
   { methods: ['PUT', 'DELETE'], shape: /^\/collaborators\/([^/]+)$/, kind: 'access' },
@@ -54,12 +53,8 @@ const ROOT_ROUTES: readonly Route[] = [
 ]
 
 /** A destructive REST route the request takes, and the body it needs to be sure; null for none. */
-export function restDanger(
-  method: string,
-  path: string,
-  repo: string | null,
-): { danger: Danger; body: DangerBody } | null {
-  const rest = repo === null ? null : path.slice(`/repos/${repo}`.length)
+export function restDanger(method: string, path: string): { danger: Danger; body: DangerBody } | null {
+  const rest = repoTail(path)
   const routes: [readonly Route[], string | null][] = [
     [REPO_ROUTES, rest],
     [ROOT_ROUTES, path],
@@ -68,7 +63,10 @@ export function restDanger(
     for (const route of tail === null ? [] : table) {
       const match = route.methods.includes(method) ? route.shape.exec(tail ?? '') : null
       if (match !== null) {
-        return { danger: { kind: route.kind, target: match[1] ?? null, detail: null }, body: route.body ?? null }
+        return {
+          danger: { kind: route.kind, target: match[1] ?? null, detail: null },
+          body: route.body ?? null,
+        }
       }
     }
   }
