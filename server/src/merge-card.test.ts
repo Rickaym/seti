@@ -84,19 +84,32 @@ afterEach(async () => {
 })
 
 describe('the card of a merge the GitHub write hold asks about', () => {
-  it('shows the head commit and the commit words in full, and Allow holds the merge to that head', async () => {
-    const body = 'Read from a file\nline two'
-    const answer = decideEgressWrite(
-      task.id,
-      merging({ merge_method: 'squash', commit_title: 'Ship the card', commit_message: body }),
-    )
-    const request = await opened()
-    expect(request.plain?.actions[0]).toMatchObject({ detail: 'at a1b2c3d', hint: HEAD })
-    expect(request.plain?.actions[0]?.text).toMatch(/^Merge my-org\/card#7/)
-    expect(request.plain?.message).toBe(`Ship the card\n\n${body}`)
-    await answerPermission(task, request.id, { decision: 'allow' })
-    await expect(answer).resolves.toEqual({ allow: true, head: HEAD })
-  })
+  it(
+    'shows the head commit and the commit words in full, and Allow holds the merge to that head',
+    { timeout: 30_000 },
+    async () => {
+      const body = 'Read from a file\nline two'
+      const answer = decideEgressWrite(
+        task.id,
+        merging({ merge_method: 'squash', commit_title: 'Ship the card', commit_message: body }),
+      )
+      const request = await opened()
+      await vi.waitFor(
+        async () => {
+          const shown = await permissionRequests.get(request.id)
+          expect(shown?.plain?.actions[0], 'once GitHub named the head').toMatchObject({
+            detail: 'at a1b2c3d',
+            hint: HEAD,
+          })
+        },
+        { timeout: 20_000, interval: 200 },
+      )
+      expect(request.plain?.actions[0]?.text).toMatch(/^Merge my-org\/card#7/)
+      expect(request.plain?.message).toBe(`Ship the card\n\n${body}`)
+      await answerPermission(task, request.id, { decision: 'allow' })
+      await expect(answer).resolves.toEqual({ allow: true, head: HEAD })
+    },
+  )
 
   it('cuts a body past its cap and says how much it left out', async () => {
     const answer = decideEgressWrite(task.id, merging({ commit_message: 'x'.repeat(8100) }))
