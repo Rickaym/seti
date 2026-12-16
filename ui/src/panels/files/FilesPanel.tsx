@@ -14,6 +14,8 @@ import { FileViewer, type OpenFile } from '@/panels/files/FileViewer'
 import { CloseFiles, FilesToolbar } from '@/panels/files/FilesToolbar'
 import { NewFileButton, type NewFileKind } from '@/panels/files/NewFileButton'
 import { NewFileForm } from '@/panels/files/NewFileForm'
+import { PinnedFiles } from '@/panels/files/PinnedFiles'
+import { useSeenWhileOpen } from '@/panels/files/file-pins'
 import { filesPath, parentOf, type FileTarget } from '@/panels/files/files-api'
 import { storedShowSetiFiles, storeShowSetiFiles } from '@/panels/files/seti-files'
 import { firstPick, useFileSearch, type SearchPick } from '@/panels/files/useFileSearch'
@@ -193,6 +195,8 @@ export function FilesPanel({ taskId, request, readOnly, onClose }: FilesPanelPro
     }
   }, [request])
 
+  useSeenWhileOpen(taskId, open === null || open.creating ? null : open.target)
+
   const root = roots.find((entry) => entry.id === place.root)
   const writableRoot = (id: string) => !readOnly && roots.find((entry) => entry.id === id)?.writable === true
   const openEntry = (entry: ListedEntry) => {
@@ -270,6 +274,7 @@ export function FilesPanel({ taskId, request, readOnly, onClose }: FilesPanelPro
             }}
             onClose={onClose}
           />
+          {results === null && <PinnedFiles taskId={taskId} onOpen={openEntry} />}
           <Breadcrumb
             root={root}
             dir={place.dir}

@@ -37,6 +37,7 @@ import {
   transcriptPage,
   updateTask,
 } from '../task-actions.js'
+import { FILE_PIN_ARG, pinAgentFile } from './file-pin-tool.js'
 import { anyTask, liveTask, pickOne, taskRef } from './refs.js'
 import { done, notSelf, setiTool, ToolRefusal } from './tool.js'
 import { resolveWorkspace, workspaceNames, workspaceRef } from './workspaces.js'
@@ -185,8 +186,11 @@ const renameAgent = setiTool({
 const pinAgent = setiTool({
   name: 'pin_agent',
   description: 'Pin or unpin an agent. A pinned agent is listed first and never archived or cleaned up on its own.',
-  input: { task: taskRef, pinned: updateTaskInput.shape.pinned.unwrap() },
-  run: async ({ task: ref, pinned }) => brief(await updateTask((await liveTask(ref)).id, { pinned })),
+  input: { task: taskRef, pinned: updateTaskInput.shape.pinned.unwrap(), file: FILE_PIN_ARG },
+  run: async ({ task: ref, pinned, file }) => {
+    const task = await liveTask(ref)
+    return file === undefined ? brief(await updateTask(task.id, { pinned })) : pinAgentFile(task, file, pinned)
+  },
 })
 
 const setAgentColor = setiTool({

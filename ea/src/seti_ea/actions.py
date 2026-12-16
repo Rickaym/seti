@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import Any, Protocol
 
 from seti_ea.access_tools import ACCESS_SPECS, AccessTools
+from seti_ea.agent_files import pin_agent_file
 from seti_ea.format import (
     PR_URL,
     ago,
@@ -137,8 +138,17 @@ ACTION_SPECS: list[ToolSpec] = [
     ToolSpec(
         "pin_agent",
         "Pin or unpin an agent. A pinned agent is long-running: listed first, and never archived "
-        "or cleaned up on its own.",
-        {"task": TASK_REF, "pinned": {"type": "boolean", "description": "true to pin, false to unpin."}},
+        "or cleaned up on its own. With file, pin or unpin one of its files instead, which then "
+        "stays at the top of its Files; get_task with files lists its pinned files.",
+        {
+            "task": TASK_REF,
+            "pinned": {"type": "boolean", "description": "true to pin, false to unpin."},
+            "file": {
+                "type": "string",
+                "description": "Instead, this file of the agent: its path as get_task with files or "
+                "find_in_transcript gives it, such as Files/report.md. At most 12 pinned files.",
+            },
+        },
         ["task", "pinned"],
     ),
     ToolSpec(
@@ -691,6 +701,9 @@ class AgentActions:
     async def pin_agent(self, args: Mapping[str, Any]) -> ToolResult:
         task, title = await self._task_ref(args)
         pinned = args.get("pinned") is True
+        file = arg_str(args, "file", required=False)
+        if file:
+            return await pin_agent_file(self._seti, task, file, pinned)
         if task.get("pinned") is pinned:
             state = "pinned" if pinned else "not pinned"
             return ToolResult(f'"{title}" is already {state}.', clip(f"{title} already {state}", 70))

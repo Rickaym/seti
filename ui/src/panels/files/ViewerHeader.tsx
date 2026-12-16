@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { copyText } from '@/lib/copy'
 import { relativeTime } from '@/lib/time'
+import { PinDropdownItem, PinToggle } from '@/panels/files/PinControls'
 import { ShareButton, ShareFileDialog, type ShareTarget } from '@/panels/files/ShareDialog'
 import { nameOf, type FileTarget } from '@/panels/files/files-api'
 import { NARROW_HEADER_ONLY, WIDE_HEADER_ONLY } from '@/panels/files/viewer-actions'
@@ -15,6 +16,8 @@ import { bytesLabel } from '@/panels/resources/format'
 const typeOf = (meta: FileMeta) => meta.content_type.split(';')[0] ?? meta.content_type
 
 interface MenuProps {
+  /** The file to pin from the menu, once it exists. */
+  pin: { taskId: string; root: string; path: string } | null
   meta: FileMeta | null
   share: ShareTarget | null
   download: string
@@ -22,8 +25,8 @@ interface MenuProps {
   copy: (() => string) | null
 }
 
-/** Copy contents, Download and Share in one menu, for a header too narrow to show them. */
-function MoreMenu({ meta, share, download, copy }: MenuProps) {
+/** Pin, Copy contents, Download and Share in one menu, for a header too narrow to show them. */
+function MoreMenu({ pin, meta, share, download, copy }: MenuProps) {
   const [sharing, setSharing] = useState(false)
   if (meta === null && copy === null) {
     return null
@@ -31,7 +34,7 @@ function MoreMenu({ meta, share, download, copy }: MenuProps) {
   return (
     <>
       <DropdownMenu>
-        <Hint text="Copy, download or share the file">
+        <Hint text="Copy, download, share or pin the file">
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="icon-sm" aria-label="File actions" className={NARROW_HEADER_ONLY}>
               <Ellipsis />
@@ -39,6 +42,7 @@ function MoreMenu({ meta, share, download, copy }: MenuProps) {
           </DropdownMenuTrigger>
         </Hint>
         <DropdownMenuContent align="end">
+          {pin !== null && <PinDropdownItem {...pin} />}
           {copy !== null && (
             <DropdownMenuItem onSelect={() => void copyText(copy(), 'Contents')}>
               <Copy />
@@ -93,12 +97,13 @@ interface ViewerHeaderProps {
 
 /**
  * The open file's one bar: back, its name, then its actions; once the bar is narrow, Copy
- * contents, Download and Share move into one menu so the actions never take a second row.
+ * contents, Download, Share and Pin move into one menu so the actions never take a second row.
  */
 export function ViewerHeader(props: ViewerHeaderProps) {
   const { taskId, target, meta, creating, download, copy, actionsRef, onBack, end } = props
   const detail = meta === null ? null : `${bytesLabel(meta.size)}, ${typeOf(meta)}, changed ${relativeTime(meta.mtime)}`
   const share = meta === null ? null : { taskId, root: target.root, path: target.path, name: meta.name }
+  const pin = meta === null || creating ? null : { taskId, root: target.root, path: target.path }
   return (
     <div
       data-testid="viewer-header"
@@ -125,8 +130,9 @@ export function ViewerHeader(props: ViewerHeaderProps) {
           </Button>
         </Hint>
       )}
+      {pin !== null && <PinToggle {...pin} className={WIDE_HEADER_ONLY} />}
       {share !== null && <ShareButton target={share} className={WIDE_HEADER_ONLY} />}
-      <MoreMenu meta={meta} share={share} download={download} copy={copy} />
+      <MoreMenu pin={pin} meta={meta} share={share} download={download} copy={copy} />
       {end}
     </div>
   )

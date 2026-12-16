@@ -787,6 +787,7 @@ class FakeSeti:
     rewinds: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     pack_links: dict[str, dict[str, Any]] = field(default_factory=dict)
     recent_files: dict[str, dict[str, Any]] = field(default_factory=dict)
+    file_pins: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     changes: dict[str, dict[str, Any]] = field(default_factory=dict)
     shell_output: dict[str, dict[str, Any]] = field(default_factory=dict)
     task_access: dict[str, dict[str, bool]] = field(default_factory=dict)
@@ -1115,6 +1116,10 @@ class FakeSeti:
 
     def _delete(self, parts: list[str], params: httpx.QueryParams) -> httpx.Response:
         match parts:
+            case ["tasks", task_id, "file-pins", pin_id]:
+                pins = self.file_pins.get(task_id, [])
+                self.file_pins[task_id] = [p for p in pins if str(p["id"]) != pin_id]
+                return ok({"unpinned": int(pin_id)})
             case ["workspaces", workspace_id]:
                 return self._delete_workspace(workspace_id)
             case ["tasks", task_id] | ["context", "packs", task_id]:
@@ -1402,6 +1407,8 @@ class FakeSeti:
                 return ok(found or self.changes.get(task_id, {"clones": [], "changes": None}))
             case ["tasks", task_id, "files", "recent"]:
                 return ok(self.recent_files.get(task_id, {"files": [], "since": "", "truncated": False}))
+            case ["tasks", task_id, "file-pins"]:
+                return ok({"pins": self.file_pins.get(task_id, []), "max": 12})
             case ["tasks", _, "shells", shell_id, "output"]:
                 return ok(self.shell_output.get(shell_id, {"id": shell_id, "text": "", "truncated": False}))
             case ["tasks", task_id, "processes"]:
@@ -1584,6 +1591,21 @@ class FakeSeti:
             case _:
                 return err(404, "Not Found")
 
+    def _pin_file(self, task_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        pins = self.file_pins.setdefault(task_id, [])
+        path = str(body["path"])
+        pin = {
+            "id": len(pins) + 1,
+            "root": body["root"],
+            "root_label": "login-app",
+            "path": path,
+            "name": path.rsplit("/", 1)[-1],
+            "missing": False,
+            "mtime": "2026-09-27T11:00:00.000Z",
+        }
+        pins.append(pin)
+        return pin
+
     def _resolved(self, raw: str) -> dict[str, Any] | None:
         """An absolute path under /work/ is in the cwd root; one under /work/docs/ is a folder."""
         if not raw.startswith("/work/"):
@@ -1634,6 +1656,8 @@ class FakeSeti:
     def _post(self, parts: list[str], request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content or b"{}")
         match parts:
+            case ["tasks", task_id, "file-pins"]:
+                return ok(self._pin_file(task_id, body))
             case ["tasks", task_id, "permission-requests", request_id]:
                 return self._answer_request(task_id, request_id, body, request.headers.get("x-seti-ea-ask"))
             case ["requests", "acks", "acknowledge"]:

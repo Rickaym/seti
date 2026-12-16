@@ -83,6 +83,8 @@ export const AUDIT_KINDS = [
   'task.archived',
   'task.files_archived',
   'task.file_saved',
+  'task.file_pinned',
+  'task.file_unpinned',
   'task.storage_cleaned',
   'task.storage_over_quota',
   'task.root_moved',
