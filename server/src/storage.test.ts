@@ -297,7 +297,9 @@ describe('automatic clean', () => {
 
     const on = await data<StorageSchedule>(await request('PUT', '/storage/schedule', { enabled: true, idle_days: 7 }))
     expect(on).toMatchObject({ enabled: true, idle_days: 7 })
-    expect((await auditEvents.latest('system.storage_schedule_changed'))?.summary).toContain('on, for agents idle 7+')
+    expect((await auditEvents.latest('system.storage_schedule_changed'))?.summary).toContain(
+      'on: nightly, and rebuildable folders of agents idle 7+',
+    )
     const cutoff = new Date(Date.now() - 7 * DAY).toISOString()
     const due = async (id: string) => {
       const task = await tasks.get(id)

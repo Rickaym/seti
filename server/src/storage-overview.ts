@@ -33,7 +33,7 @@ const LOOK_TTL_MS = 60_000
 const LOOK_GAP_MS = 3000
 /** Opening Storage reads the disks afresh when the last reading is older than this. */
 const DISK_FRESH_MS = 60_000
-/** Storage states what dreams removed over this long. */
+/** Storage states what the nightly clean freed over this long. */
 const WEEK_MS = 7 * 24 * 60 * 60_000
 
 /** Each agent's rebuildable folders, worked out in the background, since that walks and runs git. */
@@ -108,7 +108,7 @@ function stateOf(task: Task): AgentStorageState {
   return task.status === 'running' || isRunning(task.id) ? 'running' : 'idle'
 }
 
-async function agentStorage(task: Task, known: KnownFolders): Promise<AgentStorage> {
+async function agentStorage(task: Task, known: KnownFolders, freedWeek: number): Promise<AgentStorage> {
   const root = typeof task.root === 'string' ? rootStorage({ id: task.id, title: task.title, root: task.root }) : null
   const folders = (await agentFolders(task, known)).map((folder) => ({
     kind: folder.kind,
@@ -130,6 +130,7 @@ async function agentStorage(task: Task, known: KnownFolders): Promise<AgentStora
     root,
     clean_kept_until: look?.keptUntil ?? null,
     move: await previewRootMove(task),
+    nightly_freed_week_bytes: freedWeek,
   }
 }
 
@@ -161,9 +162,14 @@ export async function storageOverview(): Promise<StorageOverview> {
   const found = looks.get(signature, lookIntoRoots)
   const behind = looks.behind(signature)
   const clones = found?.clones ?? new Map<string, string[]>()
+  const freed = await cloneSweep.freedSince(new Date(Date.now() - WEEK_MS).toISOString())
   const agents = await Promise.all(
     (await tasks.listAll()).map(async (task) =>
-      agentStorage(task, { worktrees: worktrees.get(task.id) ?? [], clones: clones.get(task.id) ?? [] }),
+      agentStorage(
+        task,
+        { worktrees: worktrees.get(task.id) ?? [], clones: clones.get(task.id) ?? [] },
+        freed.get(task.id) ?? 0,
+      ),
     ),
   )
   agents.sort((a, b) => {
@@ -185,7 +191,7 @@ export async function storageOverview(): Promise<StorageOverview> {
     total_bytes: (total?.bytes ?? 0) + trash,
     trash_bytes: trash,
     mod_documents_bytes: await modDocuments.totalBytes(),
-    dream_freed_week_bytes: await cloneSweep.freedSince(new Date(Date.now() - WEEK_MS).toISOString()),
+    nightly_freed_week_bytes: [...freed.values()].reduce((sum, bytes) => sum + bytes, 0),
     total_capped: total === null || total.capped,
     rebuildable_bytes: agents.reduce((sum, agent) => sum + (agent.rebuildable_bytes ?? 0), 0),
     agents,

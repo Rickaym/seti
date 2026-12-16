@@ -143,7 +143,6 @@ const lifecycle = settingsSection({
           dream_budget_usd: held(dream.dream_budget_usd),
           night_budget_usd: held(dream.night_budget_usd),
           at_once: held(dream.at_once),
-          cleanups: held(dream.cleanups),
         },
         {
           enabled: 'Agents dream at night: they tidy their memory while you sleep',
@@ -154,7 +153,6 @@ const lifecycle = settingsSection({
           dream_budget_usd: 'Most one dream may spend, in US dollars',
           night_budget_usd: 'Most all dreams of a night may spend, in US dollars',
           at_once: 'How many dreams run at once, 1 to 3',
-          cleanups: 'Dreams may propose clean-ups for you to allow; off reports only',
         },
       ),
     },

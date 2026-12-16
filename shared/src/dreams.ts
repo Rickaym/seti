@@ -90,8 +90,6 @@ export interface DreamSettings {
   night_budget_usd: number
   /** How many dreams may run at once, 1 to 3. */
   at_once: number
-  /** Whether each dream ends with a tidy of its agent's workspace that Seti applies on its own. */
-  cleanups: boolean
 }
 
 export const DREAM_SETTINGS_DEFAULTS: DreamSettings = {
@@ -103,7 +101,6 @@ export const DREAM_SETTINGS_DEFAULTS: DreamSettings = {
   dream_budget_usd: 1,
   night_budget_usd: 5,
   at_once: 1,
-  cleanups: false,
 }
 
 export const dreamSettingsInput = z
@@ -116,7 +113,6 @@ export const dreamSettingsInput = z
     dream_budget_usd: z.number().min(0.1).max(10).optional(),
     night_budget_usd: z.number().min(0.5).max(100).optional(),
     at_once: z.number().int().min(1).max(3).optional(),
-    cleanups: z.boolean().optional(),
   })
   .refine((input) => Object.keys(input).length > 0, 'Change at least one setting')
 export type DreamSettingsInput = z.input<typeof dreamSettingsInput>
@@ -140,39 +136,7 @@ export interface DreamNight {
   cost_usd: number
 }
 
-/** What a dream proposes for the trash from Seti's list; Seti checks it and decides. */
-export const dreamProposalInput = z.strictObject({
-  target: z.string().trim().min(1).max(1000).describe("The absolute path, exactly as Seti's list names it"),
-  reason: line(200).describe('One line: why the agent no longer needs it'),
-})
-export type DreamProposalInput = z.infer<typeof dreamProposalInput>
-
-/**
- * What a dream's workspace tidy touches: rebuildable folders and merged clones Seti removes
- * outright, and what the dream proposed, which Seti moves into the trash.
- */
-export type DreamCleanupKind = 'rebuildable' | 'clone' | 'trash'
-
-/** `pending` while the dream runs; then removed outright, moved into the trash, or refused. */
-export type DreamCleanupState = 'pending' | 'removed' | 'trashed' | 'refused'
-
-/** One thing a dream's workspace tidy removed, moved into the trash or refused, with why. */
-export interface DreamCleanup {
-  id: number
-  run_id: number
-  task_id: string
-  kind: DreamCleanupKind
-  target: string
-  reason: string
-  bytes: number
-  state: DreamCleanupState
-  /** Why Seti refused it; null otherwise. */
-  detail: string | null
-  created_at: string
-  decided_at: string | null
-}
-
-/** Something a dream's tidy moved aside, kept until `purge_after` or sooner on a tight disk. */
+/** Something a dream's tidy moved aside before it stopped, kept until `purge_after` or sooner. */
 export interface TrashItem {
   id: number
   task_id: string

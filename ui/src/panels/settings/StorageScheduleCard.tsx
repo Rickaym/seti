@@ -16,7 +16,7 @@ function lastRun(schedule: StorageSchedule): string {
   return `It last ran ${relativeTime(schedule.last_run_at)} and freed ${bytesLabel(schedule.last_freed_bytes ?? 0)}.`
 }
 
-/** The automatic clean: off by default; when on, an hourly sweep cleans agents idle long enough. */
+/** The automatic clean: off by default; when on, it cleans idle agents and runs the nightly clean. */
 export function StorageScheduleCard({ schedule }: { schedule: StorageSchedule }) {
   const [busy, setBusy] = useState(false)
 
@@ -37,7 +37,7 @@ export function StorageScheduleCard({ schedule }: { schedule: StorageSchedule })
       <SettingRow
         label="Clean idle agents"
         stack
-        description={`Removes rebuildable folders of agents idle longer than this, archived ones included. It never touches a running agent. ${lastRun(schedule)}`}
+        description={`Removes rebuildable folders of agents idle longer than this, archived ones included, and each night between 01:00 and 05:00 finished clones, idle /tmp entries, caches and rebuildable folders unused a week of every agent. It never touches a running agent or unsaved work. ${lastRun(schedule)}`}
       >
         <div className="flex items-center gap-3">
           <Switch

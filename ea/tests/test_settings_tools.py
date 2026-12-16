@@ -115,7 +115,6 @@ class SettingsFake(FakeSeti):
         self.backup: dict[str, Any] = dict(BACKUP)
         self.revisions: dict[tuple[str, str], list[dict[str, Any]]] = {}
         self.dreams: list[dict[str, Any]] = []
-        self.cleanups: list[dict[str, Any]] = []
         self.tidies: list[dict[str, Any]] = []
         self.trash: list[dict[str, Any]] = []
         self.dreams_off: dict[str, list[str]] = {"tasks": [], "workspaces": []}
@@ -385,8 +384,6 @@ class SettingsFake(FakeSeti):
                 return ok(self.dreams_off)
             case "GET", ["dreams", "log"]:
                 return ok(self.dream_log)
-            case "GET", ["dreams", "cleanups"]:
-                return ok(self.cleanups)
             case "GET", ["dreams", "tidies"]:
                 return ok(self.tidies)
             case "POST", ["dreams", "tidies", _, "undo"]:
@@ -533,7 +530,7 @@ STORAGE = {
     },
     "total_bytes": 40_000_000_000,
     "rebuildable_bytes": 9_000_000_000,
-    "dream_freed_week_bytes": 31_000_000_000,
+    "nightly_freed_week_bytes": 31_000_000_000,
     "agents": [
         {
             "task_id": TASK_LOGOUT,
@@ -545,6 +542,7 @@ STORAGE = {
             "folders": [
                 {"kind": "clone", "path": "/home/u/work/logout-fix", "size": None, "owned": True},
             ],
+            "nightly_freed_week_bytes": 29_000_000_000,
         }
     ],
     "orphans": [
@@ -1167,14 +1165,16 @@ async def test_dreaming_names_the_agents_and_workspaces_switched_out(
     assert "Switched out of Dreaming: agents Fix the logout button; workspaces Client." in read.text
 
 
-async def test_dreaming_reads_the_finished_clones_dreams_removed_and_slimmed(
-    tools: EaTools, fake: SettingsFake
-) -> None:
-    totals = {"dreams": 4, "cost_usd": 1.5, "freed": {"clone": 40_000_000_000}, "clones_removed": 14}
-    fake.dream_log = {"days": 30, "nights": [], "totals": {**totals, "clones_slimmed": 6}}
+async def test_dreaming_reads_what_dreams_changed_and_no_sweep(tools: EaTools, fake: SettingsFake) -> None:
+    totals = {"dreams": 4, "cost_usd": 1.5, "memory_bytes": -2000, "index_lines": -3, "unsubscribed": 1}
+    fake.dream_log = {"days": 30, "nights": [], "totals": totals}
     read = await tools.call("dreams", {})
-    assert "Last 30 days: 4 dreams, $1.50, freed 40 GB," in read.text
-    assert "14 finished clones removed and 6 slimmed." in read.text
+    assert (
+        "Last 30 days: 4 dreams, $1.50, memory -2000 bytes and -3 index lines, 1 subscription removed."
+        in read.text
+    )
+    assert "clone" not in read.text
+    assert "freed" not in read.text
 
 
 async def test_dreaming_is_read_changed_and_switched_per_agent_and_workspace_after_a_yes(
@@ -1202,21 +1202,6 @@ async def test_dreaming_is_read_changed_and_switched_per_agent_and_workspace_aft
     _, restored = await confirm(tools, "dreams", {"restore": 4})
     assert restored.text == "Restored /work/old-notes.md."
     assert writes(fake)[-1][0:2] == ("POST", "/api/trash/4/restore")
-    fake.cleanups = [
-        {
-            "target": "/work/a/node_modules",
-            "state": "removed",
-            "bytes": 2_000_000_000,
-            "reason": "unused 7+ days",
-        },
-        {"target": "/work/a/old.zip", "state": "refused", "detail": "it changed since Seti listed it"},
-    ]
-    fake.dreams = [{"night": "2026-11-24", "state": "done", "memory_changes": 0, "cost_usd": 0.1}]
-    read = await tools.call("dreams", {"task": "logout"})
-    assert read.text.splitlines()[-2:] == [
-        "- A dream's tidy removed /work/a/node_modules, 2 GB (unused 7+ days)",
-        "- A dream's tidy kept /work/a/old.zip: it changed since Seti listed it",
-    ]
 
 
 async def test_a_dreams_unsubscribe_is_listed_and_undone_after_a_yes(
@@ -1527,7 +1512,7 @@ async def test_storage_overview_is_read_from_resource_usage(tools: EaTools) -> N
     read = await tools.call("resource_usage", {"storage": True})
     assert read.text.splitlines() == [
         "Agents' folders and orphans take 40 GB; Clean could free 9 GB of rebuildable folders.",
-        "Dreams removed 31 GB this week.",
+        "The nightly clean freed 31 GB this week: Fix the logout button 29 GB.",
         "The disk holding Seti's data and the agents' work has 42 GB free of 500 GB, losing about 14 GB "
         "a day; full in about 3 days. Docker holds 128 GB of it. It is filling up.",
         "The disk holding PostgreSQL has 70 GB free of 120 GB.",

@@ -21,3 +21,18 @@ CREATE TABLE work_folder_claim (
 );
 CREATE INDEX work_folder_claim_task ON work_folder_claim(task_id);
 `
+
+/**
+ * Storage's nightly clean takes over the clone and root sweeps from Dreaming: how far each
+ * night's run may go and whether it ended; the dream-side columns and the tidy switch go.
+ */
+export const STORAGE_NIGHTLY_CLEAN = `
+CREATE TABLE storage_sweep_night (
+  night TEXT PRIMARY KEY,
+  run_until TEXT NOT NULL,
+  ended_at TEXT,
+  cut BOOLEAN NOT NULL DEFAULT false
+);
+ALTER TABLE dream_night DROP COLUMN clones_until, DROP COLUMN clones_ended_at, DROP COLUMN clones_cut;
+ALTER TABLE dream_settings DROP COLUMN cleanups;
+`

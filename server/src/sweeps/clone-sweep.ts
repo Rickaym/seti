@@ -4,10 +4,9 @@ import { busyReason } from '../busy-dirs.js'
 import { tasks } from '../db.js'
 import { errorText } from '../error-text.js'
 import { folderUnsavedWork } from '../git-state.js'
-import { runJob } from '../heap-watch.js'
 import { within } from '../path-within.js'
 import { cleanRefusal } from '../storage-clean.js'
-import { cloneSweep, sweepNights, type SweepRow } from '../store/clone-sweep.js'
+import { cloneSweep, type SweepRow } from '../store/clone-sweep.js'
 import { NO_TRASH, removeClone, slimClone } from './clone-act.js'
 import {
   CLONE_IDLE_MS,
@@ -17,15 +16,9 @@ import {
   stepFor,
   type KeptWhy,
 } from './clone-judge.js'
-import { checkoutsIn, cloneHead, sweepBases, sweepJob, type FoundCheckout, type SweepBase } from './clone-places.js'
+import { checkoutsIn, cloneHead, sweepBases, type FoundCheckout, type SweepBase } from './clone-places.js'
 import { heldMerged, heldPrs, prsOf, prStateOf, type CloneHead, type HeldPr } from './clone-prs.js'
-import { loadGate } from './gates.js'
-import { DAY_MS, lastUses } from './idle.js'
-import { moveIdleAgents } from './root-moves.js'
-import { sweepRoots } from './root-sweep.js'
-
-/** `clone_sweep_time`: the longest one night's sweep runs; what it misses goes first next night. */
-const CLONE_SWEEP_MS = 60 * 60_000
+import { DAY_MS, lastUses, sweepJob } from './uses.js'
 
 export interface SweepInput {
   night: string
@@ -235,62 +228,4 @@ export async function sweepClones(input: SweepInput): Promise<SweepOutcome> {
     }
   }
   return { cut: found.size < bases.length, judged }
-}
-
-let sweeping: Promise<void> | null = null
-
-/**
- * Runs the night's sweep, idle agents' moves into roots first, then agents' roots and finished
- * clones, to its own deadline or the window's end, whichever comes first.
- */
-async function nightSweep(night: string, windowEnd: number): Promise<void> {
-  const until = await sweepNights.begin(night, new Date(Math.min(windowEnd, Date.now() + CLONE_SWEEP_MS)).toISOString())
-  if (until === null) {
-    return
-  }
-  const deadline = Math.min(Date.parse(until), windowEnd)
-  await moveIdleAgents({ deadline })
-  await sweepRoots({ night, deadline })
-  const outcome = await sweepClones({ night, deadline })
-  await sweepNights.end(night, outcome.cut)
-}
-
-/**
- * Sweeps agents' roots and finished clones now, as when a disk goes under Seti's floor, counted
- * as today's night, unless a sweep runs already. A busy host does not hold it back, since it
- * frees space.
- */
-export function sweepClonesNow(at = Date.now()): void {
-  if (sweeping !== null) {
-    return
-  }
-  const night = new Date(at).toISOString().slice(0, 10)
-  const deadline = at + CLONE_SWEEP_MS
-  sweeping = runJob(`dream clones ${night} disk floor`, async () => {
-    await sweepRoots({ night, deadline })
-    await sweepClones({ night, deadline })
-  })
-    .catch((e: unknown) => {
-      process.stderr.write(`dreams: the clone sweep for the disk floor stopped: ${errorText(e)}\n`)
-    })
-    .finally(() => {
-      sweeping = null
-    })
-}
-
-/**
- * Starts the night's sweep in the background unless it runs already or the host is busy; the
- * dream ticker asks every minute of the window, and a sweep that ended tonight does nothing.
- */
-export function startCloneSweep(night: string, windowEnd: number): void {
-  if (sweeping !== null || loadGate() !== null) {
-    return
-  }
-  sweeping = runJob(`dream clones ${night}`, async () => nightSweep(night, windowEnd))
-    .catch((e: unknown) => {
-      process.stderr.write(`dreams: the clone sweep stopped: ${errorText(e)}\n`)
-    })
-    .finally(() => {
-      sweeping = null
-    })
 }

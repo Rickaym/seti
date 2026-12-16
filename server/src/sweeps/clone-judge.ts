@@ -1,6 +1,6 @@
 import type { LinkedPrState } from '@seti/shared'
 import type { SweepRow } from '../store/clone-sweep.js'
-import { DAY_MS } from './idle.js'
+import { DAY_MS } from './uses.js'
 
 /** `clone_idle`: a clone with no PR counts as finished once nothing changed in it this long. */
 export const CLONE_IDLE_MS = 14 * DAY_MS

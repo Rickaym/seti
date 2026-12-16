@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+
+The log no longer shows bytes freed or the nightly sweep's lines: the clone and root sweeps are
+Storage's nightly clean now, and Storage shows what they free.
+
 ## 1.5.0
 
 Dreams leaves the wide sidebar's row of tools: the command palette opens it, the phone's More page

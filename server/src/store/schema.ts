@@ -111,7 +111,7 @@ import { SLACK_NAMES } from './schema-slack-names.js'
 import { SOURCE_ITEM_BRANCHES, SOURCE_ITEMS } from './schema-sources.js'
 import { loginsToHosts, SSH_HOST_KEYS } from './schema-ssh-keys.js'
 import { importSshHosts, SSH_HOSTS } from './schema-ssh.js'
-import { STORAGE_SETTINGS, WORK_FOLDER_CLAIMS } from './schema-storage.js'
+import { STORAGE_NIGHTLY_CLEAN, STORAGE_SETTINGS, WORK_FOLDER_CLAIMS } from './schema-storage.js'
 import {
   AGENT_START,
   AGENT_WAITS,
@@ -393,4 +393,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 212, name: 'away_last_hours', sql: AWAY_LAST_HOURS },
   { version: 213, name: 'message_search_stats', sql: MESSAGE_SEARCH_STATS },
   { version: 214, name: 'task_folder', sql: TASK_FOLDER },
+  { version: 215, name: 'storage_nightly_clean', sql: STORAGE_NIGHTLY_CLEAN },
 ]

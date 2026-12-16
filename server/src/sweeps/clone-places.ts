@@ -10,12 +10,11 @@ import { midMoveReason } from '../root-move-guard.js'
 import { agentFolders } from '../storage-folders.js'
 import { findOrphans, scanRoots } from '../storage-orphans.js'
 import { storageWorker } from '../storage-worker.js'
-import { dreamOptOuts } from '../store/dream-nights.js'
 import { taskLocation } from '../store/task-location.js'
 import { clonesByTask } from '../work-clones.js'
 import type { Checkout } from './clone-judge.js'
 import type { CloneHead } from './clone-prs.js'
-import { dreamJob } from './idle.js'
+import { sweepJob } from './uses.js'
 
 const GIT_TIMEOUT_MS = 10_000
 const BORN_TIMEOUT_MS = 60_000
@@ -30,9 +29,6 @@ const ORPHAN_ROOTS = new Set(['scratch', 'worktrees'])
 /** The folders of an agent's root the clone sweep leaves alone: its files and secrets. */
 const ROOT_KEPT = ['files', 'secrets']
 
-/** The name the sweep's jobs in the storage worker go by. */
-export const sweepJob = (what: string) => dreamJob('clones', what)
-
 /** A folder the sweep looks for clones in, and the agent that owns it, if any. */
 export interface SweepBase {
   inside: NestedIn
@@ -46,12 +42,9 @@ export interface FoundCheckout extends Checkout {
   repos: string[]
 }
 
-/** Whether nightly Dreaming covers an agent: unarchived and neither it nor its workspace out. */
+/** The agents the nightly clean covers: every unarchived one, sandboxed or not. */
 export async function sweptAgents(): Promise<Task[]> {
-  const off = await dreamOptOuts.get()
-  return (await tasks.listAll()).filter(
-    (task) => task.archived_at === null && !off.tasks.has(task.id) && !off.workspaces.has(task.workspace_id),
-  )
+  return (await tasks.listAll()).filter((task) => task.archived_at === null)
 }
 
 /**

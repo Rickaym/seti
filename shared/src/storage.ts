@@ -165,6 +165,8 @@ export interface AgentStorage {
   clean_kept_until: string | null
   /** For an agent in the older layout, what its move into a root would do; null with a root. */
   move: RootMovePreview | null
+  /** What the nightly clean freed in its folders in the last 7 days. */
+  nightly_freed_week_bytes: number
 }
 
 export const ORPHAN_KINDS = ['folder', 'worktree_record'] as const
@@ -187,7 +189,10 @@ export interface Orphan {
 export const SCHEDULE_IDLE_DAYS = [7, 14, 30] as const
 export type ScheduleIdleDays = (typeof SCHEDULE_IDLE_DAYS)[number]
 
-/** The automatic clean: off by default; when on, cleans agents idle longer than `idle_days`. */
+/**
+ * The automatic clean: off by default. When on, it cleans agents idle longer than `idle_days` and
+ * runs the nightly clean of every agent's roots, rebuildable folders and finished clones.
+ */
 export interface StorageSchedule {
   enabled: boolean
   idle_days: ScheduleIdleDays
@@ -229,8 +234,8 @@ export interface StorageOverview {
   trash_bytes: number
   /** What mods keep as documents, such as drawings, in Seti's database. */
   mod_documents_bytes: number
-  /** What dreams removed in the last 7 days: finished clones and their tidies' folders. */
-  dream_freed_week_bytes: number
+  /** What the nightly clean freed in the last 7 days, folders no agent owns included. */
+  nightly_freed_week_bytes: number
   agents: AgentStorage[]
   orphans: Orphan[]
   /** Some sizes are still being measured; ask again shortly. */

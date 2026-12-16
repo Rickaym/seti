@@ -5,6 +5,7 @@ import { refuseDelegates } from './ea-guard.js'
 import { errorText } from './error-text.js'
 import { cleanAgent, cleanRefusal } from './storage-clean.js'
 import { storageSettings } from './store/storage.js'
+import { startNightlyClean } from './sweeps/night.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const SWEEP_MS = 60 * 60 * 1000
@@ -16,12 +17,14 @@ export async function updateStorageSchedule(input: StorageScheduleChange): Promi
   const current = await storageSettings.get()
   const next = { enabled: input.enabled ?? current.enabled, idle_days: input.idle_days ?? current.idle_days }
   await storageSettings.set(next)
-  const state = next.enabled ? `on, for agents idle ${String(next.idle_days)}+ days` : 'off'
+  const state = next.enabled
+    ? `on: nightly, and rebuildable folders of agents idle ${String(next.idle_days)}+ days`
+    : 'off'
   await audit.record({
     actor: 'user',
     kind: 'system.storage_schedule_changed',
     subject_type: 'system',
-    summary: `Turned the automatic clean of rebuildable folders ${state}`,
+    summary: `Turned the automatic clean ${state}`,
     detail: { enabled: next.enabled, idle_days: next.idle_days },
   })
   return storageSettings.get()
@@ -53,8 +56,10 @@ export async function sweepIdleClean(at = Date.now()): Promise<number> {
 
 let sweeping: Promise<number> | null = null
 
+/** Every hour: the clean of idle agents, then tonight's run of the nightly clean in its window. */
 export function startStorageSchedule(): void {
   const run = () => {
+    startNightlyClean()
     sweeping ??= sweepIdleClean()
       .catch((e: unknown) => {
         process.stderr.write(`storage: automatic clean failed: ${errorText(e)}\n`)

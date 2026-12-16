@@ -9,7 +9,7 @@ import { setTaskDreaming, setWorkspaceDreaming, updateDreamSettings } from '../d
 import { emptyTrash, restoreFromTrash } from '../dreams/trash.js'
 import { ok, valid, validJson } from '../http.js'
 import { dreamOptOuts, dreamSettings } from '../store/dream-nights.js'
-import { dreamCleanups, trashItems } from '../store/dream-proposals.js'
+import { trashItems } from '../store/dream-proposals.js'
 import { dreamTidies } from '../store/dream-tidies.js'
 import { dreamRuns } from '../store/dreams.js'
 import { requireTask } from '../tasks.js'
@@ -40,9 +40,6 @@ export const dreamRoutes = new Hono()
   .put('/settings', validJson(dreamSettingsInput), async (c) => ok(c, await updateDreamSettings(c.req.valid('json'))))
   .get('/log', valid('query', dreamLogQuery), async (c) => ok(c, await dreamLog(c.req.valid('query').days)))
   .post('/now', validJson(dreamNowInput), async (c) => ok(c, await dreamNow()))
-  .get('/cleanups', valid('query', taskQuery), async (c) =>
-    ok(c, await dreamCleanups.ofTask((await requireTask(c.req.valid('query').task)).id, LISTED)),
-  )
   .get('/tidies', valid('query', taskQuery), async (c) =>
     ok(c, await dreamTidies.forTask((await requireTask(c.req.valid('query').task)).id, LISTED)),
   )

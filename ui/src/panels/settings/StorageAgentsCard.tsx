@@ -57,6 +57,13 @@ function clonesWords(agent: AgentStorage): string {
   return clones === 1 ? ', 1 clone' : `, ${String(clones)} clones`
 }
 
+/** What the nightly clean freed in the agent's folders this week, as words; empty when nothing. */
+function nightlyWords(agent: AgentStorage): string {
+  return agent.nightly_freed_week_bytes > 0
+    ? `, nightly clean freed ${bytesLabel(agent.nightly_freed_week_bytes)} this week`
+    : ''
+}
+
 function measuredWords(agent: AgentStorage): string {
   const at = agent.size?.measured_at ?? null
   return at === null ? '' : `, measured ${relativeTime(at)}`
@@ -120,6 +127,7 @@ function AgentRow({ agent, onClean }: { agent: AgentStorage; onClean: () => void
         <div className="text-meta text-muted-foreground">
           {STATE_WORDS[agent.state]}, active {relativeTime(agent.last_activity)}, {rebuildableWords(agent)}
           {clonesWords(agent)}
+          {nightlyWords(agent)}
           {measuredWords(agent)}
         </div>
       </div>

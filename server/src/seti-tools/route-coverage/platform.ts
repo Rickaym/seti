@@ -91,7 +91,6 @@ export const PLATFORM_ROUTES: CoverageTable = {
   'PUT /api/context/packs/:id/runtime': ea('update_context_pack'),
   'GET /api/dreams': ea('dreams'),
   'GET /api/dreams/off': ea('dreams'),
-  'GET /api/dreams/cleanups': ea('dreams'),
   'GET /api/dreams/log': ea('dreams'),
   'POST /api/dreams/now': ea('dreams'),
   'GET /api/dreams/settings': ea('dreams'),

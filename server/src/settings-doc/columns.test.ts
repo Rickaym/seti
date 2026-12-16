@@ -51,7 +51,6 @@ const COLUMNS: Record<string, string | { state: string }> = {
   'dream_settings.dream_budget_usd': 'agents.lifecycle.dreaming.dream_budget_usd',
   'dream_settings.night_budget_usd': 'agents.lifecycle.dreaming.night_budget_usd',
   'dream_settings.at_once': 'agents.lifecycle.dreaming.at_once',
-  'dream_settings.cleanups': 'agents.lifecycle.dreaming.cleanups',
   'memory_settings.high_mb': 'agents.resources.memory_cap.high_mb',
   'memory_settings.max_mb': 'agents.resources.memory_cap.max_mb',
   'memory_settings.swap_max_mb': 'agents.resources.memory_cap.swap_max_mb',

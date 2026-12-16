@@ -1,4 +1,4 @@
-import type { DreamCloneLine, DreamLogNight, DreamLogRun, DreamUndoItem } from '@seti/mod-api'
+import type { DreamLogNight, DreamLogRun, DreamUndoItem } from '@seti/mod-api'
 
 const UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const
 
@@ -36,9 +36,7 @@ function durationText(run: Pick<DreamLogRun, 'started_at' | 'ended_at' | 'state'
   return secondsText(seconds)
 }
 
-const freedOf = (freed: DreamLogRun['freed']) => freed.rebuildable + freed.clone + freed.trash
-
-/** A night in a line: who dreamt, who was skipped, how long, the cost and what was freed. */
+/** A night in a line: who dreamt, who was skipped, how long and the cost. */
 export function nightLine(night: DreamLogNight): string {
   const dreamt = night.runs.filter((run) => run.state !== 'skipped').length
   const skipped = night.runs.length - dreamt + Object.values(night.skipped).reduce((sum, count) => sum + count, 0)
@@ -54,12 +52,11 @@ export function nightLine(night: DreamLogNight): string {
     ...(skipped > 0 ? [`${String(skipped)} skipped`] : []),
     ...(seconds > 0 ? [secondsText(seconds)] : []),
     dollars(night.cost_usd),
-    ...(freedOf(night.freed) > 0 ? [`freed ${bytesText(freedOf(night.freed))}`] : []),
   ]
   return parts.join(', ')
 }
 
-/** One dream in a line: its outcome, duration, cost, what it freed and how memory changed. */
+/** One dream in a line: its outcome, duration, cost and how memory changed. */
 export function runLine(run: DreamLogRun): string {
   if (run.state === 'skipped') {
     return `skipped: ${run.reason ?? 'no reason recorded'}`
@@ -72,44 +69,9 @@ export function runLine(run: DreamLogRun): string {
     run.reason === null ? run.state : `${run.state}: ${run.reason}`,
     ...[durationText(run)].filter((text) => text !== ''),
     dollars(run.cost_usd),
-    ...(freedOf(run.freed) > 0 ? [`freed ${bytesText(freedOf(run.freed))}`] : []),
     ...memory,
-    ...(run.refused > 0 ? [`${String(run.refused)} kept`] : []),
   ]
   return parts.join(', ')
-}
-
-const plural = (count: number, word: string) => `${String(count)} ${word}${count === 1 ? '' : 's'}`
-
-/** Why finished clones stayed: the one reason alone, or each with its count. */
-function keptText(kept: Record<string, number>): string {
-  const reasons = Object.entries(kept).filter(([, count]) => count > 0)
-  const total = reasons.reduce((sum, [, count]) => sum + count, 0)
-  const [only] = reasons
-  const why =
-    reasons.length === 1 && only !== undefined
-      ? only[0]
-      : reasons.map(([reason, count]) => `${String(count)} ${reason}`).join(', ')
-  return `kept ${String(total)}: ${why}`
-}
-
-/** Whose folders a line of the clone sweep is about. */
-export const cloneOwner = (line: DreamCloneLine): string => line.title ?? 'Folders no agent owns'
-
-/** One night's sweep of one agent's folders in a line: its clones, /tmp and caches. */
-export function cloneLine(line: DreamCloneLine): string {
-  const parts = [
-    ...(line.removed > 0
-      ? [
-          `removed ${plural(line.removed, 'finished clone')}, ${bytesText(line.removed_bytes)}, not trashed since their work is on the remote`,
-        ]
-      : []),
-    ...(line.slimmed > 0 ? [`slimmed ${String(line.slimmed)}, ${bytesText(line.slimmed_bytes)}`] : []),
-    ...(line.tmp > 0 ? [`cleared ${plural(line.tmp, 'item')} from /tmp, ${bytesText(line.tmp_bytes)}`] : []),
-    ...(line.caches > 0 ? [`pruned ${plural(line.caches, 'cache')}, ${bytesText(line.cache_bytes)}`] : []),
-    ...(Object.keys(line.kept).length > 0 ? [keptText(line.kept)] : []),
-  ]
-  return parts.join('; ')
 }
 
 /** The Undo button's words for one change, as a screen reader and a tooltip say them. */

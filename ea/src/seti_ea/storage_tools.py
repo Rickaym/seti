@@ -245,6 +245,17 @@ def _biggest_words(root: Mapping[str, Any]) -> str:
     return and_list([f"{f.get('path')} ({size_words(f.get('bytes'))})" for f in folders])
 
 
+def _nightly_line(data: Mapping[str, Any]) -> str:
+    """What Storage's nightly clean freed this week, in total and for the agents it freed most in."""
+    freed = sorted(
+        (a for a in dicts(data.get("agents")) if a.get("nightly_freed_week_bytes")),
+        key=lambda a: -int(a.get("nightly_freed_week_bytes") or 0),
+    )
+    named = ", ".join(f"{title_of(a)} {size_words(a.get('nightly_freed_week_bytes'))}" for a in freed[:SHOWN])
+    most = f": {named}" if named else ""
+    return f"The nightly clean freed {size_words(data.get('nightly_freed_week_bytes'))} this week{most}."
+
+
 def _over_quota_line(agents: list[dict[str, Any]]) -> str:
     """The agents whose root is over the soft quota, each with its biggest folders; empty when none."""
     over = [a for a in agents if _dict(a.get("root")).get("over_quota")]
@@ -293,8 +304,8 @@ class StorageTools:
             f"{size_words(data.get('total_bytes'))}{trash}; Clean could free "
             f"{size_words(data.get('rebuildable_bytes'))} of rebuildable folders."
         ]
-        if data.get("dream_freed_week_bytes"):
-            lines.append(f"Dreams removed {size_words(data.get('dream_freed_week_bytes'))} this week.")
+        if data.get("nightly_freed_week_bytes"):
+            lines.append(_nightly_line(data))
         health = _dict(data.get("health"))
         lines.extend(disk_line(disk) for disk in dicts(health.get("disks")))
         lines.extend(floor_lines(_dict(health.get("floor"))))
@@ -391,7 +402,10 @@ class StorageTools:
         if not schedule.get("enabled"):
             return "The automatic clean is off; only the user turns it on."
         days = plural(int(schedule.get("idle_days") or 0), "day")
-        text = f"The automatic clean is on, for agents idle {days} or more"
+        text = (
+            f"The automatic clean is on, for agents idle {days} or more, and its nightly clean "
+            "runs between 01:00 and 05:00"
+        )
         if schedule.get("last_run_at"):
             text += f"; its last run freed {size_words(schedule.get('last_freed_bytes'))}"
         return f"{text}."

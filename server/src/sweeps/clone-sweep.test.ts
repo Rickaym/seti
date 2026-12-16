@@ -161,7 +161,7 @@ describe('the nightly sweep of finished clones', () => {
     expect(has(t.dir, 'src', 'index.ts')).toBe(true)
     expect(await outcome(t.dir, '2026-12-01')).toMatchObject({ action: 'slimmed', why: 'merged' })
     expect((await outcome(t.dir, '2026-12-01'))?.reason).toContain(url)
-    expect((await auditEvents.latest('dream.cleaned'))?.detail).toMatchObject({
+    expect((await auditEvents.latest('system.storage_swept'))?.detail).toMatchObject({
       kind: 'clone_slimmed',
       target: t.dir,
       folders: ['node_modules'],
@@ -177,7 +177,7 @@ describe('the nightly sweep of finished clones', () => {
     expect(has(t.dir)).toBe(false)
     expect(await outcome(t.dir, '2026-12-04')).toMatchObject({ action: 'removed', why: 'merged' })
     expect((await outcome(t.dir, '2026-12-04'))?.reason).toContain('no trash copy')
-    expect((await auditEvents.latest('dream.cleaned'))?.detail).toMatchObject({
+    expect((await auditEvents.latest('system.storage_swept'))?.detail).toMatchObject({
       kind: 'clone_removed',
       target: t.dir,
       trash: false,

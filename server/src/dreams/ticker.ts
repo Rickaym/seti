@@ -3,7 +3,6 @@ import { audit } from '../audit.js'
 import { tasks } from '../db.js'
 import { errorText } from '../error-text.js'
 import { dreamNights, dreamSettings, nightRuns } from '../store/dream-nights.js'
-import { startCloneSweep } from './clone-sweep.js'
 import { dreamGates } from './gates.js'
 import { planNight } from './planner.js'
 import { stopDream } from './run.js'
@@ -23,8 +22,6 @@ export interface DreamTickDeps {
   /** The first gate on plan use, host load or free disk that holds dreams back now, or null. */
   gates: () => Promise<string | null>
   start: typeof startNightly
-  /** Starts the night's sweep of finished clones while the workspace tidy is on. */
-  sweep?: (night: string, until: number) => void
   random?: () => number
 }
 
@@ -165,9 +162,6 @@ export async function dreamTick(deps: DreamTickDeps): Promise<void> {
     await nightRuns.retryCut(night, new Date(at + DREAM_GAP_MS).toISOString())
   }
   await startNext(night, end.getTime(), settings, deps)
-  if (settings.cleanups) {
-    deps.sweep?.(night, end.getTime())
-  }
 }
 
 let ticking: Promise<void> | null = null
@@ -175,7 +169,7 @@ let ticking: Promise<void> | null = null
 /** Ticks the nightly schedule every minute; a tick still going is not doubled. */
 export function startDreamTicker(): void {
   const tick = () => {
-    ticking ??= dreamTick({ now: Date.now, gates: dreamGates, start: startNightly, sweep: startCloneSweep })
+    ticking ??= dreamTick({ now: Date.now, gates: dreamGates, start: startNightly })
       .catch((e: unknown) => {
         process.stderr.write(`dreams: the nightly tick failed: ${errorText(e)}\n`)
       })

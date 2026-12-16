@@ -58,7 +58,7 @@ export async function dreamNow(): Promise<DreamNowResult> {
   if (refusal !== null) {
     throw new HttpError(409, refusal)
   }
-  const { chosen, skipped } = await chooseAgents(settings)
+  const { chosen, skipped } = await chooseAgents()
   going = true
   await audit.record({
     actor: 'user',

@@ -48,6 +48,7 @@ const agentStorage = (n: number): AgentStorage => ({
   root: null,
   clean_kept_until: null,
   move: null,
+  nightly_freed_week_bytes: 0,
 })
 
 /** Opens a folded settings card, which stays open once this browser opened it. */
