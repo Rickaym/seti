@@ -51,6 +51,7 @@ import {
   EA_PASS_TASKS_ON,
   EA_PROVIDER,
   SEARCH_EMBEDDER,
+  EA_INDEX_REREAD,
   EA_INBOX_URGENT,
   EA_INDEX,
   EA_JOIN_ON_OPEN,
@@ -395,5 +396,6 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 213, name: 'message_search_stats', sql: MESSAGE_SEARCH_STATS },
   { version: 214, name: 'task_folder', sql: TASK_FOLDER },
   { version: 215, name: 'search_embedder', sql: SEARCH_EMBEDDER },
-  { version: 216, name: 'task_file_pins', sql: TASK_FILE_PINS },
+  { version: 216, name: 'ea_index_reread', sql: EA_INDEX_REREAD },
+  { version: 217, name: 'task_file_pins', sql: TASK_FILE_PINS },
 ]
