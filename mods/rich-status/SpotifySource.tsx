@@ -1,6 +1,7 @@
 import type { ModOauthStatus, UiModApi } from '@seti/mod-api'
-import { KeyRound, LogIn, Music, Pencil, Unplug } from 'lucide-react'
+import { Check, LogIn, Music, Unplug } from 'lucide-react'
 import { useCallback, useEffect, useState, type SubmitEvent } from 'react'
+import { SpotifyHow } from './SpotifyHow.js'
 import type { SourceStatus } from './presence.js'
 import { Row, Switch } from './settings-parts.js'
 import { spotifyLine } from './spotify-line.js'
@@ -20,54 +21,32 @@ function useSignIn(api: UiModApi) {
   return { status, setStatus }
 }
 
-/** The redirect URI to register with Spotify, to copy; Spotify takes no localhost address. */
+/** The redirect address to register with the Spotify app, with Copy; Spotify takes no localhost. */
 function RedirectUri({ api, uri }: { api: UiModApi; uri: string | null }) {
   if (uri === null) {
-    return <p className="text-meta text-muted-foreground">Open Seti at its own address to see the redirect URI.</p>
+    return <p className="text-meta text-muted-foreground">Open Seti at its own address to connect.</p>
   }
   const local = new URL(uri).hostname === 'localhost'
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <span className="text-meta font-medium text-muted-foreground">Redirect URI</span>
       <div className="flex min-w-0 items-center gap-2">
-        <code className="min-w-0 flex-1 truncate rounded-md bg-muted px-2 py-1 text-meta">{uri}</code>
-        <api.kit.CopyButton text={uri} label="Copy redirect URI" />
+        <code aria-label="Redirect address" className="min-w-0 flex-1 truncate rounded-md bg-muted px-2 py-1 text-meta">
+          {uri}
+        </code>
+        <api.kit.CopyButton text={uri} label="Copy redirect address" />
       </div>
-      {local && (
-        <p className="text-meta text-muted-foreground">
-          Spotify does not accept localhost. Open Seti at 127.0.0.1 and connect from there.
-        </p>
-      )}
+      {local && <p className="text-meta text-muted-foreground">Spotify takes no localhost; open Seti at 127.0.0.1.</p>}
     </div>
   )
 }
 
-/** The client ID field: the user's own app, saved sealed by Seti and never shown back. */
+/**
+ * The client ID field: the ID of the user's own Spotify app or one a friend shares. A saved one
+ * shows as a check in the field; typing a new one replaces it and signs Spotify out.
+ */
 function ClientId({ api, saved, onSaved }: { api: UiModApi; saved: boolean; onSaved: (next: ModOauthStatus) => void }) {
-  const [editing, setEditing] = useState(!saved)
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
-  if (saved && !editing) {
-    return (
-      <div className="flex min-w-0 items-center gap-2">
-        <KeyRound aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 flex-1 text-meta text-muted-foreground">Client ID saved</span>
-        <api.kit.Hint text="Enter another client ID; this signs Spotify out">
-          <api.kit.Button
-            variant="ghost"
-            size="xs"
-            className={TOUCH}
-            onClick={() => {
-              setEditing(true)
-            }}
-          >
-            <Pencil />
-            Change
-          </api.kit.Button>
-        </api.kit.Hint>
-      </div>
-    )
-  }
   const submit = (event: SubmitEvent) => {
     event.preventDefault()
     setBusy(true)
@@ -75,7 +54,6 @@ function ClientId({ api, saved, onSaved }: { api: UiModApi; saved: boolean; onSa
       (next) => {
         setBusy(false)
         setValue('')
-        setEditing(false)
         onSaved(next)
       },
       (e: unknown) => {
@@ -86,26 +64,32 @@ function ClientId({ api, saved, onSaved }: { api: UiModApi; saved: boolean; onSa
   }
   return (
     <form onSubmit={submit} className="flex min-w-0 items-center gap-2">
-      <api.kit.Input
-        aria-label="Spotify client ID"
-        placeholder="Client ID of your Spotify app"
-        autoComplete="off"
-        spellCheck={false}
-        value={value}
-        onChange={(event) => {
-          setValue(event.target.value)
-        }}
-        className={`min-w-0 flex-1 ${TOUCH}`}
-      />
-      <api.kit.Button
-        type="submit"
-        variant="outline"
-        size="sm"
-        className={TOUCH}
-        disabled={busy || value.trim() === ''}
-      >
-        Save
-      </api.kit.Button>
+      <api.kit.Hint text="The client ID of your own Spotify app, or one a friend shares with you. It is not a secret.">
+        <span className="relative min-w-0 flex-1">
+          <api.kit.Input
+            aria-label="Client ID"
+            placeholder={saved ? 'Client ID saved' : 'Client ID'}
+            autoComplete="off"
+            spellCheck={false}
+            value={value}
+            onChange={(event) => {
+              setValue(event.target.value)
+            }}
+            className={`w-full ${saved ? 'pl-8' : ''} ${TOUCH}`}
+          />
+          {saved && (
+            <Check
+              aria-label="Saved"
+              className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+            />
+          )}
+        </span>
+      </api.kit.Hint>
+      {value.trim() !== '' && (
+        <api.kit.Button type="submit" variant="outline" size="sm" className={TOUCH} disabled={busy}>
+          Save
+        </api.kit.Button>
+      )}
     </form>
   )
 }
@@ -126,8 +110,8 @@ function SignInButton({ api, status, onChange }: { api: UiModApi; status: ModOau
       }, failed('Could not disconnect Spotify'))
     }
     return (
-      <api.kit.Hint text="Seti forgets its Spotify sign-in; your app stays in Spotify">
-        <api.kit.Button variant="outline" size="sm" className={TOUCH} disabled={busy} onClick={disconnect}>
+      <api.kit.Hint text="Seti forgets its Spotify sign-in">
+        <api.kit.Button variant="ghost" size="xs" className={TOUCH} disabled={busy} onClick={disconnect}>
           <Unplug />
           Disconnect
         </api.kit.Button>
@@ -139,7 +123,7 @@ function SignInButton({ api, status, onChange }: { api: UiModApi; status: ModOau
     api.signIns.connect(SPOTIFY).catch(failed('Could not start the Spotify sign-in'))
   }
   return (
-    <api.kit.Hint text="Opens Spotify to allow reading what you are listening to, then comes back here">
+    <api.kit.Hint text="Opens Spotify to allow reading what is playing now, then comes back here">
       <api.kit.Button
         variant="outline"
         size="sm"
@@ -154,39 +138,10 @@ function SignInButton({ api, status, onChange }: { api: UiModApi; status: ModOau
   )
 }
 
-/** Spotify's setup under its row while it is on: the redirect URI, the client ID and the sign-in. */
-function Setup({
-  api,
-  status,
-  reload,
-}: {
-  api: UiModApi
-  status: ModOauthStatus
-  reload: (next?: ModOauthStatus) => void
-}) {
-  return (
-    <div className="flex min-w-0 flex-col gap-2.5 pb-3 pl-10">
-      <p className="text-meta text-muted-foreground">
-        Create an app in Spotify&apos;s developer dashboard with this redirect URI, then paste its client ID. Seti reads
-        only what is playing now.
-      </p>
-      <p className="text-meta text-muted-foreground">Connecting allows: {status.asks}</p>
-      <RedirectUri api={api} uri={status.redirect_uri} />
-      <ClientId api={api} saved={status.client_id_set} onSaved={reload} />
-      {status.connected && (
-        <p className="text-meta text-muted-foreground">
-          Disconnect makes Seti forget its sign-in. To end it on Spotify&apos;s side too, remove the app in your Spotify
-          account&apos;s Apps page.
-        </p>
-      )}
-      <div>
-        <SignInButton api={api} status={status} onChange={reload} />
-      </div>
-    </div>
-  )
-}
-
-/** Spotify's source row with its switch, and its setup beneath while the switch is on. */
+/**
+ * Spotify's source row. Connected, it is the row and one line with Disconnect; not connected, the
+ * client ID, the redirect address and Connect. Everything else is behind How.
+ */
 export function SpotifySource({
   api,
   source,
@@ -213,12 +168,22 @@ export function SpotifySource({
     })
   }
   const on = source.state !== 'off'
+  const connected = status?.connected === true
   return (
     <div className="flex min-w-0 flex-col">
       <Row icon={<Music className="size-3.5" />} label={source.label} line={spotifyLine(source, status, synced)}>
         <Switch on={on} label={source.label} onChange={onToggle} />
       </Row>
-      {on && status !== null && <Setup api={api} status={status} reload={reload} />}
+      {on && status !== null && (
+        <div className="flex min-w-0 flex-col gap-2 pb-3 pl-10">
+          {!connected && <ClientId api={api} saved={status.client_id_set} onSaved={reload} />}
+          {!connected && <RedirectUri api={api} uri={status.redirect_uri} />}
+          <div className="flex items-center gap-1">
+            <SignInButton api={api} status={status} onChange={reload} />
+            <SpotifyHow api={api} asks={status.asks} uri={status.redirect_uri} />
+          </div>
+        </div>
+      )}
     </div>
   )
 }

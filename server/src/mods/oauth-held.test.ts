@@ -8,6 +8,7 @@ import { modLogs } from '../store/mod-logic.js'
 import { userApi } from '../test-api.js'
 import { serverApi } from './api.js'
 import { TEST_MODS } from './bundled.js'
+import { ProviderAnswered } from './oauth-answer.js'
 import { sweepOauthSignIns } from './oauth-flow.js'
 import { oauthStore } from './oauth-store.js'
 import { CLIENT_ID, TUNES, tunes } from './test-oauth.js'
@@ -198,5 +199,46 @@ describe('the tokens Seti holds for a mod', () => {
     expect(audit[0]?.summary).toBe(
       'Removed the retired sign-in Seti held for the sample mod, which no longer declares it',
     )
+  })
+
+  it.each<[string, string, string | null]>([
+    [
+      'an account the app does not list',
+      'Check settings on the dashboard, the user may not be registered.',
+      'not-registered',
+    ],
+    ['an account without the paid plan', 'Active premium subscription required for the owner of the app.', 'premium'],
+    ['any other refusal', 'Forbidden', null],
+  ])('passes a 403 for %s on as its status and a fixed hint, never its text', async (_what, message, hint) => {
+    const playing = tunes.playing
+    tunes.playing = () => tunes.json(403, { error: { status: 403, message } })
+    try {
+      const refused = await reader()
+        .read('tunes', '/v1/now')
+        .catch((e: unknown) => e)
+      expect(refused).toBeInstanceOf(ProviderAnswered)
+      expect(refused).toMatchObject({ status: 502, answered: 403, hint, message: 'Tunes answered HTTP 403' })
+    } finally {
+      tunes.playing = playing
+    }
+  })
+
+  it("writes one line to Seti's own log when a read turns out differently, with the status alone", async () => {
+    const written = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+    const playing = tunes.playing
+    tunes.playing = () => tunes.json(403, { error: { status: 403, message: 'the user may not be registered' } })
+    try {
+      await refusal(reader().read('tunes', '/v1/now'))
+      await refusal(reader().read('tunes', '/v1/now'))
+      const lines = written.mock.calls.map(([chunk]) => String(chunk)).filter((line) => line.includes('/v1/now'))
+      expect(lines).toEqual([
+        expect.stringMatching(
+          /^mods: the sample mod's Read \/v1\/now on tunes: refused with 502 \(answered 403, not-registered\) in \d+ ms\n$/,
+        ),
+      ])
+    } finally {
+      tunes.playing = playing
+      written.mockRestore()
+    }
   })
 })
