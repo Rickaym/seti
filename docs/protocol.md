@@ -3336,6 +3336,26 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   embedding run's progress. Off is a normal state, shown muted and as info, never as an error;
   only a failing embedding call warns.
   Why: a search that silently falls back to words looks broken to someone asking about a topic.
+- EA-30: The user MAY set the embeddings endpoint search uses in Settings, EA, Search: any
+  OpenAI-compatible base URL (Seti calls its `/embeddings` path), the model or deployment name,
+  the vector length to ask for (up to 2,000, or none for the model's own) and a key. It is a
+  credential: `/api/search/embedder` refuses the EA, agents and mods, and the functions that act
+  refuse them again. The key is printable ASCII, sealed in the secret store, sent only as a bearer
+  token to the host it was given for, never returned, logged or audited; the page shows only
+  whether it is set. Left empty, the key is the saved one while the host stays the same, then the
+  EA provider's key when the EA uses the same host, then none for a server on this machine, and
+  otherwise the save is refused. Base URLs follow EA-27. A save first embeds one sentence and is
+  refused, with the endpoint's answer and the key scrubbed, when that fails or returns more than
+  2,000 numbers; each save and removal is audited with the host, model, lengths and where the key
+  came from. With no endpoint saved, Seti uses OpenAI with the host's key (`OPENAI_API_KEY`, the
+  `openai-api-key` file or the EA's env file) at `text-embedding-3-small` and 512 numbers. The
+  index records the host, model and length its vectors came from; when the endpoint in force
+  differs, every stored vector and the vector index are dropped in one transaction and the
+  indexing pass embeds every document again, newest first, and a batch made for the old space is
+  refused, so vectors of two models never mix. The page names the host that receives conversation
+  text, or says it stays on this machine for a loopback host, and the save says when every
+  document is embedded again.
+  Why: the user picks who reads the agents' conversations, and a local model keeps them home.
 
 ## 15. Resilience
 

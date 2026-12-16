@@ -1,6 +1,6 @@
 import type { EaDocKind, MessageRow } from '@seti/shared'
 import { sql, toMessage, transaction, type MessageRecord } from '../db.js'
-import { EMBEDDING_DIMENSIONS } from '../embeddings.js'
+import { SPACE_LOCK } from './search-embedder.js'
 
 /** A searchable piece of text; `key` names where it came from, so indexing twice changes nothing. */
 export interface IndexDoc {
@@ -90,14 +90,20 @@ export const eaIndex = {
   unembedded: async (limit: number) =>
     sql<{ id: number; title: string; body: string }[]>`SELECT id, title, body FROM ea_doc
       WHERE embedding IS NULL ORDER BY id DESC LIMIT ${limit}`,
-  setEmbeddings: async (rows: readonly { id: number; embedding: readonly number[] }[]) => {
-    await transaction(async (tx) => {
+  /** Stores vectors made in `space`; false, storing none, once the index has moved to another. */
+  setEmbeddings: async (rows: readonly { id: number; embedding: readonly number[] }[], space: string) =>
+    transaction(async (tx) => {
+      await tx`SELECT pg_advisory_xact_lock_shared(${SPACE_LOCK})`
+      const [current] = await tx<{ space: string }[]>`SELECT space FROM ea_index_space WHERE id = 1`
+      if (current !== undefined && current.space !== space) {
+        return false
+      }
       for (const row of rows) {
         const array = `{${row.embedding.join(',')}}`
         await tx`UPDATE ea_doc SET embedding = ${array}::real[] WHERE id = ${row.id}`
       }
-    })
-  },
+      return true
+    }),
   counts: async () =>
     (
       await sql<{ documents: number; embedded: number }[]>`SELECT COUNT(*)::int AS documents,
@@ -107,7 +113,7 @@ export const eaIndex = {
    * Turns on vector search where pgvector is installed or, with `create`, this role may create it;
    * else false. Only startup tries to create it, so a refused attempt is not logged every pass.
    */
-  enableVector: async (create = true): Promise<boolean> => {
+  enableVector: async (dimensions: number, create = true): Promise<boolean> => {
     const installed = async () => (await sql`SELECT 1 FROM pg_extension WHERE extname = 'vector'`).length > 0
     if (!(await installed())) {
       if (!create) {
@@ -120,7 +126,7 @@ export const eaIndex = {
       }
     }
     await sql.unsafe(`CREATE INDEX IF NOT EXISTS ea_doc_embedding ON ea_doc
-      USING hnsw ((embedding::vector(${String(EMBEDDING_DIMENSIONS)})) vector_cosine_ops)`)
+      USING hnsw ((embedding::vector(${String(dimensions)})) vector_cosine_ops)`)
     return true
   },
   /** Any-word matches; the score is the share of the words a document holds, rank breaks ties. */
@@ -148,14 +154,14 @@ export const eaIndex = {
           / GREATEST(cardinality(q.lexemes), 1) AS score
       FROM ranked r, q ORDER BY score DESC, r.rank DESC, r.id DESC LIMIT ${limit}`.signal(signal)
   },
-  /** Documents nearest to `vector` by cosine; the score is their similarity. Needs pgvector. */
+  /** Documents nearest to `vector` by cosine, among those of its length; needs pgvector. */
   vectorSearch: async (
     vector: readonly number[],
     filter: SearchFilter,
     limit: number,
     signal?: AbortSignal,
   ): Promise<RankedDoc[]> => {
-    const type = sql.unsafe(`vector(${String(EMBEDDING_DIMENSIONS)})`)
+    const type = sql.unsafe(`vector(${String(vector.length)})`)
     const target = vectorLiteral(vector)
     const { task_id: task, repo } = filter
     const byName = `%/${repo ?? ''}`

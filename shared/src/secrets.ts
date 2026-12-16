@@ -71,11 +71,15 @@ export const VAPID_KEYS_SECRET = 'vapid_keys'
 /** The key of the EA's model provider, set in Settings, EA; only Seti and the EA process hold it. */
 export const EA_PROVIDER_KEY_SECRET = 'ea_provider_key'
 
+/** The key of search's embeddings endpoint, set in Settings, EA, Search; only Seti holds it. */
+export const SEARCH_EMBEDDER_KEY_SECRET = 'search_embedder_key'
+
 /** Every name the secret store keeps a value under. */
 export type StoredSecretName =
   | SecretName
   | typeof VAPID_KEYS_SECRET
   | typeof EA_PROVIDER_KEY_SECRET
+  | typeof SEARCH_EMBEDDER_KEY_SECRET
   | typeof DEFAULT_GITHUB_TOKEN
   | GitHubOwnerSecretName
   | SshKeySecretName

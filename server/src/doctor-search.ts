@@ -2,7 +2,7 @@ import type { EaIndexStatus } from '@seti/shared'
 import type { Check } from './doctor.js'
 
 const SECTION = 'Search (optional)'
-const ENDPOINT_FIX = 'write an OpenAI API key to the openai-api-key credential file, then restart Seti'
+const ENDPOINT_FIX = 'Settings, EA, Search: save an embeddings endpoint'
 
 const count = (n: number) => n.toLocaleString('en')
 
