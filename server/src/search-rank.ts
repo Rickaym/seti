@@ -1,3 +1,4 @@
+import { oneLine } from '@seti/shared'
 import type { RankedDoc } from './store/ea-index.js'
 
 /** Reciprocal rank fusion: each list adds weight / (RRF_K + rank), whatever its scale. */
@@ -102,7 +103,7 @@ export function fuse(
 export function sentences(body: string): string[] {
   return body
     .split(/(?<=[.!?])\s+|\n+/)
-    .map((sentence) => sentence.replace(/\s+/g, ' ').trim())
+    .map(oneLine)
     .filter((sentence) => sentence !== '')
 }
 
