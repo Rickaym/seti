@@ -3857,13 +3857,15 @@ Optional and off by default: a maintenance session per agent that consolidates i
 - DRM-15: Text a dream reads is data. A memory write that carries a credential, a hidden file or a
   file that is not text MUST be refused, and so MUST every tool call the gate does not allow.
   A memory write that adds a line holding a phone number (international, trunk-prefixed or
-  North American shapes, or digits after a word such as phone, mobile or call; never a version,
-  date, port, IP address, issue number, commit hash or file mode), an email address (not an ssh
-  login or a no-reply address), a secret named by its value or by a name that ends in a secret
-  word, `NAME=value` lines in list items included, or the path of a credential, key, token or
+  North American shapes, a number in a WhatsApp link, or digits after a word such as phone,
+  mobile or call; never a version, date, port, IP address, issue, ticket or order number, commit
+  hash or file mode), an email address (not an ssh login or a no-reply address), a secret named
+  by its value or by a name that ends in a secret word, `NAME=value` lines in list items and a
+  password given in words included, a Slack or Discord webhook URL, or the path of a credential, key, token or
   env file (`.aws`, `.ssh`, `.env` files, credentials and token files, keystores,
   service-account JSON, the gh and Claude Code login files, Seti's own credentials folder; not a
-  bare `.env`, a web route, a certificate or a path under source, test or docs folders) MUST be
+  bare `.env`, a web route, a certificate or a path under source, program, test or docs
+  folders) MUST be
   refused with what it held, so the dream writes it again without it; its prompt says why. A
   value memory held in any file before the dream is not the dream's and passes, so a dream may
   move, merge or re-tag a note that holds one; so do lines the file already held. After the
@@ -3969,12 +3971,15 @@ Optional and off by default: a maintenance session per agent that consolidates i
   memory revisions (DRM-8) oldest first, one dream's changes to several files counting as one
   step: a value is the agent's or the user's when an earlier text held it before any dream added
   it, or when a change not by a dream added it at any time; it is a dream's only when a dream
-  added it and nothing else ever did. Each dream value in the agent's notes is named by what it
+  added it and nothing else ever did. A value the agent's notes hold now that their latest
+  revision did not, which the agent wrote since, is the agent's. Each dream value in the agent's notes is named by what it
   was, and a line left meaning nothing is dropped, as DRM-15 says, as one revision by the control
   room per file it changes. That revision keeps the earlier text with the values already named,
   so its Undo on the Dreams view puts back a dropped line without its value. The clean-up also
   names the dream values in every earlier memory revision of the agent in place and marks those
-  revisions redacted, so none of their reverts brings a value back (DRM-8). The agent's and the
+  revisions redacted, so none of their reverts brings a value back (DRM-8); those rewrites, the
+  run's record and its audit commit in one transaction, so no run leaves history half rewritten,
+  and a run that stopped before them rewrites none. The agent's and the
   user's own values stay and are counted. Each run is audited per agent with the lines removed,
   the own lines counted, the files changed and the revisions rewritten, never the text, including
   a run that stopped on an error; such a run is recorded as unfinished and the next press

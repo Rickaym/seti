@@ -12,7 +12,7 @@ import { revisions } from '../store/revisions.js'
 import { atWork } from './busy.js'
 import { cleaning, dreaming } from './claims.js'
 import { memoryFileState, memoryPath, memoryState, readMemoryFile, sha256, writeMemoryFile } from './memory-files.js'
-import { snapshotMemory } from './memory-snapshot.js'
+import { snapshotMemory, type MemorySnapshot } from './memory-snapshot.js'
 import { filterLines, scrubValues } from './note-filter.js'
 
 /** Why each revision of the clean-up was made, as its revision and Undo show it. */
@@ -90,6 +90,21 @@ function dreamValues(history: readonly Revision[]): Set<string> {
   return new Set([...origins.dream].filter((key) => !origins.own.has(key)))
 }
 
+/** Values in the files as they are now that no revision recorded, which the agent wrote since. */
+function unrecorded(taskId: string, history: readonly Revision[], files: MemorySnapshot): Set<string> {
+  const last = new Map(history.map((revision) => [revision.object_id, textOf(revision.after)]))
+  const out = new Set<string>()
+  for (const [name, file] of files) {
+    const recorded = sensitiveKeys(last.get(memoryFileId(taskId, name)) ?? '')
+    for (const key of sensitiveKeys(file.text)) {
+      if (!recorded.has(key)) {
+        out.add(key)
+      }
+    }
+  }
+  return out
+}
+
 /** What the clean-up did in one agent's memory so far, kept as it goes. */
 class TaskCleanup {
   cleaned = 0
@@ -97,7 +112,8 @@ class TaskCleanup {
   files = 0
   /** Revisions of the files it changed that keep a line Undo can put back. */
   readonly revisions: number[] = []
-  readonly scrubbed: number[] = []
+  /** Earlier revisions to rewrite without the dream's values, all at once when the run ends. */
+  readonly scrubs: Scrub[] = []
 
   counted(own: number): void {
     this.own += own
@@ -110,6 +126,12 @@ class TaskCleanup {
       this.revisions.push(revision)
     }
   }
+}
+
+interface Scrub {
+  id: number
+  before: RevisionState | null
+  after: RevisionState | null
 }
 
 interface Rewrite {
@@ -148,16 +170,13 @@ function scrubState(state: RevisionState | null, fresh: (one: SensitiveSpan) => 
   return text === parsed.data.text ? state : { text, sha256: parsed.data.sha256, redacted: true }
 }
 
-/** Takes the dream's values out of every revision that kept them, so no Undo brings one back. */
-async function scrubHistory(history: readonly Revision[], fresh: (one: SensitiveSpan) => boolean, out: number[]) {
-  for (const revision of history) {
+/** Every revision that kept a dream's value, rewritten without it so no Undo brings one back. */
+function scrubsOf(history: readonly Revision[], fresh: (one: SensitiveSpan) => boolean): Scrub[] {
+  return history.flatMap((revision) => {
     const before = scrubState(revision.before, fresh)
     const after = scrubState(revision.after, fresh)
-    if (before !== revision.before || after !== revision.after) {
-      await revisions.rewriteStates(revision.id, before, after)
-      out.push(revision.id)
-    }
-  }
+    return before === revision.before && after === revision.after ? [] : [{ id: revision.id, before, after }]
+  })
 }
 
 /**
@@ -172,12 +191,15 @@ async function cleanNotes(task: Task, result: TaskCleanup): Promise<void> {
   if (memory === null || !history.some(byDream)) {
     return
   }
-  const dream = dreamValues(history)
-  const fresh = (one: SensitiveSpan) => dream.has(one.key)
   const read = await snapshotMemory(memory, READ_LIMIT)
   if (!read.ok) {
     throw new Error(read.reason)
   }
+  const dream = dreamValues(history)
+  for (const key of unrecorded(task.id, history, read.files)) {
+    dream.delete(key)
+  }
+  const fresh = (one: SensitiveSpan) => dream.has(one.key)
   for (const [name, file] of read.files) {
     const out = filterLines(file.text, () => true, fresh)
     result.counted(out.kept)
@@ -187,11 +209,12 @@ async function cleanNotes(task: Task, result: TaskCleanup): Promise<void> {
       result.changed(written.revision, out.filtered)
     }
   }
-  await scrubHistory(history, fresh, result.scrubbed)
+  result.scrubs.push(...scrubsOf(history, fresh))
 }
 
 /** The audit of one run of an agent's clean-up: counts and revision ids, never text. */
 function cleanupEvent(task: Task, result: TaskCleanup, failed: boolean): Parameters<typeof audit.record>[0] {
+  const scrubbed = failed ? [] : result.scrubs.map((one) => String(one.id))
   const summary = `Removed ${String(result.cleaned)} sensitive lines from dream-written notes of ${task.title}`
   return {
     actor: 'user',
@@ -204,32 +227,43 @@ function cleanupEvent(task: Task, result: TaskCleanup, failed: boolean): Paramet
       own: result.own,
       files: result.files,
       revisions: result.revisions.map(String),
-      scrubbed: result.scrubbed.length,
-      scrubbed_revisions: result.scrubbed.slice(0, AUDIT_IDS).map(String),
+      scrubbed: scrubbed.length,
+      scrubbed_revisions: scrubbed.slice(0, AUDIT_IDS),
       ...(failed ? { complete: false } : {}),
     },
   }
 }
 
 /**
- * One agent's clean-up, recorded and audited with what it did even when it fails partway; a
- * failed one runs again at the next Clean notes and finds only what is left.
+ * Ends a run: the history scrub, the clean-up's record and its audit land in one transaction,
+ * so no crash leaves history half scrubbed, where a value held later would pass as the user's.
+ * A failed run scrubs nothing and is recorded as unfinished; the next Clean notes runs it again.
  */
+async function settle(task: Task, result: TaskCleanup, failed: boolean): Promise<void> {
+  const row = { task_id: task.id, cleaned: result.cleaned, own: result.own, revisions: result.revisions }
+  const did = result.files + result.own + (failed ? 0 : result.scrubs.length) > 0
+  await audit.recordWith(
+    async (tx) => {
+      for (const one of failed ? [] : result.scrubs) {
+        await revisions.rewriteStates(one.id, one.before, one.after, tx)
+      }
+      await memoryCleanups.record({ ...row, complete: !failed }, tx)
+    },
+    () => (did ? cleanupEvent(task, result, failed) : null),
+  )
+}
+
+/** One agent's clean-up, recorded and audited with what it did even when it fails partway. */
 async function cleanAgent(task: Task): Promise<TaskCleanup> {
   const result = new TaskCleanup()
-  let failed = true
   try {
     await cleanNotes(task, result)
-    failed = false
-    return result
-  } finally {
-    const did = result.files + result.scrubbed.length + result.own > 0
-    const row = { task_id: task.id, cleaned: result.cleaned, own: result.own, revisions: result.revisions }
-    await audit.recordWith(
-      async (tx) => memoryCleanups.record({ ...row, complete: !failed }, tx),
-      () => (did ? cleanupEvent(task, result, failed) : null),
-    )
+    await settle(task, result, false)
+  } catch (e) {
+    await settle(task, result, true)
+    throw e
   }
+  return result
 }
 
 /** Claims an agent for its clean-up unless a dream holds it; checked and claimed in one step. */

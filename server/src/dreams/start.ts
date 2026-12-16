@@ -101,11 +101,6 @@ export async function prepare(task: Task): Promise<Ready | string> {
   if (dream === null) {
     return "The agent's runtime keeps no memory Seti can find."
   }
-  const memory = dream.memory(task.cwd)
-  const before = await snapshotMemory(memory)
-  if (!before.ok) {
-    return `${before.reason} A dream leaves it as it is.`
-  }
   if (dreaming.has(task.id)) {
     return 'The agent is dreaming already.'
   }
@@ -113,6 +108,15 @@ export async function prepare(task: Task): Promise<Ready | string> {
     return CLEANING
   }
   dreaming.add(task.id)
+  const memory = dream.memory(task.cwd)
+  const before = await snapshotMemory(memory).catch((e: unknown) => {
+    dreaming.delete(task.id)
+    throw e
+  })
+  if (!before.ok) {
+    dreaming.delete(task.id)
+    return `${before.reason} A dream leaves it as it is.`
+  }
   return { dream, memory, before: before.files }
 }
 

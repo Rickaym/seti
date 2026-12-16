@@ -42,8 +42,9 @@ const PHONE_SHAPES = [
   String.raw`\+\d{1,3}(?:[ .-]?\(?\d{1,4}\)?){2,5}`,
   String.raw`\(?0\d{1,4}\)?(?:[ -]\d{2,4}){2,4}`,
   String.raw`0 \(?\d{3}\)?(?: \d{2,4}){2,3}`,
+  String.raw`0[1-9]\d{8,9}`,
   String.raw`\(\d{3}\) ?\d{3}-\d{4}`,
-  String.raw`\d{3}-\d{3}-\d{4}`,
+  String.raw`\d{3}([ .-])\d{3}\1\d{4}`,
 ]
 const PHONE = new RegExp(`${LEAD}(?:${PHONE_SHAPES.join('|')})${TAIL}`, 'g')
 const PHONE_WORDS = String.raw`phone|tel|telephone|mobile|cell|whatsapp|sms|fax|hotline|call`
@@ -57,6 +58,10 @@ const PHONE_AFTER_WORD = new RegExp(`^\\+?\\(?\\d[\\d ().-]{5,18}\\d${TAIL}`)
 const DATE = /^\s{0,4}(?:\d{4}[-./]\d{1,2}[-./]\d{1,2}|\d{1,2}[-./]\d{1,2}[-./]\d{4})\s{0,4}$/
 /** File modes such as `0644 0600 0755`, which share the shape of a local number. */
 const MODES = /^0[0-7]{3}(?: 0[0-7]{3})+$/
+/** A word that numbers a record rather than a line, such as `ticket 202-612-1600`. */
+const RECORD = /\b(?:ticket|issue|order|invoice|case|ref|build|run|job|pr|id)\s{0,3}(?:no\.|#)?\s{0,3}$/i
+/** A chat link that carries a phone number, such as `wa.me/<number>`. */
+const CHAT_LINK = /\b(?:wa\.me\/|whatsapp\.com\/send\/?\?phone=)(\+?\d{7,15})\b/gi
 
 const digits = (text: string) => text.replace(/\D/g, '').length
 
@@ -69,7 +74,13 @@ function phoneSpans(line: string): SensitiveSpan[] {
     }
   }
   for (const match of line.matchAll(PHONE)) {
-    add(match.index, match[0], match[0].startsWith('+') ? 8 : 9)
+    if (!RECORD.test(line.slice(Math.max(0, match.index - 24), match.index))) {
+      add(match.index, match[0], match[0].startsWith('+') ? 8 : 9)
+    }
+  }
+  for (const match of line.matchAll(CHAT_LINK)) {
+    const number = match[1] ?? ''
+    add(match.index + match[0].length - number.length, number, 7)
   }
   for (const word of line.matchAll(PHONE_WORD)) {
     const at = word.index + word[0].length
@@ -81,7 +92,7 @@ function phoneSpans(line: string): SensitiveSpan[] {
   return found
 }
 
-const EMAIL = /(?<![\w.%+/-])[\w.%+-]{1,64}@[a-z\d-]{1,63}(?:\.[a-z\d-]{1,63}){0,8}\.[a-z]{2,24}\b(?![:/@\w-])/gi
+const EMAIL = /(?<![\w.%+/-])[\w.%+-]{1,64}@[a-z\d-]{1,63}(?:\.[a-z\d-]{1,63}){0,8}\.[a-z]{2,24}\b(?![/@\w-]|:\S)/gi
 /** A login an ssh-like command names, which reads like an address but reaches a host. */
 const LOGIN = /\b(?:ssh|scp|sftp|rsync|mosh)(?:\s{1,4}-\S{1,40}(?:\s{1,4}\d{1,5})?){0,4}\s{1,4}$/
 const NO_REPLY = /no-?reply/i
@@ -100,6 +111,14 @@ const NAMED_SECRET = new RegExp(
   'gi',
 )
 const BEARER = /\bbearer\s+([\w.~+/=-]{16,})/gi
+/** A password said in words, such as `the password is <value>`. */
+const PASSWORD_IS = new RegExp(
+  String.raw`\b(?:passw(?:or)?d|pwd|passphrase)\s{1,4}(?:is|was)\s{1,4}["'\x60]?(${SECRET_VALUE})`,
+  'gi',
+)
+/** An incoming webhook URL, whose path is the secret that lets anyone post. */
+const WEBHOOK =
+  /(https?:\/\/(?:hooks\.slack\.com\/(?:services|workflows|triggers)|(?:\w+\.)?discord(?:app)?\.com\/api\/webhooks)\/[\w/-]{8,})/gi
 
 const groupSpans = (kind: SensitiveKind, line: string, pattern: RegExp): SensitiveSpan[] =>
   [...line.matchAll(pattern)].map((match) => {
@@ -145,6 +164,8 @@ export function sensitiveSpans(line: string): SensitiveSpan[] {
     ...credentialSpans(line),
     ...groupSpans('secret', line, NAMED_SECRET),
     ...groupSpans('secret', line, BEARER),
+    ...groupSpans('secret', line, PASSWORD_IS),
+    ...groupSpans('secret', line, WEBHOOK),
     ...phoneSpans(line),
     ...emailSpans(line),
     ...pathSpans(line),

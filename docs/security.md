@@ -1320,8 +1320,9 @@ shows `[redacted]`.
 ## What dreams keep out of memory
 
 A dream writes notes that every later session of the agent loads, so Seti keeps out of them what
-it would not put in a log: phone numbers, email addresses, secrets and the paths of credential,
-key, token and env files, Seti's own credentials folder among them. The dream's gate refuses a
+it would not put in a log: phone numbers, email addresses, secrets, Slack and Discord webhook
+URLs, and the paths of credential, key, token and env files, Seti's own credentials folder among
+them. The dream's gate refuses a
 memory write that adds such a value and says what kind it was, the dream's prompt says why, and
 after the dream Seti rewrites any line it added with a new value, naming the value by what it
 was, or drops a line that would mean nothing without it. A value memory already held, in any
@@ -1330,17 +1331,18 @@ it. The dream's report is rewritten the same way. The dream log and the audit co
 lines; neither holds their text ([DRM-15](protocol.md#152-dreams)).
 
 The detection is conservative so notes stay useful: versions, dates, ports, IP addresses, issue
-numbers, commit hashes, file modes and ordinary file paths pass, and so do ssh logins, no-reply
-addresses, web routes, certificates and paths under source, test and docs folders, so a note
-about `src/credentials/` stays. A number written without a phone shape or a phone word right
+numbers, ticket and order numbers, commit hashes, file modes and ordinary file paths pass, and so
+do ssh logins, no-reply addresses, web routes, certificates and paths under source, program, test
+and docs folders, so a note about `src/credentials/` or `bin/token-refresh` stays. A number written without a phone shape or a phone word right
 before it passes too.
 
 Dreams before this filter could write such values. Clean notes on the Dreams view runs a
 one-time clean-up per agent, only when you or the EA after your yes press it
 ([DRM-22](protocol.md#152-dreams)). It takes out only values the revision history shows a dream
-brought in and nothing else ever wrote, leaves the agent's and your own values as they are and
+brought in, nothing else ever wrote and the agent has not written again since, leaves the agent's and your own values as they are and
 counts them, and records one revision per changed file. It also names those values in place in
-every earlier memory revision of the agent, so no revision in Seti's database keeps them, and
+every earlier memory revision of the agent, all in one transaction with the clean-up's record
+and audit, so no revision in Seti's database keeps them, and
 the clean-up's own revision keeps the earlier text with the values already named: its Undo puts
 back a dropped line without the value. Database backups made before the clean-up still hold the
 old text until they rotate out, and so do the digests of earlier nights in the agent's

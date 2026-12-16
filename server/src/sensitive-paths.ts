@@ -29,8 +29,8 @@ const SECRET_WORDS = [
 /** A secret word as a whole word, so `tokenizer` and `tokens` are not one. */
 const SECRET_WORD = new RegExp(`(?<![a-z])(?:${SECRET_WORDS.join('|')})(?![a-z])`, 'i')
 const DATA_EXTENSION = /^[^.]+(?:\.(?:txt|json|ya?ml|toml|ini|cfg|conf|env|token|secret|key))?$/i
-/** Folders of source code, docs and tests, whose names describe code rather than hold secrets. */
-const CODE_FOLDER = /^(?:src|lib|test|tests|__tests__|spec|packages|node_modules|docs)$/
+/** Folders of code, programs, docs and tests, named for what they do rather than for secrets. */
+const CODE_FOLDER = /^(?:src|lib|bin|sbin|scripts?|test|tests|__tests__|spec|packages|node_modules|docs)$/
 /** A path that starts like a web route rather than a file. */
 const ROUTE = /^\/(?:api|oauth2?|v\d{1,2})\//i
 

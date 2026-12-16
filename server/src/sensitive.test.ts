@@ -3,6 +3,9 @@ import { sensitiveKinds, sensitiveSpans, withoutSensitive } from './sensitive.js
 
 /** An invented value of the shape a token has. */
 const SAMPLE = 'a1b2c3d4e5f6a7b8c9d0'
+/** Invented webhook URLs, put together so no scanner reads them as real ones. */
+const SLACK_HOOK = ['https://hooks.slack.com/services', 'T0000', 'B0000', SAMPLE].join('/')
+const DISCORD_HOOK = ['https://discord.com/api/webhooks', '1234567890', SAMPLE].join('/')
 
 describe('sensitiveKinds', () => {
   it.each([
@@ -46,6 +49,14 @@ describe('sensitiveKinds', () => {
     ['dev runs use ~/.seti/dev-credentials/api', 'credential path'],
     ['the agent keeps it in secrets/token.txt', 'credential path'],
     ['check ~/.netrc', 'credential path'],
+    ['front desk 555.010.0199', 'phone number'],
+    ['front desk 555 010 0199', 'phone number'],
+    ['Jo: 07700900461', 'phone number'],
+    ['message them on wa.me/905321234567', 'phone number'],
+    ['write to jo@example.com: weekly', 'email address'],
+    [`alerts post to ${SLACK_HOOK}`, 'secret'],
+    [`alerts post to ${DISCORD_HOOK}`, 'secret'],
+    ['the password is hunter2rocks', 'secret'],
     ['the old id_rsa key', 'credential path'],
   ])('finds %s', (line, kind) => {
     expect(sensitiveKinds(line)).toContain(kind)
@@ -85,6 +96,9 @@ describe('sensitiveKinds', () => {
     'POST /oauth/token and GET /v1/secrets',
     'nginx serves /etc/ssl/certs/fullchain.pem',
     'hosts live in ~/.ssh/config',
+    'run bin/token-refresh nightly',
+    'ticket 202-612-1600 is closed',
+    'the password is required for every login',
   ])('leaves %s alone', (line) => {
     expect(sensitiveKinds(line)).toEqual([])
   })

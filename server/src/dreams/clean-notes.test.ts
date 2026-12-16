@@ -81,12 +81,12 @@ async function newAgent(files: Record<string, string>): Promise<{ id: string; me
 }
 
 /** Changes memory files as a dream would and records the change as its revisions. */
-async function dream(id: string, memory: string, files: Record<string, string>): Promise<void> {
+async function dream(id: string, memory: string, files: Record<string, string>, night = '2026-12-01') {
   const before = await snapshot(memory)
   for (const [name, text] of Object.entries(files)) {
     fs.writeFileSync(path.join(memory, name), text)
   }
-  await recordMemoryChanges(id, 'dream 2026-12-01', before, await snapshot(memory))
+  await recordMemoryChanges(id, `dream ${night}`, before, await snapshot(memory))
 }
 
 /** An agent whose own note holds an email, then a dream's lines, then the agent's own token path. */
@@ -166,6 +166,16 @@ describe('Clean notes', () => {
     )
   })
 
+  it('leaves a value the agent wrote again after the dream, which no revision records', async () => {
+    const own = '- Releases go out on Tuesdays\n'
+    const { id, memory } = await newAgent({ 'MEMORY.md': own })
+    await dream(id, memory, { 'MEMORY.md': `${own}- Call the vendor on ${PHONE} for outages\n` })
+    fs.writeFileSync(path.join(memory, 'vendors.md'), `- Vendor desk: ${PHONE}\n`)
+    expect(await clean()).toMatchObject({ cleaned: 0 })
+    expect(fs.readFileSync(path.join(memory, 'vendors.md'), 'utf8')).toContain(PHONE)
+    expect(fs.readFileSync(path.join(memory, 'MEMORY.md'), 'utf8')).toContain(PHONE)
+  })
+
   it('counts a file where it only named values, which leaves nothing to undo', async () => {
     const own = '- Releases go out on Tuesdays\n'
     const { id, memory } = await newAgent({ 'MEMORY.md': own })
@@ -191,7 +201,7 @@ describe('Clean notes', () => {
 
   it('audits what a run that fails partway did, and the next press finishes it', async () => {
     const { id } = await agent()
-    const fail = vi.spyOn(revisions, 'rewriteStates').mockRejectedValueOnce(new Error('disk gone'))
+    const fail = vi.spyOn(revisions, 'rewriteStates').mockRejectedValue(new Error('disk gone'))
     const errors = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
     expect((await clean()).left).toBeGreaterThanOrEqual(1)
     fail.mockRestore()
@@ -207,6 +217,33 @@ describe('Clean notes', () => {
     expect(JSON.stringify(await memoryRevisions(id))).not.toContain(PHONE)
     const row = (await send<DreamLog>('GET', '/dreams/log?days=2')).data.notes.done.find((d) => d.task_id === id)
     expect(row?.cleaned).toBe(3)
+  })
+
+  it("scrubs all of history or none, so an interrupted scrub cannot turn a value into the user's", async () => {
+    const own = '- Releases go out on Tuesdays\n'
+    const { id, memory } = await newAgent({ 'MEMORY.md': own })
+    await dream(id, memory, { 'MEMORY.md': `${own}- Call the vendor on ${PHONE} for outages\n` })
+    const later = `${own}- Call the vendor on ${PHONE} for outages\n- Tag releases from main\n`
+    await dream(id, memory, { 'MEMORY.md': later }, '2026-12-02')
+    const [second] = await memoryRevisions(id)
+    const real = revisions.rewriteStates.bind(revisions)
+    const fail = vi.spyOn(revisions, 'rewriteStates').mockImplementation(async (revision, ...rest) => {
+      if (revision === second?.id) {
+        throw new Error('restarted')
+      }
+      return real(revision, ...rest)
+    })
+    const errors = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+    await clean()
+    fail.mockRestore()
+    errors.mockRestore()
+    const history = await memoryRevisions(id)
+    expect(history.filter((r) => JSON.stringify(r.after).includes(PHONE))).toHaveLength(2)
+    expect(await clean()).toMatchObject({ agents: 1, cleaned: 0 })
+    expect(JSON.stringify(await memoryRevisions(id))).not.toContain(PHONE)
+    expect(fs.readFileSync(path.join(memory, 'MEMORY.md'), 'utf8')).not.toContain(PHONE)
+    const row = (await send<DreamLog>('GET', '/dreams/log?days=2')).data.notes.done.find((d) => d.task_id === id)
+    expect(row).toMatchObject({ cleaned: 1, own: 0 })
   })
 
   it('leaves archived agents out and refuses agents', async () => {
