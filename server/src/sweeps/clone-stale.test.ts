@@ -5,7 +5,7 @@ import path from 'node:path'
 import type { Task } from '@seti/shared'
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
 import { newAgentRoot } from '../agent-paths.js'
-import { tasks } from '../db.js'
+import { sql, tasks } from '../db.js'
 import { agentRoots } from '../store/agent-roots.js'
 import { prWatch } from '../store/pr-watch.js'
 import { staleClones } from '../store/stale-clones.js'
@@ -140,16 +140,84 @@ describe("the clone sweep in an agent's root", () => {
     const p = project()
     const main = cloneAt(p, path.join(work, 'a-main'), null)
     const idle = cloneAt(p, path.join(work, 'spike', 'widget'), 'spike-1')
-    age(main.dir, 20 * DAY_MS)
-    age(idle.dir, 20 * DAY_MS)
+    write(path.join(work, 'spike', 'notes.txt'), 'kept beside the clone\n')
+    const elsewhere = cloneAt(p, path.join(ORIGINS, `main-${String(count)}`), null)
+    const linked = path.join(work, 'spike', 'linked')
+    git(elsewhere.dir, 'worktree', 'add', '-q', '-b', 'spike-2', linked)
+    commit(linked, 'spike-2.txt', 'spike-2')
+    git(linked, 'push', '-q', p.origin, 'spike-2:spike-2')
+    git(linked, 'update-ref', 'refs/remotes/origin/spike-2', 'HEAD')
+    write(path.join(linked, 'node_modules', 'dep', 'index.js'), 'x'.repeat(4096))
+    for (const dir of [main.dir, idle.dir, linked]) {
+      age(dir, 20 * DAY_MS)
+    }
 
     await sweepClones({ night: '2026-12-01', deadline: soon(Date.now()) })
     expect(has(idle.dir, 'node_modules')).toBe(false)
+    expect(has(linked, 'node_modules')).toBe(false)
 
     const later = Date.now() + 3 * DAY_MS
     await sweepClones({ night: '2026-12-04', deadline: soon(later), now: () => later })
     expect(has(idle.dir)).toBe(false)
+    expect(has(linked)).toBe(false)
+    expect(has(elsewhere.dir, '.git', 'worktrees', 'linked')).toBe(false)
+    expect(fs.readFileSync(path.join(work, 'spike', 'notes.txt'), 'utf8')).toBe('kept beside the clone\n')
     expect(has(main.dir)).toBe(true)
+  })
+
+  it('keeps a clone whose nested repository, hidden by its .gitignore, holds unpushed work', async () => {
+    const { work } = await rootedAgent('Nested repository')
+    const p = project()
+    cloneAt(p, path.join(work, 'a-main'), null)
+    const outer = cloneAt(p, path.join(work, 'plt-2', 'widget'), 'issue-3')
+    write(path.join(outer.dir, '.git', 'info', 'exclude'), 'vendor/\n')
+    const nested = path.join(outer.dir, 'vendor', 'lib')
+    fs.mkdirSync(nested, { recursive: true })
+    git(nested, 'init', '-q', '--initial-branch=main')
+    commit(nested, 'patch.txt', 'only here')
+    await polledPr(p, 'issue-3', outer.head, 'merged')
+    age(outer.dir, 3 * DAY_MS)
+
+    await sweepClones({ night: '2026-12-01', deadline: soon(Date.now()) })
+
+    expect(has(outer.dir, 'node_modules')).toBe(true)
+    expect(has(nested, 'patch.txt')).toBe(true)
+  })
+
+  it("leaves a moved root's rw/tmp alone through its grace", async () => {
+    const { task, work, root } = await rootedAgent('Moved root')
+    const p = project()
+    cloneAt(p, path.join(work, 'a-main'), null)
+    const shallow = cloneAt(p, path.join(root, 'rw', 'tmp', 'widget'), 'issue-4')
+    const deep = cloneAt(p, path.join(root, 'rw', 'tmp', 'plt-3', 'widget'), 'issue-5')
+    await polledPr(p, 'issue-4', shallow.head, 'merged')
+    await polledPr(p, 'issue-5', deep.head, 'merged')
+    age(shallow.dir, 3 * DAY_MS)
+    age(deep.dir, 3 * DAY_MS)
+    const movedAt = new Date(Date.now() - 2 * DAY_MS).toISOString()
+    await sql`INSERT INTO agent_root_move (task_id, state, root, at, links)
+      VALUES (${task.id}, 'moved', ${root}, ${movedAt}, '[]'::jsonb)`
+
+    await sweepClones({ night: '2026-12-01', deadline: soon(Date.now()) })
+
+    expect(has(shallow.dir, 'node_modules')).toBe(true)
+    expect(has(deep.dir, 'node_modules')).toBe(true)
+  })
+
+  it('keeps the oldest checkout its root search finds as the main one, whatever a deeper one is', async () => {
+    const { work } = await rootedAgent('Main checkout')
+    const p = project()
+    const older = cloneAt(p, path.join(work, 'plt-4', 'widget'), 'issue-6')
+    const main = cloneAt(p, path.join(work, 'widget'), 'issue-7')
+    await polledPr(p, 'issue-6', older.head, 'merged')
+    await polledPr(p, 'issue-7', main.head, 'merged')
+    age(older.dir, 3 * DAY_MS)
+    age(main.dir, 3 * DAY_MS)
+
+    await sweepClones({ night: '2026-12-01', deadline: soon(Date.now()) })
+
+    expect(has(main.dir, 'node_modules')).toBe(true)
+    expect(has(older.dir, 'node_modules')).toBe(true)
   })
 
   it("lists an agent's week-old clones only it can clear, with why each stays, and none of another's", async () => {

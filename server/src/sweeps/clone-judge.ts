@@ -84,6 +84,8 @@ export interface Checkout {
   repository: string | null
   /** When the folder was made; null where the filesystem keeps no birth time. */
   born: number | null
+  /** Found only by the search inside an agent's work folder and /tmp entries, below its root's own. */
+  deep?: boolean
 }
 
 const isOlder = (a: Checkout, b: Checkout) =>
@@ -92,8 +94,8 @@ const isOlder = (a: Checkout, b: Checkout) =>
 /**
  * Why the checkout is its owner's main checkout of its repository, or null. It is when its HEAD
  * is on its repository's default branch, or it is the oldest checkout of that repository among
- * its owner's folders (folders no agent owns count as one owner). An unknown age may be the
- * oldest, so it counts as main too.
+ * its owner's folders (folders no agent owns count as one owner); a deeper checkout never takes
+ * that from one its root's own search finds. An unknown age may be the oldest, so it counts too.
  */
 export function mainCheckoutReason(
   checkout: Checkout,
@@ -110,7 +112,11 @@ export function mainCheckoutReason(
     return 'its age is unknown, so it may be the main checkout of its repository'
   }
   const peers = all.filter(
-    (other) => other !== checkout && other.owner === checkout.owner && other.repository === checkout.repository,
+    (other) =>
+      other !== checkout &&
+      other.owner === checkout.owner &&
+      other.repository === checkout.repository &&
+      (checkout.deep === true || other.deep !== true),
   )
   if (peers.some((other) => other.born === null)) {
     return 'another checkout of its repository has no known age, so this may be the main checkout'

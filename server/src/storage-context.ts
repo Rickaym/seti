@@ -1,4 +1,4 @@
-import { clip, cutAfter, formatBytes, ROOT_SOFT_QUOTA_BYTES } from '@seti/shared'
+import { clip, formatBytes, ROOT_SOFT_QUOTA_BYTES } from '@seti/shared'
 import { tasks } from './db.js'
 import { overQuota, rootMeasure } from './root-size.js'
 import type { StoredRoot } from './store/root-sizes.js'
@@ -13,21 +13,32 @@ const LINE_MAX = 1200
 /** A working agent's root is walked again for this line at most this often. */
 const WALK_MS = 60 * 60_000
 
-const shortPath = (rel: string) =>
-  rel.length <= PATH_MAX ? rel : `...${rel.slice(cutAfter(rel, rel.length - PATH_MAX + 3))}`
+/** Anything but printable ASCII: control characters, newlines, bidirectional marks, other scripts. */
+const UNPRINTABLE = /[^\x20-\x7E]/gu
+
+/**
+ * A folder name an agent or an archive chose, as quoted data: every character outside printable
+ * ASCII becomes `?` and double quotes become single ones, so no name can start a line of its own
+ * or read as Seti's words; a long name is cut from its start.
+ */
+function quotedPath(rel: string): string {
+  const plain = rel.replace(UNPRINTABLE, '?').replaceAll('"', "'")
+  const start = Math.max(0, plain.length - PATH_MAX)
+  return start === 0 ? `"${plain}"` : `"...${plain.slice(start + 3)}"`
+}
 
 function rootWords(root: StoredRoot): string {
   const size = `${root.capped ? 'at least ' : ''}${formatBytes(root.bytes)}`
   const against = overQuota(root)
     ? `, over its ${formatBytes(ROOT_SOFT_QUOTA_BYTES)} soft quota`
     : ` of its ${formatBytes(ROOT_SOFT_QUOTA_BYTES)} soft quota`
-  const biggest = root.biggest.map((folder) => `${shortPath(folder.path)} (${formatBytes(folder.bytes)})`)
+  const biggest = root.biggest.map((folder) => `${quotedPath(folder.path)} (${formatBytes(folder.bytes)})`)
   const largest = biggest.length === 0 ? '' : `; its largest folders are ${biggest.join(', ')}`
   return `Your root holds ${size}${against}${largest}.`
 }
 
 function clonesWords(stale: StaleList): string {
-  const named = stale.rows.map((row) => `${shortPath(row.path)} (${row.kept})`)
+  const named = stale.rows.map((row) => `${quotedPath(row.path)} (${row.kept})`)
   const more = stale.total - stale.rows.length
   const rest = more > 0 ? `, and ${String(more)} more` : ''
   return `Clones in it older than a week that only you can clear: ${named.join(', ')}${rest}.`

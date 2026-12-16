@@ -171,7 +171,7 @@ export async function folderUnsavedWork(
 ): Promise<string | null> {
   const repos = found === undefined ? await reposIn(dir) : found
   if (repos === null) {
-    return 'it holds too many folders to check for unpushed work'
+    return 'it holds too many folders, or one Seti cannot read, to check for unpushed work'
   }
   for (const repo of repos) {
     const outside = await worktreesOutside(repo, dir).catch(() => [`${repo}'s worktrees`])

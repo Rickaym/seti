@@ -10,6 +10,7 @@ import { githubSlug } from '../merged-prs.js'
 import type { NestedIn } from '../owned-dirs.js'
 import { within } from '../path-within.js'
 import { midMoveReason } from '../root-move-guard.js'
+import { moveGraceEnds } from '../root-tmp.js'
 import { agentFolders } from '../storage-folders.js'
 import { findOrphans, scanRoots } from '../storage-orphans.js'
 import { storageWorker } from '../storage-worker.js'
@@ -96,28 +97,41 @@ async function repositoryOf(repo: string): Promise<string | null> {
   return url === null ? null : (githubSlug(url)?.toLowerCase() ?? url)
 }
 
+/** A base's repositories, the folders it could not search, and those its own search found. */
+interface BaseRepos extends ReposFound {
+  shallow: ReadonlySet<string>
+}
+
 /**
  * The repositories in a base, and the folders it could not search. In an agent's root the search
- * also goes into each entry of `rw/work` and `rw/tmp`, where clones lie a level or two down.
+ * also goes into each entry of `rw/work` and `rw/tmp`, where clones lie a level or two down; a
+ * root moved from the older layout keeps its `rw/tmp` out of the sweep through its grace.
  */
-async function reposOf(base: SweepBase): Promise<ReposFound | null> {
+async function reposOf(base: SweepBase, at: number): Promise<BaseRepos | null> {
   const found = await reposIn(base.inside.base, sweepJob(`repos ${base.inside.base}`))
-  if (found === null || base.inside.root !== 'agents' || base.owner === null) {
-    return found === null ? null : { repos: found, unsearched: [] }
+  if (found === null) {
+    return null
+  }
+  const shallow = new Set(found)
+  if (base.inside.root !== 'agents' || base.owner === null) {
+    return { repos: found, unsearched: [], shallow }
   }
   const { tmp } = agentPaths({ id: base.owner.id, root: base.inside.base })
-  const job = { kind: 'repos_each', dirs: [rootWorkFolder(base.inside.base), tmp] } as const
+  const graced = (await moveGraceEnds(base.owner.id, at)) !== null
+  const dirs = graced ? [rootWorkFolder(base.inside.base)] : [rootWorkFolder(base.inside.base), tmp]
+  const job = { kind: 'repos_each', dirs } as const
   const each = await storageWorker.run(sweepJob(`repos in ${base.inside.base}`), job, { timeoutMs: EACH_TIMEOUT_MS })
-  return { repos: [...new Set([...found, ...each.repos])], unsearched: each.unsearched }
+  const unsearched = graced ? [...each.unsearched, tmp] : each.unsearched
+  return { repos: [...new Set([...found, ...each.repos])], unsearched, shallow }
 }
 
 /** The repositories in a base, each with its origin's repository and its age. */
-export async function checkoutsIn(base: SweepBase): Promise<FoundCheckout[]> {
-  const found = await reposOf(base)
+export async function checkoutsIn(base: SweepBase, at: number): Promise<FoundCheckout[]> {
+  const found = await reposOf(base, at)
   const kept = base.inside.root === 'agents' ? ROOT_KEPT.map((name) => path.join(base.inside.base, name)) : []
   const skipped = [...kept, ...(found?.unsearched ?? [])]
   const repos = (found?.repos ?? []).filter((dir) => !skipped.some((folder) => within(dir, folder)))
-  if (repos.length === 0) {
+  if (found === null || repos.length === 0) {
     return []
   }
   const born = await storageWorker.run(
@@ -133,6 +147,7 @@ export async function checkoutsIn(base: SweepBase): Promise<FoundCheckout[]> {
       owner: base.owner?.id ?? null,
       repository: await repositoryOf(dir),
       born: born[i] ?? null,
+      deep: !found.shallow.has(dir),
       repos: repos.filter((repo) => within(repo, dir)),
     })
   }

@@ -3571,16 +3571,18 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   While its root is over the quota or holds clones on its list (RES-47), each session of the agent
   carries one line of Seti's context with the root's size against the quota, its three biggest
   folders and up to five of those clones, oldest first, with why each stays, and asks it to commit
-  and push, or remove, what it no longer needs. Paths are relative to its own root and name no
-  other agent's folders. The line is dropped from a lean context (RT-18). The agent's Storage row
+  and push, or remove, what it no longer needs. Paths are relative to its own root, name no
+  other agent's folders, and show as quoted data: every character outside printable ASCII
+  (control characters, newlines, bidirectional marks) becomes `?` and a long name is cut. The line is dropped from a lean context (RT-18). The agent's Storage row
   marks the list with its count and names it in the mark's hint, and the EA's storage read names
   the agents with the most of them.
 - RES-47: The nightly clean (RES-18) sweeps finished clones. It looks at every repository a few
   levels down in the folders of each covered agent (its scratch folder, its claimed clones
   (RES-24), the worktrees the control room made, its sandbox, and its root, where clones lie in
   `rw/work` and `rw/tmp`, each entry of which is searched a few levels down on its own) and in the
-  orphans (RES-17) of the work root and the worktree root. A folder with too many folders to search
-  is left out with every repository in it. A
+  orphans (RES-17) of the work root and the worktree root. A folder with too many folders to search,
+  or one it cannot read, is left out that night with every repository in it, and so is a moved
+  root's `rw/tmp` through its `move_grace` (RES-48). A
   clone is finished when a PR of its branch, or one whose head commit is its HEAD, merged or
   closed, or when no PR is known and nothing in it changed for `clone_idle`, the sweep's own slim
   not counting as a change. PR states come only
@@ -3593,7 +3595,9 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   is a repository an agent was given (an added directory or repository), one whose HEAD is on its
   default branch (the branch `origin/HEAD` names, else `main` or `master`), or the oldest checkout
   of its origin's repository by birth time among one agent's folders, the orphans counting as one
-  owner; a checkout of unknown age, or with a peer of unknown age, counts as one. On the first
+  owner; a checkout found only inside a root's `rw/work` or `rw/tmp` entries never takes that
+  from one the root's own search finds. A checkout of unknown age, or with a peer of unknown age,
+  counts as one. On the first
   night a clone is finished its rebuildable folders (RES-16) are removed; once it stayed finished
   for `clone_slim_wait` more nights, and as many days less 6 hours passed since the slim by the
   clock, unchanged since, it is removed whole through the checks of

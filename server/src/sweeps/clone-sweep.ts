@@ -235,7 +235,7 @@ export async function sweepClones(input: SweepInput): Promise<SweepOutcome> {
     if (now() >= sweep.deadline) {
       break
     }
-    const checkouts = await checkoutsIn(base).catch(() => [])
+    const checkouts = await checkoutsIn(base, now()).catch(() => [])
     found.set(base, checkouts)
     sweep.checkouts.push(...checkouts)
   }

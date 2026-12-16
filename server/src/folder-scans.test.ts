@@ -35,4 +35,18 @@ describe('the search of each entry of a folder', () => {
     expect(new Set(found.repos)).toEqual(new Set([top, inner, nested]))
     expect(found.unsearched).toEqual([huge])
   })
+
+  it('names an entry with a folder it cannot read as unsearched, and finds nothing in it', () => {
+    const tmp = path.join(BASE, 'tmp')
+    const entry = path.join(tmp, 'archive')
+    repo(path.join(entry, 'clone'))
+    const locked = path.join(entry, 'locked')
+    fs.mkdirSync(locked, { recursive: true })
+    fs.chmodSync(locked, 0o000)
+    try {
+      expect(reposInEntries([tmp])).toEqual({ repos: [], unsearched: [entry] })
+    } finally {
+      fs.chmodSync(locked, 0o700)
+    }
+  })
 })
