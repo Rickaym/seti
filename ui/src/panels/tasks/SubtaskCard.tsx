@@ -66,7 +66,7 @@ function BackgroundReport({ taskId, toolUseId }: { taskId: string; toolUseId: st
   }
   if (report !== null) {
     return (
-      <div className="max-h-96 overflow-auto">
+      <div data-testid="subtask-report" className="max-h-96 overflow-auto">
         <Markdown text={report} />
       </div>
     )

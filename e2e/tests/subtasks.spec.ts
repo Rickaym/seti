@@ -109,7 +109,7 @@ test.describe('subtasks', () => {
     const dashboard = cards.nth(0)
     await dashboard.getByText('Agent call and report').click()
     await dashboard.getByRole('button', { name: 'Report' }).click()
-    await expect(dashboard.locator('pre', { hasText: 'All 14 checks pass on #42' })).toBeVisible()
+    await expect(dashboard.getByTestId('subtask-report')).toContainText('All 14 checks pass on #42')
   })
 
   test('opens a subtask as its own read-only view', async ({ page }) => {
