@@ -85,7 +85,7 @@ describe('the presence route', () => {
     expect((await mod.call('GET /presence', today())).body).toEqual({ now: null, next: null, agenda: [], sources: [] })
     expect(await sourcesOf(mod)).toEqual([
       { id: 'wispr', label: 'Wispr Flow', state: 'off', synced_at: null, error: null, demo: false },
-      { id: 'spotify', label: 'Spotify', state: 'off', synced_at: null, error: null, demo: false },
+      { id: 'spotify', label: 'Spotify', state: 'off', synced_at: null, error: null, note: null, demo: false },
     ])
     expect((await mod.call('GET /listening')).body).toEqual({ listening: null })
     expect((await mod.call('GET /presence', {})).status).toBe(400)

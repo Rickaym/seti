@@ -4298,7 +4298,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `invalid_grant` ends the sign-in. A read the mod makes while answering the EA, an agent or another
   mod is refused as in MOD-42; a mod's own timers carry no caller and may read, as for MCP reads.
   The token endpoint's answer is read unredacted on the server alone. A read writes a line to the
-  mod's log with the path, the outcome and the time when its outcome changes, never the answer.
+  mod's log and one line to the control room's own log with the path, the outcome and the time
+  when its outcome changes, never the answer. A provider's refusal reaches the mod as its status
+  and a fixed hint, never the provider's text, and Rich status words it on its source row with the
+  next step; a read that finds nothing playing is a healthy one.
 
 ## 18. Public surfaces
 
