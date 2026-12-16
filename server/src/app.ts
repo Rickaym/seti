@@ -80,6 +80,7 @@ import { eaReplyRoutes } from './routes/ea-replies.js'
 import { eaStateRoutes } from './routes/ea-state.js'
 import { eaUsageRoutes } from './routes/ea-usage.js'
 import { eaRoutes } from './routes/ea.js'
+import { filePinRoutes } from './routes/file-pins.js'
 import { taskFileRoutes, workspaceFileRoutes } from './routes/files.js'
 import { historyRoutes } from './routes/history.js'
 import { homeRoutes } from './routes/home.js'
@@ -293,6 +294,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaSocket
   app.route('/api/tasks', taskRoutes)
   app.route('/api/tasks', taskFolderRoutes)
   app.route('/api/tasks', taskFileRoutes)
+  app.route('/api/tasks', filePinRoutes)
   app.route('/api/tasks', taskChangeRoutes)
   app.route('/api/tasks', taskProcessRoutes)
   app.route('/api/tasks', taskCompactRoutes)

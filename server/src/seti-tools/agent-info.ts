@@ -16,6 +16,7 @@ import { agentProcesses } from '../agent-processes.js'
 import { changesSummary } from '../changes/agent-changes.js'
 import { cpuCapSettings, taskCpuCap } from '../cpu-cap.js'
 import { tasks } from '../db.js'
+import { listFilePins } from '../file-pins.js'
 import { memoryCapSettings, taskMemoryCap } from '../memory-cap.js'
 import { readShellOutput, stopProcess, stopShell } from '../process-stop.js'
 import { reachForAgent } from '../reach-text.js'
@@ -243,7 +244,10 @@ const getTask = setiTool({
     'One agent in detail: status, a condensed recent transcript, its todo list, updates waiting for it, running subagents and counts of the rest, where it works, its setup, cost at API prices, what its second opinions cost and the latest reviews of its PRs, its latest rewinds, the Slack, WhatsApp and Gmail threads and chats it wrote in and follows for replies, and linked PRs. For an earlier day use read_transcript.',
   input: {
     task: taskRef,
-    files: z.boolean().default(false).describe('Instead, the files it changed since it started, newest first.'),
+    files: z
+      .boolean()
+      .default(false)
+      .describe('Instead, its pinned files, then the files it changed since it started, newest first.'),
     changes: z.boolean().default(false).describe(CHANGES_ARG),
   },
   run: async ({ task: ref, files, changes }) => {
@@ -252,11 +256,12 @@ const getTask = setiTool({
       return changesSummary(task.id)
     }
     if (files) {
-      return recentFiles(await taskFileContext(task.id), {
+      const recent = recentFiles(await taskFileContext(task.id), {
         since: new Date(task.created_at),
         limit: 50,
         setiFiles: false,
       })
+      return { pinned: (await listFilePins(task.id)).pins, ...recent }
     }
     const [subtasks, names, digest, todos, waiting, threads, spend, reviews, rewound] = await Promise.all([
       subtaskBriefs(task.id, openQuerySince(task.id)),

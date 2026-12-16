@@ -83,6 +83,8 @@ export const AUDIT_KINDS = [
   'task.archived',
   'task.files_archived',
   'task.file_saved',
+  'task.file_pinned',
+  'task.file_unpinned',
   'task.storage_cleaned',
   'task.storage_over_quota',
   'task.root_moved',
@@ -384,6 +386,7 @@ export const AUDIT_KINDS = [
   'dream.restored',
   'dream.trash_purged',
   'dream.tidy_undone',
+  'dream.notes_cleaning',
   'dream.notes_cleaned',
   'dream.friction_built',
 ] as const satisfies readonly `${AuditArea}.${string}`[]
