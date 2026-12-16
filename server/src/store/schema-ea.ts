@@ -275,3 +275,6 @@ CREATE TABLE ea_index_sent (
 INSERT INTO ea_index_sent (host, documents)
   SELECT 'api.openai.com', COUNT(*) FROM ea_doc WHERE embedding IS NOT NULL HAVING COUNT(*) > 0;
 `
+
+/** Reads every task again from its first message, to index plans and answers to questions. */
+export const EA_INDEX_REREAD = `DELETE FROM ea_index_cursor;`

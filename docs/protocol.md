@@ -3363,6 +3363,18 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   they stay on this machine for a loopback host. The save says when every document is embedded
   again.
   Why: the user picks who reads the agents' conversations, and a local model keeps them home.
+- EA-31: The index MUST hold, besides prompts, replies, turn results, subagent reports, PR updates
+  and PR descriptions, the plans agents put up for approval and the user's answers to their
+  questions. Search ranks by weighted reciprocal rank fusion: a word match counts by the share of
+  the query's words it holds, a match by meaning by its place among the nearest documents, and
+  documents much further than the nearest one count for nothing. A query that asks about a topic
+  ("what did we decide about X", "conversations about X") searches for the topic alone and puts
+  matches by meaning first; other queries put word matches first. Recency only breaks near ties,
+  at most a tenth, and archived tasks count for half. Each hit's snippet is the sentence that
+  holds the most of the query's words, with the next sentence when it is short; for the first
+  hits matched by meaning alone, or of a question about a topic, it is the sentence the
+  embeddings endpoint finds nearest the query, asked in one call.
+  Why: a hit is useful when it is the right conversation and shows the sentence that answers.
 
 ## 15. Resilience
 
