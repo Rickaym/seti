@@ -112,7 +112,7 @@ async function setiRules(task: Task): Promise<Omit<RuleSources, 'inherited'>> {
     builtIn: builtInRules(),
     sandboxed,
     hostNetwork: isolationOf(task, policy.enabled) === 'open',
-    mergeHold: mergeHoldOn(task.id, sandboxed),
+    mergeHold: mergeHoldOn(task.id, isolationOf(task, policy.enabled) === 'closed'),
     workspace: `Edit(/${agentPaths(task).files}/**)`,
     stored: [...(await permissionRules.list(null)), ...(await permissionRules.list(task.id))],
     fixedDeny: sandboxed ? [...secrets, ...unsandboxedHookRules()] : secrets,
@@ -120,10 +120,10 @@ async function setiRules(task: Task): Promise<Omit<RuleSources, 'inherited'>> {
   }
 }
 
-/** Whether the built-in merge rule covers the task's agent now: sandboxed, its hold started. */
+/** Whether the built-in merge rule covers the agent now: closed sandbox, its hold started. */
 export async function mergeSkipped(task: Task): Promise<boolean> {
   const policy = await sandboxPolicy.get()
-  return mergeHoldOn(task.id, policy.enabled && task.sandbox)
+  return mergeHoldOn(task.id, isolationOf(task, policy.enabled) === 'closed')
 }
 
 /** Every rule the task's agent runs with, by source, Claude Code's settings files included. */

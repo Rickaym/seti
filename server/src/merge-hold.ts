@@ -11,7 +11,9 @@ export function noteMergeHold(taskId: string, launch: Pick<LaunchPlan, 'sandbox'
 /**
  * Whether the GitHub write hold sees every merge the agent sends, so `gh pr merge` need not ask
  * at the shell as well: its process started in the sandbox with GitHub's placeholder, whose only
- * way out is Seti's proxy, and it still runs there. Outside the sandbox the proxy is cooperation,
- * not containment, so the shell keeps asking; so does a process started before Seti restarted.
+ * way out is Seti's proxy, and it still runs there on the sandbox's own network. Outside the
+ * sandbox the proxy is cooperation, not containment, and on Host network a git hook `gh pr merge
+ * -d` runs would reach the host's network unasked, so the shell keeps asking there; so does a
+ * process started before Seti restarted.
  */
-export const mergeHoldOn = (taskId: string, sandboxed: boolean): boolean => started.get(taskId) === true && sandboxed
+export const mergeHoldOn = (taskId: string, closed: boolean): boolean => started.get(taskId) === true && closed
