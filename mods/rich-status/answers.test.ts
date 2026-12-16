@@ -94,6 +94,13 @@ describe('what an answer makes of the card', () => {
     expect(cardState(presence, NOW)?.kind).toBe('meeting')
   })
 
+  it('prefers a meeting the user accepted over a later one they answered maybe', () => {
+    const presence = dayOf([event('maybe', 'tentative', -2), event('yes', 'accepted', -20)])
+    expect(presence.now?.id).toBe('wispr:yes')
+    const state = cardState(presence, NOW)
+    expect(state === null ? null : stateLine(state, NOW)).toBe('In a meeting: yes')
+  })
+
   it('offers an unanswered meeting next as next up, unchanged', () => {
     const state = cardState(dayOf([event('soon', 'needs_action', 8, 30)]), NOW)
     expect(state?.kind).toBe('next')

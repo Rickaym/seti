@@ -159,11 +159,12 @@ describe('I left', () => {
 interface SelfList {
   candidates: { id: string; name: string; events: number }[]
   picked: string | null
+  picked_name: string | null
   none: boolean
 }
 
 describe('picking which attendee is you', () => {
-  const selfOf = async (mod: ReturnType<typeof start>) => (await mod.call('GET /self')).body as SelfList
+  const selfOf = async (mod: ReturnType<typeof start>) => (await mod.call('GET /self', { names: '1' })).body as SelfList
   const presenceOf = async (mod: ReturnType<typeof start>) =>
     (await mod.call('GET /presence', today())).body as Presence
 
@@ -185,6 +186,7 @@ describe('picking which attendee is you', () => {
     expect((await mod.call('POST /self', {}, { id: self?.id })).body).toMatchObject({ picked: self?.id })
     expect(JSON.stringify([...mod.store.values()])).not.toContain('Avery')
     expect(mod.store.get('self')).toEqual({ hash: self?.id })
+    expect((await mod.call('GET /self')).body).toEqual({ picked: self?.id, picked_name: 'Avery Kim', none: false })
     const after = await presenceOf(mod)
     expect(after.agenda.map((one) => [one.title, one.response])).toEqual(
       expect.arrayContaining([
@@ -208,7 +210,6 @@ describe('picking which attendee is you', () => {
     await mod.call('POST /self', {}, { id: candidates[0]?.id })
     settings.wispr = false
     await mod.call('GET /sources')
-    await mod.call('GET /presence', today())
     expect(mod.store.has('self')).toBe(false)
     expect(mod.audits.at(-1)).toEqual(['self', 'Forgot which attendee is you, since Wispr Flow is off'])
   })

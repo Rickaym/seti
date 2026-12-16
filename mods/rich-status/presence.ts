@@ -13,7 +13,8 @@ export type Answer = 'accepted' | 'tentative' | 'declined' | 'needs_action'
  */
 export interface Guest {
   key: string
-  name: string
+  /** The name the source gives, or null where it gives only an address. */
+  name: string | null
   response: Answer | null
   organizer: boolean
 }
@@ -194,15 +195,18 @@ export const unanswered = (item: PresenceItem) => item.response === 'needs_actio
 /** A meeting the user takes part in, or one whose answer the source does not tell. */
 const attended = (item: PresenceItem) => talks(item) && !unanswered(item)
 
-/** What is on now, first to last: an attended meeting or call, focus, an unanswered one, away. */
+/**
+ * What is on now, first to last: an attended meeting or call, one answered maybe, focus, an
+ * unanswered one, away.
+ */
 function rankOf(item: PresenceItem): number {
   if (attended(item)) {
-    return 0
+    return item.response === 'tentative' ? 1 : 0
   }
   if (item.kind === 'focus') {
-    return 1
+    return 2
   }
-  return talks(item) ? 2 : 3
+  return talks(item) ? 3 : 4
 }
 
 /** The event on now, by rank, the latest to start first; a declined one never. */

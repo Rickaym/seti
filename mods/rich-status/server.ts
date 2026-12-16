@@ -3,7 +3,7 @@ import { demoMusic, demoProvider } from './demo.js'
 import { leftIds, markLeft } from './left.js'
 import { presenceOf, sourceStatus, type Presence, type Provider, type SourceStatus } from './presence.js'
 import { readingsCache } from './readings.js'
-import { candidatesOf, savePick, storedPick, withOwnAnswers, type SelfPick } from './self.js'
+import { candidatesOf, savePick, storedPick, withOwnAnswers, type SelfCandidate, type SelfPick } from './self.js'
 import manifest from './seti-mod.json' with { type: 'json' }
 import { listeningReader, SPOTIFY, spotifyRead, type ListeningReader } from './spotify.js'
 import { wisprProvider } from './wispr.js'
@@ -56,17 +56,21 @@ function dayReader(api: ServerModApi) {
       const items = own.flatMap(({ reading }) => reading.items)
       return presenceOf(own, now, day, await leftIds(api.storage, items, now))
     },
-    self: async (now: number) => {
+    /** The pick and its name; the names to pick from only when the user opens the list. */
+    self: async (now: number, withNames: boolean): Promise<SelfAnswer> => {
       const pick = await pickNow()
       const readings = await readAll(now)
       const candidates = await candidatesOf(readings.map(({ reading }) => reading))
+      const picked = pick !== null && 'hash' in pick ? pick.hash : null
       return {
-        candidates,
-        picked: pick !== null && 'hash' in pick ? pick.hash : null,
+        picked,
+        picked_name: candidates.find((one) => one.id === picked)?.name ?? null,
         none: pick !== null && 'none' in pick,
+        ...(withNames ? { candidates } : {}),
       }
     },
     sources: async (now: number): Promise<SourceStatus[]> => {
+      await pickNow()
       const on = new Map((await readAll(now)).map(({ provider, reading }) => [provider.id, reading]))
       return offered().map((provider) => sourceStatus(provider, on.get(provider.id) ?? null, now))
     },
@@ -97,6 +101,14 @@ async function listeningNow(api: ServerModApi, music: ListeningReader, now: numb
     return null
   }
   return music.listening(now)
+}
+
+/** What the You row reads: the pick, the name it stands for now, and the list when asked. */
+interface SelfAnswer {
+  picked: string | null
+  picked_name: string | null
+  none: boolean
+  candidates?: SelfCandidate[]
 }
 
 type PickAsk = { kind: 'id'; id: string } | { kind: 'none' } | { kind: 'clear' }
@@ -153,21 +165,21 @@ export const richStatusServer = defineMod({
       const spotify = (await api.settings.get()).spotify === true
       return { body: { sources: [...(await day.sources(Date.now())), day.music.status(spotify)] } }
     })
-    api.route('GET', '/self', async () => ({ body: await day.self(Date.now()) }))
+    api.route('GET', '/self', async ({ query }) => ({ body: await day.self(Date.now(), query.names === '1') }))
     api.route('POST', '/self', async ({ body }) => {
       const asked = pickAsked(body)
       if (asked === null) {
         return { status: 400, body: 'Send the id of one listed name, none: true or clear: true' }
       }
       if (asked.kind === 'id') {
-        const { candidates } = await day.self(Date.now())
+        const { candidates = [] } = await day.self(Date.now(), true)
         if (!candidates.some((candidate) => candidate.id === asked.id)) {
           return { status: 404, body: 'No listed name has that id' }
         }
       }
       await savePick(api.storage, pickOf(asked))
       await api.audit('self', PICK_AUDIT[asked.kind])
-      return { body: await day.self(Date.now()) }
+      return { body: await day.self(Date.now(), false) }
     })
     api.route('POST', '/left', async ({ body }) => {
       const id = idOf(body)

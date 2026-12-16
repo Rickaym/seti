@@ -62,7 +62,41 @@ describe('the attendee the user picked', () => {
     const spaced = readingOf({ a: [guest('  sam   REED ', 'declined')] })
     expect(await answers(spaced, await pickOf('Sam Reed'))).toEqual(['declined'])
     const twice = readingOf({ a: [guest('Sam Reed', 'declined'), guest('sam reed', 'accepted')] })
-    expect(await answers(twice, await pickOf('Sam Reed'))).toEqual([null])
+    expect(await answers(twice, await pickOf('Sam Reed'))).toEqual(['needs_action'])
+  })
+
+  it("never overrides the calendar's own answer for the user, or a meeting the user organises", async () => {
+    const reading = readingOf({ marked: [guest('Sam Reed', 'declined')], runs: [guest('Sam Reed', 'declined')] })
+    const items = reading.items.map((one) =>
+      one.id === 'marked'
+        ? { ...one, response: 'accepted' as const }
+        : { ...one, flags: { organizer: true, recurring: false } },
+    )
+    expect(await answers({ ...reading, items }, await pickOf('Sam Reed'))).toEqual(['accepted', null])
+  })
+
+  it('cleans each name to one short plain line, and drops one that is left empty', async () => {
+    const long = `Sam\u202e Reed\u0007 ${'x'.repeat(200)}`
+    const listed = await candidatesOf([readingOf({ a: [guest(long, null), guest('\u0007', null)] })])
+    expect(listed).toHaveLength(1)
+    expect(listed[0]?.name.length).toBeLessThanOrEqual(80)
+    expect(listed[0]?.name).toMatch(/^Sam Reed x+/)
+  })
+
+  it('shows an address only as short as tells two people apart', async () => {
+    const byAddress = (email: string): Guest => ({
+      key: guestKey(email, null) ?? email,
+      name: null,
+      response: null,
+      organizer: false,
+    })
+    const one = await candidatesOf([readingOf({ a: [byAddress('pat@example.org')] })])
+    expect(one.map((entry) => entry.name)).toEqual(['pat@e...'])
+    const two = await candidatesOf([readingOf({ a: [byAddress('pat@example.org'), byAddress('pat@elsewhere.org')] })])
+    expect(two.map((entry) => entry.name).sort((a, b) => a.localeCompare(b))).toEqual([
+      'pat@elsewhere...',
+      'pat@example...',
+    ])
   })
 
   it('changes nothing without a pick, or after none of the names was the user', async () => {

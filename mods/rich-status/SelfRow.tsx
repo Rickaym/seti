@@ -3,23 +3,29 @@ import { Check, UserRound, UserX, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { RowCells } from './settings-parts.js'
 
-/** The names to pick from, by the hash of each, and the pick as the server holds it. */
+/** The pick as the server holds it, its name, and the names to pick from once asked for. */
 interface SelfList {
-  candidates: { id: string; name: string; events: number }[]
   picked: string | null
+  picked_name: string | null
   none: boolean
+  candidates?: { id: string; name: string; events: number }[]
 }
 
 type Choice = { id: string } | { none: true } | { clear: true }
 
 function useSelfList(api: UiModApi) {
   const [list, setList] = useState<SelfList | null>(null)
-  const load = useCallback(() => {
-    api.request<SelfList>('GET', '/self').then(setList, (e: unknown) => {
-      api.kit.fail('Could not read the names on your meetings', api.kit.errorText(e))
-    })
-  }, [api])
-  useEffect(load, [load])
+  const load = useCallback(
+    (names: boolean) => {
+      api.request<SelfList>('GET', names ? '/self?names=1' : '/self').then(setList, (e: unknown) => {
+        api.kit.fail('Could not read the names on your meetings', api.kit.errorText(e))
+      })
+    },
+    [api],
+  )
+  useEffect(() => {
+    load(false)
+  }, [load])
   const choose = (body: Choice, after: () => void) => {
     api.request<SelfList>('POST', '/self', body).then(
       (next) => {
@@ -31,7 +37,7 @@ function useSelfList(api: UiModApi) {
       },
     )
   }
-  return { list, choose }
+  return { list, load, choose }
 }
 
 /** The row's line: who the user picked, that none is them, or that nobody is picked yet. */
@@ -45,12 +51,16 @@ function pickLine(list: SelfList | null): string {
   if (list.picked === null) {
     return 'Not picked'
   }
-  return list.candidates.find((one) => one.id === list.picked)?.name ?? 'Picked'
+  return list.picked_name ?? 'Picked'
 }
 
 /** The names on the user's meetings, most frequent first, and None of these, as the row's detail. */
 function Candidates({ api, list, choose }: { api: UiModApi; list: SelfList; choose: (body: Choice) => void }) {
-  if (list.candidates.length === 0) {
+  const { candidates } = list
+  if (candidates === undefined) {
+    return <p className="py-2 pr-3 pl-9 text-meta text-muted-foreground max-md:pl-4">Loading...</p>
+  }
+  if (candidates.length === 0) {
     return <p className="py-2 pr-3 pl-9 text-meta text-muted-foreground max-md:pl-4">No names on your meetings yet.</p>
   }
   return (
@@ -59,7 +69,7 @@ function Candidates({ api, list, choose }: { api: UiModApi; list: SelfList; choo
         Which of these is you? The card then follows your own answer to each meeting.
       </p>
       <ul aria-label="Names on your meetings" className="flex flex-col">
-        {list.candidates.map((one) => (
+        {candidates.map((one) => (
           <li key={one.id}>
             <button
               type="button"
@@ -98,8 +108,14 @@ function Candidates({ api, list, choose }: { api: UiModApi; list: SelfList; choo
  */
 export function SelfRow({ api, onDone }: { api: UiModApi; onDone: () => void }) {
   const { kit } = api
-  const { list, choose } = useSelfList(api)
+  const { list, load, choose } = useSelfList(api)
   const [open, setOpen] = useState(false)
+  const unfold = (next: boolean) => {
+    setOpen(next)
+    if (next) {
+      load(true)
+    }
+  }
   const pick = (body: Choice) => {
     choose(body, () => {
       setOpen(false)
@@ -107,12 +123,12 @@ export function SelfRow({ api, onDone }: { api: UiModApi; onDone: () => void }) 
     })
   }
   const chosen = list !== null && (list.picked !== null || list.none)
-  const waiting = list !== null && !chosen && list.candidates.length > 0 && !open
+  const waiting = list !== null && !chosen && !open
   return (
     <kit.ListRow
       open={list === null ? null : open}
       onToggle={() => {
-        setOpen(!open)
+        unfold(!open)
       }}
       cells={
         <RowCells
@@ -150,7 +166,7 @@ export function SelfRow({ api, onDone }: { api: UiModApi; onDone: () => void }) 
                 size="xs"
                 className="max-md:h-11"
                 onClick={() => {
-                  setOpen(true)
+                  unfold(true)
                 }}
               >
                 <UserRound />

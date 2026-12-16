@@ -5,10 +5,12 @@ import { modMessagingAdapter } from './mod-messaging.js'
 import { localName, title } from './mod-names.js'
 import { AGENT_VIEW_PLACES, agentPlaceIssues, VIEW_PLACES } from './mod-places.js'
 import { modPublicPath as publicPath, modRoute as route } from './mod-routes.js'
+import { settingField } from './mod-settings.js'
 import { fenceRenderer, fileViewer } from './mod-viewers.js'
 import { capabilityNeeds as needs } from './runtimes/capabilities.js'
 
 export { MOD_LOCAL_NAME } from './mod-names.js'
+export { modSettingsSchema, type ModSettingField } from './mod-settings.js'
 export { MOD_VIEWER_KINDS, VIEWER_BYTES_MAX, type ModFileViewer } from './mod-viewers.js'
 
 const description = z.string().trim().max(300)
@@ -16,28 +18,6 @@ const lucideName = z
   .string()
   .max(40)
   .regex(/^[a-z][a-z0-9-]*$/, 'Name a lucide icon, such as kanban')
-
-/** One setting: Seti renders its row and validates its value; the mod never draws the form. */
-const settingField = z.discriminatedUnion('type', [
-  z.strictObject({
-    type: z.literal('string'),
-    title,
-    description: description.optional(),
-    default: z.string().max(2000),
-    maxLength: z.number().int().min(1).max(2000).default(200),
-    options: z.array(z.string().max(60)).min(2).max(20).optional(),
-  }),
-  z.strictObject({ type: z.literal('boolean'), title, description: description.optional(), default: z.boolean() }),
-  z.strictObject({
-    type: z.literal('number'),
-    title,
-    description: description.optional(),
-    default: z.number(),
-    min: z.number().optional(),
-    max: z.number().optional(),
-  }),
-])
-export type ModSettingField = z.output<typeof settingField>
 
 const argument = z.strictObject({
   type: z.enum(['string', 'number', 'boolean']),
@@ -461,31 +441,6 @@ export function usedPoints(contributes: ModContributions): ModPoint[] {
     const value = contributes[point]
     return Array.isArray(value) ? value.length > 0 : Object.keys(value).length > 0
   })
-}
-
-/** The value schema of a mod's settings, built from its manifest; unknown keys are refused. */
-export function modSettingsSchema(fields: Readonly<Record<string, ModSettingField>>) {
-  const shape: Record<string, z.ZodType> = {}
-  for (const [key, field] of Object.entries(fields)) {
-    shape[key] = settingValueSchema(field).optional()
-  }
-  return z.strictObject(shape)
-}
-
-function settingValueSchema(field: ModSettingField): z.ZodType {
-  switch (field.type) {
-    case 'string': {
-      const text = z.string().max(field.maxLength)
-      return field.options === undefined ? text : text.refine((value) => field.options?.includes(value) === true)
-    }
-    case 'boolean':
-      return z.boolean()
-    case 'number':
-      return z
-        .number()
-        .refine((value) => field.min === undefined || value >= field.min, `At least ${String(field.min)}`)
-        .refine((value) => field.max === undefined || value <= field.max, `At most ${String(field.max)}`)
-  }
 }
 
 function argumentSchema(arg: ModCommandArgument): z.ZodType {

@@ -75,7 +75,7 @@ describe('reading Wispr Flow', () => {
           response: null,
           guests: [
             { key: 'email:ak@example.org', name: 'Ada King', response: null, organizer: false },
-            { key: 'email:bo@example.org', name: 'bo@example.org', response: null, organizer: false },
+            { key: 'email:bo@example.org', name: null, response: null, organizer: false },
             { key: 'name:cy long', name: 'Cy Long', response: null, organizer: false },
           ],
           join: 'https://meet.google.com/abc-defg-hij',
