@@ -51,6 +51,21 @@ describe('the release notes', () => {
     expect(upgradeNotes('no footer here')).toEqual([])
   })
 
+  it('reads a footer wrapped over several lines as one note', () => {
+    const body = [
+      '* feat!: drop the registry',
+      '',
+      'BREAKING CHANGE: the /api/repos routes and',
+      'the repo tools are removed.',
+      'Refs: #12',
+      '',
+      '* fix: x',
+      'Upgrade-note: sign in again once',
+      '* test: y',
+    ].join('\n')
+    expect(upgradeNotes(body)).toEqual(['the /api/repos routes and the repo tools are removed.', 'sign in again once'])
+  })
+
   it('groups features, fixes and speed-ups, with upgrade notes first, in ASCII', () => {
     const section = renderSection({
       version: '0.5.0',

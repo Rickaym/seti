@@ -14,6 +14,7 @@ export interface ReleaseSection {
 
 const UPGRADE_FOOTER = /^(?:Upgrade-note|BREAKING[ -]CHANGE):(.*)$/i
 const BULLET = /^[*-] /
+const FOOTER = /^[A-Za-z][\w-]*(?:: | #)/
 const GROUPS = [
   { title: 'Features', types: new Set(['feat']) },
   { title: 'Fixes', types: new Set(['fix']) },
@@ -36,10 +37,27 @@ function ascii(text: string): string {
   return text.replace(/[^\x20-\x7e]/gu, (char) => TYPOGRAPHY.get(char.codePointAt(0) ?? 0) ?? '')
 }
 
-/** The actions a commit asks of whoever upgrades: `Upgrade-note:` and `BREAKING CHANGE:` footers. */
+/**
+ * The actions a commit asks of whoever upgrades: `Upgrade-note:` and `BREAKING CHANGE:` footers.
+ * A footer runs on over the lines that follow it, up to a blank line, a bullet or another footer.
+ */
 export function upgradeNotes(body: string): string[] {
-  return body.split('\n').flatMap((text) => {
-    const note = ascii(UPGRADE_FOOTER.exec(text.trim().replace(BULLET, ''))?.[1] ?? '').trim()
+  const notes: string[][] = []
+  let open: string[] | null = null
+  for (const raw of body.split('\n')) {
+    const text = raw.trim()
+    const footer = UPGRADE_FOOTER.exec(text.replace(BULLET, ''))
+    if (footer !== null) {
+      open = [footer[1] ?? '']
+      notes.push(open)
+    } else if (open !== null && text !== '' && !BULLET.test(text) && !FOOTER.test(text)) {
+      open.push(text)
+    } else {
+      open = null
+    }
+  }
+  return notes.flatMap((lines) => {
+    const note = ascii(lines.join(' ')).trim()
     return note === '' ? [] : [note]
   })
 }
