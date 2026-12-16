@@ -100,6 +100,7 @@ recover() {
     health_check 180 >/dev/null || warn "Seti ${from} is not healthy either: see seti doctor"
     die "Upgrade to ${target} failed; Seti ${from} runs again." 'See why with: seti logs'
   fi
+  printf '%s\n' "$(basename "$tree")" >"$PREVIOUS_FILE"
   local lines=("It applied database migrations Seti ${from} does not know, so it stays on ${target}."
     'See why it failed with: seti logs')
   while IFS= read -r line; do lines+=("$line"); done < <(dump_lines)
