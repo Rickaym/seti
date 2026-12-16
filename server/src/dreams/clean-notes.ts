@@ -134,13 +134,15 @@ interface Scrub {
   after: RevisionState | null
 }
 
-interface Rewrite {
+interface Change {
   name: string
   /** The file as read, by its hash, which it must still be when written. */
   sha256: string
   text: string
   /** The text the revision keeps as the file before, with the values already named. */
   earlier: string
+  /** The sensitive lines the change names or drops. */
+  lines: number
 }
 
 /**
@@ -148,7 +150,7 @@ interface Rewrite {
  * revision keeps the earlier text with the values out, so its Undo puts back dropped lines only;
  * a file where the clean-up only named values gets none, since there is nothing to put back.
  */
-async function rewrite(task: Task, memory: string, file: Rewrite): Promise<{ revision: number | null } | false> {
+async function rewrite(task: Task, memory: string, file: Change): Promise<{ revision: number | null } | false> {
   const at = await memoryPath(memory, file.name)
   const now = at === null ? null : await readMemoryFile(at)
   if (at === null || now === null || sha256(now) !== file.sha256) {
@@ -200,16 +202,50 @@ async function cleanNotes(task: Task, result: TaskCleanup): Promise<void> {
     dream.delete(key)
   }
   const fresh = (one: SensitiveSpan) => dream.has(one.key)
+  const changes: Change[] = []
   for (const [name, file] of read.files) {
     const out = filterLines(file.text, () => true, fresh)
     result.counted(out.kept)
-    const change = { name, sha256: file.sha256, text: out.text, earlier: scrubValues(file.text, fresh) }
-    const written = out.filtered === 0 ? false : await rewrite(task, memory, change)
+    if (out.filtered > 0) {
+      changes.push({
+        name,
+        sha256: file.sha256,
+        text: out.text,
+        earlier: scrubValues(file.text, fresh),
+        lines: out.filtered,
+      })
+    }
+  }
+  if (changes.length > 0) {
+    await begin(task, result, changes)
+  }
+  for (const change of changes) {
+    const written = await rewrite(task, memory, change)
     if (written !== false) {
-      result.changed(written.revision, out.filtered)
+      result.changed(written.revision, change.lines)
     }
   }
   result.scrubs.push(...scrubsOf(history, fresh))
+}
+
+/**
+ * Records and audits that the run is about to change notes, before it writes any, so a crash
+ * partway leaves no write without an audit and the clean-up waiting for the next Clean notes.
+ */
+async function begin(task: Task, result: TaskCleanup, changes: readonly Change[]): Promise<void> {
+  const lines = changes.reduce((sum, change) => sum + change.lines, 0)
+  const row = { task_id: task.id, cleaned: 0, own: result.own, revisions: [], complete: false }
+  await audit.recordWith(
+    async (tx) => memoryCleanups.record(row, tx),
+    () => ({
+      actor: 'user',
+      kind: 'dream.notes_cleaning',
+      subject_type: 'task',
+      subject_id: task.id,
+      summary: `Started removing ${String(lines)} sensitive lines from dream-written notes of ${task.title}`,
+      detail: { lines, files: changes.length },
+    }),
+  )
 }
 
 /** The audit of one run of an agent's clean-up: counts and revision ids, never text. */

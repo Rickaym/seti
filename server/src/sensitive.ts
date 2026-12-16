@@ -41,10 +41,10 @@ const TAIL = String.raw`(?![\w/@]|[.:-]?\d)`
 const PHONE_SHAPES = [
   String.raw`\+\d{1,3}(?:[ .-]?\(?\d{1,4}\)?){2,5}`,
   String.raw`\(?0\d{1,4}\)?(?:[ -]\d{2,4}){2,4}`,
-  String.raw`0 \(?\d{3}\)?(?: \d{2,4}){2,3}`,
+  String.raw`0 \(?\d{3}\)? \d{3} \d{2} \d{2}`,
   String.raw`0[1-9]\d{8,9}`,
   String.raw`\(\d{3}\) ?\d{3}-\d{4}`,
-  String.raw`\d{3}([ .-])\d{3}\1\d{4}`,
+  String.raw`\d{3}([.-])\d{3}\1\d{4}`,
 ]
 const PHONE = new RegExp(`${LEAD}(?:${PHONE_SHAPES.join('|')})${TAIL}`, 'g')
 const PHONE_WORDS = String.raw`phone|tel|telephone|mobile|cell|whatsapp|sms|fax|hotline|call`
