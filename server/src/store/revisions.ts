@@ -88,6 +88,10 @@ export const revisions = {
                              WHERE s.object_type = r.object_type AND s.object_id = r.object_id), 0)
       ORDER BY r.id DESC`),
   ],
+  /** Replaces the text a revision keeps, as a clean-up that takes values out of history does. */
+  rewriteStates: async (id: number, before: RevisionState | null, after: RevisionState | null, db: Db = sql) => {
+    await db`UPDATE revision SET before = ${stateJson(before)}, after = ${stateJson(after)} WHERE id = ${id}`
+  },
   markSeen: async (ref: RevisionObjectRef) => {
     await sql`INSERT INTO revision_seen (object_type, object_id, revision_id)
       SELECT object_type, object_id, MAX(id) FROM revision

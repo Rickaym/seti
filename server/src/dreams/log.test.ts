@@ -25,6 +25,7 @@ async function dream(taskId: string, night: string, cost: number) {
     steps: 5,
     denials: 0,
     memory_changes: 1,
+    memory_filtered: 0,
     report: null,
   })
   return run
