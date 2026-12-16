@@ -18,7 +18,12 @@ BEHAVIOR_WORDS = {
     "deny": "Deny",
     "review": "Review (the user sees it before it runs)",
 }
-APPLIES_WORDS = {"all": "every agent", "sandboxed": "sandboxed agents", "unsandboxed": "unsandboxed agents"}
+APPLIES_WORDS = {
+    "all": "every agent",
+    "sandboxed": "sandboxed agents",
+    "unsandboxed": "unsandboxed agents",
+    "held": "agents whose merges are held once, at the GitHub write hold",
+}
 
 RULES_ARGS: dict[str, dict[str, Any]] = {
     "rules": {

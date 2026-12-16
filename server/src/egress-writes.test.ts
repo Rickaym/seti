@@ -148,16 +148,37 @@ describe('the GitHub request classifier', () => {
       'mutation { a: mergePullRequest(input: {pullRequestId: "PR_kwDO3", mergeMethod: REBASE}) { clientMutationId } }'
     expect(readGraphql(json({ query: inline }))).toMatchObject({ merge: { node: 'PR_kwDO3', method: 'rebase' } })
     expect(readGraphql(json([{ query: view }, { query: merge }]))).toMatchObject({ reads: false })
+    const unnamed = { number: null, node: null, method: null, auto: false }
     expect(readGraphql(json({ extensions: { persistedQuery: { sha256Hash: 'abc' } } }))).toEqual({
       reads: false,
       mutations: [],
-      merge: null,
+      merge: unnamed,
     })
-    expect(readGraphql(Buffer.from('{not json'))).toMatchObject({ reads: false })
+    expect(readGraphql(Buffer.from('{not json'))).toEqual({ reads: false, mutations: [], merge: unnamed })
     const write = writeOf('api.github.com', 'POST', '/graphql')
     expect(write).toMatchObject({ kind: 'api', repo: null, mutations: [] })
-    expect(settleWithBody(write, 'graphql', null)).toEqual(write)
+    expect(settleWithBody(write, 'graphql', null), 'a body Seti cannot read asks as a merge').toEqual({
+      ...write,
+      merge: unnamed,
+    })
     expect(settleWithBody(write, 'graphql', json({ query: view }))).toBeNull()
+  })
+
+  it('finds a merge a mutation names through a fragment, an inline fragment or a second operation', () => {
+    const spread =
+      'mutation { ...M } fragment M on Mutation { mergePullRequest(input: {pullRequestId: "PR_f"}) { clientMutationId } }'
+    const inline =
+      'mutation { ... on Mutation { mergePullRequest(input: {pullRequestId: "PR_i"}) { clientMutationId } } }'
+    const said = 'mutation { addComment(input: {subjectId: "PR_s", body: "mergePullRequest"}) { clientMutationId } }'
+    expect(readGraphql(json({ query: spread }))).toMatchObject({ merge: { node: 'PR_f' } })
+    expect(readGraphql(json({ query: inline }))).toMatchObject({ merge: { node: 'PR_i' } })
+    expect(
+      readGraphql(json([{ query: 'mutation { addComment(input: {}) { clientMutationId } }' }, { query: spread }])),
+    ).toMatchObject({ merge: { node: 'PR_f' } })
+    expect(readGraphql(json({ query: said })), 'a word inside a string is text, not a merge').toMatchObject({
+      merge: null,
+    })
+    expect(readGraphql(json({ query: 'mutation { toString(input: {}) { id } }' }))).toMatchObject({ merge: null })
   })
 
   it('names the root fields of a mutation, past aliases, arguments and nested selections', () => {

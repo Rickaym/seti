@@ -1,5 +1,5 @@
 import type { EgressWrite, Task } from '@seti/shared'
-import { branchRisk, defaultBranches, pullOfNode, tagReleased } from './egress-github-facts.js'
+import { branchRisk, defaultBranches, protectedBranches, pullOfNode, tagReleased } from './egress-github-facts.js'
 import type { HeldWrite } from './egress-grants.js'
 import { writeKinds } from './egress-kinds.js'
 import { ownOwners } from './outward-push.js'
@@ -28,14 +28,17 @@ async function pullOf(write: EgressWrite): Promise<Read['pull']> {
   return merge.node === null ? null : pullOfNode(merge.node)
 }
 
-/** Whether a push updates the repository's default branch, which merges by another route. */
-async function toDefault(write: EgressWrite, repo: string | null): Promise<boolean> {
+/**
+ * Whether a push, or a branch moved through the API, updates the repository's default branch or
+ * a protected one, which merges a pull request by another route.
+ */
+async function toBase(write: EgressWrite, repo: string | null): Promise<boolean> {
   const branches = write.refs.filter((ref) => !ref.startsWith('tag ') && !ref.startsWith('delete '))
-  if (write.kind !== 'push' || repo === null || branches.length === 0) {
+  if (repo === null || branches.length === 0) {
     return false
   }
-  const defaults = await defaultBranches(repo)
-  return branches.some((branch) => defaults.includes(branch))
+  const bases = [...(await defaultBranches(repo)), ...(await protectedBranches(repo))]
+  return branches.some((branch) => bases.includes(branch))
 }
 
 /** A deleted branch or tag that asks: a branch at risk, or a tag a release uses; else null. */
@@ -78,7 +81,7 @@ export async function readWrite(task: Task, write: EgressWrite): Promise<Read> {
   const owner = repo?.split('/')[0]?.toLowerCase()
   const outside = owner !== undefined && !(await ownOwners(task)).has(owner)
   const danger = await dangerOf(write, repo)
-  const kinds = writeKinds({ ...write, danger }, await toDefault(write, repo))
+  const kinds = writeKinds({ ...write, danger }, await toBase(write, repo))
   const held = { kinds, repo, pr: pull?.number ?? null }
   return { why: whyOf(danger !== null, kinds.includes('merge'), outside), held, pull, danger }
 }

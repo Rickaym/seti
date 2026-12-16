@@ -43,6 +43,9 @@ const MUTATION_KINDS: Readonly<Record<string, GitHubKind>> = {
   mergePullRequest: 'merge',
   enablePullRequestAutoMerge: 'merge',
   enqueuePullRequest: 'merge',
+  mergeBranch: 'merge',
+  updateRef: 'merge',
+  updateRefs: 'merge',
 }
 
 function restKind(write: EgressWrite): GitHubKind {
@@ -55,14 +58,14 @@ function restKind(write: EgressWrite): GitHubKind {
 
 /**
  * The kinds of GitHub write a request makes, which `GitHub(...)` rules name: its destructive
- * change, a merge (a push to the default branch counts as one), a push, the REST route's kind, or
- * each GraphQL mutation's; `write` for anything else.
+ * change, a merge (an update of the default or a protected branch counts as one), a push, the
+ * REST route's kind, or each GraphQL mutation's; `write` for anything else.
  */
-export function writeKinds(write: EgressWrite, toDefault: boolean): GitHubKind[] {
+export function writeKinds(write: EgressWrite, toBase: boolean): GitHubKind[] {
   if (write.danger !== null) {
     return [write.danger.kind]
   }
-  if (write.merge !== null || toDefault) {
+  if (write.merge !== null || toBase) {
     return ['merge']
   }
   if (write.kind === 'push') {

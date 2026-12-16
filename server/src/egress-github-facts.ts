@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises'
 import { gh, viewerLogin } from './github.js'
 import { cache } from './redis.js'
 
@@ -16,6 +17,44 @@ export async function defaultBranches(repo: string): Promise<string[]> {
   } catch {
     return USUAL_DEFAULTS
   }
+}
+
+/** The branches GitHub lists as protected in a repository, cached an hour; none if it cannot say. */
+export async function protectedBranches(repo: string): Promise<string[]> {
+  try {
+    const names = await cache.remember(`gh:protected:${repo.toLowerCase()}`, HOUR_S, async () =>
+      gh(['api', `repos/${repo}/branches?protected=true&per_page=100`, '--paginate', '--jq', '.[].name']),
+    )
+    return names
+      .split('\n')
+      .map((name) => name.trim())
+      .filter((name) => name !== '')
+  } catch {
+    return []
+  }
+}
+
+/** How long Seti waits for GitHub to say whether branch rules block a merge. */
+const BLOCKED_WAIT_MS = 10_000
+
+/**
+ * Whether GitHub says branch rules block the PR's merge now, so a merge that goes through anyway
+ * bypasses them as an admin; false when GitHub does not answer in time.
+ */
+export async function mergeBlocked(repo: string, number: number): Promise<boolean> {
+  const asked = gh([
+    'pr',
+    'view',
+    String(number),
+    '-R',
+    repo,
+    '--json',
+    'mergeStateStatus',
+    '--jq',
+    '.mergeStateStatus',
+  ])
+  const state = await Promise.race([asked.catch(() => ''), sleep(BLOCKED_WAIT_MS, '', { ref: false })])
+  return state.trim() === 'BLOCKED'
 }
 
 const NODE_QUERY = 'query($id: ID!) { node(id: $id) { ... on PullRequest { number repository { nameWithOwner } } } }'

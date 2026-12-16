@@ -548,9 +548,27 @@ first: `GitHub(comment)`, `GitHub(pr: acme/*)` or `GitHub(*)` as Allow, Ask or D
 for one agent. `GitHub(*)` covers ordinary work and never a merge or a destructive change, which a
 rule must name. To let agents do normal GitHub work and ask only before merges, add Allow
 `GitHub(*)`; Ask `GitHub(merge)` keeps merges asking even where another rule would allow them.
-A held write offers Always, which adds the rule for that kind and repository. A merge asks once:
-your Yes to the agent's own `gh pr merge` covers the merge it makes for that pull request, so the
-proxy does not ask again, while a merge from a script or another process asks.
+A held write offers Always, which adds the rule for that kind and repository.
+
+A merge asks once, at the proxy ([PERM-36](protocol.md#74-permission-rules-and-requests)). Where
+the proxy sees an agent's GitHub traffic with your token (a sandboxed agent, or one outside the
+sandbox with Proxy on, whose credential has a GitHub token and whose process started that way),
+Seti's built-in rule `Bash(gh pr merge:*)` runs the agent's own `gh pr merge` without a shell
+prompt, and the proxy holds the merge it sends. The one request names the repository, number,
+title, method, checks and reviews, says "as admin past branch rules" when the command passes
+`--admin` or GitHub says branch rules block the merge, says whether it is the agent's own PR, and
+names the command that sent it; an admin merge or one whose checks fail never takes Yes from a
+notification. Elsewhere the command asks at the shell as before. Your own Deny or Ask rule for
+`gh pr merge` wins over the built-in one; your Yes to a command your Ask rule holds covers the merge
+it makes for that pull request, so the proxy does not ask again.
+
+Only your own allow rules and answers let a merge through the proxy unasked: never a built-in rule,
+Seti's read-only list or a project's `.claude/settings.json`, which whoever writes the repository
+sets. A push or a branch moved through the API to the default or a protected branch, a branch
+merged into another through the API, and a GraphQL write or a push whose body the proxy cannot read
+count as merges too. A merge through a GitHub MCP server that runs outside the sandbox, such as a
+remote one, never passes the proxy: its tool call is decided as any MCP call is, by your rules and
+then the classifier, and the built-in rule leaves it alone.
 
 Destructive changes ask in Bypass too: deleting a repository, a release, a package, a tag a
 release uses or a branch that is the default, protected or someone else's open PR; changing

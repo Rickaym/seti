@@ -39,6 +39,12 @@ export const GH_READS = [
   'gh issue list',
 ]
 
+/**
+ * A merge the agent's proxy holds for the user at the GitHub write hold (EGR-19), so its shell
+ * command does not ask as well. Only where the hold sees the agent's GitHub traffic.
+ */
+export const HELD_MERGE = 'Bash(gh pr merge:*)'
+
 /** Tools the sandbox contains on any network: its mounts bound edits and the proxy WebFetch. */
 const SANDBOXED_TOOLS = ['Edit', 'Write', 'NotebookEdit', 'WebFetch']
 
@@ -80,6 +86,7 @@ export function builtInRules(): BuiltInRule[] {
     ...SANDBOXED_TOOLS.map((tool) => rule('allow', tool, 'sandboxed')),
     ...CLOSED_TOOLS.map((tool) => rule('allow', tool, 'closed')),
     ...GH_READS.map((command) => rule('allow', `Bash(${command}:*)`, 'outside')),
+    rule('allow', HELD_MERGE, 'held'),
     ...RUNS_UNSANDBOXED.map((entry) => rule('ask', `Edit(//${entry})`, 'unsandboxed')),
     ...KILL_COMMANDS.map((command) => rule('deny', `Bash(${command}:*)`, 'all')),
   ]
@@ -88,19 +95,28 @@ export function builtInRules(): BuiltInRule[] {
 /** The permissions settings Claude Code starts with, or takes mid-session when a rule changes. */
 export type PermissionSettings = Record<ClaudeBehavior, string[]>
 
-interface RuleSources {
-  builtIn: readonly BuiltInRule[]
+/** Where an agent runs, which decides the built-in rules it gets. */
+export interface RuleWhere {
   sandboxed: boolean
   /** Sandboxed on this machine's network (Host network). */
   hostNetwork?: boolean
+  /** Whether the GitHub write hold sees the agent's merges (`held`). */
+  mergeHold?: boolean
+}
+
+interface RuleSources extends RuleWhere {
+  builtIn: readonly BuiltInRule[]
   /** Global rules, then the agent's own. */
   stored: readonly Pick<PermissionRule, 'behavior' | 'rule'>[]
   /** Deny rules Seti keeps whatever the user adds, such as for credentials. */
   fixedDeny: readonly string[]
 }
 
-/** Whether a built-in rule applies to an agent, by its sandbox and the network it runs on. */
-export function appliesTo(rule: BuiltInRule, sandboxed: boolean, hostNetwork = false): boolean {
+/** Whether a built-in rule applies to an agent, by its sandbox, its network and the write hold. */
+export function appliesTo(
+  rule: BuiltInRule,
+  { sandboxed, hostNetwork = false, mergeHold = false }: RuleWhere,
+): boolean {
   switch (rule.applies) {
     case 'all':
       return true
@@ -112,6 +128,8 @@ export function appliesTo(rule: BuiltInRule, sandboxed: boolean, hostNetwork = f
       return sandboxed && !hostNetwork
     case 'outside':
       return !sandboxed || hostNetwork
+    case 'held':
+      return mergeHold
   }
 }
 
@@ -122,7 +140,7 @@ export function appliesTo(rule: BuiltInRule, sandboxed: boolean, hostNetwork = f
  */
 export function composeRules(sources: RuleSources): PermissionSettings {
   const stored = sources.stored.filter((rule) => !setiOnlyRule(rule.rule))
-  const builtIn = sources.builtIn.filter((rule) => appliesTo(rule, sources.sandboxed, sources.hostNetwork))
+  const builtIn = sources.builtIn.filter((rule) => appliesTo(rule, sources))
   const rules = [...builtIn, ...stored]
   const of = (...behaviors: PermissionRule['behavior'][]) => [
     ...new Set(rules.filter((rule) => behaviors.includes(rule.behavior)).map((rule) => rule.rule)),

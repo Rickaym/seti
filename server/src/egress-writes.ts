@@ -1,6 +1,6 @@
 import { isGitHubOwner, type EgressWrite } from '@seti/shared'
 import { dangerWithBody, graphqlDanger, restDanger } from './egress-danger.js'
-import { parsed, readGraphql } from './egress-graphql.js'
+import { parsed, readGraphql, UNNAMED_MERGE } from './egress-graphql.js'
 import { READ_METHODS } from './read-kinds.js'
 
 /** What the proxy reads of a request's body before it can tell a GitHub read from a write. */
@@ -38,6 +38,19 @@ const writeOf = (
 })
 
 const REST_MERGE = /^\/repos\/[^/]+\/[^/]+\/pulls\/(\d+)\/merge$/
+/** Merging one branch into another through the API, which merges a pull request's head too. */
+const BRANCH_MERGE = /^\/repos\/[^/]+\/[^/]+\/merges$/
+/** Moving a branch to a commit through the API, as a push does. */
+const REF_MOVE = /^\/repos\/[^/]+\/[^/]+\/git\/refs\/heads\/(.+)$/
+
+/** The branch a ref path names, decoded as GitHub reads it; the path as given when it cannot. */
+function branchOf(encoded: string): string {
+  try {
+    return decodeURIComponent(encoded)
+  } catch {
+    return encoded
+  }
+}
 
 /** A push's refs advertisement is a read; the push itself, with the refs it updates, writes. */
 function gitClass(method: string, pathname: string): Classified {
@@ -85,6 +98,13 @@ function apiClass(host: string, verb: string, pathname: string): Classified {
   if (host === 'api.github.com' && merged !== null) {
     const merge = { number: Number(merged[1]), node: null, method: null, auto: false }
     return { read: false, write: { ...write, merge }, need: 'merge' }
+  }
+  if (verb === 'POST' && BRANCH_MERGE.test(pathname)) {
+    return { read: false, write: { ...write, merge: UNNAMED_MERGE }, need: null }
+  }
+  const moved = verb === 'PATCH' ? REF_MOVE.exec(pathname) : null
+  if (moved !== null) {
+    return { read: false, write: { ...write, refs: [branchOf(moved[1] ?? '')] }, need: null }
   }
   const danger = restDanger(verb, pathname, base.repo)
   return danger === null
@@ -142,10 +162,22 @@ function restMethod(body: Buffer): 'merge' | 'squash' | 'rebase' {
   return typeof method === 'string' && MERGE_METHODS.has(method) ? (method as 'merge' | 'squash' | 'rebase') : 'merge'
 }
 
-/** The write once its body is read: a GraphQL query or LFS download is a read after all. */
+/** A push with the refs it updates; one whose refs Seti cannot read may move any branch. */
+function withRefs(write: EgressWrite, body: Buffer | null): EgressWrite {
+  const refs = body === null ? null : pushedRefs(body)
+  return refs === null ? { ...write, merge: UNNAMED_MERGE } : { ...write, refs: refs.slice(0, 50) }
+}
+
+/**
+ * The write once its body is read: a GraphQL query or LFS download is a read after all. A GraphQL
+ * write or push Seti cannot read asks as a merge, since it may merge or move the default branch.
+ */
 export function settleWithBody(write: EgressWrite, need: BodyNeed, body: Buffer | null): EgressWrite | null {
+  if (need === 'pack') {
+    return withRefs(write, body)
+  }
   if (body === null) {
-    return write
+    return need === 'graphql' ? { ...write, merge: UNNAMED_MERGE } : write
   }
   if (need === 'graphql') {
     const read = readGraphql(body)
@@ -159,8 +191,5 @@ export function settleWithBody(write: EgressWrite, need: BodyNeed, body: Buffer 
   if (need === 'visibility' || need === 'release') {
     return { ...write, danger: write.danger === null ? null : dangerWithBody(write.danger, need, body) }
   }
-  if (need === 'merge') {
-    return write.merge === null ? write : { ...write, merge: { ...write.merge, method: restMethod(body) } }
-  }
-  return { ...write, refs: (pushedRefs(body) ?? []).slice(0, 50) }
+  return write.merge === null ? write : { ...write, merge: { ...write.merge, method: restMethod(body) } }
 }

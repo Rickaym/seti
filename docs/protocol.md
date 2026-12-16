@@ -1533,9 +1533,13 @@ interrupted only for that.
   updates from the head of its body, a REST merge's method and a repository or release change from
   its body, and a GraphQL request's mutations and their variables. Each write has kinds: `comment`,
   `pr`, `review`, `issue`, `label`, `rerun`, `workflow`, `release`, `push` or `write`; `merge` for
-  `PUT .../pulls/<n>/merge`, `mergePullRequest`, `enablePullRequestAutoMerge`, `enqueuePullRequest`
-  and a push that updates the repository's default branch (read from GitHub and cached an hour,
-  `main` or `master` where it cannot be read); or a destructive kind: deleting a repository;
+  `PUT .../pulls/<n>/merge`, `POST .../merges`, `mergePullRequest`, `enablePullRequestAutoMerge`,
+  `enqueuePullRequest`, `mergeBranch`, `updateRef` and `updateRefs` wherever the document names
+  them (a fragment or an alias too), a push or a `PATCH .../git/refs/heads/<branch>` that updates
+  the repository's default branch (read from GitHub and cached an hour, `main` or `master` where it
+  cannot be read) or a branch GitHub lists as protected (cached an hour, none where it cannot be
+  read), and a GraphQL write or a push whose body Seti cannot read (not JSON, encoded, over 1 MiB,
+  or refs past what it parses); or a destructive kind: deleting a repository;
   deleting a branch that is the default, protected or the head of an open PR by someone else;
   deleting a tag a release uses; changing branch protection or rulesets; changing visibility,
   collaborators or team access; publishing a release (a draft passes); deleting a release, asset or
@@ -1547,8 +1551,10 @@ interrupted only for that.
   destructive ones, which a rule must name. When no rule decides, the write goes through on an open
   shell call of the agent's own that names it as PERM-15 reads it, or as `gh api graphql`
   mutations, `gh run rerun`, `gh run cancel` and `gh workflow run`, until that call or its turn ends
-  (a merge or destructive change only when the user's own allow rule or answer let that call run;
-  a merge's grant covers only the pull request the command names, by number or URL, and the delete
+  (a merge or destructive change only when the user's own allow rule or answer let that call run:
+  a rule the user keeps in Seti or in their own Claude Code settings, never a built-in rule, the
+  read-only list or a project's settings file; a merge's grant covers only the pull request the
+  command names, by number or URL, and the delete
   of that PR's own branch, and a merge through `gh api` counts as one); an Ask rule yields only to
   the user's answer to that command, so one merge asks once;
   on a `PushTo(<owner>)` rule outside the user's organisations; or in Bypass inside them, except a
@@ -1556,8 +1562,12 @@ interrupted only for that.
   An ask is held open at the proxy, with a `102 Processing` line every 20 seconds so the client
   keeps waiting, while one request of kind `egress` per write asks the user; the same write sent
   again waits on that request. A merge reads as the command `gh pr merge <n> -R <o>/<r> --<method>`
-  would under PERM-19, with the PR's title, checks and reviews read again every half minute, and
-  takes Yes and No on a notification when PERM-19 makes it `quick`; any other held write reads as
+  would under PERM-19, with `--admin` when the agent's own command that names it asks for it or
+  GitHub says branch rules block the PR's merge as it is held (so it reads "as admin past branch
+  rules" and is never `quick`), with the PR's title, checks and reviews read again every half
+  minute, and takes Yes and No on a notification when PERM-19 makes it `quick`; its reason line
+  says whether the PR is the agent's own, linked to it ("It is <agent>'s own PR", "It is not
+  <agent>'s own PR"). Any other held write reads as
   Seti's headline ("Comment on acme/web#12", "Make acme/web public", a mutation's name in words),
   never answerable from a notification. The reason line says why it asks, or names the Ask rule that
   holds it, and which process sent it: "From <agent>'s own `<command>`", or "From a process
@@ -1628,7 +1638,8 @@ interrupted only for that.
 - PERM-4: Built-in: reads, search and platform tools are allowed; shell and edits inside the
   agent's folders are allowed in the sandbox only, and on Host network (SBX-25) edits only, so a
   shell command there that no rule allows goes to the classifier, or to the user where the
-  agent's regime has none (PERM-13); Bypass still runs it. Killing by name is denied. Rules and
+  agent's regime has none (PERM-13); Bypass still runs it. `gh pr merge` is allowed where the
+  GitHub write hold sees the agent's merges (PERM-36). Killing by name is denied. Rules and
   these built-ins match a call by what it does, so a shell command, an edit or a read of any
   runtime is matched as `Bash`, `Edit` or `Write`, and `Read` are, whatever the runtime names its
   tool.
@@ -1660,9 +1671,10 @@ interrupted only for that.
   offered on a runtime without a classifier. In bypass
   the classifier does not apply and a call no rule decides runs without a request; `ask` rules,
   deny rules, guards, review rules, the repeat guard and the sandbox still hold. Merges and
-  pushes to a default branch inside the user's organisations, from the agent or the processes it
-  starts, go through unasked (EGR-19), which the Bypass confirmation says. Turning it off or its expiry MUST take effect at once. Each change
-  is audited and noted in the transcript.
+  pushes to a default or protected branch inside the user's organisations, from the agent or
+  the processes it starts, go through unasked (EGR-19), which the Bypass confirmation says.
+  Turning it off or its expiry MUST take effect at once. Each change is audited and noted in the
+  transcript.
 - PERM-12: An implementation MAY compute its own decision on each call beside the runtime's, in
   shadow. The shadow MUST NOT change, delay or fail any call, and keeps only counts per day: the
   call's kind and tool, the mode, both outcomes, the deciding step and rule id, never the call's
@@ -2166,6 +2178,23 @@ text/plain`), the message quoted as written and the note then; the card offers i
   (`always` with `narrow`), at the scope the card's All agents switch sets, and the EA is refused
   as for any `always` (PERM-17). A `narrow` answer on a request without one is refused (409).
   Why: approving the same exact call again and again led to broad prefix rules or none.
+- PERM-36: An agent's merge MUST ask the user once, at the GitHub write hold (EGR-19). Seti's
+  built-in rule `Bash(gh pr merge:*)` (scope `held`) allows the agent's own `gh pr merge`, in every
+  form, only while the hold sees the agent's GitHub traffic: its process started with the
+  credential's GitHub token as a placeholder behind its egress proxy (sandboxed, or unsandboxed
+  with Seti's proxy on, SBX-21), the agent still runs that way, and the credential still has the
+  token. Everywhere else, including a process started before the proxy or the token or before the
+  control plane last started, the command asks as before. The rule names that command family
+  only, never `gh api`, `git push` or a line with another step, and Claude Code applies an allow
+  rule before its classifier, so the classifier neither runs nor turns down such a call and the
+  hold always sees its merge. The rule is never the user's (EGR-19), so the proxy holds every merge
+  it lets run; the user's own Deny or Ask rule for `gh pr merge` wins over it, and the user's Yes
+  to a call their Ask rule holds covers its merge, so that merge too asks once. The permissions
+  page lists the rule with "merges are held once, at the GitHub write hold". The EA approves no
+  merge it could not before: it answers a held merge, as any request, only on the user's word
+  (PERM-17).
+  Why: two gates guarded one act. In 15 days the owner approved about 490 merges by hand, most at
+  a shell prompt that named only the command, while the hold names the PR, its checks and reviews.
 
 ### 7.5 Guards
 

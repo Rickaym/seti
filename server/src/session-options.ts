@@ -7,6 +7,7 @@ import { CLAUDE_HOME, CREDENTIALS, DATABASE_URL, REDIS_URL, SETI_HOME } from './
 import type { Section } from './context-budget.js'
 import { hostShims, shimmedPath } from './git-shim.js'
 import { projectSettingsRules, userSettingsRules } from './inherited-rules.js'
+import { mergeHoldOn } from './merge-hold.js'
 import { memoryEnv } from './node-heap.js'
 import { hostPassedEnv } from './passed-env.js'
 import type { GuardScope } from './permission-guard.js'
@@ -111,6 +112,7 @@ async function setiRules(task: Task): Promise<Omit<RuleSources, 'inherited'>> {
     builtIn: builtInRules(),
     sandboxed,
     hostNetwork: isolationOf(task, policy.enabled) === 'open',
+    mergeHold: await mergeHoldOn(task, sandboxed),
     workspace: `Edit(/${agentPaths(task).files}/**)`,
     stored: [...(await permissionRules.list(null)), ...(await permissionRules.list(task.id))],
     fixedDeny: sandboxed ? [...secrets, ...unsandboxedHookRules()] : secrets,
@@ -141,6 +143,7 @@ export async function permissionSettings(task: Task): Promise<PermissionSettings
     builtIn: own.builtIn,
     sandboxed: own.sandboxed,
     hostNetwork: own.hostNetwork ?? false,
+    mergeHold: own.mergeHold ?? false,
     stored: [{ behavior: 'allow', rule: own.workspace }, ...own.stored],
     fixedDeny: own.fixedDeny,
   })

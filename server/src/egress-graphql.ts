@@ -132,6 +132,12 @@ const MERGES: Readonly<Record<string, boolean>> = {
   enqueuePullRequest: true,
 }
 
+/**
+ * A merge Seti cannot tie to one pull request: a branch merged into another, or a write whose
+ * body it could not read, which asks as a merge does.
+ */
+export const UNNAMED_MERGE: NonNullable<EgressWrite['merge']> = { number: null, node: null, method: null, auto: false }
+
 const METHODS = { MERGE: 'merge', SQUASH: 'squash', REBASE: 'rebase' } as const
 
 /** A string a variable or the document gives for `key`, as gh sends it in `input` or inline. */
@@ -145,9 +151,12 @@ function given(doc: string, variables: unknown, key: string): string | null {
   return new RegExp(`${key}\\s*:\\s*"?([A-Za-z0-9_=-]+)`).exec(doc)?.[1] ?? null
 }
 
-/** The merge a GraphQL operation asks for: the pull request's node id and the method; else null. */
-function mergeOf(doc: string, variables: unknown, fields: readonly string[]): EgressWrite['merge'] {
-  const field = fields.find((name) => name in MERGES)
+/**
+ * The merge a GraphQL operation asks for, wherever the document names it (a root field, an alias,
+ * a fragment): the pull request's node id and the method; else null.
+ */
+function mergeOf(doc: string, variables: unknown): EgressWrite['merge'] {
+  const field = tokens(doc).find((name) => Object.hasOwn(MERGES, name))
   if (field === undefined) {
     return null
   }
@@ -168,7 +177,7 @@ const operationOf = (each: unknown) =>
 /** A GraphQL request read: only queries, or the mutations it runs and the merge it asks for. */
 export type GraphqlRead = { reads: true } | { reads: false; mutations: string[]; merge: EgressWrite['merge'] }
 
-/** Reads a GraphQL request body, one operation or a batch; what it cannot read writes. */
+/** Reads a GraphQL request body, one operation or a batch; what it cannot read merges. */
 export function readGraphql(body: Buffer): GraphqlRead {
   const json = parsed(body)
   const all = (Array.isArray(json) ? json : [json]).map(operationOf)
@@ -177,6 +186,7 @@ export function readGraphql(body: Buffer): GraphqlRead {
   }
   const ops = all.flatMap((one) => (one === null ? [] : [one]))
   const mutations = ops.flatMap((one) => mutationFields(one.query)).slice(0, 20)
-  const merge = ops.map((one) => mergeOf(one.query, one.variables, mutationFields(one.query))).find((m) => m !== null)
-  return { reads: false, mutations, merge: merge ?? null }
+  const merge = ops.map((one) => mergeOf(one.query, one.variables)).find((m) => m !== null)
+  const unread = ops.length < all.length
+  return { reads: false, mutations, merge: merge ?? (unread ? UNNAMED_MERGE : null) }
 }
