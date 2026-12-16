@@ -77,6 +77,14 @@ describe('sandboxHooks', () => {
     expect(unsandboxedHookRules()).toEqual(
       expect.arrayContaining(['Edit(//**/.claude/settings.json)', 'Edit(//**/.mcp.json)']),
     )
+    expect(unsandboxedHookRules()).toEqual(
+      expect.arrayContaining([
+        'Edit(//**/.git/config)',
+        'Edit(//**/.git/config.worktree)',
+        'Edit(//**/.git/worktrees/*/config.worktree)',
+        'Edit(//**/.git/hooks/**)',
+      ]),
+    )
   })
 })
 

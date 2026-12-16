@@ -29,9 +29,12 @@ async function sent(req: http.IncomingMessage, plan: BodyPlan): Promise<Buffer> 
 
 /** What GitHub answers the write's own credential, by API path; anything else is not found. */
 const github = new Map<string, unknown>()
+/** The API paths the proxy asked GitHub about, in order. */
+const asked: string[] = []
 const lookup: GitHubLookup = {
   key: 'test',
   get: async (at) => {
+    asked.push(at)
     const answer = github.get(at)
     return Promise.resolve(
       answer instanceof Error
@@ -184,15 +187,37 @@ describe('the proxy gate on GitHub writes', () => {
       { branch: 'checked', base: true },
       { branch: 'new-rule', base: true },
     ])
+    asked.length = 0
+    await send('github.com', 'POST', '/acme/web.git/git-receive-pack', `${pkt('feat/x')}0000PACK`)
+    expect(checked[1]?.bases).toEqual([{ branch: 'feat/x', base: false }])
+    expect(asked, 'a plain branch is read once a while, not at every push').toEqual([])
     const autoMerging = '/repos/acme/web/pulls?state=open&per_page=30&head=acme%3Afeat%2Fx'
     github.set(autoMerging, [{ number: 3, auto_merge: { merge_method: 'squash' } }])
+    const enable = 'mutation { enablePullRequestAutoMerge(input: {pullRequestId: "PR_x"}) { clientMutationId } }'
+    await send('api.github.com', 'POST', '/graphql', JSON.stringify({ query: enable }))
     await send('github.com', 'POST', '/acme/web.git/git-receive-pack', `${pkt('feat/x')}0000PACK`)
-    expect(checked[1]?.bases, 'the head of a PR set to auto-merge, at its next push').toEqual([
+    expect(checked[3]?.bases, 'the head of a PR set to auto-merge, at its next push').toEqual([
       { branch: 'feat/x', base: true },
     ])
     github.set('/repos/acme/web', new Error('timed out'))
     await send('github.com', 'POST', '/acme/web.git/git-receive-pack', `${pkt('feat/y')}0000PACK`)
-    expect(checked[2]?.bases, 'no answer is not a known branch').toEqual([{ branch: 'feat/y', base: true }])
+    expect(checked[4]?.bases, 'no answer is not a known branch').toEqual([{ branch: 'feat/y', base: true }])
+  })
+
+  it("checks the pull requests of a fork's parent for auto-merge", async () => {
+    checked.length = 0
+    verdict = { allow: true }
+    github.clear()
+    github.set('/repos/me/web', { default_branch: 'main', fork: true, parent: { full_name: 'acme/web' } })
+    github.set('/repos/acme/web/pulls?state=open&per_page=30&head=me%3Afix', [{ number: 9, auto_merge: {} }])
+    const line = `${'a'.repeat(40)} ${'b'.repeat(40)} refs/heads/fix\0 report-status\n`
+    await send(
+      'github.com',
+      'POST',
+      '/me/web.git/git-receive-pack',
+      `${(line.length + 4).toString(16).padStart(4, '0')}${line}0000PACK`,
+    )
+    expect(checked[0]?.bases).toEqual([{ branch: 'fix', base: true }])
   })
 
   it('holds an allowed merge to the head commit the user approved, or sends nothing when it cannot', async () => {

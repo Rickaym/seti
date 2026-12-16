@@ -10,7 +10,7 @@ import { mountProblem, type AgentsRule } from './sandbox-mount-rules.js'
 import { inMovedWorktree, movedLinks, type MovedFrom } from './sandbox-moved.js'
 import { readOnlyWork } from './sandbox-read-only.js'
 import { resolverMounts } from './sandbox-resolver.js'
-import { shellStartupLocks } from './sandbox-startup.js'
+import { pathLocks, shellStartupLocks } from './sandbox-startup.js'
 
 export type Mount =
   | { kind: 'bind' | 'ro-bind'; src: string; dest: string }
@@ -462,7 +462,7 @@ export function hostView(layout: SandboxLayout): HostView {
   return {
     ...binds,
     system: systemMounts(),
-    runtime: runtimeMounts(layout),
+    runtime: [...runtimeMounts(layout), ...pathLocks(layout)],
     masks: masks(layout, [...binds.writable, ...binds.readOnly]),
     moved: movedOf(layout, binds),
     resolver: resolverMounts(layout.network),

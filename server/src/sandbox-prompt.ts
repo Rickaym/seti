@@ -50,7 +50,9 @@ const HOST_NETWORK_LINES = [
     'proxy, which holds your credentials. Binding a chosen TCP port fails with EACCES here; a listener only ' +
     'gets a random port, so you cannot serve a known TCP port on this machine. UDP and your own unix ' +
     "sockets work. SSH keys and Docker are off here. Seti's rules do not allow shell " +
-    'commands here on their own, so each one that is not read-only is checked before it runs.',
+    'commands here on their own, so each one that is not read-only is checked before it runs. Folders on ' +
+    'your PATH under your home that this machine lacks, such as ~/.local/bin on a fresh machine, are ' +
+    'read-only here: install a tool into your working folder and run it by its full path.',
 ]
 
 function baseLines(task: Task, hostNetwork: boolean): string[] {

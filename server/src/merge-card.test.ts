@@ -160,11 +160,14 @@ describe('the card of a merge the GitHub write hold asks about', () => {
   })
 
   it('cuts long words within their cap, saying how much, and shows hidden characters as marks', () => {
-    const write = merging({ commit_title: 's'.repeat(1100), commit_message: `fine\u202Eevil\u200B${'x'.repeat(8100)}` })
+    const write = merging({
+      commit_title: 's'.repeat(1100),
+      commit_message: `fine\u202Eevil\u200B\u2028\u{E0041}${'x'.repeat(8100)}`,
+    })
     expect(write.merge?.subject?.length).toBeLessThanOrEqual(1000)
     expect(write.merge?.subject).toMatch(/\[Seti cut \d+ more characters\]$/)
     expect(write.merge?.body?.length).toBeLessThanOrEqual(8000)
-    expect(write.merge?.body).toMatch(/^fine<U\+202E>evil<U\+200B>x/)
+    expect(write.merge?.body).toMatch(/^fine<U\+202E>evil<U\+200B><U\+2028><U\+E0041>x/)
   })
 })
 

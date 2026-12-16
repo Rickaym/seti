@@ -1251,8 +1251,16 @@ interrupted only for that.
   the command search path are passed on Codex's command line, and the approval policy with every
   resume and turn, so stored session state cannot lower it. `AGENTS.md` in its folders is input the
   agent wrote, read as a Claude agent reads `CLAUDE.md`. The startup files of the shell in a Claude
-  Code agent's private home are empty and read-only too, since its shell reads them before every
-  command, so nothing written there runs in place of a command a rule allows.
+  Code agent's private home and Claude Code's shell snapshot folder are empty and read-only too,
+  since its shell reads them before every command, so nothing written there runs in place of a
+  command a rule allows; Claude Code runs commands without a snapshot. On Host network a folder on
+  PATH under the private home that the host lacks is empty and read-only on every runtime, so no
+  program the agent writes there runs in place of the one a command names; in its own network, where
+  its shell runs unasked anyway, an install may make it. PATH holds no empty or relative entry,
+  which the shell reads as the current folder, and the snapshot folder is made a plain folder before
+  launch. A sandboxed agent's file tools MUST NOT edit a repository's `.git/config` or
+  `config.worktree` (a linked worktree's too) or its hooks; its shell may still write git config
+  into a checkout it was given.
 - SBX-14: In every working folder of a sandboxed agent, on every runtime, the folder's runtime
   settings that exist (Claude Code's project and local settings and hooks folder, `.mcp.json` and
   Codex's folder config) MUST be read-only to the agent. A settings file of the agent's own folder
@@ -1566,27 +1574,30 @@ interrupted only for that.
   and is asked about again next time. Where the proxy said nothing, the host's gh decides the same
   way, its answers kept ten minutes. A push to the head branch of an open pull request of the
   repository that has auto-merge on counts as a merge too, since GitHub merges what it pushes once
-  checks pass; the proxy keeps only answers that a branch is a base one, so a branch that gains
-  protection or auto-merge is held at its next push. A contents commit that names no branch reaches
-  the default. A GraphQL request asks as a merge that names no pull request when Seti cannot parse
-  it or expand a fragment, when it runs a merge or a commit beside another mutation, when it runs
-  more than 20 mutations, or when a merge's pull request or a commit's repository and branch do not
-  resolve to one value; such a merge never reads as one pull request's merge. A write may also have
-  a destructive kind, and has `merge` beside it when it merges too: deleting a repository; deleting
-  a branch that is the default, protected or the head of an open PR by someone else; deleting a tag
-  a release uses; changing branch protection or rulesets; changing visibility, collaborators or team
-  access; publishing a release (a draft passes); deleting a release, asset or package; or setting or
-  deleting secrets, Actions variables, deploy keys or webhooks. The user's rules decide first:
-  `GitHub(<kind>)` or `GitHub(<kind>: <owner>/<repo>)`, the repo part `*` for every repository of an
-  owner, are Allow, Ask or Deny rules, global or per agent, read only by Seti and never handed to a
-  runtime; Deny wins over Ask over Allow, and an Allow covers a write only when it covers every kind
-  it makes. `GitHub(*)` covers every kind but `merge` and the destructive ones, which a rule must
-  name. When no rule decides, the write goes through on an open shell call of the agent's own that
-  names it as PERM-15 reads it, or as `gh api graphql` mutations, `gh run rerun`, `gh run cancel`
-  and `gh workflow run`, until that call or its turn ends (a merge or destructive change only when
-  the user's own allow rule or answer let that call run: a rule the user keeps in Seti or in their
-  own Claude Code settings, never a built-in rule, the read-only list or a project's settings file;
-  a merge's grant covers only the pull request the command names, by number or URL, never one that
+  checks pass; a branch of a fork counts with the pull requests of the repository it forks. The
+  proxy keeps an answer that a branch is a base one for a minute and one that it is not for 20
+  seconds, and forgets the latter for the credential once a merge or destructive change of its goes
+  on, so a branch that gains auto-merge or protection through the agent is held at its next push. A
+  contents commit that names no branch reaches the default. A GraphQL request asks as a merge that
+  names no pull request when Seti cannot parse it or expand a fragment, when it runs a merge or a
+  commit beside another mutation, when it runs more than 20 mutations, or when a merge's pull
+  request or a commit's repository and branch do not resolve to one value; such a merge never reads
+  as one pull request's merge. A write may also have a destructive kind, and has `merge` beside it
+  when it merges too: deleting a repository; deleting a branch that is the default, protected or the
+  head of an open PR by someone else; deleting a tag a release uses; changing branch protection or
+  rulesets; changing visibility, collaborators or team access; publishing a release (a draft
+  passes); deleting a release, asset or package; or setting or deleting secrets, Actions variables,
+  deploy keys or webhooks. The user's rules decide first: `GitHub(<kind>)` or
+  `GitHub(<kind>: <owner>/<repo>)`, the repo part `*` for every repository of an owner, are Allow,
+  Ask or Deny rules, global or per agent, read only by Seti and never handed to a runtime; Deny wins
+  over Ask over Allow, and an Allow covers a write only when it covers every kind it makes.
+  `GitHub(*)` covers every kind but `merge` and the destructive ones, which a rule must name. When
+  no rule decides, the write goes through on an open shell call of the agent's own that names it as
+  PERM-15 reads it, or as `gh api graphql` mutations, `gh run rerun`, `gh run cancel` and
+  `gh workflow run`, until that call or its turn ends (a merge or destructive change only when the
+  user's own allow rule or answer let that call run: a rule the user keeps in Seti or in their own
+  Claude Code settings, never a built-in rule, the read-only list or a project's settings file; a
+  merge's grant covers only the pull request the command names, by number or URL, never one that
   names none, and the delete of that PR's own branch, and a merge through `gh api` counts as one);
   an Ask rule yields only to the user's answer to that command, so one merge asks once; on a
   `PushTo(<owner>)` rule outside the user's organisations; or in Bypass inside them, except a
@@ -1603,28 +1614,28 @@ interrupted only for that.
   says whether the PR is the agent's own, linked to it ("It is <agent>'s own PR", "It is not
   <agent>'s own PR"). The card names the head commit it pins ("pinned at 1a2b3c4", for auto-merge
   "as auto-merge starts", since commits pushed later still merge) and shows the commit subject and
-  body the request sets, each cut within its cap with a note saying how much, every zero-width or
-  bidirectional character shown as a mark such as `<U+202E>`; the proxy forwards the words as sent.
-  Where Seti cannot read the head the card says "not pinned to a commit" and Allow lets the merge go
-  as it is. Allow names the head the card showed; when the card shows another by then, Seti refuses
-  the answer with 409 and the request waits on. The proxy sends the head as the REST merge's `sha`
-  or GraphQL's `expectedHeadOid`, so GitHub refuses the merge when the head moved after the user's
-  Allow. A merge the proxy cannot pin so (a GraphQL input not passed through a variable, or a body
-  it did not read) gets 409 and goes nowhere. Any other held write reads as Seti's headline
-  ("Comment on acme/web#12", "Make acme/web public", every mutation it runs in words, also beside a
-  destructive change), never answerable from a notification. The reason line says why it asks, or
-  names the Ask rule that holds it, and which process sent it: "From <agent>'s own `<command>`", or
-  "From a process <agent>'s `<command>` started". A write of ordinary kinds that no Ask rule holds
-  offers Always, which adds `GitHub(<kind>: <owner>/<repo>)` for each kind, or with no repository
-  `GitHub(<kind>)`, for the agent or every agent, worded before it is added ("Always allow comments
-  on acme/web"); a merge or destructive change never offers it. A request has no edit, follows
-  AWAY-2 and PERM-8 with a timeout of at most 15 minutes, and leaves the AWAY-8 row when it times
-  out. On Allow the held write goes on; on Deny the client gets 403 with the user's words; when
-  nobody answers it gets 503, which it may retry. Each held write is audited once as
-  `task.egress_write_held` and each that Allow let on as `task.egress_write_allowed`, by `system`,
-  with host, repository, kinds, why, method, path, refs and mutations, never a header or body. When
-  the control plane does not answer the write is refused with 503. Other connections' hosts are not
-  checked this way.
+  body the request sets, each cut within its cap with a note saying how much, every zero-width,
+  bidirectional, filler, variation-selector or tag character shown as a mark such as `<U+202E>`; the
+  proxy forwards the words as sent. Where Seti cannot read the head the card says "not pinned to a
+  commit" and Allow lets the merge go as it is. Allow names the head the card showed; when the card
+  shows another by then, Seti refuses the answer with 409 and the request waits on. The proxy sends
+  the head as the REST merge's `sha` or GraphQL's `expectedHeadOid`, so GitHub refuses the merge
+  when the head moved after the user's Allow. A merge the proxy cannot pin so (a GraphQL input not
+  passed through a variable, or a body it did not read) gets 409 and goes nowhere. Any other held
+  write reads as Seti's headline ("Comment on acme/web#12", "Make acme/web public", every mutation
+  it runs in words, also beside a destructive change), never answerable from a notification. The
+  reason line says why it asks, or names the Ask rule that holds it, and which process sent it:
+  "From <agent>'s own `<command>`", or "From a process <agent>'s `<command>` started". A write of
+  ordinary kinds that no Ask rule holds offers Always, which adds `GitHub(<kind>: <owner>/<repo>)`
+  for each kind, or with no repository `GitHub(<kind>)`, for the agent or every agent, worded before
+  it is added ("Always allow comments on acme/web"); a merge or destructive change never offers it.
+  A request has no edit, follows AWAY-2 and PERM-8 with a timeout of at most 15 minutes, and leaves
+  the AWAY-8 row when it times out. On Allow the held write goes on; on Deny the client gets 403
+  with the user's words; when nobody answers it gets 503, which it may retry. Each held write is
+  audited once as `task.egress_write_held` and each that Allow let on as
+  `task.egress_write_allowed`, by `system`, with host, repository, kinds, why, method, path, refs
+  and mutations, never a header or body. When the control plane does not answer the write is refused
+  with 503. Other connections' hosts are not checked this way.
   Why: the push check reads only the agent's own calls, a script an allowed command starts reached
   GitHub with the agent's token for any method, and the owner wanted to allow GitHub work himself,
   by kind and repository, with merges and destructive changes asking. A security review found that
@@ -1690,11 +1701,12 @@ interrupted only for that.
   command there that no rule allows goes to the classifier, or to the user where the agent's regime
   has none (PERM-13); Bypass still runs it. `gh pr merge` is allowed in the sandbox where the GitHub
   write hold sees the agent's merges (PERM-36). Killing by name is denied. Outside the sandbox an
-  edit asks of Claude Code's project and local settings and hooks folder, `.mcp.json`, a
-  repository's git hooks and the shell's startup files, all of which run code outside the sandbox.
-  Rules and these built-ins match a call by what it does, so a shell command, an edit or a read of
-  any runtime is matched as `Bash`, `Edit` or `Write`, and `Read` are, whatever the runtime names
-  its tool.
+  edit with a file tool asks of Claude Code's project and local settings and hooks folder,
+  `.mcp.json`, a repository's git hooks, the user's `~/.gitconfig` and the shell's startup files in
+  the home, all of which run code outside the sandbox; a shell command that writes them is decided
+  as any other, and the startup files of the agent's own checkouts are ordinary files. Rules and
+  these built-ins match a call by what it does, so a shell command, an edit or a read of any runtime
+  is matched as `Bash`, `Edit` or `Write`, and `Read` are, whatever the runtime names its tool.
 - PERM-5: Request fields: `id`, `task_id`, `tool_name`, `call_id` (the runtime's id of the held
   call, or null where the runtime gives none; GRD-8), `kind`, `summary`, `description` (what
   the agent says the call is for, as one line of plain text of at most 200 characters, or null),

@@ -54,17 +54,21 @@ const CLOSED_TOOLS = ['Bash', `mcp__${SHARED_TOOL_SERVER}`]
 const KILL_COMMANDS = ['pkill', 'killall']
 
 /**
- * Files whose settings, hooks or startup code run outside the sandbox: Claude Code's, a repo's
- * git hooks and the shell's startup files, read before every command. An agent outside it asks
- * to edit them.
+ * Files whose settings, hooks or startup code run outside the sandbox, as `Edit` rule paths:
+ * Claude Code's, a repo's git hooks, the user's git config and the home's shell
+ * startup files, read before every command. An agent outside it asks to edit them with a file
+ * tool; one in its own repository, such as a dotfiles checkout's `.bashrc`, it edits as any file.
  */
 const RUNS_UNSANDBOXED = [
-  '**/.claude/settings.json',
-  '**/.claude/settings.local.json',
-  '**/.claude/hooks/**',
-  '**/.mcp.json',
-  '**/.git/hooks/**',
-  ...SHELL_STARTUP.map((name) => `**/${name}`),
+  ...[
+    '**/.claude/settings.json',
+    '**/.claude/settings.local.json',
+    '**/.claude/hooks/**',
+    '**/.mcp.json',
+    '**/.git/hooks/**',
+  ].map((entry) => `//${entry}`),
+  '~/.gitconfig',
+  ...SHELL_STARTUP.map((name) => `~/${name}`),
 ]
 
 /** What the Bash guard refuses for every agent, in the words the settings page shows. */
@@ -89,7 +93,7 @@ export function builtInRules(): BuiltInRule[] {
     ...CLOSED_TOOLS.map((tool) => rule('allow', tool, 'closed')),
     ...GH_READS.map((command) => rule('allow', `Bash(${command}:*)`, 'outside')),
     rule('allow', HELD_MERGE, 'held'),
-    ...RUNS_UNSANDBOXED.map((entry) => rule('ask', `Edit(//${entry})`, 'unsandboxed')),
+    ...RUNS_UNSANDBOXED.map((entry) => rule('ask', `Edit(${entry})`, 'unsandboxed')),
     ...KILL_COMMANDS.map((command) => rule('deny', `Bash(${command}:*)`, 'all')),
   ]
 }
