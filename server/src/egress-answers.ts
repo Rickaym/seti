@@ -36,6 +36,14 @@ export const NO_CLAUDE_CREDENTIAL = JSON.stringify({
 export const connectorOff = (id: string) =>
   JSON.stringify({ error: `Seti: the MCP server ${id} is turned off for this agent. Ask the user to turn it on.` })
 
+/** GitHub has no write that needs a protocol upgrade, so the proxy refuses one before it is held. */
+export const UPGRADED_WRITE =
+  'Seti sandbox proxy: a write to GitHub cannot ask for a protocol upgrade. Send it plainly.'
+
+/** Why the proxy refuses a request to GitHub that another method could be read from. */
+export const OVERRIDDEN_METHOD =
+  'Seti sandbox proxy: a request to GitHub cannot name another method than its own. Send it as that method.'
+
 export function refuseSocket(socket: Duplex, status: number, reason: string, body: string): void {
   const length = String(Buffer.byteLength(body))
   socket.end(

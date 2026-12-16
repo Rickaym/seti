@@ -20,6 +20,7 @@ import {
   refuseSocket,
   signInExpiredText,
   type Target,
+  UPGRADED_WRITE,
 } from './egress-answers.js'
 import { isAwsCredentialsPath, serveAwsCredentials, type EgressAws } from './egress-aws.js'
 import { headersForBody } from './egress-body.js'
@@ -29,6 +30,7 @@ import {
   directAddress,
   type EgressCredentials,
   INTERCEPTED_HOSTS,
+  isGitHub,
   withoutHopByHop,
 } from './egress-hosts.js'
 import { LoopbackSlot, type ProxyHandlers } from './egress-loopback.js'
@@ -39,7 +41,7 @@ import { relayRenewing } from './egress-replay.js'
 import { byRule, routeOf, writes, type Routed } from './egress-route.js'
 import { ruleCovers, type EgressRule } from './egress-rules.js'
 import { bodyOf, relay } from './egress-send.js'
-import { gateWrite, type WriteCheck } from './egress-write-gate.js'
+import { gateWrite, writeGate, type WriteCheck } from './egress-write-gate.js'
 import { errorText } from './error-text.js'
 import type { SandboxCa } from './sandbox-ca.js'
 
@@ -281,6 +283,10 @@ class Egress {
       refuseSocket(socket, keyed.status, keyed.reason, keyed.body)
       return
     }
+    if (writes(target.host, req.method, keyed.path) && isGitHub(target.host)) {
+      refuseSocket(socket, 403, 'Forbidden', UPGRADED_WRITE)
+      return
+    }
     const prepared = await this.outgoing(target, keyed)
     if (prepared !== null && prepared.expired !== null) {
       refuseSocket(socket, 403, 'Forbidden', this.expired(prepared.expired))
@@ -348,8 +354,8 @@ class Egress {
       req.resume()
       return
     }
-    const check = prepared.headers.authorization === undefined ? undefined : this.options.writeCheck
-    const plan = await gateWrite({ target, req, res, plan: planned }, check)
+    const gate = writeGate(prepared.headers.authorization, this.options.writeCheck, this.upstream, this.agent)
+    const plan = await gateWrite({ target, req, res, plan: planned, lookup: gate.lookup }, gate.check)
     if (plan === null) {
       return
     }

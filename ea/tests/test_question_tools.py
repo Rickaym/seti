@@ -1,3 +1,4 @@
+import json
 from datetime import timedelta
 from typing import Any
 
@@ -261,6 +262,31 @@ async def test_search_seti_says_a_review_waits_for_the_user_before_the_call_runs
         "- [] Notifier waits for you to review mcp__slack__send_message before it runs",
         '  Input: <data from="the agent">Deploy is done</data>',
     ]
+
+
+async def test_search_seti_gives_a_worded_send_in_setis_words_without_its_arguments(
+    tools: EaTools, fake_seti: FakeSeti
+) -> None:
+    words = {"text": "Send to #release-notes", "title": None, "quoted": False}
+    fake_seti.permission_requests = [
+        {
+            "task_title": "Notifier",
+            "tool_name": "mcp__slack-user__conversations_add_message",
+            "summary": "Send to #release-notes: Notes are out",
+            "input": json.dumps(
+                {"channel_id": "#release-notes", "text": "Notes are out", "content_type": "text/plain"}
+            ),
+            "plain": {"actions": [words], "note": None, "message": "Notes are out", "format": "Plain text"},
+        }
+    ]
+    result = await tools.call("search_seti", {"in": "requests"})
+    assert result.text.splitlines()[2:5] == [
+        "- [] Notifier asks to use mcp__slack-user__conversations_add_message",
+        '  In Seti\'s words: <data from="Seti">send to the release-notes Slack channel</data>',
+        '  Message: <data from="the agent">Notes are out</data>',
+    ]
+    assert "content_type" not in result.text
+    assert "Plain text" not in result.text
 
 
 HELD_PUSH = {

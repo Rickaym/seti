@@ -12,7 +12,7 @@ import { tasks } from './db.js'
 import { dangerHeadline, dangerPlain } from './egress-danger-words.js'
 import { coveringCall, type HeldWrite } from './egress-grants.js'
 import { githubVerdict } from './egress-rules-check.js'
-import { readWrite, type Read, type Why } from './egress-write-read.js'
+import { byRepoName, readWrite, type Read, type Why } from './egress-write-read.js'
 import { deniedAnswer, unansweredAnswer, writeHeadline, writePlain } from './egress-write-words.js'
 import { allowedOwners } from './outward-push.js'
 import { askAboutEgressWrite } from './permission-requests.js'
@@ -116,7 +116,9 @@ function cautionOf(read: Read): 'outward' | 'write' | undefined {
 /** The request's words: a destructive change, a merge as PERM-19 words it, or Seti's headline. */
 function wordsOf(write: EgressWrite, read: Read, from: string) {
   if (read.danger !== null) {
-    return { plain: dangerPlain(dangerHeadline(read.danger, read.held.repo, write.method), from) }
+    const plain = dangerPlain(dangerHeadline(read.danger, read.held.repo, write.method), from)
+    const all = { text: writeHeadline(write), title: null, quoted: false }
+    return { plain: write.mutations.length > 1 ? { ...plain, actions: [...plain.actions, all] } : plain }
   }
   return read.pull === null
     ? { plain: writePlain(write, from) }
@@ -156,11 +158,11 @@ async function askUser(task: Task, write: EgressWrite, read: Read, held: string 
   return timedOut ? unansweredAnswer(write) : deniedAnswer(write, result.message)
 }
 
-/** Writes waiting for the user, by agent and write, so a retry waits on the same answer. */
+/** Writes waiting for the user, by agent, write and body; only a retry shares an answer. */
 const holding = new Map<string, Promise<EgressWriteAnswer>>()
 
 async function holdOpen(task: Task, write: EgressWrite, read: Read, held: string | null): Promise<EgressWriteAnswer> {
-  const key = [task.id, write.method, write.path, ...write.refs, write.merge?.node ?? ''].join(' ')
+  const key = [task.id, write.method, write.path, ...write.refs, write.merge?.node ?? '', write.digest ?? ''].join(' ')
   const waiting = holding.get(key)
   if (waiting !== undefined) {
     return waiting
@@ -175,11 +177,12 @@ async function holdOpen(task: Task, write: EgressWrite, read: Read, held: string
  * user's `GitHub(...)` rules first (Deny over Ask over Allow), then the agent's own command, a
  * `PushTo` rule or Bypass. Anything else asks, holding the write open until the user answers.
  */
-export async function decideEgressWrite(taskId: string, write: EgressWrite): Promise<EgressWriteAnswer> {
+export async function decideEgressWrite(taskId: string, sent: EgressWrite): Promise<EgressWriteAnswer> {
   const task = await tasks.get(taskId)
   if (task === undefined) {
-    return deniedAnswer(write, 'This agent no longer exists in Seti.')
+    return deniedAnswer(sent, 'This agent no longer exists in Seti.')
   }
+  const write = await byRepoName(sent)
   const read = await readWrite(task, write)
   const verdict = await githubVerdict(task.id, read.held.kinds, read.held.repo)
   if (verdict?.behavior === 'deny') {

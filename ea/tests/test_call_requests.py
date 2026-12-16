@@ -285,7 +285,7 @@ async def test_an_outward_message_needs_allow_in_so_many_words(call: Call) -> No
     rid = "6e1f00d5-0000-4000-8000-00000000000b"
     await started(call, slack(rid))
     assert await call.at(1 + BATCH_SECS)
-    assert call.voice.lines[0].endswith("the deploys channel. Shall I read it, or allow it?")
+    assert call.voice.lines[0].endswith("the deploys Slack channel. Shall I read it, or allow it?")
     allow, _deny = call.asks()
     call.user("Yes")
     bare = await call.tools.call("confirm_asked", {"ids": [allow]})

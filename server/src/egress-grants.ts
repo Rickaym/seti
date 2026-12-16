@@ -65,10 +65,16 @@ export function grantCall(
   calls.set(taskId, open)
 }
 
+/** Whether the pull requests agree: a merge only for the one the command names, by number. */
+const samePr = (named: NamedWrite, kind: GitHubKind, held: HeldWrite) =>
+  kind === 'merge'
+    ? named.pr !== undefined && named.pr === held.pr
+    : named.pr === undefined || held.pr === undefined || held.pr === null || named.pr === held.pr
+
 const covers = (named: NamedWrite, kind: GitHubKind, held: HeldWrite) =>
   (named.kind === kind || (named.kind === '*' && ORDINARY.has(kind))) &&
   (named.repo === null || same(named.repo, held.repo)) &&
-  (named.pr === undefined || held.pr === undefined || held.pr === null || named.pr === held.pr)
+  samePr(named, kind, held)
 
 const meets = (ruled: Ruled, need: GrantNeed) =>
   need === 'any' || (need === 'ruled' ? ruled !== null : ruled === 'answer')
