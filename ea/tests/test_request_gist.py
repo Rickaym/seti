@@ -158,7 +158,7 @@ def test_seti_plain_words_name_the_pr_and_its_title_and_ask_a_plain_yes_when_qui
         ),
     )
     assert said(merge) == [
-        "Atlas wants to merge web number 582 by squash, 'feat slot weights' (CI passing, approved). "
+        "Atlas wants to merge pull request 582 in web by squash, 'feat slot weights' (CI passing, approved). "
         "Shall I allow it?"
     ]
     failing = call(
@@ -167,7 +167,7 @@ def test_seti_plain_words_name_the_pr_and_its_title_and_ask_a_plain_yes_when_qui
         plain=plain({"text": "Merge acme/web#582", "title": None}, note="CI failing", quick=False),
     )
     assert said(failing) == [
-        "Atlas wants to merge web number 582 (CI failing). Shall I read it, or allow it?"
+        "Atlas wants to merge pull request 582 in web (CI failing). Shall I read it, or allow it?"
     ]
 
 
@@ -177,7 +177,7 @@ def test_plain_words_for_a_comment_still_offer_to_read_the_text_first() -> None:
         {"command": 'gh pr comment 5 --body "Ready"'},
         plain=plain({"text": "Comment on acme/web#5", "title": None}),
     )
-    assert said(comment) == ["Atlas wants to comment on web number 5. Shall I read it, or allow it?"]
+    assert said(comment) == ["Atlas wants to comment on pull request 5 in web. Shall I read it, or allow it?"]
 
 
 def sent(text: str, note: str | None = None, quick: bool = True, sends: bool = True) -> dict[str, Any]:
@@ -270,7 +270,8 @@ def test_a_headline_counts_the_other_steps_and_is_read_first() -> None:
         plain={**plain({"text": "Merge acme/web#582 by squash", "title": None}, quick=False), "others": 1},
     )
     assert said(merge) == [
-        "Atlas wants to merge web number 582 by squash, and 1 other step. Shall I read it, or allow it?"
+        "Atlas wants to merge pull request 582 in web by squash, and 1 other step. "
+        "Shall I read it, or allow it?"
     ]
 
 
@@ -407,8 +408,8 @@ def test_a_merge_behind_a_bare_timeout_is_still_a_plain_yes() -> None:
     )
     assert call_gist(merge)[1:] == (False, True)
     assert said(merge) == [
-        "Atlas wants to merge plans number 68 by squash, and delete its branch, with a 90s time limit, "
-        "'plans go live checklist' (CI passing). Shall I allow it?"
+        "Atlas wants to merge pull request 68 in plans by squash, and delete its branch, "
+        "with a 90s time limit, 'plans go live checklist' (CI passing). Shall I allow it?"
     ]
 
 
@@ -416,3 +417,16 @@ def test_a_timeout_with_options_is_not_read_past() -> None:
     comment = call("Bash", {"command": 'timeout -s KILL 30 gh pr comment 68 --body "Ready"'})
     assert call_gist(comment) == ("run timeout", False, False)
     assert said(comment)[0].endswith("Shall I read it, or allow it?")
+
+
+def test_a_github_call_says_whether_its_number_is_a_pull_request_or_an_issue() -> None:
+    words = {"text": "Comment on acme/web#5", "title": None}
+    issue = call("Bash", {"command": 'gh issue comment 5 -R acme/web --body "Done"'}, plain=plain(words))
+    issue["summary"] = 'gh issue comment 5 -R acme/web --body "Done"'
+    pull = {**issue, "summary": 'gh pr comment 5 -R acme/web --body "Done"', "id": "req-pr"}
+    unknown = {**issue, "summary": "comment", "id": "req-other"}
+    assert [line.split(".")[0] for line in said(issue, pull, unknown)] == [
+        "Atlas wants to comment on issue 5 in web",
+        "Atlas wants to comment on pull request 5 in web",
+        "Atlas wants to comment on number 5 in web",
+    ]

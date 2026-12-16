@@ -578,7 +578,9 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.54.0, which adds `forgets` to a boolean setting: the storage keys Seti
+This Seti offers mod API 1.55.0, which adds the friction ledger to the server's `api.dreams`
+(`friction(days)`) and a record to `api.agents.open`, which opens the agent with find on that
+transcript row. 1.54.0 added `forgets` to a boolean setting: the storage keys Seti
 deletes the moment the user saves that setting off, whether the mod runs or not, recording which
 keys went in the audit log and never their values. Rich status uses it to forget which attendee is
 you when Wispr Flow is turned off. 1.53.0 added the pieces of the MCP servers page to the kit, so a

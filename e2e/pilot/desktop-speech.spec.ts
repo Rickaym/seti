@@ -59,7 +59,7 @@ test('announce: held Slack, mail and GitHub calls are said in words, never marks
   const steps = [
     { rows: [SLACK_SEND], expected: 'the release-notes Slack channel' },
     { rows: [SLACK_SEND, MAIL_SEND], expected: 'ana@example.com' },
-    { rows: [SLACK_SEND, MAIL_SEND, GITHUB_MERGE], expected: 'web number 582' },
+    { rows: [SLACK_SEND, MAIL_SEND, GITHUB_MERGE], expected: 'pull request 582 in web' },
   ]
   const starts: number[] = []
   for (const step of steps) {

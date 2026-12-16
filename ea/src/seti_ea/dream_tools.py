@@ -10,6 +10,8 @@ from seti_ea.toolkit import ToolError, ToolResult, ToolSpec, arg_bool, arg_str, 
 from seti_ea.workspace_tools import resolve_workspace, workspace_list, workspace_names
 
 SHOWN = 3
+FRICTION_SHOWN = 6
+FRICTION_DAYS = 14
 
 SETTING_ARGS: dict[str, dict[str, Any]] = {
     "enabled": {"type": "boolean", "description": "true to turn nightly Dreaming on, false to turn it off."},
@@ -39,8 +41,10 @@ DREAM_SPECS: list[ToolSpec] = [
         "agent's recent dreams with their reports; with dreaming, switch it in or out "
         "of nightly Dreaming. With workspace and dreaming: switch that workspace's agents together. "
         "With restore, put a trash item back; with undo, subscribe an agent again to a channel a "
-        "dream unsubscribed it from; with clean_notes, run Clean notes. Every change needs the "
-        "user's yes; undo a dream's change to a memory file with revert_change.",
+        "dream unsubscribed it from; with clean_notes, run Clean notes. With friction: the friction "
+        "ledger of the last 14 days, the fleet's and each agent's top patterns, or with task that "
+        "agent's, as counts and error codes. Every change needs the user's yes; undo a dream's "
+        "change to a memory file with revert_change.",
         {
             "task": {"type": "string", "description": "The agent's title as the user said it."},
             "workspace": {"type": "string", "description": "A workspace's name, to switch its agents."},
@@ -54,6 +58,7 @@ DREAM_SPECS: list[ToolSpec] = [
                 "type": "boolean",
                 "description": "true to switch into nightly Dreaming, false out.",
             },
+            "friction": {"type": "boolean", "description": "true to read the friction ledger."},
             "clean_notes": {
                 "type": "boolean",
                 "description": "true to remove contacts, secrets and credential paths from the lines "
@@ -155,6 +160,44 @@ def _cleaned_line(done: Any) -> str:
     )
 
 
+def _friction_cost(pattern: Mapping[str, Any]) -> str:
+    minutes = round(int(pattern.get("seconds") or 0) / 60)
+    parts = [
+        plural(int(pattern.get("count") or 0), "time"),
+        plural(int(pattern.get("calls") or 0), "call") if pattern.get("calls") else "",
+        f"{minutes} min" if minutes else "",
+        plural(int(pattern.get("days") or 0), "day"),
+        plural(int(pattern.get("agents") or 0), "agent") if "agents" in pattern else "",
+        plural(int(pattern.get("others") or 0), "other agent") if pattern.get("others") else "",
+        "repeats" if pattern.get("case") else "",
+    ]
+    return ", ".join(part for part in parts if part)
+
+
+def _friction_line(pattern: Mapping[str, Any]) -> str:
+    return f"- {clip(str(pattern.get('label') or ''), 160)}: {_friction_cost(pattern)}"
+
+
+def _friction_text(ledger: Any, title: str | None) -> str:
+    fields = ledger if isinstance(ledger, dict) else {}
+    agents = dicts(fields.get("agents"))
+    fleet = dicts(fields.get("fleet"))
+    days = fields.get("days") or FRICTION_DAYS
+    if not agents and not fleet:
+        who = f"{title} has no friction" if title else "No friction"
+        return f"{who} in the last {days} days."
+    lines: list[str] = []
+    if fleet:
+        lines.append(f"Friction across agents, last {days} days, by cost:")
+        lines.extend(_friction_line(p) for p in fleet[:FRICTION_SHOWN])
+    for agent in agents if title else agents[:FRICTION_SHOWN]:
+        patterns = dicts(agent.get("patterns"))
+        shown = patterns if title else patterns[:SHOWN]
+        lines.append(f"{agent.get('title')}, last {days} days:")
+        lines.extend(_friction_line(p) for p in shown)
+    return "\n".join(lines)
+
+
 def _setting(args: Mapping[str, Any], key: str) -> Any:
     """A setting argument as Seti takes it: a switch, a count or an amount in dollars."""
     value = args[key]
@@ -230,6 +273,8 @@ class DreamTools:
             return await self._clean_notes(args)
         if arg_str(args, "workspace", required=False):
             return await self._workspace(args)
+        if arg_bool(args, "friction"):
+            return await self._friction(args)
         if not arg_str(args, "task", required=False):
             return await (self._start(args) if arg_bool(args, "start") else self._settings(args))
         task = await self._resolve_task(arg_str(args, "task"))
@@ -247,6 +292,17 @@ class DreamTools:
         tidies = dicts(await self._seti.get("/dreams/tidies", {"task": str(task.get("id"))}))
         lines.extend(_tidy_line(t) for t in tidies[:SHOWN])
         return ToolResult("\n".join(lines), clip(f"Read the dreams of {title}", 70))
+
+    async def _friction(self, args: Mapping[str, Any]) -> ToolResult:
+        params: dict[str, str | int] = {"days": FRICTION_DAYS}
+        title: str | None = None
+        if arg_str(args, "task", required=False):
+            task = await self._resolve_task(arg_str(args, "task"))
+            title = title_of(task)
+            params["task"] = str(task.get("id"))
+        ledger = await self._seti.get("/dreams/friction", params)
+        label = f"Read the friction of {title}" if title else "Read the friction ledger"
+        return ToolResult(_friction_text(ledger, title), clip(label, 70))
 
     async def _settings(self, args: Mapping[str, Any]) -> ToolResult:
         change = {key: _setting(args, key) for key in SETTING_ARGS if key in args}
