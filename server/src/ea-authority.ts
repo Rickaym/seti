@@ -1,5 +1,6 @@
 import { createHmac, randomBytes } from 'node:crypto'
 import {
+  COMMIT_ID,
   isPlanRequest,
   readsBackWhole,
   type AnswerPermissionInput,
@@ -17,7 +18,10 @@ import { permissionRequests } from './store/permissions.js'
 /** Keys this process's digests, so a digest reveals nothing of the redacted values in a call. */
 const DIGEST_KEY = randomBytes(32)
 
-/** Seti's fingerprint of what a held tool call or plan asks, down to its exact call. */
+/**
+ * Seti's fingerprint of what a held tool call or plan asks, down to its exact call and the head
+ * commit a merge's card shows, so a yes the user gave to one head never answers another.
+ */
 export async function requestDigest(request: PermissionRequest): Promise<string> {
   const exact = await permissionRequests.hashOf(request.id)
   const parts = [
@@ -30,6 +34,7 @@ export async function requestDigest(request: PermissionRequest): Promise<string>
     request.description,
     request.reason,
     exact,
+    request.plain?.actions.find((action) => COMMIT_ID.test(action.hint ?? ''))?.hint ?? null,
   ]
   return createHmac('sha256', DIGEST_KEY).update(JSON.stringify(parts)).digest('hex')
 }

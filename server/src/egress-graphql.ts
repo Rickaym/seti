@@ -168,8 +168,9 @@ export function commitWords(subject: unknown, body: unknown): { subject?: string
   }
 }
 
-/** Characters that hide or reorder text as it shows: zero-width, bidirectional and BOM. */
-const UNSEEN = /[\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g
+/** Characters that hide or reorder text: zero-width, bidirectional, fillers, selectors, tags. */
+const UNSEEN =
+  /[\u034F\u061C\u115F\u1160\u180E\u200B-\u200F\u2028\u2029\u202A-\u202E\u2060-\u2064\u2066-\u2069\u3164\uFEFF\u{E0000}-\u{E007F}]|[\uFE00-\uFE0F]/gu
 
 /**
  * Text as the card shows it: each unseen character as a visible mark such as `<U+202E>`, cut to

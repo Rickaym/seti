@@ -4,7 +4,7 @@ import type https from 'node:https'
 import type { EgressWrite, EgressWriteAnswer } from '@seti/shared'
 import { OVERRIDDEN_METHOD, UNBOUND_MERGE, type Target } from './egress-answers.js'
 import { BODY_LIMIT, identity, readUpTo, type BodyPlan } from './egress-body.js'
-import { withBranchFacts } from './egress-branch-facts.js'
+import { forgetPlain, withBranchFacts } from './egress-branch-facts.js'
 import { githubLookup, type GitHubLookup, type Route } from './egress-github-get.js'
 import { bindGraphqlMerge } from './egress-graphql.js'
 import { isGitHub } from './egress-hosts.js'
@@ -152,9 +152,17 @@ export async function gateWrite(
   }
   const write = await stamped(settled, read.body, lookup)
   const answer = await waitFor(check, write, res, keepAliveMs)
+  noteAllowed(answer, write, lookup)
   return answer.allow
     ? (allowed(answer.head, classified.need, read) ?? refused(req, res, UNBOUND))
     : refused(req, res, answer)
+}
+
+/** After a merge or destructive change goes on, reads the credential's branches afresh. */
+function noteAllowed(answer: EgressWriteAnswer, write: EgressWrite, lookup: GitHubLookup | undefined): void {
+  if (answer.allow && lookup !== undefined && (write.merge !== null || write.danger !== null)) {
+    forgetPlain(lookup.key)
+  }
 }
 
 /** The write as Seti reads it: what GitHub tells its credential, and its body's digest. */
