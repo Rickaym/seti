@@ -7,6 +7,7 @@ import type {
   Disposer,
   DreamLog,
   EaNoticeSeverity,
+  FrictionLedger,
   ModManifest,
   ModMessagingCall,
   ModSendReadingInput,
@@ -214,6 +215,11 @@ export interface ModDreamsApi {
   shown: () => Promise<boolean>
   /** The platform's dream log over the last `days` (1 to 90), newest night first, with totals. */
   log: (days: number) => Promise<DreamLog>
+  /**
+   * The friction ledger over the last `days` (1 to 30): each agent's top patterns with the
+   * transcript records that show them, and the fleet's signatures by how many agents hit them.
+   */
+  friction: (days: number) => Promise<FrictionLedger>
 }
 
 export interface ModAsideApi {

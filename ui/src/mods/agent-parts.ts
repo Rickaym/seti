@@ -1,4 +1,5 @@
 import type { ModAgents, ModTerminals } from '@seti/mod-api'
+import { seedFind } from '@/components/find/find-seed'
 import { useTasks } from '@/hooks/useTasks'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { navigate } from '@/lib/route'
@@ -29,7 +30,10 @@ export const MOD_AGENTS: Omit<ModAgents, 'send' | 'createFile' | 'openFile' | 'o
   placeLabel: shortRepoLabel,
   DRAG_TYPE: AGENT_DRAG_TYPE,
   useList: () => useTasks().tasks,
-  open: (id) => {
+  open: (id, at) => {
+    if (id !== undefined && at !== undefined) {
+      seedFind(`/tasks/${id}/search`, at.find, at.message)
+    }
     navigate('agents', id)
   },
 }

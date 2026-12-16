@@ -1,6 +1,7 @@
 import type { ModDreamsApi } from '@seti/mod-api'
-import { dreamLogQuery } from '@seti/shared'
+import { dreamLogQuery, frictionQuery } from '@seti/shared'
 import { dreamLog } from '../dreams/log.js'
+import { frictionFor } from '../friction/job.js'
 import { dreamSettings } from '../store/dream-nights.js'
 import { dreamRuns } from '../store/dreams.js'
 import { requireOp } from './capabilities.js'
@@ -20,5 +21,6 @@ export function dreamApi(run: Run): ModDreamsApi {
   return {
     shown: async () => granted(async () => (await dreamSettings.get()).enabled || (await dreamRuns.any())),
     log: async (days) => granted(async () => dreamLog(dreamLogQuery.parse({ days }).days)),
+    friction: async (days) => granted(async () => frictionFor(frictionQuery.parse({ days }).days)),
   }
 }

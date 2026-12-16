@@ -1,6 +1,7 @@
 import { connectionContext } from './connection-egress.js'
 import { registerSetiToolSets } from './context-plan.js'
 import { cpuPrompt } from './cpu-cap.js'
+import { frictionContext } from './friction/context.js'
 import { houseRulesContext } from './house-rules.js'
 import { knowledgeContext } from './knowledge-index.js'
 import { mcpOffContext } from './mcp-off-context.js'
@@ -34,6 +35,7 @@ export function registerAgentContext(): void {
   registerContextProvider(mcpOffContext, { trim: 4 })
   registerContextProvider(slackClientContext, { trim: 4 })
   registerContextProvider(knowledgeContext, { trim: 1 })
+  registerContextProvider(frictionContext, { trim: 0 })
   registerContextProvider(houseRulesContext)
   registerContextProvider(questionsContext)
   registerContextProvider(modContextPrompt, { trim: 2 })

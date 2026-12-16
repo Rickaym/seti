@@ -6,11 +6,14 @@ import { ToolRefusal, type ToolContext } from './tool.js'
 /** The arguments find_in_transcript takes to search the caller's evidence ledger. */
 export const SOURCE_FILTERS = {
   where: z
-    .enum(['transcript', 'sources'])
+    .enum(['transcript', 'sources', 'friction'])
     .default('transcript')
     .describe(
       'sources searches the Slack, Linear and GitHub items you read yourself, with their exact text ' +
-        'and permalink, newest first: quote and cite from them rather than from memory.',
+        'and permalink, newest first: quote and cite from them rather than from memory. friction ' +
+        'reads your own friction ledger: failed calls fixed on retry, repeated failures, refusals, ' +
+        'permission waits, loops and turn errors as signatures with counts, error codes and record ' +
+        'ids, past 7 days by default; query matches a tool, error code, refusal or words.',
     ),
   kind: z.enum(SOURCE_KINDS).optional().describe('With where=sources: only items of this source.'),
   container: z
@@ -20,8 +23,20 @@ export const SOURCE_FILTERS = {
     .max(200)
     .optional()
     .describe('With where=sources: a channel (#name or id), owner/repo or Linear team key.'),
-  since: z.string().trim().min(1).max(40).optional().describe('With where=sources: from this date or ISO time.'),
-  until: z.string().trim().min(1).max(40).optional().describe('With where=sources: up to this date or ISO time.'),
+  since: z
+    .string()
+    .trim()
+    .min(1)
+    .max(40)
+    .optional()
+    .describe('With where=sources or friction: from this date or ISO time.'),
+  until: z
+    .string()
+    .trim()
+    .min(1)
+    .max(40)
+    .optional()
+    .describe('With where=sources or friction: up to this date or ISO time.'),
 }
 
 interface SourceArgs {

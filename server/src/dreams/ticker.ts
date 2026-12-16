@@ -1,7 +1,9 @@
 import type { DreamSettings } from '@seti/shared'
 import { audit } from '../audit.js'
+import { inBackground } from '../background.js'
 import { tasks } from '../db.js'
 import { errorText } from '../error-text.js'
+import { buildNightLedger } from '../friction/job.js'
 import { dreamNights, dreamSettings, nightRuns } from '../store/dream-nights.js'
 import { dreamGates } from './gates.js'
 import { planNight } from './planner.js'
@@ -22,6 +24,8 @@ export interface DreamTickDeps {
   /** The first gate on plan use, host load or free disk that holds dreams back now, or null. */
   gates: () => Promise<string | null>
   start: typeof startNightly
+  /** Builds the night's friction ledger once, with no model, on a tick the gates let through. */
+  ledger?: (night: string) => void
   random?: () => number
 }
 
@@ -130,6 +134,17 @@ async function startNext(night: string, until: number, settings: DreamSettings, 
   }
 }
 
+/** Starts the night's friction build only while the gates and the night's budget let dreams run. */
+async function buildLedgerIfClear(night: string, settings: DreamSettings, deps: DreamTickDeps): Promise<void> {
+  if (deps.ledger === undefined) {
+    return
+  }
+  const held = (await deps.gates()) ?? (await nightBudgetRefusal(night, settings))
+  if (held === null) {
+    deps.ledger(night)
+  }
+}
+
 /**
  * One tick of the nightly schedule. Inside the window it plans the night once, plans again once
  * the dreams a restart or a turn cut, and starts the next due dream; outside it, it closes the
@@ -161,6 +176,7 @@ export async function dreamTick(deps: DreamTickDeps): Promise<void> {
   if (!planned) {
     await nightRuns.retryCut(night, new Date(at + DREAM_GAP_MS).toISOString())
   }
+  await buildLedgerIfClear(night, settings, deps)
   await startNext(night, end.getTime(), settings, deps)
 }
 
@@ -169,7 +185,14 @@ let ticking: Promise<void> | null = null
 /** Ticks the nightly schedule every minute; a tick still going is not doubled. */
 export function startDreamTicker(): void {
   const tick = () => {
-    ticking ??= dreamTick({ now: Date.now, gates: dreamGates, start: startNightly })
+    ticking ??= dreamTick({
+      now: Date.now,
+      gates: dreamGates,
+      start: startNightly,
+      ledger: (night) => {
+        inBackground('friction: the nightly build', async () => buildNightLedger(night))
+      },
+    })
       .catch((e: unknown) => {
         process.stderr.write(`dreams: the nightly tick failed: ${errorText(e)}\n`)
       })
