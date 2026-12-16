@@ -5,6 +5,7 @@ import { within } from '../path-within.js'
 import { readOnly } from '../policy/read-only.js'
 import { credentialFindings } from '../scrub.js'
 import { asText, MEMORY_CAP } from './memory-files.js'
+import { addedKinds } from './note-filter.js'
 
 /** The tool server a dream reports through, and its one tool. */
 export const DREAM_SERVER = 'dream'
@@ -126,7 +127,10 @@ async function changeAnswer({ file, change }: Change, places: DreamPlaces, hostM
   return inMemory ? memoryAnswer(path.join(hostMemory, path.relative(places.memory, file)), change, hostMemory) : null
 }
 
-/** Why a change to a memory file is refused: a file that is not text, or the folder's limit. */
+/** The start of the refusal for a memory line that holds a contact, a secret or a credential path. */
+const SENSITIVE = 'Memory never keeps contact details, secrets or credential paths; that text adds a line holding:'
+
+/** Why a change to a memory file is refused: not text, a sensitive line, or the folder's limit. */
 async function memoryAnswer(host: string, change: Change['change'], hostMemory: string): Promise<GateAnswer> {
   const existing = await fs.readFile(host).catch((e: unknown) => {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') {
@@ -134,8 +138,13 @@ async function memoryAnswer(host: string, change: Change['change'], hostMemory: 
     }
     throw e
   })
-  if (existing !== null && asText(existing) === null) {
+  const text = existing === null ? '' : asText(existing)
+  if (text === null) {
     return 'That file is not text; a dream changes only text files.'
+  }
+  const kinds = addedKinds(change.op === 'write' ? text : (change.before ?? ''), change.after ?? '')
+  if (kinds.length > 0) {
+    return `${SENSITIVE} ${kinds.join(', ')}. Write the line without it, such as "call the vendor's support line" or "the deploy key file", or leave it out.`
   }
   const now = await folderSize(hostMemory)
   const files = (now?.files ?? Infinity) + (existing === null ? 1 : 0)
@@ -200,6 +209,7 @@ const DENIAL_KINDS: [string, string][] = [
   ['A dream does not write hidden', 'hidden'],
   ['That text holds a credential', 'credential'],
   ['That file is not text', 'not_text'],
+  [SENSITIVE, 'sensitive'],
   ['The memory folder would pass its limit', 'memory_limit'],
   ['A dream does not delete or move', 'delete_or_move'],
   ['That edit names no file', 'no_file'],

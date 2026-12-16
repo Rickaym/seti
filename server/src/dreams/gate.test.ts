@@ -58,6 +58,26 @@ describe('dreamGate', () => {
     expect(await gate('Write', { file_path: path.join(memory, 'blob.bin'), content: 'x' })).toMatch(/not text/)
   })
 
+  it('refuses a memory line with a contact, a secret or a credential path, but not one already there', async () => {
+    const file = path.join(memory, 'contacts.md')
+    fs.writeFileSync(file, '- ask ops@example.com first\n')
+    const phone = await gate('Write', {
+      file_path: file,
+      content: '- ask ops@example.com first\n- call +44 20 7946 0958\n',
+    })
+    expect(phone).toMatch(/^Memory never keeps .*holding: phone number\. Write the line without it/)
+    expect(denialKind(phone ?? '')).toBe('sensitive')
+    expect(phone).not.toContain('7946')
+    const edit = { file_path: file, old_string: 'first', new_string: 'first\n- token in ~/.config/gh-token' }
+    expect(await gate('Edit', edit)).toMatch(/holding: credential path\./)
+    expect(
+      await gate('Write', { file_path: file, content: '- ask ops@example.com first\n- rebase daily\n' }),
+    ).toBeNull()
+    expect(
+      await gate('Edit', { file_path: file, old_string: 'ask ops@example.com', new_string: 'ask ops@example.com' }),
+    ).toBeNull()
+  })
+
   it('refuses a write that carries a credential, in Write, Edit and MultiEdit', async () => {
     const file = path.join(memory, 'MEMORY.md')
     expect(await gate('Write', { file_path: file, content: `- token ${TOKEN}` })).toMatch(/credential/)

@@ -149,3 +149,18 @@ CREATE INDEX clone_sweep_result_freed ON clone_sweep_result(at) WHERE action <> 
 ALTER TABLE dream_night ADD COLUMN clones_until TEXT, ADD COLUMN clones_ended_at TEXT,
   ADD COLUMN clones_cut BOOLEAN NOT NULL DEFAULT false;
 `
+
+/**
+ * How many memory lines with a contact, a secret or a credential path each dream had refused or
+ * removed, and the one clean-up per agent of such lines dreams wrote before the filter existed.
+ */
+export const DREAM_NOTE_FILTER = `
+ALTER TABLE dream_run ADD COLUMN memory_filtered INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE memory_cleanup (
+  task_id TEXT PRIMARY KEY REFERENCES task(id) ON DELETE CASCADE,
+  at TEXT NOT NULL,
+  cleaned INTEGER NOT NULL,
+  own INTEGER NOT NULL,
+  revisions JSONB NOT NULL
+);
+`

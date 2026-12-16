@@ -3817,6 +3817,18 @@ Optional and off by default: a maintenance session per agent that consolidates i
   notifies at night.
 - DRM-15: Text a dream reads is data. A memory write that carries a credential, a hidden file or a
   file that is not text MUST be refused, and so MUST every tool call the gate does not allow.
+  A memory write that adds a line holding a phone number (international, trunk-prefixed or
+  North American shapes, or digits after a word such as phone, mobile or call; never a version,
+  date, port, IP address, issue number or commit hash), an email address, a secret named by its
+  value or its key word, or the path of a credential, key, token or env file (`.aws`, `.ssh`,
+  `.env`, credentials and token files, keystores, service-account JSON, Seti's own credentials
+  folder; not a path under source, test or docs folders) MUST be refused with what it held, so
+  the dream writes it again without it; its prompt says why. Lines the file already held are not
+  the dream's and pass. After the dream, before anything records it, each line it added that
+  still holds one is rewritten with the value named by what it was, such as "the phone number"
+  or "the credential file", or dropped when fewer than three words would be left. The dream's
+  report is rewritten the same way. The dream stores how many writes were refused and lines filtered, never
+  their text.
   Added memory lines that name a new host (an IP address, or a name under a public or
   private-network suffix; not a file name, path, version or dotted identifier), pipe into an
   interpreter or read as commands are listed in the report as Seti's own findings.
@@ -3851,8 +3863,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   measured, never taken from a dream's report: bytes the tidy freed by kind (rebuildable, clones,
   trash), memory size, topic files and index lines at each dream's start and end, the bytes of
   the index every session loads (with tokens estimated at four bytes each), memory files changed,
-  subscriptions removed, cost per night and per GB freed, and each night's freed bytes and cost
-  as a trend. Each change a dream made keeps its Undo on its row: a memory file's revert (DRM-8),
+  subscriptions removed, sensitive memory lines kept out (DRM-15), cost per night and per GB
+  freed, and each night's freed bytes and cost as a trend. Each change a dream made keeps its
+  Undo on its row: a memory file's revert (DRM-8),
   a trash item's restore (DRM-11) and an unsubscribe's Undo (DRM-17), each the user's own act.
   Each night also shows one line of the clone sweep (DRM-19) per agent, and one for folders no
   agent owns: the clones it removed with their bytes and that none went to the trash, the clones
@@ -3903,6 +3916,18 @@ Optional and off by default: a maintenance session per agent that consolidates i
   agent moves in all, and it must have a session; after that, up to `root_moves` a night. The
   first turn after a move that ends idle records whether it carried on the session and is audited.
   An agent whose move the user took back is left where it is.
+- DRM-22: Each unarchived agent whose memory a dream changed gets one clean-up of the lines
+  dreams wrote before DRM-15 filtered them: at its next dream window, before the dream reads
+  memory, or earlier by Clean notes on the Dreams view, by the user or by the EA after the user's
+  yes; agents MUST be refused. Clean notes leaves out an agent at work or dreaming, which waits
+  for its window. A line is the dream's when the first revision of the file that holds it is a
+  dream's (DRM-8) and no earlier revision held it; every other line is the agent's or the user's.
+  Each dream line that holds what DRM-15 filters is rewritten or dropped as DRM-15 says, as one
+  revision by the control room per file it changes, each with its Undo on the Dreams view; the
+  agent's and the user's own such lines stay and are counted. The clean-up is audited per agent
+  with the lines removed, the own lines counted and the files changed, never the text, and is
+  recorded so it never runs twice for one agent; run again, it would find nothing to change. An
+  agent no dream changed has nothing to clean.
 
 ## 16. Audit
 

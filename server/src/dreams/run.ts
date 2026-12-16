@@ -345,6 +345,7 @@ export async function runDream(job: DreamJob): Promise<DreamRun | undefined> {
     steps: tally.steps,
     denials: tally.denials,
     memory_changes: after.changes,
+    memory_filtered: after.filtered + (tally.deniedBy.sensitive ?? 0),
     report,
   }
   const heading = { title: job.task.title, night: job.run.night, prompt: DREAM_PROMPT_VERSION }
@@ -368,6 +369,7 @@ export async function runDream(job: DreamJob): Promise<DreamRun | undefined> {
               denials: end.denials,
               denied_by: Object.entries(tally.deniedBy).map(([kind, n]) => `${kind} ${String(n)}`),
               memory_changes: end.memory_changes,
+              memory_filtered: end.memory_filtered,
               config_changes: config.applied.length,
               ...(tidy === null
                 ? {}

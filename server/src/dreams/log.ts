@@ -6,9 +6,11 @@ import {
   type DreamLogRun,
   type DreamTotals,
   type DreamUndoItem,
+  type NoteCleanups,
 } from '@seti/shared'
 import { cloneSweep } from '../store/clone-sweep.js'
 import { dreamLogRows, type CleanupSum, type LogRunRow, type UndoRow } from '../store/dream-log.js'
+import { memoryCleanups } from '../store/memory-cleanups.js'
 import { cloneLines, sweptFreed } from './clone-log.js'
 import { DAY_MS } from './idle.js'
 
@@ -84,6 +86,7 @@ function logRun(row: LogRunRow, parts: RunParts): DreamLogRun {
     memory_before: row.memory_before,
     memory_after: row.memory_after,
     memory_changes: row.memory_changes,
+    filtered: row.memory_filtered,
     freed,
     refused,
     unsubscribed: subscriptions.length,
@@ -122,6 +125,15 @@ function totalsOf(nights: readonly DreamLogNight[]): DreamTotals {
     clones_removed: clones.reduce((total, line) => total + line.removed, 0),
     clones_slimmed: clones.reduce((total, line) => total + line.slimmed, 0),
   }
+}
+
+/** Agents still waiting for the clean-up of dream-written notes, and each that found anything. */
+async function noteCleanups(): Promise<NoteCleanups> {
+  const [pending, found] = await Promise.all([memoryCleanups.pending(), memoryCleanups.found()])
+  const done = await Promise.all(
+    found.map(async ({ revisions, ...row }) => ({ ...row, undo: await memoryCleanups.undo(revisions) })),
+  )
+  return { pending: pending.length, done }
 }
 
 /**
@@ -167,5 +179,5 @@ export async function dreamLog(days: number, at = Date.now()): Promise<DreamLog>
       clones: lines,
     }
   })
-  return { days, nights, totals: totalsOf(nights) }
+  return { days, nights, totals: totalsOf(nights), notes: await noteCleanups() }
 }

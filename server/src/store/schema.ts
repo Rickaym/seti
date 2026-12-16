@@ -34,6 +34,7 @@ import {
   DREAM_CLONE_SWEEP,
   DREAM_MEMORY_MEASURES,
   DREAM_NIGHTS,
+  DREAM_NOTE_FILTER,
   DREAM_PROMPT_VERSION,
   DREAM_PROPOSALS,
   DREAM_RUNS,
@@ -393,4 +394,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 212, name: 'away_last_hours', sql: AWAY_LAST_HOURS },
   { version: 213, name: 'message_search_stats', sql: MESSAGE_SEARCH_STATS },
   { version: 214, name: 'task_folder', sql: TASK_FOLDER },
+  { version: 215, name: 'dream_note_filter', sql: DREAM_NOTE_FILTER },
 ]

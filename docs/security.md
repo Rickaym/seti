@@ -1310,6 +1310,31 @@ Redaction is a second line of defence. A session or key an agent printed has alr
 agent and its model provider, so revoke it (sign the session out, rotate the key) even when Seti
 shows `[redacted]`.
 
+## What dreams keep out of memory
+
+A dream writes notes that every later session of the agent loads, so Seti keeps out of them what
+it would not put in a log: phone numbers, email addresses, secrets and the paths of credential,
+key, token and env files, Seti's own credentials folder among them. The dream's gate refuses a
+memory write that adds such a line and says what it held, the dream's prompt says why, and after
+the dream Seti rewrites any such line it added with the value named by what it was, or drops a
+line that would mean nothing without it. The dream's report is rewritten the same way. The dream
+log and the audit count these lines; neither holds their text
+([DRM-15](protocol.md#152-dreams)).
+
+The detection is conservative so notes stay useful: versions, dates, ports, IP addresses, issue
+numbers, commit hashes and ordinary file paths pass, and so do paths under source, test and docs
+folders, so a note about `src/credentials/` stays. A number written without a phone shape or a
+phone word before it passes too.
+
+Dreams before this filter could write such lines. Clean notes on the Dreams view, or each agent's
+next dream window, runs a one-time clean-up per agent
+([DRM-22](protocol.md#152-dreams)): it changes only lines the revision history shows a dream
+wrote, leaves the agent's and your own lines as they are and counts them, and records one
+revision per changed file with an Undo. Like the dream revisions before it, that revision keeps
+the earlier text so Undo can put it back, so the removed lines stay in Seti's database and its
+backups. A value a dream copied into memory had already reached the model provider, so rotate a
+secret you find there.
+
 ## Inbox relays
 
 Every inbox item the EA reads (an alert, a webhook, a Slack or GitHub event, an agent's message)
