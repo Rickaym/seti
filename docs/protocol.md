@@ -1248,8 +1248,12 @@ interrupted only for that.
   Codex's settings, environment file, sign-in, execution environments, command rules, agent roles
   and user-level instructions, the home's skills, the startup files of its shell in the private home
   and the machine's Codex settings are empty and read-only in its sandbox; every other setting and
-  the command search path are passed on Codex's command line, and the approval policy with every
-  resume and turn, so stored session state cannot lower it. `AGENTS.md` in its folders is input the
+  the command search path are passed on Codex's command line, and the approval policy and reviewer
+  with every start, resume and turn, so stored session state cannot lower them. Codex's MCP token
+  file is empty and read-only too. Before a Codex agent runs anything, Seti MUST read back from
+  Codex every security setting it passed and the thread's approval policy and reviewer, and MUST
+  end the session with an error naming each setting that reads back otherwise or not at all.
+  `AGENTS.md` in its folders is input the
   agent wrote, read as a Claude agent reads `CLAUDE.md`. The startup files of the shell in a Claude
   Code agent's private home and Claude Code's shell snapshot folder are empty and read-only too,
   since its shell reads them before every command, so nothing written there runs in place of a

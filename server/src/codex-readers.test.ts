@@ -69,7 +69,7 @@ describe('readers of a Codex agent', () => {
     const id = await codexTask('codex-ea')
     const rows = (await eaContextStore.recentActivity([id], 100)).get(id) ?? []
     const ends = rows.flatMap((row) => eventsOf(rowEvents(row), 'tool.ended'))
-    expect(ends.map((end) => end.callId)).toContain('call_0004')
+    expect(ends.map((end) => end.callId)).toContain('call_00002')
     expect(JSON.stringify(rows).includes('README.md\\nshell-proof.txt')).toBe(false)
     expect(rows.every((row) => row.kind === 'sdk' && row.runtime === 'codex')).toBe(true)
   })

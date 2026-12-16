@@ -751,11 +751,11 @@ describe("a Codex agent's mounts", () => {
     expect(find(mounts, '/opt/absent/bin')).toEqual([])
   })
 
-  it("cover Codex's sign-in, environments, instructions, roles, skills and the shell's startup files", () => {
+  it("cover Codex's sign-in, MCP tokens, environments, instructions, roles, skills and startup files", () => {
     const mounts = mountsOf(layout({ codex: true }))
     const codex = path.join(home, '.codex')
-    const masked = ['auth.json', 'environments.toml', 'AGENTS.md', 'AGENTS.override.md'].map((name) =>
-      path.join(codex, name),
+    const masked = ['auth.json', '.credentials.json', 'environments.toml', 'AGENTS.md', 'AGENTS.override.md'].map(
+      (name) => path.join(codex, name),
     )
     const startup = ['.zshenv', '.zshenv.zwc', '.zprofile', '.zlogin', '.zshrc', '.bash_profile', '.profile', '.bashrc']
     for (const dest of [...masked, ...startup.map((name) => path.join(home, name))]) {

@@ -26,10 +26,18 @@ const HOST_CONFIG = '/etc/codex'
 
 /**
  * Files in Codex's home that would change how a later session runs: its settings, the variables
- * it loads, its sign-in, the execution environments it sends commands to, and the instructions
- * it gives every session.
+ * it loads, its sign-in, the tokens it sends MCP servers, the execution environments it sends
+ * commands to, and the instructions it gives every session.
  */
-const LOCKED_FILES = ['config.toml', '.env', 'auth.json', 'environments.toml', CODEX_INSTRUCTIONS, 'AGENTS.override.md']
+const LOCKED_FILES = [
+  'config.toml',
+  '.env',
+  'auth.json',
+  '.credentials.json',
+  'environments.toml',
+  CODEX_INSTRUCTIONS,
+  'AGENTS.override.md',
+]
 
 /** Folders in Codex's home: command rules that run commands without asking, and agent roles. */
 const LOCKED_DIRS = ['rules', 'agents']

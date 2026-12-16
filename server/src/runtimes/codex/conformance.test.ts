@@ -39,6 +39,20 @@ async function benchFor(binary: string, shape: Shape): Promise<CodexBench | null
 
 const binary = process.env.SETI_CODEX_BIN ?? ''
 
+interface OfferedTool {
+  name?: string
+  tools?: OfferedTool[]
+}
+
+/** The names of the tools a model request offers, in its tool list or in code mode's input. */
+function offeredTools(body: string): string[] {
+  const request = JSON.parse(body) as { tools?: OfferedTool[]; input?: { type?: string; tools?: OfferedTool[] }[] }
+  const extra = (request.input ?? []).filter((item) => item.type === 'additional_tools')
+  const names = (tools: OfferedTool[]): string[] =>
+    tools.flatMap((tool) => [...(tool.name === undefined ? [] : [tool.name]), ...names(tool.tools ?? [])])
+  return names([...(request.tools ?? []), ...extra.flatMap((item) => item.tools ?? [])])
+}
+
 describe.runIf(process.env.CI === 'true')('the Codex conformance run in CI', () => {
   it('has the pinned binary, so the cases below run instead of skipping', () => {
     expect(binary, 'CI must set SETI_CODEX_BIN (scripts/codex-binary.mjs)').not.toBe('')
@@ -53,6 +67,11 @@ for (const shape of SHAPES) {
       it('offers the model no tool that starts a subagent', () => {
         expect(bench.model.bodies.length).toBeGreaterThan(0)
         expect(bench.model.bodies.filter((body) => body.includes('"spawn_agent"'))).toEqual([])
+      })
+      it("offers the model none of Codex's own question tools, which ask without a card", () => {
+        const offered = bench.model.bodies.flatMap(offeredTools)
+        expect(offered.length).toBeGreaterThan(0)
+        expect(offered.filter((name) => name.includes('request_user_input'))).toEqual([])
       })
     }
   })

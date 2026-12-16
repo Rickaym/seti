@@ -63,6 +63,7 @@ describe("each runtime's word that its session is gone", () => {
   it("is Codex's answer that it has no rollout of the thread it was asked to resume", async () => {
     const child = answering({
       initialize: { result: {} },
+      'config/read': { result: { config: {} } },
       'thread/resume': { error: { code: -32600, message: 'no rollout found for thread id 019a-thread' } },
     })
     const session = codexSession(
@@ -72,6 +73,7 @@ describe("each runtime's word that its session is gone", () => {
         resume: '019a-thread',
         effort: null,
         instructions: '',
+        pinned: [],
         spawn: () => child,
         decide: async () => Promise.resolve({ allow: false, message: 'no' }),
       },
