@@ -222,6 +222,8 @@ export const AUDIT_KINDS = [
   'ea.relay_taken_back',
   'ea.provider_changed',
   'ea.provider_removed',
+  'ea.search_endpoint_changed',
+  'ea.search_endpoint_removed',
   'team.message_posted',
   'team.direct_posted',
   'team.message_delivered',

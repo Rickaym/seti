@@ -50,6 +50,7 @@ import {
   EA_INBOX_RELAYS,
   EA_PASS_TASKS_ON,
   EA_PROVIDER,
+  SEARCH_EMBEDDER,
   EA_INBOX_URGENT,
   EA_INDEX,
   EA_JOIN_ON_OPEN,
@@ -393,4 +394,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 212, name: 'away_last_hours', sql: AWAY_LAST_HOURS },
   { version: 213, name: 'message_search_stats', sql: MESSAGE_SEARCH_STATS },
   { version: 214, name: 'task_folder', sql: TASK_FOLDER },
+  { version: 215, name: 'search_embedder', sql: SEARCH_EMBEDDER },
 ]

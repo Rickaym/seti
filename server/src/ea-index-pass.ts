@@ -1,16 +1,28 @@
-import type { EaIndexStatus } from '@seti/shared'
+import { DEFAULT_EMBEDDING_DIMENSIONS, type EaIndexStatus } from '@seti/shared'
 import { diskPause } from './disk-watch.js'
 import { configureIndex, embedPendingNow, indexStatus, indexTask, indexPrs, refreshVector } from './ea-index.js'
-import { openAiEmbedder, readEmbeddingKey, type Embedder } from './embeddings.js'
+import { endpointEmbedder } from './embeddings.js'
 import { errorText } from './error-text.js'
 import { onOpenPrsFetched } from './prs.js'
 import { onTurnEnd } from './runner.js'
+import { activeEmbedder, spaceOf } from './search-embedder.js'
 import { eaIndex } from './store/ea-index.js'
+import { indexSpace } from './store/search-embedder.js'
 
-/** The embedder the server uses, when the EA's OpenAI key is there. */
-function defaultEmbedder(): Embedder | null {
-  const key = readEmbeddingKey()
-  return key === null ? null : openAiEmbedder(key)
+/**
+ * Hands search and indexing the endpoint in force: Settings' or the host's OpenAI key. Vectors of
+ * another endpoint, model or length are dropped first, so the pass embeds every document again;
+ * true when that happened. Only startup tries to create pgvector.
+ */
+export async function applyEmbedder({ create = false }: { create?: boolean } = {}): Promise<boolean> {
+  const active = await activeEmbedder()
+  const length = active?.length ?? DEFAULT_EMBEDDING_DIMENSIONS
+  const space = active === null ? '' : spaceOf(active)
+  const dropped = active === null ? false : await indexSpace.enter(space)
+  const vector = await eaIndex.enableVector(length, create).catch(() => false)
+  const embedder = active === null ? null : endpointEmbedder(active.config, length)
+  configureIndex({ vector, embedder, space, length })
+  return dropped
 }
 
 const PASS_MS = 15_000
@@ -62,7 +74,7 @@ function passSoon(): void {
 
 /** Sets search up as the database and key allow; the CLI and the server both start here. */
 export async function configureDefaultIndex(): Promise<EaIndexStatus> {
-  configureIndex({ vector: await eaIndex.enableVector().catch(() => false), embedder: defaultEmbedder() })
+  await applyEmbedder({ create: true })
   return indexStatus()
 }
 

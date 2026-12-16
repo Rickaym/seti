@@ -1,4 +1,10 @@
-import type { EaIndexStatus, EaSearchResult, MessageBody, PrInput } from '@seti/shared'
+import {
+  DEFAULT_EMBEDDING_DIMENSIONS,
+  type EaIndexStatus,
+  type EaSearchResult,
+  type MessageBody,
+  type PrInput,
+} from '@seti/shared'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from './app.js'
 import { messages, sql, tasks } from './db.js'
@@ -22,7 +28,7 @@ import { userApi } from './test-api.js'
 import { USER_AUTH } from './test-auth.js'
 import { fakeEmbedder } from './test-embedder.js'
 
-const vectorAvailable = await eaIndex.enableVector()
+const vectorAvailable = await eaIndex.enableVector(DEFAULT_EMBEDDING_DIMENSIONS)
 const app = createApp()
 const { sendRaw } = userApi(app)
 const LOCAL = { host: '127.0.0.1:3006', ...USER_AUTH }
