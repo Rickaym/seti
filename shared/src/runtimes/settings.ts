@@ -69,9 +69,19 @@ export type GeminiSettingsInput = z.input<typeof geminiSettingsInput>
  * The models a Codex agent may pick. gpt-5.5 calls its tools directly; the newer ones call them
  * from scripts Codex's code mode host runs, and CI proves both shapes against a scripted model.
  */
-export const CODEX_MODELS = ['gpt-5.5', 'gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6-luna'] as const
+export const CODEX_MODELS = [
+  'gpt-5.5',
+  'gpt-6.3-astra',
+  'gpt-6.2-sol',
+  'gpt-6.2-astra',
+  'gpt-6.1-terra',
+  'gpt-6-luna',
+] as const
 
-/** Reasoning efforts of those models, without `ultra`, which hands work to subagents. */
+/**
+ * Reasoning efforts of those models, without `ultra`, which hands work to subagents, and
+ * `persistent`, which keeps a turn working unattended.
+ */
 export const CODEX_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 
 const codexModel = z.enum(CODEX_MODELS)

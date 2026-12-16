@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { CODEX_SETTINGS_DEFAULTS, DEFAULT_PROFILE_ID } from '@seti/shared'
 import { afterAll, describe, expect, it, vi } from 'vitest'
+import { CODEX_PIN } from './codex-pin.js'
 import { doctorCodex } from './doctor-codex.js'
 import { codexSettings } from './store/codex-settings.js'
 import { clearConnections, keyConnection } from './test-connections.js'
@@ -36,7 +37,7 @@ describe("the doctor's Codex line", () => {
       ['warn', 'Settings, Connections: add your OpenAI key connection to the default credential'],
     ])
     const own = path.join(scratch, 'codex')
-    fs.writeFileSync(own, '#!/bin/sh\necho "codex-cli 0.171.0"\n', { mode: 0o755 })
+    fs.writeFileSync(own, `#!/bin/sh\necho "codex-cli ${CODEX_PIN.version}"\n`, { mode: 0o755 })
     await codexSettings.set({ ...CODEX_SETTINGS_DEFAULTS, enabled: true, program: own })
     await keyConnection('doctor_openai', 'not-a-key', {
       hosts: ['api.openai.com'],

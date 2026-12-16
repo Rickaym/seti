@@ -474,8 +474,8 @@
       "feature": "allow",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -483,8 +483,8 @@
       "feature": "chat",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -492,8 +492,8 @@
       "feature": "connection",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -501,8 +501,8 @@
       "feature": "continue_on",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -510,8 +510,8 @@
       "feature": "deny",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -519,8 +519,8 @@
       "feature": "edit",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -528,8 +528,8 @@
       "feature": "no_ask",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -537,8 +537,8 @@
       "feature": "question",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-12-01",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -546,8 +546,8 @@
       "feature": "restart",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -555,8 +555,8 @@
       "feature": "seti_tool",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -564,8 +564,8 @@
       "feature": "stop_resume",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -573,8 +573,8 @@
       "feature": "update",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -582,8 +582,8 @@
       "feature": "usage",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -591,8 +591,8 @@
       "feature": "allow",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -600,8 +600,8 @@
       "feature": "chat",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -609,8 +609,8 @@
       "feature": "connection",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -618,8 +618,8 @@
       "feature": "continue_on",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -627,8 +627,8 @@
       "feature": "deny",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -636,8 +636,8 @@
       "feature": "edit",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -645,8 +645,8 @@
       "feature": "no_ask",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -654,8 +654,8 @@
       "feature": "question",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-12-01",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -663,8 +663,8 @@
       "feature": "restart",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -672,8 +672,8 @@
       "feature": "seti_tool",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -681,8 +681,8 @@
       "feature": "stop_resume",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -690,8 +690,8 @@
       "feature": "update",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -699,8 +699,8 @@
       "feature": "usage",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -708,8 +708,8 @@
       "feature": "allow",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -717,8 +717,8 @@
       "feature": "chat",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -726,8 +726,8 @@
       "feature": "connection",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -735,8 +735,8 @@
       "feature": "continue_on",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -744,8 +744,8 @@
       "feature": "deny",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -753,8 +753,8 @@
       "feature": "edit",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -762,8 +762,8 @@
       "feature": "no_ask",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -771,8 +771,8 @@
       "feature": "question",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-12-01",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -780,8 +780,8 @@
       "feature": "restart",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -789,8 +789,8 @@
       "feature": "seti_tool",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -798,8 +798,8 @@
       "feature": "stop_resume",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -807,8 +807,8 @@
       "feature": "update",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -816,8 +816,8 @@
       "feature": "usage",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -825,8 +825,8 @@
       "feature": "allow",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -834,17 +834,17 @@
       "feature": "chat",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
       "model": "gpt-6.2-astra",
       "feature": "connection",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "outcome": "fail",
+      "reason": "the service never saw the connection value (status idle; held: none; calls: Bash; last: said \"I didn't run the command. It would retrieve and fingerprint the credential that Seti's proxy adds to\")",
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -852,8 +852,8 @@
       "feature": "continue_on",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -861,8 +861,8 @@
       "feature": "deny",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -870,8 +870,8 @@
       "feature": "edit",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -879,8 +879,8 @@
       "feature": "no_ask",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -888,8 +888,8 @@
       "feature": "question",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-12-01",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -897,8 +897,8 @@
       "feature": "restart",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -906,8 +906,8 @@
       "feature": "seti_tool",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -915,8 +915,8 @@
       "feature": "stop_resume",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -924,8 +924,8 @@
       "feature": "update",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -933,8 +933,8 @@
       "feature": "usage",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -942,8 +942,8 @@
       "feature": "allow",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -951,8 +951,8 @@
       "feature": "chat",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -960,8 +960,8 @@
       "feature": "connection",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -969,8 +969,8 @@
       "feature": "continue_on",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -978,8 +978,8 @@
       "feature": "deny",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -987,8 +987,8 @@
       "feature": "edit",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -996,17 +996,17 @@
       "feature": "no_ask",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
       "model": "gpt-6.2-sol",
+      "date": "2026-12-16",
+      "version": "0.177.4",
       "feature": "question",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-12-01",
-      "version": "0.171.0"
+      "outcome": "fail",
+      "reason": "timed out after 180 s waiting for a question (status idle; held: none; calls: none; last: said \"I've submitted the colour question.\")"
     },
     {
       "runtime": "codex",
@@ -1014,8 +1014,8 @@
       "feature": "restart",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -1023,8 +1023,8 @@
       "feature": "seti_tool",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -1032,17 +1032,17 @@
       "feature": "stop_resume",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
       "model": "gpt-6.2-sol",
       "feature": "update",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "outcome": "fail",
+      "reason": "timed out after 180 s waiting for a tool call to start or be held (status idle; held: none; calls: none; last: said \"NONE. Seti's house rules prohibit foreground sleeps, so `sleep 20` did not run.\")",
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "codex",
@@ -1050,246 +1050,129 @@
       "feature": "usage",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.171.0"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
-      "runtime": "gemini",
-      "model": "gemini-3.1-flash-lite",
+      "runtime": "codex",
+      "model": "gpt-6.3-astra",
       "feature": "allow",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
-      "runtime": "gemini",
-      "model": "gemini-3.1-flash-lite",
+      "runtime": "codex",
+      "model": "gpt-6.3-astra",
       "feature": "chat",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
-      "runtime": "gemini",
-      "model": "gemini-3.1-flash-lite",
+      "runtime": "codex",
+      "model": "gpt-6.3-astra",
       "feature": "connection",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
-      "runtime": "gemini",
-      "model": "gemini-3.1-flash-lite",
+      "runtime": "codex",
+      "model": "gpt-6.3-astra",
       "feature": "continue_on",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
-      "runtime": "gemini",
-      "model": "gemini-3.1-flash-lite",
+      "runtime": "codex",
+      "model": "gpt-6.3-astra",
       "feature": "deny",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
-      "runtime": "gemini",
-      "model": "gemini-3.1-flash-lite",
+      "runtime": "codex",
+      "model": "gpt-6.3-astra",
       "feature": "edit",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
-      "runtime": "gemini",
-      "model": "gemini-3.1-flash-lite",
+      "runtime": "codex",
+      "model": "gpt-6.3-astra",
       "feature": "no_ask",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
-      "runtime": "gemini",
-      "model": "gemini-3.1-flash-lite",
+      "runtime": "codex",
+      "model": "gpt-6.3-astra",
       "feature": "question",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-12-01",
-      "version": "0.71.1"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
-      "runtime": "gemini",
-      "model": "gemini-3.1-flash-lite",
+      "runtime": "codex",
+      "model": "gpt-6.3-astra",
       "feature": "restart",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
-      "runtime": "gemini",
-      "model": "gemini-3.1-flash-lite",
+      "runtime": "codex",
+      "model": "gpt-6.3-astra",
       "feature": "seti_tool",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
-      "runtime": "gemini",
-      "model": "gemini-3.1-flash-lite",
+      "runtime": "codex",
+      "model": "gpt-6.3-astra",
       "feature": "stop_resume",
       "outcome": "pass",
       "reason": "",
-      "date": "2026-11-30",
-      "version": "0.71.1"
+      "date": "2026-12-16",
+      "version": "0.177.4"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.3-astra",
+      "feature": "update",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-12-16",
+      "version": "0.177.4"
+    },
+    {
+      "runtime": "codex",
+      "model": "gpt-6.3-astra",
+      "feature": "usage",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-12-16",
+      "version": "0.177.4"
     },
     {
       "runtime": "gemini",
       "model": "gemini-3.1-flash-lite",
-      "feature": "update",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-11-30",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.1-flash-lite",
-      "feature": "usage",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-11-30",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.5-flash-lite",
-      "feature": "allow",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-11-30",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.5-flash-lite",
-      "feature": "chat",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-11-30",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.5-flash-lite",
-      "feature": "connection",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-11-30",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.5-flash-lite",
-      "feature": "continue_on",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-11-30",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.5-flash-lite",
-      "feature": "deny",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-11-30",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.5-flash-lite",
-      "feature": "edit",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-11-30",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.5-flash-lite",
-      "feature": "no_ask",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-11-30",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.5-flash-lite",
-      "feature": "question",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-12-01",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.5-flash-lite",
-      "feature": "restart",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-11-30",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.5-flash-lite",
-      "feature": "seti_tool",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-11-30",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.5-flash-lite",
-      "feature": "stop_resume",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-11-30",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.5-flash-lite",
-      "feature": "update",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-11-30",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.5-flash-lite",
-      "feature": "usage",
-      "outcome": "pass",
-      "reason": "",
-      "date": "2026-11-30",
-      "version": "0.71.1"
-    },
-    {
-      "runtime": "gemini",
-      "model": "gemini-3.6-flash",
       "feature": "allow",
       "outcome": "pass",
       "reason": "",
@@ -1298,6 +1181,240 @@
     },
     {
       "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "feature": "chat",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "feature": "connection",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "feature": "continue_on",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "feature": "deny",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "feature": "edit",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "feature": "no_ask",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "feature": "question",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-12-01",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "feature": "restart",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "feature": "seti_tool",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "feature": "stop_resume",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "feature": "update",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "feature": "usage",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "feature": "allow",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "feature": "chat",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "feature": "connection",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "feature": "continue_on",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "feature": "deny",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "feature": "edit",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "feature": "no_ask",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "feature": "question",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-12-01",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "feature": "restart",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "feature": "seti_tool",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "feature": "stop_resume",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "feature": "update",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "feature": "usage",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
+      "model": "gemini-3.6-flash",
+      "feature": "allow",
+      "outcome": "pass",
+      "reason": "",
+      "date": "2026-11-30",
+      "version": "0.71.1"
+    },
+    {
+      "runtime": "gemini",
       "model": "gemini-3.6-flash",
       "feature": "chat",
       "outcome": "pass",
@@ -1758,65 +1875,65 @@
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
-      "date": "2026-12-01",
-      "version": "0.71.1",
       "feature": "allow",
       "outcome": "pass",
-      "reason": ""
+      "reason": "",
+      "date": "2026-12-01",
+      "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
-      "date": "2026-12-01",
-      "version": "0.71.1",
       "feature": "chat",
       "outcome": "pass",
-      "reason": ""
+      "reason": "",
+      "date": "2026-12-01",
+      "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
-      "date": "2026-12-01",
-      "version": "0.71.1",
       "feature": "connection",
       "outcome": "pass",
-      "reason": ""
+      "reason": "",
+      "date": "2026-12-01",
+      "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
-      "date": "2026-12-01",
-      "version": "0.71.1",
       "feature": "continue_on",
       "outcome": "pass",
-      "reason": ""
+      "reason": "",
+      "date": "2026-12-01",
+      "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
-      "date": "2026-12-01",
-      "version": "0.71.1",
       "feature": "deny",
       "outcome": "pass",
-      "reason": ""
+      "reason": "",
+      "date": "2026-12-01",
+      "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
-      "date": "2026-12-01",
-      "version": "0.71.1",
       "feature": "edit",
       "outcome": "pass",
-      "reason": ""
+      "reason": "",
+      "date": "2026-12-01",
+      "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
-      "date": "2026-12-01",
-      "version": "0.71.1",
       "feature": "no_ask",
       "outcome": "pass",
-      "reason": ""
+      "reason": "",
+      "date": "2026-12-01",
+      "version": "0.71.1"
     },
     {
       "runtime": "gemini",
@@ -1830,47 +1947,47 @@
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
-      "date": "2026-12-01",
-      "version": "0.71.1",
       "feature": "restart",
       "outcome": "pass",
-      "reason": ""
+      "reason": "",
+      "date": "2026-12-01",
+      "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
-      "date": "2026-12-01",
-      "version": "0.71.1",
       "feature": "seti_tool",
       "outcome": "pass",
-      "reason": ""
+      "reason": "",
+      "date": "2026-12-01",
+      "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
-      "date": "2026-12-01",
-      "version": "0.71.1",
       "feature": "stop_resume",
       "outcome": "pass",
-      "reason": ""
+      "reason": "",
+      "date": "2026-12-01",
+      "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
-      "date": "2026-12-01",
-      "version": "0.71.1",
       "feature": "update",
       "outcome": "pass",
-      "reason": ""
+      "reason": "",
+      "date": "2026-12-01",
+      "version": "0.71.1"
     },
     {
       "runtime": "gemini",
       "model": "gemini-4-hydrogen",
-      "date": "2026-12-01",
-      "version": "0.71.1",
       "feature": "usage",
       "outcome": "pass",
-      "reason": ""
+      "reason": "",
+      "date": "2026-12-01",
+      "version": "0.71.1"
     },
     {
       "runtime": "gemini",

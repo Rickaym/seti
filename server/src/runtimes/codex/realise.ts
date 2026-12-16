@@ -122,7 +122,8 @@ function compactSettings(rule: CompactRule, declared: boolean): Setting[] {
 /**
  * Every setting the app-server runs with, on its command line, which wins over any config file.
  * Terminals for `tty` commands are off, so nothing typed into a running command escapes a
- * decision; hooks, plugins, apps, goals, memories, skills, analytics, hosted web search and
+ * decision; hooks, plugins, apps, goals, memories, skills, analytics, hosted web search, the
+ * config tools that propose another reasoning effort (`persistent` among them) and
  * its own question tool (agents ask with ask_question) are off, as are subagents, which newer
  * models' catalog entries turn on unless `agents` is off.
  * Commands get no shell snapshot, which every later command would source, and the sandbox's
@@ -151,6 +152,7 @@ function overrides(provider: CodexProvider, model: string, searchPath: string | 
     ['features.multi_agent_v2', false],
     ['agents.enabled', false],
     ['features.goals', false],
+    ['features.config_tools', false],
     ['features.memories', false],
     ['features.shell_snapshot', false],
     ['skills.include_instructions', false],
@@ -191,7 +193,7 @@ function sandboxedSpawn(launcher: Launcher, provider: CodexProvider, noKey = NO_
   return launcher.spawn
 }
 
-/** Codex's own instructions and built-in tools for a custom model, measured on the pinned 0.171. */
+/** Codex's own instructions and built-in tools for a custom model, measured on the pinned 0.177. */
 export const CODEX_OWN_TOKENS = 5000
 
 /**

@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { CODEX_SETTINGS_DEFAULTS } from '@seti/shared'
 import { afterAll, describe, expect, it, vi } from 'vitest'
+import { CODEX_PIN } from './codex-pin.js'
 import { sql, tasks } from './db.js'
 import { launchPlan } from './launch-plan.js'
 import { setupKey, startingSpec } from './session-spec.js'
@@ -32,7 +33,7 @@ await sql`UPDATE task SET runtime = 'codex', requested_model = 'gpt-5.5' WHERE i
 /** A program of the user's that reports the pinned version, as `codex --version` does. */
 const PROGRAM = path.join(scratch, 'bin', 'codex')
 fs.mkdirSync(path.dirname(PROGRAM))
-fs.writeFileSync(PROGRAM, '#!/bin/sh\necho "codex-cli 0.171.0"\n', { mode: 0o755 })
+fs.writeFileSync(PROGRAM, `#!/bin/sh\necho "codex-cli ${CODEX_PIN.version}"\n`, { mode: 0o755 })
 const on = { ...CODEX_SETTINGS_DEFAULTS, enabled: true, program: PROGRAM, default_effort: 'medium' }
 
 const taskOf = async () => {
@@ -52,7 +53,7 @@ describe("a Codex agent's spec and plan", () => {
     await codexSettings.set(CODEX_SETTINGS_DEFAULTS)
     await expect(startingSpec(await taskOf())).rejects.toThrow(/Codex is off/)
     await codexSettings.set({ ...on, program: null })
-    await expect(startingSpec(await taskOf())).rejects.toThrow(/Codex 0\.171\.0 is not installed yet/)
+    await expect(startingSpec(await taskOf())).rejects.toThrow(`Codex ${CODEX_PIN.version} is not installed yet`)
   })
 
   it("starts the program the user named, with the agent's model and the default effort", async () => {
