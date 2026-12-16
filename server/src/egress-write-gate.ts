@@ -1,8 +1,13 @@
-import type { IncomingMessage, ServerResponse } from 'node:http'
+import { createHash, randomUUID } from 'node:crypto'
+import type { IncomingMessage, OutgoingHttpHeader, ServerResponse } from 'node:http'
+import type https from 'node:https'
 import type { EgressWrite, EgressWriteAnswer } from '@seti/shared'
-import type { Target } from './egress-answers.js'
+import { OVERRIDDEN_METHOD, type Target } from './egress-answers.js'
 import { BODY_LIMIT, identity, readUpTo, type BodyPlan } from './egress-body.js'
+import { withBranchFacts } from './egress-branch-facts.js'
+import { githubLookup, type GitHubLookup, type Route } from './egress-github-get.js'
 import { isGitHub } from './egress-hosts.js'
+import { overridesMethod } from './egress-path.js'
 import { classifyGitHub, settleWithBody, type BodyNeed } from './egress-writes.js'
 
 /** Decides a credentialed write the proxy read; rejects when Seti cannot say. */
@@ -28,6 +33,13 @@ async function waitFor(check: WriteCheck, write: EgressWrite, res: ServerRespons
   } finally {
     clearInterval(beat)
   }
+}
+
+const OVERRIDDEN: Extract<EgressWriteAnswer, { allow: false }> = {
+  allow: false,
+  status: 403,
+  reason: 'Seti refuses another method than the request names',
+  body: OVERRIDDEN_METHOD,
 }
 
 const UNCHECKED: EgressWriteAnswer = {
@@ -77,17 +89,47 @@ function refuse(res: ServerResponse, refusal: Extract<EgressWriteAnswer, { allow
   res.end(refusal.body)
 }
 
+/** The check for a request that carries a credential, and lookups with that credential. */
+export function writeGate(
+  authorization: OutgoingHttpHeader | undefined,
+  check: WriteCheck | undefined,
+  route: Route,
+  agent: https.Agent,
+): { check: WriteCheck | undefined; lookup: GitHubLookup | undefined } {
+  if (authorization === undefined) {
+    return { check: undefined, lookup: undefined }
+  }
+  return { check, lookup: typeof authorization === 'string' ? githubLookup(route, agent, authorization) : undefined }
+}
+
+const sha256 = (body: Buffer) => createHash('sha256').update(body).digest('hex')
+
+/** A request to the proxy's gate, and how to ask GitHub with the credential it carries. */
+interface Gated {
+  target: Target
+  req: IncomingMessage
+  res: ServerResponse
+  plan: BodyPlan
+  lookup?: GitHubLookup | undefined
+}
+
 /**
  * Holds a request to GitHub until Seti decides it when it writes: a read passes untouched, a
- * write goes on only on Seti's allow. Returns how the body goes on, or null once answered.
+ * write goes on only on Seti's allow, and one that could be read as another method is refused.
+ * Returns how the body goes on, or null once answered.
  */
 export async function gateWrite(
-  { target, req, res, plan }: { target: Target; req: IncomingMessage; res: ServerResponse; plan: BodyPlan },
+  { target, req, res, plan, lookup }: Gated,
   check: WriteCheck | undefined,
   keepAliveMs = KEEP_ALIVE_MS,
 ): Promise<BodyPlan | null> {
   if (check === undefined || !isGitHub(target.host)) {
     return plan
+  }
+  if (overridesMethod(target.host.toLowerCase(), req.url ?? '/', req.headers)) {
+    refuse(res, OVERRIDDEN)
+    req.resume()
+    return null
   }
   const classified = classifyGitHub(target.host, req.method ?? 'GET', req.url ?? '/')
   if (classified.read) {
@@ -97,11 +139,13 @@ export async function gateWrite(
   if (read === null) {
     return null
   }
-  const write =
+  const settled =
     classified.need === null ? classified.write : settleWithBody(classified.write, classified.need, read.body)
-  if (write === null) {
+  if (settled === null) {
     return read.plan
   }
+  const digest = read.body === null ? randomUUID() : sha256(read.body)
+  const write = { ...(await withBranchFacts(settled, lookup)), digest }
   const answer = await waitFor(check, write, res, keepAliveMs)
   if (answer.allow) {
     return read.plan

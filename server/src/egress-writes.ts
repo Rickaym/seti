@@ -1,6 +1,7 @@
 import { isGitHubOwner, type EgressWrite } from '@seti/shared'
 import { dangerWithBody, graphqlDanger, restDanger } from './egress-danger.js'
-import { parsed, readGraphql } from './egress-graphql.js'
+import { parsed, readGraphql, UNNAMED_MERGE } from './egress-graphql.js'
+import { branchOf, routePath, sentPath } from './egress-path.js'
 import { repoPathOf, repoTail } from './egress-repo-path.js'
 import { READ_METHODS } from './read-kinds.js'
 
@@ -8,7 +9,14 @@ import { READ_METHODS } from './read-kinds.js'
 export type BodyNeed = 'graphql' | 'lfs' | 'pack' | 'merge' | 'visibility' | 'release' | 'contents'
 
 /** A GitHub request as the proxy classifies it from its head: a read, or a write. */
-export type Classified = { read: true } | { read: false; write: EgressWrite; need: BodyNeed | null }
+export type Classified = { read: true } | Write
+
+/** A request the proxy classifies as a write, and what it reads of the body to settle it. */
+interface Write {
+  read: false
+  write: EgressWrite
+  need: BodyNeed | null
+}
 
 const READ: Classified = { read: true }
 
@@ -35,13 +43,19 @@ function apiRepoOf(pathname: string): string | null {
 const writeOf = (
   base: Omit<EgressWrite, 'refs' | 'mutations' | 'merge' | 'danger'>,
   need: BodyNeed | null = null,
-): Classified => ({
+): Write => ({
   read: false,
   write: { ...base, refs: [], mutations: [], merge: null, danger: null },
   need,
 })
 
 const REST_MERGE = /^\/pulls\/(\d+)\/merge$/
+
+/** Merging one branch into another through the API, which merges a pull request's head too. */
+const BRANCH_MERGE = /^\/merges$/
+
+/** Moving a branch to a commit through the API, as a push does. */
+const REF_MOVE = /^\/git\/refs\/heads\/(.+)$/
 
 /** A commit through the contents API, onto the branch its body names or the default one. */
 const CONTENTS = /^\/contents\/./
@@ -68,20 +82,69 @@ function gitClass(method: string, pathname: string): Classified {
   return READ_METHODS.has(method) ? READ : writeOf(base)
 }
 
+/** A write Seti cannot tie to what it does, which asks as a merge does; it reads no body. */
+function unnamed(host: string, method: string, path: string, shaped: Classified): Classified {
+  const kind = host === 'github.com' ? 'push' : 'api'
+  const write = shaped.read ? writeOf({ host, method, path, kind, repo: null }).write : shaped.write
+  return { read: false, write: { ...write, merge: UNNAMED_MERGE }, need: null }
+}
+
+/** Whether two readings of a write agree on what it does: merge, destroy, body read. */
+const sameShape = (one: Classified, other: Classified) =>
+  !one.read &&
+  !other.read &&
+  one.need === other.need &&
+  (one.write.merge === null) === (other.write.merge === null) &&
+  one.write.danger?.kind === other.write.danger?.kind
+
+/** A request by its route path: a git path on github.com, or one of the API's. */
+function byRoute(host: string, verb: string, route: string, query: string): Classified {
+  if (host === 'github.com') {
+    return gitClass(verb, route)
+  }
+  if (route.toLowerCase() === '/graphql' && query !== '') {
+    return unnamed(host, verb, route, READ)
+  }
+  return READ_METHODS.has(verb) ? READ : apiClass(host, verb, route)
+}
+
 /**
  * How a request to one of GitHub's hosts reads: a read the proxy lets through, or a write with
- * its repository where the path names one. Anything the proxy cannot tell is a write.
+ * its repository where the path names one. It reads the path as GitHub's router would; a write
+ * spelled otherwise than plainly, or that reads otherwise in another case, asks as a merge.
  */
 export function classifyGitHub(host: string, method: string, requestPath: string): Classified {
   const verb = method.toUpperCase()
+  const name = host.toLowerCase()
   const url = URL.canParse(requestPath, 'https://x') ? new URL(requestPath, 'https://x') : null
-  if (url === null) {
-    return writeOf({ host, method: verb, path: '', kind: host === 'github.com' ? 'push' : 'api', repo: null })
+  if (url === null || !requestPath.startsWith('/')) {
+    return unnamed(name, verb, '', READ)
   }
-  if (host === 'github.com') {
-    return gitClass(verb, url.pathname)
+  const route = routePath(url.pathname)
+  const shaped = byRoute(name, verb, route, url.search)
+  const lower = byRoute(name, verb, route.toLowerCase(), url.search)
+  if (shaped.read && lower.read) {
+    return shaped
   }
-  return READ_METHODS.has(verb) ? READ : apiClass(host, verb, url.pathname)
+  const plain = route === sentPath(requestPath) && sameShape(shaped, lower)
+  return plain ? shaped : unnamed(name, verb, route, shaped)
+}
+
+/** A write to a repository's API route that merges or moves a branch; null for any other. */
+function branchWrite(verb: string, tail: string, write: EgressWrite): Write | null {
+  const merged = verb === 'PUT' ? REST_MERGE.exec(tail) : null
+  if (write.host === 'api.github.com' && merged !== null) {
+    const merge = { number: Number(merged[1]), node: null, method: null, auto: false }
+    return { read: false, write: { ...write, merge }, need: 'merge' }
+  }
+  if ((verb === 'PUT' || verb === 'DELETE') && CONTENTS.test(tail)) {
+    return { read: false, write, need: 'contents' }
+  }
+  if (verb === 'POST' && BRANCH_MERGE.test(tail)) {
+    return { read: false, write: { ...write, merge: UNNAMED_MERGE }, need: null }
+  }
+  const moved = verb === 'PATCH' ? REF_MOVE.exec(tail) : null
+  return moved === null ? null : { read: false, write: { ...write, refs: [branchOf(moved[1] ?? '')] }, need: null }
 }
 
 /** A write to GitHub's API: GraphQL, a merge, a destructive change, or an ordinary write. */
@@ -91,14 +154,9 @@ function apiClass(host: string, verb: string, pathname: string): Classified {
   if (host === 'api.github.com' && verb === 'POST' && pathname === '/graphql') {
     return { read: false, write, need: 'graphql' }
   }
-  const tail = repoTail(pathname) ?? ''
-  const merged = verb === 'PUT' ? REST_MERGE.exec(tail) : null
-  if (host === 'api.github.com' && merged !== null) {
-    const merge = { number: Number(merged[1]), node: null, method: null, auto: false }
-    return { read: false, write: { ...write, merge }, need: 'merge' }
-  }
-  if ((verb === 'PUT' || verb === 'DELETE') && CONTENTS.test(tail)) {
-    return { read: false, write, need: 'contents' }
+  const branching = branchWrite(verb, repoTail(pathname) ?? '', write)
+  if (branching !== null) {
+    return branching
   }
   const danger = restDanger(verb, pathname)
   return danger === null
@@ -175,13 +233,25 @@ function restMethod(body: Buffer): 'merge' | 'squash' | 'rebase' {
   return typeof method === 'string' && MERGE_METHODS.has(method) ? (method as 'merge' | 'squash' | 'rebase') : 'merge'
 }
 
-/** The write once its body is read: a GraphQL query or LFS download is a read after all. */
+/** A push with the refs it updates; one whose refs Seti cannot read may move any branch. */
+function withRefs(write: EgressWrite, body: Buffer | null): EgressWrite {
+  const refs = body === null ? null : pushedRefs(body)
+  return refs === null ? { ...write, merge: UNNAMED_MERGE } : { ...write, refs: refs.slice(0, 50) }
+}
+
+/**
+ * The write once its body is read: a GraphQL query or LFS download is a read after all. A GraphQL
+ * write or push whose body Seti did not read in full (too large, compressed) asks as a merge.
+ */
 export function settleWithBody(write: EgressWrite, need: BodyNeed, body: Buffer | null): EgressWrite | null {
   if (need === 'contents') {
     return { ...write, refs: [contentsBranch(body)] }
   }
+  if (need === 'pack') {
+    return withRefs(write, body)
+  }
   if (body === null) {
-    return write
+    return need === 'graphql' ? { ...write, merge: UNNAMED_MERGE } : write
   }
   if (need === 'graphql') {
     return withGraphql(write, body)
@@ -192,8 +262,5 @@ export function settleWithBody(write: EgressWrite, need: BodyNeed, body: Buffer 
   if (need === 'visibility' || need === 'release') {
     return { ...write, danger: write.danger === null ? null : dangerWithBody(write.danger, need, body) }
   }
-  if (need === 'merge') {
-    return write.merge === null ? write : { ...write, merge: { ...write.merge, method: restMethod(body) } }
-  }
-  return { ...write, refs: (pushedRefs(body) ?? []).slice(0, 50) }
+  return write.merge === null ? write : { ...write, merge: { ...write.merge, method: restMethod(body) } }
 }

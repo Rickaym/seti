@@ -1,3 +1,4 @@
+import { branchPath } from './egress-path.js'
 import { gh, viewerLogin } from './github.js'
 import { cache } from './redis.js'
 
@@ -33,7 +34,7 @@ export async function baseBranch(repo: string, branch: string): Promise<boolean>
   try {
     const key = `gh:protected:${repo.toLowerCase()}:${branch}`
     const flag = await cache.remember(key, PROTECTION_S, async () =>
-      (await gh(['api', `repos/${repo}/branches/${encodeURIComponent(branch)}`, '--jq', '.protected'])).trim(),
+      (await gh(['api', `repos/${repo}/branches/${branchPath(branch)}`, '--jq', '.protected'])).trim(),
     )
     return flag !== 'false'
   } catch (e) {
@@ -92,8 +93,7 @@ export async function branchRisk(repo: string, branch: string): Promise<string |
     return 'the default branch'
   }
   try {
-    const name = encodeURIComponent(branch)
-    if ((await gh(['api', `repos/${repo}/branches/${name}`, '--jq', '.protected'])).trim() === 'true') {
+    if ((await gh(['api', `repos/${repo}/branches/${branchPath(branch)}`, '--jq', '.protected'])).trim() === 'true') {
       return 'a protected branch'
     }
     const authors = await gh([

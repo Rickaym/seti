@@ -158,11 +158,11 @@ async function askUser(task: Task, write: EgressWrite, read: Read, held: string 
   return timedOut ? unansweredAnswer(write) : deniedAnswer(write, result.message)
 }
 
-/** Writes waiting for the user, by agent and write, so a retry waits on the same answer. */
+/** Writes waiting for the user, by agent, write and body; only a retry shares an answer. */
 const holding = new Map<string, Promise<EgressWriteAnswer>>()
 
 async function holdOpen(task: Task, write: EgressWrite, read: Read, held: string | null): Promise<EgressWriteAnswer> {
-  const key = [task.id, write.method, write.path, ...write.refs, write.merge?.node ?? ''].join(' ')
+  const key = [task.id, write.method, write.path, ...write.refs, write.merge?.node ?? '', write.digest ?? ''].join(' ')
   const waiting = holding.get(key)
   if (waiting !== undefined) {
     return waiting

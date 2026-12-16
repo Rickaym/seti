@@ -137,9 +137,9 @@ describe("the proxy grant of an agent's own command", () => {
     }
     expect(await pushCall(granted, call, new AbortController().signal)).toEqual({})
     expect(coveringCall(granted.id, { kinds: ['push'], repo: 'my-org/tool' }, 'any')).toBe('toolu_grant')
-    expect(coveringCall(granted.id, { kinds: ['merge'], repo: 'my-org/tool' }, 'any')).toBe('toolu_grant')
+    expect(coveringCall(granted.id, { kinds: ['merge'], repo: 'my-org/tool', pr: 3 }, 'any')).toBe('toolu_grant')
     expect(
-      coveringCall(granted.id, { kinds: ['merge'], repo: 'my-org/tool' }),
+      coveringCall(granted.id, { kinds: ['merge'], repo: 'my-org/tool', pr: 3 }),
       'no rule of the user allowed it',
     ).toBeNull()
     followCallGrants(granted.id, [
@@ -157,7 +157,7 @@ describe("the proxy grant of an agent's own command", () => {
       cwd: root,
     }
     await pushCall(granted, call, new AbortController().signal)
-    expect(coveringCall(granted.id, { kinds: ['merge'], repo: 'my-org/tool' })).toBe('toolu_ruled')
+    expect(coveringCall(granted.id, { kinds: ['merge'], repo: 'my-org/tool', pr: 3 })).toBe('toolu_ruled')
   })
 
   it('grants nothing for a command that names no write, such as a test run', async () => {
@@ -174,7 +174,7 @@ describe("the proxy grant of an agent's own command", () => {
     expect(coveringCall(granted.id, { kinds: ['review'], repo: null })).toBe('toolu_cli')
     expect(coveringCall(granted.id, { kinds: ['rerun'], repo: 'my-org/tool' })).toBe('toolu_cli')
     expect(coveringCall(granted.id, { kinds: ['workflow'], repo: 'my-org/tool' })).toBe('toolu_cli')
-    expect(coveringCall(granted.id, { kinds: ['merge'], repo: 'my-org/tool' })).not.toBe('toolu_cli')
+    expect(coveringCall(granted.id, { kinds: ['merge'], repo: 'my-org/tool', pr: 3 })).not.toBe('toolu_cli')
   })
 
   it('names the one PR a merge command merges, and the delete of its own branch', async () => {

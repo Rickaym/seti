@@ -1,10 +1,13 @@
 import type { EgressWrite, RequestPlain } from '@seti/shared'
+import { branchOf } from './egress-path.js'
 import { repoTail } from './egress-repo-path.js'
 import { DEFAULT_REF } from './egress-writes.js'
 
 /** API writes Seti names, by method and path after /repos/<owner>/<repo>, worded as in PERM-19. */
 const API_WRITES: readonly [string, RegExp, (repo: string, n: string) => string][] = [
   ['PUT', /^\/pulls\/(\d+)\/merge$/, (repo, n) => `Merge ${repo}#${n}`],
+  ['POST', /^\/merges$/, (repo) => `Merge one branch into another in ${repo}`],
+  ['PATCH', /^\/git\/refs\/heads\/(.+)$/, (repo, branch) => `Move branch ${branchOf(branch)} in ${repo}`],
   ['POST', /^\/issues\/(\d+)\/comments$/, (repo, n) => `Comment on ${repo}#${n}`],
   ['POST', /^\/pulls\/(\d+)\/(?:comments|reviews)$/, (repo, n) => `Review ${repo}#${n}`],
   ['PATCH', /^\/(?:pulls|issues)\/(\d+)$/, (repo, n) => `Edit ${repo}#${n}`],
@@ -64,13 +67,13 @@ function apiHeadline(write: EgressWrite, repo: string): string {
   return write.method === 'DELETE' ? `Delete through the API in ${repo}` : `Write to ${repo} through the API`
 }
 
-function pushHeadline(refs: readonly string[], repo: string): string {
+function pushHeadline(refs: readonly string[], repo: string, unread: boolean): string {
   const [only] = refs
   if (refs.length > 1) {
     return `Push ${String(refs.length)} branches and tags to ${repo}`
   }
   if (only === undefined) {
-    return `Push to ${repo}`
+    return unread ? `Push to ${repo}, to branches Seti could not read` : `Push to ${repo}`
   }
   if (only.startsWith('delete ')) {
     return `Delete ${only.slice('delete '.length)} on ${repo}`
@@ -81,7 +84,7 @@ function pushHeadline(refs: readonly string[], repo: string): string {
 /** The write in plain words, as the request's headline reads: "Push feat/x to acme/web". */
 export function writeHeadline(write: EgressWrite): string {
   const repo = write.repo ?? 'a repository on GitHub'
-  return write.kind === 'push' ? pushHeadline(write.refs, repo) : apiHeadline(write, repo)
+  return write.kind === 'push' ? pushHeadline(write.refs, repo, write.merge !== null) : apiHeadline(write, repo)
 }
 
 /** The request's words: the headline and who sent it, never answerable from a notification. */

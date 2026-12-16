@@ -33,7 +33,9 @@ async function pullOf(write: EgressWrite): Promise<Read['pull']> {
 
 /**
  * Whether a write updates the repository's default branch or a protected one, as a push, a
- * contents commit or a commit through GraphQL, which merges into it by another route.
+ * contents commit, a branch moved through the API or a commit through GraphQL, which merges into
+ * it by another route. What GitHub told the proxy with the write's own credential decides; the
+ * host's gh reads a branch the proxy said nothing of.
  */
 async function toBase(write: EgressWrite, repo: string | null): Promise<boolean> {
   const branches = write.refs.filter((ref) => !ref.startsWith('tag ') && !ref.startsWith('delete '))
@@ -43,7 +45,8 @@ async function toBase(write: EgressWrite, repo: string | null): Promise<boolean>
   if (branches.includes(DEFAULT_REF)) {
     return true
   }
-  const bases = await Promise.all(branches.map(async (branch) => baseBranch(repo, branch)))
+  const told = new Map((write.bases ?? []).map(({ branch, base }) => [branch, base]))
+  const bases = await Promise.all(branches.map(async (branch) => told.get(branch) ?? baseBranch(repo, branch)))
   return bases.includes(true)
 }
 
@@ -53,7 +56,7 @@ async function toBase(write: EgressWrite, repo: string | null): Promise<boolean>
  */
 export async function byRepoName(write: EgressWrite): Promise<EgressWrite> {
   const id = write.host === 'github.com' ? null : repoIdOf(write.path)
-  if (id === null) {
+  if (id === null || write.repo !== `repository ${id}`) {
     return write
   }
   const repo = await repoOfId(id)

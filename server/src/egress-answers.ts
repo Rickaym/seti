@@ -40,6 +40,10 @@ export const connectorOff = (id: string) =>
 export const UPGRADED_WRITE =
   'Seti sandbox proxy: a write to GitHub cannot ask for a protocol upgrade. Send it plainly.'
 
+/** Why the proxy refuses a request to GitHub that another method could be read from. */
+export const OVERRIDDEN_METHOD =
+  'Seti sandbox proxy: a request to GitHub cannot name another method than its own. Send it as that method.'
+
 export function refuseSocket(socket: Duplex, status: number, reason: string, body: string): void {
   const length = String(Buffer.byteLength(body))
   socket.end(

@@ -159,7 +159,10 @@ describe('the GitHub request classifier', () => {
     expect(readGraphql(Buffer.from('{not json'))).toMatchObject({ reads: false, merge: UNNAMED_MERGE })
     const write = writeOf('api.github.com', 'POST', '/graphql')
     expect(write).toMatchObject({ kind: 'api', repo: null, mutations: [] })
-    expect(settleWithBody(write, 'graphql', null)).toEqual(write)
+    expect(settleWithBody(write, 'graphql', null), 'a body Seti did not read').toEqual({
+      ...write,
+      merge: UNNAMED_MERGE,
+    })
     expect(settleWithBody(write, 'graphql', json({ query: view }))).toBeNull()
   })
 

@@ -553,12 +553,20 @@ your Yes to the agent's own `gh pr merge` covers the merge it makes for that pul
 proxy does not ask again, while a merge from a script or another process asks.
 
 A merge is any write that lands on the default branch or a protected one: a pull request merge, a
-push, a commit through the contents API or GraphQL `createCommitOnBranch`, whichever way the
-request names the repository (by owner and name, or by id). Where Seti cannot read a branch's
-protection, it treats the branch as protected. The proxy parses a GraphQL request as GitHub does,
-so a fragment, an alias or a variable cannot hide a merge or change which pull request it names.
-A request it cannot parse in full, or one that runs a merge beside other mutations, asks as a
-merge without naming a pull request. A write to GitHub that asks for a protocol upgrade is refused.
+branch merged into another, a push, a branch moved through the API, a commit through the contents
+API or GraphQL `createCommitOnBranch`, whichever way the request names the repository (by owner and
+name, or by id). The proxy asks GitHub about the branch with the same credential the write carries,
+so a repository your host's own `gh` login cannot see reads the same as one it can. A branch counts
+as protected when its protection flag says so, or when a ruleset requires a pull request, status
+checks, a merge queue or deployments for it, or restricts updates to it. Where that credential
+cannot read rulesets, only the default branch and the protection flag count, so a branch that only
+a ruleset protects is then not held as a merge. Where GitHub does not answer, the branch counts as
+protected until it does. The proxy parses a GraphQL request as GitHub does, so a fragment, an alias
+or a variable cannot hide a merge or change which pull request it names. A request it cannot parse
+in full, cannot read in full (too large or compressed), that runs a merge beside other mutations, or
+whose path is spelled otherwise than plainly asks as a merge without naming a pull request. A write
+to GitHub that asks for a protocol upgrade, or that names another method than its own, is refused.
+Your Yes covers the request you saw: a request with another body asks on its own.
 
 Destructive changes ask in Bypass too: deleting a repository, a release, a package, a tag a
 release uses or a branch that is the default, protected or someone else's open PR; changing

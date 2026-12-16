@@ -1,5 +1,6 @@
 import type { EgressDanger, EgressWrite } from '@seti/shared'
 import { parsed } from './egress-graphql.js'
+import { branchOf } from './egress-path.js'
 import { repoTail } from './egress-repo-path.js'
 
 type Danger = NonNullable<EgressWrite['danger']>
@@ -65,7 +66,10 @@ export function restDanger(method: string, path: string): { danger: Danger; body
     for (const route of tail === null ? [] : table) {
       const match = route.methods.includes(method) ? route.shape.exec(tail ?? '') : null
       if (match !== null) {
-        return { danger: { kind: route.kind, target: match[1] ?? null, detail: null }, body: route.body ?? null }
+        return {
+          danger: { kind: route.kind, target: match[1] === undefined ? null : branchOf(match[1]), detail: null },
+          body: route.body ?? null,
+        }
       }
     }
   }
