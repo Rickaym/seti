@@ -21,6 +21,8 @@ const MOD_NEEDS = modBuildNeeds(path.resolve(import.meta.dirname, '../mods'))
 const ON_DEMAND_MODULE = libraryPattern(MOD_NEEDS.onDemand)
 /** Mods' asset folders, the sheet worker and the icon fonts load only when a view asks for them. */
 const ON_DEMAND_ASSET = /^(assets\/sheet-worker-[\w-]+\.js|assets\/nerd-symbols-[\w-]+\.woff2|mod-assets\/.+)$/
+/** Terminal fonts besides the default download only when a terminal uses one. */
+const TERMINAL_FONT_ASSET = /^assets\/(fira-code|cascadia-code|ibm-plex-mono|source-code-pro)-[\w-]+\.woff2?$/
 
 /** Chunks only an on-demand library reaches, with their styles and files, and on-demand assets. */
 function onDemandFiles(bundle: Rolldown.OutputBundle): Set<string> {
@@ -43,7 +45,7 @@ function onDemandFiles(bundle: Rolldown.OutputBundle): Set<string> {
   const lazy = chunks.filter((chunk) => !app.has(chunk.fileName))
   const appFiles = new Set(chunks.filter((chunk) => app.has(chunk.fileName)).flatMap(chunkAssets))
   const lazyFiles = lazy.flatMap(chunkAssets).filter((name) => !appFiles.has(name))
-  const assets = Object.keys(bundle).filter((name) => ON_DEMAND_ASSET.test(name))
+  const assets = Object.keys(bundle).filter((name) => ON_DEMAND_ASSET.test(name) || TERMINAL_FONT_ASSET.test(name))
   return new Set([...lazy.map((chunk) => chunk.fileName), ...lazyFiles, ...assets])
 }
 

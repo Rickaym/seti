@@ -63,7 +63,7 @@ test("an agent's More sheet opens its Terminal tab on the whole screen, with the
   await run(terminal, 'echo second-$((2+2))')
   await expect(screenOf(terminal)).toContainText('second-4')
   await terminal.getByRole('button', { name: 'More terminal actions' }).tap()
-  await expect(page.getByRole('menuitem')).toHaveText(['Find', 'Restart', 'Rename'])
+  await expect(page.getByRole('menuitem')).toHaveText(['Find', 'Restart', 'Rename', 'Font'])
   await expectFitsPhone(page, 'terminal actions')
   await page.keyboard.press('Escape')
   await terminalTabs(page).first().tap()
