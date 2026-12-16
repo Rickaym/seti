@@ -72,6 +72,14 @@ keeps every tab visible, which hides exactly the faults these scenarios look for
 | `mic-switch`         | Pick another microphone in Settings, EA mid-call                       |
 | `ea-ends-hidden`     | The EA ends the call while the page is hidden                          |
 | `deploy`             | A new build reaches the service worker and Seti restarts mid-call      |
+| `announce`           | Invented held Slack, mail and GitHub calls; what the EA says of each   |
+| `wake`               | Wake word on, Seti joins asleep; "Hey Seti" and a command, ten times   |
+
+`announce` hands the EA invented held calls through the rig (`POST /pilot/requests` on the
+speech services), beside whatever Seti holds, so nothing is sent; its checks read what the EA said
+and fail on a channel's mark or a send's format said aloud. `wake` turns the wake word on through
+the user's API and lets Seti join as the page opens; it counts the phrases that got an answer and
+records how speech to text wrote the name, and a last line without the phrase must go unanswered.
 
 The quiet parts of the caller's audio carry a room's noise floor, or exact zeros in
 `return-quiet-zeros`: a real microphone in a quiet room reads as exact zeros through Chrome's noise
