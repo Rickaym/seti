@@ -6,6 +6,7 @@ description = "Secret-shaped test inputs for Seti's own redaction, demo ids, and
 paths = [
   '''(^|/)ea/tests/test_redact\.py$''',
   '''(^|/)server/src/scrub\.test\.ts$''',
+  '''(^|/)server/src/sensitive\.test\.ts$''',
   '''(^|/)server/src/file-handoff\.test\.ts$''',
   '''(^|/)server/src/mods/ops/net\.test\.ts$''',
   '''(^|/)server/src/knowledge\.test\.ts$''',
