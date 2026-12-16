@@ -3,7 +3,7 @@ import { parseArgs } from 'node:util'
 const USAGE = `Usage:
   ea-index backfill [--env-file <seti.env>]
       Indexes every task message and open PR text the EA's search has not read yet, then embeds
-      new documents when the EA's OpenAI key is available.
+      new documents when an embeddings endpoint is set.
   ea-index status [--env-file <seti.env>]
       Prints how many documents the index holds and how search runs.
 `

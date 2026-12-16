@@ -187,6 +187,10 @@ export const PLATFORM_ROUTES: CoverageTable = {
   'POST /api/revisions/:id/revert': ea('revert_change'),
   'POST /api/revisions/seen': ea('mark_changes_seen'),
   'GET /api/revisions/unseen': ea('list_changes'),
+  'GET /api/search/embedder': user('security', "Search's embeddings endpoint and whether its key is set. Credential"),
+  'PUT /api/search/embedder': user('security', "Set search's embeddings endpoint and key. Credential"),
+  'DELETE /api/search/embedder': user('security', "Remove search's embeddings endpoint and key. Credential"),
+  'POST /api/search/embedder/test': user('security', "Test search's embeddings endpoint with its key. Credential"),
   'GET /api/search': gap(
     "Search across agents' conversations. The user's alone until search_seti changes pass the EA simulation",
   ),

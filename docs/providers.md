@@ -205,9 +205,10 @@ The EA is optional, and Seti works without it. It runs on the same host and need
   use public STUN only and work on the same network. No other TURN server is supported.
 
 Calls run in the browser over WebRTC; there is no phone number to call. The wake phrase uses an
-English wake word model downloaded at install. The EA's search by meaning sends text to OpenAI's
-embeddings API with the OpenAI key and needs [pgvector](setup.md#pgvector); without either, it
-searches by words only. The EA's endpoint, model and keys are set in files on the host
+English wake word model downloaded at install. Search by meaning sends text to the
+[embeddings endpoint](setup.md#embeddings-endpoint) set in Settings, EA, Search, or to OpenAI with
+the host's OpenAI key, and needs [pgvector](setup.md#pgvector); without either, it searches by words
+only. The EA's endpoint, model and keys are set in files on the host
 (`~/.seti/ea.env` and `~/.seti/credentials`), not in Settings.
 
 ## Not supported today

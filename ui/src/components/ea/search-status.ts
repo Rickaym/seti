@@ -29,3 +29,13 @@ export function pgvectorText(status: EaIndexStatus): string {
   }
   return status.pgvector === 'available' ? 'Not created' : 'Not installed'
 }
+
+/** What the pgvector row asks for: nothing, the extension, or the package and then the extension. */
+export function pgvectorHint(status: EaIndexStatus): string {
+  if (status.pgvector_fix === null) {
+    return 'The database extension that finds the nearest meanings.'
+  }
+  return status.pgvector === 'available'
+    ? 'The package is on the database server; a database superuser creates the extension once. Seti picks it up within a minute.'
+    : 'The package is not on the database server. Install it (the first line is for Debian or Ubuntu), then a database superuser creates the extension. Seti picks it up within a minute.'
+}
