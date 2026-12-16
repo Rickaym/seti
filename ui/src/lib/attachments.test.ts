@@ -4,6 +4,7 @@ import {
   attachmentStore,
   outgoing,
   pasteAttachment,
+  renamedTo,
   uniqueName,
   withInline,
   withoutToken,
@@ -62,6 +63,37 @@ describe('the outgoing message', () => {
     })
     expect(outgoing('', [item('[a.json]', 'id-a')]).prompt).toBe('[a.json]')
     expect(outgoing('Plain text ', [item('[c.json]', null)])).toEqual({ prompt: 'Plain text ' })
+  })
+
+  it('sends a renamed file with its name, and line notes below the message in line order', () => {
+    const renamed = { ...item('[retry.py]', 'id-r'), renamed: true }
+    const noted = {
+      ...item('[paste-1.json]', 'id-n'),
+      notes: [
+        { from: 12, to: 18, text: 'this retry loop never backs off' },
+        { from: 3, to: 3, text: 'unused' },
+      ],
+    }
+    expect(outgoing('Look at [paste-1.json]', [renamed, noted])).toEqual({
+      prompt:
+        'Look at [paste-1.json]\n\n[retry.py]\n\nNotes on paste-1.json:\n' +
+        '- line 3: unused\n- lines 12-18: this retry loop never backs off',
+      attachments: [
+        { id: 'id-r', token: '[retry.py]', name: 'retry.py' },
+        { id: 'id-n', token: '[paste-1.json]', name: 'paste-1.json' },
+      ],
+    })
+  })
+
+  it('renames to a safe name apart from the others, and refuses names the server would refuse', () => {
+    expect(renamedTo('  retry loop.PY ', [])).toEqual({ name: 'retry-loop.py' })
+    expect(renamedTo('a.txt', ['a.txt'])).toEqual({ name: 'a-2.txt' })
+    expect(renamedTo('', [])).toEqual({ problem: 'Give the file a name' })
+    expect(renamedTo('src/a.txt', [])).toEqual({ problem: 'A name cannot hold / or \\' })
+    expect(renamedTo('a\tb.txt', [])).toEqual({ problem: 'A name cannot hold control characters' })
+    expect(renamedTo(`${'a'.repeat(96)}.txt`, [`${'a'.repeat(96)}.txt`])).toEqual({
+      problem: 'Keep the name to 100 characters',
+    })
   })
 
   it('drops, inlines and appends tokens in the draft text', () => {

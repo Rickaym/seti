@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { ATTACHMENTS_PER_MESSAGE } from './attachment-limits.js'
+import { attachmentName } from './attachment-names.js'
 
 /** About 1k tokens at 4 characters each, or 30 lines; Claude Code folds 800 only on screen. */
 export const PASTE_FILE_CHARS = 4000
@@ -51,8 +52,12 @@ export interface StagedUpload {
   shown: boolean
 }
 
-/** A staged upload sent with a message, and the text in the message that stands for it. */
-export const attachmentRef = z.object({ id: z.uuid(), token: z.string().min(1).max(300) })
+/** A staged upload sent with a message, the text that stands for it, and a name the user gave it. */
+export const attachmentRef = z.object({
+  id: z.uuid(),
+  token: z.string().min(1).max(300),
+  name: attachmentName.optional(),
+})
 export type AttachmentRef = z.infer<typeof attachmentRef>
 
 export const attachmentRefs = z

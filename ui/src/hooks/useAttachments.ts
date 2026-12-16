@@ -6,11 +6,14 @@ import {
   fileAttachment,
   outgoing,
   pasteAttachment,
+  renamedTo,
   stagedUrl,
+  tokenFor,
   withInline,
   withoutToken,
   type DraftAttachment,
 } from '@/lib/attachments'
+import type { LineNote } from '@/lib/line-notes'
 import { toast } from '@/lib/toast'
 import { sendUpload } from '@/lib/upload-request'
 import type { UploadFailure, UploadState, UploadTotals } from '@/lib/upload-state'
@@ -31,6 +34,12 @@ export interface Attachments {
   drop: (key: string) => void
   /** Puts a new file in an attachment's place, such as an image after marking it up. */
   replace: (key: string, file: File) => void
+  /** Names the file as typed, made safe; returns why a name is refused, or null once renamed. */
+  rename: (key: string, typed: string) => string | null
+  /** Keeps notes on lines of a text file, sent below the message. */
+  setNotes: (key: string, notes: readonly LineNote[]) => void
+  /** The text of a text file, from memory or the server. */
+  textOf: (item: DraftAttachment) => Promise<string>
   /** Sends a stalled or failed file again. */
   retry: (key: string) => void
   /** Puts pasted text back into the draft in place of its token. */
@@ -179,6 +188,28 @@ export function useAttachments(storeKey: string | null, draft: string, setDraft:
     }
   }
 
+  const rename = (key: string, typed: string) => {
+    const item = items.find((other) => other.key === key)
+    if (item === undefined || typed.trim() === item.name) {
+      return null
+    }
+    const taken = items.filter((other) => other.key !== key).map((other) => other.name)
+    const next = renamedTo(typed, taken)
+    if ('problem' in next) {
+      return next.problem
+    }
+    const token = tokenFor(next.name)
+    setItems((prev) =>
+      prev.map((other) => (other.key === key ? { ...other, name: next.name, token, renamed: true } : other)),
+    )
+    setDraft(draft.replace(item.token, token))
+    return null
+  }
+
+  const setNotes = (key: string, notes: readonly LineNote[]) => {
+    setItems((prev) => prev.map((item) => (item.key === key ? { ...item, notes: [...notes] } : item)))
+  }
+
   const retry = (key: string) => {
     toast.dismiss(failureToast(key))
     uploader.retry(key)
@@ -216,6 +247,9 @@ export function useAttachments(storeKey: string | null, draft: string, setDraft:
     addFiles,
     drop,
     replace,
+    rename,
+    setNotes,
+    textOf: async (item) => item.text ?? stagedText(item),
     retry,
     inline,
     message: (text) => outgoing(text, items),
