@@ -84,6 +84,15 @@ one process per project keeps the peak at the largest project instead of the sum
 Up to four projects lint at once, fewer when the machine has fewer cores or less than 4 GB of memory
 per process, and each project's output prints in one piece when it ends.
 
+Outside CI, `pnpm lint` keeps an ESLint cache per project in `node_modules/.cache/seti-lint` and
+lints again only the files whose content changed. A change to the ESLint config, a rule in
+`eslint/`, a tsconfig, Node or a root dev dependency such as ESLint, a plugin or TypeScript drops
+the whole cache. `pnpm lint --changed` lints only the files that differ from `origin/main`,
+committed or not, and untracked ones. Both are for the local loop and can pass where CI fails: a
+typed rule can change its verdict on a file you did not touch when a file it reads types from
+changes, and neither the cache nor `--changed` sees that. CI runs the full lint with no cache, and
+its result decides.
+
 CI adds `pnpm audit`, a gitleaks scan of the PR's commits, the browser specs the change can affect
 in up to twelve shards and again in up to six split-mode shards, the EA's checks, the Android build,
 and the release archive and installer tests. A PR merges only when all of it passes. On CI a failed
