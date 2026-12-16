@@ -1,7 +1,7 @@
 # Contributing to Seti
 
-TLDR: work on a branch, open a PR with a conventional commit title, and run `pnpm check` plus the
-e2e specs you touch before every push. [CLAUDE.md](CLAUDE.md) lists the principles and hard rules
+TLDR: work on a branch, open a PR with a conventional commit title, and run the checks and tests of
+the files you changed before every push; CI runs the rest. [CLAUDE.md](CLAUDE.md) lists the principles and hard rules
 every change respects, for people and agents alike; this page is the reference behind them: setup,
 workflow, tests, recipes, the security checklist, the UI rules and how changes reach users.
 
@@ -45,7 +45,8 @@ time. The same goes the other way: when a review asks for something you think is
 
 1. Branch from `main`. Never commit to `main` directly.
 2. Make the change with its tests and docs. Keep one concern per PR.
-3. Run `pnpm check` and the e2e specs your change touches, then push.
+3. Run the checks, unit tests and e2e specs of the files you changed, then push and read CI's result.
+   `pnpm check` runs everything, for a machine with cores to spare.
 4. Open a PR. Push new commits for review fixes instead of rewriting history; never force-push a
    branch someone else works on. The squash merge folds them into one commit anyway.
 5. Resolve each review thread once a pushed commit fixes it. Leave a thread you dispute open and
@@ -76,7 +77,7 @@ and leave out notes addressed to reviewers or to yourself: the description is pa
 check, the landing page build (`pnpm check:site`), TypeScript, ESLint with zero warnings, knip,
 the unit tests, the EA's ruff, pyright and pytest, and the UI build. The git hooks run a fast
 subset: Prettier, ESLint and the text check on staged files before a commit, commitlint on the
-message, and `pnpm typecheck` and `pnpm knip` before a push. Never skip them with `--no-verify`.
+message, and `pnpm knip` before a push. CI runs the type check. Never skip them with `--no-verify`.
 
 `pnpm lint` runs ESLint once per TypeScript project, each directory with a `tsconfig.json`, through
 `scripts/lint.mjs`. Typed linting keeps every project it opens in memory until the process ends, so

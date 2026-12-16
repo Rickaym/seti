@@ -44,8 +44,9 @@ workflow, the recipes and the security checklist.
 
 Workflow and gates:
 
-- Run `pnpm check` before every push, and the e2e specs your change touches
-  (`pnpm build && pnpm e2e <spec name>`). CI runs the same gates; `main` accepts only passing PRs.
+- Before a push, run the checks, unit tests and e2e specs of the files you changed, once
+  (`pnpm build && pnpm e2e <spec name>`). Leave whole suites and the full lint to CI and read its
+  result; `main` accepts only passing PRs.
 - Node 24 and pnpm (corepack). Never bypass hooks with `--no-verify`.
 - Work on a feature branch and open a PR; never commit to `main` and never force-push a branch
   others use. Merges are squash-only, so the PR title becomes the commit on `main` and the What's
