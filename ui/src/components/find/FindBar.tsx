@@ -26,7 +26,7 @@ interface Naming {
   testId: string
 }
 
-const FIELD = 'h-7 min-w-0 flex-1 border-none bg-transparent focus-visible:ring-0 dark:bg-transparent'
+const FIELD = 'h-7 min-w-0 flex-1 rounded-none border-none bg-transparent focus-visible:ring-0 dark:bg-transparent'
 
 /** Stepping by mouse leaves focus in the field, so Enter keeps stepping and typing keeps editing. */
 const keepTyping = (e: MouseEvent) => {
