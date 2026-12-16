@@ -11,7 +11,7 @@ test("on a phone, Storage's nightly clean totals and an agent's freed line fit t
   await expect(page.getByRole('region', { name: 'Totals' })).toContainText(/Nightly clean freed [\d.]+ GB this week/)
   const row = await storageRow(page, title)
   await row.scrollIntoViewIfNeeded()
-  await expect(row).toContainText('nightly clean freed 40 GB this week')
+  await expect(row).toContainText('nightly clean freed 40.0 GB this week')
   await expectFitsPhone(page, 'the Storage page with the nightly clean')
   await page.screenshot({ path: test.info().outputPath('storage-nightly-phone.png'), fullPage: true })
 })
