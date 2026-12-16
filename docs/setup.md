@@ -82,8 +82,7 @@ gh attestation verify seti-0.1.0.tar.gz --repo rickaym/seti
 The installer is idempotent. Run it again to repair an install: it keeps every secret and setting
 that exists, adds what is missing, and restarts the service. On a release install it first moves
 to the latest release, or to `--version`, with `seti upgrade`. A clone in `~/seti` stays a clone:
-the installer repairs it and builds it as before. Before the first release is published, the
-installer installs from the main branch.
+the installer repairs it and builds it as before.
 
 ## The seti command
 
@@ -96,6 +95,8 @@ installer installs from the main branch.
 | `seti upgrade --version <x.y.z>` | Moves to that release, newer or older                           |
 | `seti rollback`                  | Goes back to the release that ran before                        |
 | `seti doctor`                    | Checks the install and says what to fix                         |
+| `seti setup-code`                | Prints a one-time code that enrolls a passkey                   |
+| `seti roots <command>`           | Moves agents made before roots into one root each (see Server)  |
 | `seti logs`                      | Follows the logs of Seti's services                             |
 | `seti db shape [--out <file>]`   | Describes the database without its data (see Database shape)    |
 
@@ -139,14 +140,14 @@ instead. Without these tools a share link still works and shows the file's sourc
 
 ## What runs where
 
-Seti runs as your user. `seti.service` starts `scripts/start.sh`, which runs the server from the
-clone with the settings in `~/.seti/seti.env`; systemd passes the secrets from
-`~/.seti/credentials` with `LoadCredential=`, so none reaches an environment variable. Seti listens
-on `127.0.0.1` only. Logs are in `journalctl --user -u seti.service`; a request that ends in a
-server error is logged with its method, route, status and error, never its body, query or headers.
+Seti runs as your user. `seti.service` starts `scripts/start.sh`, which runs the server from
+`~/seti/current` (or the clone) with the settings in `~/.seti/seti.env`; systemd passes the secrets
+from `~/.seti/credentials` with `LoadCredential=`, so none reaches an environment variable. Seti
+listens on `127.0.0.1` only. Logs are in `journalctl --user -u seti.service`; a request that ends in
+a server error is logged with its method, route, status and error, never its body, query or headers.
 
 The installer writes its units from `deploy/seti.service` and `deploy/seti-ea.service`, with the
-clone's path, your Node and a marker line. It never replaces a unit file that lacks the marker, so
+install's path, your Node and a marker line. It never replaces a unit file that lacks the marker, so
 a hand-made unit stays as it is. Without systemd (macOS, containers), run Seti in the foreground:
 
 ```sh
@@ -396,13 +397,13 @@ the root, and a Unix socket path takes at most 107 bytes, so Seti refuses to sta
 the root is too deep. Keep it outside `/tmp`, where the sandbox links `/tmp` into each root. An
 agent keeps the root it was made with; changing the variable later leaves existing agents behind.
 
-Agents made before roots existed move into one by themselves, at Storage's nightly clean while
-they are idle, as long as the automatic clean is on: first one agent, then, once that agent ran a turn that carried on its
-session, up to three a night. A move only renames, so an agent whose folders lie on another disk
-or mount than `SETI_AGENTS_ROOT` stays where it is; Settings, Storage marks each such agent "Old
-layout" and its hint says whether and when it moves, or why it stays. Each old folder is left as a
-symlink to its new place until the agent is archived or deleted. The audit log has every move,
-refusal and failure with its paths; a failed move takes all its changes back.
+Agents made before roots existed move into one by themselves, at Storage's nightly clean while they
+are idle, as long as the automatic clean is on: first one agent, then, once that agent ran a turn
+that carried on its session, up to three a night. A move only renames, so an agent whose folders lie
+on another disk or mount than `SETI_AGENTS_ROOT` stays where it is; Settings, Storage marks each
+such agent "Old layout" and its hint says whether and when it moves, or why it stays. Each old
+folder is left as a symlink to its new place until the agent is archived or deleted. The audit log
+has every move, refusal and failure with its paths; a failed move takes all its changes back.
 
 To move agents yourself instead of waiting for the nightly clean, use `seti roots` while Seti runs:
 
@@ -624,7 +625,7 @@ microphone foreground service, so the call keeps hearing you in the background, 
 the microphone and notifications at that call if they are missing. The service asks Seti whether
 the call is still live and ends with it; it needs neither verified app links nor Chrome's
 notification permission, so it works on a Seti reachable only on a VPN. A phone paired before
-this needs pairing again (Settings, Devices) to hold calls. After a call, Settings,
+this needs pairing again (Settings, Sign-in, Phones) to hold calls. After a call, Settings,
 EA, Background mic says whether the call still heard you while you were away.
 
 On Android, Chrome sends call audio to a Bluetooth headset only when Chrome may use Nearby devices
@@ -1468,11 +1469,11 @@ asks something of you, such as a long migration or a setting to flip. Read them 
    without a sandbox and a Seti with no idle sandboxed agent pass; an agent that cannot start fails.
 8. Keeps the newest three releases for `seti rollback` and removes older ones.
 
-When the health check or the launch canary fails, it goes back to the previous release by itself, but only when that
-release knows every migration in the database: a migration that ran is never undone. When the new
-release has migrated the database, Seti stays on it and the message shows the `pg_restore` command
-for the dump taken in step 3. To go back then, stop Seti, restore the dump, and run
-`seti rollback --force`:
+When the health check or the launch canary fails, it goes back to the previous release by itself,
+but only when that release knows every migration in the database: a migration that ran is never
+undone. When the new release has migrated the database, Seti stays on it and the message shows the
+`pg_restore` command for the dump taken in step 3. To go back then, stop Seti, restore the dump, and
+run `seti rollback --force`:
 
 ```sh
 systemctl --user stop seti.service
@@ -1492,11 +1493,11 @@ About says when main has commits the running version lacks, lists what changed, 
 command. It refuses a checkout with local changes, fetches `origin/main` (`--ref` picks another),
 fast-forwards to the new commit, runs `pnpm install --frozen-lockfile` and `pnpm build` (and
 `uv sync` when the EA is set up), then backs up, restarts, checks health and runs the launch
-canary as above. When the build, the health check or the canary fails, it rebuilds and restarts the previous commit and prints the
-`pg_restore` command for the dump. The UI is built beside `ui/dist` and swapped in whole once
-complete, so open pages keep working during the build. It works the same from a separate detached
-worktree, such as a live instance beside a development clone, and
-with units you wrote yourself, which it restarts but never rewrites.
+canary as above. When the build, the health check or the canary fails, it rebuilds and restarts the
+previous commit and prints the `pg_restore` command for the dump. The UI is built beside `ui/dist`
+and swapped in whole once complete, so open pages keep working during the build. It works the same
+from a separate detached worktree, such as a live instance beside a development clone, and with
+units you wrote yourself, which it restarts but never rewrites.
 
 ### Database shape
 
@@ -1509,14 +1510,15 @@ seti db shape                          # writes ~/.seti/db-shape-<yyyy-mm>.json
 seti db shape --out ./db-shape.json    # or the file you name
 ```
 
-It reads the database in one read-only snapshot while Seti runs, writes one JSON file readable
-only by you, prints a line such as "181 tables, 3 values outside Seti's words, counted only" and
-sends nothing anywhere. The file gives the migration version, the month, and per table of Seti's
-schema the row count and, per column, the type, the share of nulls, distinct counts, byte lengths,
-time formats, number ranges as powers of ten, JSON keys and how many rows point at each parent row.
-A value appears only when it is one of Seti's own words in a column Seti fills from a fixed list,
-such as a kind or a status, and never in a name, handle or branch; [Security](security.md#database-shapes) states the rule. Sharing the file, by
-attaching it to an issue or adding it in a pull request, is your choice; read it first.
+It reads the database in one read-only snapshot while Seti runs, writes one JSON file readable only
+by you, prints a line such as "181 tables, 3 values outside Seti's words, counted only" and sends
+nothing anywhere. The file gives the migration version, the month, and per table of Seti's schema
+the row count and, per column, the type, the share of nulls, distinct counts, byte lengths, time
+formats, number ranges as powers of ten, JSON keys and how many rows point at each parent row. A
+value appears only when it is one of Seti's own words in a column Seti fills from a fixed list, such
+as a kind or a status, and never in a name, handle or branch;
+[Security](security.md#database-shapes) states the rule. Sharing the file, by attaching it to an
+issue or adding it in a pull request, is your choice; read it first.
 
 ## Uninstalling
 
