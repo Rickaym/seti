@@ -12,12 +12,14 @@ import {
   CLONE_IDLE_MS,
   changedRecently,
   finishedBasis,
+  idleSince,
   mainCheckoutReason,
   stepFor,
   type KeptWhy,
 } from './clone-judge.js'
 import { checkoutsIn, cloneHead, sweepBases, type FoundCheckout, type SweepBase } from './clone-places.js'
 import { heldMerged, heldPrs, prsOf, prStateOf, type CloneHead, type HeldPr } from './clone-prs.js'
+import { StaleClones, type StaleWhy } from './clone-stale.js'
 import { DAY_MS, lastUses, sweepJob } from './uses.js'
 
 export interface SweepInput {
@@ -42,10 +44,12 @@ interface Sweep {
   rows: Map<string, SweepRow>
   /** Every checkout found tonight, which the main-checkout rule compares. */
   checkouts: FoundCheckout[]
+  stale: StaleClones
 }
 
 type Verdict =
-  | { kind: 'open' }
+  /** Not finished; `stale` says why its agent keeps it, null for a main or working checkout. */
+  | { kind: 'open'; stale: StaleWhy | null }
   | { kind: 'kept'; why: KeptWhy; reason: string }
   | { kind: 'finished'; basis: string; reason: string; changed: number }
 
@@ -92,6 +96,13 @@ async function keepRule(sweep: Sweep, checkout: FoundCheckout, changed: number, 
   return unsaved === null ? null : kept('unsaved work', unsaved)
 }
 
+/** A clone whose work goes on, listed for its agent unless on its default branch or worked in. */
+function openVerdict(checkout: FoundCheckout, head: CloneHead, prOpen: boolean, owner: Task | null): Verdict {
+  const onDefault = head.branch !== null && head.defaults.includes(head.branch)
+  const workedIn = owner !== null && within(owner.cwd, checkout.dir)
+  return { kind: 'open', stale: onDefault || workedIn ? null : { kind: prOpen ? 'pr open' : 'no pr' } }
+}
+
 /** Whether the clone's work is finished and nothing keeps it, from what Seti holds and git says. */
 async function judge(sweep: Sweep, checkout: FoundCheckout, owner: Task | null): Promise<Verdict> {
   const working = owner === null ? null : cleanRefusal(owner)
@@ -101,9 +112,11 @@ async function judge(sweep: Sweep, checkout: FoundCheckout, owner: Task | null):
   const head = await cloneHead(checkout.dir)
   const prs = prsOf(head, sweep.held)
   const changed = await changedAt(checkout.dir)
-  const basis = finishedBasis(prStateOf(prs), changed, sweep.now())
+  const state = prStateOf(prs)
+  const idle = idleSince(changed, sweep.rows.get(checkout.dir)?.own_change_ms ?? null)
+  const basis = finishedBasis(state, idle, sweep.now())
   if (basis === null) {
-    return { kind: 'open' }
+    return openVerdict(checkout, head, state === 'open', owner)
   }
   const keep = await keepRule(sweep, checkout, changed, head)
   return keep ?? { kind: 'finished', basis, reason: basisText(basis, prs), changed }
@@ -147,8 +160,20 @@ async function act(sweep: Sweep, checkout: FoundCheckout, verdict: Extract<Verdi
   await cloneSweep.record({ ...result(sweep, checkout), ...done, reason: `${verdict.reason}; ${NO_TRASH}` })
 }
 
+/** Why the clone's agent alone can clear it, from tonight's verdict; null when it need not. */
+function staleWhy(verdict: Verdict): StaleWhy | null {
+  if (verdict.kind === 'open') {
+    return verdict.stale
+  }
+  return verdict.kind === 'kept' && verdict.why === 'unsaved work' ? { kind: 'unsaved', reason: verdict.reason } : null
+}
+
 async function sweepOne(sweep: Sweep, checkout: FoundCheckout, owner: Task | null): Promise<void> {
   const verdict = await judge(sweep, checkout, owner).catch((e: unknown) => kept('not checked', errorText(e)))
+  const stale = staleWhy(verdict)
+  if (stale !== null) {
+    sweep.stale.note(checkout, owner, stale)
+  }
   if (verdict.kind === 'finished') {
     await act(sweep, checkout, verdict)
     return
@@ -194,6 +219,7 @@ export async function sweepClones(input: SweepInput): Promise<SweepOutcome> {
   const now = input.now ?? Date.now
   const rows = await cloneSweep.rows()
   await forgetGone(rows)
+  const bases = inTurn(await sweepBases(), rows)
   const sweep: Sweep = {
     night: input.night,
     deadline: input.deadline,
@@ -202,8 +228,8 @@ export async function sweepClones(input: SweepInput): Promise<SweepOutcome> {
     held: await heldPrs(),
     rows,
     checkouts: [],
+    stale: new StaleClones(bases, input.night, now),
   }
-  const bases = inTurn(await sweepBases(), rows)
   const found = new Map<SweepBase, FoundCheckout[]>()
   for (const base of bases) {
     if (now() >= sweep.deadline) {
@@ -225,6 +251,7 @@ export async function sweepClones(input: SweepInput): Promise<SweepOutcome> {
     }
     if (found.has(base)) {
       await cloneSweep.checked(base.inside.base, new Date(now()).toISOString())
+      await sweep.stale.judged(base)
     }
   }
   return { cut: found.size < bases.length, judged }

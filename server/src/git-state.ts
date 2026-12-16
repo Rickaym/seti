@@ -101,6 +101,22 @@ async function worktreesOutside(repo: string, dir: string): Promise<string[]> {
     .filter((tree) => tree !== repo && !within(tree, dir) && fs.existsSync(tree))
 }
 
+const UNCOMMITTED = 'has uncommitted changes'
+const STASHED = 'has stashed changes'
+const UNPUSHED = / has (\d+) commit\(s\) that are not pushed$/
+
+/** The words an agent reads for a `folderUnsavedWork` reason, such as "3 unpushed commits". */
+export function shortUnsaved(reason: string): string {
+  const unpushed = Number(UNPUSHED.exec(reason)?.[1] ?? 0)
+  if (unpushed > 0) {
+    return unpushed === 1 ? '1 unpushed commit' : `${String(unpushed)} unpushed commits`
+  }
+  if (reason.endsWith(UNCOMMITTED)) {
+    return 'uncommitted changes'
+  }
+  return reason.endsWith(STASHED) ? 'stashed changes' : 'unsaved work'
+}
+
 /**
  * Why removing a repository loses work, or null. Uncommitted or untracked files, a stash and
  * commits on no remote keep it; a branch counts as pushed when its tree is on a remote or GitHub
@@ -109,10 +125,10 @@ async function worktreesOutside(repo: string, dir: string): Promise<string[]> {
 export async function unsavedWork(repo: string, merged: MergedPrCheck = githubMergedPr): Promise<string | null> {
   try {
     if ((await gitIn(repo, 'status', '--porcelain', '--untracked-files=normal')) !== '') {
-      return `${repo} has uncommitted changes`
+      return `${repo} ${UNCOMMITTED}`
     }
     if ((await gitIn(repo, 'stash', 'list')) !== '') {
-      return `${repo} has stashed changes`
+      return `${repo} ${STASHED}`
     }
     if (!(await hasCommits(repo))) {
       return null

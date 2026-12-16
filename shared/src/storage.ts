@@ -172,6 +172,18 @@ export interface AgentStorage {
   nightly_out: 'agent' | 'workspace' | null
   /** The finished clones the last night's run kept in its folders, counted by why. */
   nightly_kept: { why: string; count: number }[]
+  /** Its week-old clones only it can clear, oldest first, as the last sweep listed them. */
+  stale_clones: StaleClone[]
+  /** How many such clones it has; more than `stale_clones` names when the list is long. */
+  stale_clone_count: number
+}
+
+/** A clone an agent keeps a week or more and alone can clear, by its path in the agent's root. */
+export interface StaleClone {
+  path: string
+  /** Why it stays: "uncommitted changes", "3 unpushed commits", "no pull request" and the like. */
+  kept: string
+  born_at: string
 }
 
 export const ORPHAN_KINDS = ['folder', 'worktree_record'] as const

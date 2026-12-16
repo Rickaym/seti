@@ -6,7 +6,7 @@ import {
   type RootMovePreview,
   type RootStorage,
 } from '@seti/shared'
-import { BrushCleaning, FolderInput, FolderTree, HardDrive } from 'lucide-react'
+import { BrushCleaning, FolderInput, FolderTree, GitBranch, HardDrive } from 'lucide-react'
 import { useState } from 'react'
 import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
@@ -99,6 +99,21 @@ function QuotaMark({ root }: { root: RootStorage }) {
   )
 }
 
+/** The clones a week old or more only the agent can clear; its hint names them and why each stays. */
+function StaleMark({ agent }: { agent: AgentStorage }) {
+  const named = agent.stale_clones.map((clone) => `${clone.path} (${clone.kept})`).join(', ')
+  const more = agent.stale_clone_count - agent.stale_clones.length
+  const rest = more > 0 ? `, and ${String(more)} more` : ''
+  return (
+    <Hint text={`Clones older than a week only the agent can clear; it reads this list: ${named}${rest}`}>
+      <Badge variant="outline" className="shrink-0">
+        <GitBranch />
+        {agent.stale_clone_count} stale
+      </Badge>
+    </Hint>
+  )
+}
+
 /** What happens to an agent of the older layout: its move into a root, or why it waits or stays. */
 function moveWords(move: RootMovePreview): string {
   if (move.state === 'ready') {
@@ -128,15 +143,16 @@ function AgentRow({ agent, onClean }: { agent: AgentStorage; onClean: () => void
   return (
     <li className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
       <div className="min-w-40 flex-1">
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <a
             href={treeLink(agent.task_id)}
-            className="flex min-w-0 items-center gap-1.5 hover:underline pointer-coarse:min-h-11"
+            className="flex min-w-28 shrink items-center gap-1.5 hover:underline pointer-coarse:min-h-11"
           >
             <FolderTree className="size-3.5 shrink-0 text-muted-foreground" />
             <span className="truncate text-sm">{agent.title}</span>
           </a>
           {agent.root?.over_quota === true && <QuotaMark root={agent.root} />}
+          {agent.stale_clone_count > 0 && <StaleMark agent={agent} />}
           {agent.move !== null && <MoveMark move={agent.move} />}
         </div>
         <div className="text-meta text-muted-foreground">

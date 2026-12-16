@@ -1,6 +1,9 @@
 import path from 'node:path'
 import type { Task } from '@seti/shared'
+import { agentPaths } from '../agent-paths.js'
+import { rootWorkFolder } from '../agent-root.js'
 import { tasks } from '../db.js'
+import type { ReposFound } from '../folder-scans.js'
 import { remoteSlugs, reposIn } from '../git-state.js'
 import { agentGitWithin } from '../git.js'
 import { githubSlug } from '../merged-prs.js'
@@ -19,6 +22,8 @@ import { sweepJob } from './uses.js'
 
 const GIT_TIMEOUT_MS = 10_000
 const BORN_TIMEOUT_MS = 60_000
+/** How long the search of each entry of an agent's work folder and /tmp may run. */
+const EACH_TIMEOUT_MS = 5 * 60_000
 /** The branches that count as a repository's default when its clone records no `origin/HEAD`. */
 const USUAL_DEFAULTS = ['main', 'master']
 
@@ -91,11 +96,27 @@ async function repositoryOf(repo: string): Promise<string | null> {
   return url === null ? null : (githubSlug(url)?.toLowerCase() ?? url)
 }
 
+/**
+ * The repositories in a base, and the folders it could not search. In an agent's root the search
+ * also goes into each entry of `rw/work` and `rw/tmp`, where clones lie a level or two down.
+ */
+async function reposOf(base: SweepBase): Promise<ReposFound | null> {
+  const found = await reposIn(base.inside.base, sweepJob(`repos ${base.inside.base}`))
+  if (found === null || base.inside.root !== 'agents' || base.owner === null) {
+    return found === null ? null : { repos: found, unsearched: [] }
+  }
+  const { tmp } = agentPaths({ id: base.owner.id, root: base.inside.base })
+  const job = { kind: 'repos_each', dirs: [rootWorkFolder(base.inside.base), tmp] } as const
+  const each = await storageWorker.run(sweepJob(`repos in ${base.inside.base}`), job, { timeoutMs: EACH_TIMEOUT_MS })
+  return { repos: [...new Set([...found, ...each.repos])], unsearched: each.unsearched }
+}
+
 /** The repositories in a base, each with its origin's repository and its age. */
 export async function checkoutsIn(base: SweepBase): Promise<FoundCheckout[]> {
-  const found = await reposIn(base.inside.base, sweepJob(`repos ${base.inside.base}`))
+  const found = await reposOf(base)
   const kept = base.inside.root === 'agents' ? ROOT_KEPT.map((name) => path.join(base.inside.base, name)) : []
-  const repos = (found ?? []).filter((dir) => !kept.some((folder) => within(dir, folder)))
+  const skipped = [...kept, ...(found?.unsearched ?? [])]
+  const repos = (found?.repos ?? []).filter((dir) => !skipped.some((folder) => within(dir, folder)))
   if (repos.length === 0) {
     return []
   }

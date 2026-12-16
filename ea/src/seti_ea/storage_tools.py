@@ -284,6 +284,25 @@ def _over_quota_line(agents: list[dict[str, Any]]) -> str:
     )
 
 
+def _stale_clones_line(agents: list[dict[str, Any]]) -> str:
+    """The agents keeping clones older than a week only they can clear, with a few of each; empty when none."""
+    keeping = sorted(
+        (a for a in agents if a.get("stale_clone_count")), key=lambda a: -int(a.get("stale_clone_count") or 0)
+    )
+    if not keeping:
+        return ""
+    named = []
+    for agent in keeping[:SHOWN]:
+        clones = dicts(agent.get("stale_clones"))[:3]
+        such = and_list([f"{c.get('path')} ({c.get('kept')})" for c in clones])
+        named.append(f"{title_of(agent)} {agent.get('stale_clone_count')}, such as {such}")
+    more = f"; and {len(keeping) - SHOWN} more agents" if len(keeping) > SHOWN else ""
+    return (
+        f"Clones older than a week only their agent can clear: {'; '.join(named)}{more}. "
+        "Each agent reads its own list; the nightly clean leaves them."
+    )
+
+
 class StorageTools:
     """Reads of the Storage page and an agent's tree, and Clean on one agent after the user's yes."""
 
@@ -332,6 +351,9 @@ class StorageTools:
         over = _over_quota_line(dicts(data.get("agents")))
         if over:
             lines.append(over)
+        stale = _stale_clones_line(dicts(data.get("agents")))
+        if stale:
+            lines.append(stale)
         lines.append(self._orphans_line(dicts(data.get("orphans"))))
         removal = data.get("removal")
         if isinstance(removal, dict) and removal.get("finished_at") is None:

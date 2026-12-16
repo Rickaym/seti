@@ -1723,6 +1723,39 @@ async def test_an_agent_root_is_read_as_one_row_with_its_split_and_quota(
         "Over the 25 GB soft quota per agent root: Fix the logout button, biggest rw/work/widget (15 GB) "
         "and rw/home (9 GB). Each is told at its next turn; nothing stops it."
     ) in lines
+    assert not any(line.startswith("Clones older than a week") for line in lines)
+
+
+async def test_the_clones_an_agent_alone_can_clear_are_read_with_why_each_stays(
+    tools: EaTools, fake: SettingsFake
+) -> None:
+    keeper = {
+        "task_id": TASK_LOGOUT,
+        "title": "Fix the logout button",
+        "state": "idle",
+        "last_activity": "2026-09-27T10:00:00.000Z",
+        "size": {"bytes": 3_000_000_000, "files": 40_000, "capped": False},
+        "rebuildable_bytes": 0,
+        "folders": [],
+        "stale_clones": [
+            {
+                "path": "rw/work/a/widget",
+                "kept": "uncommitted changes",
+                "born_at": "2026-09-01T00:00:00.000Z",
+            },
+            {"path": "rw/work/b", "kept": "3 unpushed commits", "born_at": "2026-09-02T00:00:00.000Z"},
+            {"path": "rw/tmp/c", "kept": "no pull request", "born_at": "2026-09-03T00:00:00.000Z"},
+            {"path": "rw/work/d", "kept": "open pull request", "born_at": "2026-09-04T00:00:00.000Z"},
+        ],
+        "stale_clone_count": 9,
+    }
+    fake.storage = {**STORAGE, "agents": [keeper]}
+    lines = (await tools.call("resource_usage", {"storage": True})).text.splitlines()
+    assert (
+        "Clones older than a week only their agent can clear: Fix the logout button 9, such as "
+        "rw/work/a/widget (uncommitted changes), rw/work/b (3 unpushed commits) and rw/tmp/c (no pull request). "
+        "Each agent reads its own list; the nightly clean leaves them."
+    ) in lines
 
 
 async def test_a_running_orphan_removal_is_read_with_its_progress(tools: EaTools, fake: SettingsFake) -> None:

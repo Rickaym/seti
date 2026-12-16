@@ -23,6 +23,7 @@ import { findOrphans, publicOrphan, rootsSignature, scanRoots, type OrphanLooks 
 import { cloneSweep } from './store/clone-sweep.js'
 import { trashItems } from './store/dream-proposals.js'
 import { modDocuments } from './store/mod-documents.js'
+import { staleClones, type StaleList } from './store/stale-clones.js'
 import { nightlyCleanOff, storageSettings } from './store/storage.js'
 import { taskLocation } from './store/task-location.js'
 import { clonesByTask } from './work-clones.js'
@@ -37,6 +38,8 @@ const DISK_FRESH_MS = 60_000
 const WEEK_MS = 7 * 24 * 60 * 60_000
 /** The reasons a finished clone stays, which Storage lists per agent for the last night. */
 const KEPT_WHYS = ['unsaved work', 'in use', 'main checkout', 'changed today', 'not checked']
+/** How many of an agent's stale clones its row names, oldest first. */
+const STALE_SHOWN = 20
 
 /** Each agent's rebuildable folders, worked out in the background, since that walks and runs git. */
 const plans = new BackgroundMemo<PlanLook>('plan', PLAN_TTL_MS)
@@ -110,11 +113,12 @@ function stateOf(task: Task): AgentStorageState {
   return task.status === 'running' || isRunning(task.id) ? 'running' : 'idle'
 }
 
-/** What the nightly clean did and does for each agent: freed this week, kept last night, left out. */
+/** What the nightly clean did and does for each agent: freed, kept, left out and left to it. */
 interface Nightly {
   freed: Map<string | null, number>
   kept: Map<string, { why: string; count: number }[]>
   off: { tasks: Set<string>; workspaces: Set<string> }
+  stale: Map<string, StaleList>
 }
 
 function nightlyOut(task: Task, off: Nightly['off']): AgentStorage['nightly_out'] {
@@ -122,6 +126,15 @@ function nightlyOut(task: Task, off: Nightly['off']): AgentStorage['nightly_out'
     return 'agent'
   }
   return off.workspaces.has(task.workspace_id) ? 'workspace' : null
+}
+
+/** An agent's stale clones as its row lists them. */
+function staleOf(list: StaleList | undefined): Pick<AgentStorage, 'stale_clones' | 'stale_clone_count'> {
+  const rows = list?.rows ?? []
+  return {
+    stale_clones: rows.map((row) => ({ path: row.path, kept: row.kept, born_at: new Date(row.born_ms).toISOString() })),
+    stale_clone_count: list?.total ?? 0,
+  }
 }
 
 async function agentStorage(task: Task, known: KnownFolders, nightly: Nightly): Promise<AgentStorage> {
@@ -150,6 +163,7 @@ async function agentStorage(task: Task, known: KnownFolders, nightly: Nightly): 
     nightly_freed_week_bytes: nightly.freed.get(task.id) ?? 0,
     nightly_out: nightlyOut(task, nightly.off),
     nightly_kept: nightly.kept.get(task.id) ?? [],
+    ...staleOf(nightly.stale.get(task.id)),
   }
 }
 
@@ -185,6 +199,7 @@ export async function storageOverview(): Promise<StorageOverview> {
     freed: await cloneSweep.freedSince(new Date(Date.now() - WEEK_MS).toISOString()),
     kept: await cloneSweep.keptLastNight(KEPT_WHYS),
     off: await nightlyCleanOff.get(),
+    stale: await staleClones.byTask(STALE_SHOWN),
   }
   const agents = await Promise.all(
     (await tasks.listAll()).map(async (task) =>

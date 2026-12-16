@@ -33,11 +33,21 @@ export function finishedBasis(state: LinkedPrState | null, changedMs: number, at
   return state === null && at - changedMs >= CLONE_IDLE_MS ? 'idle' : null
 }
 
+/** Whether the clone's last change is the mark of the sweep's own slim. */
+const ownMark = (changedMs: number, ownChangeMs: number | null) =>
+  ownChangeMs !== null && changedMs <= ownChangeMs + MARK_SLACK_MS
+
 /** Whether the clone changed within `clone_quiet`, not counting the mark of the sweep's own slim. */
 export function changedRecently(changedMs: number, at: number, ownChangeMs: number | null): boolean {
-  const ours = ownChangeMs !== null && changedMs <= ownChangeMs + MARK_SLACK_MS
-  return !ours && at - changedMs < CLONE_QUIET_MS
+  return !ownMark(changedMs, ownChangeMs) && at - changedMs < CLONE_QUIET_MS
 }
+
+/**
+ * The change `clone_idle` counts from: none when the last change is the sweep's own slim, since
+ * the clone was idle long enough at that slim, so the slim never starts the idle wait over.
+ */
+export const idleSince = (changedMs: number, ownChangeMs: number | null): number =>
+  ownMark(changedMs, ownChangeMs) ? 0 : changedMs
 
 const nightMs = (night: string) => Date.parse(`${night}T00:00:00Z`)
 

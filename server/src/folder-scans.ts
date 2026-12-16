@@ -97,6 +97,40 @@ export function reposWithin(dir: string): string[] | null {
   return found
 }
 
+/** What a search of each entry of some folders found, and the folders it could not search. */
+export interface ReposFound {
+  repos: string[]
+  unsearched: string[]
+}
+
+/**
+ * The repositories in each folder directly in `dirs`, each entry searched as `reposWithin` does
+ * with room of its own. A folder in `dirs` that is missing or no real folder is skipped; one, or
+ * an entry, with too many folders to search is named in `unsearched`.
+ */
+export function reposInEntries(dirs: readonly string[]): ReposFound {
+  const found: ReposFound = { repos: [], unsearched: [] }
+  for (const dir of dirs) {
+    if (fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory() !== true) {
+      continue
+    }
+    const entries = subfolders(dir, REPO_DIRS_MAX)
+    if (entries === null) {
+      found.unsearched.push(dir)
+      continue
+    }
+    for (const entry of entries) {
+      const repos = reposWithin(entry)
+      if (repos === null) {
+        found.unsearched.push(entry)
+      } else {
+        found.repos.push(...repos)
+      }
+    }
+  }
+  return found
+}
+
 const ALWAYS = new Set<string>(REBUILDABLE_DIRS)
 const IF_IGNORED = new Set<string>(REBUILDABLE_IF_IGNORED)
 const VIRTUALENVS = new Set(['.venv', 'venv'])

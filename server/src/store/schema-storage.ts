@@ -66,3 +66,15 @@ CREATE TABLE task_file_pin (
   UNIQUE (task_id, root, path)
 );
 `
+
+/** Each agent's week-old clones only it can clear, by path in its root, as the last sweep saw. */
+export const STALE_CLONES = `
+CREATE TABLE stale_clone (
+  task_id TEXT NOT NULL REFERENCES task(id) ON DELETE CASCADE,
+  path TEXT NOT NULL,
+  kept TEXT NOT NULL,
+  born_ms BIGINT NOT NULL,
+  night TEXT NOT NULL,
+  PRIMARY KEY (task_id, path)
+);
+`

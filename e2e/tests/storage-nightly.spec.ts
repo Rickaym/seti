@@ -16,6 +16,12 @@ test("Storage says what the nightly clean freed and kept, and each agent's switc
   const row = await storageRow(page, title)
   await expect(row).toContainText('nightly clean freed 40.0 GB this week')
   await expect(row).toContainText('kept 1 finished clone last night: unsaved work')
+  const stale = row.locator('[aria-description^="Clones older than a week"]')
+  await expect(stale).toHaveText('2 stale')
+  await expect(stale).toHaveAttribute(
+    'aria-description',
+    /rw\/work\/plt-7\/widget \(uncommitted changes\), rw\/tmp\/spike/,
+  )
   const card = page.getByRole('region', { name: 'Automatic clean' })
   await expect(card.getByRole('switch', { name: 'Nightly clean', exact: true })).toHaveAttribute(
     'aria-checked',
