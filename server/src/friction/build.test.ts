@@ -16,6 +16,7 @@ import { readLedger } from './ledger.js'
 /** Values planted in arguments and error bodies, which must reach nothing the ledger serves. */
 const CANARIES = ['canary7f3a', 'CANARY-7F3A', 'leak.person@example.org', '+44 7700 900123', 'ghp_canary7f3aSECRET']
 const PLANTED = CANARIES.join(' ')
+const MARK = 'canary7f3a'
 
 const NOW = new Date('2026-12-14T22:00:00.000Z')
 const DAYS = ['2026-12-13', '2026-12-14']
@@ -32,28 +33,35 @@ let seq = 0
 const refused = (host: string): MessageBody =>
   ({ kind: 'seti', payload: { text: 'refused', refused_host: host, refused_port: 443 } }) as MessageBody
 
-/** One turn that sends files with too many paths, then again with fewer, and ends. */
+/** A shell call and its failure, as Claude Code streams them. */
+const failing = (id: string, command: string, at: string): [MessageBody, string][] => [
+  [assistant([toolUse(id, 'Bash', { command })]), at],
+  [toolResult(id, `failed: ${PLANTED}`, { isError: true }), at],
+]
+
+/**
+ * One turn that sends files with too many paths, then again with fewer, runs shell commands that
+ * fail with values planted in a container name and a command word, and ends.
+ */
 function badArgsTurn(day: string, tool: string): BackfillMessage[] {
   const at = (minute: number) => `${day}T09:${String(minute).padStart(2, '0')}:00.000Z`
   seq += 1
-  const [first, second, shell, box, again] = ['a', 'b', 'c', 'd', 'e'].map((x) => `toolu_${x}${String(seq)}`)
+  const id = (x: string) => `toolu_${x}${String(seq)}`
   const named = Object.fromEntries(CANARIES.map((canary) => [canary, 1]))
-  const container = `docker exec ${CANARIES[0] ?? ''} ls`
   const rows: [MessageBody, string][] = [
     [{ kind: 'prompt', payload: { text: `send them ${PLANTED}` } }, at(0)],
-    [assistant([toolUse(first ?? '', tool, { paths: Array(11).fill(PLANTED), note: PLANTED, ...named })]), at(1)],
-    [toolResult(first ?? '', ISSUE, { isError: true }), at(2)],
-    [assistant([toolUse(second ?? '', tool, { paths: [PLANTED] })]), at(3)],
-    [toolResult(second ?? '', 'sent'), at(4)],
-    [assistant([toolUse(shell ?? '', 'Bash', { command: `git commit -m "${PLANTED}"` })]), at(5)],
-    [toolResult(shell ?? '', `fatal: ${PLANTED}`, { isError: true }), at(6)],
-    [assistant([toolUse(box ?? '', 'Bash', { command: container })]), at(7)],
-    [toolResult(box ?? '', `Error: No such container: ${PLANTED}`, { isError: true }), at(8)],
-    [assistant([toolUse(again ?? '', 'Bash', { command: container })]), at(9)],
-    [toolResult(again ?? '', `Error: No such container: ${PLANTED}`, { isError: true }), at(10)],
-    [refused(`gh pr ${CANARIES[0] ?? ''}`), at(11)],
-    [refused(CANARIES[2] ?? ''), at(12)],
-    [{ kind: 'sdk', payload: fakeResult() } as MessageBody, at(13)],
+    [assistant([toolUse(id('a'), tool, { paths: Array(11).fill(PLANTED), note: PLANTED, ...named })]), at(1)],
+    [toolResult(id('a'), ISSUE, { isError: true }), at(2)],
+    [assistant([toolUse(id('b'), tool, { paths: [PLANTED] })]), at(3)],
+    [toolResult(id('b'), 'sent'), at(4)],
+    ...failing(id('c'), `git commit -m "${PLANTED}"`, at(5)),
+    ...failing(id('d'), `docker exec ${MARK} ls`, at(6)),
+    ...failing(id('e'), `docker exec ${MARK} ls`, at(7)),
+    ...failing(id('f'), `gh pr ${MARK}`, at(8)),
+    ...failing(id('g'), `gh pr ${MARK}`, at(9)),
+    [refused(`${MARK}.example.org:8080/x`), at(10)],
+    [refused('leak.person@example.org'), at(11)],
+    [{ kind: 'sdk', payload: fakeResult() } as MessageBody, at(12)],
   ]
   return rows.map(([body, when]) => ({ body, at: when }))
 }
@@ -123,6 +131,7 @@ describe('the friction ledger build', () => {
           count: 1,
         },
         expect.objectContaining({ day: '2026-12-13', kind: 'repeat_failure', fields: { prefix: 'docker exec' } }),
+        expect.objectContaining({ day: '2026-12-13', kind: 'repeat_failure', fields: { prefix: 'gh pr' } }),
         expect.objectContaining({
           day: '2026-12-14',
           kind: 'permission',
