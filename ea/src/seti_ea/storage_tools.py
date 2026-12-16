@@ -192,10 +192,17 @@ def docker_line(docker: Mapping[str, Any], now: datetime) -> str:
     ]
     named = ", ".join(f"{label} {size_words(_dict(docker.get(key)).get('bytes'))}" for label, key in parts)
     where = "" if docker.get("disk_path") else " on a disk Seti does not watch"
+    built = sum(1 for image in dicts(docker.get("unused_images")) if image.get("built_here"))
+    lost = (
+        f" {plural(built, 'image it removes was', 'images it removes were')} built here and cannot "
+        "be downloaded again."
+        if built
+        else ""
+    )
     return (
         f"Docker takes {size_words(docker.get('total_bytes'))}{where}: {named}, measured "
         f"{ago(docker.get('measured_at'), now)}. Pruning its unused images and build cache would free "
-        f"{size_words(docker.get('prunable_bytes'))}; only the user prunes, in Settings, Storage."
+        f"{size_words(docker.get('prunable_bytes'))}; only the user prunes, in Settings, Storage.{lost}"
     )
 
 

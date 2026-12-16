@@ -14,6 +14,7 @@ test("a phone shows Docker's use in Storage and prunes it after the confirmation
   await prune.click()
   const dialog = page.getByRole('dialog', { name: 'Prune Docker' })
   await expect(dialog).toContainText('108.0 GB')
+  await expect(dialog).toContainText('shop-web:latest (60.0 GB, built here)')
   await dialog.getByRole('button', { name: 'Prune' }).click()
   await expect(page.getByText('Pruned Docker, freed 108.0 GB')).toBeVisible()
   expect(dockerCalls.filter((call) => call.startsWith('POST'))).toHaveLength(2)

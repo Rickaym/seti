@@ -581,6 +581,11 @@ STORAGE = {
         "measured_at": "2026-09-27T11:55:00.000Z",
         "root_dir": "/data/docker",
         "disk_path": "/home/u/.seti",
+        "unused_images": [
+            {"name": "shop-web:latest", "bytes": 60_000_000_000, "built_here": True},
+            {"name": "postgres:16", "bytes": 20_000_000_000, "built_here": False},
+        ],
+        "unused_image_count": 2,
     },
 }
 ROOTS = [
@@ -1581,7 +1586,7 @@ async def test_storage_overview_is_read_from_resource_usage(tools: EaTools) -> N
         "The disk holding PostgreSQL has 70 GB free of 120 GB.",
         "Docker takes 128 GB: images 90 GB, build cache 30 GB, containers 2 GB, volumes 6 GB, measured "
         "5 minutes ago. Pruning its unused images and build cache would free 108 GB; only the user "
-        "prunes, in Settings, Storage.",
+        "prunes, in Settings, Storage. 1 image it removes was built here and cannot be downloaded again.",
         "Largest agents: Fix the logout button at least 30 GB, 9 GB rebuildable, 1 clone it made "
         "(idle, last active 2 hours ago).",
         "1 orphan folder no agent owns, 3 GB in all. 1 of them stays when orphans are removed, such as "

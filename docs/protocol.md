@@ -3630,7 +3630,10 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   reading Storage MUST NOT wait for it. A disk warning names Docker when it holds at least a
   fifth of that disk's used space. Prune unused removes images no container uses and build cache
   no build uses, never volumes, containers or an image a container uses, only after the user
-  confirms the amount, and is audited; the EA and agents MUST NOT prune, and nothing prunes on
+  confirms the amount, and is audited. Its confirmation says that every image with no container
+  goes, a stack's that is down included, and that an image built on this machine cannot be
+  downloaded again and must be rebuilt; it names the largest images that would go with their
+  sizes, marking each with no registry digest as built here; the EA and agents MUST NOT prune, and nothing prunes on
   its own. No daemon, or no permission to reach it, shows nothing.
 - RES-29: Listing and removing orphans MUST NOT wait for sizes. The orphans' unsaved-work checks
   run apart from Clean plans, `orphan_checks` at a time, and an orphan can be picked as soon as its

@@ -11,6 +11,8 @@ import { storageWorker } from './storage-worker.js'
 /** Docker's disk use moves with builds; reading it every 10 minutes at most is enough. */
 const DOCKER_TTL_MS = 10 * 60_000
 const DOCKER_GAP_MS = 30_000
+/** The images a prune's confirmation names; the rest are counted. */
+const UNUSED_SHOWN = 20
 /** `docker system df` walks every container's layer, which can take a while on a full disk. */
 const DF_TIMEOUT_MS = 60_000
 /** A prune of a large build cache takes minutes. */
@@ -90,6 +92,8 @@ export async function dockerUsage(
     measured_at: probe.measured_at,
     root_dir: probe.root_dir,
     disk_path: row?.path ?? null,
+    unused_images: probe.unused.slice(0, UNUSED_SHOWN),
+    unused_image_count: probe.unused.length,
   }
 }
 
