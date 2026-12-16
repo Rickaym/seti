@@ -1,0 +1,17 @@
+/* Nerd Font icons that terminal programs print; a face downloads only once a page shows one. */
+@font-face {
+  font-family: 'Seti Symbols';
+  src: url('./nerd-symbols-icons.woff2') format('woff2');
+  font-display: swap;
+  unicode-range:
+    U+E000-E00A, U+E0A0-E0A3, U+E0B0-E0C8, U+E0CA, U+E0CC-E0D2, U+E0D4, U+E0D6-E0D7, U+E200-E2A9, U+E300-E3E3,
+    U+E5FA-E6BB, U+E700-E958, U+EA60-EA88, U+EA8A-EA8C, U+EA8F-EAC7, U+EAC9, U+EACC-EB09, U+EB0B-EB4E, U+EB50-EC5E,
+    U+EC60-EC84, U+ED00-EFCF, U+F000-F385, U+F400-F533;
+}
+
+@font-face {
+  font-family: 'Seti Symbols';
+  src: url('./nerd-symbols-material.woff2') format('woff2');
+  font-display: swap;
+  unicode-range: U+F0001-F1AF0;
+}

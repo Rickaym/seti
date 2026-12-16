@@ -4831,7 +4831,11 @@ Optional and off by default: a maintenance session per agent that consolidates i
   and lists them with `get_task` and files; an agent's own `pin_agent` and `get_task` do the same
   for its own files only, at Seti control Self or Full, and pinning for another agent is refused.
 - API-38: A terminal's view connects once its cells are measured in the terminal font, so the
-  shell gets the view's real size and output the server replays wraps as the shell wrote it. A
+  shell gets the view's real size and output the server replays wraps as the shell wrote it. The
+  terminal font falls back to Nerd Font symbols that Seti serves itself, so the icons programs
+  such as nvim print draw; their file downloads only once a page shows such an icon, stays out of
+  the offline cache, and the view measures its cells again whenever a face finishes loading, so
+  text after an icon keeps its column. A
   view that connects again where it left off gets only the output it missed. Any other view starts its terminal over and gets the last 128 KB of output the server keeps,
   and `ready` carries the sequences that set the modes the program had in force where that output
   begins: mouse tracking (9, 1000, 1002, 1003) and its encoding (1005, 1006, 1015, 1016), the
