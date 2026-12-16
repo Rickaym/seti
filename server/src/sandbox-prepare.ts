@@ -7,7 +7,7 @@ import { SANDBOX_SHIMS, writeGitShim } from './git-shim.js'
 import type { SandboxPlan } from './launch-plan.js'
 import { borrowedServers, ownProjects, readHostConfig } from './mcp-borrowed.js'
 import { headerCovers, sandboxClaudeJson } from './sandbox-claude-json.js'
-import { CODEX_DIR, codexMountPoints, EMPTY_DIR, EMPTY_FILE, SKILLS_HOME } from './sandbox-codex.js'
+import { CODEX_DIR, codexMountPoints, EMPTY_DIR, EMPTY_FILE, SHELL_STARTUP, SKILLS_HOME } from './sandbox-codex.js'
 import { prepareGemini } from './sandbox-gemini.js'
 import { forgetSandboxSignIns, mcpTokens, proxiedServers, signedInServers } from './sandbox-mcp.js'
 import { mountProblem } from './sandbox-mount-rules.js'
@@ -124,5 +124,13 @@ export function prepareRuntime(task: Task, plan: SandboxPlan, layout: SandboxLay
     prepareGemini(own.dir, own.home, layout)
   } else if (layout.maintenance?.bare !== true) {
     prepareClaude(task, plan, layout, own.home)
+    prepareShellStartup(own.dir, own.home)
+  }
+}
+
+/** The shell's startup files in the private home, which Claude Code's mounts cover with blanks. */
+function prepareShellStartup(dir: string, home: string): void {
+  for (const file of [...SHELL_STARTUP.map((name) => path.join(home, name)), path.join(dir, EMPTY_FILE)]) {
+    fs.closeSync(fs.openSync(file, 'a', 0o600))
   }
 }
