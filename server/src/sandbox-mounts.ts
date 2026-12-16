@@ -10,6 +10,7 @@ import { mountProblem, type AgentsRule } from './sandbox-mount-rules.js'
 import { inMovedWorktree, movedLinks, type MovedFrom } from './sandbox-moved.js'
 import { readOnlyWork } from './sandbox-read-only.js'
 import { resolverMounts } from './sandbox-resolver.js'
+import { shellStartupLocks } from './sandbox-startup.js'
 
 export type Mount =
   | { kind: 'bind' | 'ro-bind'; src: string; dest: string }
@@ -383,7 +384,7 @@ function claudeMounts(layout: SandboxLayout): Mount[] {
   if (history !== null && exists(path.join(layout.claudeHome, history))) {
     mounts.push({ kind: 'bind', src: path.join(layout.claudeHome, history), dest: path.join(inside, history) })
   }
-  return mounts
+  return [...mounts, ...shellStartupLocks(layout)]
 }
 
 const byDest = (a: Mount, b: Mount) => a.dest.localeCompare(b.dest, 'en')

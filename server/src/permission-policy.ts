@@ -8,6 +8,7 @@ import {
   type PermissionRule,
 } from '@seti/shared'
 import { HELD_MERGE } from './policy/held-merge.js'
+import { SHELL_STARTUP } from './sandbox-codex.js'
 
 /** Tools that only read or plan, which every agent uses without asking; secrets stay denied. */
 const ALWAYS_ALLOWED = [
@@ -52,12 +53,18 @@ const CLOSED_TOOLS = ['Bash', `mcp__${SHARED_TOOL_SERVER}`]
 /** Killing processes by name hits other agents' and the user's processes too. */
 const KILL_COMMANDS = ['pkill', 'killall']
 
-/** Files whose settings or hooks run outside the sandbox; an agent outside it asks to edit them. */
+/**
+ * Files whose settings, hooks or startup code run outside the sandbox: Claude Code's, a repo's
+ * git hooks and the shell's startup files, read before every command. An agent outside it asks
+ * to edit them.
+ */
 const RUNS_UNSANDBOXED = [
   '**/.claude/settings.json',
   '**/.claude/settings.local.json',
   '**/.claude/hooks/**',
   '**/.mcp.json',
+  '**/.git/hooks/**',
+  ...SHELL_STARTUP.map((name) => `**/${name}`),
 ]
 
 /** What the Bash guard refuses for every agent, in the words the settings page shows. */

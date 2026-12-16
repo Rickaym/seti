@@ -1205,6 +1205,13 @@ takes no change to its folder's settings; the next session reads them.
 Rules are read from the agent's own folder only, so the settings of an added folder never decide
 an agent's calls. The user settings in a sandboxed agent's home are read-only.
 
+The shell Claude Code runs commands in reads its startup files (`.bashrc`, `.zshrc` and the like)
+before every command, so a function or trap written there would run in place of a command a rule
+allows, such as `gh pr view`. In a sandboxed agent's private home those files are empty and
+read-only. Outside the sandbox they are your own, so an agent's edit of them, of a repository's git
+hooks, of Claude Code's project settings or hooks and of `.mcp.json` asks you first, whatever the
+classifier says.
+
 ## The evidence ledger
 
 Seti records which Slack, Linear and GitHub items each agent read, so a cited link can show its

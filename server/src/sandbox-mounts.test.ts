@@ -6,7 +6,7 @@ import { canonicalRoot } from './git-dirs.js'
 import { readHostConfig } from './mcp-borrowed.js'
 import { bwrapArgs } from './sandbox-bwrap.js'
 import { sandboxClaudeJson, sandboxServers } from './sandbox-claude-json.js'
-import { codexLocks } from './sandbox-codex.js'
+import { SHELL_STARTUP, codexLocks } from './sandbox-codex.js'
 import { mountProblem } from './sandbox-mount-rules.js'
 import {
   hostView,
@@ -19,6 +19,7 @@ import {
   WORK_DIR,
 } from './sandbox-mounts.js'
 import { resolverMounts } from './sandbox-resolver.js'
+import { STARTUP_BLANK } from './sandbox-startup.js'
 
 const mountsOf = (layout: SandboxLayout) => sandboxMounts(layout, hostView(layout))
 
@@ -354,11 +355,13 @@ describe('the home directory of an older agent with home access', () => {
     expect(dests(pinned)).not.toContain(setiHome)
   })
 
-  it('skips top-level files, dot folders and excluded folders', () => {
+  it('skips top-level files, dot folders and excluded folders, and covers the shell startup files', () => {
     const all = dests(mounts)
-    for (const skipped of [path.join(home, 'backup.key'), path.join(home, '.zshrc'), liveCheckout]) {
+    for (const skipped of [path.join(home, 'backup.key'), liveCheckout]) {
       expect(all).not.toContain(skipped)
     }
+    const zshrc = path.join(home, '.zshrc')
+    expect(find(mounts, zshrc)).toEqual([{ kind: 'ro-bind', src: path.join(taskDir, STARTUP_BLANK), dest: zshrc }])
     expect(all).not.toContain(path.join(home, '.ssh'))
     expect(all).not.toContain(setiHome)
   })
@@ -717,6 +720,17 @@ describe("a Codex agent's mounts", () => {
     expect(find(mounts, path.join(codex, 'rules'))).toEqual([
       { kind: 'ro-bind', src: path.join(taskDir, 'empty'), dest: path.join(codex, 'rules') },
     ])
+  })
+
+  it("cover the shell's startup files for Claude Code, whose shell reads them before every command", () => {
+    const mounts = mountsOf(layout())
+    for (const name of SHELL_STARTUP) {
+      const dest = path.join(home, name)
+      expect(find(mounts, dest)).toEqual([{ kind: 'ro-bind', src: path.join(taskDir, STARTUP_BLANK), dest }])
+    }
+    expect(mountsOf(layout({ maintenance: { bare: true, writable: [] } })).map((mount) => mount.dest)).not.toContain(
+      path.join(home, '.bashrc'),
+    )
   })
 
   it("cover Codex's sign-in, environments, instructions, roles, skills and the shell's startup files", () => {
