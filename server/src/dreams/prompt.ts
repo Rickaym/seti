@@ -82,6 +82,10 @@ Memory folder: ${m.memory}. Read-only memory the agent's sessions also see: ${sh
    - Write absolute dates (${m.night}), never "today" or "yesterday".
    - End each new or changed entry with its source: [user <date>], [seen <date>] or [digest <date>].
    - Keep the user's rules and corrections in their own words.
+   - Never write a phone number, an email address, a secret or the path of a key, token,
+     credential or env file: memory is read and copied, so name what it is instead, such as "call
+     the vendor's support line" or "the deploy key file". Seti refuses such a write and removes
+     such lines after the dream.
    - A merge may only shorten or combine what is there; never add detail you did not read.
    - When a new fact contradicts an old one and the digest or the files settle it, keep the true
      one, delete the other and name the change in the report. When you cannot tell, keep both,

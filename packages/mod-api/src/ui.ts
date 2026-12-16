@@ -5,6 +5,7 @@ import type {
   FileKind,
   ModManifest,
   ModOauthStatus,
+  NoteCleanupResult,
   PullRequest,
   TaskDisplayStatus,
 } from '@seti/shared'
@@ -555,6 +556,8 @@ export interface ModKeys {
 export interface ModUiDreams {
   now: () => Promise<DreamNowResult>
   undo: (item: Pick<DreamUndoItem, 'kind' | 'id'>) => Promise<void>
+  /** Clean notes: the one clean-up of sensitive dream-written notes for every agent waiting. */
+  cleanNotes: () => Promise<NoteCleanupResult>
 }
 
 /**

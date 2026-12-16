@@ -27,6 +27,7 @@ export interface DreamEnd {
   steps: number
   denials: number
   memory_changes: number
+  memory_filtered: number
   report: DreamReport | null
 }
 
@@ -60,7 +61,8 @@ export const dreamRuns = {
     const report = end.report === null ? null : sql.json({ ...end.report })
     const [row] = await db<DreamRecord[]>`UPDATE dream_run SET state = ${end.state}, reason = ${end.reason},
         cost_usd = ${end.cost_usd}, steps = ${end.steps}, denials = ${end.denials},
-        memory_changes = ${end.memory_changes}, report = ${report}, ended_at = ${now()}
+        memory_changes = ${end.memory_changes}, memory_filtered = ${end.memory_filtered}, report = ${report},
+        ended_at = ${now()}
       WHERE id = ${id} AND state = 'running' RETURNING *`
     return row && toRun(row)
   },
@@ -106,9 +108,14 @@ export const dreamRuns = {
   allRunning: async () =>
     (await sql<DreamRecord[]>`SELECT * FROM dream_run WHERE state = 'running' ORDER BY id`).map(toRun),
   /** Marks a running dream cut, with the memory files it changed; undefined when it runs no more. */
-  cut: async (id: number, reason: string, memoryChanges: number, db: Db): Promise<DreamRun | undefined> => {
+  cut: async (
+    id: number,
+    reason: string,
+    memory: { changes: number; filtered: number },
+    db: Db,
+  ): Promise<DreamRun | undefined> => {
     const [row] = await db<DreamRecord[]>`UPDATE dream_run SET state = 'cut', reason = ${reason},
-        memory_changes = ${memoryChanges}, ended_at = ${now()}
+        memory_changes = ${memory.changes}, memory_filtered = ${memory.filtered}, ended_at = ${now()}
       WHERE id = ${id} AND state = 'running' RETURNING *`
     return row && toRun(row)
   },

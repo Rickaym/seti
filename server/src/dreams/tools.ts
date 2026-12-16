@@ -2,17 +2,21 @@ import { dreamReport, type DreamReport } from '@seti/shared'
 import { describeIssues } from '../http.js'
 import type { DreamTool } from '../runtimes/adapter.js'
 import { redactSecrets } from '../scrub.js'
+import { replaceSensitive } from '../sensitive.js'
 import { DREAM_REPORT, DREAM_SERVER } from './gate.js'
 
+/** A report line with secrets, contacts and credential paths out, as memory keeps them out. */
+const clean = (text: string) => replaceSensitive(redactSecrets(text))
+
 const redacted = (report: DreamReport): DreamReport => ({
-  summary: redactSecrets(report.summary),
-  tidied: report.tidied.map(redactSecrets),
-  remembered: report.remembered.map(redactSecrets),
-  found: report.found.map(redactSecrets),
+  summary: clean(report.summary),
+  tidied: report.tidied.map(clean),
+  remembered: report.remembered.map(clean),
+  found: report.found.map(clean),
   nothing_to_do: report.nothing_to_do,
   ...(report.config === undefined
     ? {}
-    : { config: report.config.map((decision) => ({ ...decision, reason: redactSecrets(decision.reason) })) }),
+    : { config: report.config.map((decision) => ({ ...decision, reason: clean(decision.reason) })) }),
 })
 
 /** The tool the control room serves a dream: its report, stored redacted, the last one kept. */

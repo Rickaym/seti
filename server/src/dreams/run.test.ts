@@ -135,6 +135,7 @@ const DONE: DreamEnd = {
   steps: 0,
   denials: 0,
   memory_changes: 0,
+  memory_filtered: 0,
   report: null,
 }
 

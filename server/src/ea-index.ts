@@ -13,22 +13,17 @@ import { errorText } from './error-text.js'
 import type { OpenPr } from './github.js'
 import { redactCredentials } from './scrub.js'
 import { meaningMissing, meaningOff, pgvectorFix } from './search-meaning.js'
+import { bestByWords, fuse, nearestTo, queryIntent, queryWords, sentences, snippetAt } from './search-rank.js'
 import { doctorProbes } from './store/doctor.js'
-import { eaIndex, type RankedDoc, type SearchFilter } from './store/ea-index.js'
+import { eaIndex, type DocDetail, type SearchFilter } from './store/ea-index.js'
 import { subtaskBriefs } from './subtask-cache.js'
 
 const PAGE_ROWS = 200
 const EMBED_BATCH = 64
 const CANDIDATES = 40
-/** Reciprocal rank fusion: each list adds 1 / (RRF_K + rank), so neither list's scale matters. */
-const RRF_K = 60
-const RECENCY_BOOST = 0.5
-const RECENCY_HALF_LIFE_DAYS = 7
-/** Archived tasks' documents stay findable but count for half. */
-const ARCHIVED_WEIGHT = 0.5
-const DAY_MS = 86_400_000
-const MAX_QUERY_WORDS = 16
-const SNIPPET_CHARS = 500
+/** Hits matched by meaning alone whose nearest sentence is looked up, with at most this many each. */
+const MEANING_SNIPPETS = 5
+const SENTENCES_EACH = 12
 
 type SearchInput = z.output<typeof eaSearchQuery>
 
@@ -88,51 +83,6 @@ export async function embedPending(embedder: Embedder, max = Number.MAX_SAFE_INT
     done += batch.length
   }
   return done
-}
-
-/** Lowercase words of a query, deduplicated, for an any-word full-text match. */
-export function queryWords(query: string): string[] {
-  const words = query.toLowerCase().match(/[a-z0-9]+/g) ?? []
-  return [...new Set(words.filter((word) => word.length > 1))].slice(0, MAX_QUERY_WORDS)
-}
-
-export interface Fused {
-  id: number
-  score: number
-  text: number
-  archived: boolean
-}
-
-/** Ranks by reciprocal rank fusion of both lists, recent documents up, archived ones down. */
-export function fuse(textHits: readonly RankedDoc[], vectorHits: readonly RankedDoc[], now: number): Fused[] {
-  const scores = new Map<number, { rrf: number; at: string; text: number; archived: boolean }>()
-  const add = (hits: readonly RankedDoc[], isText: boolean) => {
-    hits.forEach((hit, rank) => {
-      const entry = scores.get(hit.id) ?? { rrf: 0, at: hit.at, text: 0, archived: hit.archived }
-      entry.rrf += 1 / (RRF_K + rank + 1)
-      if (isText) {
-        entry.text = hit.score
-      }
-      scores.set(hit.id, entry)
-    })
-  }
-  add(textHits, true)
-  add(vectorHits, false)
-  const ranked = [...scores.entries()].map(([id, entry]) => {
-    const ageDays = Math.max(0, now - Date.parse(entry.at)) / DAY_MS
-    const recency = 1 + RECENCY_BOOST * 0.5 ** (ageDays / RECENCY_HALF_LIFE_DAYS)
-    const weight = entry.archived ? ARCHIVED_WEIGHT : 1
-    return { id, score: entry.rrf * recency * weight, text: entry.text, archived: entry.archived }
-  })
-  return ranked.toSorted((a, b) => (a.score === b.score ? b.id - a.id : b.score - a.score))
-}
-
-const clipSnippet = (text: string) => {
-  const flat = text
-    .replace(/<\/?b>/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-  return flat.length > SNIPPET_CHARS ? `${flat.slice(0, SNIPPET_CHARS - 3).trimEnd()}...` : flat
 }
 
 const SAME_START_CHARS = 80
@@ -231,31 +181,87 @@ async function nearest(vector: number[] | null, filter: SearchFilter, signal?: A
   }
 }
 
+/** Each document's sentence that holds the most query words, as its index among its sentences. */
+type Picked = Map<number, { all: string[]; index: number }>
+
 /**
- * Full-text and, when available, vector search, with recent documents first among equals. The
- * query is embedded before any query runs and the queries run one at a time, so a search holds
- * at most one pooled connection, and none while it waits on the embeddings call.
+ * For the first hits matched by meaning alone, or every first hit of a question about a topic,
+ * the sentence nearest the query in one embedding call; the first sentence when the call fails.
+ */
+async function pickByMeaning(
+  picked: Picked,
+  order: readonly number[],
+  target: number[] | null,
+  about: boolean,
+): Promise<void> {
+  const open = order
+    .filter((id) => {
+      const doc = picked.get(id)
+      return doc !== undefined && (about || doc.index < 0) && doc.all.length > 1
+    })
+    .slice(0, MEANING_SNIPPETS)
+  if (target === null || embedder === null || open.length === 0) {
+    return
+  }
+  const asked = open.map((id) => (picked.get(id)?.all ?? []).slice(0, SENTENCES_EACH))
+  try {
+    const vectors = await embedder.embed(asked.flat())
+    let at = 0
+    open.forEach((id, n) => {
+      const count = asked[n]?.length ?? 0
+      const doc = picked.get(id)
+      if (doc !== undefined) {
+        doc.index = nearestTo(target, vectors.slice(at, at + count))
+      }
+      at += count
+    })
+  } catch (e) {
+    process.stderr.write(`ea search: ${errorText(e)}; snippets start at the first sentence\n`)
+  }
+}
+
+/** What picks a snippet: the hits in rank order, the query's words and vector, and its intent. */
+interface SnippetQuery {
+  order: readonly number[]
+  words: readonly string[]
+  target: number[] | null
+  about: boolean
+}
+
+/** The snippet of each document: the sentence that matches the query best, by words or meaning. */
+async function snippets(docs: readonly DocDetail[], query: SnippetQuery): Promise<Map<number, string>> {
+  const picked: Picked = new Map(
+    docs.map((doc) => {
+      const all = sentences(redactCredentials(doc.body))
+      return [doc.id, { all, index: bestByWords(all, query.words) }]
+    }),
+  )
+  await pickByMeaning(picked, query.order, query.target, query.about)
+  return new Map([...picked].map(([id, doc]) => [id, snippetAt(doc.all, Math.max(doc.index, 0))]))
+}
+
+/**
+ * Full-text and, when available, vector search. A question about a topic searches for the topic
+ * and leans on meaning. The query is embedded before any query runs and the queries run one at a
+ * time, so a search holds at most one pooled connection, and none while it waits on an embedding.
  */
 export async function searchIndex(input: SearchInput, now = Date.now(), signal?: AbortSignal): Promise<EaSearchResult> {
-  const words = queryWords(input.q)
+  const intent = queryIntent(input.q)
+  const words = queryWords(intent.topic)
   const filter = { task_id: input.task ?? null, repo: input.repo ?? null }
-  const embedded = input.mode === 'hybrid' ? await queryVector(input.q) : null
+  const embedded = input.mode === 'hybrid' ? await queryVector(intent.topic) : null
   const text = await eaIndex.textSearch(words, filter, CANDIDATES, signal)
   const vector = await nearest(embedded, filter, signal)
   const minMatch = input.min_match ?? 0
-  const ranked = fuse(text, vector ?? [], now)
+  const ranked = fuse(text, vector ?? [], now, intent.about)
     .filter((hit) => hit.text >= minMatch)
     .slice(0, input.limit * 2)
   const best = ranked[0]?.score ?? 1
-  const details = new Map(
-    (
-      await eaIndex.details(
-        ranked.map((hit) => hit.id),
-        words,
-        signal,
-      )
-    ).map((doc) => [doc.id, doc]),
-  )
+  const order = ranked.map((hit) => hit.id)
+  const docs = await eaIndex.details(order, signal)
+  const details = new Map(docs.map((doc) => [doc.id, doc]))
+  const target = vector === null ? null : embedded
+  const snippetOf = await snippets(docs, { order, words, target, about: intent.about })
   const hits = ranked.flatMap((hit): EaSearchHit[] => {
     const doc = details.get(hit.id)
     if (doc === undefined) {
@@ -271,7 +277,7 @@ export async function searchIndex(input: SearchInput, now = Date.now(), signal?:
         pr_title: doc.kind === 'pr_body' ? doc.title : null,
         repo: doc.repo,
         at: doc.at,
-        snippet: clipSnippet(redactCredentials(doc.snippet)),
+        snippet: snippetOf.get(hit.id) ?? '',
         score: Math.round((hit.score / best) * 1000) / 1000,
         archived: hit.archived,
       },

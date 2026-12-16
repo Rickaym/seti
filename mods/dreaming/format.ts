@@ -1,4 +1,4 @@
-import type { DreamLogNight, DreamLogRun, DreamUndoItem } from '@seti/mod-api'
+import type { DreamLogNight, DreamLogRun, DreamUndoItem, NoteCleanupResult, NoteCleanupRow } from '@seti/mod-api'
 
 const UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const
 
@@ -20,6 +20,8 @@ export const signedBytes = (bytes: number): string => (bytes > 0 ? `+${bytesText
 export const signed = (count: number): string => (count > 0 ? `+${String(count)}` : String(count))
 
 export const dollars = (usd: number): string => `$${usd.toFixed(2)}`
+
+const plural = (count: number, word: string) => `${String(count)} ${word}${count === 1 ? '' : 's'}`
 
 /** About how many tokens a text of these bytes costs, at four bytes a token. */
 export const tokens = (bytes: number): number => Math.round(bytes / 4)
@@ -70,8 +72,27 @@ export function runLine(run: DreamLogRun): string {
     ...[durationText(run)].filter((text) => text !== ''),
     dollars(run.cost_usd),
     ...memory,
+    ...(run.filtered > 0 ? [`${plural(run.filtered, 'sensitive line')} kept out of memory`] : []),
   ]
   return parts.join(', ')
+}
+
+/** What Clean notes will do, said before it runs. */
+export const pendingText = (agents: number): string =>
+  `Dreams wrote into the memory of ${plural(agents, 'agent')} before Seti kept contacts and secrets out. Clean notes takes the phone numbers, email addresses, secrets and credential paths dreams added out of those notes and their history; what the agent or you wrote stays. Undo puts back a removed line with each value named, not the value.`
+
+/** What one agent's clean-up did. */
+export const cleanupLine = (row: NoteCleanupRow): string =>
+  [
+    `removed ${plural(row.cleaned, 'sensitive line')} dreams wrote`,
+    ...(row.own > 0 ? [`left ${plural(row.own, 'line')} the agent or you wrote`] : []),
+  ].join(', ')
+
+/** What one press of Clean notes did. */
+export function cleanedText(result: NoteCleanupResult): string {
+  const wait = result.left === 1 ? 'waits' : 'wait'
+  const left = result.left > 0 ? ` ${plural(result.left, 'agent')} at work ${wait} for the next Clean notes.` : ''
+  return `Checked ${plural(result.agents, 'agent')}: removed ${plural(result.cleaned, 'sensitive line')}.${left}`
 }
 
 /** The Undo button's words for one change, as a screen reader and a tooltip say them. */

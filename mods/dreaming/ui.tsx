@@ -6,11 +6,25 @@ import {
   type DreamLogRun,
   type DreamNowResult,
   type DreamUndoItem,
+  type NoteCleanupResult,
+  type NoteCleanups,
   type UiModApi,
 } from '@seti/mod-api'
-import { ChevronRight, Moon, Sparkles, Undo2 } from 'lucide-react'
+import { ChevronRight, Eraser, Moon, Sparkles, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { dollars, nightLine, runLine, signed, signedBytes, tokens, undoDone, undoLabel } from './format.js'
+import {
+  cleanedText,
+  cleanupLine,
+  dollars,
+  nightLine,
+  pendingText,
+  runLine,
+  signed,
+  signedBytes,
+  tokens,
+  undoDone,
+  undoLabel,
+} from './format.js'
 import manifest from './seti-mod.json' with { type: 'json' }
 
 const SHOWN_POLL_MS = 30_000
@@ -177,6 +191,69 @@ function Night({ api, night, open, onChange }: NightProps) {
   )
 }
 
+/** The one clean-up of sensitive lines dreams wrote before Seti kept them out, with its Undo. */
+function Notes({ api, notes, onChange }: { api: UiModApi; notes: NoteCleanups; onChange: () => void }) {
+  const { Button } = api.kit
+  const [result, setResult] = useState<NoteCleanupResult | null>(null)
+  const [running, setRunning] = useState(false)
+  if (notes.pending === 0 && notes.done.length === 0 && result === null) {
+    return null
+  }
+  const clean = () => {
+    setRunning(true)
+    api.dreams
+      .cleanNotes()
+      .then(
+        (done) => {
+          setResult(done)
+          onChange()
+        },
+        (e: unknown) => {
+          api.kit.fail('Clean notes did not run', api.kit.errorText(e))
+        },
+      )
+      .finally(() => {
+        setRunning(false)
+      })
+  }
+  return (
+    <section aria-label="Notes" className="grid gap-2 rounded-[14px] border border-border bg-card px-3.5 py-3">
+      {notes.pending > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="min-w-0 flex-1 text-meta text-muted-foreground">{pendingText(notes.pending)}</p>
+          <Button size="sm" variant="outline" onClick={clean} disabled={running}>
+            <Eraser />
+            Clean notes
+          </Button>
+        </div>
+      )}
+      {result !== null && <p className="text-meta text-muted-foreground">{cleanedText(result)}</p>}
+      {notes.done.length > 0 && (
+        <ul aria-label="Cleaned notes" className="grid">
+          {notes.done.map((row) => (
+            <li
+              key={row.task_id}
+              className="grid gap-1 border-border border-t border-b-0 py-2 text-ui first:border-t-0"
+            >
+              <span className="min-w-0">
+                <span className="font-medium">{row.title}</span>
+                <span className="block break-words text-muted-foreground text-xs">{cleanupLine(row)}</span>
+              </span>
+              {row.undo.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {row.undo.map((item) => (
+                    <UndoButton key={item.id} api={api} item={item} onDone={onChange} />
+                  ))}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
 function Log({ api, log, onChange }: { api: UiModApi; log: DreamLog; onChange: () => void }) {
   return (
     <>
@@ -184,6 +261,7 @@ function Log({ api, log, onChange }: { api: UiModApi; log: DreamLog; onChange: (
         Last {String(log.days)} days: {String(log.totals.dreams)} dreams, {String(log.totals.skipped)} skipped
       </p>
       <Results log={log} />
+      <Notes api={api} notes={log.notes} onChange={onChange} />
       <Trend nights={log.nights} />
       <section aria-label="Nights" className="flex flex-col gap-3">
         {log.nights.length === 0 && <p className="text-muted-foreground">No dreams in these days.</p>}

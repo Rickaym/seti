@@ -61,6 +61,8 @@ export interface DreamRun {
   /** Tool calls the dream gate refused. */
   denials: number
   memory_changes: number
+  /** Memory lines with a contact, a secret or a credential path that Seti refused or removed. */
+  memory_filtered: number
   report: DreamReport | null
   /** A short hash of the wording of Seti's dream prompt it ran under; null before it ran. */
   prompt_version: string | null

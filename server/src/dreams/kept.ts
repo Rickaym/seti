@@ -1,9 +1,13 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { DreamRun } from '@seti/shared'
+import { sensitiveKeys } from '../sensitive.js'
 import { agentPathsById } from '../store/agent-roots.js'
+import { DREAM_REASON } from '../store/memory-cleanups.js'
+import { asText, memoryPath, readMemoryFile, sha256, writeMemoryFile } from './memory-files.js'
 import { recordMemoryChanges } from './memory-revisions.js'
 import { memoryChanges, snapshotMemory, type MemorySnapshot } from './memory-snapshot.js'
+import { filterAdded } from './note-filter.js'
 import { tripwire } from './tripwire.js'
 
 /** What reading a memory folder after a dream allows: past the cap, so a breach is still recorded. */
@@ -57,24 +61,62 @@ async function removeEmptied(memory: string, before: MemorySnapshot): Promise<vo
 }
 
 /**
- * Reads the memory folder after a dream, removes the topic files it emptied, records each changed
- * file as a revision, and returns how many changed and the lines Seti adds to the report's found
- * list.
+ * Rewrites or drops each line the dream added that holds a contact, a secret or a credential path
+ * memory did not hold before, in the file and in the snapshot, before anything records it. Each
+ * changed file is read again, so a change made since the snapshot is filtered too.
+ */
+async function filterAfter(
+  memory: string,
+  before: MemorySnapshot,
+  after: MemorySnapshot,
+): Promise<{ files: MemorySnapshot; filtered: number }> {
+  const known = new Set([...before.values()].flatMap((file) => [...sensitiveKeys(file.text)]))
+  const files = new Map(after)
+  let filtered = 0
+  for (const change of memoryChanges(before, after)) {
+    const file = change.after === null ? null : await memoryPath(memory, change.file)
+    const bytes = file === null ? null : await readMemoryFile(file)
+    const now = bytes === null ? null : asText(bytes)
+    if (file !== null && now !== null) {
+      const out = filterAdded(change.before?.text ?? '', now, known)
+      if (out.filtered > 0) {
+        await writeMemoryFile(file, out.text)
+      }
+      files.set(change.file, { text: out.text, sha256: sha256(out.text) })
+      filtered += out.filtered
+    }
+  }
+  return { files, filtered }
+}
+
+/** What reading memory after a dream found: files changed, found lines, and lines filtered. */
+export interface After {
+  changes: number
+  found: string[]
+  filtered: number
+}
+
+/**
+ * Reads the memory folder after a dream, removes the topic files it emptied, filters the lines it
+ * added, records each changed file as a revision, and returns how many changed, the lines Seti
+ * adds to the report's found list, and how many lines the filter rewrote or dropped.
  */
 export async function recordAfter(
   taskId: string,
   run: Pick<DreamRun, 'night'>,
   memory: string,
   before: MemorySnapshot,
-): Promise<{ changes: number; found: string[] }> {
+): Promise<After> {
   await removeEmptied(memory, before)
-  const after = await snapshotMemory(memory, AFTER_LIMIT)
-  if (!after.ok) {
-    return { changes: 0, found: [`Seti: ${after.reason} Its changes were not recorded; check the folder by hand.`] }
+  const read = await snapshotMemory(memory, AFTER_LIMIT)
+  if (!read.ok) {
+    const found = [`Seti: ${read.reason} Its changes were not recorded; check the folder by hand.`]
+    return { changes: 0, found, filtered: 0 }
   }
-  const recorded = await recordMemoryChanges(taskId, `dream ${run.night}`, before, after.files)
-  const found = memoryChanges(before, after.files).flatMap((change) =>
+  const { files, filtered } = await filterAfter(memory, before, read.files)
+  const recorded = await recordMemoryChanges(taskId, `${DREAM_REASON}${run.night}`, before, files)
+  const found = memoryChanges(before, files).flatMap((change) =>
     tripwire(change.file, change.before?.text ?? '', change.after?.text ?? ''),
   )
-  return { changes: recorded.length, found }
+  return { changes: recorded.length, found, filtered }
 }

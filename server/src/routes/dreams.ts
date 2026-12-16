@@ -1,6 +1,7 @@
-import { dreamLogQuery, dreamNowInput, dreamSettingsInput, dreamToggle } from '@seti/shared'
+import { dreamLogQuery, dreamNowInput, dreamSettingsInput, dreamToggle, noteCleanupInput } from '@seti/shared'
 import { Hono } from 'hono'
 import { z } from 'zod'
+import { cleanAllNotes } from '../dreams/clean-notes.js'
 import { undoTidy } from '../dreams/config-undo.js'
 import { dreamLog } from '../dreams/log.js'
 import { dreamNight } from '../dreams/nights.js'
@@ -40,6 +41,7 @@ export const dreamRoutes = new Hono()
   .put('/settings', validJson(dreamSettingsInput), async (c) => ok(c, await updateDreamSettings(c.req.valid('json'))))
   .get('/log', valid('query', dreamLogQuery), async (c) => ok(c, await dreamLog(c.req.valid('query').days)))
   .post('/now', validJson(dreamNowInput), async (c) => ok(c, await dreamNow()))
+  .post('/notes/clean', validJson(noteCleanupInput), async (c) => ok(c, await cleanAllNotes()))
   .get('/tidies', valid('query', taskQuery), async (c) =>
     ok(c, await dreamTidies.forTask((await requireTask(c.req.valid('query').task)).id, LISTED)),
   )

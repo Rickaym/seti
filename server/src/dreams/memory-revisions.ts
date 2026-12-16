@@ -76,7 +76,10 @@ export async function revertMemoryFile(target: Revision, source: ChangeSource): 
   const before = parseState(target.before)
   const after = parseState(target.after)
   if (before.redacted === true) {
-    throw new HttpError(409, `The earlier ${ref.file} held a credential, which Seti does not keep; edit it by hand.`)
+    throw new HttpError(
+      409,
+      `The earlier ${ref.file} held a credential or a contact detail, which Seti does not keep; edit it by hand.`,
+    )
   }
   const memory = dreamsOf(task.runtime)?.memory(task.cwd) ?? null
   if (memory === null) {

@@ -383,5 +383,7 @@ export const AUDIT_KINDS = [
   'dream.restored',
   'dream.trash_purged',
   'dream.tidy_undone',
+  'dream.notes_cleaning',
+  'dream.notes_cleaned',
 ] as const satisfies readonly `${AuditArea}.${string}`[]
 export type AuditKind = (typeof AUDIT_KINDS)[number]

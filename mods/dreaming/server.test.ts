@@ -1,6 +1,15 @@
 import type { DreamLog, ModRouteHandler, ServerModApi } from '@seti/mod-api'
 import { describe, expect, it, vi } from 'vitest'
-import { bytesText, nightLine, runLine, signedBytes, undoLabel } from './format.js'
+import {
+  bytesText,
+  cleanedText,
+  cleanupLine,
+  nightLine,
+  pendingText,
+  runLine,
+  signedBytes,
+  undoLabel,
+} from './format.js'
 import { dreamingServer } from './server.js'
 
 const LOG: DreamLog = {
@@ -17,6 +26,7 @@ const LOG: DreamLog = {
     memory_changes: 0,
     unsubscribed: 0,
   },
+  notes: { pending: 0, done: [] },
 }
 
 function start() {
@@ -56,6 +66,7 @@ const RUN = {
   memory_before: { bytes: 40_960, files: 6, index_lines: 50, loaded_bytes: 4000 },
   memory_after: { bytes: 30_720, files: 5, index_lines: 41, loaded_bytes: 3200 },
   memory_changes: 3,
+  filtered: 0,
   unsubscribed: 0,
   undo: [],
 }
@@ -96,5 +107,18 @@ describe('the log in words', () => {
     }
     expect(nightLine(night)).toBe('1 dreamt, 2 skipped, 42 s, $0.12')
     expect(undoLabel({ kind: 'trash', id: 3, label: '/w/old.zip', state: 'open' })).toBe('Restore /w/old.zip')
+  })
+
+  it('says what Clean notes will do, what it did, and each agent it changed', () => {
+    expect(runLine({ ...RUN, filtered: 2 })).toBe(
+      'done, 42 s, $0.12, memory 40 KB to 30 KB, 2 sensitive lines kept out of memory',
+    )
+    expect(pendingText(1)).toMatch(/^Dreams wrote into the memory of 1 agent before .* not the value\.$/)
+    const row = { task_id: 't', title: 'Builder', at: '2026-12-15T00:00:00.000Z', cleaned: 3, own: 1, undo: [] }
+    expect(cleanupLine(row)).toBe('removed 3 sensitive lines dreams wrote, left 1 line the agent or you wrote')
+    expect(cleanupLine({ ...row, cleaned: 1, own: 0 })).toBe('removed 1 sensitive line dreams wrote')
+    expect(cleanedText({ agents: 2, cleaned: 3, own: 1, left: 1 })).toBe(
+      'Checked 2 agents: removed 3 sensitive lines. 1 agent at work waits for the next Clean notes.',
+    )
   })
 })

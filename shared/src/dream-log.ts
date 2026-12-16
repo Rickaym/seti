@@ -36,6 +36,8 @@ export interface DreamLogRun {
   memory_before: MemoryMeasure | null
   memory_after: MemoryMeasure | null
   memory_changes: number
+  /** Memory lines with a contact, a secret or a credential path that Seti refused or removed. */
+  filtered: number
   unsubscribed: number
   undo: DreamUndoItem[]
 }
@@ -63,11 +65,43 @@ export interface DreamTotals {
   unsubscribed: number
 }
 
+/** One agent's clean-up of the sensitive lines dreams wrote into its memory before the filter. */
+export interface NoteCleanupRow {
+  task_id: string
+  title: string
+  at: string
+  /** Dream-written lines it rewrote or removed. */
+  cleaned: number
+  /** Lines with something sensitive that the agent or the user wrote, left as they are. */
+  own: number
+  /** A revert for each memory file it changed. */
+  undo: DreamUndoItem[]
+}
+
+/** The clean-up of dream-written notes: agents still waiting for it, and each agent's result. */
+export interface NoteCleanups {
+  pending: number
+  done: NoteCleanupRow[]
+}
+
+/** What one press of Clean notes did, over every agent that waited for it. */
+export interface NoteCleanupResult {
+  /** Agents checked now. */
+  agents: number
+  cleaned: number
+  own: number
+  /** Agents left waiting, since they were at work or dreaming. */
+  left: number
+}
+
+export const noteCleanupInput = z.strictObject({})
+
 /** The platform's dream log: night by night across all agents, newest first, with its totals. */
 export interface DreamLog {
   days: number
   nights: DreamLogNight[]
   totals: DreamTotals
+  notes: NoteCleanups
 }
 
 export const dreamLogQuery = z.strictObject({ days: z.coerce.number().int().min(1).max(90).default(30) })
