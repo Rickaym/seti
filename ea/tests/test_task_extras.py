@@ -114,3 +114,20 @@ async def test_get_task_with_changes_lists_each_repository_diff(tools: EaTools, 
     assert lines[-1] == DATA_NOTE
     asked = [r.url.params.get("clone") for r in fake_seti.requests if r.url.path.endswith("/changes")]
     assert asked[-2:] == [None, "cwd:web"]
+
+
+async def test_pin_agent_file_pins_lists_and_unpins(tools: EaTools, fake_seti: FakeSeti) -> None:
+    made = await tools.call("pin_agent", {"task": "login", "pinned": True, "file": "/work/report.md"})
+    assert made.ok
+    assert made.text.startswith("Pinned report.md at the top of the Files of")
+    listed = await tools.call("get_task", {"task": "login", "files": True})
+    lines = listed.text.splitlines()
+    assert lines[0].startswith("Files pinned at the top of the Files of")
+    assert lines[1].startswith('- <data from="the agent">report.md</data> in login-app, changed')
+    folder = await tools.call("pin_agent", {"task": "login", "pinned": True, "file": "/work/docs"})
+    assert not folder.ok
+    gone = await tools.call("pin_agent", {"task": "login", "pinned": False, "file": "report.md"})
+    assert gone.text.startswith("Unpinned report.md")
+    assert fake_seti.file_pins[TASK_LOGIN] == []
+    again = await tools.call("pin_agent", {"task": "login", "pinned": False, "file": "report.md"})
+    assert not again.ok

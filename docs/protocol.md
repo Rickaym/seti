@@ -2993,11 +2993,11 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
 - LVL-1: Each agent has a level, `off`, `self` (default) or `full`, that only the user changes.
   Tools run in the control room as that agent, with no token in the sandbox, audited by agent.
 
-| Level  | Tools                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `off`  | own status line; own working directory; file handoff; `ask_question`; `ask_secret`                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `self` | + `request_change`; knowledge propose, search, verify; read platform state; change only itself (title, colour, pin, update mode, PR links, context, role, handle, own subscriptions); unless an agent started it and with Workers on (LVL-22), `start_task` on any offered runtime and model and, on its own workers only, `await_agent`, `stop_task`, `hand_over_updates`, `restart_agent_session`, `archive_agent`, a direct message (`post_team_chat`) and reads (status, transcript, subagents) |
-| `full` | + every action the EA has, on any agent; the tools that start agents only with Workers on (LVL-22)                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Level  | Tools                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `off`  | own status line; own working directory; file handoff; `ask_question`; `ask_secret`                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `self` | + `request_change`; knowledge propose, search, verify; read platform state; change only itself (title, colour, pin and its pinned files, update mode, PR links, context, role, handle, own subscriptions); unless an agent started it and with Workers on (LVL-22), `start_task` on any offered runtime and model and, on its own workers only, `await_agent`, `stop_task`, `hand_over_updates`, `restart_agent_session`, `archive_agent`, a direct message (`post_team_chat`) and reads (status, transcript, subagents) |
+| `full` | + every action the EA has, on any agent; the tools that start agents only with Workers on (LVL-22)                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 - LVL-3: The level MUST be checked on every call, not only in the tool list.
 - LVL-4: At `self`, the tools that change an agent take no argument naming one; the caller is
@@ -4801,6 +4801,23 @@ Optional and off by default: a maintenance session per agent that consolidates i
   hover or focus shows it on a desktop, a tap on a phone, and it is the mark's accessible
   description. A view's own working controls, such as a diagram's zoom, a PDF's pages or a
   table's filter, MAY add a row of their own.
+- API-47: A file in an agent's Files MAY be pinned, from its row (a Pin control that shows on
+  hover or focus, and always on a touch screen), the row's menu, or the open file's bar (its menu
+  once the bar is narrow); a folder is not pinned. Pinned files show in a Pinned group at the top
+  of the Files list, above the folder path and the list or tree, in the order they were pinned,
+  each with its name, its root and folder as a muted path, when it last changed and the same Pin
+  control and menu as in the list; the group is absent while nothing is pinned. A pinned file that
+  changed since the user last opened it from Files shows a small quiet dot until it is opened.
+  The group stays current as its files change, through the same change stream as an open folder.
+  An agent keeps at most 12 pinned files; at 12 the group says so, and pinning another is refused
+  with that reason. Pins are kept on the server per agent, by the file's root and its path inside
+  it, never an absolute path, and only for a file the Files view would show (HST-14), so they
+  survive reloads and reach every device. A pinned file that disappears, or that Files no longer
+  shows, stays in the group marked missing with Unpin, and is never dropped silently. While the
+  agent is open, the command palette lists its pinned files, each opening in Files. Pinning and
+  unpinning are audited. The EA pins and unpins any agent's files with `pin_agent` and its file,
+  and lists them with `get_task` and files; an agent's own `pin_agent` and `get_task` do the same
+  for its own files only, at Seti control Self or Full, and pinning for another agent is refused.
 - API-38: A terminal's view connects once its cells are measured in the terminal font, so the
   shell gets the view's real size and output the server replays wraps as the shell wrote it. A
   view that connects again where it left off gets only the output it missed. Any other view starts its terminal over and gets the last 128 KB of output the server keeps,

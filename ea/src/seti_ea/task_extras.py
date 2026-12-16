@@ -1,4 +1,4 @@
-"""Second opinions, rewinds and recently changed files of one agent, for get_task."""
+"""Second opinions, rewinds, and pinned and recently changed files of one agent, for get_task."""
 
 from collections.abc import Mapping
 from datetime import datetime
@@ -17,7 +17,7 @@ PROMPT_CHARS = 120
 
 FILES_ARG = {
     "type": "boolean",
-    "description": "Instead, the files it changed since it started, newest first.",
+    "description": "Instead, its pinned files, then the files it changed since it started, newest first.",
 }
 
 
@@ -67,14 +67,29 @@ async def rewind_lines(seti: SetiClient, task_id: str, now: datetime) -> list[st
     return lines
 
 
+async def pinned_lines(seti: SetiClient, task: Mapping[str, Any], now: datetime) -> list[str]:
+    """The files pinned at the top of an agent's Files, in the order they were pinned."""
+    found = await seti.get(f"/tasks/{task.get('id')}/file-pins")
+    pins = dicts(found.get("pins")) if isinstance(found, dict) else []
+    if not pins:
+        return []
+    lines = [f"Files pinned at the top of the Files of {title_of(task)}:"]
+    for pin in pins:
+        state = "missing" if pin.get("missing") else f"changed {ago(pin.get('mtime'), now)}"
+        lines.append(f"- {data(pin.get('path'), 'the agent', 200)} in {pin.get('root_label')}, {state}")
+    return lines
+
+
 async def recent_files(seti: SetiClient, task: Mapping[str, Any], now: datetime) -> ToolResult:
-    """The files an agent changed since it started, newest first."""
+    """The agent's pinned files, then the files it changed since it started, newest first."""
+    pinned = await pinned_lines(seti, task, now)
     found = await seti.get(f"/tasks/{task.get('id')}/files/recent", {"limit": FILES_SHOWN})
     files = dicts(found.get("files")) if isinstance(found, dict) else []
     title = title_of(task)
     if not files:
-        return ToolResult(f"{title} has changed no files since it started.", f"No files of {title}")
-    lines = [f"Files {title} changed since it started, newest first:"]
+        text = "\n".join([*pinned, f"{title} has changed no files since it started."])
+        return ToolResult(text, f"No files of {title}" if not pinned else f"Read the pinned files of {title}")
+    lines = [*pinned, f"Files {title} changed since it started, newest first:"]
     lines += [
         f"- {data(f.get('path'), 'the agent', 200)} in {f.get('root')}, {ago(f.get('mtime'), now)}"
         for f in files
