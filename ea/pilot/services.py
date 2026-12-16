@@ -161,7 +161,10 @@ class Listener:
 
 
 def create_fakes(
-    log: EventLog, end_call: Callable[[], Awaitable[None]], blackout: Callable[[float], None]
+    log: EventLog,
+    end_call: Callable[[], Awaitable[None]],
+    blackout: Callable[[float], None],
+    hold: Callable[[list[dict[str, Any]]], None],
 ) -> FastAPI:
     app = FastAPI()
     ears = Transcriber()
@@ -254,6 +257,13 @@ def create_fakes(
         log.add("ea-ends-call")
         await end_call()
         return {"ended": True}
+
+    @app.post("/pilot/requests")
+    async def requests(request: Request) -> dict[str, int]:
+        held = [row for row in await request.json() if isinstance(row, dict)]
+        hold(held)
+        log.add("requests-held", ids=[row.get("id") for row in held])
+        return {"held": len(held)}
 
     @app.post("/pilot/mark")
     async def mark(request: Request) -> dict[str, bool]:
