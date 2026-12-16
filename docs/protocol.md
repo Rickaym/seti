@@ -4385,6 +4385,14 @@ Optional and off by default: a maintenance session per agent that consolidates i
   when its outcome changes, never the answer. A provider's refusal reaches the mod as its status
   and a fixed hint, never the provider's text, and Rich status words it on its source row with the
   next step; a read that finds nothing playing is a healthy one.
+- MOD-47: A boolean mod setting MAY name up to 10 keys of the mod's own storage in `forgets`.
+  When that setting is saved as false, by any path and whether the mod runs or not, the control
+  room MUST delete those keys, whatever value they hold, after it has recorded the settings change.
+  It records which keys went as `mod.data_forgotten`, or the keys it could not delete as
+  `mod.data_forget_failed` and refuses the save with a 500, never their values, and names whoever
+  saved the setting: the user, the EA or the agent. Who may save it follows the mod's own rule:
+  the user alone for a third-party, security-sensitive or sign-in-reading mod, else also the EA and
+  agents at Full.
 
 ## 18. Public surfaces
 
