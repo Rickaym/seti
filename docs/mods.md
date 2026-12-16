@@ -103,6 +103,15 @@ third-party mod may use these contribution points:
 | `taskEvents`        | Agent events it hears, with the `tasks.read` capability                          |
 | `messagingAdapters` | The sends of a messaging service, with `messaging.adapter`; see below            |
 
+A boolean setting may name up to 10 keys of the mod's own storage in `forgets`, such as
+`"forgets": ["self"]`. When the setting is saved off, from its settings page, the API or the
+settings document, and whether the mod runs or not, Seti records the settings change and then
+deletes those keys, whatever they hold. The audit log names the keys that went
+(`mod.data_forgotten`), or the ones it could not delete (`mod.data_forget_failed`, and the save
+answers 500), never their values, and whoever saved it: the user, the EA or an agent. The EA and
+agents at Full may save it wherever they may change the mod at all, so declare `forgets` only on
+data a delegate may make the mod drop, or make the mod the user's alone.
+
 Routes, public paths, input hooks, shortcuts, status markers, agent accents, styles, host proxies,
 PR decorators, fence renderers, transcript blocks and PR chips stay with the mods Seti ships. A third-party command binds no key
 chord, and a third-party file viewer cannot take Seti's own file kinds, serve pages or sit behind a
@@ -569,8 +578,20 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.49.0, which adds the bundled-only `oauth.read` capability (`api.oauth.read`
-on the server and `api.signIns` in the UI, see Reading through a sign-in Seti holds). 1.48.0 dropped `api.terminals.openAlone`, a layout's `newTerminal`,
+This Seti offers mod API 1.54.0, which adds `forgets` to a boolean setting: the storage keys Seti
+deletes the moment the user saves that setting off, whether the mod runs or not, recording which
+keys went in the audit log and never their values. Rich status uses it to forget which attendee is
+you when Wispr Flow is turned off. 1.53.0 added the pieces of the MCP servers page to the kit, so a
+mod's settings rows look and behave like Seti's own: `Section`, `ListRow` with its `RowNote`,
+`StatusBadge` in MCP servers' words, `Switch`, and `useConfirm` for Seti's confirm dialog.
+1.52.0 added the kit's `ServiceIcon`, a service's mark from Seti's set (such as `googlemeet`,
+`zoom`, `webex` or `jitsi`) in the text colour with a lucide fallback. 1.51.0 dropped from `api.dreams.log` each dream's and night's freed
+bytes, the cost per GB, the nightly clone lines and their `DreamCloneLine` type, since Storage's
+nightly clean, not a dream, frees disk now. 1.50.0 added `api.dreams.cleanNotes()` to the UI half,
+the one clean-up of sensitive dream-written notes as the user who clicked, and `notes` and each
+run's `filtered` to the dream log. 1.49.0 added the bundled-only `oauth.read` capability
+(`api.oauth.read` on the server and `api.signIns` in the UI, see Reading through a sign-in Seti
+holds). 1.48.0 dropped `api.terminals.openAlone`, a layout's `newTerminal`,
 the terminal the address names (`terminalId` and `route.terminal`) and a terminal source's
 `label`, since terminals live in agents' Terminal tabs and no longer show alone; a layout's
 `adoptTerminal` now takes a terminal from that tab's Open in. 1.47.0 added the bundled-only
@@ -886,6 +907,12 @@ a status and Seti's own words when:
   retry after a 401 included (504), the answer is not JSON, or has any status
   but 200 or 204 (502); a redirect is that status, never followed;
 - the EA, an agent or another mod set the read going (403), as for `mcp.read`.
+
+A provider's own refusal, such as 403, reaches the mod as a 502 that carries `answered`, the
+provider's status, and `hint`, one of Seti's fixed words: `not-registered` when the provider says
+the account is not registered for the app, as Spotify documents for an account missing from User
+Management, `premium` when it names a paid plan, or null. The provider's text never reaches the
+mod.
 
 Seti's request goes out through the same fetch mods' `net.fetch` uses: https only, to public
 addresses, Seti's own names refused, pinned to the API host or the token endpoint's host, and with

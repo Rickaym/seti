@@ -6,16 +6,18 @@ import {
   type DreamLogRun,
   type DreamNowResult,
   type DreamUndoItem,
+  type NoteCleanupResult,
+  type NoteCleanups,
   type UiModApi,
 } from '@seti/mod-api'
-import { ChevronRight, Moon, Sparkles, Undo2 } from 'lucide-react'
+import { ChevronRight, Eraser, Moon, Sparkles, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import {
-  bytesText,
-  cloneLine,
-  cloneOwner,
+  cleanedText,
+  cleanupLine,
   dollars,
   nightLine,
+  pendingText,
   runLine,
   signed,
   signedBytes,
@@ -48,17 +50,10 @@ function Result({ label, value, detail }: { label: string; value: string; detail
 /** What dreams measurably did over the log's days, never what a dream said it did. */
 function Results({ log }: { log: DreamLog }) {
   const t = log.totals
-  const freed = t.freed.rebuildable + t.freed.clone + t.freed.trash
   const perNight = t.nights === 0 ? 0 : t.cost_usd / t.nights
-  const perGb = t.cost_per_gb === null ? '' : `, ${dollars(t.cost_per_gb)} per GB freed`
   return (
-    <section aria-label="Results" className="grid grid-cols-2 gap-3 md:grid-cols-4">
-      <Result
-        label="Freed"
-        value={bytesText(freed)}
-        detail={`rebuildable ${bytesText(t.freed.rebuildable)}, clones ${bytesText(t.freed.clone)} (${String(t.clones_removed)} removed, ${String(t.clones_slimmed)} slimmed), trash ${bytesText(t.freed.trash)}`}
-      />
-      <Result label="Cost" value={dollars(t.cost_usd)} detail={`${dollars(perNight)} a night${perGb}`} />
+    <section aria-label="Results" className="grid grid-cols-2 gap-3 md:grid-cols-3">
+      <Result label="Cost" value={dollars(t.cost_usd)} detail={`${dollars(perNight)} a night`} />
       <Result
         label="Memory"
         value={signedBytes(t.memory_bytes)}
@@ -104,15 +99,7 @@ function Trend({ nights }: { nights: DreamLogNight[] }) {
     return null
   }
   return (
-    <section
-      aria-label="Trend"
-      className="grid grid-cols-2 gap-3 rounded-[14px] border border-border bg-card px-3.5 py-3 max-md:grid-cols-1"
-    >
-      <Bars
-        label="Freed"
-        values={oldest.map((n) => n.freed.rebuildable + n.freed.clone + n.freed.trash)}
-        text={bytesText}
-      />
+    <section aria-label="Trend" className="grid gap-3 rounded-[14px] border border-border bg-card px-3.5 py-3">
       <Bars label="Cost" values={oldest.map((n) => n.cost_usd)} text={dollars} />
     </section>
   )
@@ -199,18 +186,71 @@ function Night({ api, night, open, onChange }: NightProps) {
           <RunRow key={run.id} api={api} run={run} onChange={onChange} />
         ))}
       </ul>
-      {night.clones.length > 0 && (
-        <ul aria-label={`Clones of ${night.night}`} className="grid">
-          {night.clones.map((line) => (
-            <li key={line.task_id ?? ''} className="border-border py-2 border-t border-b-0 px-4 text-ui">
-              <span className="font-medium">{cloneOwner(line)}</span>
-              <span className="block break-words text-muted-foreground">{cloneLine(line)}</span>
+      {left !== '' && <p className="text-meta text-muted-foreground border-t border-border px-4 py-2">{left}</p>}
+    </details>
+  )
+}
+
+/** The one clean-up of sensitive lines dreams wrote before Seti kept them out, with its Undo. */
+function Notes({ api, notes, onChange }: { api: UiModApi; notes: NoteCleanups; onChange: () => void }) {
+  const { Button } = api.kit
+  const [result, setResult] = useState<NoteCleanupResult | null>(null)
+  const [running, setRunning] = useState(false)
+  if (notes.pending === 0 && notes.done.length === 0 && result === null) {
+    return null
+  }
+  const clean = () => {
+    setRunning(true)
+    api.dreams
+      .cleanNotes()
+      .then(
+        (done) => {
+          setResult(done)
+          onChange()
+        },
+        (e: unknown) => {
+          api.kit.fail('Clean notes did not run', api.kit.errorText(e))
+        },
+      )
+      .finally(() => {
+        setRunning(false)
+      })
+  }
+  return (
+    <section aria-label="Notes" className="grid gap-2 rounded-[14px] border border-border bg-card px-3.5 py-3">
+      {notes.pending > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="min-w-0 flex-1 text-meta text-muted-foreground">{pendingText(notes.pending)}</p>
+          <Button size="sm" variant="outline" onClick={clean} disabled={running}>
+            <Eraser />
+            Clean notes
+          </Button>
+        </div>
+      )}
+      {result !== null && <p className="text-meta text-muted-foreground">{cleanedText(result)}</p>}
+      {notes.done.length > 0 && (
+        <ul aria-label="Cleaned notes" className="grid">
+          {notes.done.map((row) => (
+            <li
+              key={row.task_id}
+              className="grid gap-1 border-border border-t border-b-0 py-2 text-ui first:border-t-0"
+            >
+              <span className="min-w-0">
+                <span className="font-medium">{row.title}</span>
+                <span className="block break-words text-muted-foreground text-xs">{cleanupLine(row)}</span>
+              </span>
+              {row.undo.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {row.undo.map((item) => (
+                    <UndoButton key={item.id} api={api} item={item} onDone={onChange} />
+                  ))}
+                </div>
+              )}
             </li>
           ))}
         </ul>
       )}
-      {left !== '' && <p className="text-meta text-muted-foreground border-t border-border px-4 py-2">{left}</p>}
-    </details>
+    </section>
   )
 }
 
@@ -221,6 +261,7 @@ function Log({ api, log, onChange }: { api: UiModApi; log: DreamLog; onChange: (
         Last {String(log.days)} days: {String(log.totals.dreams)} dreams, {String(log.totals.skipped)} skipped
       </p>
       <Results log={log} />
+      <Notes api={api} notes={log.notes} onChange={onChange} />
       <Trend nights={log.nights} />
       <section aria-label="Nights" className="flex flex-col gap-3">
         {log.nights.length === 0 && <p className="text-muted-foreground">No dreams in these days.</p>}

@@ -25,8 +25,6 @@ interface Facts {
   off: Awaited<ReturnType<typeof dreamOptOuts.get>>
   sandboxed: boolean
   activity: Map<string, number>
-  /** Whether the workspace tidy is on, which an agent with nothing new still gets. */
-  tidy: boolean
 }
 
 function skipOf(task: Task, facts: Facts): PlanSkip | null {
@@ -39,11 +37,11 @@ function skipOf(task: Task, facts: Facts): PlanSkip | null {
   if (dreamsOf(task.runtime) === null) {
     return 'no_memory'
   }
-  return facts.tidy || (facts.activity.get(task.id) ?? 0) > 0 ? null : 'nothing_new'
+  return (facts.activity.get(task.id) ?? 0) > 0 ? null : 'nothing_new'
 }
 
 /** The agents a night dreams, the busiest first, and those left out counted by reason. */
-export async function chooseAgents(settings: Pick<DreamSettings, 'cleanups'>): Promise<{
+export async function chooseAgents(): Promise<{
   chosen: Task[]
   skipped: Record<string, number>
 }> {
@@ -52,7 +50,6 @@ export async function chooseAgents(settings: Pick<DreamSettings, 'cleanups'>): P
     off: await dreamOptOuts.get(),
     sandboxed: (await sandboxPolicy.get()).enabled,
     activity: await activitySinceLastDream(live.map((task) => task.id)),
-    tidy: settings.cleanups,
   }
   const skipped: Record<string, number> = {}
   const chosen: Task[] = []
@@ -70,13 +67,13 @@ export async function chooseAgents(settings: Pick<DreamSettings, 'cleanups'>): P
 
 /**
  * Plans a night once: one dream for each unarchived agent switched in, sandboxed, with a
- * runtime that keeps memory and something new since its last dream, or any such agent while
- * the workspace tidy is on, the busiest first, each a little after the last. Whether an agent is
+ * runtime that keeps memory and something new since its last dream, the busiest first, each a
+ * little after the last. Whether an agent is
  * at work or waits on the user is checked when its turn comes. False when the night was planned
  * before.
  */
 export async function planNight(input: NightToPlan): Promise<boolean> {
-  const { chosen, skipped } = await chooseAgents(input.settings)
+  const { chosen, skipped } = await chooseAgents()
   const random = input.random ?? Math.random
   const offsets = chosen.map(() => Math.floor(random() * JITTER_MS)).sort((a, b) => a - b)
   const from = Math.max(input.start.getTime(), input.at.getTime())

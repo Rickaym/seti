@@ -12,11 +12,15 @@ import { permissionRequests, permissionRules } from './store/permissions.js'
 /** What the host's gh answers, by a piece of its arguments; anything else is not found. */
 const ghAnswers = vi.hoisted((): [string, string][] => [
   ['user/orgs', 'my-org\n'],
-  ['branches/feat%2Fmine', 'false\n'],
+  ['branches/feat/mine', 'false\n'],
   ['branches/shared', 'false\n'],
   ['--head feat/mine', 'me\n'],
   ['--head shared', 'dana\n'],
   ['releases/tags/v1', '1\n'],
+  ['repos/my-org/app --jq .default_branch', 'main\n'],
+  ['repos/my-org/base --jq .default_branch', 'main\n'],
+  ['branches/release', 'true\n'],
+  ['repositories/123 --jq .full_name', 'my-org/app\n'],
 ])
 
 vi.mock('./github.js', async (importOriginal) => ({
@@ -214,11 +218,78 @@ describe('a GitHub write the proxy reads, whichever process sent it', () => {
     await asked
   })
 
+  it('holds a write onto the default or a protected branch as a merge, and any branch where it cannot tell', async () => {
+    await permissionRules.add(ID, 'allow', 'GitHub(*)')
+    expect(await decideEgressWrite(ID, push('my-org/base', ['feat/x']))).toEqual({ allow: true })
+    const contents = (refs: string[], repo = 'my-org/base') => api('PUT', `/repos/${repo}/contents/docs/a.md`, { refs })
+    expect(await decideEgressWrite(ID, contents(['feat/x']))).toEqual({ allow: true })
+    for (const [write, text] of [
+      [push('my-org/base', ['release']), 'Push release to my-org/base'],
+      [contents(['HEAD']), 'Commit docs/a.md on the default branch of my-org/base'],
+      [contents(['feat/x'], 'my-org/unseen'), 'Commit docs/a.md on feat/x of my-org/unseen'],
+      [
+        api('POST', '/graphql', { repo: 'my-org/base', refs: ['main'], mutations: ['createCommitOnBranch'] }),
+        'Commit to main in my-org/base',
+      ],
+    ] as const) {
+      const held = decideEgressWrite(ID, write)
+      const request = await opened()
+      expect(request.plain?.actions[0]?.text).toBe(text)
+      expect(request.reason).toMatch(/^Merges ask unless your rule allows them/)
+      await answerPermission(task, request.id, { decision: 'deny' })
+      await held
+    }
+  })
+
+  it('reads a repository the path names by id by its name, and asks as a merge when it cannot name it', async () => {
+    await permissionRules.add(ID, 'allow', 'GitHub(comment: my-org/app)')
+    expect(
+      await decideEgressWrite(ID, api('POST', '/repositories/123/issues/1/comments', { repo: 'repository 123' })),
+    ).toEqual({
+      allow: true,
+    })
+    const named = api('POST', '/repositories/789/issues/1/comments', { repo: 'my-org/app' })
+    expect(await decideEgressWrite(ID, named), 'the name the proxy read with the credential').toEqual({ allow: true })
+    const unseen = decideEgressWrite(ID, api('POST', '/repositories/456/issues/1/comments', { repo: 'repository 456' }))
+    const request = await opened()
+    expect(request.reason).toMatch(/^Merges ask unless your rule allows them/)
+    expect(request.plain?.actions[0]?.text).toBe('Comment on repository 456#1')
+    await answerPermission(task, request.id, { decision: 'deny' })
+    await unseen
+  })
+
+  it('shows every mutation of a GraphQL write, beside the destructive change it makes', async () => {
+    const danger = { kind: 'branch_delete' as const, target: null, detail: 'deleteRef' }
+    const answer = decideEgressWrite(ID, api('POST', '/graphql', { mutations: ['addComment', 'deleteRef'], danger }))
+    const request = await opened()
+    expect(request.plain?.actions.map((action) => action.text)).toEqual([
+      'Delete a branch on a repository on GitHub, deleteRef',
+      'Add comment, delete ref on GitHub',
+    ])
+    await answerPermission(task, request.id, { decision: 'deny' })
+    await answer
+  })
+
+  it("reads a feature push as a push on what GitHub told the write's own credential, though the host cannot see it", async () => {
+    await permissionRules.add(ID, 'allow', 'GitHub(*)')
+    const told = (isBase: boolean) => ({
+      ...push('my-org/hidden', ['feat/x']),
+      bases: [{ branch: 'feat/x', base: isBase }],
+    })
+    expect(await decideEgressWrite(ID, told(false))).toEqual({ allow: true })
+    for (const write of [told(true), push('my-org/hidden', ['feat/x'])]) {
+      const held = decideEgressWrite(ID, write)
+      expect((await opened()).reason).toMatch(/^Merges ask unless your rule allows them/)
+      await answerPermission(task, (await opened()).id, { decision: 'deny' })
+      await held
+    }
+  })
+
   it("lets only a byte-identical retry wait on another write's answer", async () => {
     const write = api('POST', '/graphql', { mutations: ['resolveReviewThread'], digest: 'one' })
     const first = decideEgressWrite(ID, write)
     const request = await opened()
-    const unread = decideEgressWrite(ID, { ...write, mutations: [], digest: 'two' })
+    const other = decideEgressWrite(ID, { ...write, mutations: [], merge: null, digest: 'two' })
     await vi.waitFor(async () => {
       expect(await pending()).toHaveLength(2)
     })
@@ -226,9 +297,9 @@ describe('a GitHub write the proxy reads, whichever process sent it', () => {
     await answerPermission(task, request.id, { decision: 'allow' })
     await expect(first).resolves.toEqual({ allow: true })
     await expect(retry).resolves.toEqual({ allow: true })
-    expect(await pending(), 'the other write still waits for its own answer').toHaveLength(1)
-    const [other] = await pending()
-    await answerPermission(task, other?.id ?? '', { decision: 'deny' })
-    await expect(unread).resolves.toMatchObject({ allow: false })
+    const left = await pending()
+    expect(left, 'the other write still waits for its own answer').toHaveLength(1)
+    await answerPermission(task, left[0]?.id ?? '', { decision: 'deny' })
+    await expect(other).resolves.toMatchObject({ allow: false })
   })
 })

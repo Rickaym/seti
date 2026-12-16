@@ -1,6 +1,5 @@
 """Wake word: with it on, the EA ignores speech until it hears the phrase."""
 
-import re
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Any, cast
@@ -19,6 +18,7 @@ from pipecat.processors.aggregators.llm_response_universal import (
     LLMUserAggregator,
     LLMUserAggregatorParams,
 )
+from pipecat.turns.types import ProcessFrameResult
 from pipecat.turns.user_start.base_user_turn_start_strategy import BaseUserTurnStartStrategy
 from pipecat.turns.user_start.min_words_user_turn_start_strategy import MinWordsUserTurnStartStrategy
 from pipecat.turns.user_start.wake_phrase_user_turn_start_strategy import (
@@ -30,14 +30,11 @@ from seti_ea.language import DEFAULT as DEFAULT_LANGUAGE
 from seti_ea.language import language_of
 from seti_ea.seti import SetiClient, SetiError
 from seti_ea.toolkit import ToolResult, ToolSpec
+from seti_ea.wake_phrase import WORD, WakePhrase
 
 DEFAULT_PHRASE = "Hey Seti"
 DEFAULT_KEEP_AWAKE_SECS = 30.0
 SETI = "Seti"
-# Ways speech to text spells "Seti": Setty, Seddy, Sethi, Set E, city and the like.
-SETI_HEARD = re.compile(
-    r"\b(?:se(?:t|tt|d|dd|th)(?:i|ie|y|ee|ey)|set[\s-]+e{1,2}|s[ie]tt?y|city)\b", re.IGNORECASE
-)
 
 
 @dataclass(frozen=True)
@@ -75,32 +72,12 @@ async def fetch_ea_settings(seti: SetiClient) -> tuple[WakeSettings, str]:
     return parse_wake_settings(data), language_of(data)
 
 
-def _words(phrase: str) -> list[str]:
-    return re.sub(r"[^\w\s]", " ", phrase).split()
-
-
-def normalise_transcript(text: str) -> str:
-    """The transcript with every likely mishearing of Seti spelled as Seti."""
-    return SETI_HEARD.sub(SETI, text)
-
-
-def _word(word: str) -> str:
-    return f"(?:{SETI_HEARD.pattern})" if SETI_HEARD.fullmatch(word) else re.escape(word)
-
-
-def phrase_pattern(phrase: str) -> re.Pattern[str]:
-    """The phrase's words in order with anything but letters between them, ignoring case."""
-    return re.compile(r"\b" + r"\W*".join(_word(word) for word in _words(phrase)) + r"\b", re.IGNORECASE)
-
-
 def strip_wake_phrase(text: str, phrase: str) -> str:
     """The request after the wake phrase; the phrase alone stays so the EA can answer it."""
-    if not _words(phrase):
+    heard = WakePhrase(phrase).find(text)
+    if heard is None:
         return text
-    match = phrase_pattern(phrase).search(text)
-    if match is None:
-        return text
-    rest = text[match.end() :].lstrip(" ,.!?;:-").strip()
+    rest = text[heard.end :].lstrip(" ,.!?;:-").strip()
     return rest if rest != "" else text.strip()
 
 
@@ -118,7 +95,8 @@ class WakeStrategy(WakePhraseUserTurnStartStrategy):
         super().__init__(phrases=[settings.phrase], timeout=settings.keep_awake_secs)
         self._settings = settings
         self._slept_this_call = False
-        self._patterns = [(settings.phrase, phrase_pattern(settings.phrase))]
+        self._phrase = WakePhrase(settings.phrase)
+        self._tail = ""
 
     @property
     def settings(self) -> WakeSettings:
@@ -164,7 +142,7 @@ class WakeStrategy(WakePhraseUserTurnStartStrategy):
         if not self.asleep:
             return False
         self._state = type(self.state).AWAKE
-        self._accumulated_text = ""
+        self._tail = ""
         self._refresh_timeout()
         return True
 
@@ -176,15 +154,35 @@ class WakeStrategy(WakePhraseUserTurnStartStrategy):
         if settings.enabled != self._settings.enabled:
             self._slept_this_call = False
         self._settings = settings
-        self._patterns = [(settings.phrase, phrase_pattern(settings.phrase))]
+        self._phrase = WakePhrase(settings.phrase)
         self._timeout = settings.keep_awake_secs
         if switched_on and self.awake:
             self._transition_to_idle()
         self._refresh_timeout()
         return True
 
+    def _heard(self, text: str) -> bool:
+        """The phrase in this transcript, or split across it and the last word of the one before."""
+        return self._phrase.find(f"{self._tail}. {text}") is not None
+
     def _check_wake_phrase(self, text: str) -> bool:
-        return super()._check_wake_phrase(normalise_transcript(text))
+        heard = self._heard(text)
+        self._tail = "" if heard else " ".join(WORD.findall(text)[-1:])
+        if heard:
+            self._transition_to_awake(self._settings.phrase)
+        return heard
+
+    async def _process_idle(self, frame: Frame) -> ProcessFrameResult:
+        if isinstance(frame, InterimTranscriptionFrame) and self._heard(frame.text):
+            self._tail = ""
+            self._transition_to_awake(self._settings.phrase)
+            await self.report_user_turn_started()
+            return ProcessFrameResult.STOP
+        return await super()._process_idle(frame)
+
+    def _transition_to_idle(self) -> None:
+        self._tail = ""
+        super()._transition_to_idle()
 
     async def process_frame(self, frame: Frame) -> None:
         """Listens for the phrase while asleep; awake, activity only keeps the EA awake."""

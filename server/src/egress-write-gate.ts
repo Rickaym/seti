@@ -1,12 +1,14 @@
 import { createHash, randomUUID } from 'node:crypto'
-import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { IncomingMessage, OutgoingHttpHeader, ServerResponse } from 'node:http'
+import type https from 'node:https'
 import type { EgressWrite, EgressWriteAnswer } from '@seti/shared'
-import type { Target } from './egress-answers.js'
+import { OVERRIDDEN_METHOD, type Target } from './egress-answers.js'
 import { BODY_LIMIT, identity, readUpTo, type BodyPlan } from './egress-body.js'
+import { withBranchFacts } from './egress-branch-facts.js'
+import { githubLookup, type GitHubLookup, type Route } from './egress-github-get.js'
 import { isGitHub } from './egress-hosts.js'
-import { classifyGitHub, settleWithBody, type BodyNeed } from './egress-writes.js'
-
-const sha256 = (body: Buffer) => createHash('sha256').update(body).digest('hex')
+import { formOverrides, overridesMethod, sendsForm } from './egress-path.js'
+import { classifyGitHub, settleWithBody, type BodyNeed, type Classified } from './egress-writes.js'
 
 /** Decides a credentialed write the proxy read; rejects when Seti cannot say. */
 export type WriteCheck = (write: EgressWrite) => Promise<EgressWriteAnswer>
@@ -31,6 +33,13 @@ async function waitFor(check: WriteCheck, write: EgressWrite, res: ServerRespons
   } finally {
     clearInterval(beat)
   }
+}
+
+const OVERRIDDEN: Extract<EgressWriteAnswer, { allow: false }> = {
+  allow: false,
+  status: 403,
+  reason: 'Seti refuses another method than the request names',
+  body: OVERRIDDEN_METHOD,
 }
 
 const UNCHECKED: EgressWriteAnswer = {
@@ -80,37 +89,91 @@ function refuse(res: ServerResponse, refusal: Extract<EgressWriteAnswer, { allow
   res.end(refusal.body)
 }
 
+/** The check for a request that carries a credential, and lookups with that credential. */
+export function writeGate(
+  authorization: OutgoingHttpHeader | undefined,
+  check: WriteCheck | undefined,
+  route: Route,
+  agent: https.Agent,
+): { check: WriteCheck | undefined; lookup: GitHubLookup | undefined } {
+  if (authorization === undefined) {
+    return { check: undefined, lookup: undefined }
+  }
+  return { check, lookup: typeof authorization === 'string' ? githubLookup(route, agent, authorization) : undefined }
+}
+
+const sha256 = (body: Buffer) => createHash('sha256').update(body).digest('hex')
+
+/** A request to the proxy's gate, and how to ask GitHub with the credential it carries. */
+interface Gated {
+  target: Target
+  req: IncomingMessage
+  res: ServerResponse
+  plan: BodyPlan
+  lookup?: GitHubLookup | undefined
+}
+
 /**
  * Holds a request to GitHub until Seti decides it when it writes: a read passes untouched, a
- * write goes on only on Seti's allow. Returns how the body goes on, or null once answered.
+ * write goes on only on Seti's allow, and one that could be read as another method is refused.
+ * Returns how the body goes on, or null once answered.
  */
 export async function gateWrite(
-  { target, req, res, plan }: { target: Target; req: IncomingMessage; res: ServerResponse; plan: BodyPlan },
+  { target, req, res, plan, lookup }: Gated,
   check: WriteCheck | undefined,
   keepAliveMs = KEEP_ALIVE_MS,
 ): Promise<BodyPlan | null> {
   if (check === undefined || !isGitHub(target.host)) {
     return plan
   }
+  if (overridesMethod(req.url ?? '/', req.headers)) {
+    return refused(req, res, OVERRIDDEN)
+  }
   const classified = classifyGitHub(target.host, req.method ?? 'GET', req.url ?? '/')
   if (classified.read) {
     return plan
   }
-  const read = classified.need === null ? { plan, body: null } : await readFor(classified.need, req, plan)
-  if (read === null) {
-    return null
+  const read = await settle(classified, req, plan, sendsForm(target.host.toLowerCase(), req.headers))
+  if (read === null || read === 'overridden') {
+    return read === null ? null : refused(req, res, OVERRIDDEN)
   }
-  const settled =
-    classified.need === null ? classified.write : settleWithBody(classified.write, classified.need, read.body)
+  const settled = read.write
   if (settled === null) {
     return read.plan
   }
-  const write = { ...settled, digest: read.body === null ? randomUUID() : sha256(read.body) }
+  const digest = read.body === null ? randomUUID() : sha256(read.body)
+  const write = { ...(await withBranchFacts(settled, lookup)), digest }
   const answer = await waitFor(check, write, res, keepAliveMs)
-  if (answer.allow) {
-    return read.plan
+  return answer.allow ? read.plan : refused(req, res, answer)
+}
+
+/** What the gate read of a write: how its body goes on, and the write as its body settles it. */
+interface Settled extends Read {
+  write: EgressWrite | null
+}
+
+/** Reads what the write needs of its body, and a form's fields; null when the client went away. */
+async function settle(
+  classified: Extract<Classified, { read: false }>,
+  req: IncomingMessage,
+  plan: BodyPlan,
+  form: boolean,
+): Promise<Settled | 'overridden' | null> {
+  const need = classified.need ?? (form ? 'merge' : null)
+  const read = need === null ? { plan, body: null } : await readFor(need, req, plan)
+  if (read === null) {
+    return null
   }
-  refuse(res, answer)
+  if (form && formOverrides(read.body)) {
+    return 'overridden'
+  }
+  const { write, need: settles } = classified
+  return { ...read, write: settles === null ? write : settleWithBody(write, settles, read.body) }
+}
+
+/** Answers the client with the refusal and drops what is left of its body. */
+function refused(req: IncomingMessage, res: ServerResponse, refusal: Extract<EgressWriteAnswer, { allow: false }>) {
+  refuse(res, refusal)
   req.resume()
   return null
 }

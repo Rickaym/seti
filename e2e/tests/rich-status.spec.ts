@@ -73,11 +73,11 @@ test('the card shows the meeting on now above the EA row, and opens your day wit
   await expect(card(page)).toContainText('Platform weekly')
   await expect(card(page)).toContainText(/In a meeting \u00b7 ends in 1[12] min/)
   await expect(card(page)).not.toContainText('Google Meet')
-  const people = card(page).getByRole('button', { name: '5 people: AK, BL, CM, DN and 1 more' })
+  const people = card(page).getByRole('button', { name: 'Google Meet; 5 people: AK, BL, CM, DN and 1 more' })
   await expect(people).toBeVisible()
   await expect(people).toContainText('AB+3')
   await people.hover()
-  await expect(page.getByRole('tooltip')).toHaveText('5 people: AK, BL, CM, DN and 1 more')
+  await expect(page.getByRole('tooltip')).toHaveText('Google Meet; 5 people: AK, BL, CM, DN and 1 more')
   const shown = await box(card(page))
   expect(shown.height).toBeLessThanOrEqual(60)
   expect(shown.y + shown.height).toBeLessThanOrEqual((await box(eaRow(page))).y)
@@ -93,7 +93,7 @@ test('the card shows the meeting on now above the EA row, and opens your day wit
     'true',
   )
   const join = agenda.getByRole('link', { name: 'Join' })
-  await expect(join).toHaveAttribute('href', 'https://meet.google.com/xyz-abcd-efg')
+  await expect(join).toHaveAttribute('href', 'https://zoom.us/j/1234567890')
   await expect(join).toHaveAttribute('target', '_blank')
   await expect(panel.getByRole('region', { name: 'Now' }).getByRole('link', { name: 'Open' })).toHaveAttribute(
     'href',

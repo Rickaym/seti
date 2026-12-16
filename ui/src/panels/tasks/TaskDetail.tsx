@@ -33,6 +33,7 @@ import { PANEL, usePanelActions } from '@/lib/panels'
 import { toast } from '@/lib/toast'
 import { FilesSplit } from '@/panels/files/FilesSplit'
 import { useFilesPane } from '@/panels/files/useFilesPane'
+import { usePinnedFileCommands } from '@/panels/files/usePinnedFileCommands'
 import { ProcessesSheet } from '@/panels/processes/ProcessesPanel'
 import { useAgentProcesses } from '@/panels/processes/useAgentProcesses'
 import { useRequestsPane } from '@/panels/requests/useRequestsPane'
@@ -149,6 +150,7 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
   })
   const openers = panelOpeners(panel, filesPane, processes)
   useTerminalTab(task, panel)
+  usePinnedFileCommands(task, filesPane)
   const pin = usePin(task, onChanged)
   const [titleDraft, setTitleDraft] = useState<string | null>(null)
   const { rewinds, reload: reloadRewinds } = useTaskRewinds(task.id, status)

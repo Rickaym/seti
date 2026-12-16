@@ -6,6 +6,7 @@ import type { PollResponse } from '../pollers/fetch.js'
 import { rateLimiter } from '../rate-limit.js'
 import { modLogs } from '../store/mod-logic.js'
 import { requireOp, type ModCall } from './capabilities.js'
+import { hintOf, outcomeOf, ProviderAnswered } from './oauth-answer.js'
 import { freshTokens, sameGrant } from './oauth-held.js'
 import { headerOf, oauthDeadline, sendOauth } from './oauth-http.js'
 import { loggedPath, readTarget } from './oauth-paths.js'
@@ -59,7 +60,7 @@ function resultOf(response: PollResponse, provider: ModOauthProvider): ModOauthR
     throw new RetryLater(`${provider.label} asked Seti to read less often`, retryAfter(response))
   }
   if (response.status !== 200) {
-    throw new HttpError(502, `${provider.label} answered HTTP ${String(response.status)}`)
+    throw new ProviderAnswered(provider.label, response.status, hintOf(response.status, response.body))
   }
   try {
     return { status: 200, body: JSON.parse(response.body) as unknown }
@@ -123,6 +124,7 @@ async function logRead({ modId, provider, path, started }: Read, outcome: string
   }
   lastLogged.set(id, outcome)
   const line = `Read ${path} on ${provider}: ${outcome} in ${String(Date.now() - started)} ms`
+  process.stderr.write(`mods: the ${modId} mod's ${line}\n`)
   await modLogs.system(modId, line, outcome === 'ok' ? 'info' : 'warn')
 }
 
@@ -164,7 +166,7 @@ export function oauthApi(manifest: ModManifest, run: Run): ModOauthApi {
         return result
       } catch (e) {
         const refusal = e instanceof HttpError ? e : new HttpError(502, `Seti could not read through ${read.provider}`)
-        await logRead(read, `refused with ${String(refusal.status)}`)
+        await logRead(read, outcomeOf(refusal))
         throw refusal
       }
     },

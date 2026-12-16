@@ -22,13 +22,15 @@ export type {
   GridLayout,
   WorkspaceGrid,
   Aside,
-  DreamCloneLine,
   DreamLog,
   DreamLogNight,
   DreamLogRun,
   DreamUndoItem,
   DreamNight,
   DreamNowResult,
+  NoteCleanupResult,
+  NoteCleanupRow,
+  NoteCleanups,
   DreamReport,
   DreamRun,
   AsideAsker,
@@ -67,6 +69,7 @@ export {
 export type * from './agents.js'
 export type * from './server.js'
 export type * from './sky.js'
+export type * from './kit.js'
 export type * from './ui.js'
 
 /**

@@ -42,13 +42,12 @@ export interface DocDetail {
   title: string
   repo: string | null
   at: string
-  snippet: string
+  body: string
 }
 
 const vectorLiteral = (vector: readonly number[]) => `[${vector.join(',')}]`
 
 const RANK_POOL = 200
-const HEADLINE = 'MaxWords=70, MinWords=30, ShortWord=2, MaxFragments=2, FragmentDelimiter=" ... "'
 
 export const eaIndex = {
   /** Stores new documents; ones whose key or text the scope already holds are skipped. */
@@ -181,17 +180,13 @@ export const eaIndex = {
         AND (${repo}::text IS NULL OR repo = ${repo} OR repo LIKE ${byName})
       ORDER BY embedding::${type} <=> ${target}::${type} LIMIT ${limit}`.signal(signal)
   },
-  /** The documents with their task's current title and a snippet around the words, in id order. */
-  details: async (ids: readonly number[], words: readonly string[], signal?: AbortSignal): Promise<DocDetail[]> => {
-    if (ids.length === 0) {
-      return []
-    }
-    const query = words.length === 0 ? sql`NULL::tsquery` : sql`to_tsquery('english', ${words.join(' | ')})`
-    return sql<DocDetail[]>`SELECT d.id, d.kind, d.task_id, t.title AS task_title, d.message_id, d.pr_url, d.title,
-        d.repo, d.at, CASE WHEN ${query} IS NULL OR NOT (d.tsv @@ ${query}) THEN left(d.body, 500)
-          ELSE ts_headline('english', d.body, ${query}, ${HEADLINE}) END AS snippet
-      FROM ea_doc d LEFT JOIN task t ON t.id = d.task_id WHERE d.id = ANY(${ids}::bigint[]) ORDER BY d.id`.signal(
-      signal,
-    )
-  },
+  /** The documents with their task's current title, in id order. */
+  details: async (ids: readonly number[], signal?: AbortSignal): Promise<DocDetail[]> =>
+    ids.length === 0
+      ? []
+      : sql<DocDetail[]>`SELECT d.id, d.kind, d.task_id, t.title AS task_title, d.message_id, d.pr_url, d.title,
+          d.repo, d.at, d.body
+        FROM ea_doc d LEFT JOIN task t ON t.id = d.task_id WHERE d.id = ANY(${ids}::bigint[]) ORDER BY d.id`.signal(
+          signal,
+        ),
 }

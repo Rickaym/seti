@@ -28,7 +28,7 @@ const github = vi.hoisted(() => ({
   answers: [
     ['user/orgs', 'my-org\n'],
     ['id=PR_gate', 'my-org/gate 12'],
-    ['branches?protected=true', 'release\n'],
+    ['branches/release --jq .protected', 'true\n'],
     ['.default_branch', 'main\n'],
   ] as [string, string][],
 }))

@@ -71,7 +71,7 @@ function dayOf(events: CalendarEvent[]) {
 describe('what an answer makes of the card', () => {
   it.each([
     ['accepted', 'meeting', 'In a meeting: x'],
-    ['tentative', 'meeting', 'In a meeting: x'],
+    ['tentative', 'meeting', 'Maybe in a meeting: x'],
     [null, 'meeting', 'In a meeting: x'],
     ['needs_action', 'calendar', 'On your calendar now: x'],
   ] as const)('shows a meeting answered %s as %s', (response, kind, line) => {
@@ -92,6 +92,13 @@ describe('what an answer makes of the card', () => {
     const presence = dayOf([event('open', 'needs_action', -2), event('mine', 'accepted', -20)])
     expect(presence.now?.id).toBe('wispr:mine')
     expect(cardState(presence, NOW)?.kind).toBe('meeting')
+  })
+
+  it('prefers a meeting the user accepted over a later one they answered maybe', () => {
+    const presence = dayOf([event('maybe', 'tentative', -2), event('yes', 'accepted', -20)])
+    expect(presence.now?.id).toBe('wispr:yes')
+    const state = cardState(presence, NOW)
+    expect(state === null ? null : stateLine(state, NOW)).toBe('In a meeting: yes')
   })
 
   it('offers an unanswered meeting next as next up, unchanged', () => {

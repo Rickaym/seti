@@ -4,6 +4,7 @@
 @import '@fontsource-variable/jetbrains-mono';
 @import '@fontsource-variable/instrument-sans/wght.css';
 @import '@fontsource-variable/source-serif-4/wght.css';
+@import './styles/nerd-symbols/nerd-symbols.css';
 @import './components/theme/themes/default.css';
 @import './components/theme/themes/swatches.css';
 @import './components/theme/themes/calm.css';
@@ -135,7 +136,7 @@
 @theme static {
   --font-heading: var(--font-mono);
   /* Seti Emoji is the family a mod's style may declare to draw emoji; without it the platform's do. */
-  --font-mono: 'JetBrains Mono Variable', 'Seti Emoji', monospace;
+  --font-mono: 'JetBrains Mono Variable', 'Seti Emoji', 'Seti Symbols', monospace;
   --font-sans:
     ui-sans-serif, system-ui, 'Seti Emoji', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
     'Noto Color Emoji';

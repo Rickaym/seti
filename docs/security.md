@@ -573,6 +573,23 @@ count as merges too. A merge through a GitHub MCP server that runs outside the s
 remote one, never passes the proxy: its tool call is decided as any MCP call is, by your rules and
 then the classifier, and the built-in rule leaves it alone.
 
+A merge is any write that lands on the default branch or a protected one: a pull request merge, a
+branch merged into another, a push, a branch moved through the API, a commit through the contents
+API or GraphQL `createCommitOnBranch`, whichever way the request names the repository (by owner and
+name, or by id). The proxy asks GitHub about the branch with the same credential the write carries,
+so a repository your host's own `gh` login cannot see reads the same as one it can. A branch counts
+as protected when its protection flag says so, or when a ruleset applies any rule to it beyond those
+that only shape commits, names and files or guard deletes and force pushes. Where that credential
+cannot read rulesets, only the default branch and the protection flag count, so a branch that only a
+ruleset protects is then not held as a merge. Where GitHub does not answer, the branch counts as
+protected until it does. The proxy parses a GraphQL request as GitHub does, so a fragment, an alias
+or a variable cannot hide a merge or change which pull request it names. A request it cannot parse
+in full, cannot read in full (too large or compressed), that runs a merge beside other mutations, or
+whose path is spelled otherwise than plainly (a ref with an escaped slash is read as the branch it
+names) asks as a merge without naming a pull request. A write to GitHub that asks for a protocol
+upgrade, or that names another method than its own, is refused. Your Yes covers the request you saw:
+a request with another body asks on its own.
+
 Destructive changes ask in Bypass too: deleting a repository, a release, a package, a tag a
 release uses or a branch that is the default, protected or someone else's open PR; changing
 branch protection, rulesets, visibility, collaborators or team access; publishing a release; and
@@ -1211,18 +1228,21 @@ before its lines are folded. Related hits come from the EA's index, which embeds
 embeddings endpoint only when there is one, the user pauses typing and the query holds no
 credential; the palette says whether it matched by meaning or by words.
 
-Building that index sends text to the embeddings endpoint in force as soon as there is one,
-whether or not pgvector is there yet: the one saved in Settings, EA, Search, or OpenAI with the
-host's OpenAI key. The Search card names the host; an endpoint on this machine, such as a local
-model server, keeps the text here. The endpoint's key is a credential only the user sets
-([EA-30](protocol.md#14-the-assistant)), sealed like the EA provider's key and sent only to its host. Each document is a chunk of at most 1,400 characters with its
-agent's title in front: the user's prompts (not automatic ones or slash commands), the agents'
-replies and turn results, subagent reports, the updates handed to agents (PR, CI and channel
-updates, not direct team messages or passing CI) and open PRs' descriptions. Every chunk passes the
-transcript view's credential redaction before it is stored or sent. Tool calls and their output,
-shell runs, Seti's own notes, knowledge notes and what subagents did inside their threads are not
-indexed. Removing the endpoint and the host key stops new text from leaving; vectors already stored
-stay in the database until another endpoint replaces them.
+Building that index sends text to the embeddings endpoint in force as soon as there is one, whether
+or not pgvector is there yet: the one saved in Settings, EA, Search, or OpenAI with the host's
+OpenAI key. The Search card names the host; an endpoint on this machine, such as a local model
+server, keeps the text here. The endpoint's key is a credential only the user sets
+([EA-30](protocol.md#14-the-assistant)), sealed like the EA provider's key and sent only to its
+host. Each document is a chunk of at most 1,400 characters with its agent's title in front: the
+user's prompts (not automatic ones or slash commands), the agents' replies and turn results,
+subagent reports, the updates handed to agents (PR, CI and channel updates, not direct team messages
+or passing CI) and open PRs' descriptions. Every chunk passes the transcript view's credential
+redaction before it is stored or sent. Plans an agent puts up for approval and the user's answers to
+its questions are indexed too; other tool calls and their output, shell runs, Seti's own notes,
+knowledge notes and what subagents did inside their threads are not. A search by meaning sends the
+query, and for its first few hits the sentences of those already-indexed documents, to pick the
+sentence shown as the snippet. Removing the endpoint and the host key stops new text from leaving;
+vectors already stored stay in the database until another endpoint replaces them.
 
 An agent searches only its own ledger, at every Seti control level, and the EA searches any agent's,
 as it already reads any transcript. Both get the text as data: a note says other people wrote it and
@@ -1334,6 +1354,39 @@ before the re-scrub still hold the old text.
 Redaction is a second line of defence. A session or key an agent printed has already reached the
 agent and its model provider, so revoke it (sign the session out, rotate the key) even when Seti
 shows `[redacted]`.
+
+## What dreams keep out of memory
+
+A dream writes notes that every later session of the agent loads, so Seti keeps out of them what
+it would not put in a log: phone numbers, email addresses, secrets, Slack and Discord webhook
+URLs, and the paths of credential, key, token and env files, Seti's own credentials folder among
+them. The dream's gate refuses a
+memory write that adds such a value and says what kind it was, the dream's prompt says why, and
+after the dream Seti rewrites any line it added with a new value, naming the value by what it
+was, or drops a line that would mean nothing without it. A value memory already held, in any
+file, is yours or the agent's, so a dream may still move, merge or re-tag the note that holds
+it. The dream's report is rewritten the same way. The dream log and the audit count these
+lines; neither holds their text ([DRM-15](protocol.md#152-dreams)).
+
+The detection is conservative so notes stay useful: versions, dates, ports, IP addresses, issue
+numbers, ticket and order numbers, commit hashes, file modes and ordinary file paths pass, and so
+do ssh logins, no-reply addresses, web routes, certificates and paths under source, program, test
+and docs folders, so a note about `src/credentials/` or `bin/token-refresh` stays. A number written without a phone shape or a phone word right
+before it passes too, so lists of sizes, ports or timings stay.
+
+Dreams before this filter could write such values. Clean notes on the Dreams view runs a
+one-time clean-up per agent, only when you or the EA after your yes press it
+([DRM-22](protocol.md#152-dreams)). It takes out only values the revision history shows a dream
+brought in, nothing else ever wrote and the agent has not written again since, leaves the agent's and your own values as they are and
+counts them, and records one revision per changed file. It also names those values in place in
+every earlier memory revision of the agent, all in one transaction with the clean-up's record
+and audit, so no revision in Seti's database keeps them, and
+the clean-up's own revision keeps the earlier text with the values already named: its Undo puts
+back a dropped line without the value. Database backups made before the clean-up still hold the
+old text until they rotate out, and so do the digests of earlier nights in the agent's
+workspace (`dreams/<night>/digest.md`), which hold the transcript text each dream read. A value
+a dream copied into memory had already reached the model provider, so rotate a secret you find
+there.
 
 ## Inbox relays
 

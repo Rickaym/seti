@@ -1,5 +1,15 @@
-import { detectTextType, lineCount, type AttachmentKind, type AttachmentRef, type StagedUpload } from '@seti/shared'
+import {
+  ATTACHMENT_NAME_MAX,
+  attachmentNameProblem,
+  detectTextType,
+  lineCount,
+  safeFileName,
+  type AttachmentKind,
+  type AttachmentRef,
+  type StagedUpload,
+} from '@seti/shared'
 import { streamUrl } from '@/api'
+import { notesBlock, type LineNote } from '@/lib/line-notes'
 
 /** A file in a draft: shown as a chip, uploaded as soon as it is added, sent by its token. */
 export interface DraftAttachment {
@@ -17,6 +27,10 @@ export interface DraftAttachment {
   text?: string
   /** A local object URL of an image, until the upload can show it. */
   preview?: string
+  /** The user named it; the server stores it under this name. */
+  renamed?: boolean
+  /** Notes on lines of a text file, sent below the message. */
+  notes?: LineNote[]
 }
 
 const STORAGE_PREFIX = 'seti.draft-files.'
@@ -67,6 +81,27 @@ export function uniqueName(name: string, taken: readonly string[]): string {
 
 export const tokenFor = (name: string) => `[${name}]`
 
+/** The safe name a typed rename gives, apart from the draft's other files, or why it is refused. */
+export function renamedTo(typed: string, taken: readonly string[]): { name: string } | { problem: string } {
+  const problem = attachmentNameProblem(typed)
+  if (problem !== null) {
+    return { problem }
+  }
+  const name = uniqueName(safeFileName(typed.trim(), null), taken)
+  return name.length > ATTACHMENT_NAME_MAX ? { problem: attachmentNameProblem(name) ?? '' } : { name }
+}
+
+const hasNotes = (item: DraftAttachment) => (item.notes?.length ?? 0) > 0
+
+/** The name sent with a file the user renamed or noted, so the notes name what the agent sees. */
+const sentName = (item: DraftAttachment) =>
+  item.renamed === true || hasNotes(item) ? safeFileName(item.name, null) : null
+
+function refOf(item: DraftAttachment, staged: StagedUpload): AttachmentRef {
+  const name = sentName(item)
+  return { id: staged.id, token: item.token, ...(name === null ? {} : { name }) }
+}
+
 const pasteNumber = (taken: readonly string[]) =>
   Math.max(0, ...taken.map((name) => Number(/^paste-(\d+)\./.exec(name)?.[1] ?? 0))) + 1
 
@@ -108,12 +143,16 @@ export function outgoing(
   text: string,
   items: readonly DraftAttachment[],
 ): { prompt: string; attachments?: AttachmentRef[] } {
-  const ready = items.flatMap((item) => (item.staged === null ? [] : [{ id: item.staged.id, token: item.token }]))
+  const sending = items.flatMap((item) => (item.staged === null ? [] : [{ item, ref: refOf(item, item.staged) }]))
+  const ready = sending.map(({ ref }) => ref)
   if (ready.length === 0) {
     return { prompt: text }
   }
   const missing = ready.filter((ref) => !text.includes(ref.token)).map((ref) => ref.token)
-  const prompt = [text.trimEnd(), missing.join(' ')].filter((part) => part !== '').join('\n\n')
+  const notes = sending.flatMap(({ item, ref }) =>
+    hasNotes(item) ? [notesBlock(ref.name ?? item.name, item.notes ?? [])] : [],
+  )
+  const prompt = [text.trimEnd(), missing.join(' '), ...notes].filter((part) => part !== '').join('\n\n')
   return { prompt, attachments: ready }
 }
 

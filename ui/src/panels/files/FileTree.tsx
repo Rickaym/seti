@@ -2,6 +2,7 @@ import type { FileRoot, TreeEntry } from '@seti/shared'
 import { HardDrive } from 'lucide-react'
 import { useState } from 'react'
 import type { ListedEntry } from '@/panels/files/FileList'
+import { PinToggle, RowMenu } from '@/panels/files/PinControls'
 import { TreeRow } from '@/panels/files/TreeRow'
 import { FILE_ICONS, fileLook } from '@/panels/files/file-icon'
 import { useTreeFolder, type TreeFolder, type TreeQuery } from '@/panels/files/useTreeFolder'
@@ -71,21 +72,25 @@ function FolderNode({ entry, root, level, ctx }: NodeProps) {
 }
 
 function FileNode({ entry, root, level, ctx }: NodeProps) {
+  const target = { taskId: ctx.taskId, root, path: entry.path, type: 'file' as const }
   return (
     <li>
-      <TreeRow
-        name={entry.name}
-        icon={FILE_ICONS[fileLook(entry.name, 'file')]}
-        level={level}
-        expanded={null}
-        size={entry.size}
-        mtime={entry.mtime}
-        git={null}
-        rebuildable={false}
-        onClick={() => {
-          ctx.onOpenFile({ ...entry, root, type: 'file', size: entry.size?.bytes ?? 0 })
-        }}
-      />
+      <RowMenu target={target}>
+        <TreeRow
+          name={entry.name}
+          icon={FILE_ICONS[fileLook(entry.name, 'file')]}
+          level={level}
+          expanded={null}
+          size={entry.size}
+          mtime={entry.mtime}
+          git={null}
+          rebuildable={false}
+          actions={<PinToggle row {...target} />}
+          onClick={() => {
+            ctx.onOpenFile({ ...entry, root, type: 'file', size: entry.size?.bytes ?? 0 })
+          }}
+        />
+      </RowMenu>
     </li>
   )
 }

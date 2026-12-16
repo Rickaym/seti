@@ -1,10 +1,22 @@
 import type { EgressWrite, RequestPlain } from '@seti/shared'
+import { refOf } from './egress-path.js'
+import { repoTail } from './egress-repo-path.js'
+import { DEFAULT_REF } from './egress-writes.js'
+
+/** A ref moved through the API: "Move branch main in acme/web". */
+function moveWords(encoded: string, repo: string): string {
+  const ref = refOf(encoded)
+  if (ref === null) {
+    return `Move a ref in ${repo}`
+  }
+  return `Move ${ref.tag ? 'tag' : 'branch'} ${ref.name} in ${repo}`
+}
 
 /** API writes Seti names, by method and path after /repos/<owner>/<repo>, worded as in PERM-19. */
 const API_WRITES: readonly [string, RegExp, (repo: string, n: string) => string][] = [
   ['PUT', /^\/pulls\/(\d+)\/merge$/, (repo, n) => `Merge ${repo}#${n}`],
   ['POST', /^\/merges$/, (repo) => `Merge one branch into another in ${repo}`],
-  ['PATCH', /^\/git\/refs\/heads\/(.+)$/, (repo, branch) => `Move branch ${branch} in ${repo}`],
+  ['PATCH', /^\/git\/refs\/(.+)$/, (repo, ref) => moveWords(ref, repo)],
   ['POST', /^\/issues\/(\d+)\/comments$/, (repo, n) => `Comment on ${repo}#${n}`],
   ['POST', /^\/pulls\/(\d+)\/(?:comments|reviews)$/, (repo, n) => `Review ${repo}#${n}`],
   ['PATCH', /^\/(?:pulls|issues)\/(\d+)$/, (repo, n) => `Edit ${repo}#${n}`],
@@ -14,20 +26,33 @@ const API_WRITES: readonly [string, RegExp, (repo: string, n: string) => string]
   ['POST', /^\/forks$/, (repo) => `Fork ${repo}`],
 ]
 
-/** A mutation's name in words: `updatePullRequestBranch` reads "Update pull request branch". */
-const mutationWords = (name: string): string => {
-  const words = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase()
-  return `${words.charAt(0).toUpperCase()}${words.slice(1)}`
+/** A mutation's name in words: `updatePullRequestBranch` reads "update pull request branch". */
+const mutationWords = (name: string): string => name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase()
+
+const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
+
+/** Every mutation a GraphQL write runs, in words: "Resolve review thread, add comment on GitHub". */
+function graphqlHeadline(write: EgressWrite, repo: string): string {
+  const [branch] = write.refs
+  if (branch !== undefined && write.mutations.length === 1) {
+    return `Commit to ${branch} in ${repo}`
+  }
+  if (write.mutations.length === 0) {
+    const unread = write.merge !== null ? ' that Seti could not read' : ''
+    return `Write to GitHub through GraphQL${unread}`
+  }
+  return `${capital(write.mutations.map(mutationWords).join(', '))} on GitHub`
 }
 
-/** What a GraphQL write does, by its mutations: "Resolve review thread on GitHub". */
-function graphqlHeadline(mutations: readonly string[], unread: boolean): string {
-  const [first] = mutations
-  if (first === undefined) {
-    return unread ? 'Write to GitHub through GraphQL that Seti could not read' : 'Write to GitHub through GraphQL'
+/** A commit through the contents API: "Commit docs/a.md on main of acme/web". */
+function contentsHeadline(write: EgressWrite, rest: string, repo: string): string | null {
+  const file = /^\/contents\/(.+)$/.exec(rest)?.[1]
+  if (file === undefined || (write.method !== 'PUT' && write.method !== 'DELETE')) {
+    return null
   }
-  const more = mutations.length > 1 ? ` and ${String(mutations.length - 1)} more` : ''
-  return `${mutationWords(first)}${more} on GitHub`
+  const [ref = DEFAULT_REF] = write.refs
+  const branch = ref === DEFAULT_REF ? 'the default branch' : ref
+  return `${write.method === 'PUT' ? 'Commit' : 'Delete'} ${file} on ${branch} of ${repo}`
 }
 
 function apiHeadline(write: EgressWrite, repo: string): string {
@@ -35,9 +60,13 @@ function apiHeadline(write: EgressWrite, repo: string): string {
     return `Upload a release asset to ${repo}`
   }
   if (write.path === '/graphql') {
-    return graphqlHeadline(write.mutations, write.merge !== null)
+    return graphqlHeadline(write, repo)
   }
-  const rest = write.repo === null ? write.path : write.path.slice(`/repos/${write.repo}`.length)
+  const rest = repoTail(write.path) ?? write.path
+  const contents = contentsHeadline(write, rest, repo)
+  if (contents !== null) {
+    return contents
+  }
   for (const [method, shape, words] of API_WRITES) {
     const match = write.method === method ? shape.exec(rest) : null
     if (match !== null) {

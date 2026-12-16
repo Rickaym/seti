@@ -3,7 +3,7 @@ import { shownState } from './format.js'
 import { nowPlayingOf, type NowPlaying } from './listening.js'
 import { listeningLine, playTime } from './music-format.js'
 import type { Presence, PresenceItem } from './presence.js'
-import { spotifyLine } from './spotify-line.js'
+import { spotifyState } from './spotify-line.js'
 import { listeningReader, PAUSED_HIDE_MS, PLAYING_MS, QUIET_MS, type MusicRead } from './spotify.js'
 import { progressAt, type Heard } from './useListening.js'
 
@@ -94,7 +94,10 @@ describe('reading Spotify', () => {
   })
 
   it("waits as long as Spotify's Retry-After says, and keeps the last track meanwhile", async () => {
-    const { read, reader } = scripted([playing(), { ok: false, status: 429, retryMs: 90 * SEC }])
+    const { read, reader } = scripted([
+      playing(),
+      { ok: false, status: 429, answered: null, hint: null, retryMs: 90 * SEC },
+    ])
     await reader.listening(NOW)
     expect(await reader.listening(NOW + PLAYING_MS)).toMatchObject({ title: 'Slow Song' })
     expect(reader.status(true)).toMatchObject({ state: 'stale', error: 'Spotify asked Seti to read less often' })
@@ -111,10 +114,13 @@ describe('reading Spotify', () => {
   })
 
   it('says to connect when Seti holds no sign-in, and forgets the track it read', async () => {
-    const { reader } = scripted([playing(), { ok: false, status: 409, retryMs: null }])
+    const { reader } = scripted([playing(), { ok: false, status: 409, answered: null, hint: null, retryMs: null }])
     await reader.listening(NOW)
     expect(await reader.listening(NOW + PLAYING_MS)).toBeNull()
-    expect(reader.status(true)).toMatchObject({ state: 'error', error: 'Not connected; connect Spotify in Settings' })
+    expect(reader.status(true)).toMatchObject({
+      state: 'error',
+      error: 'Not connected, or the sign-in lapsed; connect Spotify again',
+    })
     expect(reader.status(false)).toMatchObject({ state: 'off', error: null })
   })
 })
@@ -133,7 +139,13 @@ const meeting = (startsIn: number): PresenceItem => ({
   join: null,
 })
 
-const day = (fields: Partial<Presence>): Presence => ({ now: null, next: null, agenda: [], sources: [], ...fields })
+const day = (fields: Partial<Presence>): Presence => ({
+  now: null,
+  next: null,
+  agenda: [],
+  sources: [],
+  ...fields,
+})
 
 describe('the card with music', () => {
   const heard: Heard = { listening: parsedTrack(), heardAt: NOW }
@@ -168,16 +180,30 @@ describe("Spotify's row in Settings", () => {
     redirect_uri: null,
   }
 
-  it('says what the user still has to do, and why a changed grant needs a new sign-in', () => {
-    expect(spotifyLine(source, { ...status, client_id_set: false }, 'not synced yet')).toBe(
-      "Needs your Spotify app's client ID",
-    )
-    expect(spotifyLine(source, status, 'not synced yet')).toBe('Not connected')
-    expect(spotifyLine(source, { ...status, grant_changed: true }, 'not synced yet')).toBe(
+  it('words its state as MCP servers do, and says why a changed grant needs a new sign-in', () => {
+    const synced = 'Last synced 3:00 PM'
+    expect(spotifyState(source, null, synced)).toEqual({ status: 'pending', line: 'Loading...', error: null })
+    expect(spotifyState(source, { ...status, client_id_set: false }, synced)).toEqual({
+      status: 'needs-auth',
+      line: null,
+      error: null,
+    })
+    expect(spotifyState(source, status, synced).status).toBe('needs-auth')
+    expect(spotifyState(source, { ...status, grant_changed: true }, synced).line).toBe(
       'Rich status now asks for different Spotify access; connect again to allow it',
     )
-    expect(spotifyLine(source, { ...status, connected: true }, 'last synced 3:00 PM')).toBe(
-      'Connected, last synced 3:00 PM',
-    )
+    const connected = { ...status, connected: true }
+    expect(spotifyState(source, connected, synced)).toEqual({ status: 'connected', line: synced, error: null })
+    expect(spotifyState({ ...source, note: 'Nothing playing' }, connected, synced).line).toBe('Nothing playing')
+    expect(spotifyState({ ...source, error: 'Spotify could not be read' }, connected, synced)).toEqual({
+      status: 'failed',
+      line: synced,
+      error: 'Spotify could not be read',
+    })
+    expect(spotifyState({ ...source, state: 'off' }, connected, synced)).toEqual({
+      status: 'disabled',
+      line: 'Connected',
+      error: null,
+    })
   })
 })

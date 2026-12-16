@@ -46,7 +46,7 @@ const day = (events: CalendarEvent[], left: ReadonlySet<string> = new Set()) =>
   presenceOf([{ provider: DEMO, reading: reading(events) }], NOW, DAY, left)
 
 describe('the demo day', () => {
-  it('has a meeting with five people on now before an unanswered all-hands, the next in 12 minutes', () => {
+  it('has a meeting with five people on now beside an all-hands under way, the next in 12 minutes', () => {
     const presence = day(demoDay(new Date(NOW)))
     expect(presence.now).toMatchObject({
       id: 'demo:weekly',
@@ -57,12 +57,12 @@ describe('the demo day', () => {
       ends: at(12),
       join: 'https://meet.google.com/abc-defg-hij',
     })
-    expect(presence.next).toMatchObject({ title: 'Design review', started: at(12), detail: 'Google Meet' })
+    expect(presence.next).toMatchObject({ title: 'Design review', started: at(12), detail: 'Zoom' })
     expect(presence.agenda.map((item) => [item.title, item.response])).toEqual([
+      ['All-hands', null],
       ['Platform weekly', null],
-      ['All-hands', 'needs_action'],
       ['Design review', 'accepted'],
-      ['Vendor sync', 'declined'],
+      ['Vendor sync', null],
       ['Supplier call', null],
       ['Focus block', null],
       ['Sprint retro', null],
@@ -206,7 +206,7 @@ describe('how a source stands', () => {
     expect(failed).toMatchObject({ syncedAt: NOW, error: 'The calendar timed out' })
     expect(failed.items.map((item) => item.id)).toEqual(['demo:kept'])
     const thrown = await readingsCache()({ ...DEMO, read: async () => Promise.reject(new Error('boom')) }, NOW)
-    expect(thrown).toEqual({ items: [], syncedAt: null, error: 'boom' })
+    expect(thrown).toEqual({ items: [], syncedAt: null, error: 'boom', guests: new Map() })
   })
 
   it('lets the kept events go once the last read that worked is older than the staleness window', async () => {
@@ -226,7 +226,7 @@ describe('how a source stands', () => {
     expect(stale.items.map((item) => item.id)).toEqual(['demo:kept'])
     expect(sourceStatus(DEMO, stale, NOW + STALE_MS)).toMatchObject({ state: 'stale', synced_at: at(0) })
     const expired = await read(provider, NOW + STALE_MS + REFRESH_MS)
-    expect(expired).toEqual({ items: [], syncedAt: NOW, error: 'The calendar timed out' })
+    expect(expired).toMatchObject({ items: [], syncedAt: NOW, error: 'The calendar timed out' })
     expect(
       presenceOf([{ provider: DEMO, reading: expired }], NOW + STALE_MS + REFRESH_MS, DAY, new Set()).now,
     ).toBeNull()

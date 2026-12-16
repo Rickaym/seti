@@ -27,6 +27,7 @@ import { modHost } from './bundled.js'
 import { requireUserConsent } from './consent-guard.js'
 import { isRequired, requiredReason, type HostedMod } from './host.js'
 import { modDocs, modIcon } from './listing.js'
+import { forgetTurnedOff } from './setting-forgets.js'
 import { installInfo } from './updates.js'
 import { kindStates, settingsWithDefaults } from './values.js'
 
@@ -180,6 +181,7 @@ async function saveSettings(mod: HostedMod, change: ModChangeInput): Promise<voi
   await modNotifications.put(manifest.id, kinds)
   const keys = [...Object.keys(parsed.data), ...Object.keys(kinds).map((kind) => `notifications.${kind}`)]
   await auditModSettings(manifest, keys)
+  await forgetTurnedOff(manifest, parsed.data)
 }
 
 async function auditModSettings(manifest: ModManifest, keys: string[]): Promise<void> {
@@ -210,7 +212,10 @@ export async function saveModSettings(
     throw new HttpError(400, describeIssues(parsed.error))
   }
   await modSettings.put(manifest.id, parsed.data, write.db)
-  await write.after(async () => auditModSettings(manifest, Object.keys(parsed.data)))
+  await write.after(async () => {
+    await auditModSettings(manifest, Object.keys(parsed.data))
+    await forgetTurnedOff(manifest, parsed.data)
+  })
 }
 
 /** Turns a mod on or off and saves its settings and notification kinds, as the caller may. */

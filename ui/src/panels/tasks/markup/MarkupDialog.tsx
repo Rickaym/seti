@@ -1,14 +1,13 @@
-import { Check, Eraser, MapPin, PenLine, Square, Undo2, X, type LucideIcon } from 'lucide-react'
+import { Eraser, MapPin, PenLine, Square, Undo2, type LucideIcon } from 'lucide-react'
 import { useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { canvasPng, type MarkTool } from '@/lib/markup'
 import { toast } from '@/lib/toast'
+import { MarkupShell, TOUCH } from '@/panels/tasks/markup/MarkupShell'
 import { useMarkupCanvas, type MarkupCanvas } from '@/panels/tasks/markup/useMarkupCanvas'
 
-const TOUCH = 'pointer-coarse:h-11 pointer-coarse:min-w-11'
 const PRESSED = 'aria-pressed:border-input aria-pressed:bg-accent aria-pressed:text-foreground'
 
 const TOOLS: readonly { tool: MarkTool; label: string; hint: string; Icon: LucideIcon }[] = [
@@ -120,38 +119,16 @@ export function MarkupDialog({
   }
 
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) {
-          onClose()
-        }
-      }}
+    <MarkupShell
+      name={name}
+      doneHint="Replace the attachment with the marked-up image"
+      doneDisabled={saving || markup.image === null}
+      onDone={done}
+      onClose={onClose}
+      onKeyDown={onKeyDown}
     >
-      <DialogContent
-        showCloseButton={false}
-        aria-describedby={undefined}
-        className="flex flex-col sm:max-w-[min(72rem,calc(100vw-2rem))]"
-        onKeyDown={onKeyDown}
-      >
-        <DialogHeader>
-          <DialogTitle className="truncate">Mark up {name}</DialogTitle>
-        </DialogHeader>
-        <Toolbar markup={markup} />
-        <Surface markup={markup} canvas={canvas} name={name} />
-        <DialogFooter className="flex-row justify-end">
-          <Button variant="outline" className={TOUCH} onClick={onClose}>
-            <X />
-            Cancel
-          </Button>
-          <Hint text="Replace the attachment with the marked-up image">
-            <Button className={TOUCH} disabled={saving || markup.image === null} onClick={done}>
-              <Check />
-              Done
-            </Button>
-          </Hint>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      <Toolbar markup={markup} />
+      <Surface markup={markup} canvas={canvas} name={name} />
+    </MarkupShell>
   )
 }

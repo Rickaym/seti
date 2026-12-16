@@ -41,14 +41,24 @@ function underWay(last: Reading | undefined, now: number, fresh: readonly Presen
 async function readOnce(provider: Provider, now: number, last: Reading | undefined): Promise<Reading> {
   const result = await provider.read(new Date(now)).catch(failed)
   if (!result.ok) {
-    return { items: kept(last, now), syncedAt: last?.syncedAt ?? null, error: why(result.error) }
+    const items = kept(last, now)
+    const ids = new Set(items.map((item) => item.id))
+    const guests = new Map([...(last?.guests ?? [])].filter(([id]) => ids.has(id)))
+    return { items, syncedAt: last?.syncedAt ?? null, error: why(result.error), guests }
   }
-  const fresh = result.events
-    .slice(0, EVENTS_MAX)
-    .map((event) => cleanEvent(provider.id, event))
-    .filter((item): item is PresenceItem => item !== null)
+  const events = result.events.slice(0, EVENTS_MAX)
+  const guests = new Map(last?.guests ?? [])
+  const fresh = events.flatMap((event) => {
+    const item = cleanEvent(provider.id, event)
+    if (item !== null && event.guests !== undefined) {
+      guests.set(item.id, event.guests)
+    }
+    return item === null ? [] : [item]
+  })
   const carried = result.upcomingOnly === true ? underWay(last, now, fresh) : []
-  return { items: [...fresh, ...carried], syncedAt: now, error: null }
+  const items = [...fresh, ...carried]
+  const ids = new Set(items.map((item) => item.id))
+  return { items, syncedAt: now, error: null, guests: new Map([...guests].filter(([id]) => ids.has(id))) }
 }
 
 /**

@@ -25,6 +25,10 @@ function start(env: Record<string, string>, settings: Record<string, unknown>, m
         store.set(key, value)
         return Promise.resolve()
       },
+      delete: async (key: string) => {
+        store.delete(key)
+        return Promise.resolve()
+      },
     },
     mcp,
     audit: async (...entry: unknown[]) => {
@@ -63,6 +67,8 @@ describe('who may read your day', () => {
       ['/presence', true],
       ['/listening', true],
       ['/sources', true],
+      ['/self', true],
+      ['/self', true],
       ['/left', true],
     ])
     expect(manifest.contributes.routes.every((route) => route.eaReason.length > 0)).toBe(true)
@@ -82,10 +88,15 @@ describe('who may read your day', () => {
 describe('the presence route', () => {
   it('shows nothing while no source is on, and refuses a day it cannot read', async () => {
     const mod = start({}, { card: true })
-    expect((await mod.call('GET /presence', today())).body).toEqual({ now: null, next: null, agenda: [], sources: [] })
+    expect((await mod.call('GET /presence', today())).body).toEqual({
+      now: null,
+      next: null,
+      agenda: [],
+      sources: [],
+    })
     expect(await sourcesOf(mod)).toEqual([
       { id: 'wispr', label: 'Wispr Flow', state: 'off', synced_at: null, error: null, demo: false },
-      { id: 'spotify', label: 'Spotify', state: 'off', synced_at: null, error: null, demo: false },
+      { id: 'spotify', label: 'Spotify', state: 'off', synced_at: null, error: null, note: null, demo: false },
     ])
     expect((await mod.call('GET /listening')).body).toEqual({ listening: null })
     expect((await mod.call('GET /presence', {})).status).toBe(400)
@@ -128,7 +139,7 @@ describe('I left', () => {
     const id = before.now?.id ?? ''
     expect((await mod.call('POST /left', {}, { id })).body).toEqual({ ok: true })
     const after = (await mod.call('GET /presence', today())).body as Presence
-    expect(after.now).toMatchObject({ title: 'All-hands', response: 'needs_action' })
+    expect(after.now).toMatchObject({ title: 'All-hands', response: null })
     expect(after.next?.title).toBe('Design review')
     expect(mod.store.get('left')).toEqual([{ hash: await hashOf(id), until: before.now?.ends }])
     expect(JSON.stringify([...mod.store.values(), mod.audits])).not.toContain(TITLE)
@@ -142,5 +153,64 @@ describe('I left', () => {
       expect((await mod.call('POST /left', {}, body)).status).toBe(404)
     }
     expect(mod.store.size).toBe(0)
+  })
+})
+
+interface SelfList {
+  candidates: { id: string; name: string; events: number }[]
+  picked: string | null
+  picked_name: string | null
+  none: boolean
+}
+
+describe('picking which attendee is you', () => {
+  const selfOf = async (mod: ReturnType<typeof start>) => (await mod.call('GET /self', { names: '1' })).body as SelfList
+  const presenceOf = async (mod: ReturnType<typeof start>) =>
+    (await mod.call('GET /presence', today())).body as Presence
+
+  it('offers the names most frequent first, and notes when none of them is you', async () => {
+    const mod = start(DEMO_ON.env, DEMO_ON.settings)
+    const listed = await selfOf(mod)
+    expect(listed.candidates[0]).toMatchObject({ name: 'Avery Kim', events: 3 })
+    expect(listed).toMatchObject({ picked: null, none: false })
+    expect((await mod.call('POST /self', {}, { none: true })).body).toMatchObject({ none: true })
+    expect(mod.audits).toEqual([['self', 'Noted that none of the attendees is you']])
+  })
+
+  it('stores only the hash of the pick, and the card follows that attendee from then on', async () => {
+    const mod = start(DEMO_ON.env, DEMO_ON.settings)
+    const before = await presenceOf(mod)
+    expect(before.agenda.find((one) => one.title === 'Vendor sync')?.response).toBeNull()
+    const { candidates } = await selfOf(mod)
+    const self = candidates.find((one) => one.name === 'Avery Kim')
+    expect((await mod.call('POST /self', {}, { id: self?.id })).body).toMatchObject({ picked: self?.id })
+    expect(JSON.stringify([...mod.store.values()])).not.toContain('Avery')
+    expect(mod.store.get('self')).toEqual({ hash: self?.id })
+    expect((await mod.call('GET /self')).body).toEqual({ picked: self?.id, picked_name: 'Avery Kim', none: false })
+    const after = await presenceOf(mod)
+    expect(after.agenda.map((one) => [one.title, one.response])).toEqual(
+      expect.arrayContaining([
+        ['All-hands', 'needs_action'],
+        ['Platform weekly', 'accepted'],
+        ['Vendor sync', 'declined'],
+      ]),
+    )
+    expect(JSON.stringify(mod.audits)).not.toContain('Avery')
+  })
+
+  it('refuses an id it did not list, clears the pick, and forgets it when Wispr Flow is off', async () => {
+    const settings: Record<string, unknown> = { ...DEMO_ON.settings }
+    const mod = start(DEMO_ON.env, settings)
+    expect((await mod.call('POST /self', {}, { id: 'a'.repeat(64) })).status).toBe(404)
+    expect((await mod.call('POST /self', {}, { id: 'Avery Kim' })).status).toBe(400)
+    const { candidates } = await selfOf(mod)
+    await mod.call('POST /self', {}, { id: candidates[0]?.id })
+    await mod.call('POST /self', {}, { clear: true })
+    expect(mod.store.has('self')).toBe(false)
+    await mod.call('POST /self', {}, { id: candidates[0]?.id })
+    settings.wispr = false
+    await mod.call('GET /sources')
+    expect(mod.store.has('self')).toBe(false)
+    expect(mod.audits.at(-1)).toEqual(['self', 'Forgot which attendee is you, since Wispr Flow is off'])
   })
 })

@@ -258,13 +258,13 @@ async def test_voice_transforms_strip_markdown_before_speech() -> None:
     said = await spoken(
         "**Service Resilience is mixed.** Its agent reported `#2248` ready; see **PII Issues**."
     )
-    assert said == "Service Resilience is mixed. Its agent reported #2248 ready; see PII Issues."
+    assert said == "Service Resilience is mixed. Its agent reported number 2248 ready; see PII Issues."
     assert await spoken("Here it is.\n```sh\npnpm check\n```\nThat is all.") == "Here it is.\n\nThat is all."
 
 
 async def test_voice_transforms_drop_tables_and_marks_split_across_sentences() -> None:
     assert await spoken("**Service Resilience is mixed.") == "Service Resilience is mixed."
-    assert await spoken("** Its agent reported `#2248") == " Its agent reported #2248"
+    assert await spoken("** Its agent reported `#2248") == " Its agent reported number 2248"
     table = "The numbers:\n| Agent | PRs |\n|---|---|\n| Alpha | 3 |\nAnything else?"
     assert await spoken(table) == "The numbers:\nAnything else?"
 

@@ -6,6 +6,19 @@ export type PresenceKind = 'meeting' | 'call' | 'focus' | 'away'
 /** The user's own answer to an invitation, where the source says which attendee is the user. */
 export type Answer = 'accepted' | 'tentative' | 'declined' | 'needs_action'
 
+/**
+ * One person on an event as the source lists them: a key that identifies them (their address,
+ * else their name), the name to show the user when they pick themselves, and their own answer.
+ * It stays in the server's memory and never reaches the page beyond the user's own picker.
+ */
+export interface Guest {
+  key: string
+  /** The name the source gives, or null where it gives only an address. */
+  name: string | null
+  response: Answer | null
+  organizer: boolean
+}
+
 /** One event as a provider reads it from a calendar; every text in it is the outside world's. */
 export interface CalendarEvent {
   id: string
@@ -24,6 +37,8 @@ export interface CalendarEvent {
   join: string | null
   /** The user's own answer, where the source marks which attendee is the user. */
   response?: Answer | null
+  /** The people on it with their answers, for matching the attendee the user picked as theirs. */
+  guests?: readonly Guest[]
 }
 
 /**
@@ -75,6 +90,8 @@ export interface SourceStatus {
   error: string | null
   /** Made-up data stands in for the source. */
   demo: boolean
+  /** A short fixed word on how the source stands, such as nothing playing; never outside text. */
+  note?: string | null
 }
 
 /** The user's day as the UI reads it: what is on now, what comes next, today and the sources. */
@@ -90,6 +107,8 @@ export interface Reading {
   items: readonly PresenceItem[]
   syncedAt: number | null
   error: string | null
+  /** Each event's guests by item id, in memory only; never sent to the page. */
+  guests?: ReadonlyMap<string, readonly Guest[]>
 }
 
 const MIN = 60_000
@@ -176,15 +195,18 @@ export const unanswered = (item: PresenceItem) => item.response === 'needs_actio
 /** A meeting the user takes part in, or one whose answer the source does not tell. */
 const attended = (item: PresenceItem) => talks(item) && !unanswered(item)
 
-/** What is on now, first to last: an attended meeting or call, focus, an unanswered one, away. */
+/**
+ * What is on now, first to last: an attended meeting or call, one answered maybe, focus, an
+ * unanswered one, away.
+ */
 function rankOf(item: PresenceItem): number {
   if (attended(item)) {
-    return 0
+    return item.response === 'tentative' ? 1 : 0
   }
   if (item.kind === 'focus') {
-    return 1
+    return 2
   }
-  return talks(item) ? 2 : 3
+  return talks(item) ? 3 : 4
 }
 
 /** The event on now, by rank, the latest to start first; a declined one never. */

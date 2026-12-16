@@ -1,35 +1,56 @@
+import { branchPath } from './egress-path.js'
 import { gh, viewerLogin } from './github.js'
 import { cache } from './redis.js'
 
 const HOUR_S = 60 * 60
 
-/** The branches a push to a repository whose default Seti cannot read is taken to reach. */
-const USUAL_DEFAULTS = ['main', 'master']
+/** Whether gh failed because GitHub answered that the thing does not exist. */
+const notFound = (e: unknown) => e instanceof Error && /HTTP 404|Not Found/i.test(e.message)
 
-/** A repository's default branch as the host's gh reads it, cached an hour; the usual names else. */
-export async function defaultBranches(repo: string): Promise<string[]> {
+/** A repository's default branch as the host's gh reads it, cached an hour; null when it cannot. */
+async function defaultBranch(repo: string): Promise<string | null> {
   try {
     const name = await cache.remember(`gh:default:${repo.toLowerCase()}`, HOUR_S, async () =>
       (await gh(['api', `repos/${repo}`, '--jq', '.default_branch'])).trim(),
     )
-    return name === '' ? USUAL_DEFAULTS : [name]
+    return name === '' ? null : name
   } catch {
-    return USUAL_DEFAULTS
+    return null
   }
 }
 
-/** The branches GitHub lists as protected in a repository, cached an hour; none if it cannot say. */
-export async function protectedBranches(repo: string): Promise<string[]> {
+/** How long Seti trusts what GitHub said about a branch's protection. */
+const PROTECTION_S = 10 * 60
+
+/**
+ * Whether a branch is the repository's default or a protected one, which an update merges into;
+ * true when Seti cannot tell. A branch GitHub does not have yet is neither.
+ */
+export async function baseBranch(repo: string, branch: string): Promise<boolean> {
+  const fallback = await defaultBranch(repo)
+  if (fallback === null || fallback === branch) {
+    return true
+  }
   try {
-    const names = await cache.remember(`gh:protected:${repo.toLowerCase()}`, HOUR_S, async () =>
-      gh(['api', `repos/${repo}/branches?protected=true&per_page=100`, '--paginate', '--jq', '.[].name']),
+    const key = `gh:protected:${repo.toLowerCase()}:${branch}`
+    const flag = await cache.remember(key, PROTECTION_S, async () =>
+      (await gh(['api', `repos/${repo}/branches/${branchPath(branch)}`, '--jq', '.protected'])).trim(),
     )
-    return names
-      .split('\n')
-      .map((name) => name.trim())
-      .filter((name) => name !== '')
+    return flag !== 'false'
+  } catch (e) {
+    return !notFound(e)
+  }
+}
+
+/** The `owner/repo` GitHub gives a repository id, cached an hour; null when Seti cannot read it. */
+export async function repoOfId(id: string): Promise<string | null> {
+  try {
+    const name = await cache.remember(`gh:repo-id:${id}`, HOUR_S, async () =>
+      (await gh(['api', `repositories/${id}`, '--jq', '.full_name'])).trim(),
+    )
+    return /^[\w.-]+\/[\w.-]+$/.test(name) ? name : null
   } catch {
-    return []
+    return null
   }
 }
 
@@ -79,20 +100,20 @@ export async function pullOfNode(node: string): Promise<{ repo: string; number: 
   }
 }
 
-/** Whether gh failed because GitHub answered that the thing does not exist. */
-const notFound = (e: unknown) => e instanceof Error && /HTTP 404|Not Found/i.test(e.message)
-
 /**
  * Why deleting a branch asks: it is the default, it is protected, or someone else has an open PR
  * from it; null when it is a plain feature branch. When Seti cannot read it, it asks.
  */
 export async function branchRisk(repo: string, branch: string): Promise<string | null> {
-  if ((await defaultBranches(repo)).includes(branch)) {
+  const fallback = await defaultBranch(repo)
+  if (fallback === null) {
+    return 'a branch Seti could not read'
+  }
+  if (fallback === branch) {
     return 'the default branch'
   }
   try {
-    const name = encodeURIComponent(branch)
-    if ((await gh(['api', `repos/${repo}/branches/${name}`, '--jq', '.protected'])).trim() === 'true') {
+    if ((await gh(['api', `repos/${repo}/branches/${branchPath(branch)}`, '--jq', '.protected'])).trim() === 'true') {
       return 'a protected branch'
     }
     const authors = await gh([

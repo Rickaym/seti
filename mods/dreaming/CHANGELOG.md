@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.7.0
+
+The log no longer shows bytes freed or the nightly sweep's lines: the clone and root sweeps are
+Storage's nightly clean now, and Storage shows what they free. Needs mod API 1.51.
+
+## 1.6.0
+
+The Dreams log has Clean notes: the one clean-up of phone numbers, email addresses, secrets and
+credential paths in lines dreams wrote into agents' memory, with each agent's result and an Undo
+per changed file. Each dream's line counts the sensitive lines Seti kept out of memory. Needs mod
+API 1.50.
+
 ## 1.5.0
 
 Dreams leaves the wide sidebar's row of tools: the command palette opens it, the phone's More page

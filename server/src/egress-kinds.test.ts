@@ -1,5 +1,6 @@
 import { addPermissionRuleInput, githubRule, githubRuleCovers, githubRuleWords, type EgressWrite } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
+import { UNNAMED_MERGE } from './egress-graphql.js'
 import { writeKinds } from './egress-kinds.js'
 import { classifyGitHub, settleWithBody } from './egress-writes.js'
 
@@ -64,16 +65,20 @@ describe('the GitHub kind of each write, as rules name it', () => {
     expect(writeKinds(written('POST', '/graphql', mutation(name)), false)).toEqual([kind])
   })
 
-  it('reads a push as a push, and one that updates a base branch or whose refs it cannot read as a merge', () => {
-    const classified = classifyGitHub('github.com', 'POST', '/acme/web.git/git-receive-pack')
-    if (classified.read) {
-      throw new Error('a push read as a read')
-    }
-    const pushed = (head: string) => settleWithBody(classified.write, 'pack', Buffer.from(head)) ?? classified.write
-    const push = pushed('0000PACK')
+  it('reads a push as a push, and one that updates the default branch as a merge', () => {
+    const push = { ...written('POST', '/acme/web.git/git-receive-pack', undefined, 'github.com'), merge: null }
     expect(writeKinds(push, false)).toEqual(['push'])
     expect(writeKinds(push, true)).toEqual(['merge'])
-    expect(writeKinds(pushed('PACK'), false)).toEqual(['merge'])
+  })
+
+  it('reads a merge beside a destructive change as both, so a rule for one does not cover the other', () => {
+    const both = { ...written('DELETE', '/repos/acme/web'), merge: UNNAMED_MERGE }
+    expect(writeKinds(both, false)).toEqual(['repo_delete', 'merge'])
+    expect(writeKinds(written('DELETE', '/repos/acme/web'), false)).toEqual(['repo_delete'])
+  })
+
+  it.each(['mergeBranch', 'updateRef', 'updateRefs'])('reads GraphQL %s as a merge', (name) => {
+    expect(writeKinds(written('POST', '/graphql', mutation(name)), false)).toEqual(['merge'])
   })
 })
 

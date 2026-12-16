@@ -11,15 +11,6 @@ export type LogRunRow = ReturnType<typeof toRun> & {
 
 type LogRecord = DreamRecord & { title: string | null }
 
-/** One kind and outcome of a dream's workspace tidy: how many, and the bytes. */
-export interface CleanupSum {
-  run_id: number
-  kind: string
-  state: string
-  count: number
-  bytes: number
-}
-
 /** Something a dream changed that Undo puts back, as stored. */
 export interface UndoRow {
   run_id: number
@@ -52,14 +43,6 @@ export const dreamLogRows = {
   nights: async (since: string) =>
     sql<Pick<DreamNight, 'night' | 'state' | 'skipped'>[]>`SELECT night, state, skipped FROM dream_night
       WHERE night >= ${since}`,
-  cleanups: async (runs: readonly number[]): Promise<CleanupSum[]> =>
-    (
-      await sql<
-        (Omit<CleanupSum, 'run_id' | 'count' | 'bytes'> & { run_id: string; count: string; bytes: string | null })[]
-      >`SELECT run_id,
-          kind, state, COUNT(*) AS count, SUM(bytes) AS bytes FROM dream_proposal
-        WHERE run_id = ANY(${[...runs]}) GROUP BY run_id, kind, state`
-    ).map((row) => ({ ...row, run_id: num(row.run_id), count: num(row.count), bytes: num(row.bytes) })),
   trash: async (runs: readonly number[]): Promise<UndoRow[]> =>
     (
       await sql<RawUndo[]>`SELECT p.run_id, t.id, t.original_path AS label, t.restored_at IS NOT NULL AS done,
