@@ -2402,6 +2402,10 @@ text/plain`), the message quoted as written and the note then; the card offers i
   loopback, a callback without a credential gets one page with no script that moves the browser
   to the same address, so the same-site session cookie goes along. The code is spent at once and
   the browser moves to a clean address showing a page of the control room's own with no script.
+  Every page the server renders alone (these sign-in pages, a mod's sign-in result and the
+  pairing landing page) shares one look: the SETI wordmark over one rounded card with a rounded
+  Back to Seti button, the Calm surfaces for light and dark by the browser's colour scheme, and
+  system fonts, with inline styles only, no script and nothing loaded from elsewhere.
   The tokens land where the runtime keeps its own sign-ins, so the runtime and the egress proxy use
   and refresh them as their own. A sign-in the EA or an agent starts, or one whose server refuses
   the address, falls back to pasting the address back (HST-8), with one line saying why.
