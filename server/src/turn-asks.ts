@@ -2,7 +2,7 @@ import type { CanUseTool } from '@anthropic-ai/claude-agent-sdk'
 import type { NodeAnswer, NodeAsk, Task, ToolCall } from '@seti/shared'
 import { audit } from './audit.js'
 import { noteAllowedCall } from './call-allowed.js'
-import { decideCodexCall } from './codex-decide.js'
+import { decideRuledCall } from './codex-decide.js'
 import { effectiveCompact } from './compact.js'
 import { tasks } from './db.js'
 import { grantCall, type Ruled } from './egress-grants.js'
@@ -138,7 +138,7 @@ export const turnAnswers = {
     if (asked.elicit !== undefined) {
       return elicitVerdict(taskId, asked.elicit, signal)
     }
-    const verdict = await decideCodexCall(taskId, asked, signal)
+    const { verdict, ruled } = await decideRuledCall(taskId, asked, signal)
     if (verdict.allow && asked.kind === 'mcp') {
       noteSessionApproval(taskId, asked.name, verdict.input ?? asked.input)
     }
@@ -148,7 +148,7 @@ export const turnAnswers = {
       await grantShellWrites(
         taskId,
         { id: asked.callId, command, cwd: typeof cwd === 'string' ? cwd : (await taskOf(taskId)).cwd },
-        'rule',
+        ruled,
       )
     }
     return verdict

@@ -149,3 +149,15 @@ describe('a commit GraphQL makes straight onto a branch', () => {
     expect(read(two)).toMatchObject({ merge: UNNAMED_MERGE, commit: null })
   })
 })
+
+describe('the commit words a GraphQL merge sets', () => {
+  it('reads its subject and body from the variable the document passes, and leaves them out when unset', () => {
+    const query =
+      'mutation($h: String, $b: String) { mergePullRequest(input: {pullRequestId: "PR_1", commitHeadline: $h, commitBody: $b}) { a } }'
+    const words = readGraphql(json({ query, variables: { h: 'Ship it', b: 'Line one\nLine two' } }))
+    expect(words).toMatchObject({ merge: { node: 'PR_1', subject: 'Ship it', body: 'Line one\nLine two' } })
+    const bare = readGraphql(json({ query: 'mutation { mergePullRequest(input: {pullRequestId: "PR_1"}) { a } }' }))
+    expect(bare).toMatchObject({ merge: { node: 'PR_1' } })
+    expect(bare.reads ? null : bare.merge).not.toHaveProperty('subject')
+  })
+})

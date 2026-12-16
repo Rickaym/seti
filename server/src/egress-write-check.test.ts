@@ -139,7 +139,9 @@ describe('a GitHub write the proxy reads, whichever process sent it', () => {
     const request = await opened()
     expect(request).toMatchObject({ kind: 'egress', tool_name: 'GitHub', suggestions: [], editable: false })
     expect(request.plain?.actions[0]?.text).toMatch(/^Merge my-org\/app#12 by squash/)
-    expect(request.reason).toBe('Merges ask unless your rule allows them. From a process Egress started')
+    expect(request.reason).toBe(
+      "Merges ask unless your rule allows them. It is not Egress's own PR. From a process Egress started",
+    )
     const retry = decideEgressWrite(ID, merge())
     expect(await pending(), 'a retry waits on the same request').toHaveLength(1)
     await answerPermission(task, request.id, { decision: 'allow' })

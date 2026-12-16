@@ -1,4 +1,5 @@
 import { TOO_LONG, tooLong } from './command-size.js'
+import { HELD_MERGE, mergeBeyondHold } from './held-merge.js'
 import { anyPlace, everyPlace, insideAny, resolvePath } from './paths.js'
 import { readOnly } from './read-only.js'
 import { matchesCall, prepare, type Prepared } from './rule-match.js'
@@ -33,6 +34,12 @@ function firstMatch(rules: readonly Prepared[], call: PolicyCall, ctx: PolicyCon
   const direct = rules.find((prepared) => matchesCall(prepared, call, ctx))
   return direct ?? (call.command === undefined ? undefined : shellMatch(call.command, rules, ctx, call.resolved))
 }
+
+/** Whether the built-in merge rule meets a merge the write hold cannot show in full. */
+const beyondHold = (prepared: Prepared, call: PolicyCall) =>
+  prepared.rule.ref === `builtin:allow:${HELD_MERGE}` &&
+  call.command !== undefined &&
+  mergeBeyondHold(call.command) !== null
 
 /** Seti's review rules name a tool-server tool or a whole server, bare or as `server__*`. */
 const reviews = (text: string, tool: string) => {
@@ -178,7 +185,11 @@ function afterRules(call: PolicyCall, rules: readonly Prepared[], ctx: PolicyCon
   if (ctx.mode === 'plan' && call.kind === 'edit') {
     return decision('ask', 'plan', 'Plan mode edits nothing until the user approves the plan')
   }
-  const allow = allowRule(call, ofBehavior(rules, 'allow'), ctx)
+  const allow = allowRule(
+    call,
+    ofBehavior(rules, 'allow').filter((rule) => !beyondHold(rule, call)),
+    ctx,
+  )
   if (allow !== undefined) {
     return decision('allow', 'allow-rule', 'An allow rule matches', allow)
   }

@@ -54,6 +54,26 @@ export async function repoOfId(id: string): Promise<string | null> {
   }
 }
 
+/** How long Seti waits for GitHub to say whether branch rules let a merge through. */
+const BLOCKED_WAIT_MS = 10_000
+
+/** The merge states in which GitHub's branch rules let a merge through without an admin. */
+const CLEAR = new Set(['CLEAN', 'HAS_HOOKS', 'UNSTABLE', 'BEHIND'])
+
+/**
+ * Whether a merge of the PR now passes branch rules only as an admin: GitHub says they block it,
+ * or does not say in time that they let it through (`UNKNOWN` while it computes, an error, a gh
+ * that runs too long and is stopped).
+ */
+export async function mergeBlocked(repo: string, number: number): Promise<boolean> {
+  try {
+    const args = ['pr', 'view', String(number), '-R', repo, '--json', 'mergeStateStatus', '--jq', '.mergeStateStatus']
+    return !CLEAR.has((await gh(args, { timeoutMs: BLOCKED_WAIT_MS })).trim())
+  } catch {
+    return true
+  }
+}
+
 const NODE_QUERY = 'query($id: ID!) { node(id: $id) { ... on PullRequest { number repository { nameWithOwner } } } }'
 
 /** The repository and number of a pull request GraphQL names by node id, or null. */

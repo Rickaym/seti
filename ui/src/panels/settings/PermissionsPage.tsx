@@ -24,6 +24,7 @@ const APPLIES: Record<BuiltInScope, string> = {
   unsandboxed: 'unsandboxed',
   closed: 'sandboxed, own network',
   outside: 'Host network or unsandboxed',
+  held: 'merges are held once, at the GitHub write hold',
 }
 
 const NO_RULES =

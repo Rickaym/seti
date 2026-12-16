@@ -189,6 +189,43 @@ describe('the proxy gate on GitHub writes', () => {
     expect(checked[1]?.bases, 'no answer is not a known branch').toEqual([{ branch: 'feat/y', base: true }])
   })
 
+  it('holds an allowed merge to the head commit the user approved, or sends nothing when it cannot', async () => {
+    const head = 'c0ffee0000000000000000000000000000000001'
+    verdict = { allow: true, head }
+    const rest = await send(
+      'api.github.com',
+      'PUT',
+      '/repos/acme/web/pulls/1/merge',
+      '{"merge_method":"squash","sha":"other"}',
+    )
+    expect(JSON.parse(rest.body)).toEqual({ merge_method: 'squash', sha: head })
+    expect(JSON.parse((await send('api.github.com', 'PUT', '/repos/acme/web/pulls/1/merge')).body)).toEqual({
+      sha: head,
+    })
+    const byInput = {
+      query: 'mutation($input: MergePullRequestInput!) { mergePullRequest(input: $input) { clientMutationId } }',
+      variables: { input: { pullRequestId: 'PR_x', mergeMethod: 'SQUASH' } },
+    }
+    const sentInput = JSON.parse((await send('api.github.com', 'POST', '/graphql', JSON.stringify(byInput))).body) as {
+      variables: { input: unknown }
+    }
+    expect(sentInput.variables.input).toEqual({ pullRequestId: 'PR_x', mergeMethod: 'SQUASH', expectedHeadOid: head })
+    const byOid = {
+      query:
+        'mutation($oid: GitObjectID) { mergePullRequest(input: {pullRequestId: "PR_x", expectedHeadOid: $oid}) { clientMutationId } }',
+      variables: {},
+    }
+    const sentOid = JSON.parse((await send('api.github.com', 'POST', '/graphql', JSON.stringify(byOid))).body) as {
+      variables: unknown
+    }
+    expect(sentOid.variables).toEqual({ oid: head })
+    const inline = { query: 'mutation { mergePullRequest(input: {pullRequestId: "PR_x"}) { clientMutationId } }' }
+    const unbound = await send('api.github.com', 'POST', '/graphql', JSON.stringify(inline))
+    expect(unbound.status).toBe(409)
+    expect(unbound.body).toMatch(/could not tie this merge to the commit/)
+    verdict = { allow: true }
+  })
+
   it("answers a held write with Seti's refusal and sends nothing on", async () => {
     verdict = { allow: false, status: 403, reason: 'Seti asked the user about this write', body: 'held' }
     const held = await send('api.github.com', 'PUT', '/repos/acme/web/pulls/1/merge', '{}')

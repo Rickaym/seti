@@ -10,12 +10,15 @@ import { audit } from './audit.js'
 import { permissionModeOf } from './bypass-mode.js'
 import { tasks } from './db.js'
 import { dangerHeadline, dangerPlain } from './egress-danger-words.js'
+import { mergeBlocked } from './egress-github-facts.js'
 import { coveringCall, type HeldWrite } from './egress-grants.js'
 import { githubVerdict } from './egress-rules-check.js'
 import { byRepoName, readWrite, type Read, type Why } from './egress-write-read.js'
 import { deniedAnswer, unansweredAnswer, writeHeadline, writePlain } from './egress-write-words.js'
 import { allowedOwners } from './outward-push.js'
 import { askAboutEgressWrite } from './permission-requests.js'
+import { shellQuoted } from './policy/command-argv.js'
+import { HEAD } from './request-plain.js'
 import { countRuleHits } from './rule-hits.js'
 import { permissionRequests, timeoutSettings } from './store/permissions.js'
 import { currentToolCall, openCommand } from './tool-calls.js'
@@ -64,10 +67,15 @@ const quoted = (command: string) => {
   return `\`${shown}\``
 }
 
+/** The agent's own open command that names the write, whoever let it run, or null. */
+function ownCommand(task: Task, held: HeldWrite): string | null {
+  const own = coveringCall(task.id, held, 'any')
+  return own === null ? null : openCommand(task.id, own)
+}
+
 /** Which process sent the write: the agent's own command that names it, or what it started. */
 function senderOf(task: Task, held: HeldWrite): string {
-  const own = coveringCall(task.id, held, 'any')
-  const command = own === null ? null : openCommand(task.id, own)
+  const command = ownCommand(task, held)
   if (command !== null) {
     return `From ${task.title}'s own ${quoted(command)}`
   }
@@ -77,10 +85,40 @@ function senderOf(task: Task, held: HeldWrite): string {
     : `From a process ${task.title}'s ${quoted(running)} started`
 }
 
-/** The merge as the agent's own `gh pr merge` would read, for the words PERM-19 gives a merge. */
-function mergeCommand(write: EgressWrite, pull: NonNullable<Read['pull']>): string {
+/**
+ * The merge as the agent's own `gh pr merge` would read, for the words PERM-19 gives a merge:
+ * `--admin` when the agent's command asks for it, or GitHub does not say branch rules let the
+ * merge through now, so the card says it goes past them and a notification never answers it.
+ */
+async function mergeCommand(task: Task, write: EgressWrite, read: Read & { pull: Pull }): Promise<string> {
+  const { pull } = read
+  const auto = write.merge?.auto === true
+  const asked = /(?:^|\s)--admin(?:=\S*)?(?:[\s;&|)]|$)/.test(ownCommand(task, read.held) ?? '')
+  const admin = asked || (!auto && (await mergeBlocked(pull.repo, pull.number)))
   const method = write.merge?.method ?? 'merge'
-  return `gh pr merge ${String(pull.number)} -R ${pull.repo} --${method}${write.merge?.auto === true ? ' --auto' : ''}`
+  const { subject, body } = write.merge ?? {}
+  const words = [
+    typeof subject === 'string' ? ` --subject ${shellQuoted(subject)}` : '',
+    typeof body === 'string' ? ` --body ${shellQuoted(body)}` : '',
+  ].join('')
+  const flags = `${auto ? ' --auto' : ''}${admin ? ' --admin' : ''}${words}`
+  return `gh pr merge ${String(pull.number)} -R ${pull.repo} --${method}${flags}`
+}
+
+type Pull = NonNullable<Read['pull']>
+
+/** Whether the PR a merge names is one of the agent's own, linked to it as it opened or took it. */
+const ownPr = (task: Task, { repo, number }: Pull) =>
+  task.pr_urls.some((url) => url.toLowerCase() === `https://github.com/${repo}/pull/${String(number)}`.toLowerCase())
+
+/** Why the request asks: the rule or reason, whose PR a merge is, and which process sent it. */
+function reasonOf(task: Task, read: Read, held: string | null, from: string): string {
+  const why = held === null ? REASONS[read.why] : `Your Ask rule holds this: ${held}`
+  if (read.pull === null) {
+    return `${why}. ${from}`
+  }
+  const whose = ownPr(task, read.pull) ? 'It is' : 'It is not'
+  return `${why}. ${whose} ${task.title}'s own PR. ${from}`
 }
 
 async function auditHeld(task: Task, write: EgressWrite, read: Read, allowed: boolean): Promise<void> {
@@ -114,7 +152,7 @@ function cautionOf(read: Read): 'outward' | 'write' | undefined {
 }
 
 /** The request's words: a destructive change, a merge as PERM-19 words it, or Seti's headline. */
-function wordsOf(write: EgressWrite, read: Read, from: string) {
+async function wordsOf(task: Task, write: EgressWrite, read: Read, from: string) {
   if (read.danger !== null) {
     const plain = dangerPlain(dangerHeadline(read.danger, read.held.repo, write.method), from)
     const all = { text: writeHeadline(write), title: null, quoted: false }
@@ -122,14 +160,14 @@ function wordsOf(write: EgressWrite, read: Read, from: string) {
   }
   return read.pull === null
     ? { plain: writePlain(write, from) }
-    : { shell: { command: mergeCommand(write, read.pull) } }
+    : { shell: { command: await mergeCommand(task, write, { ...read, pull: read.pull }) } }
 }
 
 /** Asks the user and waits for the answer, while the proxy holds the request open. */
 async function askUser(task: Task, write: EgressWrite, read: Read, held: string | null): Promise<EgressWriteAnswer> {
   await auditHeld(task, write, read, false)
   const from = senderOf(task, read.held)
-  const words = wordsOf(write, read, from)
+  const words = await wordsOf(task, write, read, from)
   const caution = cautionOf(read)
   const install = (await timeoutSettings.get()).request_timeout_minutes
   const ids: string[] = []
@@ -138,7 +176,7 @@ async function askUser(task: Task, write: EgressWrite, read: Read, held: string 
     {
       tool: 'GitHub',
       input: { request: `${write.method} ${write.host}${write.path}`, repository: read.held.repo, refs: write.refs },
-      reason: held === null ? `${REASONS[read.why]}. ${from}` : `Your Ask rule holds this: ${held}. ${from}`,
+      reason: reasonOf(task, read, held, from),
       suggestions: alwaysRules(read, held),
       ...words,
       ...(caution === undefined ? {} : { caution }),
@@ -149,13 +187,22 @@ async function askUser(task: Task, write: EgressWrite, read: Read, held: string 
     },
     [],
   )
+  const [id] = ids
   if (result.behavior === 'allow') {
     await auditHeld(task, write, read, true)
-    return ALLOW
+    return read.pull === null || id === undefined ? ALLOW : shownHead(id)
   }
-  const [id] = ids
   const timedOut = id !== undefined && (await permissionRequests.get(id))?.timed_out === true
   return timedOut ? unansweredAnswer(write) : deniedAnswer(write, result.message)
+}
+
+/**
+ * The user's Allow for a merge, held to the head commit its card showed when they answered, so a
+ * push after it appeared fails the merge; a card that showed none lets it through as it is.
+ */
+async function shownHead(id: string): Promise<EgressWriteAnswer> {
+  const shown = (await permissionRequests.get(id))?.plain?.actions.find((action) => HEAD.test(action.hint ?? ''))
+  return shown?.hint === undefined ? ALLOW : { allow: true, head: shown.hint }
 }
 
 /** Writes waiting for the user, by agent, write and body; only a retry shares an answer. */

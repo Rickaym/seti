@@ -125,6 +125,9 @@ function noteOf(pr: OpenPr | null | undefined): string {
 const mergeReady = (pr: OpenPr | null | undefined) =>
   pr !== null && pr !== undefined && !pr.draft && (pr.ci === null || pr.ci === 'success' || pr.ci === 'neutral')
 
+/** A full commit id, which a merge's action carries as the head it shows. */
+export const HEAD = /^[0-9a-f]{40}$/
+
 /** A command's plain words, and whether they state facts of PRs, which change while it waits. */
 export interface Worded {
   plain: RequestPlain
@@ -139,12 +142,15 @@ async function described(writes: readonly Named[], lookup: Lookup): Promise<Word
   const actions: PlainAction[] = writes.map((one) => {
     const title = one.write.quoted ?? prOf(one)?.title ?? null
     const text = one.write.say({ repo: one.repo, branch: one.branch })
-    return { text, title: title === null ? null : oneLine(title), quoted: one.write.quoted !== null }
+    const head = one.write.merges === true ? (prOf(one)?.head_oid ?? '') : ''
+    const at = HEAD.test(head) ? { detail: `at ${head.slice(0, 7)}`, hint: head } : {}
+    return { text, title: title === null ? null : oneLine(title), quoted: one.write.quoted !== null, ...at }
   })
   const first = writes.find((one) => one.write.merges === true) ?? writes.find((one) => one.write.number !== null)
   const pr = first === undefined ? null : prOf(first)
   const quick = writes.every((one) => !one.write.careful && (one.write.merges !== true || mergeReady(prOf(one))))
-  const facts = { message: null, sends: false, edit: null, email: null, others: 0, steps: null, accounted: true }
+  const message = writes.find((one) => one.write.message !== undefined)?.write.message ?? null
+  const facts = { message, sends: false, edit: null, email: null, others: 0, steps: null, accounted: true }
   return {
     plain: { ...facts, actions, note: first === undefined ? null : noteOf(pr), warn: pr?.ci === 'failure', quick },
     prs: urls.length > 0,

@@ -7,9 +7,10 @@ import {
   type ToolCall,
 } from '@seti/shared'
 import { regimeOfTask } from './approval-ceiling.js'
-import { reasonForRef } from './ask-rule-held.js'
+import { reasonForRef, userRuleAllowsCall } from './ask-rule-held.js'
 import { audit } from './audit.js'
 import { tasks } from './db.js'
+import type { Ruled } from './egress-grants.js'
 import { heldFolderSettings } from './folder-settings-trust.js'
 import { outsidePushes, type OutsidePush } from './outward-push.js'
 import { guardCommand } from './permission-guard.js'
@@ -29,6 +30,18 @@ import { guardScope, ruleSources, workingDirs } from './session-options.js'
 import { countShadow } from './shadow-counts.js'
 
 type Verdict = NodeAnswer<'call.decide'>
+
+/**
+ * A call's verdict and who let it run: the user's answer, an allow rule of the user's own, or
+ * neither (a built-in, the read-only list, the rules deciding a waiting call), which the proxy's
+ * grant for its command follows, so only the first two let a merge through unasked there.
+ */
+export interface RuledVerdict {
+  verdict: Verdict
+  ruled: Ruled
+}
+
+const byNoOne = (verdict: Verdict): RuledVerdict => ({ verdict, ruled: null })
 
 /** Why Seti asks about a call of a server it runs on the host that no rule decides. */
 const OUTWARD: PermissionCaution = 'outward'
@@ -180,7 +193,7 @@ type Origin = 'runtime' | 'seti' | 'host'
  * runtime: Seti's rules decide it, and the user may edit the arguments the server then gets.
  */
 export const decideRelayedCall = async (taskId: string, call: ToolCall, signal: AbortSignal) =>
-  decideCodexCall(taskId, call, signal, 'host')
+  (await decideRuledCall(taskId, call, signal, 'host')).verdict
 
 /**
  * Seti's answer to a call of its own tools that reached the control plane with no approval of
@@ -188,7 +201,7 @@ export const decideRelayedCall = async (taskId: string, call: ToolCall, signal: 
  * user may edit the arguments the tool then runs with.
  */
 export const decideSetiCall = async (taskId: string, call: ToolCall, signal: AbortSignal) =>
-  decideCodexCall(taskId, call, signal, 'seti')
+  (await decideRuledCall(taskId, call, signal, 'seti')).verdict
 
 /**
  * The answer to a call that asks the user by itself, or null for any other: a runtime's own
@@ -209,19 +222,19 @@ async function askedDirectly(task: Task, call: ToolCall, signal: AbortSignal, or
  * the user, with Allow and Deny only. Beside each answer the user gives, the evaluator's own
  * verdict is counted.
  */
-export async function decideCodexCall(
+export async function decideRuledCall(
   taskId: string,
   call: ToolCall,
   signal: AbortSignal,
   origin: Origin = 'runtime',
-): Promise<Verdict> {
+): Promise<RuledVerdict> {
   const task = await tasks.get(taskId)
   if (task === undefined) {
-    return { allow: false, message: 'This agent was deleted.' }
+    return byNoOne({ allow: false, message: 'This agent was deleted.' })
   }
   const direct = await askedDirectly(task, call, signal, origin)
   if (direct !== null) {
-    return direct
+    return byNoOne(direct)
   }
   const ctx = await contextOf(task)
   const read = await readCall(call, ctx)
@@ -231,12 +244,12 @@ export async function decideCodexCall(
   countRefHit(decision.rule)
   if (decision.verdict === 'deny') {
     await auditRefused(task, read, decision)
-    return { allow: false, message: decision.reason }
+    return byNoOne({ allow: false, message: decision.reason })
   }
   const host = origin === 'host'
   const pushes = read.command === undefined ? [] : await outsidePushes(task, read.command, cwdOf(call) ?? task.cwd)
   if (pushes.length === 0 && decision.verdict === 'allow' && (host || (await regimeOfTask(task)) !== 'user')) {
-    return { allow: true }
+    return { verdict: { allow: true }, ruled: (await userRuleAllowsCall(task, read)) ? 'rule' : null }
   }
   const review = decision.verdict === 'review'
   const unruled = host ? HOST_ASKS : userAnswers(task)
@@ -244,6 +257,10 @@ export async function decideCodexCall(
   const shown = { review, rewrites: origin !== 'runtime', ...shownOf(pushes, decision, ruled) }
   return askAbout(task, { call, read, decision, slow }, shown, signal)
 }
+
+/** Seti's answer to a Codex agent's call, as `decideRuledCall` gives it, without who let it run. */
+export const decideCodexCall = async (taskId: string, call: ToolCall, signal: AbortSignal) =>
+  (await decideRuledCall(taskId, call, signal)).verdict
 
 /** The call as Seti read and decided it, and whether deciding it was slow. */
 interface Read {
@@ -259,7 +276,7 @@ async function askAbout(
   { call, read, decision, slow }: Read,
   shown: { review: boolean; reason: string; rewrites: boolean; caution?: PermissionCaution },
   signal: AbortSignal,
-): Promise<Verdict> {
+): Promise<RuledVerdict> {
   const waits: WaitingCall = { taskId: task.id, call }
   const ids: string[] = []
   const opened = (id: string) => {
@@ -276,16 +293,19 @@ async function askAbout(
   }
   try {
     const result = await askCodexUser(task.id, ask, [signal])
-    if (!answeredByRules.has(waits)) {
+    const byUser = !answeredByRules.has(waits)
+    if (byUser) {
       recordBeside(read, decision, result, slow)
     }
     if (!result.allow) {
-      return { allow: false, message: result.message }
+      return byNoOne({ allow: false, message: result.message })
     }
+    const ruled = byUser ? 'answer' : null
     if (result.input === undefined) {
-      return { allow: true }
+      return { verdict: { allow: true }, ruled }
     }
-    return { allow: true, input: result.input, ...(result.context === undefined ? {} : { context: result.context }) }
+    const context = result.context === undefined ? {} : { context: result.context }
+    return { verdict: { allow: true, input: result.input, ...context }, ruled }
   } finally {
     for (const id of ids) {
       waitingCalls.delete(id)

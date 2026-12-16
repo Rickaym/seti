@@ -4,6 +4,7 @@ import { watchFolderSettings } from './folder-settings-trust.js'
 import { onHostNetwork } from './host-network-state.js'
 import { launchPlan } from './launch-plan.js'
 import { watchSessionMcp } from './mcp-session-status.js'
+import { noteMergeHold } from './merge-hold.js'
 import { controlLink } from './node-link.js'
 import { restoreRootTmp } from './root-tmp-restore.js'
 import type { ToolServerState } from './runtimes/adapter.js'
@@ -37,6 +38,7 @@ export const setupAnswers = {
     const task = await taskOf(taskId)
     await restoreRootTmp(task)
     const launch = await launchPlan(task)
+    noteMergeHold(task.id, launch)
     if (launch.sandbox !== null) {
       await watchFolderSettings(task)
     }

@@ -1,6 +1,6 @@
-import { isGitHubOwner, type EgressWrite } from '@seti/shared'
+import { isGitHubOwner, isRecord, type EgressWrite } from '@seti/shared'
 import { dangerWithBody, graphqlDanger, restDanger } from './egress-danger.js'
-import { parsed, readGraphql, UNNAMED_MERGE } from './egress-graphql.js'
+import { commitWords, parsed, readGraphql, UNNAMED_MERGE } from './egress-graphql.js'
 import { decodedRoute, refOf, routePath, sentPath } from './egress-path.js'
 import { repoPathOf, repoTail } from './egress-repo-path.js'
 import { READ_METHODS } from './read-kinds.js'
@@ -288,5 +288,19 @@ export function settleWithBody(write: EgressWrite, need: BodyNeed, body: Buffer 
   if (need === 'visibility' || need === 'release') {
     return { ...write, danger: write.danger === null ? null : dangerWithBody(write.danger, need, body) }
   }
-  return write.merge === null ? write : { ...write, merge: { ...write.merge, method: restMethod(body) } }
+  if (write.merge === null) {
+    return write
+  }
+  const json = parsed(body)
+  const words = isRecord(json) ? commitWords(json.commit_title, json.commit_message) : {}
+  return { ...write, merge: { ...write.merge, method: restMethod(body), ...words } }
+}
+
+/** A REST merge's body held to the head commit the user approved; null when Seti cannot read it. */
+export function bindRestMerge(body: Buffer | null, head: string): Buffer | null {
+  if (body === null) {
+    return null
+  }
+  const json = body.length === 0 ? {} : parsed(body)
+  return isRecord(json) ? Buffer.from(JSON.stringify({ ...json, sha: head })) : null
 }

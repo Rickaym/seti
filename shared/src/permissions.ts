@@ -61,10 +61,11 @@ export interface PermissionRule {
 
 /**
  * Which agents a built-in rule applies to: all, sandboxed (on its own network or Host network),
- * unsandboxed, sandboxed on its own network only (closed), or any agent not held to its own
- * network (outside: Host network or unsandboxed).
+ * unsandboxed, sandboxed on its own network only (closed), any agent not held to its own network
+ * (outside: Host network or unsandboxed), or any agent whose merges the GitHub write hold sees
+ * (held: its GitHub traffic passes Seti's proxy with the credential's token).
  */
-export const BUILT_IN_SCOPES = ['all', 'sandboxed', 'unsandboxed', 'closed', 'outside'] as const
+export const BUILT_IN_SCOPES = ['all', 'sandboxed', 'unsandboxed', 'closed', 'outside', 'held'] as const
 export type BuiltInScope = (typeof BUILT_IN_SCOPES)[number]
 
 /** A rule Seti applies on its own, which the settings page lists but cannot remove. */

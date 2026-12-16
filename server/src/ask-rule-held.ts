@@ -4,7 +4,7 @@ import { tasks } from './db.js'
 import { decideWithin } from './policy/decide-within.js'
 import { sourcedRules } from './policy/sources.js'
 import { policyCall } from './policy/tool-call.js'
-import type { SourcedRule } from './policy/types.js'
+import type { PolicyCall, SourcedRule } from './policy/types.js'
 import { ruleSources, workingDirs } from './session-options.js'
 
 /** What the runtime says of an ask: the call's id, and the ask rule that forced it, if it says. */
@@ -63,7 +63,7 @@ export async function askRuleOf(
   if (task === undefined) {
     return null
   }
-  const { rules, decision } = await decidedByRules(task, { tool, input, id: asked.toolUseID })
+  const { rules, decision } = await decidedByRules(task, claudeCall({ tool, input, id: asked.toolUseID }))
   if (decision.step !== 'ask-rule') {
     return null
   }
@@ -85,14 +85,19 @@ export async function askRuleHolds(
   return (await askRuleOf(taskId, tool, input, asked))?.reason ?? null
 }
 
-/** How the agent's rules alone decide a call, with no classifier; `own` leaves out Seti's allows. */
-async function decidedByRules(
-  task: Task,
-  call: { tool: string; input: Record<string, unknown>; id: string },
-  own = false,
-) {
+/**
+ * Whether a rule is the user's own: one they keep in Seti or in their own Claude Code settings,
+ * never Seti's built-ins or a project's settings file, which whoever writes the repository sets.
+ */
+const usersOwnRule = (ref: string) => ref.startsWith('rule:') || ref.startsWith('inherited:user:')
+
+const claudeCall = (call: { tool: string; input: Record<string, unknown>; id: string }) =>
+  policyCall(claudeToolCall(call.id, call.tool, call.input))
+
+/** How the agent's rules alone decide a call, no classifier; `own` keeps only the user's allows. */
+async function decidedByRules(task: Task, call: PolicyCall, own = false) {
   const all = sourcedRules(await ruleSources(task))
-  const rules = own ? all.filter((rule) => !(rule.behavior === 'allow' && rule.ref.startsWith('builtin:'))) : all
+  const rules = own ? all.filter((rule) => rule.behavior !== 'allow' || usersOwnRule(rule.ref)) : all
   const ctx = {
     mode: 'ask' as const,
     rules,
@@ -101,11 +106,15 @@ async function decidedByRules(
     home: os.homedir(),
     classifier: false,
   }
-  return { rules, decision: decideWithin(policyCall(claudeToolCall(call.id, call.tool, call.input)), ctx) }
+  return { rules, decision: decideWithin(call, ctx) }
 }
 
-/** Whether an allow rule of the user's, not one of Seti's built-ins, lets the call run unasked. */
-export async function userRuleAllows(task: Task, tool: string, input: Record<string, unknown>, toolUseId: string) {
-  const { decision } = await decidedByRules(task, { tool, input, id: toolUseId }, true)
+/** Whether an allow rule of the user's own (`usersOwnRule`) lets the call, as Seti reads it, run. */
+export async function userRuleAllowsCall(task: Task, call: PolicyCall): Promise<boolean> {
+  const { decision } = await decidedByRules(task, call, true)
   return decision.verdict === 'allow' && decision.step === 'allow-rule'
 }
+
+/** Whether an allow rule of the user's own lets a Claude Code tool call run unasked. */
+export const userRuleAllows = async (task: Task, tool: string, input: Record<string, unknown>, toolUseId: string) =>
+  userRuleAllowsCall(task, claudeCall({ tool, input, id: toolUseId }))

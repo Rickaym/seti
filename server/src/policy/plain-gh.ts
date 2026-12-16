@@ -19,6 +19,8 @@ export interface PlainWrite {
   careful: boolean
   /** Whether it merges a PR, which a notification answers only while its checks pass. */
   merges?: boolean
+  /** The agent's own words the write sends in full, such as a merge commit's subject and body. */
+  message?: string
   /** The sentence, from the repository's name and, for a push, the branch. */
   say: (names: { repo: string; branch: string }) => string
 }
@@ -152,6 +154,12 @@ function onPr(
   }
 }
 
+/** A merge commit's subject and body as the command gives them, for the request's message. */
+function commitMessage(parsed: Parsed): { message?: string } {
+  const words = [textOf(parsed, 'subject'), textOf(parsed, 'body')].filter((part) => part !== undefined && part !== '')
+  return words.length === 0 ? {} : { message: words.join('\n\n') }
+}
+
 const deletes = (parsed: Parsed) => (isOn(parsed, 'delete-branch') ? ', and delete its branch' : '')
 
 function mergeSentence(parsed: Parsed, ref: string): string | null {
@@ -205,7 +213,11 @@ const createRelease: Recogniser = (args, dir) => {
 
 /** The gh writes Seti names, by `group verb`. */
 export const ghRecognisers: Readonly<Record<string, Recogniser>> = {
-  'pr merge': onPr('pr merge', MERGE, mergeSentence, (parsed) => ({ merges: true, careful: isOn(parsed, 'admin') })),
+  'pr merge': onPr('pr merge', MERGE, mergeSentence, (parsed) => ({
+    merges: true,
+    careful: isOn(parsed, 'admin'),
+    ...commitMessage(parsed),
+  })),
   'pr close': onPr('pr close', CLOSE, (parsed, ref) => {
     const comment = textOf(parsed, 'comment') === undefined ? '' : ', with a comment'
     return `Close ${ref}${deletes(parsed)}${comment}`

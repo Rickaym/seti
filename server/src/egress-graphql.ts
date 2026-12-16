@@ -1,4 +1,4 @@
-import { isRecord, type EgressWrite } from '@seti/shared'
+import { isRecord, MERGE_BODY_MAX, MERGE_SUBJECT_MAX, type EgressWrite } from '@seti/shared'
 import { parseDocument, rootFields, type FieldNode, type Value } from './egress-graphql-parse.js'
 
 /** Skips a GraphQL string at `at`, block or plain: the index after it, or -1 if it never ends. */
@@ -155,7 +155,21 @@ function mergeOf(calls: readonly Called[]): EgressWrite['merge'] {
   const given = isRecord(input) ? input.mergeMethod : undefined
   const method = given instanceof Literal ? given.value : text(input, 'mergeMethod')
   const auto = MERGES[only.field.name] ?? false
-  return { number: null, node, method: method === null ? null : (METHODS[method] ?? null), auto }
+  const merge = { number: null, node, method: method === null ? null : (METHODS[method] ?? null), auto }
+  return { ...merge, ...commitWords(text(input, 'commitHeadline'), text(input, 'commitBody')) }
+}
+
+/** A merge commit's subject and body as the card shows them, a body past its cap cut and marked. */
+export function commitWords(subject: unknown, body: unknown): { subject?: string; body?: string } {
+  const cut = (value: unknown, max: number) =>
+    typeof value !== 'string' || value.length <= max
+      ? value
+      : `${value.slice(0, max)}\n[Seti cut ${String(value.length - max)} more characters]`
+  const shown = { subject: cut(subject, MERGE_SUBJECT_MAX), body: cut(body, MERGE_BODY_MAX) }
+  return {
+    ...(typeof shown.subject === 'string' ? { subject: shown.subject } : {}),
+    ...(typeof shown.body === 'string' ? { body: shown.body } : {}),
+  }
 }
 
 /** A commit a request makes straight onto a branch, where it names one, read as GitHub reads it. */
@@ -233,4 +247,41 @@ export function readGraphql(body: Buffer): GraphqlRead {
   const unnamed = commit === 'unnamed' || mutations.length > MAX_MUTATIONS
   const merge = mergeOf(calls) ?? (unnamed ? UNNAMED_MERGE : null)
   return { reads: false, mutations, merge, commit: commit === 'unnamed' ? null : commit }
+}
+
+/** The request's one root field when it is a merge, with the request as JSON; else null. */
+function onlyMerge(body: Buffer): { json: Record<string, unknown>; call: Called } | null {
+  const json = parsed(body)
+  const op = isRecord(json) ? operationOf(json) : null
+  const calls = op === null ? null : writeCalls([op])
+  const [call] = calls ?? []
+  return isRecord(json) && call !== undefined && calls?.length === 1 && Object.hasOwn(MERGES, call.field.name)
+    ? { json, call }
+    : null
+}
+
+/**
+ * The request with its one merge held to the head commit the user approved, through the variable
+ * that carries its input or its `expectedHeadOid`; null when it names the merge no such way.
+ */
+export function bindGraphqlMerge(body: Buffer, head: string): Buffer | null {
+  const merge = onlyMerge(body)
+  if (merge === null) {
+    return null
+  }
+  const { json, call } = merge
+  const variables: Record<string, unknown> = isRecord(json.variables) ? { ...json.variables } : {}
+  const input = call.field.args.get('input')
+  const named = input?.kind === 'variable' && call.declared.has(input.name) ? input.name : null
+  const given = named === null ? undefined : variables[named]
+  if (named !== null && isRecord(given)) {
+    return Buffer.from(
+      JSON.stringify({ ...json, variables: { ...variables, [named]: { ...given, expectedHeadOid: head } } }),
+    )
+  }
+  const oid = input?.kind === 'object' ? input.fields.get('expectedHeadOid') : undefined
+  if (oid?.kind !== 'variable' || !call.declared.has(oid.name)) {
+    return null
+  }
+  return Buffer.from(JSON.stringify({ ...json, variables: { ...variables, [oid.name]: head } }))
 }

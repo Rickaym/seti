@@ -29,6 +29,8 @@ export interface Setup {
   guard?: boolean
   /** Whether the runtime has a classifier, as Claude Code does; true unless set. */
   classifier?: boolean
+  /** Whether the GitHub write hold sees the agent's merges; false unless set. */
+  mergeHold?: boolean
 }
 
 /** An agent's context as Seti builds it: built-in, workspace, stored, fixed and inherited rules. */
@@ -38,6 +40,7 @@ export function contextOf(setup: Setup = {}): PolicyContext {
   const rules = sourcedRules({
     builtIn: builtInRules(),
     sandboxed,
+    mergeHold: setup.mergeHold ?? false,
     workspace: `Edit(/${WORKSPACE}/**)`,
     stored: (setup.rules ?? []).map(([behavior, rule], i) => ({ id: i + 1, behavior, rule })),
     fixedDeny: FIXED_DENY,

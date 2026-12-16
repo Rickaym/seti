@@ -2,8 +2,10 @@ import type { Task } from '@seti/shared'
 import { askRuleHolds, userRuleAllows } from './ask-rule-held.js'
 import { noteAllowedCall } from './call-allowed.js'
 import { grantCall } from './egress-grants.js'
-import { namedWrites, outsidePushes, outsideText, type OutsidePush } from './outward-push.js'
-import { askAboutPush } from './permission-requests.js'
+import { namedWrites, outsidePushes, outsideText, type NamedWrite, type OutsidePush } from './outward-push.js'
+import { askAboutHeldCall, askAboutPush } from './permission-requests.js'
+import { mergeBeyondHold } from './policy/held-merge.js'
+import { mergeSkipped } from './session-options.js'
 
 /** What the agent's push hook returns: nothing to add, or the user's refusal. */
 type PushOutput =
@@ -14,6 +16,39 @@ type PushOutput =
 
 /** The reason line of a request about these pushes, one clause each. */
 export const pushReason = (pushes: readonly OutsidePush[]): string => [...new Set(pushes.map(outsideText))].join('; ')
+
+/** The command a merge runs and the writes it names, as the hook read them. */
+interface Beyond {
+  command: string
+  writes: readonly NamedWrite[]
+}
+
+const refusal = (message: string): PushOutput => ({
+  hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: message },
+})
+
+/**
+ * Asks at the shell about a merge the GitHub write hold cannot show in full, which the built-in
+ * rule would otherwise run unasked; the user's yes covers the merge at the hold too.
+ */
+async function askBeyondHold(
+  task: Task,
+  call: { tool: string; id?: string | undefined; input: Record<string, unknown>; cwd: string } & Beyond,
+  why: string,
+  signal: AbortSignal,
+): Promise<PushOutput> {
+  const reason = `Merges ask here when ${why}, which the GitHub write hold cannot show`
+  const asked = { tool: call.tool, callId: call.id, input: call.input, shell: { command: call.command, cwd: call.cwd } }
+  const answer = await askAboutHeldCall(task.id, { ...asked, reason }, [signal])
+  if (answer.behavior === 'deny') {
+    return refusal(answer.message)
+  }
+  if (call.id !== undefined) {
+    grantCall(task.id, call.id, { writes: call.writes, ruled: 'answer' })
+  }
+  noteAllowedCall(task.id, call.id, call.input)
+  return {}
+}
 
 /** The owners a `PushTo` rule would let through for these pushes. */
 const ownersOf = (pushes: readonly OutsidePush[]) => pushes.flatMap((push) => (push.owner === null ? [] : [push.owner]))
@@ -35,9 +70,13 @@ export async function pushCall(
     return {}
   }
   const writes = await namedWrites(task, command, call.cwd)
+  const own = async () => userRuleAllows(task, call.tool, call.input, call.id ?? '')
   if (call.id !== undefined && writes.length > 0) {
-    const ruled = (await userRuleAllows(task, call.tool, call.input, call.id)) ? 'rule' : null
-    grantCall(task.id, call.id, { writes, ruled })
+    grantCall(task.id, call.id, { writes, ruled: (await own()) ? 'rule' : null })
+  }
+  const beyond = mergeBeyondHold(command)
+  if (beyond !== null && (await mergeSkipped(task)) && !(await own())) {
+    return askBeyondHold(task, { ...call, command, writes }, beyond, signal)
   }
   const pushes = await outsidePushes(task, command, call.cwd)
   if (pushes.length === 0) {
@@ -61,12 +100,5 @@ export async function pushCall(
     noteAllowedCall(task.id, call.id, call.input)
     return {}
   }
-  const refused: PushOutput = {
-    hookSpecificOutput: {
-      hookEventName: 'PreToolUse',
-      permissionDecision: 'deny',
-      permissionDecisionReason: answer.message,
-    },
-  }
-  return refused
+  return refusal(answer.message)
 }
