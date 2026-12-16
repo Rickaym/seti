@@ -48,7 +48,7 @@ const inputs = (over: Partial<LimitInputs> = {}): LimitInputs => ({
 
 describe('account labels', () => {
   it('masks an email to its first two characters and its domain', () => {
-    expect(maskEmail('ricky.sone@example.com')).toBe('ri...@example.com')
+    expect(maskEmail('rina.solano@example.com')).toBe('ri...@example.com')
     expect(maskEmail('a@b.io')).toBe('a...@b.io')
     expect(maskEmail('not-an-email')).toBe('no...')
   })
@@ -71,7 +71,7 @@ describe('buildAccountLimits', () => {
     const accounts = buildAccountLimits(
       inputs({
         logins: [
-          login(WORK, { login_id: 'l-work', name: 'Work', email: 'ricky@work.example', plan: 'max', in_use: true }),
+          login(WORK, { login_id: 'l-work', name: 'Work', email: 'rina@work.example', plan: 'max', in_use: true }),
           login(HOME, { login_id: 'l-home', name: 'home@example.com', email: 'home@example.com', plan: 'pro' }),
         ],
         host: { reading: reading(40), note: null },
@@ -99,7 +99,7 @@ describe('buildAccountLimits', () => {
       inputs({
         logins: [
           login(WORK, { name: 'Work', in_use: true }),
-          login(WORK, { email: 'ricky@work.example', in_use: true }),
+          login(WORK, { email: 'rina@work.example', in_use: true }),
         ],
         host: { reading: reading(20), note: null },
         agents: Array.from({ length: 30 }, (_, i) => ({

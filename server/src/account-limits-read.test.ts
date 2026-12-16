@@ -63,7 +63,7 @@ const OBSERVED = '2026-12-11T12:00:00.000Z'
 function status(over: Partial<AccountStatus> = {}): AccountStatus {
   return {
     account: {
-      email: 'ricky@work.example',
+      email: 'rina@work.example',
       organization: 'Work',
       subscription_type: 'max',
       token_source: null,
@@ -71,7 +71,7 @@ function status(over: Partial<AccountStatus> = {}): AccountStatus {
       api_provider: 'firstParty',
     },
     logins: NO_LOGINS,
-    health: { state: 'ok', message: 'Using the Claude Code login of ricky@work.example (max).' },
+    health: { state: 'ok', message: 'Using the Claude Code login of rina@work.example (max).' },
     usage: {
       source: 'usage_api',
       observed_at: OBSERVED,
