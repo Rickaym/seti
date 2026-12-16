@@ -6,7 +6,7 @@ import { paths } from './env.js'
 const GB = 1024 ** 3
 
 /** Tonight's nightly clean of a new agent: two clones removed, one slimmed, one kept; an orphan. */
-export async function seedNightlyClean(title: string): Promise<void> {
+export async function seedNightlyClean(title: string): Promise<string> {
   const db = openSeedDb()
   const id = randomUUID()
   const at = new Date().toISOString()
@@ -35,5 +35,13 @@ export async function seedNightlyClean(title: string): Promise<void> {
       at,
     )
   }
+  await db.run(
+    `INSERT INTO storage_sweep_night (night, run_until, ended_at) VALUES (?, ?, ?) ON CONFLICT (night) DO UPDATE
+       SET ended_at = excluded.ended_at`,
+    night,
+    at,
+    at,
+  )
   await db.close()
+  return id
 }

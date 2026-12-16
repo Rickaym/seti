@@ -58,8 +58,10 @@ export interface EaProviderTest {
   message: string
 }
 
-const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
-const MODEL = /^[\w.:/@-]{1,200}$/
+/** Hostnames that name this machine, where plain http is allowed. */
+export const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]'])
+/** A model or deployment name as providers spell them. */
+export const PROVIDER_MODEL = /^[\w.:/@-]{1,200}$/
 
 /** True for a backslash, a space or a control character, which URL parsers read differently. */
 function ambiguous(value: string): boolean {
@@ -81,7 +83,7 @@ export function eaBaseUrlProblem(value: string): string | null {
     return 'Give the base URL, such as https://llm.example.com/v1'
   }
   const url = new URL(value)
-  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && LOOPBACK.has(url.hostname))) {
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname))) {
     return 'Use https; plain http only on this machine (localhost)'
   }
   if (url.username !== '' || url.password !== '' || url.href.includes('?') || url.href.includes('#')) {
@@ -100,7 +102,8 @@ function normalised(value: string): string {
   return href.slice(0, end)
 }
 
-const baseUrl = z
+/** An OpenAI-compatible base URL, https or http to localhost, stored as the parser read it. */
+export const providerBaseUrl = z
   .string()
   .trim()
   .max(500)
@@ -117,8 +120,8 @@ export const eaProviderInput = z
   .strictObject({
     kind: z.enum(EA_PROVIDER_KINDS),
     api: z.enum(EA_MODEL_APIS),
-    base_url: baseUrl.nullish(),
-    model: z.string().trim().regex(MODEL, 'Give the model or deployment name as the provider names it'),
+    base_url: providerBaseUrl.nullish(),
+    model: z.string().trim().regex(PROVIDER_MODEL, 'Give the model or deployment name as the provider names it'),
     effort: z.enum(EA_EFFORTS),
     key: z
       .string()

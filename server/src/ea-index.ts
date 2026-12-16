@@ -1,4 +1,10 @@
-import type { EaIndexStatus, EaSearchHit, EaSearchResult, eaSearchQuery } from '@seti/shared'
+import {
+  DEFAULT_EMBEDDING_DIMENSIONS,
+  type EaIndexStatus,
+  type EaSearchHit,
+  type EaSearchResult,
+  type eaSearchQuery,
+} from '@seti/shared'
 import type { z } from 'zod'
 import { sql, tasks } from './db.js'
 import { prDocs, subagentNames, taskDocs } from './ea-index-docs.js'
@@ -75,7 +81,10 @@ export async function embedPending(embedder: Embedder, max = Number.MAX_SAFE_INT
       return done
     }
     const vectors = await embedder.embed(batch.map(embeddingInput))
-    await eaIndex.setEmbeddings(batch.map((doc, index) => ({ id: doc.id, embedding: vectors[index] ?? [] })))
+    const rows = batch.map((doc, index) => ({ id: doc.id, embedding: vectors[index] ?? [] }))
+    if (!(await eaIndex.setEmbeddings(rows, space))) {
+      return done
+    }
     done += batch.length
   }
   return done
@@ -143,19 +152,31 @@ let vectorReady = false
 let embedder: Embedder | null = null
 let embedQuery: ((query: string) => Promise<number[]>) | null = null
 let embedError: string | null = null
+let space = ''
+let length = DEFAULT_EMBEDDING_DIMENSIONS
+
+interface IndexOptions {
+  vector: boolean
+  embedder: Embedder | null
+  /** The endpoint, model and length the vectors belong to; vectors of another are refused. */
+  space?: string
+  length?: number
+}
 
 /** Sets what search and indexing use; tests pass a fake embedder. */
-export function configureIndex(options: { vector: boolean; embedder: Embedder | null }): void {
+export function configureIndex(options: IndexOptions): void {
   vectorReady = options.vector
   embedder = options.embedder
   embedQuery = options.embedder === null ? null : queryEmbedder(options.embedder)
   embedError = null
+  space = options.space ?? ''
+  length = options.length ?? DEFAULT_EMBEDDING_DIMENSIONS
 }
 
 /** Starts vector search once a database superuser has created pgvector, with no restart. */
 export async function refreshVector(): Promise<void> {
   if (!vectorReady) {
-    vectorReady = await eaIndex.enableVector(false)
+    vectorReady = await eaIndex.enableVector(length, false)
   }
 }
 

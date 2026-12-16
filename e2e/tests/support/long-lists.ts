@@ -40,6 +40,7 @@ export async function longArchivedList(page: Page, sample: ArchivedTaskEntry, co
 const agentStorage = (n: number): AgentStorage => ({
   task_id: `storage-${String(n)}`,
   title: `Stored ${String(n)}`,
+  workspace_id: 'default',
   state: 'archived',
   last_activity: new Date(Date.now() - n * 60_000).toISOString(),
   size: { bytes: (LONG + 1 - n) * 1_000_000, files: 10, capped: false, measured_at: new Date().toISOString() },
@@ -49,6 +50,8 @@ const agentStorage = (n: number): AgentStorage => ({
   clean_kept_until: null,
   move: null,
   nightly_freed_week_bytes: 0,
+  nightly_out: null,
+  nightly_kept: [],
 })
 
 /** Opens a folded settings card, which stays open once this browser opened it. */

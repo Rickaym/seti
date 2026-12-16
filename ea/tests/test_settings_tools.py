@@ -543,6 +543,7 @@ STORAGE = {
                 {"kind": "clone", "path": "/home/u/work/logout-fix", "size": None, "owned": True},
             ],
             "nightly_freed_week_bytes": 29_000_000_000,
+            "nightly_out": "workspace",
         }
     ],
     "orphans": [
@@ -556,7 +557,13 @@ STORAGE = {
         }
     ],
     "measuring": False,
-    "schedule": {"enabled": False, "idle_days": 14, "last_run_at": None, "last_freed_bytes": None},
+    "schedule": {
+        "enabled": False,
+        "idle_days": 14,
+        "nightly": True,
+        "last_run_at": None,
+        "last_freed_bytes": None,
+    },
     "docker": {
         "images": {"count": 40, "bytes": 90_000_000_000, "reclaimable_bytes": 80_000_000_000},
         "containers": {"count": 2, "bytes": 2_000_000_000, "reclaimable_bytes": 0},
@@ -1525,6 +1532,8 @@ async def test_storage_overview_is_read_from_resource_usage(tools: EaTools) -> N
         "/home/u/work/old-clone because it has 2 commit(s) that are not pushed. Only the user removes "
         "orphans, in Settings, Storage.",
         "The automatic clean is off; only the user turns it on.",
+        "The nightly clean runs between 01:00 and 05:00. It leaves out Fix the logout button (with its "
+        "workspace); only the user changes that.",
         "The last good backup was 3 hours ago, 48 MB in /mnt/backup/seti.",
     ]
 

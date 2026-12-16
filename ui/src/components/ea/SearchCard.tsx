@@ -1,5 +1,5 @@
 import type { EaIndexStatus } from '@seti/shared'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { apiGet, errorText } from '@/api'
 import { CardNote } from '@/components/CardNote'
 import { CopyButton } from '@/components/CopyButton'
@@ -7,7 +7,8 @@ import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
 import { SettingRow, SettingsCard } from '@/panels/settings/layout'
 import { useMovedCard } from '@/panels/settings/use-moved-card'
-import { SEARCH_CARD, embeddedShare, embeddedText, pgvectorText } from './search-status'
+import { EmbedderSection } from './EmbedderSection'
+import { SEARCH_CARD, embeddedShare, embeddedText, pgvectorHint, pgvectorText } from './search-status'
 
 /** How often the card reads the index again while the first embedding run or pgvector is pending. */
 const POLL_MS = 10_000
@@ -17,7 +18,7 @@ type Loaded = { status: 'loading' } | { status: 'error'; message: string } | { s
 const settling = (index: EaIndexStatus) =>
   (index.embeddings && index.embedded < index.documents) || (!index.vector && index.pgvector === 'installed')
 
-function useIndexStatus(): Loaded {
+function useIndexStatus(): { loaded: Loaded; refresh: () => void } {
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' })
   const [round, setRound] = useState(0)
   useEffect(() => {
@@ -45,21 +46,17 @@ function useIndexStatus(): Loaded {
       clearTimeout(timer)
     }
   }, [round])
-  return loaded
+  const refresh = useCallback(() => {
+    setRound((n) => n + 1)
+  }, [])
+  return { loaded, refresh }
 }
 
 function PgvectorRow({ index }: { index: EaIndexStatus }) {
   const fix = index.pgvector_fix
   return (
     <>
-      <SettingRow
-        label="pgvector"
-        description={
-          fix === null
-            ? 'The database extension that finds the nearest meanings.'
-            : 'Only a database superuser can create it. Run this on the host; Seti picks it up within a minute.'
-        }
-      >
+      <SettingRow label="pgvector" description={pgvectorHint(index)}>
         <span>{pgvectorText(index)}</span>
       </SettingRow>
       {fix !== null && (
@@ -94,7 +91,7 @@ function IndexRow({ index }: { index: EaIndexStatus }) {
 
 /** Whether search matches by meaning, what it still needs, and how far the index is. */
 export function SearchCard() {
-  const loaded = useIndexStatus()
+  const { loaded, refresh } = useIndexStatus()
   useMovedCard(true)
   const meaning = loaded.status === 'ok' && loaded.index.missing.length === 0
   const badge =
@@ -103,8 +100,7 @@ export function SearchCard() {
     <SettingsCard fold id={SEARCH_CARD} title="Search" actions={badge}>
       <p className="border-b border-border px-3 py-2 text-muted-foreground">
         The palette&apos;s ? search and the EA&apos;s search match by words. With an embeddings endpoint and pgvector
-        they also match by meaning, so a topic finds a conversation that never uses its words. To build the index,
-        conversation text with credentials removed is sent to api.openai.com.
+        they also match by meaning, so a topic finds a conversation that never uses its words.
       </p>
       {loaded.status === 'loading' && <CardNote>Loading...</CardNote>}
       {loaded.status === 'error' && <p className="px-3 py-2 text-destructive">{loaded.message}</p>}
@@ -113,13 +109,7 @@ export function SearchCard() {
           <SettingRow label="Matching" description="How related messages are found.">
             <span>{meaning ? 'By meaning' : 'By words'}</span>
           </SettingRow>
-          <SettingRow
-            label="Endpoint"
-            stack
-            description="An OpenAI key in the openai-api-key credential file or OPENAI_API_KEY; restart Seti after adding it."
-          >
-            <span>{loaded.index.embeddings ? 'OpenAI key set' : 'Not set'}</span>
-          </SettingRow>
+          <EmbedderSection onChanged={refresh} />
           <PgvectorRow index={loaded.index} />
           <IndexRow index={loaded.index} />
         </>

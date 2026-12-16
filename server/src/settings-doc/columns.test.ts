@@ -64,6 +64,7 @@ const COLUMNS: Record<string, string | { state: string }> = {
   'gemini_settings.evaluator_decides': 'agents.runtimes.gemini.evaluator_decides',
   'gemini_settings.default_model': 'agents.runtimes.gemini.default_model',
   'storage_settings.auto_clean': 'agents.storage.auto_clean.enabled',
+  'storage_settings.nightly': 'agents.storage.auto_clean.nightly',
   'storage_settings.idle_days': 'agents.storage.auto_clean.idle_days',
   'storage_settings.last_run_at': state('when the clean last ran'),
   'storage_settings.last_freed_bytes': state('what the clean last freed'),

@@ -185,6 +185,10 @@ export const PLATFORM_ROUTES: CoverageTable = {
   'POST /api/revisions/:id/revert': ea('revert_change'),
   'POST /api/revisions/seen': ea('mark_changes_seen'),
   'GET /api/revisions/unseen': ea('list_changes'),
+  'GET /api/search/embedder': user('security', "Search's embeddings endpoint and whether its key is set. Credential"),
+  'PUT /api/search/embedder': user('security', "Set search's embeddings endpoint and key. Credential"),
+  'DELETE /api/search/embedder': user('security', "Remove search's embeddings endpoint and key. Credential"),
+  'POST /api/search/embedder/test': user('security', "Test search's embeddings endpoint with its key. Credential"),
   'GET /api/search': gap(
     "Search across agents' conversations. The user's alone until search_seti changes pass the EA simulation",
   ),
@@ -239,6 +243,14 @@ export const PLATFORM_ROUTES: CoverageTable = {
   'PUT /api/storage/schedule': user(
     'irreversible',
     'Automatic clean schedule. Server refuses delegates: deletes on a timer',
+  ),
+  'PUT /api/storage/agents/:id/nightly': user(
+    'irreversible',
+    'An agent in or out of the nightly clean. Server refuses delegates: in lets the timer delete its folders',
+  ),
+  'PUT /api/storage/workspaces/:id/nightly': user(
+    'irreversible',
+    'A workspace in or out of the nightly clean. Server refuses delegates: in lets the timer delete folders',
   ),
   'GET /api/system': plumbing('Version and system info. Plumbing'),
   'POST /api/system/canary': plumbing('The launch canary that seti upgrade, roots move and doctor run'),

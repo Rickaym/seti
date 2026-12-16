@@ -112,9 +112,9 @@ than Seti reads starts at its first step read, and the header says so.
 ## What dreams leave alone
 
 Dreams change no files outside the memory folder. Finished clones, idle `/tmp` entries, caches and
-rebuildable folders are Storage's nightly clean, which runs with no dream and no model while the
-automatic clean is on, whether or not Dreaming is on (`server/src/sweeps/`, RES-18 and RES-47 to
-RES-50). Storage shows what it freed this week, in all and per agent.
+rebuildable folders are Storage's nightly clean, which runs with no dream and no model while its
+own switch on Storage is on, whether or not Dreaming is on (`server/src/sweeps/`, RES-18 and
+RES-47 to RES-51). Storage shows what it freed this week, in all and per agent.
 
 ## Tuning dreams
 

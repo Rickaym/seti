@@ -569,8 +569,11 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.49.0, which adds the bundled-only `oauth.read` capability (`api.oauth.read`
-on the server and `api.signIns` in the UI, see Reading through a sign-in Seti holds). 1.48.0 dropped `api.terminals.openAlone`, a layout's `newTerminal`,
+This Seti offers mod API 1.50.0, which drops from `api.dreams.log` each dream's and night's freed
+bytes, the cost per GB, the nightly clone lines and their `DreamCloneLine` type, since Storage's
+nightly clean, not a dream, frees disk now. 1.49.0 added the bundled-only `oauth.read` capability
+(`api.oauth.read` on the server and `api.signIns` in the UI, see Reading through a sign-in Seti
+holds). 1.48.0 dropped `api.terminals.openAlone`, a layout's `newTerminal`,
 the terminal the address names (`terminalId` and `route.terminal`) and a terminal source's
 `label`, since terminals live in agents' Terminal tabs and no longer show alone; a layout's
 `adoptTerminal` now takes a terminal from that tab's Open in. 1.47.0 added the bundled-only

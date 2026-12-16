@@ -13,6 +13,18 @@ import { prWatch } from '../store/pr-watch.js'
 import { createScratchDir } from '../task-location.js'
 import { sweepClones } from './clone-sweep.js'
 
+const gitFails = vi.hoisted(() => ({ in: null as string | null }))
+vi.mock('../git-state.js', async (importOriginal) => {
+  const real = await importOriginal<{
+    folderUnsavedWork: (dir: string, ...rest: unknown[]) => Promise<string | null>
+  }>()
+  return {
+    ...real,
+    folderUnsavedWork: async (dir: string, ...rest: unknown[]) =>
+      dir === gitFails.in ? Promise.reject(new Error('git status timed out')) : real.folderUnsavedWork(dir, ...rest),
+  }
+})
+
 const ORIGINS = fs.mkdtempSync(path.join(os.tmpdir(), 'clone-sweep-'))
 const GIT_ENV = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }
 const DAY = 24 * 60 * 60_000
@@ -151,8 +163,8 @@ async function agent(title: string): Promise<Task> {
 describe('the nightly sweep of finished clones', () => {
   it('slims a clone whose PR merged on the first night and removes it whole on the fourth, with no trash copy', async () => {
     const p = project(SCRATCH_ROOT, 'steps')
-    const t = ticket(p, path.join(SCRATCH_ROOT, 'steps-1-ticket'), 'plt-1')
-    const url = await polledPr(p, 'plt-1', t.head, 'merged')
+    const t = ticket(p, path.join(SCRATCH_ROOT, 'steps-1-ticket'), 'issue-1')
+    const url = await polledPr(p, 'issue-1', t.head, 'merged')
     age(p.main, 3 * DAY)
     age(t.dir, 3 * DAY)
 
@@ -173,7 +185,8 @@ describe('the nightly sweep of finished clones', () => {
     expect(await outcome(t.dir, '2026-12-03')).toBeUndefined()
 
     age(t.dir, 2 * DAY)
-    await sweepClones({ night: '2026-12-04', deadline: soon() })
+    const later = () => Date.now() + 3 * DAY
+    await sweepClones({ night: '2026-12-04', deadline: later() + 10 * 60_000, now: later })
     expect(has(t.dir)).toBe(false)
     expect(await outcome(t.dir, '2026-12-04')).toMatchObject({ action: 'removed', why: 'merged' })
     expect((await outcome(t.dir, '2026-12-04'))?.reason).toContain('no trash copy')
@@ -187,18 +200,18 @@ describe('the nightly sweep of finished clones', () => {
 
   it('keeps a finished clone with uncommitted work, a stash or unpushed commits, and one with an open PR', async () => {
     const p = project(SCRATCH_ROOT, 'keep')
-    const dirty = ticket(p, path.join(SCRATCH_ROOT, 'keep-1-dirty'), 'plt-2')
+    const dirty = ticket(p, path.join(SCRATCH_ROOT, 'keep-1-dirty'), 'issue-2')
     write(path.join(dirty.dir, 'notes.md'), 'draft\n')
-    const stashed = ticket(p, path.join(SCRATCH_ROOT, 'keep-2-stash'), 'plt-3')
+    const stashed = ticket(p, path.join(SCRATCH_ROOT, 'keep-2-stash'), 'issue-3')
     write(path.join(stashed.dir, 'src', 'index.ts'), 'export const widget = 2\n')
     git(stashed.dir, 'stash', '-q')
-    const ahead = ticket(p, path.join(SCRATCH_ROOT, 'keep-3-ahead'), 'plt-4')
+    const ahead = ticket(p, path.join(SCRATCH_ROOT, 'keep-3-ahead'), 'issue-4')
     commit(ahead.dir, 'more.txt', 'not pushed')
-    const open = ticket(p, path.join(SCRATCH_ROOT, 'keep-4-open'), 'plt-5')
-    await polledPr(p, 'plt-2', dirty.head, 'merged')
-    await polledPr(p, 'plt-3', stashed.head, 'closed')
-    await polledPr(p, 'plt-4', ahead.head, 'merged')
-    await polledPr(p, 'plt-5', open.head, 'open')
+    const open = ticket(p, path.join(SCRATCH_ROOT, 'keep-4-open'), 'issue-5')
+    await polledPr(p, 'issue-2', dirty.head, 'merged')
+    await polledPr(p, 'issue-3', stashed.head, 'closed')
+    await polledPr(p, 'issue-4', ahead.head, 'merged')
+    await polledPr(p, 'issue-5', open.head, 'open')
     for (const dir of [p.main, dirty.dir, stashed.dir, ahead.dir, open.dir]) {
       age(dir, 3 * DAY)
     }
@@ -215,17 +228,35 @@ describe('the nightly sweep of finished clones', () => {
     }
   })
 
+  it('keeps a finished clone whose unsaved-work check fails, as not checked', async () => {
+    const p = project(SCRATCH_ROOT, 'failing')
+    const t = ticket(p, path.join(SCRATCH_ROOT, 'failing-1-git'), 'issue-30')
+    await polledPr(p, 'issue-30', t.head, 'merged')
+    age(p.main, 3 * DAY)
+    age(t.dir, 3 * DAY)
+    gitFails.in = t.dir
+    try {
+      await sweepClones({ night: '2026-12-01', deadline: soon() })
+    } finally {
+      gitFails.in = null
+    }
+
+    expect(await outcome(t.dir, '2026-12-01')).toMatchObject({ action: 'kept', why: 'not checked' })
+    expect((await outcome(t.dir, '2026-12-01'))?.reason).toContain('git status timed out')
+    expect(has(t.dir, 'node_modules')).toBe(true)
+  })
+
   it('keeps a finished clone changed today, one a process works in, and the main checkouts', async () => {
     const p = project(SCRATCH_ROOT, 'busy')
-    git(p.main, 'switch', '-q', '-c', 'plt-6')
-    const mainHead = commit(p.main, 'plt-6.txt', 'plt-6')
-    const recent = ticket(p, path.join(SCRATCH_ROOT, 'busy-1-recent'), 'plt-7')
-    const held = ticket(p, path.join(SCRATCH_ROOT, 'busy-2-held'), 'plt-8')
-    const done = ticket(p, path.join(SCRATCH_ROOT, 'busy-3-done'), 'plt-9')
-    await polledPr(p, 'plt-6', mainHead, 'merged')
-    await polledPr(p, 'plt-7', recent.head, 'merged')
-    await polledPr(p, 'plt-8', held.head, 'merged')
-    await polledPr(p, 'plt-9', done.head, 'merged')
+    git(p.main, 'switch', '-q', '-c', 'issue-6')
+    const mainHead = commit(p.main, 'issue-6.txt', 'issue-6')
+    const recent = ticket(p, path.join(SCRATCH_ROOT, 'busy-1-recent'), 'issue-7')
+    const held = ticket(p, path.join(SCRATCH_ROOT, 'busy-2-held'), 'issue-8')
+    const done = ticket(p, path.join(SCRATCH_ROOT, 'busy-3-done'), 'issue-9')
+    await polledPr(p, 'issue-6', mainHead, 'merged')
+    await polledPr(p, 'issue-7', recent.head, 'merged')
+    await polledPr(p, 'issue-8', held.head, 'merged')
+    await polledPr(p, 'issue-9', done.head, 'merged')
     const q = project(SCRATCH_ROOT, 'idle')
     for (const dir of [p.main, held.dir, done.dir]) {
       age(dir, 3 * DAY)
@@ -254,10 +285,10 @@ describe('the nightly sweep of finished clones', () => {
   it("keeps the clone in an agent's work folder that is its working directory, and slims its finished one", async () => {
     const owner = await agent('Clone keeper')
     const p = project(owner.cwd, 'nested')
-    const used = ticket(p, path.join(owner.cwd, 'nested-1-used'), 'plt-10')
-    const done = ticket(p, path.join(owner.cwd, 'nested-2-done'), 'plt-11')
-    await polledPr(p, 'plt-10', used.head, 'merged')
-    await polledPr(p, 'plt-11', done.head, 'merged')
+    const used = ticket(p, path.join(owner.cwd, 'nested-1-used'), 'issue-10')
+    const done = ticket(p, path.join(owner.cwd, 'nested-2-done'), 'issue-11')
+    await polledPr(p, 'issue-10', used.head, 'merged')
+    await polledPr(p, 'issue-11', done.head, 'merged')
     await sql`INSERT INTO task_dir (task_id, dir) VALUES (${owner.id}, ${owner.cwd})`
     await sql`UPDATE task SET cwd = ${used.dir} WHERE id = ${owner.id}`
     for (const dir of [p.main, used.dir, done.dir]) {
@@ -277,8 +308,8 @@ describe('the nightly sweep of finished clones', () => {
     const p = project(SCRATCH_ROOT, 'budget')
     const clones = await Promise.all(
       ['a', 'b', 'c'].map(async (name, i) => {
-        const t = ticket(p, path.join(SCRATCH_ROOT, `budget-${String(i + 1)}-${name}`), `plt-2${String(i)}`)
-        await polledPr(p, `plt-2${String(i)}`, t.head, 'merged')
+        const t = ticket(p, path.join(SCRATCH_ROOT, `budget-${String(i + 1)}-${name}`), `issue-2${String(i)}`)
+        await polledPr(p, `issue-2${String(i)}`, t.head, 'merged')
         return t.dir
       }),
     )

@@ -2,7 +2,7 @@
   "id": "dreaming",
   "name": "Dreaming",
   "version": "1.6.0",
-  "seti": "^1.46",
+  "seti": "^1.50",
   "description": "One log of every night of dreams across all agents, with what they measurably tidied and cost.",
   "author": "Seti",
   "icon": "moon",

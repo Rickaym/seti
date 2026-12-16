@@ -117,7 +117,7 @@ const result = (sweep: Sweep, checkout: FoundCheckout) => ({
 
 /** Slims a finished clone on its first night, waits, then removes it once it stayed finished. */
 async function act(sweep: Sweep, checkout: FoundCheckout, verdict: Extract<Verdict, { kind: 'finished' }>) {
-  const step = stepFor(sweep.rows.get(checkout.dir), sweep.night, verdict.changed)
+  const step = stepFor(sweep.rows.get(checkout.dir), sweep.night, verdict.changed, sweep.now())
   if (step === 'slim') {
     const slimmed = await slimClone(checkout, sweep.all, verdict.reason, sweep.night)
     await cloneSweep.finished(checkout.dir, sweep.night, await changedAt(checkout.dir))

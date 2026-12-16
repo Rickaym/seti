@@ -31,26 +31,36 @@ describe('when a clone is finished', () => {
 })
 
 describe('the two steps', () => {
-  const row = (night: string | null, mark: number | null) => ({
+  const SLIMMED = '2026-12-07T02:00:00.000Z'
+  const row = (night: string | null, mark: number | null, slimmedAt: string | null = SLIMMED) => ({
     path: '/w/c',
     checked_at: null,
     finished_night: night,
     own_change_ms: mark,
+    slimmed_at: slimmedAt,
   })
+  const nightOf = (night: string) => Date.parse(`${night}T02:00:00Z`)
 
   it('slims on the first night, waits two nights, and removes on the fourth', () => {
     const mark = AT - 3 * DAY
-    expect(stepFor(undefined, '2026-12-07', mark)).toBe('slim')
-    expect(stepFor(row(null, null), '2026-12-07', mark)).toBe('slim')
-    expect(stepFor(row('2026-12-07', mark), '2026-12-08', mark)).toBe('wait')
-    expect(stepFor(row('2026-12-07', mark), '2026-12-09', mark)).toBe('wait')
-    expect(stepFor(row('2026-12-07', mark), '2026-12-10', mark)).toBe('remove')
+    expect(stepFor(undefined, '2026-12-07', mark, nightOf('2026-12-07'))).toBe('slim')
+    expect(stepFor(row(null, null), '2026-12-07', mark, nightOf('2026-12-07'))).toBe('slim')
+    expect(stepFor(row('2026-12-07', mark), '2026-12-08', mark, nightOf('2026-12-08'))).toBe('wait')
+    expect(stepFor(row('2026-12-07', mark), '2026-12-09', mark, nightOf('2026-12-09'))).toBe('wait')
+    expect(stepFor(row('2026-12-07', mark), '2026-12-10', mark, nightOf('2026-12-10'))).toBe('remove')
     expect(nightsBetween('2026-12-07', '2026-12-10')).toBe(3)
+  })
+
+  it('never removes sooner by the clock, when the night is named in another zone or the slim time is unknown', () => {
+    const mark = AT - 3 * DAY
+    expect(stepFor(row('2026-12-07', mark), '2026-12-10', mark, Date.parse('2026-12-09T18:00:00Z'))).toBe('wait')
+    expect(stepFor(row('2026-12-07', mark, null), '2026-12-10', mark, nightOf('2026-12-10'))).toBe('wait')
+    expect(stepFor(row('2026-12-07', mark, null), '2026-12-11', mark, nightOf('2026-12-11'))).toBe('remove')
   })
 
   it('starts over with a slim when the clone changed after its slim', () => {
     const mark = AT - 3 * DAY
-    expect(stepFor(row('2026-12-07', mark), '2026-12-10', mark + 5000)).toBe('slim')
+    expect(stepFor(row('2026-12-07', mark), '2026-12-10', mark + 5000, nightOf('2026-12-10'))).toBe('slim')
   })
 })
 
@@ -61,7 +71,7 @@ describe('the main checkout', () => {
     repository,
     born,
   })
-  const onBranch = { branch: 'plt-1', defaults: ['main'] }
+  const onBranch = { branch: 'issue-1', defaults: ['main'] }
 
   it('is the checkout on the default branch, whatever its age', () => {
     const young = checkout('/w/young', AT)
@@ -96,22 +106,22 @@ describe("a clone's PR from what Seti holds", () => {
     state: 'merged',
     conflicting: false,
     ci: { oid: 'c'.repeat(40), state: 'success' },
-    head: { ref: 'plt-7', oid: 'a'.repeat(40) },
+    head: { ref: 'issue-7', oid: 'a'.repeat(40) },
     review_ids: [],
     comment_ids: [],
   })
   const open: HeldPr[] = heldFromList(
-    JSON.stringify({ v: 1, prs: [{ url: 'https://github.com/acme/widget/pull/9', head_ref: 'plt-9' }] }),
+    JSON.stringify({ v: 1, prs: [{ url: 'https://github.com/acme/widget/pull/9', head_ref: 'issue-9' }] }),
   )
   const held = [...(merged === null ? [] : [merged]), ...open]
-  const clone = { slugs: ['acme/widget'], branch: 'plt-7', head: 'b'.repeat(40), defaults: ['main'] }
+  const clone = { slugs: ['acme/widget'], branch: 'issue-7', head: 'b'.repeat(40), defaults: ['main'] }
 
   it('finds the PR by branch or by a head commit it saw, in the same repository only', () => {
     expect(prStateOf(prsOf(clone, held))).toBe('merged')
     expect(prStateOf(prsOf({ ...clone, branch: null, head: 'c'.repeat(40) }, held))).toBe('merged')
-    expect(prStateOf(prsOf({ ...clone, branch: 'plt-9' }, held))).toBe('open')
+    expect(prStateOf(prsOf({ ...clone, branch: 'issue-9' }, held))).toBe('open')
     expect(prStateOf(prsOf({ ...clone, slugs: ['acme/other'] }, held))).toBeNull()
-    expect(prStateOf(prsOf({ ...clone, branch: 'plt-8' }, held))).toBeNull()
+    expect(prStateOf(prsOf({ ...clone, branch: 'issue-8' }, held))).toBeNull()
   })
 
   it('never takes the default branch for a PR branch, and an open PR wins over an ended one', () => {
@@ -128,7 +138,7 @@ describe("a clone's PR from what Seti holds", () => {
       url: 'https://github.com/acme/widget/pull/10',
       slug: 'acme/widget',
       state: 'open',
-      ref: 'plt-7',
+      ref: 'issue-7',
       oids: [],
     }
     const reopened = [...held, again]

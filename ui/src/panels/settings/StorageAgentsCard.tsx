@@ -16,6 +16,7 @@ import { useBatches } from '@/hooks/useBatches'
 import { relativeTime } from '@/lib/time'
 import { bytesLabel, sizeLabel } from '@/panels/resources/format'
 import { CleanDialog } from './CleanDialog'
+import { StorageNightlySwitch } from './StorageNightlySwitch'
 import { SettingsCard } from './layout'
 
 /** Rows mounted at first and added each time the end of the list scrolls into view. */
@@ -62,6 +63,20 @@ function nightlyWords(agent: AgentStorage): string {
   return agent.nightly_freed_week_bytes > 0
     ? `, nightly clean freed ${bytesLabel(agent.nightly_freed_week_bytes)} this week`
     : ''
+}
+
+/** The finished clones last night's run kept, and why; empty when it kept none. */
+function keptWords(agent: AgentStorage): string {
+  const total = agent.nightly_kept.reduce((sum, kept) => sum + kept.count, 0)
+  if (total === 0) {
+    return ''
+  }
+  const [only] = agent.nightly_kept
+  const why =
+    agent.nightly_kept.length === 1 && only !== undefined
+      ? only.why
+      : agent.nightly_kept.map((kept) => `${String(kept.count)} ${kept.why}`).join(', ')
+  return `, kept ${String(total)} finished ${total === 1 ? 'clone' : 'clones'} last night: ${why}`
 }
 
 function measuredWords(agent: AgentStorage): string {
@@ -128,10 +143,12 @@ function AgentRow({ agent, onClean }: { agent: AgentStorage; onClean: () => void
           {STATE_WORDS[agent.state]}, active {relativeTime(agent.last_activity)}, {rebuildableWords(agent)}
           {clonesWords(agent)}
           {nightlyWords(agent)}
+          {keptWords(agent)}
           {measuredWords(agent)}
         </div>
       </div>
       <span className="shrink-0 text-right tabular-nums">{sizeLabel(agent.size)}</span>
+      <StorageNightlySwitch agent={agent} />
       <Hint text={running ? 'Clean waits until the agent stops' : 'Remove rebuildable folders after a preview'}>
         <span>
           <Button

@@ -8,6 +8,8 @@ export const CLONE_IDLE_MS = 14 * DAY_MS
 const CLONE_QUIET_MS = DAY_MS
 /** `clone_slim_wait`: nights a slimmed clone stays finished before it is removed whole. */
 const CLONE_SLIM_NIGHTS = 3
+/** Each night's run starts somewhere in a four-hour window, so its wait may be this much short. */
+const SLIM_SLACK_MS = 6 * 60 * 60_000
 /** A change this close to the sweep's own mark is the mark itself, as filesystems round times. */
 const MARK_SLACK_MS = 1000
 
@@ -44,16 +46,23 @@ export const nightsBetween = (from: string, to: string): number => Math.round((n
 
 /**
  * A finished clone's step: slimmed on the first night it is finished, or again when it changed
- * since the sweep slimmed it, and removed whole once it stayed finished `clone_slim_wait` nights.
+ * since the sweep slimmed it, and removed whole once it stayed finished `clone_slim_wait` nights,
+ * and as long by the clock, so a night named in another zone never shortens the wait. A slim
+ * whose time was not kept waits one night more.
  */
-export function stepFor(row: SweepRow | undefined, night: string, changedMs: number): CloneStep {
+export function stepFor(row: SweepRow | undefined, night: string, changedMs: number, at: number): CloneStep {
   if (row?.finished_night === null || row?.finished_night === undefined) {
     return 'slim'
   }
   if (row.own_change_ms === null || changedMs > row.own_change_ms + MARK_SLACK_MS) {
     return 'slim'
   }
-  return nightsBetween(row.finished_night, night) >= CLONE_SLIM_NIGHTS ? 'remove' : 'wait'
+  const nights = nightsBetween(row.finished_night, night)
+  if (row.slimmed_at === null) {
+    return nights > CLONE_SLIM_NIGHTS ? 'remove' : 'wait'
+  }
+  const waited = at - Date.parse(row.slimmed_at)
+  return nights >= CLONE_SLIM_NIGHTS && waited >= CLONE_SLIM_NIGHTS * DAY_MS - SLIM_SLACK_MS ? 'remove' : 'wait'
 }
 
 /** One checkout as the main-checkout rule reads it. */

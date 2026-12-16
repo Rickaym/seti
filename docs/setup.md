@@ -379,7 +379,7 @@ Seti would refuse.
 | `SETI_EA_URL`                                      | `http://127.0.0.1:3007`      | The EA's TCP health, which `seti doctor` reads without a token    |
 | `SETI_EA_ENV`                                      | `SETI_HOME/ea.env`           | Env file Seti reads `OPENAI_API_KEY` from, as a fallback          |
 | `SETI_EA_SOCKET`                                   | `SETI_HOME/run/ea.sock`      | The EA's socket, where `/api/ea` and the provider go              |
-| `OPENAI_API_KEY`                                   | unset                        | Embeddings for EA search, when the `openai-api-key` file is empty |
+| `OPENAI_API_KEY`                                   | unset                        | Embeddings for search when Settings holds no endpoint             |
 | `SETI_WEATHER_URL`                                 | Open-Meteo                   | Weather mod's forecast, on api.open-meteo.com; `off` disables     |
 | `SETI_MCP_REGISTRY_URL`                            | MCP Registry                 | Where Add server searches, registry.modelcontextprotocol.io       |
 | `SETI_SAFE_MODE`                                   | unset                        | `1` keeps every third-party mod off, whatever Settings, Mods says |
@@ -657,16 +657,30 @@ port.
 
 ### pgvector
 
-pgvector, with an embeddings key, lets search match by meaning as well as by words: the palette's
+pgvector, with an embeddings endpoint, lets search match by meaning as well as by words: the palette's
 `?` search and the EA's search then find a conversation about a topic even when it never uses the
 query's words. Only a superuser can create the extension, so do it once Seti has created its
-database. Settings, EA, Search and `seti doctor` show the exact command for your database; Seti
-picks the extension up within a minute, with no restart:
+database. Settings, EA, Search and `seti doctor` show the exact commands for your database; Seti
+picks the extension up within a minute, with no restart. When the server lacks the package they
+show both steps, with the package for its major version; when it has the package (as the official
+`pgvector/pgvector` images do), only the second:
 
 ```sh
 sudo apt-get install postgresql-16-pgvector
 sudo -u postgres psql -d seti -c 'CREATE EXTENSION IF NOT EXISTS vector'
 ```
+
+### Embeddings endpoint
+
+Settings, EA, Search takes any OpenAI-compatible embeddings endpoint: a base URL, the model or
+deployment name, an optional vector length and a key. Examples are OpenAI's API
+(`https://api.openai.com/v1`), an Azure OpenAI resource's v1 API
+(`https://<resource>.openai.azure.com/openai/v1`, with the embeddings deployment's name as the model)
+and a model server on the same machine (`http://localhost:11434/v1` for Ollama), which needs no key
+and keeps every conversation on the machine. Left empty, the key is the EA provider's when the EA
+uses the same host. Test embeds one sentence; Save checks the same and moves the index to the new
+endpoint, and a new model or length embeds every document again in the background. With no
+endpoint saved, Seti embeds with OpenAI when it finds an OpenAI key on the host.
 
 ### Credentials and connections for agents
 
@@ -1124,13 +1138,15 @@ that ignores it.
   hour, or holds a repository with uncommitted changes or unpushed commits, stays; copy its path
   to look at it in a terminal.
 - Automatic clean is off until you turn it on. Then an hourly sweep cleans the agents idle longer
-  than 7, 14 or 30 days, archived agents included, and records what it freed. The same switch runs
-  the nightly clean, once a night between 01:00 and 05:00 in Seti's zone, for every agent,
-  sandboxed or not: it removes finished clones (rebuildable folders first, the whole clone a few
-  nights later), `/tmp` entries nobody touched for two days, caches of agents idle a week and
-  rebuildable folders unused a week. It never touches a main checkout, a folder in use or unsaved
-  work. Dreaming has no say over it: with Dreaming on and the automatic clean off, nothing is
-  swept. Storage shows what it freed this week, in all and on each agent's row.
+  than 7, 14 or 30 days, archived agents included, and records what it freed.
+- Nightly clean is off until you turn it on, and on already if you had Dreaming's Tidy step on
+  before. It runs once a night between 01:00 and 05:00 in Seti's zone, for every agent, sandboxed
+  or not: it removes finished clones (rebuildable folders first, the whole clone a few nights
+  later), `/tmp` entries nobody touched for two days, caches of agents idle a week and rebuildable
+  folders unused a week. It never touches a main checkout, a folder in use or unsaved work.
+  Dreaming has no say over it. Each agent's row has a Nightly clean switch that leaves the agent,
+  or its whole workspace, out. Storage shows what it freed this week, in all and on each agent's
+  row, and the finished clones last night kept with why.
 
 Every removal is in the audit log with the folder, its path there and the bytes freed. The EA
 can read this page and an agent's tree, and clean one agent once you say yes; only you remove

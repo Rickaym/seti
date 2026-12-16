@@ -226,10 +226,12 @@ with another top-level folder.
 - **Automatic clean.** `server/src/storage-schedule.ts` keeps its settings in `storage_settings`;
   an hourly sweep cleans agents idle past the chosen days and archived agents, skips running ones
   and stores the time and bytes of its last run (RES-18). Each tick also starts the nightly clean
-  (`server/src/sweeps/night.ts`), which runs once a night in its window while the switch is on and
-  records each night's deadline in `storage_sweep_night`; Dreaming has no part in it. What it frees
-  lands in `clone_sweep_result`, which Storage sums per agent for the week (RES-30). `refuseDelegates` guards orphan removal
-  and the schedule; the EA reads the page and trees through `resource_usage` and cleans one agent
+  (`server/src/sweeps/night.ts`) once the idle clean ended; it runs once a night in its window
+  while `storage_settings.nightly` is on, leaves out the agents and workspaces in
+  `storage_clean_off` and records each night's deadline in `storage_sweep_night`; Dreaming has no
+  part in it. What it frees and keeps lands in `clone_sweep_result`, which Storage sums per agent
+  for the week and reads for last night's kept clones (RES-30). `refuseDelegates` guards orphan
+  removal, the schedule and the nightly switches per agent and workspace; the EA reads the page and trees through `resource_usage` and cleans one agent
   through `run_archive_sweep`'s `clean_agent`, and `cleanAgent` refuses agents.
 - **Backups.** `server/src/backup-schedule.ts` records each run in `backup_run` through
   `server/src/store/backup.ts`, and `server/src/backup-health.ts` turns the newest run, the newest

@@ -2,6 +2,7 @@ import { SCHEDULE_IDLE_DAYS, type StorageSchedule, type StorageScheduleInput } f
 import { useState } from 'react'
 import { apiPut, errorText } from '@/api'
 import { OptionSelect } from '@/components/OptionSelect'
+import { SettingSwitch } from '@/components/SettingSwitch'
 import { Switch } from '@/components/ui/switch'
 import { refreshStorage } from '@/hooks/useStorage'
 import { relativeTime } from '@/lib/time'
@@ -16,7 +17,7 @@ function lastRun(schedule: StorageSchedule): string {
   return `It last ran ${relativeTime(schedule.last_run_at)} and freed ${bytesLabel(schedule.last_freed_bytes ?? 0)}.`
 }
 
-/** The automatic clean: off by default; when on, it cleans idle agents and runs the nightly clean. */
+/** The automatic clean of idle agents and the nightly clean: two switches, both off by default. */
 export function StorageScheduleCard({ schedule }: { schedule: StorageSchedule }) {
   const [busy, setBusy] = useState(false)
 
@@ -37,7 +38,7 @@ export function StorageScheduleCard({ schedule }: { schedule: StorageSchedule })
       <SettingRow
         label="Clean idle agents"
         stack
-        description={`Removes rebuildable folders of agents idle longer than this, archived ones included, and each night between 01:00 and 05:00 finished clones, idle /tmp entries, caches and rebuildable folders unused a week of every agent. It never touches a running agent or unsaved work. ${lastRun(schedule)}`}
+        description={`Removes rebuildable folders of agents idle longer than this, archived ones included. It never touches a running agent. ${lastRun(schedule)}`}
       >
         <div className="flex items-center gap-3">
           <Switch
@@ -55,6 +56,18 @@ export function StorageScheduleCard({ schedule }: { schedule: StorageSchedule })
             onChange={(days) => void save({ idle_days: Number(days) })}
           />
         </div>
+      </SettingRow>
+      <SettingRow
+        label="Nightly"
+        description="Each night between 01:00 and 05:00, removes finished clones, idle /tmp entries, caches and rebuildable folders unused a week, of every agent not left out below. It never touches a running agent, unsaved work or a folder you gave an agent."
+      >
+        <SettingSwitch
+          checked={schedule.nightly}
+          disabled={busy}
+          onCheckedChange={(nightly) => void save({ nightly })}
+          label="Nightly clean"
+          hint={schedule.nightly ? 'Stop the nightly clean' : 'Clean every night'}
+        />
       </SettingRow>
     </SettingsCard>
   )

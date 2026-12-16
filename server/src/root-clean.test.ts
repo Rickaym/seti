@@ -17,7 +17,7 @@ import { storageSettings } from './store/storage.js'
 const DAY = 24 * 60 * 60_000
 
 afterEach(async () => {
-  await storageSettings.set({ enabled: false, idle_days: 14 })
+  await storageSettings.set({ enabled: false, idle_days: 14, nightly: false })
 })
 
 function write(file: string, bytes: number, at?: Date): void {
@@ -58,7 +58,7 @@ async function moved(taskId: string, root: string, at: Date): Promise<void> {
 describe('the automatic clean of an agent with a root', () => {
   it('empties only /tmp entries untouched for two days and leaves the agent startable', async () => {
     const { task, root } = await idleRootedAgent('Clean idle root')
-    await storageSettings.set({ enabled: true, idle_days: 7 })
+    await storageSettings.set({ enabled: true, idle_days: 7, nightly: false })
 
     expect(await sweepIdleClean()).toBeGreaterThanOrEqual(5000)
 
@@ -82,7 +82,7 @@ describe('the automatic clean of an agent with a root', () => {
       'rw/tmp',
     ])
 
-    await storageSettings.set({ enabled: true, idle_days: 7 })
+    await storageSettings.set({ enabled: true, idle_days: 7, nightly: false })
     await sweepIdleClean()
     expect(fs.readdirSync(path.join(root, 'rw', 'tmp')).sort((a, b) => a.localeCompare(b))).toEqual([
       'build-1',

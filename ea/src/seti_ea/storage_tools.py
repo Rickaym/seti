@@ -256,6 +256,19 @@ def _nightly_line(data: Mapping[str, Any]) -> str:
     return f"The nightly clean freed {size_words(data.get('nightly_freed_week_bytes'))} this week{most}."
 
 
+def _nightly_switch_line(schedule: Mapping[str, Any], agents: list[dict[str, Any]]) -> str:
+    """Whether the nightly clean runs, and the agents it leaves out, by their own switch or workspace."""
+    if not schedule.get("nightly"):
+        return "The nightly clean is off; only the user turns it on."
+    out = [
+        f"{title_of(a)}{' (with its workspace)' if a.get('nightly_out') == 'workspace' else ''}"
+        for a in agents
+        if a.get("nightly_out")
+    ]
+    left = f" It leaves out {', '.join(out)}; only the user changes that." if out else ""
+    return f"The nightly clean runs between 01:00 and 05:00.{left}"
+
+
 def _over_quota_line(agents: list[dict[str, Any]]) -> str:
     """The agents whose root is over the soft quota, each with its biggest folders; empty when none."""
     over = [a for a in agents if _dict(a.get("root")).get("over_quota")]
@@ -324,6 +337,7 @@ class StorageTools:
         if isinstance(removal, dict) and removal.get("finished_at") is None:
             lines.append(self._removal_line(removal))
         lines.append(self._schedule_line(_dict(data.get("schedule"))))
+        lines.append(_nightly_switch_line(_dict(data.get("schedule")), dicts(data.get("agents"))))
         lines.append(await self.backup_line())
         if data.get("measuring"):
             lines.append("Some sizes are still being measured; ask again shortly for the rest.")
@@ -402,10 +416,7 @@ class StorageTools:
         if not schedule.get("enabled"):
             return "The automatic clean is off; only the user turns it on."
         days = plural(int(schedule.get("idle_days") or 0), "day")
-        text = (
-            f"The automatic clean is on, for agents idle {days} or more, and its nightly clean "
-            "runs between 01:00 and 05:00"
-        )
+        text = f"The automatic clean is on, for agents idle {days} or more"
         if schedule.get("last_run_at"):
             text += f"; its last run freed {size_words(schedule.get('last_freed_bytes'))}"
         return f"{text}."

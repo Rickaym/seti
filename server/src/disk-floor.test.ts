@@ -83,22 +83,23 @@ describe('the disk floor', () => {
   })
 
   it('runs the automatic clean when the floor is crossed, as the remedy', async () => {
-    await storageSettings.set({ enabled: true, idle_days: 7 })
+    await storageSettings.set({ enabled: true, idle_days: 7, nightly: false })
     await checkFloor(reading(9 * GB))
     await onFloor('crossed')
     expect((await storageSettings.get()).last_run_at).not.toBeNull()
-    await storageSettings.set({ enabled: false, idle_days: 7 })
+    await storageSettings.set({ enabled: false, idle_days: 7, nightly: false })
   })
 
-  it('sweeps roots and clones once when the floor is crossed, with the automatic clean on and Dreaming off', async () => {
+  it('sweeps roots and clones once when the floor is crossed, with the nightly clean on and Dreaming off', async () => {
     sweep.now.mockClear()
     expect((await dreamSettings.get()).enabled).toBe(false)
+    await storageSettings.set({ enabled: true, idle_days: 7, nightly: false })
     await onFloor('crossed')
     expect(sweep.now).not.toHaveBeenCalled()
-    await storageSettings.set({ enabled: true, idle_days: 7 })
+    await storageSettings.set({ enabled: false, idle_days: 7, nightly: true })
     await onFloor('crossed')
     expect(sweep.now).toHaveBeenCalledTimes(1)
-    await storageSettings.set({ enabled: false, idle_days: 7 })
+    await storageSettings.set({ enabled: false, idle_days: 7, nightly: false })
   })
 
   it('starts no dream under the floor, nightly, now or for one agent', async () => {

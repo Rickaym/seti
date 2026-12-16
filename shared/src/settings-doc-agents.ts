@@ -233,10 +233,12 @@ const storageSection = settingsSection({
   schema: documented(
     {
       auto_clean: documented(
-        { enabled: held(storage.enabled), idle_days: held(storage.idle_days) },
+        { enabled: held(storage.enabled), idle_days: held(storage.idle_days), nightly: held(storage.nightly) },
         {
           enabled: 'Seti cleans rebuildable folders of idle agents by itself',
           idle_days: 'Days idle before an agent is cleaned: 7, 14 or 30',
+          nightly:
+            "Each night Seti removes finished clones, idle /tmp entries, caches and agents' unused rebuildable folders",
         },
       ),
       backup_folder: backupFolderInput.shape.folder,

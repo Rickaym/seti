@@ -10,6 +10,7 @@ import { midMoveReason } from '../root-move-guard.js'
 import { agentFolders } from '../storage-folders.js'
 import { findOrphans, scanRoots } from '../storage-orphans.js'
 import { storageWorker } from '../storage-worker.js'
+import { nightlyCleanOff } from '../store/storage.js'
 import { taskLocation } from '../store/task-location.js'
 import { clonesByTask } from '../work-clones.js'
 import type { Checkout } from './clone-judge.js'
@@ -42,9 +43,12 @@ export interface FoundCheckout extends Checkout {
   repos: string[]
 }
 
-/** The agents the nightly clean covers: every unarchived one, sandboxed or not. */
+/** The agents the nightly clean covers: unarchived, sandboxed or not, unless left out. */
 export async function sweptAgents(): Promise<Task[]> {
-  return (await tasks.listAll()).filter((task) => task.archived_at === null)
+  const off = await nightlyCleanOff.get()
+  return (await tasks.listAll()).filter(
+    (task) => task.archived_at === null && !off.tasks.has(task.id) && !off.workspaces.has(task.workspace_id),
+  )
 }
 
 /**

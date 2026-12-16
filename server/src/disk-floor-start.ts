@@ -16,7 +16,7 @@ export async function onFloor(change: FloorChange): Promise<void> {
     return
   }
   await sweepIdleClean()
-  if ((await storageSettings.get()).enabled) {
+  if ((await storageSettings.get()).nightly) {
     await cleanNow()
   }
 }

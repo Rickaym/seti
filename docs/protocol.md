@@ -2402,6 +2402,10 @@ text/plain`), the message quoted as written and the note then; the card offers i
   loopback, a callback without a credential gets one page with no script that moves the browser
   to the same address, so the same-site session cookie goes along. The code is spent at once and
   the browser moves to a clean address showing a page of the control room's own with no script.
+  Every page the server renders alone (these sign-in pages, a mod's sign-in result and the
+  pairing landing page) shares one look: the SETI wordmark over one rounded card with a rounded
+  Back to Seti button, the Calm surfaces for light and dark by the browser's colour scheme, and
+  system fonts, with inline styles only, no script and nothing loaded from elsewhere.
   The tokens land where the runtime keeps its own sign-ins, so the runtime and the egress proxy use
   and refresh them as their own. A sign-in the EA or an agent starts, or one whose server refuses
   the address, falls back to pasting the address back (HST-8), with one line saying why.
@@ -3325,7 +3329,8 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
 - EA-29: Search over the EA's index matches by words always and by meaning only when the control
   room has an embeddings endpoint and pgvector is created in its database. `GET /api/ea/index`
   says which of the two is missing, endpoint first, whether pgvector is on the database server,
-  the commands a database superuser runs to create it, how many documents are embedded of how
+  the step it lacks (the package for the server's major version, then `CREATE EXTENSION`, or only
+  the latter when `pg_available_extensions` lists `vector`) with the commands for it, how many documents are embedded of how
   many, and why the last embedding call failed. The control room tries to create pgvector at start
   and, after that, only checks for it on each indexing pass, so a superuser's `CREATE EXTENSION`
   takes effect within a minute with no restart and a refused attempt is not repeated. Every
@@ -3336,6 +3341,28 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   embedding run's progress. Off is a normal state, shown muted and as info, never as an error;
   only a failing embedding call warns.
   Why: a search that silently falls back to words looks broken to someone asking about a topic.
+- EA-30: The user MAY set the embeddings endpoint search uses in Settings, EA, Search: any
+  OpenAI-compatible base URL (Seti calls its `/embeddings` path), the model or deployment name,
+  the vector length to ask for (up to 2,000, or none for the model's own) and a key. It is a
+  credential: `/api/search/embedder` refuses the EA, agents and mods, and the functions that act
+  refuse them again. The key is printable ASCII, sealed in the secret store, sent only as a bearer
+  token to the host it was given for, never returned, logged or audited; the page shows only
+  whether it is set. Left empty, the key is the saved one while the host stays the same, then the
+  EA provider's key when the EA uses the same host, then none for a server on this machine, and
+  otherwise the save is refused. Base URLs follow EA-27. A save first embeds one sentence and is
+  refused, with the endpoint's answer and the key scrubbed, when that fails or returns more than
+  2,000 numbers; each save and removal is audited with the host, model, lengths and where the key
+  came from. With no endpoint saved, Seti uses OpenAI with the host's key (`OPENAI_API_KEY`, the
+  `openai-api-key` file or the EA's env file) at `text-embedding-3-small` and 512 numbers. The
+  index records the host, model and length its vectors came from; when the endpoint in force
+  differs, every stored vector and the vector index are dropped in one transaction and the
+  indexing pass embeds every document again, newest first, and a batch made for the old space is
+  refused, so vectors of two models never mix. The control room counts the documents each host
+  has received; the page states, before and after any change, every host off this machine that
+  has received conversation text with that count, and where new text and queries go now, or that
+  they stay on this machine for a loopback host. The save says when every document is embedded
+  again.
+  Why: the user picks who reads the agents' conversations, and a local model keeps them home.
 
 ## 15. Resilience
 
@@ -3398,13 +3425,17 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   answered yet is listed as being checked and stays until it answers.
 - RES-18: The automatic clean is off by default. When on, it cleans agents idle past 7, 14 or 30
   days and archived agents, never a running one, and records what it freed. It removes what Clean would (RES-16),
-  with the same `/tmp` rule and move grace. When on, it also runs Storage's nightly clean, by the
-  control room and never by a dream or a model: once a night, checked at the automatic clean's
-  hourly tick, inside `clean_window` in Seti's zone (the zone Today uses), while the host's load is
-  under the load gate (DRM-5). Dreaming, its settings and its switches per agent and per workspace
-  have no say over it. It covers every unarchived agent, sandboxed or not, and runs, within one
-  deadline, the moves into roots (RES-49), the sweep of agents' roots (RES-48), the rebuildable
-  step (RES-50) and the sweep of finished clones (RES-47), in that order. The deadline is
+  with the same `/tmp` rule and move grace. Storage's nightly clean has its own switch, `nightly`,
+  off by default; an install that had Dreaming on with its Tidy step on when the switch came
+  starts with it on. Only the user turns it on or off, on Storage. It runs by the control room and
+  never by a dream or a model: once a night, checked at the automatic clean's hourly tick once the
+  automatic clean ended, so the two never run at once, inside `clean_window` in Seti's zone (the
+  zone Today uses), while the host's load is under the load gate (DRM-5). Dreaming and its
+  settings have no say over it. It covers every unarchived agent, sandboxed or not, except those
+  the user left out of it (RES-51), and runs, within one deadline, the moves into roots (RES-49),
+  the sweep of agents' roots (RES-48), the sweep of finished clones (RES-47) until two thirds of
+  what is left of the deadline, and the rebuildable step (RES-50), in that order; the rebuildable
+  step starts each night at a different agent. The deadline is
   `clone_sweep_time` after the night's first start or the window's end, whichever comes first; it
   is stored, so a restart goes on to the same deadline, and a night whose run ended does not run
   again. Neither the EA nor an agent can start it.
@@ -3510,7 +3541,8 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   left in those hidden folders and audits it.
 - RES-30: Storage states what the nightly clean (RES-18) freed in the last 7 days, whenever it is
   more than nothing: in all, folders no agent owns included, and on each agent's row for its own
-  folders. The EA's storage read states the same, with the agents it freed most in.
+  folders. Each agent's row also states how many finished clones the last ended night kept and
+  why (RES-47). The EA's storage read states the same, with the agents it freed most in.
 - RES-31: An agent's root has a soft quota of `root_quota`. When a walk of the root (RES-20) finds
   it over, Storage marks its row and names its three biggest folders, the crossing is audited once
   with the root's path, size and those folders, and the agent's first turn after that walk carries
@@ -3533,7 +3565,8 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   of its origin's repository by birth time among one agent's folders, the orphans counting as one
   owner; a checkout of unknown age, or with a peer of unknown age, counts as one. On the first
   night a clone is finished its rebuildable folders (RES-16) are removed; once it stayed finished
-  for `clone_slim_wait` more nights, unchanged since, it is removed whole through the checks of
+  for `clone_slim_wait` more nights, and as many days less 6 hours passed since the slim by the
+  clock, unchanged since, it is removed whole through the checks of
   RES-15, with no trash copy, since its work is on a remote. A change after the slim starts it
   over. Each slim and removal is audited as `system.storage_swept` by `system`, its summary naming
   Storage's nightly clean, with its path, bytes and reason, never contents. A sweep cut by the
@@ -3564,6 +3597,11 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   lies directly in it and in its project's folder. Each removal is audited as
   `task.storage_cleaned` by `system` with the reason "Storage's nightly clean", and a folder Clean
   refuses is recorded with its reason.
+- RES-51: The user can leave an agent, or a workspace with every agent in it, out of the nightly
+  clean, on the agent's Storage row; every agent is in by default. An agent or workspace the user
+  had left out of dreams when the nightly clean moved to Storage starts left out. Each change is
+  audited as `system.storage_opt_changed`; the EA and agents MUST NOT change it, and the EA's
+  storage read names who is left out.
 
 - RES-34: Each disk Seti reads (RES-21) has a floor: its `failure` level or `floor_min`,
   whichever is more, the rule the Docker engine's floor (SBX-20) shares. The control room reads
@@ -3592,7 +3630,7 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   status bar's health shows the state while under it, and `/api/system` and the Storage read carry
   it as `floor`: the disk nearest its floor with its floor, clear and critical levels, the waiting
   agents and the reserve. Going under runs, once, the automatic clean (RES-18) and the nightly
-  clean's sweeps of roots and finished clones (RES-48, RES-47) when the user has the automatic
+  clean's sweeps of roots and finished clones (RES-48, RES-47) when the user has the nightly
   clean on, since they free space; neither is held by the floor.
 - RES-37: The control room keeps a database reserve: one file of `reserve_size` in its own
   `reserve` folder, made when missing at start and whenever free space less the reserve is back at
@@ -4948,7 +4986,7 @@ An implementation is SETI-compatible when it meets all of:
 | Mods          | all MOD                                                                                |
 | Sharing       | PUB-4, PUB-7, PUB-10, PUB-12                                                           |
 | Devices       | API-11, API-22                                                                         |
-| Storage       | RES-16 to RES-41; RES-47 to RES-50; ENT-27 to ENT-30                                   |
+| Storage       | RES-16 to RES-41; RES-47 to RES-51; ENT-27 to ENT-30                                   |
 
 An implementation without the Sandbox profile MUST NOT claim that agents are untrusted, and MUST
 treat every agent as holding the user's access.

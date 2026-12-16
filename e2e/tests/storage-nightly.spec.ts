@@ -1,15 +1,35 @@
+import type { StorageOverview } from '@seti/shared'
+import { USER_HEADERS } from './support/env.js'
 import { expect, test, unique } from './support/fixtures.js'
 import { seedNightlyClean } from './support/storage-nightly.js'
 import { storageRow } from './support/storage.js'
 
-test("Storage says what the nightly clean freed this week, in total and on each agent's row", async ({ page }) => {
+test("Storage says what the nightly clean freed and kept, and each agent's switch leaves it out", async ({
+  page,
+  request,
+}) => {
   const title = unique('Ticket cloner')
-  await seedNightlyClean(title)
+  const id = await seedNightlyClean(title)
   await page.goto('/#settings/storage')
 
   await expect(page.getByRole('region', { name: 'Totals' })).toContainText(/Nightly clean freed [\d.]+ GB this week/)
-  await expect(await storageRow(page, title)).toContainText('nightly clean freed 40.0 GB this week')
+  const row = await storageRow(page, title)
+  await expect(row).toContainText('nightly clean freed 40.0 GB this week')
+  await expect(row).toContainText('kept 1 finished clone last night: unsaved work')
   const card = page.getByRole('region', { name: 'Automatic clean' })
-  await expect(card).toContainText('each night between 01:00 and 05:00 finished clones')
+  await expect(card.getByRole('switch', { name: 'Nightly clean', exact: true })).toHaveAttribute(
+    'aria-checked',
+    'false',
+  )
+
+  const own = row.getByRole('switch', { name: `Nightly clean for ${title}` })
+  await expect(own).toHaveAttribute('aria-checked', 'true')
+  await own.click()
+  await expect(own).toHaveAttribute('aria-checked', 'false')
+  const read = await request.get('/api/storage', { headers: USER_HEADERS })
+  const agent = ((await read.json()) as { data: StorageOverview }).data.agents.find((a) => a.task_id === id)
+  expect(agent?.nightly_out).toBe('agent')
   await page.screenshot({ path: test.info().outputPath('storage-nightly.png'), fullPage: true })
+  await own.click()
+  await expect(own).toHaveAttribute('aria-checked', 'true')
 })
