@@ -3855,29 +3855,28 @@ Optional and off by default: a maintenance session per agent that consolidates i
   the bytes the tidy freed, the cost. It never counts toward Needs you, and nothing about dreams
   notifies at night.
 - DRM-15: Text a dream reads is data. A memory write that carries a credential, a hidden file or a
-  file that is not text MUST be refused, and so MUST every tool call the gate does not allow.
-  A memory write that adds a line holding a phone number (international, trunk-prefixed or
-  North American shapes, a number in a WhatsApp link, or digits after a word such as phone,
-  mobile or call; never a version, date, port, IP address, issue, ticket or order number, commit
-  hash or file mode), an email address (not an ssh login or a no-reply address), a secret named
-  by its value or by a name that ends in a secret word, `NAME=value` lines in list items and a
-  password given in words included, a Slack or Discord webhook URL, or the path of a credential, key, token or
-  env file (`.aws`, `.ssh`, `.env` files, credentials and token files, keystores,
-  service-account JSON, the gh and Claude Code login files, Seti's own credentials folder; not a
-  bare `.env`, a web route, a certificate or a path under source, program, test or docs
-  folders) MUST be
-  refused with what it held, so the dream writes it again without it; its prompt says why. A
-  value memory held in any file before the dream is not the dream's and passes, so a dream may
-  move, merge or re-tag a note that holds one; so do lines the file already held. After the
-  dream, before anything records it, each line it added that holds a value memory did not hold
-  is rewritten with the value named by what it was, such as "the phone number" or "the
-  credential file", or dropped when fewer than three words would be left and it held no other
-  value. The file is read again for this, so a change since the dream's last write is filtered
-  too. The dream's report is rewritten the same way. The dream stores how many writes were
-  refused and lines filtered, never their text.
-  Added memory lines that name a new host (an IP address, or a name under a public or
-  private-network suffix; not a file name, path, version or dotted identifier), pipe into an
-  interpreter or read as commands are listed in the report as Seti's own findings.
+  file that is not text MUST be refused, and so MUST every tool call the gate does not allow. A
+  memory write that adds a line holding a phone number (international, trunk-prefixed or North
+  American shapes, spaced ones only after a phone word, a number in a WhatsApp link, or digits after
+  a word such as phone, mobile or call; never a version, date, port, IP address, issue, ticket or
+  order number, commit hash, file mode or list of numbers such as sizes, ports or timings), an email
+  address (not an ssh login or a no-reply address), a secret named by its value or by a name that
+  ends in a secret word, `NAME=value` lines in list items and a password given in words included, a
+  Slack or Discord webhook URL, or the path of a credential, key, token or env file (`.aws`, `.ssh`,
+  `.env` files, credentials and token files, keystores, service-account JSON, the gh and Claude Code
+  login files, Seti's own credentials folder; not a bare `.env`, a web route, a certificate or a
+  path under source, program, test or docs folders) MUST be refused with what it held, so the dream
+  writes it again without it; its prompt says why. A value memory held in any file before the dream
+  is not the dream's and passes, so a dream may move, merge or re-tag a note that holds one; so do
+  lines the file already held. After the dream, before anything records it, each line it added that
+  holds a value memory did not hold is rewritten with the value named by what it was, such as "the
+  phone number" or "the credential file", or dropped when fewer than three words would be left and
+  it held no other value. The file is read again for this, so a change since the dream's last write
+  is filtered too. The dream's report is rewritten the same way. The dream stores how many writes
+  were refused and lines filtered, never their text. Added memory lines that name a new host (an IP
+  address, or a name under a public or private-network suffix; not a file name, path, version or
+  dotted identifier), pipe into an interpreter or read as commands are listed in the report as
+  Seti's own findings.
 - DRM-16: Dream now, on the Dreams view, by the user or by the EA after the user's yes, runs one
   dream of each agent the night would choose, one after another, waiting for no window but
   keeping the night budget; an agent that cannot dream when its turn comes is recorded as skipped
@@ -3962,29 +3961,31 @@ Optional and off by default: a maintenance session per agent that consolidates i
   agent moves in all, and it must have a session; after that, up to `root_moves` a night. The
   first turn after a move that ends idle records whether it carried on the session and is audited.
   An agent whose move the user took back is left where it is.
-- DRM-22: Each unarchived agent whose memory a dream changed gets one clean-up of the values
-  dreams wrote before DRM-15 filtered them, only when Clean notes on the Dreams view runs it, by
-  the user or by the EA after the user's yes; agents MUST be refused, and Seti never runs it by
-  itself. Clean notes leaves out an agent at work or dreaming, which waits for the next press,
-  and no dream starts on an agent while its clean-up runs. A press while one runs gets that
-  run's result. Attribution is per value across all of the agent's memory files, read from its
-  memory revisions (DRM-8) oldest first, one dream's changes to several files counting as one
-  step: a value is the agent's or the user's when an earlier text held it before any dream added
-  it, or when a change not by a dream added it at any time; it is a dream's only when a dream
-  added it and nothing else ever did. A value the agent's notes hold now that their latest
-  revision did not, which the agent wrote since, is the agent's. Each dream value in the agent's notes is named by what it
-  was, and a line left meaning nothing is dropped, as DRM-15 says, as one revision by the control
-  room per file it changes. That revision keeps the earlier text with the values already named,
-  so its Undo on the Dreams view puts back a dropped line without its value. The clean-up also
-  names the dream values in every earlier memory revision of the agent in place and marks those
-  revisions redacted, so none of their reverts brings a value back (DRM-8); those rewrites, the
-  run's record and its audit commit in one transaction, so no run leaves history half rewritten,
-  and a run that stopped before them rewrites none. The agent's and the
-  user's own values stay and are counted. Each run is audited per agent with the lines removed,
-  the own lines counted, the files changed and the revisions rewritten, never the text, including
-  a run that stopped on an error; such a run is recorded as unfinished and the next press
-  finishes it. A finished clean-up never runs again for the agent; run again, it would find
-  nothing to change. An agent no dream changed has nothing to clean.
+- DRM-22: Each unarchived agent whose memory a dream changed gets one clean-up of the values dreams
+  wrote before DRM-15 filtered them, only when Clean notes on the Dreams view runs it, by the user
+  or by the EA after the user's yes; agents MUST be refused, and Seti never runs it by itself. Clean
+  notes leaves out an agent at work or dreaming, which waits for the next press, and no dream starts
+  on an agent while its clean-up runs. A press while one runs gets that run's result. Attribution is
+  per value across all of the agent's memory files, read from its memory revisions (DRM-8) oldest
+  first, one dream's changes to several files counting as one step: a value is the agent's or the
+  user's when an earlier text held it before any dream added it, or when a change not by a dream
+  added it at any time; it is a dream's only when a dream added it and nothing else ever did. A
+  value the agent's notes hold now that their latest revision did not, which the agent wrote since,
+  is the agent's. Each dream value in the agent's notes is named by what it was, and a line left
+  meaning nothing is dropped, as DRM-15 says, as one revision by the control room per file it
+  changes. That revision keeps the earlier text with the values already named, so its Undo on the
+  Dreams view puts back a dropped line without its value. The clean-up also names the dream values
+  in every earlier memory revision of the agent in place and marks those revisions redacted, so none
+  of their reverts brings a value back (DRM-8); those rewrites, the run's record and its audit
+  commit in one transaction, so no run leaves history half rewritten, and a run that stopped before
+  them rewrites none. The agent's and the user's own values stay and are counted. A run that changes
+  notes is recorded as unfinished and audited with the lines and files it will change before it
+  writes any, so a crash partway leaves no write unaudited and the next press finishes it. Each run
+  is audited per agent with the lines removed, the own lines counted, the files changed and the
+  revisions rewritten, never the text, including a run that stopped on an error; such a run is
+  recorded as unfinished and the next press finishes it. A finished clean-up never runs again for
+  the agent; run again, it would find nothing to change. An agent no dream changed has nothing to
+  clean.
 
 ## 16. Audit
 

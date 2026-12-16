@@ -1334,7 +1334,7 @@ The detection is conservative so notes stay useful: versions, dates, ports, IP a
 numbers, ticket and order numbers, commit hashes, file modes and ordinary file paths pass, and so
 do ssh logins, no-reply addresses, web routes, certificates and paths under source, program, test
 and docs folders, so a note about `src/credentials/` or `bin/token-refresh` stays. A number written without a phone shape or a phone word right
-before it passes too.
+before it passes too, so lists of sizes, ports or timings stay.
 
 Dreams before this filter could write such values. Clean notes on the Dreams view runs a
 one-time clean-up per agent, only when you or the EA after your yes press it

@@ -8,6 +8,7 @@ import { createApp } from '../app.js'
 import { tasks } from '../db.js'
 import { claudeMemory } from '../runtimes/claude/dream.js'
 import { taskArchives } from '../store/archive.js'
+import { memoryCleanups } from '../store/memory-cleanups.js'
 import { revisions } from '../store/revisions.js'
 import { userApi } from '../test-api.js'
 import { CLEANUP_REASON, cleanAllNotes } from './clean-notes.js'
@@ -244,6 +245,31 @@ describe('Clean notes', () => {
     expect(fs.readFileSync(path.join(memory, 'MEMORY.md'), 'utf8')).not.toContain(PHONE)
     const row = (await send<DreamLog>('GET', '/dreams/log?days=2')).data.notes.done.find((d) => d.task_id === id)
     expect(row).toMatchObject({ cleaned: 1, own: 0 })
+  })
+
+  it('audits a run before it writes notes, so a crash partway leaves no write unaudited', async () => {
+    const { id, memory } = await agent()
+    const audited = async () =>
+      (await send<AuditPage>('GET', '/audit?area=dream&limit=200')).data.events.filter(
+        (e) => e.kind === 'dream.notes_cleaning' && e.subject_id === id,
+      )
+    const seen: { events: number; written: boolean; pending: boolean }[] = []
+    const insert = revisions.insert.bind(revisions)
+    const spy = vi.spyOn(revisions, 'insert').mockImplementation(async (row) => {
+      if (row.reason === CLEANUP_REASON) {
+        seen.push({
+          events: (await audited()).length,
+          written: !fs.readFileSync(path.join(memory, 'MEMORY.md'), 'utf8').includes(PHONE),
+          pending: (await memoryCleanups.pending()).includes(id),
+        })
+      }
+      return insert(row)
+    })
+    await clean()
+    spy.mockRestore()
+    expect(seen).toEqual([{ events: 1, written: true, pending: true }])
+    expect((await audited())[0]?.detail).toMatchObject({ lines: 3, files: 1 })
+    expect(JSON.stringify(await audited())).not.toContain(PHONE)
   })
 
   it('leaves archived agents out and refuses agents', async () => {
