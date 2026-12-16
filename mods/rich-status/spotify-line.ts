@@ -1,28 +1,37 @@
 import type { ModOauthStatus } from '@seti/mod-api'
 import type { SourceStatus } from './presence.js'
+import type { RowState } from './source-state.js'
 
-/** The row's line: what the user still has to do, or how the last read went. */
-export function spotifyLine(source: SourceStatus, status: ModOauthStatus | null, synced: string): string {
+const GRANT_CHANGED = 'Rich status now asks for different Spotify access; connect again to allow it'
+
+/** Spotify's row while it is off: whether it is set up at all. */
+function offLine(source: SourceStatus, status: ModOauthStatus): string {
   if (source.demo) {
-    return source.state === 'off' ? 'Demo data, not connected' : 'Demo data'
-  }
-  if (status === null) {
-    return 'Loading...'
+    return 'Demo data, not connected'
   }
   if (!status.client_id_set) {
-    return source.state === 'off' ? 'Not set up' : 'Needs a client ID'
+    return 'Not set up'
   }
-  if (status.grant_changed) {
-    return 'Rich status now asks for different Spotify access; connect again to allow it'
-  }
-  if (!status.connected) {
-    return 'Not connected'
+  return status.connected ? 'Connected' : 'Not connected'
+}
+
+/** Spotify's row: its state as MCP servers word theirs, a quiet line, and why a read failed. */
+export function spotifyState(source: SourceStatus, status: ModOauthStatus | null, synced: string): RowState {
+  if (status === null) {
+    return { status: 'pending', line: 'Loading...', error: null }
   }
   if (source.state === 'off') {
-    return 'Connected, off'
+    return { status: 'disabled', line: offLine(source, status), error: null }
+  }
+  const demo = source.demo ? 'Demo data' : null
+  if (status.grant_changed) {
+    return { status: 'needs-auth', line: GRANT_CHANGED, error: null }
+  }
+  if (!status.client_id_set || !status.connected) {
+    return { status: 'needs-auth', line: demo, error: null }
   }
   if (source.error !== null) {
-    return source.error
+    return { status: 'failed', line: synced, error: source.error }
   }
-  return source.note === null || source.note === undefined ? `Connected, ${synced}` : `Connected; ${source.note}`
+  return { status: 'connected', line: demo ?? source.note ?? synced, error: null }
 }

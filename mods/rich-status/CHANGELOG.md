@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.4
+
+The settings page is laid out like MCP servers: each source is a row with its mark, name, state (connected, needs auth, failed or disabled) and one quiet line, its switch and Disconnect at the right, and what still waits under it, such as the client ID, Sign in or the redirect URI with Copy. How is the row's detail, opened from its chevron, and Disconnect asks first. Needs mod API 1.53.
+
+## 0.2.3
+
+A meeting's tile shows the mark of the service its link opens: Google Meet, Zoom, Webex or Jitsi, in the text colour, with the service named in its tooltip. Microsoft Teams shows a plain T, and any other link or none keeps the video icon. Webex and Jitsi links now show Join too. Needs mod API 1.52.
+
 ## 0.2.2
 
 The Spotify row says why a read fails and what to do, such as adding your account under User Management in your Spotify app or that Spotify's Web API needs Premium, and reads "Connected; nothing playing" when nothing plays. The row is shorter: connected, it is one line with Disconnect; not connected, the client ID, the redirect address with Copy, and Connect. How explains using your own Spotify app or a client ID a friend shares.

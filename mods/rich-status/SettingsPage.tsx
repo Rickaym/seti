@@ -1,32 +1,11 @@
-import type { UiModApi } from '@seti/mod-api'
+import type { ModKit, UiModApi } from '@seti/mod-api'
 import { CalendarClock, CalendarDays, CalendarPlus, PanelLeft, ShieldCheck } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { SpotifySource } from './SpotifySource.js'
-import { clock } from './format.js'
 import type { SourceStatus } from './presence.js'
-import { Card, Row, Switch } from './settings-parts.js'
+import { RowCells, SwitchRow } from './settings-parts.js'
+import { sourceState, syncedLine } from './source-state.js'
 import type { ListeningSource } from './useListening.js'
-
-/** When a source last read, in words. */
-const syncedLine = (source: SourceStatus) =>
-  source.synced_at === null ? 'not synced yet' : `last synced ${clock(source.synced_at)}`
-
-/** A source's mark and its last sync, in words. */
-function sourceLine(source: SourceStatus): string {
-  if (source.demo) {
-    return source.state === 'off' ? 'Demo data, not connected' : 'Demo data'
-  }
-  if (source.state === 'off') {
-    return 'Not connected'
-  }
-  if (source.state === 'error') {
-    return source.error ?? `${source.label} could not be read`
-  }
-  const synced = syncedLine(source)
-  return source.state === 'ok'
-    ? `Connected, ${synced}`
-    : `Connected, ${synced}; ${source.error ?? 'not updated lately'}`
-}
 
 /** The sources this Seti offers, read again after the user connects or disconnects one. */
 function useSources(api: UiModApi) {
@@ -45,8 +24,26 @@ function useSources(api: UiModApi) {
   return { sources, load }
 }
 
+/** A calendar source's row: its switch, and why it cannot be read under it. */
+function WisprRow({ kit, source, onToggle }: { kit: ModKit; source: SourceStatus; onToggle: (on: boolean) => void }) {
+  const state = sourceState(source)
+  return (
+    <SwitchRow
+      kit={kit}
+      icon={<CalendarDays aria-hidden className="size-4 text-muted-foreground" />}
+      name={source.label}
+      status={state.status}
+      line={state.line}
+      on={source.state !== 'off'}
+      onChange={onToggle}
+      notes={state.error === null ? undefined : <kit.RowNote error={state.error} />}
+    />
+  )
+}
+
 /** Rich status in Settings: its sources, where it shows, and who sees your day. */
 export function RichStatusSettings({ api, music }: { api: UiModApi; music: ListeningSource }) {
+  const { kit } = api
   const settings = api.useSettings()
   const { sources, load } = useSources(api)
   const save = (values: Record<string, unknown>) => {
@@ -60,58 +57,60 @@ export function RichStatusSettings({ api, music }: { api: UiModApi; music: Liste
       icon={CalendarClock}
       description="What you are doing now, from your calendar and Spotify"
     >
-      <Card title="Sources">
-        {(sources ?? []).map((source) =>
-          source.id === 'spotify' ? (
-            <SpotifySource
-              key={source.id}
-              api={api}
-              source={source}
-              synced={syncedLine(source)}
-              onSignIn={music.refresh}
-              onToggle={(on) => {
-                save({ spotify: on })
-              }}
-            />
-          ) : (
-            <Row
-              key={source.id}
-              icon={<CalendarDays className="size-3.5" />}
-              label={source.label}
-              line={sourceLine(source)}
-            >
-              <Switch
-                on={source.state !== 'off'}
-                label={source.label}
-                onChange={(on) => {
+      <kit.Section title="Sources" count={sources?.length ?? 0}>
+        <ul>
+          {(sources ?? []).map((source) =>
+            source.id === 'spotify' ? (
+              <SpotifySource
+                key={source.id}
+                api={api}
+                source={source}
+                synced={syncedLine(source)}
+                onSignIn={music.refresh}
+                onToggle={(on) => {
+                  save({ spotify: on })
+                }}
+              />
+            ) : (
+              <WisprRow
+                key={source.id}
+                kit={kit}
+                source={source}
+                onToggle={(on) => {
                   save({ [source.id]: on })
                 }}
               />
-            </Row>
-          ),
-        )}
-        <Row
-          icon={<CalendarPlus className="size-3.5" />}
-          label="Google Calendar"
-          line="Arrives in a later version"
-          quiet
-        />
-      </Card>
-      <Card title="Where it shows">
-        <Row
-          icon={<PanelLeft className="size-3.5" />}
-          label="Sidebar card"
-          line="Above the EA on a wide screen; a phone has Today under More"
-        >
-          <Switch
+            ),
+          )}
+          <kit.ListRow
+            open={null}
+            cells={
+              <RowCells
+                kit={kit}
+                icon={<CalendarPlus aria-hidden className="size-4 text-muted-foreground" />}
+                name="Google Calendar"
+                status={null}
+                line="Arrives in a later version"
+              />
+            }
+          />
+        </ul>
+      </kit.Section>
+      <kit.Section title="Where it shows" count={1}>
+        <ul>
+          <SwitchRow
+            kit={kit}
+            icon={<PanelLeft aria-hidden className="size-4 text-muted-foreground" />}
+            name="Sidebar card"
+            status={null}
+            line="Above the EA on a wide screen; a phone has Today under More"
             on={settings?.card !== false}
-            label="Sidebar card"
             onChange={(on) => {
               save({ card: on })
             }}
           />
-        </Row>
-      </Card>
+        </ul>
+      </kit.Section>
       <p className="flex items-start gap-2 text-meta text-muted-foreground">
         <ShieldCheck aria-hidden className="mt-0.5 size-3.5 shrink-0" />
         Nothing about your day or your music is shared with agents or the EA. Titles, people, places and tracks show

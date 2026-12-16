@@ -31,7 +31,6 @@ from seti_ea.wake import (
     WakeStrategy,
     WakeUserAggregator,
     fetch_ea_settings,
-    normalise_transcript,
     parse_wake_settings,
     strip_wake_phrase,
     turn_start_strategies,
@@ -76,12 +75,15 @@ def test_the_phrase_is_not_sent_as_the_request() -> None:
     assert strip_wake_phrase("Hey Setty, what failed?", "Hey Seti") == "what failed?"
 
 
-def test_common_mishearings_of_seti_count_as_seti() -> None:
-    for heard in ("Setty", "Seddy", "Sethi", "Setti", "Set E", "set-e", "Settee", "city", "Sitty", "SETI"):
-        assert normalise_transcript(f"Hey {heard}, what is running?") == "Hey Seti, what is running?", heard
+def test_common_mishearings_of_seti_are_stripped_and_the_request_kept() -> None:
+    for heard in ("Setty", "Seddy", "Sethi", "Setti", "Set E", "set-e", "Settee", "city", "Sadie", "SETI"):
         assert strip_wake_phrase(f"Hey {heard}, what is running?", "Hey Seti") == "what is running?", heard
-    for word in ("setting", "settle", "set everything", "cities", "Sadie"):
-        assert normalise_transcript(f"Hey {word}") == f"Hey {word}", word
+        assert strip_wake_phrase(f"Hi {heard}, set it up.", "Hey Seti") == "set it up.", heard
+    for word in ("setting", "settle", "cities", "Siri"):
+        assert strip_wake_phrase(f"Hey {word}, set it up", "Hey Seti") == f"Hey {word}, set it up", word
+    assert strip_wake_phrase("I told them that hey city hall is closed", "Hey Seti") == (
+        "I told them that hey city hall is closed"
+    )
 
 
 async def started(strategy: WakeStrategy) -> TaskManager:
@@ -132,6 +134,33 @@ async def test_the_strategy_sleeps_wakes_and_times_out() -> None:
     await asyncio.sleep(0.9)
     assert not strategy.awake
     assert events == ["awake Hey Seti", "asleep"]
+    await strategy.cleanup()
+
+
+async def test_an_interim_transcript_or_a_phrase_split_across_two_wakes_the_ea() -> None:
+    for frames in (
+        [InterimTranscriptionFrame(text="Hi Saidy what", user_id="", timestamp="now")],
+        [transcript("Okay."), transcript("Seti, what failed?")],
+    ):
+        strategy = WakeStrategy(SLOW_ON)
+        await started(strategy)
+        assert await turns_started(strategy, frames) >= 1
+        assert strategy.awake
+        await strategy.cleanup()
+
+
+async def test_look_alikes_and_a_phrase_deep_in_a_sentence_leave_the_ea_asleep() -> None:
+    strategy = WakeStrategy(SLOW_ON)
+    await started(strategy)
+    frames = [
+        InterimTranscriptionFrame(text="He said he", user_id="", timestamp="now"),
+        transcript("He said he would call back later."),
+        transcript("Okay, set it up for tomorrow."),
+        transcript("City hall is closed."),
+        transcript("I told them we would go and then hey Seti came up."),
+    ]
+    assert await turns_started(strategy, frames) == 0
+    assert strategy.asleep
     await strategy.cleanup()
 
 

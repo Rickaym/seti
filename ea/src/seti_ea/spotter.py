@@ -12,6 +12,7 @@ import numpy.typing as npt
 from loguru import logger
 
 from seti_ea.models import KWS_MODEL, KWS_STEM, fetch
+from seti_ea.wake_phrase import GREETINGS
 
 BOOST = 1.5
 THRESHOLD = 0.2
@@ -55,20 +56,25 @@ def _unstressed(phones: list[str]) -> list[str]:
 def pronunciations(phrase: str, lexicon: Mapping[str, list[str]]) -> list[list[str]] | None:
     """The phrase in the model's phones with its common variants; None when a word is unknown."""
     words = phrase_words(phrase)
-    if not words:
+    if not words or any(word not in lexicon for word in words):
         return None
-    phones: list[str] = []
-    for word in words:
-        known = lexicon.get(word)
-        if known is None:
-            return None
-        phones.extend(known)
+    rest = [phone for word in words[1:] for phone in lexicon[word]]
     variants: list[list[str]] = []
-    for spoken in (phones, _unstressed(phones)):
-        for variant in (spoken, _flapped(spoken)):
-            if variant not in variants:
-                variants.append(variant)
+    for opener in _openers(words[0], lexicon):
+        phones = [*opener, *rest]
+        for spoken in (phones, _unstressed(phones)):
+            for variant in (spoken, _flapped(spoken)):
+                if variant not in variants:
+                    variants.append(variant)
     return variants
+
+
+def _openers(first: str, lexicon: Mapping[str, list[str]]) -> list[list[str]]:
+    """The first word's phones; a greeting also takes the others, so Hi Seti is heard too."""
+    if first.lower() not in GREETINGS:
+        return [lexicon[first]]
+    others = [lexicon[g.upper()] for g in sorted(GREETINGS) if g.upper() in lexicon]
+    return [lexicon[first], *(phones for phones in others if phones != lexicon[first])]
 
 
 def keywords_text(variants: Iterable[list[str]]) -> str:

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { apiGet } from '@/api'
 import { CopyButton } from '@/components/CopyButton'
 import { Hint } from '@/components/Hint'
+import { RowNote } from '@/components/list-row/ListRow'
 
 /** Where a sign-in started from this page returns, as the server decides it; null until known. */
 function useCallbackAddress(): McpCallbackAddress | null {
@@ -33,7 +34,7 @@ function AddressLine({ name }: { name: string }) {
   }
   const uri = address.refusal === null ? address.redirect_uri : null
   return (
-    <div className="flex min-w-0 items-center gap-2 px-3 pb-2 pl-9 max-md:pl-4">
+    <RowNote className="min-w-0 flex-nowrap">
       <Hint text={uri === null ? REFUSED_HINT : registerHint(name)}>
         <span className="flex shrink-0 items-center gap-1 text-muted-foreground">
           <CornerDownLeft className="size-3.5" />
@@ -50,7 +51,7 @@ function AddressLine({ name }: { name: string }) {
           <CopyButton text={uri} label="Copy redirect URI" />
         </>
       )}
-    </div>
+    </RowNote>
   )
 }
 

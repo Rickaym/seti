@@ -3376,7 +3376,15 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   hits matched by meaning alone, or of a question about a topic, it is the sentence the
   embeddings endpoint finds nearest the query, asked in one call.
   Why: a hit is useful when it is the right conversation and shows the sentence that answers.
-- EA-32: The EA MUST say references in words, never their marks or ids. In English a `#name` is
+- EA-32: While asleep, the EA MUST wake on its phrase in an interim or final transcript when the
+  phrase opens the transcript or a sentence, give or take three words, or spans two transcripts. A
+  phrase that starts with a greeting takes any greeting (hey, hay, hi, ok, okay, ey) and, for each
+  later word, a word with the same sound key or a measured rendering ("Saidy", "Set E", "city"); a
+  phrase with no greeting matches only as written. The words after the phrase reach the EA as
+  heard. The local spotter listens for the same greetings. Waking only starts listening: every
+  action still passes the EA's gates (EA-3, EA-4, EA-17).
+  Why: speech to text spells an invented name many ways, and a missed phrase leaves the EA deaf.
+- EA-33: The EA MUST say references in words, never their marks or ids. In English a `#name` is
   "the name channel", and "the name Slack channel" where Seti words a Slack call; `@name` is the
   name; Slack's `<#C...>` and `<@U...>` are the label or the name Seti learned (CHN-33), else "a
   Slack channel" or "someone on Slack"; `#288` is "number 288" and "PR #288" is "PR 288". In any
