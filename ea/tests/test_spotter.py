@@ -47,6 +47,20 @@ def test_a_phrase_is_spelled_in_phones_with_its_flapped_variant() -> None:
     assert pronunciations("  ", LEXICON) is None
 
 
+def test_a_greeting_is_heard_as_any_greeting_the_lexicon_knows() -> None:
+    lexicon = {**LEXICON, "HI": ["HH", "AY1"], "HAY": ["HH", "EY1"], "OK": ["OW1", "K", "EY1"]}
+    heard = pronunciations("Hi Seti", lexicon)
+    assert heard is not None
+    assert [variant[:-4] for variant in heard[::4]] == [["HH", "AY1"], ["HH", "EY1"], ["OW1", "K", "EY1"]]
+    assert len(heard) == 12
+    assert pronunciations("Seti hey", lexicon) == [
+        ["S", "EH1", "T", "IY2", "HH", "EY1"],
+        ["S", "EH1", "D", "IY2", "HH", "EY1"],
+        ["S", "EH1", "T", "IY0", "HH", "EY1"],
+        ["S", "EH1", "D", "IY0", "HH", "EY1"],
+    ]
+
+
 def test_keyword_lines_carry_the_boost_threshold_and_one_label() -> None:
     text = keywords_text([["HH", "EY1"], ["HH", "EY2"]])
     assert text == "HH EY1 :1.5 #0.2 @wake/HH EY2 :1.5 #0.2 @wake"

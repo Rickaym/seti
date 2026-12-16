@@ -34,8 +34,17 @@ export type AuditSubjectType = (typeof AUDIT_SUBJECT_TYPES)[number]
 export type AuditDetailValue = string | number | boolean | null | string[]
 export type AuditDetail = Record<string, AuditDetailValue>
 
-/** Values only past events carry: routines, and stale folders before orphans replaced them. */
-type RetiredKind = `routine.${string}` | 'seti.routine_updated' | 'system.stale_folders_deleted'
+/**
+ * Values only past events carry: routines, stale folders before orphans replaced them, and the
+ * dream tidy before Storage's nightly clean replaced it.
+ */
+type RetiredKind =
+  | `routine.${string}`
+  | 'seti.routine_updated'
+  | 'system.stale_folders_deleted'
+  | 'dream.proposed'
+  | 'dream.cleaned'
+  | 'dream.trashed'
 
 /**
  * A kind a mod declared, recorded as `mod.<id>.<kind>`. Seti records only kinds an enabled mod

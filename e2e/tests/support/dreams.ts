@@ -1,11 +1,12 @@
+import { createHash, randomUUID } from 'node:crypto'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import type { APIRequestContext, Page } from '@playwright/test'
 import type { DreamRun, Envelope, Revision, Task } from '@seti/shared'
-import { LEFTOVER } from './fake-dream.js'
+import { openSeedDb } from './db.js'
 import { apiData, expect, unique } from './fixtures.js'
-
-const DAY_MS = 24 * 60 * 60_000
+import { projectDir } from './sessions.js'
 
 /** Starts a sandboxed agent and waits until its first turn ended, so it may dream. */
 export async function idleAgent(request: APIRequestContext): Promise<string> {
@@ -49,15 +50,6 @@ export async function dreamt(request: APIRequestContext, id: string): Promise<Dr
   return last
 }
 
-/** A 2 MB file in the agent's folder that nobody touched for three weeks, as a dream lists it. */
-export async function staleLeftover(request: APIRequestContext, id: string): Promise<string> {
-  const file = path.join((await apiData<Task>(request, `/tasks/${id}`)).cwd, LEFTOVER)
-  fs.writeFileSync(file, Buffer.alloc(2 * 1024 ** 2, 'x'))
-  const then = new Date(Date.now() - 21 * DAY_MS)
-  fs.utimesSync(file, then, then)
-  return file
-}
-
 /** Opens the Dreams log afresh, so its sidebar entry has read that dreams ran. */
 export async function openDreams(page: Page): Promise<void> {
   await page.goto('/#dreaming.dreams')
@@ -74,4 +66,45 @@ export async function dreamRow(page: Page, request: APIRequestContext, id: strin
     .first()
     .getByRole('listitem')
     .filter({ hasText: title })
+}
+
+const memoryState = (text: string) => JSON.stringify({ text, sha256: createHash('sha256').update(text).digest('hex') })
+
+/**
+ * An idle agent whose memory holds two lines with invented phone numbers that a dream wrote
+ * before Seti filtered such lines: Clean notes names one and drops the other, which Undo can put
+ * back. Answers the agent's title.
+ */
+export async function dreamWrittenPhone(): Promise<string> {
+  const db = openSeedDb()
+  const id = randomUUID()
+  const title = unique('Noted')
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'seti-e2e-notes-'))
+  const at = new Date().toISOString()
+  await db.idleTask(id, title, cwd, at)
+  const own = '- Releases go out on Tuesdays\n'
+  const written = `${own}- Call the vendor on +44 20 7946 0321 for outages\n- Sam: +44 20 7946 0654\n`
+  const memory = path.join(projectDir(cwd), 'memory')
+  fs.mkdirSync(memory, { recursive: true })
+  fs.writeFileSync(path.join(memory, 'MEMORY.md'), written)
+  await db.run(
+    `INSERT INTO revision (at, actor, task_id, object_type, object_id, before, after, reason)
+      VALUES (?, 'system', ?, 'memory_file', ?, ?, ?, ?)`,
+    at,
+    id,
+    `${id}:MEMORY.md`,
+    memoryState(own),
+    memoryState(written),
+    `dream ${at.slice(0, 10)}`,
+  )
+  await db.run(
+    `INSERT INTO dream_run (task_id, night, kind, state, model, started_at, ended_at)
+      VALUES (?, ?, 'manual', 'done', 'sonnet', ?, ?)`,
+    id,
+    at.slice(0, 10),
+    at,
+    at,
+  )
+  await db.close()
+  return title
 }

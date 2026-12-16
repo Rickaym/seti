@@ -1,63 +1,18 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import type { DreamCleanup, TrashItem } from '@seti/shared'
+import type { TrashItem } from '@seti/shared'
 import { audit } from '../audit.js'
-import { TRASH_ROOT } from '../config.js'
 import { diskHealth } from '../disk-watch.js'
 import { refuseAgent, refuseDelegates } from '../ea-guard.js'
 import { errorText } from '../error-text.js'
 import { HttpError } from '../http.js'
 import { removeOwnedDir } from '../owned-dirs.js'
 import { trashItems } from '../store/dream-proposals.js'
-import { DAY_MS } from './idle.js'
-import type { Checked } from './proposal-checks.js'
+import { DAY_MS } from '../sweeps/uses.js'
 
-/** `trash_keep`: how long a dream's trash item stays restorable. */
-const TRASH_KEEP_MS = 14 * DAY_MS
 /** `trash_keep_tight`: the keep while a disk Seti uses is at warning or worse. */
 const TRASH_KEEP_TIGHT_MS = 3 * DAY_MS
 const SWEEP_MS = 60 * 60_000
-
-/** A fresh folder in the trash for one item, one level below its root. */
-async function newSlot(cleanupId: number): Promise<string> {
-  await fs.mkdir(TRASH_ROOT, { recursive: true, mode: 0o700 })
-  return fs.mkdtemp(path.join(TRASH_ROOT, `p${String(cleanupId)}-`))
-}
-
-/** Moves a path into a trash slot; across disks it refuses rather than copy and delete. */
-async function moveIn(from: string, slot: string): Promise<string> {
-  const to = path.join(slot, path.basename(from))
-  try {
-    await fs.rename(from, to)
-  } catch (e) {
-    await removeOwnedDir(slot, 'trash', [])
-    const crossDisk = (e as NodeJS.ErrnoException).code === 'EXDEV'
-    throw new Error(crossDisk ? `${from} is on another disk than the trash` : `Could not move ${from}`)
-  }
-  return to
-}
-
-/** Moves what a dream's tidy checked into the trash, restorable until its keep ends. */
-export async function applyIntoTrash(cleanup: DreamCleanup, checked: Checked): Promise<TrashItem> {
-  const trashPath = await moveIn(checked.path, await newSlot(cleanup.id))
-  const item = await trashItems.add({
-    task_id: cleanup.task_id,
-    proposal_id: cleanup.id,
-    original_path: cleanup.target,
-    trash_path: trashPath,
-    bytes: checked.bytes,
-    purge_after: new Date(Date.now() + TRASH_KEEP_MS).toISOString(),
-  })
-  await audit.record({
-    actor: 'system',
-    kind: 'dream.trashed',
-    subject_type: 'task',
-    subject_id: cleanup.task_id,
-    summary: `A dream moved ${cleanup.target} into the trash`,
-    detail: { run: cleanup.run_id, trash: item.id, target: cleanup.target, bytes: item.bytes, reason: cleanup.reason },
-  })
-  return item
-}
 
 /**
  * Puts a trash item back where it was; refused with 409 when the place is taken. The user's, or

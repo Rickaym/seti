@@ -1,5 +1,12 @@
 import type { UiModApi } from '@seti/mod-api'
-import { modScoped, type Disposer, type DreamNowResult, type DreamUndoItem, type ModManifest } from '@seti/shared'
+import {
+  modScoped,
+  type Disposer,
+  type DreamNowResult,
+  type DreamUndoItem,
+  type ModManifest,
+  type NoteCleanupResult,
+} from '@seti/shared'
 import { apiPost, apiPostStream, apiRequest } from '@/api'
 import { COMMAND_PREFIX, openPalette } from '@/components/palette/palette-store'
 import { isTyping } from '@/components/shortcuts/chords'
@@ -127,6 +134,10 @@ function dreamsOf(manifest: ModManifest): UiModApi['dreams'] {
     undo: async ({ kind, id }) => {
       granted()
       await apiPost(UNDO_PATHS[kind](id), {})
+    },
+    cleanNotes: async () => {
+      granted()
+      return apiPost<NoteCleanupResult>('/dreams/notes/clean', {})
     },
   }
 }

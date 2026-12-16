@@ -33,8 +33,8 @@ something, and a filter that matches nothing hides that its source changed. Seti
 subscriptions its own rule finds unused; you know from the role, the memory and the day whether
 the agent still waits on one. A subscription for something scheduled or still expected stays.
 
-What you can change: files in ${memory}, and nothing else. For the configuration and the unused
-files Seti lists you only decide; Seti checks each decision again and applies it after the dream.
+What you can change: files in ${memory}, and nothing else. For the configuration Seti lists you
+only decide; Seti checks each decision again and applies it after the dream.
 Every change is recorded and can be undone. Your report goes through the dream_report tool. The sandbox keeps every other file read-only and gives you no network, no chat and no tools
 that reach people. The shell runs one read command at a time on named paths, without globs,
 redirections or chains; list and read files with Glob, Grep and Read.
@@ -62,26 +62,6 @@ export interface DreamMessage {
   shared: readonly string[]
   maxSteps: number
   budgetUsd: number
-  /** Seti's list of the agent's files unused for weeks; null when there is none. */
-  unused: string | null
-  /** Whether the workspace tidy is on. */
-  cleanups: boolean
-}
-
-/** The workspace step: what Seti tidies itself, and the unused files the dream decides on. */
-function workspaceStep(m: DreamMessage): string {
-  if (!m.cleanups) {
-    return 'Change nothing there; mention what matters in the report.'
-  }
-  const seti = `Change nothing there yourself: after the dream Seti removes rebuildable folders and
-   clones with all their work on a remote that went unused for a week.`
-  return m.unused === null
-    ? seti
-    : `${seti} Read the unused list; for each item that is clearly
-   a leftover the agent will not need (a scratch download, an old log or export, a finished
-   experiment), call dream_propose with its path as listed and why. Seti checks each again and
-   moves it into the trash, where it stays restorable. Leave out anything the role, the memory or
-   the day says the agent still needs; when unsure, leave it.`
 }
 
 /** The dream's one message: the night, where things are, and the steps to take. */
@@ -89,7 +69,6 @@ export function dreamMessage(m: DreamMessage): string {
   const shared = m.shared.length === 0 ? 'none' : m.shared.join(', ')
   return `Dream for the night of ${m.night}. Last dream: ${m.lastDream ?? 'never'}. Digest: ${m.digest}.
 Configuration Seti found unused: ${m.config ?? 'none'}.
-Files unused for weeks: ${m.unused ?? 'none'}.
 Memory folder: ${m.memory}. Read-only memory the agent's sessions also see: ${shared}.
 
 1. Orient. List the memory folder and read MEMORY.md, then the MEMORY.md of each read-only memory
@@ -103,6 +82,10 @@ Memory folder: ${m.memory}. Read-only memory the agent's sessions also see: ${sh
    - Write absolute dates (${m.night}), never "today" or "yesterday".
    - End each new or changed entry with its source: [user <date>], [seen <date>] or [digest <date>].
    - Keep the user's rules and corrections in their own words.
+   - Never write a phone number, an email address, a secret or the path of a key, token,
+     credential or env file: memory is read and copied, so name what it is instead, such as "call
+     the vendor's support line" or "the deploy key file". Seti refuses such a write and removes
+     such lines after the dream.
    - A merge may only shorten or combine what is there; never add detail you did not read.
    - When a new fact contradicts an old one and the digest or the files settle it, keep the true
      one, delete the other and name the change in the report. When you cannot tell, keep both,
@@ -118,10 +101,8 @@ Memory folder: ${m.memory}. Read-only memory the agent's sessions also see: ${sh
 5. Prune and index. MEMORY.md is an index: one line per entry, at most 150 lines and 20 KB, most
    useful first. Remove pointers to files that no longer exist. Leave the folder valid after every
    write; you can be stopped at any point.
-6. Look at the workspace, read-only: git status of each checkout, worktrees, branches, large or old
-   files, notes and to-do files. ${workspaceStep(m)}
-   Then read the configuration list, if there is one: name in config each item nothing in the
-   role, the memory or the day says the agent still waits on; leave out what stays.
+6. Read the configuration list, if there is one: name in config each item nothing in the role,
+   the memory or the day says the agent still waits on; leave out what stays.
 7. Report once with dream_report: tidied (every note you removed, merged, moved or corrected, one
    line each with what and why, such as "Removed the staging deploy note: its script is gone";
    past 20, put alike changes in one line), remembered (new things worth knowing), found
@@ -142,23 +123,15 @@ const SAMPLE: DreamMessage = {
   shared: [],
   maxSteps: 0,
   budgetUsd: 0,
-  unused: '<unused>',
-  cleanups: false,
 }
 
 /**
- * A short hash of the prompt's own wording, all workspace variants included, which each dream run
+ * A short hash of the prompt's own wording, both list variants included, which each dream run
  * records; it changes with any edit to this file's text and with nothing else.
  */
 export const DREAM_PROMPT_VERSION = createHash('sha256')
   .update(
-    [
-      dreamNote('<title>', '<memory>'),
-      dreamMessage(SAMPLE),
-      dreamMessage({ ...SAMPLE, cleanups: true }),
-      dreamMessage({ ...SAMPLE, cleanups: true, unused: null }),
-      dreamMessage({ ...SAMPLE, config: null }),
-    ].join('\n'),
+    [dreamNote('<title>', '<memory>'), dreamMessage(SAMPLE), dreamMessage({ ...SAMPLE, config: null })].join('\n'),
   )
   .digest('hex')
   .slice(0, 8)

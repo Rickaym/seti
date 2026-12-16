@@ -18,9 +18,9 @@ import { dreamSettings } from './store/dream-nights.js'
 import { storageSettings } from './store/storage.js'
 
 const sweep = vi.hoisted(() => ({ now: vi.fn() }))
-vi.mock('./dreams/clone-sweep.js', async (importOriginal) => ({
+vi.mock('./sweeps/night.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  sweepClonesNow: sweep.now,
+  cleanNow: sweep.now,
 }))
 
 const GB = 1024 ** 3
@@ -83,22 +83,23 @@ describe('the disk floor', () => {
   })
 
   it('runs the automatic clean when the floor is crossed, as the remedy', async () => {
-    await storageSettings.set({ enabled: true, idle_days: 7 })
+    await storageSettings.set({ enabled: true, idle_days: 7, nightly: false })
     await checkFloor(reading(9 * GB))
     await onFloor('crossed')
     expect((await storageSettings.get()).last_run_at).not.toBeNull()
-    await storageSettings.set({ enabled: false, idle_days: 7 })
+    await storageSettings.set({ enabled: false, idle_days: 7, nightly: false })
   })
 
-  it('sweeps clones once when the floor is crossed, only with clean-ups on', async () => {
+  it('sweeps roots and clones once when the floor is crossed, with the nightly clean on and Dreaming off', async () => {
     sweep.now.mockClear()
-    const settings = await dreamSettings.get()
+    expect((await dreamSettings.get()).enabled).toBe(false)
+    await storageSettings.set({ enabled: true, idle_days: 7, nightly: false })
     await onFloor('crossed')
     expect(sweep.now).not.toHaveBeenCalled()
-    await dreamSettings.set({ ...settings, cleanups: true })
+    await storageSettings.set({ enabled: false, idle_days: 7, nightly: true })
     await onFloor('crossed')
     expect(sweep.now).toHaveBeenCalledTimes(1)
-    await dreamSettings.set(settings)
+    await storageSettings.set({ enabled: false, idle_days: 7, nightly: false })
   })
 
   it('starts no dream under the floor, nightly, now or for one agent', async () => {

@@ -48,6 +48,8 @@ const REFUSED_AFTER_VALIDATION = new Set([
   'POST /api/storage/docker/prune',
   'POST /api/storage/orphans/remove',
   'PUT /api/storage/schedule',
+  'PUT /api/storage/agents/:id/nightly',
+  'PUT /api/storage/workspaces/:id/nightly',
   'PATCH /api/settings-doc',
   'DELETE /api/tasks/:id/folders',
   'POST /api/tasks/:id/folders',

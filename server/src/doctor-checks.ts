@@ -131,7 +131,10 @@ async function schemaChecks(pool: Pool, major: number): Promise<Check[]> {
   if (fix === null) {
     checks.push(check(s, 'ok', 'pgvector installed; search can match by meaning'))
   } else {
-    const label = `pgvector ${vector === 'available' ? 'available but not created' : 'not installed'} (optional)`
+    const label =
+      vector === 'available'
+        ? 'pgvector installed but not created in the database (optional)'
+        : `pgvector package not installed for PostgreSQL ${String(major)} (optional)`
     checks.push(check(s, 'info', label, fix))
   }
   return checks

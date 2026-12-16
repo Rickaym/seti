@@ -2,12 +2,10 @@ import { randomUUID } from 'node:crypto'
 import { memoryFileId } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import { sql, tasks } from '../db.js'
-import { dreamCleanups } from '../store/dream-proposals.js'
 import { dreamRuns } from '../store/dreams.js'
 import { dreamLog } from './log.js'
 import { measureMemory } from './measure.js'
 
-const GB = 1024 ** 3
 const AT = Date.parse('2026-12-03T12:00:00.000Z')
 
 async function agent(title: string): Promise<string> {
@@ -25,6 +23,7 @@ async function dream(taskId: string, night: string, cost: number) {
     steps: 5,
     denials: 0,
     memory_changes: 1,
+    memory_filtered: 0,
     report: null,
   })
   return run
@@ -47,7 +46,7 @@ describe('the dream log', () => {
     expect(measured.loaded_bytes).toBe(index.split('\n').slice(0, 200).join('\n').length)
   })
 
-  it('sums what dreams measurably freed and changed, with cost per GB and Undo for each change', async () => {
+  it('sums what dreams measurably changed and cost, with Undo for each change', async () => {
     const builder = await agent('Builder')
     const writer = await agent('Writer')
     const first = await dream(builder, '2026-12-02', 0.4)
@@ -56,20 +55,13 @@ describe('the dream log', () => {
       { bytes: 40_000, files: 6, index_lines: 50, loaded_bytes: 4000 },
       { bytes: 30_000, files: 5, index_lines: 41, loaded_bytes: 3200 },
     )
-    const removed = { kind: 'rebuildable', target: '/w/a/node_modules', reason: 'r' } as const
-    await dreamCleanups.add(first, { ...removed, bytes: 2 * GB, state: 'removed' })
-    await dreamCleanups.add(first, { ...removed, target: '/w/b/node_modules', bytes: 0, state: 'refused' })
-    const trashed = await dreamCleanups.add(first, {
-      kind: 'trash',
-      target: '/w/old.zip',
-      reason: 'r',
-      bytes: 0,
-      state: 'pending',
-    })
-    await dreamCleanups.settle(trashed.id, 'trashed', null, GB)
+    const [trashed] = await sql<{ id: string }[]>`INSERT INTO dream_proposal
+        (run_id, task_id, kind, target, reason, bytes, state, created_at, decided_at)
+      VALUES (${first.id}, ${builder}, 'trash', '/w/old.zip', 'r', 1024, 'trashed', ${first.started_at}, ${first.started_at})
+      RETURNING id`
     const [item] = await sql<{ id: string }[]>`INSERT INTO trash_item
         (task_id, proposal_id, kind, original_path, trash_path, bytes, created_at, purge_after)
-      VALUES (${builder}, ${trashed.id}, 'trash', '/w/old.zip', '/t/x', ${GB}, ${first.started_at}, ${first.started_at})
+      VALUES (${builder}, ${trashed?.id ?? 0}, 'trash', '/w/old.zip', '/t/x', 1024, ${first.started_at}, ${first.started_at})
       RETURNING id`
     await revision(builder, 'MEMORY.md', 'system', first.started_at)
     await revision(builder, 'MEMORY.md', 'user', new Date().toISOString())
@@ -85,11 +77,8 @@ describe('the dream log', () => {
     expect(log.nights.map((night) => night.night).slice(0, 2)).toEqual(['2026-12-03', '2026-12-02'])
     expect(log.nights[0]?.skipped).toEqual({ nothing_new: 2 })
     const [builderRun, writerRun] = [mine.find((r) => r.id === first.id), mine.find((r) => r.id === second.id)]
-    expect(builderRun).toMatchObject({
-      title: 'Builder',
-      freed: { rebuildable: 2 * GB, clone: 0, trash: GB },
-      refused: 1,
-    })
+    expect(builderRun).toMatchObject({ title: 'Builder', memory_changes: 1 })
+    expect(builderRun).not.toHaveProperty('freed')
     expect(builderRun?.undo).toEqual([
       expect.objectContaining({ kind: 'memory', label: 'MEMORY.md', state: 'done' }),
       { kind: 'trash', id: Number(item?.id), label: '/w/old.zip', state: 'open' },
@@ -98,10 +87,8 @@ describe('the dream log', () => {
       expect.objectContaining({ kind: 'subscription', label: 'ci-alerts', state: 'open' }),
     ])
     expect(log.totals.cost_usd).toBeCloseTo(0.6)
-    expect(log.totals.cost_per_gb).toBeCloseTo(0.2)
     expect(log.totals).toMatchObject({
       dreams: 2,
-      freed: { rebuildable: 2 * GB, clone: 0, trash: GB },
       memory_bytes: -10_000,
       index_lines: -9,
       loaded_bytes: -800,

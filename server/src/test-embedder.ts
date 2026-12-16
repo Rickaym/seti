@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
-import { EMBEDDING_DIMENSIONS, type Embedder } from './embeddings.js'
+import { DEFAULT_EMBEDDING_DIMENSIONS as EMBEDDING_DIMENSIONS } from '@seti/shared'
+import type { Embedder } from './embeddings.js'
 
 /** Words that share one dimension, so the fake embedder finds texts with no word in common. */
 const TOPICS: Record<string, string> = { redact: 'privacy', mask: 'privacy', personal: 'privacy', pii: 'privacy' }

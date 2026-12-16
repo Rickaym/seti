@@ -119,6 +119,7 @@ const READS = [
   '/api/tasks/:id/context-packs',
   '/api/tasks/:id/cpu',
   '/api/tasks/:id/digest',
+  '/api/tasks/:id/file-pins',
   '/api/tasks/:id/files/list',
   '/api/tasks/:id/files/raw',
   '/api/tasks/:id/files/recent',
@@ -193,6 +194,9 @@ const WRITES: [string, DemoRoute][] = [
       workspace_id: z.string().optional(),
     }),
   ],
+  ['POST /api/tasks/:id/file-pins', only({ root: z.string(), path: z.string() })],
+  ['DELETE /api/tasks/:id/file-pins/:pin', open],
+  ['POST /api/tasks/:id/file-pins/:pin/seen', open],
   ['POST /api/tasks/:id/inputs/deliver', open],
   ['POST /api/tasks/:id/inputs/dismiss', open],
   [

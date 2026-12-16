@@ -23,7 +23,7 @@ import { findOrphans, publicOrphan, rootsSignature, scanRoots, type OrphanLooks 
 import { cloneSweep } from './store/clone-sweep.js'
 import { trashItems } from './store/dream-proposals.js'
 import { modDocuments } from './store/mod-documents.js'
-import { storageSettings } from './store/storage.js'
+import { nightlyCleanOff, storageSettings } from './store/storage.js'
 import { taskLocation } from './store/task-location.js'
 import { clonesByTask } from './work-clones.js'
 
@@ -33,8 +33,10 @@ const LOOK_TTL_MS = 60_000
 const LOOK_GAP_MS = 3000
 /** Opening Storage reads the disks afresh when the last reading is older than this. */
 const DISK_FRESH_MS = 60_000
-/** Storage states what dreams removed over this long. */
+/** Storage states what the nightly clean freed over this long. */
 const WEEK_MS = 7 * 24 * 60 * 60_000
+/** The reasons a finished clone stays, which Storage lists per agent for the last night. */
+const KEPT_WHYS = ['unsaved work', 'in use', 'main checkout', 'changed today', 'not checked']
 
 /** Each agent's rebuildable folders, worked out in the background, since that walks and runs git. */
 const plans = new BackgroundMemo<PlanLook>('plan', PLAN_TTL_MS)
@@ -108,7 +110,21 @@ function stateOf(task: Task): AgentStorageState {
   return task.status === 'running' || isRunning(task.id) ? 'running' : 'idle'
 }
 
-async function agentStorage(task: Task, known: KnownFolders): Promise<AgentStorage> {
+/** What the nightly clean did and does for each agent: freed this week, kept last night, left out. */
+interface Nightly {
+  freed: Map<string | null, number>
+  kept: Map<string, { why: string; count: number }[]>
+  off: { tasks: Set<string>; workspaces: Set<string> }
+}
+
+function nightlyOut(task: Task, off: Nightly['off']): AgentStorage['nightly_out'] {
+  if (off.tasks.has(task.id)) {
+    return 'agent'
+  }
+  return off.workspaces.has(task.workspace_id) ? 'workspace' : null
+}
+
+async function agentStorage(task: Task, known: KnownFolders, nightly: Nightly): Promise<AgentStorage> {
   const root = typeof task.root === 'string' ? rootStorage({ id: task.id, title: task.title, root: task.root }) : null
   const folders = (await agentFolders(task, known)).map((folder) => ({
     kind: folder.kind,
@@ -122,6 +138,7 @@ async function agentStorage(task: Task, known: KnownFolders): Promise<AgentStora
   return {
     task_id: task.id,
     title: task.title,
+    workspace_id: task.workspace_id,
     state: stateOf(task),
     last_activity: task.updated_at,
     size: sumSizes(folders.map((folder) => folder.size)),
@@ -130,6 +147,9 @@ async function agentStorage(task: Task, known: KnownFolders): Promise<AgentStora
     root,
     clean_kept_until: look?.keptUntil ?? null,
     move: await previewRootMove(task),
+    nightly_freed_week_bytes: nightly.freed.get(task.id) ?? 0,
+    nightly_out: nightlyOut(task, nightly.off),
+    nightly_kept: nightly.kept.get(task.id) ?? [],
   }
 }
 
@@ -161,9 +181,14 @@ export async function storageOverview(): Promise<StorageOverview> {
   const found = looks.get(signature, lookIntoRoots)
   const behind = looks.behind(signature)
   const clones = found?.clones ?? new Map<string, string[]>()
+  const nightly: Nightly = {
+    freed: await cloneSweep.freedSince(new Date(Date.now() - WEEK_MS).toISOString()),
+    kept: await cloneSweep.keptLastNight(KEPT_WHYS),
+    off: await nightlyCleanOff.get(),
+  }
   const agents = await Promise.all(
     (await tasks.listAll()).map(async (task) =>
-      agentStorage(task, { worktrees: worktrees.get(task.id) ?? [], clones: clones.get(task.id) ?? [] }),
+      agentStorage(task, { worktrees: worktrees.get(task.id) ?? [], clones: clones.get(task.id) ?? [] }, nightly),
     ),
   )
   agents.sort((a, b) => {
@@ -185,7 +210,7 @@ export async function storageOverview(): Promise<StorageOverview> {
     total_bytes: (total?.bytes ?? 0) + trash,
     trash_bytes: trash,
     mod_documents_bytes: await modDocuments.totalBytes(),
-    dream_freed_week_bytes: await cloneSweep.freedSince(new Date(Date.now() - WEEK_MS).toISOString()),
+    nightly_freed_week_bytes: [...nightly.freed.values()].reduce((sum, bytes) => sum + bytes, 0),
     total_capped: total === null || total.capped,
     rebuildable_bytes: agents.reduce((sum, agent) => sum + (agent.rebuildable_bytes ?? 0), 0),
     agents,

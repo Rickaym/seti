@@ -6,7 +6,8 @@ const MIN = 60_000
 /**
  * A made-up day around `now`, the same at every read within a minute: a meeting with five people
  * that ends in 12 minutes, an all-hands on now the user has not answered, the next meeting right
- * after the first, a declined one, two later events and a focus block.
+ * after the first, a declined one, two later events and a focus block; the calls are on Google
+ * Meet, Zoom, Microsoft Teams and Webex, one each.
  */
 export function demoDay(now: Date): CalendarEvent[] {
   const minute = Math.floor(now.getTime() / MIN) * MIN
@@ -37,7 +38,7 @@ export function demoDay(now: Date): CalendarEvent[] {
       end: at(42),
       attendees: ['F P', 'G Q', 'H R'],
       organizer: true,
-      join: 'https://meet.google.com/xyz-abcd-efg',
+      join: 'https://zoom.us/j/1234567890',
     }),
     event({
       id: 'all-hands',
@@ -46,9 +47,16 @@ export function demoDay(now: Date): CalendarEvent[] {
       end: at(25),
       attendees: ['N W', 'O X', 'P Y', 'Q Z'],
       response: 'needs_action',
-      join: 'https://meet.google.com/all-hand-sss',
+      join: 'https://teams.microsoft.com/l/meetup-join/all-hands',
     }),
-    event({ id: 'vendor', title: 'Vendor sync', start: at(30), end: at(45), response: 'declined' }),
+    event({
+      id: 'vendor',
+      title: 'Vendor sync',
+      start: at(30),
+      end: at(45),
+      response: 'declined',
+      join: 'https://example.webex.com/meet/vendor',
+    }),
     event({ id: 'supplier', kind: 'call', title: 'Supplier call', location: 'Phone', start: at(50), end: at(65) }),
     event({ id: 'focus', kind: 'focus', title: 'Focus block', start: at(80), end: at(140) }),
     event({

@@ -58,11 +58,11 @@ export function StoragePage() {
                 <span className="font-semibold tabular-nums">{bytesLabel(data.trash_bytes)}</span> in the trash
               </span>
             )}
-            {data.dream_freed_week_bytes > 0 && (
-              <Hint text="Finished clones and rebuildable folders that nightly dreams removed in the last 7 days">
+            {data.nightly_freed_week_bytes > 0 && (
+              <Hint text="What the nightly clean freed in the last 7 days: finished clones, idle /tmp entries, caches and rebuildable folders">
                 <span>
-                  Dreams removed{' '}
-                  <span className="font-semibold tabular-nums">{bytesLabel(data.dream_freed_week_bytes)}</span> this
+                  Nightly clean freed{' '}
+                  <span className="font-semibold tabular-nums">{bytesLabel(data.nightly_freed_week_bytes)}</span> this
                   week
                 </span>
               </Hint>

@@ -1,8 +1,6 @@
 import type { FileEntry, FileRoot } from '@seti/shared'
-import { Link } from 'lucide-react'
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
-import { copyText } from '@/lib/copy'
 import { relativeTime } from '@/lib/time'
+import { PinToggle, RowMenu } from '@/panels/files/PinControls'
 import { FILE_ICONS, fileLook } from '@/panels/files/file-icon'
 import { bytesLabel } from '@/panels/resources/format'
 
@@ -12,17 +10,16 @@ export interface ListedEntry extends FileEntry {
 }
 
 interface FileListProps {
+  taskId: string
   entries: readonly ListedEntry[]
   roots: readonly FileRoot[]
   /** Show each entry's root and folder, as the recent list does. */
   showWhere: boolean
   empty: string
   onOpen: (entry: ListedEntry) => void
-  /** The deep link that opens an entry, which its menu copies. */
-  linkOf: (entry: ListedEntry) => string
 }
 
-export function FileList({ entries, roots, showWhere, empty, onOpen, linkOf }: FileListProps) {
+export function FileList({ taskId, entries, roots, showWhere, empty, onOpen }: FileListProps) {
   if (entries.length === 0) {
     return <p className="p-4 text-sm text-muted-foreground">{empty}</p>
   }
@@ -34,11 +31,11 @@ export function FileList({ entries, roots, showWhere, empty, onOpen, linkOf }: F
         const folder = entry.path.includes('/') ? entry.path.slice(0, entry.path.lastIndexOf('/')) : ''
         return (
           <li key={`${entry.root}:${entry.path}`}>
-            <ContextMenu>
-              <ContextMenuTrigger asChild>
+            <RowMenu target={{ taskId, root: entry.root, path: entry.path, type: entry.type }}>
+              <div className="group/row flex items-center border-b border-border pr-2 hover:bg-accent">
                 <button
                   type="button"
-                  className="flex h-8 w-full items-center gap-2 border-b border-border px-3 text-left hover:bg-accent max-md:h-auto max-md:py-1.5 pointer-coarse:min-h-11"
+                  className="flex h-8 min-w-0 flex-1 items-center gap-2 pr-1.5 pl-3 text-left max-md:h-auto max-md:py-1.5 pointer-coarse:min-h-11"
                   onClick={() => {
                     onOpen(entry)
                   }}
@@ -61,18 +58,13 @@ export function FileList({ entries, roots, showWhere, empty, onOpen, linkOf }: F
                     {relativeTime(entry.mtime)}
                   </span>
                 </button>
-              </ContextMenuTrigger>
-              <ContextMenuContent>
-                <ContextMenuItem
-                  onSelect={() => {
-                    void copyText(linkOf(entry), 'Link')
-                  }}
-                >
-                  <Link />
-                  Copy link
-                </ContextMenuItem>
-              </ContextMenuContent>
-            </ContextMenu>
+                {entry.type === 'file' ? (
+                  <PinToggle row taskId={taskId} root={entry.root} path={entry.path} />
+                ) : (
+                  <span aria-hidden className="w-6 shrink-0" />
+                )}
+              </div>
+            </RowMenu>
           </li>
         )
       })}

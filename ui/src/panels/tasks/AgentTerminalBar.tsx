@@ -9,8 +9,9 @@ import { TerminalActions } from '@/panels/tasks/TerminalActions'
 import { TerminalName } from '@/panels/terminal/TerminalName'
 import type { ShellWhere } from '@/panels/terminal/useTerminalSocket'
 
+/** A level under the panel's tabs, so its selected tab is quieter: a fill with no edge. */
 const SUB_TAB =
-  'inline-flex h-7 max-w-44 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-muted-foreground pointer-coarse:h-11 hover:text-foreground aria-selected:bg-accent aria-selected:text-foreground aria-selected:ring-1 aria-selected:ring-border [&_svg]:size-3.5'
+  'focus-ring-inset inline-flex h-7 max-w-44 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors pointer-coarse:h-11 hover:text-foreground aria-selected:bg-accent aria-selected:text-foreground [&_svg]:size-3.5'
 
 const ICON = 'shrink-0 text-muted-foreground pointer-coarse:size-11 hover:text-foreground'
 

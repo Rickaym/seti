@@ -33,7 +33,7 @@ function probeRequest(provider: Probed): { url: string; body: object } {
 }
 
 /** The provider's own words for a refusal: its error message when it sent JSON, else the text. */
-function refusalOf(text: string): string {
+export function refusalOf(text: string): string {
   try {
     const parsed = JSON.parse(text) as { error?: { message?: unknown } | string | null; message?: unknown } | null
     const error = parsed?.error
@@ -48,7 +48,7 @@ function refusalOf(text: string): string {
 }
 
 /** The first ANSWER_MAX bytes of an answer, read no further, as text. */
-async function headOf(res: Response): Promise<string> {
+export async function headOf(res: Response): Promise<string> {
   if (res.body === null) {
     return ''
   }

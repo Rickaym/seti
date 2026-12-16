@@ -379,7 +379,7 @@ Seti would refuse.
 | `SETI_EA_URL`                                      | `http://127.0.0.1:3007`      | The EA's TCP health, which `seti doctor` reads without a token    |
 | `SETI_EA_ENV`                                      | `SETI_HOME/ea.env`           | Env file Seti reads `OPENAI_API_KEY` from, as a fallback          |
 | `SETI_EA_SOCKET`                                   | `SETI_HOME/run/ea.sock`      | The EA's socket, where `/api/ea` and the provider go              |
-| `OPENAI_API_KEY`                                   | unset                        | Embeddings for EA search, when the `openai-api-key` file is empty |
+| `OPENAI_API_KEY`                                   | unset                        | Embeddings for search when Settings holds no endpoint             |
 | `SETI_WEATHER_URL`                                 | Open-Meteo                   | Weather mod's forecast, on api.open-meteo.com; `off` disables     |
 | `SETI_MCP_REGISTRY_URL`                            | MCP Registry                 | Where Add server searches, registry.modelcontextprotocol.io       |
 | `SETI_SAFE_MODE`                                   | unset                        | `1` keeps every third-party mod off, whatever Settings, Mods says |
@@ -396,15 +396,15 @@ the root, and a Unix socket path takes at most 107 bytes, so Seti refuses to sta
 the root is too deep. Keep it outside `/tmp`, where the sandbox links `/tmp` into each root. An
 agent keeps the root it was made with; changing the variable later leaves existing agents behind.
 
-Agents made before roots existed move into one by themselves, at the nightly sweep while they are
-idle, with no setting: first one agent, then, once that agent ran a turn that carried on its
+Agents made before roots existed move into one by themselves, at Storage's nightly clean while
+they are idle, as long as the automatic clean is on: first one agent, then, once that agent ran a turn that carried on its
 session, up to three a night. A move only renames, so an agent whose folders lie on another disk
 or mount than `SETI_AGENTS_ROOT` stays where it is; Settings, Storage marks each such agent "Old
 layout" and its hint says whether and when it moves, or why it stays. Each old folder is left as a
 symlink to its new place until the agent is archived or deleted. The audit log has every move,
 refusal and failure with its paths; a failed move takes all its changes back.
 
-To move agents yourself instead of waiting for the sweep, use `seti roots` while Seti runs:
+To move agents yourself instead of waiting for the nightly clean, use `seti roots` while Seti runs:
 
 ```sh
 seti roots plan [<agent id>]   # dry run: what each move renames, with sizes, or why it waits
@@ -415,7 +415,7 @@ seti roots undo <agent id>     # take one agent's move back to its old folders
 ```
 
 Each move has a kind, such as `nested cwd` or `linked worktree + unsandboxed`, shown by
-`seti roots plan`. The nightly sweep moves only `sandboxed scratch` agents. `move-all` takes only
+`seti roots plan`. The nightly clean moves only `sandboxed scratch` agents. `move-all` takes only
 agents of a kind that a move made by this version passed `verify` for, so move and verify one agent
 of each kind by hand first; it verifies each agent right after its move, and takes back and stops
 at the first that fails. `seti roots move --help` prints the checklist to follow before moving
@@ -446,9 +446,10 @@ agent whose move could not be taken back waits in Needs you until `seti roots un
 For a backup that lets you restore an agent by hand, copy its work folder in `SETI_SCRATCH_ROOT`,
 `SETI_HOME/workspace/<id>`, `SETI_HOME/sandbox/<id>`, its Claude Code project folders in
 `~/.claude/projects` and a dump of Seti's database, with `cp -a` or `tar`, which keep symlinks as
-they are. A moved root's `/tmp` and caches stay as they are for 14 days. The night before that
-ends, the dream log names each `/tmp` entry the next night will remove (entries nobody touched
-for two days); from then on the sweep treats the root as any other.
+they are. A moved root's `/tmp` and caches stay as they are for 14 days, and Storage says until
+when on the agent's row. The night before that ends, the nightly clean records each `/tmp` entry
+the next night will remove (entries nobody touched for two days); from then on it treats the root
+as any other.
 Without `SETI_DATABASE_URL`, a `SETI_HOME` other than `~/.seti` gets its own database, named after
 the directory, so a scratch instance never shares the live one.
 
@@ -656,16 +657,30 @@ port.
 
 ### pgvector
 
-pgvector, with an embeddings key, lets search match by meaning as well as by words: the palette's
+pgvector, with an embeddings endpoint, lets search match by meaning as well as by words: the palette's
 `?` search and the EA's search then find a conversation about a topic even when it never uses the
 query's words. Only a superuser can create the extension, so do it once Seti has created its
-database. Settings, EA, Search and `seti doctor` show the exact command for your database; Seti
-picks the extension up within a minute, with no restart:
+database. Settings, EA, Search and `seti doctor` show the exact commands for your database; Seti
+picks the extension up within a minute, with no restart. When the server lacks the package they
+show both steps, with the package for its major version; when it has the package (as the official
+`pgvector/pgvector` images do), only the second:
 
 ```sh
 sudo apt-get install postgresql-16-pgvector
 sudo -u postgres psql -d seti -c 'CREATE EXTENSION IF NOT EXISTS vector'
 ```
+
+### Embeddings endpoint
+
+Settings, EA, Search takes any OpenAI-compatible embeddings endpoint: a base URL, the model or
+deployment name, an optional vector length and a key. Examples are OpenAI's API
+(`https://api.openai.com/v1`), an Azure OpenAI resource's v1 API
+(`https://<resource>.openai.azure.com/openai/v1`, with the embeddings deployment's name as the model)
+and a model server on the same machine (`http://localhost:11434/v1` for Ollama), which needs no key
+and keeps every conversation on the machine. Left empty, the key is the EA provider's when the EA
+uses the same host. Test embeds one sentence; Save checks the same and moves the index to the new
+endpoint, and a new model or length embeds every document again in the background. With no
+endpoint saved, Seti embeds with OpenAI when it finds an OpenAI key on the host.
 
 ### Credentials and connections for agents
 
@@ -1124,10 +1139,18 @@ that ignores it.
   to look at it in a terminal.
 - Automatic clean is off until you turn it on. Then an hourly sweep cleans the agents idle longer
   than 7, 14 or 30 days, archived agents included, and records what it freed.
+- Nightly clean is off until you turn it on, and on already if you had Dreaming's Tidy step on
+  before. It runs once a night between 01:00 and 05:00 in Seti's zone, for every agent, sandboxed
+  or not: it removes finished clones (rebuildable folders first, the whole clone a few nights
+  later), `/tmp` entries nobody touched for two days, caches of agents idle a week and rebuildable
+  folders unused a week. It never touches a main checkout, a folder in use or unsaved work.
+  Dreaming has no say over it. Each agent's row has a Nightly clean switch that leaves the agent,
+  or its whole workspace, out. Storage shows what it freed this week, in all and on each agent's
+  row, and the finished clones last night kept with why.
 
 Every removal is in the audit log with the folder, its path there and the bytes freed. The EA
 can read this page and an agent's tree, and clean one agent once you say yes; only you remove
-orphans or change the automatic clean (RES-16 to RES-19 in
+orphans or change the automatic clean (RES-16 to RES-19 and RES-47 to RES-50 in
 [the protocol](protocol.md#15-resilience)).
 
 When a Docker daemon answers the Seti user, the disk row that holds Docker's data root also shows

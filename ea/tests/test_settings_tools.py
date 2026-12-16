@@ -115,7 +115,6 @@ class SettingsFake(FakeSeti):
         self.backup: dict[str, Any] = dict(BACKUP)
         self.revisions: dict[tuple[str, str], list[dict[str, Any]]] = {}
         self.dreams: list[dict[str, Any]] = []
-        self.cleanups: list[dict[str, Any]] = []
         self.tidies: list[dict[str, Any]] = []
         self.trash: list[dict[str, Any]] = []
         self.dreams_off: dict[str, list[str]] = {"tasks": [], "workspaces": []}
@@ -374,6 +373,8 @@ class SettingsFake(FakeSeti):
                 return ok(self.dreams)
             case "POST", ["dreams", "now"]:
                 return ok({"queued": 3, "skipped": {}})
+            case "POST", ["dreams", "notes", "clean"]:
+                return ok({"agents": 2, "cleaned": 3, "own": 1, "left": 1})
             case "GET", ["dreams", "settings"]:
                 return ok(self.dream_settings)
             case "PUT", ["dreams", "settings"]:
@@ -385,8 +386,6 @@ class SettingsFake(FakeSeti):
                 return ok(self.dreams_off)
             case "GET", ["dreams", "log"]:
                 return ok(self.dream_log)
-            case "GET", ["dreams", "cleanups"]:
-                return ok(self.cleanups)
             case "GET", ["dreams", "tidies"]:
                 return ok(self.tidies)
             case "POST", ["dreams", "tidies", _, "undo"]:
@@ -533,7 +532,7 @@ STORAGE = {
     },
     "total_bytes": 40_000_000_000,
     "rebuildable_bytes": 9_000_000_000,
-    "dream_freed_week_bytes": 31_000_000_000,
+    "nightly_freed_week_bytes": 31_000_000_000,
     "agents": [
         {
             "task_id": TASK_LOGOUT,
@@ -545,6 +544,8 @@ STORAGE = {
             "folders": [
                 {"kind": "clone", "path": "/home/u/work/logout-fix", "size": None, "owned": True},
             ],
+            "nightly_freed_week_bytes": 29_000_000_000,
+            "nightly_out": "workspace",
         }
     ],
     "orphans": [
@@ -558,7 +559,13 @@ STORAGE = {
         }
     ],
     "measuring": False,
-    "schedule": {"enabled": False, "idle_days": 14, "last_run_at": None, "last_freed_bytes": None},
+    "schedule": {
+        "enabled": False,
+        "idle_days": 14,
+        "nightly": True,
+        "last_run_at": None,
+        "last_freed_bytes": None,
+    },
     "docker": {
         "images": {"count": 40, "bytes": 90_000_000_000, "reclaimable_bytes": 80_000_000_000},
         "containers": {"count": 2, "bytes": 2_000_000_000, "reclaimable_bytes": 0},
@@ -1167,14 +1174,35 @@ async def test_dreaming_names_the_agents_and_workspaces_switched_out(
     assert "Switched out of Dreaming: agents Fix the logout button; workspaces Client." in read.text
 
 
-async def test_dreaming_reads_the_finished_clones_dreams_removed_and_slimmed(
+async def test_dreaming_reads_what_dreams_changed_and_no_sweep(tools: EaTools, fake: SettingsFake) -> None:
+    totals = {"dreams": 4, "cost_usd": 1.5, "memory_bytes": -2000, "index_lines": -3, "unsubscribed": 1}
+    fake.dream_log = {"days": 30, "nights": [], "totals": totals}
+    read = await tools.call("dreams", {})
+    assert (
+        "Last 30 days: 4 dreams, $1.50, memory -2000 bytes and -3 index lines, 1 subscription removed."
+        in read.text
+    )
+    assert "clone" not in read.text
+    assert "freed" not in read.text
+
+
+async def test_clean_notes_counts_are_read_and_it_runs_after_a_yes(
     tools: EaTools, fake: SettingsFake
 ) -> None:
-    totals = {"dreams": 4, "cost_usd": 1.5, "freed": {"clone": 40_000_000_000}, "clones_removed": 14}
-    fake.dream_log = {"days": 30, "nights": [], "totals": {**totals, "clones_slimmed": 6}}
+    done = [{"title": "Builder", "cleaned": 3, "own": 1}]
+    fake.dream_log = {**fake.dream_log, "notes": {"pending": 2, "done": done}}
     read = await tools.call("dreams", {})
-    assert "Last 30 days: 4 dreams, $1.50, freed 40 GB," in read.text
-    assert "14 finished clones removed and 6 slimmed." in read.text
+    assert (
+        "Clean notes: 2 agents waiting. Sensitive lines in dream-written notes: Builder: removed 3, "
+        "left 1 of its own." in read.text
+    )
+    asked, cleaned = await confirm(tools, "dreams", {"clean_notes": True})
+    assert "Values the agents or the user wrote stay" in asked.text
+    assert cleaned.text == (
+        "Clean notes checked 2 agents and removed 3 sensitive lines dreams wrote; 1 line the agents "
+        "or the user wrote stays. 1 agent at work waits for the next Clean notes."
+    )
+    assert writes(fake)[-1][0:2] == ("POST", "/api/dreams/notes/clean")
 
 
 async def test_dreaming_is_read_changed_and_switched_per_agent_and_workspace_after_a_yes(
@@ -1202,21 +1230,6 @@ async def test_dreaming_is_read_changed_and_switched_per_agent_and_workspace_aft
     _, restored = await confirm(tools, "dreams", {"restore": 4})
     assert restored.text == "Restored /work/old-notes.md."
     assert writes(fake)[-1][0:2] == ("POST", "/api/trash/4/restore")
-    fake.cleanups = [
-        {
-            "target": "/work/a/node_modules",
-            "state": "removed",
-            "bytes": 2_000_000_000,
-            "reason": "unused 7+ days",
-        },
-        {"target": "/work/a/old.zip", "state": "refused", "detail": "it changed since Seti listed it"},
-    ]
-    fake.dreams = [{"night": "2026-11-24", "state": "done", "memory_changes": 0, "cost_usd": 0.1}]
-    read = await tools.call("dreams", {"task": "logout"})
-    assert read.text.splitlines()[-2:] == [
-        "- A dream's tidy removed /work/a/node_modules, 2 GB (unused 7+ days)",
-        "- A dream's tidy kept /work/a/old.zip: it changed since Seti listed it",
-    ]
 
 
 async def test_a_dreams_unsubscribe_is_listed_and_undone_after_a_yes(
@@ -1527,7 +1540,7 @@ async def test_storage_overview_is_read_from_resource_usage(tools: EaTools) -> N
     read = await tools.call("resource_usage", {"storage": True})
     assert read.text.splitlines() == [
         "Agents' folders and orphans take 40 GB; Clean could free 9 GB of rebuildable folders.",
-        "Dreams removed 31 GB this week.",
+        "The nightly clean freed 31 GB this week: Fix the logout button 29 GB.",
         "The disk holding Seti's data and the agents' work has 42 GB free of 500 GB, losing about 14 GB "
         "a day; full in about 3 days. Docker holds 128 GB of it. It is filling up.",
         "The disk holding PostgreSQL has 70 GB free of 120 GB.",
@@ -1540,6 +1553,8 @@ async def test_storage_overview_is_read_from_resource_usage(tools: EaTools) -> N
         "/home/u/work/old-clone because it has 2 commit(s) that are not pushed. Only the user removes "
         "orphans, in Settings, Storage.",
         "The automatic clean is off; only the user turns it on.",
+        "The nightly clean runs between 01:00 and 05:00. It leaves out Fix the logout button (with its "
+        "workspace); only the user changes that.",
         "The last good backup was 3 hours ago, 48 MB in /mnt/backup/seti.",
     ]
 

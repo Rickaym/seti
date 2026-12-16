@@ -93,7 +93,30 @@ type Subagents = ReadonlyMap<string, string>
 /** A subagent's report, without the id and usage lines the runtime adds; worth no search. */
 const reportOf = (end: EventOf<'tool.ended'>) => end.result.agent?.text ?? end.result.text
 
-/** The agent's own words, the turn's reply, and the reports its subagents gave it, by part. */
+/** Claude Code's result of a question it put to the user, which holds the questions and answers. */
+const ANSWERED = /^User has answered your questions?:/
+const ANSWERED_TAIL = "You can now continue with the user's answers in mind"
+
+/** The questions an agent asked the user with the answers, as the user's own words. */
+function answerDocs(task: TaskRef, row: MessageRow, end: EventOf<'tool.ended'>, index: number): IndexDoc[] {
+  if (!ANSWERED.test(end.result.text)) {
+    return []
+  }
+  const rest = end.result.text.replace(ANSWERED, '')
+  const tail = rest.indexOf(ANSWERED_TAIL)
+  const answers = (tail < 0 ? rest : rest.slice(0, tail)).trim()
+  const source: Source = { task, row, part: `answer-${String(index)}`, kind: 'prompt' }
+  return long(answers, MIN_PROMPT_CHARS) ? docsOf(source, `Answers to the agent's questions: ${answers}`) : []
+}
+
+/** The plan an agent proposed for approval, in its own words. */
+function planDocs(task: TaskRef, row: MessageRow, start: EventOf<'tool.started'>, index: number): IndexDoc[] {
+  const proposal = start.call.plan?.proposal ?? ''
+  const source: Source = { task, row, part: `plan-${String(index)}`, kind: 'agent' }
+  return long(proposal, MIN_AGENT_CHARS) ? docsOf(source, `Proposed plan:\n\n${proposal}`) : []
+}
+
+/** The agent's own words and plans, the turn's reply, answers the user gave and subagent reports. */
 function eventDocs(task: TaskRef, row: MessageRow, subagents: Subagents): IndexDoc[] {
   return rowEvents(row).flatMap((event, index): IndexDoc[] => {
     if (event.thread !== '') {
@@ -104,6 +127,12 @@ function eventDocs(task: TaskRef, row: MessageRow, subagents: Subagents): IndexD
     }
     if (event.type === 'turn.ended' && long(event.result, MIN_AGENT_CHARS)) {
       return docsOf({ task, row, part: 'result', kind: 'result' }, event.result)
+    }
+    if (event.type === 'tool.started') {
+      return planDocs(task, row, event, index)
+    }
+    if (event.type === 'tool.ended' && !subagents.has(event.callId)) {
+      return answerDocs(task, row, event, index)
     }
     const about = event.type === 'tool.ended' ? subagents.get(event.callId) : undefined
     const report = event.type === 'tool.ended' && about !== undefined ? reportOf(event) : ''

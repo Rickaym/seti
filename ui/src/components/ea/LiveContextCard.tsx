@@ -8,7 +8,7 @@ import { SettingRow, SettingsCard } from '@/panels/settings/layout'
 
 type Loaded = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ok'; context: EaContext }
 
-/** The live context the EA reads before each message, and the state of its search index. */
+/** The live context the EA reads before each message; the Search card shows its search index. */
 export function LiveContextCard() {
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' })
   const [round, setRound] = useState(0)

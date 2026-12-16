@@ -143,7 +143,6 @@ const lifecycle = settingsSection({
           dream_budget_usd: held(dream.dream_budget_usd),
           night_budget_usd: held(dream.night_budget_usd),
           at_once: held(dream.at_once),
-          cleanups: held(dream.cleanups),
         },
         {
           enabled: 'Agents dream at night: they tidy their memory while you sleep',
@@ -154,7 +153,6 @@ const lifecycle = settingsSection({
           dream_budget_usd: 'Most one dream may spend, in US dollars',
           night_budget_usd: 'Most all dreams of a night may spend, in US dollars',
           at_once: 'How many dreams run at once, 1 to 3',
-          cleanups: 'Dreams may propose clean-ups for you to allow; off reports only',
         },
       ),
     },
@@ -235,10 +233,12 @@ const storageSection = settingsSection({
   schema: documented(
     {
       auto_clean: documented(
-        { enabled: held(storage.enabled), idle_days: held(storage.idle_days) },
+        { enabled: held(storage.enabled), idle_days: held(storage.idle_days), nightly: held(storage.nightly) },
         {
           enabled: 'Seti cleans rebuildable folders of idle agents by itself',
           idle_days: 'Days idle before an agent is cleaned: 7, 14 or 30',
+          nightly:
+            "Each night Seti removes finished clones, idle /tmp entries, caches and agents' unused rebuildable folders",
         },
       ),
       backup_folder: backupFolderInput.shape.folder,

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { ConversationSearchResult, MessageBody } from '@seti/shared'
+import { DEFAULT_EMBEDDING_DIMENSIONS, type ConversationSearchResult, type MessageBody } from '@seti/shared'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from './app.js'
 import { searchConversations, type ConversationSearchInput } from './conversation-search.js'
@@ -14,7 +14,7 @@ import { createWorkspace } from './workspaces.js'
 
 const app = createApp()
 const { send } = userApi(app)
-const vectorAvailable = await eaIndex.enableVector()
+const vectorAvailable = await eaIndex.enableVector(DEFAULT_EMBEDDING_DIMENSIONS)
 const TEAL = '#14b8a6'
 
 const prompt = (text: string): MessageBody => ({ kind: 'prompt', payload: { text } })

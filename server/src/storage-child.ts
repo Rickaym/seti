@@ -5,7 +5,7 @@ import { probeDocker } from './docker-engine.js'
 import { errorText } from './error-text.js'
 import { bornMs, findCandidates, lastChange, reposWithin } from './folder-scans.js'
 import { heapPressed } from './heap-watch.js'
-import { lastUses, lookAt, unusedIn } from './idle-walk.js'
+import { lastUses } from './idle-walk.js'
 import type { FromWorker, ScanEntry, StorageJob, ToWorker, WalkedWire } from './storage-worker-protocol.js'
 
 interface Queued {
@@ -127,10 +127,6 @@ async function perform({ id, job }: Queued): Promise<unknown> {
       return reposWithin(job.dir)
     case 'candidates':
       return findCandidates(job.inside, job.from)
-    case 'unused':
-      return unusedIn(job.ask, stop)
-    case 'look':
-      return lookAt(job.target, stop)
     case 'used':
       return lastUses(job.dirs, job.use, stop)
     case 'docker':

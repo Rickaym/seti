@@ -2,7 +2,6 @@ import { FILES_TREE_ROOT, type FileRoot } from '@seti/shared'
 import type { ComponentProps } from 'react'
 import { FileList, type ListedEntry } from '@/panels/files/FileList'
 import { FileTree } from '@/panels/files/FileTree'
-import { filesLinkUrl } from '@/panels/files/files-api'
 
 /** The recent files are the list's own place, not a root of the agent. */
 export const RECENT = 'recent'
@@ -34,12 +33,12 @@ function ListBody({
   }
   return (
     <FileList
+      taskId={taskId}
       entries={listing.entries}
       roots={roots}
       showWhere={recent}
       empty={recent ? 'No files changed since the agent started.' : 'This folder is empty.'}
       onOpen={onOpen}
-      linkOf={(entry) => filesLinkUrl(taskId, entry)}
     />
   )
 }

@@ -27,24 +27,28 @@ export function ResourcesPage() {
           {error}
         </div>
       )}
-      <div className="mb-4 space-y-4">
+      <div className="space-y-4">
+        {data === undefined ? (
+          <p className="text-sm text-muted-foreground">Loading...</p>
+        ) : (
+          <>
+            <AnomalyList anomalies={data.anomalies} />
+            <HostCard host={data.host} history={data.history} anomalies={data.anomalies} />
+            <TasksCard resources={data} />
+          </>
+        )}
         <MemoryCapCard />
         <CpuCapCard />
+        {data !== undefined && (
+          <>
+            <ComponentsCard components={data.components} />
+            <p className="text-xs text-muted-foreground">
+              The sampler reads /proc every {data.interval_s} s and keeps the last hour; each sample takes{' '}
+              {data.sampler.wall_ms.toFixed(1)} ms, {data.sampler.cpu_ms.toFixed(1)} ms of it on the CPU.
+            </p>
+          </>
+        )}
       </div>
-      {data === undefined ? (
-        <p className="text-sm text-muted-foreground">Loading...</p>
-      ) : (
-        <div className="space-y-4">
-          <AnomalyList anomalies={data.anomalies} />
-          <HostCard host={data.host} history={data.history} anomalies={data.anomalies} />
-          <TasksCard resources={data} />
-          <ComponentsCard components={data.components} />
-          <p className="text-xs text-muted-foreground">
-            The sampler reads /proc every {data.interval_s} s and keeps the last hour; each sample takes{' '}
-            {data.sampler.wall_ms.toFixed(1)} ms, {data.sampler.cpu_ms.toFixed(1)} ms of it on the CPU.
-          </p>
-        </div>
-      )}
     </SettingsBody>
   )
 }

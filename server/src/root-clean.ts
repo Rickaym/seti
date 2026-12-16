@@ -1,8 +1,8 @@
 import path from 'node:path'
 import type { Task } from '@seti/shared'
-import { heldMerged, heldPrs } from './dreams/clone-prs.js'
 import { graceReason, idleTmpEntries, kindOf, moveGraceEnds, unsavedInTmp } from './root-tmp.js'
 import { cachedSize } from './size-cache.js'
+import { heldMerged, heldPrs } from './sweeps/clone-prs.js'
 
 /** One /tmp entry Clean takes: a file's own size, or a folder's last measured one. */
 interface TmpTarget {

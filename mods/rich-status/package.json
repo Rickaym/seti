@@ -1,7 +1,7 @@
 {
   "name": "@seti/mod-rich-status",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.2.4",
   "type": "module",
   "exports": {
     "./server": "./server.ts",

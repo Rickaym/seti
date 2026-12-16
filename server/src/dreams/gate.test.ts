@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { claudeToolCall, type DreamReport } from '@seti/shared'
 import { afterAll, describe, expect, it } from 'vitest'
+import { sensitiveKeys } from '../sensitive.js'
 import { denialKind, dreamGate, type DreamPlaces } from './gate.js'
 import { dreamTools } from './tools.js'
 
@@ -56,6 +57,37 @@ describe('dreamGate', () => {
     )
     expect(await gate('Write', { file_path: path.join(memory, '.consolidate-lock'), content: '1' })).toMatch(/hidden/)
     expect(await gate('Write', { file_path: path.join(memory, 'blob.bin'), content: 'x' })).toMatch(/not text/)
+  })
+
+  it('refuses a memory line with a contact, a secret or a credential path, but not one already there', async () => {
+    const file = path.join(memory, 'contacts.md')
+    fs.writeFileSync(file, '- ask ops@example.com first\n')
+    const phone = await gate('Write', {
+      file_path: file,
+      content: '- ask ops@example.com first\n- call +44 20 7946 0958\n',
+    })
+    expect(phone).toMatch(/^Memory never keeps .*holding: phone number\. Write the line without it/)
+    expect(denialKind(phone ?? '')).toBe('sensitive')
+    expect(phone).not.toContain('7946')
+    const edit = { file_path: file, old_string: 'first', new_string: 'first\n- token in ~/.config/gh-token' }
+    expect(await gate('Edit', edit)).toMatch(/holding: credential path\./)
+    expect(
+      await gate('Write', { file_path: file, content: '- ask ops@example.com first\n- rebase daily\n' }),
+    ).toBeNull()
+    expect(
+      await gate('Edit', { file_path: file, old_string: 'ask ops@example.com', new_string: 'ask ops@example.com' }),
+    ).toBeNull()
+  })
+
+  it('lets a dream move, merge or re-tag a value memory held before it, and refuses a new one', async () => {
+    const known = sensitiveKeys('- Ahmet (vendor): +90 533 444 55 66\n- ask ops@example.com first\n')
+    const held = { ...places, known }
+    const write = async (file: string, content: string) =>
+      dreamGate(claudeToolCall('call', 'Write', { file_path: path.join(memory, file), content }), held, memory)
+    expect(await write('vendors.md', '- Ahmet (vendor): +90 533 444 55 66\n')).toBeNull()
+    expect(await write('vendors.md', '- Ahmet, our vendor: +90 533 444 55 66 [user 2026-12-01]\n')).toBeNull()
+    expect(await write('vendors.md', '- Ahmet +90 533 444 55 66 or ops@example.com\n')).toBeNull()
+    expect(await write('vendors.md', '- Ahmet +90 533 444 55 67\n')).toMatch(/holding: phone number\./)
   })
 
   it('refuses a write that carries a credential, in Write, Edit and MultiEdit', async () => {

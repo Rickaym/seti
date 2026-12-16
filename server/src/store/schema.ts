@@ -1,93 +1,57 @@
 import type { Migration } from './migration.js'
 import {
-  ACCESS_DEFAULTS,
   CREDENTIAL_ACCESS,
-  CREDENTIAL_PROFILES,
   DEFAULT_CREDENTIAL_REGION,
   MCP_HOST_SERVERS,
   MCP_MARKS,
   MCP_MOD_MARKS,
-  MCP_SELECTION,
   MCP_SLACK_CLIENTS,
 } from './schema-access.js'
-import { AGENT_GUIDE, SETI_GUIDE_PACK } from './schema-agent-guide.js'
-import { ARCHIVE_FILES, REPEAT_GUARD, RESTART_RESUME, TASK_ARCHIVE } from './schema-archive.js'
 import { TASK_ASIDE } from './schema-asides.js'
-import { AUTH_NOTICES, SETI_AUTH, seedAuthSeen } from './schema-auth.js'
+import { AUTH_NOTICES, seedAuthSeen } from './schema-auth.js'
 import { AWAY, AWAY_LAST_HOURS, AWAY_MODES, REQUEST_ACKS } from './schema-away.js'
 import { BACKUP_RUNS } from './schema-backup.js'
-import { CHANGE_REQUESTS } from './schema-change-requests.js'
-import { CHANGELOG } from './schema-changelog.js'
-import { COMPACT_RULES } from './schema-compact.js'
-import { CONNECTION_BODY, CONNECTIONS, secretsToConnections } from './schema-connections.js'
-import {
-  recountTaskCosts,
-  SECOND_OPINION_REVIEWS,
-  TASK_COST_SESSION,
-  TASK_SECOND_OPINION,
-  TASK_SIDE_CHAT_COST,
-} from './schema-cost.js'
-import { CPU_CAPS } from './schema-cpu.js'
-import { ANDROID_OVERRIDE, DEVICE_SHOW_NAMES, DEVICES, dropOfficialAndroidRow } from './schema-devices.js'
+import { CONNECTION_BODY } from './schema-connections.js'
+import { SECOND_OPINION_REVIEWS, TASK_SECOND_OPINION } from './schema-cost.js'
 import { DISK_FLOOR, DISK_WATCH, ROOM_WAIT_RESOURCE } from './schema-disk.js'
 import {
   DREAM_CLONE_SWEEP,
   DREAM_MEMORY_MEASURES,
   DREAM_NIGHTS,
+  DREAM_NOTE_FILTER,
   DREAM_PROMPT_VERSION,
   DREAM_PROPOSALS,
   DREAM_RUNS,
   DREAM_TIDIES,
 } from './schema-dreams.js'
 import {
-  ATTENTION_TIERS,
-  EA_CONTEXT_PACKS,
-  EA_FORM_OF_ADDRESS,
   EA_ASK_WORD,
   EA_LANGUAGE,
-  EA_INBOX,
-  EA_INBOX_COALESCE,
   EA_INBOX_RELAYS,
   EA_PASS_TASKS_ON,
   EA_PROVIDER,
-  EA_INBOX_URGENT,
-  EA_INDEX,
-  EA_JOIN_ON_OPEN,
-  EA_REPLIES,
-  EA_USAGE,
+  SEARCH_EMBEDDER,
+  EA_INDEX_REREAD,
 } from './schema-ea.js'
+import { EARLY_MIGRATIONS } from './schema-early.js'
 import { MESSAGE_EVENTS } from './schema-events.js'
 import { FOLDER_SETTINGS_WATCH } from './schema-folder-settings.js'
 import { FOLDER_SIZES, ROOT_SIZES } from './schema-folder-sizes.js'
-import { INITIAL } from './schema-initial.js'
-import { KNOWLEDGE } from './schema-knowledge.js'
-import { MEMORY_CAPS } from './schema-memory.js'
 import { MODEL_ENDPOINTS } from './schema-model-endpoints.js'
-import { MOD_UPDATES_WAIT, MODS_RUNTIME } from './schema-mods-runtime.js'
-import {
-  BLOBS_ONE_STYLE,
-  MOD_DOCUMENTS,
-  MODS,
-  PREVIEWS_MOD,
-  REQUIRED_MODS,
-  USER_THEME,
-  WEATHER_LOOKUPS_OFF,
-} from './schema-mods.js'
+import { MOD_UPDATES_WAIT } from './schema-mods-runtime.js'
+import { MOD_DOCUMENTS, WEATHER_LOOKUPS_OFF } from './schema-mods.js'
 import { NODE_CURSORS, NODE_PROMPTS } from './schema-node.js'
-import { NOTIFY_SCOPE, NOTIFICATIONS, PUSH_DELIVERY } from './schema-notifications.js'
+import { NOTIFY_SCOPE, PUSH_DELIVERY } from './schema-notifications.js'
 import { POLICY_SHADOW, STARTER_RULE_DECLINES } from './schema-policy.js'
-import { CHANNEL_EVENT_ROUTING, CHANNEL_RUN_DUE, POLLER_CHANNELS } from './schema-pollers.js'
 import { PR_LIST_CACHE, TASK_PR_QUIET_UNTIL } from './schema-prs.js'
-import { QUESTION_SECRETS, QUESTION_SERVER, QUESTIONS } from './schema-questions.js'
+import { QUESTION_SERVER } from './schema-questions.js'
 import { EGRESS_DAYS, SOCKET_DAYS } from './schema-reach.js'
-import { DROP_ROUTINES, REMINDER_CHANNELS, REMINDER_CRON } from './schema-reminders.js'
 import { SESSION_RESCRUB } from './schema-rescrub.js'
 import { RESTART_CUTS } from './schema-restart.js'
-import { PACK_KIND, retireBuiltinRoles, ROLE_RUNTIME, rolesToPacks } from './schema-roles.js'
+import { retireBuiltinRoles, ROLE_RUNTIME } from './schema-roles.js'
 import { AGENT_ROOT_MOVES } from './schema-root-moves.js'
-import { MESSAGE_SEARCH, MESSAGE_SEARCH_STATS, MESSAGE_SEARCH_TALK, MESSAGE_TIME } from './schema-search.js'
+import { MESSAGE_SEARCH_STATS } from './schema-search.js'
 import {
-  CLAUDE_LOGINS,
   PERMISSION_REQUEST_CALL,
   PERMISSION_REQUEST_DESCRIPTION,
   PERMISSION_REQUEST_EDITED,
@@ -97,42 +61,19 @@ import {
   PERMISSION_REVIEW,
   PERMISSION_RULE_HITS,
   PERMISSION_TIMEOUT,
-  PERMISSIONS,
-  SANDBOX_AWS,
-  SANDBOX_SSH,
-  SECRET_ENV,
-  SECRETS,
 } from './schema-security.js'
-import { CLIENT_SENDS } from './schema-sends.js'
 import { TASK_WORKERS, workersLevelToSelf, workersSwitch } from './schema-seti-levels.js'
 import { SHARED_TOOLS } from './schema-shared-tools.js'
-import { PUBLIC_ADDRESSES, SHARE_FOLLOW, SHARE_LIVE, SHARE_PREVIEWS, SHARE_RENDER, SHARES } from './schema-shares.js'
+import { PUBLIC_ADDRESSES, SHARE_FOLLOW, SHARE_LIVE, SHARE_RENDER } from './schema-shares.js'
 import { SLACK_NAMES } from './schema-slack-names.js'
 import { SOURCE_ITEM_BRANCHES, SOURCE_ITEMS } from './schema-sources.js'
-import { loginsToHosts, SSH_HOST_KEYS } from './schema-ssh-keys.js'
-import { importSshHosts, SSH_HOSTS } from './schema-ssh.js'
-import { STORAGE_SETTINGS, WORK_FOLDER_CLAIMS } from './schema-storage.js'
+import { STORAGE_NIGHTLY_CLEAN, STORAGE_SETTINGS, TASK_FILE_PINS, WORK_FOLDER_CLAIMS } from './schema-storage.js'
 import {
-  AGENT_START,
-  AGENT_WAITS,
-  DROP_THINKING_ESTIMATES,
-  OWN_PROMPT_INDEX,
-  PERMISSION_MODE_AUTO,
-  PR_HELD_INPUT,
-  SUBTASK_PR,
-  TASK_BYPASS_UNTIL,
-  TASK_CLOSING_LINE,
   TASK_HOME_ACCESS,
   TASK_TURN_ENDED_AT,
-  TASK_COLOR_HEX,
-  TASK_DIRS,
   TASK_MODEL_FALLBACK,
-  TASK_SETI_CONTROL,
-  TASK_SETI_LEVEL,
   TASK_SETI_LEVEL_WORKERS,
   TASK_DIR_READ_ONLY,
-  TASK_WORKTREE_BACKFILL,
-  TRIM_SESSION_INIT,
   TASK_RUNTIME,
   CODEX_RULES_DECIDE_DEFAULT,
   CODEX_SETTINGS,
@@ -148,15 +89,7 @@ import {
   TASK_UNSANDBOXED_PROXY,
   LIMIT_WAITS,
 } from './schema-tasks.js'
-import {
-  EA_DOC_NO_DIRECT,
-  TEAM_ACTIVE_HANDLE,
-  TEAM_CHAT,
-  TEAM_DIRECT,
-  TEAM_MEMBER_DEAFENED,
-  TEAM_MESSAGE_CLIENT_ID,
-  TEAM_MESSAGE_SELF_HEADERS,
-} from './schema-team.js'
+import { TEAM_ACTIVE_HANDLE, TEAM_MEMBER_DEAFENED, TEAM_MESSAGE_CLIENT_ID } from './schema-team.js'
 import {
   CHANNEL_THREAD_SERVICE,
   DROP_FOLLOW_DEFAULTS,
@@ -168,118 +101,11 @@ import {
   THREAD_READERS,
 } from './schema-threads.js'
 import { ACCOUNT_READINGS, TOOL_USAGE } from './schema-usage.js'
-import { DROP_ESLINTCACHE_DEFAULT, WARM_CACHES } from './schema-warm-caches.js'
-import {
-  CHANNEL_SECRET_PENDING,
-  CHANNEL_SENDER,
-  CHANNEL_SOURCE_MODS,
-  CHANNEL_SUBSCRIPTION_DELIVERY,
-  CHANNEL_SUBSCRIPTIONS,
-  EA_CHANNEL_MODE,
-  WEBHOOK_CHANNELS,
-  WEBHOOK_FILTERS,
-} from './schema-webhooks.js'
+import { CHANNEL_SENDER, CHANNEL_SUBSCRIPTION_DELIVERY, WEBHOOK_FILTERS } from './schema-webhooks.js'
 import { WHATSAPP_NAMES } from './schema-whatsapp-names.js'
-import { WORKSPACE_GRIDS, WORKSPACES } from './schema-workspaces.js'
 
 export const MIGRATIONS: readonly Migration[] = [
-  { version: 1, name: 'initial', sql: INITIAL },
-  { version: 2, name: 'ea_inbox', sql: EA_INBOX },
-  { version: 3, name: 'ea_index', sql: EA_INDEX },
-  { version: 4, name: 'team_chat', sql: TEAM_CHAT },
-  { version: 5, name: 'subtask_pr', sql: SUBTASK_PR },
-  { version: 7, name: 'ea_inbox_urgent', sql: EA_INBOX_URGENT },
-  { version: 8, name: 'webhook_channels', sql: WEBHOOK_CHANNELS },
-  { version: 9, name: 'task_archive', sql: TASK_ARCHIVE },
-  { version: 10, name: 'drop_thinking_estimates', sql: DROP_THINKING_ESTIMATES },
-  { version: 11, name: 'secrets', sql: SECRETS },
-  { version: 12, name: 'sandbox_aws', sql: SANDBOX_AWS },
-  { version: 13, name: 'sandbox_ssh', sql: SANDBOX_SSH },
-  { version: 14, name: 'channel_secret_pending', sql: CHANNEL_SECRET_PENDING },
-  { version: 15, name: 'task_dirs', sql: TASK_DIRS + TASK_WORKTREE_BACKFILL },
-  { version: 16, name: 'task_pinned', sql: 'ALTER TABLE task ADD COLUMN pinned BOOLEAN NOT NULL DEFAULT false;' },
-  { version: 17, name: 'ea_join_on_open', sql: EA_JOIN_ON_OPEN },
-  { version: 18, name: 'channel_subscriptions', sql: CHANNEL_SUBSCRIPTIONS },
-  { version: 19, name: 'poller_channels', sql: POLLER_CHANNELS },
-  { version: 20, name: 'mcp_selection', sql: MCP_SELECTION },
-  { version: 21, name: 'credential_profiles', sql: CREDENTIAL_PROFILES },
-  { version: 22, name: 'agent_guide', sql: AGENT_GUIDE },
-  { version: 23, name: 'seti_guide_pack', sql: SETI_GUIDE_PACK },
-  { version: 24, name: 'access_defaults', sql: ACCESS_DEFAULTS },
-  { version: 25, name: 'agent_start', sql: AGENT_START },
-  { version: 26, name: 'ssh_hosts', sql: SSH_HOSTS, run: importSshHosts },
-  { version: 27, name: 'warm_caches', sql: WARM_CACHES },
-  { version: 28, name: 'drop_eslintcache_default', sql: DROP_ESLINTCACHE_DEFAULT },
-  { version: 29, name: 'message_search', sql: MESSAGE_SEARCH },
-  { version: 30, name: 'task_role', sql: 'ALTER TABLE task ADD COLUMN role TEXT;' },
-  { version: 31, name: 'roles_as_packs', sql: PACK_KIND, run: rolesToPacks },
-  { version: 32, name: 'ea_context_packs', sql: EA_CONTEXT_PACKS },
-  { version: 33, name: 'memory_caps', sql: MEMORY_CAPS },
-  { version: 34, name: 'team_delivery_now', sql: "UPDATE team_delivery SET mode = 'now' WHERE mode = 'interrupt';" },
-  { version: 35, name: 'task_seti_control', sql: TASK_SETI_CONTROL },
-  { version: 36, name: 'task_color', sql: 'ALTER TABLE task ADD COLUMN color TEXT;' },
-  { version: 37, name: 'task_color_hex', sql: TASK_COLOR_HEX },
-  { version: 38, name: 'task_cost_session', sql: TASK_COST_SESSION, run: recountTaskCosts },
-  { version: 39, name: 'claude_logins', sql: CLAUDE_LOGINS },
-  { version: 40, name: 'workspaces', sql: WORKSPACES },
-  { version: 41, name: 'notifications', sql: NOTIFICATIONS },
-  { version: 42, name: 'task_status_line', sql: 'ALTER TABLE task ADD status_line TEXT, ADD status_line_at TEXT;' },
-  { version: 43, name: 'agent_waits', sql: AGENT_WAITS },
-  { version: 44, name: 'workspace_grids', sql: WORKSPACE_GRIDS },
-  { version: 45, name: 'task_unseen', sql: 'ALTER TABLE task ADD COLUMN unseen BOOLEAN NOT NULL DEFAULT false;' },
-  { version: 46, name: 'task_asking', sql: 'ALTER TABLE task ADD COLUMN asking BOOLEAN NOT NULL DEFAULT false;' },
-  { version: 47, name: 'team_message_self_headers', sql: TEAM_MESSAGE_SELF_HEADERS },
-  { version: 48, name: 'ea_channel_mode', sql: EA_CHANNEL_MODE },
-  { version: 51, name: 'permissions', sql: PERMISSIONS },
-  { version: 52, name: 'seti_auth', sql: SETI_AUTH },
-  { version: 53, name: 'devices', sql: DEVICES },
-  { version: 54, name: 'reminder_channels', sql: REMINDER_CHANNELS },
-  { version: 55, name: 'android_override', sql: ANDROID_OVERRIDE, run: dropOfficialAndroidRow },
-  { version: 56, name: 'permission_mode_auto', sql: PERMISSION_MODE_AUTO },
-  { version: 57, name: 'message_search_talk', sql: MESSAGE_SEARCH_TALK },
-  { version: 58, name: 'ssh_host_keys', sql: SSH_HOST_KEYS, run: loginsToHosts },
-  { version: 59, name: 'archive_files', sql: ARCHIVE_FILES },
-  { version: 60, name: 'changelog', sql: CHANGELOG },
-  { version: 61, name: 'compact_rules', sql: COMPACT_RULES },
-  { version: 62, name: 'secret_env', sql: SECRET_ENV },
-  { version: 63, name: 'client_sends', sql: CLIENT_SENDS },
-  { version: 64, name: 'channel_run_due', sql: CHANNEL_RUN_DUE },
-  { version: 65, name: 'channel_event_routing', sql: CHANNEL_EVENT_ROUTING },
-  { version: 66, name: 'task_message_created', sql: MESSAGE_TIME },
-  { version: 67, name: 'pr_held_input', sql: PR_HELD_INPUT },
-  { version: 68, name: 'shares', sql: SHARES },
-  { version: 69, name: 'cpu_caps', sql: CPU_CAPS },
-  { version: 70, name: 'share_previews', sql: SHARE_PREVIEWS },
-  { version: 71, name: 'task_bypass_until', sql: TASK_BYPASS_UNTIL },
-  { version: 72, name: 'device_show_names', sql: DEVICE_SHOW_NAMES },
-  { version: 73, name: 'drop_routines', sql: DROP_ROUTINES },
-  { version: 74, name: 'reminder_cron', sql: REMINDER_CRON },
-  { version: 75, name: 'task_side_chat_cost', sql: TASK_SIDE_CHAT_COST },
-  { version: 76, name: 'task_seti_level', sql: TASK_SETI_LEVEL },
-  { version: 77, name: 'change_requests', sql: CHANGE_REQUESTS },
-  { version: 78, name: 'connections', sql: CONNECTIONS, run: secretsToConnections },
-  { version: 79, name: 'task_message_own_prompt', sql: OWN_PROMPT_INDEX },
-  { version: 80, name: 'team_direct', sql: TEAM_DIRECT },
-  { version: 81, name: 'ea_doc_no_direct', sql: EA_DOC_NO_DIRECT },
-  { version: 82, name: 'ea_replies', sql: EA_REPLIES },
-  { version: 83, name: 'mods', sql: MODS },
-  { version: 84, name: 'user_theme', sql: USER_THEME },
-  { version: 85, name: 'channel_source_mods', sql: CHANNEL_SOURCE_MODS },
-  { version: 86, name: 'mods_runtime', sql: MODS_RUNTIME },
-  { version: 87, name: 'previews_mod', sql: PREVIEWS_MOD },
-  { version: 88, name: 'required_mods', sql: REQUIRED_MODS },
-  { version: 89, name: 'task_closing_line', sql: TASK_CLOSING_LINE },
-  { version: 90, name: 'ea_usage', sql: EA_USAGE },
-  { version: 91, name: 'ea_inbox_coalesce', sql: EA_INBOX_COALESCE },
-  { version: 92, name: 'attention_tiers', sql: ATTENTION_TIERS },
-  { version: 93, name: 'restart_resume', sql: RESTART_RESUME },
-  { version: 94, name: 'blobs_one_style', sql: BLOBS_ONE_STYLE },
-  { version: 95, name: 'ea_form_of_address', sql: EA_FORM_OF_ADDRESS },
-  { version: 96, name: 'trim_session_init', sql: TRIM_SESSION_INIT },
-  { version: 97, name: 'repeat_guard', sql: REPEAT_GUARD },
-  { version: 98, name: 'knowledge', sql: KNOWLEDGE },
-  { version: 99, name: 'questions', sql: QUESTIONS },
-  { version: 100, name: 'question_secrets', sql: QUESTION_SECRETS },
+  ...EARLY_MIGRATIONS,
   { version: 101, name: 'task_aside', sql: TASK_ASIDE },
   { version: 102, name: 'task_model_fallback', sql: TASK_MODEL_FALLBACK },
   { version: 103, name: 'ea_language', sql: EA_LANGUAGE },
@@ -393,4 +219,9 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 212, name: 'away_last_hours', sql: AWAY_LAST_HOURS },
   { version: 213, name: 'message_search_stats', sql: MESSAGE_SEARCH_STATS },
   { version: 214, name: 'task_folder', sql: TASK_FOLDER },
+  { version: 215, name: 'search_embedder', sql: SEARCH_EMBEDDER },
+  { version: 216, name: 'ea_index_reread', sql: EA_INDEX_REREAD },
+  { version: 217, name: 'dream_note_filter', sql: DREAM_NOTE_FILTER },
+  { version: 218, name: 'task_file_pins', sql: TASK_FILE_PINS },
+  { version: 219, name: 'storage_nightly_clean', sql: STORAGE_NIGHTLY_CLEAN },
 ]

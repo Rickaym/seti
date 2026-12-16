@@ -77,7 +77,11 @@ export const SECTION_DEFAULTS: SectionDefaults = {
     },
   }),
   'agents.storage': () => ({
-    auto_clean: { enabled: STORAGE_SCHEDULE_DEFAULTS.enabled, idle_days: STORAGE_SCHEDULE_DEFAULTS.idle_days },
+    auto_clean: {
+      enabled: STORAGE_SCHEDULE_DEFAULTS.enabled,
+      idle_days: STORAGE_SCHEDULE_DEFAULTS.idle_days,
+      nightly: STORAGE_SCHEDULE_DEFAULTS.nightly,
+    },
     backup_folder: BACKUP_DIR,
   }),
   'agents.channels': () => ({ channels: {}, poller_access: {}, thread_replies: {} }),
