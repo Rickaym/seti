@@ -125,12 +125,12 @@ describe('the log in words', () => {
     expect(runLine({ ...RUN, refused: 0, filtered: 2 })).toBe(
       'done, 42 s, $0.12, freed 2 GB, memory 40 KB to 30 KB, 2 sensitive lines kept out of memory',
     )
-    expect(pendingText(1)).toMatch(/^Dreams wrote into the memory of 1 agent before .* keeps an Undo\.$/)
+    expect(pendingText(1)).toMatch(/^Dreams wrote into the memory of 1 agent before .* not the value\.$/)
     const row = { task_id: 't', title: 'Builder', at: '2026-12-15T00:00:00.000Z', cleaned: 3, own: 1, undo: [] }
     expect(cleanupLine(row)).toBe('removed 3 sensitive lines dreams wrote, left 1 line the agent or you wrote')
     expect(cleanupLine({ ...row, cleaned: 1, own: 0 })).toBe('removed 1 sensitive line dreams wrote')
     expect(cleanedText({ agents: 2, cleaned: 3, own: 1, left: 1 })).toBe(
-      'Checked 2 agents: removed 3 sensitive lines. 1 agent at work waits for its next dream.',
+      'Checked 2 agents: removed 3 sensitive lines. 1 agent at work waits for the next Clean notes.',
     )
   })
 

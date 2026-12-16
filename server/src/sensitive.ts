@@ -1,13 +1,16 @@
 import { REDACTED } from './scrub-session.js'
 import { credentialFindings, redactCredentials } from './scrub.js'
+import { bare, credentialPath } from './sensitive-paths.js'
 
 /** What Seti keeps out of the notes it writes: personal contact details, secrets and their files. */
 export type SensitiveKind = 'phone number' | 'email address' | 'secret' | 'credential path'
 
-interface Span {
+/** One value in a line, with the key that names the same value wherever it is written. */
+export interface SensitiveSpan {
   kind: SensitiveKind
   start: number
   end: number
+  key: string
 }
 
 /** What a line says in place of each kind once its value is out. */
@@ -18,28 +21,51 @@ const PLACEHOLDER: Record<SensitiveKind, string> = {
   'credential path': 'the credential file',
 }
 
+function keyOf(kind: SensitiveKind, value: string): string {
+  if (kind === 'phone number') {
+    return `phone:${value.replace(/\D/g, '')}`
+  }
+  return kind === 'email address' ? `email:${value.toLowerCase()}` : `${kind}:${value}`
+}
+
+const span = (kind: SensitiveKind, start: number, value: string): SensitiveSpan => ({
+  kind,
+  start,
+  end: start + value.length,
+  key: keyOf(kind, value),
+})
+
 /** Not inside an id, issue, path, port, version, URL or longer number. */
 const LEAD = String.raw`(?<![\w#/.:@=+-])`
 const TAIL = String.raw`(?![\w/@]|[.:-]?\d)`
 const PHONE_SHAPES = [
   String.raw`\+\d{1,3}(?:[ .-]?\(?\d{1,4}\)?){2,5}`,
   String.raw`\(?0\d{1,4}\)?(?:[ -]\d{2,4}){2,4}`,
+  String.raw`0 \(?\d{3}\)?(?: \d{2,4}){2,3}`,
   String.raw`\(\d{3}\) ?\d{3}-\d{4}`,
   String.raw`\d{3}-\d{3}-\d{4}`,
 ]
 const PHONE = new RegExp(`${LEAD}(?:${PHONE_SHAPES.join('|')})${TAIL}`, 'g')
-const PHONE_WORD = /\b(?:phone|tel|telephone|mobile|cell|whatsapp|sms|fax|hotline|call)\b[^\n\d#+(]{0,12}/gi
+const PHONE_WORDS = String.raw`phone|tel|telephone|mobile|cell|whatsapp|sms|fax|hotline|call`
+/** A phone word, then at most a label such as `number`, `:` or `on`, right before the digits. */
+const PHONE_WORD = new RegExp(
+  String.raw`\b(?:${PHONE_WORDS})\b(?:\s{0,3}(?:number|no\.|nr\.?))?(?:\s{0,3}(?:[:#=-]|on|at|is))?\s{0,3}`,
+  'gi',
+)
 const PHONE_AFTER_WORD = new RegExp(`^\\+?\\(?\\d[\\d ().-]{5,18}\\d${TAIL}`)
-const DATE = /\d{4}[-./]\d{1,2}[-./]\d{1,2}|\d{1,2}[-./]\d{1,2}[-./]\d{4}/
+/** A match that is only a date, such as `2026-12-15` or `15.12.2026`. */
+const DATE = /^\s{0,4}(?:\d{4}[-./]\d{1,2}[-./]\d{1,2}|\d{1,2}[-./]\d{1,2}[-./]\d{4})\s{0,4}$/
+/** File modes such as `0644 0600 0755`, which share the shape of a local number. */
+const MODES = /^0[0-7]{3}(?: 0[0-7]{3})+$/
 
 const digits = (text: string) => text.replace(/\D/g, '').length
 
-function phoneSpans(line: string): Span[] {
-  const found: Span[] = []
+function phoneSpans(line: string): SensitiveSpan[] {
+  const found: SensitiveSpan[] = []
   const add = (start: number, text: string, least: number) => {
     const count = digits(text)
-    if (count >= least && count <= 15 && !DATE.test(text)) {
-      found.push({ kind: 'phone number', start, end: start + text.length })
+    if (count >= least && count <= 15 && !DATE.test(text) && !MODES.test(text)) {
+      found.push(span('phone number', start, text))
     }
   }
   for (const match of line.matchAll(PHONE)) {
@@ -55,107 +81,100 @@ function phoneSpans(line: string): Span[] {
   return found
 }
 
-const EMAIL = /(?<![\w.%+/:-])[\w.%+-]{1,64}@[a-z\d-]{1,63}(?:\.[a-z\d-]{1,63}){0,8}\.[a-z]{2,24}\b(?![:/@\w-])/gi
+const EMAIL = /(?<![\w.%+/-])[\w.%+-]{1,64}@[a-z\d-]{1,63}(?:\.[a-z\d-]{1,63}){0,8}\.[a-z]{2,24}\b(?![:/@\w-])/gi
+/** A login an ssh-like command names, which reads like an address but reaches a host. */
+const LOGIN = /\b(?:ssh|scp|sftp|rsync|mosh)(?:\s{1,4}-\S{1,40}(?:\s{1,4}\d{1,5})?){0,4}\s{1,4}$/
+const NO_REPLY = /no-?reply/i
 
-const spansOf = (kind: SensitiveKind, line: string, pattern: RegExp, group = 0): Span[] =>
-  [...line.matchAll(pattern)].map((match) => {
-    const text = match[group] ?? ''
-    const start = match.index + match[0].lastIndexOf(text)
-    return { kind, start, end: start + text.length }
-  })
+function emailSpans(line: string): SensitiveSpan[] {
+  return [...line.matchAll(EMAIL)]
+    .filter((match) => !NO_REPLY.test(match[0]) && !LOGIN.test(line.slice(Math.max(0, match.index - 80), match.index)))
+    .map((match) => span('email address', match.index, match[0]))
+}
 
-/** A secret named by the word before it, with a value that mixes letters and digits. */
-const SECRET_KEY = String.raw`(?:passw(?:or)?d|pwd|secret|token|(?:api|access|private)[_-]?key|client[_-]?secret)`
-const SECRET_VALUE = String.raw`(?=[^\s"',;]*\d)(?=[^\s"',;]*[a-z])[^\s"',;$<{~/.][^\s"',;]{7,256}`
-const NAMED_SECRET = new RegExp(String.raw`\b${SECRET_KEY}\b["']?\s{0,4}[:=]\s{0,4}["']?(${SECRET_VALUE})`, 'gi')
+/** A secret named by the word that ends its name, with a value that mixes letters and digits. */
+const SECRET_KEY = String.raw`(?:passw(?:or)?d|pwd|secret|token|(?:api|access|private|secret|account)[_-]?key|client[_-]?secret)`
+const SECRET_VALUE = String.raw`(?=[^\s"'\x60,;]*\d)(?=[^\s"'\x60,;]*[a-z])[^\s"'\x60,;$<{~/.][^\s"'\x60,;]{7,256}`
+const NAMED_SECRET = new RegExp(
+  String.raw`(?<![\w.-])[\w.-]{0,64}?${SECRET_KEY}\b["']?\s{0,4}[:=]\s{0,4}["']?(${SECRET_VALUE})`,
+  'gi',
+)
 const BEARER = /\bbearer\s+([\w.~+/=-]{16,})/gi
 
-/** Files that hold keys or credentials whatever folder they are in. */
-const SECRET_FILES = [
-  /^\.env(?:\.[\w-]{1,64})?$/i,
-  /^(?:\.envrc|[._]netrc|\.pgpass|\.npmrc|\.pypirc|\.git-credentials|kubeconfig)$/i,
-  /^id_(?:rsa|dsa|ecdsa|ed25519)$/i,
-  /\.(?:pem|key|p12|pfx|jks|keystore|ppk|kdbx)$/i,
-]
-/** Env files that only show which names to fill in. */
-const ENV_EXAMPLE = /^\.env\.(?:example|sample|template|dist)$/i
-const secretFile = (name: string) => !ENV_EXAMPLE.test(name) && SECRET_FILES.some((rule) => rule.test(name))
-/** Folders that hold nothing but keys or credentials, Seti's own among them. */
-const SECRET_HOME = /^(?:\.aws|\.ssh|\.gnupg|\.kube)$/i
-const SECRET_FOLDER = /^(?:credentials|dev-credentials|secrets)$/i
-const SECRET_WORD = /token|secret|credential|passw(?:or)?d|api[-_]?key|private[-_]?key|service[-_]?account/i
-const DATA_EXTENSION = /^[^.]+(?:\.(?:txt|json|ya?ml|toml|ini|cfg|conf|env|token|secret|key))?$/i
-/** Folders of source code, docs and tests, whose names describe code rather than hold secrets. */
-const CODE_FOLDER = /^(?:src|lib|test|tests|__tests__|spec|packages|node_modules|docs)$/
+const groupSpans = (kind: SensitiveKind, line: string, pattern: RegExp): SensitiveSpan[] =>
+  [...line.matchAll(pattern)].map((match) => {
+    const value = match[1] ?? ''
+    return span(kind, match.index + match[0].lastIndexOf(value), value)
+  })
+
+/** A list marker or an opening backtick, which an env line may sit behind in a note. */
+const NOTE_LEAD = /^\s{0,8}(?:(?:[-*+]|\d{1,3}[.)])\s{1,4})?`?/
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
+
+/** The values the credential scrub would redact in a line, found by lining up its redacted text. */
+function credentialSpans(line: string): SensitiveSpan[] {
+  const lead = NOTE_LEAD.exec(line)?.[0] ?? ''
+  const body = line.slice(lead.length)
+  const parts = redactCredentials(body).split(REDACTED)
+  if (parts.length === 1) {
+    return credentialFindings(body).length > 0 ? [span('secret', lead.length, body)] : []
+  }
+  const values = new RegExp(`^${parts.map(escaped).join('([\\s\\S]+?)')}$`).exec(body)
+  if (values === null) {
+    return [span('secret', lead.length, body)]
+  }
+  const found: SensitiveSpan[] = []
+  let at = lead.length + (parts[0] ?? '').length
+  values.slice(1).forEach((value, i) => {
+    found.push(span('secret', at, value))
+    at += value.length + (parts[i + 1] ?? '').length
+  })
+  return found
+}
+
 const PATH_TOKEN = /[^\s`'"()<>[\]{},;|*]+/g
 
-/** A token without the sentence punctuation after it. */
-function bare(token: string): string {
-  let end = token.length
-  while (end > 0 && '.:!?'.includes(token.charAt(end - 1))) {
-    end -= 1
-  }
-  return token.slice(0, end)
-}
-
-function credentialPath(token: string): boolean {
-  const word = bare(token)
-  if (word.startsWith('@') || word.includes('://')) {
-    return false
-  }
-  const parts = word.split('/').filter((part) => part !== '' && part !== '~')
-  const last = parts.at(-1) ?? ''
-  const pathLike = word.includes('/') || /^[~.]/.test(word) || /\.\w+$/.test(word)
-  if (last.length > 1 && secretFile(last) && (pathLike || last.startsWith('id_'))) {
-    return true
-  }
-  if (!pathLike || parts.some((part) => SECRET_HOME.test(part))) {
-    return pathLike
-  }
-  if (parts.some((part) => CODE_FOLDER.test(part))) {
-    return false
-  }
-  return (
-    parts.slice(0, -1).some((part) => SECRET_FOLDER.test(part)) || (SECRET_WORD.test(last) && DATA_EXTENSION.test(last))
-  )
-}
-
-function pathSpans(line: string): Span[] {
-  return [...line.matchAll(PATH_TOKEN)]
+const pathSpans = (line: string): SensitiveSpan[] =>
+  [...line.matchAll(PATH_TOKEN)]
     .filter((match) => credentialPath(match[0]))
-    .map((match) => {
-      return { kind: 'credential path' as const, start: match.index, end: match.index + bare(match[0]).length }
-    })
-}
+    .map((match) => span('credential path', match.index, bare(match[0])))
 
-/** Every span of a line that holds a contact, a secret or a credential path, in line order. */
-function spans(line: string): Span[] {
+/** Every value of a line that is a contact, a secret or a credential path, in line order. */
+export function sensitiveSpans(line: string): SensitiveSpan[] {
   const found = [
+    ...credentialSpans(line),
+    ...groupSpans('secret', line, NAMED_SECRET),
+    ...groupSpans('secret', line, BEARER),
     ...phoneSpans(line),
-    ...spansOf('email address', line, EMAIL),
-    ...spansOf('secret', line, NAMED_SECRET, 1),
-    ...spansOf('secret', line, BEARER, 1),
+    ...emailSpans(line),
     ...pathSpans(line),
   ].sort((a, b) => (a.start === b.start ? b.end - a.end : a.start - b.start))
-  const kept: Span[] = []
-  for (const span of found) {
-    if ((kept.at(-1)?.end ?? 0) <= span.start) {
-      kept.push(span)
+  const kept: SensitiveSpan[] = []
+  for (const one of found) {
+    if ((kept.at(-1)?.end ?? 0) <= one.start) {
+      kept.push(one)
     }
   }
   return kept
 }
 
-/** The kinds of sensitive text in a text, each once, in a fixed order. */
-export function sensitiveKinds(text: string): SensitiveKind[] {
-  const kinds = new Set<SensitiveKind>()
-  for (const line of text.split('\n')) {
-    spans(line).forEach((span) => kinds.add(span.kind))
-    if (credentialFindings(line).length > 0) {
-      kinds.add('secret')
-    }
-  }
-  return (['phone number', 'email address', 'secret', 'credential path'] as const).filter((kind) => kinds.has(kind))
+/** The key of every sensitive value in a text. */
+export function sensitiveKeys(text: string): Set<string> {
+  return new Set(text.split('\n').flatMap((line) => sensitiveSpans(line).map((one) => one.key)))
+}
+
+const KIND_ORDER: readonly SensitiveKind[] = ['phone number', 'email address', 'secret', 'credential path']
+
+/** The kinds of the values in a text that `chosen` picks, each once, in a fixed order. */
+export function sensitiveKinds(text: string, chosen: (one: SensitiveSpan) => boolean = () => true): SensitiveKind[] {
+  const kinds = new Set(
+    text
+      .split('\n')
+      .flatMap((line) => sensitiveSpans(line))
+      .filter(chosen)
+      .map((one) => one.kind),
+  )
+  return KIND_ORDER.filter((kind) => kinds.has(kind))
 }
 
 /** Words that still carry a note once its values, source tags and markup are out. */
@@ -169,28 +188,35 @@ function meaningful(line: string): boolean {
   return (rest.match(/[a-z]{2,}/gi) ?? []).length >= MEANING_WORDS
 }
 
-/** A text with each contact, secret and credential path named by what it was in its place. */
-export function replaceSensitive(text: string): string {
-  return text
-    .split('\n')
-    .map((line) => {
-      let out = line
-      for (const span of spans(line).toReversed()) {
-        out = `${out.slice(0, span.start)}${PLACEHOLDER[span.kind]}${out.slice(span.end)}`
-      }
-      return redactCredentials(out).replaceAll(REDACTED, PLACEHOLDER.secret)
-    })
-    .join('\n')
+/** A line with the values `chosen` picks named by what they were, and whether any was. */
+export function replaceValues(
+  line: string,
+  chosen: (one: SensitiveSpan) => boolean = () => true,
+): { text: string; replaced: number; kept: number } {
+  const found = sensitiveSpans(line)
+  const picked = found.filter(chosen)
+  let text = line
+  for (const one of picked.toReversed()) {
+    text = `${text.slice(0, one.start)}${PLACEHOLDER[one.kind]}${text.slice(one.end)}`
+  }
+  return { text, replaced: picked.length, kept: found.length - picked.length }
 }
 
+/** A text with each contact, secret and credential path named by what it was in its place. */
+export const replaceSensitive = (text: string): string =>
+  text
+    .split('\n')
+    .map((line) => replaceValues(line).text)
+    .join('\n')
+
 /**
- * A line without its contacts, secrets and credential paths, each named by what it was; null when
- * too little is left to mean anything. A line with none comes back as it was.
+ * A line without the values `chosen` picks, each named by what it was; null when every value it
+ * held was picked and too little is left to mean anything. A line with none comes back as it was.
  */
-export function withoutSensitive(line: string): string | null {
-  const out = replaceSensitive(line)
-  if (out === line) {
+export function withoutSensitive(line: string, chosen?: (one: SensitiveSpan) => boolean): string | null {
+  const out = replaceValues(line, chosen)
+  if (out.replaced === 0) {
     return line
   }
-  return meaningful(out) ? out : null
+  return out.kept > 0 || meaningful(out.text) ? out.text : null
 }

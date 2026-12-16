@@ -223,26 +223,33 @@ function Night({ api, night, open, onChange }: NightProps) {
 function Notes({ api, notes, onChange }: { api: UiModApi; notes: NoteCleanups; onChange: () => void }) {
   const { Button } = api.kit
   const [result, setResult] = useState<NoteCleanupResult | null>(null)
+  const [running, setRunning] = useState(false)
   if (notes.pending === 0 && notes.done.length === 0 && result === null) {
     return null
   }
   const clean = () => {
-    api.dreams.cleanNotes().then(
-      (done) => {
-        setResult(done)
-        onChange()
-      },
-      (e: unknown) => {
-        api.kit.fail('Clean notes did not run', api.kit.errorText(e))
-      },
-    )
+    setRunning(true)
+    api.dreams
+      .cleanNotes()
+      .then(
+        (done) => {
+          setResult(done)
+          onChange()
+        },
+        (e: unknown) => {
+          api.kit.fail('Clean notes did not run', api.kit.errorText(e))
+        },
+      )
+      .finally(() => {
+        setRunning(false)
+      })
   }
   return (
     <section aria-label="Notes" className="grid gap-2 rounded-[14px] border border-border bg-card px-3.5 py-3">
       {notes.pending > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="min-w-0 flex-1 text-meta text-muted-foreground">{pendingText(notes.pending)}</p>
-          <Button size="sm" variant="outline" onClick={clean}>
+          <Button size="sm" variant="outline" onClick={clean} disabled={running}>
             <Eraser />
             Clean notes
           </Button>

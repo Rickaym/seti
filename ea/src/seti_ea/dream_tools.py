@@ -159,8 +159,8 @@ def _cleaned_line(done: Any) -> str:
     fields = done if isinstance(done, dict) else {}
     left = int(fields.get("left") or 0)
     own = int(fields.get("own") or 0)
-    wait = "waits for its" if left == 1 else "wait for their"
-    waiting = f" {plural(left, 'agent')} at work {wait} next dream window." if left else ""
+    wait = "waits" if left == 1 else "wait"
+    waiting = f" {plural(left, 'agent')} at work {wait} for the next Clean notes." if left else ""
     return (
         f"Clean notes checked {plural(int(fields.get('agents') or 0), 'agent')} and removed "
         f"{plural(int(fields.get('cleaned') or 0), 'sensitive line')} dreams wrote; "
@@ -366,10 +366,10 @@ class DreamTools:
     async def _clean_notes(self, args: Mapping[str, Any]) -> ToolResult:
         if not await self._gate.cleared(gate_key("dreams", "clean_notes"), arg_bool(args, "confirmed")):
             effect = (
-                "This runs Clean notes: Seti removes phone numbers, email addresses, secrets and "
-                "credential paths from the lines dreams wrote into the memory of every agent still "
-                "waiting for it. Lines the agents or the user wrote stay, and each changed file can "
-                "be undone."
+                "This runs Clean notes: Seti takes the phone numbers, email addresses, secrets and "
+                "credential paths dreams added out of the memory of every agent still waiting for it, "
+                "and out of that memory's history. Values the agents or the user wrote stay. Undo "
+                "puts back a removed line with each value named, not the value."
             )
             return ask("dreams", args, effect, "run Clean notes")
         try:

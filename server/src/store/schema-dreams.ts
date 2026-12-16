@@ -161,6 +161,7 @@ CREATE TABLE memory_cleanup (
   at TEXT NOT NULL,
   cleaned INTEGER NOT NULL,
   own INTEGER NOT NULL,
-  revisions JSONB NOT NULL
+  revisions JSONB NOT NULL,
+  complete BOOLEAN NOT NULL
 );
 `

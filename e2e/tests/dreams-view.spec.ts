@@ -33,7 +33,9 @@ test('Clean notes removes the sensitive line a dream wrote and keeps an Undo for
   const title = await dreamWrittenPhone()
   await openDreams(page)
   const notes = page.getByRole('region', { name: 'Notes' })
-  await expect(notes).toContainText(/lines the agent or you wrote stay, and each changed file keeps an Undo/)
+  await expect(notes).toContainText(
+    /what the agent or you wrote stays\. Undo puts back a removed line with each value named, not the value/,
+  )
   await notes.getByRole('button', { name: 'Clean notes' }).click()
   await expect(notes).toContainText(/Checked \d+ agents?: removed \d+ sensitive lines?\./)
   const row = notes.getByRole('list', { name: 'Cleaned notes' }).getByRole('listitem').filter({ hasText: title })

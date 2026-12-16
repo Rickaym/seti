@@ -9,6 +9,7 @@ import { launchPlan } from '../launch-plan.js'
 import { maintenanceLauncher } from '../launcher.js'
 import type { DreamSession, DreamSupport } from '../runtimes/adapter.js'
 import { projectSlug } from '../sandbox-mounts.js'
+import { sensitiveKeys } from '../sensitive.js'
 import { sandboxContext, workingDirs } from '../session-options.js'
 import { StorageJobCancelled, storageWorker } from '../storage-worker.js'
 import { dreamRuns, type DreamEnd } from '../store/dreams.js'
@@ -143,7 +144,8 @@ function placesOf(job: DreamJob, night: string): DreamPlaces & { shared: string[
   const memory = path.join(home, '.claude', 'projects', projectSlug(job.task.cwd), 'memory')
   const shared = sharedMemory(job.task)
   const work = [job.task.cwd, ...workingDirs(job.task)]
-  return { cwd: job.task.cwd, home, readable: [...work, memory, ...shared], memory, night, shared }
+  const known = new Set([...job.before.values()].flatMap((file) => [...sensitiveKeys(file.text)]))
+  return { cwd: job.task.cwd, home, readable: [...work, memory, ...shared], memory, night, shared, known }
 }
 
 /** Lists the configuration Seti's rule finds unused beside the digest; null when there is none. */

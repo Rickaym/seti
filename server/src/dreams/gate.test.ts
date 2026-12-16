@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { claudeToolCall, type DreamReport } from '@seti/shared'
 import { afterAll, describe, expect, it } from 'vitest'
+import { sensitiveKeys } from '../sensitive.js'
 import { denialKind, dreamGate, type DreamPlaces } from './gate.js'
 import { dreamTools } from './tools.js'
 
@@ -76,6 +77,17 @@ describe('dreamGate', () => {
     expect(
       await gate('Edit', { file_path: file, old_string: 'ask ops@example.com', new_string: 'ask ops@example.com' }),
     ).toBeNull()
+  })
+
+  it('lets a dream move, merge or re-tag a value memory held before it, and refuses a new one', async () => {
+    const known = sensitiveKeys('- Ahmet (vendor): +90 533 444 55 66\n- ask ops@example.com first\n')
+    const held = { ...places, known }
+    const write = async (file: string, content: string) =>
+      dreamGate(claudeToolCall('call', 'Write', { file_path: path.join(memory, file), content }), held, memory)
+    expect(await write('vendors.md', '- Ahmet (vendor): +90 533 444 55 66\n')).toBeNull()
+    expect(await write('vendors.md', '- Ahmet, our vendor: +90 533 444 55 66 [user 2026-12-01]\n')).toBeNull()
+    expect(await write('vendors.md', '- Ahmet +90 533 444 55 66 or ops@example.com\n')).toBeNull()
+    expect(await write('vendors.md', '- Ahmet +90 533 444 55 67\n')).toMatch(/holding: phone number\./)
   })
 
   it('refuses a write that carries a credential, in Write, Edit and MultiEdit', async () => {

@@ -128,10 +128,17 @@ function totalsOf(nights: readonly DreamLogNight[]): DreamTotals {
 }
 
 /** Agents still waiting for the clean-up of dream-written notes, and each that found anything. */
-async function noteCleanups(): Promise<NoteCleanups> {
-  const [pending, found] = await Promise.all([memoryCleanups.pending(), memoryCleanups.found()])
+async function noteCleanups(since: string): Promise<NoteCleanups> {
+  const [pending, found] = await Promise.all([memoryCleanups.pending(), memoryCleanups.found(since)])
   const done = await Promise.all(
-    found.map(async ({ revisions, ...row }) => ({ ...row, undo: await memoryCleanups.undo(revisions) })),
+    found.map(async (row) => ({
+      task_id: row.task_id,
+      title: row.title,
+      at: row.at,
+      cleaned: row.cleaned,
+      own: row.own,
+      undo: await memoryCleanups.undo(row.revisions),
+    })),
   )
   return { pending: pending.length, done }
 }
@@ -179,5 +186,5 @@ export async function dreamLog(days: number, at = Date.now()): Promise<DreamLog>
       clones: lines,
     }
   })
-  return { days, nights, totals: totalsOf(nights), notes: await noteCleanups() }
+  return { days, nights, totals: totalsOf(nights), notes: await noteCleanups(since) }
 }

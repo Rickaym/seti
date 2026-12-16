@@ -91,7 +91,7 @@ export function runLine(run: DreamLogRun): string {
 
 /** What Clean notes will do, said before it runs. */
 export const pendingText = (agents: number): string =>
-  `Dreams wrote into the memory of ${plural(agents, 'agent')} before Seti kept contacts and secrets out. Clean notes removes phone numbers, email addresses, secrets and credential paths from the lines dreams wrote; lines the agent or you wrote stay, and each changed file keeps an Undo.`
+  `Dreams wrote into the memory of ${plural(agents, 'agent')} before Seti kept contacts and secrets out. Clean notes takes the phone numbers, email addresses, secrets and credential paths dreams added out of those notes and their history; what the agent or you wrote stays. Undo puts back a removed line with each value named, not the value.`
 
 /** What one agent's clean-up did. */
 export const cleanupLine = (row: NoteCleanupRow): string =>
@@ -102,8 +102,8 @@ export const cleanupLine = (row: NoteCleanupRow): string =>
 
 /** What one press of Clean notes did. */
 export function cleanedText(result: NoteCleanupResult): string {
-  const wait = result.left === 1 ? 'waits for its' : 'wait for their'
-  const left = result.left > 0 ? ` ${plural(result.left, 'agent')} at work ${wait} next dream.` : ''
+  const wait = result.left === 1 ? 'waits' : 'wait'
+  const left = result.left > 0 ? ` ${plural(result.left, 'agent')} at work ${wait} for the next Clean notes.` : ''
   return `Checked ${plural(result.agents, 'agent')}: removed ${plural(result.cleaned, 'sensitive line')}.${left}`
 }
 

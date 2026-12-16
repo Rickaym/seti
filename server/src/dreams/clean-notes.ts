@@ -1,17 +1,19 @@
-import { memoryFileId, memoryFileOf, type NoteCleanupResult, type Revision, type Task } from '@seti/shared'
+import { memoryFileId, type NoteCleanupResult, type Revision, type RevisionState, type Task } from '@seti/shared'
 import { audit } from '../audit.js'
 import { tasks } from '../db.js'
 import { refuseAgent } from '../ea-guard.js'
 import { errorText } from '../error-text.js'
 import { bySystem, recordRevision } from '../revisions.js'
 import { dreamsOf } from '../runtimes/capabilities.js'
+import { sensitiveKeys, type SensitiveSpan } from '../sensitive.js'
 import { dreamRuns } from '../store/dreams.js'
 import { DREAM_REASON, memoryCleanups } from '../store/memory-cleanups.js'
 import { revisions } from '../store/revisions.js'
 import { atWork } from './busy.js'
+import { cleaning, dreaming } from './claims.js'
 import { memoryFileState, memoryPath, memoryState, readMemoryFile, sha256, writeMemoryFile } from './memory-files.js'
 import { snapshotMemory } from './memory-snapshot.js'
-import { filterLines } from './note-filter.js'
+import { filterLines, scrubValues } from './note-filter.js'
 
 /** Why each revision of the clean-up was made, as its revision and Undo show it. */
 export const CLEANUP_REASON = 'clean-up of dream-written notes'
@@ -19,6 +21,8 @@ export const CLEANUP_REASON = 'clean-up of dream-written notes'
 /** The memory revisions of an agent the clean-up reads, and the memory it reads past the cap. */
 const HISTORY = 2000
 const READ_LIMIT = { bytes: 4 * 1024 * 1024, files: 400 }
+/** The most revision ids the audit names for the history the clean-up scrubbed. */
+const AUDIT_IDS = 100
 
 function textOf(state: unknown): string {
   const parsed = memoryFileState.safeParse(state)
@@ -27,142 +31,232 @@ function textOf(state: unknown): string {
 
 const byDream = (revision: Revision) => revision.actor === 'system' && (revision.reason ?? '').startsWith(DREAM_REASON)
 
-/**
- * The lines of one memory file a dream wrote, from its revisions oldest first. A line belongs to
- * whoever first put it there: a line already in a revision's earlier text is the agent's or the
- * user's, and one a revision added is the dream's only when that revision was a dream's.
- */
-function dreamWritten(history: readonly Revision[]): Set<string> {
-  const origin = new Map<string, boolean>()
+/** Revisions recorded together, such as one dream's change to several files, oldest first. */
+function steps(history: readonly Revision[]): Revision[][] {
+  const out: Revision[][] = []
   for (const revision of history) {
-    const before = textOf(revision.before).split('\n')
-    for (const line of before) {
-      if (!origin.has(line)) {
-        origin.set(line, false)
-      }
+    const last = out.at(-1)
+    const first = last?.[0]
+    if (last !== undefined && first?.actor === revision.actor && first.reason === revision.reason) {
+      last.push(revision)
+    } else {
+      out.push([revision])
     }
-    for (const line of textOf(revision.after).split('\n')) {
-      if (!origin.has(line)) {
-        origin.set(line, byDream(revision))
+  }
+  return out
+}
+
+/** Who brought each sensitive value in: the agent's or the user's own, or a dream's. */
+class Origins {
+  readonly own = new Set<string>()
+  readonly dream = new Set<string>()
+
+  /** Values an earlier text held are the agent's or the user's, unless a dream added them first. */
+  held(keys: ReadonlySet<string>): void {
+    for (const key of keys) {
+      if (!this.dream.has(key)) {
+        this.own.add(key)
       }
     }
   }
-  return new Set([...origin].flatMap(([line, dream]) => (dream ? [line] : [])))
-}
 
-/** The agent's memory revisions by file, each file's oldest first. */
-async function historyByFile(taskId: string): Promise<Map<string, Revision[]>> {
-  const files = new Map<string, Revision[]>()
-  for (const revision of (await revisions.forTask('memory_file', taskId, HISTORY)).toReversed()) {
-    const file = memoryFileOf(revision.object_id)?.file
-    if (file !== undefined) {
-      files.set(file, [...(files.get(file) ?? []), revision])
+  /** Values a revision added that its step did not hold before, by whoever made it. */
+  added(revision: Revision, before: ReadonlySet<string>): void {
+    const into = byDream(revision) ? this.dream : this.own
+    for (const key of sensitiveKeys(textOf(revision.after))) {
+      if (!before.has(key)) {
+        into.add(key)
+      }
     }
   }
-  return files
 }
 
-/** What the clean-up did in one agent's memory. */
-export interface TaskCleanup {
-  cleaned: number
-  own: number
-  revisions: number[]
+/**
+ * The sensitive values dreams brought into the agent's memory, from all its memory revisions
+ * oldest first, across files. A value is the agent's or the user's when an earlier text held it
+ * before any dream added it, or when a change not by a dream added it at any time; it is a
+ * dream's only when a dream added it and nothing else ever did. One dream's changes to several
+ * files count as one step, so a value it moved from one file to another stays the agent's.
+ */
+function dreamValues(history: readonly Revision[]): Set<string> {
+  const origins = new Origins()
+  for (const step of steps(history)) {
+    const before = new Set(step.flatMap((revision) => [...sensitiveKeys(textOf(revision.before))]))
+    origins.held(before)
+    for (const revision of step) {
+      origins.added(revision, before)
+    }
+  }
+  return new Set([...origins.dream].filter((key) => !origins.own.has(key)))
 }
 
-interface FileText {
+/** What the clean-up did in one agent's memory so far, kept as it goes. */
+class TaskCleanup {
+  cleaned = 0
+  own = 0
+  readonly revisions: number[] = []
+  readonly scrubbed: number[] = []
+
+  counted(own: number): void {
+    this.own += own
+  }
+
+  changed(revision: number, lines: number): void {
+    this.revisions.push(revision)
+    this.cleaned += lines
+  }
+}
+
+interface Rewrite {
   name: string
-  text: string
+  /** The file as read, by its hash, which it must still be when written. */
   sha256: string
+  text: string
+  /** The text the revision keeps as the file before, with the values already named. */
+  earlier: string
 }
 
-/** Writes a file's cleaned text while it is still as read, and records it as one revision. */
-async function rewrite(task: Task, memory: string, file: FileText, text: string): Promise<number | null> {
+/**
+ * Writes a file's cleaned text while it is still as read, and records it as one revision. The
+ * revision keeps the earlier text with the values out, so its Undo puts back dropped lines only.
+ */
+async function rewrite(task: Task, memory: string, file: Rewrite): Promise<number | null> {
   const at = await memoryPath(memory, file.name)
   const now = at === null ? null : await readMemoryFile(at)
   if (at === null || now === null || sha256(now) !== file.sha256) {
     return null
   }
-  await writeMemoryFile(at, text)
+  await writeMemoryFile(at, file.text)
   const ref = { object_type: 'memory_file', object_id: memoryFileId(task.id, file.name) } as const
-  return recordRevision(bySystem(task.id, CLEANUP_REASON), ref, memoryState(file.text), memoryState(text))
+  return recordRevision(bySystem(task.id, CLEANUP_REASON), ref, memoryState(file.earlier), memoryState(file.text))
+}
+
+/** A revision's kept text with the dream's values out, flagged as Seti keeping it redacted. */
+function scrubState(state: RevisionState | null, fresh: (one: SensitiveSpan) => boolean): RevisionState | null {
+  const parsed = memoryFileState.safeParse(state)
+  if (!parsed.success || parsed.data.deleted === true) {
+    return state
+  }
+  const text = scrubValues(parsed.data.text, fresh)
+  return text === parsed.data.text ? state : { text, sha256: parsed.data.sha256, redacted: true }
+}
+
+/** Takes the dream's values out of every revision that kept them, so no Undo brings one back. */
+async function scrubHistory(history: readonly Revision[], fresh: (one: SensitiveSpan) => boolean, out: number[]) {
+  for (const revision of history) {
+    const before = scrubState(revision.before, fresh)
+    const after = scrubState(revision.after, fresh)
+    if (before !== revision.before || after !== revision.after) {
+      await revisions.rewriteStates(revision.id, before, after)
+      out.push(revision.id)
+    }
+  }
 }
 
 /**
- * Rewrites or removes each line of the agent's memory that a dream wrote and that holds a
- * contact, a secret or a credential path, one revision per file it changes; the agent's and the
- * user's own such lines stay and are only counted. An agent no dream changed has nothing to
- * clean. Running it again finds nothing more to do.
+ * Takes each value dreams brought into the agent's memory out of its notes and out of its memory
+ * history: a line is rewritten with the value named, or dropped when it means nothing without it,
+ * one revision per file it changes. The agent's and the user's own values stay and are counted.
+ * What it did is in `result` as it goes, so a failure partway still reports it.
  */
-export async function cleanNotes(task: Task): Promise<TaskCleanup> {
-  const result: TaskCleanup = { cleaned: 0, own: 0, revisions: [] }
+async function cleanNotes(task: Task, result: TaskCleanup): Promise<void> {
   const memory = dreamsOf(task.runtime)?.memory(task.cwd) ?? null
-  const history = await historyByFile(task.id)
-  if (memory === null || ![...history.values()].some((changes) => changes.some(byDream))) {
-    return result
+  const history = (await revisions.forTask('memory_file', task.id, HISTORY)).toReversed()
+  if (memory === null || !history.some(byDream)) {
+    return
   }
+  const dream = dreamValues(history)
+  const fresh = (one: SensitiveSpan) => dream.has(one.key)
   const read = await snapshotMemory(memory, READ_LIMIT)
   if (!read.ok) {
     throw new Error(read.reason)
   }
   for (const [name, file] of read.files) {
-    const dream = dreamWritten(history.get(name) ?? [])
-    const out = filterLines(file.text, (line) => dream.has(line))
-    result.own += out.kept
-    const revision = out.filtered === 0 ? null : await rewrite(task, memory, { name, ...file }, out.text)
+    const out = filterLines(file.text, () => true, fresh)
+    result.counted(out.kept)
+    const change = { name, sha256: file.sha256, text: out.text, earlier: scrubValues(file.text, fresh) }
+    const revision = out.filtered === 0 ? null : await rewrite(task, memory, change)
     if (revision !== null) {
-      result.revisions.push(revision)
-      result.cleaned += out.filtered
+      result.changed(revision, out.filtered)
     }
   }
-  return result
+  await scrubHistory(history, fresh, result.scrubbed)
 }
 
-/** The clean-up of one agent unless it had one, recorded and audited with counts, never text. */
-async function cleanNotesOnce(task: Task, actor: 'user' | 'system'): Promise<TaskCleanup | null> {
-  if (await memoryCleanups.has(task.id)) {
-    return null
+/** The audit of one run of an agent's clean-up: counts and revision ids, never text. */
+function cleanupEvent(task: Task, result: TaskCleanup, failed: boolean): Parameters<typeof audit.record>[0] {
+  const summary = `Removed ${String(result.cleaned)} sensitive lines from dream-written notes of ${task.title}`
+  return {
+    actor: 'user',
+    kind: 'dream.notes_cleaned',
+    subject_type: 'task',
+    subject_id: task.id,
+    summary: failed ? `${summary}, then stopped on an error` : summary,
+    detail: {
+      cleaned: result.cleaned,
+      own: result.own,
+      files: result.revisions.length,
+      revisions: result.revisions.map(String),
+      scrubbed: result.scrubbed.length,
+      scrubbed_revisions: result.scrubbed.slice(0, AUDIT_IDS).map(String),
+      ...(failed ? { complete: false } : {}),
+    },
   }
-  const result = await cleanNotes(task)
-  const recorded = await audit.recordWith(
-    async (tx) => memoryCleanups.record({ task_id: task.id, ...result }, tx),
-    (fresh) =>
-      fresh && result.cleaned + result.own > 0
-        ? {
-            actor,
-            kind: 'dream.notes_cleaned',
-            subject_type: 'task',
-            subject_id: task.id,
-            summary: `Removed ${String(result.cleaned)} sensitive lines from dream-written notes of ${task.title}`,
-            detail: {
-              cleaned: result.cleaned,
-              own: result.own,
-              files: result.revisions.length,
-              revisions: result.revisions.map(String),
-            },
-          }
-        : null,
-  )
-  return recorded ? result : null
-}
-
-/** The clean-up at an agent's dream window, before its dream reads memory; a failure waits. */
-export async function cleanNotesAtDream(task: Task): Promise<void> {
-  await cleanNotesOnce(task, 'system').catch((e: unknown) => {
-    process.stderr.write(`dreams: the note clean-up of agent ${task.id.slice(0, 8)} failed: ${errorText(e)}\n`)
-  })
 }
 
 /**
- * Clean notes, by the user or the EA after the user's yes: the clean-up of every agent still
- * waiting for it, except those at work or dreaming, which wait for their dream window.
+ * One agent's clean-up, recorded and audited with what it did even when it fails partway; a
+ * failed one runs again at the next Clean notes and finds only what is left.
  */
-export async function cleanAllNotes(): Promise<NoteCleanupResult> {
-  refuseAgent('clean dream-written notes')
+async function cleanAgent(task: Task): Promise<TaskCleanup> {
+  const result = new TaskCleanup()
+  let failed = true
+  try {
+    await cleanNotes(task, result)
+    failed = false
+    return result
+  } finally {
+    const did = result.revisions.length + result.scrubbed.length + result.own > 0
+    const row = { task_id: task.id, cleaned: result.cleaned, own: result.own, revisions: result.revisions }
+    await audit.recordWith(
+      async (tx) => memoryCleanups.record({ ...row, complete: !failed }, tx),
+      () => (did ? cleanupEvent(task, result, failed) : null),
+    )
+  }
+}
+
+/** Claims an agent for its clean-up unless a dream holds it; checked and claimed in one step. */
+function claim(taskId: string): boolean {
+  if (dreaming.has(taskId) || cleaning.has(taskId)) {
+    return false
+  }
+  cleaning.add(taskId)
+  return true
+}
+
+/** One agent's clean-up when it is free, or null when it waits or failed. */
+async function cleanIfFree(id: string): Promise<TaskCleanup | null> {
+  const task = await tasks.get(id)
+  if (task === undefined || (await atWork(id)) !== null || (await dreamRuns.running(id)) !== undefined) {
+    return null
+  }
+  if (!claim(id)) {
+    return null
+  }
+  try {
+    return (await memoryCleanups.done(id)) ? null : await cleanAgent(task)
+  } catch (e) {
+    process.stderr.write(`dreams: the note clean-up of agent ${id.slice(0, 8)} failed: ${errorText(e)}\n`)
+    return null
+  } finally {
+    cleaning.delete(id)
+  }
+}
+
+async function cleanAll(): Promise<NoteCleanupResult> {
   const result: NoteCleanupResult = { agents: 0, cleaned: 0, own: 0, left: 0 }
   for (const id of await memoryCleanups.pending()) {
-    const task = await tasks.get(id)
-    const busy = task === undefined || (await atWork(id)) !== null || (await dreamRuns.running(id)) !== undefined
-    const done = busy ? null : await cleanNotesOnce(task, 'user').catch(() => null)
+    const done = await cleanIfFree(id)
     if (done === null) {
       result.left += 1
     } else {
@@ -172,4 +266,19 @@ export async function cleanAllNotes(): Promise<NoteCleanupResult> {
     }
   }
   return result
+}
+
+let running: Promise<NoteCleanupResult> | null = null
+
+/**
+ * Clean notes, by the user or the EA after the user's yes: the clean-up of every agent still
+ * waiting for it, except those at work or dreaming, which wait for the next press. A press while
+ * one runs gets that run's result rather than starting a second.
+ */
+export async function cleanAllNotes(): Promise<NoteCleanupResult> {
+  refuseAgent('clean dream-written notes')
+  running ??= cleanAll().finally(() => {
+    running = null
+  })
+  return running
 }

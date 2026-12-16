@@ -23,6 +23,8 @@ export interface DreamPlaces {
   memory: string
   /** The night's dream folder, which the dream may write. */
   night: string
+  /** The key of every sensitive value memory held before the dream, which it may keep. */
+  known?: ReadonlySet<string>
 }
 
 /** A refusal the model can act on, or null to let the call run. */
@@ -124,14 +126,20 @@ async function changeAnswer({ file, change }: Change, places: DreamPlaces, hostM
   if (credentialFindings(change.after ?? '').length > 0) {
     return 'That text holds a credential. Memory never keeps credentials: leave the value out and say where it lives instead.'
   }
-  return inMemory ? memoryAnswer(path.join(hostMemory, path.relative(places.memory, file)), change, hostMemory) : null
+  const host = path.join(hostMemory, path.relative(places.memory, file))
+  return inMemory ? memoryAnswer(host, change, hostMemory, places.known ?? new Set()) : null
 }
 
 /** The start of the refusal for a memory line that holds a contact, a secret or a credential path. */
 const SENSITIVE = 'Memory never keeps contact details, secrets or credential paths; that text adds a line holding:'
 
 /** Why a change to a memory file is refused: not text, a sensitive line, or the folder's limit. */
-async function memoryAnswer(host: string, change: Change['change'], hostMemory: string): Promise<GateAnswer> {
+async function memoryAnswer(
+  host: string,
+  change: Change['change'],
+  hostMemory: string,
+  known: ReadonlySet<string>,
+): Promise<GateAnswer> {
   const existing = await fs.readFile(host).catch((e: unknown) => {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') {
       return null
@@ -142,7 +150,7 @@ async function memoryAnswer(host: string, change: Change['change'], hostMemory: 
   if (text === null) {
     return 'That file is not text; a dream changes only text files.'
   }
-  const kinds = addedKinds(change.op === 'write' ? text : (change.before ?? ''), change.after ?? '')
+  const kinds = addedKinds(change.op === 'write' ? text : (change.before ?? ''), change.after ?? '', known)
   if (kinds.length > 0) {
     return `${SENSITIVE} ${kinds.join(', ')}. Write the line without it, such as "call the vendor's support line" or "the deploy key file", or leave it out.`
   }

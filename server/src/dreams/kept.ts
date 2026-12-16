@@ -1,9 +1,10 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { DreamRun } from '@seti/shared'
+import { sensitiveKeys } from '../sensitive.js'
 import { agentPathsById } from '../store/agent-roots.js'
 import { DREAM_REASON } from '../store/memory-cleanups.js'
-import { memoryPath, readMemoryFile, sha256, writeMemoryFile } from './memory-files.js'
+import { asText, memoryPath, readMemoryFile, sha256, writeMemoryFile } from './memory-files.js'
 import { recordMemoryChanges } from './memory-revisions.js'
 import { memoryChanges, snapshotMemory, type MemorySnapshot } from './memory-snapshot.js'
 import { filterAdded } from './note-filter.js'
@@ -60,23 +61,27 @@ async function removeEmptied(memory: string, before: MemorySnapshot): Promise<vo
 }
 
 /**
- * Rewrites or drops each line the dream added that holds a contact, a secret or a credential
- * path, in the file and in the snapshot, before anything records it; a file changed since the
- * snapshot is left to its writer.
+ * Rewrites or drops each line the dream added that holds a contact, a secret or a credential path
+ * memory did not hold before, in the file and in the snapshot, before anything records it. Each
+ * changed file is read again, so a change made since the snapshot is filtered too.
  */
 async function filterAfter(
   memory: string,
   before: MemorySnapshot,
   after: MemorySnapshot,
 ): Promise<{ files: MemorySnapshot; filtered: number }> {
+  const known = new Set([...before.values()].flatMap((file) => [...sensitiveKeys(file.text)]))
   const files = new Map(after)
   let filtered = 0
   for (const change of memoryChanges(before, after)) {
-    const out = change.after === null ? null : filterAdded(change.before?.text ?? '', change.after.text)
-    const file = out === null || out.filtered === 0 ? null : await memoryPath(memory, change.file)
-    const now = file === null ? null : await readMemoryFile(file)
-    if (out !== null && file !== null && now !== null && sha256(now) === change.after?.sha256) {
-      await writeMemoryFile(file, out.text)
+    const file = change.after === null ? null : await memoryPath(memory, change.file)
+    const bytes = file === null ? null : await readMemoryFile(file)
+    const now = bytes === null ? null : asText(bytes)
+    if (file !== null && now !== null) {
+      const out = filterAdded(change.before?.text ?? '', now, known)
+      if (out.filtered > 0) {
+        await writeMemoryFile(file, out.text)
+      }
       files.set(change.file, { text: out.text, sha256: sha256(out.text) })
       filtered += out.filtered
     }

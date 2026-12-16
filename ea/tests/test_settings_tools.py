@@ -1190,10 +1190,10 @@ async def test_clean_notes_counts_are_read_and_it_runs_after_a_yes(
         "left 1 of its own." in read.text
     )
     asked, cleaned = await confirm(tools, "dreams", {"clean_notes": True})
-    assert "Lines the agents or the user wrote stay" in asked.text
+    assert "Values the agents or the user wrote stay" in asked.text
     assert cleaned.text == (
         "Clean notes checked 2 agents and removed 3 sensitive lines dreams wrote; 1 line the agents "
-        "or the user wrote stays. 1 agent at work waits for its next dream window."
+        "or the user wrote stays. 1 agent at work waits for the next Clean notes."
     )
     assert writes(fake)[-1][0:2] == ("POST", "/api/dreams/notes/clean")
 

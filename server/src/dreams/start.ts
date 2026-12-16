@@ -14,7 +14,7 @@ import { dreamRuns } from '../store/dreams.js'
 import { sandboxPolicy } from '../store/sandbox.js'
 import { todayZone } from '../team-active.js'
 import { atWork } from './busy.js'
-import { cleanNotesAtDream } from './clean-notes.js'
+import { cleaning, dreaming } from './claims.js'
 import { forgetBefore, keptBefore, recordAfter } from './kept.js'
 import { snapshotMemory, type MemorySnapshot } from './memory-snapshot.js'
 import { DREAM_LIMITS, runDream, type DreamLimits } from './run.js'
@@ -23,8 +23,8 @@ import { DREAM_LIMITS, runDream, type DreamLimits } from './run.js'
 const CLAUDE_LOCK = '.consolidate-lock'
 const LOCK_FRESH_MS = 60 * 60_000
 
-/** Agents whose dream is starting or running in this process, so two never start at once. */
-const dreaming = new Set<string>()
+/** Why a dream does not start on an agent whose notes Seti is cleaning. */
+const CLEANING = "Seti is cleaning the agent's notes; the dream waits until it is done."
 
 /** Whether the agent waits on the user: an open question, permission or change request. */
 async function waitsOnUser(taskId: string): Promise<boolean> {
@@ -95,25 +95,22 @@ export interface Ready {
   before: MemorySnapshot
 }
 
-/**
- * The memory folder and its state before a dream, after the agent's one clean-up of sensitive
- * dream-written notes, or why it cannot dream; claims the agent.
- */
+/** The memory folder and its state before a dream, or why it cannot dream; claims the agent. */
 export async function prepare(task: Task): Promise<Ready | string> {
   const dream = dreamsOf(task.runtime)
   if (dream === null) {
     return "The agent's runtime keeps no memory Seti can find."
   }
   const memory = dream.memory(task.cwd)
-  if (!dreaming.has(task.id)) {
-    await cleanNotesAtDream(task)
-  }
   const before = await snapshotMemory(memory)
   if (!before.ok) {
     return `${before.reason} A dream leaves it as it is.`
   }
   if (dreaming.has(task.id)) {
     return 'The agent is dreaming already.'
+  }
+  if (cleaning.has(task.id)) {
+    return CLEANING
   }
   dreaming.add(task.id)
   return { dream, memory, before: before.files }
@@ -169,7 +166,7 @@ export async function startNightly(
   const refusal = await dreamRefusal(task)
   const ready = refusal ?? (await prepare(task))
   if (typeof ready === 'string' || 'text' in ready) {
-    return typeof ready === 'string' ? { text: ready, wait: false } : ready
+    return typeof ready === 'string' ? { text: ready, wait: ready === CLEANING } : ready
   }
   const limits = { ...dreamLimits(task, settings), until }
   try {
