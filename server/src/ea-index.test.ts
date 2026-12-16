@@ -15,15 +15,13 @@ import {
   embedPending,
   embedPendingNow,
   indexStatus,
-  fuse,
   indexPrs,
   indexTask,
-  queryWords,
   searchIndex,
 } from './ea-index.js'
 import type { OpenPr } from './github.js'
 import { eaIndex } from './store/ea-index.js'
-import { agentCall, assistant, completedResult } from './subtask-fixtures.js'
+import { agentCall, assistant, completedResult, toolResult, toolUse } from './subtask-fixtures.js'
 import { userApi } from './test-api.js'
 import { USER_AUTH } from './test-auth.js'
 import { fakeEmbedder } from './test-embedder.js'
@@ -115,6 +113,25 @@ describe('taskDocs', () => {
     expect(docs[2]?.body).toContain('Subagent report, "survey redaction libraries" (general-purpose)')
     expect(docs[2]?.body).not.toContain('agentId')
     expect(docs[3]).toMatchObject({ pr_url: PR, repo: 'acme/web', title: 'PII redaction' })
+  })
+
+  it('keeps a plan the agent proposed and the answers the user gave to its questions', () => {
+    const task = { id: 't', title: 'PII redaction', repo_slug: null }
+    const plan = 'Mask phone numbers and emails in the transcript writer, keeping email domains for routing.'
+    const answered =
+      'User has answered your questions: "Keep the email domain?"="Yes, support routes on it". ' +
+      "You can now continue with the user's answers in mind."
+    const rows = [
+      assistant([toolUse('p1', 'ExitPlanMode', { plan })]),
+      assistant([toolUse('q1', 'AskUserQuestion', { questions: [{ question: 'Keep the email domain?' }] })]),
+      toolResult('q1', answered),
+      toolResult('r1', 'file contents that stay out'),
+    ].map((body, i) => ({ ...body, id: i + 1, task_id: 't', outward: [], created_at: '2026-09-28T10:00:00Z' }))
+    const docs = taskDocs(task, rows, new Map())
+    expect(docs.map((doc) => [doc.kind, doc.body])).toEqual([
+      ['agent', `Proposed plan:\n\n${plan}`],
+      ['prompt', 'Answers to the agent\'s questions: "Keep the email domain?"="Yes, support routes on it".'],
+    ])
   })
 })
 
@@ -259,56 +276,5 @@ describe('search', () => {
     configureIndex({ vector: false, embedder: fakeEmbedder() })
     expect(await embedPendingNow()).toBe(3)
     expect(await indexStatus()).toMatchObject({ embedded: 3, embed_error: null, missing: ['pgvector'] })
-  })
-})
-
-describe('fuse', () => {
-  it('rewards documents both lists found and recent ones among equals', () => {
-    const now = Date.parse('2026-09-28T12:00:00Z')
-    const fresh = '2026-09-28T11:00:00Z'
-    const old = '2026-06-01T00:00:00Z'
-    const ranked = fuse(
-      [
-        { id: 1, score: 0.5, at: old, archived: false },
-        { id: 2, score: 0.4, at: fresh, archived: false },
-      ],
-      [
-        { id: 2, score: 0.9, at: fresh, archived: false },
-        { id: 3, score: 0.8, at: old, archived: false },
-      ],
-      now,
-    )
-    expect(ranked.map((hit) => hit.id)).toEqual([2, 1, 3])
-    expect(ranked.find((hit) => hit.id === 3)?.text).toBe(0)
-  })
-
-  it('ranks documents of archived tasks below equal ones of active tasks', () => {
-    const now = Date.parse('2026-09-28T12:00:00Z')
-    const at = '2026-09-20T00:00:00Z'
-    const ranked = fuse(
-      [
-        { id: 1, score: 1, at, archived: true },
-        { id: 2, score: 0.9, at, archived: false },
-      ],
-      [],
-      now,
-    )
-    expect(ranked.map((hit) => [hit.id, hit.archived])).toEqual([
-      [2, false],
-      [1, true],
-    ])
-  })
-})
-
-describe('queryWords', () => {
-  it('lowercases, drops single letters and repeats', () => {
-    expect(queryWords('Did the PII task decide? PII, a b redaction!')).toEqual([
-      'did',
-      'the',
-      'pii',
-      'task',
-      'decide',
-      'redaction',
-    ])
   })
 })

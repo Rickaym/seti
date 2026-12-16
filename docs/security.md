@@ -559,8 +559,8 @@ setting or deleting secrets, Actions variables, deploy keys and webhooks.
 
 An ask holds the request open while you decide, so the command waits instead of failing. The
 request reads as what it does and says which process sent it. Allow lets the command go on; Deny
-refuses it with your words; after 15 minutes without an answer it is refused with a status the
-client may retry, and the request waits under Missed.
+refuses it with your words; after 15 minutes without an answer, or the request timeout when that
+is shorter, it is refused with a status the client may retry, and the request waits under Missed.
 
 The check covers GitHub only. Other connections' hosts get their values on every method, as
 before, and hosts on the allowlist without a connection are tunnelled unread, carrying nothing of
@@ -1190,18 +1190,21 @@ before its lines are folded. Related hits come from the EA's index, which embeds
 embeddings endpoint only when there is one, the user pauses typing and the query holds no
 credential; the palette says whether it matched by meaning or by words.
 
-Building that index sends text to the embeddings endpoint in force as soon as there is one,
-whether or not pgvector is there yet: the one saved in Settings, EA, Search, or OpenAI with the
-host's OpenAI key. The Search card names the host; an endpoint on this machine, such as a local
-model server, keeps the text here. The endpoint's key is a credential only the user sets
-([EA-30](protocol.md#14-the-assistant)), sealed like the EA provider's key and sent only to its host. Each document is a chunk of at most 1,400 characters with its
-agent's title in front: the user's prompts (not automatic ones or slash commands), the agents'
-replies and turn results, subagent reports, the updates handed to agents (PR, CI and channel
-updates, not direct team messages or passing CI) and open PRs' descriptions. Every chunk passes the
-transcript view's credential redaction before it is stored or sent. Tool calls and their output,
-shell runs, Seti's own notes, knowledge notes and what subagents did inside their threads are not
-indexed. Removing the endpoint and the host key stops new text from leaving; vectors already stored
-stay in the database until another endpoint replaces them.
+Building that index sends text to the embeddings endpoint in force as soon as there is one, whether
+or not pgvector is there yet: the one saved in Settings, EA, Search, or OpenAI with the host's
+OpenAI key. The Search card names the host; an endpoint on this machine, such as a local model
+server, keeps the text here. The endpoint's key is a credential only the user sets
+([EA-30](protocol.md#14-the-assistant)), sealed like the EA provider's key and sent only to its
+host. Each document is a chunk of at most 1,400 characters with its agent's title in front: the
+user's prompts (not automatic ones or slash commands), the agents' replies and turn results,
+subagent reports, the updates handed to agents (PR, CI and channel updates, not direct team messages
+or passing CI) and open PRs' descriptions. Every chunk passes the transcript view's credential
+redaction before it is stored or sent. Plans an agent puts up for approval and the user's answers to
+its questions are indexed too; other tool calls and their output, shell runs, Seti's own notes,
+knowledge notes and what subagents did inside their threads are not. A search by meaning sends the
+query, and for its first few hits the sentences of those already-indexed documents, to pick the
+sentence shown as the snippet. Removing the endpoint and the host key stops new text from leaving;
+vectors already stored stay in the database until another endpoint replaces them.
 
 An agent searches only its own ledger, at every Seti control level, and the EA searches any agent's,
 as it already reads any transcript. Both get the text as data: a note says other people wrote it and

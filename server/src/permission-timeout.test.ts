@@ -283,6 +283,33 @@ describe('permission request timeout', () => {
     await sendOk('PUT', '/permissions/timeout', { request_timeout_minutes: 60 })
   })
 
+  it('takes ten minutes, warns half way through and denies at ten', async () => {
+    const input = { request_timeout_minutes: 10 } as const
+    await expect(sendOk('PUT', '/permissions/timeout', input, EA_AUTH)).rejects.toThrow('403')
+    expect(
+      (await sendOk<PermissionTimeoutSettings>('PUT', '/permissions/timeout', input)).request_timeout_minutes,
+    ).toBe(10)
+    expect((await sendOk<PermissionTimeoutSettings>('GET', '/permissions/timeout')).request_timeout_minutes).toBe(10)
+
+    const task = await newTask()
+    const request = await raise(task.id, 'make migrate')
+    expect(Date.parse(request.timeout_at ?? '') - Date.parse(request.created_at)).toBe(10 * MINUTE)
+    await vi.advanceTimersByTimeAsync(4 * MINUTE)
+    await vi.waitFor(async () => {
+      expect((await tasks.get(task.id))?.blocked).toBe('Asks to use Bash: make migrate')
+    })
+    await vi.advanceTimersByTimeAsync(2 * MINUTE)
+    await vi.waitFor(async () => {
+      expect((await tasks.get(task.id))?.blocked).toBe('Asks to use Bash: make migrate, times out soon')
+    })
+    expect((await requestsOf(task.id)).at(-1)?.state).toBe('pending')
+
+    await vi.advanceTimersByTimeAsync(4 * MINUTE)
+    expect(await stateOf(task.id, 'denied')).toMatchObject({ id: request.id, timed_out: true })
+    expect((await reply(task.id)).message).toBe(timedOutMessage(10))
+    expect(timedOutMessage(10)).toContain('No answer within 10 min')
+  })
+
   it('lets only the user change the timeout, and audits the old and new value', async () => {
     const task = await newTask()
     const input = { request_timeout_minutes: 1440 } as const
