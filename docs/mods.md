@@ -889,6 +889,12 @@ a status and Seti's own words when:
   but 200 or 204 (502); a redirect is that status, never followed;
 - the EA, an agent or another mod set the read going (403), as for `mcp.read`.
 
+A provider's own refusal, such as 403, reaches the mod as a 502 that carries `answered`, the
+provider's status, and `hint`, one of Seti's fixed words: `not-registered` when the provider says
+the account is not registered for the app, as Spotify documents for an account missing from User
+Management, `premium` when it names a paid plan, or null. The provider's text never reaches the
+mod.
+
 Seti's request goes out through the same fetch mods' `net.fetch` uses: https only, to public
 addresses, Seti's own names refused, pinned to the API host or the token endpoint's host, and with
 no header the mod chooses. A 401 renews the access token once and tries again. A renewal the

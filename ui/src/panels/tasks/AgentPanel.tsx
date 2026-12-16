@@ -19,8 +19,9 @@ import type { RequestsPane } from '@/panels/requests/useRequestsPane'
 import { AgentTerminals } from '@/panels/tasks/AgentTerminals'
 import type { AgentPanel as Panel, PanelShown, PanelTab } from '@/panels/tasks/agent-panel'
 
+/** The selected tab is a soft pill with an inner edge, so the scrolling row never clips it. */
 const TAB =
-  'inline-flex h-8 shrink-0 items-center pointer-coarse:h-11 gap-1.5 rounded-lg px-2.5 text-sm font-medium text-muted-foreground hover:text-foreground aria-selected:bg-card aria-selected:text-foreground aria-selected:ring-1 aria-selected:ring-border [&_svg]:size-4'
+  'focus-ring-inset inline-flex h-8 shrink-0 items-center pointer-coarse:h-11 gap-1.5 rounded-lg px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-selected:bg-card aria-selected:text-foreground aria-selected:ring-1 aria-selected:ring-border aria-selected:ring-inset [&_svg]:size-4'
 
 const TABS: readonly { tab: PanelTab; label: string; icon: typeof FolderOpen }[] = [
   { tab: 'files', label: 'Files', icon: FolderOpen },

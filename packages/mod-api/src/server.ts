@@ -295,7 +295,9 @@ export interface ModOauthResult {
  * which only bundled mods get. Seti runs the sign-in, keeps and renews the tokens and sends the
  * GET itself, only to a path the grant names; the mod never sees a token. A refusal throws an
  * error with a `status`, such as 409 when the user has not signed in or must sign in again; a
- * 429 also carries `retryAfterSeconds`.
+ * 429 also carries `retryAfterSeconds`. A provider's own refusal, such as 403, is a 502 that
+ * carries `answered`, the provider's status, and `hint`: `not-registered` for an account the app
+ * does not list, `premium` for one without the plan the API asks for, or null.
  */
 export interface ModOauthApi {
   /** Whether Seti holds a sign-in it would use now; false once the user disconnects. */
