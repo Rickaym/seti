@@ -1472,17 +1472,29 @@ asks something of you, such as a long migration or a setting to flip. Read them 
 When the health check or the launch canary fails, it goes back to the previous release by itself,
 but only when that release knows every migration in the database: a migration that ran is never
 undone. When the new release has migrated the database, Seti stays on it and the message shows the
-`pg_restore` command for the dump taken in step 3. To go back then, stop Seti, restore the dump, and
-run `seti rollback --force`:
+commands that restore the dump taken in step 3. To go back then, stop Seti, restore the dump into a
+new database, swap the two by name, and run `seti rollback --force`. The current database stays,
+renamed, until the restored one runs; a restore that fails leaves the new database empty and stops
+before the swap. For the default database:
 
 ```sh
-systemctl --user stop seti.service
-pg_restore --clean --if-exists --no-owner -d 'postgresql:///seti?host=/var/run/postgresql' ~/.seti/pg-dumps/<dump>
+systemctl --user stop seti.service seti-ea.service
+psql -X -d 'postgresql:///seti?host=/var/run/postgresql' -c 'CREATE DATABASE "seti_restored"'
+pg_restore --no-owner --single-transaction -d 'postgresql:///seti_restored?host=/var/run/postgresql' ~/.seti/pg-dumps/<dump>
+psql -X -d 'postgresql:///postgres?host=/var/run/postgresql' \
+  -c 'ALTER DATABASE "seti" RENAME TO "seti_before_restore"' -c 'ALTER DATABASE "seti_restored" RENAME TO "seti"'
 seti rollback --force
+psql -X -d 'postgresql:///postgres?host=/var/run/postgresql' -c 'DROP DATABASE "seti_before_restore"'
 ```
 
+Restoring over the current database instead, with `pg_restore --clean`, leaves the newer release's
+tables behind, and a later `seti upgrade` then fails to start. When the database has pgvector and
+`pg_restore` stops at `CREATE EXTENSION vector`, create it in the new database as a superuser
+(`sudo -u postgres psql -d seti_restored -c 'CREATE EXTENSION vector'`) and run `pg_restore` again.
+
 `seti rollback` makes the same check: it goes back to the release that ran before when that
-release fits the database, and otherwise says to restore the dump first. `--no-restart` only
+release fits the database, and otherwise prints these commands for the newest dump taken while that
+release ran. `--no-restart` only
 installs and switches; `--no-backup` skips the dump. Without systemd, `seti upgrade` switches the
 release and tells you to restart `scripts/start.sh`.
 
@@ -1494,7 +1506,7 @@ command. It refuses a checkout with local changes, fetches `origin/main` (`--ref
 fast-forwards to the new commit, runs `pnpm install --frozen-lockfile` and `pnpm build` (and
 `uv sync` when the EA is set up), then backs up, restarts, checks health and runs the launch
 canary as above. When the build, the health check or the canary fails, it rebuilds and restarts the
-previous commit and prints the `pg_restore` command for the dump. The UI is built beside `ui/dist`
+previous commit and prints the commands that restore the dump. The UI is built beside `ui/dist`
 and swapped in whole once complete, so open pages keep working during the build. It works the same
 from a separate detached worktree, such as a live instance beside a development clone, and with
 units you wrote yourself, which it restarts but never rewrites.

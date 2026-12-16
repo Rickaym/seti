@@ -144,8 +144,8 @@ roll_back() {
   fi
   local lines=("Seti runs ${PREVIOUS:0:12} again.")
   if [[ -n $DUMP ]]; then
-    lines+=("If the new version changed the database, stop Seti and restore the dump taken first:"
-      "pg_restore --clean --if-exists --no-owner -d '$(database_url)' ${DUMP}")
+    lines+=('If the new version changed the database, restore the dump taken first.')
+    while IFS= read -r line; do lines+=("$line"); done < <(restore_lines "$DUMP" 'systemctl --user start seti.service seti-ea.service')
   fi
   die "Upgrade to ${TARGET:0:12} failed." "${lines[@]}"
 }

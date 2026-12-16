@@ -72,9 +72,20 @@ prune_releases() {
 }
 
 dump_lines() {
-  [[ -n $DUMP ]] || return 0
-  printf '%s\n' 'To go back, stop Seti (systemctl --user stop seti.service), restore the dump taken first:' \
-    "pg_restore --clean --if-exists --no-owner -d '$(database_url)' ${DUMP}" 'then run: seti rollback --force'
+  [[ -z $DUMP ]] || restore_lines "$DUMP"
+}
+
+# The newest dump upgrade took while Seti $1 ran, or nothing.
+newest_dump() {
+  find "$DUMP_DIR" -maxdepth 1 -name "seti-*-${1}.pgdump" -type f 2>/dev/null | sort -r | head -n 1
+}
+
+# Dies saying the database has migrations Seti $1 lacks, and how to restore a dump and run $2.
+migrated_past() {
+  local dump line lines=()
+  dump="$(newest_dump "$1")"
+  while IFS= read -r line; do lines+=("$line"); done < <(restore_lines "${dump:-${DUMP_DIR}/<dump>}" "$2")
+  die "Seti ${1} does not know migrations the database has." "${lines[@]}"
 }
 
 # After a failed start: go back when the old release fits the database, else stop and say how.
@@ -89,6 +100,7 @@ recover() {
     health_check 180 >/dev/null || warn "Seti ${from} is not healthy either: see seti doctor"
     die "Upgrade to ${target} failed; Seti ${from} runs again." 'See why with: seti logs'
   fi
+  printf '%s\n' "$(basename "$tree")" >"$PREVIOUS_FILE"
   local lines=("It applied database migrations Seti ${from} does not know, so it stays on ${target}."
     'See why it failed with: seti logs')
   while IFS= read -r line; do lines+=("$line"); done < <(dump_lines)
@@ -132,8 +144,7 @@ release_upgrade() {
     "the output is in ${SETI_HOME_DIR}/upgrade.log"
   ok 'installed'
   if [[ $FORCE -eq 0 ]] && ! schema_fits "$tree"; then
-    die "Seti ${target} does not know migrations the database has." \
-      'Restore a dump taken before them (see SETI_HOME/pg-dumps), then pass --force.'
+    migrated_past "$target" "seti upgrade --version ${target} --force"
   fi
   [[ $BACKUP -eq 0 ]] || backup "$from"
   switch_to "$tree"
@@ -160,8 +171,7 @@ release_rollback() {
   to="$(release_field version "$tree")"
   from="$(release_field version "$RELEASE_TREE")"
   if [[ $FORCE -eq 0 ]] && ! schema_fits "$tree"; then
-    die "Seti ${to} does not know migrations that ${from} applied to the database." \
-      'Restore the dump taken before the upgrade (see SETI_HOME/pg-dumps), then run: seti rollback --force'
+    migrated_past "$to" 'seti rollback --force'
   fi
   switch_to "$tree"
   printf '%s\n' "$(basename "$RELEASE_TREE")" >"$PREVIOUS_FILE"

@@ -129,6 +129,27 @@ database_url() {
   fi
 }
 
+# How to restore the dump $1 into a new database and swap it in, then run $2; the old one stays.
+restore_lines() {
+  local dump=${1:-'<dump>'} last=${2:-'seti rollback --force'} url name rest base query
+  url="$(database_url)"
+  if [[ ! $url =~ ^([a-z]+://[^/?]*)/([^?]+)(\?.*)?$ ]]; then
+    printf '%s\n' "To go back, restore ${dump} into a new database as docs/setup.md (Upgrading) says."
+    return 0
+  fi
+  base=${BASH_REMATCH[1]} name=${BASH_REMATCH[2]} query=${BASH_REMATCH[3]}
+  rest="${name}_restored"
+  printf '%s\n' \
+    'To go back, stop Seti, restore the dump into a new database and swap it in:' \
+    '  systemctl --user stop seti.service seti-ea.service' \
+    "  psql -X -d '${url}' -c 'CREATE DATABASE \"${rest}\"'" \
+    "  pg_restore --no-owner --single-transaction -d '${base}/${rest}${query}' ${dump}" \
+    "  psql -X -d '${base}/postgres${query}' -c 'ALTER DATABASE \"${name}\" RENAME TO \"${name}_before_restore\"' -c 'ALTER DATABASE \"${rest}\" RENAME TO \"${name}\"'" \
+    "  ${last}" \
+    "Once Seti runs, ${name}_before_restore, the database from before the restore, can go:" \
+    "  psql -X -d '${base}/postgres${query}' -c 'DROP DATABASE \"${name}_before_restore\"'"
+}
+
 sha256() {
   if have sha256sum; then
     sha256sum
