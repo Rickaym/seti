@@ -103,6 +103,15 @@ third-party mod may use these contribution points:
 | `taskEvents`        | Agent events it hears, with the `tasks.read` capability                          |
 | `messagingAdapters` | The sends of a messaging service, with `messaging.adapter`; see below            |
 
+A boolean setting may name up to 10 keys of the mod's own storage in `forgets`, such as
+`"forgets": ["self"]`. When the setting is saved off, from its settings page, the API or the
+settings document, and whether the mod runs or not, Seti records the settings change and then
+deletes those keys, whatever they hold. The audit log names the keys that went
+(`mod.data_forgotten`), or the ones it could not delete (`mod.data_forget_failed`, and the save
+answers 500), never their values, and whoever saved it: the user, the EA or an agent. The EA and
+agents at Full may save it wherever they may change the mod at all, so declare `forgets` only on
+data a delegate may make the mod drop, or make the mod the user's alone.
+
 Routes, public paths, input hooks, shortcuts, status markers, agent accents, styles, host proxies,
 PR decorators, fence renderers, transcript blocks and PR chips stay with the mods Seti ships. A third-party command binds no key
 chord, and a third-party file viewer cannot take Seti's own file kinds, serve pages or sit behind a
