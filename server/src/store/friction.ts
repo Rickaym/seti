@@ -28,6 +28,13 @@ export interface FrictionAuditRow {
   detail: string
 }
 
+/** A call Away denied for the agent: its ask key, the Away it fell in and when that Away ended. */
+export interface AwayDenial {
+  ask_key: string
+  since: string
+  until: string | null
+}
+
 /** One signature of one agent on one UTC day. */
 export interface FrictionDayRow {
   task_id: string
@@ -78,6 +85,12 @@ export const frictionStore = {
     sql<FrictionAuditRow[]>`SELECT at, kind, detail FROM audit_event
       WHERE kind = ANY(${[...FRICTION_AUDIT_KINDS]}) AND subject_type = 'task' AND subject_id = ${taskId}
         AND at >= ${fromIso} ORDER BY id`,
+  /** The calls Away denied for the agent, with when each Away began and, once over, ended. */
+  awayDenials: async (taskId: string): Promise<AwayDenial[]> =>
+    sql<AwayDenial[]>`SELECT i.ask_key, i.away_since AS since, (
+        SELECT min(e.at) FROM audit_event e WHERE e.kind = 'system.away_changed'
+          AND e.detail::jsonb ->> 'since' = i.away_since) AS until
+      FROM away_item i WHERE i.task_id = ${taskId} AND i.outcome = 'denied' AND i.ask_key LIKE 'permission:%'`,
   scan: async (taskId: string): Promise<FrictionScan | undefined> =>
     (
       await sql<FrictionScan[]>`SELECT task_id, from_day, last_id::int AS last_id, built_at FROM friction_scan

@@ -22,7 +22,7 @@ export const FRICTION_KINDS = [
 ] as const
 export type FrictionKind = (typeof FRICTION_KINDS)[number]
 
-export const FRICTION_REFUSALS = ['host', 'write_held', 'api_key'] as const
+export const FRICTION_REFUSALS = ['host', 'write_held', 'api_key', 'sign_in'] as const
 export const FRICTION_OUTCOMES = ['approved', 'denied', 'timed_out'] as const
 export const FRICTION_AFTER_TIMEOUT = ['asked_again', 'turn_ended', 'carried_on'] as const
 
@@ -47,6 +47,8 @@ export interface FrictionFields {
   ending?: string
   limit_kind?: 'plan' | 'burst'
   signal?: 'interrupt' | 'restated'
+  /** Why Seti turned a call down with no request: the user was away. */
+  reason?: 'away'
 }
 
 /** A record in the agent's transcript that shows one occurrence: the message id and its time. */
@@ -142,6 +144,7 @@ const REFUSALS: Record<(typeof FRICTION_REFUSALS)[number], string> = {
   host: 'Sandbox refused',
   write_held: 'Write held on',
   api_key: 'Key blocked on',
+  sign_in: 'Sign-in needed for',
 }
 
 const SIGNALS = { interrupt: 'stopped it with a new message', restated: 'sent it again' } as const
@@ -170,11 +173,15 @@ function detail(fields: FrictionFields): string {
 
 /** A signature in plain words, built only from its structured parts. */
 export function frictionLabel(kind: FrictionKind, tool: string | null, fields: FrictionFields): string {
+  if (kind === 'refusal' && fields.refusal === 'sign_in') {
+    return `${REFUSALS.sign_in} ${tool ?? 'an MCP server'}`
+  }
   if (kind === 'refusal' && fields.refusal !== undefined) {
     const port = fields.port === undefined ? '' : `:${String(fields.port)}`
     return `${REFUSALS[fields.refusal]} ${fields.host ?? 'a host'}${port}`
   }
   const who = [tool, fields.prefix].filter((one) => one !== null && one !== undefined).join(' ')
   const lead = who === '' ? '' : `${who}: `
-  return `${lead}${SUBJECTS[kind]}${detail(fields)}`
+  const subject = kind === 'denied' && fields.reason === 'away' ? 'denied while the user was away' : SUBJECTS[kind]
+  return `${lead}${subject}${detail(fields)}`
 }

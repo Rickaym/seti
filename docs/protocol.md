@@ -3965,7 +3965,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   and an owner message that stopped a running turn, or the same one of at least `restate_words`
   words sent again within `restate` (`correction`). A call a permission request or a policy
   turned down, timed out on or dropped MUST count only as that request or denial, never as a
-  failed call, on a runtime that reports it as an error too. An interrupt MUST count once: as a
+  failed call, on a runtime that reports it as an error too. So MUST a call Seti turns down with
+  no request: one Away denied, found by its call in Away's record within that Away, counts as
+  `denied` with the reason away, and a call of a server's sign-in stand-in tool counts as a
+  `refusal` of kind sign-in. An interrupt MUST count once: as a
   correction when the owner's message caused it, else as `interrupted`, and never as
   `turn_error`, on a runtime that ends an interrupted turn as an error too. The fields kept: an issue code with its argument path, in the call's own
   argument names, and its limit; a JSON-RPC code or a listed system error code; an HTTP status;
@@ -4001,9 +4004,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
 - DRM-27: What the ledger cannot find mechanically is left out: a Retry turn is not a correction,
   since the continue after a usage limit sends the same message; an owner message that rewrites
   or corrects in other words, the user's edits to drafts, and commands the user runs for an agent
-  have no signal in the records but their text. A call Seti turns down with no request (while the
-  user is away, or for an MCP sign-in) reads as a failed call on a runtime that reports denials as
-  errors.
+  have no signal in the records but their text.
 
 ## 16. Audit
 

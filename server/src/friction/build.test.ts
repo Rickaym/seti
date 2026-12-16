@@ -1,8 +1,10 @@
 import type { FrictionLedger, MessageBody } from '@seti/shared'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../app.js'
+import { audit } from '../audit.js'
 import { sql, tasks, type BackfillMessage } from '../db.js'
 import { fakeResult } from '../fake-sdk.js'
+import { callHash } from '../permission-grants.js'
 import { setiToolNamed } from '../seti-tools/catalog.js'
 import { callSetiTool } from '../seti-tools/server.js'
 import { frictionStore } from '../store/friction.js'
@@ -25,6 +27,7 @@ const base = { repo_id: null, cwd: '/tmp', worktree: false, session_id: null, so
 const A = 'friction-a'
 const B = 'friction-b'
 const C = 'friction-c'
+const D = 'friction-d'
 
 const ISSUE = `MCP error -32602: Invalid arguments for tool send_file: [{"code":"too_big","maximum":10,"path":["paths"],"message":"${PLANTED}"}]`
 
@@ -277,5 +280,35 @@ describe('the nightly build', () => {
     const built =
       await sql`SELECT 1 FROM audit_event WHERE kind = 'dream.friction_built' AND detail LIKE '%2026-12-15%'`
     expect(built).toHaveLength(1)
+  })
+})
+
+describe('calls Away denied', () => {
+  it('reads them from the Away record as away denials, not as a repeated failure', async () => {
+    const push = { command: 'git push origin main' }
+    const since = '2026-12-14T08:00:00.000Z'
+    const rows = [
+      ...failing('toolu_away1', push.command, '2026-12-14T09:00:00.000Z'),
+      ...failing('toolu_away2', push.command, '2026-12-14T09:01:00.000Z'),
+      [{ kind: 'sdk', payload: fakeResult() } as MessageBody, '2026-12-14T09:02:00.000Z'] as [MessageBody, string],
+    ]
+    await tasks.insertImported(
+      { ...base, id: D, title: 'Ledger D', pr_urls: [] },
+      rows.map(([body, at]) => ({ body, at })),
+    )
+    const askKey = `permission:${callHash('Bash', push)}`
+    await sql`INSERT INTO away_item (away_since, task_id, outcome, ask_key, what, repeats, created_at)
+      VALUES (${since}, ${D}, 'denied', ${askKey}, 'git push', 1, ${since})`
+    await audit.record({
+      actor: 'user',
+      kind: 'system.away_changed',
+      subject_type: 'system',
+      summary: 'Turned Away off',
+      detail: { on: false, since },
+    })
+    await buildAgent(D, NOW)
+    const found = await sql<{ kind: string; fields: unknown; count: number }[]>`
+      SELECT kind, fields, count FROM friction_day WHERE task_id = ${D}`
+    expect(found).toEqual([{ kind: 'denied', fields: { prefix: 'git push', reason: 'away' }, count: 2 }])
   })
 })

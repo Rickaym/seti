@@ -1,7 +1,8 @@
-import type { MessageBody } from '@seti/shared'
+import { frictionLabel, type MessageBody } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import { fakeResult } from '../fake-sdk.js'
-import type { FrictionMessageRow, FrictionRequestRow } from '../store/friction.js'
+import { callHash } from '../permission-grants.js'
+import type { AwayDenial, FrictionMessageRow, FrictionRequestRow } from '../store/friction.js'
 import { assistant, toolResult, toolUse } from '../subtask-fixtures.js'
 import { detectFriction } from './detect.js'
 import type { CallShape } from './fields.js'
@@ -150,5 +151,49 @@ describe('friction on transcripts shaped as Claude Code writes them', () => {
 
   it('does not count a short reply sent twice as a correction', () => {
     expect(kinds([prompt('yes'), turnEnd(), prompt('yes'), turnEnd()])).toEqual([])
+  })
+
+  it('counts a call Away denied as an away denial, and the same failure after Away as a failure', () => {
+    const push = { command: 'git push origin main' }
+    const askKey = `permission:${callHash('Bash', push)}`
+    const pushes = (a: string, b: string) => [
+      ...called(a, 'Bash', push, { text: '[Away] The user is away.', isError: true }),
+      ...called(b, 'Bash', push, { text: '[Away] The user is away. Do not ask again.', isError: true }),
+      turnEnd(),
+    ]
+    const during = pushes('a', 'b')
+    const away: AwayDenial[] = [{ ask_key: askKey, since: '2026-12-14T08:00:00.000Z', until: null }]
+    const found = detectFriction(mergeRecords(messageRecords(during, new Map()), []), away)
+    expect(found.map((one) => [one.kind, one.fields])).toEqual([
+      ['denied', { prefix: 'git push', reason: 'away' }],
+      ['denied', { prefix: 'git push', reason: 'away' }],
+    ])
+    const [first] = found
+    expect(first === undefined ? '' : frictionLabel(first.kind, first.tool, first.fields)).toBe(
+      'Bash git push: denied while the user was away',
+    )
+    const ended: AwayDenial[] = [
+      { ask_key: askKey, since: '2026-12-14T08:00:00.000Z', until: '2026-12-14T08:30:00.000Z' },
+    ]
+    const after = detectFriction(mergeRecords(messageRecords(pushes('c', 'd'), new Map()), []), ended)
+    expect(after.map((one) => one.kind)).toEqual(['repeat_failure'])
+  })
+
+  it('counts a call of a server that needs a sign-in as an access refusal, never a failure', () => {
+    const tool = 'mcp__notes__authenticate'
+    const rows = [
+      ...called('a', tool, {}, { text: 'The notes MCP server needs a sign-in.', isError: true }),
+      ...called('b', tool, {}, { text: 'The notes MCP server needs a sign-in.', isError: true }),
+      turnEnd(),
+    ]
+    const found = detect(rows)
+    expect(found.map((one) => [one.kind, one.tool, one.fields])).toEqual([
+      ['refusal', tool, { refusal: 'sign_in' }],
+      ['refusal', tool, { refusal: 'sign_in' }],
+    ])
+    const [first] = found
+    expect(first === undefined ? '' : frictionLabel(first.kind, first.tool, first.fields)).toBe(
+      `Sign-in needed for ${tool}`,
+    )
   })
 })

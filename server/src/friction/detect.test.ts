@@ -34,6 +34,8 @@ function call(id: string, tool: string, input: unknown, options: CallOptions = {
     prefix: options.prefix ?? null,
     polling: options.polling ?? false,
     toolSearch: false,
+    askKey: `permission:${id}`,
+    signIn: false,
   }
 }
 

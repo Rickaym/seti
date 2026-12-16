@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto'
 import { payloadEvents, type FrictionFields, type RuntimeEvent, type ToolKind } from '@seti/shared'
+import { signInServer } from '../mcp-stand-in.js'
+import { callHash } from '../permission-grants.js'
 import type { FrictionAuditRow, FrictionMessageRow, FrictionRequestRow } from '../store/friction.js'
 import {
   callShape,
@@ -38,6 +40,10 @@ export type FrictionRecord = Base &
         polling: boolean
         /** It searches the tools the agent can load, not its files. */
         toolSearch: boolean
+        /** The key Away files a denial of this exact call under; kept in memory, never stored. */
+        askKey: string
+        /** A stand-in tool of an MCP server that needs the user's sign-in, which Seti always refuses. */
+        signIn: boolean
       }
     | { type: 'end'; thread: string; callId: string; status: EndStatus; fields: FrictionFields }
     | { type: 'policy'; callId: string; tool: string; classifier: boolean }
@@ -105,6 +111,8 @@ function fromCall(event: EventOf<'tool.started'>, base: Base, shapes: Map<string
     prefix,
     polling: POLLING.has(call.shell?.action ?? '') || call.kind === 'subagent' || POLLING_COMMANDS.has(prefix ?? ''),
     toolSearch: call.search?.tools === true,
+    askKey: `permission:${callHash(call.name, record(call.input))}`,
+    signIn: signInServer(call.name) !== null,
   }
 }
 

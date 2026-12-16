@@ -1,4 +1,5 @@
 import type { FrictionFields, FrictionKind } from '@seti/shared'
+import type { AwayDenial } from '../store/friction.js'
 import type { FrictionRecord } from './records.js'
 import { FRICTION } from './thresholds.js'
 
@@ -20,6 +21,13 @@ export const secondsBetween = (from: string, to: string) =>
   Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 1000))
 
 export const prefixed = (prefix: string | null): FrictionFields => (prefix === null ? {} : { prefix })
+
+export const withoutExit = (fields: FrictionFields): FrictionFields =>
+  Object.fromEntries(Object.entries(fields).filter(([key]) => key !== 'exit'))
+
+/** Whether Away denied this exact call: its ask key, inside the Away that denied it. */
+export const deniedWhileAway = (away: readonly AwayDenial[], call: Pick<Request, 'at'> & { askKey: string }) =>
+  away.some((one) => one.ask_key === call.askKey && one.since <= call.at && (one.until === null || call.at < one.until))
 
 /** The calls a request turned down, timed out on or dropped: none of them failed by itself. */
 export function refusedCalls(records: readonly FrictionRecord[]): Set<string> {

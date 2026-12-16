@@ -1,12 +1,15 @@
 import type { FrictionFields, FrictionKind } from '@seti/shared'
+import type { AwayDenial } from '../store/friction.js'
 import { changedKeys, isValidation, type CallShape } from './fields.js'
 import {
   permissionOccurrences,
+  deniedWhileAway,
   prefixed,
   refusedCalls,
   secondsBetween,
   type Occurrence,
   type Request,
+  withoutExit,
 } from './permissions.js'
 import type { FrictionRecord } from './records.js'
 import { FRICTION } from './thresholds.js'
@@ -27,6 +30,8 @@ interface OpenCall {
   shape: CallShape
   prefix: string | null
   thread: string
+  /** Seti refused it with no request: the user was away, or its server needs a sign-in. */
+  refusedBy: 'away' | 'sign_in' | null
 }
 
 interface Failure extends Where {
@@ -77,9 +82,18 @@ class FrictionDetector {
   private interruptCounted = false
 
   private readonly refused: ReadonlySet<string>
+  private readonly away: readonly AwayDenial[]
 
-  constructor(refused: ReadonlySet<string>) {
+  constructor(refused: ReadonlySet<string>, away: readonly AwayDenial[]) {
     this.refused = refused
+    this.away = away
+  }
+
+  private refusedBy(record: Of<'call'>): OpenCall['refusedBy'] {
+    if (record.signIn) {
+      return 'sign_in'
+    }
+    return deniedWhileAway(this.away, record) ? 'away' : null
   }
 
   private add(kind: FrictionKind, tool: string | null, fields: FrictionFields, where: Where & Cost): void {
@@ -133,6 +147,7 @@ class FrictionDetector {
       shape: record.shape,
       prefix: record.prefix,
       thread: record.thread,
+      refusedBy: this.refusedBy(record),
     }
     this.calls.set(record.callId, call)
     const fix = this.fixes.get(threadTool(call))
@@ -208,6 +223,10 @@ class FrictionDetector {
     }
     this.calls.delete(record.callId)
     const key = threadTool(call)
+    if (call.refusedBy !== null && record.status !== 'ok') {
+      this.refusedBySeti(call, record)
+      return
+    }
     const turnedDown = this.denied.has(record.callId) || this.refused.has(record.callId)
     if (turnedDown || record.status === 'denied' || record.status === 'cancelled') {
       if (record.status === 'denied' && !turnedDown) {
@@ -222,6 +241,18 @@ class FrictionDetector {
       this.failure(call, record)
     } else {
       this.succeeded(call, record)
+    }
+  }
+
+  /** A call Seti turned down with no request counts as that refusal, never as a failure. */
+  private refusedBySeti(call: OpenCall, record: Of<'end'>): void {
+    if (this.fixes.get(threadTool(call))?.next === record.callId) {
+      this.fixes.delete(threadTool(call))
+    }
+    if (call.refusedBy === 'sign_in') {
+      this.add('refusal', call.tool, { refusal: 'sign_in' }, { ...record, calls: 1 })
+    } else {
+      this.add('denied', call.tool, { ...prefixed(call.prefix), reason: 'away' }, { ...record, calls: 1 })
     }
   }
 
@@ -351,13 +382,12 @@ class FrictionDetector {
   }
 }
 
-function withoutExit(fields: FrictionFields): FrictionFields {
-  return Object.fromEntries(Object.entries(fields).filter(([key]) => key !== 'exit'))
-}
-
-/** Every occurrence in the records, oldest first; occurrences found from requests come last. */
-export function detectFriction(records: readonly FrictionRecord[]): Occurrence[] {
-  const detector = new FrictionDetector(refusedCalls(records))
+/**
+ * Every occurrence in the records, oldest first; occurrences found from requests come last.
+ * `away` names the calls Away denied, which Claude Code reports as failed calls.
+ */
+export function detectFriction(records: readonly FrictionRecord[], away: readonly AwayDenial[] = []): Occurrence[] {
+  const detector = new FrictionDetector(refusedCalls(records), away)
   for (const record of records) {
     detector.read(record)
   }

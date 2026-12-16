@@ -22,8 +22,11 @@ export interface BuildCounts {
   occurrences: number
 }
 
-/** The agent's records from the start of `fromDay`: its transcript, requests and audit events. */
-async function readRecords(taskId: string, fromIso: string, pauseMs: number): Promise<FrictionRecord[]> {
+/**
+ * The agent's records from the start of `fromDay`: its transcript, requests and audit events, and
+ * the calls Away denied.
+ */
+async function readRecords(taskId: string, fromIso: string, pauseMs: number) {
   const messages: FrictionRecord[] = []
   const shapes = new Map<string, CallShape>()
   for (let from = await frictionStore.firstId(taskId, fromIso); from !== null;) {
@@ -35,11 +38,12 @@ async function readRecords(taskId: string, fromIso: string, pauseMs: number): Pr
       await sleep(pauseMs)
     }
   }
-  const [requests, audits] = await Promise.all([
+  const [requests, audits, away] = await Promise.all([
     frictionStore.requests(taskId, fromIso),
     frictionStore.audits(taskId, fromIso),
+    frictionStore.awayDenials(taskId),
   ])
-  return mergeRecords(messages, [...requestRecords(requests), ...auditRecords(audits)])
+  return { records: mergeRecords(messages, [...requestRecords(requests), ...auditRecords(audits)]), away }
 }
 
 const newest = (refs: readonly FrictionRef[]) =>
@@ -95,7 +99,8 @@ export async function buildAgent(taskId: string, at = new Date(), pauseMs = FRIC
   const oldest = addDays(today, -FRICTION.keepDays)
   const from = scan?.from_day ?? addDays(today, 1 - FRICTION.firstDays)
   const fromDay = from < oldest ? oldest : from
-  const found = detectFriction(await readRecords(taskId, `${fromDay}T00:00:00.000Z`, pauseMs))
+  const { records, away } = await readRecords(taskId, `${fromDay}T00:00:00.000Z`, pauseMs)
+  const found = detectFriction(records, away)
   const rows = dayRows(taskId, found).filter((row) => row.day >= fromDay)
   await frictionStore.replace(taskId, { fromDay, oldest }, rows, { from_day: today, last_id: lastId })
   return { signatures: rows.length, occurrences: found.length }
