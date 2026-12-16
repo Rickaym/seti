@@ -1,8 +1,9 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { FrictionRef } from '@seti/shared'
 import { frictionStore, type FrictionDayRow } from '../store/friction.js'
-import { detectFriction, type Occurrence } from './detect.js'
+import { detectFriction } from './detect.js'
 import { signatureKey, type CallShape } from './fields.js'
+import type { Occurrence } from './permissions.js'
 import { auditRecords, mergeRecords, messageRecords, requestRecords, type FrictionRecord } from './records.js'
 import { FRICTION } from './thresholds.js'
 
@@ -81,8 +82,8 @@ function dayRows(taskId: string, found: readonly Occurrence[]): FrictionDayRow[]
 
 /**
  * Brings one agent's ledger up to date: it reads again from the day its last build ran, or the
- * last `firstDays` the first time, and replaces those days, so running it twice changes nothing.
- * Returns null when nothing was new.
+ * last `firstDays` the first time, never past `keepDays`, and replaces those days and drops the
+ * agent's older ones, so running it twice changes nothing. Returns null when nothing was new.
  */
 export async function buildAgent(taskId: string, at = new Date(), pauseMs = FRICTION.pagePauseMs) {
   const today = utcDay(at)
@@ -91,10 +92,12 @@ export async function buildAgent(taskId: string, at = new Date(), pauseMs = FRIC
   if (scan?.from_day === today && scan.last_id === lastId) {
     return null
   }
-  const fromDay = scan?.from_day ?? addDays(today, 1 - FRICTION.firstDays)
+  const oldest = addDays(today, -FRICTION.keepDays)
+  const from = scan?.from_day ?? addDays(today, 1 - FRICTION.firstDays)
+  const fromDay = from < oldest ? oldest : from
   const found = detectFriction(await readRecords(taskId, `${fromDay}T00:00:00.000Z`, pauseMs))
   const rows = dayRows(taskId, found).filter((row) => row.day >= fromDay)
-  await frictionStore.replace(taskId, fromDay, rows, { from_day: today, last_id: lastId })
+  await frictionStore.replace(taskId, { fromDay, oldest }, rows, { from_day: today, last_id: lastId })
   return { signatures: rows.length, occurrences: found.length }
 }
 

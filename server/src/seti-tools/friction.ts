@@ -8,6 +8,8 @@ import { ToolRefusal, type ToolContext } from './tool.js'
 
 const LISTED = 20
 const DEFAULT_DAYS = 7
+/** Other agents sharing a signature before it is marked fleet-wide; the count is never shown. */
+const FLEET_WIDE = 2
 
 interface FrictionArgs {
   query?: string | undefined
@@ -57,13 +59,14 @@ const agentView = (pattern: FrictionPattern) => ({
   first_at: pattern.first_at,
   last_at: pattern.last_at,
   repeats: pattern.case,
-  other_agents: pattern.others,
+  ...(pattern.others >= FLEET_WIDE ? { fleet_wide: true } : {}),
   records: pattern.refs,
 })
 
 /**
  * The caller's own friction ledger: its top patterns over a window, or those whose tool, kind,
- * error code, refusal or words match `query`. Other agents show only as a count per signature.
+ * error code, refusal or words match `query`. Other agents show only as a flag on a signature two
+ * or more of them share.
  */
 export async function ownFriction(ctx: ToolContext, task: Pick<Task, 'id'>, args: FrictionArgs, at = new Date()) {
   if (task.id !== ctx.caller.id) {

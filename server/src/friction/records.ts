@@ -42,11 +42,14 @@ export type FrictionRecord = Base &
     | { type: 'end'; thread: string; callId: string; status: EndStatus; fields: FrictionFields }
     | { type: 'policy'; callId: string; tool: string; classifier: boolean }
     | { type: 'turn_end'; thread: string; status: 'ok' | 'error' | 'interrupted'; fields: FrictionFields; ms: number }
-    | { type: 'prompt'; owner: boolean; interrupted: boolean; retry: boolean; hash: string }
+    | { type: 'prompt'; owner: boolean; interrupted: boolean; retry: boolean; hash: string; words: number }
+    | { type: 'interrupt'; thread: string }
     | { type: 'host'; host: string; port: number | undefined; count: number }
     | { type: 'resumed' }
     | {
         type: 'request'
+        /** The call it asked about, where the runtime names one. */
+        callId: string | null
         tool: string
         prefix: string | null
         outcome: 'approved' | 'denied' | 'timed_out' | null
@@ -82,12 +85,15 @@ const prefixOf = (tool: string, input: unknown): string | null => {
 type EventOf<T extends RuntimeEvent['type']> = Extract<RuntimeEvent, { type: T }>
 
 const POLLING = new Set(['output', 'watch'])
+/** Commands that wait on or read back other work, such as CI, so running them again is no loop. */
+const POLLING_COMMANDS = new Set(['gh pr checks', 'gh run view', 'gh run watch', 'sleep'])
 
 function fromCall(event: EventOf<'tool.started'>, base: Base, shapes: Map<string, CallShape>): FrictionRecord {
   const { call } = event
   const shape = callShape(call.input)
   shapes.set(call.callId, shape)
   const command = call.kind === 'shell' ? call.shell?.command : undefined
+  const prefix = command === undefined ? null : commandPrefix(command)
   return {
     ...base,
     type: 'call',
@@ -96,8 +102,8 @@ function fromCall(event: EventOf<'tool.started'>, base: Base, shapes: Map<string
     tool: frictionTool(call.name),
     kind: call.kind,
     shape,
-    prefix: command === undefined ? null : commandPrefix(command),
-    polling: POLLING.has(call.shell?.action ?? '') || call.kind === 'subagent',
+    prefix,
+    polling: POLLING.has(call.shell?.action ?? '') || call.kind === 'subagent' || POLLING_COMMANDS.has(prefix ?? ''),
     toolSearch: call.search?.tools === true,
   }
 }
@@ -135,6 +141,9 @@ function fromEvent(event: RuntimeEvent, base: Base, shapes: Map<string, CallShap
     const tool = frictionTool(event.tool)
     return { ...base, type: 'policy', callId: event.callId, tool, classifier: event.classifier === true }
   }
+  if (event.type === 'notice') {
+    return event.code === 'interrupted' ? { ...base, type: 'interrupt', thread: event.thread } : null
+  }
   return event.type === 'turn.ended' ? fromTurnEnd(event, base) : null
 }
 
@@ -148,6 +157,7 @@ function fromPrompt(row: FrictionMessageRow, base: Base): FrictionRecord {
     interrupted: payload.interrupted === true,
     retry: payload.retry === true,
     hash: textHash(text),
+    words: text.split(/\s+/).filter((word) => word !== '').length,
   }
 }
 
@@ -197,6 +207,7 @@ export function requestRecords(rows: readonly FrictionRequestRow[]): FrictionRec
       ref: 0,
       at: row.created_at,
       type: 'request',
+      callId: row.call_id,
       tool,
       prefix: prefixOf(row.tool_name, parse(row.input)),
       outcome: outcomeOf(row),

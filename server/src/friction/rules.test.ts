@@ -30,11 +30,28 @@ describe('rule candidates', () => {
       ['Bash', 'gh pr merge', 3],
     ])
     expect(
-      found([approved('Bash', 'gh pr merge', 3), approved('Bash', 'gh pr view', 2), approved('Bash', 'gh run', 1)]),
+      found([
+        approved('Bash', 'gh pr merge', 3),
+        approved('Bash', 'gh pr view', 2),
+        approved('Bash', 'gh pr checks', 1),
+      ]),
     ).toEqual([
       ['Bash', 'gh pr merge', 3],
-      ['Bash', 'gh', 3],
+      ['Bash', 'gh pr', 3],
     ])
+    expect(found([approved('Bash', 'gh pr view', 2), approved('Bash', 'gh run view', 2)])).toEqual([])
+  })
+
+  it('never proposes a program that deletes or reaches out, nor a program with commands alone', () => {
+    expect(
+      found([
+        approved('Bash', 'rm', 4),
+        approved('Bash', 'sudo', 3),
+        approved('Bash', 'curl', 3),
+        approved('Bash', 'git', 4),
+        approved('Bash', 'make', 3),
+      ]),
+    ).toEqual([['Bash', 'make', 3]])
   })
 
   it('names an MCP tool whole, never a shell with no words, and leaves denials out', () => {

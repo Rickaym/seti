@@ -12,6 +12,7 @@ export interface FrictionMessageRow {
 
 /** A permission request as the ledger reads it: its tool, input for a command's words, outcome. */
 export interface FrictionRequestRow {
+  call_id: string | null
   tool_name: string
   input: string
   state: string
@@ -71,7 +72,7 @@ export const frictionStore = {
     sql<FrictionMessageRow[]>`SELECT id::int AS id, kind, payload, created_at, runtime FROM task_message
       WHERE task_id = ${taskId} AND id >= ${fromId} AND kind IN ('sdk', 'prompt', 'seti') ORDER BY id LIMIT ${limit}`,
   requests: async (taskId: string, fromIso: string): Promise<FrictionRequestRow[]> =>
-    sql<FrictionRequestRow[]>`SELECT tool_name, input, state, timed_out, created_at, decided_at
+    sql<FrictionRequestRow[]>`SELECT call_id, tool_name, input, state, timed_out, created_at, decided_at
       FROM permission_request WHERE task_id = ${taskId} AND created_at >= ${fromIso} ORDER BY created_at, id`,
   audits: async (taskId: string, fromIso: string): Promise<FrictionAuditRow[]> =>
     sql<FrictionAuditRow[]>`SELECT at, kind, detail FROM audit_event
@@ -89,17 +90,17 @@ export const frictionStore = {
     return rows.at(0)?.at ?? null
   },
   /**
-   * Replaces the agent's days from `fromDay` on with a fresh build and moves its cursor to `next`,
-   * in one transaction, so a build run twice leaves the same rows.
+   * Replaces the agent's days from `fromDay` on with a fresh build, drops its days before `oldest`
+   * and moves its cursor to `next`, in one transaction, so a build run twice leaves the same rows.
    */
   replace: async (
     taskId: string,
-    fromDay: string,
+    { fromDay, oldest }: { fromDay: string; oldest: string },
     rows: readonly FrictionDayRow[],
     next: Pick<FrictionScan, 'from_day' | 'last_id'>,
   ): Promise<void> => {
     await transaction(async (tx) => {
-      await tx`DELETE FROM friction_day WHERE task_id = ${taskId} AND day >= ${fromDay}`
+      await tx`DELETE FROM friction_day WHERE task_id = ${taskId} AND (day >= ${fromDay} OR day < ${oldest})`
       if (rows.length > 0) {
         await tx`INSERT INTO friction_day (task_id, day, sig, kind, tool, fields, count, calls, seconds, first_at,
             last_at, refs)
@@ -131,6 +132,10 @@ export const frictionStore = {
   /** Drops the days older than `beforeDay`; returns how many rows went. */
   prune: async (beforeDay: string): Promise<number> =>
     (await sql`DELETE FROM friction_day WHERE day < ${beforeDay}`).count,
+  /** Lets a later tick build the night again after its build failed. */
+  releaseNight: async (night: string): Promise<void> => {
+    await sql`UPDATE dream_night SET friction_at = NULL WHERE night = ${night}`
+  },
   /** Marks the night's build as started; false when it already ran or the night is not planned. */
   claimNight: async (night: string): Promise<boolean> =>
     (

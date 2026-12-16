@@ -19,6 +19,8 @@ describe('error fields', () => {
     expect(errorFields(`E${MARK.toUpperCase()}: odd`, undefined, shape)).toEqual({})
     expect(errorFields(`Request failed: HTTP 403 for ${MARK}`, undefined, shape)).toEqual({ http: 403 })
     expect(errorFields('{"code":"made_up_code"}', undefined, shape)).toEqual({})
+    const invalid = `<tool_use_error>InputValidationError: Read failed: ${MARK}</tool_use_error>`
+    expect(errorFields(invalid, undefined, shape)).toEqual({ code: 'input_validation' })
   })
 })
 
@@ -29,6 +31,11 @@ describe('call shapes', () => {
     expect(changedKeys(before, after)).toEqual(['agent', 'assistant', 'limit'])
     expect(changedKeys(before, callShape({ limit: '6h', agent: 'x' }))).toEqual([])
     expect(JSON.stringify([...before.keys])).not.toContain('6h')
+  })
+
+  it('keeps argument names only as schemas write them, so a value used as a name stays out', () => {
+    const shape = callShape({ file_path: 1, [MARK]: 1, 'leak.person@example.org': 1, ghp_canarySECRET7: 1 })
+    expect([...shape.keys.keys()]).toEqual(['file_path', '?'])
   })
 })
 
@@ -41,6 +48,11 @@ describe('command prefixes', () => {
     expect(commandPrefix(`curl https://${MARK}.example.com`)).toBe('curl')
     expect(commandPrefix(`./${MARK}.sh`)).toBeNull()
     expect(commandPrefix('pkill -f node')).toBe('pkill')
+    expect(commandPrefix(`docker exec ${MARK} sh`)).toBe('docker exec')
+    expect(commandPrefix(`podman run ${MARK}`)).toBe('podman run')
+    expect(commandPrefix(`make ${MARK}`)).toBe('make')
+    expect(commandPrefix(`gh pr ${MARK}`)).toBe('gh pr')
+    expect(commandPrefix('python3 -m pytest')).toBe('python3')
   })
 })
 

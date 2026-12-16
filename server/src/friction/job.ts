@@ -23,13 +23,19 @@ async function once<T>(build: () => Promise<T>): Promise<T> {
 
 /**
  * The night's build, once per planned night: every unarchived agent's ledger brought up to date,
- * old days dropped, and one audit line with the counts.
+ * old days dropped, and one audit line with the counts. A build that fails is tried again later.
  */
 export async function buildNightLedger(night: string, at = new Date()): Promise<void> {
   if (fleet !== null || !(await frictionStore.claimNight(night))) {
     return
   }
-  const counts = await once(async () => buildLedger(at))
+  let counts: Awaited<ReturnType<typeof buildLedger>>
+  try {
+    counts = await once(async () => buildLedger(at))
+  } catch (e) {
+    await frictionStore.releaseNight(night)
+    throw e
+  }
   const cases = await countCases(at)
   await audit.record({
     actor: 'system',

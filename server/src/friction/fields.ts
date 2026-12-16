@@ -4,10 +4,12 @@ import { canonicalJson } from '../pollers/items.js'
 import { simpleCommands } from '../shell-commands.js'
 import { FRICTION } from './thresholds.js'
 
-/** An argument name: what a tool's schema calls a parameter, never a value. */
-const KEY = /^[A-Za-z_]\w{0,39}$/
-/** A command word kept in a prefix: a plain lowercase word, so no path, number, flag or value. */
-const WORD = /^[a-z][a-z0-9_-]{0,23}$/
+/** An argument name as schemas write them, letters and underscores; anything else may be a value. */
+const KEY = /^[A-Za-z][A-Za-z_]{0,39}$/
+/** A program kept in a prefix: a plain lowercase word, so no path, flag or value. */
+const PROGRAM = /^[a-z][a-z0-9_-]{0,23}$/
+/** A command word after the program: lowercase letters only, as a digit may mean an id or value. */
+const WORD = /^[a-z][a-z-]{0,23}$/
 const TOOL = /^[A-Za-z0-9][\w.:-]{0,99}$/
 
 /**
@@ -21,25 +23,27 @@ const COMMAND_WORDS: Readonly<Record<string, number>> = {
   brew: 2,
   bun: 2,
   cargo: 2,
-  docker: 3,
+  docker: 2,
   gcloud: 3,
   gh: 3,
   git: 2,
   go: 2,
   helm: 2,
   kubectl: 2,
-  make: 2,
   npm: 2,
   npx: 2,
   pip: 2,
   pnpm: 2,
-  podman: 3,
+  podman: 2,
   seti: 2,
   systemctl: 2,
   terraform: 2,
   uv: 2,
   yarn: 2,
 }
+
+/** How many command words a prefix of the program keeps: one for a program with no commands. */
+export const commandWords = (program: string): number => COMMAND_WORDS[program] ?? 1
 
 /** The issue codes zod and JSON Schema validators report, which name what was wrong, not a value. */
 const ISSUE_CODES = new Set([
@@ -58,6 +62,12 @@ const ISSUE_CODES = new Set([
   'not_multiple_of',
   'custom',
 ])
+
+/** The codes that say the arguments themselves were wrong, so a changed retry fixes them. */
+const VALIDATION_CODES = new Set([...ISSUE_CODES, '-32602', 'input_validation'])
+
+export const isValidation = (fields: FrictionFields): boolean =>
+  fields.code !== undefined && VALIDATION_CODES.has(fields.code)
 
 /** The system error codes kept from an error, a fixed list so no other word ever passes. */
 const ERRNO = new Set([
@@ -81,6 +91,7 @@ const ISSUE_CODE = /"code"\s*:\s*"([a-z_]{3,30})"/
 const ISSUE_PATH = /"path"\s*:\s*(\[[^\]]{0,300}\])/
 const ISSUE_LIMIT = /"(?:maximum|minimum|exact)"\s*:\s*(\d{1,9})\b/
 const JSON_RPC = /\bMCP error (-32\d{3})\b/
+const INPUT_VALIDATION = /\bInputValidationError\b/
 const HTTP = /\b(?:HTTP(?:\/[\d.]+)?|status(?: code)?:?)\s+([1-5]\d\d)\b/i
 const ERRNO_WORD = /\b(E[A-Z_]{2,15})\b/
 
@@ -127,9 +138,9 @@ export function commandPrefix(command: string): string | null {
     return null
   }
   const kept: string[] = []
-  const most = Math.min(FRICTION.prefixWords, COMMAND_WORDS[words[0] ?? ''] ?? 1)
-  for (const word of words.slice(0, most)) {
-    if (!WORD.test(word)) {
+  const most = Math.min(FRICTION.prefixWords, commandWords(words[0] ?? ''))
+  for (const [index, word] of words.slice(0, most).entries()) {
+    if (!(index === 0 ? PROGRAM : WORD).test(word)) {
       break
     }
     kept.push(word)
@@ -173,6 +184,9 @@ function issueFields(text: string, keys: ReadonlySet<string>): FrictionFields {
 }
 
 function otherCode(text: string): FrictionFields {
+  if (INPUT_VALIDATION.test(text)) {
+    return { code: 'input_validation' }
+  }
   const rpc = JSON_RPC.exec(text)?.[1]
   if (rpc !== undefined) {
     return { code: rpc }

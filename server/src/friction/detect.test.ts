@@ -1,7 +1,8 @@
 import type { FrictionFields, ToolKind } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
-import { detectFriction, type Occurrence } from './detect.js'
+import { detectFriction } from './detect.js'
 import { callShape } from './fields.js'
+import type { Occurrence } from './permissions.js'
 import type { FrictionRecord } from './records.js'
 import { FRICTION } from './thresholds.js'
 
@@ -61,6 +62,7 @@ const prompt = (text: string, extra: { interrupted?: boolean; owner?: boolean; r
   interrupted: extra.interrupted ?? false,
   retry: extra.retry ?? false,
   hash: text,
+  words: text.split(' ').length,
 })
 
 const kinds = (found: readonly Occurrence[]) => found.map((one) => one.kind)
@@ -142,7 +144,7 @@ describe('the friction detectors', () => {
       turnEnd('error', { ending: 'error', http: 529 }),
       turnEnd('interrupted'),
     ])
-    expect(kinds(found)).toEqual(['search_run', 'turn_error', 'loop', 'interrupted'])
+    expect(kinds(found)).toEqual(['search_run', 'loop', 'turn_error', 'interrupted'])
     expect(found.find((one) => one.kind === 'search_run')).toMatchObject({ calls: FRICTION.searchRun })
     expect(found.find((one) => one.kind === 'loop')).toMatchObject({ tool: 'mcp__x__poll', calls: 3 })
     expect(found.find((one) => one.kind === 'turn_error')).toMatchObject({ fields: { http: 529 }, seconds: 90 })
@@ -150,9 +152,11 @@ describe('the friction detectors', () => {
 
   it('counts only owner corrections: an interrupting message, or the same one sent again soon', () => {
     const found = detectFriction([
-      prompt('fix the build'),
-      prompt('fix the build'),
-      prompt('fix the build', { retry: true }),
+      prompt('yes'),
+      prompt('yes'),
+      prompt('fix the build on main'),
+      prompt('fix the build on main'),
+      prompt('fix the build on main', { retry: true }),
       prompt('stop, use main', { interrupted: true }),
       prompt('from the ea', { owner: false, interrupted: true }),
     ])
@@ -182,6 +186,7 @@ describe('the friction detectors', () => {
       return {
         ...at,
         type: 'request',
+        callId: null,
         tool: 'Bash',
         prefix,
         outcome,

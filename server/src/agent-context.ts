@@ -35,7 +35,7 @@ export function registerAgentContext(): void {
   registerContextProvider(mcpOffContext, { trim: 4 })
   registerContextProvider(slackClientContext, { trim: 4 })
   registerContextProvider(knowledgeContext, { trim: 1 })
-  registerContextProvider(frictionContext, { trim: 1 })
+  registerContextProvider(frictionContext, { trim: 0 })
   registerContextProvider(houseRulesContext)
   registerContextProvider(questionsContext)
   registerContextProvider(modContextPrompt, { trim: 2 })

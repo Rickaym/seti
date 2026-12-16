@@ -141,7 +141,9 @@ requests and audit events to tool names, argument hashes, command words and stru
 fields; `detect.ts` finds the signatures; `build.ts` writes one row per agent, day and signature;
 `ledger.ts` and `rules.ts` turn them into patterns, cases and rule candidates when they are read.
 Every threshold is in `thresholds.ts`. A new signature needs a structured field to key on: if the
-only signal is text, it stays out.
+only signal is text, it stays out. Test a detector with records shaped as the runtime writes them:
+Claude Code reports a denied or timed-out call, and an interrupted turn, as errors, so
+`detect.ts` reads the request's outcome and the interrupt notice before it counts a failure.
 
 ## Tuning dreams
 

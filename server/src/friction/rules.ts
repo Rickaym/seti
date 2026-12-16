@@ -1,5 +1,5 @@
 import type { FrictionDayRow } from '../store/friction.js'
-import { signatureKey } from './fields.js'
+import { commandWords, signatureKey } from './fields.js'
 import { fold, type Folded } from './fold.js'
 import { FRICTION } from './thresholds.js'
 
@@ -8,6 +8,8 @@ interface Group {
   words: string[]
   rows: FrictionDayRow[]
 }
+
+const NEVER: ReadonlySet<string> = new Set(FRICTION.ruleNever)
 
 const keyOf = (tool: string, words: readonly string[]) => [tool, ...words].join('\u0000')
 
@@ -20,7 +22,11 @@ function groups(approvals: readonly FrictionDayRow[]): Map<string, Group> {
     if (words.length === 0 && tool === 'Bash') {
       continue
     }
-    for (let depth = words.length === 0 ? 0 : 1; depth <= words.length; depth++) {
+    if (NEVER.has(words[0] ?? '')) {
+      continue
+    }
+    const shortest = words.length === 0 ? 0 : Math.min(2, commandWords(words[0] ?? ''))
+    for (let depth = shortest; depth <= words.length; depth++) {
       const key = keyOf(tool, words.slice(0, depth))
       const group = found.get(key) ?? { tool, words: words.slice(0, depth), rows: [] }
       group.rows.push(row)
@@ -35,7 +41,8 @@ const countOf = (rows: readonly FrictionDayRow[]) => rows.reduce((sum, row) => s
 /**
  * Approvals of the same tool and command words that come back, as rule candidates: the narrowest
  * words that cover `ruleApprovals` or more, and a shorter prefix only for approvals the narrower
- * candidates leave out. A command with no plain words never makes a candidate for its whole tool.
+ * candidates leave out. A command with no plain words never makes a candidate for its whole tool,
+ * a program with commands needs one of them, and a program that deletes or reaches out none.
  */
 export function ruleCandidates(rows: readonly FrictionDayRow[]): Folded[] {
   const approvals = rows.filter((row) => row.kind === 'permission' && row.fields.outcome === 'approved')

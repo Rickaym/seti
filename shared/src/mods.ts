@@ -378,7 +378,7 @@ const DESCRIBERS: { [K in ModCapabilityName]: Describer<K> } = {
   'seti.version': fixed('Reads which Seti runs, its changelog and whether a newer one is out.'),
   'workspaces.layout': fixed('Keeps a panel layout for each workspace.'),
   'tasks.ask': fixed('Asks agents side questions, answered from their context without interrupting them.'),
-  'tasks.dream': fixed("Reads agents' dreams and waiting clean-ups, and starts a dream under Seti's caps."),
+  'tasks.dream': fixed("Reads agents' dreams, clean-ups and friction counts, and starts a dream under Seti's caps."),
   'mcp.read': (c) =>
     `Reads through your own sign-in to ${listOf(c.servers)}, only with tools the server marks read-only. ` +
     'It never sees your token.',

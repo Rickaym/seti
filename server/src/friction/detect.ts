@@ -1,19 +1,15 @@
 import type { FrictionFields, FrictionKind } from '@seti/shared'
-import { changedKeys, type CallShape } from './fields.js'
+import { changedKeys, isValidation, type CallShape } from './fields.js'
+import {
+  permissionOccurrences,
+  prefixed,
+  refusedCalls,
+  secondsBetween,
+  type Occurrence,
+  type Request,
+} from './permissions.js'
 import type { FrictionRecord } from './records.js'
 import { FRICTION } from './thresholds.js'
-
-/** One occurrence of a signature: what, when, the record that shows it and what it cost. */
-export interface Occurrence {
-  kind: FrictionKind
-  tool: string | null
-  fields: FrictionFields
-  at: string
-  ref: number
-  count: number
-  calls: number
-  seconds: number
-}
 
 type Of<T extends FrictionRecord['type']> = Extract<FrictionRecord, { type: T }>
 
@@ -33,32 +29,31 @@ interface OpenCall {
   thread: string
 }
 
-interface Failure {
+interface Failure extends Where {
   shape: CallShape
   fields: FrictionFields
-  at: string
-  ref: number
   /** Edits the thread had made when it failed, so a repeat after an edit is not the same failure. */
   edits: number
 }
 
-interface Repeat {
+/** A call its arguments failed, waiting for the next call of its tool to show a fix. */
+interface Fix extends Failure {
+  next: string | null
+}
+
+interface Repeat extends Where {
   tool: string
   count: number
-  ref: number
-  at: string
 }
 
-interface Reading {
+interface Reading extends Where {
   reads: number
   edited: boolean
-  ref: number
-  at: string
 }
 
-const secondsBetween = (from: string, to: string) => Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 1000))
-
 const READS = new Set(['read', 'search'])
+
+const threadTool = (call: Pick<OpenCall, 'thread' | 'tool'>) => `${call.thread}\u0000${call.tool}`
 
 /**
  * Finds friction in one agent's records, oldest first, with no model: each detector reads only
@@ -68,13 +63,20 @@ class FrictionDetector {
   readonly found: Occurrence[] = []
   private readonly calls = new Map<string, OpenCall>()
   private readonly failed = new Map<string, Failure>()
-  private readonly repeats = new Map<string, Repeat>()
+  private readonly fixes = new Map<string, Fix>()
+  private readonly repeats = new Map<string, Map<string, Repeat>>()
   private readonly reading = new Map<string, Reading>()
   private readonly edits = new Map<string, number>()
   private readonly denied = new Set<string>()
   private readonly turnEnds: string[] = []
-  private readonly requests: Of<'request'>[] = []
+  private readonly requests: Request[] = []
   private lastOwner: { hash: string; at: string } | null = null
+  /** Claude Code ends an interrupted turn as an error; its notice row marks the interrupt. */
+  private interruptSeen = false
+  private pendingInterrupt: Where | null = null
+  private interruptCounted = false
+
+  constructor(private readonly refused: ReadonlySet<string>) {}
 
   private add(kind: FrictionKind, tool: string | null, fields: FrictionFields, where: Where & Cost): void {
     const { at, ref, count = 1, calls = 0, seconds = 0 } = where
@@ -98,15 +100,17 @@ class FrictionDetector {
       case 'prompt':
         this.prompt(record)
         break
-      case 'host':
-        this.add(
-          'refusal',
-          null,
-          { refusal: 'host', host: record.host, ...(record.port === undefined ? {} : { port: record.port }) },
-          { ...record, count: record.count },
-        )
+      case 'interrupt':
+        this.interruptSeen ||= record.thread === ''
         break
+      case 'host': {
+        const port = record.port === undefined ? {} : { port: record.port }
+        this.add('refusal', null, { refusal: 'host', host: record.host, ...port }, record)
+        break
+      }
       case 'resumed':
+        this.pendingInterrupt = null
+        this.interruptSeen = false
         this.add('restart', null, {}, record)
         break
       case 'request':
@@ -119,24 +123,52 @@ class FrictionDetector {
   }
 
   private call(record: Of<'call'>): void {
-    this.calls.set(record.callId, {
+    const call = {
       tool: record.tool,
       shell: record.kind === 'shell',
       shape: record.shape,
       prefix: record.prefix,
       thread: record.thread,
-    })
+    }
+    this.calls.set(record.callId, call)
+    const fix = this.fixes.get(threadTool(call))
+    if (fix?.next === null) {
+      fix.next = record.callId
+    } else if (fix !== undefined) {
+      this.fixes.delete(threadTool(call))
+    }
+    this.repeat(record)
+    this.readOrEdit(record)
+  }
+
+  /** Counts the same call again; any call but a read may change state, which ends the others' runs. */
+  private repeat(record: Of<'call'>): void {
+    const runs = this.repeats.get(record.thread) ?? new Map<string, Repeat>()
+    const key = `${record.tool}\u0000${record.shape.hash}`
+    if (!READS.has(record.kind)) {
+      for (const [other, run] of runs) {
+        if (other !== key) {
+          this.loop(run)
+          runs.delete(other)
+        }
+      }
+    }
     if (!record.polling) {
-      const key = `${record.thread}\u0000${record.tool}\u0000${record.shape.hash}`
-      const seen = this.repeats.get(key)
-      this.repeats.set(key, {
+      const seen = runs.get(key)
+      runs.set(key, {
         tool: record.tool,
         count: (seen?.count ?? 0) + 1,
         ref: seen?.ref ?? record.ref,
         at: seen?.at ?? record.at,
       })
     }
-    this.readOrEdit(record)
+    this.repeats.set(record.thread, runs)
+  }
+
+  private loop(run: Repeat): void {
+    if (run.count >= FRICTION.loopRepeats) {
+      this.add('loop', run.tool, {}, { ...run, calls: run.count })
+    }
   }
 
   private readOrEdit(record: Of<'call'>): void {
@@ -149,12 +181,8 @@ class FrictionDetector {
     }
     if (record.kind === 'edit') {
       if (state.reads >= FRICTION.searchRun) {
-        this.add(
-          'search_run',
-          null,
-          {},
-          { ...record, ref: state.ref, at: state.at, calls: state.reads, seconds: secondsBetween(state.at, record.at) },
-        )
+        const seconds = secondsBetween(state.at, record.at)
+        this.add('search_run', null, {}, { ref: state.ref, at: state.at, calls: state.reads, seconds })
       }
       this.reading.set(record.thread, { ...state, edited: true })
       return
@@ -175,35 +203,28 @@ class FrictionDetector {
       return
     }
     this.calls.delete(record.callId)
-    const key = `${call.thread}\u0000${call.tool}`
-    const before = this.failed.get(key)
-    if (record.status === 'error') {
-      this.failure(call, record, before)
-      this.failed.set(key, {
-        shape: call.shape,
-        fields: record.fields,
-        at: record.at,
-        ref: record.ref,
-        edits: this.edits.get(call.thread) ?? 0,
-      })
-    } else if (record.status === 'ok' && before !== undefined) {
-      this.failed.delete(key)
-      if (before.shape.hash !== call.shape.hash && !call.shell) {
-        const changed = changedKeys(before.shape, call.shape)
-        this.add(
-          'bad_args',
-          call.tool,
-          { ...withoutExit(before.fields), changed },
-          { ...record, ref: before.ref, at: before.at, calls: 1, seconds: secondsBetween(before.at, record.at) },
-        )
+    const key = threadTool(call)
+    const turnedDown = this.denied.has(record.callId) || this.refused.has(record.callId)
+    if (turnedDown || record.status === 'denied' || record.status === 'cancelled') {
+      if (record.status === 'denied' && !turnedDown) {
+        this.add('denied', call.tool, prefixed(call.prefix), { ...record, calls: 1 })
       }
-    } else if (record.status === 'denied' && !this.denied.has(record.callId)) {
-      this.add('denied', call.tool, prefixed(call.prefix), { ...record, calls: 1 })
+      if (this.fixes.get(key)?.next === record.callId) {
+        this.fixes.delete(key)
+      }
+      return
+    }
+    if (record.status === 'error') {
+      this.failure(call, record)
+    } else {
+      this.succeeded(call, record)
     }
   }
 
-  private failure(call: OpenCall, record: Of<'end'>, before: Failure | undefined): void {
+  private failure(call: OpenCall, record: Of<'end'>): void {
+    const key = threadTool(call)
     const edits = this.edits.get(call.thread) ?? 0
+    const before = this.failed.get(key)
     if (before?.edits === edits && before.shape.hash === call.shape.hash) {
       this.add(
         'repeat_failure',
@@ -211,6 +232,30 @@ class FrictionDetector {
         { ...record.fields, ...prefixed(call.prefix) },
         { ...record, calls: 1, seconds: secondsBetween(before.at, record.at) },
       )
+    }
+    const failure = { shape: call.shape, fields: record.fields, at: record.at, ref: record.ref, edits }
+    this.failed.set(key, failure)
+    if (!call.shell && isValidation(record.fields)) {
+      this.fixes.set(key, { ...failure, next: null })
+    } else if (this.fixes.get(key)?.next === record.callId) {
+      this.fixes.delete(key)
+    }
+  }
+
+  /** A success fixes a failure only as the next call of its tool, with other arguments, soon after. */
+  private succeeded(call: OpenCall, record: Of<'end'>): void {
+    const key = threadTool(call)
+    this.failed.delete(key)
+    const fix = this.fixes.get(key)
+    if (fix?.next !== record.callId) {
+      return
+    }
+    this.fixes.delete(key)
+    const seconds = secondsBetween(fix.at, record.at)
+    if (fix.shape.hash !== call.shape.hash && seconds <= FRICTION.fixSeconds) {
+      const changed = changedKeys(fix.shape, call.shape)
+      const fields = { ...withoutExit(fix.fields), changed }
+      this.add('bad_args', call.tool, fields, { ref: fix.ref, at: fix.at, calls: 1, seconds })
     }
   }
 
@@ -225,32 +270,57 @@ class FrictionDetector {
       return
     }
     this.turnEnds.push(record.at)
-    if (record.status === 'error') {
+    const interrupted = record.status === 'interrupted' || (record.status === 'error' && this.interruptSeen)
+    if (interrupted) {
+      this.interrupted(record)
+    } else if (record.status === 'error') {
       this.add('turn_error', null, record.fields, { ...record, seconds: Math.round(record.ms / 1000) })
-    } else if (record.status === 'interrupted') {
-      this.add('interrupted', null, {}, record)
     }
-    for (const repeat of this.repeats.values()) {
-      if (repeat.count >= FRICTION.loopRepeats) {
-        this.add('loop', repeat.tool, {}, { ...record, ref: repeat.ref, at: repeat.at, calls: repeat.count })
-      }
+    this.interruptSeen = false
+    this.interruptCounted = false
+    for (const runs of this.repeats.values()) {
+      runs.forEach((run) => {
+        this.loop(run)
+      })
     }
-    this.repeats.clear()
-    this.reading.clear()
-    this.failed.clear()
-    this.edits.clear()
+    for (const state of [this.repeats, this.reading, this.failed, this.fixes, this.edits]) {
+      state.clear()
+    }
+  }
+
+  /** Holds an interrupt until the next message shows whether the owner's message caused it. */
+  private interrupted(where: Where): void {
+    if (this.interruptCounted) {
+      return
+    }
+    this.flushInterrupt()
+    this.pendingInterrupt = { at: where.at, ref: where.ref }
+  }
+
+  private flushInterrupt(): void {
+    if (this.pendingInterrupt !== null) {
+      this.add('interrupted', null, {}, this.pendingInterrupt)
+      this.pendingInterrupt = null
+    }
   }
 
   private prompt(record: Of<'prompt'>): void {
+    const ownerInterrupt = record.owner && record.interrupted && !record.retry
+    if (ownerInterrupt && this.pendingInterrupt !== null) {
+      this.pendingInterrupt = null
+    } else {
+      this.flushInterrupt()
+      this.interruptCounted = ownerInterrupt
+    }
     if (!record.owner || record.retry) {
       return
     }
     const last = this.lastOwner
-    if (record.interrupted) {
+    if (ownerInterrupt) {
       this.add('correction', null, { signal: 'interrupt' }, record)
     } else if (
-      last !== null &&
-      last.hash === record.hash &&
+      last?.hash === record.hash &&
+      record.words >= FRICTION.restateWords &&
       secondsBetween(last.at, record.at) <= FRICTION.restateSeconds
     ) {
       this.add('correction', null, { signal: 'restated' }, record)
@@ -262,66 +332,28 @@ class FrictionDetector {
     if (record.kind === 'limit') {
       const since = this.turnEnds.at(-1)
       const seconds = since === undefined ? 0 : secondsBetween(since, record.at)
-      this.add('limit_wait', null, record.limitKind === null ? {} : { limit_kind: record.limitKind }, {
-        ...record,
-        seconds,
-      })
+      const fields = record.limitKind === null ? {} : { limit_kind: record.limitKind }
+      this.add('limit_wait', null, fields, { ...record, seconds })
       return
     }
     this.add('refusal', null, { refusal: record.kind, ...(record.host === null ? {} : { host: record.host }) }, record)
   }
 
-  /** Ends the read: each request with its outcome and wait, and what followed a timeout. */
+  /** Ends the read: an interrupt still held, and each request with its outcome and wait. */
   finish(): Occurrence[] {
-    for (const [index, request] of this.requests.entries()) {
-      if (request.outcome === null) {
-        continue
-      }
-      const seconds = request.decidedAt === null ? 0 : secondsBetween(request.at, request.decidedAt)
-      const then =
-        request.outcome === 'timed_out' ? { then: this.afterTimeout(request, this.requests.slice(index + 1)) } : {}
-      this.add(
-        'permission',
-        request.tool,
-        { ...prefixed(request.prefix), outcome: request.outcome, ...then },
-        { ...request, seconds },
-      )
-    }
-    this.requests.length = 0
+    this.flushInterrupt()
+    this.found.push(...permissionOccurrences(this.requests, this.turnEnds))
     return this.found
   }
-
-  private afterTimeout(
-    request: Of<'request'>,
-    later: readonly Of<'request'>[],
-  ): 'asked_again' | 'turn_ended' | 'carried_on' {
-    const decided = request.decidedAt ?? request.at
-    const again = later.find(
-      (next) =>
-        next.tool === request.tool &&
-        next.prefix === request.prefix &&
-        next.at >= decided &&
-        secondsBetween(decided, next.at) <= FRICTION.askAgainMinutes * 60,
-    )
-    if (again !== undefined) {
-      return 'asked_again'
-    }
-    const ended = this.turnEnds.find((at) => at >= decided)
-    return ended !== undefined && secondsBetween(decided, ended) <= FRICTION.timeoutEndSeconds
-      ? 'turn_ended'
-      : 'carried_on'
-  }
 }
-
-const prefixed = (prefix: string | null): FrictionFields => (prefix === null ? {} : { prefix })
 
 function withoutExit(fields: FrictionFields): FrictionFields {
   return Object.fromEntries(Object.entries(fields).filter(([key]) => key !== 'exit'))
 }
 
-/** Every occurrence in the records, oldest first. */
-export function detectFriction(records: Iterable<FrictionRecord>): Occurrence[] {
-  const detector = new FrictionDetector()
+/** Every occurrence in the records, oldest first; occurrences found from requests come last. */
+export function detectFriction(records: readonly FrictionRecord[]): Occurrence[] {
+  const detector = new FrictionDetector(refusedCalls(records))
   for (const record of records) {
     detector.read(record)
   }
