@@ -19,7 +19,14 @@ export async function seedShipped(prefix: string): Promise<Shipped> {
   const pr = `https://github.com/acme/web/pull/${String(Date.now() % 100_000)}`
   await db.idleTask(id, title, paths.checkout, hoursAgo(3))
   await db.run(`UPDATE task SET color = '#3baca6' WHERE id = ?`, id)
-  const result = { type: 'result', subtype: 'success', duration_ms: 90_000, seti_turn_cost_usd: 0.42 }
+  const result = {
+    type: 'result',
+    subtype: 'success',
+    is_error: false,
+    result: 'Merged.',
+    duration_ms: 90_000,
+    seti_turn_cost_usd: 0.42,
+  }
   await db.message(id, 'sdk', JSON.stringify(result), hoursAgo(2))
   const snapshot = { state: 'merged', conflicting: false, ci: null, review_ids: [], comment_ids: [] }
   await db.run(
