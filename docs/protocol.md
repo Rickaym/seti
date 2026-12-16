@@ -1554,17 +1554,19 @@ interrupted only for that.
   (a merge or destructive change only when the user's own allow rule or answer let that call run:
   a rule the user keeps in Seti or in their own Claude Code settings, never a built-in rule, the
   read-only list or a project's settings file; a merge's grant covers only the pull request the
-  command names, by number or URL, and the delete
+  command names, by number or URL, never one that names none, and the delete
   of that PR's own branch, and a merge through `gh api` counts as one); an Ask rule yields only to
   the user's answer to that command, so one merge asks once;
   on a `PushTo(<owner>)` rule outside the user's organisations; or in Bypass inside them, except a
-  destructive change. Anything else asks, as it does by default. A Deny rule answers 403 at once.
-  An ask is held open at the proxy, with a `102 Processing` line every 20 seconds so the client
-  keeps waiting, while one request of kind `egress` per write asks the user; the same write sent
-  again waits on that request. A merge reads as the command `gh pr merge <n> -R <o>/<r> --<method>`
-  would under PERM-19, with `--admin` when the agent's own command that names it asks for it or
-  GitHub says branch rules block the PR's merge as it is held (so it reads "as admin past branch
-  rules" and is never `quick`), with the PR's title, checks and reviews read again every half
+  destructive change, so Bypass holds no merge inside them by design. Anything else asks, as it does
+  by default. A Deny rule answers 403 at once. An ask is held open at the proxy, with a `102
+Processing` line every 20 seconds so the client keeps waiting, while one request of kind `egress`
+  per write asks the user; the same write sent again with the same body waits on that request, and
+  any other write asks on its own. A merge reads as the command `gh pr merge <n> -R <o>/<r>
+--<method>` would under PERM-19, with `--admin` when the agent's own command that names it asks
+  for it or GitHub does not confirm within 10 seconds that branch rules let the PR's merge through
+  as it is held, `UNKNOWN` and errors included (so it reads "as admin past branch rules" and is
+  never `quick`), with the PR's title, checks and reviews read again every half
   minute, and takes Yes and No on a notification when PERM-19 makes it `quick`; its reason line
   says whether the PR is the agent's own, linked to it ("It is <agent>'s own PR", "It is not
   <agent>'s own PR"). Any other held write reads as
@@ -1635,14 +1637,13 @@ interrupted only for that.
   choice the user stored. Every call that nothing allows becomes a request offering `allow` and
   `deny` only, and a `deny` with a message is refused there since that runtime cannot pass it on.
   Beside each answer the user gives, the implementation counts its own verdict (PERM-12).
-- PERM-4: Built-in: reads, search and platform tools are allowed; shell and edits inside the
-  agent's folders are allowed in the sandbox only, and on Host network (SBX-25) edits only, so a
-  shell command there that no rule allows goes to the classifier, or to the user where the
-  agent's regime has none (PERM-13); Bypass still runs it. `gh pr merge` is allowed where the
-  GitHub write hold sees the agent's merges (PERM-36). Killing by name is denied. Rules and
-  these built-ins match a call by what it does, so a shell command, an edit or a read of any
-  runtime is matched as `Bash`, `Edit` or `Write`, and `Read` are, whatever the runtime names its
-  tool.
+- PERM-4: Built-in: reads, search and platform tools are allowed; shell and edits inside the agent's
+  folders are allowed in the sandbox only, and on Host network (SBX-25) edits only, so a shell
+  command there that no rule allows goes to the classifier, or to the user where the agent's regime
+  has none (PERM-13); Bypass still runs it. `gh pr merge` is allowed in the sandbox where the GitHub
+  write hold sees the agent's merges (PERM-36). Killing by name is denied. Rules and these built-ins
+  match a call by what it does, so a shell command, an edit or a read of any runtime is matched as
+  `Bash`, `Edit` or `Write`, and `Read` are, whatever the runtime names its tool.
 - PERM-5: Request fields: `id`, `task_id`, `tool_name`, `call_id` (the runtime's id of the held
   call, or null where the runtime gives none; GRD-8), `kind`, `summary`, `description` (what
   the agent says the call is for, as one line of plain text of at most 200 characters, or null),
@@ -2179,20 +2180,27 @@ text/plain`), the message quoted as written and the note then; the card offers i
   as for any `always` (PERM-17). A `narrow` answer on a request without one is refused (409).
   Why: approving the same exact call again and again led to broad prefix rules or none.
 - PERM-36: An agent's merge MUST ask the user once, at the GitHub write hold (EGR-19). Seti's
-  built-in rule `Bash(gh pr merge:*)` (scope `held`) allows the agent's own `gh pr merge`, in every
-  form, only while the hold sees the agent's GitHub traffic: its process started with the
-  credential's GitHub token as a placeholder behind its egress proxy (sandboxed, or unsandboxed
-  with Seti's proxy on, SBX-21), the agent still runs that way, and the credential still has the
-  token. Everywhere else, including a process started before the proxy or the token or before the
-  control plane last started, the command asks as before. The rule names that command family
+  built-in rule `Bash(gh pr merge:*)` (scope `held`) allows the agent's own `gh pr merge` only while
+  the hold sees the agent's GitHub traffic: its process started in the sandbox with the credential's
+  GitHub token as a placeholder behind its egress proxy, the agent still runs sandboxed, and the
+  credential still has the token. Everywhere else, including an unsandboxed agent with Seti's proxy
+  on (SBX-21), whose own programs can reach GitHub some other way, and a process started before the
+  sandbox or the token or before the control plane last started, the command asks as before. The
+  rule does not cover a merge the hold cannot show in full: one that reads its commit body from a
+  file (`--body-file`, `-F`), names another host (`-R`/`--repo` or a URL off github.com), sets
+  `GH_HOST`, `GH_REPO`, `GH_CONFIG_DIR` or a token variable on its line, has a part the shell
+  computes (`$(...)`, backticks, `<(...)`) or redirects its output. Such a call asks at the shell
+  with the reason "Merges ask here when <why>, which the GitHub write hold cannot show", and the
+  user's Yes there covers that pull request's merge at the hold. The rule names that command family
   only, never `gh api`, `git push` or a line with another step, and Claude Code applies an allow
-  rule before its classifier, so the classifier neither runs nor turns down such a call and the
-  hold always sees its merge. The rule is never the user's (EGR-19), so the proxy holds every merge
-  it lets run; the user's own Deny or Ask rule for `gh pr merge` wins over it, and the user's Yes
-  to a call their Ask rule holds covers its merge, so that merge too asks once. The permissions
-  page lists the rule with "merges are held once, at the GitHub write hold". The EA approves no
-  merge it could not before: it answers a held merge, as any request, only on the user's word
-  (PERM-17).
+  rule before its classifier, so the classifier neither runs nor turns down such a call and the hold
+  always sees its merge. The same calls are tested against Claude Code itself, with its own rule
+  matcher, as well as Seti's evaluator. The rule is never the user's (EGR-19), so the proxy holds
+  every merge it lets run; the user's own Deny or Ask rule for `gh pr merge` wins over it, and the
+  user's Yes to a call their Ask rule holds covers its merge, so that merge too asks once. The
+  permissions page lists the rule with "merges are held once, at the GitHub write hold". The EA
+  approves no merge it could not before: it answers a held merge, as any request, only on the user's
+  word (PERM-17).
   Why: two gates guarded one act. In 15 days the owner approved about 490 merges by hand, most at
   a shell prompt that named only the command, while the hold names the PR, its checks and reviews.
 

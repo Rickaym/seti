@@ -550,17 +550,20 @@ rule must name. To let agents do normal GitHub work and ask only before merges, 
 `GitHub(*)`; Ask `GitHub(merge)` keeps merges asking even where another rule would allow them.
 A held write offers Always, which adds the rule for that kind and repository.
 
-A merge asks once, at the proxy ([PERM-36](protocol.md#74-permission-rules-and-requests)). Where
-the proxy sees an agent's GitHub traffic with your token (a sandboxed agent, or one outside the
-sandbox with Proxy on, whose credential has a GitHub token and whose process started that way),
-Seti's built-in rule `Bash(gh pr merge:*)` runs the agent's own `gh pr merge` without a shell
-prompt, and the proxy holds the merge it sends. The one request names the repository, number,
-title, method, checks and reviews, says "as admin past branch rules" when the command passes
-`--admin` or GitHub says branch rules block the merge, says whether it is the agent's own PR, and
-names the command that sent it; an admin merge or one whose checks fail never takes Yes from a
-notification. Elsewhere the command asks at the shell as before. Your own Deny or Ask rule for
-`gh pr merge` wins over the built-in one; your Yes to a command your Ask rule holds covers the merge
-it makes for that pull request, so the proxy does not ask again.
+A merge asks once, at the proxy ([PERM-36](protocol.md#74-permission-rules-and-requests)). Where the
+proxy sees all of an agent's GitHub traffic with your token (a sandboxed agent whose credential has
+a GitHub token and whose process started that way), Seti's built-in rule `Bash(gh pr merge:*)` runs
+the agent's own `gh pr merge` without a shell prompt, and the proxy holds the merge it sends. A
+merge the proxy cannot show in full still asks at the shell: one that reads its body from a file,
+names another host or account, has a part the shell computes, or redirects its output. The one
+request names the repository, number, title, method, checks and reviews, says "as admin past branch
+rules" when the command passes `--admin` or GitHub does not confirm in time that branch rules let it
+through, says whether it is the agent's own PR, and names the command that sent it; an admin merge
+or one whose checks fail never takes Yes from a notification. Elsewhere, an unsandboxed agent with
+Proxy on included, the command asks at the shell as before. In Bypass the proxy holds no merge
+inside your organisations, by design; only destructive changes ask there. Your own Deny or Ask rule
+for `gh pr merge` wins over the built-in one; your Yes to a command your Ask rule holds covers the
+merge it makes for that pull request, so the proxy does not ask again.
 
 Only your own allow rules and answers let a merge through the proxy unasked: never a built-in rule,
 Seti's read-only list or a project's `.claude/settings.json`, which whoever writes the repository
