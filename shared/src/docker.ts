@@ -90,7 +90,9 @@ export interface DockerPart {
 
 /** An image no container uses, which Prune unused removes. */
 export interface UnusedImage {
-  /** Its first tag, or its short id when it has none. */
+  /** Docker's id for it, `sha256:` and 64 hex digits; a prune removes exactly the ids it was shown. */
+  id: string
+  /** Its tag a registry knows, else its first tag, else its short id. */
   name: string
   bytes: number
   /** It carries no registry digest: built or loaded on this machine, so it cannot be pulled again. */
@@ -115,15 +117,37 @@ export interface DockerUsage {
   unused_images: UnusedImage[]
   /** How many images Prune unused would remove; more than `unused_images` names when many. */
   unused_image_count: number
+  /** How many of all of them were built or loaded here, not only of those named. */
+  unused_built_here_count: number
+}
+
+/** The images a prune would remove, read from Docker when its confirmation opens. */
+export interface DockerUnused {
+  images: UnusedImage[]
+  built_here_count: number
+}
+
+const IMAGE_ID = /^sha256:[0-9a-f]{64}$/
+
+/** A listed image a prune left, and why. */
+export interface PruneSkip {
+  name: string
+  why: string
 }
 
 /** Pruning removes images and build cache for good, so the caller says it means it. */
-export const dockerPruneInput = z.object({ confirm: z.literal(true, 'confirm the prune') })
+export const dockerPruneInput = z.object({
+  confirm: z.literal(true, 'confirm the prune'),
+  /** The ids of the images the confirmation listed; any other image stays. */
+  images: z.array(z.string().regex(IMAGE_ID)).max(10_000),
+})
 export type DockerPruneInput = z.input<typeof dockerPruneInput>
 
 export interface DockerPruneResult {
   images_deleted: number
   freed_bytes: number
+  /** Listed images it left, such as one a container started using since the list was read. */
+  skipped: PruneSkip[]
 }
 
 /** Docker counts as one of a disk's largest consumers from this share of its used space. */

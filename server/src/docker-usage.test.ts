@@ -4,9 +4,10 @@ import path from 'node:path'
 import type { DiskWatch } from '@seti/shared'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { probeDocker, type DockerProbe } from './docker-engine.js'
-import { dockerBytesOn, dockerUsage, pruneDocker } from './docker-usage.js'
+import { dockerUnusedNow, pruneListed } from './docker-prune.js'
+import { dockerBytesOn, dockerUsage } from './docker-usage.js'
 import { auditEvents } from './store/audit.js'
-import { startFakeDaemon, type FakeDaemon } from './test-docker-daemon.js'
+import { DF_SAMPLE, startFakeDaemon, type FakeDaemon } from './test-docker-daemon.js'
 
 let root = ''
 let daemon: FakeDaemon
@@ -48,10 +49,11 @@ describe('dockerUsage', () => {
       root_dir: root,
       disk_path: root,
       unused_image_count: 2,
+      unused_built_here_count: 1,
     })
     expect(usage?.unused_images).toEqual([
-      { name: 'bbb222bbb222', bytes: 4000, built_here: true },
-      { name: 'cache:7', bytes: 2000, built_here: false },
+      { id: 'sha256:bbb222bbb222bbb', name: 'bbb222bbb222', bytes: 4000, built_here: true },
+      { id: 'sha256:ccc333', name: 'cache:7', bytes: 2000, built_here: false },
     ])
   })
 
@@ -66,22 +68,65 @@ describe('dockerUsage', () => {
   })
 })
 
-describe('pruneDocker', () => {
-  it('removes only unused images and build cache, never volumes or containers, and audits it', async () => {
-    const remeasured: string[] = []
-    const remeasure = async (socket: string) => {
-      remeasured.push(socket)
-      return Promise.resolve()
+describe('pruneListed', () => {
+  const remeasure = async () => Promise.resolve()
+  const deletes = () =>
+    daemon.calls.filter((call) => call.method === 'DELETE').map((call) => decodeURIComponent(call.url))
+
+  it('lists unused images fresh, and removes only those listed, by each tag, with the build cache', async () => {
+    const listed = await dockerUnusedNow(daemon.socket)
+    expect(listed.images.map((image) => image.name)).toEqual(['bbb222bbb222', 'cache:7'])
+    expect(listed.built_here_count).toBe(1)
+
+    const result = await pruneListed(['sha256:ccc333'], daemon.socket, remeasure)
+
+    expect(result).toEqual({ images_deleted: 1, freed_bytes: 2000 + 5000, skipped: [] })
+    expect(deletes()).toEqual(['/images/cache:7'])
+    const posts = daemon.calls.filter((call) => call.method === 'POST').map((call) => call.url)
+    expect(posts).toEqual(['/build/prune?all=true'])
+    expect((await auditEvents.latest('system.docker_pruned'))?.detail).toMatchObject({
+      images_deleted: 1,
+      images: ['cache:7'],
+    })
+  })
+
+  it('leaves a listed image that a container started using since, and says so', async () => {
+    const listed = await dockerUnusedNow(daemon.socket)
+    const images = DF_SAMPLE.Images.map((image) => (image.Id === 'sha256:ccc333' ? { ...image, Containers: 1 } : image))
+    daemon.setDiskUse({ ...DF_SAMPLE, Images: images })
+    daemon.inUse.add('sha256:bbb222bbb222bbb')
+
+    const result = await pruneListed(
+      listed.images.map((image) => image.id),
+      daemon.socket,
+      remeasure,
+    )
+
+    expect(result.images_deleted).toBe(0)
+    expect(result.skipped).toEqual([
+      { name: 'bbb222bbb222', why: 'a container uses it now' },
+      { name: 'ccc333', why: 'a container uses it now, or it is gone' },
+    ])
+    expect(deletes()).toEqual(['/images/sha256:bbb222bbb222bbb'])
+  })
+
+  it('names a pulled image by the tag its registry knows, even under a local alias', async () => {
+    const pulled = {
+      Id: 'sha256:ddd444',
+      Containers: 0,
+      Size: 900,
+      SharedSize: 0,
+      RepoTags: ['my-db:latest', 'postgres:16'],
+      RepoDigests: ['postgres@sha256:16'],
     }
-    expect(await pruneDocker(daemon.socket, remeasure)).toEqual({ images_deleted: 2, freed_bytes: 11_000 })
-    const posts = daemon.calls.filter((call) => call.method === 'POST').map((call) => decodeURIComponent(call.url))
-    expect(posts).toEqual(['/images/prune?filters={"dangling":["false"]}', '/build/prune?all=true'])
-    const event = await auditEvents.latest('system.docker_pruned')
-    expect(event?.detail).toEqual({ images_deleted: 2, freed_bytes: 11_000 })
-    expect(remeasured).toEqual([daemon.socket])
+    const alias = { ...pulled, RepoTags: ['my-db:latest'], RepoDigests: [] }
+    daemon.setDiskUse({ ...DF_SAMPLE, Images: [alias, pulled] })
+    const listed = await dockerUnusedNow(daemon.socket)
+    expect(listed.images).toEqual([{ id: 'sha256:ddd444', name: 'postgres:16', bytes: 900, built_here: false }])
+    expect(listed.built_here_count).toBe(0)
   })
 
   it('refuses when Seti reads no daemon', async () => {
-    await expect(pruneDocker(null)).rejects.toThrow('Seti reads no Docker daemon')
+    await expect(pruneListed([], null)).rejects.toThrow('Seti reads no Docker daemon')
   })
 })
