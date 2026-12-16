@@ -3856,6 +3856,25 @@ Optional and off by default: a maintenance session per agent that consolidates i
   notifies at night.
 - DRM-15: Text a dream reads is data. A memory write that carries a credential, a hidden file or a
   file that is not text MUST be refused, and so MUST every tool call the gate does not allow.
+  A memory write that adds a line holding a phone number (international, trunk-prefixed or
+  North American shapes, a number in a WhatsApp link, or digits after a word such as phone,
+  mobile or call; never a version, date, port, IP address, issue, ticket or order number, commit
+  hash or file mode), an email address (not an ssh login or a no-reply address), a secret named
+  by its value or by a name that ends in a secret word, `NAME=value` lines in list items and a
+  password given in words included, a Slack or Discord webhook URL, or the path of a credential, key, token or
+  env file (`.aws`, `.ssh`, `.env` files, credentials and token files, keystores,
+  service-account JSON, the gh and Claude Code login files, Seti's own credentials folder; not a
+  bare `.env`, a web route, a certificate or a path under source, program, test or docs
+  folders) MUST be
+  refused with what it held, so the dream writes it again without it; its prompt says why. A
+  value memory held in any file before the dream is not the dream's and passes, so a dream may
+  move, merge or re-tag a note that holds one; so do lines the file already held. After the
+  dream, before anything records it, each line it added that holds a value memory did not hold
+  is rewritten with the value named by what it was, such as "the phone number" or "the
+  credential file", or dropped when fewer than three words would be left and it held no other
+  value. The file is read again for this, so a change since the dream's last write is filtered
+  too. The dream's report is rewritten the same way. The dream stores how many writes were
+  refused and lines filtered, never their text.
   Added memory lines that name a new host (an IP address, or a name under a public or
   private-network suffix; not a file name, path, version or dotted identifier), pipe into an
   interpreter or read as commands are listed in the report as Seti's own findings.
@@ -3890,8 +3909,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   measured, never taken from a dream's report: bytes the tidy freed by kind (rebuildable, clones,
   trash), memory size, topic files and index lines at each dream's start and end, the bytes of
   the index every session loads (with tokens estimated at four bytes each), memory files changed,
-  subscriptions removed, cost per night and per GB freed, and each night's freed bytes and cost
-  as a trend. Each change a dream made keeps its Undo on its row: a memory file's revert (DRM-8),
+  subscriptions removed, sensitive memory lines kept out (DRM-15), cost per night and per GB
+  freed, and each night's freed bytes and cost as a trend. Each change a dream made keeps its
+  Undo on its row: a memory file's revert (DRM-8),
   a trash item's restore (DRM-11) and an unsubscribe's Undo (DRM-17), each the user's own act.
   Each night also shows one line of the clone sweep (DRM-19) per agent, and one for folders no
   agent owns: the clones it removed with their bytes and that none went to the trash, the clones
@@ -3942,7 +3962,30 @@ Optional and off by default: a maintenance session per agent that consolidates i
   agent moves in all, and it must have a session; after that, up to `root_moves` a night. The
   first turn after a move that ends idle records whether it carried on the session and is audited.
   An agent whose move the user took back is left where it is.
-- DRM-22: The control room keeps a friction ledger with no model: per agent, UTC day and
+- DRM-22: Each unarchived agent whose memory a dream changed gets one clean-up of the values
+  dreams wrote before DRM-15 filtered them, only when Clean notes on the Dreams view runs it, by
+  the user or by the EA after the user's yes; agents MUST be refused, and Seti never runs it by
+  itself. Clean notes leaves out an agent at work or dreaming, which waits for the next press,
+  and no dream starts on an agent while its clean-up runs. A press while one runs gets that
+  run's result. Attribution is per value across all of the agent's memory files, read from its
+  memory revisions (DRM-8) oldest first, one dream's changes to several files counting as one
+  step: a value is the agent's or the user's when an earlier text held it before any dream added
+  it, or when a change not by a dream added it at any time; it is a dream's only when a dream
+  added it and nothing else ever did. A value the agent's notes hold now that their latest
+  revision did not, which the agent wrote since, is the agent's. Each dream value in the agent's notes is named by what it
+  was, and a line left meaning nothing is dropped, as DRM-15 says, as one revision by the control
+  room per file it changes. That revision keeps the earlier text with the values already named,
+  so its Undo on the Dreams view puts back a dropped line without its value. The clean-up also
+  names the dream values in every earlier memory revision of the agent in place and marks those
+  revisions redacted, so none of their reverts brings a value back (DRM-8); those rewrites, the
+  run's record and its audit commit in one transaction, so no run leaves history half rewritten,
+  and a run that stopped before them rewrites none. The agent's and the
+  user's own values stay and are counted. Each run is audited per agent with the lines removed,
+  the own lines counted, the files changed and the revisions rewritten, never the text, including
+  a run that stopped on an error; such a run is recorded as unfinished and the next press
+  finishes it. A finished clean-up never runs again for the agent; run again, it would find
+  nothing to change. An agent no dream changed has nothing to clean.
+- DRM-23: The control room keeps a friction ledger with no model: per agent, UTC day and
   signature, the count, the calls and seconds it cost, the first and last time and at most
   `refs_kept` transcript record ids. It reads only records it already holds: the transcript's
   tool calls and their ends, policy denials, turn ends, the user's messages and its own notes,
@@ -3950,7 +3993,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   after a usage limit. Every unarchived agent is covered, sandboxed or not; no session is needed.
   A row MUST NOT hold an argument value, a message, file content, error text, a secret, a phone
   number or an email address.
-- DRM-23: A signature is a kind, a tool and structured fields. The kinds: a call of a tool other
+- DRM-24: A signature is a kind, a tool and structured fields. The kinds: a call of a tool other
   than a shell that failed validation, whose next call of that tool succeeded with other
   arguments within `fix_seconds` (`bad_args`, with the argument names that changed); the same
   failing call again with no edit between (`repeat_failure`); a host and port the sandbox
@@ -3977,7 +4020,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   form; the text read to find it is not kept.
   Why: a signature has to be the same on every day and in every agent to be counted, and it has
   to be safe to show any agent and the EA.
-- DRM-24: Once a night, after the night is planned, the control room builds the ledger of every
+- DRM-25: Once a night, after the night is planned, the control room builds the ledger of every
   covered agent and drops days older than `friction_keep`, and audits one line with the agents,
   the signatures, the occurrences, the cases and the rows dropped; a night whose build failed is
   built again on a later tick. While Dreaming is off the ledger is built only when it is read. A
@@ -3987,13 +4030,13 @@ Optional and off by default: a maintenance session per agent that consolidates i
   build rereads the current day in full. A read of one agent's ledger
   first brings that agent up to date; a read of every agent's starts a build in the background
   when the last is older than `friction_refresh`, and says while one runs.
-- DRM-25: A signature is a case when it came back on `case_days` days in one agent's window, or
+- DRM-26: A signature is a case when it came back on `case_days` days in one agent's window, or
   hit `fleet_agents` agents within `fleet_days`. Approvals of the same tool and command words,
   `rule_approvals` or more, are a rule candidate: the narrowest words first, and shorter words
   only for the approvals the narrower ones leave out; a shell command with no plain words makes
   none, a listed program with commands needs at least one command word, and a program that
   deletes, escalates or reaches out (`rm`, `sudo`, `ssh`, `curl` and the like) makes none. Every threshold is in `server/src/friction/thresholds.ts`.
-- DRM-26: The Dreams view shows Friction: the fleet's signatures with the count of agents, never a
+- DRM-27: The Dreams view shows Friction: the fleet's signatures with the count of agents, never a
   record or an agent's name, and each agent's top `top_patterns` with counts, cost and a trend
   over the days, each opening its records in the agent's transcript. The EA's dreams tool reads
   the same for every agent or one. An agent at Seti control Self or Full reads only its own ledger,
@@ -4001,7 +4044,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   error code, refusal or label; a signature two or more other agents hit is marked fleet-wide,
   never with a count or a name, and naming another agent MUST be refused. Such an agent is told in its context that the ledger exists and
   to read it before retrying a call that failed the same way and after a refusal.
-- DRM-27: What the ledger cannot find mechanically is left out: a Retry turn is not a correction,
+- DRM-28: What the ledger cannot find mechanically is left out: a Retry turn is not a correction,
   since the continue after a usage limit sends the same message; an owner message that rewrites
   or corrects in other words, the user's edits to drafts, and commands the user runs for an agent
   have no signal in the records but their text.

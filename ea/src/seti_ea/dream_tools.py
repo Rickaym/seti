@@ -45,10 +45,10 @@ DREAM_SPECS: list[ToolSpec] = [
         "agent's recent dreams with their reports and clean-ups; with dreaming, switch it in or out "
         "of nightly Dreaming. With workspace and dreaming: switch that workspace's agents together. "
         "With restore, put a trash item back; with undo, subscribe an agent again to a channel a "
-        "dream unsubscribed it from. With friction: the friction ledger of the last 14 days, the "
-        "fleet's and each agent's top patterns, or with task that agent's, as counts and error "
-        "codes. Every change needs the user's yes; undo a dream's change to a memory file with "
-        "revert_change.",
+        "dream unsubscribed it from; with clean_notes, run Clean notes. With friction: the friction "
+        "ledger of the last 14 days, the fleet's and each agent's top patterns, or with task that "
+        "agent's, as counts and error codes. Every change needs the user's yes; undo a dream's "
+        "change to a memory file with revert_change.",
         {
             "task": {"type": "string", "description": "The agent's title as the user said it."},
             "workspace": {"type": "string", "description": "A workspace's name, to switch its agents."},
@@ -63,6 +63,11 @@ DREAM_SPECS: list[ToolSpec] = [
                 "description": "true to switch into nightly Dreaming, false out.",
             },
             "friction": {"type": "boolean", "description": "true to read the friction ledger."},
+            "clean_notes": {
+                "type": "boolean",
+                "description": "true to remove contacts, secrets and credential paths from the lines "
+                "dreams wrote into the memory of every agent still waiting for that clean-up.",
+            },
             **SETTING_ARGS,
             "confirmed": CONFIRMED,
         },
@@ -134,6 +139,37 @@ def _totals_line(log: Any) -> str:
         f"{plural(int(totals.get('unsubscribed') or 0), 'subscription')} removed, "
         f"{plural(int(totals.get('clones_removed') or 0), 'finished clone')} removed and "
         f"{int(totals.get('clones_slimmed') or 0)} slimmed."
+    )
+
+
+def _notes_line(log: Any) -> str:
+    notes = log.get("notes") if isinstance(log, dict) else None
+    if not isinstance(notes, dict):
+        return ""
+    pending = int(notes.get("pending") or 0)
+    done = dicts(notes.get("done"))
+    if not pending and not done:
+        return ""
+    agents = "; ".join(
+        f"{row.get('title')}: removed {int(row.get('cleaned') or 0)}, "
+        f"left {int(row.get('own') or 0)} of its own"
+        for row in done[:SHOWN]
+    )
+    return f"Clean notes: {plural(pending, 'agent')} waiting." + (
+        f" Sensitive lines in dream-written notes: {agents}." if agents else ""
+    )
+
+
+def _cleaned_line(done: Any) -> str:
+    fields = done if isinstance(done, dict) else {}
+    left = int(fields.get("left") or 0)
+    own = int(fields.get("own") or 0)
+    wait = "waits" if left == 1 else "wait"
+    waiting = f" {plural(left, 'agent')} at work {wait} for the next Clean notes." if left else ""
+    return (
+        f"Clean notes checked {plural(int(fields.get('agents') or 0), 'agent')} and removed "
+        f"{plural(int(fields.get('cleaned') or 0), 'sensitive line')} dreams wrote; "
+        f"{plural(own, 'line')} the agents or the user wrote {'stays' if own == 1 else 'stay'}.{waiting}"
     )
 
 
@@ -256,6 +292,8 @@ class DreamTools:
             return await self._restore(args)
         if "undo" in args:
             return await self._undo(args)
+        if arg_bool(args, "clean_notes"):
+            return await self._clean_notes(args)
         if arg_str(args, "workspace", required=False):
             return await self._workspace(args)
         if arg_bool(args, "friction"):
@@ -298,7 +336,8 @@ class DreamTools:
             night = await self._seti.get("/dreams")
             trash = dicts(await self._seti.get("/trash"))
             night_line = _night_line(night if isinstance(night, dict) else None)
-            totals = _totals_line(await self._seti.get("/dreams/log", {"days": "30"}))
+            log = await self._seti.get("/dreams/log", {"days": "30"})
+            totals = " ".join(part for part in (_totals_line(log), _notes_line(log)) if part)
             off = _off_line(
                 await self._seti.get("/dreams/off"),
                 dicts(await self._seti.get("/tasks")),
@@ -379,6 +418,23 @@ class DreamTools:
                 raise ToolError(f"Not restored: {e.detail or e.title}", "Not restored") from e
             raise
         return ToolResult(f"Restored {restored.get('original_path')}.", "Restored")
+
+    async def _clean_notes(self, args: Mapping[str, Any]) -> ToolResult:
+        if not await self._gate.cleared(gate_key("dreams", "clean_notes"), arg_bool(args, "confirmed")):
+            effect = (
+                "This runs Clean notes: Seti takes the phone numbers, email addresses, secrets and "
+                "credential paths dreams added out of the memory of every agent still waiting for it, "
+                "and out of that memory's history. Values the agents or the user wrote stay. Undo "
+                "puts back a removed line with each value named, not the value."
+            )
+            return ask("dreams", args, effect, "run Clean notes")
+        try:
+            done = await self._seti.post("/dreams/notes/clean", {})
+        except SetiError as e:
+            if e.status in (403, 409):
+                raise ToolError(f"Clean notes did not run: {e.detail or e.title}", "Not run") from e
+            raise
+        return ToolResult(_cleaned_line(done), "Cleaned notes")
 
     async def _undo(self, args: Mapping[str, Any]) -> ToolResult:
         change = args.get("undo")

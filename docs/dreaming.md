@@ -134,7 +134,7 @@ no work for a week. The same line on the Dreams view says what it cleared and pr
 ## The friction ledger
 
 Each night, after the night is planned, Seti counts what slowed each agent down from records it
-already holds, with no model (DRM-22 to DRM-27): calls fixed on retry, the same failure again,
+already holds, with no model (DRM-23 to DRM-28): calls fixed on retry, the same failure again,
 refusals, permission waits and timeouts, denials, loops, turn errors, long reading before an edit,
 and messages that stopped a turn. `server/src/friction/records.ts` reduces the transcript,
 requests and audit events to tool names, argument hashes, command words and structured error

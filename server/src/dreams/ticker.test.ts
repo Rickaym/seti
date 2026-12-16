@@ -83,6 +83,7 @@ const finish = async (taskId: string) => {
       steps: 4,
       denials: 0,
       memory_changes: 1,
+      memory_filtered: 0,
       report: {
         summary: 'Tidied',
         tidied: [],

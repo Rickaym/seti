@@ -151,6 +151,22 @@ ALTER TABLE dream_night ADD COLUMN clones_until TEXT, ADD COLUMN clones_ended_at
 `
 
 /**
+ * How many memory lines with a contact, a secret or a credential path each dream had refused or
+ * removed, and the one clean-up per agent of such lines dreams wrote before the filter existed.
+ */
+export const DREAM_NOTE_FILTER = `
+ALTER TABLE dream_run ADD COLUMN memory_filtered INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE memory_cleanup (
+  task_id TEXT PRIMARY KEY REFERENCES task(id) ON DELETE CASCADE,
+  at TEXT NOT NULL,
+  cleaned INTEGER NOT NULL,
+  own INTEGER NOT NULL,
+  revisions JSONB NOT NULL,
+  complete BOOLEAN NOT NULL
+);
+`
+
+/**
  * The friction ledger: per agent, UTC day and signature, counts, cost and the transcript records
  * that show it, never text; where each agent's build has reached; and the night it was built.
  */

@@ -95,6 +95,7 @@ export const PLATFORM_ROUTES: CoverageTable = {
   'GET /api/dreams/friction': ea('dreams'),
   'GET /api/dreams/log': ea('dreams'),
   'POST /api/dreams/now': ea('dreams'),
+  'POST /api/dreams/notes/clean': ea('dreams'),
   'GET /api/dreams/settings': ea('dreams'),
   'PUT /api/dreams/settings': ea('dreams'),
   'GET /api/dreams/tidies': ea('dreams'),

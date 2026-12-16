@@ -18,6 +18,7 @@ import {
   DREAM_CLONE_SWEEP,
   DREAM_MEMORY_MEASURES,
   DREAM_NIGHTS,
+  DREAM_NOTE_FILTER,
   DREAM_PROMPT_VERSION,
   DREAM_PROPOSALS,
   DREAM_RUNS,
@@ -221,5 +222,6 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 214, name: 'task_folder', sql: TASK_FOLDER },
   { version: 215, name: 'search_embedder', sql: SEARCH_EMBEDDER },
   { version: 216, name: 'ea_index_reread', sql: EA_INDEX_REREAD },
-  { version: 217, name: 'friction_ledger', sql: FRICTION_LEDGER },
+  { version: 217, name: 'dream_note_filter', sql: DREAM_NOTE_FILTER },
+  { version: 218, name: 'friction_ledger', sql: FRICTION_LEDGER },
 ]

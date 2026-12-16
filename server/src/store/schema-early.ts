@@ -66,7 +66,6 @@ import {
 } from './schema-webhooks.js'
 import { WORKSPACE_GRIDS, WORKSPACES } from './schema-workspaces.js'
 
-/** The first 100 migrations; each has shipped, so none is ever edited. */
 export const EARLY_MIGRATIONS: readonly Migration[] = [
   { version: 1, name: 'initial', sql: INITIAL },
   { version: 2, name: 'ea_inbox', sql: EA_INBOX },

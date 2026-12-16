@@ -376,6 +376,8 @@ class SettingsFake(FakeSeti):
                 return ok(self.dreams)
             case "POST", ["dreams", "now"]:
                 return ok({"queued": 3, "skipped": {}})
+            case "POST", ["dreams", "notes", "clean"]:
+                return ok({"agents": 2, "cleaned": 3, "own": 1, "left": 1})
             case "GET", ["dreams", "settings"]:
                 return ok(self.dream_settings)
             case "PUT", ["dreams", "settings"]:
@@ -1210,6 +1212,25 @@ async def test_dreaming_reads_the_finished_clones_dreams_removed_and_slimmed(
     read = await tools.call("dreams", {})
     assert "Last 30 days: 4 dreams, $1.50, freed 40 GB," in read.text
     assert "14 finished clones removed and 6 slimmed." in read.text
+
+
+async def test_clean_notes_counts_are_read_and_it_runs_after_a_yes(
+    tools: EaTools, fake: SettingsFake
+) -> None:
+    done = [{"title": "Builder", "cleaned": 3, "own": 1}]
+    fake.dream_log = {**fake.dream_log, "notes": {"pending": 2, "done": done}}
+    read = await tools.call("dreams", {})
+    assert (
+        "Clean notes: 2 agents waiting. Sensitive lines in dream-written notes: Builder: removed 3, "
+        "left 1 of its own." in read.text
+    )
+    asked, cleaned = await confirm(tools, "dreams", {"clean_notes": True})
+    assert "Values the agents or the user wrote stay" in asked.text
+    assert cleaned.text == (
+        "Clean notes checked 2 agents and removed 3 sensitive lines dreams wrote; 1 line the agents "
+        "or the user wrote stays. 1 agent at work waits for the next Clean notes."
+    )
+    assert writes(fake)[-1][0:2] == ("POST", "/api/dreams/notes/clean")
 
 
 async def test_dreaming_is_read_changed_and_switched_per_agent_and_workspace_after_a_yes(

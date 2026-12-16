@@ -1,8 +1,8 @@
 {
   "id": "dreaming",
   "name": "Dreaming",
-  "version": "1.6.0",
-  "seti": "^1.50",
+  "version": "1.7.0",
+  "seti": "^1.51",
   "description": "One log of every night of dreams across all agents, with what they measurably freed, tidied and cost.",
   "author": "Seti",
   "icon": "moon",
