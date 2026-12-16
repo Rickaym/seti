@@ -78,6 +78,7 @@ async function launchChrome(wav: string, profile: string): Promise<{ chrome: Chi
       '--use-fake-device-for-media-stream',
       `--use-file-for-fake-audio-capture=${wav}`,
       '--autoplay-policy=no-user-gesture-required',
+      '--window-size=1440,900',
       'about:blank',
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] },
