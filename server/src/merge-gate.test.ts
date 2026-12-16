@@ -2,14 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import {
-  claudeToolCall,
-  DEFAULT_PROFILE_ID,
-  type EgressWrite,
-  type RuntimeEvent,
-  type Task,
-  type ToolCall,
-} from '@seti/shared'
+import { DEFAULT_PROFILE_ID, type EgressWrite, type RuntimeEvent, type Task, type ToolCall } from '@seti/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userRuleAllows } from './ask-rule-held.js'
 import { decideRuledCall } from './codex-decide.js'
@@ -17,23 +10,21 @@ import { sql, tasks } from './db.js'
 import { coveringCall, followCallGrants, grantCall } from './egress-grants.js'
 import { decideEgressWrite } from './egress-write-check.js'
 import { classifyGitHub, settleWithBody } from './egress-writes.js'
-import { launchPlan } from './launch-plan.js'
+import { launchPlan, type LaunchPlan } from './launch-plan.js'
 import { mergeHoldOn, noteMergeHold } from './merge-hold.js'
-import { HELD_MERGE } from './permission-policy.js'
 import { answerPermission } from './permission-rules.js'
-import { decide } from './policy/evaluate.js'
-import { sourcedRules } from './policy/sources.js'
-import { policyCall } from './policy/tool-call.js'
+import { HELD_MERGE } from './policy/held-merge.js'
 import { pushCall } from './push-asks.js'
 import { githubTokens } from './secrets.js'
-import { permissionSettings, ruleSources } from './session-options.js'
+import { permissionSettings } from './session-options.js'
 import { codexSettings } from './store/codex-settings.js'
 import { permissionRequests, permissionRules } from './store/permissions.js'
+import { sandboxPolicy } from './store/sandbox.js'
 import { trackToolCalls } from './tool-calls.js'
 
 /** What the host's gh answers, by a piece of its arguments; anything else is not found. */
 const github = vi.hoisted(() => ({
-  blocked: false,
+  state: 'CLEAN',
   answers: [
     ['user/orgs', 'my-org\n'],
     ['id=PR_gate', 'my-org/gate 12'],
@@ -48,7 +39,7 @@ vi.mock('./github.js', async (importOriginal) => ({
   gh: async (args: string[]) => {
     const line = args.join(' ')
     if (line.includes('mergeStateStatus')) {
-      return Promise.resolve(github.blocked ? 'BLOCKED\n' : 'CLEAN\n')
+      return github.state === 'fail' ? Promise.reject(new Error('gh pr failed')) : Promise.resolve(`${github.state}\n`)
     }
     const answer = github.answers.find(([match]) => line.includes(match))?.[1]
     return answer === undefined ? Promise.reject(new Error('HTTP 404: Not Found')) : Promise.resolve(answer)
@@ -214,7 +205,7 @@ afterEach(async () => {
   }
   trackToolCalls(task.id, [{ v: 1, thread: '', type: 'turn.ended' } as RuntimeEvent])
   followCallGrants(task.id, [{ v: 1, thread: '', type: 'turn.ended' } as RuntimeEvent])
-  github.blocked = false
+  github.state = 'CLEAN'
 })
 
 describe('every way an agent merges a pull request reaches the GitHub write hold', () => {
@@ -260,7 +251,7 @@ describe("an agent's own gh pr merge, run on the built-in rule", () => {
   })
 
   it('calls out an admin merge, from the command or from rules GitHub says block it, and never makes it quick', async () => {
-    const command = 'gh pr merge 12 --admin --squash'
+    const command = 'gh pr merge 12 --admin=true --squash'
     trackToolCalls(task.id, [started('toolu_admin', command)])
     await pushCall(task, { tool: 'Bash', id: 'toolu_admin', input: { command }, cwd }, signal)
     const asked = decideEgressWrite(task.id, graphql(MERGE, { pullRequestId: 'PR_gate', mergeMethod: 'SQUASH' }))
@@ -269,14 +260,18 @@ describe("an agent's own gh pr merge, run on the built-in rule", () => {
     expect(request.plain?.quick).toBe(false)
     await answerPermission(task, request.id, { decision: 'deny' })
     await asked
-    github.blocked = true
-    const blocked = decideEgressWrite(
-      task.id,
-      wire('api.github.com', 'PUT', REST_MERGE, json({ merge_method: 'rebase' })),
-    )
-    expect((await opened()).plain?.actions[0]?.text).toBe('Merge my-org/gate#12 by rebase, as admin past branch rules')
-    await answerPermission(task, (await opened()).id, { decision: 'deny' })
-    await blocked
+    for (const state of ['BLOCKED', 'UNKNOWN', 'fail']) {
+      github.state = state
+      const blocked = decideEgressWrite(
+        task.id,
+        wire('api.github.com', 'PUT', REST_MERGE, json({ merge_method: 'rebase' })),
+      )
+      expect((await opened()).plain?.actions[0]?.text, state).toBe(
+        'Merge my-org/gate#12 by rebase, as admin past branch rules',
+      )
+      await answerPermission(task, (await opened()).id, { decision: 'deny' })
+      await blocked
+    }
   })
 
   it('holds a merge from a process the agent started, a background shell or a subagent, naming that process', async () => {
@@ -332,14 +327,52 @@ describe('who let a command run, which decides whether its merge passes the hold
   })
 })
 
+/** A launch inside the sandbox, with or without the GitHub token. */
+const inside = (token: boolean) => ({ sandbox: { github: token } }) as Pick<LaunchPlan, 'sandbox'>
+
+describe('a merge the hold cannot show in full, under the built-in rule', () => {
+  it('asks at the shell once, and that yes covers the merge at the hold; a no refuses it', async () => {
+    const before = await sandboxPolicy.get()
+    await sandboxPolicy.save({ ...before, enabled: true })
+    await tasks.setSandbox(task.id, true)
+    noteMergeHold(task.id, inside(true))
+    try {
+      const sandboxed = { ...task, sandbox: true }
+      const command = 'gh pr merge 12 --squash --body-file notes.md'
+      const hooked = pushCall(sandboxed, { tool: 'Bash', id: 'toolu_file', input: { command }, cwd }, signal)
+      const request = await opened()
+      expect(request.reason).toBe(
+        'Merges ask here when it reads the commit body from a file, which the GitHub write hold cannot show',
+      )
+      await answerPermission(task, request.id, { decision: 'allow' })
+      expect(await hooked).toEqual({})
+      expect(coveringCall(task.id, { kinds: ['merge'], repo: 'my-org/gate', pr: 12 }, 'answered')).toBe('toolu_file')
+      const other = 'gh pr merge 13 -R ghe.example.com/my-org/gate'
+      const refused = pushCall(sandboxed, { tool: 'Bash', id: 'toolu_ghe', input: { command: other }, cwd }, signal)
+      await answerPermission(task, (await opened()).id, { decision: 'deny', message: 'not that one' })
+      expect(await refused).toMatchObject({ hookSpecificOutput: { permissionDecision: 'deny' } })
+      const plain = 'gh pr merge 12 --squash'
+      expect(
+        await pushCall(sandboxed, { tool: 'Bash', id: 'toolu_plain', input: { command: plain }, cwd }, signal),
+      ).toEqual({})
+      expect(await permissionRequests.pending(task.id), 'a plain merge is left to the hold').toEqual([])
+    } finally {
+      await sandboxPolicy.save(before)
+      await tasks.setSandbox(task.id, false)
+      noteMergeHold(task.id, { sandbox: null })
+    }
+  })
+})
+
 describe('where the hold sees the merge', () => {
-  it('drops the shell prompt only for a process started behind the proxy with the GitHub token', async () => {
-    const outside = { id: task.id, unsandboxed_proxy: false }
-    noteMergeHold(task.id, { sandbox: null, hostProxy: null })
-    expect(mergeHoldOn(outside, false), 'unsandboxed without the proxy').toBe(false)
-    expect(mergeHoldOn({ ...outside, unsandboxed_proxy: true }, false), 'started before the proxy').toBe(false)
-    noteMergeHold(task.id, { sandbox: null, hostProxy: { github: false } })
-    expect(mergeHoldOn({ ...outside, unsandboxed_proxy: true }, false), 'started with no token').toBe(false)
+  it('drops the shell prompt only for a sandboxed process started with the GitHub token', async () => {
+    noteMergeHold(task.id, { sandbox: null })
+    expect(mergeHoldOn(task.id, true), 'started outside the sandbox').toBe(false)
+    noteMergeHold(task.id, inside(false))
+    expect(mergeHoldOn(task.id, true), 'started with no token').toBe(false)
+    noteMergeHold(task.id, inside(true))
+    expect(mergeHoldOn(task.id, true)).toBe(true)
+    expect(mergeHoldOn(task.id, false), 'the sandbox turned off since').toBe(false)
     await sql`UPDATE task SET unsandboxed_proxy = TRUE WHERE id = ${task.id}`
     await githubTokens(DEFAULT_PROFILE_ID).setDefault('ghp_gate_token_value')
     try {
@@ -347,22 +380,13 @@ describe('where the hold sees the merge', () => {
       if (now === undefined) {
         throw new Error('the task went away')
       }
-      expect((await permissionSettings(now)).allow).not.toContain(HELD_MERGE)
       noteMergeHold(task.id, await launchPlan(now))
-      expect(mergeHoldOn(now, false)).toBe(true)
-      expect(mergeHoldOn({ ...now, unsandboxed_proxy: false }, false), 'the proxy turned off since').toBe(false)
-      expect((await permissionSettings(now)).allow).toContain(HELD_MERGE)
-      const rules = sourcedRules(await ruleSources(now))
-      const auto = { mode: 'auto' as const, rules, cwd, dirs: [cwd], home: cwd, classifier: true }
-      const call = policyCall(claudeToolCall('toolu_auto', 'Bash', { command: 'gh pr merge 12 --squash' }))
-      expect(decide(call, auto), 'decided before the classifier, which never sees it').toMatchObject({
-        verdict: 'allow',
-        rule: `builtin:allow:${HELD_MERGE}`,
-      })
+      expect(mergeHoldOn(task.id, false), 'outside the sandbox with Proxy on').toBe(false)
+      expect((await permissionSettings(now)).allow).not.toContain(HELD_MERGE)
     } finally {
       await githubTokens(DEFAULT_PROFILE_ID).clearDefault()
       await sql`UPDATE task SET unsandboxed_proxy = FALSE WHERE id = ${task.id}`
-      noteMergeHold(task.id, { sandbox: null, hostProxy: null })
+      noteMergeHold(task.id, { sandbox: null })
     }
   })
 })

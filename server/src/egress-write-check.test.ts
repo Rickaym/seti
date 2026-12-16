@@ -165,9 +165,9 @@ describe('a GitHub write the proxy reads, whichever process sent it', () => {
   })
 
   it("lets a merge through on the user's rule or answer for the agent's own command, and in Bypass", async () => {
-    grantCall(ID, 'own-merge', { writes: [{ kind: 'merge', repo: 'my-org/app' }], ruled: 'answer' })
+    grantCall(ID, 'own-merge', { writes: [{ kind: 'merge', repo: 'my-org/app', pr: 12 }], ruled: 'answer' })
     expect(await decideEgressWrite(ID, merge())).toEqual({ allow: true })
-    grantCall(ID, 'classified', { writes: [{ kind: 'merge', repo: 'my-org/other' }], ruled: null })
+    grantCall(ID, 'classified', { writes: [{ kind: 'merge', repo: 'my-org/other', pr: 12 }], ruled: null })
     const asked = decideEgressWrite(ID, merge('my-org/other'))
     await answerPermission(task, (await opened()).id, { decision: 'allow' })
     await expect(asked).resolves.toEqual({ allow: true })
@@ -212,5 +212,23 @@ describe('a GitHub write the proxy reads, whichever process sent it', () => {
     expect((await opened()).reason).toMatch(/^Your Ask rule holds this: GitHub\(merge\)/)
     await answerPermission(task, (await opened()).id, { decision: 'deny' })
     await asked
+  })
+
+  it("lets only a byte-identical retry wait on another write's answer", async () => {
+    const write = api('POST', '/graphql', { mutations: ['resolveReviewThread'], digest: 'one' })
+    const first = decideEgressWrite(ID, write)
+    const request = await opened()
+    const unread = decideEgressWrite(ID, { ...write, mutations: [], digest: 'two' })
+    await vi.waitFor(async () => {
+      expect(await pending()).toHaveLength(2)
+    })
+    const retry = decideEgressWrite(ID, write)
+    await answerPermission(task, request.id, { decision: 'allow' })
+    await expect(first).resolves.toEqual({ allow: true })
+    await expect(retry).resolves.toEqual({ allow: true })
+    expect(await pending(), 'the other write still waits for its own answer').toHaveLength(1)
+    const [other] = await pending()
+    await answerPermission(task, other?.id ?? '', { decision: 'deny' })
+    await expect(unread).resolves.toMatchObject({ allow: false })
   })
 })

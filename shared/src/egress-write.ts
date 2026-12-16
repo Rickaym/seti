@@ -56,6 +56,11 @@ export const egressWrite = z.object({
       auto: z.boolean(),
     })
     .nullable(),
+  /**
+   * A SHA-256 of the body the proxy read, or a value of its own where it read none, so that only
+   * a byte-identical retry waits on another request's answer.
+   */
+  digest: z.string().max(80).optional(),
 })
 export type EgressWrite = z.infer<typeof egressWrite>
 

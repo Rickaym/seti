@@ -369,6 +369,13 @@ export const canUseToolFor =
     return askUser(taskId, ask, [options.signal, session])
   }
 
+/** Asks the user about a shell call a check of Seti's holds for the reason it gives; no rules. */
+export const askAboutHeldCall = async (
+  taskId: string,
+  call: Pick<Ask, 'tool' | 'callId' | 'input' | 'shell'> & { reason: string },
+  signals: readonly AbortSignal[],
+): Promise<PermissionResult> => (await askUser(taskId, { ...call, kind: 'tool', suggestions: [] }, signals)).result
+
 /** Asks the user about a call the agent repeats with the same result; it offers no rules. */
 export const askAboutRepeat = async (
   taskId: string,

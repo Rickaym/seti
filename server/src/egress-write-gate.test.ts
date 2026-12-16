@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import type { EgressWrite, EgressWriteAnswer } from '@seti/shared'
@@ -85,6 +86,20 @@ describe('the proxy gate on GitHub writes', () => {
     expect(echoed.body).toHaveLength(pack.length)
     expect(echoed.body).toBe(pack)
     expect(checked).toEqual([expect.objectContaining({ kind: 'push', repo: 'acme/web', refs: ['feat/x'] })])
+  })
+
+  it('names a body it read by its digest, and a write whose body it did not read by a value of its own', async () => {
+    checked.length = 0
+    verdict = { allow: true }
+    const body = JSON.stringify({ query: 'mutation { addComment(input: {}) { clientMutationId } }' })
+    await send('api.github.com', 'POST', '/graphql', body)
+    await send('api.github.com', 'POST', '/graphql', body)
+    await send('api.github.com', 'POST', '/repos/acme/web/issues', '{}')
+    await send('api.github.com', 'POST', '/repos/acme/web/issues', '{}')
+    const [first, second, issue, again] = checked.map((write) => write.digest)
+    expect(first).toBe(createHash('sha256').update(body).digest('hex'))
+    expect(second).toBe(first)
+    expect(issue).not.toBe(again)
   })
 
   it("answers a held write with Seti's refusal and sends nothing on", async () => {

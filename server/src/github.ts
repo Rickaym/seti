@@ -137,9 +137,10 @@ function stderrOf(e: unknown): string {
   return ''
 }
 
-export async function gh(args: string[]): Promise<string> {
+/** Runs the host's gh; `timeoutMs` kills it and fails the call when it runs longer. */
+export async function gh(args: string[], { timeoutMs = 0 }: { timeoutMs?: number } = {}): Promise<string> {
   try {
-    const { stdout } = await exec('gh', args, { maxBuffer: 64 * 1024 * 1024 })
+    const { stdout } = await exec('gh', args, { maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs })
     return stdout
   } catch (e) {
     const stderr = stderrOf(e)

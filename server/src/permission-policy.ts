@@ -7,6 +7,7 @@ import {
   type ClaudeBehavior,
   type PermissionRule,
 } from '@seti/shared'
+import { HELD_MERGE } from './policy/held-merge.js'
 
 /** Tools that only read or plan, which every agent uses without asking; secrets stay denied. */
 const ALWAYS_ALLOWED = [
@@ -38,12 +39,6 @@ export const GH_READS = [
   'gh issue view',
   'gh issue list',
 ]
-
-/**
- * A merge the agent's proxy holds for the user at the GitHub write hold (EGR-19), so its shell
- * command does not ask as well. Only where the hold sees the agent's GitHub traffic.
- */
-export const HELD_MERGE = 'Bash(gh pr merge:*)'
 
 /** Tools the sandbox contains on any network: its mounts bound edits and the proxy WebFetch. */
 const SANDBOXED_TOOLS = ['Edit', 'Write', 'NotebookEdit', 'WebFetch']

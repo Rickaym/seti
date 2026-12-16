@@ -85,13 +85,13 @@ function senderOf(task: Task, held: HeldWrite): string {
 
 /**
  * The merge as the agent's own `gh pr merge` would read, for the words PERM-19 gives a merge:
- * `--admin` when the agent's command asks for it or GitHub says branch rules block the merge now,
- * so the card says it goes past them and a notification never answers it.
+ * `--admin` when the agent's command asks for it, or GitHub does not say branch rules let the
+ * merge through now, so the card says it goes past them and a notification never answers it.
  */
 async function mergeCommand(task: Task, write: EgressWrite, read: Read & { pull: Pull }): Promise<string> {
   const { pull } = read
   const auto = write.merge?.auto === true
-  const asked = /(?:^|\s)--admin(?:[\s;&|)]|$)/.test(ownCommand(task, read.held) ?? '')
+  const asked = /(?:^|\s)--admin(?:=\S*)?(?:[\s;&|)]|$)/.test(ownCommand(task, read.held) ?? '')
   const admin = asked || (!auto && (await mergeBlocked(pull.repo, pull.number)))
   const method = write.merge?.method ?? 'merge'
   return `gh pr merge ${String(pull.number)} -R ${pull.repo} --${method}${auto ? ' --auto' : ''}${admin ? ' --admin' : ''}`
@@ -186,11 +186,11 @@ async function askUser(task: Task, write: EgressWrite, read: Read, held: string 
   return timedOut ? unansweredAnswer(write) : deniedAnswer(write, result.message)
 }
 
-/** Writes waiting for the user, by agent and write, so a retry waits on the same answer. */
+/** Writes waiting for the user, by agent, write and body; only a retry shares an answer. */
 const holding = new Map<string, Promise<EgressWriteAnswer>>()
 
 async function holdOpen(task: Task, write: EgressWrite, read: Read, held: string | null): Promise<EgressWriteAnswer> {
-  const key = [task.id, write.method, write.path, ...write.refs, write.merge?.node ?? ''].join(' ')
+  const key = [task.id, write.method, write.path, ...write.refs, write.merge?.node ?? '', write.digest ?? ''].join(' ')
   const waiting = holding.get(key)
   if (waiting !== undefined) {
     return waiting

@@ -1,9 +1,12 @@
+import { createHash, randomUUID } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { EgressWrite, EgressWriteAnswer } from '@seti/shared'
 import type { Target } from './egress-answers.js'
 import { BODY_LIMIT, identity, readUpTo, type BodyPlan } from './egress-body.js'
 import { isGitHub } from './egress-hosts.js'
 import { classifyGitHub, settleWithBody, type BodyNeed } from './egress-writes.js'
+
+const sha256 = (body: Buffer) => createHash('sha256').update(body).digest('hex')
 
 /** Decides a credentialed write the proxy read; rejects when Seti cannot say. */
 export type WriteCheck = (write: EgressWrite) => Promise<EgressWriteAnswer>
@@ -97,11 +100,12 @@ export async function gateWrite(
   if (read === null) {
     return null
   }
-  const write =
+  const settled =
     classified.need === null ? classified.write : settleWithBody(classified.write, classified.need, read.body)
-  if (write === null) {
+  if (settled === null) {
     return read.plan
   }
+  const write = { ...settled, digest: read.body === null ? randomUUID() : sha256(read.body) }
   const answer = await waitFor(check, write, res, keepAliveMs)
   if (answer.allow) {
     return read.plan
