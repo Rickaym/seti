@@ -6,6 +6,7 @@ import { RuntimeIcon } from '@/components/RuntimeIcon'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useCapabilities } from '@/hooks/useCapabilities'
+import { useRuntimes } from '@/hooks/useRuntimes'
 import { keepFocus } from '@/lib/keep-focus'
 import { cn } from '@/lib/utils'
 import { TaskBypass } from '@/panels/tasks/BypassToggle'
@@ -50,12 +51,14 @@ function shownModel(task: Pick<Task, 'model' | 'requested_model' | 'model_fallba
 
 /**
  * The agent's model in the message box, marked with its runtime. It opens a menu of every
- * runtime's models; while the offers load, it opens the Session tab of its settings.
+ * runtime's models; it waits while the offers load, and opens the Session tab of its settings
+ * only when no runtime offers models.
  */
 export function ModelPill({ host }: { host: CommandHost }) {
   const model = shownModel(host.task)
   const label = model === null ? 'Default model' : modelLabel(model)
   const models = useModelSwitch(host.task, host.running, host.onChanged)
+  const runtimes = useRuntimes()
   const hint = model === null ? 'The runtime picks its default model' : `Runs on ${model}`
   const icon = <RuntimeIcon runtime={host.task.runtime} className="size-3.5" />
   if (models.groups.length > 0) {
@@ -64,6 +67,9 @@ export function ModelPill({ host }: { host: CommandHost }) {
         <Pill icon={icon} label={label} aria-label={`Model: ${label}`} />
       </ModelMenu>
     )
+  }
+  if (runtimes.data === undefined && runtimes.error === null) {
+    return <Pill icon={icon} label={label} aria-label={`Model: ${label}`} aria-busy disabled />
   }
   return (
     <Hint text={hint} side="top">
