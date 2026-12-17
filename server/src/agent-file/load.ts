@@ -104,7 +104,7 @@ function movedNote({ manifest }: AgentFile, at: string | null): BackfillMessage 
       : `Moved here from another Seti with its conversation since its compaction at ${manifest.since}; ` +
         'earlier messages stayed behind, and the agent knows them only through that summary. Its folder ' +
         'starts empty here.'
-  return { body: { kind: 'seti', payload: { error } }, at }
+  return { body: { kind: 'seti', payload: { error, session: 'continued' } }, at }
 }
 
 /** The chat the new agent shows, read back through Claude Code's own session reader. */

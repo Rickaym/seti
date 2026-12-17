@@ -52,10 +52,22 @@ export interface ReadPlan {
 }
 
 /** Collects one line's bytes; past the line cap it drops them and only counts on to the end. */
+/** How much of a line over the cap is kept, to read the record type it opens with. */
+const HEAD_BYTES = 64
+
+/**
+ * Record types Claude Code writes with their type first and outside the conversation's chain,
+ * such as file backups and titles: a line over the cap that opens as one is left out unread.
+ */
+const OPENS_OUTSIDE_CHAIN = /^\{"type":"(?!(?:user|assistant|system|attachment|progress)")[a-z][a-z_-]{0,40}"/
+
+/** Collects one line's bytes; past the line cap it drops them, keeping only its opening bytes. */
 class Pending {
   private parts: Buffer[] = []
   private bytes = 0
   private over = false
+  /** The line's opening bytes, kept as they arrive. */
+  private head = Buffer.alloc(0)
   private readonly max: number
 
   constructor(max: number) {
@@ -63,6 +75,9 @@ class Pending {
   }
 
   add(part: Buffer): void {
+    if (this.head.length < HEAD_BYTES) {
+      this.head = Buffer.concat([this.head, part.subarray(0, HEAD_BYTES - this.head.length)])
+    }
     this.bytes += part.length
     if (this.bytes > this.max) {
       this.over = true
@@ -72,12 +87,20 @@ class Pending {
     this.parts.push(part)
   }
 
-  /** The line's text, or null for a line over the cap, which was never held whole. */
+  /**
+   * The line's text; for a line over the cap, which was never held whole, an empty line when it
+   * opens as a record outside the chain, else null.
+   */
   take(): string | null {
-    const line = this.over ? null : Buffer.concat(this.parts, this.bytes).toString('utf8')
+    const { over, head } = this
+    const line = over ? null : Buffer.concat(this.parts, this.bytes).toString('utf8')
     this.parts = []
     this.bytes = 0
     this.over = false
+    this.head = Buffer.alloc(0)
+    if (over) {
+      return OPENS_OUTSIDE_CHAIN.test(head.toString('latin1')) ? '' : null
+    }
     return line
   }
 

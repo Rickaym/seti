@@ -1,3 +1,4 @@
+import { isRecord } from '@seti/shared'
 import { exportedLine, parentOf, uuidOf, type Exported, type TranscriptEntry } from './transcript-entries.js'
 
 /**
@@ -31,11 +32,6 @@ export function exportChain() {
         }
         return line
       }
-      if (entry.type === 'summary') {
-        const leaf = entry.leafUuid
-        const relinked = typeof leaf === 'string' && dropped.has(leaf) ? (dropped.get(leaf) ?? undefined) : leaf
-        return { entry: { ...entry, leafUuid: relinked }, broken: null }
-      }
       const parents = {
         parentUuid: above(entry.parentUuid),
         ...(entry.logicalParentUuid === undefined ? {} : { logicalParentUuid: above(entry.logicalParentUuid) }),
@@ -56,9 +52,6 @@ export function importChain() {
   return {
     /** Why the line breaks the chain, as the end of a sentence; null when it fits. */
     refusal(entry: TranscriptEntry): string | null {
-      if (entry.type === 'summary') {
-        return null
-      }
       const uuid = String(entry.uuid)
       if (seen.has(uuid)) {
         return 'repeats a uuid'
@@ -70,4 +63,44 @@ export function importChain() {
       return null
     },
   }
+}
+
+/** The message content of a line, whatever its shape. */
+const contentOf = (entry: TranscriptEntry): unknown => (isRecord(entry.message) ? entry.message.content : null)
+
+const blocksOf = (entry: TranscriptEntry): Record<string, unknown>[] => {
+  const content = contentOf(entry)
+  return Array.isArray(content) ? content.filter(isRecord) : []
+}
+
+const repliesInText = (entry: TranscriptEntry): boolean =>
+  typeof contentOf(entry) === 'string' || blocksOf(entry).some((block) => block.type === 'text')
+
+/**
+ * How many of the lines to keep so the conversation ends at a finished turn: an assistant reply
+ * in text with every tool call before it answered. A file that ends inside a turn would leave
+ * the next message continuing a tool loop the API cannot take up again on another machine.
+ */
+export function finishedTurns(entries: readonly TranscriptEntry[]): number {
+  const open = new Set<unknown>()
+  let end = 0
+  entries.forEach((entry, index) => {
+    if (entry.isSidechain === true) {
+      return
+    }
+    const blocks = blocksOf(entry)
+    if (entry.type === 'user') {
+      blocks.filter((block) => block.type === 'tool_result').forEach((block) => open.delete(block.tool_use_id))
+      return
+    }
+    if (entry.type !== 'assistant') {
+      return
+    }
+    const calls = blocks.filter((block) => block.type === 'tool_use')
+    calls.forEach((block) => open.add(block.id))
+    if (calls.length === 0 && open.size === 0 && repliesInText(entry)) {
+      end = index + 1
+    }
+  })
+  return end
 }

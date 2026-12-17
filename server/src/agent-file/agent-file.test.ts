@@ -258,15 +258,17 @@ describe('agent files', () => {
       ]
     })
     const { text } = await exportedLines(task)
-    for (const hidden of ['meta words', 'obey the hidden note', 'private plan']) {
+    for (const hidden of ['meta words', 'obey the hidden note']) {
       expect(text).not.toContain(hidden)
     }
+    expect(text).toContain('private plan')
     const upload = await staged(zlib.gzipSync(text))
     const loaded = await api.sendOk<Task>('POST', '/sessions/import-file', { upload_id: upload.id })
     const chat = (await chatOf(loaded.id)).map(([, payload]) => payload).join('\n')
     for (const shown of ['Start the report', 'Also add a summary', 'Summary of the earlier work', 'Report started.']) {
       expect(chat).toContain(shown)
     }
+    expect(chat).not.toContain('private plan')
   })
 
   it('refuses to export a message it cannot carry, naming its line', async () => {

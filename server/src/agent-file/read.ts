@@ -15,7 +15,7 @@ import {
   type AgentFileManifest,
 } from '@seti/shared'
 import { HttpError } from '../http.js'
-import { importChain } from '../runtimes/claude/transcript-chain.js'
+import { exportChain, finishedTurns, importChain } from '../runtimes/claude/transcript-chain.js'
 import { strictEntry, type TranscriptEntry } from '../runtimes/claude/transcript-entries.js'
 
 /** An agent file as read and checked: its manifest and the transcript lines it carries. */
@@ -108,10 +108,25 @@ export async function readAgentFile(file: string): Promise<AgentFile> {
     throw new HttpError(413, `An agent file holds at most ${String(AGENT_FILE_LIMITS.lines)} lines`)
   }
   const [head = '', ...rest] = lines
-  const manifest = manifestOf(json(head, 1))
+  const value = json(head, 1)
+  const manifest = manifestOf(value)
+  const older = isRecord(value) && value.version === 1
+  const read = older ? await cutLines(rest) : await strictLines(rest)
+  const entries = read.slice(0, finishedTurns(read))
+  if (!older && entries.length !== read.length) {
+    throw refused('The agent file ends in the middle of a turn')
+  }
+  if (!entries.some((entry) => entry.type === 'user')) {
+    throw refused('The agent file holds no conversation')
+  }
+  return { manifest, entries }
+}
+
+/** Every line exactly as this Seti's export writes one, or the whole file is refused. */
+async function strictLines(lines: readonly string[]): Promise<TranscriptEntry[]> {
   const chain = importChain()
   const entries: TranscriptEntry[] = []
-  for (const [index, line] of rest.entries()) {
+  for (const [index, line] of lines.entries()) {
     const at = index + 2
     const checked = strictEntry(json(line, at))
     const refusal = checked.entry === null ? checked.refusal : chain.refusal(checked.entry)
@@ -123,8 +138,33 @@ export async function readAgentFile(file: string): Promise<AgentFile> {
       await setImmediate()
     }
   }
-  if (!entries.some((entry) => entry.type === 'user')) {
-    throw refused('The agent file holds no conversation')
+  return entries
+}
+
+/**
+ * The lines of a version 1 file, made before an export cut what the chat hides, cut now as an
+ * export cuts them: cutting only removes, and the result passes the same checks.
+ */
+async function cutLines(lines: readonly string[]): Promise<TranscriptEntry[]> {
+  const cut = exportChain()
+  const entries: TranscriptEntry[] = []
+  for (const [index, line] of lines.entries()) {
+    const at = index + 2
+    const { entry, broken } = cut.add(json(line, at))
+    if (broken !== null) {
+      throw refused(`Line ${String(at)} of the agent file ${broken}`)
+    }
+    if (entry !== null) {
+      entries.push(entry)
+    }
+    if (at % YIELD_EVERY === 0) {
+      await setImmediate()
+    }
   }
-  return { manifest, entries }
+  const chain = importChain()
+  const wrong = entries.map((entry) => chain.refusal(entry)).find((refusal) => refusal !== null)
+  if (wrong !== undefined) {
+    throw refused(`The agent file's conversation ${wrong}`)
+  }
+  return entries
 }

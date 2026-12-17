@@ -13,6 +13,7 @@ import { useModAgentActions } from '@/mods/useModCommands'
 import { MoveToFolderSheet } from '@/panels/tasks/MoveToFolder'
 import { SubagentsSheet } from '@/panels/tasks/SubagentStrip'
 import { agentActions, type ActionHandlers, type AgentAction, type Running } from '@/panels/tasks/agent-actions'
+import { useExports } from '@/panels/tasks/agent-exports'
 import { MOVE_TO_FOLDER } from '@/panels/tasks/list-folder-actions'
 import { useModTabActions } from '@/panels/tasks/mod-tab-actions'
 
@@ -47,7 +48,8 @@ function ActionRow({ action, onChosen }: { action: AgentAction; onChosen: () => 
     <button
       type="button"
       aria-label={action.ariaLabel}
-      className="focus-ring flex min-h-11 items-center gap-3 px-4 text-left text-sm text-foreground/80 hover:bg-accent"
+      disabled={action.disabled}
+      className="focus-ring flex min-h-11 items-center gap-3 px-4 text-left text-sm text-foreground/80 hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
       onClick={() => {
         onChosen()
         action.onSelect()
@@ -77,6 +79,7 @@ interface PhoneActionsProps {
 export function PhoneActions({ task, subtasks, running, on, lead = [], extra = [] }: PhoneActionsProps) {
   const [open, setOpen] = useState(false)
   const [subagentsOpen, setSubagentsOpen] = useState(false)
+  useExports()
   const [folderOpen, setFolderOpen] = useState(false)
   const closeSubagents = useCallback(() => {
     setSubagentsOpen(false)

@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {
   expectAudited,
+  holdExport,
   importMoved,
   loadedAgent,
   savedFile,
@@ -62,4 +63,28 @@ test('on a phone an agent exports from its actions sheet and loads back from Imp
   await expect(pane.getByText(session.prompt)).toBeVisible()
   await expect(pane.getByText(session.reply)).toBeVisible()
   await expectAudited(page.request, source, loaded, session.prompt)
+})
+
+test('on a phone Export says it is preparing and stays off until the file is ready', async ({ page }) => {
+  const session = seedMovedSession()
+  seeded.push(session)
+  const source = await importMoved(page.request, session)
+  created.push(source.id)
+  const release = await holdExport(page)
+  await page.goto(`/#agents/${source.id}`)
+  const more = page.getByRole('main').getByRole('button', { name: 'More actions' })
+  await more.tap()
+  await page
+    .getByRole('dialog', { name: 'Agent actions' })
+    .getByRole('button', { name: 'Export to a file another Seti can load' })
+    .tap()
+  await expect(page.getByText('Preparing the file...')).toBeVisible()
+  await more.tap()
+  const sheet = page.getByRole('dialog', { name: 'Agent actions' })
+  await expect(sheet.getByRole('button', { name: 'Export, preparing the file' })).toBeDisabled()
+  await page.keyboard.press('Escape')
+  const exporting = page.waitForEvent('download')
+  release()
+  await exporting
+  await expect(page.getByText('Exported to a file')).toBeVisible()
 })

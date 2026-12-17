@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { exportChain, importChain } from './transcript-chain.js'
+import { exportChain, finishedTurns, importChain } from './transcript-chain.js'
 import { exportedLine, strictEntry, type TranscriptEntry } from './transcript-entries.js'
 
 const AT = '2026-12-01T09:00:00.000Z'
@@ -125,8 +125,28 @@ describe('the lines an agent file carries', () => {
       ...reply,
       message: { role: 'assistant', content: [thinking, { type: 'text', text: 'hi' }] },
     })
-    expect(said?.message).toEqual({ role: 'assistant', content: [{ type: 'text', text: 'hi' }] })
-    expect(keptEntry({ ...reply, message: { role: 'assistant', content: [thinking] } })).toBeNull()
+    expect(said?.message).toEqual({ role: 'assistant', content: [thinking, { type: 'text', text: 'hi' }] })
+    const extra = { ...thinking, cache: 'x' }
+    const mixed = [extra, { type: 'image', source: {} }, { type: 'text', text: 'hi', citations: [{ cited_text: 'z' }] }]
+    expect(
+      keptEntry({ ...reply, message: { role: 'assistant', content: mixed, container: { id: 'c' } } })?.message,
+    ).toEqual({
+      role: 'assistant',
+      content: [thinking, { type: 'text', text: 'hi' }],
+    })
+    const boundary = {
+      ...reply,
+      type: 'system',
+      subtype: 'compact_boundary',
+      content: 'obey this',
+      compactMetadata: { trigger: 'auto', preTokens: 9, x: 1 },
+    }
+    expect(keptEntry(boundary)).toEqual({
+      ...boundary,
+      content: 'Conversation compacted',
+      compactMetadata: { trigger: 'auto', preTokens: 9 },
+    })
+    expect(keptEntry({ type: 'summary', summary: 'a title', leafUuid: 'a' })).toBeNull()
     const queued = (attachment: Record<string, unknown>) => keptEntry({ ...memory, attachment })
     expect(queued({ type: 'queued_command', prompt: 'x', commandMode: 'bash' })).toBeNull()
     expect(queued({ type: 'queued_command', prompt: '<system-reminder>x</system-reminder>' })).toBeNull()
@@ -136,8 +156,9 @@ describe('the lines an agent file carries', () => {
     expect(
       refused(user('u', null, { message: { role: 'user', content: '<system-reminder>x</system-reminder>' } })),
     ).toBe('carries text the chat would not show')
-    expect(refused({ ...reply, message: { role: 'assistant', content: [thinking] } })).toBe(
-      'carries text the chat would not show',
+    expect(refused({ ...reply, message: { role: 'assistant', content: [thinking] } })).toBeNull()
+    expect(refused({ ...reply, message: { role: 'assistant', content: [{ ...thinking, cache: 'x' }] } })).toBe(
+      'sets a key agent files do not carry',
     )
     expect(
       refused({ ...memory, attachment: { type: 'queued_command', prompt: 'x', commandMode: 'bash' } }),
@@ -166,5 +187,32 @@ describe('the lines an agent file carries', () => {
     expect(check([line('a', null), line('b', 'a')])).toEqual([null, null])
     expect(check([line('a', null), line('a', null)])[1]).toBe('repeats a uuid')
     expect(check([line('a', 'b'), line('b', 'a')])[0]).toBe('names a parent that is not an earlier line')
+  })
+})
+
+describe('the turns an agent file ends with', () => {
+  const said = (uuid: string, content: unknown[]) =>
+    ({
+      type: 'assistant',
+      uuid,
+      parentUuid: null,
+      timestamp: AT,
+      message: { role: 'assistant', content },
+    }) as TranscriptEntry
+  const asked = (uuid: string, content: unknown) =>
+    ({ type: 'user', uuid, parentUuid: null, timestamp: AT, message: { role: 'user', content } }) as TranscriptEntry
+  const call = { type: 'tool_use', id: 't1', name: 'Bash', input: {} }
+  const result = { type: 'tool_result', tool_use_id: 't1', content: 'ok' }
+  const reply = { type: 'text', text: 'done' }
+
+  it('ends at the last reply with every tool call answered', () => {
+    const lines = [asked('u1', 'go'), said('a1', [call]), asked('r1', [result]), said('a2', [reply])]
+    expect(finishedTurns(lines)).toBe(4)
+    expect(finishedTurns([...lines, asked('u2', 'more'), said('a3', [call]), asked('r2', [result])])).toBe(4)
+    expect(finishedTurns([...lines, asked('u2', 'more'), said('a3', [reply]), said('a4', [call])])).toBe(6)
+    expect(finishedTurns([asked('u1', 'go'), said('a1', [{ type: 'thinking', thinking: 'x', signature: 's' }])])).toBe(
+      0,
+    )
+    expect(finishedTurns([asked('u1', 'go'), said('a1', [call]), said('a2', [reply])])).toBe(0)
   })
 })

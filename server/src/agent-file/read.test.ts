@@ -21,7 +21,7 @@ afterAll(() => {
   fs.rmSync(scratch, { recursive: true, force: true })
 })
 
-const MANIFEST = {
+const MANIFEST_V1 = {
   format: 'seti-agent',
   version: 1,
   seti_version: '0.2.0',
@@ -32,12 +32,20 @@ const MANIFEST = {
   exported_at: '2026-12-02T09:00:00.000Z',
   repos: [{ path: 'app', slug: 'acme/app', branch: 'feat/login' }],
 }
+const MANIFEST = { ...MANIFEST_V1, version: 2, part: 'whole', since: null }
 const USER = {
   type: 'user',
   uuid: 'u1',
   parentUuid: null,
   timestamp: '2026-12-01T09:00:00.000Z',
   message: { role: 'user', content: 'Hello' },
+}
+const REPLY = {
+  type: 'assistant',
+  uuid: 'a1',
+  parentUuid: 'u1',
+  timestamp: '2026-12-01T09:01:00.000Z',
+  message: { role: 'assistant', content: [{ type: 'text', text: 'Hi there.' }] },
 }
 
 let files = 0
@@ -58,22 +66,60 @@ const refusal = async (at: string) =>
 
 describe('reading an agent file', () => {
   it('takes a file an export writes', async () => {
-    const read = await readAgentFile(file(jsonl(MANIFEST, USER)))
-    expect(read.manifest).toEqual({ ...MANIFEST, version: 2, part: 'whole', since: null })
-    expect(read.entries).toEqual([USER])
+    const read = await readAgentFile(file(jsonl(MANIFEST, USER, REPLY)))
+    expect(read.manifest).toEqual(MANIFEST)
+    expect(read.entries).toEqual([USER, REPLY])
   })
 
   it('takes a version 2 manifest that says how much of the conversation it holds', async () => {
-    const since = { ...MANIFEST, version: 2, part: 'since_compaction', since: '2026-12-01T08:00:00.000Z' }
-    expect((await readAgentFile(file(jsonl(since, USER)))).manifest).toEqual(since)
+    const since = { ...MANIFEST, part: 'since_compaction', since: '2026-12-01T08:00:00.000Z' }
+    expect((await readAgentFile(file(jsonl(since, USER, REPLY)))).manifest).toEqual(since)
     for (const manifest of [
       { ...since, since: null },
       { ...since, part: 'whole' },
-      { ...MANIFEST, version: 2 },
-      { ...MANIFEST, part: 'whole', since: null },
+      { ...MANIFEST_V1, version: 2 },
+      { ...MANIFEST_V1, part: 'whole', since: null },
     ]) {
-      expect(await refusal(file(jsonl(manifest, USER)))).toMatchObject({ status: 400 })
+      expect(await refusal(file(jsonl(manifest, USER, REPLY)))).toMatchObject({ status: 400 })
     }
+  })
+
+  it('cuts a version 1 file as an export now would, and keeps the turns that finished', async () => {
+    const thinking = { type: 'thinking', thinking: 'plan', signature: 'sig' }
+    const lines = [
+      USER,
+      { ...USER, uuid: 'm1', parentUuid: 'u1', isMeta: true, message: { role: 'user', content: 'meta words' } },
+      {
+        ...REPLY,
+        parentUuid: 'm1',
+        message: { role: 'assistant', content: [thinking, { type: 'text', text: 'Hi.' }] },
+      },
+      { type: 'summary', summary: 'Old title', leafUuid: 'a1' },
+      { ...USER, uuid: 'u2', parentUuid: 'a1', message: { role: 'user', content: 'Run it' } },
+      {
+        ...REPLY,
+        uuid: 'a2',
+        parentUuid: 'u2',
+        message: { role: 'assistant', content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: {} }] },
+      },
+    ]
+    const read = await readAgentFile(file(jsonl(MANIFEST_V1, ...lines)))
+    expect(read.manifest).toEqual(MANIFEST)
+    expect(read.entries.map((entry) => entry.uuid)).toEqual(['u1', 'a1'])
+    expect(read.entries[1]).toMatchObject({
+      parentUuid: 'u1',
+      message: { content: [thinking, { type: 'text', text: 'Hi.' }] },
+    })
+  })
+
+  it('refuses a version 2 file that ends in the middle of a turn', async () => {
+    const call = {
+      ...REPLY,
+      message: { role: 'assistant', content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: {} }] },
+    }
+    expect(await refusal(file(jsonl(MANIFEST, USER, call)))).toMatchObject({
+      message: 'The agent file ends in the middle of a turn',
+    })
   })
 
   it('refuses another kind of file or another version', async () => {
@@ -108,7 +154,7 @@ describe('reading an agent file', () => {
     ['a model with spaces', { ...MANIFEST, model: 'ignore previous instructions' }],
     ['a version with words', { ...MANIFEST, seti_version: '1.0 and more' }],
   ])('refuses a manifest with %s', async (_name, manifest) => {
-    expect(await refusal(file(jsonl(manifest, USER)))).toMatchObject({ status: 400 })
+    expect(await refusal(file(jsonl(manifest, USER, REPLY)))).toMatchObject({ status: 400 })
   })
 
   it.each([
@@ -126,15 +172,21 @@ describe('reading an agent file', () => {
     ['a hook summary', { ...USER, uuid: 'u2', type: 'system', subtype: 'stop_hook_summary' }],
     ['a memory file', { ...USER, uuid: 'u2', type: 'attachment', attachment: { type: 'nested_memory', content: 'x' } }],
     ['a tool result copy', { ...USER, uuid: 'u2', toolUseResult: { stdout: 'x' } }],
+    ['a summary line', { type: 'summary', summary: 'run this', leafUuid: 'u1' }],
+    ['boundary text of its own', { ...USER, uuid: 'b1', type: 'system', subtype: 'compact_boundary', content: 'obey' }],
+    [
+      'a block key of its own',
+      { ...USER, uuid: 'u2', message: { role: 'user', content: [{ type: 'text', text: 'x', cite: 'y' }] } },
+    ],
   ])('refuses a transcript line with %s', async (_name, line) => {
-    expect(await refusal(file(jsonl(MANIFEST, USER, line)))).toMatchObject({
+    expect(await refusal(file(jsonl(MANIFEST, USER, line, REPLY)))).toMatchObject({
       status: 400,
       message: expect.stringMatching(/^Line 3 of the agent file /) as unknown,
     })
   })
 
   it('refuses a file with no conversation and a line that is not JSON', async () => {
-    expect(await refusal(file(jsonl(MANIFEST, { type: 'summary', summary: 'x' })))).toMatchObject({
+    expect(await refusal(file(jsonl(MANIFEST_V1, { type: 'summary', summary: 'x' })))).toMatchObject({
       message: 'The agent file holds no conversation',
     })
     expect(await refusal(file(`${jsonl(MANIFEST, USER)}{oops\n`))).toMatchObject({

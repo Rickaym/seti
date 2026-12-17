@@ -175,4 +175,76 @@ describe('exporting a long conversation', () => {
     expect(file.part).toBe('since_compaction')
     expect(delay.max / 1e6).toBeLessThan(500)
   })
+
+  it('skips a huge record outside the chain anywhere, since it opens with its type', async () => {
+    const snapshot = JSON.stringify({ type: 'file-history-snapshot', messageId: 'c0', snapshot: 'x'.repeat(256 * KB) })
+    const task = await agent([...turns('a', 2, null), ...boundary('a1'), snapshot, ...turns('c', 2, 's0')])
+    const file = await exportAgent(task, deps({ lineBytes: 64 * KB }))
+    expect(unpacked(file.body).manifest.part).toBe('whole')
+  })
+
+  it('ends the file at the last finished reply, and refuses when there is none', async () => {
+    const call = { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'ls' } }
+    const open = [
+      {
+        type: 'user',
+        uuid: 'u9',
+        parentUuid: 'a3',
+        timestamp: '2026-12-01T10:00:00.000Z',
+        message: { role: 'user', content: 'More' },
+      },
+      {
+        type: 'assistant',
+        uuid: 'a9',
+        parentUuid: 'u9',
+        timestamp: '2026-12-01T10:00:01.000Z',
+        message: { role: 'assistant', content: [call] },
+      },
+      {
+        type: 'user',
+        uuid: 'r9',
+        parentUuid: 'a9',
+        timestamp: '2026-12-01T10:00:02.000Z',
+        message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: 'x' }] },
+      },
+    ]
+    const task = await agent([...turns('a', 4, null), ...open])
+    expect(unpacked((await exportAgent(task, deps())).body).lines.map((line) => line.uuid)).toEqual([
+      'a0',
+      'a1',
+      'a2',
+      'a3',
+    ])
+    const none = await agent([turns('a', 1, null)[0] ?? {}, ...open.slice(1)])
+    expect(await refusal(none, deps())).toEqual({
+      status: 409,
+      message: 'This agent has no finished reply to export yet.',
+    })
+  })
+
+  it('refuses an agent mid-turn, and runs one export at a time', async () => {
+    const task = await agent(turns('a', 2, null))
+    expect(await refusal({ ...task, status: 'running' }, deps())).toMatchObject({ status: 409 })
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const repos = vi.fn(async () => held.then(() => []))
+    const first = exportAgent(task, { ...deps(), repos })
+    await vi.waitFor(() => {
+      expect(repos).toHaveBeenCalled()
+    })
+    expect(await refusal(task, deps())).toEqual({
+      status: 409,
+      message: 'An export of this agent is already running; wait for its file.',
+    })
+    const other = await agent(turns('b', 2, null))
+    expect(await refusal(other, deps())).toEqual({
+      status: 409,
+      message: 'Seti is exporting another agent; export this one when that file is ready.',
+    })
+    release()
+    expect((await first).part).toBe('whole')
+    expect((await exportAgent(other, deps())).part).toBe('whole')
+  })
 })

@@ -23,6 +23,7 @@ import { CLAUDE_HOME, SETI_SOURCE_DIR } from '../config.js'
 import { reposIn } from '../git-state.js'
 import { HttpError } from '../http.js'
 import { productVersionOf } from '../product-version.js'
+import { finishedTurns } from '../runtimes/claude/transcript-chain.js'
 import type { TranscriptEntry } from '../runtimes/claude/transcript-entries.js'
 import { transcriptOf } from '../session-files.js'
 import { cloneHead } from '../sweeps/clone-places.js'
@@ -129,22 +130,53 @@ const TOO_LONG_PACKED =
   "This agent's conversation is too long to export, even since its last compaction. Compact it " +
   'again, then export: the file holds the conversation since the newest compaction.'
 
+/** The agent whose export runs now; one runs at a time, since one may scan gigabytes. */
+let running: string | null = null
+
 /**
  * One gzip file holding the agent's manifest and its Claude Code conversation, the user's own
  * download: no folder contents, settings, access, credentials or other agents' chat. It holds
  * the whole conversation when that fits what an import takes, else the part since the last
- * compaction, which is all the agent remembers there too.
+ * compaction, which is all the agent remembers there too, and it ends at the agent's last
+ * finished reply.
  */
 export async function exportAgent(
   task: Task,
   deps: ExportDeps = exportDeps,
   signal?: AbortSignal,
 ): Promise<ExportedAgent> {
+  refuseBusy(task)
+  running = task.id
+  try {
+    return await exportFile(task, deps, signal)
+  } finally {
+    running = null
+  }
+}
+
+/** Refuses an agent mid-turn, whose file would end inside it, and a second export at once. */
+function refuseBusy(task: Task): void {
+  if (task.status === 'running' || task.status === 'waiting') {
+    throw new HttpError(409, 'This agent is in the middle of a turn. Let it finish or stop it, then export it.')
+  }
+  if (running === task.id) {
+    throw new HttpError(409, 'An export of this agent is already running; wait for its file.')
+  }
+  if (running !== null) {
+    throw new HttpError(409, 'Seti is exporting another agent; export this one when that file is ready.')
+  }
+}
+
+async function exportFile(task: Task, deps: ExportDeps, signal: AbortSignal | undefined): Promise<ExportedAgent> {
   const opened = openTranscript(exportSource(task), deps.limits.readMax)
   try {
     const plan = { lineBytes: deps.limits.lineBytes, deadline: Date.now() + deps.limits.readMs, signal }
     for (const part of await exportableParts(opened, plan, deps.limits)) {
-      const entries = await partEntries(opened, plan, part, deps.limits)
+      const read = await partEntries(opened, plan, part, deps.limits)
+      const entries = read.slice(0, finishedTurns(read))
+      if (entries.length === 0) {
+        throw new HttpError(409, 'This agent has no finished reply to export yet.')
+      }
       const file = await packed(task, deps, part, entries)
       if (file !== null) {
         await auditExport(task, file, entries.length)

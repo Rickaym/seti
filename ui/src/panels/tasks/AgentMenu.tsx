@@ -7,6 +7,7 @@ export function ActionItem({ action, onPick }: { action: AgentAction; onPick: (r
   return (
     <DropdownMenuItem
       aria-label={action.ariaLabel}
+      disabled={action.disabled}
       onSelect={() => {
         onPick(action.onSelect)
       }}
