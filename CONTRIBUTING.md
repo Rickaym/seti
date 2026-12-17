@@ -484,8 +484,11 @@ titled `chore(release): X.Y.Z`. It sets the version and adds the release's secti
 label, so only a maintainer merges it; merging it tags `vX.Y.Z` and publishes the GitHub release
 with the same notes. When a change asks something of whoever upgrades, such as a long migration, a
 setting to flip or a re-pair, give one of its commits an `Upgrade-note:` footer; the line becomes an
-upgrade note. Settings, About reads the same commits with the same rules, so What's new and the
-changelog agree.
+upgrade note. A commit that moves the pin of a runtime whose settings take a program of the user's
+(`server/src/runtimes/codex/pin.json`) always carries one, naming the new version and what an
+install with its own program must do, since that install stops working until it acts;
+`server/src/release/pin-notes.test.ts` fails on a pin move without one. Settings, About reads the
+same commits with the same rules, so What's new and the changelog agree.
 
 Each release attaches `seti-X.Y.Z.tar.gz`, `SHA256SUMS` and a build provenance attestation. The
 archive is a ready-to-run tree: the server source that tsx runs, the built UI, the shared packages,

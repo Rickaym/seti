@@ -480,13 +480,17 @@ class SettingsFake(FakeSeti):
                 }
                 return ok({"policy": policy, "token_mode": "none"})
             case "GET", ["runtimes"]:
-                failure = {"reason": "network", "message": "Could not reach registry.npmjs.org"}
+                message = "The program you named reports 0.1.0; this Seti needs 0.2.0"
+                failure = {"reason": "program", "message": message}
                 offers = [
                     {"runtime": "claude", "models": [{"id": "opus"}, {"id": "sonnet"}]},
                     {"runtime": "gemini", "models": [{"id": "gemini-4-neon"}]},
                 ]
-                codex = {"state": "failed", "failure": failure, "pinned": "0.171.0"}
-                return ok({"codex": codex, "gemini": {"state": "ready"}, "offers": offers})
+                codex = {"state": "failed", "failure": failure, "pinned": "0.2.0"}
+                fix = "Use Seti's own Codex 0.2.0, or name a program of that version, in Settings, Runtimes."
+                failing = [{"runtime": "codex", "reason": "program", "message": message, "fix": fix}]
+                listed = {"codex": codex, "gemini": {"state": "ready"}, "offers": offers, "failing": failing}
+                return ok(listed)
             case _:
                 return None
 
@@ -1406,7 +1410,11 @@ async def test_refreshes_resources_ea_settings_schedule_and_security(
     assert "You address the user with no title." in cleared.text
     security = await tools.call("get_security_settings", {})
     assert security.text.startswith("The sandbox is on")
-    assert "Codex cannot start: Could not reach registry.npmjs.org; the user retries" in security.text
+    assert (
+        "Codex cannot start, so its agents cannot run: The program you named reports 0.1.0; this Seti "
+        "needs 0.2.0. Only the user fixes it: Use Seti's own Codex 0.2.0, or name a program of that "
+        "version, in Settings, Runtimes." in security.text
+    )
     assert "New agents can start on: claude (opus, sonnet); gemini (gemini-4-neon)." in security.text
     assert "You cannot change them or see any secret." in security.text
 

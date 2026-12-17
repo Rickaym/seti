@@ -1,7 +1,8 @@
-import type { RuntimeOffer, Task } from '@seti/shared'
-import { Info } from 'lucide-react'
+import { faultLine, type RuntimeFault, type RuntimeOffer, type Task } from '@seti/shared'
+import { CircleAlert, Info } from 'lucide-react'
 import { Hint } from '@/components/Hint'
 import { useRuntimes } from '@/hooks/useRuntimes'
+import { openRuntimes } from '@/lib/route'
 
 type Started = Pick<Task, 'runtime' | 'requested_model'>
 
@@ -14,10 +15,15 @@ function unoffered(task: Started, offers: readonly RuntimeOffer[] | undefined): 
   return !(offer?.models.some((model) => model.id === task.requested_model) ?? false)
 }
 
+/** Why the agent's runtime cannot start, while it is on but failed; undefined otherwise. */
+function faultOf(task: Started, failing: readonly RuntimeFault[] | undefined): RuntimeFault | undefined {
+  return failing?.find((fault) => fault.runtime === task.runtime)
+}
+
 /** A quiet note that the agent's model is not offered for new agents; the agent keeps it. */
 export function UnofferedModel({ task }: { task: Started }) {
-  const offers = useRuntimes().data?.offers
-  if (!unoffered(task, offers)) {
+  const runtimes = useRuntimes().data
+  if (!unoffered(task, runtimes?.offers) || faultOf(task, runtimes?.failing) !== undefined) {
     return null
   }
   return (
@@ -31,6 +37,29 @@ export function UnofferedModel({ task }: { task: Started }) {
       >
         <Info className="size-3.5" aria-hidden />
         Not offered for new agents
+      </button>
+    </Hint>
+  )
+}
+
+/** Why the agent cannot run while its runtime is on but failed, opening the settings that fix it. */
+export function RuntimeCannotStart({ task }: { task: Started }) {
+  const fault = faultOf(task, useRuntimes().data?.failing)
+  if (fault === undefined) {
+    return null
+  }
+  return (
+    <Hint text={faultLine(fault)}>
+      <button
+        type="button"
+        className="focus-ring inline-flex min-h-7 items-center gap-1 text-left text-xs text-destructive pointer-coarse:min-h-11"
+        data-testid="runtime-cannot-start"
+        onClick={() => {
+          openRuntimes()
+        }}
+      >
+        <CircleAlert className="size-3.5 shrink-0" aria-hidden />
+        Cannot start: {fault.message}
       </button>
     </Hint>
   )

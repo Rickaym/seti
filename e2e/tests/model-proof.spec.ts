@@ -42,13 +42,13 @@ test('a runtime with no proven model says why in Settings and cannot start an ag
   await expect(gemini.getByTestId('no-proven-model')).toHaveText(
     'No Gemini model is offered yet: asking you a question is the one check that fails, on every model.',
   )
-  await expect(gemini.getByTestId('proof-gemini-4-carbon')).toContainText('1 failed')
-  await expect(gemini.getByTestId('proof-gemini-4-carbon')).toContainText('Failed: Question')
+  await expect(gemini.getByTestId('proof-gemini-4-carbon')).toBeHidden()
+  await gemini.getByRole('button', { name: 'Details' }).click()
+  await expect(gemini.getByTestId('proof-gemini-4-carbon')).toHaveText('gemini-4-carbon: failed Question')
   const codex = page.getByRole('main').getByRole('region', { name: 'Codex' })
   await expect(codex.getByTestId('no-proven-model')).toHaveCount(0)
-  await expect(codex.getByTestId('proof-gpt-5.5')).toContainText('Offered')
-  await codex.getByTestId('proof-gpt-6-luna').getByText('Not run').hover()
-  await expect(page.getByRole('tooltip')).toContainText('Not offered until it passes every Seti check')
+  await expect(codex.getByTestId('proof-note'), 'no model failed, so nothing shows').toHaveCount(0)
+  await expect(page.getByRole('main')).not.toContainText('Checks')
 
   const refused = await request.post('/api/tasks', { data: { title: 'Gemini', prompt: 'hi', runtime: 'gemini' } })
   expect(refused.status()).toBe(400)

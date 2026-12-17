@@ -1,8 +1,16 @@
-import { passingRows, RUNTIME_NAMES, type GeminiStatus, type ProofRow, type Task } from '@seti/shared'
+import {
+  CODEX_SETTINGS_DEFAULTS,
+  passingRows,
+  RUNTIME_NAMES,
+  type GeminiStatus,
+  type ProofRow,
+  type Task,
+} from '@seti/shared'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { createApp } from '../app.js'
 import { tasks } from '../db.js'
+import { codexSettings } from '../store/codex-settings.js'
 import { SETI_TOOLS } from './catalog.js'
 import { callSetiTool, sessionTools, setiToolsContext } from './server.js'
 
@@ -72,6 +80,25 @@ describe('what an agent reads about runtimes', () => {
     const answer = JSON.parse(result.content[0]?.text ?? '{}') as { runtimes: { runtime: string; models: string[] }[] }
     expect(answer.runtimes).toContainEqual({ runtime: 'gemini', models: ['gemini-4-neon'] })
     expect(answer.runtimes.find((offer) => offer.runtime === 'claude')?.models).toEqual(['opus'])
+  })
+
+  it("says a runtime cannot start without the user's program path or its output", async () => {
+    const task = await selfAgent()
+    const read = (await sessionTools(task)).find((tool) => tool.name === 'get_security_settings')
+    if (read === undefined) {
+      throw new Error('no get_security_settings')
+    }
+    const program = '/home/someone/private/bin/codex'
+    await codexSettings.set({ ...CODEX_SETTINGS_DEFAULTS, enabled: true, program })
+    try {
+      const text = (await callSetiTool(read, task.id, {})).content[0]?.text ?? '{}'
+      expect((JSON.parse(text) as { runtimes_failing: string[] }).runtimes_failing).toEqual([
+        'Codex cannot start: the program the user named cannot be used; only the user fixes it in Settings, Runtimes.',
+      ])
+      expect(text).not.toContain(program)
+    } finally {
+      await codexSettings.set(CODEX_SETTINGS_DEFAULTS)
+    }
   })
 
   it('tells an agent at Self it may start workers on any offered model when a task splits well', async () => {

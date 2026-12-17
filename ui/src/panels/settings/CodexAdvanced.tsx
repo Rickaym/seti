@@ -1,6 +1,6 @@
 import { CODEX_EFFORTS, CODEX_MODELS, type CodexSettingsInput, type CodexStatus } from '@seti/shared'
 import { ChevronRight, Gauge, Save } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ModelSelect, TOUCH_OPTION } from '@/components/ModelSelect'
 import { RuntimeIcon } from '@/components/RuntimeIcon'
 import { Button } from '@/components/ui/button'
@@ -24,8 +24,14 @@ const pick = <T extends string>(list: readonly T[], value: string): T | null =>
   list.find((item) => item === value) ?? null
 
 /** A codex program of the user's in place of Seti's copy, for a machine without network access. */
-function OwnProgramRow({ status, busy, put }: CodexRowProps) {
+function OwnProgramRow({ status, busy, put, focus }: CodexRowProps & { focus: boolean }) {
   const [program, setProgram] = useState(status.settings.program ?? '')
+  const field = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (focus) {
+      field.current?.focus()
+    }
+  }, [focus])
   const dirty = program.trim() !== (status.settings.program ?? '')
   useLeaveGuard(dirty)
   return (
@@ -37,6 +43,7 @@ function OwnProgramRow({ status, busy, put }: CodexRowProps) {
       <div className="flex items-center gap-2">
         <Input
           aria-label="Own program"
+          ref={field}
           value={program}
           placeholder="/path/to/codex"
           className="w-64 font-mono max-md:w-full"
@@ -102,11 +109,18 @@ function DefaultsRow({ status, busy, put }: CodexRowProps) {
   )
 }
 
+interface AdvancedProps extends CodexRowProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** Puts the focus on Own program as it opens, after the user asked to change the path. */
+  focusProgram: boolean
+}
+
 /** What few setups need, folded away: a program of the user's and the defaults of new agents. */
-export function CodexAdvanced(props: CodexRowProps) {
+export function CodexAdvanced({ open, onOpenChange, focusProgram, ...props }: AdvancedProps) {
   const own = props.status.settings.program !== null
   return (
-    <Collapsible className="group/advanced border-b border-border">
+    <Collapsible open={open} onOpenChange={onOpenChange} className="group/advanced border-b border-border">
       <CollapsibleTrigger className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left hover:bg-muted">
         <ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/advanced:rotate-90" />
         <span className="font-medium">Advanced</span>
@@ -115,7 +129,7 @@ export function CodexAdvanced(props: CodexRowProps) {
         </span>
       </CollapsibleTrigger>
       <CollapsibleContent className="border-t border-border">
-        <OwnProgramRow key={props.status.settings.program ?? ''} {...props} />
+        <OwnProgramRow key={props.status.settings.program ?? ''} {...props} focus={focusProgram} />
         <DefaultsRow {...props} />
       </CollapsibleContent>
     </Collapsible>
