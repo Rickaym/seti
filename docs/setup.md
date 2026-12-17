@@ -1120,6 +1120,22 @@ pnpm --filter @seti/server backup restore /abs/backup.pgdump.enc seti_restored -
 
 A restored database also needs the secret store key; see [Security](security.md).
 
+### Move an agent to another Seti
+
+A Claude agent moves to another Seti install as one file. On the first install, open the agent's
+More menu (the actions sheet on a phone) and choose Export: the browser saves
+`<title>.seti-agent.gz`, which holds the conversation and the GitHub repositories and branches
+of the agent's folder. On the second install, open Import from the agent list's menu, choose From
+file and pick that file. The new agent shows the whole chat and carries on from it when you send
+the next message.
+
+The file carries the conversation only. The agent's folder, its settings, access, credentials
+and connections stay behind, so the moved agent starts with the second install's defaults and a
+fresh folder, and its first context line tells it which repositories to clone there. Commit and
+push work before you export it. The file holds the conversation in plain text, with credentials
+in it redacted, so keep it as you would the chat itself. [ENT-33 and ENT-34](protocol.md) state
+the rules, including the size caps a file must keep.
+
 ### Storage
 
 Settings, Storage shows what each agent's folders take on disk, largest first, with the total

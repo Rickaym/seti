@@ -287,3 +287,14 @@ ALTER TABLE task ADD COLUMN cloud_identity_ok BOOLEAN NOT NULL DEFAULT FALSE;
 
 /** The list folder an agent sits in within its workspace, such as "Customers/Acme". */
 export const TASK_FOLDER = 'ALTER TABLE task ADD COLUMN folder TEXT;'
+
+/** Where an agent loaded from an agent file came from: the clones it had there, for its context. */
+export const TASK_MOVED_IN = `
+CREATE TABLE task_moved_in (
+  task_id TEXT PRIMARY KEY REFERENCES task(id) ON DELETE CASCADE,
+  seti_version TEXT NOT NULL,
+  exported_at TEXT NOT NULL,
+  repos JSONB NOT NULL,
+  imported_at TEXT NOT NULL
+);
+`

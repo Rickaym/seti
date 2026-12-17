@@ -92,6 +92,7 @@ import {
   TASK_DOCKER,
   TASK_FOLDER,
   TASK_HOST_NETWORK,
+  TASK_MOVED_IN,
   TASK_ROOT,
   TASK_TURN_ORIGIN,
   TASK_UNSANDBOXED_PROXY,
@@ -234,5 +235,6 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 219, name: 'storage_nightly_clean', sql: STORAGE_NIGHTLY_CLEAN },
   { version: 220, name: 'friction_ledger', sql: FRICTION_LEDGER },
   { version: 221, name: 'stale_clones', sql: STALE_CLONES },
-  { version: 222, name: 'ssh_host_password', sql: SSH_HOST_PASSWORD },
+  { version: 222, name: 'task_moved_in', sql: TASK_MOVED_IN },
+  { version: 223, name: 'ssh_host_password', sql: SSH_HOST_PASSWORD },
 ]

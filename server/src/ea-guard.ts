@@ -127,6 +127,25 @@ export const userOnly =
     return undefined
   }
 
+/**
+ * Passes only the user, in Seti's page or with its own token: the EA gets its refusal for `what`,
+ * and agents, mods, paired devices and anyone else get `refusal`. Unlike userOnly it lists who
+ * may pass, so a new kind of caller is refused until it is added.
+ */
+export const userAtSeti =
+  (what: string, refusal: string): MiddlewareHandler =>
+  async (c, next) => {
+    const via = currentRequestSource()?.via
+    if (via === 'ea') {
+      return refuseEa(c, what)
+    }
+    if (via !== 'local' && via !== 'session' && via !== 'public') {
+      return fail(c, 403, 'Forbidden', refusal)
+    }
+    await next()
+    return undefined
+  }
+
 /** Like notEa, for writes only: the EA may still read what the guarded routes show. */
 export const eaReadOnly =
   (what: string): MiddlewareHandler =>
