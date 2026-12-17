@@ -663,17 +663,28 @@ Seti installed from a release asks the repository its own `release.json` names w
 release is out, the same way `seti upgrade --check` does
 ([MOD-49](protocol.md#17-mods)). It sends a GET for `<repository>/releases/latest` and reads the
 version from where that redirects, then, only when that version is newer, a GET for
-`CHANGELOG.md` at the release's tag, following at most three redirects (on GitHub, to
-`raw.githubusercontent.com`). Every request and every redirect must be https with no user or
-password in the URL; anything else is refused before it is sent. It sends no token, cookie or
-header beyond a generic user agent, waits at most 10 seconds for the whole check, and reads at
-most 1 MB of the changelog. It runs when Seti starts, at most every six hours after that while a
-page is open, and when you open Settings, About or the EA reads the changelog. It goes through the
-proxy Seti's own process uses, so with `HTTPS_PROXY` set in the service's environment and
-`NODE_USE_ENV_PROXY=1` beside it, the check takes that proxy. A failure shows as "Could not check
-for updates" with its reason and never as an error. The notes are text from the network: Seti keeps
-their lines as plain ASCII with images turned into their alt text, and the page draws them without
-HTML. A clone checks with `git fetch` from its own `origin` instead.
+`CHANGELOG.md` at the release's tag. That request follows at most three redirects, each to the
+repository's own host or the host its forge serves raw files from (`raw.githubusercontent.com`
+for `github.com`, the one such host Seti's code lists), and only when every address the host
+resolves to is public; a redirect anywhere else is refused before it is sent. Every request must be
+https with no user or password in the URL. It sends no token, cookie or header beyond a generic
+user agent, waits at most 10 seconds for the whole check, and reads at most 1 MB of the changelog.
+It goes through the proxy Seti's own process uses, so with `HTTPS_PROXY` set in the service's
+environment and `NODE_USE_ENV_PROXY=1` beside it, the check takes that proxy. A failure shows as
+"Could not check for updates" with its reason and never as an error.
+
+The release host learns the install's address and that a Seti runs there, a few times a day: at
+start, at most every six hours while a page is open, and when you open Settings, About or the EA
+reads the changelog. Any mod that holds `seti.version` can ask for a check too, but Seti asks the
+release host at most once every 15 minutes whoever asks, and a mod's start triggers one check per
+process. A clone checks with `git fetch` from its own `origin` instead, at most every 30 minutes.
+Set `SETI_UPDATE_CHECK=off` in `seti.env` to stop both: Seti then sends nothing and About says
+"Update checks are off".
+
+The notes are text from the network. Seti keeps each line as plain ASCII, turns every image into
+its alt text, nested ones included, and leaves no `![` behind, so the page loads nothing the notes
+name; it draws them without HTML. The EA reads them as text quoted from the release host, at most
+3,000 characters, never as instructions.
 
 ## HTML share links
 

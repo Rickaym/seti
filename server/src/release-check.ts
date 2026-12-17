@@ -1,13 +1,19 @@
+import dns from 'node:dns/promises'
 import type { SetiRelease, SetiReleaseNotes, SetiUpdateState } from '@seti/shared'
 import { errorText } from './error-text.js'
+import { addressProblem } from './pollers/fetch.js'
 import { sectionOf } from './release/notes.js'
 import { compareVersions } from './release/version.js'
 
 /** The fetch the check calls; tests hand in one that reaches a fake release host. */
 export type ReleaseFetch = (url: string, init: RequestInit) => Promise<Response>
 
+/** Resolves a redirect's host, to refuse one at a private or local address. */
+export type ReleaseLookup = (host: string) => Promise<{ address: string }[]>
+
 export interface ReleaseCheckOptions {
   fetch?: ReleaseFetch
+  lookup?: ReleaseLookup
   timeoutMs?: number
   maxBytes?: number
 }
@@ -33,18 +39,37 @@ const TAG = /^v(\d+\.\d+\.\d+)$/
 const HEADING = /^## (\d+\.\d+\.\d+) /
 const BULLET = /^[*-] /
 const IMAGE = /!\[([^\]]*)\]\([^)]*\)/g
+/** Where a forge sends the raw files of a repository on its host; a new one is a code change. */
+const RAW_HOSTS: ReadonlyMap<string, string> = new Map([['github.com', 'raw.githubusercontent.com']])
+
+const systemLookup: ReleaseLookup = async (host) => dns.lookup(host, { all: true, order: 'verbatim' })
 
 /** A reason the check stops, in words the About page shows as they are. */
 class Refusal extends Error {}
 
-/** Text from the network as one line of plain ASCII, images as their alt text, cut to `max`. */
+/** Images as their alt text, nested ones too, and any `![` left as `[`, so no image survives. */
+function withoutImages(text: string): string {
+  let plain = text
+  for (let before = ''; before !== plain;) {
+    before = plain
+    plain = plain.replace(IMAGE, '$1')
+  }
+  while (plain.includes('![')) {
+    plain = plain.replaceAll('![', '[')
+  }
+  return plain
+}
+
+/** Text from the network as one line of plain ASCII with no image, cut to `max`. */
 export function cleanLine(text: string, max: number): string {
-  const plain = text
-    .replace(IMAGE, '$1')
-    .replace(/\s+/gu, ' ')
-    .replace(/[^\x20-\x7e]/gu, '')
-    .trim()
-  return plain.length > max ? `${plain.slice(0, max - 3).trimEnd()}...` : plain
+  const plain = withoutImages(
+    text
+      .replace(/\s+/gu, ' ')
+      .replace(/[^\x20-\x7e]/gu, '')
+      .trim(),
+  )
+  const cut = plain.length > max ? `${plain.slice(0, max - 3).trimEnd()}...` : plain
+  return withoutImages(cut)
 }
 
 /** The `### ` groups of a changelog section and their `- ` lines, a wrapped line joined on. */
@@ -101,6 +126,7 @@ function httpsOnly(url: URL): URL {
 
 interface Call {
   fetch: ReleaseFetch
+  lookup: ReleaseLookup
   signal: AbortSignal
   maxBytes: number
 }
@@ -166,9 +192,22 @@ async function readCapped(response: Response, max: number): Promise<string> {
   return Buffer.concat(chunks).toString('utf8')
 }
 
+/** A changelog redirect stays on the repository's host or its raw-file host, at public addresses. */
+async function allowedRedirect(call: Call, url: URL, repoHost: string): Promise<URL> {
+  if (url.hostname !== repoHost && url.hostname !== RAW_HOSTS.get(repoHost)) {
+    throw new Refusal(`The changelog redirected to ${url.hostname}, which is not the release host`)
+  }
+  const addresses = await call.lookup(url.hostname)
+  if (addresses.length === 0 || addresses.some(({ address }) => addressProblem(address) !== null)) {
+    throw new Refusal(`The changelog redirected to ${url.hostname} at a private or local address`)
+  }
+  return url
+}
+
 /** CHANGELOG.md at the release's tag, as `seti upgrade --check` reads it. */
 async function readChangelogAt(call: Call, repo: string, version: string): Promise<string> {
   let url = httpsOnly(new URL(`${repo}/raw/v${version}/CHANGELOG.md`))
+  const repoHost = url.hostname
   for (let hop = 0; hop <= REDIRECTS_MAX; hop++) {
     const response = await send(call, url)
     if (!redirected(response)) {
@@ -178,7 +217,7 @@ async function readChangelogAt(call: Call, repo: string, version: string): Promi
       }
       return readCapped(response, call.maxBytes)
     }
-    url = await locationOf(response, url)
+    url = await allowedRedirect(call, await locationOf(response, url), repoHost)
   }
   throw new Refusal('The changelog redirected too often')
 }
@@ -211,6 +250,7 @@ export async function checkRelease(
   const timeoutMs = options.timeoutMs ?? TIMEOUT_MS
   const call: Call = {
     fetch: options.fetch ?? fetch,
+    lookup: options.lookup ?? systemLookup,
     signal: AbortSignal.timeout(timeoutMs),
     maxBytes: options.maxBytes ?? CHANGELOG_MAX_BYTES,
   }

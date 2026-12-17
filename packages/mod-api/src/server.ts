@@ -191,7 +191,7 @@ export interface SetiVersionApi {
   update: () => Promise<SetiUpdate>
   /** Notes that the user read the changelog at `commit`, a full commit hash. */
   markSeen: (commit: string) => Promise<void>
-  /** Notes the running commit as a deploy and starts an update check in the background. */
+  /** Notes the running commit as a deploy and starts an update check, once per Seti process. */
   start: () => Promise<void>
 }
 

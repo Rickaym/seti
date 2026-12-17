@@ -9,6 +9,9 @@ import { requireOp } from './capabilities.js'
 
 const COMMIT = /^[0-9a-f]{40}$/
 
+/** The checkouts whose start already ran in this process; a later start does nothing. */
+const started = new Set<string>()
+
 async function status(dir: string): Promise<ChangelogStatus> {
   const { version, unseen } = await readChangelog(dir, 1)
   return { version, unseen, update: lastUpdate(dir) }
@@ -41,6 +44,10 @@ export function versionApi(run: <T>(fn: () => Promise<T>) => Promise<T>, dir = S
       }),
     start: async () =>
       granted(async () => {
+        if (started.has(dir)) {
+          return
+        }
+        started.add(dir)
         await recordRunningVersion(dir)
         startUpdateCheck(dir)
       }),
