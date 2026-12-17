@@ -20,7 +20,8 @@ def main() -> None:
     secrets = secrets_of(settings)
     logger.add(scrubbing_sink(sys.stderr, secrets), level="INFO", colorize=False)
     if settings.missing:
-        logger.warning(f"EA not configured, missing: {', '.join(settings.missing)}")
+        missing = ", ".join(settings.missing)
+        logger.info(f"EA not set up yet: it waits for {missing} in {settings.keys_hint}; see Settings, EA")
     sys.exit(asyncio.run(serve(settings, secrets)))
 
 

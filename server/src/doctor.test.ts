@@ -41,7 +41,12 @@ describe('report', () => {
         '        fix: one',
         '             two',
         '',
-        '1 problem, 1 warning.',
+        '1 problem, 1 warning:',
+        '  FAIL  pnpm not found',
+        '        fix: corepack enable pnpm',
+        '  warn  Redis away',
+        '        fix: one',
+        '             two',
         '',
       ].join('\n'),
     )

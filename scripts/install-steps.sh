@@ -38,7 +38,8 @@ detect_platform() {
       ;;
     Darwin)
       have brew && PKG=brew
-      warn 'macOS is not supported: the agent sandbox and memory caps need Linux (bubblewrap, systemd).'
+      warn 'macOS is not supported: the agent sandbox and memory caps need Linux (bubblewrap, systemd).' \
+        'run Seti on Linux; here, turn the sandbox off in Settings, Sandbox before starting an agent'
       note 'Agents can only run unsandboxed, as you, with your full access to files and credentials.'
       confirm 'Install anyway?' y || die 'Stopped. Seti is fully supported on Linux.'
       ;;
@@ -77,8 +78,8 @@ apt_candidate() {
 system_packages() {
   step 'System packages'
   if [[ $PKG != apt ]]; then
-    [[ $OS == Darwin ]] || warn 'No apt-get: install git, curl, a C compiler, python3, PostgreSQL, bubblewrap,
-        socat, openssl, util-linux and openssh with your package manager.'
+    [[ $OS == Darwin ]] || warn 'No apt-get, so the installer added no system packages.' \
+      'install git, curl, a C compiler, python3, PostgreSQL, bubblewrap, socat, openssl, util-linux and openssh'
     return 0
   fi
   local required=("${APT_REQUIRED[@]}") missing=() optional=() pkg
@@ -97,7 +98,8 @@ system_packages() {
   fi
   if [[ -z $SUDO ]]; then
     [[ ${#missing[@]} -eq 0 ]] || die "missing packages: ${missing[*]}" "sudo apt-get install ${missing[*]}"
-    warn "optional packages agents use when present: ${optional[*]}"
+    warn "optional packages agents use when present are missing: ${optional[*]}" \
+      "sudo apt-get install ${optional[*]}"
     return 0
   fi
   local all=(${missing[@]+"${missing[@]}"} ${optional[@]+"${optional[@]}"})
@@ -147,7 +149,8 @@ preview_packages() {
   fi
   local question="Install share preview tools (${wanted[*]}; LibreOffice takes a few hundred MB)?"
   if [[ -z $SUDO ]] || ! confirm "$question" y; then
-    warn "optional share preview packages: ${wanted[*]}"
+    warn "share previews of PDFs, media and Office files need: ${wanted[*]}" \
+      "sudo apt-get install --no-install-recommends ${wanted[*]}"
     return 0
   fi
   $SUDO apt-get update -qq </dev/null
@@ -161,7 +164,7 @@ sandbox() {
   [[ $OS == Linux ]] || return 0
   step 'Agent sandbox'
   if ! have bwrap; then
-    warn 'bubblewrap is missing, so no agent can start sandboxed.'
+    warn 'bubblewrap is missing, so no agent can start sandboxed.' 'sudo apt-get install bubblewrap'
     return 0
   fi
   if bwrap "${BWRAP_PROBE[@]}" 2>/dev/null; then
@@ -170,11 +173,12 @@ sandbox() {
   fi
   local restrict=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
   if [[ $(cat "$restrict" 2>/dev/null) != 1 ]]; then
-    warn 'bubblewrap cannot create user namespaces; enable them (sysctl user.max_user_namespaces).'
+    warn 'bubblewrap cannot create user namespaces.' 'raise the sysctl user.max_user_namespaces above 0'
     return 0
   fi
   if [[ -z $SUDO ]] || ! confirm 'AppArmor blocks bubblewrap. Add an AppArmor profile for bwrap (sudo)?' y; then
-    warn 'Agents cannot start sandboxed until bwrap has an AppArmor profile; see docs/setup.md, Sandbox.'
+    warn 'Agents cannot start sandboxed until bwrap has an AppArmor profile.' \
+      'run the installer again and let it add the profile, or see docs/setup.md, Sandbox'
     return 0
   fi
   local bwrap
@@ -192,15 +196,14 @@ PROFILE
   if bwrap "${BWRAP_PROBE[@]}" 2>/dev/null; then
     ok 'bubblewrap works with its AppArmor profile'
   else
-    warn 'bubblewrap still cannot create user namespaces; pnpm seti:doctor shows the next step.'
+    warn 'bubblewrap still cannot create user namespaces.' 'seti doctor shows the next step'
   fi
 }
 
 node_toolchain() {
   step 'Node.js and pnpm'
   if ! use_node; then
-    confirm "Install Node.js ${NODE_MAJOR} with nvm (into ~/.nvm)?" y || die "Seti needs Node.js ${NODE_MAJOR}." \
-      "Install it, for example with nvm: https://github.com/nvm-sh/nvm"
+    confirm "Install Node.js ${NODE_MAJOR} with nvm (into ~/.nvm)?" y || need_node
     if [[ ! -s "${NVM_DIR:-${HOME}/.nvm}/nvm.sh" ]]; then
       curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/${NVM_VERSION}/install.sh" | bash >/dev/null
     fi
@@ -245,7 +248,8 @@ claude_code() {
     curl -fsSL https://claude.ai/install.sh | bash >/dev/null
     ok 'installed claude'
   else
-    warn 'Without the CLI, sign in with "claude setup-token" elsewhere and paste it in Settings, Credentials.'
+    warn 'The Claude Code CLI is not installed, so agents have no Claude login yet.' \
+      'run "claude setup-token" on another machine and paste the token in Settings, Credentials'
   fi
 }
 
@@ -360,7 +364,8 @@ seti_command() {
   local bin="${HOME}/.local/bin"
   mkdir -p "$bin"
   if [[ -e "${bin}/seti" && ! -L "${bin}/seti" ]]; then
-    warn "kept ${bin}/seti: it is not a link the installer made"
+    warn "kept ${bin}/seti: it is not a link the installer made" \
+      "move it away and run the installer again, or run ${SETI_ROOT}/scripts/seti"
     return 0
   fi
   ln -sfn "${SETI_ROOT}/scripts/seti" "${bin}/seti"
@@ -410,7 +415,8 @@ add_env() {
   local file=$1 key=$2 value=$3 current
   current="$(env_value "$file" "$key")"
   if [[ -f $file ]] && grep -Eq "^[[:space:]]*(export[[:space:]]+)?${key}=" "$file"; then
-    [[ $current == "$value" ]] || warn "kept the ${key} that ${file} sets; the installer chose another value"
+    [[ $current == "$value" ]] || warn "kept the ${key} that ${file} sets; the installer chose another value" \
+      "change ${key} in ${file} if you meant the option you passed, then restart Seti"
     return 0
   fi
   [[ -f $file ]] || (umask 077 && : >"$file")
@@ -438,7 +444,8 @@ settings_file() {
   [[ $SPLIT_NODE -eq 0 ]] || add_setting SETI_NODE split
   if [[ $REDIS_ON -eq 1 ]]; then
     if [[ $(env_value "$file" SETI_REDIS_URL) == off ]]; then
-      warn "${file} turns Redis off; delete its SETI_REDIS_URL line to use Seti's Redis"
+      warn "${file} turns Redis off, so Seti does not use its Redis." \
+        "delete the SETI_REDIS_URL line in ${file}, then restart Seti"
     fi
   else
     add_setting SETI_REDIS_URL off
@@ -455,7 +462,7 @@ linger() {
   state="$(loginctl show-user "$user" --property=Linger --value 2>/dev/null || true)"
   [[ $state != yes ]] || return 0
   if [[ -z $SUDO ]] || ! confirm 'Keep Seti running when you are logged out (sudo loginctl enable-linger)?' y; then
-    warn "Seti stops when you log out; sudo loginctl enable-linger ${user} keeps it running"
+    warn 'Seti stops when you log out.' "sudo loginctl enable-linger ${user}"
     return 0
   fi
   $SUDO loginctl enable-linger "$user"
@@ -472,7 +479,8 @@ service() {
     return 0
   fi
   if [[ $OS != Linux || ! -d /run/systemd/system ]]; then
-    [[ $SERVICE != yes ]] || warn 'This machine does not run systemd; start Seti with scripts/start.sh.'
+    [[ $SERVICE != yes ]] || warn 'This machine does not run systemd, so no service runs Seti.' \
+      "start Seti with ${SETI_ROOT}/scripts/start.sh"
     return 0
   fi
   if [[ $SERVICE == ask ]] && ! confirm 'Run Seti as a systemd user service that starts with the machine?' y; then
@@ -481,7 +489,8 @@ service() {
   step 'Service'
   linger
   if ! systemd_user; then
-    warn 'No systemd user manager for this session: log in as this user directly, then run the installer again.'
+    warn 'No systemd user manager for this session, so no service runs Seti.' \
+      'log in as this user directly, then run the installer again'
     return 0
   fi
   render_unit seti.service || return 0
@@ -530,15 +539,62 @@ assistant() {
   (cd "$SETI_ROOT" && uv sync --project ea --locked --quiet && uv run --project ea --frozen python -m seti_ea.models)
   ok 'EA dependencies and wake word model installed'
   ea_key_prompt
+  ea_missing
   if [[ $SERVICE_STARTED -eq 1 ]] && render_unit seti-ea.service; then
     systemctl --user daemon-reload
     systemctl --user enable seti-ea.service >/dev/null 2>&1
     systemctl --user restart seti.service seti-ea.service
-    health_check 180 >/dev/null || warn 'Seti did not answer after the restart; see seti doctor.'
-    ok 'seti-ea.service is running'
+    health_check 180 >/dev/null || warn 'Seti did not answer after the restart.' 'seti doctor, then seti logs'
+    if [[ ${#EA_MISSING[@]} -eq 0 ]]; then
+      ok 'seti-ea.service is running'
+    else
+      ok 'seti-ea.service is running and waits for its keys'
+    fi
   else
     note 'Start it with: uv run --project ea --frozen python -m seti_ea'
   fi
+}
+
+EA_MISSING=()
+EA_KEY_USE=('openai-api-key:the model, for chat and calls' 'deepgram-api-key:speech to text, for calls'
+  'elevenlabs-api-key:the voice, for calls')
+
+# The EA keys whose files are still empty, in EA_MISSING.
+ea_missing() {
+  local dir entry name
+  dir="$(credentials_dir)"
+  EA_MISSING=()
+  for entry in "${EA_KEY_USE[@]}"; do
+    name="${entry%%:*}"
+    [[ -s "${dir}/${name}" && -n $(tr -d '[:space:]' <"${dir}/${name}") ]] || EA_MISSING+=("$entry")
+  done
+}
+
+# What the EA still needs, and where it goes; nothing when it has its keys or was not set up.
+ea_closing() {
+  [[ ${#EA_MISSING[@]} -gt 0 ]] || return 0
+  local entry
+  printf '\n  EA        not set up yet: it runs and waits for these keys, one per file in %s:\n' "$(credentials_dir)"
+  for entry in "${EA_MISSING[@]}"; do
+    printf '              %-20s %s\n' "${entry%%:*}" "${entry#*:}"
+  done
+  printf '            then: systemctl --user restart seti-ea.service\n'
+  printf '            Settings, EA shows the same steps; its Provider card sets the model and key from a browser.\n'
+}
+
+# Repeats the installer's own warnings, each with its fix, so none scrolls out of sight.
+warnings_closing() {
+  local count=${#WARNED[@]} i
+  [[ $count -gt 0 ]] || return 0
+  if [[ $count -eq 1 ]]; then
+    printf '\n  The installer gave 1 warning:\n'
+  else
+    printf '\n  The installer gave %s warnings:\n' "$count"
+  fi
+  for ((i = 0; i < count; i++)); do
+    printf '    %s\n' "${WARNED[i]}"
+    [[ -z ${WARNED_FIX[i]} ]] || printf '      fix: %s\n' "${WARNED_FIX[i]}"
+  done
 }
 
 finish() {
@@ -551,6 +607,7 @@ finish() {
   printf '  Open      http://seti.localhost:%s (another machine: ssh -L %s:127.0.0.1:%s <this host>)\n' \
     "${port:-3006}" "${port:-3006}" "${port:-3006}"
   printf '  Sign in   with the token in %s (cat it; the installer never shows it)\n' "$token"
+  printf '            or, on SETI_PUBLIC_URL, with a passkey: seti setup-code prints the code that adds one\n'
   if [[ $SERVICE_STARTED -eq 1 ]]; then
     printf '  Logs      seti logs\n'
   else
@@ -562,5 +619,7 @@ finish() {
   if [[ $OS == Darwin ]]; then
     printf '\n  macOS: turn the sandbox off in Settings, Sandbox before starting an agent.\n'
   fi
+  ea_closing
+  warnings_closing
   printf '\n  Next: sign in to Claude Code (claude, then /login) and GitHub (gh auth login).\n'
 }

@@ -66,7 +66,7 @@ unset SETI_UPGRADE_VERIFIED
 DUMPS_KEPT=10
 cd "$SETI_ROOT"
 
-use_node || die "Seti needs Node.js ${NODE_MAJOR}." 'scripts/install.sh sets it up'
+need_node
 have pnpm || die 'pnpm is not on PATH.' 'corepack enable pnpm'
 
 # Moves the checkout to a commit: fast-forwards a branch, or moves a detached HEAD.

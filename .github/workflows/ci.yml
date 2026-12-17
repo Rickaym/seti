@@ -685,7 +685,10 @@ jobs:
             SETI_REPO="http://127.0.0.1:${RELEASES_PORT}/owner/seti.git" bash -s -- --yes --service
           seti version | grep -F 'Seti 90.0.0'
           seti status | grep -F 'answers'
+          (cd / && seti setup-code) | grep -F 'Setup code:' >/dev/null
       - run: |
+          printf '%s\n' '#!/bin/sh' 'echo v22.0.0' > "$HOME/.local/bin/node"
+          chmod +x "$HOME/.local/bin/node"
           cp -r "$BUILT/v90.1.0" "$SERVED/"
           seti upgrade --check | tee "$RUNNER_TEMP/check.txt"
           grep -F 'Latest     90.1.0' "$RUNNER_TEMP/check.txt"
