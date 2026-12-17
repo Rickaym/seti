@@ -1353,6 +1353,36 @@ interrupted only for that.
   launch. A sandboxed agent's file tools MUST NOT edit a repository's `.git/config` or
   `config.worktree` (a linked worktree's too) or its hooks; its shell may still write git config
   into a checkout it was given.
+- SBX-28: The user MAY set up the terminals they open in a sandboxed agent (This agent, API-34)
+  with one file of aliases, functions and prompt settings, at most 16 KB, and a list of at most
+  12 folders or files of their own; both are empty until the user saves them, and while both are
+  empty the terminal starts as a bash login shell as before. Set up, the terminal runs the user's
+  login shell when it is zsh from the system, with `ZDOTDIR` at the control room's loader, else
+  bash with the loader as its rc file (`--rcfile`); either loader reads the system's login
+  profile and then the user's file. The control room keeps the file and the list in its own home,
+  which no sandbox shows, and mounts the file's folder and each listed path read-only for that
+  one shell: a path under the user's home at the same place under the sandbox's home, another at
+  its own path. Each sandbox has a mount namespace of its own, so the agent's runtime shell, its
+  `!` and one-off commands, its subagents and maintenance sessions and every shell they start
+  never read the file or see a listed path, and the agent can neither change, replace nor shadow
+  them. The startup files in the private home stay empty and read-only (SBX-13). The terminal's
+  history, tool state and caches go to a folder of the agent's that no sandbox of the agent
+  mounts. A listed path MUST resolve through its links to an existing path that is not the home
+  or above it, `/` or a folder the sandbox makes for itself, the control room's or the runtime's
+  data, a path the sandbox hides, a runtime login, browser profile, key store or shell startup
+  file, a file named like a key, credential or env file, or a folder an agent can write; a path
+  that stops passing is left out when a terminal starts, and the list says why. A listed folder
+  whose names look like keys or credentials, and a file line that looks like a credential, are
+  saved with a warning that names them, not refused. An error in the file shows as the shell's
+  own message and the shell still starts. Only the user reads or changes either: the server MUST
+  refuse the EA, agents, mods and paired devices, no EA or Seti tool reaches them, and
+  `request_change` cannot propose them. Each change is audited with the file's size or the list's
+  paths, never the file's text. The home terminal and an unsandboxed agent's terminal run the
+  user's own shell with the user's own startup files and are unchanged.
+  Why: the file and the listed folders are code and configuration that run in the user's
+  terminal with whatever the user types there, so whoever could write them could act as the user;
+  and the terminal runs inside the agent's sandbox, so whatever the user runs there, the agent's
+  scripts included, can read what is listed.
 - SBX-14: In every working folder of a sandboxed agent, on every runtime, the folder's runtime
   settings that exist (Claude Code's project and local settings and hooks folder, `.mcp.json` and
   Codex's folder config) MUST be read-only to the agent. A settings file of the agent's own folder
@@ -5160,8 +5190,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   or its tools. The bar stays one row and ends with the shown terminal's actions, each acting on
   that terminal, an agent's or a home one: the icons mods put there (MOD-29), such as the
   runbook; Find in its output (also Ctrl+Shift+F, Cmd+F on Apple) and Restart with a new shell as
-  icons with tooltips; then one menu with Rename and, where a layout takes terminals, Open in that
-  layout, which moves the shell there still running. On a phone Find and Restart fold into that
+  icons with tooltips; then one menu with Rename, Font, Setup (SBX-28) and, where a layout takes
+  terminals, Open in that layout, which moves the shell there still running. On a phone Find and Restart fold into that
   menu. While a phone's keyboard is up the sheet's bar, tabs and terminal bar step aside for the
   shell's rows. On a touch screen every sub-tab and button takes a 44 px tap, and the terminal
   keys show under the shell. A browser forgets its terminals of agents archived or deleted, whose

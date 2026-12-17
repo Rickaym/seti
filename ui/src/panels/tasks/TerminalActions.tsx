@@ -1,11 +1,12 @@
 import type { TerminalRef } from '@seti/shared'
-import { EllipsisVertical, Pencil, RotateCcw, Search, Type } from 'lucide-react'
+import { EllipsisVertical, FileCog, Pencil, RotateCcw, Search, Type } from 'lucide-react'
 import { useState, type ComponentType } from 'react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { ModTerminalActions } from '@/mods/ModTerminalActions'
 import { setLayoutActive, useLayouts } from '@/panels/tasks/agents-layouts'
+import { AgentTerminalDialog } from '@/panels/terminal/AgentTerminalDialog'
 import { TerminalFontDialog } from '@/panels/terminal/TerminalFontDialog'
 
 const ICON = 'shrink-0 text-muted-foreground pointer-coarse:size-11 hover:text-foreground'
@@ -45,12 +46,13 @@ interface TerminalActionsProps {
 
 /**
  * The shown terminal's actions at the bar's end: mods' icons such as the runbook, Find and
- * Restart, then one menu with Rename, Font and a layout's Open in. On a phone Find and Restart
- * fold into the menu.
+ * Restart, then one menu with Rename, Font, Setup and a layout's Open in. On a phone Find and
+ * Restart fold into the menu.
  */
 export function TerminalActions({ terminal, narrow, on }: TerminalActionsProps) {
   const layouts = useLayouts(narrow).filter((layout) => layout.adoptTerminal !== undefined)
   const [fontOpen, setFontOpen] = useState(false)
+  const [setupOpen, setSetupOpen] = useState(false)
   const shown: Action[] = [
     { label: 'Find', hint: 'Find in terminal output', icon: Search, run: on.find },
     { label: 'Restart', hint: 'Restart terminal', icon: RotateCcw, run: on.restart },
@@ -64,6 +66,14 @@ export function TerminalActions({ terminal, narrow, on }: TerminalActionsProps) 
       icon: Type,
       run: () => {
         setFontOpen(true)
+      },
+    },
+    {
+      label: 'Setup',
+      hint: "Aliases and folders for agents' terminals",
+      icon: FileCog,
+      run: () => {
+        setSetupOpen(true)
       },
     },
     ...layouts.map((layout) => ({
@@ -103,6 +113,7 @@ export function TerminalActions({ terminal, narrow, on }: TerminalActionsProps) 
         </DropdownMenuContent>
       </DropdownMenu>
       <TerminalFontDialog open={fontOpen} onOpenChange={setFontOpen} />
+      <AgentTerminalDialog open={setupOpen} onOpenChange={setSetupOpen} />
     </div>
   )
 }

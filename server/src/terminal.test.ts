@@ -7,6 +7,7 @@ import { serve, type WebSocketServerLike } from '@hono/node-server'
 import type { AgentProcesses, Task, TerminalServerMessage, TerminalStatus } from '@seti/shared'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { WebSocket, WebSocketServer, type RawData } from 'ws'
+import { saveTerminalAliases, TERMINAL_RC_DIR, TERMINAL_RC_SOURCE } from './agent-terminal-files.js'
 import { createApp } from './app.js'
 import { archiveTask } from './archive.js'
 import { tasks } from './db.js'
@@ -41,7 +42,9 @@ const SANDBOXED = 'terminal-sandboxed'
 const SECRET = 'sk-ant-api03-terminal-test-secret'
 
 /** What the sandboxed task's launcher was asked to run, and the environment it got. */
-const launched = vi.hoisted(() => [] as { program: string; args: readonly string[]; env: Record<string, unknown> }[])
+const launched = vi.hoisted(
+  () => [] as { program: string; args: readonly string[]; env: Record<string, unknown>; mounts: unknown[] }[],
+)
 
 const fakeSandbox = (): TaskSandbox => {
   const env = { PATH: process.env.PATH ?? '', HOME: scratch, SETI_SANDBOX: '1' }
@@ -53,7 +56,8 @@ const fakeSandbox = (): TaskSandbox => {
     },
     command: (program, args, options = {}) => {
       const given = { ...(options.env ?? env) }
-      launched.push({ program, args, env: { ...given, interactive: options.interactive } })
+      const mounts = [...(options.mounts ?? [])]
+      launched.push({ program, args, env: { ...given, interactive: options.interactive }, mounts })
       return { program: '/usr/bin/env', args: ['SANDBOX_MARK=inside', program, ...args], env: given }
     },
   }
@@ -523,9 +527,37 @@ describe('the terminal socket', () => {
           COLORTERM: 'truecolor',
           interactive: true,
         },
+        mounts: [],
       },
     ])
     session.ws.close()
+  })
+
+  it("loads the user's aliases in an agent's sandboxed terminal only, from a mount of that shell's", async () => {
+    saveTerminalAliases("alias gs='git status'\n")
+    try {
+      launched.length = 0
+      spawned.length = 0
+      const sandboxed = await open({ task: SANDBOXED })
+      expect(launched).toMatchObject([
+        {
+          program: '/bin/bash',
+          args: ['--rcfile', `${TERMINAL_RC_DIR}/bashrc`, '-i'],
+          env: { HISTFILE: '/run/seti-terminal-state/history' },
+          mounts: [{ kind: 'ro-bind', src: TERMINAL_RC_SOURCE, dest: TERMINAL_RC_DIR }, { kind: 'bind' }],
+        },
+      ])
+      sandboxed.ws.close()
+      spawned.length = 0
+      const homeShell = await open()
+      expect(spawned.at(-1)?.args).toEqual(['-l', '-i'])
+      const unsandboxed = await open({ task: await newTask() })
+      expect(spawned.at(-1)?.args).toEqual(['-l', '-i'])
+      homeShell.ws.close()
+      unsandboxed.ws.close()
+    } finally {
+      saveTerminalAliases('')
+    }
   })
 
   it('ends a terminal no window shows once the grace period is over', async () => {

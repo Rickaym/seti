@@ -25,7 +25,7 @@ import { SANDBOX_ENV_FILE, writeSandboxEnv } from './sandbox-env-file.js'
 import { gitEnv } from './sandbox-git.js'
 import { homeInside, SANDBOX_SSH_AGENT } from './sandbox-home.js'
 import { landlockFor, landlockInit } from './sandbox-landlock.js'
-import { SANDBOX_CA, sandboxMounts, type Maintenance, type SandboxLayout } from './sandbox-mounts.js'
+import { SANDBOX_CA, sandboxMounts, type Maintenance, type Mount, type SandboxLayout } from './sandbox-mounts.js'
 import { sandboxBrowserDb } from './sandbox-nssdb.js'
 import { sandboxDirs, type SandboxDirs } from './sandbox-own-dirs.js'
 import {
@@ -217,6 +217,8 @@ interface SandboxCommandOptions {
   scope?: ScopePlan | null
   /** Keeps the caller's pseudo-terminal as the controlling terminal inside. */
   interactive?: boolean
+  /** Mounts of this one command only, after the sandbox's own, such as a terminal's rc folder. */
+  mounts?: readonly Mount[]
 }
 
 /** The program, arguments and environment that run a command in the sandbox. */
@@ -392,7 +394,7 @@ export async function taskSandbox(task: Task, request: SandboxRequest): Promise<
   const filter = sandboxFilter(network, path.join(SETI_HOME, 'run'))
   const start = { python: landlockFor(network), setpriv, socat, bridged: ownNetwork }
   const command = (program: string, args: readonly string[], options: SandboxCommandOptions = {}) => {
-    const mounts = sandboxMounts(ready, view, path.isAbsolute(program) ? [program] : [])
+    const mounts = [...sandboxMounts(ready, view, path.isAbsolute(program) ? [program] : []), ...(options.mounts ?? [])]
     const init = initFor(program, start)
     const own = bwrapArgs(mounts, layout.cwd, options.interactive === true, ownNetwork)
     const entry = withFilter(engineEntry(task.id, engine, bwrap), filter)

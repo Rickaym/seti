@@ -332,6 +332,8 @@ export const AUDIT_KINDS = [
   'system.compact_changed',
   'system.terminal_opened',
   'system.terminal_closed',
+  'system.terminal_aliases_changed',
+  'system.terminal_folders_changed',
   'system.notifications_changed',
   'system.permission_rule_added',
   'system.permission_rule_removed',

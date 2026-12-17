@@ -1008,6 +1008,41 @@ install that never saved a rule follows the default, and agents take a change at
 a rule you saved, and an agent's own rule, stay as they are. Codex agents take no window without
 Compact at, as [Codex agents](#codex-agents) says.
 
+### Your tools in an agent's terminal
+
+A terminal you open in a sandboxed agent (This agent) runs inside the agent's sandbox, whose home
+is the agent's own, so out of the box it has none of your aliases, configs or plugins. Setup in a
+terminal's menu brings them in, and it changes nothing until you save something there:
+
+- Aliases holds one file of aliases, functions, prompt settings and `source` lines, at most 16 KB,
+  in the syntax of your shell. The terminal runs your login shell when that is zsh, else bash, and
+  reads the file after the system's login profile.
+- Folders lists up to 12 folders or files of yours that the terminal shows read-only: one under
+  your home at the same place under the terminal's home, another at its own path.
+
+Put a tool's files in Folders and the lines that load it in Aliases. For Neovim, list
+`~/.config/nvim` and `~/.local/share/nvim`, and its program folder when it is not under `/usr`,
+such as `~/.local/nvim`, with `export PATH="$HOME/.local/nvim/bin:$PATH"` in Aliases. For zsh with
+a plugin manager, list its folder, such as `~/.oh-my-zsh`, and in Aliases set
+`export ZSH="$HOME/.oh-my-zsh"` and `source "$ZSH/oh-my-zsh.sh"`. For a prompt theme, list its
+config file, such as `~/.config/starship.toml`, and add `eval "$(starship init zsh)"`. Programs
+under `/usr` are there already.
+
+Everything listed is read-only, so install and update plugins in the home terminal; a plugin
+manager that tries to install inside an agent's terminal reports that it cannot write. The
+terminal's history, tool state and caches (`HISTFILE`, `XDG_STATE_HOME`, `XDG_CACHE_HOME`,
+`ZSH_COMPDUMP`) go to a folder of the agent's that the agent cannot see, removed with the agent's
+sandbox state. A terminal you open after saving loads the new setup; one already open reloads the file
+with `. /run/seti-terminal/aliases.sh`. A line the shell cannot run shows its error and the shell
+still opens. A folder that stops passing Seti's checks, for example because an agent was given it
+since, is left out and Setup says why.
+
+Leave out tokens, keys, `.env` files and your whole home: Seti refuses those it knows and warns
+about names that look like credentials, and [Security](security.md) says why the rest matters.
+Seti keeps the file and the list under `~/.seti/terminal` (`SETI_HOME`), outside its database, so
+backups do not carry them. The agent's own shells never load any of it, and the home terminal and
+an unsandboxed agent's terminal keep your own startup files.
+
 ### Docker for an agent
 
 An agent that runs a repository's containers, such as an end-to-end suite started with
