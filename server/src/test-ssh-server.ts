@@ -1,4 +1,5 @@
 import { execFileSync, spawn } from 'node:child_process'
+import { randomInt } from 'node:crypto'
 import fs from 'node:fs'
 import net, { type AddressInfo } from 'node:net'
 import path from 'node:path'
@@ -66,6 +67,10 @@ export interface Gateway {
   idleMs?: number
   /** Refuses every forward, as gateways that serve only sftp do. */
   noForwards?: boolean
+  /** Ends the connection as session `dropAtSession + 1` opens, as a gateway with a budget does. */
+  dropAtSession?: number
+  /** Ends the connection as a session opens, at random, as a hostile server may. */
+  randomDrops?: boolean
 }
 
 function serve(client: Connection, gateway: Gateway): void {
@@ -99,6 +104,11 @@ function serve(client: Connection, gateway: Gateway): void {
   client.on('session', (accept, reject) => {
     if (gateway.oneSession === true && sessions > 0) {
       reject()
+      return
+    }
+    const spent = gateway.dropAtSession !== undefined && sessions >= gateway.dropAtSession
+    if (spent || (gateway.randomDrops === true && randomInt(2) === 0)) {
+      client.end()
       return
     }
     sessions += 1

@@ -1967,27 +1967,39 @@ interrupted only for that.
   Check host sends a password only once the host's keys are pinned, and says so until then. The
   password never enters the agent's sandbox, environment, files, process arguments or the ssh
   config, and no log or error names it.
-- EGR-26: A master MUST log in only when the agent uses its host: before ssh in the agent's sandbox
-  looks for the master's socket, it asks Seti on a wake socket in the masters' folder, which its
-  sandbox mounts read-only, and waits while Seti logs in, its password jump hosts first; no use, no
-  login. A wake socket holds at most 16 waiting uses and each for at most two minutes. A master the
-  server ends, as a gateway does after each session or when a connection idles, or one the agent
-  ends, is gone until the next use. An agent treats a host as taking one session per connection
-  for an hour, and until its sandbox starts again, once the server refuses that agent's master a
-  session channel or ends its connection within five seconds of a session's end, read from ssh's
-  own lines after the login; never from the agent's own `ssh -O exit` or a refused forward, and
-  never for another agent. Such a host gets a fresh login for each use; a use waits up to a minute
-  while another session runs and is then told the connection is busy, and Seti never stops a master
-  that has a session open to serve another use. Logins are limited by named constants
-  (`loginLimits` in `server/src/ssh-master-budget.ts`): one agent's master of one host logs in no
-  sooner than 10 seconds after its last login and at most 6 times in any 10 minutes, and all
-  agents' masters of one host on a node at most 20 times in 10 minutes, whoever ended the master.
-  When ssh finds no master, it does not connect to the host itself: it prints Seti's line for the
-  host (logging in, busy, the time a limit allows the next login, or why Seti will not log in) and
-  fails. When a master ends, the service log gets at most ten of its last lines, only ssh's own
-  words about sessions, refused channels (their kind only) and the connection's end, with any
-  reason a server wrote cut off, control and non-ASCII characters removed, each cut to 200
-  characters and secrets redacted; they never reach the audit, Settings or the agent.
+- EGR-26: A master MUST log in only when the agent uses its host: before each use, ssh in the
+  agent's sandbox asks Seti on a wake socket in the masters' folder, which its sandbox mounts
+  read-only, for a master with room for one more session, and waits while Seti logs in, its
+  password jump hosts first; no use, no login. A wake socket holds at most 16 waiting uses and each
+  for at most two minutes. A master the server ends, as a gateway does after a number of sessions
+  or when a connection idles, or one the agent ends, is gone until the next use. An agent learns a
+  host's session budget, how many sessions it takes on one connection, from ssh's own lines after
+  the login: k when the server refuses the session channel opening after k sessions, ends the
+  connection within five seconds of session k+1 opening, or ends it within five seconds of session
+  k ending; never from the agent's own `ssh -O exit` or a refused forward, and never for another
+  agent. The budget holds for that agent and host while the host's chain is unchanged, until an
+  hour after it last decided a use. A use told a master is ready holds a place on its connection
+  until its session shows, ten seconds at most, and the budget counts the sessions served and the
+  places held. Before a use that would exceed it, Seti retires the master and logs in again; a use
+  waits up to a minute while another session runs or a place is held and is then told the
+  connection is busy, and Seti never stops a master that has a session open or a place held. The
+  use that teaches
+  the budget fails once; its ssh then asks Seti for a master and says Seti logged in again. Logins
+  are limited by named constants (`loginLimits` and `AGENT_LOGINS_PER_WINDOW` in
+  `server/src/ssh-master-budget.ts`): one agent's master of one host logs in no sooner than 10
+  seconds after its last login and at most 6 times in any 10 minutes, and all agents' masters of
+  one host on a node at most 20 times in 10 minutes, whoever ended the master. After three logins
+  in a row that end within ten seconds without serving a session, that agent's next login to the
+  host waits a minute, doubling with each further such login up to an hour; a login that serves a
+  session ends the wait. When ssh finds no master, it does not connect to the host itself: it asks
+  Seti for one and prints Seti's line for the host (logged in now, logging in, busy, the time a
+  limit or a wait allows the next login, or why Seti will not log in), or, when Seti does not
+  answer, that Seti is not answering, since the saved line may be stale; and it fails. As Seti
+  stops, each host's line says Seti is restarting. When a master ends, the service log gets at
+  most ten of its last lines, only ssh's own words about sessions, refused channels (their kind
+  only) and the connection's end, with any reason a server wrote cut off, control and non-ASCII
+  characters removed, each cut to 200 characters and secrets redacted; they never reach the audit,
+  Settings or the agent.
 
 ### 7.4 Permission rules and requests
 
@@ -4641,6 +4653,40 @@ Optional and off by default: a maintenance session per agent that consolidates i
   of any other account once it reaches 80%, and its hint and the usage row's (API-45) list every
   account in one line.
 
+### 16.4 Usage analytics
+
+- ANL-1: Usage analytics MUST be off on a new install. Only the user turns it on or off, in
+  Settings, Analytics; the EA, agents, mods and devices MUST be refused reading or changing it,
+  and the settings document lists it as a security setting. Each change is audited, and so is a
+  deletion of the recorded events, with their count.
+- ANL-2: While it is on, the control room records only events named in its catalogue
+  (`shared/src/analytics.ts`). Each property MUST be a member of a closed enum, a boolean or an
+  integer within a stated range; a free string MUST NOT be a property type.
+- ANL-3: Every event MUST be validated against the catalogue before it is kept; one that does not
+  fit is dropped whole and counted, never kept in part.
+- ANL-4: An event MUST NOT carry a URL, a path, an id of the control room's objects, a name, any
+  text the user, an agent or a sender wrote, a secret, or the user's identity. Each event carries
+  a random id of the install and a random id of the user, made once and never derived from the
+  user's identity, the surface (`desktop`, `phone` or `none`) and the actor (`user`, `ea`,
+  `agent`, `mod` or `system`).
+- ANL-5: A client names its surface in the `X-Seti-Surface` header of each write; the control
+  room reads nothing else of the client for an event.
+- ANL-6: Recording MUST NOT fail, block or delay the action it describes, a turn or an agent:
+  events are held in memory and written in batches, and a failed write drops them and counts them.
+  Each actor records at most `analytics_rate` events a minute; the rest are dropped and counted, so
+  an agent that asks in a loop cannot grow the record.
+- ANL-7: Recorded events stay on the install. They are kept `analytics_keep` and then dropped,
+  oldest first, the row limit enforced as each batch is written; the user sees the newest exactly as kept, the count kept and the count dropped,
+  and may delete them all.
+- ANL-8: `SETI_ANALYTICS=off` MUST keep analytics off and refuse turning it on.
+- ANL-9: The catalogue counts each request that waits on the user when it is asked, by whoever
+  asked it (an agent, the EA or a mod), and once when it is settled, where it is decided. It names
+  the request by its kind alone (a permission request's, a question's or a change request's), with
+  its outcome (`allowed`, `denied`, `answered`, `dismissed`, `timed_out`, `expired`, `cancelled`)
+  and how long it waited. It also counts the EA's typed messages and the end of each EA call, with
+  its end reason, whether it joined on its own, whether the page was in the background, and its
+  length.
+
 ## 17. Mods
 
 - MOD-1: Tiers are `theme` (tokens only), `bundled` and `third-party`. A mod's manifest (id,
@@ -5785,6 +5831,7 @@ An implementation is SETI-compatible when it meets all of:
 | Sharing       | PUB-4, PUB-7, PUB-10, PUB-12                                                           |
 | Devices       | API-11, API-22                                                                         |
 | Storage       | RES-16 to RES-41; RES-47 to RES-51; ENT-27 to ENT-30                                   |
+| Analytics     | all ANL                                                                                |
 
 An implementation without the Sandbox profile MUST NOT claim that agents are untrusted, and MUST
 treat every agent as holding the user's access.
@@ -5884,6 +5931,7 @@ others.
 | Storage      | `orphan_grace` 1 h. `claim_window` 1 h. `size_walk` 400,000 entries or 20 s per folder. `size_walk_full` 100,000,000 entries or 1 h of work, in slices of 20,000 entries. `size_ttl` 10 min. `size_retry` 10 min. `floor_save` 1 min. `size_cache` 50,000. `orphan_checks` 4. `orphan_reuse` 5 min. `orphan_removals` 4. `disk_check` 10 min. `disk_fresh` 1 min. `storage_worker_heap` 256 MB. `storage_poll` 30 s. `docker_check` 10 min. `root_quota` 25 GiB. `quota_check` 1 h. `clean_window` 01:00 to 05:00 in Seti's zone. `clone_sweep_time` 1 h. `clone_idle` 14 days. `clone_quiet` 24 h. `clone_slim_wait` 3 nights. `clone_stale` 7 days. `tidy_rebuildable` 7 days. `tmp_idle` 2 days. `cache_idle` 7 days. `move_quiet` 24 h. `move_grace` 14 days. `root_moves` 3 a night. |
 | Audit        | `audit_keep` 365 days. Summary 300. Detail string 500.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Tool usage   | `usage_keep` 365 days. Name 64.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Analytics    | `analytics_keep` 30 days or 200,000 events. `analytics_rate` 120 an actor a minute. Buffer 2,000 events, written every 5 s. Newest shown 20.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Mods         | Storage 64 KB a value, 1 MB a mod. Ask 10 min, 3 open a mod. Command timeout 1 to 600 s. Schedule 5 min to 1 day.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Mod engine   | `mod_limits`: 32 MB; compute 5 s; wall 10 s (schedule 30 s); 50 calls; 10 fetches; queue 20; 60 events a minute; 20 failures an hour turn the mod off.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Sharing      | Preview pages 1 to 50. `share_rate` a minute per client: 30 misses, 120 pages or downloads, 600 images. `share_size` 10 MB. Expiry 1, 7 or 30 days.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |

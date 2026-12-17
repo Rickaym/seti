@@ -7,6 +7,7 @@ import {
   type PermissionRequestKind,
   type RequestPlain,
 } from '@seti/shared'
+import { trackPermissionAsked, trackPermissionSettled } from './analytics/requests.js'
 import { askRuleOf } from './ask-rule-held.js'
 import { answerAway, answerIfAway, askKey, awayNow } from './away-answers.js'
 import { flowAllow } from './away-flow-gate.js'
@@ -106,6 +107,7 @@ async function answerOf(id: string, signals: readonly AbortSignal[]): Promise<An
 export async function dropRequest(id: string): Promise<void> {
   const settled = await permissionRequests.settle(id, 'cancelled', null)
   if (settled !== undefined) {
+    trackPermissionSettled(settled)
     await announce(settled)
   }
 }
@@ -243,6 +245,7 @@ async function askUser(taskId: string, ask: Ask, signals: readonly AbortSignal[]
     })
     if (waiting.has(id)) {
       ask.opened?.(id)
+      trackPermissionAsked(request)
       await announce(request)
       showPrs(request, ask)
     } else if (!stoppingForRestart()) {
@@ -472,6 +475,7 @@ export async function answerByRules(
   if (settled === undefined) {
     return undefined
   }
+  trackPermissionSettled(settled)
   won()
   const result: PermissionResult = answer.allow
     ? { behavior: 'allow', updatedInput: waitingInput(id) }
