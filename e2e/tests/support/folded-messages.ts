@@ -34,7 +34,7 @@ const LONG_TEAM = [
 ].join('\n')
 
 /** A message that opens with a block taller than three lines: code, then a table. */
-export const BLOCK_TEAM = [
+const BLOCK_TEAM = [
   '```',
   ...Array.from({ length: 14 }, (_, i) => `step_${String(i + 1)}()`),
   '```',
