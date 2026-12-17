@@ -5,13 +5,8 @@ import type {
   Question,
   RequestClass,
   RequestOutcome,
-  TaskEvent,
 } from '@seti/shared'
 import { track } from './track.js'
-
-/** Settled permission requests already counted; the views see each one announced more than once. */
-const SEEN_MAX = 500
-const settledSeen = new Set<string>()
 
 const waitMs = (from: string, to: string | null) =>
   Math.max(0, Date.parse(to ?? new Date().toISOString()) - Date.parse(from))
@@ -22,38 +17,33 @@ const questionClass = (question: Question): RequestClass => `question_${question
 
 const changeClass = (request: ChangeRequest): RequestClass => `change_${request.change.kind}`
 
-/** A permission request now waits on the user; the agent asked it. */
+/** Work no request started, as a runtime's own ask, comes from an agent. */
+const ASKED = { outside: 'agent' } as const
+
+/** A permission request now waits on the user. */
 export function trackPermissionAsked(request: PermissionRequest): void {
-  track('request_asked', { kind: permissionClass(request.kind) }, { actor: 'agent' })
+  track('request_asked', { kind: permissionClass(request.kind) }, ASKED)
 }
 
-function permissionOutcome(request: PermissionRequest): RequestOutcome | null {
+const permissionOutcome = (request: PermissionRequest): RequestOutcome | null => {
   if (request.timed_out) {
     return 'timed_out'
   }
   return request.state === 'pending' ? null : request.state
 }
 
-/** Counts a permission request once it is settled, from the event its views read. */
-export function trackPermissionEvent(_taskId: string, event: TaskEvent): void {
-  if (event.type !== 'permission' || settledSeen.has(event.request.id)) {
-    return
+/** A permission request was decided, where the decision was made: once per request. */
+export function trackPermissionSettled(request: PermissionRequest): void {
+  const outcome = permissionOutcome(request)
+  if (outcome !== null) {
+    const wait_ms = waitMs(request.created_at, request.decided_at)
+    track('request_settled', { kind: permissionClass(request.kind), outcome, wait_ms })
   }
-  const outcome = permissionOutcome(event.request)
-  if (outcome === null) {
-    return
-  }
-  settledSeen.add(event.request.id)
-  if (settledSeen.size > SEEN_MAX) {
-    settledSeen.delete(settledSeen.values().next().value ?? '')
-  }
-  const kind = permissionClass(event.request.kind)
-  track('request_settled', { kind, outcome, wait_ms: waitMs(event.request.created_at, event.request.decided_at) })
 }
 
 export function trackQuestionsAsked(questions: readonly Question[]): void {
   for (const question of questions) {
-    track('request_asked', { kind: questionClass(question) }, { actor: 'agent' })
+    track('request_asked', { kind: questionClass(question) }, ASKED)
   }
 }
 
@@ -63,7 +53,7 @@ export function trackQuestionSettled(question: Question, outcome: RequestOutcome
 }
 
 export function trackChangeAsked(request: ChangeRequest): void {
-  track('request_asked', { kind: changeClass(request) }, { actor: 'agent' })
+  track('request_asked', { kind: changeClass(request) }, ASKED)
 }
 
 export function trackChangeSettled(request: ChangeRequest, outcome: RequestOutcome): void {

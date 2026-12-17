@@ -40,9 +40,12 @@ export const analyticsEvents = {
     ),
   count: async (): Promise<number> =>
     (await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM analytics_event`).at(0)?.n ?? 0,
-  /** Drops events older than `before`, then the oldest beyond `keep` rows. */
-  prune: async (before: string, keep: number): Promise<void> => {
+  /** Drops events older than `before`. */
+  pruneBefore: async (before: string): Promise<void> => {
     await sql`DELETE FROM analytics_event WHERE at < ${before}`
+  },
+  /** Drops the oldest events beyond the newest `keep`. */
+  trimRows: async (keep: number): Promise<void> => {
     await sql`DELETE FROM analytics_event WHERE id <= (
       SELECT id FROM analytics_event ORDER BY id DESC OFFSET ${keep} LIMIT 1)`
   },

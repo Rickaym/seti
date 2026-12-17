@@ -7,10 +7,6 @@ import { HttpError } from '../http.js'
 import { analyticsEvents, analyticsSettings } from '../store/analytics.js'
 import { droppedAnalytics, flushAnalytics, setRecording } from './track.js'
 
-const DAY_MS = 24 * 60 * 60 * 1000
-/** `analytics_keep`: events older than this, or past this many, are dropped oldest first. */
-const KEEP_DAYS = 30
-const KEEP_ROWS = 200_000
 const RECENT = 20
 
 const WHAT = 'see or change usage analytics'
@@ -68,8 +64,4 @@ export async function clearAnalytics(): Promise<AnalyticsState> {
     detail: { events },
   })
   return analyticsState()
-}
-
-export async function pruneAnalytics(at: Date = new Date()): Promise<void> {
-  await analyticsEvents.prune(new Date(at.getTime() - KEEP_DAYS * DAY_MS).toISOString(), KEEP_ROWS)
 }

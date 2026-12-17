@@ -10,10 +10,14 @@ import {
 } from '@seti/shared'
 import { currentRequestSource } from '../access.js'
 import { analyticsEvents } from '../store/analytics.js'
+import { KEEP_ROWS } from './keep.js'
 
 /** Events held in memory between writes; past this the oldest are dropped. */
 const BUFFER_MAX = 2000
 const FLUSH_MS = 5000
+/** Events one actor may record a minute; a busy or looping agent's excess is dropped and counted. */
+export const PER_ACTOR_MINUTE = 120
+const MINUTE_MS = 60_000
 
 /** The install's random ids while recording is on; null while it is off. */
 interface Recording {
@@ -25,6 +29,8 @@ let recording: Recording | null = null
 let buffer: AnalyticsRecord[] = []
 let dropped = 0
 let timer: NodeJS.Timeout | null = null
+let minute = 0
+const perActor = new Map<AnalyticsActor, number>()
 
 const surfaces = new AsyncLocalStorage<AnalyticsSurface>()
 
@@ -35,12 +41,25 @@ const surfaceOf = (value: string | undefined): AnalyticsSurface =>
 export const withSurface = async (header: string | undefined, next: () => Promise<void>) =>
   surfaces.run(surfaceOf(header), next)
 
-function actorNow(): AnalyticsActor {
+/** Who causes an event: the request's source, else `outside` for work no request started. */
+function actorNow(outside: AnalyticsActor): AnalyticsActor {
   const via = currentRequestSource()?.via
   if (via === undefined) {
-    return 'system'
+    return outside
   }
   return via === 'ea' || via === 'agent' || via === 'mod' ? via : 'user'
+}
+
+/** Counts the event against its actor's minute; false once the actor passed its cap. */
+function withinRate(actor: AnalyticsActor): boolean {
+  const now = Math.floor(Date.now() / MINUTE_MS)
+  if (now !== minute) {
+    minute = now
+    perActor.clear()
+  }
+  const count = (perActor.get(actor) ?? 0) + 1
+  perActor.set(actor, count)
+  return count <= PER_ACTOR_MINUTE
 }
 
 async function flush(): Promise<void> {
@@ -48,6 +67,7 @@ async function flush(): Promise<void> {
   buffer = []
   try {
     await analyticsEvents.insert(batch)
+    await analyticsEvents.trimRows(KEEP_ROWS)
   } catch (e) {
     dropped += batch.length
     process.stderr.write(
@@ -83,23 +103,25 @@ export async function flushAnalytics(): Promise<void> {
   }
 }
 
-/** Events the buffer or a failed write lost since the server started. */
+/** Events dropped since the server started: a full buffer, a failed write or a cap. */
 export const droppedAnalytics = () => dropped
 
 /**
- * Records one catalogue event while recording is on. It never throws, waits or fails the action:
- * an event whose properties do not fit the catalogue is dropped and counted (ANL-3, ANL-7).
+ * Records one catalogue event while recording is on, and never throws, waits or fails the
+ * action. An event that does not fit the catalogue, or is past its actor's cap a minute, is
+ * dropped and counted (ANL-3, ANL-6, ANL-7).
  */
 export function track<N extends AnalyticsEventName>(
   event: N,
   props: AnalyticsProps<N>,
-  options: { actor?: AnalyticsActor } = {},
+  options: { outside?: AnalyticsActor } = {},
 ): void {
   if (recording === null) {
     return
   }
   const parsed = ANALYTICS_EVENTS[event].safeParse(props)
-  if (!parsed.success) {
+  const actor = actorNow(options.outside ?? 'system')
+  if (!parsed.success || !withinRate(actor)) {
     dropped += 1
     return
   }
@@ -115,7 +137,7 @@ export function track<N extends AnalyticsEventName>(
       ...parsed.data,
       install: recording.install,
       surface: surfaces.getStore() ?? 'none',
-      actor: options.actor ?? actorNow(),
+      actor,
     },
   })
   schedule()

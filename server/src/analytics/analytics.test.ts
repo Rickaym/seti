@@ -1,12 +1,15 @@
-import type { AnalyticsState, PermissionRequest } from '@seti/shared'
-import { describe, expect, it } from 'vitest'
+import type { AnalyticsState, PermissionRequest, Question } from '@seti/shared'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { asMod } from '../access.js'
 import { createApp } from '../app.js'
+import { sql } from '../db.js'
 import { auditEvents } from '../store/audit.js'
 import { userApi } from '../test-api.js'
 import { EA_AUTH, USER_AUTH } from '../test-auth.js'
-import { trackPermissionEvent } from './requests.js'
+import { KEEP_ROWS } from './keep.js'
+import { trackPermissionSettled, trackQuestionsAsked } from './requests.js'
 import { recordingOn } from './settings.js'
-import { track } from './track.js'
+import { PER_ACTOR_MINUTE, track } from './track.js'
 
 const api = userApi(createApp())
 
@@ -39,6 +42,32 @@ const request = (settled: PermissionRequest['state']): PermissionRequest => ({
   timed_out: false,
 })
 
+const question = (): Question => ({
+  id: 'question-1',
+  group_id: 'group-1',
+  task_id: 'task-1',
+  task_title: 'A private title',
+  subagent_id: null,
+  tool_use_id: 'call-1',
+  position: 0,
+  header: 'Deploy',
+  prompt: 'Deploy to the private host?',
+  kind: 'yes_no',
+  multi: false,
+  options: [],
+  secret: null,
+  server: null,
+  status: 'open',
+  answer: null,
+  answered_by: null,
+  created_at: '2026-12-17T10:00:00.000Z',
+  settled_at: null,
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 describe('usage analytics', () => {
   it('starts off and records nothing until the user turns it on', async () => {
     expect(await state()).toMatchObject({ recording: false, forbidden: false, kept: 0, recent: [] })
@@ -55,7 +84,7 @@ describe('usage analytics', () => {
   it('records catalogue events with random ids, and audits the switch', async () => {
     expect((await api.sendOk<AnalyticsState>('PUT', '/analytics', { recording: true })).recording).toBe(true)
     expect(await auditEvents.latest('system.analytics_changed')).toMatchObject({ detail: { recording: true } })
-    track('request_asked', { kind: 'question_secret' }, { actor: 'agent' })
+    track('request_asked', { kind: 'question_secret' }, { outside: 'agent' })
     const [record] = (await state()).recent
     expect(record).toMatchObject({
       event: 'request_asked',
@@ -85,18 +114,53 @@ describe('usage analytics', () => {
     })
   })
 
-  it('counts a settled permission request once, with how long it waited and none of its text', async () => {
+  it('counts a decided permission request with how long it waited and none of its text', async () => {
     const before = (await state()).kept
-    trackPermissionEvent('task-1', { type: 'permission', request: request('pending'), blocked: null })
-    trackPermissionEvent('task-1', { type: 'permission', request: request('denied'), blocked: null })
-    trackPermissionEvent('task-1', { type: 'permission', request: request('denied'), blocked: null })
+    trackPermissionSettled(request('pending'))
+    trackPermissionSettled(request('denied'))
     const after = await state()
     expect(after.kept).toBe(before + 1)
     expect(after.recent[0]).toMatchObject({
       event: 'request_settled',
-      properties: { kind: 'permission_tool', outcome: 'denied', wait_ms: 42_000 },
+      properties: { kind: 'permission_tool', outcome: 'denied', wait_ms: 42_000, actor: 'system' },
     })
     expect(JSON.stringify(after.recent)).not.toContain('private-branch')
+  })
+
+  it('names who asked a question: an agent outside a request, a mod inside its call', async () => {
+    trackQuestionsAsked([question()])
+    await asMod({ id: 'sample', grants: [] }, async () => {
+      trackQuestionsAsked([question()])
+      return Promise.resolve()
+    })
+    const [byMod, byAgent] = (await state()).recent
+    expect(byAgent?.properties).toMatchObject({ kind: 'question_yes_no', actor: 'agent' })
+    expect(byMod?.properties).toMatchObject({ kind: 'question_yes_no', actor: 'mod' })
+    expect(JSON.stringify([byAgent, byMod])).not.toContain('private')
+  })
+
+  it('caps what one actor records a minute and counts the rest as dropped', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-17T12:00:10.000Z'))
+    const before = await state()
+    for (let i = 0; i < PER_ACTOR_MINUTE + 30; i += 1) {
+      trackPermissionSettled(request('allowed'))
+    }
+    const after = await state()
+    expect(after.kept).toBe(before.kept + PER_ACTOR_MINUTE)
+    expect(after.dropped).toBe(before.dropped + 30)
+    vi.setSystemTime(new Date('2026-12-17T12:01:10.000Z'))
+    trackPermissionSettled(request('allowed'))
+    expect((await state()).kept).toBe(after.kept + 1)
+  })
+
+  it('keeps no more than its row limit once a write passes it', async () => {
+    await sql`INSERT INTO analytics_event (at, record)
+      SELECT '2026-12-17T00:00:00.000Z', '{}'::jsonb FROM generate_series(1, ${KEEP_ROWS})`
+    track('ea_message_typed', {})
+    const after = await state()
+    expect(after.kept).toBe(KEEP_ROWS)
+    expect(after.recent[0]?.event).toBe('ea_message_typed')
   })
 
   it('deletes the recorded events and audits how many went', async () => {
