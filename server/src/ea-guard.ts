@@ -148,8 +148,15 @@ export const eaReadOnly =
 export const eaSecurityAccessRefusal = (c: Context, kinds: readonly AccessKind[]) =>
   fromEa() && kinds.some(isSecurityAccess) ? refuseEa(c, 'choose ssh hosts or AWS for agents') : null
 
-/** SSH hosts, keys and trusted host keys are security settings the EA may only view. */
-export const eaSshReadOnly = eaReadOnly('change ssh hosts, keys or trusted host keys')
+const SSH_WHAT = 'change ssh hosts, keys, passwords or trusted host keys'
+
+/** SSH hosts, keys, passwords and host keys are the user's: the EA only views, agents never. */
+export const eaSshReadOnly: MiddlewareHandler = async (c, next) => {
+  if (c.req.method !== 'GET') {
+    refuseAgent(SSH_WHAT)
+  }
+  return eaReadOnly(SSH_WHAT)(c, next)
+}
 
 /** The question id an EA request names (EA_ASK_HEADER) for an action on the user's word, or null. */
 export function askNamed(c: Context): number | null {

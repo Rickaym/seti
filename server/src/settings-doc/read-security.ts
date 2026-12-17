@@ -102,9 +102,9 @@ export const SECURITY_READERS: SectionReaders<
     const { hosts, keys } = await sshStatus()
     return {
       hosts: Object.fromEntries(
-        hosts.map(({ alias, hostname, port, user, key_name, jump }) => [
+        hosts.map(({ alias, hostname, port, user, auth, key_name, jump }) => [
           alias,
-          { hostname, port, user, key: key_name, jump },
+          { hostname, port, user, login: auth, key: key_name, jump },
         ]),
       ),
       keys: keys.map((key) => key.name),

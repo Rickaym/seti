@@ -10,6 +10,7 @@ import { mountProblem, type AgentsRule } from './sandbox-mount-rules.js'
 import { inMovedWorktree, movedLinks, type MovedFrom } from './sandbox-moved.js'
 import { readOnlyWork } from './sandbox-read-only.js'
 import { resolverMounts } from './sandbox-resolver.js'
+import type { SandboxSsh } from './sandbox-ssh-files.js'
 import { pathLocks, shellStartupLocks } from './sandbox-startup.js'
 
 export type Mount =
@@ -61,7 +62,7 @@ export interface SandboxLayout {
   /** Its own network, or this machine's for Host network; absent, its own. */
   network?: 'own' | 'host'
   /** The task's generated ~/.ssh and the agent socket's directory, when it has ssh hosts. */
-  ssh?: { dir: string; agentDir: string } | null
+  ssh?: SandboxSsh | null
   /**
    * A maintenance session: every folder above read-only except the agent's own memory folder and
    * these, mounted at their host path.

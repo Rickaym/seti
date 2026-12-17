@@ -1,5 +1,6 @@
 import type { LiveGrant, ModelReach, ProxyGrant } from '@seti/shared'
 import { reloadSshAgents } from './ssh-agent.js'
+import { reloadSshMasters } from './ssh-masters.js'
 
 /** The process that runs agents' egress proxies, when it is not this one. */
 interface ProxyOwner {
@@ -13,7 +14,7 @@ interface ProxyOwner {
   awsToken: (taskId: string) => Promise<string>
   /** Starts the agent's ssh agent beside its proxy, so it outlives this process. */
   sshOpen: (taskId: string) => Promise<void>
-  /** Reloads the keys of the ssh agents it runs. */
+  /** Reloads the keys of the ssh agents and the passwords of the masters it runs. */
   sshReload: () => Promise<void>
   /** Stops the agent's container engine where sandboxes run and removes its storage. */
   containers: (taskId: string) => Promise<void>
@@ -63,9 +64,14 @@ export async function sshAgentHere(taskId: string, start: () => Promise<void>): 
   await (owner === null ? start() : owner.sshOpen(taskId))
 }
 
-/** Reloads the ssh agents' keys where they run, so a removed key leaves them at once. */
+/** Reloads the ssh agents' keys and the masters' passwords where they run, so a removed one goes. */
 export async function sshKeysChanged(): Promise<void> {
-  await (owner === null ? reloadSshAgents() : owner.sshReload())
+  if (owner === null) {
+    reloadSshMasters()
+    await reloadSshAgents()
+    return
+  }
+  await owner.sshReload()
 }
 
 /** The sandbox CA: loaded here when proxies run here, else only located, so one process writes it. */

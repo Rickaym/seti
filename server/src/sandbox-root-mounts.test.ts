@@ -115,7 +115,7 @@ describe("a rooted agent's mounts", () => {
     expect(find(mounts, inside)).toEqual([
       { kind: 'ro-bind', src: path.join(claudeHome, 'settings.json'), dest: inside },
     ])
-    const ssh = { dir: make(root, 'ssh'), agentDir: make(root, 'ssh-agent') }
+    const ssh = { dir: make(root, 'ssh'), agentDir: make(root, 'ssh-agent'), muxDir: make(root, 'ssh-mux') }
     const withSsh = sandboxMounts({ ...layout, ssh }, view)
     expect(find(withSsh, path.join(home, '.ssh'))).toEqual([
       { kind: 'ro-bind', src: ssh.dir, dest: path.join(home, '.ssh') },

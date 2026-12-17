@@ -1,9 +1,11 @@
 import { execFileSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import type { SshKey, SshStatus } from '@seti/shared'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import type * as access from '../access.js'
 import { createApp } from '../app.js'
 import { findBinary } from '../binaries.js'
 import { sql } from '../db.js'
@@ -14,6 +16,13 @@ import { auditEvents } from '../store/audit.js'
 import { sshHostStore } from '../store/ssh.js'
 import { userApi } from '../test-api.js'
 import { EA_AUTH, USER_AUTH } from '../test-auth.js'
+
+const source = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }))
+
+vi.mock('../access.js', async (importOriginal) => {
+  const real = await importOriginal<typeof access>()
+  return { ...real, currentRequestSource: () => source.current ?? real.currentRequestSource() }
+})
 
 const app = createApp()
 const LOCAL = { host: '127.0.0.1:3006', ...USER_AUTH, origin: 'http://127.0.0.1:3006' }
@@ -151,7 +160,15 @@ describe('ssh settings', () => {
     const unsaved = await sendRaw('POST', '/ssh/hosts', { alias: 'bare', ...keyless })
     expect(unsaved.status).toBe(400)
     expect(await unsaved.text()).toContain('Choose a key')
-    const carried = { hostname: '203.0.113.40', port: 22, user: 'ops', key_id: null, jump: null, options: [] }
+    const carried = {
+      hostname: '203.0.113.40',
+      port: 22,
+      user: 'ops',
+      key_id: null,
+      password_id: null,
+      jump: null,
+      options: [],
+    }
     await sshHostStore.insert('bare', carried)
     await sshHostStore.insert('behind', { ...carried, hostname: '203.0.113.41', key_id: ops.id, jump: 'bare' })
     const kept = await sendRaw('PUT', '/ssh/hosts/bare', keyless)
@@ -160,10 +177,10 @@ describe('ssh settings', () => {
 
     const bare = await sendRaw('POST', '/ssh/hosts/bare/check', {})
     expect(bare.status).toBe(409)
-    expect(await bare.text()).toContain('Choose a key for bare before checking bare')
+    expect(await bare.text()).toContain('Choose a key or a password for bare before checking bare')
     const behind = await sendRaw('POST', '/ssh/hosts/behind/check', {})
     expect(behind.status).toBe(409)
-    expect(await behind.text()).toContain('Choose a key for its jump host bare before checking behind')
+    expect(await behind.text()).toContain('Choose a key or a password for its jump host bare before checking behind')
     expect((await sendRaw('POST', '/ssh/hosts/nowhere/check', {})).status).toBe(404)
     await data(await sendRaw('DELETE', '/ssh/hosts/behind'))
     await data(await sendRaw('DELETE', '/ssh/hosts/bare'))
@@ -342,6 +359,79 @@ describe('ssh settings', () => {
       await sendRaw('DELETE', '/credentials/profiles/default/ssh-hosts/ea', undefined, EA),
     ]
     expect(refusals.map((res) => res.status)).toEqual(refusals.map(() => 403))
-    expect(await refusals[3]?.text()).toContain('The EA cannot change ssh hosts, keys or trusted host keys')
+    expect(await refusals[3]?.text()).toContain('The EA cannot change ssh hosts, keys, passwords or trusted host keys')
+  })
+
+  it('keeps a password sealed: never returned, logged or audited, kept on rename, gone with its host', async () => {
+    const canary = `canary-${randomUUID()}`
+    const logged: string[] = []
+    const spy = vi.spyOn(process.stderr, 'write').mockImplementation((chunk) => {
+      logged.push(String(chunk))
+      return true
+    })
+    const texts: string[] = []
+    const send = async (method: string, route: string, body?: unknown, auth?: typeof EA) => {
+      const res = await sendRaw(method, route, body, auth)
+      texts.push(await res.clone().text())
+      return res
+    }
+    const pw = (password?: string) => ({
+      hostname: '203.0.113.50',
+      user: 'ops',
+      auth: 'password',
+      ...(password === undefined ? {} : { password }),
+    })
+    try {
+      expect((await send('POST', '/ssh/hosts', { alias: 'pw', ...pw() })).status).toBe(400)
+      const broken = await send('POST', '/ssh/hosts', { alias: 'pw', ...pw(`${canary}\nx`) })
+      expect(broken.status).toBe(400)
+      const created = await data<SshStatus>(await send('POST', '/ssh/hosts', { alias: 'pw', ...pw(canary) }))
+      expect(created.hosts.find((entry) => entry.alias === 'pw')).toMatchObject({ auth: 'password', key_id: null })
+      expect(Object.keys(created.hosts[0] ?? {})).not.toContain('password_id')
+      expect(await auditEvents.latest('system.ssh_host_created')).toMatchObject({
+        summary: 'Added the ssh host pw: ops at 203.0.113.50:22 with a password',
+        detail: { login: 'password', key: null },
+      })
+      const sealed = (await sshHostStore.get('pw'))?.password_id ?? ''
+      expect(await secret(`ssh_password:${sealed}`)).toBe(canary)
+
+      await data(await send('PUT', '/ssh/hosts/pw', { ...pw(), user: 'files' }))
+      expect(await secret(`ssh_password:${sealed}`)).toBe(canary)
+      await data(await send('PUT', '/ssh/hosts/pw', pw(`${canary}-2`)))
+      expect((await auditEvents.latest('system.ssh_host_changed'))?.detail).toMatchObject({
+        changes: ['user: files -> ops', 'password replaced'],
+      })
+      await data(await send('POST', '/ssh/hosts/pw/rename', { alias: 'pw2' }))
+      expect((await sshHostStore.get('pw2'))?.password_id).toBe(sealed)
+      await data(await send('GET', '/ssh'))
+      await send('GET', '/ssh', undefined, EA)
+
+      const ea = await send('PUT', '/ssh/hosts/pw2', pw('from-the-ea'), EA)
+      expect(ea.status).toBe(403)
+      source.current = { via: 'agent', taskId: randomUUID(), title: 'Helper', scope: 'full', reach: [] }
+      const agent = await send('PUT', '/ssh/hosts/pw2', pw('from-an-agent'))
+      source.current = null
+      expect(agent.status).toBe(403)
+      expect(await agent.text()).toContain('Agents cannot change ssh hosts, keys, passwords or trusted host keys')
+      expect(await secret(`ssh_password:${sealed}`)).toBe(`${canary}-2`)
+
+      await data(await send('PUT', '/ssh/hosts/pw2', { ...pw(), auth: 'key', key_id: ops.id }))
+      expect(await secret(`ssh_password:${sealed}`)).toBeNull()
+      expect((await auditEvents.latest('system.ssh_host_changed'))?.detail).toMatchObject({
+        changes: expect.arrayContaining(['password removed']) as unknown,
+      })
+      await data(await send('PUT', '/ssh/hosts/pw2', pw(canary)))
+      const again = (await sshHostStore.get('pw2'))?.password_id ?? ''
+      await data(await send('DELETE', '/ssh/hosts/pw2'))
+      expect(await secret(`ssh_password:${again}`)).toBeNull()
+    } finally {
+      source.current = null
+      spy.mockRestore()
+    }
+    await auditEvents.settled()
+    const audits = await sql<{ text: string }[]>`SELECT summary || ' ' || detail::text AS text FROM audit_event`
+    expect(audits.map((row) => row.text).join('\n')).not.toContain(canary)
+    expect(texts.join('\n')).not.toContain(canary)
+    expect(logged.join('')).not.toContain(canary)
   })
 })

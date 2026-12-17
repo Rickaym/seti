@@ -52,6 +52,9 @@ export function githubSecretNames(profileId: string): {
 /** Private keys of Seti's ssh-agent, by key id. */
 export type SshKeySecretName = `ssh_key:${string}`
 
+/** Passwords of ssh hosts that log in with one, by the host's password id. */
+export type SshPasswordSecretName = `ssh_password:${string}`
+
 /** Values of secrets users named before connections; connections that took them over read them. */
 export const NAMED_SECRET_PREFIX = 'named:'
 export type NamedSecretName = `${typeof NAMED_SECRET_PREFIX}${string}`
@@ -83,6 +86,7 @@ export type StoredSecretName =
   | typeof DEFAULT_GITHUB_TOKEN
   | GitHubOwnerSecretName
   | SshKeySecretName
+  | SshPasswordSecretName
   | ProfileSecretName
   | NamedSecretName
   | ConnectionSecretName

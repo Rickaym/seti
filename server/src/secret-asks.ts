@@ -11,6 +11,7 @@ import type { McpLogin } from './mcp-oauth.js'
 import { taskDeniedServers } from './mcp-selection.js'
 import { mcpTokens } from './sandbox-mcp.js'
 import { hostKeys } from './ssh-files.js'
+import { hostPasswords } from './ssh-passwords.js'
 
 async function taskOf(taskId: string) {
   const task = await tasks.get(taskId)
@@ -64,5 +65,8 @@ export const secretAnswers = {
   }),
   'ssh.keys': async (taskId: string): Promise<NodeAnswer<'ssh.keys'>> => ({
     keys: await hostKeys((await taskSsh(taskId)).hosts),
+  }),
+  'ssh.passwords': async (taskId: string): Promise<NodeAnswer<'ssh.passwords'>> => ({
+    passwords: await hostPasswords((await taskSsh(taskId)).hosts),
   }),
 }

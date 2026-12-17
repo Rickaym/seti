@@ -224,6 +224,7 @@ const sshHost = documented(
     hostname: sshHostFields.shape.hostname,
     port: sshHostFields.shape.port,
     user: sshHostFields.shape.user,
+    login: sshHostFields.shape.auth,
     key: z.string().nullable(),
     jump: sshHostFields.shape.jump,
   },
@@ -231,7 +232,8 @@ const sshHost = documented(
     hostname: 'The address ssh connects to',
     port: 'Its port',
     user: 'The user to log in as',
-    key: 'The key it logs in with, by name; keys never appear here',
+    login: 'How it logs in: key, or a password Seti keeps sealed; a password never appears here',
+    key: 'The key it logs in with, by name; null for a password host; keys never appear here',
     jump: 'The host it connects through first; null for none',
   },
 )

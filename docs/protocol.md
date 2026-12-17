@@ -1500,8 +1500,8 @@ interrupted only for that.
   near expiry and renewed on 401. When a rule has no value for a request, the agent's own header
   passes only if the agent's allowlist names the host; otherwise it is dropped.
 - EGR-10: Cloud credentials are short-lived, from the credential's role, served by the proxy,
-  never the host's own. SSH is off by default; a host is usable only with a login in the
-  credential for it and every jump host, with pinned host keys and only those logins' keys.
+  never the host's own. SSH is off by default; a host is usable only with a login (a key or a
+  password, EGR-23) for it and every jump host, with pinned host keys and only those logins' keys.
 - EGR-12: Tool servers an agent leaves out MUST be denied to its runtime and get no proxy sign-in.
   A local server of other directories is left out unless the agent, its credential or a default
   turns it on, as the agent's server list shows.
@@ -1677,6 +1677,22 @@ interrupted only for that.
   loses at most that minute. Past 200 hosts per agent and day, and for a host that is not a plain
   name or address, the requests count under `other`. Counts are kept 35 days, are not audited, and
   change nothing an agent can reach.
+- EGR-23: An SSH host logs in with one of the user's keys or with a password, never both. A
+  password is sealed like a pasted key (SEC-5), only the user sets, replaces or removes it, no
+  route returns it, and the audit records only that it was set, replaced or removed. The agent's
+  own ssh never holds it: for each usable password host the node starts an ssh master in a
+  sandbox of its own (every namespace unshared, loopback bridged to the agent's proxy only, no
+  home), which reads the password from a file only that sandbox holds, answers ssh's one prompt
+  with it, and serves its control socket in a folder the agent's sandbox mounts read-only. The
+  agent's config names that socket for the host, so `ssh`, `sftp`, `scp` and `rsync -e ssh`
+  through the alias share the master's login. The master asks the control plane for the password
+  each time it starts and holds it to the host's address with StrictHostKeyChecking on against
+  the pinned keys, one password prompt and no key, so a host whose key changed refuses before any
+  password is sent. A master that stops retries with a growing delay, except after a refused
+  password or host key, which waits for a change to the host, its password or its keys. Check
+  host sends a password only once the host's keys are pinned, and says so until then. The
+  password never enters the agent's sandbox, environment, files, process arguments or the ssh
+  config, and no log or error names it.
 
 ### 7.4 Permission rules and requests
 
@@ -3953,7 +3969,8 @@ store, the audit chain and every record.
   connector, MCP sign-in, connection and AWS value it puts on a request, and the node's ssh agents
   ask for their keys on each load; the node keeps none between requests. A changed or removed
   connection therefore applies to the next request, with no delay, and a changed ssh key or host
-  reloads the node's ssh agents. A connection's hosts, header or credentials the user changes in
+  reloads the node's ssh agents and the masters of its password hosts (EGR-23), which ask for each
+  password when they start. A connection's hosts, header or credentials the user changes in
   Settings reach the running proxies of the agents that carried or now carry it at once, so they
   too apply to the next request. A sandbox the control plane builds gets the AWS token of the
   node's proxy. While the control plane restarts, a request that needs a value, or the agent's
@@ -3963,9 +3980,9 @@ store, the audit chain and every record.
   the control plane refuses every ask and command that carries values on any other link, so a
   node on another machine needs a sealed path. No error, log or frame dump names a value, and the
   control plane keeps no answer that carries one once it is sent.
-- NODE-12: The node owns each agent's ssh agent and the sandbox CA files as it owns the proxy: a
-  sandbox the control plane builds has the node start the ssh agent, and only the node loads and
-  writes the CA.
+- NODE-12: The node owns each agent's ssh agent, the masters of its password hosts and the
+  sandbox CA files as it owns the proxy: a sandbox the control plane builds has the node start the
+  ssh agent and the masters, and only the node loads and writes the CA.
 - NODE-13: The node starts an agent's process from the spec and a launch plan the control plane
   hands it with no value in it: the caps, and for a sandboxed agent its policy, read-only folders,
   proxy grant, MCP choices, ssh files and switches. A sandbox the control plane builds uses the

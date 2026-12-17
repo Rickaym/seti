@@ -26,6 +26,7 @@ function controlEnd(answer: ControlEnd['answer']['prompt.open']) {
     'egress.write': none,
     'access.reach': none,
     'ssh.keys': none,
+    'ssh.passwords': none,
     'tools.list': none,
     'tool.call': none,
     'call.decide': none,

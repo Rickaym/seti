@@ -25,6 +25,7 @@ import { awsToken, forgetAwsToken } from './sandbox-aws-token.js'
 import { loadSandboxCa, sandboxCaFiles, type SandboxCa } from './sandbox-ca.js'
 import { writeSandboxEnv } from './sandbox-env-file.js'
 import { sshAgentSocket, stopSshAgent } from './ssh-agent.js'
+import { openSshMasters, stopSshMasters } from './ssh-masters.js'
 import { forgetLoopback, readLoopback, writeLoopback } from './task-loopback.js'
 
 const CA_DIR = path.join(SETI_HOME, 'sandbox-ca')
@@ -99,11 +100,17 @@ export const connectionValueAsk =
 /** Where the agent may open ssh to and whether it gets AWS credentials, asked when it matters. */
 const reach = async (taskId: string) => askInTime(taskId, 'access.reach', {})
 
-/** Starts the agent's ssh agent, which asks for the keys of its usable hosts on every load. */
+/**
+ * Starts the agent's ssh agent, which asks for the keys of its usable hosts on every load, and
+ * the masters of its password hosts, which ask for their passwords each time they start.
+ */
 export async function openTaskSsh(taskId: string): Promise<void> {
-  await sshAgentSocket(taskId, agentPathsOnDisk(taskId).sshAgent, async () => {
+  const paths = agentPathsOnDisk(taskId)
+  await sshAgentSocket(taskId, paths.sshAgent, async () => {
     return (await askInTime(taskId, 'ssh.keys', {})).keys
   })
+  const dirs = { files: paths.ssh, master: paths.sshMaster, mux: paths.sshMux, agent: paths.sshAgent, run: paths.run }
+  openSshMasters(taskId, dirs, async () => (await askInTime(taskId, 'ssh.passwords', {})).passwords)
 }
 
 /** An Anthropic credential, only for an agent whose runtime talks to Anthropic; else none is sent. */
@@ -355,4 +362,5 @@ export async function closeTaskProxy(taskId: string): Promise<void> {
   await counters.get(taskId)?.flush()
   counters.delete(taskId)
   await stopSshAgent(taskId)
+  stopSshMasters(taskId)
 }

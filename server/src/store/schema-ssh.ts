@@ -131,3 +131,9 @@ export async function importSshHosts(tx: Db): Promise<void> {
       ${`Moved the ssh config into ${String(plan.hosts.length)} hosts and ${String(logins.length)} logins`},
       ${JSON.stringify(detail)})`
 }
+
+/** A host may log in with a password sealed in the secret store under its id, instead of a key. */
+export const SSH_HOST_PASSWORD = `
+ALTER TABLE ssh_host ADD COLUMN password_id TEXT;
+ALTER TABLE ssh_host ADD CONSTRAINT ssh_host_one_login CHECK (key_id IS NULL OR password_id IS NULL);
+`

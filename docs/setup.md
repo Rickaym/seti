@@ -980,11 +980,16 @@ the default.
 
 Settings, SSH holds keys and hosts. Seti generates a key, seals a pasted private key, or reads a
 key file on this machine (such as `~/.ssh/id_ed25519`) when an agent needs it, and never shows a
-private half again. A host has an alias, address, port, login user, one key, an optional jump host
-and a few safe ssh options; Check host fetches its host keys to pin and logs in once, and nothing
-contacts a host before that. An agent reaches a host when its Access or the host's Default turns
-it on, or when its credential bundles the host, and every jump host needs a key too (EGR-10 in
-[the protocol](protocol.md#73-egress)). New hosts and AWS start off. AWS uses the role of the
+private half again. A host has an alias, address, port, login user, a login, an optional jump
+host and a few safe ssh options. The login is Key or Password: a server that accepts only a
+password, such as many SFTP servers, gets Password, which Seti seals and never shows again; leave
+the field empty when you save other changes to keep it. Check host fetches its host keys to pin
+and logs in once, and nothing contacts a host before that; a password host gets its password only
+on the check after you trust its keys. An agent reaches a host when its Access or the host's
+Default turns it on, or when its credential bundles the host, and every jump host needs a login
+too (EGR-10 in [the protocol](protocol.md#73-egress)). The agent uses `ssh`, `sftp`, `scp` and
+`rsync -e ssh` with the host's alias either way; for a password host Seti logs in outside the
+agent's sandbox and the agent shares that connection, so it never holds the password (EGR-23). New hosts and AWS start off. AWS uses the role of the
 agent's credential. An install upgraded from free-text ssh config had its hosts made from that
 config; the audit log's `system.ssh_migrated` event lists every guess and every dropped line.
 

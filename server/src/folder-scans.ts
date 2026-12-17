@@ -186,9 +186,9 @@ export interface Candidate {
 }
 
 /** What a sandbox folder keeps besides its home and /tmp: sockets, ssh files and run state. */
-const SANDBOX_OWN = new Set(['run', 'ssh', 'ssh-agent', 'tmp'])
+const SANDBOX_OWN = new Set(['run', 'ssh', 'ssh-agent', 'ssh-master', 'ssh-mux', 'tmp'])
 /** What an agent's root keeps beside its rw folder and files: Seti's state and its secrets. */
-const ROOT_OWN = new Set(['run', 'ssh', 'ssh-agent', 'secrets', 'maintenance'])
+const ROOT_OWN = new Set(['run', 'ssh', 'ssh-agent', 'ssh-master', 'ssh-mux', 'secrets', 'maintenance'])
 const TMP = new Set(['tmp'])
 const NONE = new Set<string>()
 

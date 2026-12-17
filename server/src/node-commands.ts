@@ -18,6 +18,7 @@ import {
 } from './session-host.js'
 import { addPluginsLive, staleSession } from './session-reload.js'
 import { reloadSshAgents } from './ssh-agent.js'
+import { reloadSshMasters } from './ssh-masters.js'
 import { closeTaskProxy, openModelProxy, openTaskProxy, openTaskSsh, regrantConnections } from './task-proxy.js'
 
 const sessionOf = (agent: string): LiveSession | undefined => liveSessions().find(([id]) => id === agent)?.[1]
@@ -125,6 +126,7 @@ serveControl({
     return {}
   },
   'ssh.reload': async () => {
+    reloadSshMasters()
     await reloadSshAgents()
     return {}
   },

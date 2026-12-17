@@ -40,13 +40,19 @@ export interface SshHostSet {
   name: string
 }
 
-/** A server agents may reach, the user ssh logs in as and the one key it logs in with. */
+/** How a host logs in: with one of the user's keys, or with a password Seti holds sealed. */
+export const SSH_AUTHS = ['key', 'password'] as const
+export type SshAuth = (typeof SSH_AUTHS)[number]
+
+/** A server agents may reach, the user ssh logs in as and its one key or password. */
 export interface SshHost {
   alias: string
   hostname: string
   port: number
   user: string
-  /** Null only for a host carried over without a login; agents cannot use it until it has one. */
+  /** A password host shows only that it has one; the value never leaves the server. */
+  auth: SshAuth
+  /** Null for a password host, or a host carried over without a login, which agents cannot use. */
   key_id: string | null
   key_name: string | null
   /** The alias of the host ssh connects through first, or null for a direct connection. */
@@ -84,13 +90,13 @@ export interface SshScannedKey {
   known: boolean
 }
 
-/** Whether ssh logged in to a host with its key, and what ssh said when it did not. */
+/** Whether ssh logged in to a host with its key or password, and what ssh said when it did not. */
 export interface SshLogin {
   ok: boolean
   detail: string
 }
 
-/** A host check: the host keys it offers, to trust or not, and a login with the host's key. */
+/** A host check: the host keys it offers, to trust or not, and a login with the host's own login. */
 export interface SshCheck {
   alias: string
   keys: SshScannedKey[]
@@ -222,19 +228,46 @@ const sshUser = z.string().trim().regex(USER_NAME, 'Give a user name such as roo
 
 const keyId = z.string({ error: 'Choose a key' }).trim().min(1, 'Choose a key').max(64)
 
-/** A host's facts as the user sets them; its alias changes only through a rename. */
+/** A password as typed, never trimmed; askpass hands ssh one line, so it holds no line break. */
+export const sshPassword = z
+  .string()
+  .min(1, 'Type the password')
+  .max(1024, 'Passwords are at most 1024 characters')
+  .regex(/^[^\r\n\0]+$/, 'A password cannot hold a line break')
+
+/**
+ * A host's facts as the user sets them; its alias changes only through a rename. A password host
+ * sends its password only when it is new or replaced; left out, the sealed one stays.
+ */
 export const sshHostFields = z.object({
   hostname,
   port: z.coerce.number().int().min(1, 'Ports are 1 to 65535').max(65_535, 'Ports are 1 to 65535').default(22),
   user: sshUser,
-  key_id: keyId,
+  auth: z.enum(SSH_AUTHS).default('key'),
+  key_id: keyId.nullable().default(null),
+  password: sshPassword.optional(),
   jump: sshAlias.nullable().default(null),
   options,
 })
 export type SshHostFields = z.input<typeof sshHostFields>
-export type SshHostValues = z.output<typeof sshHostFields>
 
-export const sshHostInput = sshHostFields.extend({ alias: sshAlias })
+type LoginFields = Pick<z.output<typeof sshHostFields>, 'auth' | 'key_id' | 'password'>
+
+/** A key host names its key; a password host carries no key. */
+function checkLogin(fields: LoginFields, ctx: z.RefinementCtx): void {
+  if (fields.auth === 'key' && fields.key_id === null) {
+    ctx.addIssue({ code: 'custom', message: 'Choose a key', path: ['key_id'] })
+  }
+  if (fields.auth === 'key' && fields.password !== undefined) {
+    ctx.addIssue({ code: 'custom', message: 'A key host takes no password', path: ['password'] })
+  }
+}
+
+/** The body that changes a host, with its login checked. */
+export const sshHostBody = sshHostFields.superRefine(checkLogin)
+export type SshHostValues = z.output<typeof sshHostBody>
+
+export const sshHostInput = sshHostFields.extend({ alias: sshAlias }).superRefine(checkLogin)
 export type SshHostInput = z.input<typeof sshHostInput>
 
 export const sshHostParams = z.object({ alias: sshAlias })

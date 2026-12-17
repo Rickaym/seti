@@ -1,5 +1,5 @@
 import type { SshHost, SshKey, SshKnownHost, SshStatus } from '@seti/shared'
-import { ChevronRight, KeyRound, Plus, Trash2, TriangleAlert } from 'lucide-react'
+import { ChevronRight, KeyRound, Plus, RectangleEllipsis, Trash2, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { apiDelete, apiGet, errorText } from '@/api'
 import { CardNote } from '@/components/CardNote'
@@ -17,16 +17,34 @@ import { SshHostDefault } from './SshHostDefault'
 import { SshHostDetail } from './SshHostDetail'
 import { SshKeyDetail } from './SshKeyDetail'
 import { sourceText } from './key-choice'
+import { hostHasLogin } from './login'
 import { KEY_ROUTE, openHost, openKey, useSshStatus, type SshState } from './ssh-state'
 
 const CHIP =
   'relative flex max-w-44 shrink-0 items-center gap-1 justify-self-start rounded-md border px-1.5 py-px text-meta max-md:col-start-1 max-md:row-start-2 touch-hit'
 
-/** The one key a host logs in with, opening that key; a warning that opens the host when none. */
+/** The key a host logs in with, opening that key, or its password; a warning when it has neither. */
 function KeyChip({ host }: { host: SshHost }) {
+  if (host.auth === 'password') {
+    return (
+      <Hint text="Logs in with a password Seti keeps sealed">
+        <button
+          type="button"
+          aria-label={`Password for ${host.alias}`}
+          className={cn(CHIP, 'border-border text-foreground hover:bg-accent')}
+          onClick={() => {
+            openHost(host.alias)
+          }}
+        >
+          <RectangleEllipsis className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+          Password
+        </button>
+      </Hint>
+    )
+  }
   if (host.key_id === null || host.key_name === null) {
     return (
-      <Hint text="No key: choose one on the host">
+      <Hint text="No login: choose a key or a password on the host">
         <button
           type="button"
           aria-label={`No key for ${host.alias}`}
@@ -60,7 +78,7 @@ function KeyChip({ host }: { host: SshHost }) {
 }
 
 function HostRow({ host, onUpdate }: { host: SshHost; onUpdate: (next: SshStatus) => void }) {
-  const untrusted = host.key_id !== null && host.host_keys.length === 0
+  const untrusted = hostHasLogin(host) && host.host_keys.length === 0
   return (
     <li
       aria-label={host.alias}

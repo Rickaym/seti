@@ -1,4 +1,11 @@
-import { SSH_OPTION_NAMES, sshHostFields, type SshHost, type SshOption, type SshStatus } from '@seti/shared'
+import {
+  SSH_OPTION_NAMES,
+  sshHostFields,
+  type SshAuth,
+  type SshHost,
+  type SshOption,
+  type SshStatus,
+} from '@seti/shared'
 import { Plus, Save, X } from 'lucide-react'
 import { useState } from 'react'
 import { apiPut, errorText } from '@/api'
@@ -10,6 +17,8 @@ import { toast } from '@/lib/toast'
 import { SettingRow, SettingsCard } from '../layout'
 import { KeyPicker } from './KeyPicker'
 import { keyChoice, keyChosen, resolveKey, type KeyChoice } from './key-choice'
+import { loginBody } from './login'
+import { LoginChoice, PasswordField } from './login-fields'
 
 const NO_JUMP = ''
 
@@ -99,15 +108,15 @@ const toForm = (host: SshHost): Form => ({
 const sameForm = (a: Form, b: Form) => JSON.stringify(a) === JSON.stringify(b)
 
 /** Whether a save changes where ssh goes or how it logs in, so the host wants checking again. */
-const reachChanged = (before: Form, after: Form, keyChanged: boolean) =>
-  keyChanged || (['hostname', 'port', 'user', 'jump'] as const).some((field) => before[field] !== after[field])
+const reachChanged = (before: Form, after: Form, loginChanged: boolean) =>
+  loginChanged || (['hostname', 'port', 'user', 'jump'] as const).some((field) => before[field] !== after[field])
 
 /** Host fields checked before a new key is made, so a bad host name makes no stray key. */
-const hostOnly = sshHostFields.omit({ key_id: true })
+const hostOnly = sshHostFields.omit({ auth: true, key_id: true, password: true })
 
 /**
- * How ssh logs in to a host: its one key first, then address, port, user, jump host and safe
- * options. `onSaved` hears whether the save changed the login, to check the host again.
+ * How ssh logs in to a host: its key or password first, then address, port, user, jump host and
+ * safe options. `onSaved` hears whether the save changed the login, to check the host again.
  */
 export function HostFactsCard({
   host,
@@ -122,9 +131,13 @@ export function HostFactsCard({
 }) {
   const [form, setForm] = useState<Form>(() => toForm(host))
   const [choice, setChoice] = useState<KeyChoice>(() => keyChoice(host.key_id))
+  const [auth, setAuth] = useState<SshAuth>(host.auth)
+  const [password, setPassword] = useState('')
   const [saving, setSaving] = useState(false)
-  const keyChanged = choice.keyId !== (host.key_id ?? '')
-  const dirty = keyChanged || !sameForm(form, toForm(host))
+  const saved = host.auth === 'password'
+  const loginChanged = auth !== host.auth || (auth === 'key' ? choice.keyId !== (host.key_id ?? '') : password !== '')
+  const dirty = loginChanged || !sameForm(form, toForm(host))
+  const ready = auth === 'key' ? keyChosen(choice) : saved || password !== ''
   useLeaveGuard(dirty)
   const patch = (next: Partial<Form>) => {
     setForm((prev) => ({ ...prev, ...next }))
@@ -140,13 +153,22 @@ export function HostFactsCard({
       toast.error(parsed.error.issues[0]?.message ?? 'Check the host')
       return
     }
+    const login = loginBody(auth, password, saved)
+    if (!login.ok) {
+      toast.error(login.problem)
+      return
+    }
     setSaving(true)
     try {
-      const keyId = await resolveKey(choice)
-      setChoice(keyChoice(keyId))
-      const next = await apiPut<SshStatus>(`/ssh/hosts/${host.alias}`, { ...parsed.data, key_id: keyId })
+      const keyId = auth === 'key' ? await resolveKey(choice) : null
+      if (keyId !== null) {
+        setChoice(keyChoice(keyId))
+      }
+      const body = { ...parsed.data, ...login.body, ...(keyId === null ? {} : { key_id: keyId }) }
+      const next = await apiPut<SshStatus>(`/ssh/hosts/${host.alias}`, body)
+      setPassword('')
       toast.success(`${host.alias} saved`)
-      onSaved(reachChanged(toForm(host), form, keyChanged))
+      onSaved(reachChanged(toForm(host), form, loginChanged))
       onUpdate(next)
     } catch (e) {
       toast.error(errorText(e))
@@ -159,15 +181,28 @@ export function HostFactsCard({
     <SettingsCard
       title="Connection"
       actions={
-        <Button size="sm" onClick={() => void save()} disabled={!dirty || saving || !keyChosen(choice)}>
+        <Button size="sm" onClick={() => void save()} disabled={!dirty || saving || !ready}>
           <Save />
           {saving ? 'Saving...' : 'Save'}
         </Button>
       }
     >
-      <SettingRow label="SSH key" stack description="Every host logs in as one user with one key.">
-        <div className="w-72 max-md:w-full">
-          <KeyPicker keys={status.keys} choice={choice} carried={host.key_id === null} onChange={setChoice} />
+      <SettingRow
+        label="Login"
+        stack
+        description={
+          auth === 'key'
+            ? 'Every host logs in as one user with one key or password.'
+            : 'Seti logs in with it outside the sandbox; agents share that login and never see the password.'
+        }
+      >
+        <div className="flex w-72 flex-col gap-2 max-md:w-full">
+          <LoginChoice value={auth} onChange={setAuth} />
+          {auth === 'key' ? (
+            <KeyPicker keys={status.keys} choice={choice} carried={host.key_id === null} onChange={setChoice} />
+          ) : (
+            <PasswordField value={password} saved={saved} onChange={setPassword} />
+          )}
         </div>
       </SettingRow>
       <SettingRow label="Host name" stack description="A DNS name or IPv4 address, without user or port.">
@@ -203,7 +238,7 @@ export function HostFactsCard({
           }}
         />
       </SettingRow>
-      <SettingRow label="Jump host" stack description="Connect through this host first, with its own user and key.">
+      <SettingRow label="Jump host" stack description="Connect through this host first, with its own user and login.">
         <JumpSelect
           alias={host.alias}
           hosts={status.hosts}

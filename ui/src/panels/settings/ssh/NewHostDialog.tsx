@@ -1,4 +1,4 @@
-import { sshHostInput, type SshStatus } from '@seti/shared'
+import { sshHostFields, sshAlias, type SshAuth, type SshStatus } from '@seti/shared'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { apiPost, errorText } from '@/api'
@@ -8,6 +8,8 @@ import { toast } from '@/lib/toast'
 import { KeyPicker } from './KeyPicker'
 import { JumpSelect } from './SshHostFields'
 import { keyChoice, keyChosen, NEW_KEY, resolveKey, type KeyChoice } from './key-choice'
+import { loginBody } from './login'
+import { LoginChoice, PasswordField } from './login-fields'
 import { checkWhenOpened, openHost } from './ssh-state'
 
 interface NewHostForm {
@@ -21,9 +23,9 @@ interface NewHostForm {
 const EMPTY: NewHostForm = { alias: '', hostname: '', port: '22', user: '', jump: null }
 
 /** Host fields checked before a new key is made, so a bad host name makes no stray key. */
-const hostOnly = sshHostInput.omit({ key_id: true })
+const hostOnly = sshHostFields.omit({ auth: true, key_id: true, password: true }).extend({ alias: sshAlias })
 
-/** A new host, key first: an existing key, or one generated or pasted here. */
+/** A new host, login first: an existing key, one generated or pasted here, or a password. */
 export function NewHostDialog({
   status,
   keyId = null,
@@ -36,6 +38,8 @@ export function NewHostDialog({
 }) {
   const [form, setForm] = useState<NewHostForm>(EMPTY)
   const [choice, setChoice] = useState<KeyChoice>(() => keyChoice(keyId ?? (status.keys.length === 0 ? NEW_KEY : null)))
+  const [auth, setAuth] = useState<SshAuth>('key')
+  const [password, setPassword] = useState('')
   const [saving, setSaving] = useState(false)
   const patch = (next: Partial<NewHostForm>) => {
     setForm((prev) => ({ ...prev, ...next }))
@@ -46,11 +50,22 @@ export function NewHostDialog({
       toast.error(parsed.error.issues[0]?.message ?? 'Check the host')
       return
     }
+    const login = loginBody(auth, password, false)
+    if (!login.ok) {
+      toast.error(login.problem)
+      return
+    }
     setSaving(true)
     try {
-      const chosen = await resolveKey(choice)
-      setChoice(keyChoice(chosen))
-      await apiPost<SshStatus>('/ssh/hosts', { ...parsed.data, key_id: chosen })
+      const chosen = auth === 'key' ? await resolveKey(choice) : null
+      if (chosen !== null) {
+        setChoice(keyChoice(chosen))
+      }
+      await apiPost<SshStatus>('/ssh/hosts', {
+        ...parsed.data,
+        ...login.body,
+        ...(chosen === null ? {} : { key_id: chosen }),
+      })
       toast.success(`Added ${parsed.data.alias}`)
       checkWhenOpened(parsed.data.alias)
       onClose()
@@ -82,13 +97,20 @@ export function NewHostDialog({
       onCancel={onClose}
       onSave={() => void create()}
       saving={saving}
-      canSave={keyChosen(choice)}
+      canSave={auth === 'key' ? keyChosen(choice) : password !== ''}
       saveLabel="Add"
       savingLabel="Adding..."
       saveIcon={Plus}
     >
-      <Field label="SSH key" full>
-        <KeyPicker keys={status.keys} choice={choice} onChange={setChoice} />
+      <Field label="Login" full>
+        <div className="flex w-full flex-col gap-2">
+          <LoginChoice value={auth} onChange={setAuth} />
+          {auth === 'key' ? (
+            <KeyPicker keys={status.keys} choice={choice} onChange={setChoice} />
+          ) : (
+            <PasswordField value={password} saved={false} onChange={setPassword} />
+          )}
+        </div>
       </Field>
       {text('Host name', 'hostname', '192.0.2.10')}
       {text('User', 'user', 'ubuntu')}
@@ -105,7 +127,7 @@ export function NewHostDialog({
         />
       </Field>
       <p className="col-span-full text-xs text-muted-foreground">
-        One host logs in as one user with one key; agents run ssh &lt;alias&gt;.
+        One host logs in as one user with one key or password; agents run ssh, sftp or scp with &lt;alias&gt;.
       </p>
     </CrudEditDialog>
   )

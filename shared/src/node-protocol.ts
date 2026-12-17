@@ -270,6 +270,11 @@ const askSchemas = {
   'egress.write': { ask: egressWrite, answer: egressWriteAnswer },
   /** The private keys of the agent's usable ssh hosts, for its ssh agent. */
   'ssh.keys': { ask: z.object({}), answer: z.object({ keys: z.array(z.string()) }) },
+  /** The passwords of the agent's usable ssh hosts that log in with one, for their masters. */
+  'ssh.passwords': {
+    ask: z.object({}),
+    answer: z.object({ passwords: z.array(z.object({ alias: z.string(), password: z.string() })) }),
+  },
   /** Credentials of the AWS role of the agent's credential, or null without a role. */
   'aws.credentials': {
     ask: z.object({}),
@@ -338,6 +343,7 @@ export const VALUE_ASKS: ReadonlySet<NodeAskType> = new Set<NodeAskType>([
   'aws.credentials',
   'connection.value',
   'ssh.keys',
+  'ssh.passwords',
 ])
 
 /** What a node asks the control plane and waits for, with the answer each ask gets. */

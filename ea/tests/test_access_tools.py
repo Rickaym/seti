@@ -114,6 +114,16 @@ async def test_ssh_hosts_lists_hosts_with_their_keys_and_sets_and_changes_nothin
     assert fake_seti.writes() == []
 
 
+async def test_ssh_hosts_says_a_host_logs_in_with_a_password_and_never_shows_it(
+    tools: EaTools, fake_seti: FakeSeti
+) -> None:
+    fake_seti.ssh_keys["k8s"] = None
+    fake_seti.ssh_passwords.add("k8s")
+    listed = await tools.call("ssh_hosts", {})
+    assert "k8s at 10.0.0.2:22 via jump; as ops with a password Seti keeps sealed;" in listed.text
+    assert fake_seti.writes() == []
+
+
 async def test_set_agent_access_asks_then_stores_only_what_differs(
     tools: EaTools, fake_seti: FakeSeti
 ) -> None:
