@@ -1,7 +1,7 @@
 import { now, sql } from '../db.js'
 
 /** The kinds kept in access_default and task_access; MCP, packs and plugins have their own tables. */
-export type StoredAccessKind = 'ssh' | 'aws'
+export type StoredAccessKind = 'ssh' | 'nethost' | 'aws'
 
 type Choices = Record<string, boolean>
 

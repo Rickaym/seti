@@ -33,28 +33,30 @@ ITEM_LIST = {
 }
 
 # Security settings: Seti refuses the EA any change to them, for one agent or by default.
-SECURITY_KINDS = frozenset({"ssh", "aws"})
+SECURITY_KINDS = frozenset({"ssh", "nethost", "aws"})
 KIND_WORDS = {
     "ssh": "SSH hosts",
+    "nethost": "network hosts",
     "aws": "AWS",
     "mcp": "MCP servers",
     "pack": "context packs",
     "plugin": "Seti plugins",
 }
 USER_ONLY = (
-    "Only the user gives an agent SSH hosts or AWS, or changes their defaults: in the agent's "
+    "Only the user gives an agent SSH hosts, network hosts or AWS, or changes their defaults: in the agent's "
     "details under Access, or in Settings under Credentials. You cannot."
 )
 SSH_USER_ONLY = (
-    "Only the user adds or changes SSH hosts, keys, trusted host keys and the credentials that "
-    "bundle hosts, in Settings under SSH and Credentials. You cannot."
+    "Only the user adds or changes SSH hosts, keys, trusted host keys, network hosts and the "
+    "credentials that bundle hosts, in Settings under SSH, Network hosts and Credentials. You cannot."
 )
 
 SSH_HOSTS_SPEC = ToolSpec(
     "ssh_hosts",
     "List the SSH hosts agents may reach: where each is, its jump host, the user and key name it "
     "logs in with, whether it is on by default, and which credentials bundle it for their "
-    "agents. Never key material. Read only: " + SSH_USER_ONLY,
+    "agents; then the network hosts agents may reach over TCP or UDP, with their address, ports, "
+    "default and credentials. Never key material. Read only: " + SSH_USER_ONLY,
 )
 
 AGENT_ACCESS_SPEC = ToolSpec(
@@ -167,6 +169,28 @@ def ssh_hosts_text(status: Mapping[str, Any]) -> str:
     return f"{plural(len(hosts), 'SSH host')}: {'. '.join(lines)}. {SSH_USER_ONLY}"
 
 
+def _network_line(host: Mapping[str, Any]) -> str:
+    alias = str(host.get("alias", ""))
+    ports = "; ".join(
+        f"{str(rule.get('protocol', '')).upper()} {rule.get('from')}"
+        + ("" if rule.get("from") == rule.get("to") else f"-{rule.get('to')}")
+        for rule in dicts(host.get("rules"))
+    )
+    default = ", on by default" if host.get("default_enabled") is True else ""
+    sets = [name_of(entry) for entry in dicts(host.get("sets"))]
+    bundled = f"; every agent of {and_list(sets)} gets it" if sets else ""
+    return f"{alias} ({host.get('kind')}) at {host.get('address')}, {ports}{default}{bundled}"
+
+
+def network_hosts_text(status: Mapping[str, Any]) -> str:
+    """The network hosts with their addresses, ports, defaults and sets; they hold no secret."""
+    hosts = dicts(status.get("hosts"))
+    if not hosts:
+        return "No network hosts yet."
+    lines = [_network_line(host) for host in hosts]
+    return f"{plural(len(hosts), 'network host')}: {'. '.join(lines)}."
+
+
 def defaults_text(items: list[dict[str, Any]]) -> str:
     """What every agent gets without its own choice, by kind."""
     parts = []
@@ -247,15 +271,17 @@ class AccessTools:
 
     async def ssh_hosts(self, _args: Mapping[str, Any]) -> ToolResult:
         status = await self._seti.get("/ssh")
+        network = await self._seti.get("/access/network-hosts")
         text = ssh_hosts_text(status if isinstance(status, dict) else {})
-        return ToolResult(text, "Read SSH hosts")
+        more = network_hosts_text(network if isinstance(network, dict) else {})
+        return ToolResult(f"{text} {more}", "Read SSH and network hosts")
 
     async def set_agent_access(self, args: Mapping[str, Any]) -> ToolResult:
         if isinstance(args.get("workers"), bool):
             return await self._set_workers(args, args["workers"] is True)
         kind = arg_str(args, "kind")
         if kind in SECURITY_KINDS:
-            raise ToolError(USER_ONLY, "Only the user changes SSH or AWS")
+            raise ToolError(USER_ONLY, "Only the user changes SSH, network hosts or AWS")
         if kind not in KIND_WORDS:
             raise ToolError("kind must be mcp, pack or plugin.", "Unknown kind")
         if arg_bool(args, "every_agent"):

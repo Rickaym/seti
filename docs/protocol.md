@@ -1423,9 +1423,9 @@ interrupted only for that.
   function that makes the change, not only at the route or tool list:
   - values: reading or setting secret, credential, connection and webhook secret values, and a
     secret question's value;
-  - access: credentials, connections, SSH keys and hosts, the allowlist, custom webhook senders
-    and sample checks; sandbox policy, an agent's sandbox, `home_access`, Seti's proxy outside
-    the sandbox (SBX-21) and tool level;
+  - access: credentials, connections, SSH keys and hosts, network hosts, the allowlist, custom
+    webhook senders and sample checks; sandbox policy, an agent's sandbox, `home_access`, Seti's
+    proxy outside the sandbox (SBX-21) and tool level;
     unsandboxed starts; an agent's terminal and shell commands;
   - approval: permission rules, the request timeout and bypass; answering permission and change
     requests (the EA on the user's word: PERM-17); publishing or re-enabling shared tools;
@@ -2906,7 +2906,8 @@ text/plain`), the message quoted as written and the format then; the card offers
 - RCH-1: The control room MUST compute what an agent can reach in one place and serve it as one
   record: the agent's isolation (`closed` in the sandbox on its own network, `open` on Host
   network, `none` outside the sandbox) and its items in six groups, in this order: network (its
-  mode, the allowlists, what the sandbox keeps out and the hosts it refused), keys (the model
+  mode, the allowlists, its network hosts (NET-5), what the sandbox keeps out and the hosts it
+  refused), keys (the model
   login, GitHub, its credential's connections, AWS and SSH hosts), tools (MCP servers, plugins
   and context packs), files (its folders, read-only ones marked), Seti (its control level and
   Workers) and Docker. Each item has a state (`on`, `off`, `limited` for on but not working, or
@@ -2987,12 +2988,51 @@ text/plain`), the message quoted as written and the format then; the card offers
 Why: each refusal used to explain itself where it happened, in its own words, so the reason an
 agent could not reach something existed in a place nobody looked.
 
+### 7.10 Network hosts
+
+A network host is a host agents may reach over TCP or UDP by name and port, such as a database or
+a phone system, which the user defines once. The control room does not yet carry an agent's
+connections to one; NET-5 says how its reach shows that.
+
+- NET-1: A network host has an alias, an address (an exact DNS name, an IPv4 or IPv6 address, or
+  a block of at most 256 addresses), a kind (`postgres`, `mysql`, `redis`, `mongodb`, `smtp`,
+  `imap`, `sip`, `rtp`, `turn`, `dns` or `custom`), one or more rules of a protocol (`tcp` or
+  `udp`) and a port or range, and a Private network switch, off, which lets a name resolve to a
+  private address. The kind only pre-fills the rules and names a caution; it grants nothing.
+  Nothing of a network host is secret.
+- NET-2: Only the user adds, changes or deletes a network host; the EA, agents' tools and mods
+  MUST be refused in the function that makes the change. The EA reads the hosts with its SSH host
+  tool and agents at Seti control Full with theirs. Each change is audited with the host's
+  address, kind and ports, and a change lists what it changed.
+- NET-3: A save MUST be refused for an alias another host has in any case, an address that is not
+  one of NET-1's forms (a wildcard included), no rule, more than 16 rules, overlapping ports of one
+  protocol, more than 64 TCP or 10,001 UDP ports, or TCP port 22, which is an SSH host's. Private
+  network applies to a name only; an address or block keeps it off.
+- NET-6: An address MUST be stored in one form, so two spellings of it are the same host and a
+  second host with that address is refused: IPv4 in dotted decimal, IPv6 lower-case and compressed
+  (RFC 5952), an IPv4-mapped IPv6 address as its IPv4 address, a block by its own network address
+  (one with host bits set is refused, naming the block it means). An IPv4-compatible IPv6 address
+  and a name whose last label is all digits or starts with `0x`, which resolvers read as an
+  address, are refused.
+- NET-4: A network host is off for every agent until the user turns it on for the agent, in its
+  credential's access set or with its Default; its state follows SEC-16 and only the user changes
+  it, by default, in a set or for one agent (SEC-17, SEC-18). It applies to sandboxed agents only.
+  An agent an agent starts gets none its starter lacks (SBX-11). Deleting a host deletes its
+  default, every agent's choice and its place in every set.
+- NET-5: Each network host is an item of the agent's reach in the network group, keyed
+  `nethost:<alias>` and named by its alias, with its address and ports as detail and its switch
+  as lever; it is never the agent's to ask for. An agent's own reads (`agent_access`, its catalog)
+  show a host it does not have on by its alias alone, with no address or ports; the user, the EA
+  and agents at Full through the SSH host tool see them all. Outside the sandbox or on Host
+  network it reads `host`. In the sandbox, a host the agent has on reads `limited` with the reason
+  that the control room does not carry raw connections to network hosts yet, and no lever.
+
 ## 8. Secrets and connections
 
-- SEC-1: A credential bundles code-host tokens (default and per owner), a cloud role, SSH hosts and
-  connections; one built-in default exists. Credentials apply to sandboxed agents, and to an
-  unsandboxed agent with Seti's proxy on for what it sends through the proxy (SBX-21). A new
-  connection is in no credential until switched on per credential.
+- SEC-1: A credential bundles code-host tokens (default and per owner), a cloud role, SSH hosts,
+  network hosts (NET-4) and connections; one built-in default exists. Credentials apply to
+  sandboxed agents, and to an unsandboxed agent with Seti's proxy on for what it sends through the
+  proxy (SBX-21). A new connection is in no credential until switched on per credential.
 - SEC-2: Connection: `name`, `kind` (`key`, or the minting `client_credentials`,
   `refresh_token`, `jwt_bearer`), `env`, `hosts` (at most 20), `header {name, template}`, mint
   settings, value slots (set or unset only). `env` MUST NOT be a variable the control room or
@@ -3040,9 +3080,9 @@ agent could not reach something existed in a place nobody looked.
   line and the EA's list say it asks for a new value, with the agent's reason.
 - SEC-14: Webhook secrets and tokens are sealed. Only the user pastes one an app issued, or reveals
   one the control room made, once.
-- SEC-15: A credential MAY hold an access set: on or off per SSH host, cloud access, MCP server,
-  context pack and plugin, and a list of hosts. An item it does not name has no opinion; a new
-  credential names none.
+- SEC-15: A credential MAY hold an access set: on or off per SSH host, network host, cloud access,
+  MCP server, context pack and plugin, and a list of hosts. An item it does not name has no
+  opinion; a new credential names none.
 - SEC-16: An item's state for an agent MUST be its own choice, else its credential's set, else the
   default for every agent; a set change applies from each agent's next turn. Its allowlist MUST be
   the shared list, its credential's hosts and its own.
@@ -3051,8 +3091,8 @@ agent could not reach something existed in a place nobody looked.
   set, its hosts, its agents or their choices changed since. The saving agent's own choices and
   hosts are cleared, since the set now gives them.
 - SEC-18: Only the user changes a set or drops all of an agent's own choices at once. A delegate
-  MUST NOT move an agent to a credential whose set turns on an SSH host, cloud access or a host the
-  agent lacks.
+  MUST NOT move an agent to a credential whose set turns on an SSH host, a network host, cloud
+  access or a host the agent lacks.
 - SEC-19: Credential redaction MUST cover session material and keep the names around it: session
   or token-like values in `Cookie`, `Set-Cookie`, `curl -b` and `--cookie` (names, attributes and
   short values kept); the credential of an `Authorization` header of any scheme (scheme kept);
@@ -4717,7 +4757,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   user's identity, the surface (`desktop`, `phone` or `none`) and the actor (`user`, `ea`,
   `agent`, `mod` or `system`).
 - ANL-5: A client names its surface in the `X-Seti-Surface` header of each write; the control
-  room reads nothing else of the client for an event.
+  room reads nothing else of the client for an event it records itself.
 - ANL-6: Recording MUST NOT fail, block or delay the action it describes, a turn or an agent:
   events are held in memory and written in batches, and a failed write drops them and counts them.
   Each actor records at most `analytics_rate` events a minute; the rest are dropped and counted, so
@@ -4733,6 +4773,19 @@ Optional and off by default: a maintenance session per agent that consolidates i
   and how long it waited. It also counts the EA's typed messages and the end of each EA call, with
   its end reason, whether it joined on its own, whether the page was in the background, and its
   length.
+- ANL-10: The user's own client MAY report browser events, and only those: the app's opening
+  (browser, installed app or Android app, and whether it came back after 30 minutes away), each
+  screen it moves to (by section and settings page, never a URL or an id), and failures by class
+  (a view that could not render, a chunk that could not load, a 5xx answer, a lost connection),
+  at most one of each class a minute. A report is `POST /api/analytics/events` with at most 50
+  events and 32 KB, each with how long ago it happened, at most a day; the control room stamps it
+  with its own clock less that, checks each against the catalogue as it checks its own, and
+  refuses the EA, agents, mods and devices. It MUST drop and count an event with a server event's
+  name, one dated before recording last turned on (so a tab that missed an off records nothing of
+  that time), and a failure of a class it already kept that minute. Client reports count against
+  `analytics_client_rate` a minute, a bucket apart from the user's other events, so a busy client
+  never crowds those out. The client asks `GET /api/analytics/recording` first and sends nothing
+  while recording is off.
 
 ## 17. Mods
 
@@ -5977,7 +6030,7 @@ others.
 | Storage      | `orphan_grace` 1 h. `claim_window` 1 h. `size_walk` 400,000 entries or 20 s per folder. `size_walk_full` 100,000,000 entries or 1 h of work, in slices of 20,000 entries. `size_ttl` 10 min. `size_retry` 10 min. `floor_save` 1 min. `size_cache` 50,000. `orphan_checks` 4. `orphan_reuse` 5 min. `orphan_removals` 4. `disk_check` 10 min. `disk_fresh` 1 min. `storage_worker_heap` 256 MB. `storage_poll` 30 s. `docker_check` 10 min. `root_quota` 25 GiB. `quota_check` 1 h. `clean_window` 01:00 to 05:00 in Seti's zone. `clone_sweep_time` 1 h. `clone_idle` 14 days. `clone_quiet` 24 h. `clone_slim_wait` 3 nights. `clone_stale` 7 days. `tidy_rebuildable` 7 days. `tmp_idle` 2 days. `cache_idle` 7 days. `move_quiet` 24 h. `move_grace` 14 days. `root_moves` 3 a night. |
 | Audit        | `audit_keep` 365 days. Summary 300. Detail string 500.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Tool usage   | `usage_keep` 365 days. Name 64.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Analytics    | `analytics_keep` 30 days or 200,000 events. `analytics_rate` 120 an actor a minute. Buffer 2,000 events, written every 5 s. Newest shown 20.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Analytics    | `analytics_keep` 30 days or 200,000 events. `analytics_rate` 120 an actor a minute. `analytics_client_rate` 60 a minute. Buffer 2,000 events, written every 5 s. Newest shown 20.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Mods         | Storage 64 KB a value, 1 MB a mod. Ask 10 min, 3 open a mod. Command timeout 1 to 600 s. Schedule 5 min to 1 day.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Mod engine   | `mod_limits`: 32 MB; compute 5 s; wall 10 s (schedule 30 s); 50 calls; 10 fetches; queue 20; 60 events a minute; 20 failures an hour turn the mod off.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Sharing      | Preview pages 1 to 50. `share_rate` a minute per client: 30 misses, 120 pages or downloads, 600 images. `share_size` 10 MB. Expiry 1, 7 or 30 days.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |

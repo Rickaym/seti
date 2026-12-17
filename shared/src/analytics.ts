@@ -41,6 +41,49 @@ export const REQUEST_OUTCOMES = [
 ] as const
 export type RequestOutcome = (typeof REQUEST_OUTCOMES)[number]
 
+/** How the user opened Seti: a browser tab, the installed web app, or the Android app. */
+export const ANALYTICS_CLIENTS = ['browser', 'pwa', 'android_app'] as const
+
+/** Where the user is, by section, never by a URL or an id; `mod` is any mod's section. */
+export const ANALYTICS_SCREENS = ['ea', 'home', 'agents', 'agent', 'requests', 'context', 'settings', 'mod'] as const
+export type AnalyticsScreen = (typeof ANALYTICS_SCREENS)[number]
+
+/** Seti's own settings pages; a mod's page is `mod`, and a page this list lacks is `other`. */
+export const ANALYTICS_SETTINGS_PAGES = [
+  'general',
+  'notifications',
+  'ea',
+  'about',
+  'json',
+  'agents',
+  'resources',
+  'usage',
+  'runtimes',
+  'storage',
+  'channels',
+  'mcp',
+  'plugins',
+  'skills',
+  'tools',
+  'signin',
+  'sandbox',
+  'permissions',
+  'connections',
+  'credentials',
+  'ssh',
+  'sharing',
+  'analytics',
+  'audit',
+  'mods',
+  'mod',
+  'other',
+] as const
+export type AnalyticsSettingsPage = (typeof ANALYTICS_SETTINGS_PAGES)[number]
+
+/** What failed in the client, by class alone; never its message, stack or URL. */
+export const CLIENT_ERROR_CLASSES = ['render', 'chunk_load', 'api_5xx', 'network'] as const
+export type ClientErrorClass = (typeof CLIENT_ERROR_CLASSES)[number]
+
 const MAX_WAIT_MS = 30 * 24 * 60 * 60 * 1000
 const MAX_CALL_S = 24 * 60 * 60
 
@@ -62,10 +105,50 @@ export const ANALYTICS_EVENTS = {
     duration_s: z.number().int().min(0).max(MAX_CALL_S).nullable(),
   }),
   ea_message_typed: z.strictObject({}),
+  app_opened: z.strictObject({ client: z.enum(ANALYTICS_CLIENTS), resumed: z.boolean() }),
+  screen_viewed: z.strictObject({
+    screen: z.enum(ANALYTICS_SCREENS),
+    settings_page: z.enum(ANALYTICS_SETTINGS_PAGES).nullable(),
+  }),
+  client_error: z.strictObject({ class: z.enum(CLIENT_ERROR_CLASSES), screen: z.enum(ANALYTICS_SCREENS) }),
 }
 
 export type AnalyticsEventName = keyof typeof ANALYTICS_EVENTS
 export type AnalyticsProps<N extends AnalyticsEventName> = z.input<(typeof ANALYTICS_EVENTS)[N]>
+
+/** The only events a client may report; every other event is the server's own (ANL-10). */
+export const BROWSER_EVENTS = [
+  'app_opened',
+  'screen_viewed',
+  'client_error',
+] as const satisfies readonly AnalyticsEventName[]
+export type BrowserEventName = (typeof BROWSER_EVENTS)[number]
+
+/** Events one report from a client may carry, and how old one may be when it arrives. */
+export const BROWSER_BATCH_MAX = 50
+export const BROWSER_EVENT_MAX_AGE_MS = 24 * 60 * 60 * 1000
+export const BROWSER_BATCH_BYTES = 32 * 1024
+
+/** A client's report: each event's name, its properties and how long ago it happened. */
+export const browserEventsInput = z.strictObject({
+  events: z
+    .array(
+      z.strictObject({
+        event: z.string().max(40),
+        props: z.record(z.string(), z.unknown()),
+        ms_ago: z.number().int().min(0).max(BROWSER_EVENT_MAX_AGE_MS),
+      }),
+    )
+    .max(BROWSER_BATCH_MAX),
+})
+export type BrowserEventsInput = z.input<typeof browserEventsInput>
+
+/** What a report recorded and dropped, and whether recording is on for the client's next one. */
+export interface BrowserEventsResult {
+  recording: boolean
+  recorded: number
+  dropped: number
+}
 
 /** One recorded event as Seti keeps it: the catalogue's properties and the common ones. */
 export interface AnalyticsRecord {

@@ -8,11 +8,11 @@ import type { SetiControlLevel } from './seti-control.js'
  * What an agent may reach, each with a default for every agent, its credential's choice and a
  * per-agent override: ssh hosts of Seti's ssh config, AWS, MCP servers, context packs, plugins.
  */
-export const ACCESS_KINDS = ['ssh', 'aws', 'mcp', 'pack', 'plugin'] as const
+export const ACCESS_KINDS = ['ssh', 'nethost', 'aws', 'mcp', 'pack', 'plugin'] as const
 export type AccessKind = (typeof ACCESS_KINDS)[number]
 
 /** Security settings: only the user changes their defaults and overrides, never the EA. */
-export const SECURITY_ACCESS_KINDS: readonly AccessKind[] = ['ssh', 'aws']
+export const SECURITY_ACCESS_KINDS: readonly AccessKind[] = ['ssh', 'nethost', 'aws']
 
 export const isSecurityAccess = (kind: AccessKind) => SECURITY_ACCESS_KINDS.includes(kind)
 

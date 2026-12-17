@@ -1,17 +1,5 @@
 import type { AccessItem, AccessKind, AccessProfile } from '@seti/shared'
-import {
-  Blocks,
-  BookOpen,
-  CheckCheck,
-  Cloud,
-  Info,
-  ListX,
-  Puzzle,
-  RotateCcw,
-  SquareTerminal,
-  TriangleAlert,
-  type LucideIcon,
-} from 'lucide-react'
+import { CheckCheck, Info, ListX, RotateCcw, TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
@@ -26,14 +14,7 @@ import { SourceMark } from '@/panels/access/SourceMark'
 import { NotOnRuntime } from '@/panels/tasks/NotOnRuntime'
 import { McpSessionNote } from './McpSessionNote'
 import { reachKey } from './access'
-
-interface Group {
-  kind: AccessKind
-  title: string
-  icon: LucideIcon
-  hint: string
-  empty: ReactNode
-}
+import { ACCESS_GROUPS, type AccessGroup } from './access-groups'
 
 /** A group's explanation: a tooltip, or on touch screens a popover that a tap opens. */
 function About({ title, text }: { title: string; text: string }) {
@@ -54,63 +35,24 @@ function About({ title, text }: { title: string; text: string }) {
   )
 }
 
-export const KIND_ICONS: Record<AccessKind, LucideIcon> = {
-  ssh: SquareTerminal,
-  aws: Cloud,
-  mcp: Blocks,
-  pack: BookOpen,
-  plugin: Puzzle,
+/** What an empty group says, with a link to the page that adds its items. */
+function EmptyNote({ group }: { group: AccessGroup }) {
+  const { empty } = group
+  if (empty === null) {
+    return null
+  }
+  return (
+    <p className="text-muted-foreground">
+      {empty.text}
+      {empty.page !== undefined && (
+        <>
+          {' '}
+          <SettingsLink page={empty.page}>{empty.pageLabel}</SettingsLink>.
+        </>
+      )}
+    </p>
+  )
 }
-
-const GROUPS: readonly Group[] = [
-  {
-    kind: 'ssh',
-    title: 'SSH hosts',
-    icon: KIND_ICONS.ssh,
-    hint: "Hosts from Settings, SSH, off for every agent unless a host's Default is on or the agent's credential turns it on. Turning a host on also lets ssh pass through its jump hosts.",
-    empty: (
-      <>
-        No hosts yet; add them in <SettingsLink page="ssh">Settings, SSH</SettingsLink>.
-      </>
-    ),
-  },
-  {
-    kind: 'aws',
-    title: 'AWS',
-    icon: KIND_ICONS.aws,
-    hint: "Short-lived keys for the role in the agent's credential. Picking a credential with a role turns it on. Unsandboxed agents use this machine's own AWS instead.",
-    empty: '',
-  },
-  {
-    kind: 'mcp',
-    title: 'MCP servers',
-    icon: KIND_ICONS.mcp,
-    hint: "Servers the agent's sessions load; each is on by default unless Settings, MCP servers turns it off.",
-    empty: (
-      <>
-        No MCP servers yet; add them in <SettingsLink page="mcp">Settings, MCP servers</SettingsLink>.
-      </>
-    ),
-  },
-  {
-    kind: 'pack',
-    title: 'Context packs',
-    icon: KIND_ICONS.pack,
-    hint: "Reference material in the agent's prompt; a pack's Default under Context links it to every agent. Roles are picked under Role in the agent's settings.",
-    empty: 'No context packs yet.',
-  },
-  {
-    kind: 'plugin',
-    title: 'Plugins',
-    icon: KIND_ICONS.plugin,
-    hint: "Seti plugins loaded into the agent's sessions; their Default is in Settings, Plugins.",
-    empty: (
-      <>
-        No Seti plugins yet; add them in <SettingsLink page="plugins">Settings, Plugins</SettingsLink>.
-      </>
-    ),
-  },
-]
 
 const matches = (item: AccessItem, query: string) => `${item.name} ${item.detail ?? ''}`.toLowerCase().includes(query)
 
@@ -309,7 +251,7 @@ function BulkButtons({
 export function AccessList({
   items,
   onChange,
-  kinds = GROUPS.map((group) => group.kind),
+  kinds = ACCESS_GROUPS.map((group) => group.kind),
   query = '',
   busy = null,
   locked = () => null,
@@ -355,10 +297,10 @@ export function AccessList({
   owner?: string
 }) {
   const needle = query.trim().toLowerCase()
-  const groups = GROUPS.filter((group) => kinds.includes(group.kind)).flatMap((group) => {
+  const groups = ACCESS_GROUPS.filter((group) => kinds.includes(group.kind)).flatMap((group) => {
     const all = items.filter((item) => item.kind === group.kind)
     if (needle === '') {
-      return all.length === 0 && group.empty === '' ? [] : [{ group, all, rows: all }]
+      return all.length === 0 && group.empty === null ? [] : [{ group, all, rows: all }]
     }
     const rows = group.title.toLowerCase().includes(needle) ? all : all.filter((item) => matches(item, needle))
     return rows.length === 0 ? [] : [{ group, all, rows }]
@@ -399,7 +341,7 @@ export function AccessList({
               )}
             </h4>
             {rows.length === 0 ? (
-              <p className="text-muted-foreground">{group.empty}</p>
+              <EmptyNote group={group} />
             ) : (
               <ul
                 className={cn('min-w-0 rounded-lg border border-input', columns === 2 && 'grid md:grid-cols-2')}

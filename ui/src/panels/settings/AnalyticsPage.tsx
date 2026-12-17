@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { Switch } from '@/components/ui/switch'
 import { useBusy } from '@/hooks/useBusy'
+import { setUsageRecording } from '@/lib/usage-events'
 import { SettingRow, SettingsBody, SettingsCard, SettingsHeader } from './layout'
 
 const plural = (count: number, word: string) => `${String(count)} ${word}${count === 1 ? '' : 's'}`
@@ -65,7 +66,9 @@ export function AnalyticsPage() {
   const toggle = useCallback(
     async (recording: boolean) => {
       await run(async () => {
-        setState(await apiPut<AnalyticsState>('/analytics', { recording }))
+        const next = await apiPut<AnalyticsState>('/analytics', { recording })
+        setUsageRecording(next.recording)
+        setState(next)
       })
     },
     [run],

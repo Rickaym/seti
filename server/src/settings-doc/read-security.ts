@@ -1,9 +1,10 @@
-import { secretStateOf, type AccessKind, type SettingsSectionPath } from '@seti/shared'
+import { rulesText, secretStateOf, type AccessKind, type SettingsSectionPath } from '@seti/shared'
 import { accessCatalog } from '../agent-access.js'
 import { listConnections } from '../connections.js'
 import { credentialsOverview } from '../credential-profiles.js'
 import { now } from '../db.js'
 import { deviceInfo } from '../devices.js'
+import { networkHostsStatus } from '../network-hosts.js'
 import { publicAddresses } from '../public-addresses.js'
 import { secrets } from '../secrets.js'
 import { authEnforced } from '../seti-auth.js'
@@ -110,6 +111,18 @@ export const SECURITY_READERS: SectionReaders<
       ),
       keys: keys.map((key) => key.name),
       default_access: await defaultsOf('ssh'),
+    }
+  },
+  'security.network_hosts': async () => {
+    const { hosts } = await networkHostsStatus()
+    return {
+      hosts: Object.fromEntries(
+        hosts.map((host) => [
+          host.alias,
+          { address: host.address, kind: host.kind, ports: rulesText(host.rules), private: host.private },
+        ]),
+      ),
+      default_access: await defaultsOf('nethost'),
     }
   },
   'security.sharing': async () => ({ enabled: await shareSettings.enabled(now()) }),

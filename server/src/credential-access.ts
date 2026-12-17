@@ -9,7 +9,7 @@ export async function followedChoices(profileId: string, kind: AccessKind, own: 
   return { ...(await credentialAccess.of(profileId, kind)), ...own }
 }
 
-const LABEL: Record<StoredAccessKind, string> = { ssh: 'SSH', aws: 'AWS' }
+const LABEL: Record<StoredAccessKind, string> = { ssh: 'SSH', nethost: 'Network host', aws: 'AWS' }
 
 async function kindGain(task: Pick<Task, 'id' | 'profile_id'>, profileId: string, kind: StoredAccessKind) {
   const [own, before, after, defaults] = await Promise.all([
@@ -24,9 +24,11 @@ async function kindGain(task: Pick<Task, 'id' | 'profile_id'>, profileId: string
     .map((id) => (kind === 'aws' ? LABEL.aws : `${LABEL[kind]} ${id}`))
 }
 
-/** The SSH hosts, AWS and hosts that moving the agent to another credential would turn on. */
+/** The SSH and network hosts, AWS and hosts that moving the agent to another credential turns on. */
 export async function securityGain(task: Pick<Task, 'id' | 'profile_id'>, profileId: string): Promise<string[]> {
-  const kinds = SECURITY_ACCESS_KINDS.filter((kind): kind is StoredAccessKind => kind === 'ssh' || kind === 'aws')
+  const kinds = SECURITY_ACCESS_KINDS.filter(
+    (kind): kind is StoredAccessKind => kind === 'ssh' || kind === 'nethost' || kind === 'aws',
+  )
   const [gains, before, after] = await Promise.all([
     Promise.all(kinds.map(async (kind) => kindGain(task, profileId, kind))),
     credentialHosts.list(task.profile_id),

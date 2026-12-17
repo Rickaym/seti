@@ -13,6 +13,7 @@ import { hostItem, NO_LEVER, reachItem, switchOf, type ReachFacts } from './reac
 /** How the setup note of an agent another agent started names an item its starter lacked. */
 const HELD_LABEL: Readonly<Record<AccessKind, ((name: string) => string) | null>> = {
   ssh: (name) => `SSH ${name}`,
+  nethost: (name) => `Network host ${name}`,
   aws: () => 'AWS',
   mcp: (name) => `MCP ${name}`,
   plugin: (name) => `plugin ${name}`,
@@ -140,6 +141,25 @@ function mcpReach(facts: ReachFacts, item: AccessItem): ReachItem {
   const problem = item.session === null ? null : sessionWhy(item.name, item.session)
   return problem === null ? base : { ...base, state: 'limited', ...problem }
 }
+
+/**
+ * A network host: this machine's own reach outside the sandbox or on Host network, else its
+ * switch; one switched on reads limited, since Seti does not carry raw connections to it yet.
+ */
+function networkHostItem(facts: ReachFacts, item: AccessItem): ReachItem {
+  if (facts.isolation === 'none') {
+    return hostItem(facts, { key: keyOf(item), group: 'network', name: item.name, detail: item.detail })
+  }
+  const base = switchItem(facts, item, 'network')
+  if (facts.isolation === 'open') {
+    return { ...base, state: 'host', source: 'fixed', why: reachWhy('host_network'), lever: switchOf('host_network') }
+  }
+  return item.enabled ? { ...base, state: 'limited', why: reachWhy('net_not_carried'), lever: NO_LEVER } : base
+}
+
+/** The network hosts the user defined, for the Network group. */
+export const networkHostItems = (facts: ReachFacts): ReachItem[] =>
+  facts.access.items.filter((item) => item.kind === 'nethost').map((item) => networkHostItem(facts, item))
 
 /** The agent's SSH hosts and AWS, for the Keys group. */
 export function keyItems(facts: ReachFacts): ReachItem[] {

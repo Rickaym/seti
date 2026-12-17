@@ -35,6 +35,9 @@ function arm(taskId: string, endedAt: string, now: number): void {
   timers.set(taskId, timer)
 }
 
+/** Whether the agent's one reminder still waits to fire. */
+export const reminderArmed = (taskId: string) => timers.has(taskId)
+
 /** Turn-end listener: a turn that ended asking gets its reminder; any other end drops it. */
 export async function remindWhenAsking(taskId: string): Promise<void> {
   const task = await tasks.get(taskId)

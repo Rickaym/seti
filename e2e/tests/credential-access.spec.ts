@@ -22,7 +22,7 @@ test("a credential's access: an item its agents follow, back to the default, and
   await expect(aws).toContainText('Inherited')
   await expect(access.getByRole('switch', { name: 'AWS', exact: true })).not.toBeChecked()
 
-  const hosts = access.getByRole('region', { name: 'Hosts' })
+  const hosts = access.getByRole('region', { name: 'Hosts', exact: true })
   await hosts.getByLabel('Host to add').fill('api.payments.example')
   await hosts.getByRole('button', { name: 'Add' }).click()
   await expect(hosts).toContainText('api.payments.example')

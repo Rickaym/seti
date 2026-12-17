@@ -109,7 +109,37 @@ async def test_ssh_hosts_lists_hosts_with_their_keys_and_sets_and_changes_nothin
         "2 SSH hosts: jump at 10.0.0.1:22, on by default; as ops with the key ops; every agent of "
         "Default and Client gets it. k8s at 10.0.0.2:22 via jump; no key yet, so no agent can use it; "
         "its host key is not trusted yet. Only the user adds or changes SSH hosts, keys, trusted host "
-        "keys and the credentials that bundle hosts, in Settings under SSH and Credentials. You cannot."
+        "keys, network hosts and the credentials that bundle hosts, in Settings under SSH, Network "
+        "hosts and Credentials. You cannot. No network hosts yet."
+    )
+    assert fake_seti.writes() == []
+
+
+async def test_ssh_hosts_lists_network_hosts_with_their_ports_and_sets(
+    tools: EaTools, fake_seti: FakeSeti
+) -> None:
+    fake_seti.network_hosts = [
+        {
+            "alias": "staging-db",
+            "kind": "postgres",
+            "address": "db.example.com",
+            "rules": [{"protocol": "tcp", "from": 5432, "to": 5432}],
+            "default_enabled": False,
+            "sets": [{"id": "qa", "name": "QA"}],
+        },
+        {
+            "alias": "pbx",
+            "kind": "rtp",
+            "address": "10.0.5.7",
+            "rules": [{"protocol": "udp", "from": 10000, "to": 20000}],
+            "default_enabled": True,
+            "sets": [],
+        },
+    ]
+    listed = await tools.call("ssh_hosts", {})
+    assert listed.text.endswith(
+        "2 network hosts: staging-db (postgres) at db.example.com, TCP 5432; every agent of QA gets it. "
+        "pbx (rtp) at 10.0.5.7, UDP 10000-20000, on by default."
     )
     assert fake_seti.writes() == []
 
@@ -172,13 +202,15 @@ async def test_set_agent_access_says_when_nothing_changes(tools: EaTools, fake_s
     assert fake_seti.writes() == []
 
 
-async def test_set_agent_access_never_touches_ssh_or_aws(tools: EaTools, fake_seti: FakeSeti) -> None:
-    for kind, item in (("ssh", "k8s"), ("aws", "aws")):
+async def test_set_agent_access_never_touches_ssh_network_hosts_or_aws(
+    tools: EaTools, fake_seti: FakeSeti
+) -> None:
+    for kind, item in (("ssh", "k8s"), ("nethost", "staging-db"), ("aws", "aws")):
         refused = await tools.call(
             "set_agent_access", {"task": "logout", "kind": kind, "enable": [item], "confirmed": True}
         )
         assert not refused.ok
-        assert refused.text.startswith("Only the user gives an agent SSH hosts or AWS")
+        assert refused.text.startswith("Only the user gives an agent SSH hosts, network hosts or AWS")
     assert fake_seti.writes() == []
 
 

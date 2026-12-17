@@ -12,7 +12,14 @@ import { apiGet, apiPut, errorText } from '@/api'
 import { useMcpReports } from '@/lib/mcp-reports'
 import { toast } from '@/lib/toast'
 
-const KIND_WORD: Record<AccessKind, string> = { ssh: 'SSH', aws: 'AWS', mcp: 'MCP', pack: 'Pack', plugin: 'Plugin' }
+const KIND_WORD: Record<AccessKind, string> = {
+  ssh: 'SSH',
+  nethost: 'Network host',
+  aws: 'AWS',
+  mcp: 'MCP',
+  pack: 'Pack',
+  plugin: 'Plugin',
+}
 
 /** An item named with its kind, as a preview lists it: "SSH db-bastion", "AWS". */
 export const accessLabel = (item: { kind: AccessKind; name: string }) =>

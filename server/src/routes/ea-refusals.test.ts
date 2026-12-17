@@ -167,7 +167,7 @@ describe('security settings stay with the user', () => {
       { kind: 'ssh', id: 'box', enabled: false },
     ]) {
       expect(await refused(await sendRaw('POST', '/tasks', { ...base, access: [choice] }, EA))).toBe(
-        'The EA cannot choose ssh hosts or AWS for agents; the user does that in Seti',
+        'The EA cannot choose ssh hosts, network hosts or AWS for agents; the user does that in Seti',
       )
     }
     const byEa = await data<Task>(await sendRaw('POST', '/tasks', base, EA))
