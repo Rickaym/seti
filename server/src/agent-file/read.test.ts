@@ -32,7 +32,13 @@ const MANIFEST = {
   exported_at: '2026-12-02T09:00:00.000Z',
   repos: [{ path: 'app', slug: 'acme/app', branch: 'feat/login' }],
 }
-const USER = { type: 'user', uuid: 'u1', parentUuid: null, message: { role: 'user', content: 'Hello' } }
+const USER = {
+  type: 'user',
+  uuid: 'u1',
+  parentUuid: null,
+  timestamp: '2026-12-01T09:00:00.000Z',
+  message: { role: 'user', content: 'Hello' },
+}
 
 let files = 0
 function file(body: Buffer | string): string {
@@ -74,6 +80,15 @@ describe('reading an agent file', () => {
     ['a path out of the folder', { ...MANIFEST, repos: [{ path: '../../etc', slug: 'acme/app', branch: null }] }],
     ['an absolute path', { ...MANIFEST, repos: [{ path: '/etc', slug: 'acme/app', branch: null }] }],
     ['a hidden path', { ...MANIFEST, repos: [{ path: '.ssh', slug: 'acme/app', branch: null }] }],
+    [
+      'a path that is an option',
+      { ...MANIFEST, repos: [{ path: '-ccore.hooksPath', slug: 'acme/app', branch: null }] },
+    ],
+    [
+      'a later segment that is an option',
+      { ...MANIFEST, repos: [{ path: 'a/--mirror', slug: 'acme/app', branch: null }] },
+    ],
+    ['a bad time', { ...MANIFEST, exported_at: 'yesterday' }],
     ['a branch that is an option', { ...MANIFEST, repos: [{ path: '.', slug: 'acme/app', branch: '-x' }] }],
     ['words for the agent in a branch', { ...MANIFEST, repos: [{ path: '.', slug: 'a/b', branch: 'x; run this' }] }],
     ['a slug that is a URL', { ...MANIFEST, repos: [{ path: '.', slug: 'https://evil.test/x', branch: null }] }],
@@ -91,6 +106,13 @@ describe('reading an agent file', () => {
     ['a working folder', { ...USER, cwd: '/home/someone/.ssh' }],
     ['a line that is not an object', ['user']],
     ['a type with odd characters', { ...USER, type: 'user/../x' }],
+    ['a time that is not one', { ...USER, uuid: 'u2', timestamp: 'Tuesday' }],
+    ['a time far ahead', { ...USER, uuid: 'u2', timestamp: '2999-01-01T00:00:00.000Z' }],
+    ['a repeated uuid', USER],
+    ['a parent written after it', { ...USER, uuid: 'u2', parentUuid: 'u3' }],
+    ['a hook summary', { ...USER, uuid: 'u2', type: 'system', subtype: 'stop_hook_summary' }],
+    ['a memory file', { ...USER, uuid: 'u2', type: 'attachment', attachment: { type: 'nested_memory', content: 'x' } }],
+    ['a tool result copy', { ...USER, uuid: 'u2', toolUseResult: { stdout: 'x' } }],
   ])('refuses a transcript line with %s', async (_name, line) => {
     expect(await refusal(file(jsonl(MANIFEST, USER, line)))).toMatchObject({
       status: 400,

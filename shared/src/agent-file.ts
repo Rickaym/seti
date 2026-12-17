@@ -28,11 +28,11 @@ const branchName = z
   .regex(/^\w[\w./-]*$/)
   .refine((name) => !name.includes('..') && !name.endsWith('/') && !name.endsWith('.lock'), 'not a branch name')
 
-/** Where a clone sat inside the agent's folder: `.` or plain names joined by `/`, none hidden. */
+/** Where a clone sat in its folder: `.` or plain names joined by `/`, none hidden or an option. */
 const repoPath = z
   .string()
   .max(200)
-  .regex(/^(?:\.|[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*)$/)
+  .regex(/^(?:\.|\w[\w.-]{0,99}(?:\/\w[\w.-]{0,99})*)$/)
 
 export const agentFileRepo = z.strictObject({ path: repoPath, slug: githubSlug, branch: branchName.nullable() })
 export type AgentFileRepo = z.infer<typeof agentFileRepo>

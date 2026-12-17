@@ -1,25 +1,12 @@
 import { conversationSearchQuery, searchEmbedderInput } from '@seti/shared'
-import { Hono, type MiddlewareHandler } from 'hono'
-import { needsOrigin } from '../access.js'
+import { Hono } from 'hono'
 import { searchConversations } from '../conversation-search.js'
 import { userOnly } from '../ea-guard.js'
 import { applyEmbedder } from '../ea-index-pass.js'
 import { fail, ok, valid, validJson } from '../http.js'
+import { sameOriginOnly } from '../same-origin.js'
 import { embedderStatus, removeEmbedder, saveEmbedder, testEmbedder } from '../search-embedder.js'
 import { SearchSkipped } from '../search-gate.js'
-
-/**
- * Only Seti's own page may search: a browser says where a request came from in Sec-Fetch-Site,
- * and a request that does not must carry its own credential, not ride a session cookie.
- */
-const sameOriginOnly: MiddlewareHandler = async (c, next) => {
-  const site = c.req.header('sec-fetch-site')
-  if (site === undefined ? needsOrigin(c.req.path) : site !== 'same-origin') {
-    return fail(c, 403, 'Forbidden', "Search answers only Seti's own page")
-  }
-  await next()
-  return undefined
-}
 
 /** The embeddings endpoint is a credential: the EA, agents and mods neither read nor change it. */
 const embedderGuard = userOnly("see or change search's embeddings endpoint or its key")
@@ -36,7 +23,7 @@ export const searchRoutes = new Hono()
   )
   .get(
     '/',
-    sameOriginOnly,
+    sameOriginOnly("Search answers only Seti's own page"),
     userOnly("search every agent's conversation"),
     valid('query', conversationSearchQuery),
     async (c) => {

@@ -1,34 +1,106 @@
+import { isRecord } from '@seti/shared'
 import { z } from 'zod'
 
-/**
- * Lines of a Claude Code transcript an agent file carries: the conversation, its compaction
- * summaries and the records that say which tool results the model saw shortened. Everything else
- * describes this machine (file backups, titles, tags, queued input, modes, relocations, settings)
- * and stays behind.
- */
-const KEPT_TYPES = new Set(['user', 'assistant', 'system', 'summary', 'attachment', 'progress', 'content-replacement'])
+const DAY_MS = 24 * 60 * 60 * 1000
+const EARLIEST = Date.UTC(2020, 0, 1)
 
-/** Keys a moved line loses: where and how it ran here, and the session it belonged to. */
-const DROPPED_KEYS = new Set(['cwd', 'sessionId', 'permissionMode', 'forkedFrom', 'requestSessionId'])
+/** A time Claude Code wrote, from its first release to a day past now, so ordering stays sane. */
+const timestamp = z.iso
+  .datetime({ offset: true })
+  .refine((at) => Date.parse(at) >= EARLIEST && Date.parse(at) <= Date.now() + DAY_MS, 'not a plausible time')
 
-/** Keys that point at another line, which a dropped line's parent takes over. */
-const LINK_KEYS = ['parentUuid', 'logicalParentUuid', 'leafUuid'] as const
+const lineId = z.string().min(1).max(100)
+const block = z.looseObject({ type: z.string().max(60) })
+const content = z.union([z.string(), z.array(block)])
+const message = z.looseObject({ role: z.enum(['user', 'assistant']), content })
 
-const lineShape = z.looseObject({
-  type: z.string().regex(/^[a-z][a-z_-]{0,40}$/),
-  uuid: z.string().max(100).optional(),
-  parentUuid: z.string().max(100).nullable().optional(),
+const chain = {
+  uuid: lineId,
+  parentUuid: lineId.nullable(),
+  logicalParentUuid: lineId.nullable().optional(),
+  isSidechain: z.boolean().optional(),
+  timestamp,
+  userType: z.string().max(40).optional(),
+  version: z.string().max(40).optional(),
+  isMeta: z.boolean().optional(),
+}
+
+/** A prompt typed while a turn ran, which Claude Code folds in as an attachment. */
+const queuedCommand = z.strictObject({
+  type: z.literal('queued_command'),
+  prompt: content,
+  source_uuid: lineId.optional(),
+  commandMode: z.string().max(40).optional(),
+  isMeta: z.boolean().optional(),
 })
 
-export type TranscriptEntry = Record<string, unknown>
+/**
+ * Every line an agent file carries, each with only the keys resume reads: the conversation, the
+ * prompts queued during a turn, compaction boundaries and summaries. Progress lines, hook and
+ * memory attachments, file backups, titles, tags, modes, settings, tool-result copies and every
+ * key naming this machine stay behind on export and refuse the file on import.
+ */
+const LINES = {
+  user: z.strictObject({
+    type: z.literal('user'),
+    ...chain,
+    message,
+    isCompactSummary: z.boolean().optional(),
+    isVisibleInTranscriptOnly: z.boolean().optional(),
+  }),
+  assistant: z.strictObject({
+    type: z.literal('assistant'),
+    ...chain,
+    message,
+    requestId: z.string().max(200).optional(),
+    isApiErrorMessage: z.boolean().optional(),
+  }),
+  system: z.strictObject({
+    type: z.literal('system'),
+    ...chain,
+    subtype: z.literal('compact_boundary'),
+    content: z.string().max(10_000).optional(),
+    level: z.string().max(20).optional(),
+    compactMetadata: z
+      .strictObject({ trigger: z.string().max(40), preTokens: z.number() })
+      .partial()
+      .optional(),
+  }),
+  attachment: z.strictObject({ type: z.literal('attachment'), ...chain, attachment: queuedCommand }),
+  summary: z.strictObject({ type: z.literal('summary'), summary: z.string().max(10_000), leafUuid: lineId.optional() }),
+} as const
 
-/** The line as an agent file keeps it, or null for a line that stays behind or is not one. */
+type LineType = keyof typeof LINES
+const isLineType = (type: unknown): type is LineType => typeof type === 'string' && Object.hasOwn(LINES, type)
+
+export type TranscriptEntry = Record<string, unknown> & { type: LineType }
+
+/** The keys of `value` that `keys` names, so a nested record keeps nothing else. */
+function picked(value: unknown, keys: readonly string[]): unknown {
+  return isRecord(value)
+    ? Object.fromEntries(keys.filter((key) => Object.hasOwn(value, key)).map((k) => [k, value[k]]))
+    : value
+}
+
+/** The line cut to the keys its type allows, nested records included. */
+function projected(line: Record<string, unknown>, type: LineType): Record<string, unknown> {
+  const out = picked(line, Object.keys(LINES[type].shape)) as Record<string, unknown>
+  if (type === 'attachment') {
+    out.attachment = picked(line.attachment, Object.keys(queuedCommand.shape))
+  }
+  if (type === 'system' && line.compactMetadata !== undefined) {
+    out.compactMetadata = picked(line.compactMetadata, ['trigger', 'preTokens'])
+  }
+  return out
+}
+
+/** The line as an agent file keeps it, cut to its allowed keys; null for a line that stays behind. */
 export function keptEntry(value: unknown): TranscriptEntry | null {
-  const line = lineShape.safeParse(value)
-  if (!line.success || !KEPT_TYPES.has(line.data.type)) {
+  if (!isRecord(value) || !isLineType(value.type)) {
     return null
   }
-  return Object.fromEntries(Object.entries(line.data).filter(([key]) => !DROPPED_KEYS.has(key)))
+  const line = LINES[value.type].safeParse(projected(value, value.type))
+  return line.success ? line.data : null
 }
 
 /** A checked line of an agent file, or why it was refused, as the end of a sentence. */
@@ -36,47 +108,34 @@ type Checked = { entry: TranscriptEntry; refusal: null } | { entry: null; refusa
 
 const refusedLine = (refusal: string): Checked => ({ entry: null, refusal })
 
-/**
- * A line of an agent file from elsewhere, taken only as an export writes it. A key an export
- * drops, such as a permission mode, refuses the line.
- */
+/** A line of an agent file from elsewhere, taken only exactly as an export writes one. */
 export function strictEntry(value: unknown): Checked {
-  const line = lineShape.safeParse(value)
-  if (!line.success) {
+  if (!isRecord(value)) {
     return refusedLine('is not a transcript line')
   }
-  if (!KEPT_TYPES.has(line.data.type)) {
+  if (!isLineType(value.type)) {
     return refusedLine('holds a kind of record agent files do not carry')
   }
-  const extra = Object.keys(line.data).find((key) => DROPPED_KEYS.has(key))
-  return extra === undefined
-    ? { entry: line.data, refusal: null }
-    : refusedLine(`sets ${extra}, which agent files do not carry`)
-}
-
-/** The uuid and parent of a line that stays behind, so its children can skip over it. */
-export function droppedLink(value: unknown): [string, string | null] | null {
-  const line = lineShape.safeParse(value)
-  return line.success && typeof line.data.uuid === 'string' ? [line.data.uuid, line.data.parentUuid ?? null] : null
-}
-
-/** Points every link at a dropped line to the nearest kept line above it, so the chain holds. */
-export function relink(entries: readonly TranscriptEntry[], dropped: ReadonlyMap<string, string | null>) {
-  const above = (uuid: string): string | null => {
-    let at: string | null = uuid
-    for (let hops = 0; at !== null && dropped.has(at) && hops <= dropped.size; hops++) {
-      at = dropped.get(at) ?? null
+  const line = LINES[value.type].safeParse(value)
+  if (!line.success) {
+    const issue = line.error.issues[0]
+    const key = issue?.path[0]
+    if (issue?.code === 'unrecognized_keys' || typeof key !== 'string') {
+      return refusedLine('sets a key agent files do not carry')
     }
-    return at
+    return refusedLine(`has a ${key} that is not valid`)
   }
-  return entries.map((entry) => {
-    const moved = LINK_KEYS.filter((key) => typeof entry[key] === 'string' && dropped.has(entry[key]))
-    return moved.length === 0
-      ? entry
-      : { ...entry, ...Object.fromEntries(moved.map((key) => [key, above(String(entry[key]))])) }
-  })
+  return { entry: line.data, refusal: null }
 }
+
+/** The uuid a line names, valid or not, so a duplicate or a dropped line's children are known. */
+export const uuidOf = (value: unknown): string | null =>
+  isRecord(value) && typeof value.uuid === 'string' && value.uuid.length <= 100 ? value.uuid : null
+
+/** The parent a line names, or null. */
+export const parentOf = (value: unknown): string | null =>
+  isRecord(value) && typeof value.parentUuid === 'string' ? value.parentUuid : null
 
 /** The line written into this machine's transcript of session `sessionId` in folder `cwd`. */
-export const placedEntry = (entry: TranscriptEntry, sessionId: string, cwd: string): TranscriptEntry =>
+export const placedEntry = (entry: TranscriptEntry, sessionId: string, cwd: string): Record<string, unknown> =>
   entry.type === 'summary' ? entry : { ...entry, cwd, sessionId }

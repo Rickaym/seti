@@ -333,40 +333,52 @@ between two steps; an interrupt; a hook at subagent start.
 - ENT-33: Export (`GET /api/tasks/<id>/export`) MUST answer one gzip file of JSON lines, the
   agent file: a manifest first (`format` `seti-agent`, `version` 1, the Seti version, `runtime`,
   `model`, `title`, `created_at`, `exported_at`, and `repos`, each GitHub clone in the agent's
-  folder by its path inside it, `owner/repo` and branch), then the lines of the agent's Claude
-  Code transcript the conversation needs to resume: user, assistant, system, summary,
-  attachment, progress and content-replacement lines, with links past a dropped line pointing at
-  its nearest kept parent. Every other line stays behind, as do each line's `cwd`, `sessionId`,
-  `permissionMode`, `forkedFrom` and `requestSessionId`, and credentials in the text are
-  redacted as transcripts are. The file holds no folder contents, settings, access, permission
-  rules, credentials, connection values, environment, group chat or other agent's conversation.
-  The transcript is read only as a regular file in a plain folder, never through a link (409).
-  An agent of another runtime, or with no transcript yet, MUST be refused (400, 409), and its
-  More menu and actions sheet show no Export. A transcript past the import caps (ENT-34) MUST
-  be refused (413) rather than written. Each export is audited as `task.exported` with the
-  sizes and counts, never the text. Only the user exports: the EA, agents, mods and paired
-  devices MUST be refused (403) on the route, so the EA has no tool for it.
+  folder by its path inside it, `owner/repo` and branch), checked against the schema an import
+  holds it to, then the lines of the agent's Claude Code transcript the conversation needs to
+  resume: user and assistant lines, compaction boundaries, summaries and prompts queued during a
+  turn. Each kept line carries only the keys its type allows (its ids, links, time, Claude Code
+  version, sidechain and meta marks, and its message); every other line type (progress, hook
+  summaries, memory and other attachments, file backups, titles, tags, modes, settings) and every
+  other key (working folder, session id, branch, permission mode, tool-result copies) stays
+  behind. Seti reads the transcript in one pass in the order it was written: a dropped line hands
+  its children its nearest kept parent, resolved as it is read; a link to a line not read yet
+  resolves to none; and a repeated uuid drops the later line, so the chain holds and the work
+  stays linear. Credentials of known shapes in the text are redacted as transcripts are. The file
+  holds no folder contents, settings, access, permission rules, stored credentials or connection
+  values, environment, group chat or other agent's conversation; a stored value that a tool
+  printed in the conversation without a credential's shape stays in it. The transcript is read
+  only as a regular file in a plain folder, never through a link, FIFO or device (409), only up
+  to the size it had when opened and at most 256 MB on disk, split on bytes, so a line over 8 MB
+  or a millionth line refuses the export (413) before any of it becomes text. An agent of another
+  runtime, or with no transcript yet, MUST be refused (400, 409), and its More menu and actions
+  sheet show no Export. A transcript past the import caps (ENT-34) MUST be refused (413) rather
+  than written. Each export is audited as `task.exported` with the sizes and counts, never the
+  text. Only the user exports: the EA, agents, mods and paired devices MUST be refused (403) on
+  the route, so the EA has no tool for it, and so is a request a browser does not mark as from
+  Seti's own page (`Sec-Fetch-Site` other than `same-origin`, or none on a cookie session).
   Why: an export carries the user's conversation out of Seti, which is the user's call, as a
-  share link is.
+  share link is, and it reads a file the agent can write, so no other page may start one.
 - ENT-34: Import's From file (`POST /api/sessions/import-file` with an `upload_id` from
   `/api/uploads`, and an optional `workspace_id`) MUST treat the file as untrusted input from
   another machine: at most 25 MB sent, 128 MB unpacked, 100,000 lines and 8 MB a line; the
-  manifest checked strictly (unknown keys refused; a repo path is `.` or plain names with none
-  hidden; a branch, slug, model and version are plain words with no spaces); any other format or
-  version refused whole with the version named; and every transcript line one an export writes,
-  so a line of another kind or one that sets a key an export drops, such as a permission mode or
-  a session id, refuses the whole file (400). Nothing in the file chooses a path, an id, a
-  setting or an access: the new agent gets generated ids, a fresh folder of its own as a new
-  agent does (TURN-9), the Claude runtime, and the install's defaults for credential, sandbox,
-  Seti control, access and context packs, exactly as an agent started with no choices. Seti
-  writes the conversation as a new session file in the project folder of that folder, readable
-  by the owner alone and never over an existing file, builds the chat from it as a session
-  import does, and leaves the agent idle; a file whose conversation shows nothing is refused.
-  The agent's context MUST start by saying it moved from another Seti, that its folder started
-  empty, and which repositories to clone on which branch. The staged upload is removed either
-  way. Each load is audited as `task.imported_file` with the sizes, counts and repositories,
-  never the text. Only the user loads a file: the EA, agents, mods and paired devices MUST be
-  refused (403).
+  manifest checked strictly (unknown keys refused; times are ISO; a repo path is `.` or plain
+  names, each starting with a letter, digit or underscore; a branch, slug, model and version are
+  plain words with no spaces); any other format or version refused whole with the version named;
+  and every transcript line exactly as an export writes one: a line of another type, a key its
+  type does not allow, a time that is not ISO or lies before 2020 or more than a day ahead, a
+  repeated uuid, or a parent that is not an earlier line refuses the whole file (400). Nothing in
+  the file chooses a path, an id, a setting or an access: the new agent gets generated ids, a
+  fresh folder of its own as a new agent does (TURN-9), the Claude runtime, and the install's
+  defaults for credential, sandbox, Seti control, access and context packs, exactly as an agent
+  started with no choices. Seti writes the conversation as a new session file in the project
+  folder of that folder, readable by the owner alone and never over an existing file, builds the
+  chat from it as a session import does, and leaves the agent idle; a file whose conversation
+  shows nothing is refused. A load that fails partway MUST take back what it made: the task row,
+  the agent's folder, the session file and a project folder it created. The agent's context MUST
+  start by saying it moved from another Seti, that its folder started empty, and which
+  repositories to clone on which branch. The staged upload is removed either way. Each load is
+  audited as `task.imported_file` with the sizes, counts and repositories, never the text. Only
+  the user loads a file: the EA, agents, mods and paired devices MUST be refused (403).
 
 ### 3.3 Requests
 

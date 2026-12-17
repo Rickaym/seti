@@ -1,6 +1,4 @@
-import fs from 'node:fs'
 import path from 'node:path'
-import readline from 'node:readline'
 import { promisify } from 'node:util'
 import zlib from 'node:zlib'
 import {
@@ -8,21 +6,27 @@ import {
   AGENT_FILE_LIMITS,
   AGENT_FILE_SUFFIX,
   AGENT_FILE_VERSION,
+  agentFileManifest,
   agentFileRepo,
+  clip,
   formatBytes,
+  oneLine,
   type AgentFileManifest,
   type AgentFileRepo,
   type Task,
 } from '@seti/shared'
+import type { z } from 'zod'
 import { audit } from '../audit.js'
 import { CLAUDE_HOME, SETI_SOURCE_DIR } from '../config.js'
 import { reposIn } from '../git-state.js'
 import { HttpError } from '../http.js'
 import { productVersionOf } from '../product-version.js'
-import { droppedLink, keptEntry, relink, type TranscriptEntry } from '../runtimes/claude/transcript-entries.js'
+import { exportChain } from '../runtimes/claude/transcript-chain.js'
+import type { TranscriptEntry } from '../runtimes/claude/transcript-entries.js'
 import { scrubValue } from '../scrub.js'
 import { transcriptOf } from '../session-files.js'
 import { cloneHead } from '../sweeps/clone-places.js'
+import { openTranscript, tooLong, transcriptLines } from './transcript-reader.js'
 
 const gzip = promisify(zlib.gzip)
 
@@ -56,38 +60,6 @@ export const exportDeps: ExportDeps = {
   now: () => new Date(),
 }
 
-const tooLong = (what: string) =>
-  new HttpError(413, `This agent's conversation is too long to export: ${what}. Compact it first, then export again.`)
-
-const NOT_PLAIN = "This agent's transcript is not a plain file, so Seti does not read it"
-
-const noLink = <T>(open: () => T): T => {
-  try {
-    return open()
-  } catch (e) {
-    throw e instanceof Error && 'code' in e && e.code === 'ELOOP' ? new HttpError(409, NOT_PLAIN) : e
-  }
-}
-
-/** Past this a transcript is not read at all, so one line with no break cannot fill memory. */
-const TRANSCRIPT_READ_MAX = 512 * 1024 * 1024
-
-/** Opens the transcript only as the regular file it names, never through a link an agent planted. */
-function openTranscript(file: string): number {
-  const dir = fs.lstatSync(path.dirname(file), { throwIfNoEntry: false })
-  if (dir?.isDirectory() !== true) {
-    throw new HttpError(409, "This agent's transcript is not in a plain folder, so Seti does not read it")
-  }
-  const flags = fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK
-  const fd = noLink(() => fs.openSync(file, flags))
-  const stat = fs.fstatSync(fd)
-  if (!stat.isFile() || stat.size > TRANSCRIPT_READ_MAX) {
-    fs.closeSync(fd)
-    throw stat.isFile() ? tooLong(`over ${formatBytes(TRANSCRIPT_READ_MAX)} on disk`) : new HttpError(409, NOT_PLAIN)
-  }
-  return fd
-}
-
 const parsed = (line: string): unknown => {
   try {
     return JSON.parse(line)
@@ -97,10 +69,7 @@ const parsed = (line: string): unknown => {
 }
 
 /** Why the lines kept so far break a cap an import holds, or null while they fit. */
-function overCap(line: string, kept: number, bytes: number): string | null {
-  if (Buffer.byteLength(line) > AGENT_FILE_LIMITS.lineBytes) {
-    return `one message is over ${formatBytes(AGENT_FILE_LIMITS.lineBytes)}`
-  }
+function overCap(kept: number, bytes: number): string | null {
   if (kept + 1 >= AGENT_FILE_LIMITS.lines) {
     return `over ${String(AGENT_FILE_LIMITS.lines - 1)} lines`
   }
@@ -110,28 +79,21 @@ function overCap(line: string, kept: number, bytes: number): string | null {
 /** The transcript's lines an agent file carries, credentials redacted, the chain kept whole. */
 async function transcriptEntries(file: string): Promise<TranscriptEntry[]> {
   const kept: TranscriptEntry[] = []
-  const dropped = new Map<string, string | null>()
+  const chain = exportChain()
   let bytes = 0
-  const input = fs.createReadStream('', { fd: openTranscript(file) })
-  for await (const line of readline.createInterface({ input, crlfDelay: Infinity })) {
-    const value = parsed(line)
-    const entry = keptEntry(value)
+  for await (const line of transcriptLines(openTranscript(file))) {
+    const entry = chain.add(parsed(line))
     if (entry === null) {
-      const link = droppedLink(value)
-      if (link !== null) {
-        dropped.set(...link)
-      }
       continue
     }
     bytes += Buffer.byteLength(line)
-    const over = overCap(line, kept.length, bytes)
+    const over = overCap(kept.length, bytes)
     if (over !== null) {
-      input.destroy()
       throw tooLong(over)
     }
     kept.push(scrubValue(entry))
   }
-  return relink(kept, dropped)
+  return kept
 }
 
 /** A file name from the agent's title: plain lower-case words joined by dashes. */
@@ -163,23 +125,33 @@ function exportSource(task: Task): string {
   return file
 }
 
+/** The words a manifest field must keep, or null where the agent's own value breaks them. */
+const fitting = <T>(schema: z.ZodType<T>, value: unknown): T | null => schema.safeParse(value).data ?? null
+
+/** The manifest, checked against the schema an import holds it to, so the other side takes it. */
+async function manifestOf(task: Task, deps: ExportDeps): Promise<AgentFileManifest> {
+  const shape = agentFileManifest.shape
+  const title = clip(oneLine(task.title), 200).trim()
+  return agentFileManifest.parse({
+    format: AGENT_FILE_FORMAT,
+    version: AGENT_FILE_VERSION,
+    seti_version: fitting(shape.seti_version, deps.version()) ?? '0.0.0',
+    runtime: 'claude',
+    model: fitting(shape.model, task.model ?? task.requested_model),
+    title: title === '' ? 'Agent' : title,
+    created_at: task.created_at,
+    exported_at: deps.now().toISOString(),
+    repos: await deps.repos(task.cwd),
+  })
+}
+
 /**
  * One gzip file holding the agent's manifest and its Claude Code conversation, the user's own
  * download: no folder contents, settings, access, credentials or other agents' chat.
  */
 export async function exportAgent(task: Task, deps: ExportDeps = exportDeps): Promise<ExportedAgent> {
   const entries = await transcriptEntries(exportSource(task))
-  const manifest: AgentFileManifest = {
-    format: AGENT_FILE_FORMAT,
-    version: AGENT_FILE_VERSION,
-    seti_version: deps.version(),
-    runtime: 'claude',
-    model: task.model ?? task.requested_model,
-    title: task.title,
-    created_at: task.created_at,
-    exported_at: deps.now().toISOString(),
-    repos: await deps.repos(task.cwd),
-  }
+  const manifest = await manifestOf(task, deps)
   const text = `${[manifest, ...entries].map((line) => JSON.stringify(line)).join('\n')}\n`
   const unpacked = Buffer.byteLength(text)
   if (unpacked > AGENT_FILE_LIMITS.unpackedBytes) {

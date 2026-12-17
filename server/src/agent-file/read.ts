@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import { Writable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import { setImmediate } from 'node:timers/promises'
 import zlib from 'node:zlib'
 import {
   AGENT_FILE_FORMAT,
@@ -12,6 +13,7 @@ import {
   type AgentFileManifest,
 } from '@seti/shared'
 import { HttpError } from '../http.js'
+import { importChain } from '../runtimes/claude/transcript-chain.js'
 import { strictEntry, type TranscriptEntry } from '../runtimes/claude/transcript-entries.js'
 
 /** An agent file as read and checked: its manifest and the transcript lines it carries. */
@@ -21,6 +23,9 @@ export interface AgentFile {
 }
 
 const refused = (detail: string) => new HttpError(400, detail)
+
+/** Lines checked between turns of the event loop, so a large file never holds it for long. */
+const YIELD_EVERY = 500
 
 const NOT_AN_AGENT_FILE = 'This is not a Seti agent file; export the agent from its More menu and load that file'
 
@@ -97,14 +102,20 @@ export async function readAgentFile(file: string): Promise<AgentFile> {
   }
   const [head = '', ...rest] = lines
   const manifest = manifestOf(json(head, 1))
-  const entries = rest.map((line, index) => {
+  const chain = importChain()
+  const entries: TranscriptEntry[] = []
+  for (const [index, line] of rest.entries()) {
     const at = index + 2
     const checked = strictEntry(json(line, at))
-    if (checked.refusal !== null) {
-      throw refused(`Line ${String(at)} of the agent file ${checked.refusal}`)
+    const refusal = checked.entry === null ? checked.refusal : chain.refusal(checked.entry)
+    if (refusal !== null || checked.entry === null) {
+      throw refused(`Line ${String(at)} of the agent file ${refusal ?? 'is not valid'}`)
     }
-    return checked.entry
-  })
+    entries.push(checked.entry)
+    if (at % YIELD_EVERY === 0) {
+      await setImmediate()
+    }
+  }
   if (!entries.some((entry) => entry.type === 'user')) {
     throw refused('The agent file holds no conversation')
   }

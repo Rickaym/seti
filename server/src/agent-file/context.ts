@@ -4,7 +4,7 @@ import { agentMoves } from '../store/agent-moves.js'
 
 function clone(repo: AgentFileRepo): string {
   const branch = repo.branch === null ? '' : ` on branch ${repo.branch}`
-  return `github.com/${repo.slug}${branch} (it sat at ${repo.path})`
+  return `github.com/${repo.slug}${branch} (it sat in a folder named "${repo.path}")`
 }
 
 /** Tells an agent loaded from an agent file that it moved, and what to clone into its new folder. */

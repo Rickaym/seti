@@ -6,12 +6,13 @@ import { AGENT_FILE_SUFFIX, type AgentFileManifest, type StagedUpload, type Task
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import type * as access from '../access.js'
 import { createApp } from '../app.js'
-import { CLAUDE_HOME } from '../config.js'
+import { AGENTS_ROOT, CLAUDE_HOME } from '../config.js'
 import { messages, tasks } from '../db.js'
 import { projectSlug } from '../sandbox-mounts.js'
+import { agentMoves } from '../store/agent-moves.js'
 import { auditEvents } from '../store/audit.js'
 import { userApi } from '../test-api.js'
-import { EA_AUTH } from '../test-auth.js'
+import { EA_AUTH, USER_AUTH } from '../test-auth.js'
 import { fromDevice, pairedDevice } from '../test-device.js'
 import { stageUpload } from '../uploads.js'
 import { movedContext } from './context.js'
@@ -140,6 +141,8 @@ async function staged(body: Buffer, name = `login-fix${AGENT_FILE_SUFFIX}`): Pro
   return stageUpload(new Blob([new Uint8Array(body)]).stream(), { name })
 }
 
+const entries = (dir: string) => (fs.existsSync(dir) ? fs.readdirSync(dir).sort((a, b) => a.localeCompare(b)) : [])
+
 const chatOf = async (taskId: string) =>
   (await messages.firstAfter(taskId, 0, 100)).map((row) => [row.kind, JSON.stringify(row.payload)])
 
@@ -185,7 +188,9 @@ describe('agent files', () => {
     expect(chat[0]?.[1]).toContain('Fix the login redirect')
     expect(chat[1]?.[1]).toContain('"name":"Bash"')
     expect(chat[3]?.[1]).toContain('The redirect keeps the return path now.')
-    expect(await movedContext(loaded.id)).toContain('github.com/acme/app on branch feat/login (it sat at app)')
+    expect(await movedContext(loaded.id)).toContain(
+      'github.com/acme/app on branch feat/login (it sat in a folder named "app")',
+    )
     expect(await movedContext(task.id)).toBeNull()
 
     await auditEvents.settled()
@@ -200,8 +205,8 @@ describe('agent files', () => {
     expect(fs.existsSync(path.join(process.env.SETI_HOME ?? '', 'uploads', upload.id))).toBe(false)
   })
 
-  it('keeps secrets, other agents and settings out of the file', async () => {
-    process.env.SETI_TEST_CANARY = `${CANARY}-env`
+  it('keeps other agents, Seti rows and credential-shaped values out of the file', async () => {
+    process.env.SETI_TEST_TOKEN = `${CANARY}-env`
     await api.sendOk('POST', '/connections', {
       name: 'vendor',
       kind: 'key',
@@ -211,13 +216,36 @@ describe('agent files', () => {
     })
     const other = await sourceAgent((sessionId, cwd) => transcript(sessionId, cwd, `${CANARY}-other-chat`))
     await messages.insert(other.id, { kind: 'prompt', payload: { text: `${CANARY}-other-row` } }, [])
-    const task = await sourceAgent((sessionId, cwd) => transcript(sessionId, cwd, TOKEN))
+    const echoed = [TOKEN, `VENDOR_KEY=${CANARY}-connection`, `export SETI_TEST_TOKEN=${CANARY}-env`].join('\n')
+    const task = await sourceAgent((sessionId, cwd) => transcript(sessionId, cwd, `\n${echoed}`))
     await messages.insert(task.id, { kind: 'prompt', payload: { text: `${CANARY}-seti-row` } }, [])
     const { text } = await exportedLines(task)
     expect(text).not.toContain(CANARY)
     expect(text).not.toContain(TOKEN)
-    expect(text).toContain('app ')
-    delete process.env.SETI_TEST_CANARY
+    expect(text).toContain('VENDOR_KEY=[redacted]')
+    delete process.env.SETI_TEST_TOKEN
+  })
+
+  it("answers an export only to Seti's own page", async () => {
+    const task = await sourceAgent()
+    const from = (site: string) => ({ host: 'localhost', ...USER_AUTH, 'sec-fetch-site': site })
+    for (const site of ['cross-site', 'same-site', 'none']) {
+      expect((await exported(task, from(site))).status).toBe(403)
+    }
+    expect((await exported(task, from('same-origin'))).status).toBe(200)
+  })
+
+  it('takes back everything a failed import made', async () => {
+    const task = await sourceAgent()
+    const { text } = await exportedLines(task)
+    const projects = path.join(CLAUDE_HOME, 'projects')
+    const before = { tasks: (await tasks.list()).length, roots: entries(AGENTS_ROOT), projects: entries(projects) }
+    vi.spyOn(agentMoves, 'add').mockRejectedValue(new Error('disk gone'))
+    const upload = await staged(zlib.gzipSync(text))
+    expect((await api.send('POST', '/sessions/import-file', { upload_id: upload.id })).status).toBe(500)
+    expect({ tasks: (await tasks.list()).length, roots: entries(AGENTS_ROOT), projects: entries(projects) }).toEqual(
+      before,
+    )
   })
 
   it('refuses the EA, agents, mods and devices on both routes', async () => {
