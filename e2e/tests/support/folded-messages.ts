@@ -33,6 +33,19 @@ const LONG_TEAM = [
   TAILS.team,
 ].join('\n')
 
+/** A message that opens with a block taller than three lines: code, then a table. */
+export const BLOCK_TEAM = [
+  '```',
+  ...Array.from({ length: 14 }, (_, i) => `step_${String(i + 1)}()`),
+  '```',
+  '',
+  '| Shard | State |',
+  '| --- | --- |',
+  ...Array.from({ length: 8 }, (_, i) => `| ${String(i + 1)} | waiting |`),
+  '',
+  'Blocks first, then this line.',
+].join('\n')
+
 /** An idle agent whose chat holds long and short messages from other parties, and its own. */
 export async function seedFoldedChat(title: string): Promise<string> {
   const db = openSeedDb()
@@ -52,6 +65,8 @@ export async function seedFoldedChat(title: string): Promise<string> {
   await db.message(id, 'input', JSON.stringify(team), at(2))
   const short: TeamInput = { ...team, body: 'Thanks, all good.', message_id: 2 }
   await db.message(id, 'input', JSON.stringify(short), at(3))
+  const blocks: TeamInput = { ...team, body: BLOCK_TEAM, message_id: 3 }
+  await db.message(id, 'input', JSON.stringify(blocks), at(3))
   const seti: SetiInput = {
     source: 'seti',
     kind: 'allowed',
@@ -90,5 +105,5 @@ export async function expectFolded(entry: Locator): Promise<void> {
   await expect(entry.getByRole('button', { name: 'Show more' })).toHaveAttribute('aria-expanded', 'false')
   const shown = await shownLines(entry)
   expect(shown.cut, 'text runs past the fold').toBe(true)
-  expect(shown.lines, 'three lines show, with room for paragraph spacing').toBeLessThanOrEqual(4)
+  expect(shown.lines, 'three lines show, with room for paragraph spacing').toBeLessThanOrEqual(5)
 }

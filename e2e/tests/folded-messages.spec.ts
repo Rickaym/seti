@@ -14,6 +14,10 @@ test('long messages from other parties fold to three lines and open in place', a
     'a message that fits has no control',
   ).toHaveCount(0)
 
+  const blocks = entryWith(page, 'step_1()')
+  await expect(blocks.locator('pre').first(), 'the code block has loaded').toBeAttached()
+  await expectFolded(blocks)
+
   const own = transcriptOf(page).locator('[data-own-message]')
   const brief = own.filter({ hasText: 'Written by the EA' })
   await expect(brief.getByRole('button', { name: 'Show more' }), 'a message the EA wrote folds').toBeVisible()

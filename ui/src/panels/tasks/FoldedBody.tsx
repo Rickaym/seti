@@ -5,12 +5,13 @@ import { FindFocusContext } from '@/hooks/useFindMarks'
 import { cn } from '@/lib/utils'
 import { KeepViewContext } from '@/panels/tasks/fold-context'
 
-/** Whether the closed text runs past its three lines. */
+/** Whether the closed text runs past its fold: three lines, or the same height of blocks. */
 const runsOver = (el: HTMLElement) => el.scrollHeight > el.clientHeight + 1
 
 /**
- * A message another party put in the chat, cut to three lines with Show more until opened. The
- * whole text stays in the page, so find, selection and copy see all of it.
+ * A message another party put in the chat, cut to three lines with Show more until opened; a code
+ * block or table, which lines cannot cut, is cut by height. The whole text stays in the page, so
+ * find, selection and copy see all of it.
  */
 export function FoldedBody({ children, className }: { children: ReactNode; className?: string }) {
   const [open, setOpen] = useState(false)
@@ -71,7 +72,12 @@ export function FoldedBody({ children, className }: { children: ReactNode; class
 
   return (
     <div className={className}>
-      <div ref={body} id={id} data-folded={open ? undefined : ''} className={cn(!open && 'line-clamp-3')}>
+      <div
+        ref={body}
+        id={id}
+        data-folded={open ? undefined : ''}
+        className={cn(!open && 'line-clamp-3 max-h-[4.5lh] overflow-hidden')}
+      >
         <div>{children}</div>
       </div>
       {(over || open) && (
