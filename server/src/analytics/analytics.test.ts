@@ -107,11 +107,12 @@ describe('usage analytics', () => {
   it('carries the surface the client names on a write and the user as its actor', async () => {
     const end = { reason: 'hang-up', auto: false, hidden: true, duration_s: 95, hidden_s: 10 }
     await api.sendOk('PUT', '/ea/call-end', end, { ...USER_AUTH, 'x-seti-surface': 'phone' })
-    const [record] = (await state()).recent
+    const [write, record] = (await state()).recent
     expect(record).toMatchObject({
       event: 'ea_call_ended',
       properties: { ended: 'hang-up', auto: false, background: true, duration_s: 95, surface: 'phone', actor: 'user' },
     })
+    expect(write).toMatchObject({ event: 'api_write', properties: { route: '/api/ea/call-end', surface: 'phone' } })
   })
 
   it('counts a decided permission request with how long it waited and none of its text', async () => {

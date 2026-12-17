@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { WORK_EVENTS } from './analytics-work.js'
 import { eaCallEndInput } from './ea-call.js'
 
 /** Where the user acted: a phone-sized touch screen, anything else, or no person at all. */
@@ -122,9 +123,12 @@ export const ANALYTICS_EVENTS = {
     settings_page: z.enum(ANALYTICS_SETTINGS_PAGES).nullable(),
   }),
   client_error: z.strictObject({ class: z.enum(CLIENT_ERROR_CLASSES), screen: z.enum(ANALYTICS_SCREENS) }),
+  ...WORK_EVENTS,
 }
 
 export type AnalyticsEventName = keyof typeof ANALYTICS_EVENTS
+
+export { isLocalOnly } from './analytics-work.js'
 export type AnalyticsProps<N extends AnalyticsEventName> = z.input<(typeof ANALYTICS_EVENTS)[N]>
 
 /** The only events a client may report; every other event is the server's own (ANL-10). */
@@ -166,6 +170,8 @@ export interface AnalyticsRecord {
   event: AnalyticsEventName
   distinct_id: string
   timestamp: string
+  /** Sign-in and security events: kept on this install and never sent anywhere (ANL-12). */
+  local_only: boolean
   properties: Record<string, string | number | boolean | null>
 }
 

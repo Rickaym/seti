@@ -4,13 +4,15 @@ import { inBackground, onShutdown } from '../background.js'
 import { pruneAnalytics } from './keep.js'
 import { loadAnalytics } from './settings.js'
 import { flushAnalytics, withSurface } from './track.js'
+import { trackWrite } from './work.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
 let started = false
 
-/** Keeps the surface the client named for the request (ANL-5). */
-export const analyticsSurface: MiddlewareHandler = async (c, next) => withSurface(c.req.header(SURFACE_HEADER), next)
+/** Keeps the surface the client named for the request, and counts it if it is a write (ANL-5). */
+export const analyticsSurface: MiddlewareHandler = async (c, next) =>
+  withSurface(c.req.header(SURFACE_HEADER), async () => trackWrite(c, next))
 
 /** Loads the switch and prunes daily; later calls do nothing. */
 export function startAnalytics(): void {

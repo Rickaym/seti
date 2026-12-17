@@ -77,9 +77,9 @@ describe('browser usage events', () => {
     const end = { reason: 'hang-up', auto: false, hidden: false, duration_s: 30, hidden_s: null }
     await api.sendOk('PUT', '/ea/call-end', end)
     const after = await state()
-    expect(after.kept).toBe(before.kept + CLIENT_MINUTE + 1)
+    expect(after.kept).toBe(before.kept + CLIENT_MINUTE + 2)
     expect(after.dropped).toBe(before.dropped + 70 - CLIENT_MINUTE)
-    expect(after.recent[0]).toMatchObject({ event: 'ea_call_ended', properties: { actor: 'user' } })
+    expect(after.recent[1]).toMatchObject({ event: 'ea_call_ended', properties: { actor: 'user' } })
   })
 
   it('keeps one failure of each class a minute, whatever the client sends', async () => {

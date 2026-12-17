@@ -6,6 +6,7 @@
 import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { DEMO_ENV } from './env.js'
 import { fakeGh } from './github.js'
 import { sealDemoProcess } from './seal.js'
 
@@ -58,14 +59,7 @@ function demoEnvironment(root: string): void {
   for (const dir of Object.values(dirs)) {
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
   }
-  Object.assign(process.env, dirs, {
-    NODE_ENV: 'production',
-    SETI_REDIS_URL: 'off',
-    SETI_WEATHER_URL: 'off',
-    SETI_ANALYTICS: 'off',
-    SETI_AUTH_IDLE_DAYS: '1',
-    SETI_AUTH_MAX_DAYS: '1',
-  })
+  Object.assign(process.env, dirs, DEMO_ENV)
 }
 
 /** Fresh keys and tokens for this run alone; they stay in the data folder and are never shown. */
