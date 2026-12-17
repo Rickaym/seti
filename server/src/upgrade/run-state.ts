@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import type { UpgradeStage } from '@seti/shared'
+import type { UpgradeStage, UpgradeVerification } from '@seti/shared'
 import { z } from 'zod'
 import { SETI_HOME } from '../config.js'
 import { redactSecrets } from '../scrub.js'
@@ -45,6 +45,13 @@ const STAGES: readonly [RegExp, UpgradeStage][] = [
   [/^==> Backing up the database/, 'backing_up'],
   [/^==> Restarting/, 'restarting'],
   [/^==> Checking that it runs/, 'checking'],
+]
+
+/** The lines install.sh prints once it checked a download, as how it was checked. */
+const VERIFICATIONS: readonly [string, UpgradeVerification][] = [
+  ['Checksum and build attestation verified.', 'attestation'],
+  ['Checksum verified; the build attestation is checked only', 'checksum'],
+  ['is unpacked already; it was verified when it was downloaded.', 'earlier'],
 ]
 
 export function readRun(): StoredRun | null {
@@ -108,6 +115,11 @@ export function stageOf(log: string): UpgradeStage | null {
     stage = STAGES.find(([pattern]) => pattern.test(line.trim()))?.[1] ?? stage
   }
   return stage
+}
+
+/** How the download was checked, from the line install.sh printed; null before it did. */
+export function verificationOf(log: string): UpgradeVerification | null {
+  return VERIFICATIONS.find(([line]) => log.includes(line))?.[1] ?? null
 }
 
 /** The last lines of the output as plain ASCII, with anything that looks like a secret redacted. */

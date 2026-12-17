@@ -4855,9 +4855,11 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `POST /api/system/upgrade` MUST refuse the EA, agents' Seti tools, mods, paired devices, an
   identity proxy without a passkey session, and the local token outside a browser page it signed
   in, and MUST answer only the control room's own page (`Sec-Fetch-Site: same-origin`, a
-  same-origin `Origin`, a JSON body). A passkey session MUST first confirm with its passkey within
-  the last five minutes, whatever Require passkey says; a page the local token signed in passes
-  only while Require passkey is off (API-33). No EA tool and no Seti tool starts it, since it
+  same-origin `Origin`, a JSON body). A passkey session MUST first confirm with a passkey check
+  made within the last minute, whatever Require passkey says, so a check given for another action
+  does not carry over; a page the local token signed in passes only while Require passkey is off
+  (API-33). No sandbox, an agent's with home access included, MUST mount or show the release
+  install's folder that holds `releases/` and `current`, whose scripts Update runs on the host. No EA tool and no Seti tool starts it, since it
   replaces the code every agent and the EA run under. The request names only the version the
   user read, and the control room MUST install only the release its own check found no more than
   15 minutes earlier, checking again first when its last check is older, and only when that
@@ -4872,7 +4874,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   control room that runs afterwards reads them and MUST report the step reached (downloading,
   installing, backing up, restarting, checking) and the end: succeeded once the new release runs;
   failed, with the release that runs and the last 30 lines of output with secrets redacted; or
-  lost, when the unit ended without an exit status. The confirm step MUST show the release's
+  lost, when the unit ended without an exit status. The run and `system.upgrade_ended` MUST say
+  how the download was verified, as `install.sh` reports it: against its build attestation, by
+  checksum only, or by an earlier attempt that unpacked it. The confirm step MUST show the release's
   upgrade notes first and how many agents are in the middle of a turn, whose turns the restart
   cuts and resumes as RES-1 to RES-4 say. A failed end stays on screen until dismissed. Starting
   and ending are audited: `system.upgrade_started` with who started it, from and to, and

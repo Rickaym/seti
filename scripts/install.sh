@@ -156,6 +156,7 @@ attest() {
 fetch_release() {
   local version=$1 name="seti-$1" releases="${INSTALL_DIR}/releases" url file expected='' hash entry unpack
   if [[ -f "${releases}/${name}/release.json" ]]; then
+    say "Seti ${version} is unpacked already; it was verified when it was downloaded."
     printf '%s\n' "${releases}/${name}"
     return 0
   fi

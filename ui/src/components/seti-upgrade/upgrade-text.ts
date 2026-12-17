@@ -1,4 +1,4 @@
-import type { SetiRelease, SetiUpgradeRun, UpgradeStage } from '@seti/shared'
+import type { SetiRelease, SetiUpgradeRun, UpgradeStage, UpgradeVerification } from '@seti/shared'
 
 export const STAGE_LABELS: Readonly<Record<UpgradeStage, string>> = {
   downloading: 'Downloading',
@@ -6,6 +6,14 @@ export const STAGE_LABELS: Readonly<Record<UpgradeStage, string>> = {
   backing_up: 'Backing up',
   restarting: 'Restarting',
   checking: 'Checking',
+}
+
+/** How the download was checked, as the result says it. */
+export const VERIFICATION_LINES: Readonly<Record<UpgradeVerification, string>> = {
+  attestation: 'The download was verified against its build attestation.',
+  checksum:
+    'Checksum only: the download matched its SHA256SUMS; the build attestation is checked only when gh is installed and signed in on the host.',
+  earlier: 'An earlier attempt downloaded and verified this release.',
 }
 
 /** What pressing Update does, as its tooltip says it. */

@@ -693,13 +693,15 @@ replace itself and restart, so it adds as little power as it can and only for yo
 
 Only you start it, from Seti open in your browser. The route refuses the EA, agents' Seti tools,
 mods, paired devices and an Access identity without a passkey session, and no EA or Seti tool
-reaches it. A browser signed in with a passkey confirms with that passkey within the five minutes
-before, every time, so a stolen session cookie alone cannot upgrade. On loopback, the page the
-local token signed in may start it while Require passkey is off, since whoever holds that token on
-the host can run `seti upgrade` anyway; the bare token, as scripts send it, may read the state but
-not start a run. The route answers only Seti's own page: the browser must mark the request
-same-origin in `Sec-Fetch-Site`, its `Origin` must be Seti's, and the body must be JSON, so another
-site cannot submit it through your session.
+reaches it. A browser signed in with a passkey confirms with that passkey for each upgrade: Seti
+takes only a passkey check made in the minute before, so a check you gave for something else a few
+minutes earlier does not start one, and a stolen session cookie alone cannot. The local token is
+not such a boundary. While Require passkey is off, the page the local token signed in on loopback
+may start Update, and any program holding the token can open such a page itself and start one,
+just as it could run `seti upgrade` on the host. Requiring a page only keeps a script's plain
+token call from starting an upgrade by accident. The route answers only Seti's own page: the
+browser must mark the request same-origin in `Sec-Fetch-Site`, its `Origin` must be Seti's, and
+the body must be JSON, so another site cannot submit it through your session.
 
 The request chooses nothing but its yes. Its body names the version you read, and Seti installs
 only the release its own update check found, no more than 15 minutes old, newer than the running
@@ -707,19 +709,26 @@ one and equal to that version; any other version is refused, the body takes no o
 no URL, path or option comes from the request. A compromised release host can offer a bad release
 to Update exactly as to `seti upgrade`: both download from the repository `release.json` names and
 check the archive against its `SHA256SUMS`, and against its attestation when `gh` can verify it.
+The result screen and `system.upgrade_ended` say which it was: verified against its build
+attestation, checksum only (gh was missing or not signed in for the unit), or verified when an
+earlier attempt downloaded it.
 
 What runs is the command, not a copy of it. Seti starts `systemd-run --user` from an argument list,
 without a shell, for the transient unit `seti-upgrade.service`, which runs the running release's
 `scripts/upgrade-unit.sh <version>`. That script runs `scripts/upgrade.sh --version <version>` and
 records its output and exit status. The unit adds only `PATH` and `SETI_HOME` to the user manager's
-environment, so no secret of Seti's process reaches it, and systemd stops it after an hour. One
+environment, so no secret of Seti's process reaches it, and systemd stops it after an hour. The
+scripts it runs live in the release install's folder (`~/seti` by default, with `releases/` and
+`current`), which no sandbox mounts or shows, an agent with home access included, so no sandboxed
+agent can change what Update runs on the host. One
 fixed unit name means one upgrade at a time, and Seti refuses a second while the first runs. The
 unit lives outside `seti.service`, so the restart it causes does not stop it, and the Seti that
 starts afterwards reads how it ended from `~/.seti/upgrade/`, an owner-only folder.
 
 The audit log records `system.upgrade_started` with who started it, through which passkey or
 session, from and to, and `system.upgrade_ended` with the outcome, the release that runs, the
-exit status and the step it reached. The output stays out of the audit log. The page shows its
+exit status, the step it reached and how the download was verified. The output stays out of the
+audit log. The page shows its
 last 30 lines after a failure, with anything that looks like a credential, such as a password in
 a database URL, redacted.
 

@@ -140,7 +140,7 @@ describe('who may upgrade Seti', () => {
     expect(fake.started).toEqual([])
   })
 
-  it('asks a passkey session for a fresh passkey check first', async () => {
+  it('asks a passkey session for a passkey check made for this upgrade, within the last minute', async () => {
     const key = new SoftAuthenticator(ACCESS.origin, ACCESS.hostname)
     const enroll = { ...PUBLIC, 'cf-access-jwt-assertion': 'good' }
     const options = await api.sendOk<{ ceremony: string; options: { challenge: string } }>(
@@ -161,14 +161,26 @@ describe('who may upgrade Seti', () => {
     expect(await upgrade(session)).toMatchObject({ status: 403, error: STEP_UP_REFUSAL })
     expect(fake.started).toEqual([])
 
-    const start = await api.sendOk<{ ceremony: string; options: { challenge: string } }>(
-      'POST',
-      '/auth/step-up/options',
-      {},
-      session,
-    )
-    const check = { ceremony: start.ceremony, response: key.assert(start.options.challenge) }
-    expect((await api.sendRaw('POST', '/auth/step-up', check, session)).status).toBe(200)
+    const stepUp = async () => {
+      const start = await api.sendOk<{ ceremony: string; options: { challenge: string } }>(
+        'POST',
+        '/auth/step-up/options',
+        {},
+        session,
+      )
+      const check = { ceremony: start.ceremony, response: key.assert(start.options.challenge) }
+      expect((await api.sendRaw('POST', '/auth/step-up', check, session)).status).toBe(200)
+    }
+    await stepUp()
+    vi.useFakeTimers({ now: Date.now() + 90_000, toFake: ['Date'] })
+    try {
+      expect(await upgrade(session)).toMatchObject({ status: 403, error: STEP_UP_REFUSAL })
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(fake.started).toEqual([])
+
+    await stepUp()
     expect(await upgrade(session)).toMatchObject({ status: 200, data: { from: '1.2.0', to: '1.3.0' } })
     expect(fake.started).toEqual(['1.3.0'])
     await auditEvents.settled()
@@ -227,7 +239,9 @@ describe('an upgrade Update started', () => {
     const page = await localPage()
     expect((await upgrade(page)).status).toBe(200)
     expect(await upgrade(page)).toMatchObject({ status: 409, error: 'The upgrade to Seti 1.3.0 is still running' })
-    unitWrote('\n==> Fetching Seti 1.3.0\n  ok    unpacked\n\n==> Installing its dependencies\n')
+    unitWrote('\n==> Fetching Seti 1.3.0\nChecksum and build attestation verified.\n  ok    unpacked\n')
+    expect((await status(page)).data.run).toMatchObject({ stage: 'downloading', verification: 'attestation' })
+    unitWrote('\n==> Installing its dependencies\n')
     expect((await status(page)).data).toMatchObject({
       release: { version: '1.3.0' },
       running_turns: 0,
@@ -241,8 +255,8 @@ describe('an upgrade Update started', () => {
     await auditEvents.settled()
     expect(await auditEvents.latest('system.upgrade_ended')).toMatchObject({
       actor: 'system',
-      summary: 'Seti upgraded from 1.2.0 to 1.3.0',
-      detail: { from: '1.2.0', to: '1.3.0', outcome: 'succeeded', running: '1.3.0', exit: 0 },
+      summary: 'Seti upgraded from 1.2.0 to 1.3.0; verified against its build attestation',
+      detail: { outcome: 'succeeded', running: '1.3.0', exit: 0, verification: 'attestation' },
     })
     expect(fake.started).toEqual(['1.3.0'])
   })
@@ -252,6 +266,7 @@ describe('an upgrade Update started', () => {
     expect((await upgrade(page)).status).toBe(200)
     unitWrote(
       [
+        'Checksum verified; the build attestation is checked only when gh is installed and signed in.',
         '==> Restarting',
         '==> Checking that it runs',
         'Seti did not answer /api/ping within 180s',
@@ -263,12 +278,12 @@ describe('an upgrade Update started', () => {
     )
     fake.active = false
     const run = (await status(page)).data.run
-    expect(run).toMatchObject({ stage: 'checking', outcome: 'failed', running: '1.2.0' })
+    expect(run).toMatchObject({ stage: 'checking', verification: 'checksum', outcome: 'failed', running: '1.2.0' })
     expect(run?.log_tail.at(-1)).toBe('  FAIL  Upgrade to 1.3.0 failed; Seti 1.2.0 runs again.')
     expect(JSON.stringify(run)).not.toContain('hunter2secret')
     await auditEvents.settled()
     const ended = await auditEvents.latest('system.upgrade_ended')
-    expect(ended).toMatchObject({ summary: 'Seti did not upgrade to 1.3.0; Seti 1.2.0 runs' })
+    expect(ended).toMatchObject({ summary: 'Seti did not upgrade to 1.3.0; Seti 1.2.0 runs; checksum only' })
     expect(JSON.stringify(ended)).not.toContain('hunter2secret')
     expect((await upgrade(page)).status).toBe(200)
   })
@@ -277,7 +292,12 @@ describe('an upgrade Update started', () => {
     const page = await localPage()
     expect((await upgrade(page)).status).toBe(200)
     fake.active = false
-    expect((await status(page)).data.run).toMatchObject({ outcome: 'lost', running: '1.2.0' })
+    expect((await status(page)).data.run).toMatchObject({ outcome: 'lost', running: '1.2.0', verification: null })
+    fs.writeFileSync(
+      path.join(RUN_DIR, 'log'),
+      'Seti 1.3.0 is unpacked already; it was verified when it was downloaded.\n',
+    )
+    expect((await status(page)).data.run).toMatchObject({ verification: 'earlier' })
 
     fake.startFails = true
     expect(await upgrade(page)).toMatchObject({

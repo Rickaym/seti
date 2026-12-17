@@ -1550,8 +1550,12 @@ restarts, and ends with "Seti is now X.Y.Z" or with where Seti stayed and the en
 failure stays on screen until you dismiss it. Agents in the middle of a turn are cut off at the
 restart and resumed once Seti is back, as after any restart. The output and exit status stay in
 `~/.seti/upgrade/` until the next Update, and `journalctl --user -u seti-upgrade.service` shows
-the unit. On a clone, on a Seti started with `scripts/start.sh`, and with `SETI_UPDATE_CHECK=off`,
-About shows the command instead and says why.
+the unit. The result also says how the download was verified: against its build attestation when
+`gh` is installed and signed in for your user, otherwise by its checksum only. If the upgrade fails
+and its own rollback fails too, Seti is down and the page cannot help: on the host, run
+`seti rollback`, and `journalctl --user -u seti-upgrade.service` shows why. On a clone, on a Seti
+started with `scripts/start.sh`, and with `SETI_UPDATE_CHECK=off`, About shows the command instead
+and says why.
 
 On a release install, `seti upgrade`:
 

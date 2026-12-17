@@ -10,6 +10,8 @@ import { startUpgrade, upgradeStatus } from '../upgrade/seti-upgrade.js'
 
 const WHAT = 'upgrade Seti'
 const REFUSAL = 'Only the user upgrades Seti, in Seti open in their browser; on the host, run seti upgrade'
+/** The passkey check must be the one the confirm step asked for, not one made for something else. */
+const UPGRADE_STEP_UP_MS = 60_000
 
 /**
  * Passes only the user: a passkey session, or the local token on this machine, whose bare form
@@ -36,10 +38,13 @@ function requirePage(): void {
   }
 }
 
-/** A passkey session confirms with its passkey every time; a local page only while that is off. */
+/**
+ * A passkey session confirms with a passkey check made in the last minute, for this upgrade; a
+ * page the local token opened passes only while Require passkey is off.
+ */
 async function confirmedByUser(): Promise<void> {
   if (currentRequestSource()?.via === 'session') {
-    await requireSteppedUpSession(REFUSAL)
+    await requireSteppedUpSession(REFUSAL, new Date(), UPGRADE_STEP_UP_MS)
   } else {
     await requireStepUpWhileEnforced()
   }

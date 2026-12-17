@@ -41,6 +41,7 @@ export async function fakeUpgrade(
         to: version,
         started_at: new Date().toISOString(),
         stage: null,
+        verification: null,
         outcome: 'running',
         running: null,
         ended_at: null,
@@ -76,6 +77,7 @@ export async function fakeUpgrade(
       const failed = outcome === 'failed'
       change({
         stage: 'checking',
+        verification: failed ? 'checksum' : 'attestation',
         outcome,
         running: failed ? RUNNING : version,
         ended_at: new Date().toISOString(),

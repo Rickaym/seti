@@ -5,6 +5,12 @@ import type { SetiRelease } from './changelog.js'
 export const UPGRADE_STAGES = ['downloading', 'installing', 'backing_up', 'restarting', 'checking'] as const
 export type UpgradeStage = (typeof UPGRADE_STAGES)[number]
 
+/**
+ * How the download was checked, as install.sh says: against its build attestation, by its
+ * checksum alone (gh could not check the attestation), or by an earlier attempt that unpacked it.
+ */
+export type UpgradeVerification = 'attestation' | 'checksum' | 'earlier'
+
 /** Running, or how it ended; lost is a unit that stopped without saying how it ended. */
 export type UpgradeOutcome = 'running' | 'succeeded' | 'failed' | 'lost'
 
@@ -16,6 +22,8 @@ export interface SetiUpgradeRun {
   started_at: string
   /** The last step it reached; null before the first. */
   stage: UpgradeStage | null
+  /** How the download was checked; null before it was. */
+  verification: UpgradeVerification | null
   outcome: UpgradeOutcome
   /** The release that runs once it ended; null while it runs. */
   running: string | null

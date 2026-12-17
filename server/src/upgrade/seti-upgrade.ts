@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { SetiRelease, SetiUpdate, SetiUpgradeRun, SetiUpgradeStatus } from '@seti/shared'
+import type { SetiRelease, SetiUpdate, SetiUpgradeRun, SetiUpgradeStatus, UpgradeVerification } from '@seti/shared'
 import { audit } from '../audit.js'
 import { SETI_SOURCE_DIR } from '../config.js'
 import { errorText } from '../error-text.js'
@@ -14,6 +14,7 @@ import {
   readLog,
   readRun,
   stageOf,
+  verificationOf,
   writeRun,
   type RunEnd,
   type StoredRun,
@@ -31,6 +32,13 @@ let busy = false
 let launching = false
 let settling: Promise<StoredRun | null> | null = null
 let watcher: ReturnType<typeof setInterval> | undefined
+
+/** How the audit names the check of the download. */
+const VERIFIED: Readonly<Record<UpgradeVerification, string>> = {
+  attestation: 'verified against its build attestation',
+  checksum: 'checksum only',
+  earlier: 'verified when an earlier attempt downloaded it',
+}
 
 const runningTurns = () => mirroredAgents().filter(isRunning).length
 
@@ -57,19 +65,22 @@ function summaryOf(run: StoredRun, end: RunEnd): string {
 async function recordEnd(run: StoredRun, end: RunEnd): Promise<StoredRun> {
   const ended = { ...run, ended: end }
   writeRun(ended)
+  const log = readLog()
+  const verification = verificationOf(log)
   await audit.record({
     actor: 'system',
     kind: 'system.upgrade_ended',
     subject_type: 'system',
     subject_id: run.id,
-    summary: summaryOf(run, end),
+    summary: verification === null ? summaryOf(run, end) : `${summaryOf(run, end)}; ${VERIFIED[verification]}`,
     detail: {
       from: run.from,
       to: run.to,
       outcome: end.outcome,
       running: end.running,
       exit: end.exit,
-      stage: stageOf(readLog()),
+      stage: stageOf(log),
+      verification,
     },
   })
   return ended
@@ -108,6 +119,7 @@ function viewOf(run: StoredRun): SetiUpgradeRun {
     to: run.to,
     started_at: run.started_at,
     stage: stageOf(log),
+    verification: verificationOf(log),
     outcome: end?.outcome ?? 'running',
     running: end?.running ?? null,
     ended_at: end?.ended_at ?? null,

@@ -14,7 +14,7 @@ import {
 } from '@/lib/seti-upgrade'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
-import { endLine, failedTitle, STAGE_LABELS, turnsLine, upgradeNotes } from './upgrade-text'
+import { endLine, failedTitle, STAGE_LABELS, turnsLine, upgradeNotes, VERIFICATION_LINES } from './upgrade-text'
 
 const FOOTER_BUTTON = 'max-md:h-11'
 
@@ -122,13 +122,27 @@ function Progress({ run, reconnecting }: { run: SetiUpgradeRun; reconnecting: bo
   )
 }
 
+function Verification({ run }: { run: SetiUpgradeRun }) {
+  if (run.verification === null) {
+    return null
+  }
+  return (
+    <p data-verification={run.verification} className="text-muted-foreground">
+      {VERIFICATION_LINES[run.verification]}
+    </p>
+  )
+}
+
 function Result({ run }: { run: SetiUpgradeRun }) {
   if (run.outcome === 'succeeded') {
     return (
-      <p data-upgrade-result="succeeded" className="flex items-center gap-2">
-        <CircleCheck aria-hidden className="size-4 shrink-0 text-primary" />
-        {endLine(run)}. This page loads the new version by itself.
-      </p>
+      <div data-upgrade-result="succeeded" className="space-y-2">
+        <p className="flex items-center gap-2">
+          <CircleCheck aria-hidden className="size-4 shrink-0 text-primary" />
+          {endLine(run)}. This page loads the new version by itself.
+        </p>
+        <Verification run={run} />
+      </div>
     )
   }
   return (
@@ -137,6 +151,7 @@ function Result({ run }: { run: SetiUpgradeRun }) {
         <CircleAlert aria-hidden className="size-4 shrink-0 text-destructive" />
         {endLine(run)}.
       </p>
+      <Verification run={run} />
       {run.log_tail.length > 0 && (
         <pre
           aria-label="Update log"
