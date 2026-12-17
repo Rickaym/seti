@@ -113,4 +113,5 @@ export const SECTION_DEFAULTS: SectionDefaults = {
   }),
   'security.sharing': () => ({ enabled: false }),
   'security.public_addresses': () => ({ share: null, hooks: null }),
+  'security.analytics': () => ({ recording: false }),
 }

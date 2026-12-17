@@ -109,34 +109,48 @@ const WAIT_SCRIPT = 'seti-wait'
 const WHY_SCRIPT = 'seti-why'
 
 /**
- * Before ssh looks for a password host's master, it asks Seti for one on the wake socket and
- * waits while Seti logs in; the script always fails, so its Match block never applies.
+ * Before each use, ssh asks Seti on the wake socket for a master with room for one more session
+ * and waits while Seti logs in; the script always fails, so its Match block never applies.
  */
 const waitScript = (socat: string) =>
   [
     '#!/bin/sh',
     `w=${SANDBOX_SSH_MUX}/$2`,
-    `[ -S ${SANDBOX_SSH_MUX}/$1/s ] && exit 1`,
     `[ -S "$w" ] && ${socat} -T 90 -u UNIX-CONNECT:"$w" /dev/null 2>/dev/null`,
     'exit 1',
     '',
   ].join('\n')
 
-/** When ssh finds no master after all, it says why in Seti's words instead of connecting. */
-const whyScript = [
-  '#!/bin/sh',
-  `f=${SANDBOX_SSH_MUX}/$1.state`,
-  'if [ -s "$f" ]; then cat "$f" >&2; else echo "Seti is logging in to $2; try again in a few seconds." >&2; fi',
-  'exit 1',
-  '',
-].join('\n')
+/**
+ * When ssh finds no master after all, as when the server ended the connection as a session
+ * opened, it asks Seti for one, then says in Seti's words what happened, instead of connecting;
+ * when Seti does not answer, its saved line may be stale, so it says Seti is not answering.
+ */
+const whyScript = (socat: string) =>
+  [
+    '#!/bin/sh',
+    `w=${SANDBOX_SSH_MUX}/$3`,
+    `f=${SANDBOX_SSH_MUX}/$1.state`,
+    `if ! ${socat} -T 90 -u UNIX-CONNECT:"$w" /dev/null 2>/dev/null; then`,
+    '  echo "Seti is not answering, as while it restarts; try $2 again in a few seconds." >&2',
+    'elif [ -s "$f" ]; then cat "$f" >&2',
+    'else echo "Seti is logging in to $2; try again in a few seconds." >&2',
+    'fi',
+    'exit 1',
+    '',
+  ].join('\n')
 
 /** The agent's ssh config: each password host waits for its master and never connects without it. */
 function agentConfig(plan: SshPlan, inside: string, proxy: SandboxSshRequest['proxy']): string {
   const wait = path.join(inside, WAIT_SCRIPT)
   const why = path.join(inside, WHY_SCRIPT)
   const hosts = renderHosts(plan.hosts, inside, SANDBOX_SSH_MUX).map((render) =>
-    'master' in render ? { ...render, fallback: `${why} ${muxName(render.host.alias)} ${render.host.alias}` } : render,
+    'master' in render
+      ? {
+          ...render,
+          fallback: `${why} ${muxName(render.host.alias)} ${render.host.alias} ${wakeName(render.host.alias)}`,
+        }
+      : render,
   )
   const waits = passwordHosts(plan.hosts).flatMap((alias) => [
     `Match originalhost ${alias} exec "${wait} ${muxName(alias)} ${wakeName(alias)}"`,
@@ -179,7 +193,7 @@ export function prepareSandboxSsh(request: SandboxSshRequest): SandboxSsh {
   const inside = path.join(home, '.ssh')
   replaceFile(path.join(dir, 'config'), agentConfig(plan, inside, proxy), 0o600)
   replaceFile(path.join(dir, WAIT_SCRIPT), waitScript(proxy.socat), 0o755)
-  replaceFile(path.join(dir, WHY_SCRIPT), whyScript, 0o755)
+  replaceFile(path.join(dir, WHY_SCRIPT), whyScript(proxy.socat), 0o755)
   replaceFile(path.join(dir, 'known_hosts'), plan.knownHosts, 0o644)
   writeMasterFiles(masterDir, plan, proxy)
   return { dir, agentDir: path.join(taskDir, 'ssh-agent'), muxDir }

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { AskSecretInput, Question, QuestionSecret, SupplySecretResult, Task } from '@seti/shared'
+import { trackQuestionSettled, trackQuestionsAsked } from './analytics/requests.js'
 import { refuseArchived } from './archive-guard.js'
 import { audit } from './audit.js'
 import { answerIfAway, askKey } from './away-answers.js'
@@ -61,6 +62,7 @@ async function outcomeOf(question: Pick<Question, 'id' | 'group_id'>, signal: Ab
 }
 
 async function auditAsked(task: Task, question: Question, secret: QuestionSecret): Promise<void> {
+  trackQuestionsAsked([question])
   await audit.record({
     actor: 'agent',
     kind: 'task.question_asked',
@@ -172,6 +174,7 @@ async function deliver(task: Task, secret: QuestionSecret, value: string, fresh:
 }
 
 async function auditSupplied(question: Question, secret: QuestionSecret, asked: string): Promise<void> {
+  trackQuestionSettled(question, 'answered')
   const renamed = asked === secret.name ? '' : ` (asked as ${asked})`
   await audit.record({
     actor: 'user',

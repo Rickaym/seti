@@ -11,6 +11,7 @@ import {
 import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import type { ZodType } from 'zod'
+import { track } from '../analytics/track.js'
 import { audit } from '../audit.js'
 import { claimSend, releaseSend, sendKey } from '../client-sends.js'
 import { EA_SOCKET } from '../config.js'
@@ -120,6 +121,7 @@ const relayPrompt = async (c: Context, socket: EaSocket) =>
 async function relayChat(c: Context, socket: EaSocket, input: { text: string }) {
   const res = await relay(c, socket, { method: 'POST', path: '/chat', body: JSON.stringify(input) })
   if (res.ok) {
+    track('ea_message_typed', {})
     await audit.record({
       actor: 'user',
       kind: 'ea.chat_message',

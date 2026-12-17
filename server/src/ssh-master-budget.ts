@@ -4,7 +4,10 @@
  * host on this node together at most `hostCount` times in that window. A host that takes one
  * session per connection needs a login per use, so the limits count logins, not ends.
  */
-export const loginLimits = { gapMs: 10_000, windowMs: 600_000, count: 6, hostCount: 20 }
+/** One agent's logins to one host in any ten minutes; the one number to change for that limit. */
+const AGENT_LOGINS_PER_WINDOW = 6
+
+export const loginLimits = { gapMs: 10_000, windowMs: 600_000, count: AGENT_LOGINS_PER_WINDOW, hostCount: 20 }
 
 /** The logins still inside the window, oldest first. */
 export const recentLogins = (times: readonly number[], now: number) =>

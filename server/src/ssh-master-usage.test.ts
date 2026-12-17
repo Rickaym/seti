@@ -10,7 +10,7 @@ describe("a master's usage", () => {
       'channel 2: open failed: connect failed: ',
       'debug1: channel 2: free: client-session, nchannels 3',
     ])
-    expect(session).toMatchObject({ sessionRefused: true, served: 0, active: 0 })
+    expect(session).toMatchObject({ budget: null, served: 0, active: 0 })
     const forwards = read([
       'debug1: channel 1: new direct-tcpip [direct-tcpip] (inactive timeout: 0)',
       'channel 1: open failed: administratively prohibited: ',
@@ -18,7 +18,7 @@ describe("a master's usage", () => {
       'channel 4: open failed: connect failed: ',
       'motd: channel 5: open failed: connect failed: ',
     ])
-    expect(forwards.sessionRefused).toBe(false)
+    expect(forwards.budget).toBeNull()
   })
 
   it("tells the server's end from the agent's ssh -O exit", () => {
@@ -58,5 +58,26 @@ describe("a master's usage", () => {
     expect(many.tail).toHaveLength(10)
     const odd = read([`Disconnected from ${'a'.repeat(300)} port 22`])
     expect(odd.tail.every((line) => line.length <= 200)).toBe(true)
+  })
+
+  it('learns how many sessions a server takes on one connection from its own signals only', () => {
+    const open = (n: number) => `debug1: channel ${String(n)}: new session [client-session] (inactive timeout: 0)`
+    const free = (n: number) => `debug1: channel ${String(n)}: free: client-session, nchannels 3`
+    const drop = 'Received disconnect from UNKNOWN port 65535:11: '
+    const at = (lines: readonly [string, number][]) =>
+      lines.reduce((usage, [line, now]) => observe(usage, line, now), freshUsage())
+    const sessions = (k: number): [string, number][] =>
+      Array.from({ length: k }, (_, n): [string, number][] => [
+        [open(2), n * 10_000],
+        [free(2), n * 10_000 + 1000],
+      ]).flat()
+    for (const k of [1, 2, 5]) {
+      expect(at([...sessions(k), [open(2), 90_000], [drop, 90_050]]).budget).toBe(k)
+    }
+    expect(at([...sessions(2), [open(2), 90_000], [drop, 99_000]]).budget).toBeNull()
+    expect(at([...sessions(1), [drop, 3000]]).budget).toBe(1)
+    expect(at([...sessions(1), [drop, 60_000]]).budget).toBeNull()
+    expect(at([...sessions(1), [open(2), 20_000], ['channel 2: open failed: connect failed: ', 20_010]]).budget).toBe(1)
+    expect(at([...sessions(3), ['debug1: Exit status -1', 31_000]]).budget).toBeNull()
   })
 })

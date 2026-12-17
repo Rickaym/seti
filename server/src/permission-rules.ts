@@ -15,6 +15,7 @@ import {
   plainThread,
   RUNTIME_NAMES,
 } from '@seti/shared'
+import { trackPermissionSettled } from './analytics/requests.js'
 import { claudeRules } from './approval-ceiling.js'
 import { audit } from './audit.js'
 import { permissionModeOf } from './bypass-mode.js'
@@ -344,6 +345,7 @@ export async function answerPermission(
   if (settled === undefined) {
     throw new HttpError(409, 'The agent no longer waits on this request')
   }
+  trackPermissionSettled(settled)
   noteUserPart(task.id)
   if (input.decision === 'always') {
     await keepRules(task, keptRules(settled, input), input.scope ?? 'agent')

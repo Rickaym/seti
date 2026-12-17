@@ -1,4 +1,5 @@
 import { SETI_AUTHOR, timedOutMessage, timeoutMinutesOf, type PermissionRequest } from '@seti/shared'
+import { trackPermissionSettled } from './analytics/requests.js'
 import { audit } from './audit.js'
 import { inBackground } from './background.js'
 import { tasks } from './db.js'
@@ -119,7 +120,10 @@ async function dropLate(taskId: string): Promise<void> {
   const dropped = idsOf(lateRequests, taskId)
   for (const id of dropped) {
     lateRequests.delete(id)
-    await permissionRequests.settle(id, 'cancelled', null)
+    const settled = await permissionRequests.settle(id, 'cancelled', null)
+    if (settled !== undefined) {
+      trackPermissionSettled(settled)
+    }
   }
   if (dropped.length > 0) {
     await audit.record({

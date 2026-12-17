@@ -112,6 +112,9 @@ function testUpstreamPort(value: string | undefined): number | null {
 /** Starts Seti with every third-party mod off, whatever Settings, Mods says. */
 export const SAFE_MODE_FORCED = process.env.SETI_SAFE_MODE === '1'
 
+/** Keeps usage analytics off on this install, whatever Settings, Analytics says. */
+export const ANALYTICS_FORBIDDEN = process.env.SETI_ANALYTICS === 'off'
+
 /** A module whose `plannerModel` replaces the planner's model call, as the e2e suite's fake does. */
 export const PLANNER_MODULE = DEV_MODE ? env('SETI_PLANNER_MODULE', '') : ''
 
