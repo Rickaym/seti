@@ -2,6 +2,7 @@ import { deskDefinition, type AgentDesk, type Desk, type DeskAuthor, type DeskIn
 import { currentRequestSource } from './access.js'
 import { audit } from './audit.js'
 import { now, tasks } from './db.js'
+import { closeWaiting } from './desk-waiting.js'
 import { refuseAtSelf, refuseDelegates, refuseMod } from './ea-guard.js'
 import { HttpError } from './http.js'
 import { noteSetting } from './setting-notes.js'
@@ -88,6 +89,7 @@ async function offAfterEdit(task: { id: string; title: string }, by: string): Pr
     detail: { title: task.title, edited_by: by },
   })
   await noteSetting(task.id, 'desk', `The desk was edited by ${who} and is off until you turn it on again`)
+  await closeWaiting(task, 'desk_off')
 }
 
 /**
@@ -189,5 +191,8 @@ export async function setDeskEnabled(taskId: string, enabled: boolean): Promise<
     detail: { title: task.title },
   })
   await noteSetting(task.id, 'desk', enabled ? ON_NOTE : OFF_NOTE)
+  if (!enabled) {
+    await closeWaiting(task, 'desk_off')
+  }
   return { ...current, enabled }
 }

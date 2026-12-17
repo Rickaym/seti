@@ -16,6 +16,8 @@ const BODY_CHARS = 6000
 
 /** The tags updates reach an agent in; a body may neither open nor close any of them. */
 const FRAME_TAGS = [
+  'desk-submission',
+  'desk-brief',
   'update',
   'team-chat',
   'workspace-edit',
