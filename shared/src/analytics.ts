@@ -71,6 +71,7 @@ export const ANALYTICS_SETTINGS_PAGES = [
   'connections',
   'credentials',
   'ssh',
+  'network-hosts',
   'sharing',
   'analytics',
   'audit',
