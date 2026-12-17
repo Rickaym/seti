@@ -32,6 +32,7 @@ import { refreshAllPolled } from '@/lib/polled'
 import { navigate, parseHash, redirectMovedHash, takeFilesLink, type Route } from '@/lib/route'
 import { digitSections, sectionLabel, sectionRegistry, type SectionKey } from '@/lib/sections'
 import { openStartPage } from '@/lib/start-context'
+import { useUsageEvents } from '@/lib/usage-events'
 import { ModViewSheet } from '@/mods/ModViewSheet'
 import { useModHost } from '@/mods/useModHost'
 import { requestEaSettings } from '@/panels/ea/ea-settings-store'
@@ -226,6 +227,7 @@ export function App() {
   useSignInNotices()
   useRuntimeNotices()
   useSignInReturn()
+  useUsageEvents(route)
   useEffect(watchServerBuild, [])
   const chatOverLayout = useActiveLayout(narrow)?.overlay === true && route.section === 'agents'
 
