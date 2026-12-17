@@ -95,7 +95,7 @@ function ChangeDetail({ request, scope }: { request: ChangeRequest; scope: HostS
     return <SharedToolProposal change={change} />
   }
   if (change.kind === 'desk') {
-    return <DeskProposal change={change} />
+    return <DeskProposal taskId={request.task_id} change={change} />
   }
   if (change.kind === 'api_key' && change.widen === true) {
     return <KeyReach change={change} existing={existing} />

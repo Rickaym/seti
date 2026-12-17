@@ -72,6 +72,11 @@ test('a desk an agent proposes for itself shows its actions and brief, and Allow
     ],
   }
   const { taskId } = await seedChangeRequest({ kind: 'desk', desk }, "Asks to save this agent's desk")
+  const live = { ...desk, brief: 'The brief that runs now.' }
+  expect(
+    (await page.request.put(`/api/tasks/${taskId}/desk`, { data: { definition: live, revision: null } })).ok(),
+  ).toBe(true)
+  expect((await page.request.put(`/api/tasks/${taskId}/desk/enabled`, { data: { enabled: true } })).ok()).toBe(true)
   await page.goto(`/#agents/${taskId}`)
   const card = page.getByRole('main').getByRole('region', { name: /^Change request: / })
   await expect(card).toContainText("Save this agent's desk with 1 action and 2 fields?")
@@ -81,7 +86,11 @@ test('a desk an agent proposes for itself shows its actions and brief, and Allow
   )
   await expect(card.getByRole('list', { name: 'Proposed actions' })).toContainText('Ask a question: Your question')
   await expect(card.getByTestId('desk-proposal-brief')).toHaveText('Answer only from the onboarding folder.')
+  await expect(card.getByTestId('desk-proposal-live')).toHaveText(
+    "This agent's desk is on: allowing makes this brief live from its next turn",
+  )
   await card.getByRole('button', { name: 'Allow', exact: true }).click()
   await expect(card).toHaveCount(0)
-  expect(await readDesk(page, taskId)).toMatchObject({ revision: 1, updated_by: { by: 'user' }, definition: desk })
+  expect(await readDesk(page, taskId)).toMatchObject({ revision: 2, updated_by: { by: 'user' }, definition: desk })
+  expect((await apiData<AgentDesk>(page.request, `/tasks/${taskId}/desk`)).enabled).toBe(true)
 })

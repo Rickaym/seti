@@ -844,10 +844,12 @@ yet (section 22).
   or close that frame or any update frame (UPD-13); fullwidth and other look-alikes of `<`, `>`,
   `/` and the hyphen are read as ASCII before that check.
 - DSK-9: A client that draws agent cards for people MUST give every card a fixed "From <agent>"
-  header the card cannot change, show each link's stored host beside its label, link nothing in
-  text, and draw Seti's own request cards in a frame no agent card can reproduce.
+  header the card cannot change, show each link's stored host beside its label, draw no image or
+  HTML in card text and link nothing in it, email addresses included, and draw Seti's own request
+  cards in a frame no agent card can reproduce.
 - DSK-8: An agent MAY propose a whole desk for itself with `request_change` kind `desk`; the card
-  shows the actions with their fields, the intro and the brief. Only the user's Allow saves it, as
+  shows the actions with their fields, the intro and the brief, and says so when the desk is on,
+  since Allow then makes the brief live from the agent's next turn. Only the user's Allow saves it, as
   the user's own save, and it does not turn the desk on.
 
 ## 4. Turn lifecycle

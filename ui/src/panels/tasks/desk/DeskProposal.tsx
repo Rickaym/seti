@@ -1,4 +1,6 @@
-import type { DeskField, RequestedChange } from '@seti/shared'
+import type { AgentDesk, DeskField, RequestedChange } from '@seti/shared'
+import { useEffect, useState } from 'react'
+import { apiGet } from '@/api'
 import { CALM_CODE } from '@/panels/tasks/calm-classes'
 import { KIND_LABELS } from './desk-draft'
 
@@ -15,11 +17,42 @@ function fieldDetail(field: DeskField): string {
  * A desk an agent proposes for itself, as people would read it: each action with its hint and
  * fields, each field with its kind and options, the intro and the brief.
  */
-export function DeskProposal({ change }: { change: Extract<RequestedChange, { kind: 'desk' }> }) {
+/** Whether the agent's desk is on now, so the card can say Allow makes this brief live. */
+function useDeskOn(taskId: string): boolean {
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    let live = true
+    apiGet<AgentDesk>(`/tasks/${taskId}/desk`)
+      .then((read) => {
+        if (live) {
+          setOn(read.enabled)
+        }
+      })
+      .catch(() => undefined)
+    return () => {
+      live = false
+    }
+  }, [taskId])
+  return on
+}
+
+export function DeskProposal({
+  taskId,
+  change,
+}: {
+  taskId: string
+  change: Extract<RequestedChange, { kind: 'desk' }>
+}) {
   const { desk } = change
+  const on = useDeskOn(taskId)
   const labels = new Map(desk.fields.map((field) => [field.id, field.label]))
   return (
     <div className="flex flex-col gap-1.5 text-ui">
+      {on && (
+        <p data-testid="desk-proposal-live" className="text-meta text-foreground">
+          This agent's desk is on: allowing makes this brief live from its next turn
+        </p>
+      )}
       <ul aria-label="Proposed actions" className={CALM_CODE}>
         {desk.actions.map((action) => (
           <li key={action.id}>
