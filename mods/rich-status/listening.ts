@@ -10,13 +10,20 @@ export interface Listening {
   /** How far in it was when Seti answered. */
   progress_ms: number
   duration_ms: number
+  /** Which cover the cover route serves now, or null for none; never the cover's address. */
+  cover: string | null
 }
 
 /** One answer of Spotify's currently-playing endpoint, read down to what the card shows. */
-export interface NowPlaying extends Listening {
+export interface NowPlaying extends Omit<Listening, 'cover'> {
   /** Which item it is, to tell a pause from a change of track; kept in memory only. */
   key: string
+  /** Where Spotify says its cover is, unchecked until Seti fetches it; kept in memory only. */
+  coverUrl: string | null
 }
+
+/** The narrowest cover the card draws sharply at twice its size. */
+const COVER_MIN_PX = 96
 
 const text = (value: unknown, max: number) => (typeof value === 'string' ? plainLine(value, max) : '')
 
@@ -32,6 +39,27 @@ function artistsOf(item: Record<string, unknown>): string {
 }
 
 const showOf = (item: Record<string, unknown>) => (isRecord(item.show) ? text(item.show.name, 80) : '')
+
+/** A track's album images, or an episode's own, else its show's. */
+function imagesOf(item: Record<string, unknown>, type: 'track' | 'episode'): unknown {
+  if (type === 'track') {
+    return isRecord(item.album) ? item.album.images : undefined
+  }
+  return item.images ?? (isRecord(item.show) ? item.show.images : undefined)
+}
+
+/** The smallest cover at least 96 pixels wide, else the largest; Seti checks its address. */
+function coverOf(item: Record<string, unknown>, type: 'track' | 'episode'): string | null {
+  const images = imagesOf(item, type)
+  const sized = (Array.isArray(images) ? images : []).flatMap((image) =>
+    isRecord(image) && typeof image.url === 'string' && image.url.length <= 300
+      ? [{ url: image.url, width: count(image.width) }]
+      : [],
+  )
+  const fits = sized.filter((image) => image.width >= COVER_MIN_PX).sort((a, b) => a.width - b.width)
+  const largest = [...sized].sort((a, b) => b.width - a.width)
+  return (fits[0] ?? largest[0])?.url ?? null
+}
 
 /**
  * The track or episode in an answer, or null for nothing, an ad or anything else: an ad shows as
@@ -60,5 +88,6 @@ export function nowPlayingOf(body: unknown): NowPlaying | null {
     progress_ms: Math.min(count(body.progress_ms), duration),
     duration_ms: duration,
     key: typeof item.id === 'string' ? `${type}:${item.id}` : `${type}:${title}/${by}`,
+    coverUrl: coverOf(item, type),
   }
 }

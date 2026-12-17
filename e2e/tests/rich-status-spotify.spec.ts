@@ -90,6 +90,26 @@ test('the card shows what plays with a moving bar, and a meeting on now outranks
   await expect(listening.getByRole('progressbar', { name: 'Played' })).toBeVisible()
 })
 
+test('the card shows the cover and the time, and follows the song when it ends', async ({ page, request }) => {
+  test.setTimeout(90_000)
+  await richStatusOn(request, false, true)
+  await page.goto('/#home')
+  const status = card(page)
+  await expect(status).toContainText('Long Drive Home')
+  const cover = status.locator('img[data-slot="cover"]')
+  await expect(cover).toHaveAttribute('src', /^data:image\/png;base64,/)
+  const firstCover = (await cover.getAttribute('src')) ?? ''
+  const time = status.locator('[data-slot="play-time"]')
+  await expect(time).toHaveText(/^3:[2-4]\d \/ 3:45$/)
+  const firstTime = (await time.textContent()) ?? ''
+  await expect(time).not.toHaveText(firstTime)
+
+  await expect(status).toContainText('Paper Lanterns', { timeout: 45_000 })
+  await expect(time).toHaveText(/^0:0\d \/ 3:12$/)
+  await expect(cover).toHaveAttribute('src', /^data:image\/png;base64,/)
+  expect(await cover.getAttribute('src')).not.toBe(firstCover)
+})
+
 test('the collapsed rail names what plays in its tooltip', async ({ page, request }) => {
   await richStatusOn(request, false, true)
   await page.goto('/#home')
@@ -106,6 +126,8 @@ test('what plays and the Spotify sign-in answer you alone: the EA gets 403', asy
   const listening = await request.get('/api/mods/rich-status/listening', { headers: EA_HEADERS })
   expect(listening.status()).toBe(403)
   expect(await listening.text()).not.toContain('Long Drive Home')
+  const cover = await request.get('/api/mods/rich-status/cover?id=a-1', { headers: EA_HEADERS })
+  expect(cover.status()).toBe(403)
   for (const [method, path, data] of [
     ['GET', '/api/mod-oauth/rich-status/spotify', undefined],
     ['PUT', '/api/mod-oauth/rich-status/spotify/client', { client_id: CLIENT_ID }],

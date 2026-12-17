@@ -15,7 +15,8 @@ export interface HeldTokens {
 
 /**
  * A provider declaration's fingerprint: its endpoints, scopes, API host and paths. A sign-in made
- * under one fingerprint is never used under another, so a changed grant needs the user again.
+ * under one fingerprint is never used under another, so a changed grant needs the user again. The
+ * image host is left out, since no token ever goes there.
  */
 export const grantFingerprint = ({ authorize, token, scopes, api, paths }: ModOauthProvider) =>
   createHash('sha256').update(JSON.stringify({ authorize, token, scopes, api, paths })).digest('hex')

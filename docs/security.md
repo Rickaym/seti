@@ -1057,6 +1057,14 @@ What it cannot reach: any other path, host or method, the token, or a read on be
 agent or another mod. The scopes bound what the token could do even if Seti were tricked; the path
 list bounds what Seti will send with it.
 
+A provider may also name one image host and folder, such as Spotify's `i.scdn.co/image/` for album
+covers. Seti then fetches a single file from that folder when the mod passes it a URL from an
+answer, with no token or cookie, no redirect, at most 256 KB within 5 seconds, and only a JPEG, PNG
+or WebP whose bytes match its declared type ([MOD-48](protocol.md#17-mods)). Any other host, path or
+form of the URL is refused before a request, so a provider's answer cannot point Seti elsewhere.
+The mod serves the image to your page from its own route, so your browser never contacts the
+provider.
+
 Disconnect removes the tokens, and revokes them first where the provider declares a revocation
 endpoint. Spotify offers none for PKCE apps, so it may still list Seti's app as connected until you
 remove its access in your Spotify account's Apps page. A renewal the provider refuses as

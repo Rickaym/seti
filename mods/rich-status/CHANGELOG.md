@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+
+The listening card is richer: it shows the album cover, and under the title a thin bar with the time played of the whole, such as 1:07 / 3:45, which moves on each second and holds while paused; the bar glides between seconds unless you ask for less motion. Today and the panel show the cover too. The card now follows the song: Seti reads Spotify again just after a track should end, and the page asks at that same moment, so the next song shows within about two seconds instead of up to 45. Seti's server fetches the cover from Spotify's image host alone, with no token, and hands it to your page from Rich status's own route, so your browser never contacts Spotify. Needs mod API 1.56.
+
 ## 0.3.0
 
 Pick once which of the names on your meetings is you, on the You row of the sources page, and the card follows your own answer to each meeting: accepted or organised shows as In a meeting, maybe as Maybe in a meeting, declined never shows, and no answer shows quietly as On your calendar now. Change or clear the pick from the same row; the names load only when you open it. Where the calendar itself marks your answer, or you organise the meeting, that wins over the pick, and two people sharing the picked name on one meeting leave it unknown. A meeting you accepted comes before one you answered maybe at the same time. Seti keeps only a hash of the pick and forgets it the moment Wispr Flow is turned off. Needs mod API 1.54.
