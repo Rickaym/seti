@@ -7,7 +7,9 @@ import {
   type AnalyticsProps,
   type AnalyticsRecord,
   type AnalyticsSurface,
+  BROWSER_EVENTS,
   type BrowserEventName,
+  isRecord,
 } from '@seti/shared'
 import { currentRequestSource } from '../access.js'
 import { analyticsEvents } from '../store/analytics.js'
@@ -18,12 +20,17 @@ const BUFFER_MAX = 2000
 const FLUSH_MS = 5000
 /** Events one actor may record a minute; a busy or looping agent's excess is dropped and counted. */
 export const PER_ACTOR_MINUTE = 120
+/** Events the user's client may report a minute, counted apart from the user's other events. */
+export const CLIENT_MINUTE = 60
 const MINUTE_MS = 60_000
+/** The client's own bucket, so a chatty browser never crowds out the user's approvals. */
+const CLIENT_BUCKET = 'user:client'
 
-/** The install's random ids while recording is on; null while it is off. */
+/** The install's random ids while recording is on, and when it turned on; null while it is off. */
 interface Recording {
   install: string
   user: string
+  since: number
 }
 
 let recording: Recording | null = null
@@ -31,7 +38,9 @@ let buffer: AnalyticsRecord[] = []
 let dropped = 0
 let timer: NodeJS.Timeout | null = null
 let minute = 0
-const perActor = new Map<AnalyticsActor, number>()
+const perBucket = new Map<string, number>()
+/** When each class of client failure was last kept, so each is kept at most once a minute. */
+const errorKept = new Map<string, number>()
 
 const surfaces = new AsyncLocalStorage<AnalyticsSurface>()
 
@@ -51,16 +60,16 @@ function actorNow(outside: AnalyticsActor): AnalyticsActor {
   return via === 'ea' || via === 'agent' || via === 'mod' ? via : 'user'
 }
 
-/** Counts the event against its actor's minute; false once the actor passed its cap. */
-function withinRate(actor: AnalyticsActor): boolean {
+/** Counts the event against its bucket's minute; false once the bucket passed its cap. */
+function withinRate(bucket: string, cap: number): boolean {
   const now = Math.floor(Date.now() / MINUTE_MS)
   if (now !== minute) {
     minute = now
-    perActor.clear()
+    perBucket.clear()
   }
-  const count = (perActor.get(actor) ?? 0) + 1
-  perActor.set(actor, count)
-  return count <= PER_ACTOR_MINUTE
+  const count = (perBucket.get(bucket) ?? 0) + 1
+  perBucket.set(bucket, count)
+  return count <= cap
 }
 
 async function flush(): Promise<void> {
@@ -110,21 +119,24 @@ export const droppedAnalytics = () => dropped
 interface TrackOptions {
   /** The actor of work no request started; `system` unless named. */
   outside?: AnalyticsActor
-  /** How long ago a client saw the event, so its time is the server's clock less that. */
-  agoMs?: number
+  /** When the event happened; now unless a client said how long ago. */
+  at?: number
+  /** The per-minute bucket it counts in, and its cap; the actor's own unless named. */
+  bucket?: { key: string; cap: number }
 }
 
 /** Whether events are recorded now. */
 export const isRecording = () => recording !== null
 
-/** Buffers one event if it fits the catalogue and its actor's cap; true when it was kept. */
+/** Buffers one event if it fits the catalogue and its bucket's cap; true when it was kept. */
 function record(event: AnalyticsEventName, props: unknown, options: TrackOptions): boolean {
   if (recording === null) {
     return false
   }
   const parsed = ANALYTICS_EVENTS[event].safeParse(props)
   const actor = actorNow(options.outside ?? 'system')
-  if (!parsed.success || !withinRate(actor)) {
+  const { key, cap } = options.bucket ?? { key: actor, cap: PER_ACTOR_MINUTE }
+  if (!parsed.success || !withinRate(key, cap)) {
     dropped += 1
     return false
   }
@@ -135,7 +147,7 @@ function record(event: AnalyticsEventName, props: unknown, options: TrackOptions
   buffer.push({
     event,
     distinct_id: recording.user,
-    timestamp: new Date(Date.now() - (options.agoMs ?? 0)).toISOString(),
+    timestamp: new Date(options.at ?? Date.now()).toISOString(),
     properties: {
       ...parsed.data,
       install: recording.install,
@@ -160,6 +172,37 @@ export function track<N extends AnalyticsEventName>(
   record(event, props, options)
 }
 
-/** Records one event a client reported, checked against the catalogue like the server's own. */
-export const trackFromClient = (event: BrowserEventName, props: unknown, agoMs: number): boolean =>
-  record(event, props, { agoMs })
+const isBrowserEvent = (event: string): event is BrowserEventName =>
+  (BROWSER_EVENTS as readonly string[]).includes(event)
+
+/** A client failure of a class already kept this minute is dropped, whatever the client sends. */
+function firstErrorThisMinute(event: BrowserEventName, props: unknown): boolean {
+  const kind = event === 'client_error' && isRecord(props) && typeof props.class === 'string' ? props.class : null
+  const now = Date.now()
+  if (kind === null) {
+    return true
+  }
+  if (now - (errorKept.get(kind) ?? -MINUTE_MS) < MINUTE_MS) {
+    return false
+  }
+  errorKept.set(kind, now)
+  return true
+}
+
+/**
+ * Records one event the user's client reported, checked against the catalogue like the server's
+ * own. A name that is not a browser event, an event dated before recording last turned on, and a
+ * failure class already kept this minute are dropped and counted; the rest count in the client's
+ * own bucket (ANL-10).
+ */
+export function trackFromClient(event: string, props: unknown, agoMs: number): boolean {
+  if (recording === null) {
+    return false
+  }
+  const at = Date.now() - agoMs
+  if (!isBrowserEvent(event) || at < recording.since || !firstErrorThisMinute(event, props)) {
+    dropped += 1
+    return false
+  }
+  return record(event, props, { at, bucket: { key: CLIENT_BUCKET, cap: CLIENT_MINUTE } })
+}

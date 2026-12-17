@@ -6,6 +6,8 @@ export interface AnalyticsSettingsRow {
   recording: boolean
   install_id: string
   user_id: string
+  /** When the switch last changed: while recording is on, when it turned on. */
+  updated_at: string
 }
 
 export const analyticsSettings = {
@@ -13,7 +15,7 @@ export const analyticsSettings = {
   get: async (at: string): Promise<AnalyticsSettingsRow> => {
     await sql`INSERT INTO analytics_settings (id, recording, install_id, user_id, updated_at)
       VALUES (1, false, ${randomUUID()}, ${randomUUID()}, ${at}) ON CONFLICT (id) DO NOTHING`
-    const [row] = await sql<AnalyticsSettingsRow[]>`SELECT recording, install_id, user_id
+    const [row] = await sql<AnalyticsSettingsRow[]>`SELECT recording, install_id, user_id, updated_at
       FROM analytics_settings WHERE id = 1`
     if (row === undefined) {
       throw new Error('analytics settings row is missing')

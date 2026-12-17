@@ -17,7 +17,8 @@ export const recordingOn = (stored: boolean, forbidden: boolean = ANALYTICS_FORB
 /** Reads the switch and starts or stops recording to match it. */
 export async function loadAnalytics(): Promise<void> {
   const row = await analyticsSettings.get(now())
-  setRecording(recordingOn(row.recording) ? { install: row.install_id, user: row.user_id } : null)
+  const since = Date.parse(row.updated_at)
+  setRecording(recordingOn(row.recording) ? { install: row.install_id, user: row.user_id, since } : null)
 }
 
 export async function analyticsState(): Promise<AnalyticsState> {
