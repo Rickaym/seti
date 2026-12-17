@@ -25,19 +25,31 @@ export const refusal = (message: string): CallbackPage => ({ title: SIGN_IN_FAIL
 
 const ORIGIN = 'https://seti.invalid'
 
+/** The path as the router reads it, or null when it does not decode or hides its first segment. */
+function routedPath(url: URL): string | null {
+  if ((url.pathname.split('/')[1] ?? '').includes('%')) {
+    return null
+  }
+  try {
+    return decodeURIComponent(url.pathname)
+  } catch {
+    return null
+  }
+}
+
+/** Whether a resolved return path is one of Seti's pages on the same origin, never the API. */
+function isSetiPage(url: URL): boolean {
+  const path = url.origin === ORIGIN ? routedPath(url) : null
+  return path !== null && !/^\/[/\\]/.test(path) && path !== '/api' && !path.startsWith('/api/')
+}
+
 /**
  * The Seti page a sign-in goes back to, as a path on the callback's own origin: the page it
  * started from when that is one of Seti's pages, else `/`. Never another site, never the API.
  */
 export function returnAddress(returnTo: string, resultId: string | null): string {
   const parsed = returnPath.safeParse(returnTo).success ? new URL(returnTo, ORIGIN) : null
-  const page =
-    parsed !== null &&
-    parsed.origin === ORIGIN &&
-    !/^\/[/\\]/.test(parsed.pathname) &&
-    !parsed.pathname.startsWith('/api/')
-      ? parsed
-      : new URL('/', ORIGIN)
+  const page = parsed !== null && isSetiPage(parsed) ? parsed : new URL('/', ORIGIN)
   page.searchParams.delete(SIGNED_IN_PARAM)
   if (resultId !== null) {
     page.searchParams.set(SIGNED_IN_PARAM, resultId)

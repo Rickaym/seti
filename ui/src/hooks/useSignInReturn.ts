@@ -3,16 +3,21 @@ import { useEffect } from 'react'
 import { apiPost } from '@/api'
 import { toast } from '@/lib/toast'
 
-/** Takes a finished sign-in's id off the address, so a reload or a copied link never repeats it. */
-function takeResultId(): string | null {
+let pending: string | null = null
+
+/**
+ * Takes a finished sign-in's id off the address before the first render, so no component, mod
+ * frame, reload or copied link ever sees it; `useSignInReturn` reads it once.
+ */
+export function stripSignInResult(): void {
   const url = new URL(window.location.href)
   const id = url.searchParams.get(SIGNED_IN_PARAM)
   if (id === null) {
-    return null
+    return
   }
   url.searchParams.delete(SIGNED_IN_PARAM)
   window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
-  return id
+  pending = id
 }
 
 /**
@@ -21,7 +26,8 @@ function takeResultId(): string | null {
  */
 export function useSignInReturn(): void {
   useEffect(() => {
-    const id = takeResultId()
+    const id = pending
+    pending = null
     if (id === null) {
       return
     }
