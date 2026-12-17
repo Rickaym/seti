@@ -3,7 +3,9 @@ import {
   autoArchiveInput,
   faultLine,
   isRemovableScope,
+  RUNTIME_NAMES,
   runtimeFaults,
+  type RuntimeFault,
   TIER_SURFACES,
   URGENT_SURFACES,
   type McpServer,
@@ -227,6 +229,12 @@ const sshHosts = setiTool({
   run: async () => ({ ...(await sshStatus()), keys: [] }),
 })
 
+/** Why a runtime that is on cannot start, as an agent reads it: never the user's program. */
+const agentFaultLine = (fault: RuntimeFault): string =>
+  fault.reason === 'program'
+    ? `${RUNTIME_NAMES[fault.runtime]} cannot start: the program the user named cannot be used; only the user fixes it in Settings, Runtimes.`
+    : faultLine(fault)
+
 /** The runtimes a new agent can start on now with their models, and why those on cannot start. */
 async function offeredRuntimes() {
   const [codex, gemini, endpoints] = await Promise.all([codexStatus(), geminiStatus(), listEndpoints()])
@@ -234,7 +242,7 @@ async function offeredRuntimes() {
     runtime,
     models: models.map(({ id }) => id),
   }))
-  return { runtimes, runtimes_failing: runtimeFaults({ codex, gemini }).map(faultLine) }
+  return { runtimes, runtimes_failing: runtimeFaults({ codex, gemini }).map(agentFaultLine) }
 }
 
 const getSecuritySettings = setiTool({

@@ -509,7 +509,10 @@ between two steps; an interrupt; a hook at subagent start.
   download, fetches once however often it is asked, and records each install and failure in the
   audit log with the version and checksum. A user MAY name a program of their own instead, for a
   machine without network access; it MUST report the pinned version, and nothing is fetched for
-  it. While it is missing or reports another version the runtime reads failed with both versions,
+  it. Its version is the one plain version word `--version` prints (digits, dots and at most 30
+  letters, digits, dots, plus or minus signs after them); nothing else it prints is kept, and a
+  program that prints no such word counts as not running. While it is missing or reports another
+  version the runtime reads failed with both versions,
   and Settings, Runtimes offers the two fixes beside the reason: Seti's own copy, which clears the
   named program so the control room installs and checks the pinned version, and Change path,
   which opens the field to name a program of that version. Neither happens on its own: clearing
@@ -659,7 +662,9 @@ between two steps; an interrupt; a hook at subagent start.
   (ATT-34) with Settings, which stays until dismissed and is not raised while Settings, Runtimes
   is open, where the failure already shows. Needs you is not used for it (ATT-3): an agent on the
   runtime that is sent a turn fails with the reason and its fix, as its failed turn reads, and
-  its Session settings say "Cannot start" with the reason and a way to Settings, Runtimes.
+  its Session settings say "Cannot start" with the reason and a way to Settings, Runtimes. An
+  agent's read of the runtimes never carries the user's program or its output: a failure of the
+  user's own program reads to it as a fixed line saying only the user fixes it.
 
 ### 3.6 What an agent is given
 
