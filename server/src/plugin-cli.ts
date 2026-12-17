@@ -72,7 +72,7 @@ const listSchema = z.array(
   }),
 )
 
-export type InstalledEntry = Omit<InstalledPlugin, 'components'>
+export type InstalledEntry = Omit<InstalledPlugin, 'components' | 'agents_problem'>
 
 /** Parses `claude plugin list --json`; ids look like name@marketplace. */
 export function parseInstalled(stdout: string): InstalledEntry[] {

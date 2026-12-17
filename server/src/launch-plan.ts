@@ -18,6 +18,7 @@ import { hostedNames } from './mcp-host.js'
 import { effectiveCap } from './memory-cap.js'
 import type { ScopeKind } from './memory-scope.js'
 import { endpointOf } from './model-endpoints.js'
+import { pluginSources } from './plugin-sources.js'
 import { taskPluginConfigs } from './plugins.js'
 import { providerKeyConnection } from './provider-key.js'
 import { proxyGrant } from './proxy-grant.js'
@@ -25,6 +26,7 @@ import { movedFromOf } from './root-move-links.js'
 import type { RuntimeId } from './runtimes/adapter.js'
 import { runsUnsandboxed } from './runtimes/capabilities.js'
 import type { MovedFrom } from './sandbox-moved.js'
+import type { PluginSource } from './sandbox-plugin-sources.js'
 import { sharedToolFolders, TOOL_SERVER } from './shared-tools.js'
 import { knownHostsText, publicKeys } from './ssh-files.js'
 import { connectionRows } from './store/connections.js'
@@ -52,6 +54,8 @@ export interface SandboxPlan {
   network: 'own' | 'host'
   /** Plugin or runtime program, tool server and shared tool folders the sandbox mounts read-only. */
   readOnly: string[]
+  /** A Claude Code agent's local plugin marketplaces that no agent can write, checked now. */
+  pluginSources: PluginSource[]
   grant: ProxyGrant
   /** The MCP servers the agent turned off. */
   denied: string[]
@@ -172,7 +176,7 @@ async function runtimePart(task: Task, runtime: RuntimeId) {
     case 'gemini':
       return geminiPart(task)
     case 'claude':
-      return {}
+      return { pluginSources: await pluginSources() }
   }
 }
 
@@ -198,6 +202,7 @@ export async function sandboxPlanFor(
     connectors: connectorCredential() !== null,
     aws: (await taskAws(task.id)) ? { region: (await profileAws(task.profile_id)).region } : null,
     docker: await dockerPlan(task),
+    pluginSources: [],
     ...(await runtimePart(task, runtime)),
     ...(await movedPart(task)),
   }

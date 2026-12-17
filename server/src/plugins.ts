@@ -17,6 +17,7 @@ import { errorText } from './error-text.js'
 import { HttpError } from './http.js'
 import { cliErrorText, createPluginCli, type DetailsTarget, type PluginCli } from './plugin-cli.js'
 import { pluginStamp, readPluginFolder, resolvePluginPath, type PluginManifest } from './plugin-folder.js'
+import { marketplaceProblems } from './plugin-sources.js'
 import { pluginStateFiles, stateWatch } from './plugin-state.js'
 import { setiPlugins, taskPluginChoices } from './store/plugins.js'
 
@@ -110,9 +111,10 @@ async function withFolderManifest(plugin: SetiPlugin, manifest: PluginManifest):
 export function createPluginCatalog(
   cli: Pick<PluginCli, 'installed' | 'components'> = createPluginCli(),
   changed: () => boolean = stateWatch(pluginStateFiles()),
+  agentsProblems: () => Promise<ReadonlyMap<string, string>> = marketplaceProblems,
 ) {
   const components = new Map<string, Promise<PluginComponents | null>>()
-  let installed: Promise<InstalledPlugin[]> | null = null
+  let installed: Promise<Omit<InstalledPlugin, 'agents_problem'>[]> | null = null
 
   const componentsOf = async (key: string, target: DetailsTarget) => {
     const cached = components.get(key)
@@ -129,11 +131,19 @@ export function createPluginCatalog(
     return next
   }
 
-  const loadInstalled = async (): Promise<InstalledPlugin[]> => {
+  const loadInstalled = async (): Promise<Omit<InstalledPlugin, 'agents_problem'>[]> => {
     const entries = await cli.installed()
     return mapLimited(entries, DETAILS_CONCURRENCY, async (entry) => ({
       ...entry,
       components: await componentsOf(`installed:${entry.id}@${entry.version ?? ''}`, { id: entry.id }),
+    }))
+  }
+
+  const withProblems = async (plugins: Omit<InstalledPlugin, 'agents_problem'>[]): Promise<InstalledPlugin[]> => {
+    const problems = await agentsProblems()
+    return plugins.map((plugin) => ({
+      ...plugin,
+      agents_problem: plugin.marketplace === null ? null : (problems.get(plugin.marketplace) ?? null),
     }))
   }
 
@@ -160,7 +170,7 @@ export function createPluginCatalog(
     const [defaults, result] = await Promise.all([
       setiPlugins.list().then(async (plugins) => mapLimited(plugins, DETAILS_CONCURRENCY, defaultView)),
       current.then(
-        (plugins) => ({ plugins, error: null }),
+        async (plugins) => ({ plugins: await withProblems(plugins), error: null }),
         (e: unknown) => ({ plugins: [], error: cliErrorText(e) }),
       ),
     ])
