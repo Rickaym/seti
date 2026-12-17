@@ -32,6 +32,8 @@ export interface InstalledPlugin {
   scope: string
   enabled: boolean
   components: PluginComponents | null
+  /** Why sandboxed agents do not load it, such as a marketplace folder an agent can write. */
+  agents_problem: string | null
 }
 
 export interface PluginListing {

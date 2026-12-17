@@ -9,6 +9,7 @@ import { CLAUDE_HOME } from './config.js'
 import { tasks } from './db.js'
 import { sandboxPlanFor } from './launch-plan.js'
 import './runner.js'
+import type * as SessionOptions from './session-options.js'
 import { sandboxContext } from './session-options.js'
 import { agentRoots } from './store/agent-roots.js'
 import { sandboxPolicy } from './store/sandbox.js'
@@ -23,6 +24,11 @@ const outside = await vi.hoisted(async () => {
   const dir = nodeFs.realpathSync(nodeFs.mkdtempSync(nodePath.join(base, 'seti-plugin-sources-')))
   process.env.SETI_AGENTS_ROOT = nodePath.join(dir, 'agents')
   return dir
+})
+
+vi.mock('./session-options.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof SessionOptions>()
+  return { ...actual, sandboxContext: () => ({ ...actual.sandboxContext(), home: `${outside}/home` }) }
 })
 
 const available = (() => {
@@ -82,9 +88,14 @@ async function olderAgent(id: string): Promise<Task> {
   return stored(id)
 }
 
-async function inSandbox(agent: Task, script: string): Promise<{ code: number | null; out: string }> {
+async function inSandbox(
+  agent: Task,
+  script: string,
+  afterPlan: () => void = () => undefined,
+): Promise<{ code: number | null; out: string }> {
   const ctx = { ...sandboxContext(), home }
   const plan = await sandboxPlanFor(agent, await sandboxPolicy.get(), 'claude')
+  afterPlan()
   const sandbox = await taskSandbox(agent, { ctx, plan })
   const child = sandbox.spawn('/bin/bash', ['-c', script], { stdin: 'ignore' })
   let out = ''
@@ -142,6 +153,16 @@ describe.skipIf(!available)("the user's Claude Code plugins in a sandbox", () =>
     expect(fs.readFileSync(manifest, 'utf8')).toBe('{"name":"helper","version":"1.0.0"}\n')
     const rw = path.dirname(rooted.cwd)
     expect(fs.existsSync(path.join(rw, 'home', 'plugins-src'))).toBe(false)
+  })
+
+  it('start without the plugin when its marketplace folder is gone after the check', async () => {
+    const aside = `${market}.aside`
+    const { code, out } = await inSandbox(rooted, `test -e '${manifest}' && echo FOUND; echo started`, () => {
+      fs.renameSync(market, aside)
+    })
+    fs.renameSync(aside, market)
+    expect(out).toBe('started\n')
+    expect(code).toBe(0)
   })
 
   it('show an older agent the same marketplace, still read-only', async () => {

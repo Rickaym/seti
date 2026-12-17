@@ -839,9 +839,14 @@ Seti loads into its agents without changing Claude Code. Claude Code plugins liv
 Claude Code's user settings, so the terminal and every Claude Code agent load the ones turned on
 there, read-only; Codex and Gemini agents load neither kind. A plugin from a local marketplace
 (`claude plugin marketplace add <folder>`) loads from that folder, which a sandboxed agent sees
-read-only at the same path. Seti never shows a marketplace folder that is your home or a folder
-above it, or that lies in or holds a hidden path, the agents' folders, or Seti's or Claude Code's
-own folder, so plugins from such a folder load in the terminal but not in sandboxed agents.
+read-only at the same path. A plugin's hooks and MCP servers run inside every Claude Code agent
+that loads it, with that agent's access, so Seti never shows agents a marketplace folder that any
+agent can write: one in or above an agent's working or added folders, Seti's agent and worktree
+folders, or a top-level home folder while any agent has home access. It also refuses the folders
+the terminal Setup refuses: your home or a folder above it, system folders, hidden paths, runtime
+logins, browser profiles, key stores, and Seti's or Claude Code's own data. Plugins from such a
+folder load in your terminal but not in agents, and their row in Settings, Plugins says why; move
+the marketplace somewhere no agent works and add it again.
 
 Add lists the plugins the configured marketplaces offer, and Install runs
 `claude plugin install <name>@<marketplace>` at user scope. Plugins run third-party code on the host
