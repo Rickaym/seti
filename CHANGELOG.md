@@ -5,6 +5,23 @@ speed-ups, names the mod API version it carries, and starts with upgrade notes w
 something of whoever upgrades. Before 1.0, a breaking change raises the minor version. Settings,
 About shows the version you run and what each change brought.
 
+## 0.3.0 - 2026-12-17
+
+Mod API 1.56.0.
+
+### Features
+
+- secrets: the user can rename the variable on a secret request (#927)
+- ssh: a host can log in with a password (#923)
+- rich-status: the listening card shows the cover and time, and follows the song (#926)
+- agents: export an agent to a file and import it on another Seti (#922)
+
+### Fixes
+
+- chat: a group message that opens with a code block or table folds too (#930)
+- agents: export long agents from their last compaction and move only what the chat shows (#925)
+- settings: the login name field keeps a usable width (#924)
+
 ## 0.2.0 - 2026-12-17
 
 Mod API 1.55.0.
