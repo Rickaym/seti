@@ -81,7 +81,7 @@ describe('createSignInStates', () => {
 })
 
 describe('createSignInResults', () => {
-  const result = { owner: 'session:a', ok: true, server: 'tracker', message: 'Signed in', returnTo: '/' }
+  const result = { owner: 'session:a', title: 'Signed in to tracker', message: null, returnTo: '/' }
 
   it('shows a result to its owner only, until it expires', () => {
     const time = clock()
@@ -91,5 +91,17 @@ describe('createSignInResults', () => {
     expect(results.read(id, 'session:a')).toEqual(result)
     time.pass(600_000)
     expect(results.read(id, 'session:a')).toBeNull()
+  })
+
+  it('gives a result once, to its owner only, and lets another owner take nothing', () => {
+    const time = clock()
+    const results = createSignInResults(120_000, time.now)
+    const id = results.put(result)
+    expect(results.take(id, 'session:b')).toBeNull()
+    expect(results.take(id, 'session:a')).toEqual(result)
+    expect(results.take(id, 'session:a')).toBeNull()
+    const late = results.put(result)
+    time.pass(120_000)
+    expect(results.take(late, 'session:a')).toBeNull()
   })
 })

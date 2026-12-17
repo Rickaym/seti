@@ -81,16 +81,15 @@ export function createSignInStates<T>(ttlMs: number = SIGN_IN_TTL_MS, now: () =>
   return { issue, take }
 }
 
-/** How a callback ended, shown once on a clean address after the code left the address bar. */
+/** How a callback ended, kept under an id after the code left the address bar. */
 export interface SignInResult {
   owner: string
-  ok: boolean
-  server: string | null
-  message: string
+  title: string
+  message: string | null
   returnTo: string
 }
 
-/** Results by an unguessable id, readable only by their owner, until they expire. */
+/** Results by an unguessable id, readable only by their owner, until they expire or are taken. */
 export function createSignInResults(ttlMs: number = SIGN_IN_TTL_MS, now: () => number = Date.now) {
   const held = new Map<string, { result: SignInResult; expiresAt: number }>()
 
@@ -120,5 +119,14 @@ export function createSignInResults(ttlMs: number = SIGN_IN_TTL_MS, now: () => n
     return entry.result
   }
 
-  return { put, read }
+  /** Reads a result once: its owner's read removes it, another owner's leaves it in place. */
+  const take = (id: string, owner: string): SignInResult | null => {
+    const result = read(id, owner)
+    if (result !== null) {
+      held.delete(id)
+    }
+    return result
+  }
+
+  return { put, read, take }
 }

@@ -137,7 +137,7 @@ describe('a direct sign-in', () => {
     const url = new URL((await direct.start(start)).authorization_url)
     const state = url.searchParams.get('state') ?? ''
     const done = await direct.finish({ state, code: 'code-1', error: undefined }, 'session:a')
-    expect(done).toMatchObject({ ok: true, message: 'Signed in to tracker; you can return to Seti.' })
+    expect(done).toMatchObject({ ok: true, message: 'Signed in to tracker.' })
     expect(done.pending).toMatchObject({ server: 'tracker', scope: 'repo:', returnTo: '/#settings/mcp' })
 
     const token = new URLSearchParams(provider.seen.find((s) => s.url === `${AUTH}/token`)?.body)

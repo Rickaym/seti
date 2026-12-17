@@ -32,6 +32,18 @@ export const returnPath = z
   .max(500)
   .regex(/^\/(?![/\\])[^\s]*$/, 'return_to must be a path on Seti')
 
+/** The query name on a Seti page that carries a finished sign-in's one-time result id. */
+export const SIGNED_IN_PARAM = 'signed_in'
+
+/** A finished sign-in's result id: 32 random bytes in base64url, shown once to its own browser. */
+export const signInResultParams = z.object({ id: z.string().regex(/^[\w-]{43}$/) })
+
+/** How a sign-in that came back into Seti ended, for the notice Seti shows once. */
+export interface SignInDone {
+  title: string
+  message: string | null
+}
+
 /**
  * A sign-in's scope; from an agent's access, its task, whose session decides whether it is due.
  * `paste` asks for the sign-in that ends with pasting the address back, even where Seti could

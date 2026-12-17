@@ -5,9 +5,6 @@ import { PUBLIC_ACCESS } from '../config.js'
 import { fromDelegate, userOnly } from '../ea-guard.js'
 import { HttpError, ok, valid, validJson } from '../http.js'
 import { MOD_OAUTH_CALLBACK_PATH, startOrigin } from '../mcp-callback-address.js'
-import { callbackResponse } from '../mcp-direct-callback.js'
-import type { CallbackPage } from '../mcp-direct-page.js'
-import { createSignInResults } from '../mcp-direct-state.js'
 import { browserOwner } from '../mcp-direct.js'
 import {
   declaredProvider,
@@ -20,14 +17,11 @@ import {
 } from '../mods/oauth-flow.js'
 import { auditOauth } from '../mods/oauth-held.js'
 import { clientKey, rateLimiter } from '../rate-limit.js'
+import { callbackResponse, failureShown, finishedResponse, refusal, SIGN_IN_FAILED } from '../sign-in-finish.js'
 
 const perClient = rateLimiter(30, 10 * 60_000)
-const results = createSignInResults()
 
-const FAILED = 'Sign-in not finished'
 const guard = userOnly('sign a mod in to a service or change that sign-in')
-
-const refusal = (message: string): CallbackPage => ({ title: FAILED, message, returnTo: '/', ok: false })
 
 /** Seti's callback on the address the page is on: its public host, or its own loopback origin. */
 function redirectUriOf(c: Context): string | null {
@@ -62,7 +56,8 @@ const queryValue = (c: Context, name: string) => c.req.query(name)?.slice(0, 409
 /**
  * GET /api/mod-oauth/callback: the provider sends the user's browser here with `code` and
  * `state`. Only the browser that started the sign-in finishes it, once; the code is spent at
- * once and the browser moves to a clean address that shows how it ended.
+ * once, a success goes straight back to the Seti page it started from, and a failure moves to
+ * a clean address that says why.
  */
 async function modOauthCallback(c: Context): Promise<Response> {
   if (!perClient.take(clientKey(c, currentPublicHost() !== null))) {
@@ -82,26 +77,18 @@ async function modOauthCallback(c: Context): Promise<Response> {
   }
   const resultId = c.req.query('result')
   if (resultId !== undefined) {
-    const shown = results.read(resultId, owner)
-    if (shown === null) {
-      return callbackResponse(c, 404, refusal('This sign-in result has expired. Check the mod in Settings.'))
-    }
-    const title = shown.ok ? 'Signed in' : FAILED
-    return callbackResponse(c, 200, { title, message: shown.message, returnTo: shown.returnTo, ok: shown.ok })
+    return failureShown(c, resultId, owner, 'This sign-in result has expired. Check the mod in Settings.')
   }
   const query = { state: queryValue(c, 'state'), code: queryValue(c, 'code'), error: queryValue(c, 'error') }
   const outcome = await finishOauth(query, owner)
   await record(outcome)
-  const id = results.put({
+  return finishedResponse(c, MOD_OAUTH_CALLBACK_PATH, {
     owner,
     ok: outcome.ok,
-    server: outcome.pending?.server ?? null,
+    title: outcome.ok ? 'Signed in' : SIGN_IN_FAILED,
     message: outcome.message,
     returnTo: outcome.pending?.returnTo ?? '/',
   })
-  c.header('Referrer-Policy', 'no-referrer')
-  c.header('Cache-Control', 'no-store')
-  return c.redirect(`${MOD_OAUTH_CALLBACK_PATH}?result=${id}`, 303)
 }
 
 /** A mod's sign-ins (oauth.read): the user's alone, refused to the EA, agents, mods and devices. */

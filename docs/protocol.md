@@ -2673,8 +2673,17 @@ text/plain`), the message quoted as written and the format then; the card offers
   on any mismatch it changes nothing. On
   loopback, a callback without a credential gets one page with no script that moves the browser
   to the same address, so the same-site session cookie goes along. The code is spent at once and
-  the browser moves to a clean address showing a page of the control room's own with no script.
-  Every page the server renders alone (these sign-in pages, a mod's sign-in result and the
+  the callback answers with a redirect, so it leaves the address bar. A finished sign-in MUST go
+  straight back to the page it started from, with no page in between: the path the start
+  recorded, checked when the start took it and again before the redirect to be a page of the
+  control room on the callback's own origin, never an API path, else `/`. The redirect carries
+  one random result id in `signed_in`; the page takes it off the address and reads, from
+  `POST /api/mcp/auth/result/:id`, the notice it shows ("Signed in to <server>"). That id works
+  once, for the browser session that finished the sign-in, within two minutes, and refuses the EA
+  and agents; any other id shows nothing. A sign-in that did not finish MUST move to a clean
+  address on the callback path showing a page of the control room's own with no script, saying
+  why, with Back to Seti to the page it started from.
+  Every page the server renders alone (these sign-in pages, a mod's sign-in failure and the
   pairing landing page) shares one look: the SETI wordmark over one rounded card with a rounded
   Back to Seti button, the Calm surfaces for light and dark by the browser's colour scheme, and
   system fonts, with inline styles only, no script and nothing loaded from elsewhere.
@@ -4758,7 +4767,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `securitySensitive`. The sign-in is Authorization Code with PKCE (S256) on the user's own client
   ID, with no client secret; its state and verifier are bound to the browser session that started
   it, used once, and expire with the MCP sign-in's. The callback is the exact path
-  `/api/mod-oauth/callback` on the address the sign-in started on. Tokens and the client ID MUST be
+  `/api/mod-oauth/callback` on the address the sign-in started on, and it returns to the page the
+  sign-in started from, or shows why it did not finish, as HST-13 states. Tokens and the client ID MUST be
   sealed in the secret store and MUST NOT reach the mod, its UI half, an error, a log or the audit
   log. Only the user sets the client ID, connects or disconnects: the control room MUST refuse the
   EA, agents, mods and paired devices, and the EA has no tool for it. Disconnect revokes the

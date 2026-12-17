@@ -8,6 +8,7 @@ import { TeamChatProvider } from '@/components/team/TeamChatProvider'
 import { ThemeProvider } from '@/components/theme/theme-provider'
 import { ConfirmProvider } from '@/components/ui/confirm-dialog'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { stripSignInResult } from '@/hooks/useSignInReturn'
 import { startUpdates } from '@/lib/app-update'
 import { routeLaunches } from '@/lib/launch-queue'
 import { installLinkPillCopy } from '@/lib/links/pill-copy'
@@ -17,6 +18,7 @@ import { installThemeTokens } from '@/mods/themes'
 import { App } from './App'
 import './App.css'
 
+stripSignInResult()
 installThemeTokens()
 forgetRetiredKeys()
 watchStaleBuild()
