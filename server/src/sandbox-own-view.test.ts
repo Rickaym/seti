@@ -35,17 +35,30 @@ describe('a command view of its own', () => {
     expect(mounts.some((mount) => mount.kind === 'bind' && mount.src === '/agent/home')).toBe(false)
   })
 
-  it("covers a rooted agent's home inside its writable folder, before what is mounted beneath it", () => {
+  it("refuses a home inside a folder the agent writes, and shows a rooted agent's at the user's path", () => {
     const rooted: Mount[] = [
-      { kind: 'bind', src: '/agents/a/rw', dest: '/agents/a/rw' },
-      { kind: 'ro-bind', src: '/agent/blank', dest: '/agents/a/rw/home/.bashrc' },
+      { kind: 'bind', src: '/home/u/.seti/agents/a/rw', dest: '/home/u/.seti/agents/a/rw' },
+      { kind: 'ro-bind', src: '/agent/blank', dest: '/home/u/.seti/agents/a/rw/home/.bashrc' },
+      { kind: 'bind', src: '/agent/claude', dest: '/home/u/.seti/agents/a/rw/home/.claude/projects' },
+      { kind: 'ro-bind', src: '/agent/ssh', dest: '/home/u/.ssh' },
     ]
-    const home: Mount = { kind: 'tmpfs', dest: '/agents/a/rw/home' }
-    const { mounts } = ownView(rooted, { replace: [home] }, undefined)
-    expect(mounts.map((mount) => mount.dest)).toEqual([
-      '/agents/a/rw',
-      '/agents/a/rw/home',
-      '/agents/a/rw/home/.bashrc',
+    const inside: Mount = { kind: 'tmpfs', dest: '/home/u/.seti/agents/a/rw/home' }
+    const refused = ownView(
+      rooted,
+      { replace: [inside], mounts: [{ kind: 'ro-bind', src: '/c', dest: `${inside.dest}/c` }] },
+      undefined,
+    )
+    expect(refused.mounts).toEqual(rooted)
+    const rehome = { from: inside.dest, to: HOME }
+    const { mounts } = ownView(rooted, { replace: [ownHome], rehome }, undefined)
+    expect(mounts.map((mount) => `${mount.kind} ${mount.dest}`)).toEqual([
+      `tmpfs ${HOME}`,
+      'ro-bind /home/u/.bashrc',
+      'bind /home/u/.claude/projects',
+      'bind /home/u/.seti/agents/a/rw',
+      'ro-bind /home/u/.seti/agents/a/rw/home/.bashrc',
+      'bind /home/u/.seti/agents/a/rw/home/.claude/projects',
+      'ro-bind /home/u/.ssh',
     ])
   })
 
@@ -59,8 +72,16 @@ describe('a command view of its own', () => {
     expect(mounts.slice(-1)).toEqual([extra[0]])
   })
 
-  it('drops PATH folders the agent writes and keeps the rest in order', () => {
-    const path = ['/home/u/work/agent/bin', '/usr/bin', '/home/u/.cargo/bin', '/home/u/.local/bin', '/opt/x/bin']
+  it('drops PATH folders the agent writes and relative ones, and keeps the rest in order', () => {
+    const path = [
+      '/home/u/work/agent/bin',
+      '/usr/bin',
+      '.',
+      'bin',
+      '/home/u/.cargo/bin',
+      '/home/u/.local/bin',
+      '/opt/x/bin',
+    ]
     const view = ownView(unrooted, { replace: [ownHome, ownTmp] }, path.join(':'))
     expect(view.path).toBe('/usr/bin:/home/u/.cargo/bin:/home/u/.local/bin:/opt/x/bin')
   })

@@ -1,8 +1,6 @@
-import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Task } from '@seti/shared'
-import { spawn as spawnPty } from 'node-pty'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { agentPaths } from './agent-paths.js'
 import {
@@ -13,7 +11,6 @@ import {
   TERMINAL_STATE_DIR,
 } from './agent-terminal-files.js'
 import { agentTerminalLaunch, terminalStateDir } from './agent-terminal-shell.js'
-import { findBinary } from './binaries.js'
 import { CLAUDE_HOME } from './config.js'
 import { tasks } from './db.js'
 import { sandboxPlanFor } from './launch-plan.js'
@@ -22,6 +19,7 @@ import type * as SessionOptions from './session-options.js'
 import { sandboxContext } from './session-options.js'
 import { sandboxPolicy } from './store/sandbox.js'
 import { removeTaskSandbox, taskSandbox, type TaskSandbox } from './task-sandbox.js'
+import { bwrapWorks, CONFIG, terminalHarness, TOOL, TOOL_FOLDERS, userTool } from './test-agent-terminal.js'
 
 /** The user's home of this test, with a tool and its config in it. */
 const root = await vi.hoisted(async () => {
@@ -37,17 +35,6 @@ vi.mock('./session-options.js', async (importOriginal) => {
   return { ...actual, sandboxContext: () => ({ ...actual.sandboxContext(), home }) }
 })
 
-const available = (() => {
-  try {
-    findBinary('bwrap')
-    findBinary('socat')
-    execFileSync(findBinary('bwrap'), ['--unshare-user', '--unshare-net', '--ro-bind', '/', '/', 'true'])
-    return true
-  } catch {
-    return false
-  }
-})()
-
 const ALIASES = [
   "alias seti_alias='echo alias-works'",
   'seti_marker() { echo marked; }',
@@ -55,9 +42,6 @@ const ALIASES = [
   'this_is_not_a_command',
   '',
 ].join('\n')
-
-const TOOL = '.local/seti-tool/bin/seti-tool'
-const CONFIG = '.config/seti-tool/config'
 
 /** What a shell without the setup prints for each marker. */
 const PROBE = [
@@ -70,72 +54,20 @@ const PROBE = [
   `grep -qs seti_marker "${TERMINAL_SETUP_DIR}/rc/aliases.sh" || echo no-host-file`,
 ].join('; ')
 
-function user(relative: string, text: string, mode = 0o644): void {
-  fs.mkdirSync(path.dirname(path.join(home, relative)), { recursive: true })
-  fs.writeFileSync(path.join(home, relative), text, { mode })
-}
-
-describe.skipIf(!available)("a sandboxed agent's terminal with the user's setup", () => {
+describe.skipIf(!bwrapWorks)("a sandboxed agent's terminal with the user's setup", () => {
   const work = path.join(root, 'work')
   let task: Task
   let sandbox: TaskSandbox
 
-  async function inAgentShell(args: string[]): Promise<string> {
-    const child = sandbox.spawn('/bin/bash', args, { stdin: 'ignore' })
-    let out = ''
-    child.stdout?.on('data', (chunk: Buffer) => (out += chunk.toString()))
-    child.stderr?.on('data', (chunk: Buffer) => (out += chunk.toString()))
-    await new Promise((resolve) => child.on('exit', resolve))
-    return out
-  }
-
-  /** The user's terminal as `login` starts it, with the agent's work bin folder first on PATH. */
-  async function openTerminal(login: string) {
-    const base = { ...sandbox.env, PATH: `${work}/bin:${sandbox.env.PATH ?? ''}`, TERM: 'xterm-256color', PS1: '$ ' }
-    const own = await agentTerminalLaunch(task, base, login)
-    const run = sandbox.command(own.shell, own.args, { ...own.options, interactive: true })
-    const pty = spawnPty(run.program, run.args, { cwd: work, env: run.env, cols: 160, rows: 40 })
-    let out = ''
-    pty.onData((data) => {
-      out += data
-    })
-    const exited = new Promise<number>((resolve) => {
-      pty.onExit(({ exitCode }) => {
-        resolve(exitCode)
-      })
-    })
-    let marks = 0
-    return {
-      output: () => out,
-      /** Runs the lines and waits until the shell got through them. */
-      run: async (...lines: string[]) => {
-        marks += 1
-        const mark = `done-${String(marks)}`
-        const done = `echo ${mark}-$((1+1))`
-        pty.write(`${[...lines, done].join('\r')}\r`)
-        await vi.waitFor(() => {
-          expect(out).toContain(`${mark}-2`)
-        })
-      },
-      close: async () => {
-        pty.write('exit\r')
-        expect(await exited).toBe(0)
-        return out
-      },
-    }
-  }
-
-  /** Runs the lines in a new terminal and returns all it printed. */
-  async function inTerminal(login: string, lines: readonly string[]): Promise<string> {
-    const terminal = await openTerminal(login)
-    await terminal.run(...lines)
-    return terminal.close()
-  }
+  const { inAgentShell, openTerminal, inTerminal, swapWhileOpen } = terminalHarness(
+    () => sandbox,
+    () => task,
+    work,
+  )
 
   beforeAll(async () => {
     fs.mkdirSync(work, { recursive: true })
-    user(TOOL, `#!/bin/sh\necho "tool read: $(cat "$HOME/${CONFIG}")"\n`, 0o755)
-    user(CONFIG, 'config-from-the-user')
+    userTool(home)
     fs.mkdirSync(CLAUDE_HOME, { recursive: true })
     fs.writeFileSync(path.join(CLAUDE_HOME, 'settings.json'), '{}')
     await tasks.insert({
@@ -156,7 +88,7 @@ describe.skipIf(!available)("a sandboxed agent's terminal with the user's setup"
       plan: await sandboxPlanFor(task, await sandboxPolicy.get()),
     })
     saveTerminalAliases(ALIASES)
-    saveTerminalFolders(['~/.local/seti-tool', '~/.config/seti-tool'])
+    saveTerminalFolders(TOOL_FOLDERS)
     await agentTerminalLaunch(task, { HOME: home }, '/bin/bash')
   })
 
@@ -197,13 +129,13 @@ describe.skipIf(!available)("a sandboxed agent's terminal with the user's setup"
     const out = await inTerminal('/bin/bash', [
       'seti_alias; seti_marker; echo "mark=$SETI_ALIASES_MARK"',
       `"$HOME/${TOOL}"`,
-      `echo changed > "$HOME/${CONFIG}" || echo refused-config`,
-      `echo changed > ${TERMINAL_RC_DIR}/aliases.sh || echo refused-aliases`,
-      'mkdir -p "$XDG_STATE_HOME" && echo kept > "$XDG_STATE_HOME/probe" && echo state-written',
+      `echo changed > "$HOME/${CONFIG}" || echo refused-config-$((1+1))`,
+      `echo changed > ${TERMINAL_RC_DIR}/aliases.sh || echo refused-aliases-$((1+1))`,
+      'mkdir -p "$XDG_STATE_HOME" && echo kept > "$XDG_STATE_HOME/probe" && echo state-written-$((1+1))',
     ])
     expect(out).toContain('this_is_not_a_command: command not found')
     const expected = ['alias-works', 'marked', 'mark=from-aliases', 'tool read: config-from-the-user']
-    for (const line of [...expected, 'refused-config', 'refused-aliases', 'state-written']) {
+    for (const line of [...expected, 'refused-config-2', 'refused-aliases-2', 'state-written-2']) {
       expect(out).toContain(line)
     }
     const state = path.join(terminalStateDir(task), 'state', 'probe')
@@ -231,8 +163,8 @@ describe.skipIf(!available)("a sandboxed agent's terminal with the user's setup"
     await inAgentShell(['-c', attack])
     await open.run(
       `"$HOME/${TOOL}"`,
-      'command -v seti-which || echo no-agent-path',
-      'test -e "$HOME/agent-file" || echo no-agent-home',
+      'command -v seti-which || echo no-agent-path-$((1+1))',
+      'test -e "$HOME/agent-file" || echo no-agent-home-$((1+1))',
       'echo "tmp=$TMPDIR run=$XDG_RUNTIME_DIR input=$INPUTRC"',
       'touch /tmp/terminal-only',
     )
@@ -243,7 +175,7 @@ describe.skipIf(!available)("a sandboxed agent's terminal with the user's setup"
       expect(out).not.toMatch(/evil-(config|tool|inputrc|path)/)
     }
     expect(first.match(/tool read: config-from-the-user/g)?.length).toBe(2)
-    for (const line of ['no-agent-path', 'no-agent-home', `tmp=/tmp run=${TERMINAL_STATE_DIR}/run`]) {
+    for (const line of ['no-agent-path-2', 'no-agent-home-2', `tmp=/tmp run=${TERMINAL_STATE_DIR}/run`]) {
       expect(first).toContain(line)
     }
     expect(first).toContain(`input=${TERMINAL_RC_DIR}/inputrc`)
@@ -259,6 +191,12 @@ describe.skipIf(!available)("a sandboxed agent's terminal with the user's setup"
     expect(out).toMatch(/zsh=\d/)
     for (const line of ['alias-works', 'marked', 'tool read: config-from-the-user']) {
       expect(out).toContain(line)
+    }
+  })
+  it("keeps the user's tool and config while the agent moves its home away and plants its own", async () => {
+    for (const out of await swapWhileOpen()) {
+      expect(out).toContain('tool read: config-from-the-user')
+      expect(out).not.toMatch(/evil-(config|tool)/)
     }
   })
 })

@@ -1353,45 +1353,51 @@ interrupted only for that.
   launch. A sandboxed agent's file tools MUST NOT edit a repository's `.git/config` or
   `config.worktree` (a linked worktree's too) or its hooks; its shell may still write git config
   into a checkout it was given.
-- SBX-28: The user MAY set up the terminals they open in a sandboxed agent (This agent, API-34)
-  with one file of aliases, functions and prompt settings, at most 16 KB, and a list of at most
-  12 folders or files of their own; both are empty until the user saves them, and while both are
-  empty the terminal starts as a bash login shell as before. Set up, the terminal runs the user's
-  login shell when it is zsh from the system, with `ZDOTDIR` at the control room's loader, else
-  bash with the loader as its rc file (`--rcfile`); either loader reads the system's login
-  profile and then the user's file. The control room keeps the file and the list in its own home,
-  which no sandbox shows. That one shell runs in a mount namespace of its own. Its home is a tmpfs
-  holding the listed paths read-only, each at its place under the home or at its own path outside
-  it, and what the sandbox mounts beneath the home (the agent's work folders, ssh files, the
-  user's toolchains and the runtime's files); the agent's private home is not shown. Its `/tmp`,
-  `XDG_RUNTIME_DIR`, history, tool state and caches are a folder of the agent's that no sandbox of
-  the agent mounts. Readline reads the control room's settings file, or the user's listed
-  `~/.inputrc`, and PATH keeps no folder the agent writes. The agent's runtime shell, its `!` and one-off commands, its subagents and maintenance sessions
-  and every shell they start MUST NOT read the file, see a listed path or learn the list, and the
-  agent MUST NOT be able to change a listed path or put its own in its place, before or while the
-  terminal runs. The startup files in the private home stay empty and read-only (SBX-13). The
-  terminal still opens in the agent's folders, so a program that runs from there, such as a
-  git-aware prompt reading the repository's config, a script or an editor's project settings,
-  may be the agent's code, and it can read the file and every listed path and write the
-  terminal's state folder. A listed path MUST resolve through its links to an existing path that
-  is not the home or above it, `/` or a folder the sandbox makes for itself, the control room's or
-  the runtime's data, a path the sandbox hides, a runtime login, browser profile, key store or
-  shell startup file, a file named like a key, credential or env file, or a folder an agent can
-  write; a path that stops passing is left out when a terminal starts, and the list says why.
-  Names in a listed folder that look like keys, credentials or token configs, and a file line that
-  looks like a credential, are saved with a warning that names them, not refused; while an agent
-  runs unsandboxed, the setup says it can already read and write anything the user can. An error
-  in the file shows as the shell's own message and the shell still starts. Only the user reads or
-  changes either: the server MUST refuse the EA, agents, mods and paired devices, no EA or Seti
-  tool reaches them, and `request_change` cannot propose them. Each change is audited with the
-  file's size or the list's paths, never the file's text. The terminal's state folder is never
-  part of an agent's archive bundle, export or Files view, and Clean leaves it alone. The home
-  terminal and an unsandboxed agent's terminal run the user's own shell with the user's own
-  startup files and are unchanged.
-  Why: the file and the listed folders are code and configuration that run in the user's
-  terminal with whatever the user types there, so whoever could write them could act as the
-  user; and since code from the agent's folders can still run there, what is listed is what the
-  user would show the agent.
+- SBX-28: The user MAY set up the terminals they open in a sandboxed agent (This agent, API-34) with
+  one file of aliases, functions and prompt settings, at most 16 KB, and a list of at most 12
+  folders or files of their own; both are empty until the user saves them, and while both are empty
+  the terminal starts as a bash login shell as before. Set up, the terminal runs the user's login
+  shell when it is zsh from the system, with `ZDOTDIR` at the control room's loader, else bash with
+  the loader as its rc file (`--rcfile`); either loader reads the system's login profile and then
+  the user's file. The control room keeps the file and the list in its own home, which no sandbox
+  shows. That one shell runs in a mount namespace of its own. Its home, and its `HOME`, is a tmpfs
+  at the user's home path, which no folder the agent writes holds, whatever the agent's layout;
+  every variable and PATH entry that named the agent's home names it instead. The tmpfs holds the
+  listed paths read-only, each at its place under the home or at its own path outside it, and what
+  the sandbox mounts beneath the agent's home (ssh files, the user's toolchains, the blank startup
+  files and the runtime's files); the agent's work folders stay at their own paths, and the agent's
+  private home is not shown. Its `/tmp`, `XDG_RUNTIME_DIR`, history, tool state and caches are a
+  folder of the agent's that no sandbox of the agent mounts. Readline reads the control room's
+  settings file, or the user's listed `~/.inputrc`, and PATH keeps only absolute folders the agent
+  does not write. The control room MUST NOT place this home, or any mount of the terminal's own, in
+  a folder the agent writes. The agent's runtime shell, its `!` and one-off commands, its subagents
+  and maintenance sessions and every shell they start MUST NOT read the file, see a listed path or
+  learn the list, and the agent MUST NOT be able to change a listed path or put its own in its
+  place, by moving its home or any folder in it, before or while the terminal runs. The startup
+  files in the private home stay empty and read-only (SBX-13). The terminal still opens in the
+  agent's folders, so a program that runs from there, such as a git-aware prompt reading the
+  repository's config, a script or an editor's project settings, may be the agent's code, and it can
+  read the file and every listed path and write the terminal's state folder. The work folders, the
+  runtime's files and `~/.pki/nssdb` under the terminal's home are the agent's writing, so a tool
+  the user runs there that reads them, such as the runtime's own CLI, reads the agent's files. A
+  listed path MUST resolve through its links to an existing path that is not the home or above it,
+  `/` or a folder the sandbox makes for itself, the control room's or the runtime's data, a path the
+  sandbox hides, a runtime login, browser profile, key store or shell startup file, a file named
+  like a key, credential or env file, or a folder an agent can write; a path that stops passing is
+  left out when a terminal starts, and the list says why. Names in a listed folder that look like
+  keys, credentials or token configs, and a file line that looks like a credential, are saved with a
+  warning that names them, not refused; while an agent runs unsandboxed, the setup says it can
+  already read and write anything the user can. An error in the file shows as the shell's own
+  message and the shell still starts. Only the user reads or changes either: the server MUST refuse
+  the EA, agents, mods and paired devices, no EA or Seti tool reaches them, and `request_change`
+  cannot propose them. Each change is audited with the file's size or the list's paths, never the
+  file's text. The terminal's state folder is never part of an agent's archive bundle, export or
+  Files view, and Clean leaves it alone. The home terminal and an unsandboxed agent's terminal run
+  the user's own shell with the user's own startup files and are unchanged.
+  Why: the file and the listed folders are code and configuration that run in the user's terminal
+  with whatever the user types there, so whoever could write them could act as the user; and since
+  code from the agent's folders can still run there, what is listed is what the user would show the
+  agent.
 - SBX-14: In every working folder of a sandboxed agent, on every runtime, the folder's runtime
   settings that exist (Claude Code's project and local settings and hooks folder, `.mcp.json` and
   Codex's folder config) MUST be read-only to the agent. A settings file of the agent's own folder

@@ -1281,14 +1281,17 @@ checkout as untrusted: review its `.git/config` before you run git there yoursel
 Your setup for agents' terminals (Setup in a terminal's menu) is the one exception to those empty
 startup files ([SBX-28](protocol.md#72-sandbox)). Seti keeps your aliases file and folder list in
 its own home and mounts them read-only into the shell of a terminal you open in a sandboxed agent,
-in a mount view no other sandbox has. That shell's home is a tmpfs of its own with your listed
-paths in it, so the agent cannot see them, learn which you listed, change them or put its own in
-their place by renaming or re-linking folders in its home, before or while the terminal runs. Its
-`/tmp`, sockets, history and caches are its own, readline does not read a file the agent wrote,
-and PATH holds no folder the agent writes. What stays open: the terminal opens in the agent's
+in a mount view no other sandbox has. That shell's home is a tmpfs at your home path, outside every
+folder the agent writes, for agents with a folder of their own as for the others, with your listed
+paths in it. So the agent cannot see them, learn which you listed, change them or put its own in
+their place by moving its home or renaming or re-linking folders in it, before or while the
+terminal runs. Its `/tmp`, sockets, history and caches are its own, readline does not read a file
+the agent wrote, and PATH holds only absolute folders the agent does not write. What stays open: the terminal opens in the agent's
 folders, and a program that runs from there may be the agent's code without you choosing to run
 it, such as a git-aware prompt that reads the repository's `.git/config` (for example
-`core.fsmonitor`), a script, or an editor's project settings. Such code can read your aliases file
+`core.fsmonitor`), a script, or an editor's project settings. The work folders, the runtime's
+files and `~/.pki/nssdb` in that home are the agent's writing too, so a tool that reads them, such
+as `claude`, reads the agent's files. Such code can read your aliases file
 and every file in a listed folder, and write the terminal's history. So list only what you would
 show the agent, put no key, token or exported secret in the file, and source nothing from the
 agent's folders. Seti refuses your home as a whole, the paths the sandbox hides, runtime logins,

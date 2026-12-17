@@ -33,6 +33,8 @@ export interface AgentTerminalLaunch {
     /** Its home and /tmp, in place of the agent's. */
     replace: Mount[]
     mounts: Mount[]
+    /** What the sandbox mounts beneath the agent's home, shown beneath the terminal's. */
+    rehome?: { from: string; to: string }
   }
 }
 
@@ -78,6 +80,16 @@ const STATE_ENV = {
   TMPDIR: '/tmp',
 }
 
+/** The variables with every path in the agent's home, PATH's entries too, in the terminal's home. */
+function rebased(env: Readonly<Record<string, string>>, from: string, to: string): Record<string, string> {
+  const moved = (part: string) => (withinFolder(part, from) ? path.join(to, path.relative(from, part)) : part)
+  const out: Record<string, string> = {}
+  for (const [name, value] of Object.entries(env)) {
+    out[name] = value.split(':').map(moved).join(':')
+  }
+  return { ...out, HOME: to }
+}
+
 /** The terminal's own folder on the host, with its /tmp and socket folder, made when missing. */
 function stateFolder(task: Task): string {
   const state = terminalStateDir(task)
@@ -89,8 +101,9 @@ function stateFolder(task: Task): string {
 
 /**
  * The terminal's start from the sandbox's variables once the user set anything up. Its home is a
- * tmpfs of its own, holding the listed paths read-only and what the sandbox mounts beneath the
- * home (work folders, ssh, toolchains, runtime files), and none of the agent's private home; its
+ * tmpfs at the user's home path, which no folder the agent writes holds, with the listed paths
+ * read-only and what the sandbox mounts beneath the agent's home (ssh, toolchains, runtime
+ * files), and none of the agent's private home; work folders stay at their own paths, and its
  * /tmp and sockets are its own too. The shell is the user's zsh with ZDOTDIR at Seti's loader, or
  * bash with Seti's loader as its rc file. With nothing set up it is a bash login shell as before.
  */
@@ -105,11 +118,12 @@ export async function agentTerminalLaunch(
   writeLoaders()
   const { world, checks } = await checkedFolders()
   const state = stateFolder(task)
-  const home = base.HOME ?? world.ctx.home
-  const folders = folderMounts(checks, world.ctx.home, home)
+  const home = world.ctx.home
+  const from = base.HOME ?? home
+  const folders = folderMounts(checks, home, home)
   const replace: Mount[] = [
-    { kind: 'tmpfs', dest: home },
     { kind: 'bind', src: path.join(state, 'tmp'), dest: '/tmp' },
+    { kind: 'tmpfs', dest: home },
   ]
   const mounts: Mount[] = [
     { kind: 'ro-bind', src: TERMINAL_RC_SOURCE, dest: TERMINAL_RC_DIR },
@@ -117,15 +131,16 @@ export async function agentTerminalLaunch(
     ...folders,
   ]
   const ownInputrc = folders.some((mount) => mount.dest === path.join(home, '.inputrc'))
-  const env = { ...base, ...STATE_ENV, ...(ownInputrc ? {} : { INPUTRC: `${TERMINAL_RC_DIR}/inputrc` }) }
+  const inputrc = ownInputrc ? {} : { INPUTRC: `${TERMINAL_RC_DIR}/inputrc` }
+  const env = { ...rebased(base, from, home), ...STATE_ENV, ...inputrc }
+  const view = { replace, mounts, rehome: { from, to: home } }
   const zsh = sandboxZsh(login)
   if (zsh !== null) {
-    const options = { env: { ...env, ZDOTDIR: `${TERMINAL_RC_DIR}/zsh` }, replace, mounts }
-    return { shell: zsh, args: [...LOGIN_ARGS], options }
+    return {
+      shell: zsh,
+      args: [...LOGIN_ARGS],
+      options: { ...view, env: { ...env, ZDOTDIR: `${TERMINAL_RC_DIR}/zsh` } },
+    }
   }
-  return {
-    shell: FALLBACK_SHELL,
-    args: ['--rcfile', `${TERMINAL_RC_DIR}/bashrc`, '-i'],
-    options: { env, replace, mounts },
-  }
+  return { shell: FALLBACK_SHELL, args: ['--rcfile', `${TERMINAL_RC_DIR}/bashrc`, '-i'], options: { ...view, env } }
 }

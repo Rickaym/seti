@@ -44,8 +44,10 @@ function Guide() {
         </ul>
         <p>
           Everything listed is read-only. Install and update plugins in the home terminal. The terminal's home holds
-          only what you list, the agent's work folders and Seti's own files, not the agent's home. History, state,
-          caches, /tmp and sockets go to a folder of the agent's that the agent cannot see.
+          only what you list, ssh, toolchains and the runtime's files, with the agent's work folders at their own paths;
+          tools the agent installed in its own home, such as in ~/.local/bin, are gone. The work folders and the
+          runtime's files are the agent's writing, so a tool that reads them, such as claude, reads the agent's files.
+          History, state, caches, /tmp and sockets go to a folder of the agent's that the agent cannot see.
         </p>
       </CollapsibleContent>
     </Collapsible>

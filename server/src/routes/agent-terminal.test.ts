@@ -93,8 +93,8 @@ describe("agents' terminal aliases", () => {
           INPUTRC: '/run/seti-terminal/inputrc',
         },
         replace: [
-          { kind: 'tmpfs', dest: home },
           { kind: 'bind', src: path.join(terminalStateDir(someTask), 'tmp'), dest: '/tmp' },
+          { kind: 'tmpfs', dest: home },
         ],
       },
     })
@@ -152,11 +152,23 @@ describe("agents' terminal folders", () => {
       { path: nvim, shown_at: nvim, problem: null, secret_names: [] },
       { path: '/usr/share/zoneinfo', shown_at: '/usr/share/zoneinfo', problem: null, secret_names: [] },
     ])
-    const launch = await agentTerminalLaunch(someTask, { HOME: '/sandbox/home' }, '/bin/bash')
+    const base = {
+      HOME: '/agents/a/rw/home',
+      CODEX_HOME: '/agents/a/rw/home/.codex',
+      PATH: '/agents/a/rw/home/bin:/usr/bin',
+    }
+    const launch = await agentTerminalLaunch(someTask, base, '/bin/bash')
     expect(launch.options.mounts.slice(2)).toEqual([
-      { kind: 'ro-bind', src: path.join(home, '.config/nvim'), dest: '/sandbox/home/.config/nvim' },
+      { kind: 'ro-bind', src: path.join(home, '.config/nvim'), dest: path.join(home, '.config/nvim') },
       { kind: 'ro-bind', src: '/usr/share/zoneinfo', dest: '/usr/share/zoneinfo' },
     ])
+    expect(launch.options.replace[1]).toEqual({ kind: 'tmpfs', dest: home })
+    expect(launch.options.rehome).toEqual({ from: '/agents/a/rw/home', to: home })
+    expect(launch.options.env).toMatchObject({
+      HOME: home,
+      CODEX_HOME: path.join(home, '.codex'),
+      PATH: `${path.join(home, 'bin')}:/usr/bin`,
+    })
     expect(await auditEvents.latest('system.terminal_folders_changed')).toMatchObject({
       actor: 'user',
       detail: { paths: [nvim, '/usr/share/zoneinfo'], previous: [] },
@@ -189,9 +201,9 @@ describe("agents' terminal folders", () => {
   it("let a listed ~/.inputrc stand in for Seti's readline file", async () => {
     fs.writeFileSync(path.join(home, '.inputrc'), 'set bell-style none\n')
     await sendOk('PUT', '/agent-terminal/folders', { paths: ['~/.inputrc'] })
-    const launch = await agentTerminalLaunch(someTask, { HOME: '/sandbox/home' }, '/bin/bash')
+    const launch = await agentTerminalLaunch(someTask, { HOME: home }, '/bin/bash')
     expect(launch.options.env.INPUTRC).toBeUndefined()
-    expect(launch.options.mounts.at(-1)).toMatchObject({ dest: '/sandbox/home/.inputrc' })
+    expect(launch.options.mounts.at(-1)).toMatchObject({ dest: path.join(home, '.inputrc') })
   })
 
   it('count the agents that run outside the sandbox, which reach anything the user can', async () => {
@@ -236,7 +248,9 @@ describe("agents' terminal folders", () => {
       worktree: false,
       pr_urls: [],
     })
+    made('.pki/nssdb')
     const cases: [string, RegExp][] = [
+      ['~/.pki', /key store/],
       ['~/.ssh', /hides/],
       ['~/.config', /hides/],
       ['~/.claude', /hides/],

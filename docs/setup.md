@@ -1030,8 +1030,12 @@ under `/usr` are there already.
 
 Everything listed is read-only, so install and update plugins in the home terminal; a plugin
 manager that tries to install inside an agent's terminal reports that it cannot write. Once set
-up, the terminal's home holds only what you list, the agent's work folders, its ssh files and the
-toolchains Seti shows every sandbox, not the agent's private home. Its history, tool state, caches,
+up, the terminal's home is at your own home path and holds only what you list, the agent's ssh
+files, the toolchains Seti shows every sandbox and the runtime's files, with the agent's work
+folders at their own paths. The agent's private home is not shown, so tools the agent installed
+there, such as programs in its `~/.local/bin`, are gone from the terminal; list your own instead.
+The work folders, the runtime's files (such as `~/.claude`) and `~/.pki/nssdb` are the agent's
+writing, so a tool that reads them, such as `claude`, reads the agent's files. Its history, tool state, caches,
 `/tmp` and sockets (`HISTFILE`, `XDG_STATE_HOME`, `XDG_CACHE_HOME`, `ZSH_COMPDUMP`, `TMPDIR`,
 `XDG_RUNTIME_DIR`) go to a folder of the agent's that the agent cannot see, removed with the
 agent's sandbox state. A terminal you open after saving loads the new setup; one already open

@@ -20,6 +20,7 @@ const HOME_REFUSED = [
   '.config/BraveSoftware',
   '.config/microsoft-edge',
   '.local/share/keyrings',
+  '.pki',
   '.password-store',
   ...SHELL_STARTUP,
 ]
