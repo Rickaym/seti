@@ -4967,6 +4967,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `session_life`, user verification for a passkey); an identity proxy's signed assertion,
   verified; a paired device proof. The first passkey needs a browser already let
   in or a single-use setup code printed on the host. Sign-in, setup and pairing are rate limited.
+- API-49: The sign-in page names the host command that prints a setup code as the install has it:
+  `seti setup-code` where Seti runs from a release archive, `pnpm setup-code` in a clone. The
+  server decides from its own tree and sends one of those two fixed strings with the sign-in state;
+  the command reads the install's settings file and finds its Node from any folder.
 - API-33: While passkey sign-in is required, turning it off MUST come from a passkey session with
   a passkey check from the last five minutes; the local token alone is refused and pointed at the
   setup code. Turning it on and enrolling a passkey with the local token stay open, so the host

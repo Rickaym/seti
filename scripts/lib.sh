@@ -17,7 +17,16 @@ fi
 step() { printf '\n%s==> %s%s\n' "$C_BOLD" "$*" "$C_OFF"; }
 ok() { printf '  %sok%s    %s\n' "$C_GREEN" "$C_OFF" "$*"; }
 note() { printf '        %s\n' "$*"; }
-warn() { printf '  %swarn%s  %s\n' "$C_YELLOW" "$C_OFF" "$*" >&2; }
+WARNED=()
+WARNED_FIX=()
+
+# Prints a warning and its fix, and keeps both for the installer's closing lines.
+warn() {
+  printf '  %swarn%s  %s\n' "$C_YELLOW" "$C_OFF" "$1" >&2
+  [[ -z ${2:-} ]] || printf '        fix: %s\n' "$2" >&2
+  WARNED+=("$1")
+  WARNED_FIX+=("${2:-}")
+}
 die() {
   printf '  %sFAIL%s  %s\n' "$C_RED" "$C_OFF" "$1" >&2
   shift
@@ -86,30 +95,81 @@ setting() {
   fi
 }
 
-node_major() {
-  local version
-  version="$(node --version 2>/dev/null || true)"
-  version="${version#v}"
-  printf '%s' "${version%%.*}"
+# The directory of the Node the installed seti.service runs, which the installer recorded there.
+recorded_node_dir() {
+  local unit="${UNIT_DIR}/seti.service" line=''
+  [[ -f $unit ]] || return 0
+  line="$(grep -m 1 '^Environment=PATH=' "$unit" || true)"
+  line="${line#Environment=PATH=}"
+  printf '%s' "${line%%:*}"
 }
 
-# Puts Node 24 on PATH: one already there, else nvm's; returns 1 when neither has it.
+# The bin directory of nvm's newest Node of the major Seti needs; empty when nvm has none.
+nvm_node_dir() {
+  local dir version minor patch key best='' best_key=-1
+  for dir in "${NVM_DIR:-${HOME}/.nvm}/versions/node/v${NODE_MAJOR}."*; do
+    [[ -x "${dir}/bin/node" ]] || continue
+    version="${dir##*/v"${NODE_MAJOR}".}"
+    minor="${version%%.*}" patch="${version#*.}"
+    [[ $minor =~ ^[0-9]+$ && $patch =~ ^[0-9]+$ ]] || continue
+    key=$((minor * 100000 + patch))
+    if [[ $key -gt $best_key ]]; then
+      best_key=$key best="${dir}/bin"
+    fi
+  done
+  printf '%s' "$best"
+}
+
+# Where to look for Node, best first: the one seti.service runs, nvm's, then each node on PATH.
+node_dirs() {
+  local file
+  recorded_node_dir
+  printf '\n'
+  nvm_node_dir
+  printf '\n'
+  while IFS= read -r file; do
+    dirname "$file"
+  done < <(type -ap node 2>/dev/null || true)
+}
+
+NODE_SEEN=()
+
+# Puts a usable Node first on PATH, preferring the install's own; returns 1 when there is none.
+# NODE_SEEN lists each Node it passed over, for the message that explains why.
 use_node() {
-  local major
-  major="$(node_major)"
-  if [[ -n $major && $major -ge $NODE_MAJOR ]]; then
-    return 0
-  fi
-  if [[ -s "${NVM_DIR:-${HOME}/.nvm}/nvm.sh" ]]; then
-    set +eu
-    # shellcheck disable=SC1091
-    . "${NVM_DIR:-${HOME}/.nvm}/nvm.sh" >/dev/null
-    nvm use "$NODE_MAJOR" >/dev/null 2>&1
-    set -eu
-    major="$(node_major)"
-    [[ -n $major && $major -ge $NODE_MAJOR ]] && return 0
-  fi
+  local dir version major seen=':'
+  NODE_SEEN=()
+  while IFS= read -r dir; do
+    [[ -n $dir && $seen != *":${dir}:"* && -x "${dir}/node" ]] || continue
+    seen="${seen}${dir}:"
+    version="$("${dir}/node" --version 2>/dev/null || true)"
+    version="${version#v}"
+    major="${version%%.*}"
+    if [[ $major =~ ^[0-9]+$ && $major -ge $NODE_MAJOR ]]; then
+      export PATH="${dir}:${PATH}"
+      return 0
+    fi
+    if [[ -n $version ]]; then
+      NODE_SEEN+=("Node ${version} at ${dir}/node, older than ${NODE_MAJOR}")
+    else
+      NODE_SEEN+=("${dir}/node, which does not run")
+    fi
+  done < <(node_dirs)
   return 1
+}
+
+# Like use_node, but stops with each Node it found, where, and the one command that fixes it.
+need_node() {
+  use_node && return 0
+  local lines=() found fix="bash ${SETI_ROOT}/scripts/install.sh, which installs it with nvm"
+  if [[ ${#NODE_SEEN[@]} -eq 0 ]]; then
+    lines+=('Found no node in seti.service, nvm or PATH.')
+  fi
+  for found in ${NODE_SEEN[@]+"${NODE_SEEN[@]}"}; do
+    lines+=("Found ${found}.")
+  done
+  [[ ! -s "${NVM_DIR:-${HOME}/.nvm}/nvm.sh" ]] || fix="nvm install ${NODE_MAJOR}"
+  die "Seti needs Node.js ${NODE_MAJOR}." "${lines[@]}" "Fix: ${fix}"
 }
 
 # The PostgreSQL database Seti uses, as the server computes it in server/src/config.ts.
@@ -200,7 +260,8 @@ unit_ours() { [[ -f "${UNIT_DIR}/$1" ]] && grep -qxF "$UNIT_MARK" "${UNIT_DIR}/$
 render_unit() {
   local name=$1 dest="${UNIT_DIR}/$1" tmp path_line uv file
   if [[ -f $dest ]] && ! unit_ours "$name"; then
-    warn "kept ${dest}: the installer did not write it, so it stays as it is"
+    warn "kept ${dest}: the installer did not write it, so it stays as it is" \
+      "move it away and run the installer again to get the installer's unit"
     return 1
   fi
   path_line="$(dirname "$(command -v node)"):${HOME}/.local/bin:/usr/local/bin:/usr/bin:/bin"

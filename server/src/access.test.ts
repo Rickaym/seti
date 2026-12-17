@@ -231,7 +231,7 @@ describe('host guard', () => {
     expect((await request(app, '/', { host: 'seti.localhost:3006' })).status).not.toBe(401)
     const state = await request(app, '/api/auth', { host: 'seti.localhost:3006' })
     expect(await state.json()).toEqual({
-      data: { signed_in: false, method: null, passkeys: false, local: true },
+      data: { signed_in: false, method: null, passkeys: false, local: true, setup_command: 'pnpm setup-code' },
       meta: {},
     })
   })

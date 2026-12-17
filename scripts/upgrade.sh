@@ -63,7 +63,7 @@ DUMP_DIR="${SETI_HOME_DIR}/pg-dumps"
 DUMPS_KEPT=10
 cd "$SETI_ROOT"
 
-use_node || die "Seti needs Node.js ${NODE_MAJOR}." 'scripts/install.sh sets it up'
+need_node
 have pnpm || die 'pnpm is not on PATH.' 'corepack enable pnpm'
 
 # Moves the checkout to a commit: fast-forwards a branch, or moves a detached HEAD.

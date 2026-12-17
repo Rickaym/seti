@@ -20,7 +20,16 @@ export interface Check {
 
 const MARKS: Record<CheckState, string> = { ok: 'ok  ', info: 'info', warn: 'warn', fail: 'FAIL' }
 
-/** The findings grouped by section, with a closing count; plain ASCII for any terminal. */
+/** One finding's lines: its mark and label, then its fix indented under it. */
+function checkLines(check: Check): string[] {
+  const fix = check.fix?.split('\n').map((line, index) => `        ${index === 0 ? 'fix: ' : '     '}${line}`) ?? []
+  return [`  ${MARKS[check.state]}  ${check.label}`, ...fix]
+}
+
+/**
+ * The findings grouped by section, then a closing count that lists again each problem and
+ * warning it counts, with its fix; plain ASCII for any terminal.
+ */
 export function report(checks: readonly Check[]): string {
   const lines: string[] = []
   let section = ''
@@ -29,20 +38,16 @@ export function report(checks: readonly Check[]): string {
       section = check.section
       lines.push('', section)
     }
-    lines.push(`  ${MARKS[check.state]}  ${check.label}`)
-    if (check.fix !== undefined) {
-      lines.push(...check.fix.split('\n').map((line, index) => `        ${index === 0 ? 'fix: ' : '     '}${line}`))
-    }
+    lines.push(...checkLines(check))
   }
-  const count = (state: CheckState) => checks.filter((check) => check.state === state).length
-  const fails = count('fail')
-  const warns = count('warn')
-  lines.push(
-    '',
-    fails + warns === 0
-      ? 'Everything Seti needs is in place.'
-      : `${plural(fails, 'problem')}, ${plural(warns, 'warning')}.`,
-  )
+  const counted = checks.filter((check) => check.state === 'fail' || check.state === 'warn')
+  const fails = counted.filter((check) => check.state === 'fail').length
+  if (counted.length === 0) {
+    lines.push('', 'Everything Seti needs is in place.')
+  } else {
+    lines.push('', `${plural(fails, 'problem')}, ${plural(counted.length - fails, 'warning')}:`)
+    lines.push(...counted.flatMap(checkLines))
+  }
   return `${lines.join('\n').trimStart()}\n`
 }
 

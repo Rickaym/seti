@@ -20,6 +20,7 @@ test.describe('passkey sign-in', () => {
     await expect(page.getByRole('button', { name: 'Passkey' })).toHaveCount(0)
 
     await page.getByRole('button', { name: 'Setup code' }).click()
+    await expect(page.getByText('pnpm setup-code', { exact: true })).toBeVisible()
     await page.getByLabel('Setup code').fill(setupCode().toLowerCase())
     await page.getByRole('button', { name: 'Add passkey' }).click()
     await expect(page.getByRole('heading', { name: 'Sign in to Seti' })).toHaveCount(0)

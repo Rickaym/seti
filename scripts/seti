@@ -79,14 +79,14 @@ main() {
   . "${root}/scripts/lib.sh"
   [[ $# -eq 0 ]] || shift
   case $command in
-    version) use_node && version_line "$root" ;;
-    status) use_node && status "$root" ;;
+    version) need_node && version_line "$root" ;;
+    status) need_node && status "$root" ;;
     upgrade) exec "${root}/scripts/upgrade.sh" "$@" ;;
     rollback) exec "${root}/scripts/upgrade.sh" --rollback "$@" ;;
-    doctor) use_node && cd "$root" && exec pnpm --silent seti:doctor ;;
-    setup-code) use_node && cd "$root" && exec pnpm --silent setup-code ;;
-    roots) use_node && cd "$root" && exec pnpm --silent --filter @seti/server run roots "$@" ;;
-    db) use_node && export SETI_CALLER_DIR="$PWD" && cd "$root" && exec pnpm --silent --filter @seti/server run db "$@" ;;
+    doctor) need_node && cd "$root" && exec pnpm --silent seti:doctor ;;
+    setup-code) need_node && cd "$root" && exec pnpm --silent setup-code ;;
+    roots) need_node && cd "$root" && exec pnpm --silent --filter @seti/server run roots "$@" ;;
+    db) need_node && export SETI_CALLER_DIR="$PWD" && cd "$root" && exec pnpm --silent --filter @seti/server run db "$@" ;;
     logs) logs ;;
     help | -h | --help) usage ;;
     *) printf 'Unknown command: %s\n\n' "$command" >&2; usage >&2; exit 2 ;;

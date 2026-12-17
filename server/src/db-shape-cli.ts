@@ -1,7 +1,7 @@
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
+import { loadSettingsFile } from './env-file.js'
 import { errorText } from './error-text.js'
 
 const USAGE = `Usage: seti db shape [--out <file>] [--env-file <file>]
@@ -13,15 +13,6 @@ words. It reads the database in one read-only snapshot, writes one JSON file
 `
 
 const say = (text: string) => process.stdout.write(`${text}\n`)
-
-/** Loads the env file the service loads; variables already set in the shell win. */
-function loadSettings(file: string | undefined): void {
-  const home = process.env.SETI_HOME ?? path.join(os.homedir(), '.seti')
-  const envFile = file ?? path.join(home, 'seti.env')
-  if (fs.existsSync(envFile)) {
-    process.loadEnvFile(envFile)
-  }
-}
 
 async function shape(out: string | undefined): Promise<void> {
   const { DATABASE_URL, SETI_HOME } = await import('./config.js')
@@ -51,7 +42,7 @@ async function main(argv: string[]): Promise<void> {
     process.exitCode = values.help === true ? 0 : 2
     return
   }
-  loadSettings(values['env-file'])
+  loadSettingsFile(values['env-file'])
   await shape(values.out)
 }
 

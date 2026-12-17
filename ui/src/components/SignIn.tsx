@@ -1,4 +1,4 @@
-import { LOCAL_TOKEN_FILE, type AuthState, type LocalSession } from '@seti/shared'
+import { LOCAL_TOKEN_FILE, type AuthState, type LocalSession, type SetupCodeCommand } from '@seti/shared'
 import { KeyRound, LogIn, TicketCheck } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { apiGet, apiPost, errorText, SIGN_IN_REQUIRED } from '@/api'
@@ -75,7 +75,15 @@ function LocalTokenForm({ busy, run }: { busy: boolean; run: (attempt: () => Pro
   )
 }
 
-function SetupCodeForm({ busy, run }: { busy: boolean; run: (attempt: () => Promise<unknown>) => Promise<void> }) {
+function SetupCodeForm({
+  command,
+  busy,
+  run,
+}: {
+  command: SetupCodeCommand
+  busy: boolean
+  run: (attempt: () => Promise<unknown>) => Promise<void>
+}) {
   const [code, setCode] = useState('')
   return (
     <form
@@ -86,8 +94,8 @@ function SetupCodeForm({ busy, run }: { busy: boolean; run: (attempt: () => Prom
       }}
     >
       <p className="text-muted-foreground">
-        To add the first passkey, run <code className="font-mono">pnpm setup-code</code> on the Seti host and enter the
-        code it prints. It works once, for 15 minutes.
+        To add the first passkey, run <code className="font-mono">{command}</code> on the Seti host and enter the code
+        it prints. It works once, for 15 minutes.
       </p>
       <Input
         aria-label="Setup code"
@@ -164,7 +172,7 @@ function SignInPage({ state, onSignedIn }: { state: AuthState; onSignedIn: () =>
           {state.local && <LocalTokenForm busy={busy} run={run} />}
           {webauthn &&
             (setup ? (
-              <SetupCodeForm busy={busy} run={run} />
+              <SetupCodeForm command={state.setup_command} busy={busy} run={run} />
             ) : (
               <Button
                 variant="ghost"

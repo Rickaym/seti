@@ -38,6 +38,7 @@ import {
   startSession,
   storeEnforced,
 } from '../seti-auth.js'
+import { setupCodeCommand } from '../setup-code-command.js'
 import { announce, firstSignIn, noticesFor, pushReach, quoted, requestDevice } from '../sign-in-notices.js'
 import { requireSteppedUpSession } from '../step-up-guard.js'
 import { passkeyRows, sessionRows, type PasskeyRow } from '../store/auth.js'
@@ -96,6 +97,7 @@ async function stateOf(c: Context, signedIn: SignInMethod | null = methodOf()): 
     method: signedIn,
     passkeys: (await passkeyRows.countFor(rpId)) > 0,
     local: currentPublicHost() === null,
+    setup_command: setupCodeCommand(),
   }
 }
 

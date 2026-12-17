@@ -9,11 +9,11 @@ Usage: install.sh [options]
        curl -fsSL https://github.com/rickaym/seti/releases/latest/download/install.sh | bash
 
 Downloads the latest Seti release (or --version), checks it against its SHA256SUMS and, when gh is
-installed and signed in, its build attestation, unpacks it into <dir>/releases and links it as
-<dir>/current. It then checks this machine, installs what Seti needs, writes its settings and
-secrets, runs it as a systemd user service and puts the seti command on PATH. Run it again to
-repair an install or move it to another version. It asks before every change outside your home
-directory, uses sudo only for system packages, and never prints a secret.
+installed and signed in, its build attestation, and says which it checked. It unpacks it into
+<dir>/releases, links it as <dir>/current, checks this machine, installs what Seti needs, writes
+its settings and secrets, runs it as a systemd user service and puts the seti command on PATH.
+Run it again to repair an install or move it to another version. It asks before every change
+outside your home directory, uses sudo only for system packages, and never prints a secret.
 
 Options:
   --version <x.y.z>     install this release instead of the latest
@@ -142,14 +142,32 @@ sha256_of() {
   fi
 }
 
-# Checks the build attestation with gh; returns 1 when gh cannot check, fails when it does not match.
+# Why gh cannot check the build attestation here; empty when it can.
+attest_gap() {
+  local slug
+  slug="$(release_url)"
+  if [[ ${slug#https://github.com/} == "$slug" ]]; then
+    printf 'the release is not on GitHub'
+  elif ! command -v gh >/dev/null 2>&1; then
+    printf 'gh is not installed'
+  elif ! gh auth status >/dev/null 2>&1; then
+    printf 'gh is not signed in (gh auth login)'
+  fi
+}
+
+# Says in one line how the archive was verified; fails when its build attestation does not match.
 attest() {
-  local file=$1 slug
+  local file=$1 slug gap
+  gap="$(attest_gap)"
+  if [[ -n $gap ]]; then
+    say "Verified by checksum only: ${gap}, so the build attestation was not checked."
+    return 0
+  fi
   slug="$(release_url)"
   slug="${slug#https://github.com/}"
-  [[ $slug != "$(release_url)" ]] && command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1 || return 1
   gh attestation verify "$file" --repo "$slug" >/dev/null ||
     fail "The build attestation of $(basename "$file") does not match ${slug}." 'Nothing was installed.'
+  say 'Verified by checksum and build attestation.'
 }
 
 # Downloads, verifies and unpacks a release into <dir>/releases/seti-<version>; prints that path.
@@ -174,11 +192,7 @@ fetch_release() {
     rm -f "$file" "${file}.sums"
     fail "The download of Seti ${version} does not match its SHA256SUMS." 'Nothing was installed; try again.'
   fi
-  if attest "$file"; then
-    say 'Checksum and build attestation verified.'
-  else
-    say 'Checksum verified; the build attestation is checked only when gh is installed and signed in.'
-  fi
+  attest "$file"
   unpack="$(mktemp -d "${releases}/.unpack.XXXXXX")"
   tar -xzf "$file" -C "$unpack"
   [[ -f "${unpack}/${name}/release.json" ]] || fail "The archive of Seti ${version} holds no ${name}/release.json."
