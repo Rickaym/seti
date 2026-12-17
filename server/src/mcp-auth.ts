@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import type { McpAuthDone, McpAuthStart } from '@seti/shared'
 import { spawn } from 'node-pty'
-import { capabilityCache, probeEnv, scrubUrls } from './capabilities.js'
+import { capabilityCache, probeEnv } from './capabilities.js'
 import { CLAUDE_BIN } from './config.js'
 import { errorText } from './error-text.js'
 import { HttpError } from './http.js'
+import { knownServerHost } from './mcp-server-host.js'
+import { scrubUrls, withServerHost } from './url-host.js'
 
 /** The slice of a pseudo-terminal child the sign-in uses, so tests can inject a fake. */
 export interface LoginProcess {
@@ -222,15 +224,15 @@ interface Live {
 const MISSING_SECRET = /client_secret is missing/i
 const SECRET_FIX = "Enter the client secret on the server's card in Settings, MCP servers, then sign in again."
 
-/** The scrubbed failure; names the fix when the provider asked for a client secret. */
-const message = (e: unknown) => {
-  const text = scrubOutput(errorText(e))
+/** The scrubbed failure, naming the server's host where the CLI hid the URL, and any fix. */
+const message = (e: unknown, server: string) => {
+  const text = withServerHost(scrubOutput(errorText(e)), server, knownServerHost(server))
   return MISSING_SECRET.test(text) ? `${text} ${SECRET_FIX}` : text
 }
 
 const refreshCapabilities = (cwd: string) => {
   capabilityCache.refresh(cwd).catch((e: unknown) => {
-    process.stderr.write(`capability probe after MCP sign-in failed: ${message(e)}\n`)
+    process.stderr.write(`capability probe after MCP sign-in failed: ${scrubOutput(errorText(e))}\n`)
   })
 }
 
@@ -287,7 +289,7 @@ export function createMcpAuth(
       }
     } catch (e) {
       close(live.id)
-      throw new HttpError(502, message(e))
+      throw new HttpError(502, message(e, server))
     }
   }
 
@@ -303,7 +305,7 @@ export function createMcpAuth(
       if (live.login.exited()) {
         close(id)
       }
-      throw new HttpError(400, message(e))
+      throw new HttpError(400, message(e, live.server))
     }
     close(id)
     return { server: live.server }

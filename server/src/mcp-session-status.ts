@@ -1,7 +1,7 @@
 import { MCP_STATUSES, mcpSignIn, type McpSessionState, type McpStatus, type PluginRef } from '@seti/shared'
 import { inBackground } from './background.js'
-import { scrubUrls } from './capabilities.js'
 import { noteFolderServers } from './mcp-folder-servers.js'
+import { knownServerHost } from './mcp-server-host.js'
 import { hasClientId, tokenServers } from './mcp-sign-in.js'
 import { cache } from './redis.js'
 import type { ToolServerState } from './runtimes/adapter.js'
@@ -10,6 +10,7 @@ import { latestSessionInit, type SessionInit } from './store/sessions.js'
 import { readStoredBody } from './stored-rows.js'
 import { clearStalls } from './task-blocked.js'
 import { publish } from './task-events.js'
+import { withServerHost } from './url-host.js'
 
 /** One MCP server as a session reported it: no config values, only what the user may see. */
 interface SessionServer {
@@ -68,7 +69,7 @@ export function noteSignedIn(): void {
 const fromStatus = (s: ToolServerState): SessionServer => ({
   name: s.name,
   status: statusOf(s.status),
-  error: s.error === undefined ? null : scrubUrls(s.error),
+  error: s.error === undefined ? null : withServerHost(s.error, s.name, knownServerHost(s.name)),
   transport: s.transport,
 })
 

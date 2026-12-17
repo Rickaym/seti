@@ -111,8 +111,18 @@ describe('secret redaction', () => {
       error: `connect to https://mcp.example.com/mcp?token=${secret} refused`,
       config: { type: 'http', url: 'https://mcp.example.com/mcp', headers: { Authorization: secret } },
     })
-    expect(out.error).toBe('connect to https://mcp.example.com/mcp refused')
+    expect(out.error).toBe('connect to https://mcp.example.com refused')
     expect(JSON.stringify(out)).not.toContain(secret)
+  })
+
+  it("names the server's host where Claude Code hid the URL in its error", () => {
+    const out = toServer({
+      name: 'notes',
+      status: 'failed',
+      error: 'HTTP 403 from the MCP SDK for [url]',
+      config: { type: 'http', url: `https://mcp.example.com/s/${secret}/mcp` },
+    })
+    expect(out.error).toBe('HTTP 403 from the MCP SDK for [url] (notes is at https://mcp.example.com)')
   })
 
   it('maps tool annotations to flags', () => {

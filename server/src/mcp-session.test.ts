@@ -228,7 +228,7 @@ describe("the agent's access shows how its latest session has each server", () =
     expect(states.tracker).toMatchObject({ status: 'needs-auth', reason: 'Not signed in.', sign_in: 'required' })
     expect(states.staging).toMatchObject({
       status: 'failed',
-      reason: 'HTTP 502 from https://staging.example.com/api/mcp',
+      reason: 'HTTP 502 from https://staging.example.com',
       sign_in: 'none',
     })
     expect(states['staging-mine']).toMatchObject({ status: 'not_loaded', sign_in: 'none' })

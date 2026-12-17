@@ -2923,6 +2923,11 @@ agent could not reach something existed in a place nobody looked.
   `list_mcp_servers` reports the same field for each server. Only Treat as (TOOL-18) changes it.
   Why: a server Seti does not recognise loses thread following and the message editor without
   any other signal.
+- TOOL-21: An MCP server's error, and a failed sign-in to it, show each URL in the text as its
+  scheme and host only: never its path, query, fragment or credentials, since paths and queries can
+  hold secrets. Where Claude Code already hid a URL as `[url]`, the text names the host the server
+  is configured at, as `(<name> is at <scheme>://<host>)`, so a refusal reads with the host that
+  refused. Logs and the audit log get the same text.
 - TOOL-18: Treat as, on the row of each MCP server of the user scope of the user's Claude Code
   config (stdio, or remote over http or sse) that no host or program proves (PERM-20, PERM-25),
   sets one mark per server: Generic (none, the default), Slack, Mail or WhatsApp, Slack client
