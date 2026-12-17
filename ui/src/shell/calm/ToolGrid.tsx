@@ -81,13 +81,16 @@ function SectionTool({ item, shape, route, dot, onPick }: GridProps & { item: Si
   )
 }
 
+/** Work sections with a place of their own: a row, a tab or the EA's slot. */
+const OWN_PLACE: ReadonlySet<string> = new Set(['ea', 'home', 'agents', 'requests'])
+
 /**
- * The sections the grid holds: Context and the mods' sections, then Settings apart to go last.
- * The wide sidebar leaves out a section that keeps to More and the palette, such as Dreams.
+ * The sections the grid holds: Desks, Context and the mods' sections, then Settings apart to go
+ * last. The wide sidebar leaves out a section that keeps to More and the palette, such as Dreams.
  */
 function useGridSections(shape: ToolGridShape): { sections: SidebarItem[]; settings: SidebarItem[] } {
   const items = useSectionGroups()
-    .flatMap((group) => (group.group === 'Work' ? [] : group.items))
+    .flatMap((group) => (group.group === 'Work' ? group.items.filter((item) => !OWN_PLACE.has(item.key)) : group.items))
     .filter((item) => shape === 'tiles' || item.sidebar !== false)
   return {
     sections: items.filter((item) => item.key !== 'settings'),

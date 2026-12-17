@@ -1,7 +1,10 @@
+import { randomUUID } from 'node:crypto'
 import type { Locator, Page } from '@playwright/test'
 import type { AgentDesk } from '@seti/shared'
 import { openAgentSettings } from './agent-settings.js'
-import { apiData } from './fixtures.js'
+import { openSeedDb } from './db.js'
+import { paths } from './env.js'
+import { apiData, expect } from './fixtures.js'
 
 /** The Desk row of an agent's open settings, General tab. */
 export const deskRow = async (page: Page): Promise<Locator> =>
@@ -12,3 +15,63 @@ export const deskDialog = (page: Page, title: string): Locator => page.getByRole
 
 export const readDesk = async (page: Page, id: string) =>
   (await apiData<AgentDesk>(page.request, `/tasks/${id}/desk`)).desk
+
+/** A desk with a question to ask and a team to pick, as the desk page tests use it. */
+export const PAGE_DESK = {
+  intro: 'Your first weeks, one step at a time.',
+  brief: 'Help new joiners.',
+  fields: [
+    { id: 'question', label: 'Your question', kind: 'long_text', required: true, max_length: 500 },
+    { id: 'team', label: 'Team', kind: 'choice', required: true, options: ['Platform', 'Payments'] },
+  ],
+  actions: [
+    { id: 'ask', label: 'Ask a question', icon: 'question', hint: 'Ask anything', fields: ['question'] },
+    { id: 'start', label: 'Start onboarding', icon: 'rocket', hint: '', fields: ['team'] },
+  ],
+}
+
+/** An idle agent whose desk is on, with a welcome card and a card that asks a choice. */
+export async function seedDeskAgent(page: Page, title: string): Promise<string> {
+  const id = randomUUID()
+  const db = openSeedDb()
+  await db.idleTask(id, title, paths.checkout, new Date().toISOString())
+  const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString()
+  const cards = [
+    {
+      title: 'Welcome to Acme',
+      blocks: [
+        { kind: 'text', text: '**Start onboarding** below. Questions go to hr@acme.example.' },
+        { kind: 'link', label: 'Office map', url: 'https://maps.example/office', host: 'maps.example' },
+        {
+          kind: 'steps',
+          items: [
+            { label: 'Accounts ready', state: 'done' },
+            { label: 'Day one', state: 'now' },
+          ],
+        },
+      ],
+    },
+    {
+      title: 'Monitors for home',
+      blocks: [{ kind: 'text', text: 'Acme lends one.' }],
+      ask: { choices: ['Yes', 'No'] },
+    },
+  ]
+  for (const [n, card] of cards.entries()) {
+    await db.run(
+      `INSERT INTO desk_card (task_id, card, created_at, updated_at) VALUES (?, CAST(CAST(? AS text) AS jsonb), ?, ?)`,
+      id,
+      JSON.stringify(card),
+      at(10 - n),
+      at(10 - n),
+    )
+  }
+  await db.close()
+  for (const [path, data] of [
+    ['desk', { definition: PAGE_DESK, revision: null }],
+    ['desk/enabled', { enabled: true }],
+  ] as const) {
+    expect((await page.request.put(`/api/tasks/${id}/${path}`, { data })).ok(), path).toBe(true)
+  }
+  return id
+}

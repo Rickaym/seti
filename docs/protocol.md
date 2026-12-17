@@ -816,7 +816,7 @@ between two steps; an interrupt; a hook at subagent start.
 A desk is the form people will use an agent through: actions they pick, like a bot's commands,
 each with the typed fields it asks for, a line above the conversation, and the owner's brief for
 the agent. The user turns a desk on, people send through its form, and the agent answers with
-cards; the page people use it on comes next (section 22).
+cards, on the Desks page.
 
 - DSK-1: An agent MAY have one desk, none by default, saved whole with a `revision` that counts
   saves. A save names the revision it read, null for a new desk, and MUST be refused with 409 when
@@ -917,6 +917,19 @@ cards; the page people use it on comes next (section 22).
   turn that ends idle with no card gets one more turn from Seti asking for a card
   (`task.desk_nudged`); if that ends with none too, the submission ends unanswered
   (`task.desk_unanswered`). One with a card ends answered.
+- DSK-14: The Desks section lists the desks that are on, of agents not archived
+  (`GET /api/desks`), and opens one as its page: the desk's intro, the agent's cards and what
+  people sent, oldest first and read again every few seconds (`GET /api/tasks/:id/desk/thread`,
+  the newest 200 cards and 100 submissions), a working line while a submission's turn runs, and the
+  form in place of the message box: the actions as buttons, the picked one's fields, and Send,
+  which stays off until every required field has a value. Every desk shows that everyone who uses
+  it sees the conversation, and a Chat button opens the agent's chat. The page draws cards as
+  DSK-9 says and works in full on a phone. The EA reads what is on a desk with `set_agent_role`.
+- DSK-15: A person MAY answer the card that asks: `{card, choice}` with one of its own choices, or
+  `{card, values}` with the desk's fields it names, checked as DSK-10 checks a form. Only the desk's
+  newest card that asks takes answers, and a card that answers a submission takes them only from
+  that submission's person. An answer is a submission like any other (DSK-11 to DSK-13), named to
+  the agent as a reply to that card.
 
 ## 4. Turn lifecycle
 
@@ -5929,8 +5942,7 @@ treat every agent as holding the user's access.
 - Public paths for mods: declared, not available.
 - Third-party mod install stays behind a developer switch until its runtime is reviewed.
 - Native device clients beyond the `widget` and `call` scopes.
-- Desks (3.8): the Desks page where people fill in the form and see only the agent's cards, and
-  the agent's requests on the desk as cards.
+- Desks (3.8): the agent's requests on the desk as cards, and the desk beside the owner's chat.
 
 ## Appendix A. Reference constants
 

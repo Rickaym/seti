@@ -39,6 +39,7 @@ export const PLATFORM_ROUTES: CoverageTable = {
   'POST /api/capabilities/refresh': ea('list_mcp_servers'),
   'GET /api/capabilities/summary': same('GET /api/capabilities'),
   'GET /api/channels': ea('list_channels'),
+  'GET /api/desks': same('GET /api/tasks/:id/desk/thread'),
   'POST /api/channels': ea('create_channel'),
   'DELETE /api/channels/:id': ea('delete_channel'),
   'PUT /api/channels/:id': ea('update_channel'),

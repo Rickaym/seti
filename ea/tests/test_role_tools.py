@@ -228,3 +228,19 @@ async def test_saving_a_desk_that_is_on_says_it_turns_it_off(tools: EaTools, fak
     assert asked.text.count("The desk is on, so this turns the desk off until you turn it on.") == 1
     assert done.text.endswith("The desk was on, so it is off until the user turns it on again.")
     assert "and is off" in (await tools.call("set_agent_role", {"task": "logout"})).text
+
+
+async def test_reading_a_desk_that_is_on_tells_what_is_on_it(tools: EaTools, fake_seti: FakeSeti) -> None:
+    await confirm(tools, "set_agent_role", {"task": "logout", "desk": json.dumps(DESK)})
+    fake_seti.desks_on.add(TASK_LOGOUT)
+    fake_seti.desk_threads[TASK_LOGOUT] = {
+        "cards": [
+            {"id": 1, "card": {"title": "Welcome"}},
+            {"id": 2, "card": {"title": "Parking on day one"}},
+        ],
+        "submissions": [{"id": 1, "state": "answered"}, {"id": 2, "state": "waiting"}],
+    }
+    read = (await tools.call("set_agent_role", {"task": "logout"})).text
+    assert (
+        'On the desk: 2 cards and 2 submissions, 1 waiting. The newest card is "Parking on day one".' in read
+    )

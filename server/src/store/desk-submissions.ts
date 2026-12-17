@@ -115,4 +115,12 @@ export const deskSubmissions = {
       WHERE submission_id = ${id}`
     return row?.count ?? 0
   },
+  /** The agent's newest submissions, oldest first, as the desk shows them. */
+  recent: async (taskId: string, limit: number): Promise<DeskSubmissionRow[]> =>
+    (
+      await sql<DeskSubmissionRow[]>`SELECT * FROM desk_submission WHERE task_id = ${taskId}
+        ORDER BY id DESC LIMIT ${limit}`
+    ).toReversed(),
+  personOf: async (id: number): Promise<string | undefined> =>
+    (await sql<{ person: string }[]>`SELECT person FROM desk_submission WHERE id = ${id}`).at(0)?.person,
 }

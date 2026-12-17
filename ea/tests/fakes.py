@@ -791,6 +791,7 @@ class FakeSeti:
     file_pins: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     desks: dict[str, dict[str, Any]] = field(default_factory=dict)
     desks_on: set[str] = field(default_factory=set)
+    desk_threads: dict[str, dict[str, Any]] = field(default_factory=dict)
     changes: dict[str, dict[str, Any]] = field(default_factory=dict)
     shell_output: dict[str, dict[str, Any]] = field(default_factory=dict)
     task_access: dict[str, dict[str, bool]] = field(default_factory=dict)
@@ -1402,6 +1403,8 @@ class FakeSeti:
                 return ok(
                     {"desk": self.desks.get(task_id), "unreadable": None, "enabled": task_id in self.desks_on}
                 )
+            case ["tasks", task_id, "desk", "thread"]:
+                return ok(self.desk_threads.get(task_id, {"cards": [], "submissions": []}))
             case ["tasks"]:
                 return ok([{**listed_subtasks(self.subtasks.get(t["id"], [])), **t} for t in self.tasks])
             case ["access"]:

@@ -37,6 +37,23 @@ async def desk_on(seti: SetiClient, task: Mapping[str, Any]) -> bool:
     return isinstance(found, dict) and found.get("enabled") is True
 
 
+async def thread_line(seti: SetiClient, task: Mapping[str, Any]) -> str:
+    """What the desk holds now, for a desk that is on: its cards, submissions and newest card."""
+    thread = await seti.get(f"/tasks/{task.get('id')}/desk/thread")
+    if not isinstance(thread, dict):
+        return ""
+    cards = [c for c in thread.get("cards", []) if isinstance(c, dict)]
+    submissions = [s for s in thread.get("submissions", []) if isinstance(s, dict)]
+    waiting = sum(1 for s in submissions if s.get("state") == "waiting")
+    newest = cards[-1].get("card") if cards else None
+    title = clip(str(newest.get("title", "")), 80) if isinstance(newest, dict) else ""
+    latest = f' The newest card is "{title}".' if title else ""
+    return (
+        f" On the desk: {plural(len(cards), 'card')} and {plural(len(submissions), 'submission')}, "
+        f"{waiting} waiting.{latest}"
+    )
+
+
 def desk_line(title: str, desk: Mapping[str, Any] | None, on: bool) -> str:
     """The desk in words, with its definition whole so the EA can edit it and save it back."""
     if desk is None:

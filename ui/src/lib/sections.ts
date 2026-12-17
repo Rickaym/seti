@@ -1,12 +1,12 @@
 import type { ModSectionProps } from '@seti/mod-api'
 import { Registry } from '@seti/shared'
-import { Bot, FileText, Headset, Inbox, Orbit, Settings } from 'lucide-react'
+import { Bot, ConciergeBell, FileText, Headset, Inbox, Orbit, Settings } from 'lucide-react'
 import { useSyncExternalStore, type ComponentType } from 'react'
 import { knowledgeWaiting } from '@/hooks/useKnowledgeWaiting'
 import { useScopedRequestCount } from '@/hooks/useScope'
 import { REQUESTS } from '@/panels/requests/label'
 
-type CoreSectionKey = 'ea' | 'home' | 'agents' | 'requests' | 'context' | 'settings'
+type CoreSectionKey = 'ea' | 'home' | 'agents' | 'requests' | 'desks' | 'context' | 'settings'
 
 /** Seti's own sections, or a mod's as `<mod>.<view>`. */
 export type SectionKey = CoreSectionKey | `${string}.${string}`
@@ -59,6 +59,14 @@ const CORE_SECTIONS: readonly SidebarItem[] = [
       useCount: useScopedRequestCount,
       describe: (count) => counted(count, `${REQUESTS.one} waits on you`, `${REQUESTS.many} wait on you`),
     },
+  },
+  {
+    key: 'desks',
+    label: 'Desks',
+    icon: ConciergeBell,
+    group: 'Work',
+    digit: null,
+    keywords: 'desk form agents people answer cards',
   },
   {
     key: 'context',
