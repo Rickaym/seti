@@ -10,7 +10,8 @@ import {
   type ClientErrorClass,
 } from '@seti/shared'
 import { useEffect } from 'react'
-import { API_FAILURE, apiBeacon, apiGet, apiPost, RequestError } from '@/api'
+import { API_FAILURE, apiBeacon, apiPost, RequestError } from '@/api'
+import { demoResetsAt } from '@/lib/demo'
 import type { Route } from '@/lib/route'
 
 const FLUSH_MS = 15_000
@@ -20,6 +21,7 @@ const RESUME_AFTER_MS = 30 * 60_000
 /** At most one report of each kind of failure a minute, so a broken view never floods the record. */
 const ERROR_GAP_MS = 60_000
 const REPORT_PATH = '/analytics/events'
+const RECORDING_URL = '/api/analytics/recording'
 
 interface Pending {
   event: BrowserEventName
@@ -157,11 +159,24 @@ const onPreloadError = () => {
   reportClientError('chunk_load')
 }
 
+/**
+ * Whether the user records usage, asked quietly: a refusal, a lost connection or a signed-out
+ * browser reads as off and is never reported. The demo holds analytics off, so it never asks.
+ */
+async function recordingNow(): Promise<boolean> {
+  if (demoResetsAt() !== null) {
+    return false
+  }
+  try {
+    const res = await fetch(RECORDING_URL)
+    return res.ok && ((await res.json()) as { data?: { recording?: unknown } }).data?.recording === true
+  } catch {
+    return false
+  }
+}
+
 async function start(): Promise<void> {
-  recording = await apiGet<{ recording: boolean }>('/analytics/recording').then(
-    (answer) => answer.recording,
-    () => false,
-  )
+  recording = await recordingNow()
   trackUi('app_opened', { client: client(), resumed: false })
   trackUi('screen_viewed', place)
 }
