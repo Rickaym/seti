@@ -54,7 +54,7 @@ const remove = async (headers = USER, task = TASK) => sendRaw('DELETE', `/tasks/
 
 describe('an agent desk', () => {
   it('starts with none, then saves revisions and refuses a save over a stale one', async () => {
-    expect(await read()).toEqual({ desk: null, unreadable: null })
+    expect(await read()).toEqual({ desk: null, unreadable: null, enabled: false })
     const first = await data<Desk>(await save(DEFINITION, null))
     expect(first).toMatchObject({ revision: 1, updated_by: { by: 'user' } })
     expect(first.definition.actions[2]).toEqual({
@@ -113,7 +113,7 @@ describe('an agent desk', () => {
     expect((await read()).desk?.updated_by).toEqual({ by: 'ea' })
     expect((await remove(EA)).status).toBe(204)
     expect(await auditEvents.latest('task.desk_removed')).toMatchObject({ subject_id: TASK, detail: { via: 'ea' } })
-    expect(await read()).toEqual({ desk: null, unreadable: null })
+    expect(await read()).toEqual({ desk: null, unreadable: null, enabled: false })
     expect((await remove()).status).toBe(404)
   })
 

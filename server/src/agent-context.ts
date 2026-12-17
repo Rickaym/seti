@@ -2,6 +2,7 @@ import { movedContext } from './agent-file/context.js'
 import { connectionContext } from './connection-egress.js'
 import { registerSetiToolSets } from './context-plan.js'
 import { cpuPrompt } from './cpu-cap.js'
+import { deskContext } from './desk-context.js'
 import { frictionContext } from './friction/context.js'
 import { houseRulesContext } from './house-rules.js'
 import { knowledgeContext } from './knowledge-index.js'
@@ -42,6 +43,7 @@ export function registerAgentContext(): void {
   registerContextProvider(frictionContext, { trim: 0 })
   registerContextProvider(houseRulesContext)
   registerContextProvider(questionsContext)
+  registerContextProvider(deskContext)
   registerContextProvider(modContextPrompt, { trim: 2 })
   registerSetiToolSets(setiToolSets)
 }

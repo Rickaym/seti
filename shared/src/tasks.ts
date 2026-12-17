@@ -490,7 +490,7 @@ export const RESENT_NOTE =
 export type SessionRestart = 'restarted' | 'fresh' | 'continued'
 
 /** The setting a note in the transcript is about. */
-export const SETTING_NOTES = ['sandbox', 'credential', 'access', 'home', 'workers', 'docker', 'proxy'] as const
+export const SETTING_NOTES = ['sandbox', 'credential', 'access', 'home', 'workers', 'docker', 'proxy', 'desk'] as const
 export type SettingNote = (typeof SETTING_NOTES)[number]
 
 export type TaskEvent =

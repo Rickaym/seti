@@ -7,10 +7,11 @@ import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
 import { toast } from '@/lib/toast'
 import { DeskDialog } from './DeskDialog'
+import { DeskSwitch } from './DeskSwitch'
 
 const plural = (count: number, word: string) => `${String(count)} ${word}${count === 1 ? '' : 's'}`
 
-const NONE: AgentDesk = { desk: null, unreadable: null }
+const NONE: AgentDesk = { desk: null, unreadable: null, enabled: false }
 
 function authorName(author: DeskAuthor): string {
   switch (author.by) {
@@ -24,7 +25,7 @@ function authorName(author: DeskAuthor): string {
 }
 
 /** What the row says the desk holds, and the detail its tooltip gives. */
-function summaryOf({ desk, unreadable }: AgentDesk): { text: string; detail: string } {
+function summaryOf({ desk, unreadable, enabled }: AgentDesk): { text: string; detail: string } {
   if (unreadable !== null) {
     return { text: 'Needs saving', detail: unreadable.reason }
   }
@@ -32,7 +33,7 @@ function summaryOf({ desk, unreadable }: AgentDesk): { text: string; detail: str
     return { text: 'None', detail: 'No desk yet: a form people will use this agent through' }
   }
   return {
-    text: `Draft, ${plural(desk.definition.actions.length, 'action')}`,
+    text: `${enabled ? 'On' : 'Off'}, ${plural(desk.definition.actions.length, 'action')}`,
     detail: `Revision ${String(desk.revision)}, saved by ${authorName(desk.updated_by)}`,
   }
 }
@@ -81,6 +82,7 @@ export function DeskRow({ task }: { task: Task }) {
         <span data-testid="desk-summary" className="truncate text-meta text-muted-foreground">
           {summary.text}
         </span>
+        {desk !== null && <DeskSwitch taskId={task.id} on={read.enabled} onChange={setRead} />}
         <Hint text={desk === null ? 'Start a desk: a form people will use this agent through' : 'Edit the desk'}>
           <Button
             size="sm"
@@ -113,7 +115,7 @@ export function DeskRow({ task }: { task: Task }) {
           desk={desk}
           revision={desk?.revision ?? unreadable?.revision ?? null}
           onSaved={(saved) => {
-            setRead({ desk: saved, unreadable: null })
+            setRead({ desk: saved, unreadable: null, enabled: read.enabled })
           }}
           onClose={() => {
             setOpen(false)

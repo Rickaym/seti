@@ -8,7 +8,7 @@ import { linkSubtaskPrUrl, unlinkSubtaskPrUrl } from '../task-actions.js'
 import { linkTaskPr, requireTask, unlinkTaskPr } from '../tasks.js'
 import { stopFollowing } from '../threads/stop.js'
 import { AGENT_INFO_TOOLS } from './agent-info.js'
-import { changeDesk, roleAndDesk } from './desk-tool.js'
+import { changeDesk, roleAndDesk, switchDesk } from './desk-tool.js'
 import { liveTask, pickOne, taskRef } from './refs.js'
 import { done, setiTool, ToolRefusal } from './tool.js'
 
@@ -122,7 +122,7 @@ const unlinkContextPack = setiTool({
 const setAgentRole = setiTool({
   name: 'set_agent_role',
   description:
-    "Give an agent a role, replacing the one it has, or remove it; or save or remove its desk. A role is a context pack of kind role, in its system prompt right after the Seti guide from its next turn. A desk is the form people will use the agent through: actions with typed fields, an intro and a brief for the agent; it is saved whole and people cannot use it yet. An agent never changes its own desk. Pass at most one of role (a role pack by name), text (creates a new role pack, named by name), clear, desk or remove_desk; pass none to read the agent's role and desk.",
+    "Give an agent a role, replacing the one it has, or remove it; or save or remove its desk. A role is a context pack of kind role, in its system prompt right after the Seti guide from its next turn. A desk is the form people will use the agent through: actions with typed fields, an intro and a brief for the agent; it is saved whole and people cannot use it yet. desk_off turns a desk off; only the user turns one on. An agent never changes its own desk. Pass at most one of role (a role pack by name), text (creates a new role pack, named by name), clear, desk, remove_desk or desk_off; pass none to read the agent's role and desk.",
   input: {
     task: taskRef,
     role: z.string().trim().min(1).optional(),
@@ -131,15 +131,20 @@ const setAgentRole = setiTool({
     clear: z.boolean().default(false),
     desk: deskDefinition.optional().describe('The whole desk to save in place of the one the agent has.'),
     remove_desk: z.boolean().default(false),
+    desk_off: z.boolean().default(false),
   },
-  run: async ({ task: ref, role, text, name, clear, desk, remove_desk: removeDesk }) => {
-    const asked = [clear, role !== undefined, text !== undefined, desk !== undefined, removeDesk].filter(Boolean)
-    if (asked.length > 1) {
-      throw new ToolRefusal('Pass at most one of role, text, clear, desk or remove_desk.')
+  run: async ({ task: ref, role, text, name, clear, desk, remove_desk: removeDesk, desk_off: deskOff }) => {
+    const given = [role, text, desk].filter((value) => value !== undefined).length
+    const asked = given + [clear, removeDesk, deskOff].filter(Boolean).length
+    if (asked > 1) {
+      throw new ToolRefusal('Pass at most one of role, text, clear, desk, remove_desk or desk_off.')
     }
     const task = await liveTask(ref)
-    if (asked.length === 0) {
+    if (asked === 0) {
       return roleAndDesk(task)
+    }
+    if (deskOff) {
+      return switchDesk(task, false)
     }
     if (desk !== undefined || removeDesk) {
       return changeDesk(task, desk)

@@ -1,3 +1,4 @@
+import { DESK_AUDIT_KINDS } from './audit-kinds-desk.js'
 import { DREAM_AUDIT_KINDS } from './audit-kinds-dream.js'
 
 export const AUDIT_AREAS = [
@@ -87,8 +88,7 @@ export const AUDIT_KINDS = [
   'task.archived',
   'task.files_archived',
   'task.file_saved',
-  'task.desk_saved',
-  'task.desk_removed',
+  ...DESK_AUDIT_KINDS,
   'task.file_pinned',
   'task.file_unpinned',
   'task.storage_cleaned',

@@ -24,13 +24,15 @@ export const DESK_LIMITS = {
 } as const
 
 const ID = /^[a-z][a-z0-9_]{0,31}$/
-const deskId = z.string().regex(ID, 'Ids are lowercase letters, digits and _, starting with a letter, 32 at most')
+export const deskId = z
+  .string()
+  .regex(ID, 'Ids are lowercase letters, digits and _, starting with a letter, 32 at most')
 
 /** One line a person reads: trimmed, with nothing hidden in it. */
-const plainLine = (max: number) => z.string().trim().min(1).max(max).refine(isPlainName, PLAIN_NAME_REFUSAL)
+export const deskLine = (max: number) => z.string().trim().min(1).max(max).refine(isPlainName, PLAIN_NAME_REFUSAL)
 
 /** Text of several lines with nothing hidden in it; it may be empty. */
-const plainText = (max: number) =>
+export const deskText = (max: number) =>
   z
     .string()
     .trim()
@@ -51,11 +53,11 @@ const unique = (values: readonly string[]) => new Set(values).size === values.le
 export const deskField = z
   .strictObject({
     id: deskId,
-    label: plainLine(DESK_LIMITS.label),
+    label: deskLine(DESK_LIMITS.label),
     kind: z.enum(DESK_FIELD_KINDS),
     required: z.boolean().default(true),
     /** A choice's options, in the order people see them. */
-    options: z.array(plainLine(DESK_LIMITS.label)).max(DESK_LIMITS.options).optional(),
+    options: z.array(deskLine(DESK_LIMITS.label)).max(DESK_LIMITS.options).optional(),
     /** A choice that takes several options. */
     multiple: z.boolean().optional(),
     /** The longest text a short or long text field takes. */
@@ -83,9 +85,9 @@ export type DeskField = z.infer<typeof deskField>
 
 export const deskAction = z.strictObject({
   id: deskId,
-  label: plainLine(40),
+  label: deskLine(40),
   icon: z.enum(DESK_ICONS),
-  hint: plainText(DESK_LIMITS.hint).default(''),
+  hint: deskText(DESK_LIMITS.hint).default(''),
   /** The fields the action asks for, by id; none sends it on one tap. */
   fields: z.array(deskId).max(DESK_LIMITS.fieldsPerAction).refine(unique, 'An action names a field once').default([]),
 })
@@ -94,8 +96,8 @@ export type DeskAction = z.infer<typeof deskAction>
 /** What people can send an agent through its desk, and the owner's brief for the agent. */
 export const deskDefinition = z
   .strictObject({
-    intro: plainText(DESK_LIMITS.intro).default(''),
-    brief: plainText(DESK_LIMITS.brief).default(''),
+    intro: deskText(DESK_LIMITS.intro).default(''),
+    brief: deskText(DESK_LIMITS.brief).default(''),
     fields: z.array(deskField).max(DESK_LIMITS.fields),
     actions: z.array(deskAction).min(1).max(DESK_LIMITS.actions),
   })
@@ -141,8 +143,16 @@ export interface UnreadableDesk {
   reason: string
 }
 
-/** The agent's desk; null while it has none, or while `unreadable` says why it cannot be read. */
+/**
+ * The agent's desk; null while it has none, or while `unreadable` says why it cannot be read.
+ * `enabled` is whether it is on, which only the user turns on.
+ */
 export interface AgentDesk {
   desk: Desk | null
   unreadable: UnreadableDesk | null
+  enabled: boolean
 }
+
+/** Turns a desk on, which only the user does, or off. */
+export const deskEnabledInput = z.strictObject({ enabled: z.boolean() })
+export type DeskEnabledInput = z.infer<typeof deskEnabledInput>

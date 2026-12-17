@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import {
   describeChange,
   fileChangeInput,
@@ -21,6 +22,7 @@ import { answerIfAway } from './away-answers.js'
 import { sandboxed } from './aws-access.js'
 import { inBackground } from './background.js'
 import { closeRequest } from './change-request-notes.js'
+import { getDesk, saveDesk } from './desks.js'
 import { refuseDelegates } from './ea-guard.js'
 import { HttpError } from './http.js'
 import { keyAsk, placeKeyRequest } from './key-requests.js'
@@ -87,6 +89,10 @@ async function alreadyHas(
       return (await mcpItem(task, change.server)).enabled ? `You already have the MCP server ${change.server}.` : null
     case 'shared_tool':
       return (await publishedAlready(change)) ? `The shared tool ${change.name} is published with this code.` : null
+    case 'desk':
+      return isDeepStrictEqual((await getDesk(task.id)).desk?.definition, change.desk)
+        ? 'Your desk is already exactly this.'
+        : null
   }
 }
 
@@ -231,6 +237,12 @@ async function apply(
     case 'command':
       await applyCommand(task, change.line)
       return
+    case 'desk': {
+      const current = await getDesk(task.id)
+      const revision = current.desk?.revision ?? current.unreadable?.revision ?? null
+      await saveDesk(task.id, { definition: change.desk, revision })
+      return
+    }
   }
 }
 
