@@ -836,7 +836,12 @@ TOOL-15 in [the protocol](protocol.md#9-shared-tools).
 
 Settings, Plugins lists two kinds of plugin. Seti defaults are local plugin folders (Local) that
 Seti loads into its agents without changing Claude Code. Claude Code plugins live in
-Claude Code's user settings, so the terminal and every agent see the same ones.
+Claude Code's user settings, so the terminal and every Claude Code agent load the ones turned on
+there, read-only; Codex and Gemini agents load neither kind. A plugin from a local marketplace
+(`claude plugin marketplace add <folder>`) loads from that folder, which a sandboxed agent sees
+read-only at the same path. Seti never shows a marketplace folder that is your home or a folder
+above it, or that lies in or holds a hidden path, the agents' folders, or Seti's or Claude Code's
+own folder, so plugins from such a folder load in the terminal but not in sandboxed agents.
 
 Add lists the plugins the configured marketplaces offer, and Install runs
 `claude plugin install <name>@<marketplace>` at user scope. Plugins run third-party code on the host

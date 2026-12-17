@@ -1682,7 +1682,8 @@ keep and how long your messages run. Read the file before you share it; it is pl
   the same command, or one a glob matches, can lead that delete into a host folder mounted
   writable in its sandbox, which the agent can already write by other means.
 - Claude Code plugins run their author's code as the Seti user in the terminal and in every agent
-  that loads them.
+  that loads them. A sandboxed Claude Code agent reads the folder of each local marketplace your
+  user settings turn a plugin on from, read-only, so keep nothing private in those folders.
 - Review rules for one tool trust the server's own annotations to list its other writing tools; a
   rule for the whole server does not depend on them.
 - Seti writes to a GitHub PR in one case: the preview label, while the PR previews mod is on.
