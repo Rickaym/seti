@@ -46,7 +46,8 @@ export function SetiNote({ taskId, payload }: { taskId: string; payload: SetiPay
     return <EditedLine mark={payload.edited} />
   }
   if (payload.refused_host !== undefined) {
-    return <RefusedHostLine taskId={taskId} host={payload.refused_host} count={payload.refused_count ?? 1} />
+    const { refused_host: host, refused_count: count, refused_reason: reason } = payload
+    return <RefusedHostLine taskId={taskId} host={host} count={count ?? 1} reason={reason} />
   }
   if (payload.memory !== undefined) {
     return (

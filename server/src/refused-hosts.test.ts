@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type * as Sdk from '@anthropic-ai/claude-agent-sdk'
-import { auditQuery, type MessageRow, type Task } from '@seti/shared'
+import { auditQuery, MACHINE_REFUSAL, type MessageRow, type Task } from '@seti/shared'
 import { describe, expect, it, vi } from 'vitest'
 import { asAgent, asMod } from './access.js'
 import { createApp } from './app.js'
@@ -133,9 +133,32 @@ describe('hosts the sandbox refused', () => {
       ]),
     )
     expect(await refusedHostLines.list(task.id)).toEqual([
-      { host: 'db.example.com', port: 8443, count: 5 },
-      { host: 'db.example.com', port: 443, count: 1 },
+      { host: 'db.example.com', port: 8443, count: 5, reason: 'allowlist' },
+      { host: 'db.example.com', port: 443, count: 1, reason: 'allowlist' },
     ])
+  })
+
+  it('names a host on this machine with Seti reason and no Allow, audited once with its class', async () => {
+    const task = await newTask()
+    const machine = { host: 'localhost', port: 3006, reason: 'machine', class: 'loopback' } as const
+    await noteRefusedHost(task.id, { ...machine, count: 1 }, appendMessage)
+    await noteRefusedHost(task.id, { ...machine, count: 9 }, appendMessage)
+    await noteRefusedHost(task.id, { host: 'localhost', port: 3006, count: 1 }, appendMessage)
+    expect(await lines(task.id)).toEqual([
+      {
+        error: `Sandbox refused localhost:3006: ${MACHINE_REFUSAL}`,
+        refused_host: 'localhost',
+        refused_port: 3006,
+        refused_count: 9,
+        refused_reason: 'machine',
+      },
+    ])
+    const audited = await auditEvents.page(auditQuery.parse({ kind: 'task.host_refused', limit: 200 }))
+    expect(audited.events.filter((event) => event.subject_id === task.id).map((event) => event.detail)).toEqual([
+      { title: task.title, host: 'localhost', port: 3006, reason: 'machine', class: 'loopback' },
+    ])
+    await expect(allowRefusedHost(task, { host: 'localhost', scope: 'agent' })).rejects.toThrow()
+    expect(await allowedFor(task.id)).not.toContain('localhost:3006')
   })
 
   it('reports a refused host and port apart from the same host on another port', () => {

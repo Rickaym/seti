@@ -1,4 +1,5 @@
 import {
+  MACHINE_REFUSAL,
   REACH_REASONS,
   type AccessItem,
   type DockerAccess,
@@ -80,6 +81,7 @@ function factsOf({ task = {}, access = {}, facts = {} }: Fixture = {}): ReachFac
     sharedHosts: 12,
     credentialHosts: 0,
     refused: [],
+    machineEntries: [],
     files: '/agents/reach-fixture/files',
     mcpUse: new Map(),
     routeUse: new Map(),
@@ -154,6 +156,10 @@ const CASES: Readonly<Record<ReachReason, [Fixture, string]>> = {
   ],
   no_tcp_bind: [{ task: { host_network: true }, facts: { isolation: 'open' } }, 'net:serve'],
   cloud_identity: [{ task: { host_network: true }, facts: { isolation: 'open' } }, 'net:cloud'],
+  this_machine: [
+    { facts: { refused: [{ host: 'localhost', port: 3000, count: 2, reason: 'machine' }] } },
+    'machine:localhost:3000',
+  ],
 }
 
 const find = (list: readonly ReachItem[], key: string): ReachItem => {
@@ -189,6 +195,22 @@ describe('the reasons of an agent reach', () => {
     )
     expect(find(items(CASES.missing_key[0]), 'ssh:db-1').why?.text).toBe('No key for db-1, jump')
     expect(find(items(CASES.credential_off[0]), 'ssh:db-1').why?.text).toBe('Off in its credential, Ops')
+  })
+
+  it('marks allowlist entries on this machine, and refusals of it, with no lever the agent may ask', () => {
+    const machineEntries = [{ entry: 'localhost:3006', source: 'default' as const }]
+    const listed = items({ access: { hosts: ['localhost:5173', 'api.example.com'] }, facts: { machineEntries } })
+    expect(find(listed, 'host:localhost:5173')).toMatchObject({ state: 'limited', why: { code: 'this_machine' } })
+    expect(find(listed, 'host:api.example.com')).toMatchObject({ state: 'on', why: null })
+    expect(find(listed, 'machine:entry:localhost:3006')).toMatchObject({
+      state: 'off',
+      source: 'default',
+      lever: { kind: 'page', page: 'sandbox' },
+      agent_ask: null,
+    })
+    const refused = find(items(CASES.this_machine[0]), 'machine:localhost:3000')
+    expect(refused).toMatchObject({ lever: { kind: 'none' }, agent_ask: null, ea_may: false })
+    expect(refused.why?.text).toBe(MACHINE_REFUSAL)
   })
 
   it('marks what the agent may ask for and what the EA may change', () => {

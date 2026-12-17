@@ -165,7 +165,7 @@ describe('Seti command lines', () => {
     ['/seti:access mcp nowhere on', 'Expected an MCP server, not nowhere'],
     ['/seti:access host api.example.com add', 'Already allowed'],
     ['/seti:access host gone.example.com remove', "Not on this agent's own allowlist"],
-    ['/seti:access host localhost add', 'never requestable'],
+    ['/seti:access host localhost add', "this machine's own services"],
     ['/seti:access host *.blob.core.windows.net add', 'any Azure storage account'],
     ['/seti:access credential Default', 'uses it already'],
     ['/seti:sandbox on', 'Already on'],

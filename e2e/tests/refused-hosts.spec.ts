@@ -1,4 +1,4 @@
-import type { AuditPage } from '@seti/shared'
+import { MACHINE_REFUSAL, type AuditPage } from '@seti/shared'
 import { apiData, expect, test, unique } from './support/fixtures.js'
 import { seedRefusedHost } from './support/refused-hosts.js'
 
@@ -17,4 +17,12 @@ test('a refused host shows once with its count, and Allow host lets the agent re
   await expect(main.getByText('Allowed', { exact: true })).toBeVisible()
   const audit = await apiData<AuditPage>(request, '/audit?kind=task.host_allowed&limit=20')
   expect(audit.events.some((event) => event.summary.endsWith(`reach ${host}:443`))).toBe(true)
+})
+
+test("a host on this machine shows Seti's reason and offers no Allow host", async ({ page }) => {
+  const { id } = await seedRefusedHost(unique('Local fetcher'), true)
+  await page.goto(`/#agents/${id}`)
+  const main = page.getByRole('main')
+  await expect(main.getByText(`Sandbox refused localhost (41 times): ${MACHINE_REFUSAL}`)).toBeVisible()
+  await expect(main.getByRole('button', { name: 'Allow host' })).toHaveCount(0)
 })

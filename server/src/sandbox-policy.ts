@@ -3,6 +3,7 @@ import { audit } from './audit.js'
 import { refuseDelegates } from './ea-guard.js'
 import { dropHostNetworks } from './host-network.js'
 import { HttpError } from './http.js'
+import { entriesMachineRefusal } from './machine-addresses.js'
 import { sandboxPolicy } from './store/sandbox.js'
 
 const added = (before: readonly string[], after: readonly string[]) => after.filter((entry) => !before.includes(entry))
@@ -37,8 +38,9 @@ export async function saveSandboxPolicy(input: SandboxPolicyInput): Promise<Sand
   const refusal = added(before.allowed_domains, parsed.allowed_domains)
     .map(allowlistRefusal)
     .find((reason): reason is string => reason !== null)
-  if (refusal !== undefined) {
-    throw new HttpError(400, refusal)
+  const machine = refusal ?? (await entriesMachineRefusal(added(before.allowed_domains, parsed.allowed_domains)))
+  if (machine !== null) {
+    throw new HttpError(400, machine)
   }
   const saved = await sandboxPolicy.save(parsed)
   await auditChange(before, saved)

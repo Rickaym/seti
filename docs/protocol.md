@@ -1681,10 +1681,9 @@ interrupted only for that.
 
 - EGR-1: The proxy allows, in order: the model provider; the agent's connection hosts; cloud
   endpoints when on; SSH first hops of usable hosts; the shared and the agent's allowlist (exact
-  host, `*.suffix` or a host pattern (EGR-20), port 443 unless given). It refuses anything else, naming the host, and MUST
-  refuse a name that resolves to a loopback, unspecified or link-local address or a cloud metadata
-  address, in any IPv6 or IPv4-mapped form; a name that resolves to a private network address
-  stays reachable.
+  host, `*.suffix` or a host pattern (EGR-20), port 443 unless given). It refuses anything else,
+  naming the host. Whatever route let a host through, the proxy MUST apply the hard refuse list
+  (EGR-27) before it connects; a private network address, named or resolved, stays reachable.
 - EGR-4: The proxy terminates TLS only for hosts where it adds a credential, with a local CA
   name-constrained to them whose key stays outside the sandbox. Other hosts are tunnelled unread.
   A sandbox trusts those CAs through the system bundle and the usual CA variables and, when the
@@ -1747,7 +1746,9 @@ interrupted only for that.
   line, never a wildcard or any other text, at most 20 hosts and ports per agent, and nothing of
   the request but the host and port is recorded; a line recorded without a port is port 443. The line's Allow host files the host request and answers it with the
   user's own Allow (for the agent, or every agent), refused to the EA and agents (403) and to a
-  host the agent was not refused (404). A refusal alone never puts the agent in Needs you.
+  host the agent was not refused (404). A refusal alone never puts the agent in Needs you. A host
+  the hard refuse list stopped (EGR-27) gets its own line in the same way, with Seti's reason and
+  no Allow host, audited once with its address class.
 - EGR-17: An agent's model hosts are the hosts of the provider its runtime calls, as the provider
   registry lists them, and for an agent on a custom endpoint (RT-17) that endpoint's host, carried
   in its value-free grant (NODE-8) and fixed by the runtime and model the user chose: nothing in
@@ -1956,6 +1957,30 @@ interrupted only for that.
   words about sessions, refused channels (their kind only) and the connection's end, with any
   reason a server wrote cut off, control and non-ASCII characters removed, each cut to 200
   characters and secrets redacted; they never reach the audit, Settings or the agent.
+- EGR-27: The hard refuse list: an agent's proxy MUST NOT connect to an address that is
+  unspecified or loopback (`0.0.0.0/8`, `127.0.0.0/8`, `::`, `::1`), on any interface of this
+  machine (read at each connection), link-local (`169.254.0.0/16`, `fe80::/10`, which hold
+  `169.254.169.254` and AWS's `169.254.170.2` and `169.254.170.23`), a cloud metadata or platform
+  address (`fd00:ec2::254`, `fd00:ec2::23`, `fd20:ce::254`, `100.100.100.200`, `192.0.0.192`,
+  Azure's `168.63.129.16`), multicast (`224.0.0.0/4`, `ff00::/8`), reserved or broadcast
+  (`240.0.0.0/4`), or a deprecated IPv4-compatible IPv6 address (`::/96`), in a split setup the
+  control plane's address, which today is always this machine's. Each is checked in every form:
+  IPv4-mapped (`::ffff:0:0/96`), NAT64 (`64:ff9b::/96`), and IPv4 written in decimal, octal, hex or
+  short form. `localhost` and every `*.localhost` name are refused without a lookup. Any other name
+  is resolved once per connection; the proxy refuses it when any address of the answer is on the
+  list and connects only to the address it checked, so a name cannot change between the check and
+  the connection. No allowlist entry, default, credential, connection, ssh host, custom endpoint or
+  change request overrides the list; it answers 403 with "Seti never lets agents reach this
+  machine's own services". Adding an allowlist entry, an agent's request for a host or for a key's
+  hosts, and Allow on such a request, MUST be refused with that reason when the entry names such an
+  address or `localhost` outright, or is a name that resolves to one when it is added; a name that
+  does not resolve within two seconds is left to the proxy. An entry stored before is kept and
+  marked in the agent's reach with the same reason. Private networks (`10.0.0.0/8`,
+  `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`) are not on the list: the user reaches them
+  through an allowlist entry or a name that resolves to one, and an agent may never ask for them.
+  Seti's own plumbing never passes the proxy: the sandbox's own loopback serves its tool server,
+  MCP relay and previews, the proxy is reached through its own socket, and ssh masters reach their
+  hosts' first hops through the same check.
 
 ### 7.4 Permission rules and requests
 
@@ -2628,7 +2653,8 @@ text/plain`), the message quoted as written and the format then; the card offers
   `{decision: allow, scope: agent | all, value?, host?}` (`value` for `api_key` only, `host` for
   `allow_host` only, CHG-18) or `{decision: deny}`. An `allow_host` host MAY be a pattern
   (EGR-20).
-- CHG-2: MUST be refused: hosts on the machine or its networks; wildcards over a public suffix;
+- CHG-2: MUST be refused: hosts on the machine or its networks, a name that resolves to an address
+  on the hard refuse list when it is filed (EGR-27) included; wildcards over a public suffix;
   `allow_host` and `api_key` from an unsandboxed agent without Seti's proxy (409, telling it to
   reach the host directly and ask for a key with `ask_secret`). Sandbox, bypass, rules, secret
   values and other agents are never requestable.

@@ -26,6 +26,7 @@ import { getDesk, saveDesk } from './desks.js'
 import { refuseDelegates } from './ea-guard.js'
 import { HttpError } from './http.js'
 import { keyAsk, placeKeyRequest } from './key-requests.js'
+import { entriesMachineRefusal } from './machine-addresses.js'
 import { unloadable } from './mcp-selection.js'
 import { recordAck } from './request-acks.js'
 import { allowForEveryAgent } from './sandbox-policy.js'
@@ -118,6 +119,14 @@ async function storedChange(task: Task, asked: FileChangeRequest['change']): Pro
   return asked.kind === 'mcp_server' ? { ...asked, server: (await mcpItem(task, asked.server)).name } : asked
 }
 
+/** The hosts a change would let the agent reach. */
+const hostsOf = (change: RequestedChange): string[] => {
+  if (change.kind === 'allow_host') {
+    return [change.host]
+  }
+  return change.kind === 'api_key' ? change.hosts : []
+}
+
 /** The change to file, or why the agent need not ask; refuses what cannot apply. */
 async function toAsk(task: Task, change: RequestedChange): Promise<{ already: string } | { change: RequestedChange }> {
   if (
@@ -126,6 +135,10 @@ async function toAsk(task: Task, change: RequestedChange): Promise<{ already: st
     !(await sandboxed(task))
   ) {
     throw new HttpError(409, SANDBOX_ONLY)
+  }
+  const machine = await entriesMachineRefusal(hostsOf(change))
+  if (machine !== null) {
+    throw new HttpError(400, machine)
   }
   if (change.kind === 'api_key') {
     return keyAsk(task, change)

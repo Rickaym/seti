@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
+import dns from 'node:dns/promises'
 import type * as Sdk from '@anthropic-ai/claude-agent-sdk'
-import { auditQuery, type ChangeRequest, type SetiControlLevel, type Task } from '@seti/shared'
+import { auditQuery, MACHINE_REFUSAL, type ChangeRequest, type SetiControlLevel, type Task } from '@seti/shared'
 import { describe, expect, it, vi } from 'vitest'
 import { asAgent } from './access.js'
 import { createApp } from './app.js'
@@ -86,7 +87,7 @@ describe('request_change', () => {
   })
 
   it.each([
-    ['localhost', 'never requestable'],
+    ['localhost', "this machine's own services"],
     // eslint-disable-next-line sonarjs/no-hardcoded-ip -- a private address the request must refuse
     ['10.1.2.3', 'never requestable'],
     ['*.com', 'whole top-level domain'],
@@ -331,5 +332,51 @@ describe('answering a request', () => {
     expect((await listAcks(caller.id)).acks).toMatchObject([
       { reason: 'timed_out', outcome: 'expired', what: 'access to late.example.com:443' },
     ])
+  })
+})
+
+describe("this machine's own services", () => {
+  const resolvesHome = () => vi.spyOn(dns, 'lookup').mockResolvedValue([{ address: '127.0.0.1', family: 4 }] as never)
+
+  it('refuses a request for a name that resolves to this machine, with the reason', async () => {
+    const lookup = resolvesHome()
+    try {
+      const result = await ask(await newTask(), { kind: 'allow_host', host: 'home.example.com', port: 3006 })
+      expect(result).toMatchObject({ isError: true })
+      expect(result.text).toContain(MACHINE_REFUSAL)
+    } finally {
+      lookup.mockRestore()
+    }
+  })
+
+  it('refuses Allow with a host edited to this machine, and Settings adding one', async () => {
+    const caller = await newTask()
+    const { request } = (await ask(caller, { kind: 'allow_host', host: 'edited.example.com' })).json()
+    const lookup = resolvesHome()
+    try {
+      const res = await answer(caller, request.id, { decision: 'allow', scope: 'all', host: 'edited.example.com' })
+      expect(res.status).toBe(400)
+      expect(await res.text()).toContain(MACHINE_REFUSAL)
+    } finally {
+      lookup.mockRestore()
+    }
+    const policy = await sandboxPolicy.get()
+    const added = { ...policy, allowed_domains: [...policy.allowed_domains, 'localhost:3006'] }
+    const res = await sendRaw('PUT', '/sandbox', added, USER_AUTH)
+    expect(res.status).toBe(400)
+    expect(await res.text()).toContain(`localhost:3006: ${MACHINE_REFUSAL}`)
+    expect((await sandboxPolicy.get()).allowed_domains).not.toContain('localhost:3006')
+  })
+
+  it('keeps an entry saved before, so other changes to the list still save', async () => {
+    const policy = await sandboxPolicy.get()
+    await sandboxPolicy.save({ ...policy, allowed_domains: [...policy.allowed_domains, 'localhost:4000'] })
+    try {
+      const kept = await sandboxPolicy.get()
+      const res = await sendRaw('PUT', '/sandbox', { ...kept, hidden_paths: ['/srv/hidden'] }, USER_AUTH)
+      expect(res.status).toBe(200)
+    } finally {
+      await sandboxPolicy.save(policy)
+    }
   })
 })

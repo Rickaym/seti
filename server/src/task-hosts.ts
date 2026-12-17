@@ -2,12 +2,13 @@ import { allowlistRefusal, type Task } from '@seti/shared'
 import { audit } from './audit.js'
 import { refuseDelegates } from './ea-guard.js'
 import { HttpError } from './http.js'
+import { entriesMachineRefusal } from './machine-addresses.js'
 import { taskHosts } from './store/change-requests.js'
 
 /** Adds an allowlist entry for one agent alone; its proxy lets it through from the next request. */
 export async function allowTaskHost(task: Task, entry: string): Promise<void> {
   refuseDelegates("change an agent's network allowlist")
-  const refusal = allowlistRefusal(entry)
+  const refusal = allowlistRefusal(entry) ?? (await entriesMachineRefusal([entry]))
   if (refusal !== null) {
     throw new HttpError(400, refusal)
   }

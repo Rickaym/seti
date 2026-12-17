@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { AWAY_OUTCOMES } from './away.js'
 import { firstIssue } from './lenient.js'
+import { REFUSED_REASONS } from './machine-hosts.js'
 import { modelFallbackMessage } from './model-fallback.js'
 import { acpRecord } from './runtimes/acp/shapes.js'
 import { stored as codexPayload } from './runtimes/codex/shapes.js'
@@ -110,10 +111,11 @@ const setiPayload = z.looseObject({
   resumed: z.boolean().optional(),
   timed_out: text.optional(),
   away: z.enum(AWAY_OUTCOMES).optional(),
-  /** A host the agent's sandbox refused, on which port (443 when absent), and how many times. */
+  /** A host the agent's sandbox refused, on which port (443 when absent), how many times, and why. */
   refused_host: text.optional(),
   refused_port: z.number().optional(),
   refused_count: z.number().optional(),
+  refused_reason: z.enum(REFUSED_REASONS).optional(),
   edited: z
     .looseObject({ fields: z.array(text), denied: z.boolean(), tool: text.optional(), call: text.optional() })
     .optional(),

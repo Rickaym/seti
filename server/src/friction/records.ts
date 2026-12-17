@@ -174,7 +174,7 @@ function fromNote(row: FrictionMessageRow, base: Base): FrictionRecord | null {
   if (payload.resumed === true) {
     return { ...base, type: 'resumed' }
   }
-  const host = frictionHost(payload.refused_host)
+  const host = payload.refused_reason === 'machine' ? null : frictionHost(payload.refused_host)
   if (host === null) {
     return null
   }

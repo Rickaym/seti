@@ -12,6 +12,7 @@ import {
   tenantOf,
 } from './host-patterns.js'
 import { isRecord, orDefault, type ResponseSchema } from './lenient.js'
+import { machineHostRefusal } from './machine-hosts.js'
 import { SETI_LINE_MAX } from './seti-commands/limits.js'
 import { sharedToolProposal, type SharedToolChange } from './shared-tools.js'
 
@@ -52,6 +53,10 @@ function internalIpv4(host: string): boolean {
 
 /** Why an agent may never ask for the host, or null when it may. */
 export function hostRefusal(host: string): string | null {
+  const machine = machineHostRefusal(host)
+  if (machine !== null) {
+    return machine
+  }
   if (LOCAL_NAMES.some((name) => host === name.replace(/^\./, '') || host.endsWith(name))) {
     return 'Hosts on this machine or its local network are never requestable'
   }

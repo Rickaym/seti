@@ -1,4 +1,13 @@
-import { isolationOf, PROVIDERS, providerOf, urlAllowed, type AgentReach, type ReachUse, type Task } from '@seti/shared'
+import {
+  isolationOf,
+  namesMachine,
+  PROVIDERS,
+  providerOf,
+  urlAllowed,
+  type AgentReach,
+  type ReachUse,
+  type Task,
+} from '@seti/shared'
 import { currentRequestSource } from './access.js'
 import { effectiveAccess } from './agent-access.js'
 import { agentMoving } from './agent-moving.js'
@@ -42,8 +51,16 @@ async function modelLogin(task: Task): Promise<ModelLogin> {
 /** Refused hosts and ports the agent still cannot reach, as the allowlist stands now. */
 async function stillRefused(taskId: string): Promise<ReachFacts['refused']> {
   const [lines, allowed] = await Promise.all([refusedHostLines.list(taskId), allowedFor(taskId)])
-  return lines.filter(({ host, port }) => !urlAllowed(`https://${host}:${String(port)}/`, allowed))
+  return lines.filter(
+    ({ host, port, reason }) => reason === 'machine' || !urlAllowed(`https://${host}:${String(port)}/`, allowed),
+  )
 }
+
+/** Shared and credential allowlist entries that name this machine, by where each is listed. */
+const machineEntries = (shared: readonly string[], credential: readonly string[]): ReachFacts['machineEntries'] => [
+  ...shared.filter(namesMachine).map((entry) => ({ entry, source: 'default' as const })),
+  ...credential.filter(namesMachine).map((entry) => ({ entry, source: 'credential' as const })),
+]
 
 /** The first day of a window of `days` up to today, in UTC. */
 const windowStart = (days: number) => new Date(Date.now() - (days - 1) * DAY_MS).toISOString().slice(0, 10)
@@ -77,6 +94,7 @@ async function reachFacts(task: Task, since: string, probe: boolean): Promise<Re
     sharedHosts: policy.allowed_domains.length,
     credentialHosts: credential.length,
     refused,
+    machineEntries: machineEntries(policy.allowed_domains, credential),
     files: agentPaths(task).files,
     mcpUse: use,
     routeUse: routes,
