@@ -75,7 +75,7 @@ import { commandRoutes, taskComposerRoutes } from './routes/composer.js'
 import { connectionRoutes } from './routes/connections.js'
 import { contextRoutes, eaContextPackRoutes, taskContextRoutes } from './routes/context.js'
 import { credentialRoutes, profileSummaryRoutes } from './routes/credentials.js'
-import { deskRoutes } from './routes/desks.js'
+import { deskListRoutes, deskRoutes } from './routes/desks.js'
 import { deviceCallRoutes } from './routes/device-call.js'
 import { auditRefusedProof, deviceRoutes } from './routes/devices.js'
 import { dreamRoutes, taskDreamRoutes, trashRoutes, workspaceDreamRoutes } from './routes/dreams.js'
@@ -294,6 +294,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaSocket
   app.route('/api/tasks', taskFileRoutes)
   app.route('/api/tasks', filePinRoutes)
   app.route('/api/tasks', deskRoutes)
+  app.route('/api/desks', deskListRoutes)
   app.route('/api/tasks', taskChangeRoutes)
   app.route('/api/tasks', taskProcessRoutes)
   app.route('/api/tasks', taskCompactRoutes)

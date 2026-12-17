@@ -69,4 +69,8 @@ export const desks = {
   /** Whether people use the agent through its desk now. */
   isOn: async (taskId: string): Promise<boolean> =>
     (await sql<{ on: boolean }[]>`SELECT enabled AS on FROM task_desk WHERE task_id = ${taskId}`).at(0)?.on === true,
+  /** The desks that are on, of agents that are not archived, by title. */
+  listOn: async (): Promise<{ task_id: string; title: string; color: string | null; definition: unknown }[]> =>
+    sql`SELECT d.task_id, t.title, t.color, d.definition FROM task_desk d JOIN task t ON t.id = d.task_id
+      WHERE d.enabled AND t.archived_at IS NULL ORDER BY lower(t.title)`,
 }

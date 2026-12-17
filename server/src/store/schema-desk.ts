@@ -42,3 +42,8 @@ CREATE TABLE desk_submission (
 CREATE INDEX desk_submission_task ON desk_submission(task_id, state, id);
 ALTER TABLE desk_card ADD COLUMN submission_id BIGINT REFERENCES desk_submission(id) ON DELETE SET NULL;
 `
+
+/** The submission that answered a card that asks; a card takes one answer. */
+export const DESK_CARD_ANSWERS = `
+ALTER TABLE desk_card ADD COLUMN answered_by BIGINT REFERENCES desk_submission(id) ON DELETE SET NULL;
+`

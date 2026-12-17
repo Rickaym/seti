@@ -45,7 +45,17 @@ export type RequestOutcome = (typeof REQUEST_OUTCOMES)[number]
 export const ANALYTICS_CLIENTS = ['browser', 'pwa', 'android_app'] as const
 
 /** Where the user is, by section, never by a URL or an id; `mod` is any mod's section. */
-export const ANALYTICS_SCREENS = ['ea', 'home', 'agents', 'agent', 'requests', 'context', 'settings', 'mod'] as const
+export const ANALYTICS_SCREENS = [
+  'ea',
+  'home',
+  'agents',
+  'agent',
+  'requests',
+  'desks',
+  'context',
+  'settings',
+  'mod',
+] as const
 export type AnalyticsScreen = (typeof ANALYTICS_SCREENS)[number]
 
 /** Seti's own settings pages; a mod's page is `mod`, and a page this list lacks is `other`. */

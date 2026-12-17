@@ -2,6 +2,7 @@ import { DESK_SUBMISSION_LIMITS, deskEnabledInput, deskInput, deskSubmissionInpu
 import { type MiddlewareHandler, Hono } from 'hono'
 import { currentPublicHost } from '../access.js'
 import { submitDesk } from '../desk-submissions.js'
+import { getThread, listDesks } from '../desk-thread.js'
 import { getDesk, removeDesk, saveDesk, setDeskEnabled } from '../desks.js'
 import { userAtSeti } from '../ea-guard.js'
 import { fail, ok, valid, validJson } from '../http.js'
@@ -36,7 +37,11 @@ export const deskRoutes = new Hono()
   .post('/:id/desk/submissions', paced, people, valid('param', taskParams), validJson(deskSubmissionInput), async (c) =>
     ok(c, await submitDesk(c.req.valid('param').id, c.req.valid('json'))),
   )
+  .get('/:id/desk/thread', valid('param', taskParams), async (c) => ok(c, await getThread(c.req.valid('param').id)))
   .delete('/:id/desk', valid('param', taskParams), async (c) => {
     await removeDesk(c.req.valid('param').id)
     return c.body(null, 204)
   })
+
+/** The desks that are on, as the Desks list shows them. */
+export const deskListRoutes = new Hono().get('/', async (c) => ok(c, await listDesks()))

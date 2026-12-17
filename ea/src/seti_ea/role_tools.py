@@ -12,6 +12,7 @@ from seti_ea.desk import (
     read_desk,
     remove_desk,
     save_desk,
+    thread_line,
     turn_desk_off,
 )
 from seti_ea.format import and_list, clip
@@ -139,7 +140,10 @@ class RoleTools:
             role_line = (
                 f"{title} has no role." if current is None else f"{title} has the role {name_of(current)}."
             )
-            desk_words = desk_line(title, await read_desk(self._seti, task), await desk_on(self._seti, task))
+            on = await desk_on(self._seti, task)
+            desk_words = desk_line(title, await read_desk(self._seti, task), on)
+            if on:
+                desk_words += await thread_line(self._seti, task)
             return ToolResult(f"{role_line} {desk_words}", clip(f"Role and desk of {title}", 70))
         if clear:
             return await self._clear(args, task, title, current)

@@ -18,11 +18,15 @@ export const DESK_SUBMISSION_LIMITS = {
   clientMinute: 30,
 } as const
 
-/** What a person sends through a desk: one of its actions, with a value for each of its fields. */
-export const deskSubmissionInput = z.strictObject({
-  action: deskId,
-  values: z.record(deskId, z.unknown()).default({}),
-})
+/**
+ * What a person sends through a desk: one of its actions with a value for each of its fields, or
+ * an answer to the card that asks now, by its id: one of its choices, or the fields it asks for.
+ */
+export const deskSubmissionInput = z.union([
+  z.strictObject({ action: deskId, values: z.record(deskId, z.unknown()).default({}) }),
+  z.strictObject({ card: z.number().int().min(1), choice: z.string().trim().min(1).max(60) }),
+  z.strictObject({ card: z.number().int().min(1), values: z.record(deskId, z.unknown()) }),
+])
 export type DeskSubmissionInput = z.input<typeof deskSubmissionInput>
 
 /** A value a field takes, by its kind; text is trimmed and holds nothing hidden. */
@@ -55,14 +59,16 @@ function valueSchema(field: DeskField): z.ZodType {
  */
 export function submissionValues(definition: DeskDefinition, actionId: string) {
   const action = definition.actions.find((entry) => entry.id === actionId)
-  if (action === undefined) {
-    return null
-  }
-  const fields = action.fields.flatMap((id) => definition.fields.filter((field) => field.id === id))
+  return action === undefined ? null : { action, ...fieldValues(definition, action.fields) }
+}
+
+/** The values the named fields of the desk take, each required one present, nothing else. */
+export function fieldValues(definition: DeskDefinition, ids: readonly string[]) {
+  const fields = ids.flatMap((id) => definition.fields.filter((field) => field.id === id))
   const shape = Object.fromEntries(
     fields.map((field) => [field.id, field.required ? valueSchema(field) : valueSchema(field).optional()]),
   )
-  return { action, fields, schema: z.strictObject(shape) }
+  return { fields, schema: z.strictObject(shape) }
 }
 
 /** A submission Seti took: its id, and how many wait before it. */
@@ -78,4 +84,49 @@ const PERSON_CHARS = 120
 export function deskPersonName(identity: string | null): string {
   const name = (identity ?? '').trim().slice(0, PERSON_CHARS)
   return name !== '' && isPlainName(name) ? name : 'an identity Seti cannot show'
+}
+
+/** A desk that is on, as the Desks list shows it. */
+export interface DeskListing {
+  task_id: string
+  title: string
+  color: string | null
+  intro: string
+}
+
+/** One card on the desk: what the agent showed, which submission it answers, and when. */
+export interface DeskThreadCard {
+  id: number
+  card: unknown
+  submission_id: number | null
+  /** It asked, and someone answered it; it takes no other answer. */
+  answered: boolean
+  created_at: string
+  updated_at: string
+}
+
+/** One submission on the desk: who sent it, what, and how it ended so far. */
+export interface DeskThreadSubmission {
+  id: number
+  person: string
+  /** The action's label, or the card it answers. */
+  action: string
+  /** Each field's label and the value as text. */
+  values: { label: string; value: string }[]
+  state: 'waiting' | 'running' | 'answered' | 'unanswered'
+  created_at: string
+}
+
+/** A desk as people use it: the form, and the conversation everyone who uses it sees. */
+export interface DeskThread {
+  task_id: string
+  title: string
+  color: string | null
+  intro: string
+  actions: DeskDefinition['actions']
+  fields: DeskDefinition['fields']
+  cards: DeskThreadCard[]
+  submissions: DeskThreadSubmission[]
+  /** A submission's turn runs now. */
+  working: boolean
 }

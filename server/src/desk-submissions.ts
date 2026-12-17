@@ -1,7 +1,6 @@
 import {
   DESK_SUBMISSION_LIMITS,
   deskPersonName,
-  submissionValues,
   type DeskSubmissionAccepted,
   type DeskSubmissionInput,
   type TaskStatus,
@@ -9,12 +8,13 @@ import {
 import { currentRequestSource } from './access.js'
 import { audit } from './audit.js'
 import { now } from './db.js'
+import { checkedSubmission } from './desk-answers.js'
 import { refusalOf, refused } from './desk-submission-caps.js'
 import { fromOf, NUDGE, submissionPrompt } from './desk-submission-frame.js'
 import { closeWaiting } from './desk-waiting.js'
 import { getDesk } from './desks.js'
 import { errorText } from './error-text.js'
-import { describeIssues, HttpError } from './http.js'
+import { HttpError } from './http.js'
 import { runTurn, runTurnWhenIdle } from './session-control.js'
 import { isRunning } from './session-mirror.js'
 import { deskSubmissions, type DeskSubmissionRow } from './store/desk-submissions.js'
@@ -137,23 +137,6 @@ export async function deskTurnEnded(taskId: string, status: TaskStatus): Promise
   }
 }
 
-/** The values the person sent, checked against the stored desk's action and its fields. */
-function checkedValues(definition: Parameters<typeof submissionValues>[0], input: DeskSubmissionInput) {
-  const action = submissionValues(definition, input.action)
-  if (action === null) {
-    throw new HttpError(400, `This desk has no action ${input.action}`)
-  }
-  const parsed = action.schema.safeParse(input.values ?? {})
-  if (!parsed.success) {
-    throw new HttpError(400, describeIssues(parsed.error))
-  }
-  const values = parsed.data as Record<string, unknown>
-  if (JSON.stringify(values).length > DESK_SUBMISSION_LIMITS.bytes) {
-    throw new HttpError(413, `A submission holds at most ${String(DESK_SUBMISSION_LIMITS.bytes)} characters`)
-  }
-  return { action: action.action, values }
-}
-
 /**
  * Takes a person's submission for an agent whose desk is on, and starts it at once when the agent
  * is idle; otherwise it waits its turn. One waits per person, and a desk holds a few at most.
@@ -165,9 +148,12 @@ export async function submitDesk(taskId: string, input: DeskSubmissionInput): Pr
   if (desk === null || !enabled) {
     throw new HttpError(409, 'This desk is off')
   }
-  const { action, values } = checkedValues(desk.definition, input)
-  const entry = { person, action: action.id, values, at: now() }
+  const { action, label, values, card } = await checkedSubmission(task.id, desk.definition, input, person)
+  const entry = { person, action, values, at: now(), ...(card === undefined ? {} : { card }) }
   const added = await deskSubmissions.add(task.id, entry, refusalOf)
+  if ('answered' in added) {
+    throw new HttpError(409, 'This card was answered already')
+  }
   if ('refused' in added) {
     throw refused(added.refused)
   }
@@ -177,11 +163,11 @@ export async function submitDesk(taskId: string, input: DeskSubmissionInput): Pr
     kind: 'task.desk_submitted',
     subject_type: 'task',
     subject_id: task.id,
-    summary: `${person} used the desk of task "${task.title}": ${action.label}`,
+    summary: `${person} used the desk of task "${task.title}": ${label}`,
     detail: {
       title: task.title,
       submission: id,
-      action: action.id,
+      action,
       person,
       lengths: Object.entries(values)
         .map(([field, value]) => `${field}:${String(JSON.stringify(value).length)}`)

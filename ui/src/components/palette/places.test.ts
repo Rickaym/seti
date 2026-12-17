@@ -147,6 +147,7 @@ describe('other places', () => {
       'Home',
       'Agents',
       'Requests',
+      'Desks',
       'Context',
       'Settings',
       'Group chat',

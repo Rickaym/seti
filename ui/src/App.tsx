@@ -56,6 +56,7 @@ const RequestsPage = lazy(async () =>
 )
 const ContextPanel = lazy(async () => import('@/panels/ContextPanel').then((m) => ({ default: m.ContextPanel })))
 const SettingsPanel = lazy(async () => import('@/panels/SettingsPanel').then((m) => ({ default: m.SettingsPanel })))
+const DesksPanel = lazy(async () => import('@/panels/desks/DesksPanel').then((m) => ({ default: m.DesksPanel })))
 const SharePage = lazy(async () => import('@/panels/share/SharePage').then((m) => ({ default: m.SharePage })))
 
 /** The share sheet lands on `#share`, a page of its own outside the sidebar's sections. */
@@ -68,6 +69,7 @@ function panelFor(route: Route): ReactNode {
     home: () => <HomePanel />,
     agents: () => <TasksPanel selectedId={route.id} subId={route.sub} />,
     requests: () => <RequestsPage />,
+    desks: () => <DesksPanel selectedId={route.id} />,
     context: () => <ContextPanel selectedId={route.id} />,
     settings: () => <SettingsPanel page={route.id} detail={route.detail} />,
   }
