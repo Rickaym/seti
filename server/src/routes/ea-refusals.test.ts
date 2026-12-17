@@ -120,7 +120,7 @@ describe('security settings stay with the user', () => {
     expect((await sendRaw('GET', '/auth/passkeys', undefined, USER)).status).toBe(200)
     expect((await sendRaw('GET', '/ssh', undefined, EA)).status).toBe(200)
     expect(await refused(await sendRaw('POST', '/ssh/hosts', { alias: 'ea', hostname: '203.0.113.5' }, EA))).toBe(
-      'The EA cannot change ssh hosts, keys or trusted host keys; the user does that in Seti',
+      'The EA cannot change ssh hosts, keys, passwords or trusted host keys; the user does that in Seti',
     )
     await refused(await sendRaw('PUT', '/credentials/profiles/default/ssh-hosts/ea', {}, EA))
     await refused(await sendRaw('PATCH', '/ssh/keys/k', { name: 'ea' }, EA))

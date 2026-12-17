@@ -21,6 +21,8 @@ describe('agentPaths', () => {
       run: path.join(state, 'run'),
       ssh: path.join(state, 'ssh'),
       sshAgent: path.join(state, 'ssh-agent'),
+      sshMaster: path.join(state, 'ssh-master'),
+      sshMux: path.join(state, 'ssh-mux'),
       maintenance: path.join(state, 'maintenance'),
     })
     expect(writableBindOf({ id: 'a1', root: null })).toBeNull()
@@ -37,6 +39,8 @@ describe('agentPaths', () => {
       run: `${ROOT}/run`,
       ssh: `${ROOT}/ssh`,
       sshAgent: `${ROOT}/ssh-agent`,
+      sshMaster: `${ROOT}/ssh-master`,
+      sshMux: `${ROOT}/ssh-mux`,
       maintenance: `${ROOT}/maintenance`,
     })
     expect(writableBindOf({ id: 'a1', root: ROOT })).toBe(`${ROOT}/rw`)
