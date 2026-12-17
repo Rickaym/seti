@@ -6,4 +6,7 @@ export const DESK_AUDIT_KINDS = [
   'task.desk_disabled',
   'task.desk_card_shown',
   'task.desk_card_refused',
+  'task.desk_submitted',
+  'task.desk_nudged',
+  'task.desk_unanswered',
 ] as const

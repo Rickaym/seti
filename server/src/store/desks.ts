@@ -45,9 +45,10 @@ export const desks = {
     const row = rows.at(0)
     return row === undefined ? null : { revision: row.revision, turnedOff: row.was_on && !keepOn }
   },
-  /** Removes the desk and the cards it showed. */
+  /** Removes the desk, the cards it showed and what people sent through it. */
   remove: async (taskId: string): Promise<boolean> => {
     await sql`DELETE FROM desk_card WHERE task_id = ${taskId}`
+    await sql`DELETE FROM desk_submission WHERE task_id = ${taskId}`
     return (await sql`DELETE FROM task_desk WHERE task_id = ${taskId} RETURNING task_id`).length > 0
   },
   /** Turns the desk on or off; false when the agent has no desk. */

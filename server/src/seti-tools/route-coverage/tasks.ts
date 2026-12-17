@@ -34,6 +34,10 @@ export const TASKS_ROUTES: CoverageTable = {
   'PUT /api/tasks/:id/desk': ea('set_agent_role'),
   'DELETE /api/tasks/:id/desk': ea('set_agent_role'),
   'PUT /api/tasks/:id/desk/enabled': ea('set_agent_role'),
+  'POST /api/tasks/:id/desk/submissions': user(
+    'voice',
+    "A desk submission is a person's own words; the EA and agents reach an agent through the group chat",
+  ),
   'GET /api/tasks/:id/digest': ea('get_task'),
   'PUT /api/tasks/:id/dreaming': ea('dreams'),
   'GET /api/tasks/:id/dreams': ea('dreams'),

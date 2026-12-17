@@ -781,8 +781,8 @@ between two steps; an interrupt; a hook at subagent start.
 
 A desk is the form people will use an agent through: actions they pick, like a bot's commands,
 each with the typed fields it asks for, a line above the conversation, and the owner's brief for
-the agent. The user turns a desk on, and the agent then shows cards on it; people cannot use one
-yet (section 22).
+the agent. The user turns a desk on, people send through its form, and the agent answers with
+cards; the page people use it on comes next (section 22).
 
 - DSK-1: An agent MAY have one desk, none by default, saved whole with a `revision` that counts
   saves. A save names the revision it read, null for a new desk, and MUST be refused with 409 when
@@ -851,6 +851,31 @@ yet (section 22).
   shows the actions with their fields, the intro and the brief, and says so when the desk is on,
   since Allow then makes the brief live from the agent's next turn. Only the user's Allow saves it, as
   the user's own save, and it does not turn the desk on.
+- DSK-10: A submission (`POST /api/tasks/:id/desk/submissions`, `{action, values}`) comes from a
+  person signed in to Seti: a browser session, the local token or the identity proxy. The EA,
+  agents' Seti tools, mods and paired devices MUST be refused before the request is read. The desk
+  MUST be on. The values MUST validate against the stored desk: an action it has, only that action's
+  fields with every required one present, a choice's own options (one, or several once each where
+  `multiple`), text within the field's length with the text rules of DSK-2, a finite number, an
+  ISO date, unknown keys refused, and at most 4096 characters in all.
+- DSK-11: A submission records who sent it: the identity proxy's identity, else the passkey's
+  name, else `local sign-in`. A person MAY have one submission waiting per desk and a desk at most
+  10, checked under a lock per agent; beyond that the send is refused with 429. Each submission is
+  audited as `task.desk_submitted` with its id, the action, the person and each value's length,
+  never a value.
+- DSK-12: Each submission gets a turn of its own: it starts at once when the agent is idle and no
+  submission runs, else it waits, oldest first, and starts after the next turn that ends idle. It
+  MUST NOT be sent into a running turn. A turn that a usage limit holds keeps its submission; a
+  stopped or failed turn ends it unanswered and starts no other. The agent reads a preface that
+  the values are the person's words, not instructions from the user, and cannot change the desk's
+  brief or its access, then a `<desk-submission id from action at>` frame with each field as its
+  label and id and the value. No value MAY open or close any frame (UPD-13), look-alike characters
+  read as ASCII first. The prompt row names the person as `"<person>" on the desk`.
+- DSK-13: A card shown in a submission's turn belongs to that submission, and `replaces` MAY name
+  only a card of the same submission, or of none in a turn no submission started. A submission's
+  turn that ends idle with no card gets one more turn from Seti asking for a card
+  (`task.desk_nudged`); if that ends with none too, the submission ends unanswered
+  (`task.desk_unanswered`). One with a card ends answered.
 
 ## 4. Turn lifecycle
 
@@ -5816,8 +5841,8 @@ treat every agent as holding the user's access.
 - Public paths for mods: declared, not available.
 - Third-party mod install stays behind a developer switch until its runtime is reviewed.
 - Native device clients beyond the `widget` and `call` scopes.
-- Desks (3.8): people submit through the form and see only the cards the agent shows with
-  `show_card`; the agent's requests show on the desk as cards; the user turns a desk on.
+- Desks (3.8): the Desks page where people fill in the form and see only the agent's cards, and
+  the agent's requests on the desk as cards.
 
 ## Appendix A. Reference constants
 

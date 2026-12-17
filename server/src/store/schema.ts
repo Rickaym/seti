@@ -13,7 +13,7 @@ import { AWAY, AWAY_LAST_HOURS, AWAY_MODES, REQUEST_ACKS } from './schema-away.j
 import { BACKUP_RUNS } from './schema-backup.js'
 import { CONNECTION_BODY } from './schema-connections.js'
 import { SECOND_OPINION_REVIEWS, TASK_SECOND_OPINION } from './schema-cost.js'
-import { DESK_CARDS, TASK_DESKS } from './schema-desk.js'
+import { DESK_CARDS, DESK_SUBMISSIONS, TASK_DESKS } from './schema-desk.js'
 import { DISK_FLOOR, DISK_WATCH, ROOM_WAIT_RESOURCE } from './schema-disk.js'
 import {
   DREAM_CLONE_SWEEP,
@@ -242,4 +242,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 224, name: 'follow_once', sql: FOLLOW_ONCE },
   { version: 225, name: 'task_desks', sql: TASK_DESKS },
   { version: 226, name: 'desk_cards', sql: DESK_CARDS },
+  { version: 228, name: 'desk_submissions', sql: DESK_SUBMISSIONS },
 ]
