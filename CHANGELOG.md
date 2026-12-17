@@ -9,15 +9,32 @@ About shows the version you run and what each change brought.
 
 Mod API 1.55.0.
 
+Seti 0.2.0 brings a new interface: one calm, rounded layout on desktop and phone, with agents
+listed by state, what needs you as one card in the conversation, and an agent's files, diff,
+terminal and side chat in one drawer. Search now works by meaning as well as by words: with
+pgvector and any OpenAI-compatible embeddings endpoint, Ctrl+K finds the conversation that answers
+a question and shows the sentence that does. A new rich status card shows the meeting you are in
+or the next one, and what you are listening to. Permissions are safer: every GitHub write an agent
+makes is held, whatever command or API it uses, and a merge asks you once with the exact commit
+you saw; rules show their hits and go stale when unused. Storage keeps the disk in hand: each
+agent lives in one folder, a nightly clean removes finished clones and rebuildable folders, a full
+disk pauses new work instead of crashing the database, and Docker's share of the disk shows with
+a prune you confirm.
+
 ### Upgrade notes
 
-- terminals live in the agent's drawer, opened from its header; the Terminals page is gone
-- browsers signed in with the local token sign in once more.
-- after a rollback, deafened agents hear the chat again and muted ones are deafened
-- the /api/repos routes, the repo_id fields of the MCP, capabilities, commands, knowledge and session import requests, and the list_repos, get_repo, add_repo, update_repo, remove_repo, get_warm_caches and set_warm_caches tools are removed.
-- Mod updates no longer apply after a delay; review waiting ones in Settings, Mods.
-- seti.service and seti-ea.service must share SETI_HOME (or SETI_EA_SOCKET).
-- the calm layout is the interface
+- The rounded Calm interface is the only interface now; the older layout and the Terminals page are gone, and a terminal opens from the agent's header.
+- Settings, Repos and warm caches are gone: a new agent starts in a folder of its own under `~/.seti/agents` and clones what it needs, and agents you have keep working where they are.
+- Scripts and MCP clients that call the repository API must change: the `/api/repos` routes, the `repo_id` fields of MCP, capabilities, commands, knowledge and session import requests, and the `list_repos`, `get_repo`, `add_repo`, `update_repo`, `remove_repo`, `get_warm_caches` and `set_warm_caches` tools are removed.
+- Browsers that signed in with the local token sign in once more; Settings, Sign-in now lists every session and can end one.
+- A new version of a third-party mod waits in Settings, Mods until you allow it, instead of installing after a delay.
+- Every GitHub write an agent makes is held, and a merge asks you once with the commit you saw.
+- Agents on Claude models compact against a 400k-token window by default; a compaction rule you saved stays.
+- Storage's nightly clean is on after the upgrade only if Dreaming and its Tidy step were both on; check it in Settings, Storage. When on, it runs between 01:00 and 05:00 for every agent and removes finished clones, stale `/tmp` entries, caches of agents idle a week and rebuildable folders unused a week, and it can move an agent made before 0.2.0 into a folder of its own; it never touches a main checkout, a folder in use or unsaved work.
+- With the database on the same disk as Seti's data, Seti keeps a reserve file of up to 2 GB in `~/.seti/reserve`, pauses new turns under 10 GB free, and deletes the reserve under 5 GB to give PostgreSQL room.
+- If you wrote your own systemd units, give `seti.service` and `seti-ea.service` the same `SETI_HOME`, or set `SETI_EA_SOCKET` in both; Seti reaches the EA only on its socket now.
+- To go back to 0.1.0, run `seti rollback` and follow the commands it prints; they restore the dump the upgrade took into a new database, and everything recorded after the upgrade is lost. If the upgrade fails and its message suggests `pg_restore --clean`, do not run it: run `seti upgrade --version 0.1.0` and follow its commands instead.
+- A rollback does not bring back folders the nightly clean or a Docker prune removed, nor browser sessions the upgrade ended; agents deafened in 0.2.0 hear the chat again on 0.1.0, and muted ones are deafened.
 
 ### Features
 
