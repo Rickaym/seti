@@ -44,7 +44,7 @@ export function PendingUpdate({ mod, install }: { mod: ModInfo; install: ModInst
   }
   const base = `/mod-admin/mods/${mod.id}`
   return (
-    <section aria-label="Pending update" className="space-y-2 border border-primary/40 bg-primary/5 p-3 rounded-[1rem]">
+    <section aria-label="Pending update" className="space-y-2 border border-primary/40 bg-primary/5 p-3 rounded-card">
       <p className="text-sm font-medium">{pendingNote(pending)}</p>
       <p className="text-muted-foreground">
         It runs only after you press Update; the version you have keeps running until then.

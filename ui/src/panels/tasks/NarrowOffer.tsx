@@ -29,7 +29,7 @@ export function NarrowOffer({ rule, busy, stopped, onKeep }: Props) {
       </Hint>
       <span className="min-w-0">
         Always allows only{' '}
-        <span className="font-mono break-all rounded-[5px] border border-border bg-code px-1.5 py-0.5">{rule}</span>
+        <span className="font-mono break-all rounded-chip border border-border bg-code px-1.5 py-0.5">{rule}</span>
       </span>
     </div>
   )

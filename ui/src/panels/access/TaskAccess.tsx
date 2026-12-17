@@ -162,7 +162,7 @@ function CredentialsRow({ task, onChanged }: { task: Task; onChanged: () => void
 
 /** The access dialog is rounded on a desktop and as a full screen on a phone. */
 const CALM_DIALOG =
-  'rounded-[16px] p-4.5 ring-input max-md:inset-0 max-md:h-[var(--app-height,100dvh)] max-md:max-h-none max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none max-md:pt-[calc(env(safe-area-inset-top)+1rem)] max-md:pb-[calc(env(safe-area-inset-bottom)+1rem)] max-md:ring-0'
+  'rounded-card p-4.5 ring-input max-md:inset-0 max-md:h-[var(--app-height,100dvh)] max-md:max-h-none max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none max-md:pt-[calc(env(safe-area-inset-top)+1rem)] max-md:pb-[calc(env(safe-area-inset-bottom)+1rem)] max-md:ring-0'
 
 /** The agent's access at a glance in its details: what is on, muted what is off. */
 export function AccessSummary({

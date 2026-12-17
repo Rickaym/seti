@@ -37,11 +37,11 @@ export function RewoundGroup({
   const open = expanded || rows.some((row) => row.id === focusId)
   const Chevron = open ? ChevronDown : ChevronRight
   return (
-    <div className="border rounded-[12px] border-solid border-border" data-rewound={rewind.id}>
+    <div className="border rounded-panel border-solid border-border" data-rewound={rewind.id}>
       <button
         type="button"
         aria-expanded={open}
-        className="flex w-full items-center gap-2 px-3 py-1.5 text-left rounded-[12px] bg-transparent text-ui"
+        className="flex w-full items-center gap-2 px-3 py-1.5 text-left rounded-panel bg-transparent text-ui"
         onClick={() => {
           setExpanded((value) => !value)
         }}

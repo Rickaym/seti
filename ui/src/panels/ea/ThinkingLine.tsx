@@ -16,7 +16,7 @@ export function ThinkingLine({ live }: { live: LiveExchange | null }) {
         <p
           role="status"
           aria-label="Thinking"
-          className="mx-auto flex w-full items-center gap-2 text-xs text-muted-foreground max-w-180"
+          className="mx-auto flex w-full items-center gap-2 text-xs text-muted-foreground max-w-reading"
         >
           <Brain className="size-3.5 shrink-0 animate-pulse text-running" aria-hidden="true" />
           <span className="shrink-0 font-semibold text-foreground">Thinking</span>

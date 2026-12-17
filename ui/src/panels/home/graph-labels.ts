@@ -2,8 +2,8 @@ import { needsYou } from '@seti/shared'
 import { DIM, type Scene } from './graph-scene'
 import type { SimNode } from './graph-sim'
 
-/** Labels at the type scale's meta step, 12px. */
-const LABEL_FONT = '500 12px "Instrument Sans Variable", sans-serif'
+/** Labels at the type scale's meta step, 12px, in the interface's family. */
+const labelFont = (family: string) => `500 12px ${family}`
 const LINE_HEIGHT = 14
 const PAD = 3
 /** Labels show from this zoom; closer in for subagents, which crowd their agent. */
@@ -56,7 +56,7 @@ export function drawLabels(ctx: CanvasRenderingContext2D, scene: Scene): void {
   ctx.lineJoin = 'round'
   ctx.lineWidth = 3
   ctx.strokeStyle = ink.background
-  ctx.font = LABEL_FONT
+  ctx.font = labelFont(ink.family)
   for (const { node } of order) {
     const x = (node.x ?? 0) * view.k + view.x
     const y = ((node.y ?? 0) + node.radius) * view.k + view.y + 5

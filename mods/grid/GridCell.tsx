@@ -91,7 +91,7 @@ function PausedCell({ task, locked, onResume }: { task: TaskListEntry; locked: b
         <Button
           variant="outline"
           size="xs"
-          className="h-8 gap-1.5 rounded-[10px] px-3.5 text-ui [&_svg]:size-3.5"
+          className="h-8 gap-1.5 rounded-lg px-3.5 text-ui [&_svg]:size-3.5"
           onClick={onResume}
         >
           <Play />

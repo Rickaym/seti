@@ -135,4 +135,14 @@ describe('mod tools', () => {
     expect((await call(full.id, 'set_mod_enabled', {})).error).toBe(true)
     await call(full.id, 'set_mod_enabled', { mod: 'catppuccin', enabled: true })
   })
+
+  it('lets an agent at Full turn the Classic look on and off, keeping the theme', async () => {
+    const on = await call(full.id, 'set_mod_enabled', { look: 'classic' })
+    expect((JSON.parse(on.text) as { text: string }).text).toContain('with the Classic look on every device')
+    expect((await currentSettings()).theme).toMatchObject({ look: 'classic' })
+    await call(full.id, 'set_mod_enabled', { theme: 'Default' })
+    expect((await currentSettings()).theme).toMatchObject({ id: 'default', look: 'classic' })
+    await call(full.id, 'set_mod_enabled', { look: 'calm' })
+    expect((await currentSettings()).theme).not.toHaveProperty('look')
+  })
 })

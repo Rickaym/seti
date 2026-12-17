@@ -14,7 +14,7 @@ const MODES: { mode: Mode; label: string; icon: LucideIcon; hint: string }[] = [
 ]
 
 function AppearanceCard() {
-  const { mode, setMode } = useTheme()
+  const { mode, setMode, look, setLook } = useTheme()
   return (
     <SettingsCard title="Appearance">
       <SettingRow
@@ -38,6 +38,23 @@ function AppearanceCard() {
         </div>
       </SettingRow>
       <ThemeChoices />
+      <SettingRow
+        label="Classic look"
+        description="Mono type, square edges and boxed messages over any theme, with the first blue on Default. Every device shows it."
+      >
+        <SettingSwitch
+          checked={look === 'classic'}
+          onCheckedChange={(on) => {
+            setLook(on ? 'classic' : 'calm')
+          }}
+          label="Classic look"
+          hint={
+            look === 'classic'
+              ? 'Back to the Calm look: sans and serif type, rounded corners and raised cards'
+              : "The first Seti's mono type, square edges, boxed messages and worded Files, Diff and Terminal"
+          }
+        />
+      </SettingRow>
     </SettingsCard>
   )
 }

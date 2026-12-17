@@ -61,29 +61,42 @@ function delegateProblem(theme: ThemeEntry, choice: ThemeChoice): string | null 
   return optionProblem(theme, 'flavour', choice.flavour) ?? optionProblem(theme, 'accent', choice.accent)
 }
 
+/** The audit line: the theme picked, or the look turned on or off when only the look changed. */
+function changeSummary(title: string, before: ThemeChoice | null, after: ThemeChoice): string {
+  const look = (choice: ThemeChoice | null) => choice?.look ?? 'calm'
+  const sameTheme =
+    before !== null && before.id === after.id && before.flavour === after.flavour && before.accent === after.accent
+  if (sameTheme && look(before) !== look(after)) {
+    return `Turned the Classic look ${look(after) === 'classic' ? 'on' : 'off'}`
+  }
+  return `Changed the theme to ${title}${look(after) === 'classic' ? ' with the Classic look' : ''}`
+}
+
 /** Keeps the theme for every device; the user may keep one whose mod is off, shown once it is on. */
-export async function saveTheme(choice: ThemeChoice, write: SettingsWrite = DIRECT): Promise<void> {
+export async function saveTheme(given: ThemeChoice, write: SettingsWrite = DIRECT): Promise<void> {
   refuseMod('change the theme')
-  const theme = themeEntries().find((entry) => entry.id === choice.id)
+  const theme = themeEntries().find((entry) => entry.id === given.id)
   if (theme === undefined) {
-    throw new HttpError(400, `Seti has no theme ${choice.id}`)
+    throw new HttpError(400, `Seti has no theme ${given.id}`)
   }
   if (fromEa() || fromAgent()) {
     refuseAtSelf('change the theme')
-    const problem = delegateProblem(theme, choice)
+    const problem = delegateProblem(theme, given)
     if (problem !== null) {
       throw new HttpError(409, problem)
     }
   }
-  await currentSettings()
+  const before = (await currentSettings()).theme
+  const { look = before?.look ?? 'calm', ...rest } = given
+  const choice: ThemeChoice = look === 'classic' ? { ...rest, look } : rest
   await userSettings.setTheme(choice, write.db)
   await write.after(async () =>
     audit.record({
       actor: 'user',
       kind: 'system.theme_changed',
       subject_type: 'system',
-      summary: `Changed the theme to ${theme.title}`,
-      detail: { theme: choice.id, flavour: choice.flavour, accent: choice.accent },
+      summary: changeSummary(theme.title, before, choice),
+      detail: { theme: choice.id, flavour: choice.flavour, accent: choice.accent, look },
     }),
   )
 }

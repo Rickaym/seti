@@ -1,3 +1,4 @@
+import type { Look } from '@seti/shared'
 import { createContext, useContext } from 'react'
 import type { Scheme } from './registry'
 
@@ -20,6 +21,9 @@ interface ThemeState {
   /** The active theme's accent, or null when it offers none. */
   accent: string | null
   setAccent: (id: string) => void
+  /** The look over the theme, chosen for every device with it. */
+  look: Look
+  setLook: (look: Look) => void
 }
 
 export const ThemeContext = createContext<ThemeState | null>(null)

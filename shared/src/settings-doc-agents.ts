@@ -33,11 +33,17 @@ const general = settingsSection({
     {
       name: held(userSettingsInput.shape.name).nullable(),
       theme: documented(
-        { id: themeChoice.shape.id, flavour: themeChoice.shape.flavour, accent: themeChoice.shape.accent },
+        {
+          id: themeChoice.shape.id,
+          flavour: themeChoice.shape.flavour,
+          accent: themeChoice.shape.accent,
+          look: themeChoice.shape.look,
+        },
         {
           id: "default for Seti's own theme, or a mod's as <mod>.<theme>",
           flavour: 'The flavour of a theme that offers several; null for its first',
           accent: 'The accent colour of a theme that offers several; null for its own',
+          look: 'calm, or classic for mono type, square edges and boxed messages over any theme',
         },
       ).nullable(),
     },

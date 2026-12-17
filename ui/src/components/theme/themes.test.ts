@@ -49,9 +49,10 @@ describe('theme tokens', () => {
 
   it('gives the default theme values for colour tokens only, the same ones in each scheme', () => {
     const calm = blocks(calmCss)
-    const light = sorted(calm.get(":root[data-theme='default']:not(.dark)"))
+    const light = sorted(calm.get(":root[data-theme='default']:not(.dark):not([data-look='classic'])"))
     expect(light.filter((name) => !colours.includes(name))).toEqual([])
-    expect(sorted(calm.get(":root[data-theme='default'].dark"))).toEqual(sorted([...light, '--card', '--popover']))
+    const dark = calm.get(":root[data-theme='default'].dark:not([data-look='classic'])")
+    expect(sorted(dark)).toEqual(sorted([...light, '--card', '--popover']))
   })
 
   it.each([false, true])(
@@ -117,10 +118,15 @@ describe('theme swatches', () => {
     }
   })
 
-  it.each([false, true])('show the colours of the default theme, dark %s', (dark) => {
+  it.each([
+    [false, 'calm'],
+    [true, 'calm'],
+    [false, 'classic'],
+    [true, 'classic'],
+  ] as const)('show the colours of the default theme, dark %s, %s look', (dark, look) => {
     const css = [defaultCss, read('themes/swatches.css'), calmCss].join('\n')
-    const values = cascade(css, { theme: DEFAULT_THEME, dark, flavour: null, accent: null })
-    const other = cascade(css, { theme: 'other.theme', dark, flavour: null, accent: null })
+    const values = cascade(css, { theme: DEFAULT_THEME, dark, flavour: null, accent: null, look })
+    const other = cascade(css, { theme: 'other.theme', dark, flavour: null, accent: null, look })
     for (const part of PARTS) {
       const shown = resolve(other, `var(--swatch-default-${part})`)
       expect(shown, part).toBe(resolve(values, `var(--${part})`))
@@ -179,7 +185,7 @@ describe('applyTheme', () => {
 
   it('sets the theme, flavour, accent and scheme', () => {
     const html = root()
-    applyTheme(html, { themeId: 'sample.pastel', scheme: 'dark', flavour: 'frappe', accent: 'teal' })
+    applyTheme(html, { themeId: 'sample.pastel', scheme: 'dark', flavour: 'frappe', accent: 'teal', look: 'calm' })
     expect(Object.fromEntries(html.attributes)).toEqual({
       'data-theme': 'sample.pastel',
       'data-flavour': 'frappe',
@@ -190,10 +196,18 @@ describe('applyTheme', () => {
 
   it('drops the flavour and accent for a theme without them', () => {
     const html = root()
-    applyTheme(html, { themeId: 'sample.pastel', scheme: 'light', flavour: 'mocha', accent: 'pink' })
-    applyTheme(html, { themeId: 'default', scheme: 'light', flavour: null, accent: null })
+    applyTheme(html, { themeId: 'sample.pastel', scheme: 'light', flavour: 'mocha', accent: 'pink', look: 'calm' })
+    applyTheme(html, { themeId: 'default', scheme: 'light', flavour: null, accent: null, look: 'calm' })
     expect(Object.fromEntries(html.attributes)).toEqual({ 'data-theme': 'default' })
     expect([...html.classes]).toEqual(['light'])
+  })
+
+  it('marks the Classic look and takes the mark off again for Calm', () => {
+    const html = root()
+    applyTheme(html, { themeId: 'default', scheme: 'dark', flavour: null, accent: null, look: 'classic' })
+    expect(html.attributes.get('data-look')).toBe('classic')
+    applyTheme(html, { themeId: 'default', scheme: 'dark', flavour: null, accent: null, look: 'calm' })
+    expect(html.attributes.has('data-look')).toBe(false)
   })
 })
 
@@ -257,11 +271,13 @@ function casesOf({ definition, css }: ThemeModFile): Case[] {
 }
 
 const CASES: Case[] = [
-  ...[false, true].map((dark) => ({
-    label: `default ${dark ? 'dark' : 'light'}`,
-    css: `${defaultCss}\n${calmCss}`,
-    state: { theme: DEFAULT_THEME, dark, flavour: null, accent: null },
-  })),
+  ...(['calm', 'classic'] as const).flatMap((look) =>
+    [false, true].map((dark) => ({
+      label: `default ${dark ? 'dark' : 'light'}${look === 'classic' ? ' classic' : ''}`,
+      css: `${defaultCss}\n${calmCss}`,
+      state: { theme: DEFAULT_THEME, dark, flavour: null, accent: null, look },
+    })),
+  ),
   ...MOD_THEMES.flatMap(casesOf),
 ]
 

@@ -55,7 +55,7 @@ function Toolbar({ state, changes }: { state: AgentChangesState; changes: CloneC
           onChange={(clone) => {
             state.choose({ clone })
           }}
-          className="max-w-40 min-w-24 rounded-[9px] max-md:h-11"
+          className="max-w-40 min-w-24 rounded-control max-md:h-11"
         />
       )}
       <span className="text-sm text-muted-foreground">Against</span>
@@ -70,7 +70,7 @@ function Toolbar({ state, changes }: { state: AgentChangesState; changes: CloneC
           onChange={(base) => {
             state.choose({ clone: changes.clone, base })
           }}
-          className="max-w-48 min-w-24 rounded-[9px] max-md:h-11"
+          className="max-w-48 min-w-24 rounded-control max-md:h-11"
         />
       )}
       <span className="ml-auto flex items-center gap-2 text-ui text-muted-foreground tabular-nums">

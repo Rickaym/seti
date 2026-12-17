@@ -14,6 +14,7 @@
 @import './components/theme/themes/swatches.css';
 @import './components/theme/themes/calm.css';
 @import './components/theme/themes/elevation.css';
+@import './components/theme/themes/classic.css';
 @import './styles/hype.css';
 
 @source '../../mods';
@@ -138,6 +139,11 @@
   --text-4xl--line-height: var(--text-display--line-height);
 }
 
+/* The reading column of chats and the start page; a look may widen it to the whole pane. */
+@theme {
+  --container-reading: 45rem;
+}
+
 /* Not inline, so the rule below can swap the families by setting the variables. */
 @theme static {
   --font-heading: var(--font-mono);
@@ -206,10 +212,16 @@
   --shadow-lift: 0 0 0 1px var(--edge-raised), 0 1px 2px var(--shade-near);
   --inset-shadow-sunken: inset 0 1px 2px var(--shade-sunken);
   --inset-shadow-plane: inset -14px 0 14px -14px var(--shade-plane);
+  --radius-xs: calc(var(--radius) * 0.2);
+  --radius-chip: calc(var(--radius) * 0.5);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
+  --radius-control: calc(var(--radius) * 0.9);
   --radius-lg: var(--radius);
+  --radius-field: calc(var(--radius) * 1.1);
+  --radius-panel: calc(var(--radius) * 1.2);
   --radius-xl: calc(var(--radius) * 1.4);
+  --radius-card: calc(var(--radius) * 1.6);
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
@@ -245,7 +257,7 @@
   }
 
   [data-slot='card'] {
-    border-radius: 1rem;
+    border-radius: var(--radius-card);
   }
 
   :is([data-slot='select-item'], [data-slot='tabs-trigger']) {
@@ -257,7 +269,7 @@
   }
 
   [data-slot='checkbox'] {
-    border-radius: 5px;
+    border-radius: var(--radius-chip);
   }
 
   /* Ligatures redraw -> and => under the caret while typing; fields show what was typed. */

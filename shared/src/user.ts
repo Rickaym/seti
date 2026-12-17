@@ -6,6 +6,10 @@ export const DEFAULT_THEME = 'default'
 
 const optionName = z.string().max(40).regex(MOD_LOCAL_NAME)
 
+/** How the interface is drawn over any theme: Calm, or Classic's mono type and square edges. */
+export const LOOKS = ['calm', 'classic'] as const
+export type Look = (typeof LOOKS)[number]
+
 /** The theme the user chose for every device: Seti's own, or a mod's as `<mod>.<theme>`. */
 export const themeChoice = z.strictObject({
   id: z
@@ -15,6 +19,8 @@ export const themeChoice = z.strictObject({
   /** Kept across themes, so a theme that offers flavours gets the last one chosen. */
   flavour: optionName.nullable(),
   accent: optionName.nullable(),
+  /** Left out keeps the look chosen before; a choice that never named one is Calm. */
+  look: z.enum(LOOKS).optional(),
 })
 export type ThemeChoice = z.output<typeof themeChoice>
 

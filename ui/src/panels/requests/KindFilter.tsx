@@ -66,7 +66,7 @@ export function KindFilterBar({ counts, value, onChange }: KindFilterProps) {
     <div
       role="group"
       aria-label="Kinds"
-      className="flex max-w-full flex-nowrap gap-0.5 overflow-x-auto rounded-[10px] bg-secondary p-0.5"
+      className="flex max-w-full flex-nowrap gap-0.5 overflow-x-auto rounded-lg bg-secondary p-0.5"
     >
       <Chip
         value="all"

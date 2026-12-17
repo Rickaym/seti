@@ -43,10 +43,7 @@ export function EditDiff({
     return fallback
   }
   return (
-    <div
-      className="overflow-hidden rounded-[10px] border border-border bg-code font-mono text-xs"
-      data-testid="edit-diff"
-    >
+    <div className="overflow-hidden rounded-lg border border-border bg-code font-mono text-xs" data-testid="edit-diff">
       <div className="flex items-center gap-2 border-b border-border bg-card px-3 py-1.5 font-sans text-muted-foreground">
         <FileCode aria-hidden className="size-3.5 shrink-0" />
         <span className="min-w-0 flex-1 truncate font-mono text-foreground">{path}</span>

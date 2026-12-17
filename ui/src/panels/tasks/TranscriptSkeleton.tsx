@@ -23,7 +23,10 @@ const TINT = 'bg-(--agent-bone)'
 function Block({ shape }: { shape: Shape }) {
   if (shape.kind === 'prompt') {
     return (
-      <div className="border-primary/20 px-3 ml-auto w-1/2 rounded-[18px_18px_6px_18px] border-0 bg-(--agent-bone) py-3.5">
+      <div
+        data-own-bubble=""
+        className="border-primary/20 px-3 ml-auto w-1/2 rounded-2xl rounded-br-sm border-0 bg-(--agent-bone) py-3.5"
+      >
         <Skeleton className={`h-4 ${shape.width} rounded-md bg-transparent`} />
       </div>
     )
@@ -88,7 +91,7 @@ export function DetailSkeleton() {
         <Skeleton className="mb-2 h-6 w-64 max-w-3/5 rounded-md" />
       </div>
       <div className="min-h-0 flex-1 overflow-hidden px-5 py-4 max-md:px-3 max-md:pb-3 pt-6">
-        <div className="mx-auto max-w-180">
+        <div className="mx-auto max-w-reading">
           <TranscriptSkeleton slow={slow} />
         </div>
       </div>

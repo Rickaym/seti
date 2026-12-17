@@ -30,6 +30,7 @@ function PromptBubble({ row, fresh, children }: { row: PromptRow; fresh: boolean
   return (
     <div
       data-find-text=""
+      data-own-bubble=""
       className={cn(
         'border-primary/30 whitespace-pre-wrap',
         CALM_BUBBLE,

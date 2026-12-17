@@ -84,7 +84,7 @@ const CORE_GROUPS: { group: SettingsGroup; pages: (Omit<SettingsPage, 'group'> &
         key: 'general',
         label: 'General',
         icon: SlidersHorizontal,
-        keywords: 'name appearance theme mode transcripts tool calls',
+        keywords: 'name appearance theme mode classic look mono transcripts tool calls',
       },
       { key: 'notifications', label: 'Notifications', icon: Bell, keywords: 'push sound' },
       { key: 'ea', label: 'EA', icon: Headset, keywords: 'assistant voice microphone wake word' },

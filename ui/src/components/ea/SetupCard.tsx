@@ -10,7 +10,7 @@ function Code({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="space-y-1">
       <div className={SECTION_LABEL}>{label}</div>
-      <pre className="overflow-x-auto border border-border leading-relaxed rounded-[10px] bg-code ps-3 pe-3 py-2.5">
+      <pre className="overflow-x-auto border border-border leading-relaxed rounded-lg bg-code ps-3 pe-3 py-2.5">
         {children}
       </pre>
     </div>

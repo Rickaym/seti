@@ -40,7 +40,7 @@ export function DiffCard({
     <section
       aria-label={`Diff of ${file.path}`}
       aria-busy={state.loading}
-      className="overflow-hidden rounded-[10px] border border-border bg-code font-mono text-xs [font-variant-ligatures:none]"
+      className="overflow-hidden rounded-lg border border-border bg-code font-mono text-xs [font-variant-ligatures:none]"
     >
       <div className="flex items-center gap-2 border-b border-border bg-card px-3 py-2 font-sans text-muted-foreground">
         <FileCode aria-hidden className="size-3.5 shrink-0" />

@@ -6,12 +6,12 @@ const THEME_MODS = ['catppuccin', 'claude-theme']
 
 const RECORD = '__setiThemes'
 
-/** Seti's own theme with every theme mod on, so the next test starts as a fresh install does. */
+/** Seti's own theme and look with every theme mod on, as a fresh install starts. */
 export async function resetThemes(request: APIRequestContext): Promise<void> {
   for (const mod of THEME_MODS) {
     expect((await request.patch(`/api/mods/${mod}`, { data: { enabled: true } })).ok()).toBe(true)
   }
-  const theme = { id: 'default', flavour: null, accent: null }
+  const theme = { id: 'default', flavour: null, accent: null, look: 'calm' }
   expect((await request.put('/api/user', { data: { theme } })).ok()).toBe(true)
 }
 

@@ -14,7 +14,7 @@ export const ARMING = 'transition-opacity duration-300 aria-disabled:opacity-50'
 
 /** A notification: a rounded card with a soft shadow; a failure keeps a faint failure edge. */
 const CALM_NOTICE = cn(
-  'gap-2 rounded-[14px] border-input px-3.5 py-3 shadow-xl',
+  'gap-2 rounded-xl border-input px-3.5 py-3 shadow-xl',
   'data-[notice-tone=failure]:border-destructive/45',
 )
 

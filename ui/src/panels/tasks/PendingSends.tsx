@@ -75,6 +75,7 @@ function PendingRow({ send, store }: { send: PendingSend; store: PendingStore })
   return (
     <div className="space-y-1" data-pending-send={send.clientId} data-state={send.state}>
       <div
+        data-own-bubble=""
         className={cn(
           'border-primary/30 whitespace-pre-wrap',
           CALM_BUBBLE,
