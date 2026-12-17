@@ -1278,6 +1278,30 @@ way. Its shell can still write git config into a checkout you gave it, for examp
 `git config core.fsmonitor`, which your own terminal then runs, so treat a sandboxed agent's
 checkout as untrusted: review its `.git/config` before you run git there yourself.
 
+Your setup for agents' terminals (Setup in a terminal's menu) is the one exception to those empty
+startup files ([SBX-28](protocol.md#72-sandbox)). Seti keeps your aliases file and folder list in
+its own home and mounts them read-only into the shell of a terminal you open in a sandboxed agent,
+in a mount view no other sandbox has. That shell's home is a tmpfs at your home path, outside every
+folder the agent writes, for agents with a folder of their own as for the others, with your listed
+paths in it. So the agent cannot see them, learn which you listed, change them or put its own in
+their place by moving its home or renaming or re-linking folders in it, before or while the
+terminal runs. Its `/tmp`, sockets, history and caches are its own, readline does not read a file
+the agent wrote, and PATH holds only absolute folders the agent does not write. What stays open: the terminal opens in the agent's
+folders, and a program that runs from there may be the agent's code without you choosing to run
+it, such as a git-aware prompt that reads the repository's `.git/config` (for example
+`core.fsmonitor`), a script, or an editor's project settings. The work folders, the runtime's
+files and `~/.pki/nssdb` in that home are the agent's writing too, so a tool that reads them, such
+as `claude`, reads the agent's files. Such code can read your aliases file
+and every file in a listed folder, and write the terminal's history. So list only what you would
+show the agent, put no key, token or exported secret in the file, and source nothing from the
+agent's folders. Seti refuses your home as a whole, the paths the sandbox hides, runtime logins,
+browser profiles, key stores and folders any agent can write, and warns about names and lines that
+look like credentials. An agent that runs unsandboxed can already read and write anything you can,
+and Setup says so while one exists. Only you read or change the setup; the EA, agents, mods and
+paired devices are refused, and the audit log records each change with the file's size or the
+folders' paths, never the file's text. The home terminal and an unsandboxed agent's terminal run
+your own shell with your own startup files and are unchanged.
+
 An agent outside the sandbox is not contained: it works as your user. Its file tools ask you before
 they edit the startup files in your home, your `~/.gitconfig`, a repository's git hooks, Claude
 Code's project settings or hooks and `.mcp.json`, whatever the classifier says; a repository's

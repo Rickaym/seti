@@ -70,10 +70,12 @@ describe('rebuildable folders', () => {
     expect(found.toSorted(byText)).toEqual(['app/node_modules', 'app/src/__pycache__'])
   })
 
-  it("empties a sandbox's /tmp and leaves its run and ssh folders", () => {
+  it("empties a sandbox's /tmp and leaves its run, ssh and agent-terminal folders", () => {
     const base = path.join(ROOT, 'sandbox-task')
     write(path.join(base, 'tmp', 'scratch.log'))
     write(path.join(base, 'run', 'node_modules', 'x'))
+    write(path.join(base, 'terminal-state', 'cache', 'x'))
+    write(path.join(base, 'terminal-state', 'tmp', 'x'))
     write(path.join(base, 'home', '.cache', 'ms-playwright', 'chromium'))
 
     const found = findCandidates({ base, root: 'sandbox' }).candidates.map((c) => path.relative(base, c.dir))

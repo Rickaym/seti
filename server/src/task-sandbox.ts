@@ -28,6 +28,7 @@ import { landlockFor, landlockInit } from './sandbox-landlock.js'
 import { SANDBOX_CA, sandboxMounts, type Maintenance, type SandboxLayout } from './sandbox-mounts.js'
 import { sandboxBrowserDb } from './sandbox-nssdb.js'
 import { sandboxDirs, type SandboxDirs } from './sandbox-own-dirs.js'
+import { ownView, type OwnView } from './sandbox-own-view.js'
 import {
   prepareDirs,
   prepareRuntime,
@@ -211,7 +212,7 @@ interface SpawnInSandbox {
   scope?: ScopePlan | null
 }
 
-interface SandboxCommandOptions {
+interface SandboxCommandOptions extends OwnView {
   env?: Readonly<Record<string, string | undefined>>
   /** Runs it through a systemd scope, so the sandbox never sees the user bus. */
   scope?: ScopePlan | null
@@ -392,13 +393,15 @@ export async function taskSandbox(task: Task, request: SandboxRequest): Promise<
   const filter = sandboxFilter(network, path.join(SETI_HOME, 'run'))
   const start = { python: landlockFor(network), setpriv, socat, bridged: ownNetwork }
   const command = (program: string, args: readonly string[], options: SandboxCommandOptions = {}) => {
-    const mounts = sandboxMounts(ready, view, path.isAbsolute(program) ? [program] : [])
+    const given: Readonly<Record<string, string | undefined>> = options.env ?? env
+    const placed = ownView(sandboxMounts(ready, view, path.isAbsolute(program) ? [program] : []), options, given.PATH)
+    const { mounts } = placed
     const init = initFor(program, start)
     const own = bwrapArgs(mounts, layout.cwd, options.interactive === true, ownNetwork)
     const entry = withFilter(engineEntry(task.id, engine, bwrap), filter)
     const [first = bwrap, ...rest] = [...entry, ...own, ...init, ...args]
     const scope = options.scope ?? null
-    const base = options.env ?? env
+    const base = placed.path === undefined ? given : { ...given, PATH: placed.path }
     if (scope === null) {
       return { program: first, args: rest, env: { ...base } }
     }

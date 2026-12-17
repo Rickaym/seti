@@ -185,10 +185,12 @@ export interface Candidate {
   kind: RebuildableKind
 }
 
-/** What a sandbox folder keeps besides its home and /tmp: sockets, ssh files and run state. */
-const SANDBOX_OWN = new Set(['run', 'ssh', 'ssh-agent', 'ssh-master', 'ssh-mux', 'ssh-jumps', 'tmp'])
+/** Seti's per-agent state: sockets, ssh files, run state and the user's agent-terminal state. */
+const STATE_OWN = ['run', 'ssh', 'ssh-agent', 'ssh-master', 'ssh-mux', 'ssh-jumps', 'terminal-state']
+/** What a sandbox folder keeps besides its home and /tmp. */
+const SANDBOX_OWN = new Set([...STATE_OWN, 'tmp'])
 /** What an agent's root keeps beside its rw folder and files: Seti's state and its secrets. */
-const ROOT_OWN = new Set(['run', 'ssh', 'ssh-agent', 'ssh-master', 'ssh-mux', 'ssh-jumps', 'secrets', 'maintenance'])
+const ROOT_OWN = new Set([...STATE_OWN, 'secrets', 'maintenance'])
 const TMP = new Set(['tmp'])
 const NONE = new Set<string>()
 
