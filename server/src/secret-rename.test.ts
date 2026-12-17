@@ -232,6 +232,37 @@ describe('races on a renamed secret', () => {
     await answer
   })
 
+  it('refuses a file another save made after the check, and never follows a link there', async () => {
+    const task = await newAgent('plain')
+    const [asked, raced] = [fresh('ASKED'), fresh('RACED')]
+    const answer = call(task, { name: asked, hosts: [] })
+    const question = await openQuestion(task.id)
+    const dir = agentPathsOnDisk(task.id).secrets
+    const target = path.join(dir, raced)
+    const outside = path.join(path.dirname(dir), `outside-${raced}`)
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+    fs.writeFileSync(outside, 'kept')
+    const exists = fs.existsSync.bind(fs)
+    const probe = path.join(agentPathsOnDisk(task.id).files, '.git')
+    const planted = vi.spyOn(fs, 'existsSync').mockImplementation((file) => {
+      if (file === probe && fs.lstatSync(target, { throwIfNoEntry: false }) === undefined) {
+        fs.symlinkSync(outside, target)
+      }
+      return exists(file)
+    })
+    const value = fixtureValue()
+    const refused = await supply(question.id, { value, name: raced })
+    planted.mockRestore()
+    expect(refused.status).toBe(409)
+    expect(refused.json.error?.detail).toBe(`The agent already has a secret named ${raced}; pick another name`)
+    expect(fs.readFileSync(outside, 'utf8')).toBe('kept')
+    expect(fs.lstatSync(target).isSymbolicLink()).toBe(true)
+    expect(fs.readdirSync(dir).filter((entry) => entry.endsWith('.tmp'))).toEqual([])
+    expect(await storedText(task.id)).not.toContain(value)
+    expect((await supply(question.id, { value })).status).toBe(200)
+    await answer
+  })
+
   for (const prefix of ['sandboxed', 'plain']) {
     it(`stores only the first of two answers to one question (${prefix})`, async () => {
       const task = await newAgent(prefix)

@@ -161,7 +161,7 @@ export function dismissSecret(questionId: string, text?: string): boolean {
  */
 async function deliver(task: Task, secret: QuestionSecret, value: string, fresh: boolean): Promise<string> {
   if (secret.delivery === 'file') {
-    return suppliedText(secret, writeSecretFile(task.id, secret.name, value))
+    return suppliedText(secret, writeSecretFile(task.id, secret.name, value, fresh))
   }
   if (secret.reason !== undefined && (await heldConnection(task, secret.name)) === undefined) {
     throw new HttpError(409, `The agent's credential no longer has ${secret.name}; change it in Settings, Connections`)

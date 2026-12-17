@@ -22,17 +22,27 @@ function ensureSecretsDir(taskId: string): string {
   return dir
 }
 
+/** The refusal of a file name the user chose that the agent already has a secret under. */
+export const fileTakenText = (name: string) => `The agent already has a secret named ${name}; pick another name`
+
+const exists = (e: unknown) => e instanceof Error && 'code' in e && e.code === 'EEXIST'
+
 /**
  * Writes the value to the agent's secrets folder, mode 600 in a folder of mode 700, through a
  * new temporary file renamed over the old one, so a reader never sees half a value. Returns the
- * file's path; refuses a workspace inside a git checkout, where the file could be committed.
+ * file's path; refuses a workspace inside a git checkout, where the file could be committed. A
+ * name the user chose (`fresh`) is created only where nothing has it yet.
  */
-export function writeSecretFile(taskId: string, name: string, value: string): string {
+export function writeSecretFile(taskId: string, name: string, value: string, fresh = false): string {
   const checkout = gitCheckoutAbove(agentPathsOnDisk(taskId).files)
   if (checkout !== null) {
     throw new HttpError(409, `The agent's workspace is inside the git checkout ${checkout}; Seti wrote no secret there`)
   }
-  return writePrivateFile(ensureSecretsDir(taskId), name, value)
+  try {
+    return writePrivateFile(ensureSecretsDir(taskId), name, value, fresh)
+  } catch (e) {
+    throw fresh && exists(e) ? new HttpError(409, fileTakenText(name)) : e
+  }
 }
 
 /** Why the secret store cannot take the secret for these hosts, or null when it can. */

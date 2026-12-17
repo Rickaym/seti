@@ -3,6 +3,7 @@ import path from 'node:path'
 import type { QuestionSecret, Task } from '@seti/shared'
 import { agentPathsOnDisk } from './agent-paths.js'
 import { HttpError } from './http.js'
+import { fileTakenText } from './secret-delivery.js'
 
 /**
  * The secret as the user saves it: under the name the user chose on a first ask, else as asked.
@@ -18,7 +19,7 @@ export function savedAs(task: Task, secret: QuestionSecret, name: string | undef
   }
   const file = path.join(agentPathsOnDisk(task.id).secrets, name)
   if (secret.delivery === 'file' && fs.lstatSync(file, { throwIfNoEntry: false }) !== undefined) {
-    throw new HttpError(409, `The agent already has a secret named ${name}; pick another name`)
+    throw new HttpError(409, fileTakenText(name))
   }
   return { ...secret, name }
 }

@@ -19,9 +19,10 @@ export function gitCheckoutAbove(dir: string): string | null {
 
 /**
  * Writes `text` to `<dir>/<name>`, mode 600, through a new temporary file renamed over the old
- * one, so a reader never sees half of it. Returns the file's path.
+ * one, so a reader never sees half of it. Returns the file's path. With `exclusive` the file is
+ * linked into place instead, which fails with EEXIST when anything, a link too, has the name.
  */
-export function writePrivateFile(dir: string, name: string, text: string): string {
+export function writePrivateFile(dir: string, name: string, text: string, exclusive = false): string {
   const file = path.join(dir, name)
   const temp = path.join(dir, `.${name}.${randomUUID()}.tmp`)
   const fd = fs.openSync(temp, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL, 0o600)
@@ -35,6 +36,14 @@ export function writePrivateFile(dir: string, name: string, text: string): strin
     throw e
   }
   fs.closeSync(fd)
-  fs.renameSync(temp, file)
+  if (!exclusive) {
+    fs.renameSync(temp, file)
+    return file
+  }
+  try {
+    fs.linkSync(temp, file)
+  } finally {
+    fs.unlinkSync(temp)
+  }
   return file
 }
