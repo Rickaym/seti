@@ -17,6 +17,7 @@ import {
   type ProbeVerdict,
   type Target,
 } from './ssh-master-signals.js'
+import { AFTER_LOGIN, freshUsage, observe, type MasterUsage } from './ssh-master-usage.js'
 
 /** Where a master's sandbox shows the task's public keys and known_hosts. */
 export const MASTER_FILES = '/run/seti-ssh-files'
@@ -195,33 +196,6 @@ interface MasterResult {
   loggedIn: boolean
 }
 
-/** What a running master carries, from ssh's own DEBUG1 lines: never a value, only counts. */
-export interface MasterUsage {
-  /** Sessions open now. */
-  active: number
-  /** Sessions it has served. */
-  served: number
-  /** The host refused a channel, as a host that takes one session per connection does. */
-  channelRefused: boolean
-  /** When its last session ended, in ms since the epoch; 0 before any. */
-  lastSessionEnd: number
-}
-
-const NEW_SESSION = /^debug1: channel \d+: new session \[client-session\]/
-const SESSION_FREE = /^debug1: channel \d+: free: client-session,/
-const CHANNEL_REFUSED = /channel \d+: open failed: /
-
-/** A running master's sessions after one more of its stderr lines. */
-function nextUsage(usage: MasterUsage, line: string): MasterUsage {
-  if (NEW_SESSION.test(line)) {
-    return { ...usage, active: usage.active + 1, served: usage.served + 1 }
-  }
-  if (SESSION_FREE.test(line)) {
-    return { ...usage, active: Math.max(0, usage.active - 1), lastSessionEnd: Date.now() }
-  }
-  return CHANNEL_REFUSED.test(line) ? { ...usage, channelRefused: true } : usage
-}
-
 export interface StartedMaster {
   result: MasterResult
   /** The running master once logged in; null otherwise. */
@@ -231,8 +205,6 @@ export interface StartedMaster {
   /** The method it logged in with, to skip the probe next time; null when it did not. */
   method: Method | null
 }
-
-const idle = (): MasterUsage => ({ active: 0, served: 0, channelRefused: false, lastSessionEnd: 0 })
 
 /** Whether the master's own socket came up: in its fresh folder, and ssh did not find one there. */
 async function untilReady(child: ChildProcess, socket: string, stderr: () => string): Promise<boolean> {
@@ -266,7 +238,7 @@ export async function startMaster(
     return {
       result: { ok: false, reason: found.reason, final: found.final, loggedIn: false },
       child: null,
-      usage: idle(),
+      usage: freshUsage(),
       method: null,
     }
   }
@@ -276,9 +248,13 @@ export async function startMaster(
   const run = sandboxedSsh(dirs, own, [...ssh, ...flags(options), '--', target.alias])
   run.askpass.end(askpassScript(nonce))
   run.secret.end(`${password}\n`)
-  const usage = idle()
+  const usage = freshUsage()
+  let afterLogin = false
   run.onLine((line) => {
-    Object.assign(usage, nextUsage(usage, line))
+    if (afterLogin) {
+      Object.assign(usage, observe(usage, line))
+    }
+    afterLogin ||= AFTER_LOGIN.test(line)
   })
   if (await untilReady(run.child, socket, run.stderr)) {
     const result = { ok: true, reason: null, final: false, loggedIn: true }

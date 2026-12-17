@@ -27,15 +27,22 @@ export function writeState(muxDir: string, alias: string, text: string): void {
  * Listens where ssh asks for the host's master; each connection waits until `wake` settled,
  * whether a master runs or not, then closes. Null when the socket cannot be made.
  */
+/** At most this many uses wait on one host's wake socket; more are closed, as a finished wake is. */
+export const WAKE_CONNECTIONS = 16
+/** A use waits on the wake socket no longer than this, whatever Seti is doing. */
+const WAKE_HOLD_MS = 120_000
+
 export function listenWake(muxDir: string, alias: string, wake: () => Promise<void>): net.Server | null {
   const file = wakeFile(muxDir, alias)
   fs.rmSync(file, { force: true })
   const server = net.createServer((socket) => {
     socket.on('error', () => undefined)
+    socket.setTimeout(WAKE_HOLD_MS, () => socket.destroy())
     void wake().finally(() => {
       socket.end()
     })
   })
+  server.maxConnections = WAKE_CONNECTIONS
   server.on('error', (e) => {
     process.stderr.write(`ssh: no wake socket for ${alias}: ${e.message}\n`)
   })
@@ -60,6 +67,12 @@ export const say = {
     `Seti logs in to ${alias} again at ${new Date(at).toISOString().slice(11, 19)} UTC, which its login ` +
     'limit allows; try again then.',
   blocked: (alias: string, why: string) => `Seti will not log in to ${alias}: ${why}`,
+  laterForAll: (alias: string, at: number) =>
+    `Seti logs in to ${alias} again at ${new Date(at).toISOString().slice(11, 19)} UTC, which the login limit for ` +
+    'all agents on this host allows; try again then.',
+  busy: (alias: string) =>
+    `${alias} takes one session per connection and Seti's connection is still busy with another; try again ` +
+    'when that one ends.',
   through: (alias: string, jump: string) =>
     `Seti reaches ${alias} through ${jump}, which it cannot log in to now; run ssh ${jump} to see why.`,
   ready: (alias: string) => `Seti is logged in to ${alias}; ssh reaches it only through that login.`,

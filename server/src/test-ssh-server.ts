@@ -64,6 +64,8 @@ export interface Gateway {
   closeAfterSession?: boolean
   oneSession?: boolean
   idleMs?: number
+  /** Refuses every forward, as gateways that serve only sftp do. */
+  noForwards?: boolean
 }
 
 function serve(client: Connection, gateway: Gateway): void {
@@ -84,7 +86,11 @@ function serve(client: Connection, gateway: Gateway): void {
       clearTimeout(idle)
     }
   })
-  client.on('tcpip', (accept, _reject, info) => {
+  client.on('tcpip', (accept, refuse, info) => {
+    if (gateway.noForwards === true) {
+      refuse()
+      return
+    }
     const channel = accept()
     const socket = net.connect(info.destPort, info.destIP)
     channel.pipe(socket).pipe(channel)

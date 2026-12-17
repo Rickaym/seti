@@ -80,6 +80,15 @@ export function mastersHarness(root: string, password: string) {
     )
   }
 
+  /** Asks the master for a stdio forward, as the agent can; false when it is refused. */
+  async function stdioForward(dirs: MasterDirs, alias: string): Promise<boolean> {
+    const args = ['-F', '/dev/null', '-S', masterSocket(dirs.mux, alias), '-o', 'ControlMaster=no']
+    return run([...args, '-W', '127.0.0.1:1', alias]).then(
+      () => true,
+      () => false,
+    )
+  }
+
   /** Ends the master as the agent can, with `ssh -O exit`. */
   async function exit(dirs: MasterDirs, alias: string): Promise<void> {
     await run(['-F', '/dev/null', '-S', masterSocket(dirs.mux, alias), '-O', 'exit', alias])
@@ -92,7 +101,7 @@ export function mastersHarness(root: string, password: string) {
     await Promise.all(agents.splice(0).map(stopSshAgent))
   }
 
-  return { fields, pinnedHost, open, use, exit, up, close }
+  return { fields, pinnedHost, open, use, stdioForward, exit, up, close }
 }
 
 export const settle = async (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))

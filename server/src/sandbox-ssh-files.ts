@@ -80,6 +80,30 @@ export function writeMasterFiles(masterDir: string, plan: SshPlan, proxy: Sandbo
   replaceFile(path.join(masterDir, MASTER_HOSTS), hosts.join('\n'), 0o600)
 }
 
+/** A password host as the task's sandbox was built: its chain digest and its password jumps. */
+export interface MasterHost {
+  digest: string
+  needs: string[]
+}
+
+/** The password hosts the masters' folder lists, a line each: alias, digest, jump hosts. */
+export function readMasterHosts(masterDir: string): Map<string, MasterHost> {
+  let text = ''
+  try {
+    text = fs.readFileSync(path.join(masterDir, MASTER_HOSTS), 'utf8')
+  } catch {
+    return new Map()
+  }
+  return new Map(
+    text.split('\n').flatMap((line): [string, MasterHost][] => {
+      const [alias, digest, needs = ''] = line.split(' ')
+      return alias === undefined || digest === undefined
+        ? []
+        : [[alias, { digest, needs: needs.split(',').filter(Boolean) }]]
+    }),
+  )
+}
+
 /** The scripts the agent's ssh runs for a password host, in its read-only ~/.ssh. */
 const WAIT_SCRIPT = 'seti-wait'
 const WHY_SCRIPT = 'seti-why'

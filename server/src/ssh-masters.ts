@@ -2,13 +2,14 @@ import type { ChildProcess } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import type net from 'node:net'
-import path from 'node:path'
 import { type NodeAnswer, type NodeAsk, LOGIN_REASONS, type LoginReason } from '@seti/shared'
 import { onShutdown } from './background.js'
-import { nextLoginAt, recentLogins } from './ssh-master-budget.js'
+import { readMasterHosts, type MasterHost } from './sandbox-ssh-files.js'
+import { nextLogin, noteHostLogin, recentLogins, withHostLock } from './ssh-master-budget.js'
 import type { Method } from './ssh-master-signals.js'
+import type { MasterUsage } from './ssh-master-usage.js'
 import { closeWake, GONE, listenWake, say, writeState } from './ssh-master-wake.js'
-import { MASTER_HOSTS, masterSocket, startMaster, stopMaster, type MasterDirs, type MasterUsage } from './ssh-master.js'
+import { masterSocket, startMaster, stopMaster, type MasterDirs } from './ssh-master.js'
 
 type MasterLogin = NodeAnswer<'ssh.passwords'>['passwords'][number]
 
@@ -28,16 +29,10 @@ interface Master {
   stopped: boolean
 }
 
-/** A password host as the task's sandbox was built: its chain digest, and its password jump hosts. */
-interface Built {
-  digest: string
-  needs: string[]
-}
-
 interface TaskMasters {
   dirs: MasterDirs
   calls: MasterCalls
-  built: Map<string, Built>
+  built: Map<string, MasterHost>
   masters: Map<string, Master>
   /** Launches in a row that ended without a socket, by alias. */
   misses: Map<string, number>
@@ -45,51 +40,33 @@ interface TaskMasters {
   blocked: Map<string, string>
   /** When each host's master logged in, for the login budget. */
   logins: Map<string, number[]>
+  /** Until when this agent treats each host as taking one session per connection. */
+  oneSession: Map<string, number>
   wakes: Map<string, net.Server>
 }
 
 /** Launches in a row without a socket after which a master waits for a new sandbox. */
 const MAX_MISSES = 3
 /** How long a use of a host that takes one session per connection waits for the one before it. */
-const SESSION_WAIT_MS = 60_000
+export const masterTiming = { sessionWaitMs: 60_000 }
 /** A server that ends the connection this soon after a session ended takes one per connection. */
 const ENDED_WITH_SESSION_MS = 5000
+/** How long an agent treats a host as taking one session per connection after seeing it do so. */
+const ONE_SESSION_MS = 3_600_000
 
 const tasks = new Map<string, TaskMasters>()
 /** Each task's last piece of work, so they run one after another. */
 const queues = new Map<TaskMasters, Promise<unknown>>()
 /** The login method each host took last, by alias and chain digest, so a relaunch skips the probe. */
 const methods = new Map<string, Method>()
-/** Hosts seen to take one session per connection, by alias and chain digest. */
-const singleSession = new Set<string>()
 /** Uses that wait for their turn, by task and alias, so many at once share one. */
 const pending = new Map<string, Promise<boolean>>()
-/** One login per host at a time on this node, across every task, so a refusal stops the rest. */
-const hostLocks = new Map<string, Promise<void>>()
 let stopping = false
 
 const stampOf = (digest: string, password: string) =>
   createHash('sha256').update(`${digest}\0${password}`).digest('hex')
 
 const hostKey = (alias: string, digest: string) => `${alias}\0${digest}`
-
-/** The task's password hosts as its sandbox was built: a line each, alias, digest, jump hosts. */
-function builtFor(dirs: MasterDirs): Map<string, Built> {
-  let text = ''
-  try {
-    text = fs.readFileSync(path.join(dirs.master, MASTER_HOSTS), 'utf8')
-  } catch {
-    return new Map()
-  }
-  return new Map(
-    text.split('\n').flatMap((line) => {
-      const [alias, digest, needs = ''] = line.split(' ')
-      return alias === undefined || digest === undefined
-        ? []
-        : [[alias, { digest, needs: needs.split(',').filter(Boolean) }]]
-    }),
-  )
-}
 
 const live = (taskId: string, task: TaskMasters) => !stopping && tasks.get(taskId) === task
 
@@ -114,19 +91,6 @@ async function stop(task: TaskMasters, alias: string): Promise<void> {
   }
 }
 
-async function withHostLock<T>(alias: string, run: () => Promise<T>): Promise<T> {
-  const last = hostLocks.get(alias) ?? Promise.resolve()
-  const next = last.then(run, run)
-  hostLocks.set(
-    alias,
-    next.then(
-      () => undefined,
-      () => undefined,
-    ),
-  )
-  return next
-}
-
 /** A master that ends by itself: gone until the agent's next use, which logs in again. */
 function watch(taskId: string, task: TaskMasters, alias: string, master: Master): void {
   master.child.once('exit', () => {
@@ -135,10 +99,14 @@ function watch(taskId: string, task: TaskMasters, alias: string, master: Master)
     }
     task.masters.delete(alias)
     const { usage } = master
-    if (usage.channelRefused || (usage.served > 0 && Date.now() - usage.lastSessionEnd < ENDED_WITH_SESSION_MS)) {
-      singleSession.add(hostKey(alias, master.digest))
+    const endedWithSession = usage.served > 0 && Date.now() - usage.lastSessionEnd < ENDED_WITH_SESSION_MS
+    if (usage.sessionRefused || (usage.serverEnded && endedWithSession)) {
+      task.oneSession.set(alias, Date.now() + ONE_SESSION_MS)
     }
-    process.stderr.write(`ssh: the master of ${alias} for agent ${taskId} ended; it logs in again on the next use\n`)
+    const tail = usage.tail.length === 0 ? '' : ` Its last lines: ${usage.tail.join(' | ')}`
+    process.stderr.write(
+      `ssh: the master of ${alias} for agent ${taskId} ended; it logs in again on the next use.${tail}\n`,
+    )
   })
 }
 
@@ -173,7 +141,9 @@ async function launch(taskId: string, task: TaskMasters, alias: string, digest: 
     if (login?.digest !== digest || !live(taskId, task)) {
       return false
     }
-    task.logins.set(alias, [...recentLogins(task.logins.get(alias) ?? [], Date.now()), Date.now()])
+    const now = Date.now()
+    task.logins.set(alias, [...recentLogins(task.logins.get(alias) ?? [], now), now])
+    noteHostLogin(alias, now)
     const key = hostKey(alias, digest)
     const started = await startMaster(login, login.password, task.dirs, methods.get(key) ?? null)
     if (started.method === null) {
@@ -203,29 +173,40 @@ async function launch(taskId: string, task: TaskMasters, alias: string, digest: 
 
 const sessionsEnded = async (usage: MasterUsage) => {
   const started = Date.now()
-  while (usage.active > 0 && Date.now() - started < SESSION_WAIT_MS) {
+  while (usage.active > 0 && Date.now() - started < masterTiming.sessionWaitMs) {
     await new Promise((resolve) => setTimeout(resolve, 200))
   }
 }
 
-/** Whether a running master can serve one more use; one that served its one session is retired. */
-async function usable(task: TaskMasters, alias: string, digest: string): Promise<boolean> {
+/**
+ * Whether a running master can serve one more use. On a host this agent saw take one session per
+ * connection, a master that served its session is retired, and a use waits while one runs; a
+ * master with a session still open is never stopped, so the use is told it is busy instead.
+ */
+async function usable(task: TaskMasters, alias: string): Promise<'ready' | 'busy' | 'none'> {
   const current = task.masters.get(alias)
   if (current?.child.exitCode !== null || current.child.signalCode !== null) {
-    return false
+    return 'none'
   }
-  if (current.usage.channelRefused) {
-    singleSession.add(hostKey(alias, digest))
+  if (!fs.existsSync(masterSocket(task.dirs.mux, alias))) {
+    await stop(task, alias)
+    return 'none'
   }
-  if (!singleSession.has(hostKey(alias, digest))) {
-    return true
+  if (current.usage.sessionRefused) {
+    task.oneSession.set(alias, Date.now() + ONE_SESSION_MS)
+  }
+  if ((task.oneSession.get(alias) ?? 0) <= Date.now()) {
+    return 'ready'
   }
   await sessionsEnded(current.usage)
+  if (current.usage.active > 0) {
+    return 'busy'
+  }
   if (current.usage.served === 0) {
-    return true
+    return 'ready'
   }
   await stop(task, alias)
-  return false
+  return 'none'
 }
 
 /** Brings up the master of `alias`, its password jump hosts first, if the budget allows a login. */
@@ -240,17 +221,21 @@ async function ensure(taskId: string, task: TaskMasters, alias: string): Promise
       return false
     }
   }
-  if (await usable(task, alias, built.digest)) {
-    return true
+  const state = await usable(task, alias)
+  if (state !== 'none') {
+    if (state === 'busy') {
+      writeState(task.dirs.mux, alias, say.busy(alias))
+    }
+    return state === 'ready'
   }
   const blocked = task.blocked.get(alias)
   if (blocked !== undefined) {
     writeState(task.dirs.mux, alias, say.blocked(alias, blocked))
     return false
   }
-  const at = nextLoginAt(task.logins.get(alias) ?? [], Date.now())
-  if (at > Date.now()) {
-    writeState(task.dirs.mux, alias, say.later(alias, at))
+  const next = nextLogin(task.logins.get(alias) ?? [], alias)
+  if (next.at > Date.now()) {
+    writeState(task.dirs.mux, alias, next.host ? say.laterForAll(alias, next.at) : say.later(alias, next.at))
     return false
   }
   writeState(task.dirs.mux, alias, say.loggingIn(alias))
@@ -333,12 +318,14 @@ export function openSshMasters(taskId: string, dirs: MasterDirs, calls: MasterCa
     misses: new Map(),
     blocked: new Map(),
     logins: new Map(),
+    oneSession: new Map(),
     wakes: new Map(),
   }
   task.calls = calls
-  task.built = builtFor(dirs)
+  task.built = readMasterHosts(dirs.master)
   task.misses.clear()
   task.blocked.clear()
+  task.oneSession.clear()
   tasks.set(taskId, task)
   listen(taskId, task)
   void queued(task, async () => reconcile(task))
