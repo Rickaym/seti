@@ -1372,6 +1372,14 @@ interrupted only for that.
   plugin commands, MCP configuration and sign-ins), which start the user's MCP servers, MUST
   start from the same variables, plus only what one helper passes for its own command. When the
   runtime then finds no login and the control room holds one back, the account read says which.
+- SBX-30: Every runtime process the control room starts, sandboxed or not, its own helpers
+  included, MUST start with the runtime's telemetry and error reports to third parties off:
+  Claude Code with `DISABLE_TELEMETRY` and `DISABLE_ERROR_REPORTING` set, Codex with analytics
+  off and Gemini CLI with usage statistics and telemetry off. The user's own value in the control
+  room's environment wins: `0`, `false` or empty leaves a Claude Code switch unset, which turns
+  that report back on, and any other value passes as it is.
+  Why: agents hold the user's code and conversations, and a sandbox's proxy refuses those hosts
+  anyway, so the calls only fail and fill the log.
 - SBX-11: An agent MUST start another sandboxed, at level `self`, with at most its own access and
   approvals no looser than its own (PERM-13); what was withheld is recorded. Every item outside its
   starter's access is the new agent's own off choice, so no default or credential set lifts it.

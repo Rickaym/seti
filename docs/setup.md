@@ -417,6 +417,7 @@ Seti would refuse.
 | `SETI_WEATHER_URL`                                 | Open-Meteo                   | Weather mod's forecast, on api.open-meteo.com; `off` disables     |
 | `SETI_MCP_REGISTRY_URL`                            | MCP Registry                 | Where Add server searches, registry.modelcontextprotocol.io       |
 | `SETI_SAFE_MODE`                                   | unset                        | `1` keeps every third-party mod off, whatever Settings, Mods says |
+| `DISABLE_TELEMETRY`, `DISABLE_ERROR_REPORTING`     | `1`                          | `0`, `false` or empty turns Claude Code's reports back on         |
 | `NODE_ENV`                                         | unset                        | `development` makes a run create its own secrets (see below)      |
 | `SETI_DEV_CREDENTIALS_DIR`                         | `SETI_HOME/dev-credentials`  | Secrets of a development or test run                              |
 | `SETI_TEST_MODS`                                   | unset                        | `1` loads the mods Seti's own tests use, in a development run     |

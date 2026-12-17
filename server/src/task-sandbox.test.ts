@@ -112,6 +112,16 @@ describe('sandboxEnv', () => {
     expect(Object.values(env)).toEqual(expect.arrayContaining(['git@github.com:', 'ssh://git@github.com/']))
   })
 
+  it("turns the runtime's telemetry and error reports off unless the server's environment turns them on", () => {
+    const options = { github: false, connectors: false }
+    expect(sandboxEnv({}, '/home/me', options)).toMatchObject({ DISABLE_TELEMETRY: '1', DISABLE_ERROR_REPORTING: '1' })
+    const on = sandboxEnv({ DISABLE_TELEMETRY: 'false', DISABLE_ERROR_REPORTING: '' }, '/home/me', options)
+    expect(on.DISABLE_TELEMETRY).toBeUndefined()
+    expect(on.DISABLE_ERROR_REPORTING).toBeUndefined()
+    const codex = sandboxEnv({ DISABLE_TELEMETRY: 'yes' }, '/home/me', { ...options, codex: { modelKey: null } })
+    expect(codex).toMatchObject({ DISABLE_TELEMETRY: 'yes', DISABLE_ERROR_REPORTING: '1' })
+  })
+
   it("gives Node tools a heap sized to the memory cap, not the host's NODE_OPTIONS", () => {
     const host = { NODE_OPTIONS: '--require /host/hook.js' }
     const env = sandboxEnv(host, '/home/me', { github: false, connectors: false })

@@ -203,6 +203,8 @@ describe('sessionOptions', () => {
       CLAUDE_CODE_OAUTH_TOKEN: CLAUDE_PLACEHOLDER,
       HTTPS_PROXY: 'http://127.0.0.1:3128',
       SETI_SANDBOX: '1',
+      DISABLE_TELEMETRY: '1',
+      DISABLE_ERROR_REPORTING: '1',
     })
     expect(opts.env?.GH_TOKEN).toBeUndefined()
     expect(opts.env?.DATABASE_URL).toBeUndefined()

@@ -58,7 +58,6 @@ const RUNTIME_ENV = [
   'CLAUDE_CODE_SKIP_VERTEX_AUTH',
   'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC',
   'CLAUDE_CODE_MAX_OUTPUT_TOKENS',
-  'DISABLE_TELEMETRY',
   'DISABLE_AUTOUPDATER',
   'ANTHROPIC_BASE_URL',
   'ANTHROPIC_MODEL',
@@ -90,6 +89,29 @@ const HELD_LOGINS = [
 
 type Source = Readonly<Record<string, string | undefined>>
 
+/**
+ * Claude Code's switches for its telemetry, such as usage events to Datadog, and its error
+ * reports. Seti sets each one unless the server's environment names it: a value of 0, false or
+ * nothing leaves it unset, since Claude Code counts any value, `0` too, as off.
+ */
+const RUNTIME_REPORTS = ['DISABLE_TELEMETRY', 'DISABLE_ERROR_REPORTING']
+
+const REPORTS_ON = new Set(['', '0', 'false'])
+
+/** The report switches a runtime starts with: on unless the server's environment turns one off. */
+function reportSwitches(source: Source): Record<string, string> {
+  const env: Record<string, string> = {}
+  for (const name of RUNTIME_REPORTS) {
+    const value = source[name]
+    if (value === undefined) {
+      env[name] = '1'
+    } else if (!REPORTS_ON.has(value.trim().toLowerCase())) {
+      env[name] = value
+    }
+  }
+  return env
+}
+
 function picked(source: Source, names: readonly string[]): Record<string, string> {
   const env: Record<string, string> = {}
   for (const [key, value] of Object.entries(source)) {
@@ -101,13 +123,16 @@ function picked(source: Source, names: readonly string[]): Record<string, string
 }
 
 /** The variables of the server's environment a sandbox starts from. */
-export const sandboxPassedEnv = (source: Source) => picked(source, PASSED_ENV)
+export const sandboxPassedEnv = (source: Source) => ({ ...picked(source, PASSED_ENV), ...reportSwitches(source) })
 
 /**
  * The variables of the server's environment a runtime on the host starts from: an agent outside
  * the sandbox and Seti's own Claude Code helpers.
  */
-export const hostPassedEnv = (source: Source) => picked(source, [...PASSED_ENV, ...HOST_ENV, ...RUNTIME_ENV])
+export const hostPassedEnv = (source: Source) => ({
+  ...picked(source, [...PASSED_ENV, ...HOST_ENV, ...RUNTIME_ENV]),
+  ...reportSwitches(source),
+})
 
 /** The model logins set in the server's environment that no runtime on the host is given. */
 export const heldLogins = (source: Source): string[] => HELD_LOGINS.filter((name) => source[name] !== undefined)

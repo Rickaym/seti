@@ -118,6 +118,16 @@ describe("Claude Code on the host: Seti's own helpers and agents outside the san
       }
     }
   })
+
+  it("turn Claude Code's telemetry and error reports off unless the service's environment turns them on", () => {
+    expect(probeEnv()).toMatchObject({ DISABLE_TELEMETRY: '1', DISABLE_ERROR_REPORTING: '1' })
+    vi.stubEnv('DISABLE_TELEMETRY', '0')
+    vi.stubEnv('DISABLE_ERROR_REPORTING', 'yes')
+    for (const env of [probeEnv(), agentEnv(null)]) {
+      expect(env.DISABLE_TELEMETRY).toBeUndefined()
+      expect(env.DISABLE_ERROR_REPORTING).toBe('yes')
+    }
+  })
 })
 
 describe('an agent outside the sandbox', () => {
@@ -143,7 +153,7 @@ describe('an agent outside the sandbox', () => {
     await waitIdle(task.id)
     const env = sdk.last?.options.env ?? {}
     expect(leaked(Object.keys(env))).toEqual([])
-    expect(env).toMatchObject({ SETI_TASK_ID: task.id, HOME: process.env.HOME })
+    expect(env).toMatchObject({ SETI_TASK_ID: task.id, HOME: process.env.HOME, DISABLE_TELEMETRY: '1' })
     expect(Object.keys(env)).toEqual(expect.arrayContaining(['PATH', 'CLAUDE_CONFIG_DIR']))
     expect((await tasks.get(task.id))?.status).not.toBe('failed')
   })

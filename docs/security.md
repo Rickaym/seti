@@ -335,6 +335,22 @@ Runtimes says which of them Seti held back instead of a plain signed out. Sign C
 This keeps Seti's settings out of the agent's environment, not out of its reach: the agent still
 runs as the Seti user and can read the files they come from (What is not protected).
 
+## Runtime telemetry
+
+Every Claude Code process Seti starts, sandboxed or not, Seti's own helpers included, runs with
+`DISABLE_TELEMETRY=1` and `DISABLE_ERROR_REPORTING=1`. Claude Code then sends no telemetry, such
+as the usage events it posts to Datadog's log intake (`http-intake.logs.us5.datadoghq.com`), and
+no error reports. `DISABLE_TELEMETRY` also stops Claude Code fetching its feature flags, so the
+features Claude Code's documentation lists as needing them, such as skills from MCP servers, MCP
+tasks outside an interactive terminal and MCP events, are off for agents. Seti does not set
+`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, which turns off the same and more. Codex agents run
+with analytics off, and Gemini agents with usage statistics and telemetry off (Gemini agents).
+
+To turn one back on, set it in `seti.env` to `0`, `false` or nothing: Seti then leaves it unset
+for its runtimes, since Claude Code counts any value, `0` too, as off. Any other value passes as
+it is. Inside a sandbox the proxy refuses Datadog's log intake whatever the switch says, since no
+connection names that host; outside it the switch alone decides.
+
 ## One root per agent
 
 A new agent keeps everything in one root, `SETI_AGENTS_ROOT/<task>` ([ENT-26](protocol.md#31-agent)),
