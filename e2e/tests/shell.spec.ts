@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { readyEaHealth } from './support/calm-ea.js'
 import { expect, test } from './support/fixtures.js'
 import {
   agentsHeading,
@@ -27,6 +28,7 @@ const opener = (page: Page, label: string) =>
   label === 'EA' ? eaButton(page) : sectionButton(page, label, { exact: true })
 
 test('sidebar navigates to every section', async ({ page }) => {
+  await readyEaHealth(page)
   await page.goto('/')
   for (const section of SECTIONS) {
     await opener(page, section.label).click()

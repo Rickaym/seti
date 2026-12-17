@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { seedIdleAgent } from './support/agent-chrome.js'
+import { readyEaHealth } from './support/calm-ea.js'
 import { expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 
@@ -51,6 +52,7 @@ test('New agent sits between the tabs, filled and never current, and opens the s
 })
 
 test('More holds the tools, the EA and the pad, and opens Settings as a list then a page', async ({ page }) => {
+  await readyEaHealth(page)
   await page.goto('/#home')
   await tab(page, 'More').tap()
   await expect(more(page)).toBeVisible()
