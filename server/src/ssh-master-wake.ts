@@ -75,5 +75,5 @@ export const say = {
     'when that one ends.',
   through: (alias: string, jump: string) =>
     `Seti reaches ${alias} through ${jump}, which it cannot log in to now; run ssh ${jump} to see why.`,
-  ready: (alias: string) => `Seti is logged in to ${alias}; ssh reaches it only through that login.`,
+  ready: (alias: string) => `Seti is logged in to ${alias} now; run the command again.`,
 }

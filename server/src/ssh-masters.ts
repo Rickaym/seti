@@ -9,7 +9,7 @@ import { nextLogin, noteHostLogin, recentLogins, withHostLock } from './ssh-mast
 import type { Method } from './ssh-master-signals.js'
 import type { MasterUsage } from './ssh-master-usage.js'
 import { closeWake, GONE, listenWake, say, writeState } from './ssh-master-wake.js'
-import { masterSocket, startMaster, stopMaster, type MasterDirs } from './ssh-master.js'
+import { linesRead, masterSocket, startMaster, stopMaster, type MasterDirs } from './ssh-master.js'
 
 type MasterLogin = NodeAnswer<'ssh.passwords'>['passwords'][number]
 
@@ -40,19 +40,24 @@ interface TaskMasters {
   blocked: Map<string, string>
   /** When each host's master logged in, for the login budget. */
   logins: Map<string, number[]>
-  /** Until when this agent treats each host as taking one session per connection. */
-  oneSession: Map<string, number>
+  /** How many sessions each host takes on one connection, as this agent learned it. */
+  budgets: Map<string, Budget>
   wakes: Map<string, net.Server>
 }
 
 /** Launches in a row without a socket after which a master waits for a new sandbox. */
 const MAX_MISSES = 3
-/** How long a use of a host that takes one session per connection waits for the one before it. */
-export const masterTiming = { sessionWaitMs: 60_000 }
-/** A server that ends the connection this soon after a session ended takes one per connection. */
-const ENDED_WITH_SESSION_MS = 5000
-/** How long an agent treats a host as taking one session per connection after seeing it do so. */
-const ONE_SESSION_MS = 3_600_000
+/**
+ * How long a use waits for a running session when the connection has no room for another, and
+ * how long a learned session budget lasts after it last decided a use.
+ */
+export const masterTiming = { sessionWaitMs: 60_000, budgetMs: 3_600_000 }
+/** A host's sessions per connection as one agent learned it, for the chain it was learned on. */
+interface Budget {
+  sessions: number
+  digest: string
+  until: number
+}
 
 const tasks = new Map<string, TaskMasters>()
 /** Each task's last piece of work, so they run one after another. */
@@ -87,22 +92,38 @@ async function stop(task: TaskMasters, alias: string): Promise<void> {
   if (master !== undefined) {
     master.stopped = true
     await stopMaster(master.child)
+    await linesRead(master.child)
+    learn(task, alias, master)
     fs.rmSync(masterSocket(task.dirs.mux, alias), { force: true })
   }
 }
 
+/** Keeps the session budget the master's server showed, for this agent and this host only. */
+function learn(task: TaskMasters, alias: string, master: Master): void {
+  if (master.usage.budget !== null) {
+    task.budgets.set(alias, {
+      sessions: master.usage.budget,
+      digest: master.digest,
+      until: Date.now() + masterTiming.budgetMs,
+    })
+  }
+}
+
+/** The host's session budget for this agent, while it lasts and the chain is the one it was for. */
+function budgetOf(task: TaskMasters, alias: string, digest: string): Budget | null {
+  const budget = task.budgets.get(alias)
+  return budget?.digest === digest && budget.until > Date.now() ? budget : null
+}
+
 /** A master that ends by itself: gone until the agent's next use, which logs in again. */
 function watch(taskId: string, task: TaskMasters, alias: string, master: Master): void {
-  master.child.once('exit', () => {
+  master.child.once('close', () => {
     if (master.stopped || task.masters.get(alias) !== master) {
       return
     }
     task.masters.delete(alias)
     const { usage } = master
-    const endedWithSession = usage.served > 0 && Date.now() - usage.lastSessionEnd < ENDED_WITH_SESSION_MS
-    if (usage.sessionRefused || (usage.serverEnded && endedWithSession)) {
-      task.oneSession.set(alias, Date.now() + ONE_SESSION_MS)
-    }
+    learn(task, alias, master)
     const tail = usage.tail.length === 0 ? '' : ` Its last lines: ${usage.tail.join(' | ')}`
     process.stderr.write(
       `ssh: the master of ${alias} for agent ${taskId} ended; it logs in again on the next use.${tail}\n`,
@@ -179,11 +200,11 @@ const sessionsEnded = async (usage: MasterUsage) => {
 }
 
 /**
- * Whether a running master can serve one more use. On a host this agent saw take one session per
- * connection, a master that served its session is retired, and a use waits while one runs; a
- * master with a session still open is never stopped, so the use is told it is busy instead.
+ * Whether a running master can serve one more use. On a host that showed this agent how many
+ * sessions it takes on one connection, a master that used them up is spent: the use waits while
+ * one of its sessions runs, and is told the connection is busy rather than have it stopped.
  */
-async function usable(task: TaskMasters, alias: string): Promise<'ready' | 'busy' | 'none'> {
+async function usable(task: TaskMasters, alias: string): Promise<'ready' | 'busy' | 'spent' | 'none'> {
   const current = task.masters.get(alias)
   if (current?.child.exitCode !== null || current.child.signalCode !== null) {
     return 'none'
@@ -192,21 +213,14 @@ async function usable(task: TaskMasters, alias: string): Promise<'ready' | 'busy
     await stop(task, alias)
     return 'none'
   }
-  if (current.usage.sessionRefused) {
-    task.oneSession.set(alias, Date.now() + ONE_SESSION_MS)
-  }
-  if ((task.oneSession.get(alias) ?? 0) <= Date.now()) {
+  learn(task, alias, current)
+  const budget = budgetOf(task, alias, current.digest)
+  if (budget === null || current.usage.served < budget.sessions) {
     return 'ready'
   }
+  budget.until = Date.now() + masterTiming.budgetMs
   await sessionsEnded(current.usage)
-  if (current.usage.active > 0) {
-    return 'busy'
-  }
-  if (current.usage.served === 0) {
-    return 'ready'
-  }
-  await stop(task, alias)
-  return 'none'
+  return current.usage.active > 0 ? 'busy' : 'spent'
 }
 
 /** Brings up the master of `alias`, its password jump hosts first, if the budget allows a login. */
@@ -222,11 +236,14 @@ async function ensure(taskId: string, task: TaskMasters, alias: string): Promise
     }
   }
   const state = await usable(task, alias)
-  if (state !== 'none') {
+  if (state === 'ready' || state === 'busy') {
     if (state === 'busy') {
       writeState(task.dirs.mux, alias, say.busy(alias))
     }
     return state === 'ready'
+  }
+  if (state === 'spent') {
+    await stop(task, alias)
   }
   const blocked = task.blocked.get(alias)
   if (blocked !== undefined) {
@@ -318,14 +335,13 @@ export function openSshMasters(taskId: string, dirs: MasterDirs, calls: MasterCa
     misses: new Map(),
     blocked: new Map(),
     logins: new Map(),
-    oneSession: new Map(),
+    budgets: new Map(),
     wakes: new Map(),
   }
   task.calls = calls
   task.built = readMasterHosts(dirs.master)
   task.misses.clear()
   task.blocked.clear()
-  task.oneSession.clear()
   tasks.set(taskId, task)
   listen(taskId, task)
   void queued(task, async () => reconcile(task))

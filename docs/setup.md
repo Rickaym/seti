@@ -1041,12 +1041,14 @@ When the server refuses the password, or its host key no longer matches, Seti st
 to it for every agent, so the account is not locked out, and the host shows why; type the
 password again and save, or run Check host, to let it try again (EGR-25). Seti logs in to a
 password host when an agent first uses it and again after the server ends the connection, as
-managed SFTP gateways do after each transfer or when idle, so each use takes a second or two
-longer then. Seti logs in to one host for one agent at most 6 times in 10 minutes, and for all
-agents at most 20 times; an agent that uses such a host more often waits, and its ssh says until
-when. When a master ends, the service log shows its last few ssh lines, so `journalctl --user -u
-seti.service` tells whether the server ended the connection or refused a second session (EGR-26). New hosts and AWS start off. AWS uses the role of the agent's
-credential. An install upgraded from free-text ssh config had its hosts made from that config;
+managed SFTP gateways do after a few transfers or when idle, so each use takes a second or two
+longer then. A gateway that takes only a few sessions on one connection makes one use fail once;
+Seti then knows the number and logs in again before the connection runs out. Seti logs in to one
+host for one agent at most 6 times in 10 minutes, and for all agents at most 20 times; an agent
+that uses such a host more often waits, and its ssh says until when. When a master ends, the
+service log shows its last few ssh lines, so `journalctl --user -u seti.service` tells whether
+the server ended the connection or refused a session (EGR-26). New hosts and AWS start off. AWS
+uses the role of the agent's credential. An install upgraded from free-text ssh config had its hosts made from that config;
 the audit log's `system.ssh_migrated` event lists every guess and every dropped line.
 
 ### Compaction

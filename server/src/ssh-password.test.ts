@@ -243,6 +243,25 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
     }
   }, 90_000)
 
+  it('learns a gateway that takes two sessions per connection after one failed use, and says why', async () => {
+    const two = await passwordServer(root, 'two', CANARY, { gateway: { dropAtSession: 2 } })
+    const config = '-F "$HOME/.ssh/config"'
+    try {
+      await createSshHost('two', { ...fields(CANARY), port: two.port })
+      await acceptHostKeys([hostKey(root, 'two').line(two.port)])
+      await taskAccess.set(TASK_ID, 'ssh', 'two', true)
+      const uses = Array.from({ length: 8 }, (_, at) => `ssh ${config} two 'echo use-${String(at)}' 2>&1`)
+      const out = await inSandbox(uses.join('\n'))
+      expect(out.match(/use-\d/g)).toEqual(['use-0', 'use-1', 'use-3', 'use-4', 'use-5', 'use-6', 'use-7'])
+      expect(out).toContain('Seti is logged in to two now; run the command again.')
+      expect(two.logins()).toBe(4)
+    } finally {
+      await taskAccess.set(TASK_ID, 'ssh', 'two', null)
+      await deleteSshHost('two')
+      await two.stop()
+    }
+  }, 90_000)
+
   it('refuses a changed host key before it sends the password', async () => {
     await server.stop()
     const before = server.attempts.length
