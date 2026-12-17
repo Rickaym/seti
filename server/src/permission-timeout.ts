@@ -11,6 +11,7 @@ import {
   type PermissionTimeoutInput,
   type PermissionTimeoutSettings,
 } from '@seti/shared'
+import { trackPermissionSettled } from './analytics/requests.js'
 import { audit } from './audit.js'
 import { inBackground } from './background.js'
 import { tasks } from './db.js'
@@ -99,6 +100,7 @@ async function timeOut(requestId: string): Promise<void> {
   if (settled === undefined) {
     return
   }
+  trackPermissionSettled(settled)
   await deliverTimeout(settled)
   if (late) {
     await deliverLateDecision(settled)
