@@ -23,6 +23,7 @@ import { hostPassedEnv } from './passed-env.js'
 import { cache } from './redis.js'
 import { pluginPaths, probeSetup, sameInputs, type ProbeSetup } from './runtimes/claude/probe-plugins.js'
 import { openFolderProbe } from './runtimes/claude/probes.js'
+import { urlHost, withServerHost } from './url-host.js'
 
 /** The slice of an SDK Query the probe uses, so tests can inject a fake. */
 export interface ProbeSession {
@@ -46,8 +47,6 @@ export interface ProbeTiming {
 
 const DEFAULT_TIMING: ProbeTiming = { pollMs: 1000, pendingCapMs: 20_000, callTimeoutMs: 30_000 }
 
-const URL_PATTERN = /https?:\/\/[^\s"'<>]+/g
-
 /** Origin and path only: drops credentials, query string and fragment. */
 export function safeUrl(raw: string): string | null {
   if (!URL.canParse(raw)) {
@@ -56,8 +55,6 @@ export function safeUrl(raw: string): string | null {
   const url = new URL(raw)
   return url.origin === 'null' ? `${url.protocol}//${url.host}${url.pathname}` : `${url.origin}${url.pathname}`
 }
-
-export const scrubUrls = (text: string) => text.replace(URL_PATTERN, (match) => safeUrl(match) ?? '[url]')
 
 export function describeTransport(config: McpServerStatusConfig | undefined): McpTransport | null {
   if (config === undefined) {
@@ -87,7 +84,7 @@ export function toServer(status: McpServerStatus): McpServer {
     transport,
     connector_id: status.config?.type === 'claudeai-proxy' ? status.config.id : null,
     server_version: status.serverInfo ? `${status.serverInfo.name} ${status.serverInfo.version}` : null,
-    error: status.error === undefined ? null : scrubUrls(status.error),
+    error: status.error === undefined ? null : withServerHost(status.error, status.name, urlHost(transport?.target)),
     tools: (status.tools ?? []).map((tool) => ({
       name: tool.name,
       description: tool.description ?? '',
