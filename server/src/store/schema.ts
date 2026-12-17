@@ -68,6 +68,7 @@ import { SHARED_TOOLS } from './schema-shared-tools.js'
 import { PUBLIC_ADDRESSES, SHARE_FOLLOW, SHARE_LIVE, SHARE_RENDER } from './schema-shares.js'
 import { SLACK_NAMES } from './schema-slack-names.js'
 import { SOURCE_ITEM_BRANCHES, SOURCE_ITEMS } from './schema-sources.js'
+import { SSH_HOST_PASSWORD } from './schema-ssh.js'
 import {
   STALE_CLONES,
   STORAGE_NIGHTLY_CLEAN,
@@ -235,4 +236,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 220, name: 'friction_ledger', sql: FRICTION_LEDGER },
   { version: 221, name: 'stale_clones', sql: STALE_CLONES },
   { version: 222, name: 'task_moved_in', sql: TASK_MOVED_IN },
+  { version: 223, name: 'ssh_host_password', sql: SSH_HOST_PASSWORD },
 ]

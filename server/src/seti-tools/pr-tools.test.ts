@@ -191,6 +191,7 @@ describe('session import', () => {
       port: 22,
       user: 'ops',
       key_id: null,
+      password_id: null,
       jump: null,
       options: [],
     })

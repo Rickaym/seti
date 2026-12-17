@@ -162,7 +162,7 @@ test.describe('sandboxed ssh', () => {
     await main.getByRole('button', { name: 'New SSH host' }).click()
     const dialog = page.getByRole('dialog', { name: 'New SSH host' })
     const fields = dialog.locator('span.font-medium')
-    await expect(fields).toHaveText(['SSH key', 'Host name', 'User', 'Port', 'Alias', 'Jump host'])
+    await expect(fields).toHaveText(['Login', 'Host name', 'User', 'Port', 'Alias', 'Jump host'])
     await expect(dialog).toContainText('One host logs in as one user with one key')
     const key = dialog.getByLabel('SSH key', { exact: true })
     await expect(key).toHaveText('New key')

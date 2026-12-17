@@ -1,9 +1,10 @@
-import type { SshHost, SshHostValues, SshKey, SshKnownHost, SshOption, SshStatus } from '@seti/shared'
+import type { SshHost, SshHostValues, SshKey, SshKnownHost, SshLoginRefusal, SshOption, SshStatus } from '@seti/shared'
 import { audit } from './audit.js'
 import { refuseDelegates } from './ea-guard.js'
 import { HttpError } from './http.js'
 import { sshKeysChanged } from './proxy-owner.js'
 import { checkJump, firstHop, hostMap, knownName, sshRoute, SshHostError } from './ssh-config.js'
+import { dropPassword, passwordChange, planLogin, sealLogin, type LoginPlan } from './ssh-passwords.js'
 import { accessDefaults } from './store/access.js'
 import { credentialAccess } from './store/credential-access.js'
 import { profiles } from './store/credentials.js'
@@ -30,17 +31,20 @@ export async function sshChanged(): Promise<void> {
 
 interface ViewContext {
   rows: ReadonlyMap<string, SshHostRow>
+  refusals: ReadonlyMap<string, SshLoginRefusal>
   defaults: Readonly<Record<string, boolean>>
   known: readonly KnownHostRow[]
   keys: ReadonlyMap<string, SshKeyRow>
   sets: readonly SetHostRow[]
 }
 
-function hostView(row: SshHostRow, context: ViewContext): SshHost {
+function hostView({ password_id: passwordId, ...row }: SshHostRow, context: ViewContext): SshHost {
   const name = knownName(row)
   const { rows } = context
   return {
     ...row,
+    auth: passwordId === null ? 'key' : 'password',
+    login_refused: context.refusals.get(row.alias) ?? null,
     key_name: row.key_id === null ? null : (context.keys.get(row.key_id)?.name ?? null),
     default_enabled: context.defaults[row.alias] ?? false,
     route: sshRoute(rows, row.alias),
@@ -61,14 +65,16 @@ export const keyView = (key: SshKeyRow, hosts: readonly SshHostRow[]): SshKey =>
 
 /** Every host with its key, default, route, trusted keys and sets, and every key with its hosts. */
 export async function sshStatus(): Promise<SshStatus> {
-  const [list, defaults, known, keys, sets] = await Promise.all([
+  const [list, defaults, known, keys, sets, refusals] = await Promise.all([
     sshHostStore.list(),
     accessDefaults.all('ssh'),
     sshKnownHosts.list(),
     sshKeys.list(),
     setHosts.list(),
+    sshHostStore.refusals(),
   ])
-  const context = { rows: hostMap(list), defaults, known, keys: new Map(keys.map((key) => [key.id, key])), sets }
+  const keyMap = new Map(keys.map((key) => [key.id, key]))
+  const context = { rows: hostMap(list), refusals, defaults, known, keys: keyMap, sets }
   const names = new Set(list.map(knownName))
   return {
     hosts: list.map((row) => hostView(row, context)),
@@ -87,6 +93,7 @@ function hostDetail(alias: string, facts: SshHostFacts, key: string | null) {
     hostname: facts.hostname,
     port: facts.port,
     user: facts.user,
+    login: facts.password_id === null ? 'key' : 'password',
     key,
     jump: facts.jump,
     options: optionLines(facts.options),
@@ -101,7 +108,11 @@ function checked(fn: () => void): void {
   }
 }
 
-async function requireKey(id: string): Promise<SshKeyRow> {
+/** The key a key host names, which must exist; null for a password host. */
+async function requireKey(id: string | null): Promise<SshKeyRow | null> {
+  if (id === null) {
+    return null
+  }
   const key = await sshKeys.get(id)
   if (key === undefined) {
     throw new HttpError(400, 'No such ssh key')
@@ -109,14 +120,17 @@ async function requireKey(id: string): Promise<SshKeyRow> {
   return key
 }
 
-const factsOf = (fields: SshHostValues): SshHostFacts => ({
+const factsOf = (fields: SshHostValues, login: LoginPlan): SshHostFacts => ({
   hostname: fields.hostname,
   port: fields.port,
   user: fields.user,
-  key_id: fields.key_id,
+  key_id: login.key_id,
+  password_id: login.password_id,
   jump: fields.jump,
   options: fields.options,
 })
+
+const loginName = (key: SshKeyRow | null) => (key === null ? 'a password' : key.name)
 
 /** Forgets trusted keys of addresses no host uses any more; returns their names. */
 async function forgetUnused(names: readonly string[]): Promise<string[]> {
@@ -130,7 +144,8 @@ async function forgetUnused(names: readonly string[]): Promise<string[]> {
 }
 
 export async function createSshHost(alias: string, fields: SshHostValues): Promise<SshStatus> {
-  const facts = factsOf(fields)
+  const login = planLogin(fields, null)
+  const facts = factsOf(fields, login)
   const rows = hostMap(await sshHostStore.list())
   if ([...rows.keys()].some((name) => name.toLowerCase() === alias.toLowerCase())) {
     throw new HttpError(409, `There is already an ssh host ${alias}`)
@@ -138,15 +153,16 @@ export async function createSshHost(alias: string, fields: SshHostValues): Promi
   checked(() => {
     checkJump(rows, alias, facts.jump)
   })
-  const key = await requireKey(fields.key_id)
+  const key = await requireKey(facts.key_id)
+  await sealLogin(login)
   await sshHostStore.insert(alias, facts)
   await audit.record({
     actor: 'user',
     kind: 'system.ssh_host_created',
     subject_type: 'system',
     subject_id: `ssh:${alias}`,
-    summary: `Added the ssh host ${alias}: ${facts.user} at ${facts.hostname}:${String(facts.port)} with ${key.name}`,
-    detail: hostDetail(alias, facts, key.name),
+    summary: `Added the ssh host ${alias}: ${facts.user} at ${facts.hostname}:${String(facts.port)} with ${loginName(key)}`,
+    detail: hostDetail(alias, facts, key?.name ?? null),
   })
   await sshChanged()
   return sshStatus()
@@ -156,7 +172,7 @@ async function keyName(id: string | null): Promise<string> {
   return id === null ? 'none' : ((await sshKeys.get(id))?.name ?? id)
 }
 
-async function changesOf(before: SshHostRow, after: SshHostFacts): Promise<string[]> {
+async function changesOf(before: SshHostRow, after: SshHostFacts, login: LoginPlan): Promise<string[]> {
   const pairs: [string, string, string][] = [
     ['hostname', before.hostname, after.hostname],
     ['port', String(before.port), String(after.port)],
@@ -165,25 +181,33 @@ async function changesOf(before: SshHostRow, after: SshHostFacts): Promise<strin
     ['jump', before.jump ?? 'none', after.jump ?? 'none'],
     ['options', optionsText(before.options), optionsText(after.options)],
   ]
-  return pairs.filter(([, from, to]) => from !== to).map(([what, from, to]) => `${what}: ${from} -> ${to}`)
+  const changed = pairs.filter(([, from, to]) => from !== to).map(([what, from, to]) => `${what}: ${from} -> ${to}`)
+  const password = passwordChange(login)
+  return password === null ? changed : [...changed, password]
 }
 
 export async function updateSshHost(alias: string, fields: SshHostValues): Promise<SshStatus> {
-  const facts = factsOf(fields)
   const list = await sshHostStore.list()
   const before = list.find((row) => row.alias === alias)
   if (before === undefined) {
     throw new HttpError(404, `No ssh host ${alias}`)
   }
+  const login = planLogin(fields, before)
+  const facts = factsOf(fields, login)
   checked(() => {
     checkJump(hostMap(list), alias, facts.jump)
   })
-  const key = await requireKey(fields.key_id)
-  const changes = await changesOf(before, facts)
+  const key = await requireKey(facts.key_id)
+  const changes = await changesOf(before, facts, login)
   if (changes.length === 0) {
     return sshStatus()
   }
+  await sealLogin(login)
   await sshHostStore.update(alias, facts)
+  await dropPassword(login.drop)
+  if (login.seal !== null || login.password_id === null) {
+    await sshHostStore.setRefused(alias, null)
+  }
   const forgotten = await forgetUnused([knownName(before)])
   await audit.record({
     actor: 'user',
@@ -191,7 +215,7 @@ export async function updateSshHost(alias: string, fields: SshHostValues): Promi
     subject_type: 'system',
     subject_id: `ssh:${alias}`,
     summary: `Changed the ssh host ${alias}: ${changes.join('; ')}`,
-    detail: { ...hostDetail(alias, facts, key.name), changes, host_keys_forgotten: forgotten },
+    detail: { ...hostDetail(alias, facts, key?.name ?? null), changes, host_keys_forgotten: forgotten },
   })
   await sshChanged()
   return sshStatus()
@@ -235,6 +259,7 @@ export async function deleteSshHost(alias: string): Promise<SshStatus> {
     throw new HttpError(409, `${through.join(', ')} ${through.length === 1 ? 'jumps' : 'jump'} through ${alias}`)
   }
   const sets = await sshHostStore.delete(alias)
+  await dropPassword(host.password_id)
   const forgotten = await forgetUnused([knownName(host)])
   await audit.record({
     actor: 'user',

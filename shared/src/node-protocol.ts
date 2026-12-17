@@ -6,6 +6,7 @@ import { cpuScopeSchema, memoryScopeSchema } from './processes.js'
 import { isModelHost } from './providers.js'
 import { reachVia } from './reach.js'
 import { STORED_RUNTIMES } from './runtimes/stored.js'
+import { LOGIN_REASONS } from './ssh.js'
 import { TASK_STATUSES } from './tasks.js'
 
 /** An attachment of a message the node hands its session, as the agent's workspace holds it. */
@@ -270,6 +271,33 @@ const askSchemas = {
   'egress.write': { ask: egressWrite, answer: egressWriteAnswer },
   /** The private keys of the agent's usable ssh hosts, for its ssh agent. */
   'ssh.keys': { ask: z.object({}), answer: z.object({ keys: z.array(z.string()) }) },
+  /**
+   * The passwords of the agent's usable ssh hosts that log in with one and that Seti has not
+   * stopped logging in to, each with the digest of the chain and pinned keys it is valid for.
+   */
+  'ssh.passwords': {
+    ask: z.object({}),
+    answer: z.object({
+      passwords: z.array(
+        z.object({
+          alias: z.string(),
+          user: z.string(),
+          hostname: z.string(),
+          password: z.string(),
+          digest: z.string(),
+        }),
+      ),
+    }),
+  },
+  /** A master's login that no retry fixes, which stops every master of the host until the user acts. */
+  'ssh.refused': {
+    ask: z.object({
+      alias: z.string().max(253),
+      digest: z.string().max(128),
+      reason: z.enum([LOGIN_REASONS.refused, LOGIN_REASONS.hostKey, LOGIN_REASONS.noMethod]),
+    }),
+    answer: z.object({}),
+  },
   /** Credentials of the AWS role of the agent's credential, or null without a role. */
   'aws.credentials': {
     ask: z.object({}),
@@ -338,6 +366,7 @@ export const VALUE_ASKS: ReadonlySet<NodeAskType> = new Set<NodeAskType>([
   'aws.credentials',
   'connection.value',
   'ssh.keys',
+  'ssh.passwords',
 ])
 
 /** What a node asks the control plane and waits for, with the answer each ask gets. */

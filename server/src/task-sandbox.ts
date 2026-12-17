@@ -17,6 +17,7 @@ import { sandboxPassedEnv } from './passed-env.js'
 import { modelProxyHere, proxyAwsToken, proxyGone, proxyHere, sshAgentHere } from './proxy-owner.js'
 import { GEMINI_KEY_ENV } from './runtimes/gemini/launch.js'
 import { awsToken } from './sandbox-aws-token.js'
+import { bridgeScript, PROXY_PORT } from './sandbox-bridge.js'
 import { bwrapArgs } from './sandbox-bwrap.js'
 import { CODEX_DIR, MODEL_KEY_ENV } from './sandbox-codex.js'
 import { DOCKER_ENV, endSandboxEngine, engineEntry, sandboxDocker } from './sandbox-docker.js'
@@ -24,7 +25,7 @@ import { SANDBOX_ENV_FILE, writeSandboxEnv } from './sandbox-env-file.js'
 import { gitEnv } from './sandbox-git.js'
 import { homeInside, SANDBOX_SSH_AGENT } from './sandbox-home.js'
 import { landlockFor, landlockInit } from './sandbox-landlock.js'
-import { SANDBOX_CA, SANDBOX_RUN, sandboxMounts, type Maintenance, type SandboxLayout } from './sandbox-mounts.js'
+import { SANDBOX_CA, sandboxMounts, type Maintenance, type SandboxLayout } from './sandbox-mounts.js'
 import { sandboxBrowserDb } from './sandbox-nssdb.js'
 import { sandboxDirs, type SandboxDirs } from './sandbox-own-dirs.js'
 import {
@@ -36,42 +37,20 @@ import {
   workOf,
 } from './sandbox-prepare.js'
 import { sandboxFilter, withFilter } from './sandbox-seccomp.js'
-import { prepareSandboxSsh } from './sandbox-ssh-files.js'
+import { prepareSandboxSsh, type SandboxSsh } from './sandbox-ssh-files.js'
 import { sandboxView } from './sandbox-view.js'
 import { homeExcluded, type SandboxContext, sandboxHiddenPaths } from './sandbox.js'
 import { SSH_AGENT_SOCKET, stopSshAgent } from './ssh-agent.js'
+import { stopSshMasters } from './ssh-masters.js'
 import { loopbackUrl, readLoopback, type LoopbackAt } from './task-loopback.js'
-import { closeTaskProxy, openModelProxy, openTaskSsh, sandboxCaPublic, startProxy } from './task-proxy.js'
+import { closeTaskProxy, mastersAgent, openModelProxy, openTaskSsh, sandboxCaPublic, startProxy } from './task-proxy.js'
 import { toolShellEnv } from './tool-shell.js'
 
-/** The loopback port inside a sandbox where socat hands connections to the task's proxy socket. */
-const PROXY_PORT = 3128
 const PROXY_URL = `http://127.0.0.1:${String(PROXY_PORT)}`
 
 /** What sandboxed processes hold instead of credentials; the proxy swaps in the real ones. */
 export const CLAUDE_PLACEHOLDER = 'sk-ant-oat01-seti-sandbox-placeholder'
 export const GITHUB_PLACEHOLDER = 'seti-sandbox-placeholder'
-
-const portHex = PROXY_PORT.toString(16).toUpperCase().padStart(4, '0')
-
-/**
- * Bridges the in-sandbox proxy port to the task's socket, waits until it listens, then runs the
- * command. socat dies with the command, else bwrap's init would wait for it and keep the sandbox.
- * In the network of the agent's container engine, the engine's bridge already listens; on Host
- * network the proxy's own loopback listener stands in for the bridge.
- */
-const initScript = (setpriv: string, socat: string, bridged: boolean) =>
-  !bridged
-    ? 'exec "$@"'
-    : [
-        `${setpriv} --pdeathsig KILL ${socat} TCP-LISTEN:${String(PROXY_PORT)},bind=127.0.0.1,fork,reuseaddr ` +
-          `UNIX-CONNECT:${SANDBOX_RUN}/proxy.sock 2>/dev/null &`,
-        'i=0',
-        `while [ $i -lt 500 ] && ! grep -q ' 0100007F:${portHex} 00000000:0000 0A' /proc/net/tcp; do`,
-        '  sleep 0.01; i=$((i+1))',
-        'done',
-        'exec "$@"',
-      ].join('\n')
 
 interface Start {
   /** On Host network, the Python that applies Landlock before the command. */
@@ -84,7 +63,7 @@ interface Start {
 /** What bwrap runs first: Landlock's step on Host network, else the script that bridges the proxy. */
 const initFor = (program: string, start: Start): string[] =>
   start.python === null
-    ? ['--', '/bin/sh', '-c', initScript(start.setpriv, start.socat, start.bridged), 'seti', program]
+    ? ['--', '/bin/sh', '-c', bridgeScript(start.setpriv, start.socat, start.bridged), 'seti', program]
     : landlockInit(start.python, program)
 
 export interface SandboxEnvOptions {
@@ -287,6 +266,8 @@ interface ReachAt {
 async function sandboxSsh(taskId: string, plan: SshPlan | null, at: ReachAt) {
   if (plan === null) {
     await stopSshAgent(taskId)
+    await stopSshAgent(mastersAgent(taskId))
+    await stopSshMasters(taskId)
     return null
   }
   const proxy = { socat: at.socat, port: PROXY_PORT }
@@ -296,7 +277,7 @@ async function sandboxSsh(taskId: string, plan: SshPlan | null, at: ReachAt) {
 }
 
 interface Reach {
-  ssh: { dir: string; agentDir: string } | null
+  ssh: SandboxSsh | null
   options: SandboxEnvOptions
 }
 

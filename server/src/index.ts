@@ -90,6 +90,7 @@ import { shareFollower } from './share-follower.js'
 import { syncSharedTools } from './shared-tools.js'
 import { endOldTokenSessions } from './sign-in-notices.js'
 import { killSshAgents } from './ssh-agent.js'
+import { killSshMasters } from './ssh-masters.js'
 import { stopLeftoverScopes } from './stale-scopes.js'
 import { watchSilentSessions } from './stall-watch.js'
 import { startStorageSchedule } from './storage-schedule.js'
@@ -225,6 +226,7 @@ function stopOn(signal: 'SIGTERM' | 'SIGINT'): void {
     const turns = NODE_SPLIT ? Promise.resolve() : cutTurns()
     void Promise.all([stopChannelRuns(), turns, flushReached()]).finally(() => {
       killSshAgents()
+      killSshMasters()
       process.kill(process.pid, signal)
     })
   })

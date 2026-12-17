@@ -777,6 +777,7 @@ class FakeSeti:
     ssh_keys: dict[str, str | None] = field(default_factory=lambda: {"jump": "ops", "k8s": "ops"})
     unusable_servers: dict[str, str] = field(default_factory=dict)
     ssh_sets: dict[str, list[str]] = field(default_factory=dict)
+    ssh_passwords: set[str] = field(default_factory=set)
     access_defaults: dict[str, bool] = field(default_factory=dict)
     processes: dict[str, dict[str, Any]] = field(default_factory=dict)
     audit_chain: dict[str, Any] = field(
@@ -1232,6 +1233,7 @@ class FakeSeti:
                 "alias": alias,
                 "route": f"10.0.0.{index + 1}:22" if alias == "jump" else f"10.0.0.{index + 1}:22 via jump",
                 "user": "ops",
+                "auth": "password" if alias in self.ssh_passwords else "key",
                 "key_name": self.ssh_keys.get(alias),
                 "sets": [{"id": name.lower(), "name": name} for name in self.ssh_sets.get(alias, [])],
                 "default_enabled": self.access_defaults.get(f"ssh:{alias}", False),

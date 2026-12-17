@@ -11,6 +11,8 @@ import type { McpLogin } from './mcp-oauth.js'
 import { taskDeniedServers } from './mcp-selection.js'
 import { mcpTokens } from './sandbox-mcp.js'
 import { hostKeys } from './ssh-files.js'
+import { masterLogins } from './ssh-passwords.js'
+import { noteRefusal } from './ssh-refusals.js'
 
 async function taskOf(taskId: string) {
   const task = await tasks.get(taskId)
@@ -47,7 +49,7 @@ async function connectionValueOf(taskId: string, ask: NodeAsk<'connection.value'
   return row === undefined ? null : connectionToken(row, ask.refused)
 }
 
-/** What the control plane answers a node's egress proxy or ssh agent that needs a value. */
+/** What the control plane answers a node's egress proxy, ssh agent or ssh masters. */
 export const secretAnswers = {
   'secret.mint': async (taskId: string, ask: NodeAsk<'secret.mint'>): Promise<NodeAnswer<'secret.mint'>> =>
     ask.kind === 'mcp' ? mcpToken(taskId, ask.url) : { token: await mint(taskId, ask) },
@@ -65,4 +67,13 @@ export const secretAnswers = {
   'ssh.keys': async (taskId: string): Promise<NodeAnswer<'ssh.keys'>> => ({
     keys: await hostKeys((await taskSsh(taskId)).hosts),
   }),
+  'ssh.passwords': async (taskId: string): Promise<NodeAnswer<'ssh.passwords'>> => ({
+    passwords: await masterLogins((await taskSsh(taskId)).hosts),
+  }),
+  'ssh.refused': async (taskId: string, ask: NodeAsk<'ssh.refused'>): Promise<NodeAnswer<'ssh.refused'>> => {
+    if ((await taskSsh(taskId)).hosts.some((host) => host.alias === ask.alias)) {
+      await noteRefusal(ask.alias, ask.digest, ask.reason)
+    }
+    return {}
+  },
 }

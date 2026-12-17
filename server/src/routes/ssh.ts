@@ -1,6 +1,6 @@
 import {
   sshAcceptInput,
-  sshHostFields,
+  sshHostBody,
   sshHostInput,
   sshHostParams,
   sshHostRenameInput,
@@ -17,10 +17,10 @@ import { eaSshReadOnly, fromEa } from '../ea-guard.js'
 import { HttpError, ok, valid, validJson } from '../http.js'
 import { sshKeyService } from '../ssh-key-service.js'
 import { acceptHostKeys, checkHost } from '../ssh-scan.js'
-import { createSshHost, deleteSshHost, renameSshHost, sshStatus, updateSshHost } from '../ssh.js'
+import { createSshHost, deleteSshHost, renameSshHost, sshChanged, sshStatus, updateSshHost } from '../ssh.js'
 import { sshKnownHosts } from '../store/ssh.js'
 
-/** SSH hosts with their users and keys, the keys and trusted host keys; no private key leaves. */
+/** SSH hosts with their users and logins, the keys and trusted host keys; no secret leaves. */
 export const sshRoutes = new Hono()
   .use('*', eaSshReadOnly)
   .get('/', async (c) => {
@@ -32,7 +32,7 @@ export const sshRoutes = new Hono()
     const { alias, ...fields } = c.req.valid('json')
     return ok(c, await createSshHost(alias, fields))
   })
-  .put('/hosts/:alias', valid('param', sshHostParams), validJson(sshHostFields), async (c) =>
+  .put('/hosts/:alias', valid('param', sshHostParams), validJson(sshHostBody), async (c) =>
     ok(c, await updateSshHost(c.req.valid('param').alias, c.req.valid('json'))),
   )
   .post('/hosts/:alias/rename', valid('param', sshHostParams), validJson(sshHostRenameInput), async (c) =>
@@ -80,6 +80,7 @@ export const sshRoutes = new Hono()
   .delete('/known-hosts', valid('query', sshKnownHostQuery), async (c) => {
     const { host } = c.req.valid('query')
     if ((await sshKnownHosts.deleteHost(host)) > 0) {
+      await sshChanged()
       await audit.record({
         actor: 'user',
         kind: 'system.ssh_host_removed',

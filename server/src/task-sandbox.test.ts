@@ -755,7 +755,7 @@ describe.skipIf(!available)('a real task sandbox', () => {
       const hasKeyB = `ssh-add -L | grep -c "${keyB.public_key.split(' ')[1] ?? 'none'}" || true`
       const other = { hostname: '127.0.0.2', port: b.port, user, jump: null, options: [] }
       const addHost = async (alias: string, hostname: string, sshPort: number, jump: string | null = null) =>
-        createSshHost(alias, { hostname, port: sshPort, user, key_id: keyA.id, jump, options: [] })
+        createSshHost(alias, { hostname, port: sshPort, user, auth: 'key', key_id: keyA.id, jump, options: [] })
       try {
         await addHost('box', '127.0.0.1', a.port)
         await addHost('inner', '127.0.0.1', a.port, 'box')
@@ -807,7 +807,7 @@ describe.skipIf(!available)('a real task sandbox', () => {
         )
         expect(lines(wrongKey.out)).toEqual(['1', '0'])
 
-        await updateSshHost('other', { ...other, key_id: keyB.id })
+        await updateSshHost('other', { ...other, auth: 'key', key_id: keyB.id })
         const both = await inSandbox(
           [
             'ssh -F "$HOME/.ssh/config" other echo b-ok',

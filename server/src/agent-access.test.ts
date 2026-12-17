@@ -114,7 +114,7 @@ const KEY = {
   updated_at: '2026-09-30T00:00:00.000Z',
 }
 
-const login = { user: 'ops', key_id: KEY.id, options: [] }
+const login = { user: 'ops', key_id: KEY.id, password_id: null, options: [] }
 
 /** Hosts jump, k8s through jump, and db on port 2222, each logging in as ops with one key. */
 async function seedHosts(): Promise<void> {

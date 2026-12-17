@@ -62,7 +62,7 @@ vi.mock('./capabilities.js', async (importOriginal) => {
 const app = createApp()
 const { sendRaw } = userApi(app)
 
-const host = { hostname: '192.0.2.7', port: 22, user: 'ops', key_id: null, jump: null, options: [] }
+const host = { hostname: '192.0.2.7', port: 22, user: 'ops', key_id: null, password_id: null, jump: null, options: [] }
 
 async function newTask(profileId: string): Promise<Task> {
   const id = randomUUID()

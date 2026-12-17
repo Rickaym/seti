@@ -1,8 +1,12 @@
 import path from 'node:path'
 import type { Mount, SandboxLayout } from './sandbox-mounts.js'
+import type { SandboxSsh } from './sandbox-ssh-files.js'
 
 /** Where the sandbox finds the folder of the agent's ssh-agent socket. */
 export const SANDBOX_SSH_AGENT = '/run/seti-ssh'
+
+/** Where the sandbox finds the sockets of the masters logged in to its password hosts. */
+export const SANDBOX_SSH_MUX = '/run/seti-ssh-mux'
 
 type HomeLayout = Pick<SandboxLayout, 'home' | 'taskDir' | 'rw'>
 
@@ -56,10 +60,11 @@ export function privateMounts(layout: HomeLayout, linkTmp: boolean): Mount[] {
  * The task's ssh files at ~/.ssh and its agent's socket folder. ssh reads ~/.ssh from the user's
  * entry in the password file, not from $HOME, so a rooted agent gets them in both homes.
  */
-export function sshMounts(layout: Pick<SandboxLayout, 'home' | 'rw'>, ssh: { dir: string; agentDir: string }): Mount[] {
+export function sshMounts(layout: Pick<SandboxLayout, 'home' | 'rw'>, ssh: SandboxSsh): Mount[] {
   const homes = [...new Set([layout.home, homeInside(layout)])]
   return [
     ...homes.map((home): Mount => ({ kind: 'ro-bind', src: ssh.dir, dest: path.join(home, '.ssh') })),
     { kind: 'ro-bind', src: ssh.agentDir, dest: SANDBOX_SSH_AGENT },
+    { kind: 'ro-bind', src: ssh.muxDir, dest: SANDBOX_SSH_MUX },
   ]
 }

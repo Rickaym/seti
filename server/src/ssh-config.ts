@@ -1,8 +1,13 @@
+import { createHash } from 'node:crypto'
 import type { SshHostRow } from './store/ssh.js'
 
 export class SshHostError extends Error {}
 
 type Hosts = ReadonlyMap<string, SshHostRow>
+
+/** Whether ssh can log in to the host at all: it has a key or a password. */
+export const hasLogin = (host: Pick<SshHostRow, 'key_id' | 'password_id'>) =>
+  host.key_id !== null || host.password_id !== null
 
 export const hostMap = (hosts: readonly SshHostRow[]): Map<string, SshHostRow> =>
   new Map(hosts.map((host) => [host.alias, host]))
@@ -60,11 +65,11 @@ export function checkJump(hosts: Hosts, alias: string, jump: string | null): voi
 /** What an agent's ssh reaches: the hosts its access or set grants, with their jump hosts. */
 export interface SshReach {
   enabled: string[]
-  /** Enabled hosts whose whole chain has a key: the hosts the agent can use. */
+  /** Enabled hosts whose whole chain has a login: the hosts the agent can use. */
   usable: string[]
-  /** For every host, the hosts of its chain, itself first, without a key. */
+  /** For every host, the hosts of its chain, itself first, without a login. */
   missing: Map<string, string[]>
-  /** The usable hosts and the jump hosts on their way, each with its user and key. */
+  /** The usable hosts and the jump hosts on their way, each with its user and login. */
   hosts: SshHostRow[]
   /** Jump host to the usable hosts whose connection passes it. */
   jumpFor: Map<string, string[]>
@@ -77,14 +82,14 @@ export const reachKeys = (hosts: readonly SshHostRow[]): string[] => [
   ...new Set(hosts.flatMap((host) => (host.key_id === null ? [] : [host.key_id]))),
 ]
 
-/** Narrows the hosts to those granted whose chain has keys, with their jump hosts. */
+/** Narrows the hosts to those granted whose chain has logins, with their jump hosts. */
 export function sshReach(list: readonly SshHostRow[], enabled: readonly string[]): SshReach {
   const hosts = hostMap(list)
   const missing = new Map(
     list.map((host) => [
       host.alias,
       sshChain(hosts, host.alias)
-        .filter((hop) => hop.key_id === null)
+        .filter((hop) => !hasLogin(hop))
         .map((hop) => hop.alias),
     ]),
   )
@@ -113,11 +118,11 @@ export function sshReach(list: readonly SshHostRow[], enabled: readonly string[]
   }
 }
 
-/** A host block with the public key file that picks its key from the agent. */
-export interface RenderHost {
-  host: SshHostRow
-  keyFile: string
-}
+/**
+ * A host block: a key host with the public key file that picks its key from the agent, or a
+ * password host with the socket of the master connection that logged in with its password.
+ */
+export type RenderHost = { host: SshHostRow; keyFile: string } | { host: SshHostRow; master: string }
 
 export interface SandboxSshPaths {
   /** socat and the task proxy's port; null when ssh connects directly, as for a scan. */
@@ -127,17 +132,49 @@ export interface SandboxSshPaths {
   first?: string[]
 }
 
-function renderHost({ host, keyFile }: RenderHost): string[] {
+const loginLines = (render: RenderHost) =>
+  'keyFile' in render
+    ? [`  IdentityFile ${render.keyFile}`, '  IdentitiesOnly yes']
+    : [`  ControlPath ${render.master}`, '  PubkeyAuthentication no']
+
+function renderHost(render: RenderHost): string[] {
+  const { host } = render
   return [
     `Host ${host.alias}`,
     `  HostName ${host.hostname}`,
     `  Port ${String(host.port)}`,
     `  User ${host.user}`,
-    `  IdentityFile ${keyFile}`,
-    '  IdentitiesOnly yes',
+    ...loginLines(render),
     ...(host.jump === null ? [] : [`  ProxyJump ${host.jump}`]),
     ...host.options.map((option) => `  ${option.name} ${option.value}`),
   ]
+}
+
+/** Orders strings by code unit, the same on every machine. */
+const byCode = (a: string, b: string) => (a < b ? -1 : Number(a > b))
+
+/**
+ * What a password host's master trusts: its chain's addresses, users, logins and options, and
+ * the pinned keys of every hop among `knownHosts` lines. A master runs only while it matches.
+ */
+export function chainDigest(hosts: readonly SshHostRow[], alias: string, knownHosts: string): string {
+  const chain = sshChain(hostMap(hosts), alias)
+  const names = new Set(chain.map(knownName))
+  const facts = chain.map((hop) => [
+    hop.alias,
+    hop.hostname,
+    hop.port,
+    hop.user,
+    hop.key_id,
+    hop.password_id,
+    hop.jump,
+    hop.options,
+  ])
+  const pins = knownHosts
+    .split('\n')
+    .filter((line) => names.has((line.split(' ')[0] ?? '').toLowerCase()))
+    .toSorted(byCode)
+  return createHash('sha256').update(JSON.stringify({ facts, pins })).digest('hex')
 }
 
 /** A host that never answers fails in 10s, and a link that goes silent drops within a minute. */

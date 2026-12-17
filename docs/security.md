@@ -262,12 +262,20 @@ value that changed since it was read (CFG-5).
 | GitHub tokens for agents           | sealed rows per credential and owner   | the egress proxy            |
 | Claude long-lived token            | sealed row                             | the egress proxy            |
 | SSH private keys for agents        | sealed rows                            | each agent's ssh-agent      |
+| SSH host passwords                 | sealed rows per host                   | each password host's master |
 | Webhook signing secrets and tokens | sealed column                          | the webhook receiver        |
 | Connection values                  | sealed rows per connection and slot    | pollers, the egress proxy   |
 | Secrets an unsandboxed agent asked | 0600 file in the agent's workspace     | that agent                  |
 | Push notification key pair         | sealed row, made on first start        | the push sender             |
 | EA provider key set in Settings    | sealed row                             | `seti.service`, `seti-ea`   |
 | Mods' held sign-ins (`oauth.read`) | sealed rows per mod and provider       | `seti.service`              |
+
+An SSH host password never reaches a sandboxed agent. Each time a password host's master logs in,
+the password sits in a file in the master's own sandbox until ssh asks for it, normally a second
+or two, and the ssh process holds it until it has sent it. In that window a process running as
+the Seti user outside any sandbox, such as an unsandboxed agent, a mod's server code or a local
+tool server, can read it through `/proc`, as it can read the secret store's key. Afterwards the
+file is empty.
 
 Key files sit in `~/.seti/credentials` (0600 files in a 0700 directory). Each unit loads only its
 own with systemd's `LoadCredential=`, so none reaches an environment variable or a command line,
@@ -370,7 +378,7 @@ offers the narrowest fix:
 | A folder outside its own                   | Add folder in its settings, read only unless it must change it             |
 | A web host                                 | Allow host on the refusal, or the agent's `request_change`                 |
 | An API key or token                        | A connection in its credential; the proxy adds the value on its hosts only |
-| SSH to a server                            | The host under SSH in its access; keys stay in Seti's ssh-agent            |
+| SSH to a server                            | The host under SSH in its access; keys and passwords stay outside it       |
 | A sign-in to an MCP server                 | Sign in on the server's card in Settings, MCP servers                      |
 
 Traffic that is not HTTP, such as SIP or UDP, and a service on the host's own localhost have no

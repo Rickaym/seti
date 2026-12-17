@@ -150,6 +150,8 @@ def _host_line(host: Mapping[str, Any]) -> str:
     default = ", on by default" if host.get("default_enabled") is True else ""
     key = host.get("key_name")
     who = f"as {host.get('user')} with the key {key}" if key else "no key yet, so no agent can use it"
+    if host.get("auth") == "password":
+        who = f"as {host.get('user')} with a password Seti keeps sealed"
     sets = [name_of(entry) for entry in dicts(host.get("sets"))]
     bundled = f"; every agent of {and_list(sets)} gets it" if sets else ""
     trusted = "" if host.get("host_keys") else "; its host key is not trusted yet"

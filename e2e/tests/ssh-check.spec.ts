@@ -48,7 +48,7 @@ test.describe('ssh host check', () => {
     await expect(facts.getByRole('button', { name: 'Save' })).toBeDisabled()
     const refused = await request.post('/api/ssh/hosts/bare/check', { data: {} })
     expect(refused.status()).toBe(409)
-    expect(await refused.text()).toContain('Choose a key for bare before checking bare')
+    expect(await refused.text()).toContain('Choose a key or a password for bare before checking bare')
     expect(checks).toEqual([])
 
     await pickOption(select, 'e2e later')

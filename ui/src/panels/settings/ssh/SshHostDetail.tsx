@@ -13,6 +13,7 @@ import { SettingRow, SettingsBody, SettingsCard, SettingsDetailHeader } from '..
 import { RenameTitle } from './RenameTitle'
 import { SshHostDefault } from './SshHostDefault'
 import { HostFactsCard } from './SshHostFields'
+import { hostHasLogin } from './login'
 import { takeCheckRequest, type SshState } from './ssh-state'
 
 type Update = (next: SshStatus) => void
@@ -24,7 +25,7 @@ interface HostCheck {
   clear: () => void
 }
 
-/** Checks a host on demand: the host keys it offers and a login with its key. */
+/** Checks a host on demand: the host keys it offers and a login with its key or password. */
 function useHostCheck(alias: string): HostCheck {
   const [check, setCheck] = useState<SshCheck | null>(null)
   const [busy, setBusy] = useState(false)
@@ -103,7 +104,11 @@ function CheckResult({ check, onUpdate }: { check: SshCheck; onUpdate: Update })
 
 /** The host keys sandboxes pin for this host; a check fetches them and tries the host's key. */
 function HostKeysCard({ host, checker, onUpdate }: { host: SshHost; checker: HostCheck; onUpdate: Update }) {
-  const keyless = host.key_id === null
+  const keyless = !hostHasLogin(host)
+  const checkHint =
+    host.auth === 'password'
+      ? 'Fetch its host keys, and log in with its password once they are trusted, from this machine'
+      : 'Fetch its host keys and log in with its key, from this machine'
   const forget = async () => {
     try {
       await apiDelete(`/ssh/known-hosts?host=${encodeURIComponent(host.known_name)}`)
@@ -124,7 +129,7 @@ function HostKeysCard({ host, checker, onUpdate }: { host: SshHost; checker: Hos
     <SettingsCard
       title="Host keys"
       actions={
-        <Hint text={keyless ? 'Choose a key first' : 'Fetch its host keys and log in with its key, from this machine'}>
+        <Hint text={keyless ? 'Choose a key or a password first' : checkHint}>
           {keyless ? <span>{button}</span> : button}
         </Hint>
       }
@@ -232,12 +237,12 @@ function HostTitle({ host, onUpdate }: { host: SshHost; onUpdate: Update }) {
 function HostPage({ host, status, onUpdate }: { host: SshHost; status: SshStatus; onUpdate: Update }) {
   const checker = useHostCheck(host.alias)
   const { run } = checker
-  const hasKey = host.key_id !== null
+  const hasLogin = hostHasLogin(host)
   useEffect(() => {
-    if (hasKey && takeCheckRequest(host.alias)) {
+    if (hasLogin && takeCheckRequest(host.alias)) {
       run()
     }
-  }, [hasKey, host.alias, run])
+  }, [hasLogin, host.alias, run])
   return (
     <div className="space-y-4">
       <HostFactsCard

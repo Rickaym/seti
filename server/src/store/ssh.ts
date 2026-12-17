@@ -1,4 +1,4 @@
-import type { SshKeySource, SshKnownHost, SshOption } from '@seti/shared'
+import type { SshKeySource, SshKnownHost, SshLoginRefusal, SshOption } from '@seti/shared'
 import { now, sql, transaction, type Db } from '../db.js'
 
 /** A host as stored: its facts, user and key, without the defaults, routes and sets the views add. */
@@ -8,15 +8,21 @@ export interface SshHostRow {
   port: number
   user: string
   key_id: string | null
+  /** The id the host's sealed password is kept under; null for a key host. */
+  password_id: string | null
   jump: string | null
   options: SshOption[]
   created_at: string
   updated_at: string
 }
 
-export type SshHostFacts = Pick<SshHostRow, 'hostname' | 'port' | 'user' | 'key_id' | 'jump' | 'options'>
+export type SshHostFacts = Pick<
+  SshHostRow,
+  'hostname' | 'port' | 'user' | 'key_id' | 'password_id' | 'jump' | 'options'
+>
 
-const HOST_COLUMNS = sql`alias, hostname, port, username AS user, key_id, jump, options, created_at, updated_at`
+const HOST_COLUMNS = sql`alias, hostname, port, username AS user, key_id, password_id, jump, options, created_at,
+  updated_at`
 
 /** Names of the credentials whose set turns the host on. */
 async function setsOf(tx: Db, alias: string): Promise<string[]> {
@@ -37,20 +43,38 @@ export const sshHostStore = {
   },
   insert: async (alias: string, facts: SshHostFacts): Promise<void> => {
     const at = now()
-    await sql`INSERT INTO ssh_host (alias, hostname, port, username, key_id, jump, options, created_at, updated_at)
-      VALUES (${alias}, ${facts.hostname}, ${facts.port}, ${facts.user}, ${facts.key_id}, ${facts.jump},
-        ${optionsJson(facts.options)}, ${at}, ${at})`
+    await sql`INSERT INTO ssh_host (alias, hostname, port, username, key_id, password_id, jump, options, created_at,
+        updated_at)
+      VALUES (${alias}, ${facts.hostname}, ${facts.port}, ${facts.user}, ${facts.key_id}, ${facts.password_id},
+        ${facts.jump}, ${optionsJson(facts.options)}, ${at}, ${at})`
   },
   update: async (alias: string, facts: SshHostFacts): Promise<void> => {
     await sql`UPDATE ssh_host SET hostname = ${facts.hostname}, port = ${facts.port}, username = ${facts.user},
-      key_id = ${facts.key_id}, jump = ${facts.jump}, options = ${optionsJson(facts.options)}, updated_at = ${now()}
+      key_id = ${facts.key_id}, password_id = ${facts.password_id}, jump = ${facts.jump},
+      options = ${optionsJson(facts.options)}, updated_at = ${now()}
       WHERE alias = ${alias}`
   },
+  /** Why Seti stopped logging in to each host it stopped for, and when. */
+  refusals: async (): Promise<Map<string, SshLoginRefusal>> =>
+    new Map(
+      (
+        await sql<{ alias: string; reason: string; at: string }[]>`SELECT alias, login_refused AS reason,
+          login_refused_at AS at FROM ssh_host WHERE login_refused IS NOT NULL`
+      ).map(({ alias, reason, at }) => [alias, { reason, at }]),
+    ),
+  /** Records why Seti stopped logging in, or clears it with null; true when that changed anything. */
+  setRefused: async (alias: string, reason: string | null): Promise<boolean> =>
+    (
+      await sql`UPDATE ssh_host SET login_refused = ${reason}, login_refused_at = ${reason === null ? null : now()}
+        WHERE alias = ${alias} AND login_refused IS DISTINCT FROM ${reason} RETURNING alias`
+    ).length > 0,
   /** Moves a host and everything naming it to `next`; returns the sets that bundle it. */
   rename: async (alias: string, next: string): Promise<string[]> =>
     transaction(async (tx) => {
-      await tx`INSERT INTO ssh_host (alias, hostname, port, username, key_id, jump, options, created_at, updated_at)
-        SELECT ${next}, hostname, port, username, key_id, jump, options, created_at, ${now()}
+      await tx`INSERT INTO ssh_host (alias, hostname, port, username, key_id, password_id, jump, options, created_at,
+          updated_at, login_refused, login_refused_at)
+        SELECT ${next}, hostname, port, username, key_id, password_id, jump, options, created_at, ${now()},
+          login_refused, login_refused_at
         FROM ssh_host WHERE alias = ${alias}`
       await tx`UPDATE ssh_host SET jump = ${next} WHERE jump = ${alias}`
       await tx`UPDATE credential_access SET item = ${next} WHERE kind = 'ssh' AND item = ${alias}`
