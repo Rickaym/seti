@@ -274,3 +274,16 @@ export async function stopMaster(child: ChildProcess): Promise<void> {
   await exited
   clearTimeout(timer)
 }
+
+/** Waits, a little at most, until every line the master wrote has been read. */
+export const linesRead = async (child: ChildProcess) =>
+  child.stderr === null || child.stderr.readableEnded
+    ? Promise.resolve()
+    : Promise.race([
+        new Promise<void>((resolve) => {
+          child.stderr?.once('close', () => {
+            resolve()
+          })
+        }),
+        new Promise<void>((resolve) => setTimeout(resolve, 2000)),
+      ])

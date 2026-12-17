@@ -11,6 +11,7 @@ import { sandboxContext } from './session-options.js'
 import { stopSshAgents } from './ssh-agent.js'
 import { sshKeyService } from './ssh-key-service.js'
 import { loginLimits } from './ssh-master-budget.js'
+import { muxName } from './ssh-master.js'
 import { stopSshMasters } from './ssh-masters.js'
 import { acceptHostKeys, checkHost } from './ssh-scan.js'
 import { createSshHost, deleteSshHost, sshChanged, updateSshHost } from './ssh.js'
@@ -242,6 +243,31 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
       await gw.stop()
     }
   }, 90_000)
+
+  it('learns a gateway that takes two sessions per connection after one failed use, and says why', async () => {
+    const two = await passwordServer(root, 'two', CANARY, { gateway: { dropAtSession: 2 } })
+    const config = '-F "$HOME/.ssh/config"'
+    try {
+      await createSshHost('two', { ...fields(CANARY), port: two.port })
+      await acceptHostKeys([hostKey(root, 'two').line(two.port)])
+      await taskAccess.set(TASK_ID, 'ssh', 'two', true)
+      const uses = Array.from({ length: 8 }, (_, at) => `ssh ${config} two 'echo use-${String(at)}' 2>&1`)
+      const out = await inSandbox(uses.join('\n'))
+      expect(out.match(/use-\d/g)).toEqual(['use-0', 'use-1', 'use-3', 'use-4', 'use-5', 'use-6', 'use-7'])
+      expect(out).toContain('Seti is logged in to two now; run the command again.')
+      expect(two.logins()).toBe(4)
+    } finally {
+      await taskAccess.set(TASK_ID, 'ssh', 'two', null)
+      await deleteSshHost('two')
+      await two.stop()
+    }
+  }, 90_000)
+
+  it('says Seti is not answering when its wake socket is gone, not a stale line', async () => {
+    const out = await inSandbox(`"$HOME/.ssh/seti-why" ${muxName('files')} files gone.w; echo "rc=$?"`)
+    expect(out).toContain('Seti is not answering, as while it restarts; try files again in a few seconds.')
+    expect(out).toContain('rc=1')
+  }, 60_000)
 
   it('refuses a changed host key before it sends the password', async () => {
     await server.stop()
