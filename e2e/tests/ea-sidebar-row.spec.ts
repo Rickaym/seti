@@ -202,7 +202,9 @@ test('the chip changes colour gently, and at once with reduced motion', async ({
 test.describe('with the bot gone after the health check', () => {
   test.use({ allowedHttpStatuses: [503] })
 
-  test('setup reads as an off state and a failed call as a fault, each with its line', async ({ page }) => {
+  test('a failed call is a fault with its line, and setup an off state of one row that opens the fix', async ({
+    page,
+  }) => {
     let health: EaHealth = READY
     await page.route('**/api/ea/health', async (route) => route.fulfill({ json: health }))
     await page.route('**/api/ea/ice', async (route) =>
@@ -223,11 +225,23 @@ test.describe('with the bot gone after the health check', () => {
 
     health = { ...READY, configured: false, missing: ['OPENAI_API_KEY'] }
     await page.reload()
-    await expectState(page, 'EA, not set up', 'Add its keys in Settings, EA')
+    await expectState(page, 'EA, not set up', '')
     await expect(chip(page)).toHaveAttribute('data-tone', 'quiet')
     await expect(chip(page).getByTestId('ea-row-word')).toHaveCSS('color', muted)
     await expect(startButton(page)).toHaveCount(0)
-    expectGrown(await frame(page), rest)
+    expect(await frame(page)).toEqual(rest)
+    await expect(rowButton(page)).toHaveAccessibleDescription('Add its keys in Settings, EA')
+    await expectHint(page, rowButton(page), 'Add its keys in Settings, EA')
+    await rowButton(page).click()
+    await expect(page).toHaveURL(/#settings\/ea$/)
+    await expect(page.getByRole('main').getByRole('region', { name: 'EA setup' })).toBeVisible()
+
+    health = { ...READY, configured: false, missing: ['ELEVENLABS_API_KEY'] }
+    await page.goto('/#home')
+    await page.reload()
+    await expectState(page, 'EA, not set up', '')
+    await rowButton(page).click()
+    await expect(page).toHaveURL(/#ea$/)
   })
 })
 

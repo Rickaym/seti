@@ -5055,20 +5055,21 @@ Optional and off by default: a maintenance session per agent that consolidates i
   then the inbox count and the call buttons; under them one line, cut off with the whole of it in
   a tooltip. At rest the chip is quiet, on the muted surface with a still light and no level: it
   says Ready with no line, so it is one row, and the call button at its end; Not running or
-  Not set up with where to fix it, as an off state; or, only for a call the user started, Call
-  failed with the error, in the error colour. While the EA is live (a call is on or starting, or
+  Not set up, as an off state of the same one row whose tooltip and description say where to fix
+  it, and while the EA can neither call nor chat a press opens Settings, EA instead of the EA page;
+  or, only for a call the user started, Call failed with the error, in the error colour. While the EA is live (a call is on or starting, or
   the browser waits for a click before the EA can listen) the chip takes the card surface: the
   state in words such as Listening or EA speaking with the voice level, mute and hang up where
   the call button stood, and on its line the call's latest words or the click-to-listen prompt.
   Colours change between states, gently and at once with reduced motion; a line, when there is
   one, adds its height above the chip's foot, so the tools under the chip never move. The chip opens no card on hover or focus; its tooltip says only that it opens
-  the EA, and the EA page holds the call's state, level, Mute, Sleep, Audio and Hang up and the
+  the EA, or the fix while it is off, and the EA page holds the call's state, level, Mute, Sleep, Audio and Hang up and the
   EA's settings. The open button's name says the state, such as "EA, ready" or "EA, listening",
   and each change of the live state is announced once, politely, to screen readers. Collapsed to
   a rail, the EA's icon sits above the tools' column with the shape at its corner, breathing
   while the EA is live, and its name states the state as the chip's does; a press opens the EA
   page. More's EA row shows
-  the state as a shape and a word or its inbox count; while the EA needs setup, the call shortcut and the palette's Start EA
+  the state as a shape and a word or its inbox count, and opens what the chip's press opens; while the EA needs setup, the call shortcut and the palette's Start EA
   call open the EA page, whose setup card says what is missing; More then leaves the EA out of its settings groups, since the EA's page
   opens its settings. Collapsed to a rail, every item shares one centre line, scrolling agents
   included, and the foot is, under the EA, the Status button under the same rule, the mods'

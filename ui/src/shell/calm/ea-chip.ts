@@ -16,6 +16,8 @@ export interface ChipLook {
   caption: boolean
   /** The open button's accessible name, which says the state, such as "EA, listening". */
   name: string
+  /** An off state's way out, said in the tooltip and to screen readers instead of a line. */
+  fix: string | null
 }
 
 const lower = (word: string) => word.charAt(0).toLowerCase() + word.slice(1)
@@ -32,6 +34,7 @@ function liveLook(call: CallState): ChipLook {
     line: said === null ? `Hang up with ${CALL_SHORTCUT.label}` : `${SPEAKER[said.kind]}: ${said.text}`,
     caption: said !== null,
     name: named(label === 'EA speaking' ? 'Speaking' : label),
+    fix: null,
   }
 }
 
@@ -42,7 +45,10 @@ const quiet = (word: string, line: string): ChipLook => ({
   line,
   caption: false,
   name: named(word),
+  fix: null,
 })
+
+const off = (word: string, fix: string): ChipLook => ({ ...quiet(word, ''), fix })
 
 /**
  * The chip's look: a call's state while one runs, then a wait for a click, else the rest, where
@@ -57,8 +63,8 @@ export function chipLook(call: CallState, need: SetupNeed | null, waiting: boole
   }
   if (need !== null) {
     return need.kind === 'down'
-      ? quiet('Not running', 'Set it up in Settings, EA')
-      : quiet('Not set up', 'Add its keys in Settings, EA')
+      ? off('Not running', 'Set it up in Settings, EA')
+      : off('Not set up', 'Add its keys in Settings, EA')
   }
   if (idleLook(call.phase, false, call.failure?.auto === true) === 'failed') {
     return { ...quiet('Call failed', call.error ?? 'The last call failed'), tone: 'fault', light: 'bad' }

@@ -93,6 +93,7 @@ async function inViewport(page: Page, locator: Locator): Promise<boolean> {
 }
 
 test('the tab bar holds the main sections and More the rest, which gives way on a section change', async ({ page }) => {
+  await page.route('**/api/ea/health', async (route) => route.fulfill({ json: READY }))
   await page.goto('/#agents')
   await expect(page.getByRole('complementary')).toBeHidden()
   await expect(tabs(page).getByRole('button')).toHaveText(['Agents', 'Home', 'New agent', 'Requests', 'More'])

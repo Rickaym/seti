@@ -183,7 +183,8 @@ test('missing keys make the EA chip say it is not set up, and it leads to the se
   })
   await page.goto('/#agents')
   await expect(rowButton(page)).toHaveAccessibleName('EA, not set up')
-  await expect(eaRow(page).getByTestId('ea-row-line')).toHaveText('Add its keys in Settings, EA')
+  await expect(rowButton(page)).toHaveAccessibleDescription('Add its keys in Settings, EA')
+  await expect(eaRow(page).getByTestId('ea-row-line')).toHaveCount(0)
   await expect(eaRow(page).getByRole('button', { name: 'Start an EA call' })).toHaveCount(0)
 
   await page.keyboard.press('Control+Shift+E')
@@ -205,7 +206,8 @@ test('missing keys make the EA chip say it is not set up, and it leads to the se
 test('a bot that is not running says so, and the settings show how to start the service', async ({ page }) => {
   await page.goto('/#agents')
   await expect(rowButton(page)).toHaveAccessibleName('EA, not running')
-  await expect(eaRow(page).getByTestId('ea-row-line')).toHaveText('Set it up in Settings, EA')
+  await expect(rowButton(page)).toHaveAccessibleDescription('Set it up in Settings, EA')
+  await expect(eaRow(page).getByTestId('ea-row-line')).toHaveCount(0)
   const setup = await openSetup(page)
   await expect(setup).toContainText('The EA is not running')
   await expect(setup).toContainText('Nothing answers at')

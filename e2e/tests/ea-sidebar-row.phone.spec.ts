@@ -1,3 +1,4 @@
+import type { EaHealth } from '@seti/shared'
 import { openReadyEa } from './support/calm-ea.js'
 import { expect, test } from './support/fixtures.js'
 import { appHeader, menu, menuButton } from './support/frame.js'
@@ -26,4 +27,18 @@ test('on a phone there is no EA row, a live call stays one mark at the strip end
   await page.goto('/#ea')
   await page.getByRole('main').getByRole('region', { name: 'Live call' }).getByRole('button', { name: 'Hang up' }).tap()
   await expect(mark).toBeHidden()
+})
+
+test("on a phone, More's row of an EA that is not set up is one row, and its tap opens the fix", async ({ page }) => {
+  const missing: EaHealth = { ok: true, configured: false, missing: ['OPENAI_API_KEY'], model: '', turn: true }
+  await page.route('**/api/ea/health', async (route) => route.fulfill({ json: missing }))
+  await page.goto('/#home')
+  await menuButton(page).tap()
+  const row = menu(page).getByRole('button', { name: /^EA/ }).first()
+  await expect(row).toContainText('Setup')
+  const shortcuts = menu(page).getByRole('button', { name: 'Shortcuts', exact: true })
+  expect((await row.boundingBox())?.height).toBe((await shortcuts.boundingBox())?.height)
+  await row.tap()
+  await expect(page).toHaveURL(/#settings\/ea$/)
+  await expect(page.getByRole('main').getByRole('region', { name: 'EA setup' })).toBeVisible()
 })

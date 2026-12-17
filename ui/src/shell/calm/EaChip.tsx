@@ -10,11 +10,11 @@ import type { EaNavState } from '@/components/ea/ea-nav-state'
 import { setupNeed, useEaHealth } from '@/components/ea/useEaHealth'
 import { MarkdownLine } from '@/components/markdown-text/MarkdownText'
 import { plainLine } from '@/components/markdown-text/parsed'
-import { chordAria, chordLabel, sectionChord } from '@/components/shortcuts/chords'
-import { navigate } from '@/lib/route'
+import { chordAria, chordLabel, sectionChord, type Chord } from '@/components/shortcuts/chords'
 import type { SidebarItem } from '@/lib/sections'
 import { cn } from '@/lib/utils'
 import { chipLook, type ChipLook, type ChipTone } from './ea-chip'
+import { openEa } from './open-ea'
 
 const SURFACE: Record<ChipTone, string> = {
   live: 'bg-surface-raised shadow-raised',
@@ -28,7 +28,7 @@ const WORD: Record<ChipTone, string> = {
   fault: 'text-destructive',
 }
 
-/** The line under the state: the call's latest words, a wait for a click, or a fix; none at rest. */
+/** The line under the state: a call's words, a wait for a click or a failed call's reason. */
 function Line({ look, prompt }: { look: ChipLook; prompt: boolean }) {
   if (prompt) {
     return (
@@ -57,6 +57,8 @@ function Line({ look, prompt }: { look: ChipLook; prompt: boolean }) {
   )
 }
 
+const openHint = (chord: Chord | null) => (chord === null ? 'Open the EA' : `Open the EA (${chordLabel(chord)})`)
+
 interface ChipProps {
   item: SidebarItem
   current: boolean
@@ -65,12 +67,14 @@ interface ChipProps {
 }
 
 /**
- * The EA's one chip: the light, EA and its state, which open the EA; then the unread count and
- * the call buttons; under them one line while there is something to say, and none at rest.
+ * The EA's one chip: the light, EA and its state, which open the EA (see `openEa`); then the
+ * unread count and the call buttons; under them one line while a call is live or failed, and
+ * none at rest or while the EA is off, whose fix is in the tooltip.
  */
 export function EaChip({ item, current, state, live }: ChipProps) {
   const call = useEaCall()
-  const need = setupNeed(useEaHealth().state)
+  const health = useEaHealth().state
+  const need = setupNeed(health)
   const prompt = useAutoJoinStatus() === 'needs-gesture' || call.audioBlocked
   const look = chipLook(call, need, live)
   const active = callActive(call.phase)
@@ -87,14 +91,14 @@ export function EaChip({ item, current, state, live }: ChipProps) {
       )}
     >
       <div className="flex items-center gap-0.5 p-1">
-        <Hint text={chord === null ? 'Open the EA' : `Open the EA (${chordLabel(chord)})`}>
+        <Hint text={look.fix ?? openHint(chord)}>
           <button
             type="button"
             aria-label={look.name}
             aria-current={current ? 'page' : undefined}
             aria-keyshortcuts={chord === null ? undefined : chordAria(chord)}
             onClick={() => {
-              navigate('ea')
+              openEa(health)
             }}
             className="focus-ring flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 text-left transition-colors hover:bg-accent aria-[current=page]:bg-accent pointer-coarse:h-11"
           >

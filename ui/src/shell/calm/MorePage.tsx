@@ -4,16 +4,18 @@ import { CalmPageBar } from '@/components/CalmPageBar'
 import { NavBottomViews } from '@/components/NavBottomViews'
 import { EaRowState } from '@/components/ea/EaNavState'
 import { useEaNavState } from '@/components/ea/ea-nav-state'
+import { useEaHealth } from '@/components/ea/useEaHealth'
 import { openPalette } from '@/components/palette/palette-store'
 import { openGuide } from '@/components/shortcuts/guide-store'
 import { StatusBlock } from '@/components/status-bar/StatusSection'
 import { useTheme } from '@/components/theme/theme-context'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
-import { navigate, type Route } from '@/lib/route'
+import type { Route } from '@/lib/route'
 import { cn } from '@/lib/utils'
 import { SettingsGroupsNav } from '@/panels/settings/SettingsGroupsNav'
 import { ToolGrid } from './ToolGrid'
+import { openEa } from './open-ea'
 
 /** A card of More, in the gutter and corners of the settings groups' cards below it. */
 const CARD = 'mx-3 shrink-0 rounded-card border border-border bg-popover'
@@ -41,6 +43,7 @@ function Row({ icon: Icon, label, end, onSelect }: RowProps) {
 /** The EA's row under More, with what the EA is doing at its end, as in the sidebar. */
 function EaMoreRow({ onPick }: { onPick: () => void }) {
   const state = useEaNavState()
+  const health = useEaHealth().state
   return (
     <Row
       icon={Headset}
@@ -53,7 +56,7 @@ function EaMoreRow({ onPick }: { onPick: () => void }) {
       }
       onSelect={() => {
         onPick()
-        navigate('ea')
+        openEa(health)
       }}
     />
   )
