@@ -26,7 +26,7 @@ function SessionRow({
       data-session-id={row.id}
       className={cn(
         'flex items-start gap-2.5 border-border',
-        'mx-2 rounded-[10px] border-b-0 px-2.5 py-2.5 hover:bg-accent/60',
+        'mx-2 rounded-lg border-b-0 px-2.5 py-2.5 hover:bg-accent/60',
         focused && 'bg-accent hover:bg-accent',
       )}
     >

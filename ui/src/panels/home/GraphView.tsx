@@ -53,7 +53,7 @@ export function GraphView({
   const [shown, setShown] = useState<Shown | null>(null)
   const reduced = usePrefersReducedMotion()
   const coarse = useCoarsePointer()
-  const { scheme, themeId, flavour, accent } = useTheme()
+  const { scheme, themeId, flavour, accent, look } = useTheme()
   const node = shown === null ? undefined : model.nodes.find((candidate) => candidate.id === shown.id)
   const pinned = node !== undefined && shown?.pinned === true
   const docked = pinned && coarse
@@ -103,7 +103,7 @@ export function GraphView({
     return () => {
       cancelAnimationFrame(frame)
     }
-  }, [scheme, themeId, flavour, accent])
+  }, [scheme, themeId, flavour, accent, look])
 
   useEffect(() => {
     graphRef.current?.setModel(model)

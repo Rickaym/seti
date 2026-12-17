@@ -40,7 +40,7 @@ const SKIP_WORDS: Record<string, string> = {
 /** One measured result over the log's days: a figure and what it is made of. */
 function Result({ label, value, detail }: { label: string; value: string; detail: string }) {
   return (
-    <div className="min-w-0 border border-border rounded-[14px] bg-card px-3.5 py-3">
+    <div className="min-w-0 border border-border rounded-xl bg-card px-3.5 py-3">
       <p className="text-muted-foreground text-meta">{label}</p>
       <p className="tabular-nums mt-0.5 font-prose text-heading font-medium">{value}</p>
       <p className="text-meta break-words text-muted-foreground mt-1 leading-snug">{detail}</p>
@@ -100,7 +100,7 @@ function Trend({ nights }: { nights: DreamLogNight[] }) {
     return null
   }
   return (
-    <section aria-label="Trend" className="grid gap-3 rounded-[14px] border border-border bg-card px-3.5 py-3">
+    <section aria-label="Trend" className="grid gap-3 rounded-xl border border-border bg-card px-3.5 py-3">
       <Bars label="Cost" values={oldest.map((n) => n.cost_usd)} text={dollars} />
     </section>
   )
@@ -176,7 +176,7 @@ interface NightProps {
 function Night({ api, night, open, onChange }: NightProps) {
   const left = skippedText(night.skipped)
   return (
-    <details open={open} className="border-border overflow-hidden rounded-[16px] border bg-card">
+    <details open={open} className="border-border overflow-hidden rounded-card border bg-card">
       <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm px-4">
         <Moon aria-hidden className="size-4 shrink-0 text-muted-foreground block" />
         <span className="tabular-nums font-semibold">{night.night}</span>
@@ -218,7 +218,7 @@ function Notes({ api, notes, onChange }: { api: UiModApi; notes: NoteCleanups; o
       })
   }
   return (
-    <section aria-label="Notes" className="grid gap-2 rounded-[14px] border border-border bg-card px-3.5 py-3">
+    <section aria-label="Notes" className="grid gap-2 rounded-xl border border-border bg-card px-3.5 py-3">
       {notes.pending > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="min-w-0 flex-1 text-meta text-muted-foreground">{pendingText(notes.pending)}</p>

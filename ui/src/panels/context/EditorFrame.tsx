@@ -148,7 +148,7 @@ export function CodeArea({
       boxClassName="flex-1 min-h-60"
       className={cn(
         'min-h-0 flex-1 resize-none font-mono [field-sizing:fixed]',
-        'rounded-[14px]! bg-code px-4 py-3.5 text-ui leading-relaxed dark:bg-code',
+        'rounded-xl! bg-code px-4 py-3.5 text-ui leading-relaxed dark:bg-code',
       )}
       value={value}
       placeholder={placeholder}

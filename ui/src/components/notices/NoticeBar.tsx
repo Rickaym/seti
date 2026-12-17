@@ -189,7 +189,7 @@ export function NoticeBar({ pending, entries, main, hidden, onOpen }: BarProps) 
       {...entryData(newest, hidden)}
       className={cn(
         'fixed left-[calc(1rem+env(safe-area-inset-left))] box-content flex h-11 items-center border bg-popover text-popover-foreground typing:hidden',
-        'rounded-[14px] border-input shadow-xl data-[notice-tone=failure]:border-destructive/45',
+        'rounded-xl border-input shadow-xl data-[notice-tone=failure]:border-destructive/45',
         (newest === undefined || hidden) && 'hidden',
       )}
       style={{ bottom: spot.bottom, right: spot.right, zIndex: Z_NOTICES }}

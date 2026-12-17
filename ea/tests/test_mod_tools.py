@@ -259,6 +259,21 @@ async def test_picking_a_theme_needs_no_yes_and_keeps_options_left_out() -> None
     assert "The Catppuccin theme has no accent red; it offers mauve and teal." in refused.text
 
 
+async def test_the_classic_look_turns_on_without_a_yes_and_shows_in_the_overview() -> None:
+    fake = ThemesFake()
+    fake.user["theme"] = {"id": "default", "flavour": None, "accent": None}
+    tools = themed_tools(fake)
+    done = await tools.call("set_mod_enabled", {"look": "Classic"})
+    assert done.text == "Seti shows the Default theme with the Classic look on every device."
+    assert done.summary == "Look set to classic"
+    assert fake.user["theme"] == {"id": "default", "flavour": None, "accent": None, "look": "classic"}
+    overview = await tools.call("seti_overview", {"mods": True})
+    assert "The theme is Default with the Classic look." in overview.text.splitlines()
+    refused = await tools.call("set_mod_enabled", {"look": "neon"})
+    assert refused.ok is False
+    assert "Seti has no neon look; it offers calm and classic." in refused.text
+
+
 async def test_a_theme_whose_mod_is_off_is_refused_with_the_reason() -> None:
     fake = ThemesFake(running=False)
     refused = await themed_tools(fake).call("set_mod_enabled", {"theme": "Catppuccin"})

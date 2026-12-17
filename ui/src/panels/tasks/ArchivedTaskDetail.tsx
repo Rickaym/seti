@@ -166,7 +166,7 @@ export function ArchivedTaskDetail({ task }: { task: ArchivedTaskEntry }) {
             <p className="text-sm text-muted-foreground">The transcript is empty.</p>
           )}
         </TranscriptPane>
-        <p className="mx-8 mb-4.5 shrink-0 items-center gap-2.5 rounded-[14px] bg-accent px-4 py-3 text-sm text-muted-foreground flex max-md:mx-2.5 max-md:mb-2 md:mx-auto md:w-[calc(100%-4rem)] md:max-w-180">
+        <p className="mx-8 mb-4.5 shrink-0 items-center gap-2.5 rounded-xl bg-accent px-4 py-3 text-sm text-muted-foreground flex max-md:mx-2.5 max-md:mb-2 md:mx-auto md:w-[calc(100%-4rem)] md:max-w-reading">
           <Archive aria-hidden className="size-4 shrink-0" />
           Restore to continue: Seti brings back its work and resumes the session.
         </p>

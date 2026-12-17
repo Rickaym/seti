@@ -22,8 +22,16 @@ export interface GraphInk {
   /** The ring of an agent that needs the user, in the attention colour. */
   needsYou: string
   destructive: string
+  /** The interface's family for labels, so a look's type reaches the canvas too. */
+  family: string
   /** An agent's stripe, or the muted colour for an agent without one. */
   agent: (color: AgentColor | null) => string
+}
+
+/** The family the interface sets its labels in, as the look on <html> chooses it. */
+function fontFamily(): string {
+  const family = getComputedStyle(document.documentElement).getPropertyValue('--font-sans').trim()
+  return family === '' ? 'sans-serif' : family
 }
 
 /** Reads the theme now on <html>; call it again after the theme changes. */
@@ -42,6 +50,7 @@ export function readGraphInk(): GraphInk | null {
     card: hexOf(tokens['--card']),
     needsYou: hexOf(tokens['--attention']),
     destructive: hexOf(tokens['--destructive']),
+    family: fontFamily(),
     agent: (color) => {
       if (color === null) {
         return muted

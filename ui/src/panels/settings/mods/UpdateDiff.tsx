@@ -26,7 +26,7 @@ function DiffRows({ rows }: { rows: DiffRow[] }) {
       aria-label="Diff"
       // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrolling region needs keyboard focus
       tabIndex={0}
-      className="focus-ring-inset min-h-0 flex-1 overflow-auto overscroll-contain rounded-[10px] border border-border bg-code py-0.5 font-mono text-xs"
+      className="focus-ring-inset min-h-0 flex-1 overflow-auto overscroll-contain rounded-lg border border-border bg-code py-0.5 font-mono text-xs"
     >
       <div className="w-max min-w-full">
         {rows.map((row, at) => (

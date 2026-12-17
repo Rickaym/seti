@@ -79,7 +79,10 @@ export function sideChatView(api: UiModApi, chats: SideChats): ComponentType<Mod
     return (
       <div className="space-y-2" data-testid="side-chat-exchange">
         {label !== null && <p className="ml-6 text-meta text-muted-foreground text-right">{label}</p>}
-        <div className="border-primary/30 whitespace-pre-wrap ml-auto w-fit max-w-[85%] rounded-[18px_18px_6px_18px] border-0 bg-accent px-3.5 py-2 text-ui">
+        <div
+          data-own-bubble=""
+          className="border-primary/30 whitespace-pre-wrap ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm border-0 bg-accent px-3.5 py-2 text-ui"
+        >
           {question}
         </div>
         {reads.map((read, i) => (

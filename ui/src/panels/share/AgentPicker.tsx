@@ -91,7 +91,7 @@ export function AgentPicker({ tasks, picked, onPick, onNewAgent, newAgentBlocked
   return (
     <section
       aria-label="Send to"
-      className="flex min-h-60 flex-col border border-border overflow-hidden rounded-[16px] bg-popover"
+      className="flex min-h-60 flex-col border border-border overflow-hidden rounded-card bg-popover"
     >
       <div className="relative border-b border-border px-3 py-2.5">
         <Search className="pointer-events-none absolute top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground left-5.5" />

@@ -165,7 +165,7 @@ export function ShareForm({ share }: { share: Share }) {
             From another app: files, text or a link. Pick an agent, or start a new one.
           </p>
         </div>
-        <div className="relative shrink-0 border border-border focus-within:border-ring overflow-hidden rounded-[16px] bg-popover">
+        <div className="relative shrink-0 border border-border focus-within:border-ring overflow-hidden rounded-card bg-popover">
           {files > 0 && (
             <div className="px-2 pt-2">
               <DraftAttachments attachments={chips} />
@@ -213,7 +213,7 @@ export function ShareForm({ share }: { share: Share }) {
             idle={sendNote(picked, tasks.find((task) => task.id === picked)?.title, attachments.pending)}
           />
           <Button
-            className="ml-auto shrink-0 h-8 rounded-[12px] px-4 pointer-coarse:h-11"
+            className="ml-auto shrink-0 h-8 rounded-panel px-4 pointer-coarse:h-11"
             disabled={!ready}
             onClick={() => void send()}
           >

@@ -7,13 +7,20 @@ test.afterEach(async ({ request }) => {
   await resetThemes(request)
 })
 
-for (const id of BUNDLED_THEMES) {
-  test(`${id} keeps attention, running and failures apart and readable`, async ({ page, request }) => {
-    await chooseTheme(request, id)
+const CASES = BUNDLED_THEMES.flatMap((id) => [
+  { id, look: 'calm', name: id },
+  { id, look: 'classic', name: `${id} with the Classic look` },
+])
+
+for (const { id, look, name } of CASES) {
+  test(`${name} keeps attention, running and failures apart and readable`, async ({ page, request }) => {
+    await chooseTheme(request, id, look)
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme })
       await page.goto('/#settings/general')
       await expect(page.locator('html')).toHaveAttribute('data-theme', id)
+      const marked = expect(page.locator('html'))
+      await (look === 'classic' ? marked.toHaveAttribute('data-look', look) : marked.not.toHaveAttribute('data-look'))
       await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${scheme}\\b`))
       const attention = await tokenColour(page, '--attention')
       expect(attention, `${scheme} attention apart from running`).not.toBe(await tokenColour(page, '--running'))

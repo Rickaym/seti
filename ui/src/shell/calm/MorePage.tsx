@@ -16,7 +16,7 @@ import { SettingsGroupsNav } from '@/panels/settings/SettingsGroupsNav'
 import { ToolGrid } from './ToolGrid'
 
 /** A card of More, in the gutter and corners of the settings groups' cards below it. */
-const CARD = 'mx-3 shrink-0 rounded-[1rem] border border-border bg-popover'
+const CARD = 'mx-3 shrink-0 rounded-card border border-border bg-popover'
 
 const ROW = 'focus-ring-inset flex min-h-12 w-full items-center gap-3 px-4 text-left text-ui hover:bg-accent'
 

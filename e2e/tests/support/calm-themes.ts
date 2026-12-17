@@ -4,8 +4,8 @@ import { expect } from './fixtures.js'
 /** The themes Seti bundles, each with the flavour and accent it falls back to. */
 export const BUNDLED_THEMES = ['default', 'catppuccin.catppuccin', 'claude-theme.claude'] as const
 
-export async function chooseTheme(request: APIRequestContext, id: string): Promise<void> {
-  const theme = { id, flavour: null, accent: null }
+export async function chooseTheme(request: APIRequestContext, id: string, look = 'calm'): Promise<void> {
+  const theme = { id, flavour: null, accent: null, look }
   expect((await request.put('/api/user', { data: { theme } })).ok()).toBe(true)
 }
 

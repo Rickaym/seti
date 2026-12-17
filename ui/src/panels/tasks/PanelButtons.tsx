@@ -1,5 +1,6 @@
 import { FileDiff, FolderOpen, SquareTerminal } from 'lucide-react'
 import { Hint } from '@/components/Hint'
+import { useTheme } from '@/components/theme/theme-context'
 import { Button } from '@/components/ui/button'
 import type { AgentPanel, PanelTab } from '@/panels/tasks/agent-panel'
 import { TERMINAL_SHORTCUT } from '@/panels/terminal/terminal-shortcut'
@@ -15,12 +16,14 @@ interface PanelButtonProps {
   keys?: string
 }
 
+/** The Classic look words each button, dropping the word where the header runs short of room. */
 function PanelButton({ panel, tab, label, hint, icon: Icon, keys }: PanelButtonProps) {
+  const worded = useTheme().look === 'classic'
   return (
     <Hint text={hint}>
       <Button
         variant="ghost"
-        size="icon-sm"
+        size={worded ? 'sm' : 'icon-sm'}
         aria-label={label}
         aria-pressed={panel.shown === tab}
         aria-keyshortcuts={keys}
@@ -30,6 +33,7 @@ function PanelButton({ panel, tab, label, hint, icon: Icon, keys }: PanelButtonP
         }}
       >
         <Icon />
+        {worded && <span className="@max-[60rem]/agent:hidden">{label}</span>}
       </Button>
     </Hint>
   )
