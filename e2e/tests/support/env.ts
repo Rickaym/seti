@@ -40,7 +40,7 @@ export const paths = {
   /** Where the update check finds a newer Seti. */
   sourceOrigin: path.join(root, 'seti-source-origin.git'),
   userClaudeMd: path.join(home, '.claude', 'CLAUDE.md'),
-  plugin: path.join(root, 'e2e-plugin'),
+  plugin: path.join(home, '.local', 'share', 'e2e-plugin'),
   credentials: path.join(root, 'credentials'),
   /** The free space the server reads for every disk, in place of the host's. */
   disk: path.join(root, 'disk.json'),

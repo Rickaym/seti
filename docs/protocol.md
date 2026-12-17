@@ -1350,7 +1350,11 @@ interrupted only for that.
   roots, and the top-level home folders while any agent has home access). Settings, Plugins MUST
   say on each installed plugin from a refused folder that agents do not load it and why, as an off
   state. A folder gone by the time the sandbox starts leaves its plugins out and does not stop the
-  start. Codex and Gemini agents and bare sessions get none.
+  start. Codex and Gemini agents and bare sessions get none. The same check MUST hold for each Seti
+  default plugin's folder whenever an agent's plugins are read, sandboxed or not and capability
+  probes included, so a default whose folder an agent can write by then is left out of that start
+  with the reason on its row in Settings, Plugins; adding a default from a refused folder MUST fail
+  with the reason.
   Why: Claude Code loads a local marketplace's plugins from that folder, not from its own cache,
   and a plugin's hooks and servers run in every Claude Code agent with that agent's access, so a
   folder one agent writes would carry its code into the others.

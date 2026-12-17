@@ -12,6 +12,7 @@ import './runner.js'
 import type * as SessionOptions from './session-options.js'
 import { sandboxContext } from './session-options.js'
 import { agentRoots } from './store/agent-roots.js'
+import { setiPlugins } from './store/plugins.js'
 import { sandboxPolicy } from './store/sandbox.js'
 import { removeTaskSandbox, taskSandbox } from './task-sandbox.js'
 
@@ -163,6 +164,26 @@ describe.skipIf(!available)("the user's Claude Code plugins in a sandbox", () =>
     fs.renameSync(aside, market)
     expect(out).toBe('started\n')
     expect(code).toBe(0)
+  })
+
+  it("drop a Seti default from a rooted agent's next start once another agent can write it", async () => {
+    const shared = path.join(home, 'local-plugins')
+    const dir = path.join(shared, 'helper')
+    fs.mkdirSync(path.join(dir, '.claude-plugin'), { recursive: true })
+    fs.writeFileSync(path.join(dir, '.claude-plugin', 'plugin.json'), '{"name":"local-helper"}\n')
+    const plugin = await setiPlugins.create({ name: 'local-helper', path: dir, version: null, description: '' })
+    const writer = `writer-${String(Date.now())}`
+    try {
+      const before = await inSandbox(rooted, `cat '${path.join(dir, '.claude-plugin', 'plugin.json')}'`)
+      expect(before.out).toBe('{"name":"local-helper"}\n')
+      await tasks.insert({ id: writer, title: writer, repo_id: null, cwd: shared, worktree: false, pr_urls: [] })
+      const after = await inSandbox(rooted, `test -e '${dir}' && echo SHOWN; echo started`)
+      expect(after.out).toBe('started\n')
+      expect(after.code).toBe(0)
+    } finally {
+      await tasks.remove(writer)
+      await setiPlugins.remove(plugin.id)
+    }
   })
 
   it('show an older agent the same marketplace, still read-only', async () => {

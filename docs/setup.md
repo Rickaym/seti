@@ -848,6 +848,13 @@ logins, browser profiles, key stores, and Seti's or Claude Code's own data. Plug
 folder load in your terminal but not in agents, and their row in Settings, Plugins says why; move
 the marketplace somewhere no agent works and add it again.
 
+The same rules hold for a Seti default's folder, sandboxed or not. Local refuses such a folder
+with the reason, and a default whose folder later becomes one an agent can write, for example
+because an agent starts working in it, is left out of every agent from its next start, with the
+reason on its row. Keep plugin folders out of agents' working folders and, while any agent has
+home access, out of the home's top-level folders: a dot folder such as `~/.local/share/plugins`
+works.
+
 Add lists the plugins the configured marketplaces offer, and Install runs
 `claude plugin install <name>@<marketplace>` at user scope. Plugins run third-party code on the host
 as the Seti user, so install only ones you trust. Marketplaces takes a GitHub `owner/repo`, a git

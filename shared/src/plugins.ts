@@ -21,6 +21,8 @@ export interface SetiPluginView extends SetiPlugin {
   components: PluginComponents | null
   /** Why the folder no longer loads, e.g. it was moved; null when it looks fine. */
   problem: string | null
+  /** Why agents do not load it, such as a folder an agent can write; null when they do. */
+  agents_problem: string | null
 }
 
 /** A plugin installed into Claude Code; Seti tasks load the enabled ones through user settings. */

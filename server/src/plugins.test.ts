@@ -7,8 +7,10 @@ import { asAgent } from './access.js'
 import { createApp } from './app.js'
 import { tasks } from './db.js'
 import type { HttpError } from './http.js'
+import { sandboxPlanFor } from './launch-plan.js'
 import type { DetailsTarget, PluginCli } from './plugin-cli.js'
 import { readPluginFolder, resolvePluginPath } from './plugin-folder.js'
+import type { AgentsView } from './plugin-sources.js'
 import { pluginStateFiles, stateWatch } from './plugin-state.js'
 import {
   addDefaultPlugin,
@@ -20,8 +22,10 @@ import {
   taskPluginConfigs,
   taskPluginsOff,
 } from './plugins.js'
+import type * as SessionOptions from './session-options.js'
 import { auditEvents } from './store/audit.js'
 import { setiPlugins, taskPluginChoices } from './store/plugins.js'
+import { sandboxPolicy } from './store/sandbox.js'
 import { userApi } from './test-api.js'
 import { EA_AUTH } from './test-auth.js'
 
@@ -33,6 +37,11 @@ const scratch = await vi.hoisted(async () => {
   process.env.SETI_HOME = nodePath.join(root, 'seti')
   process.env.SETI_CLAUDE_HOME = nodePath.join(root, 'claude')
   return root
+})
+
+vi.mock('./session-options.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof SessionOptions>()
+  return { ...actual, sandboxContext: () => ({ ...actual.sandboxContext(), home: scratch }) }
 })
 
 /** Sessions whose turns end at once; the options of each session start are kept. */
@@ -52,6 +61,9 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => ({
   },
 }))
 
+const work = path.join(scratch, 'work')
+fs.mkdirSync(work, { recursive: true })
+
 afterAll(() => {
   fs.rmSync(scratch, { recursive: true, force: true })
 })
@@ -66,6 +78,18 @@ function makePlugin(name: string, manifest: unknown = { name, version: '1.0.0', 
   fs.writeFileSync(path.join(dir, '.claude-plugin', 'plugin.json'), JSON.stringify(manifest))
   return dir
 }
+
+function makeShared(root: string, name: string): string {
+  const dir = path.join(root, name)
+  fs.mkdirSync(path.join(dir, '.claude-plugin'), { recursive: true })
+  fs.writeFileSync(path.join(dir, '.claude-plugin', 'plugin.json'), JSON.stringify({ name, version: '1.0.0' }))
+  return dir
+}
+
+const fakeListingCli = () => ({
+  installed: async () => Promise.resolve([]),
+  components: async () => Promise.resolve(null),
+})
 
 const rejection = (fn: () => unknown): HttpError => {
   try {
@@ -276,7 +300,7 @@ describe('plugins of a task', () => {
     const task = await send<Task>('POST', '/tasks', {
       title: 'With plugins',
       prompt: 'Go',
-      cwd: scratch,
+      cwd: work,
       disabled_plugin_ids: [skipped.id],
     })
     expect(task.status).toBe(200)
@@ -317,7 +341,7 @@ describe('plugins of a task', () => {
     const res = await send('POST', '/tasks', {
       title: 'Bad',
       prompt: 'Go',
-      cwd: scratch,
+      cwd: work,
       disabled_plugin_ids: ['44444444-4444-4444-8444-444444444444'],
     })
     expect(res.status).toBe(400)
@@ -365,7 +389,7 @@ describe('plugin catalog', () => {
 
     const listing = await catalog.list()
     expect(listing).toEqual({
-      defaults: [{ ...plugin, components, problem: null }],
+      defaults: [{ ...plugin, components, problem: null, agents_problem: null }],
       installed: [{ ...installed, components, agents_problem: null }],
       installed_error: null,
     })
@@ -380,13 +404,31 @@ describe('plugin catalog', () => {
     expect(cli.components).toHaveBeenCalledTimes(4)
   })
 
-  it("says on an installed plugin why agents do not load it, from its marketplace's check", async () => {
+  it("says on an installed plugin or a default why agents do not load it, from each folder's check", async () => {
+    const plugin = await setiPlugins.create({
+      name: 'mine',
+      path: makePlugin('mine'),
+      version: '1.0.0',
+      description: 'mine tools',
+    })
     const why = 'Agents do not load it: its marketplace folder ~/m is a folder an agent can write'
-    const problems = vi.fn(async () => Promise.resolve(new Map([['claude-plugins-official', why]])))
-    const catalog = createPluginCatalog(fakeCli(), () => false, problems)
-    expect((await catalog.list()).installed).toEqual([{ ...installed, components, agents_problem: why }])
-    problems.mockResolvedValue(new Map())
-    expect((await catalog.list()).installed[0]?.agents_problem).toBeNull()
+    const folderWhy = 'Agents do not load it: its folder ~/plugins/mine is a folder an agent can write'
+    let view: AgentsView = {
+      marketplaces: new Map([['claude-plugins-official', why]]),
+      folder: (dir) => (dir === plugin.path ? folderWhy : null),
+    }
+    const catalog = createPluginCatalog(
+      fakeCli(),
+      () => false,
+      async () => Promise.resolve(view),
+    )
+    const listing = await catalog.list()
+    expect(listing.installed).toEqual([{ ...installed, components, agents_problem: why }])
+    expect(listing.defaults).toEqual([{ ...plugin, components, problem: null, agents_problem: folderWhy }])
+    view = { marketplaces: new Map(), folder: () => null }
+    const after = await catalog.list()
+    expect(after.installed[0]?.agents_problem).toBeNull()
+    expect(after.defaults[0]?.agents_problem).toBeNull()
   })
 
   it('follows a checkout that moved to a new version, reads its components again and audits it', async () => {
@@ -488,5 +530,47 @@ describe('retired group chat plugin', () => {
     expect((await setiPlugins.list()).map((plugin) => plugin.id)).toContain(mine.id)
     await auditEvents.settled()
     expect(await auditEvents.latest('plugin.default_removed')).toMatchObject({ actor: 'system', subject_id: old.id })
+  })
+})
+
+describe('Seti defaults in a folder an agent can write', () => {
+  it('drops one from the next start once an agent can write its folder, says why and refuses a new one', async () => {
+    for (const plugin of await setiPlugins.list()) {
+      await setiPlugins.remove(plugin.id)
+    }
+    const shared = path.join(scratch, 'shared-plugins')
+    const dir = makeShared(shared, 'helper')
+    const added = await send<SetiPlugin>('POST', '/plugins/defaults', { path: dir })
+    expect(added.status).toBe(200)
+    await tasks.insert({ id: 'reader', title: 'reader', repo_id: null, cwd: work, worktree: false, pr_urls: [] })
+    const reader = await tasks.get('reader')
+    if (reader === undefined) {
+      throw new Error('Task was not stored')
+    }
+    const plan = async () => (await sandboxPlanFor(reader, await sandboxPolicy.get(), 'claude')).readOnly
+    expect(await taskPluginConfigs('reader')).toEqual([{ type: 'local', path: dir }])
+    expect(await plan()).toContain(dir)
+
+    await tasks.insert({ id: 'writer', title: 'writer', repo_id: null, cwd: shared, worktree: false, pr_urls: [] })
+    try {
+      expect(await taskPluginConfigs('reader')).toEqual([])
+      expect(await plan()).not.toContain(dir)
+      const [shown] = (await createPluginCatalog(fakeListingCli()).list()).defaults
+      expect(shown?.agents_problem).toBe(
+        'Agents do not load it: its folder ~/shared-plugins/helper is a folder an agent can write',
+      )
+      const refused = await send<{ error: { title: string } }>('POST', '/plugins/defaults', {
+        path: makeShared(shared, 'other'),
+      })
+      expect(refused.status).toBe(400)
+      expect(JSON.stringify(refused.data)).toContain(
+        'Agents could not load it: ~/shared-plugins/other is a folder an agent can write',
+      )
+      expect((await setiPlugins.list()).map((plugin) => plugin.name)).toEqual(['helper'])
+    } finally {
+      await tasks.remove('writer')
+      await tasks.remove('reader')
+      await setiPlugins.remove(added.data.id)
+    }
   })
 })

@@ -6,7 +6,7 @@ import { apiData, expect, test, unique } from './support/fixtures.js'
 import { settingsPageButton } from './support/frame.js'
 
 test('adding a default plugin shows up in the audit log and filters by area', async ({ page, request }) => {
-  const folder = path.join(paths.root, unique('audited-plugin'))
+  const folder = path.join(paths.home, '.local', 'share', unique('audited-plugin'))
   fs.cpSync(paths.plugin, folder, { recursive: true })
   await page.goto('/#settings/plugins')
   await page.getByRole('main').getByRole('button', { name: 'Add local plugin' }).click()
