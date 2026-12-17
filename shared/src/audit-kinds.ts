@@ -22,6 +22,8 @@ export type AuditArea = (typeof AUDIT_AREAS)[number]
 export const AUDIT_KINDS = [
   'task.created',
   'task.imported',
+  'task.exported',
+  'task.imported_file',
   'task.renamed',
   'task.message_sent',
   'task.queued_message_removed',

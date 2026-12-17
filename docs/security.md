@@ -717,6 +717,22 @@ The secret scan finds credentials with known shapes, not every private fact. Tur
 with data you would not publish, such as a log, a scratch file or anything that may come to hold
 customer data, personal data or internal URLs. Revoke a link you no longer need.
 
+## Agent files
+
+An exported agent file holds the agent's whole conversation in plain text, including what its
+tools read and printed. Seti redacts credentials of known shapes, as it does in transcripts, but
+not customer data, personal data or internal URLs the agent saw. It does not look for the values
+you stored in connections or credentials: the file never takes them from Seti's store, but a
+value a host echoed back to the agent, and that has no credential's shape, stays in the
+conversation and in the file, as it stays in the chat. Treat the file as you would the
+chat: move it over a channel you trust and delete it once the other install has loaded it. Only
+you can export or load one; the EA, agents, mods and paired devices are refused.
+
+A file from someone else is untrusted input. Seti checks it strictly and the agent it makes gets
+your install's defaults, a fresh folder and no access of its own, but the conversation itself is
+what the model reads next: a hostile file can carry instructions that steer the agent once you
+message it. Load only files you exported yourself or got from someone you trust.
+
 ## Gemini agents
 
 A Gemini agent runs only in the sandbox, with the key connection's placeholder in its

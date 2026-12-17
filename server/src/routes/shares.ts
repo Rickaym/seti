@@ -9,11 +9,11 @@ import {
   updateShareInput,
   type ShareScanRefusal,
 } from '@seti/shared'
-import { Hono, type Context, type MiddlewareHandler } from 'hono'
-import { currentPublicHost, currentRequestSource } from '../access.js'
+import { Hono, type Context } from 'hono'
+import { currentPublicHost } from '../access.js'
 import type { PublicAccess } from '../config.js'
-import { refuseEa } from '../ea-guard.js'
-import { fail, ok, valid, validJson } from '../http.js'
+import { userAtSeti } from '../ea-guard.js'
+import { ok, valid, validJson } from '../http.js'
 import { publicAddresses } from '../public-addresses.js'
 import { ShareScanError } from '../share-content.js'
 import { publishHeld, setShareFollow } from '../share-follow.js'
@@ -30,17 +30,7 @@ import {
 } from '../shares.js'
 
 /** Publishing data outside Seti is the user's call: the EA, agents and devices are refused. */
-const userOnly: MiddlewareHandler = async (c, next) => {
-  const via = currentRequestSource()?.via
-  if (via === 'ea') {
-    return refuseEa(c, 'share files outside Seti')
-  }
-  if (via !== 'local' && via !== 'session' && via !== 'public') {
-    return fail(c, 403, 'Forbidden', 'Only the user shares files outside Seti')
-  }
-  await next()
-  return undefined
-}
+const userGuard = userAtSeti('share files outside Seti', 'Only the user shares files outside Seti')
 
 /** Links point at the share address, else the public host, so a link made on loopback still works. */
 const originOf = async (c: Context, access: PublicAccess | null) =>
@@ -66,7 +56,7 @@ const reply = (c: Context, result: unknown) => (result instanceof Response ? res
 /** Shares of one agent's files, under /api/tasks. */
 export const taskShareRoutes = (access: PublicAccess | null) =>
   new Hono()
-    .use('/:id/shares', userOnly)
+    .use('/:id/shares', userGuard)
     .get('/:id/shares', valid('query', shareFileQuery), async (c) => {
       const query = c.req.valid('query')
       return ok(c, await fileShare(c.req.param('id'), query.root, query.path))
@@ -80,7 +70,7 @@ export const taskShareRoutes = (access: PublicAccess | null) =>
 /** Every share, the Sharing switch, and what changes a share, under /api/shares. */
 export const shareRoutes = (access: PublicAccess | null) =>
   new Hono()
-    .use('*', userOnly)
+    .use('*', userGuard)
     .get('/', async (c) => ok(c, await listShares()))
     .put('/settings', validJson(sharingInput), async (c) => {
       await setSharing(c.req.valid('json').enabled)

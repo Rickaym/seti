@@ -37,6 +37,10 @@ export const TASKS_ROUTES: CoverageTable = {
   'POST /api/tasks/:id/file-pins': ea('pin_agent'),
   'DELETE /api/tasks/:id/file-pins/:pin': ea('pin_agent'),
   'POST /api/tasks/:id/file-pins/:pin/seen': ui('Clears the changed mark of a pinned file the user opened'),
+  'GET /api/tasks/:id/export': user(
+    'publishing',
+    "Export an agent to a file. Carries the user's conversation out of Seti; server refuses delegates",
+  ),
   'GET /api/tasks/:id/files/list': same('GET /api/tasks/:id/files/tree'),
   'GET /api/tasks/:id/files/raw': ui("A file's bytes for the viewer. Binary view; the EA reads text"),
   'GET /api/tasks/:id/files/recent': ea('get_task'),

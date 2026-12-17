@@ -1,8 +1,11 @@
 import type { Task } from '@seti/shared'
-import { Cpu, FolderOpen, OctagonX, Pencil, Pin, PinOff, Search } from 'lucide-react'
+import { Cpu, Download, FolderOpen, OctagonX, Pencil, Pin, PinOff, Search } from 'lucide-react'
 import type { ComponentType } from 'react'
+import { errorText } from '@/api'
 import { FIND_SHORTCUT } from '@/components/shortcuts/find'
+import { toast } from '@/lib/toast'
 import { processesLabel } from '@/panels/processes/useAgentProcesses'
+import { downloadAgentFile } from '@/panels/tasks/agent-file'
 
 export interface AgentAction {
   label: string
@@ -38,6 +41,28 @@ export interface Running {
   processes: number
 }
 
+/** Export, for an agent whose runtime another Seti can resume from its file. */
+function exportAction(task: Task): AgentAction[] {
+  if (task.runtime !== 'claude' || task.session_id === null) {
+    return []
+  }
+  const run = async () => {
+    try {
+      await downloadAgentFile(task.id)
+    } catch (e) {
+      toast.error(errorText(e), { source: task.title })
+    }
+  }
+  return [
+    {
+      label: 'Export',
+      icon: Download,
+      ariaLabel: 'Export to a file another Seti can load',
+      onSelect: () => void run(),
+    },
+  ]
+}
+
 /**
  * The actions the desktop header shows as icons, as labeled rows for phones and frames, after
  * the rows mods add.
@@ -70,6 +95,7 @@ export function agentActions(
       },
     },
     { label: 'Rename', icon: Pencil, onSelect: on.rename },
+    ...exportAction(task),
   ]
   if (background > 0) {
     actions.push({ label: 'Stop background work', icon: OctagonX, onSelect: on.endBackground })
