@@ -3116,7 +3116,10 @@ agent could not reach something existed in a place nobody looked.
   `thread_replies` on turns `thread_dms` on too unless the same change says otherwise.
 - THR-7: The user, the EA after the user's yes, or the agent itself MAY stop an agent following a
   thread; each stop is audited with who stopped it. An agent's settings list the threads it follows
-  with Stop, and a Slack webhook's card shows both switches and, while one is on and none has
+  with Stop. A row names its chat, and a thread in a chat also says when it started, in the user's
+  time zone: a Slack thread by its ts, a Gmail thread by when the follow started. A follow of a
+  whole channel reads as the channel alone, so two threads in one channel read apart; the ids sit
+  in the row's tooltip. A Slack webhook's card shows both switches and, while one is on and none has
   arrived, that no message event came yet.
 - THR-8: Replies reach agents only through a webhook (THR-2); a poller never reads them. While
   agents that are not archived follow Slack threads and no webhook has `thread_replies` on, an agent's
