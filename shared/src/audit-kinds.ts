@@ -1,24 +1,5 @@
+import type { AuditArea } from './audit-areas.js'
 import { DESK_AUDIT_KINDS } from './desk-audit-kinds.js'
-
-export const AUDIT_AREAS = [
-  'task',
-  'agent',
-  'repo',
-  'context',
-  'mcp',
-  'plugin',
-  'shared_tool',
-  'pr',
-  'account',
-  'seti',
-  'ea',
-  'team',
-  'workspace',
-  'mod',
-  'dream',
-  'system',
-] as const
-export type AuditArea = (typeof AUDIT_AREAS)[number]
 
 /** Every kind of event the audit log records, by area. */
 export const AUDIT_KINDS = [
