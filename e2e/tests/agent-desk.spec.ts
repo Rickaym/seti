@@ -37,6 +37,7 @@ test('the owner drafts a desk in the agent settings, fixes a refused one and rem
     },
   })
   await expect(row.getByTestId('desk-summary')).toHaveText('Draft, 1 action')
+  await expect(row.getByTestId('desk-detail')).toHaveText('Revision 1, saved by you')
 
   await row.getByRole('button', { name: 'Edit' }).click()
   await dialog.getByRole('textbox', { name: 'Action label' }).fill('')

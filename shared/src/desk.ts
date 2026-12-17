@@ -49,7 +49,7 @@ const TEXT_MAX: Partial<Record<DeskFieldKind, number>> = {
 const unique = (values: readonly string[]) => new Set(values).size === values.length
 
 export const deskField = z
-  .object({
+  .strictObject({
     id: deskId,
     label: plainLine(DESK_LIMITS.label),
     kind: z.enum(DESK_FIELD_KINDS),
@@ -81,7 +81,7 @@ export const deskField = z
   })
 export type DeskField = z.infer<typeof deskField>
 
-export const deskAction = z.object({
+export const deskAction = z.strictObject({
   id: deskId,
   label: plainLine(40),
   icon: z.enum(DESK_ICONS),
@@ -93,7 +93,7 @@ export type DeskAction = z.infer<typeof deskAction>
 
 /** What people can send an agent through its desk, and the owner's brief for the agent. */
 export const deskDefinition = z
-  .object({
+  .strictObject({
     intro: plainText(DESK_LIMITS.intro).default(''),
     brief: plainText(DESK_LIMITS.brief).default(''),
     fields: z.array(deskField).max(DESK_LIMITS.fields),
@@ -118,19 +118,31 @@ export type DeskDefinition = z.infer<typeof deskDefinition>
 export type DeskDefinitionInput = z.input<typeof deskDefinition>
 
 /** A save names the revision it edits, null for a new desk, so two editors never overwrite. */
-export const deskInput = z.object({
+export const deskInput = z.strictObject({
   definition: deskDefinition,
   revision: z.number().int().min(1).nullable(),
 })
 export type DeskInput = z.input<typeof deskInput>
 
-/** An agent's desk as stored; null while it has none. */
+/** Who saved a desk's revision: the user, the EA, or an agent at Seti control Full by its id. */
+export type DeskAuthor = { by: 'user' } | { by: 'ea' } | { by: 'agent'; agent_id: string; title: string | null }
+
+/** An agent's desk as stored. */
 export interface Desk {
   definition: DeskDefinition
   revision: number
   updated_at: string
+  updated_by: DeskAuthor
 }
 
+/** A stored desk this version of Seti no longer reads, which a new save replaces. */
+export interface UnreadableDesk {
+  revision: number
+  reason: string
+}
+
+/** The agent's desk; null while it has none, or while `unreadable` says why it cannot be read. */
 export interface AgentDesk {
   desk: Desk | null
+  unreadable: UnreadableDesk | null
 }

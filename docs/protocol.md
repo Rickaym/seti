@@ -787,8 +787,10 @@ the agent. This release stores and edits desks; people cannot use one yet (secti
   saves. A save names the revision it read, null for a new desk, and MUST be refused with 409 when
   that is not the stored one. The user and the EA (`set_agent_role`) save and remove any agent's
   desk; an agent at `full` MAY save or remove another agent's desk and MUST be refused its own, at
-  every level, in the function that saves; an agent below `full` and a mod MUST be refused. Called
-  with nothing to change, `set_agent_role` reads the agent's role and desk.
+  every level, in the function that saves; an agent below `full` and a mod MUST be refused. Each
+  revision records who saved it: the user, the EA or the agent by its id. Called with nothing to
+  change, `set_agent_role` reads the agent's role and desk. The EA's question before a save names
+  the actions, the fields, the intro and the opening of the brief.
   Why: the desk bounds what people may say to the agent, so the agent does not set it for itself.
 - DSK-2: A desk MUST validate before it is stored: 1 to 8 actions and at most 16 fields; ids are
   `[a-z][a-z0-9_]{0,31}` and unique; an action names at most 4 fields, each one the desk has;
@@ -796,11 +798,13 @@ the agent. This release stores and edits desks; people cannot use one yet (secti
   200 characters), `long_text` (at most 2000), `number` and `date`; only a choice takes options and
   only text takes `max_length`. Labels, options and hints are one line, at most 60, 40 for an
   action, and 120 characters; the intro is at most 200 and the brief 4000. No text MAY hold
-  control, invisible or direction characters.
+  control, invisible or direction characters, and an unknown key MUST be refused, not dropped. A
+  stored desk that no longer validates MUST read as unreadable with the reason, never as a
+  failure, and a save over its revision replaces it.
 - DSK-3: Each save and removal is audited (`task.desk_saved` with the revision and the action and
   field ids, `task.desk_removed`); the intro, brief and labels are not copied into the audit.
-- DSK-4: The agent's settings hold a Desk row in General: what the desk holds, Edit or New to open
-  the editor, and Remove with a confirmation. The editor works in full on a phone.
+- DSK-4: The agent's settings hold a Desk row in General: what the desk holds, its revision and who
+  saved it, Edit or New to open the editor, and Remove with a confirmation. The editor works in full on a phone.
 
 ## 4. Turn lifecycle
 

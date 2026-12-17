@@ -1,23 +1,57 @@
-import { deskDefinition, type AgentDesk, type Desk, type DeskInput } from '@seti/shared'
+import { deskDefinition, type AgentDesk, type Desk, type DeskAuthor, type DeskInput } from '@seti/shared'
 import { currentRequestSource } from './access.js'
 import { audit } from './audit.js'
-import { now } from './db.js'
+import { now, tasks } from './db.js'
 import { refuseAtSelf, refuseMod } from './ea-guard.js'
 import { HttpError } from './http.js'
 import { desks, type DeskRow } from './store/desks.js'
 import { requireTask } from './tasks.js'
 
-const deskOf = (row: DeskRow): Desk => ({
-  definition: deskDefinition.parse(row.definition),
-  revision: row.revision,
-  updated_at: row.updated_at,
-})
+const AGENT_PREFIX = 'agent:'
 
-/** The agent's desk, or null while it has none. */
+/** Who is saving now, as stored: the EA, an agent by its id, else the user. */
+function writer(): string {
+  const source = currentRequestSource()
+  if (source?.via === 'ea') {
+    return 'ea'
+  }
+  return source?.via === 'agent' ? `${AGENT_PREFIX}${source.taskId}` : 'user'
+}
+
+async function authorOf(stored: string): Promise<DeskAuthor> {
+  if (stored === 'ea') {
+    return { by: 'ea' }
+  }
+  if (!stored.startsWith(AGENT_PREFIX)) {
+    return { by: 'user' }
+  }
+  const id = stored.slice(AGENT_PREFIX.length)
+  return { by: 'agent', agent_id: id, title: (await tasks.get(id))?.title ?? null }
+}
+
+/** The stored desk, or why this version of Seti cannot read it, never a failure. */
+async function readRow(row: DeskRow): Promise<AgentDesk> {
+  const parsed = deskDefinition.safeParse(row.definition)
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0]
+    const where = issue === undefined ? '' : ` (${issue.path.join('.')}: ${issue.message})`
+    const reason = `The stored desk no longer fits this version of Seti${where}; edit it and save it again`
+    return { desk: null, unreadable: { revision: row.revision, reason } }
+  }
+  const desk: Desk = {
+    definition: parsed.data,
+    revision: row.revision,
+    updated_at: row.updated_at,
+    updated_by: await authorOf(row.updated_by),
+  }
+  return { desk, unreadable: null }
+}
+
+/** The agent's desk, null while it has none or while the stored one cannot be read. */
 export async function getDesk(taskId: string): Promise<AgentDesk> {
   const task = await requireTask(taskId)
   const row = await desks.get(task.id)
-  return { desk: row === undefined ? null : deskOf(row) }
+  return row === undefined ? { desk: null, unreadable: null } : readRow(row)
 }
 
 /**
@@ -38,7 +72,7 @@ export async function saveDesk(taskId: string, input: DeskInput): Promise<Desk> 
   refuseDeskEditor(taskId)
   const task = await requireTask(taskId)
   const definition = deskDefinition.parse(input.definition)
-  const revision = await desks.save(task.id, definition, input.revision, now())
+  const revision = await desks.save(task.id, { definition, expected: input.revision, by: writer(), at: now() })
   if (revision === null) {
     const current = await desks.get(task.id)
     throw new HttpError(
@@ -62,10 +96,11 @@ export async function saveDesk(taskId: string, input: DeskInput): Promise<Desk> 
     },
   })
   const row = await desks.get(task.id)
-  if (row === undefined) {
+  const saved = row === undefined ? null : (await readRow(row)).desk
+  if (saved === null) {
     throw new HttpError(409, 'The desk was removed while it was saved')
   }
-  return deskOf(row)
+  return saved
 }
 
 /** Removes the agent's desk; its form and brief go with it. */

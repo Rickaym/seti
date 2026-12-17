@@ -71,12 +71,14 @@ interface DeskDialogProps {
   title: string
   /** The desk as read when the dialog opened; null starts a new one. */
   desk: Desk | null
+  /** The revision the save replaces: the desk's, an unreadable one's, or null for none stored. */
+  revision: number | null
   onSaved: (desk: Desk) => void
   onClose: () => void
 }
 
 /** The owner's editor for an agent's desk: intro, actions, fields and the brief, saved whole. */
-export function DeskDialog({ taskId, title, desk, onSaved, onClose }: DeskDialogProps) {
+export function DeskDialog({ taskId, title, desk, revision, onSaved, onClose }: DeskDialogProps) {
   const { draft, setText, fields, actions } = useDeskDraft(desk)
   const [saving, setSaving] = useState(false)
   const save = async () => {
@@ -87,7 +89,7 @@ export function DeskDialog({ taskId, title, desk, onSaved, onClose }: DeskDialog
     }
     setSaving(true)
     try {
-      const body = { definition: made.definition, revision: desk?.revision ?? null }
+      const body = { definition: made.definition, revision }
       onSaved(await apiPut<Desk>(`/tasks/${taskId}/desk`, body))
       toast.success('Desk saved')
       onClose()

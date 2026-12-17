@@ -141,7 +141,7 @@ async def test_start_task_names_a_role(tools: EaTools, fake_seti: FakeSeti) -> N
     assert fake_seti.writes()[-1][3] == {"prompt": "Review PR 12", "role": "Reviewer"}
 
 
-DESK = {
+DESK: dict[str, Any] = {
     "intro": "Your first weeks, one step at a time.",
     "brief": "Help new joiners.",
     "fields": [{"id": "question", "label": "Your question", "kind": "long_text", "max_length": 500}],
@@ -153,7 +153,11 @@ async def test_a_desk_is_saved_whole_after_a_yes_read_back_and_removed(
     tools: EaTools, fake_seti: FakeSeti
 ) -> None:
     asked, done = await confirm(tools, "set_agent_role", {"task": "logout", "desk": json.dumps(DESK)})
-    assert "This saves the desk of Fix the logout button with the actions Ask a question." in asked.text
+    assert (
+        "This saves the desk of Fix the logout button with the actions Ask a question; the fields Your "
+        'question; the intro "Your first weeks, one step at a time."; and a brief that starts: "Help new '
+        'joiners."'
+    ) in asked.text
     assert done.text == "Saved revision 1 of the desk of Fix the logout button; people cannot use it yet."
     assert fake_seti.writes()[-1] == ("PUT", f"{LOGOUT}/desk", {}, {"definition": DESK, "revision": None})
     _, again = await confirm(
@@ -182,3 +186,15 @@ async def test_a_desk_that_is_not_json_is_refused_before_asking(tools: EaTools, 
     assert not result.ok
     assert result.text.startswith("Pass desk as JSON")
     assert fake_seti.writes() == []
+
+
+async def test_the_yes_for_a_desk_names_what_people_and_the_agent_read_bounded(tools: EaTools) -> None:
+    bare = {**DESK, "intro": "", "brief": "", "fields": [], "actions": [{**DESK["actions"][0], "fields": []}]}
+    asked = await tools.call("set_agent_role", {"task": "logout", "desk": json.dumps(bare)})
+    assert "with the actions Ask a question; no fields; no intro; and no brief." in asked.text
+    long = {**DESK, "brief": "Answer only from the onboarding folder. " * 40}
+    asked = await tools.call("set_agent_role", {"task": "logout", "desk": json.dumps(long)})
+    opening = asked.text.split('a brief that starts: "', 1)[1].split('"', 1)[0]
+    assert opening.startswith("Answer only from the onboarding folder.")
+    assert opening.endswith("...")
+    assert len(opening) <= 160

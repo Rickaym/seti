@@ -1,4 +1,4 @@
-import type { AgentDesk, Desk, Task } from '@seti/shared'
+import type { AgentDesk, DeskAuthor, Task } from '@seti/shared'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { apiDelete, apiGet, errorText } from '@/api'
@@ -10,17 +10,44 @@ import { DeskDialog } from './DeskDialog'
 
 const plural = (count: number, word: string) => `${String(count)} ${word}${count === 1 ? '' : 's'}`
 
-/** The agent's desk in its settings: what it holds, and Edit or New to open the editor. */
+const NONE: AgentDesk = { desk: null, unreadable: null }
+
+function authorName(author: DeskAuthor): string {
+  switch (author.by) {
+    case 'user':
+      return 'you'
+    case 'ea':
+      return 'the EA'
+    case 'agent':
+      return author.title ?? 'an agent that is gone'
+  }
+}
+
+/** What the row says the desk holds, and the detail its tooltip gives. */
+function summaryOf({ desk, unreadable }: AgentDesk): { text: string; detail: string } {
+  if (unreadable !== null) {
+    return { text: 'Needs saving', detail: unreadable.reason }
+  }
+  if (desk === null) {
+    return { text: 'None', detail: 'No desk yet: a form people will use this agent through' }
+  }
+  return {
+    text: `Draft, ${plural(desk.definition.actions.length, 'action')}`,
+    detail: `Revision ${String(desk.revision)}, saved by ${authorName(desk.updated_by)}`,
+  }
+}
+
+/** The agent's desk in its settings: what it holds and who saved it, then Edit or New. */
 export function DeskRow({ task }: { task: Task }) {
-  const [desk, setDesk] = useState<Desk | null | undefined>(undefined)
+  const [read, setRead] = useState<AgentDesk | undefined>(undefined)
   const [open, setOpen] = useState(false)
   const confirm = useConfirm()
   useEffect(() => {
     let live = true
     apiGet<AgentDesk>(`/tasks/${task.id}/desk`)
-      .then((read) => {
+      .then((found) => {
         if (live) {
-          setDesk(read.desk)
+          setRead(found)
         }
       })
       .catch((e: unknown) => {
@@ -37,45 +64,57 @@ export function DeskRow({ task }: { task: Task }) {
     }
     try {
       await apiDelete(`/tasks/${task.id}/desk`)
-      setDesk(null)
+      setRead(NONE)
     } catch (e) {
       toast.error(errorText(e))
     }
   }
-  if (desk === undefined) {
+  if (read === undefined) {
     return null
   }
-  const actions = desk?.definition.actions.length ?? 0
+  const { desk, unreadable } = read
+  const stored = desk !== null || unreadable !== null
+  const summary = summaryOf(read)
   return (
-    <div className="flex min-w-0 items-center gap-1">
-      <span data-testid="desk-summary" className="truncate text-meta text-muted-foreground">
-        {desk === null ? 'None' : `Draft, ${plural(actions, 'action')}`}
-      </span>
-      <Hint text={desk === null ? 'Start a desk: a form people will use this agent through' : 'Edit the desk'}>
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => {
-            setOpen(true)
-          }}
-        >
-          {desk === null ? <Plus /> : <Pencil />}
-          {desk === null ? 'New' : 'Edit'}
-        </Button>
-      </Hint>
-      {desk !== null && (
-        <Hint text="Remove the desk">
-          <Button size="icon-sm" variant="ghost" aria-label="Remove desk" onClick={() => void remove()}>
-            <Trash2 />
+    <div data-testid="desk-row" className="flex w-full min-w-0 flex-col items-end gap-0.5">
+      <div className="flex min-w-0 items-center gap-1">
+        <span data-testid="desk-summary" className="truncate text-meta text-muted-foreground">
+          {summary.text}
+        </span>
+        <Hint text={desk === null ? 'Start a desk: a form people will use this agent through' : 'Edit the desk'}>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setOpen(true)
+            }}
+          >
+            {desk === null ? <Plus /> : <Pencil />}
+            {desk === null ? 'New' : 'Edit'}
           </Button>
         </Hint>
+        {stored && (
+          <Hint text="Remove the desk">
+            <Button size="icon-sm" variant="ghost" aria-label="Remove desk" onClick={() => void remove()}>
+              <Trash2 />
+            </Button>
+          </Hint>
+        )}
+      </div>
+      {stored && (
+        <span data-testid="desk-detail" className="max-w-full truncate text-meta text-muted-foreground">
+          {summary.detail}
+        </span>
       )}
       {open && (
         <DeskDialog
           taskId={task.id}
           title={task.title}
           desk={desk}
-          onSaved={setDesk}
+          revision={desk?.revision ?? unreadable?.revision ?? null}
+          onSaved={(saved) => {
+            setRead({ desk: saved, unreadable: null })
+          }}
           onClose={() => {
             setOpen(false)
           }}

@@ -4,9 +4,13 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
-from seti_ea.format import clip, plural
+from seti_ea.format import and_list, clip, plural
 from seti_ea.seti import SetiClient, SetiError
 from seti_ea.toolkit import ToolError
+
+LIST_CHARS = 240
+INTRO_CHARS = 120
+BRIEF_CHARS = 150
 
 DESK_ARG = {
     "type": "string",
@@ -52,10 +56,25 @@ def parse_desk(text: str) -> dict[str, Any]:
     return desk
 
 
+def _labels(entries: object) -> str:
+    """The labels of a desk's actions or fields as speech, cut short when there are many."""
+    labels = (
+        [str(e.get("label", "")) for e in entries if isinstance(e, dict)] if isinstance(entries, list) else []
+    )
+    return clip(and_list(labels), LIST_CHARS)
+
+
 def desk_effect(title: str, definition: Mapping[str, Any]) -> str:
-    """What saving the desk does, in the words the EA asks the user with."""
-    labels = [str(a.get("label", "")) for a in definition.get("actions", []) if isinstance(a, dict)]
-    return clip(f"This saves the desk of {title} with the actions {', '.join(labels)}.", 300)
+    """What saving the desk does, in the words the user says yes to: everything people and the agent read."""
+    fields = _labels(definition.get("fields"))
+    intro = clip(str(definition.get("intro", "")), INTRO_CHARS)
+    brief = clip(str(definition.get("brief", "")), BRIEF_CHARS)
+    return (
+        f"This saves the desk of {title} with the actions {_labels(definition.get('actions'))}; "
+        + (f"the fields {fields}; " if fields else "no fields; ")
+        + (f'the intro "{intro}"; ' if intro else "no intro; ")
+        + (f'and a brief that starts: "{brief}".' if brief else "and no brief.")
+    )
 
 
 async def save_desk(seti: SetiClient, task: Mapping[str, Any], definition: Mapping[str, Any]) -> int:

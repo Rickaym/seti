@@ -5,7 +5,7 @@ import { apiData } from './fixtures.js'
 
 /** The Desk row of an agent's open settings, General tab. */
 export const deskRow = async (page: Page): Promise<Locator> =>
-  (await openAgentSettings(page, 'General')).getByTestId('desk-summary').locator('..')
+  (await openAgentSettings(page, 'General')).getByTestId('desk-row')
 
 /** The desk editor of the agent titled `title`. */
 export const deskDialog = (page: Page, title: string): Locator => page.getByRole('dialog', { name: `Desk of ${title}` })

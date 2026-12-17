@@ -1,7 +1,7 @@
 import type { AgentDesk, Desk, DeskDefinitionInput } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import { createApp } from '../app.js'
-import { tasks } from '../db.js'
+import { sql, tasks } from '../db.js'
 import { setiToolNamed } from '../seti-tools/catalog.js'
 import { callSetiTool } from '../seti-tools/server.js'
 import { auditEvents } from '../store/audit.js'
@@ -54,9 +54,9 @@ const remove = async (headers = USER, task = TASK) => sendRaw('DELETE', `/tasks/
 
 describe('an agent desk', () => {
   it('starts with none, then saves revisions and refuses a save over a stale one', async () => {
-    expect(await read()).toEqual({ desk: null })
+    expect(await read()).toEqual({ desk: null, unreadable: null })
     const first = await data<Desk>(await save(DEFINITION, null))
-    expect(first.revision).toBe(1)
+    expect(first).toMatchObject({ revision: 1, updated_by: { by: 'user' } })
     expect(first.definition.actions[2]).toEqual({
       id: 'checklist',
       label: 'My checklist',
@@ -108,12 +108,27 @@ describe('an agent desk', () => {
 
   it('lets the EA save and remove, audited as the EA', async () => {
     const revision = (await read()).desk?.revision ?? null
-    await data(await save(DEFINITION, revision, EA))
+    expect(await data<Desk>(await save(DEFINITION, revision, EA))).toMatchObject({ updated_by: { by: 'ea' } })
     expect(await auditEvents.latest('task.desk_saved')).toMatchObject({ detail: { via: 'ea' } })
+    expect((await read()).desk?.updated_by).toEqual({ by: 'ea' })
     expect((await remove(EA)).status).toBe(204)
     expect(await auditEvents.latest('task.desk_removed')).toMatchObject({ subject_id: TASK, detail: { via: 'ea' } })
-    expect(await read()).toEqual({ desk: null })
+    expect(await read()).toEqual({ desk: null, unreadable: null })
     expect((await remove()).status).toBe(404)
+  })
+
+  it('reads a stored desk that no longer fits as unreadable, which a save over its revision replaces', async () => {
+    await data(await save(DEFINITION, null))
+    await sql`UPDATE task_desk SET definition = ${'{"actions": [], "fields": [], "old": true}'}::text::jsonb
+      WHERE task_id = ${TASK}`
+    const broken = await read()
+    expect(broken.desk).toBeNull()
+    expect(broken.unreadable).toMatchObject({ revision: 1 })
+    expect(broken.unreadable?.reason).toContain('edit it and save it again')
+    const looked = await callSetiTool(setiToolNamed('set_agent_role'), FULL, { task: TASK })
+    expect(looked.content[0]?.text).toContain('no longer fits this version of Seti')
+    expect(await data<Desk>(await save(DEFINITION, 1))).toMatchObject({ revision: 2 })
+    expect((await remove()).status).toBe(204)
   })
 })
 
@@ -123,6 +138,7 @@ describe('desks through set_agent_role', () => {
   it('lets an agent at Full save and read another agent desk, never its own', async () => {
     const saved = await callSetiTool(tool, FULL, { task: TASK, desk: DEFINITION })
     expect(saved.content[0]?.text).toContain('Saved revision 1 of the desk of desk-task')
+    expect((await read()).desk?.updated_by).toEqual({ by: 'agent', agent_id: FULL, title: FULL })
     expect(await auditEvents.latest('task.desk_saved')).toMatchObject({ actor: 'agent', subject_id: TASK })
     const listed = await callSetiTool(tool, FULL, { task: TASK })
     expect(listed.content[0]?.text).toContain('has 3 actions and 3 fields')
