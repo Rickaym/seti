@@ -89,7 +89,24 @@ const SETTING_AREAS = [
   'sharing',
   'runtimes',
   'dreaming',
+  'sign_in',
+  'analytics',
 ] as const
+
+/** Settings areas about who and what may reach Seti or the outside; they stay on this install. */
+const SECURITY_AREAS: ReadonlySet<string> = new Set([
+  'sandbox',
+  'access_default',
+  'permission_rules',
+  'permission_timeout',
+  'connections',
+  'secrets',
+  'ssh',
+  'network_hosts',
+  'sharing',
+  'sign_in',
+  'analytics',
+])
 const SYSTEM_ACTIONS = [
   'started',
   'stopping',
@@ -148,4 +165,17 @@ export const WORK_EVENTS = {
       .min(0)
       .max(10 * MINUTE_MS),
   }),
+}
+
+/**
+ * Whether an event stays on this install whatever sink is on (ANL-12): every sign-in event and
+ * every change to a security setting. A write to a security route is marked by the server, which
+ * knows its routes; nothing here reads a value.
+ */
+export function isLocalOnly(event: string, props: unknown): boolean {
+  if (event === 'auth_event') {
+    return true
+  }
+  const area = typeof props === 'object' && props !== null && 'area' in props ? props.area : null
+  return event === 'setting_changed' && typeof area === 'string' && SECURITY_AREAS.has(area)
 }

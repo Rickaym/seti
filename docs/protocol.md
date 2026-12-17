@@ -4783,6 +4783,15 @@ Optional and off by default: a maintenance session per agent that consolidates i
   mapped to a fixed event and action (a message sent, an agent's lifecycle action, a terminal, a
   file, a PR link, a dream, storage, a mod, sign-in, a settings area, Seti's start, stop and
   upgrade); a record's summary and detail are never read.
+- ANL-12: Each kept event carries whether it is local-only, and a local-only event MUST NOT leave
+  the install by any sink: every sign-in event, every change to a security setting (the sandbox,
+  access defaults, permission rules and timeout, connections, secrets, SSH, network hosts,
+  sharing, sign-in and analytics itself), and every write to a route that route coverage holds
+  for the user alone on security grounds. Settings, Analytics says so in one line.
+- ANL-13: An audited change counts only after its audit record is committed, and counting it MUST
+  NOT throw into, slow or reorder the audited write; a failure there is dropped and counted.
+  Writes count in a lane of their own a minute, apart from the client's reports and the actor's
+  other events.
 
 ## 17. Mods
 

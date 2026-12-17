@@ -37,6 +37,7 @@ function RecentCard({ state, onChange }: { state: AnalyticsState; onChange: (nex
         )
       }
     >
+      <CardNote>Sign-in and security events stay on this machine.</CardNote>
       <CardNote>
         {plural(state.kept, 'event')} kept on this install
         {state.dropped > 0 && `, ${plural(state.dropped, 'event')} dropped since Seti started`}. The newest, exactly as

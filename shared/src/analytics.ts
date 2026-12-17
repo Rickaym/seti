@@ -117,6 +117,8 @@ export const ANALYTICS_EVENTS = {
 }
 
 export type AnalyticsEventName = keyof typeof ANALYTICS_EVENTS
+
+export { isLocalOnly } from './analytics-work.js'
 export type AnalyticsProps<N extends AnalyticsEventName> = z.input<(typeof ANALYTICS_EVENTS)[N]>
 
 /** The only events a client may report; every other event is the server's own (ANL-10). */
@@ -158,6 +160,8 @@ export interface AnalyticsRecord {
   event: AnalyticsEventName
   distinct_id: string
   timestamp: string
+  /** Sign-in and security events: kept on this install and never sent anywhere (ANL-12). */
+  local_only: boolean
   properties: Record<string, string | number | boolean | null>
 }
 

@@ -4,6 +4,7 @@ import { createApp } from '../app.js'
 import { audit } from '../audit.js'
 import { userApi } from '../test-api.js'
 import { USER_AUTH } from '../test-auth.js'
+import { track } from './track.js'
 import { trackTurnEnds } from './work.js'
 
 const api = userApi(createApp())
@@ -81,5 +82,24 @@ describe('server usage events', () => {
       },
     })
     expect(JSON.stringify(await newest())).not.toContain(SECRET)
+  })
+
+  it('records nothing for an audited write that did not commit', async () => {
+    const before = (await state()).kept
+    const failing = { actor: 'user', kind: 'task.renamed', subject_type: 'task', summary: 'bad\u0000byte' } as const
+    await audit.recordWith(
+      async () => Promise.resolve(1),
+      () => failing,
+    )
+    expect((await state()).kept).toBe(before)
+  })
+
+  it('counts writes in a lane of their own, so a full user minute never drops them', async () => {
+    for (let i = 0; i < 130; i += 1) {
+      track('message_sent', {}, { outside: 'user' })
+    }
+    const end = { reason: 'hang-up', auto: false, hidden: false, duration_s: 5, hidden_s: null }
+    await api.sendOk('PUT', '/ea/call-end', end)
+    expect(await newest()).toMatchObject({ event: 'api_write', properties: { route: '/api/ea/call-end' } })
   })
 })

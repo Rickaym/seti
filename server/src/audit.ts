@@ -103,15 +103,17 @@ async function record(input: AuditInput): Promise<void> {
  * finds one without the other. When that fails the write runs alone, and stderr says so.
  */
 async function recordWith<T>(write: (tx: Db) => Promise<T>, eventOf: (result: T) => AuditInput | null): Promise<T> {
+  const kept: { event: NewAuditEvent | null } = { event: null }
   try {
-    return await auditEvents.insertWith(write, (result) => {
-      const input = eventOf(result)
-      const event = input === null ? null : stored(input)
-      if (event !== null) {
-        trackAudited(event.kind, event.actor)
-      }
-      return event
+    const result = await auditEvents.insertWith(write, (written) => {
+      const input = eventOf(written)
+      kept.event = input === null ? null : stored(input)
+      return kept.event
     })
+    if (kept.event !== null) {
+      trackAudited(kept.event.kind, kept.event.actor)
+    }
+    return result
   } catch (e) {
     process.stderr.write(`audit: could not record a change with its event: ${errorText(e)}\n`)
     return transaction(write)

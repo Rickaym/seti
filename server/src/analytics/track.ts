@@ -9,6 +9,7 @@ import {
   type AnalyticsSurface,
   BROWSER_EVENTS,
   type BrowserEventName,
+  isLocalOnly,
   isRecord,
 } from '@seti/shared'
 import { currentRequestSource } from '../access.js'
@@ -23,8 +24,8 @@ export const PER_ACTOR_MINUTE = 120
 /** Events the user's client may report a minute, counted apart from the user's other events. */
 export const CLIENT_MINUTE = 60
 const MINUTE_MS = 60_000
-/** The client's own bucket, so a chatty browser never crowds out the user's approvals. */
-const CLIENT_BUCKET = 'user:client'
+/** The client's own lane, so a chatty browser never crowds out the user's approvals. */
+const CLIENT_LANE = 'client'
 
 /** The install's random ids while recording is on, and when it turned on; null while it is off. */
 interface Recording {
@@ -116,13 +117,20 @@ export async function flushAnalytics(): Promise<void> {
 /** Events dropped since the server started: a full buffer, a failed write or a cap. */
 export const droppedAnalytics = () => dropped
 
+/** Counts an event lost on the way to `track`, such as by a hook that failed. */
+export const countDropped = () => {
+  dropped += 1
+}
+
 interface TrackOptions {
   /** The actor of work no request started; `system` unless named. */
   outside?: AnalyticsActor
   /** When the event happened; now unless a client said how long ago. */
   at?: number
-  /** The per-minute bucket it counts in, and its cap; the actor's own unless named. */
-  bucket?: { key: string; cap: number }
+  /** A per-minute bucket of the actor's own apart from its other events, and its cap. */
+  lane?: { name: string; cap: number }
+  /** The caller knows the event is about security, so it never leaves the install (ANL-12). */
+  local?: boolean
 }
 
 /** Whether events are recorded now. */
@@ -135,8 +143,8 @@ function record(event: AnalyticsEventName, props: unknown, options: TrackOptions
   }
   const parsed = ANALYTICS_EVENTS[event].safeParse(props)
   const actor = actorNow(options.outside ?? 'system')
-  const { key, cap } = options.bucket ?? { key: actor, cap: PER_ACTOR_MINUTE }
-  if (!parsed.success || !withinRate(key, cap)) {
+  const key = options.lane === undefined ? actor : `${actor}:${options.lane.name}`
+  if (!parsed.success || !withinRate(key, options.lane?.cap ?? PER_ACTOR_MINUTE)) {
     dropped += 1
     return false
   }
@@ -148,6 +156,7 @@ function record(event: AnalyticsEventName, props: unknown, options: TrackOptions
     event,
     distinct_id: recording.user,
     timestamp: new Date(options.at ?? Date.now()).toISOString(),
+    local_only: options.local === true || isLocalOnly(event, parsed.data),
     properties: {
       ...parsed.data,
       install: recording.install,
@@ -167,7 +176,7 @@ function record(event: AnalyticsEventName, props: unknown, options: TrackOptions
 export function track<N extends AnalyticsEventName>(
   event: N,
   props: AnalyticsProps<N>,
-  options: Pick<TrackOptions, 'outside'> = {},
+  options: Pick<TrackOptions, 'outside' | 'lane' | 'local'> = {},
 ): void {
   record(event, props, options)
 }
@@ -204,5 +213,5 @@ export function trackFromClient(event: string, props: unknown, agoMs: number): b
     dropped += 1
     return false
   }
-  return record(event, props, { at, bucket: { key: CLIENT_BUCKET, cap: CLIENT_MINUTE } })
+  return record(event, props, { at, lane: { name: CLIENT_LANE, cap: CLIENT_MINUTE } })
 }

@@ -1,6 +1,7 @@
 import type { MessageBody, RuntimeEvent, StoredRuntime } from '@seti/shared'
 import type { Context, Next } from 'hono'
 import { routePath } from 'hono/route'
+import { isSecurityRoute } from './local-only.js'
 import { track } from './track.js'
 
 const MAX_STEPS = 100_000
@@ -56,6 +57,9 @@ const UNCOUNTED = new Set([
 
 const WRITES = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
+/** Writes count in a lane of their own, so a busy UI never crowds out approvals and the like. */
+const WRITE_LANE = { name: 'write', cap: 120 }
+
 function statusClass(status: number): '2xx' | '3xx' | '4xx' | '5xx' {
   if (status >= 500) {
     return '5xx'
@@ -79,10 +83,11 @@ export async function trackWrite(c: Context, next: Next): Promise<void> {
   if (!WRITES.has(method) || route.includes('*') || UNCOUNTED.has(`${method} ${route}`)) {
     return
   }
-  track('api_write', {
+  const props = {
     route,
     method: method as 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     status: statusClass(c.res.status),
     duration_ms: Math.round(performance.now() - started),
-  })
+  }
+  track('api_write', props, { lane: WRITE_LANE, local: isSecurityRoute(method, route) })
 }

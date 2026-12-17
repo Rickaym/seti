@@ -14,11 +14,19 @@ const WHAT = 'see or change usage analytics'
 /** Whether events are recorded: the user's switch, unless the operator forbade analytics. */
 export const recordingOn = (stored: boolean, forbidden: boolean = ANALYTICS_FORBIDDEN) => stored && !forbidden
 
-/** Reads the switch and starts or stops recording to match it. */
-export async function loadAnalytics(): Promise<void> {
+/** Loads run one after another, so a load that read the switch earlier never lands last. */
+let loads: Promise<void> = Promise.resolve()
+
+async function load(): Promise<void> {
   const row = await analyticsSettings.get(now())
   const since = Date.parse(row.updated_at)
   setRecording(recordingOn(row.recording) ? { install: row.install_id, user: row.user_id, since } : null)
+}
+
+/** Reads the switch and starts or stops recording to match it. */
+export async function loadAnalytics(): Promise<void> {
+  loads = loads.then(load, load)
+  await loads
 }
 
 export async function analyticsState(): Promise<AnalyticsState> {

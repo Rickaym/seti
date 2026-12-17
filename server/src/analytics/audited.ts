@@ -1,5 +1,5 @@
 import type { AnalyticsActor, AnalyticsEventName, AnalyticsProps, AuditKind } from '@seti/shared'
-import { track } from './track.js'
+import { countDropped, track } from './track.js'
 
 type Mapped = { [N in AnalyticsEventName]: { event: N; props: AnalyticsProps<N> } }[AnalyticsEventName]
 
@@ -122,6 +122,9 @@ const AUDITED = {
   'system.channel_changed': setting('channels'),
   'system.channel_deleted': setting('channels'),
   'system.sharing_changed': setting('sharing'),
+  'system.public_address_changed': setting('sharing'),
+  'system.auth_enforcement_changed': setting('sign_in'),
+  'system.analytics_changed': setting('analytics'),
   'system.runtime_changed': setting('runtimes'),
   'dream.settings_changed': setting('dreaming'),
   'system.started': system('started'),
@@ -139,13 +142,20 @@ const actorOf = (actor: string): AnalyticsActor => {
   if (actor.startsWith('mod:')) {
     return 'mod'
   }
-  return actor === 'user' || actor === 'agent' ? actor : 'system'
+  return actor === 'user' || actor === 'agent' || actor === 'ea' ? actor : 'system'
 }
 
-/** Counts an audited change that is usage, by its kind alone (ANL-11). */
+/**
+ * Counts a committed audited change that is usage, by its kind alone (ANL-11). It never throws,
+ * so analytics can never abort, slow or reorder an audited write; a failure counts as a drop.
+ */
 export function trackAudited(kind: string, actor: string): void {
-  const mapped = USAGE.get(kind)
-  if (mapped !== undefined) {
-    track(mapped.event, mapped.props, { outside: actorOf(actor) })
+  try {
+    const mapped = USAGE.get(kind)
+    if (mapped !== undefined) {
+      track(mapped.event, mapped.props, { outside: actorOf(actor) })
+    }
+  } catch {
+    countDropped()
   }
 }
