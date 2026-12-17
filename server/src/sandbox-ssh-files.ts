@@ -11,7 +11,8 @@ import {
   type RenderHost,
   type SandboxSshPaths,
 } from './ssh-config.js'
-import { MASTER_CONFIG, MASTER_FILES, MASTER_HOSTS, masterSocket } from './ssh-master.js'
+import { wakeName } from './ssh-master-wake.js'
+import { MASTER_CONFIG, MASTER_FILES, MASTER_HOSTS, masterSocket, muxName } from './ssh-master.js'
 import type { SshHostRow } from './store/ssh.js'
 
 const keyFileName = (keyId: string) => `seti-${keyId}.pub`
@@ -61,11 +62,87 @@ export function masterConfig(hosts: readonly SshHostRow[], proxy: SandboxSshPath
   })
 }
 
-/** Writes the masters' config and their hosts, each with the chain digest it was written for. */
+/** The password jump hosts `alias` connects through, outermost first. */
+function passwordJumps(hosts: readonly SshHostRow[], alias: string): string[] {
+  const [, ...jumps] = sshChain(hostMap(hosts), alias)
+  return jumps
+    .filter((hop) => hop.password_id !== null)
+    .map((hop) => hop.alias)
+    .toReversed()
+}
+
+/** Writes the masters' config and their hosts, each with its chain digest and password jumps. */
 export function writeMasterFiles(masterDir: string, plan: SshPlan, proxy: SandboxSshPaths['proxy']): void {
-  const hosts = passwordHosts(plan.hosts).map((alias) => `${alias} ${chainDigest(plan.hosts, alias, plan.knownHosts)}`)
+  const hosts = passwordHosts(plan.hosts).map((alias) =>
+    [alias, chainDigest(plan.hosts, alias, plan.knownHosts), passwordJumps(plan.hosts, alias).join(',')].join(' '),
+  )
   replaceFile(path.join(masterDir, MASTER_CONFIG), masterConfig(plan.hosts, proxy), 0o600)
   replaceFile(path.join(masterDir, MASTER_HOSTS), hosts.join('\n'), 0o600)
+}
+
+/** A password host as the task's sandbox was built: its chain digest and its password jumps. */
+export interface MasterHost {
+  digest: string
+  needs: string[]
+}
+
+/** The password hosts the masters' folder lists, a line each: alias, digest, jump hosts. */
+export function readMasterHosts(masterDir: string): Map<string, MasterHost> {
+  let text = ''
+  try {
+    text = fs.readFileSync(path.join(masterDir, MASTER_HOSTS), 'utf8')
+  } catch {
+    return new Map()
+  }
+  return new Map(
+    text.split('\n').flatMap((line): [string, MasterHost][] => {
+      const [alias, digest, needs = ''] = line.split(' ')
+      return alias === undefined || digest === undefined
+        ? []
+        : [[alias, { digest, needs: needs.split(',').filter(Boolean) }]]
+    }),
+  )
+}
+
+/** The scripts the agent's ssh runs for a password host, in its read-only ~/.ssh. */
+const WAIT_SCRIPT = 'seti-wait'
+const WHY_SCRIPT = 'seti-why'
+
+/**
+ * Before ssh looks for a password host's master, it asks Seti for one on the wake socket and
+ * waits while Seti logs in; the script always fails, so its Match block never applies.
+ */
+const waitScript = (socat: string) =>
+  [
+    '#!/bin/sh',
+    `w=${SANDBOX_SSH_MUX}/$2`,
+    `[ -S ${SANDBOX_SSH_MUX}/$1/s ] && exit 1`,
+    `[ -S "$w" ] && ${socat} -T 90 -u UNIX-CONNECT:"$w" /dev/null 2>/dev/null`,
+    'exit 1',
+    '',
+  ].join('\n')
+
+/** When ssh finds no master after all, it says why in Seti's words instead of connecting. */
+const whyScript = [
+  '#!/bin/sh',
+  `f=${SANDBOX_SSH_MUX}/$1.state`,
+  'if [ -s "$f" ]; then cat "$f" >&2; else echo "Seti is logging in to $2; try again in a few seconds." >&2; fi',
+  'exit 1',
+  '',
+].join('\n')
+
+/** The agent's ssh config: each password host waits for its master and never connects without it. */
+function agentConfig(plan: SshPlan, inside: string, proxy: SandboxSshRequest['proxy']): string {
+  const wait = path.join(inside, WAIT_SCRIPT)
+  const why = path.join(inside, WHY_SCRIPT)
+  const hosts = renderHosts(plan.hosts, inside, SANDBOX_SSH_MUX).map((render) =>
+    'master' in render ? { ...render, fallback: `${why} ${muxName(render.host.alias)} ${render.host.alias}` } : render,
+  )
+  const waits = passwordHosts(plan.hosts).flatMap((alias) => [
+    `Match originalhost ${alias} exec "${wait} ${muxName(alias)} ${wakeName(alias)}"`,
+    '',
+  ])
+  return sandboxSshConfig(hosts, { proxy, knownHosts: path.join(inside, 'known_hosts'), first: waits })
 }
 
 /** Where a sandbox with ssh hosts finds its ssh config, known hosts and the sockets ssh uses. */
@@ -100,11 +177,9 @@ export function prepareSandboxSsh(request: SandboxSshRequest): SandboxSsh {
   }
   writePublicKeys(dir, plan.publicKeys)
   const inside = path.join(home, '.ssh')
-  const config = sandboxSshConfig(renderHosts(plan.hosts, inside, SANDBOX_SSH_MUX), {
-    proxy,
-    knownHosts: path.join(inside, 'known_hosts'),
-  })
-  replaceFile(path.join(dir, 'config'), config, 0o600)
+  replaceFile(path.join(dir, 'config'), agentConfig(plan, inside, proxy), 0o600)
+  replaceFile(path.join(dir, WAIT_SCRIPT), waitScript(proxy.socat), 0o755)
+  replaceFile(path.join(dir, WHY_SCRIPT), whyScript, 0o755)
   replaceFile(path.join(dir, 'known_hosts'), plan.knownHosts, 0o644)
   writeMasterFiles(masterDir, plan, proxy)
   return { dir, agentDir: path.join(taskDir, 'ssh-agent'), muxDir }

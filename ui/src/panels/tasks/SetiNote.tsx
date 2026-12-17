@@ -18,6 +18,7 @@ import {
   ShieldOff,
   TimerOff,
   type LucideIcon,
+  ConciergeBell,
 } from 'lucide-react'
 import { Hint } from '@/components/Hint'
 import { isFailureNote, type SetiPayload } from '@/lib/seti-notes'
@@ -36,6 +37,7 @@ const SETTING_ICONS: Record<SettingNote, LucideIcon> = {
   workers: Network,
   docker: Container,
   proxy: Route,
+  desk: ConciergeBell,
 }
 
 /** A note from Seti: memory, restart, a setting, timeout, refused host, edit or failure. */

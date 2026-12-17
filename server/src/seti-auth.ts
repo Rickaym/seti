@@ -4,6 +4,7 @@ import type { Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { AUTH_IDLE_DAYS, AUTH_MAX_DAYS, type PublicAccess } from './config.js'
 import { closeSessionHolds } from './session-holds.js'
+import { setupCodeCommand } from './setup-code-command.js'
 import { authSettingsRows, passkeyRows, sessionRows, setupCodeRows, type SessionListRow } from './store/auth.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -166,7 +167,7 @@ export async function signInHint(access: PublicAccess | null): Promise<void> {
   }
   const gate = access.cloudflare === null ? 'only a passkey opens it' : 'Cloudflare Access guards it meanwhile'
   process.stdout.write(
-    `auth: ${access.hostname} has no passkey yet and ${gate}; run pnpm setup-code on this host to add one\n`,
+    `auth: ${access.hostname} has no passkey yet and ${gate}; run ${setupCodeCommand()} on this host to add one\n`,
   )
 }
 

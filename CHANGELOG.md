@@ -5,6 +5,32 @@ speed-ups, names the mod API version it carries, and starts with upgrade notes w
 something of whoever upgrades. Before 1.0, a breaking change raises the minor version. Settings,
 About shows the version you run and what each change brought.
 
+## 0.4.0 - 2026-12-17
+
+Mod API 1.58.0.
+
+### Features
+
+- about: a release install upgrades from About, with its notes, progress and rollback (#943)
+- desk: store and edit an agent's desk, the form people will use it through (#940)
+- ui: a Classic look brings back the mono type, square edges and boxed messages (#941)
+- threads: two followed threads in one channel read apart in the agent's list (#942)
+- about: a release install says when a newer Seti is out (#934)
+- terminal: your aliases, tools and configs load in an agent's terminal (#931)
+- ui: raised, flat and sunken surfaces give the sidebar depth (#932)
+
+### Fixes
+
+- install: the sign-in page names seti setup-code, scripts find Node 24, honest installer lines (#948)
+- plugins: plugins from a local marketplace load in sandboxed agents (#947)
+- mcp: sign-in and server errors show the host they came from, never a path or query (#949)
+- ea: an EA that is not set up takes one quiet line in the sidebar (#946)
+- agent: the Session tab names its nightly switch Dreaming (#945)
+- composer: the Model button waits for the models instead of opening settings (#944)
+- threads: an agent follows a thread once, however it names it when it sends there (#939)
+- sign-in: a finished sign-in returns straight to Seti (#933)
+- about: harden the release update check and let SETI_UPDATE_CHECK=off stop it (#937)
+
 ## 0.3.0 - 2026-12-17
 
 Mod API 1.56.0.

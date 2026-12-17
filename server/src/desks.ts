@@ -2,8 +2,9 @@ import { deskDefinition, type AgentDesk, type Desk, type DeskAuthor, type DeskIn
 import { currentRequestSource } from './access.js'
 import { audit } from './audit.js'
 import { now, tasks } from './db.js'
-import { refuseAtSelf, refuseMod } from './ea-guard.js'
+import { refuseAtSelf, refuseDelegates, refuseMod } from './ea-guard.js'
 import { HttpError } from './http.js'
+import { noteSetting } from './setting-notes.js'
 import { desks, type DeskRow } from './store/desks.js'
 import { requireTask } from './tasks.js'
 
@@ -36,7 +37,7 @@ async function readRow(row: DeskRow): Promise<AgentDesk> {
     const issue = parsed.error.issues[0]
     const where = issue === undefined ? '' : ` (${issue.path.join('.')}: ${issue.message})`
     const reason = `The stored desk no longer fits this version of Seti${where}; edit it and save it again`
-    return { desk: null, unreadable: { revision: row.revision, reason } }
+    return { desk: null, unreadable: { revision: row.revision, reason }, enabled: row.enabled }
   }
   const desk: Desk = {
     definition: parsed.data,
@@ -44,14 +45,14 @@ async function readRow(row: DeskRow): Promise<AgentDesk> {
     updated_at: row.updated_at,
     updated_by: await authorOf(row.updated_by),
   }
-  return { desk, unreadable: null }
+  return { desk, unreadable: null, enabled: row.enabled }
 }
 
 /** The agent's desk, null while it has none or while the stored one cannot be read. */
 export async function getDesk(taskId: string): Promise<AgentDesk> {
   const task = await requireTask(taskId)
   const row = await desks.get(task.id)
-  return row === undefined ? { desk: null, unreadable: null } : readRow(row)
+  return row === undefined ? { desk: null, unreadable: null, enabled: false } : readRow(row)
 }
 
 /**
@@ -67,13 +68,45 @@ function refuseDeskEditor(taskId: string): void {
   }
 }
 
-/** Saves the agent's desk over the revision the editor read, else 409 naming the newer one. */
+/** Who saved a desk, as a line in the agent's chat names them. */
+function saverName(author: DeskAuthor): string {
+  if (author.by === 'agent') {
+    return `the agent ${JSON.stringify(author.title ?? author.agent_id)}`
+  }
+  return author.by === 'ea' ? 'the EA' : 'the user'
+}
+
+/** A save by anyone but the user turned an on desk off; record it and say so in the agent's chat. */
+async function offAfterEdit(task: { id: string; title: string }, by: string): Promise<void> {
+  const who = saverName(await authorOf(by))
+  await audit.record({
+    actor: 'user',
+    kind: 'task.desk_disabled',
+    subject_type: 'task',
+    subject_id: task.id,
+    summary: `Turned off the desk of task "${task.title}" after ${who} edited it`,
+    detail: { title: task.title, edited_by: by },
+  })
+  await noteSetting(task.id, 'desk', `The desk was edited by ${who} and is off until you turn it on again`)
+}
+
+/**
+ * Saves the agent's desk over the revision the editor read, else 409 naming the newer one. A save
+ * by anyone but the user turns an on desk off, so the user decides what a live desk runs on.
+ */
 export async function saveDesk(taskId: string, input: DeskInput): Promise<Desk> {
   refuseDeskEditor(taskId)
   const task = await requireTask(taskId)
   const definition = deskDefinition.parse(input.definition)
-  const revision = await desks.save(task.id, { definition, expected: input.revision, by: writer(), at: now() })
-  if (revision === null) {
+  const by = writer()
+  const saved = await desks.save(task.id, {
+    definition,
+    expected: input.revision,
+    by,
+    at: now(),
+    keepOn: by === 'user',
+  })
+  if (saved === null) {
     const current = await desks.get(task.id)
     throw new HttpError(
       409,
@@ -82,6 +115,7 @@ export async function saveDesk(taskId: string, input: DeskInput): Promise<Desk> 
         : `The desk changed since it was read (now revision ${String(current.revision)}); read it again first`,
     )
   }
+  const { revision } = saved
   await audit.record({
     actor: 'user',
     kind: 'task.desk_saved',
@@ -95,12 +129,15 @@ export async function saveDesk(taskId: string, input: DeskInput): Promise<Desk> 
       fields: definition.fields.map((field) => field.id).join(', '),
     },
   })
+  if (saved.turnedOff) {
+    await offAfterEdit(task, by)
+  }
   const row = await desks.get(task.id)
-  const saved = row === undefined ? null : (await readRow(row)).desk
-  if (saved === null) {
+  const stored = row === undefined ? null : (await readRow(row)).desk
+  if (stored === null) {
     throw new HttpError(409, 'The desk was removed while it was saved')
   }
-  return saved
+  return stored
 }
 
 /** Removes the agent's desk; its form and brief go with it. */
@@ -118,4 +155,39 @@ export async function removeDesk(taskId: string): Promise<void> {
     summary: `Removed the desk of task "${task.title}"`,
     detail: { title: task.title },
   })
+}
+
+const ON_NOTE = 'Desk on from the next turn: show_card shows cards on the desk, with its brief in your instructions'
+const OFF_NOTE = 'Desk off from the next turn: show_card and the desk brief go'
+
+/**
+ * Turns the agent's desk on, which only the user does, or off, which whoever may edit it does.
+ * An agent with no readable desk cannot be turned on.
+ */
+export async function setDeskEnabled(taskId: string, enabled: boolean): Promise<AgentDesk> {
+  if (enabled) {
+    refuseDelegates("turn an agent's desk on")
+  }
+  refuseDeskEditor(taskId)
+  const task = await requireTask(taskId)
+  const current = await getDesk(task.id)
+  if (enabled && current.desk === null) {
+    throw new HttpError(409, current.unreadable?.reason ?? 'This agent has no desk to turn on; start one first')
+  }
+  if (current.enabled === enabled) {
+    return current
+  }
+  if (!(await desks.setEnabled(task.id, enabled))) {
+    throw new HttpError(404, 'This agent has no desk')
+  }
+  await audit.record({
+    actor: 'user',
+    kind: enabled ? 'task.desk_enabled' : 'task.desk_disabled',
+    subject_type: 'task',
+    subject_id: task.id,
+    summary: `Turned ${enabled ? 'on' : 'off'} the desk of task "${task.title}"`,
+    detail: { title: task.title },
+  })
+  await noteSetting(task.id, 'desk', enabled ? ON_NOTE : OFF_NOTE)
+  return { ...current, enabled }
 }

@@ -1,4 +1,25 @@
-import type { AuditArea } from './audit-areas.js'
+import { DESK_AUDIT_KINDS } from './audit-kinds-desk.js'
+import { DREAM_AUDIT_KINDS } from './audit-kinds-dream.js'
+
+export const AUDIT_AREAS = [
+  'task',
+  'agent',
+  'repo',
+  'context',
+  'mcp',
+  'plugin',
+  'shared_tool',
+  'pr',
+  'account',
+  'seti',
+  'ea',
+  'team',
+  'workspace',
+  'mod',
+  'dream',
+  'system',
+] as const
+export type AuditArea = (typeof AUDIT_AREAS)[number]
 
 /** Every kind of event the audit log records, by area. */
 export const AUDIT_KINDS = [
@@ -67,8 +88,7 @@ export const AUDIT_KINDS = [
   'task.archived',
   'task.files_archived',
   'task.file_saved',
-  'task.desk_saved',
-  'task.desk_removed',
+  ...DESK_AUDIT_KINDS,
   'task.file_pinned',
   'task.file_unpinned',
   'task.storage_cleaned',
@@ -367,21 +387,6 @@ export const AUDIT_KINDS = [
   'system.runtime_installed',
   'system.runtime_install_failed',
   'system.runtime_removed',
-  'dream.started',
-  'dream.now',
-  'dream.ended',
-  'dream.memory_changed',
-  'dream.reverted',
-  'dream.settings_changed',
-  'dream.opt_changed',
-  'dream.night_planned',
-  'dream.night_ended',
-  'dream.night_missed',
-  'dream.restored',
-  'dream.trash_purged',
-  'dream.tidy_undone',
-  'dream.notes_cleaning',
-  'dream.notes_cleaned',
-  'dream.friction_built',
+  ...DREAM_AUDIT_KINDS,
 ] as const satisfies readonly `${AuditArea}.${string}`[]
 export type AuditKind = (typeof AUDIT_KINDS)[number]

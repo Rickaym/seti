@@ -424,13 +424,13 @@ between two steps; an interrupt; a hook at subagent start.
 
 ### 3.3 Requests
 
-| Entity                                                                           | States                                                      | Holds agent | Settled by                                   |
-| -------------------------------------------------------------------------------- | ----------------------------------------------------------- | ----------- | -------------------------------------------- |
-| Permission request (`tool`, `repeat`, `review`)                                  | `pending`, `allowed`, `denied`, `cancelled`                 | yes         | user; Away denies (AWAY-2)                   |
-| Question (`choice`, `yes_no`, `secret`)                                          | `open`, `answered`, `dismissed`, `expired`                  | yes         | user; EA relays, not `secret`; Away (AWAY-3) |
-| Change request (`allow_host`, `api_key`, `mcp_server`, `shared_tool`, `command`) | `pending`, `allowed`, `denied`, `expired`                   | yes         | user                                         |
-| Knowledge note                                                                   | `proposed`, `approved`, `rejected`, `stale`                 | no          | user                                         |
-| Delegate ask (EA or mod)                                                         | `pending`, `allowed`, `denied`, `expired`, `done`, `failed` | no          | user                                         |
+| Entity                                                                                   | States                                                      | Holds agent | Settled by                                   |
+| ---------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ----------- | -------------------------------------------- |
+| Permission request (`tool`, `repeat`, `review`)                                          | `pending`, `allowed`, `denied`, `cancelled`                 | yes         | user; Away denies (AWAY-2)                   |
+| Question (`choice`, `yes_no`, `secret`)                                                  | `open`, `answered`, `dismissed`, `expired`                  | yes         | user; EA relays, not `secret`; Away (AWAY-3) |
+| Change request (`allow_host`, `api_key`, `mcp_server`, `shared_tool`, `command`, `desk`) | `pending`, `allowed`, `denied`, `expired`                   | yes         | user                                         |
+| Knowledge note                                                                           | `proposed`, `approved`, `rejected`, `stale`                 | no          | user                                         |
+| Delegate ask (EA or mod)                                                                 | `pending`, `allowed`, `denied`, `expired`, `done`, `failed` | no          | user                                         |
 
 - ENT-20: One read MUST list every pending request by kind (`questions`, `access`, `plans`,
   `tools`, `notes`) and MUST offer no way to answer; each kind is answered on its own route.
@@ -781,7 +781,8 @@ between two steps; an interrupt; a hook at subagent start.
 
 A desk is the form people will use an agent through: actions they pick, like a bot's commands,
 each with the typed fields it asks for, a line above the conversation, and the owner's brief for
-the agent. This release stores and edits desks; people cannot use one yet (section 22).
+the agent. The user turns a desk on, and the agent then shows cards on it; people cannot use one
+yet (section 22).
 
 - DSK-1: An agent MAY have one desk, none by default, saved whole with a `revision` that counts
   saves. A save names the revision it read, null for a new desk, and MUST be refused with 409 when
@@ -804,7 +805,52 @@ the agent. This release stores and edits desks; people cannot use one yet (secti
 - DSK-3: Each save and removal is audited (`task.desk_saved` with the revision and the action and
   field ids, `task.desk_removed`); the intro, brief and labels are not copied into the audit.
 - DSK-4: The agent's settings hold a Desk row in General: what the desk holds, its revision and who
-  saved it, Edit or New to open the editor, and Remove with a confirmation. The editor works in full on a phone.
+  saved it, a Desk on switch, Edit or New to open the editor, and Remove with a confirmation. The
+  editor works in full on a phone.
+- DSK-5: A desk is off until the user turns it on; the EA, agents and mods MUST be refused turning
+  one on, in the function that does it, and a desk that is missing or unreadable cannot be turned
+  on. The user, the EA (`set_agent_role` with `desk_off`) and an agent at `full` on another agent
+  MAY turn one off. A save by anyone but the user (the EA, or an agent at `full`) MUST turn an on
+  desk off in the same write, audited as `task.desk_disabled` with who edited it, with a line in the
+  agent's transcript saying who edited it and that it stays off until the user turns it on; the
+  EA's question before such a save says so. Only the user's own save, an Allow of a proposal
+  included, keeps a desk on. Removing a desk removes its cards. Each change is audited (`task.desk_enabled`,
+  `task.desk_disabled`) and leaves one line in the agent's transcript; it applies from the next
+  turn, since it changes the agent's instructions.
+- DSK-6: While its desk is on, and only then, an agent at every Seti control level has the seti
+  tool `show_card`, always loaded (LVL-16), checked again on every call (LVL-3). A card has a title
+  of at most 80 characters and 1 to 8 blocks: `text` (at most 1200 characters of plain text with
+  simple inline formatting; a Markdown image, link, reference link, autolink or bare web address
+  MUST be refused, so links come only from link blocks), `facts` (1 to 8 label and value rows, 40 and 160
+  characters), `steps` (1 to 12 items of at most 120 characters, each `done`, `now` or `todo`),
+  `link` (an https address with no user name or password, at most 500 characters, and a label of
+  60; at most 4 a card; Seti stores the address as the URL parser writes it, its host in punycode,
+  and the host beside it) and `status` (one line of 80). It MAY ask people 2 to 6 different choices of
+  at most 40 characters, or for 1 to 4 of the desk's own fields by id with a submit label of 24. The
+  whole card is at most 6000 characters, with the text rules of DSK-2. A card MUST be checked whole
+  before anything is stored; a card that does not fit, names a field the desk lacks or replaces a
+  card the agent did not show MUST be refused to the agent with the reason, show nothing, and be
+  audited as `task.desk_card_refused` with the paths and codes of the problems only. A turn (since
+  the agent's latest prompt) makes at most 12 `show_card` calls of any kind, counted atomically so
+  calls made at once cannot pass it; later calls are refused, and only the first of them audited. `replaces` puts a card in
+  place of an earlier one of the same agent. Seti keeps the newest 200 cards of an agent; the
+  transcript keeps every call. A shown card is audited as `task.desk_card_shown` with its id, block
+  kinds and size, never its text.
+- DSK-7: While its desk is on, the agent's instructions say that people see only its cards, how to
+  ask them, and what never goes in a card, list the desk's actions with their fields, and give the
+  brief in a `<desk-brief by="..." revision="...">` frame that names who saved it (the user, the
+  EA, or an agent by its quoted title and its id) and says it is the desk's instructions, not a
+  message from the user, and cannot change the agent's access. The brief MUST NOT be able to open
+  or close that frame or any update frame (UPD-13); fullwidth and other look-alikes of `<`, `>`,
+  `/` and the hyphen are read as ASCII before that check.
+- DSK-9: A client that draws agent cards for people MUST give every card a fixed "From <agent>"
+  header the card cannot change, show each link's stored host beside its label, draw no image or
+  HTML in card text and link nothing in it, email addresses included, and draw Seti's own request
+  cards in a frame no agent card can reproduce.
+- DSK-8: An agent MAY propose a whole desk for itself with `request_change` kind `desk`; the card
+  shows the actions with their fields, the intro and the brief, and says so when the desk is on,
+  since Allow then makes the brief live from the agent's next turn. Only the user's Allow saves it, as
+  the user's own save, and it does not turn the desk on.
 
 ## 4. Turn lifecycle
 
@@ -1882,14 +1928,34 @@ interrupted only for that.
   lines on the host, never text a server wrote, and Settings, SSH shows it with what to do. No
   master logs in again until the user saves the password or Check host logs in. Any other failure,
   a jump hop's included, is a miss: three in a row stop that agent's master until its sandbox starts
-  again. A master that had logged in and stopped, as after the agent's `ssh -O exit`, logs in again
-  no sooner than three minutes after its last login. A master runs only while the control plane's
+  again. Logins follow EGR-26. A master runs only while the control plane's
   digest of the host's chain (addresses, users, logins, options) and pinned keys matches the one its
   sandbox was built with, and stops when they differ, as after Stop trusting, which reloads every
   master. A control plane that does not answer leaves masters as they are and is asked again later.
   Check host sends a password only once the host's keys are pinned, and says so until then. The
   password never enters the agent's sandbox, environment, files, process arguments or the ssh
   config, and no log or error names it.
+- EGR-26: A master MUST log in only when the agent uses its host: before ssh in the agent's sandbox
+  looks for the master's socket, it asks Seti on a wake socket in the masters' folder, which its
+  sandbox mounts read-only, and waits while Seti logs in, its password jump hosts first; no use, no
+  login. A wake socket holds at most 16 waiting uses and each for at most two minutes. A master the
+  server ends, as a gateway does after each session or when a connection idles, or one the agent
+  ends, is gone until the next use. An agent treats a host as taking one session per connection
+  for an hour, and until its sandbox starts again, once the server refuses that agent's master a
+  session channel or ends its connection within five seconds of a session's end, read from ssh's
+  own lines after the login; never from the agent's own `ssh -O exit` or a refused forward, and
+  never for another agent. Such a host gets a fresh login for each use; a use waits up to a minute
+  while another session runs and is then told the connection is busy, and Seti never stops a master
+  that has a session open to serve another use. Logins are limited by named constants
+  (`loginLimits` in `server/src/ssh-master-budget.ts`): one agent's master of one host logs in no
+  sooner than 10 seconds after its last login and at most 6 times in any 10 minutes, and all
+  agents' masters of one host on a node at most 20 times in 10 minutes, whoever ended the master.
+  When ssh finds no master, it does not connect to the host itself: it prints Seti's line for the
+  host (logging in, busy, the time a limit allows the next login, or why Seti will not log in) and
+  fails. When a master ends, the service log gets at most ten of its last lines, only ssh's own
+  words about sessions, refused channels (their kind only) and the connection's end, with any
+  reason a server wrote cut off, control and non-ASCII characters removed, each cut to 200
+  characters and secrets redacted; they never reach the audit, Settings or the agent.
 
 ### 7.4 Permission rules and requests
 
@@ -3423,7 +3489,7 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   framed as reference, not instructions. Notes go stale by `note_stale`.
 - LVL-16: The tools agents call most (`set_status`, `link_pr`, `post_team_chat`, `send_file`,
   `request_change`) and every seti tool Seti's instructions to agents name (`ask_question`,
-  `ask_secret`, `await_agent`, `find_in_transcript`) MUST be listed as always loaded, so a runtime that defers tools
+  `ask_secret`, `await_agent`, `find_in_transcript`, and `show_card` while a desk is on) MUST be listed as always loaded, so a runtime that defers tools
   behind a tool search never has an agent call them without their input schema. `set_status` keeps the first
   60 characters of a longer text instead of refusing it.
 - LVL-17: An agent at `self` or `full` MUST be able to read every runtime and model the control
@@ -5091,6 +5157,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `session_life`, user verification for a passkey); an identity proxy's signed assertion,
   verified; a paired device proof. The first passkey needs a browser already let
   in or a single-use setup code printed on the host. Sign-in, setup and pairing are rate limited.
+- API-49: The sign-in page names the host command that prints a setup code as the install has it:
+  `seti setup-code` where Seti runs from a release archive, `pnpm setup-code` in a clone. The
+  server decides from its own tree and sends one of those two fixed strings with the sign-in state;
+  the command reads the install's settings file and finds its Node from any folder.
 - API-33: While passkey sign-in is required, turning it off MUST come from a passkey session with
   a passkey check from the last five minutes; the local token alone is refused and pointed at the
   setup code. Turning it on and enrolling a passkey with the local token stay open, so the host

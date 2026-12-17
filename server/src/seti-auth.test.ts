@@ -404,6 +404,7 @@ describe('enforcement', () => {
       method: null,
       passkeys: true,
       local: false,
+      setup_command: 'pnpm setup-code',
     })
   })
 

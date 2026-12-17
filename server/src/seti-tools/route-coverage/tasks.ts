@@ -33,6 +33,7 @@ export const TASKS_ROUTES: CoverageTable = {
   'GET /api/tasks/:id/desk': ea('set_agent_role'),
   'PUT /api/tasks/:id/desk': ea('set_agent_role'),
   'DELETE /api/tasks/:id/desk': ea('set_agent_role'),
+  'PUT /api/tasks/:id/desk/enabled': ea('set_agent_role'),
   'GET /api/tasks/:id/digest': ea('get_task'),
   'PUT /api/tasks/:id/dreaming': ea('dreams'),
   'GET /api/tasks/:id/dreams': ea('dreams'),
