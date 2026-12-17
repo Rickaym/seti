@@ -67,6 +67,42 @@ describe('followSentThreads', () => {
     expect(audited).not.toContain('private words')
   })
 
+  it('keeps one follow and one notice however often and however the agent names a thread', async () => {
+    const task = await newTask()
+    await send(task, 'C0SAME1234', 10)
+    await send(task, 'C0SAME1234', 11, ts(10))
+    await send(task, 'C0SAME1234', 12, ts(11))
+    const reply = { service: 'slack', container: 'C0SAME1234', thread: ts(10), message: ts(13), author: 'U0DANA12345' }
+    const inbound = { ...reply, author_name: 'Dana', bot: false, text: 'ok', direct: false, quotes: null }
+    const [followed] = await threadReplies.inThread(inbound, ts(10))
+    await threadReplies.add(
+      { follow: followed?.id ?? 0, msg: inbound, text: 'ok', url: null },
+      new Date().toISOString(),
+    )
+    await send(task, 'C0SAME1234', 14, ts(13))
+    expect(await threadFollows.forTask(task)).toMatchObject([{ channel: 'C0SAME1234', thread: ts(10) }])
+    expect(await kinds(task)).toEqual(['task.thread_followed'])
+  })
+
+  it('keys a Gmail thread in one case, and lets two agents each follow one thread', async () => {
+    const [first, second] = [await newTask(), await newTask()]
+    const mail = (id: string, message: string) => ({
+      service: 'gmail',
+      space: '',
+      container: id,
+      thread: id,
+      message,
+      url: null,
+    })
+    const at = new Date().toISOString()
+    await threadFollows.recordSend(first, mail('18c0ffee00abcdef', '18c0ffee00abcdef'), at)
+    const again = await threadFollows.recordSend(first, mail('18C0FFEE00ABCDEF', '18c0ffee00abcd01'), at)
+    expect(again.started).toBe(false)
+    await threadFollows.recordSend(second, mail('18c0ffee00abcdef', '18c0ffee00abcd02'), at)
+    expect(await threadFollows.forTask(first)).toMatchObject([{ thread: '18c0ffee00abcdef' }])
+    expect(await threadFollows.forTask(second)).toMatchObject([{ thread: '18c0ffee00abcdef' }])
+  })
+
   it('lists the threads on the task route', async () => {
     const task = await newTask()
     await send(task, 'C0OTHER123', 3)

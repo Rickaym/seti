@@ -64,19 +64,51 @@ interface Recorded {
   started: boolean
 }
 
-async function follow(taskId: string, sent: SentMessage): Promise<FollowedThread | undefined> {
+/** Where a follow is, by the ids Seti keys it on. */
+type Place = Pick<SentMessage, 'service' | 'container' | 'thread'>
+
+/** A Gmail id in the lower case Seti keys it by; other services key their ids as they come. */
+const keyed = (service: string, id: string) => (service === 'gmail' ? id.toLowerCase() : id)
+
+/**
+ * The place as Seti keys its thread, so one thread is one follow (THR-1): a thread named by one
+ * of its messages is keyed by that message's thread, where an agent's send or a reply tells it.
+ */
+async function canonical<T extends Place>(place: T): Promise<T> {
+  const container = keyed(place.service, place.container)
+  const thread = keyed(place.service, place.thread)
+  if (thread === container) {
+    return { ...place, container, thread }
+  }
+  const [row] = await sql<{ thread: string }[]>`SELECT thread FROM thread_send
+      WHERE service = ${place.service} AND container = ${container} AND message = ${thread}
+        AND thread IS NOT NULL AND thread <> container
+    UNION ALL
+    SELECT f.thread FROM thread_reply r JOIN thread_follow f ON f.id = r.follow_id
+      WHERE f.service = ${place.service} AND f.container = ${container} AND r.message = ${thread}
+        AND f.thread <> f.container
+    LIMIT 1`
+  return { ...place, container, thread: row?.thread ?? thread }
+}
+
+async function follow(taskId: string, sent: Place): Promise<FollowedThread | undefined> {
   const [row] = await sql<FollowedThread[]>`${SELECT}
     WHERE task_id = ${taskId} AND service = ${sent.service} AND container = ${sent.container} AND thread = ${sent.thread}`
   return row
 }
 
 export const threadFollows = {
-  /** Records the agent's message and follows its thread, afresh with its default if it had stopped. */
-  recordSend: async (taskId: string, sent: SentMessage, at: string): Promise<Recorded> => {
+  /**
+   * Records the agent's message and follows its thread once, afresh with its default if it had
+   * stopped; a send to a thread it follows only renews that follow.
+   */
+  recordSend: async (taskId: string, given: SentMessage, at: string): Promise<Recorded> => {
+    const sent = await canonical(given)
     const before = await follow(taskId, sent)
     if (sent.message !== null) {
-      await sql`INSERT INTO thread_send (service, container, message, task_id, sent_at)
-        VALUES (${sent.service}, ${sent.container}, ${sent.message}, ${taskId}, ${at}) ON CONFLICT DO NOTHING`
+      await sql`INSERT INTO thread_send (service, container, message, task_id, sent_at, thread)
+        VALUES (${sent.service}, ${sent.container}, ${sent.message}, ${taskId}, ${at}, ${sent.thread})
+        ON CONFLICT DO NOTHING`
     }
     const [row] = await sql<FollowedThread[]>`INSERT INTO thread_follow
         (task_id, service, space, container, thread, since, url, last_sent_at, last_activity_at, created_at, addressees,
@@ -104,7 +136,8 @@ export const threadFollows = {
   },
 
   /** Follows a place the user chose, afresh with this lifetime; replies older than `since` stay out. */
-  add: async (taskId: string, place: AddedPlace, lifetime: FollowLifetime, at: string): Promise<FollowedThread> => {
+  add: async (taskId: string, given: AddedPlace, lifetime: FollowLifetime, at: string): Promise<FollowedThread> => {
+    const place = await canonical(given)
     const [row] = await sql<FollowedThread[]>`INSERT INTO thread_follow
         (task_id, service, space, container, thread, since, url, last_sent_at, last_activity_at, created_at,
           lifetime, every)

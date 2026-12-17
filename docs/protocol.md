@@ -3108,7 +3108,12 @@ agent could not reach something existed in a place nobody looked.
   `chat.postMessage`, is recorded when its successful result names the channel and ts (a Slack
   message link, the Web API answer, or that server's whole answer "Successfully posted message to
   channel C0123456789 (ts=1700000000.000100)", with "in thread" and the thread's ts for a reply). Its thread is the link's or the call's `thread_ts`, else the message itself, and
-  the agent follows it; a later send there follows it again after a stop. Seti keeps ids and the
+  the agent follows it; a later send there follows it again after a stop. An agent follows a
+  thread once, however often it sends there: a send to a thread it follows only renews that
+  follow, adds no second one and records no new `task.thread_followed`. A thread named by one of
+  its messages (a `thread_ts` that is a reply's ts, where Seti knows that reply from an agent's
+  send or a routed reply) is the thread that message is in, and a Gmail id is keyed in lower case.
+  Each agent keeps its own follow of a thread others follow too. Seti keeps ids and the
   link, never the text. An agent follows at most `thread_cap` threads; a new one stops the least
   recently active.
 - THR-2: While a webhook's `thread_replies` and `thread_dms` are both off, Seti handles its
