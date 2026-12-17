@@ -21,8 +21,12 @@ const BEHIND_SCAN = 2000
 const STATUS_MAX_AGE_MS = 30 * 60_000
 /** The same for a release install, whose check calls out to the release host. */
 const RELEASE_STATUS_MAX_AGE_MS = 6 * 60 * 60_000
+/** A release install never asks the release host again sooner than this, whoever asks. */
+const RELEASE_FLOOR_MS = 15 * 60_000
 /** What a release install runs to upgrade. */
 const RELEASE_COMMAND = 'seti upgrade'
+/** Why the check sends nothing while `SETI_UPDATE_CHECK=off`. */
+const CHECKS_OFF = 'Update checks are off (SETI_UPDATE_CHECK=off)'
 /** How old a check an explicit read may show; a newer one is awaited. */
 export const READ_MAX_AGE_MS = 2 * 60_000
 
@@ -88,6 +92,9 @@ async function check(dir: string): Promise<SetiUpdate> {
     error,
     release: null,
   })
+  if (process.env.SETI_UPDATE_CHECK === 'off') {
+    return unknown(CHECKS_OFF)
+  }
   const version = await runningVersion(dir)
   if (version === null) {
     return unknown('Seti does not run from a git checkout.')
@@ -128,11 +135,15 @@ interface Checked {
 const checked = new Map<string, Checked>()
 const pending = new Map<string, Promise<SetiUpdate>>()
 
-/** Runs one check of `dir` at a time and keeps its answer. */
+/** Runs one check of `dir` at a time, a release install's at most every 15 minutes; keeps it. */
 export async function checkForUpdate(dir: string): Promise<SetiUpdate> {
   const running = pending.get(dir)
   if (running !== undefined) {
     return running
+  }
+  const last = checked.get(dir)
+  if (last !== undefined && Date.now() - last.at < RELEASE_FLOOR_MS && installedRelease(dir) !== null) {
+    return last.update
   }
   const started = check(dir)
     .then((update) => {

@@ -368,6 +368,7 @@ Seti would refuse.
 | `SETI_AGENTS_ROOT`                                 | `SETI_HOME/agents`           | Where each new agent gets its root; set it before the first agent |
 | `SETI_SCRATCH_ROOT`                                | `~/work`                     | The folders of agents made before agents had a root               |
 | `SETI_SOURCE_DIR`                                  | the clone Seti runs from     | The checkout whose git history What's new reads                   |
+| `SETI_UPDATE_CHECK`                                | on                           | `off` stops What's new asking for a newer Seti, clone or release  |
 | `SETI_SESSION_IDLE_MINUTES`                        | `15`                         | How long an idle agent's process stays open                       |
 | `SETI_NODE`                                        | unset                        | `split` runs agents in a separate node process (`start-node`)     |
 | `SETI_MEMORY_SCOPES`                               | on                           | `off` runs agents without systemd memory and CPU caps             |
@@ -1531,7 +1532,9 @@ asks something of you, such as a long migration or a setting to flip. Read them 
 `seti upgrade --check` or in `CHANGELOG.md`.
 
 Seti also tells you itself. A release install checks the repository it came from at start, every
-six hours while a page is open, and when you open Settings, About. When a newer release is out, a
+six hours while a page is open, and when you open Settings, About, at most once every 15 minutes.
+Each check tells the release host this install's address; `SETI_UPDATE_CHECK=off` in `seti.env`
+stops it, and About then says "Update checks are off". When a newer release is out, a
 status item names it (under More on a phone) and says when it has upgrade notes, and Settings,
 About shows its upgrade notes, features and fixes and `seti upgrade` with a copy button. Dismiss
 there hides the notice until the next release. Nothing in the page runs the upgrade; run

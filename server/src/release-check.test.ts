@@ -1,9 +1,9 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { type FakeReleaseServer, startFakeReleaseServer } from './release/fake-release-server.js'
-import { checkRelease, cleanLine, type ReleaseFetch, releaseNotes } from './release-check.js'
+import { checkRelease, cleanLine, type ReleaseFetch, type ReleaseLookup, releaseNotes } from './release-check.js'
 import { checkForUpdate } from './update-check.js'
 
 const REPO = 'https://releases.test/owner/seti'
@@ -199,6 +199,51 @@ describe('the release check', () => {
   })
 })
 
+describe('the changelog redirect', () => {
+  const GITHUB = 'https://github.com/owner/seti'
+  /* eslint-disable sonarjs/no-hardcoded-ip -- a public and a private address the lookup answers */
+  const PUBLIC: ReleaseLookup = async () => Promise.resolve([{ address: '140.82.112.3' }])
+  const PRIVATE: ReleaseLookup = async () => Promise.resolve([{ address: '140.82.112.3' }, { address: '10.0.0.7' }])
+  /* eslint-enable sonarjs/no-hardcoded-ip -- only the two answers above */
+
+  /** GitHub's shape: the raw file redirects to `to`, which serves the fake host's changelog. */
+  const redirecting =
+    (to: string, asked: string[]): ReleaseFetch =>
+    async (url, init) => {
+      asked.push(url)
+      if (url === `${GITHUB}/releases/latest`) {
+        return Promise.resolve(
+          new Response(null, { status: 302, headers: { location: `${GITHUB}/releases/tag/v0.5.0` } }),
+        )
+      }
+      if (url.startsWith(`${GITHUB}/raw/`)) {
+        return Promise.resolve(new Response(null, { status: 302, headers: { location: to } }))
+      }
+      return fetch(`${server.repo}/raw/v0.5.0/CHANGELOG.md`, init)
+    }
+
+  it("follows the forge's own raw-file host at a public address", async () => {
+    const asked: string[] = []
+    const to = 'https://raw.githubusercontent.com/owner/seti/v0.5.0/CHANGELOG.md'
+    const found = await checkRelease(GITHUB, '0.3.0', { fetch: redirecting(to, asked), lookup: PUBLIC })
+    expect(found.release?.notes?.map((notes) => notes.version)).toEqual(['0.5.0', '0.4.0'])
+    expect(asked.at(-1)).toBe(to)
+  })
+
+  it('refuses a redirect to another host, or to a private or local address, before sending it', async () => {
+    for (const [to, lookup] of [
+      ['https://tracker.example/owner/seti/CHANGELOG.md', PUBLIC],
+      ['https://raw.githubusercontent.com/owner/seti/v0.5.0/CHANGELOG.md', PRIVATE],
+      ['https://localhost/CHANGELOG.md', PUBLIC],
+    ] as const) {
+      const asked: string[] = []
+      const found = await checkRelease(GITHUB, '0.3.0', { fetch: redirecting(to, asked), lookup })
+      expect(found).toMatchObject({ state: 'available', release: { version: '0.5.0', notes: null } })
+      expect(asked).not.toContain(to)
+    }
+  })
+})
+
 describe('the release notes', () => {
   it('lists only the releases after the running one, newest first, and keeps text as text', () => {
     expect(releaseNotes(CHANGELOG, '0.4.0', '0.5.0').map((notes) => notes.version)).toEqual(['0.5.0'])
@@ -210,24 +255,73 @@ describe('the release notes', () => {
     expect(cleanLine('  a\u200b\tb ![alt](https://x.example/p.png) <b>c</b> ', 100)).toBe('a b alt <b>c</b>')
     expect(cleanLine('x'.repeat(20), 10)).toBe('xxxxxxx...')
   })
+
+  it('leaves no image behind, however the images nest', () => {
+    for (const line of [
+      '![![x](y)](https://t.example/p.png)',
+      '![![![a](b)](c)](https://t.example/p.png)',
+      '!![x](https://t.example/p.png)',
+      '![x](https://t.example/p.png',
+      '![[x](y)](https://t.example/p.png)',
+      '!!![x]',
+    ]) {
+      expect(cleanLine(line, 300)).not.toContain('![')
+    }
+    expect(cleanLine('![![x](y)](https://t.example/p.png)', 300)).toBe('x')
+  })
 })
+
+/** A folder unpacked from release 0.3.0 whose release.json names `repository`. */
+function releaseInstall(repository: string): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'seti-release-install-'))
+  fs.writeFileSync(
+    path.join(dir, 'release.json'),
+    JSON.stringify({
+      version: '0.3.0',
+      commit: 'a'.repeat(40),
+      date: '2026-12-17T10:00:00Z',
+      modApi: '1.56.0',
+      schema: 1,
+      repository,
+    }),
+  )
+  return dir
+}
 
 describe('the update check of a release install', () => {
   it('asks the repository its release.json names, and says why it cannot when it is not https', async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'seti-release-install-'))
-    fs.writeFileSync(
-      path.join(dir, 'release.json'),
-      JSON.stringify({
-        version: '0.3.0',
-        commit: 'a'.repeat(40),
-        date: '2026-12-17T10:00:00Z',
-        modApi: '1.56.0',
-        schema: 1,
-        repository: server.repo,
-      }),
-    )
-    const update = await checkForUpdate(dir)
+    const update = await checkForUpdate(releaseInstall(server.repo))
     expect(update).toMatchObject({ state: 'unknown', command: 'seti upgrade', release: null, behind: null })
     expect(update.error).toMatch(/https only/)
+  })
+
+  it('asks again no sooner than 15 minutes after the last check, however often it is asked', async () => {
+    const dir = releaseInstall(server.repo)
+    const first = await checkForUpdate(dir)
+    expect(await checkForUpdate(dir)).toBe(first)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(Date.now() + 14 * 60_000)
+      expect(await checkForUpdate(dir)).toBe(first)
+      vi.setSystemTime(Date.now() + 2 * 60_000)
+      expect(await checkForUpdate(dir)).not.toBe(first)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('sends nothing with SETI_UPDATE_CHECK=off, for a release install and a clone alike', async () => {
+    vi.stubEnv('SETI_UPDATE_CHECK', 'off')
+    try {
+      for (const dir of [releaseInstall(REPO), fs.mkdtempSync(path.join(os.tmpdir(), 'seti-clone-'))]) {
+        expect(await checkForUpdate(dir)).toMatchObject({
+          state: 'unknown',
+          release: null,
+          error: 'Update checks are off (SETI_UPDATE_CHECK=off)',
+        })
+      }
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 })

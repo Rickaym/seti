@@ -4812,11 +4812,16 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `<repository>/releases/latest` redirects to, compared by semantic version, and only when that is
   newer, `CHANGELOG.md` at its tag, from which it takes the upgrade notes, features, fixes and
   speed-ups of every release after the running one, newest first. That check MUST send only https
-  requests, refused before sending otherwise, follow at most three redirects, all https, send no
-  credentials, end within 10 seconds, read at most 1 MB, and run at most every six hours in the
-  background and on an explicit read (Settings, About or the EA). A failure is the `unknown` state
-  with its reason, never an error. Note lines are text from the network: the control room keeps
-  them as plain ASCII with images as their alt text and the page draws them without HTML. While
+  requests, refused before sending otherwise, follow at most three redirects, each to the
+  repository's host or the raw-file host the control room's code lists for its forge and only at
+  public addresses, send no credentials, end within 10 seconds, read at most 1 MB, and run at most
+  every six hours in the background and on an explicit read (Settings, About, the EA or a mod),
+  never sooner than 15 minutes after the last; a mod's `start` triggers one check per process.
+  `SETI_UPDATE_CHECK=off` MUST stop every update check, clone or release, which then answers
+  `unknown` with "Update checks are off". A failure is the `unknown` state with its reason, never an
+  error. Note lines are text from the network: the control room keeps them as plain ASCII with no
+  image left in them, nested ones included, and the page draws them without HTML; the EA reads
+  them as quoted text, at most 3,000 characters, never as instructions. While
   a newer release waits, Settings, About shows its version, its upgrade notes first, then its
   changes, and `seti upgrade` with a copy button; a status item names the version, says when the
   release has upgrade notes, and opens About, and What's new keeps its dot on the way there. The
