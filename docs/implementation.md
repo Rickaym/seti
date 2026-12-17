@@ -343,15 +343,20 @@ from that view without touching the disk.
   placeholder the sandbox also sets as `SETI_MODEL_KEY`. `CODEX_HOME` is `~/.codex` in the
   private home. Everything Codex or its shell reads that the agent could write to change how
   commands run or are asked about is empty and read-only (`sandbox-codex.ts`): in `~/.codex` the
-  settings, `.env`, sign-in (`auth.json`), execution environments (`environments.toml`),
-  instructions (`AGENTS.md`, `AGENTS.override.md`), command rules (`rules/`, which run commands
-  without asking) and agent roles (`agents/`); in the home, `~/.agents` skills and the startup
-  files of zsh, bash and sh; and the machine's `/etc/codex` where it exists. Every other setting
-  goes on the command line, which wins over any config file (`runtimes/codex/realise.ts`): no
-  hooks, plugins, apps, goals, memories, skills, shell snapshot or reviewer model, and the
-  sandbox's `PATH` for commands, which drops the helper folder Codex makes in its writable home.
-  The session store (`sessions/`, the SQLite files) stays writable so a session can resume; the
-  approval policy Seti sends with every resume and turn overrides what it holds. `AGENTS.md` in
+  settings, `.env`, sign-in (`auth.json`), MCP server tokens (`.credentials.json`), execution
+  environments (`environments.toml`), instructions (`AGENTS.md`, `AGENTS.override.md`), command
+  rules (`rules/`, which run commands without asking) and agent roles (`agents/`); in the home,
+  `~/.agents` skills and the startup files of zsh, bash and sh; and the machine's `/etc/codex`
+  where it exists. Every other setting goes on the command line, which wins over any config file
+  (`runtimes/codex/realise.ts`): no hooks, plugins, apps, goals, memories, skills, shell snapshot,
+  reviewer model or Codex question tools, and the sandbox's `PATH` for commands, which drops the
+  helper folder Codex makes in its writable home. Before the agent runs, the session reads the
+  security settings back (`runtimes/codex/read-back.ts`): `config/read` for the folder,
+  `experimentalFeature/list` for the thread's features, and the approval policy and reviewer in
+  the `thread/start` or `thread/resume` reply. A value that differs or is missing ends the session
+  with an error that names the setting, before any turn starts. The session store (`sessions/`,
+  the SQLite files) stays writable so a session can resume; the approval policy and reviewer Seti
+  sends with every start, resume and turn override what it holds. `AGENTS.md` in
   the agent's folders reaches its model as `CLAUDE.md` does for a Claude agent. Seti's own tools
   reach Codex through a relay (`tool-relay.ts`): the node serves each of the agent's tool servers
   on a unix socket in the agent's run folder, which only its sandbox mounts, and Codex starts
@@ -535,7 +540,10 @@ Responses API (`codex/conformance-responses.ts`), and puts a login shell profile
 home that prints each scripted command's output instead of running it. Without the variable its
 cases are skipped. `pnpm --silent --filter @seti/server run codex-binary <folder>` fetches the
 pinned binary with the same code Seti installs it with (`codex-fetch.ts`), checks it against
-`codex/pin.json` and prints its path; CI runs the cases with it.
+`codex/pin.json` and prints its path; CI runs the cases with it. With every pin bump,
+`pnpm --silent --filter @seti/server run codex-reference <codex program>` records
+`codex/reference-turn.json` again: one scripted turn with a command and an edit, through Seti's own
+Codex session, as the projection and ingest tests read it.
 
 The rig drives Codex outside Seti. `codex-proof.test.ts` and `codex-proof-split.test.ts` run the
 same binary as an agent of Seti: started by the runner in the agent's sandbox, its model calls

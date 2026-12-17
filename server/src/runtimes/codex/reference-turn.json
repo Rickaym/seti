@@ -22,19 +22,18 @@
         "sectionEnteredAt": null,
         "projectId": null,
         "historyMode": "paginated",
-        "modelProvider": "seti",
+        "modelProvider": "seti-openai",
         "model": "gpt-5.5",
         "reasoningEffort": null,
-        "createdAt": 1795334392,
-        "updatedAt": 1795334392,
-        "recencyAt": 1795334392,
+        "createdAt": 1797452931,
+        "updatedAt": 1797452931,
+        "recencyAt": 1797452931,
         "status": {
           "type": "idle"
         },
-        "path": "/work/home/.codex/sessions/2026/11/22/rollout-2026-11-22T07-59-52-01a20244-c954-7390-bda1-b0194900d368.jsonl",
         "cwd": "/work/project",
-        "cliVersion": "0.171.0",
-        "originator": "seti_spike",
+        "cliVersion": "0.177.4",
+        "originator": "seti",
         "source": "vscode",
         "canAcceptDirectInput": true,
         "threadSource": null,
@@ -43,10 +42,11 @@
         "gitInfo": null,
         "name": null,
         "daybreakEnabled": null,
+        "daybreakProgramPropagationEnrolled": false,
         "turns": []
       }
     },
-    "emittedAtMs": 1795334392162
+    "emittedAtMs": 1797452931676
   },
   {
     "method": "thread/settings/updated",
@@ -66,19 +66,19 @@
         "approvalsReviewer": "user",
         "sandboxPolicy": {
           "type": "externalSandbox",
-          "networkAccess": "restricted"
+          "networkAccess": "enabled"
         },
         "activePermissionProfile": null,
-        "model": "gpt-5.5-mini",
-        "modelProvider": "seti",
+        "model": "gpt-5.5",
+        "modelProvider": "seti-openai",
         "serviceTier": null,
-        "effort": "high",
-        "summary": null,
+        "effort": null,
+        "summary": "auto",
         "collaborationMode": {
           "mode": "default",
           "settings": {
-            "model": "gpt-5.5-mini",
-            "reasoning_effort": "high",
+            "model": "gpt-5.5",
+            "reasoning_effort": null,
             "developer_instructions": null
           }
         },
@@ -86,7 +86,7 @@
         "personality": null
       }
     },
-    "emittedAtMs": 1795334392168
+    "emittedAtMs": 1797452931684
   },
   {
     "method": "thread/status/changed",
@@ -97,33 +97,34 @@
         "activeFlags": []
       }
     },
-    "emittedAtMs": 1795334392230
+    "emittedAtMs": 1797452931743
   },
   {
     "method": "turn/started",
     "params": {
       "threadId": "01a20244-c954-7390-bda1-b0194900d368",
       "turn": {
-        "id": "01a20244-c964-7f12-867b-8f7618af6ed6",
-        "rootTurnId": "01a20244-c964-7f12-867b-8f7618af6ed6",
+        "id": "01a2808b-2262-71e1-b1da-af9d1c05bca4",
+        "clientTurnId": null,
+        "rootTurnId": "01a2808b-2262-71e1-b1da-af9d1c05bca4",
         "items": [],
         "itemsView": "notLoaded",
         "status": "inProgress",
         "error": null,
-        "startedAt": 1795334392,
+        "startedAt": 1797452931,
         "completedAt": null,
         "durationMs": null
       }
     },
-    "emittedAtMs": 1795334392230
+    "emittedAtMs": 1797452931743
   },
   {
     "method": "item/started",
     "params": {
       "item": {
         "type": "userMessage",
-        "id": "01a20244-c9af-74e0-a68c-8bd56bcd425a",
-        "clientId": null,
+        "id": "01a2808b-22a8-7d60-b0bc-b8ec4a113341",
+        "clientId": "reference",
         "content": [
           {
             "type": "text",
@@ -131,22 +132,22 @@
             "text_elements": []
           }
         ],
-        "startedAtMs": 1795334392240,
+        "startedAtMs": 1797452931753,
         "completedAtMs": null
       },
       "threadId": "01a20244-c954-7390-bda1-b0194900d368",
-      "turnId": "01a20244-c964-7f12-867b-8f7618af6ed6",
-      "startedAtMs": 1795334392240
+      "turnId": "01a2808b-2262-71e1-b1da-af9d1c05bca4",
+      "startedAtMs": 1797452931753
     },
-    "emittedAtMs": 1795334392240
+    "emittedAtMs": 1797452931753
   },
   {
     "method": "item/completed",
     "params": {
       "item": {
         "type": "userMessage",
-        "id": "01a20244-c9af-74e0-a68c-8bd56bcd425a",
-        "clientId": null,
+        "id": "01a2808b-22a8-7d60-b0bc-b8ec4a113341",
+        "clientId": "reference",
         "content": [
           {
             "type": "text",
@@ -154,68 +155,57 @@
             "text_elements": []
           }
         ],
-        "startedAtMs": 1795334392240,
-        "completedAtMs": 1795334392240
+        "startedAtMs": 1797452931753,
+        "completedAtMs": 1797452931753
       },
       "threadId": "01a20244-c954-7390-bda1-b0194900d368",
-      "turnId": "01a20244-c964-7f12-867b-8f7618af6ed6",
+      "turnId": "01a2808b-2262-71e1-b1da-af9d1c05bca4",
       "contentTokenCount": null,
-      "completedAtMs": 1795334392240
+      "completedAtMs": 1797452931753
     },
-    "emittedAtMs": 1795334392243
+    "emittedAtMs": 1797452931755
   },
   {
     "method": "item/started",
     "params": {
       "item": {
         "type": "reasoning",
-        "id": "rs_0002",
+        "id": "rs_00001",
         "summary": ["I will look around first."],
         "content": [],
-        "startedAtMs": 1795334392260,
+        "startedAtMs": 1797452931772,
         "completedAtMs": null
       },
       "threadId": "01a20244-c954-7390-bda1-b0194900d368",
-      "turnId": "01a20244-c964-7f12-867b-8f7618af6ed6",
-      "startedAtMs": 1795334392260
+      "turnId": "01a2808b-2262-71e1-b1da-af9d1c05bca4",
+      "startedAtMs": 1797452931772
     },
-    "emittedAtMs": 1795334392260
+    "emittedAtMs": 1797452931772
   },
   {
     "method": "item/completed",
     "params": {
       "item": {
         "type": "reasoning",
-        "id": "rs_0002",
+        "id": "rs_00001",
         "summary": ["I will look around first."],
         "content": [],
-        "startedAtMs": 1795334392260,
-        "completedAtMs": 1795334392260
+        "startedAtMs": 1797452931772,
+        "completedAtMs": 1797452931772
       },
       "threadId": "01a20244-c954-7390-bda1-b0194900d368",
-      "turnId": "01a20244-c964-7f12-867b-8f7618af6ed6",
+      "turnId": "01a2808b-2262-71e1-b1da-af9d1c05bca4",
       "contentTokenCount": null,
-      "completedAtMs": 1795334392260
+      "completedAtMs": 1797452931772
     },
-    "emittedAtMs": 1795334392261
-  },
-  {
-    "method": "thread/status/changed",
-    "params": {
-      "threadId": "01a20244-c954-7390-bda1-b0194900d368",
-      "status": {
-        "type": "active",
-        "activeFlags": ["waitingOnApproval"]
-      }
-    },
-    "emittedAtMs": 1795334392279
+    "emittedAtMs": 1797452931774
   },
   {
     "method": "item/started",
     "params": {
       "item": {
         "type": "commandExecution",
-        "id": "call_0004",
+        "id": "call_00002",
         "pluginId": null,
         "scriptPath": null,
         "command": "/usr/bin/zsh -lc 'echo spike-shell-ran > shell-proof.txt; ls'",
@@ -232,14 +222,25 @@
         "aggregatedOutput": null,
         "exitCode": null,
         "durationMs": null,
-        "startedAtMs": 1795334392279,
+        "startedAtMs": 1797452931797,
         "completedAtMs": null
       },
       "threadId": "01a20244-c954-7390-bda1-b0194900d368",
-      "turnId": "01a20244-c964-7f12-867b-8f7618af6ed6",
-      "startedAtMs": 1795334392279
+      "turnId": "01a2808b-2262-71e1-b1da-af9d1c05bca4",
+      "startedAtMs": 1797452931797
     },
-    "emittedAtMs": 1795334392280
+    "emittedAtMs": 1797452931798
+  },
+  {
+    "method": "thread/status/changed",
+    "params": {
+      "threadId": "01a20244-c954-7390-bda1-b0194900d368",
+      "status": {
+        "type": "active",
+        "activeFlags": ["waitingOnApproval"]
+      }
+    },
+    "emittedAtMs": 1797452931798
   },
   {
     "method": "serverRequest/resolved",
@@ -247,7 +248,7 @@
       "threadId": "01a20244-c954-7390-bda1-b0194900d368",
       "requestId": 0
     },
-    "emittedAtMs": 1795334392281
+    "emittedAtMs": 1797452931800
   },
   {
     "method": "thread/status/changed",
@@ -258,19 +259,19 @@
         "activeFlags": []
       }
     },
-    "emittedAtMs": 1795334392281
+    "emittedAtMs": 1797452931800
   },
   {
     "method": "item/completed",
     "params": {
       "item": {
         "type": "commandExecution",
-        "id": "call_0004",
+        "id": "call_00002",
         "pluginId": null,
         "scriptPath": null,
         "command": "/usr/bin/zsh -lc 'echo spike-shell-ran > shell-proof.txt; ls'",
         "cwd": "/work/project",
-        "processId": "88818",
+        "processId": "7265",
         "source": "unifiedExecStartup",
         "status": "completed",
         "commandActions": [
@@ -282,21 +283,21 @@
         "aggregatedOutput": "README.md\nshell-proof.txt\n",
         "exitCode": 0,
         "durationMs": 0,
-        "startedAtMs": 1795334392279,
-        "completedAtMs": 1795334392312
+        "startedAtMs": 1797452931797,
+        "completedAtMs": 1797452931807
       },
       "threadId": "01a20244-c954-7390-bda1-b0194900d368",
-      "turnId": "01a20244-c964-7f12-867b-8f7618af6ed6",
+      "turnId": "01a2808b-2262-71e1-b1da-af9d1c05bca4",
       "contentTokenCount": null,
-      "completedAtMs": 1795334392312
+      "completedAtMs": 1797452931807
     },
-    "emittedAtMs": 1795334392314
+    "emittedAtMs": 1797452931809
   },
   {
     "method": "thread/tokenUsage/updated",
     "params": {
       "threadId": "01a20244-c954-7390-bda1-b0194900d368",
-      "turnId": "01a20244-c964-7f12-867b-8f7618af6ed6",
+      "turnId": "01a2808b-2262-71e1-b1da-af9d1c05bca4",
       "tokenUsage": {
         "total": {
           "totalTokens": 1240,
@@ -317,7 +318,7 @@
         "modelContextWindow": 258400
       }
     },
-    "emittedAtMs": 1795334392319
+    "emittedAtMs": 1797452931813
   },
   {
     "method": "account/rateLimits/updated",
@@ -335,49 +336,49 @@
         "rateLimitReachedType": null
       }
     },
-    "emittedAtMs": 1795334392319
+    "emittedAtMs": 1797452931813
   },
   {
     "method": "item/started",
     "params": {
       "item": {
         "type": "reasoning",
-        "id": "rs_0006",
+        "id": "rs_00005",
         "summary": ["Now I edit the README."],
         "content": [],
-        "startedAtMs": 1795334392331,
+        "startedAtMs": 1797452931822,
         "completedAtMs": null
       },
       "threadId": "01a20244-c954-7390-bda1-b0194900d368",
-      "turnId": "01a20244-c964-7f12-867b-8f7618af6ed6",
-      "startedAtMs": 1795334392331
+      "turnId": "01a2808b-2262-71e1-b1da-af9d1c05bca4",
+      "startedAtMs": 1797452931822
     },
-    "emittedAtMs": 1795334392331
+    "emittedAtMs": 1797452931822
   },
   {
     "method": "item/completed",
     "params": {
       "item": {
         "type": "reasoning",
-        "id": "rs_0006",
+        "id": "rs_00005",
         "summary": ["Now I edit the README."],
         "content": [],
-        "startedAtMs": 1795334392331,
-        "completedAtMs": 1795334392331
+        "startedAtMs": 1797452931822,
+        "completedAtMs": 1797452931822
       },
       "threadId": "01a20244-c954-7390-bda1-b0194900d368",
-      "turnId": "01a20244-c964-7f12-867b-8f7618af6ed6",
+      "turnId": "01a2808b-2262-71e1-b1da-af9d1c05bca4",
       "contentTokenCount": null,
-      "completedAtMs": 1795334392331
+      "completedAtMs": 1797452931822
     },
-    "emittedAtMs": 1795334392332
+    "emittedAtMs": 1797452931823
   },
   {
     "method": "item/started",
     "params": {
       "item": {
         "type": "fileChange",
-        "id": "call_0008",
+        "id": "call_00006",
         "changes": [
           {
             "path": "/work/project/README.md",
@@ -389,14 +390,14 @@
           }
         ],
         "status": "inProgress",
-        "startedAtMs": 1795334392338,
+        "startedAtMs": 1797452931829,
         "completedAtMs": null
       },
       "threadId": "01a20244-c954-7390-bda1-b0194900d368",
-      "turnId": "01a20244-c964-7f12-867b-8f7618af6ed6",
-      "startedAtMs": 1795334392338
+      "turnId": "01a2808b-2262-71e1-b1da-af9d1c05bca4",
+      "startedAtMs": 1797452931829
     },
-    "emittedAtMs": 1795334392338
+    "emittedAtMs": 1797452931829
   },
   {
     "method": "thread/status/changed",
@@ -407,7 +408,7 @@
         "activeFlags": ["waitingOnApproval"]
       }
     },
-    "emittedAtMs": 1795334392339
+    "emittedAtMs": 1797452931830
   },
   {
     "method": "serverRequest/resolved",
@@ -415,7 +416,7 @@
       "threadId": "01a20244-c954-7390-bda1-b0194900d368",
       "requestId": 1
     },
-    "emittedAtMs": 1795334392339
+    "emittedAtMs": 1797452931831
   },
   {
     "method": "thread/status/changed",
@@ -426,14 +427,14 @@
         "activeFlags": []
       }
     },
-    "emittedAtMs": 1795334392339
+    "emittedAtMs": 1797452931831
   },
   {
     "method": "item/completed",
     "params": {
       "item": {
         "type": "fileChange",
-        "id": "call_0008",
+        "id": "call_00006",
         "changes": [
           {
             "path": "/work/project/README.md",
@@ -445,42 +446,33 @@
           }
         ],
         "status": "completed",
-        "startedAtMs": 1795334392338,
-        "completedAtMs": 1795334392340
+        "startedAtMs": 1797452931829,
+        "completedAtMs": 1797452931831
       },
       "threadId": "01a20244-c954-7390-bda1-b0194900d368",
-      "turnId": "01a20244-c964-7f12-867b-8f7618af6ed6",
+      "turnId": "01a2808b-2262-71e1-b1da-af9d1c05bca4",
       "contentTokenCount": null,
-      "completedAtMs": 1795334392340
+      "completedAtMs": 1797452931831
     },
-    "emittedAtMs": 1795334392341
-  },
-  {
-    "method": "turn/diff/updated",
-    "params": {
-      "threadId": "01a20244-c954-7390-bda1-b0194900d368",
-      "turnId": "01a20244-c964-7f12-867b-8f7618af6ed6",
-      "diff": "diff --git a/README.md b/README.md\nindex aa2521fbd53c1c21546c9fc2b73200e769021227..e8c1c4ac3190fdb117836d5b7c8a85c2f021be4f\n--- a/README.md\n+++ b/README.md\n@@ -1,3 +1,3 @@\n # demo project\n \n-Old line.\n+New line written by the scripted model.\n"
-    },
-    "emittedAtMs": 1795334392341
+    "emittedAtMs": 1797452931832
   },
   {
     "method": "thread/tokenUsage/updated",
     "params": {
       "threadId": "01a20244-c954-7390-bda1-b0194900d368",
-      "turnId": "01a20244-c964-7f12-867b-8f7618af6ed6",
+      "turnId": "01a2808b-2262-71e1-b1da-af9d1c05bca4",
       "tokenUsage": {
         "total": {
-          "totalTokens": 2580,
-          "inputTokens": 2500,
+          "totalTokens": 2480,
+          "inputTokens": 2400,
           "cachedInputTokens": 2000,
           "cacheWriteInputTokens": 0,
           "outputTokens": 80,
           "reasoningOutputTokens": 24
         },
         "last": {
-          "totalTokens": 1340,
-          "inputTokens": 1300,
+          "totalTokens": 1240,
+          "inputTokens": 1200,
           "cachedInputTokens": 1000,
           "cacheWriteInputTokens": 0,
           "outputTokens": 40,
@@ -489,7 +481,7 @@
         "modelContextWindow": 258400
       }
     },
-    "emittedAtMs": 1795334392346
+    "emittedAtMs": 1797452931837
   },
   {
     "method": "account/rateLimits/updated",
@@ -507,7 +499,7 @@
         "rateLimitReachedType": null
       }
     },
-    "emittedAtMs": 1795334392346
+    "emittedAtMs": 1797452931837
   },
   {
     "method": "item/started",
@@ -515,20 +507,20 @@
       "item": {
         "type": "agentMessage",
         "moderation": null,
-        "id": "msg_0010",
+        "id": "msg_00009",
         "text": "Done: ran one command and edited README.md.",
         "phase": null,
         "memoryCitation": null,
         "delivery": null,
         "questions": null,
-        "startedAtMs": 1795334392357,
+        "startedAtMs": 1797452931845,
         "completedAtMs": null
       },
       "threadId": "01a20244-c954-7390-bda1-b0194900d368",
-      "turnId": "01a20244-c964-7f12-867b-8f7618af6ed6",
-      "startedAtMs": 1795334392357
+      "turnId": "01a2808b-2262-71e1-b1da-af9d1c05bca4",
+      "startedAtMs": 1797452931845
     },
-    "emittedAtMs": 1795334392357
+    "emittedAtMs": 1797452931846
   },
   {
     "method": "item/completed",
@@ -536,39 +528,39 @@
       "item": {
         "type": "agentMessage",
         "moderation": null,
-        "id": "msg_0010",
+        "id": "msg_00009",
         "text": "Done: ran one command and edited README.md.",
         "phase": null,
         "memoryCitation": null,
         "delivery": null,
         "questions": null,
-        "startedAtMs": 1795334392357,
-        "completedAtMs": 1795334392357
+        "startedAtMs": 1797452931845,
+        "completedAtMs": 1797452931846
       },
       "threadId": "01a20244-c954-7390-bda1-b0194900d368",
-      "turnId": "01a20244-c964-7f12-867b-8f7618af6ed6",
+      "turnId": "01a2808b-2262-71e1-b1da-af9d1c05bca4",
       "contentTokenCount": null,
-      "completedAtMs": 1795334392357
+      "completedAtMs": 1797452931846
     },
-    "emittedAtMs": 1795334392359
+    "emittedAtMs": 1797452931847
   },
   {
     "method": "thread/tokenUsage/updated",
     "params": {
       "threadId": "01a20244-c954-7390-bda1-b0194900d368",
-      "turnId": "01a20244-c964-7f12-867b-8f7618af6ed6",
+      "turnId": "01a2808b-2262-71e1-b1da-af9d1c05bca4",
       "tokenUsage": {
         "total": {
-          "totalTokens": 4020,
-          "inputTokens": 3900,
+          "totalTokens": 3720,
+          "inputTokens": 3600,
           "cachedInputTokens": 3000,
           "cacheWriteInputTokens": 0,
           "outputTokens": 120,
           "reasoningOutputTokens": 36
         },
         "last": {
-          "totalTokens": 1440,
-          "inputTokens": 1400,
+          "totalTokens": 1240,
+          "inputTokens": 1200,
           "cachedInputTokens": 1000,
           "cacheWriteInputTokens": 0,
           "outputTokens": 40,
@@ -577,7 +569,7 @@
         "modelContextWindow": 258400
       }
     },
-    "emittedAtMs": 1795334392363
+    "emittedAtMs": 1797452931852
   },
   {
     "method": "account/rateLimits/updated",
@@ -595,16 +587,7 @@
         "rateLimitReachedType": null
       }
     },
-    "emittedAtMs": 1795334392363
-  },
-  {
-    "method": "turn/diff/updated",
-    "params": {
-      "threadId": "01a20244-c954-7390-bda1-b0194900d368",
-      "turnId": "01a20244-c964-7f12-867b-8f7618af6ed6",
-      "diff": "diff --git a/README.md b/README.md\nindex aa2521fbd53c1c21546c9fc2b73200e769021227..e8c1c4ac3190fdb117836d5b7c8a85c2f021be4f\n--- a/README.md\n+++ b/README.md\n@@ -1,3 +1,3 @@\n # demo project\n \n-Old line.\n+New line written by the scripted model.\n"
-    },
-    "emittedAtMs": 1795334392365
+    "emittedAtMs": 1797452931852
   },
   {
     "method": "thread/readState/changed",
@@ -613,12 +596,12 @@
       "readState": {
         "firstUnread": {
           "type": "turn",
-          "turnId": "01a20244-c964-7f12-867b-8f7618af6ed6"
+          "turnId": "01a2808b-2262-71e1-b1da-af9d1c05bca4"
         },
-        "revision": "0531e02e-8d54-49d1-b573-b8b97e4d4488"
+        "revision": "7d953367-f094-4239-ba14-40397a08e73c"
       }
     },
-    "emittedAtMs": 1795334392371
+    "emittedAtMs": 1797452931862
   },
   {
     "method": "thread/status/changed",
@@ -628,37 +611,38 @@
         "type": "idle"
       }
     },
-    "emittedAtMs": 1795334392371
+    "emittedAtMs": 1797452931862
   },
   {
     "method": "turn/completed",
     "params": {
       "threadId": "01a20244-c954-7390-bda1-b0194900d368",
       "turn": {
-        "id": "01a20244-c964-7f12-867b-8f7618af6ed6",
-        "rootTurnId": "01a20244-c964-7f12-867b-8f7618af6ed6",
+        "id": "01a2808b-2262-71e1-b1da-af9d1c05bca4",
+        "clientTurnId": null,
+        "rootTurnId": "01a2808b-2262-71e1-b1da-af9d1c05bca4",
         "items": [
           {
             "type": "agentMessage",
             "moderation": null,
-            "id": "msg_0010",
+            "id": "msg_00009",
             "text": "Done: ran one command and edited README.md.",
             "phase": null,
             "memoryCitation": null,
             "delivery": null,
             "questions": null,
-            "startedAtMs": 1795334392357,
-            "completedAtMs": 1795334392357
+            "startedAtMs": 1797452931845,
+            "completedAtMs": 1797452931846
           }
         ],
         "itemsView": "summary",
         "status": "completed",
         "error": null,
-        "startedAt": 1795334392,
-        "completedAt": 1795334392,
-        "durationMs": 197
+        "startedAt": 1797452931,
+        "completedAt": 1797452931,
+        "durationMs": 169
       }
     },
-    "emittedAtMs": 1795334392371
+    "emittedAtMs": 1797452931862
   }
 ]

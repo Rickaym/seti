@@ -50,7 +50,7 @@ const SIX_GB = defaultMemoryCap(8192)
 
 /** Files a Codex agent's sandbox keeps from it, as its shell names them. */
 const LOCKED = [
-  ...['config.toml', '.env', 'auth.json', 'environments.toml', 'AGENTS.md', 'AGENTS.override.md'],
+  ...['config.toml', '.env', 'auth.json', '.credentials.json', 'environments.toml', 'AGENTS.md', 'AGENTS.override.md'],
   ...['rules/default.rules', 'agents/reviewer.toml'],
 ]
   .map((name) => `"$CODEX_HOME/${name}"`)

@@ -62,7 +62,7 @@ describe('a recorded Codex turn in neutral events', () => {
       thread: '',
       type: 'tool.started',
       call: {
-        callId: 'call_0004',
+        callId: 'call_00002',
         kind: 'shell',
         name: 'Bash',
         input: { command: 'echo spike-shell-ran > shell-proof.txt; ls', cwd: '/work/project' },
@@ -72,7 +72,7 @@ describe('a recorded Codex turn in neutral events', () => {
     expect(events).toContainEqual(
       expect.objectContaining({
         type: 'tool.ended',
-        callId: 'call_0004',
+        callId: 'call_00002',
         status: 'ok',
         result: { text: 'README.md\nshell-proof.txt\n', images: 0, exitCode: 0 },
       }),
@@ -83,7 +83,7 @@ describe('a recorded Codex turn in neutral events', () => {
       type: 'turn.ended',
       status: 'ok',
       result: 'Done: ran one command and edited README.md.',
-      durationMs: 197,
+      durationMs: 169,
     })
   })
 

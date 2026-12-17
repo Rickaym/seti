@@ -8,6 +8,7 @@ import { sharedToolCommand } from '../../shared-tools.js'
 import type { StdioServer } from '../../tool-relay.js'
 import type { OneShotRequest } from '../one-shot.js'
 import type { CodexDecide } from './approvals.js'
+import { REVIEWER, type Pinned } from './read-back.js'
 import type { CodexEndpoint, CodexRealised } from './session.js'
 import { withSkills } from './skills.js'
 
@@ -27,7 +28,7 @@ const OPENAI: CodexProvider = { baseUrl: PROVIDERS.openai.baseUrl, envKey: MODEL
 /** The model a Codex agent uses until it picks one; without a model Codex offers no tools. */
 const DEFAULT_MODEL = 'gpt-5.5'
 
-type Setting = [string, string | boolean | number | string[]]
+type Setting = readonly [string, string | boolean | number | string[]]
 
 /** A value as TOML writes it; a JSON string or list of strings is also a TOML one. */
 const toml = (value: Setting[1]) =>
@@ -94,7 +95,7 @@ function userServerSettings(
             ]
       return [
         ...reach,
-        [`${key}.default_tools_approval_mode`, 'prompt'],
+        [`${key}${APPROVAL_MODE}`, ASK_EVERY_CALL],
         [`${key}.startup_timeout_sec`, STARTUP_TIMEOUT_S],
         [`${key}.tool_timeout_sec`, TOOL_TIMEOUT_S],
       ]
@@ -120,26 +121,16 @@ function compactSettings(rule: CompactRule, declared: boolean): Setting[] {
 }
 
 /**
- * Every setting the app-server runs with, on its command line, which wins over any config file.
- * Terminals for `tty` commands are off, so nothing typed into a running command escapes a
- * decision; hooks, plugins, apps, goals, memories, skills, analytics, hosted web search, the
- * config tools that propose another reasoning effort (`persistent` among them) and
- * its own question tool (agents ask with ask_question) are off, as are subagents, which newer
- * models' catalog entries turn on unless `agents` is off.
- * Commands get no shell snapshot, which every later command would source, and the sandbox's
- * search path, which leaves out the helper folder Codex makes in its writable home. The model
- * sends a summary of its reasoning, which Seti's models leave out unless asked. Approvals go to
- * Seti, never to a reviewer model. A folder without AGENTS.md gives its CLAUDE.md instead, as
- * a Claude Code agent reads it.
+ * The security settings, which Codex must read back before the agent runs. Terminals for `tty`
+ * commands are off, so nothing typed into a running command escapes a decision; hooks, plugins,
+ * apps, goals, memories, skills, analytics, hosted web search and the config tools that propose
+ * another reasoning effort (`persistent` among them) are off, as are subagents, which newer
+ * models' catalog entries turn on unless `agents` is off. Commands get no shell snapshot, which
+ * every later command would source, and the sandbox's search path, which leaves out the helper
+ * folder Codex makes in its writable home. Approvals go to Seti, never to a reviewer model.
  */
-function overrides(provider: CodexProvider, model: string, searchPath: string | undefined): Setting[] {
+function security(searchPath: string | undefined): Pinned[] {
   return [
-    ['model', model],
-    ['model_provider', PROVIDER],
-    [`model_providers.${PROVIDER}.name`, provider.name ?? 'OpenAI through Seti'],
-    [`model_providers.${PROVIDER}.base_url`, provider.baseUrl],
-    [`model_providers.${PROVIDER}.env_key`, provider.envKey],
-    [`model_providers.${PROVIDER}.wire_api`, 'responses'],
     ['features.unified_exec_tty', false],
     ['features.default_mode_request_user_input', false],
     ['features.hooks', false],
@@ -156,14 +147,42 @@ function overrides(provider: CodexProvider, model: string, searchPath: string | 
     ['features.memories', false],
     ['features.shell_snapshot', false],
     ['skills.include_instructions', false],
-    ['model_reasoning_summary', 'auto'],
-    ['approvals_reviewer', 'user'],
+    ['approvals_reviewer', REVIEWER],
     ['analytics.enabled', false],
     ['web_search', 'disabled'],
-    ['project_doc_fallback_filenames', ['CLAUDE.md']],
-    ...(searchPath === undefined ? [] : [['shell_environment_policy.set.PATH', searchPath] satisfies Setting]),
+    ...(searchPath === undefined ? [] : [['shell_environment_policy.set.PATH', searchPath] satisfies Pinned]),
   ]
 }
+
+/**
+ * Every other setting the app-server runs with, on its command line, which wins over any config
+ * file. Codex's own question tools are off, since the async one posts a question as a plain
+ * message: agents ask with ask_question. The model sends a summary of its reasoning, which
+ * Seti's models leave out unless asked. A folder without AGENTS.md gives its CLAUDE.md instead,
+ * as a Claude Code agent reads it.
+ */
+function overrides(provider: CodexProvider, model: string): Setting[] {
+  return [
+    ['model', model],
+    ['model_provider', PROVIDER],
+    [`model_providers.${PROVIDER}.name`, provider.name ?? 'OpenAI through Seti'],
+    [`model_providers.${PROVIDER}.base_url`, provider.baseUrl],
+    [`model_providers.${PROVIDER}.env_key`, provider.envKey],
+    [`model_providers.${PROVIDER}.wire_api`, 'responses'],
+    ['tools.experimental_request_user_input.enabled', false],
+    ['model_reasoning_summary', 'auto'],
+    ['project_doc_fallback_filenames', ['CLAUDE.md']],
+  ]
+}
+
+/** A user server's tool calls each ask Seti, whatever the tool says of itself. */
+const ASK_EVERY_CALL = 'prompt'
+
+const APPROVAL_MODE = '.default_tools_approval_mode'
+
+/** Each user server's approval mode, which Codex must read back as it does the security settings. */
+const serverPins = (servers: Setting[]): Pinned[] =>
+  servers.flatMap(([key]): Pinned[] => (key.endsWith(APPROVAL_MODE) ? [[key, ASK_EVERY_CALL]] : []))
 
 const commandLine = (settings: Setting[]) => settings.flatMap(([key, value]) => ['-c', `${key}=${toml(value)}`])
 
@@ -240,8 +259,10 @@ export function realiseCodex(
     ...userServerSettings(spec.vendor.servers, taken, env, provider.envKey),
   ]
   const model = spec.vendor.model ?? DEFAULT_MODEL
+  const secured = security(launcher.env.PATH)
   const settings = [
-    ...overrides(provider, model, launcher.env.PATH),
+    ...overrides(provider, model),
+    ...secured,
     ...(custom?.settings ?? []),
     ...compactSettings(spec.compaction, custom !== null),
     ...servers,
@@ -249,6 +270,7 @@ export function realiseCodex(
   return {
     command: binary,
     args: ['app-server', '--listen', 'stdio://', ...commandLine(settings)],
+    pinned: [...secured, ...serverPins(servers)],
     cwd: spec.cwd,
     env: { ...launcher.env },
     resume: spec.resume,
@@ -269,9 +291,11 @@ export function realiseOneShot(
   { decide, abortController, binary, provider = OPENAI }: Omit<Answering, 'toolServers'>,
 ): CodexRealised {
   const spawn = sandboxedSpawn(launcher, provider)
+  const pinned = security(launcher.env.PATH)
   return {
     command: binary,
-    args: ['app-server', '--listen', 'stdio://', ...commandLine(overrides(provider, request.model, launcher.env.PATH))],
+    args: ['app-server', '--listen', 'stdio://', ...commandLine([...overrides(provider, request.model), ...pinned])],
+    pinned,
     cwd: request.cwd,
     env: { ...launcher.env },
     resume: null,

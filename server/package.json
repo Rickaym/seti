@@ -9,6 +9,7 @@
     "backup": "tsx src/backup-cli.ts",
     "build-id": "tsx src/node/build-id-cli.ts",
     "codex-binary": "tsx src/codex-binary-cli.ts",
+    "codex-reference": "tsx src/codex-reference-cli.ts",
     "db": "tsx src/db-shape-cli.ts",
     "gemini-bundle": "tsx src/gemini-bundle-cli.ts",
     "doctor": "tsx src/doctor-cli.ts",

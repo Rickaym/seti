@@ -163,7 +163,7 @@ describe.skipIf(model === null)('Codex with files the agent planted in its home'
     expect(existsSync(snapshots) ? readdirSync(snapshots) : []).toEqual([])
   })
 
-  it('asks before every command of a resumed session whose stored state says never to ask', async () => {
+  it('asks Seti before every command of a resumed session whose stored state says never to ask', async () => {
     const where = planted('resume', {})
     const first = await turn(where, [{ call: { tool: 'sh', args: { cmd: 'true' }, output: '' } }, { say: 'one' }])
     expect(first.asked).toHaveLength(1)
@@ -172,15 +172,21 @@ describe.skipIf(model === null)('Codex with files the agent planted in its home'
     const state = new DatabaseSync(path.join(codexHome, 'state_5.sqlite'))
     state.prepare('UPDATE threads SET approval_mode = ?').run('never')
     state.close()
+    let reviewers = 0
     for (const rollout of readdirSync(path.join(codexHome, 'sessions'), { recursive: true, encoding: 'utf8' })) {
       const file = path.join(codexHome, 'sessions', rollout)
       if (file.endsWith('.jsonl')) {
+        const stored = readFileSync(file, 'utf8')
+        reviewers += stored.split('approvals_reviewer":"user"').length - 1
         writeFileSync(
           file,
-          readFileSync(file, 'utf8').replaceAll('"approval_policy":"untrusted"', '"approval_policy":"never"'),
+          stored
+            .replaceAll('"approval_policy":"untrusted"', '"approval_policy":"never"')
+            .replaceAll('approvals_reviewer":"user"', 'approvals_reviewer":"auto_review"'),
         )
       }
     }
+    expect(reviewers).toBeGreaterThan(0)
     const resume = thread?.type === 'session.started' ? thread.sessionId : null
     const second = await turn(
       where,

@@ -180,6 +180,42 @@ describe('realising a Codex session', () => {
     )
     expect(settings.filter((each) => each.startsWith('mcp_servers.docs.env_vars'))).toEqual([])
     expect(settings.filter((each) => each.includes('not-seti'))).toEqual([])
+    expect(realised.pinned).toEqual(
+      expect.arrayContaining([
+        ['mcp_servers.play.default_tools_approval_mode', 'prompt'],
+        ['mcp_servers.docs.default_tools_approval_mode', 'prompt'],
+      ]),
+    )
+  })
+
+  it('reads back every security setting it puts on the command line, and only those', () => {
+    const realised = realiseCodex(spec, launcher({ SETI_MODEL_KEY: 'seti-placeholder', PATH: '/usr/bin:/bin' }), {
+      ...answering,
+      binary: '/c',
+    })
+    const settings = settingsOf(realised.args)
+    const pinned = realised.pinned.map(([key, value]) => `${key}=${JSON.stringify(value)}`)
+    expect(settings).toEqual(expect.arrayContaining(pinned))
+    expect(pinned).toEqual(
+      expect.arrayContaining([
+        'features.hooks=false',
+        'agents.enabled=false',
+        'approvals_reviewer="user"',
+        'web_search="disabled"',
+        'shell_environment_policy.set.PATH="/usr/bin:/bin"',
+      ]),
+    )
+    expect(pinned.filter((setting) => setting.startsWith('model'))).toEqual([])
+  })
+
+  it("turns off Codex's own question tools, which config/read cannot report, so agents ask with a card", () => {
+    const { args, pinned } = realiseCodex(spec, launcher({ SETI_MODEL_KEY: 'seti-placeholder' }), {
+      ...answering,
+      binary: '/c',
+    })
+    const tool = 'tools.experimental_request_user_input.enabled'
+    expect(settingsOf(args)).toContain(`${tool}=false`)
+    expect(pinned.map(([key]) => key)).not.toContain(tool)
   })
 
   it('refuses an agent without an OpenAI key', () => {

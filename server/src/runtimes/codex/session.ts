@@ -14,6 +14,7 @@ import { Background } from './background.js'
 import { codexInput } from './input.js'
 import { OpenCalls } from './open-calls.js'
 import { OPTED_OUT } from './private.js'
+import { APPROVAL, checkConfig, checkFeatures, checkThread, REVIEWER, type Pinned } from './read-back.js'
 import { codexReport } from './reports.js'
 import { ServerStatus } from './server-status.js'
 
@@ -65,6 +66,8 @@ export interface CodexRealised {
   effort: string | null
   /** What Seti tells the agent beside Codex's own instructions, as a Claude agent's prompt gets. */
   instructions: string
+  /** The security settings on the command line, which Codex must read back before the agent runs. */
+  pinned: readonly Pinned[]
   /** False for a model that reads no images: an input's images are left out with a line saying so. */
   images?: false
   spawn: Spawn
@@ -72,8 +75,7 @@ export interface CodexRealised {
   signal: AbortSignal
 }
 
-/** Codex asks before every command, edit and MCP call; its own sandbox is off inside Seti's. */
-const APPROVAL = 'untrusted'
+/** Codex's own sandbox is off inside Seti's. */
 const SANDBOX = { type: 'externalSandbox', networkAccess: 'enabled' } as const
 
 const threadReply = z.looseObject({ thread: z.looseObject({ id: z.string() }) })
@@ -197,18 +199,22 @@ class Driver {
       capabilities: { experimentalApi: true, optOutNotificationMethods: OPTED_OUT },
     })
     this.rpc.notify('initialized')
-    const { resume, cwd, model, instructions, ephemeral } = this.realised
+    const { resume, cwd, model, instructions, ephemeral, pinned } = this.realised
+    await checkConfig(this.rpc, cwd, pinned)
     const told = instructions === '' ? {} : { developerInstructions: instructions }
-    const common = { cwd, approvalPolicy: APPROVAL, model, ...told }
-    if (resume === null) {
-      const start = ephemeral === true ? { ...common, ephemeral } : common
-      this.root = threadReply.parse(await this.rpc.request('thread/start', start)).thread.id
-      return
-    }
-    const reply = await this.rpc.request('thread/resume', { ...common, threadId: resume, excludeTurns: true })
+    const common = { cwd, approvalPolicy: APPROVAL, approvalsReviewer: REVIEWER, model, ...told }
+    const start = ephemeral === true ? { ...common, ephemeral } : common
+    const reply =
+      resume === null
+        ? await this.rpc.request('thread/start', start)
+        : await this.rpc.request('thread/resume', { ...common, threadId: resume, excludeTurns: true })
     this.root = threadReply.parse(reply).thread.id
-    // A resumed thread is announced only in this reply, so the reply is the row that starts it.
-    this.resumed = codexReport(this.root, { method: 'thread/resume', params: { threadId: resume } }, { reply })
+    checkThread(reply)
+    await checkFeatures(this.rpc, this.root, pinned)
+    if (resume !== null) {
+      // A resumed thread is announced only in this reply, so the reply is the row that starts it.
+      this.resumed = codexReport(this.root, { method: 'thread/resume', params: { threadId: resume } }, { reply })
+    }
   }
 
   private async pump(inputs: AsyncIterable<SessionInput>): Promise<void> {
@@ -247,6 +253,7 @@ class Driver {
       clientUserMessageId: input.id,
       input: codexInput(input.content, this.realised.images !== false),
       approvalPolicy: APPROVAL,
+      approvalsReviewer: REVIEWER,
       sandboxPolicy: SANDBOX,
       model,
       ...(effort === null ? {} : { effort }),

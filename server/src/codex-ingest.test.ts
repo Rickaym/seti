@@ -69,9 +69,9 @@ describe('a Codex session stored by the control plane', () => {
     const id = await newTask('codex-spend')
     await ingest(id, recorded)
     const [end] = await turnEnds(id)
-    expect(end?.usage).toEqual({ input: 900, output: 120, cacheRead: 3000, cacheWrite: 0, reasoning: 36 })
+    expect(end?.usage).toEqual({ input: 600, output: 120, cacheRead: 3000, cacheWrite: 0, reasoning: 36 })
     expect(end?.costEstimated).toBe(true)
-    expect(end?.costUsd).toBeCloseTo((900 * 5 + 3000 * 0.5 + 120 * 30) / 1_000_000, 10)
+    expect(end?.costUsd).toBeCloseTo((600 * 5 + 3000 * 0.5 + 120 * 30) / 1_000_000, 10)
     const [task] = await sql<{ cost_usd: number }[]>`SELECT cost_usd FROM task WHERE id = ${id}`
     expect(task?.cost_usd).toBeCloseTo(end?.costUsd ?? 0, 10)
     const [column] = await sql<{ turn_usd: number }[]>`SELECT turn_usd FROM task_message
