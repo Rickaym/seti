@@ -1528,7 +1528,17 @@ seti upgrade             # or: seti upgrade --version 0.2.0
 
 Releases follow semantic versioning, and each one's notes start with upgrade notes when a change
 asks something of you, such as a long migration or a setting to flip. Read them with
-`seti upgrade --check` or in `CHANGELOG.md`. On a release install, `seti upgrade`:
+`seti upgrade --check` or in `CHANGELOG.md`.
+
+Seti also tells you itself. A release install checks the repository it came from at start, every
+six hours while a page is open, and when you open Settings, About. When a newer release is out, a
+status item names it (under More on a phone) and says when it has upgrade notes, and Settings,
+About shows its upgrade notes, features and fixes and `seti upgrade` with a copy button. Dismiss
+there hides the notice until the next release. Nothing in the page runs the upgrade; run
+`seti upgrade` on the host. [Security](security.md#how-a-release-install-looks-for-a-newer-release)
+lists what the check sends.
+
+On a release install, `seti upgrade`:
 
 1. Downloads the release into `~/seti/releases` beside the running one and checks it against its
    `SHA256SUMS` (and its attestation when `gh` can check it). The running Seti is untouched.

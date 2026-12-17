@@ -1,16 +1,17 @@
 {
   "id": "whats-new",
   "name": "What's new",
-  "version": "1.1.1",
-  "seti": "^1.38",
+  "version": "1.2.0",
+  "seti": "^1.57",
   "description": "Shows the Seti you run, whether a newer one waits, and what each deploy brought.",
   "author": "Seti",
   "icon": "sparkles",
   "categories": ["other"],
-  "capabilities": [{ "name": "seti.version" }],
+  "capabilities": [{ "name": "seti.version" }, { "name": "storage" }],
   "required": true,
   "contributes": {
     "views": [{ "id": "changes", "title": "What's new", "icon": "sparkles", "where": "about", "phone": true }],
+    "statusBar": [{ "id": "release", "title": "Newer Seti release", "icon": "circle-arrow-up" }],
     "routes": [
       { "method": "GET", "path": "/changelog", "demo": true },
       { "method": "GET", "path": "/status", "demo": true },
@@ -20,6 +21,12 @@
         "path": "/seen",
         "demo": true,
         "eaReason": "It marks the notes read once the user has seen them"
+      },
+      {
+        "method": "POST",
+        "path": "/dismiss",
+        "userOnly": true,
+        "eaReason": "It hides a notice only the user has seen"
       }
     ]
   }

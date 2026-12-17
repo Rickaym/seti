@@ -16,6 +16,8 @@ export type {
   Preview,
   PreviewStatus,
   PullRequest,
+  SetiRelease,
+  SetiReleaseNotes,
   SetiUpdate,
   SetiVersion,
   TerminalRef,

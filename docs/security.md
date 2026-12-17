@@ -657,6 +657,24 @@ before anything runs; a mismatch deletes the download. The program lives alone i
 `~/.seti/codex/<version>/`, read and run only, mounted read-only into each Codex agent's sandbox,
 and each install, failure and removal is in the audit log with the version and checksum.
 
+## How a release install looks for a newer release
+
+Seti installed from a release asks the repository its own `release.json` names whether a newer
+release is out, the same way `seti upgrade --check` does
+([MOD-49](protocol.md#17-mods)). It sends a GET for `<repository>/releases/latest` and reads the
+version from where that redirects, then, only when that version is newer, a GET for
+`CHANGELOG.md` at the release's tag, following at most three redirects (on GitHub, to
+`raw.githubusercontent.com`). Every request and every redirect must be https with no user or
+password in the URL; anything else is refused before it is sent. It sends no token, cookie or
+header beyond a generic user agent, waits at most 10 seconds for the whole check, and reads at
+most 1 MB of the changelog. It runs when Seti starts, at most every six hours after that while a
+page is open, and when you open Settings, About or the EA reads the changelog. It goes through the
+proxy Seti's own process uses, so with `HTTPS_PROXY` set in the service's environment and
+`NODE_USE_ENV_PROXY=1` beside it, the check takes that proxy. A failure shows as "Could not check
+for updates" with its reason and never as an error. The notes are text from the network: Seti keeps
+their lines as plain ASCII with images turned into their alt text, and the page draws them without
+HTML. A clone checks with `git fetch` from its own `origin` instead.
+
 ## HTML share links
 
 A share link to an HTML file always renders the file as a page, in a sandboxed frame, so charts

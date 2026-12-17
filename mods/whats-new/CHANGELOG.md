@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+On a release install, About says when a newer Seti release is out, with its upgrade notes, features
+and fixes and the command that upgrades, and a status item says so until you dismiss it for that
+version. Needs mod API 1.57.
+
 ## 1.1.1
 
 With the Calm layout on, entry kinds and the Earlier deploys line read in sentence case.

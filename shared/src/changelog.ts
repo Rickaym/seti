@@ -36,6 +36,24 @@ interface ChangelogNews {
 /** Current: the branch has nothing the running version lacks. Unknown: the check failed or waits. */
 export type SetiUpdateState = 'current' | 'available' | 'unknown'
 
+/** One published release's notes as its changelog section lists them; text from the network. */
+export interface SetiReleaseNotes {
+  version: string
+  /** What whoever upgrades must do, such as a setting to flip. */
+  upgrade_notes: string[]
+  /** Features, Fixes and Performance, each with its lines, in the changelog's order. */
+  changes: { title: string; items: string[] }[]
+}
+
+/** The newest published release, for Seti installed from a release rather than a clone. */
+export interface SetiRelease {
+  version: string
+  /** The release's page. */
+  url: string
+  /** Each release after the running one up to this one, newest first; null when unread. */
+  notes: SetiReleaseNotes[] | null
+}
+
 /** How the running version compares with the newest commit on the branch Seti updates from. */
 export interface SetiUpdate {
   state: SetiUpdateState
@@ -51,6 +69,8 @@ export interface SetiUpdate {
   error: string | null
   /** Shell lines that update this install. */
   command: string
+  /** A release install's newest published release, once a check reached the release host. */
+  release: SetiRelease | null
 }
 
 export interface ChangelogStatus extends ChangelogNews {
