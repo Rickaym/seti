@@ -19,16 +19,17 @@ export class ProviderAnswered extends HttpError {
   }
 }
 
-/** The error message of a JSON body such as `{ "error": { "message": "..." } }`, else empty. */
+/** A refusal's words: the error message of a JSON body, else the body itself as plain text. */
 function messageOf(body: string): string {
+  let message: unknown
   try {
     const parsed: unknown = JSON.parse(body)
     const error = isRecord(parsed) ? parsed.error : null
-    const message = isRecord(error) ? error.message : error
-    return typeof message === 'string' ? message.slice(0, 300).toLowerCase() : ''
+    message = isRecord(error) ? error.message : error
   } catch {
-    return ''
+    return body.slice(0, 300).toLowerCase()
   }
+  return typeof message === 'string' ? message.slice(0, 300).toLowerCase() : ''
 }
 
 /**

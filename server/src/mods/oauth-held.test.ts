@@ -223,6 +223,26 @@ describe('the tokens Seti holds for a mod', () => {
     }
   })
 
+  it.each<[string, string, string]>([
+    [
+      'an account the app does not list',
+      'Check settings on the dashboard, the user may not be registered.',
+      'not-registered',
+    ],
+    ['an account without the paid plan', 'Active premium subscription required for the owner of the app.', 'premium'],
+  ])('reads the hint of a 403 for %s from a plain text body too', async (_what, body, hint) => {
+    const playing = tunes.playing
+    tunes.playing = () => ({ status: 403, headers: { 'content-type': 'text/plain' }, body })
+    try {
+      const refused = await reader()
+        .read('tunes', '/v1/now')
+        .catch((e: unknown) => e)
+      expect(refused).toMatchObject({ status: 502, answered: 403, hint, message: 'Tunes answered HTTP 403' })
+    } finally {
+      tunes.playing = playing
+    }
+  })
+
   it("writes one line to Seti's own log when a read turns out differently, with the status alone", async () => {
     const written = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
     const playing = tunes.playing
