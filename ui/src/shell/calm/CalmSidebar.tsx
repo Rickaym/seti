@@ -160,7 +160,7 @@ export function CalmSidebar({ route }: { route: Route }) {
       data-shape={open ? 'open' : 'rail'}
       style={open ? style : undefined}
       className={cn(
-        'relative flex min-h-0 shrink-0 flex-col border-r border-border bg-sidebar',
+        'relative flex min-h-0 shrink-0 flex-col border-r border-border bg-sidebar inset-shadow-plane',
         open ? 'w-(--pane-w) max-w-(--pane-max)' : 'w-16',
       )}
     >

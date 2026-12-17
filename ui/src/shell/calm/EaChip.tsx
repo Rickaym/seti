@@ -17,9 +17,9 @@ import { cn } from '@/lib/utils'
 import { chipLook, type ChipLook, type ChipTone } from './ea-chip'
 
 const SURFACE: Record<ChipTone, string> = {
-  live: 'border-input bg-card',
-  quiet: 'border-border bg-muted/40',
-  fault: 'border-border bg-muted/40',
+  live: 'bg-surface-raised shadow-raised',
+  quiet: 'bg-surface-sunken inset-shadow-sunken',
+  fault: 'bg-surface-sunken inset-shadow-sunken',
 }
 
 const WORD: Record<ChipTone, string> = {
@@ -82,7 +82,7 @@ export function EaChip({ item, current, state, live }: ChipProps) {
       data-tone={look.tone}
       data-testid={active ? 'ea-bar' : undefined}
       className={cn(
-        'rounded-lg border motion-safe:transition-colors motion-safe:duration-300 motion-safe:ease-out',
+        'rounded-lg motion-safe:transition-[background-color,box-shadow] motion-safe:duration-300 motion-safe:ease-out',
         SURFACE[look.tone],
       )}
     >

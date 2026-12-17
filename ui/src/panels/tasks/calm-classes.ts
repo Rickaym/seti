@@ -23,7 +23,7 @@ export const CALM_QUIET =
   'border-transparent bg-transparent text-muted-foreground dark:border-transparent dark:bg-transparent'
 
 /** A command or rule on the card, in its own rounded box. */
-export const CALM_CODE = 'rounded-[10px] border border-border bg-code px-3 py-2.5 text-ui'
+export const CALM_CODE = 'rounded-[10px] bg-code px-3 py-2.5 text-ui inset-shadow-sunken'
 
 /** The user's own message as a bubble at the right of the column, on the agent's faint wash. */
 export const CALM_BUBBLE =

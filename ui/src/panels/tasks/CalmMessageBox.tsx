@@ -116,7 +116,7 @@ export function CalmMessageBox({ box, above, attachments, field, bar, hint, belo
         <div className="space-y-1 rounded-t-lg bg-background empty:hidden">{above}</div>
         <div
           data-testid="message-box"
-          className="space-y-1 rounded-[22px] border border-input bg-card pt-3.5 pr-3 pb-2.5 pl-4.5 shadow-md focus-within:ring-[3px] focus-within:ring-(--agent-ring) max-md:pt-2.5 max-md:pr-2 max-md:pb-1.5 max-md:pl-3.5 dense:rounded-2xl dense:pt-2.5 dense:pr-2 dense:pb-1.5 dense:pl-3.5 dense:shadow-sm"
+          className="space-y-1 rounded-[22px] bg-surface-raised pt-3.5 pr-3 pb-2.5 pl-4.5 shadow-raised focus-within:ring-[3px] focus-within:ring-(--agent-ring) max-md:pt-2.5 max-md:pr-2 max-md:pb-1.5 max-md:pl-3.5 dense:rounded-2xl dense:pt-2.5 dense:pr-2 dense:pb-1.5 dense:pl-3.5 dense:shadow-lift"
         >
           {attachments}
           {field}
