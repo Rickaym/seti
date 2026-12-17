@@ -244,7 +244,7 @@ describe('an upgrade Update started', () => {
     const page = await localPage()
     expect((await upgrade(page)).status).toBe(200)
     expect(await upgrade(page)).toMatchObject({ status: 409, error: 'The upgrade to Seti 1.3.0 is still running' })
-    unitWrote('\n==> Fetching Seti 1.3.0\nChecksum and build attestation verified.\n  ok    unpacked\n')
+    unitWrote('\n==> Fetching Seti 1.3.0\nVerified by checksum and build attestation.\n  ok    unpacked\n')
     expect((await status(page)).data.run).toMatchObject({ stage: 'downloading', verification: null })
     verified('attestation')
     expect((await status(page)).data.run).toMatchObject({ stage: 'downloading', verification: 'attestation' })
@@ -274,7 +274,7 @@ describe('an upgrade Update started', () => {
     verified('checksum')
     unitWrote(
       [
-        'Checksum verified; the build attestation is checked only when gh is installed and signed in.',
+        'Verified by checksum only: gh is not signed in (gh auth login), so the build attestation was not checked.',
         '==> Installing its dependencies',
         '  tarball https://evil.example/x.tgz: Checksum and build attestation verified.',
         '==> Restarting',

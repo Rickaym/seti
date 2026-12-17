@@ -4,6 +4,9 @@ import { isPlainName, PLAIN_NAME_REFUSAL } from './plain-name.js'
 /** How a browser is signed in: a passkey session, the local token, or Cloudflare Access. */
 export type SignInMethod = 'passkey' | 'local' | 'access'
 
+/** The host command that prints a setup code: `seti` on a release install, pnpm in a clone. */
+export type SetupCodeCommand = 'seti setup-code' | 'pnpm setup-code'
+
 /** What the sign-in page needs to know; anyone may read it, so it holds nothing secret. */
 export interface AuthState {
   signed_in: boolean
@@ -12,6 +15,8 @@ export interface AuthState {
   passkeys: boolean
   /** This request came over loopback, where the local token signs a browser in. */
   local: boolean
+  /** The command to run on the host for a setup code, as this install has it. */
+  setup_command: SetupCodeCommand
 }
 
 /** Seti's own sign-in as Settings shows it. */
@@ -89,7 +94,7 @@ export type PasskeyNameInput = z.input<typeof passkeyNameInput>
 export const enforcementInput = z.object({ enforced: z.boolean() })
 export type EnforcementInput = z.input<typeof enforcementInput>
 
-/** A one-time code from `pnpm setup-code` on the host, in groups; case and dashes are free. */
+/** A one-time code from `seti setup-code` on the host, in groups; case and dashes are free. */
 export const setupCodeInput = z.object({ code: z.string().trim().min(1, 'Type the setup code').max(64) })
 export type SetupCodeInput = z.input<typeof setupCodeInput>
 

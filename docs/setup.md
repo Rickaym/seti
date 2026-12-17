@@ -71,18 +71,48 @@ A release install lives in `~/seti`: each release unpacks into `~/seti/releases/
 the server, the built UI, the bundled mods, the EA, the deploy units and the docs; the installer
 installs the production dependencies its lockfile pins, so nothing builds on the machine. When
 `gh` is installed and signed in, the installer also checks the archive's build attestation, which
-proves the release workflow of this repository built it; otherwise it checks the checksum only and
-says so. To check one yourself:
+proves the release workflow of this repository built it. One line says which it checked:
+`Verified by checksum and build attestation`, or `Verified by checksum only` with the reason, such
+as `gh is not signed in (gh auth login)`. `seti upgrade` prints the same line for each release it
+fetches. To check one yourself:
 
 ```sh
 sha256sum --check SHA256SUMS
 gh attestation verify seti-0.1.0.tar.gz --repo rickaym/seti
 ```
 
+The installer prints each warning with its fix as it goes and lists them again in its closing
+lines, after the doctor's report, whose count lists the problems and warnings it counted.
+
 The installer is idempotent. Run it again to repair an install: it keeps every secret and setting
 that exists, adds what is missing, and restarts the service. On a release install it first moves
 to the latest release, or to `--version`, with `seti upgrade`. A clone in `~/seti` stays a clone:
 the installer repairs it and builds it as before.
+
+### First sign-in on a headless server
+
+A server without a browser is opened from your own machine, in one of two ways.
+
+- Forward the port over SSH (`ssh -L 3006:127.0.0.1:3006 <host>`), open
+  `http://seti.localhost:3006` and sign in with the local token, which `cat` prints on the host.
+- Give Seti an https name: put a [reverse proxy](#reverse-proxy) in front of it, add
+  `SETI_PUBLIC_URL=https://seti.example.com` to `~/.seti/seti.env` and run
+  `systemctl --user restart seti.service`. Open that address and choose Setup code. In an SSH
+  session on the host, run `seti setup-code` (it works from any folder, with the install's own
+  Node and settings) and enter the code it prints within 15 minutes. The browser then creates a
+  passkey for that name, and the passkey signs you in from then on.
+
+The sign-in page names the command for the install it runs on: `seti setup-code` on a release
+install, and `pnpm setup-code`, run in the clone, on a clone. A code works once; make another when
+it expires. Passkeys need a certificate every device you use trusts: a public certificate, such as
+Let's Encrypt's with a DNS challenge for a name only your private network resolves, or a private
+CA installed on each device. Run `seti setup-code` yourself rather than through an agent: a code
+in an agent's transcript signs in whoever reads it first.
+
+An agent can install Seti on another machine over SSH, but it cannot sign in to that Seti, since
+its API takes the local token or a passkey, and both are yours. The new install's settings, its
+security settings, credentials, connections, MCP servers and plugins included, are yours to make in
+its Settings. That is by design: whoever drives a Seti's API can run commands as its user.
 
 ## The seti command
 
@@ -95,7 +125,7 @@ the installer repairs it and builds it as before.
 | `seti upgrade --version <x.y.z>` | Moves to that release, newer or older                           |
 | `seti rollback`                  | Goes back to the release that ran before                        |
 | `seti doctor`                    | Checks the install and says what to fix                         |
-| `seti setup-code`                | Prints a one-time code that enrolls a passkey                   |
+| `seti setup-code`                | Prints a one-time code that enrolls a passkey, from any folder  |
 | `seti roots <command>`           | Moves agents made before roots into one root each (see Server)  |
 | `seti logs`                      | Follows the logs of Seti's services                             |
 | `seti db shape [--out <file>]`   | Describes the database without its data (see Database shape)    |
@@ -210,7 +240,9 @@ SETI_PUBLIC_URL=https://seti.example.com
 ```
 
 Without the Access settings, Seti admits only passkey sessions on that hostname: enroll the first
-passkey with the code `seti setup-code` prints, or from a loopback browser in Settings, Sign-in.
+passkey with the code `seti setup-code` prints (see
+[First sign-in on a headless server](#first-sign-in-on-a-headless-server)), or from a loopback
+browser in Settings, Sign-in.
 The session cookie is `Secure` and `__Host-` prefixed, writes must come from that origin, and
 responses carry HSTS. The URL must be https on a dotted hostname without a port, not a loopback
 name, and passkeys need a name rather than an IP address. Every other `Host` is still refused. Seti does not check that the name resolves
@@ -532,6 +564,10 @@ Seti home; its port `127.0.0.1:3007` answers only `/health`. `scripts/install.sh
 uv, the EA's dependencies and its wake word model (about 9 MB, in `~/.cache/seti-ea/models`), asks
 for the keys without echoing them, and starts `seti-ea.service`. The chat needs only the OpenAI
 key; calls also need Deepgram and ElevenLabs, and the TURN keys for calls from other networks.
+With `--yes` it asks nothing, so the EA starts without keys: it runs, waits for them and says so
+once in its log, and the installer's closing lines list each key file still empty in
+`~/.seti/credentials`. Fill them and restart `seti-ea.service`, or set the model and key in
+Settings, EA, Provider; Settings, EA shows the same steps.
 `GET /api/ea/health` lists missing keys, and Settings, EA holds the wake word, audio devices,
 models and Address as: the title or name the EA calls you now and then, empty for no title, which
 is the default.
@@ -1686,21 +1722,22 @@ the top of Home; after that, a caution sign beside Home's title opens it. The li
 nothing is missing, or when you dismiss it, until something new is missing. Fixes that need the
 host open a terminal from Doctor.
 
-| Symptom                                                                 | Fix                                                                                                                                  |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Agents fail to start: `bwrap cannot create user namespaces`             | Ubuntu 23.10+ restricts them; run the installer again, which adds the AppArmor profile below                                         |
-| The status bar shows `Agents cannot start`                              | Its hint names the agent and the sandbox error; `seti roots verify <id>` checks a moved agent and `seti doctor` runs the check again |
-| `seti.service` restarts in a loop                                       | `journalctl --user -u seti.service -n 100`; a missing credential or a bad setting is named in the first error                        |
-| `Seti needs the credential ...`                                         | Run `scripts/install.sh` again; it creates missing secrets and never overwrites one                                                  |
-| `role "<you>" does not exist` or `permission denied to create database` | `sudo -u postgres createuser --createdb "$USER"`                                                                                     |
-| The browser shows `Unexpected Host header`                              | Open `http://seti.localhost:3006`, or set `SETI_PUBLIC_URL` to the proxy's origin                                                    |
-| `Cross-origin request` on every save behind a proxy                     | `SETI_PUBLIC_URL` must match the address bar exactly                                                                                 |
-| Seti stops when you log out                                             | `sudo loginctl enable-linger "$USER"`                                                                                                |
-| `No Claude login found`                                                 | `claude`, then `/login`; or `claude setup-token` and paste the token in Settings, Credentials                                        |
-| PRs never show up                                                       | `gh auth login`                                                                                                                      |
-| Port 3006 is taken                                                      | Set `SETI_PORT` in `~/.seti/seti.env`, or run the installer with `--port`                                                            |
-| macOS: every agent fails to start                                       | bubblewrap is Linux-only; with the sandbox off, agents can read your home and Seti's data                                            |
-| Doctor: `memory caps only: the user manager has no cpu controller`      | Add `Delegate=cpu cpuset io memory pids` in a drop-in for `user@.service`                                                            |
+| Symptom                                                                 | Fix                                                                                                                                                                                                                                                                                                                            |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Agents fail to start: `bwrap cannot create user namespaces`             | Ubuntu 23.10+ restricts them; run the installer again, which adds the AppArmor profile below                                                                                                                                                                                                                                   |
+| The status bar shows `Agents cannot start`                              | Its hint names the agent and the sandbox error; `seti roots verify <id>` checks a moved agent and `seti doctor` runs the check again                                                                                                                                                                                           |
+| `seti.service` restarts in a loop                                       | `journalctl --user -u seti.service -n 100`; a missing credential or a bad setting is named in the first error                                                                                                                                                                                                                  |
+| `Seti needs Node.js 24`                                                 | It lists each Node it found or skipped, and why, and the command that fixes it. It looks in `seti.service`, nvm, then PATH, and searches PATH only while `seti.service` records no Node. It never runs a `node` in a home folder other than `~/.nvm` and `~/.local/bin`, nor one that it or its folder lets another user write |
+| `Seti needs the credential ...`                                         | Run `scripts/install.sh` again; it creates missing secrets and never overwrites one                                                                                                                                                                                                                                            |
+| `role "<you>" does not exist` or `permission denied to create database` | `sudo -u postgres createuser --createdb "$USER"`                                                                                                                                                                                                                                                                               |
+| The browser shows `Unexpected Host header`                              | Open `http://seti.localhost:3006`, or set `SETI_PUBLIC_URL` to the proxy's origin                                                                                                                                                                                                                                              |
+| `Cross-origin request` on every save behind a proxy                     | `SETI_PUBLIC_URL` must match the address bar exactly                                                                                                                                                                                                                                                                           |
+| Seti stops when you log out                                             | `sudo loginctl enable-linger "$USER"`                                                                                                                                                                                                                                                                                          |
+| `No Claude login found`                                                 | `claude`, then `/login`; or `claude setup-token` and paste the token in Settings, Credentials                                                                                                                                                                                                                                  |
+| PRs never show up                                                       | `gh auth login`                                                                                                                                                                                                                                                                                                                |
+| Port 3006 is taken                                                      | Set `SETI_PORT` in `~/.seti/seti.env`, or run the installer with `--port`                                                                                                                                                                                                                                                      |
+| macOS: every agent fails to start                                       | bubblewrap is Linux-only; with the sandbox off, agents can read your home and Seti's data                                                                                                                                                                                                                                      |
+| Doctor: `memory caps only: the user manager has no cpu controller`      | Add `Delegate=cpu cpuset io memory pids` in a drop-in for `user@.service`                                                                                                                                                                                                                                                      |
 
 ### Sandbox
 

@@ -50,7 +50,7 @@ describe('local browser sign-in', () => {
     expect((await sendRaw('GET', '/system', undefined, { ...HOST, cookie })).status).toBe(200)
     const state = await sendRaw('GET', '/auth', undefined, { ...HOST, cookie })
     expect(await state.json()).toEqual({
-      data: { signed_in: true, method: 'local', passkeys: false, local: true },
+      data: { signed_in: true, method: 'local', passkeys: false, local: true, setup_command: 'pnpm setup-code' },
       meta: {},
     })
     const audited = await auditEvents.latest('system.local_signin')
