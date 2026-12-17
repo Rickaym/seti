@@ -295,6 +295,16 @@ describe('sessionState and watchSessionMcp', () => {
     })
   })
 
+  it("names the host of the agent's own config where Claude Code hid the URL", () => {
+    const error = 'HTTP 403 from the MCP SDK for [url]'
+    const failed = { at: 'now', servers: [{ name: 'notes', status: 'failed' as const, error, transport: 'http' }] }
+    const config = { type: 'http', url: 'https://notes.example.com/s/key/mcp' }
+    expect(sessionState('notes', failed, { ...context, config }).reason).toBe(
+      `${error} (notes is at https://notes.example.com)`,
+    )
+    expect(sessionState('notes', failed, context).reason).toBe(error)
+  })
+
   it('never asks for a sign-in the host finished after the session started', () => {
     const added = { name: 'web-staging-new', status: 'needs-auth' as const, error: null, transport: 'http' }
     const config = { type: 'http', url: 'https://staging.example.com/api/mcp' }

@@ -5,7 +5,7 @@ import { capabilityCache, probeEnv } from './capabilities.js'
 import { CLAUDE_BIN } from './config.js'
 import { errorText } from './error-text.js'
 import { HttpError } from './http.js'
-import { knownServerHost } from './mcp-server-host.js'
+import { serverHostIn } from './mcp-server-host.js'
 import { scrubUrls, withServerHost } from './url-host.js'
 
 /** The slice of a pseudo-terminal child the sign-in uses, so tests can inject a fake. */
@@ -225,8 +225,8 @@ const MISSING_SECRET = /client_secret is missing/i
 const SECRET_FIX = "Enter the client secret on the server's card in Settings, MCP servers, then sign in again."
 
 /** The scrubbed failure, naming the server's host where the CLI hid the URL, and any fix. */
-const message = (e: unknown, server: string) => {
-  const text = withServerHost(scrubOutput(errorText(e)), server, knownServerHost(server))
+const message = (e: unknown, server: string, cwd: string) => {
+  const text = withServerHost(scrubOutput(errorText(e)), server, serverHostIn(cwd, server))
   return MISSING_SECRET.test(text) ? `${text} ${SECRET_FIX}` : text
 }
 
@@ -289,7 +289,7 @@ export function createMcpAuth(
       }
     } catch (e) {
       close(live.id)
-      throw new HttpError(502, message(e, server))
+      throw new HttpError(502, message(e, server, cwd))
     }
   }
 
@@ -305,7 +305,7 @@ export function createMcpAuth(
       if (live.login.exited()) {
         close(id)
       }
-      throw new HttpError(400, message(e, live.server))
+      throw new HttpError(400, message(e, live.server, live.cwd))
     }
     close(id)
     return { server: live.server }

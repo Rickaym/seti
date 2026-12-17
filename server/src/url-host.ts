@@ -1,4 +1,4 @@
-const URL_PATTERN = /https?:\/\/[^\s"'<>]+/g
+const URL_PATTERN = /\b(?:https?|wss?):\/\/[^\s"'<>]+/gi
 
 /** What Claude Code writes in an error where it hid a URL itself. */
 const HIDDEN_URL = '[url]'

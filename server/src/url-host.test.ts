@@ -24,6 +24,16 @@ describe('scrubUrls', () => {
   })
 })
 
+describe('scrubUrls across schemes and case', () => {
+  it('cuts upper-case schemes and WebSocket URLs to their host too', () => {
+    expect(scrubUrls('HTTPS://MCP.Example.com/s/SECRET?token=SECRET failed')).toBe('https://mcp.example.com failed')
+    expect(scrubUrls('socket wss://live.example.com/feed?token=SECRET closed')).toBe(
+      'socket wss://live.example.com closed',
+    )
+    expect(scrubUrls('WS://127.0.0.1:9000/x?k=SECRET')).toBe('ws://127.0.0.1:9000')
+  })
+})
+
 describe('withServerHost', () => {
   it("names the server's host where Claude Code hid the URL", () => {
     const hidden = 'SDK auth failed: HTTP 403 from the MCP SDK for [url]'

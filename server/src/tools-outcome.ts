@@ -1,10 +1,9 @@
 import type { Task } from '@seti/shared'
 import { taskMcpSession } from './mcp-access.js'
 import { mcpToolPrefix, probedTools } from './mcp-off-context.js'
-import { knownServerHost } from './mcp-server-host.js'
 import type { ToolServerState } from './runtimes/adapter.js'
 import type { ToolChange } from './tools-pending.js'
-import { withServerHost } from './url-host.js'
+import { scrubUrls } from './url-host.js'
 
 /** How one change reached the agent's process: in place, failed with a reason, or unknown. */
 export interface ChangeOutcome {
@@ -33,8 +32,7 @@ const named = (tools: readonly string[]) => {
 async function failure(task: Task, server: ToolServerState | undefined): Promise<string> {
   const name = server?.name ?? ''
   const session = name === '' ? null : await taskMcpSession(task, name)
-  const reason =
-    session?.reason ?? (server?.error === undefined ? null : withServerHost(server.error, name, knownServerHost(name)))
+  const reason = session?.reason ?? (server?.error === undefined ? null : scrubUrls(server.error))
   if (reason !== null) {
     return reason
   }
