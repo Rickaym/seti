@@ -117,4 +117,56 @@ describe.skipIf(!available)('a password host that takes only so many sessions pe
       await host.cleanup()
     }
   }, 120_000)
+
+  it('keeps two uses at once within the budget, and never ends a session that runs', async () => {
+    const host = await gateway('race', { dropAtSession: 2 })
+    masterTiming.sessionWaitMs = 500
+    try {
+      expect(await host.uses(3)).toEqual([true, true, false])
+      expect(await demandSshMaster('race-a', 'race')).toBe(true)
+      const long = use(host.dirs.a, 'race', 'sleep 2')
+      await settle(800)
+      const both = await Promise.all([demandSshMaster('race-a', 'race'), demandSshMaster('race-a', 'race')])
+      expect(both).toEqual([true, false])
+      expect(await use(host.dirs.a, 'race')).toBe(true)
+      expect(await long).toBe(true)
+      expect(host.server.logins()).toBe(2)
+    } finally {
+      await host.cleanup()
+    }
+  }, 90_000)
+
+  it('waits for a use told ready to run before it retires the master that use was told about', async () => {
+    const host = await gateway('retire', { dropAtSession: 1 })
+    try {
+      expect(await host.uses(2)).toEqual([true, false])
+      expect(await demandSshMaster('retire-a', 'retire')).toBe(true)
+      const next = demandSshMaster('retire-a', 'retire')
+      await settle(300)
+      expect(await use(host.dirs.a, 'retire')).toBe(true)
+      expect(await next).toBe(true)
+      expect(await use(host.dirs.a, 'retire')).toBe(true)
+      expect(host.server.logins()).toBe(3)
+    } finally {
+      await host.cleanup()
+    }
+  }, 90_000)
+
+  it('backs off after three logins in a row that the server ends at once, and says until when', async () => {
+    const host = await gateway('curt', { idleMs: 50 })
+    try {
+      for (let at = 0; at < 3; at++) {
+        await demandSshMaster('curt-a', 'curt')
+        await settle(400)
+      }
+      expect(host.server.logins()).toBe(3)
+      expect(await demandSshMaster('curt-a', 'curt')).toBe(false)
+      expect(host.server.logins()).toBe(3)
+      expect(fs.readFileSync(stateFile(host.dirs.a.mux, 'curt'), 'utf8')).toMatch(
+        /Seti waits until \d\d:\d\d:\d\d UTC before it logs in to curt again/,
+      )
+    } finally {
+      await host.cleanup()
+    }
+  }, 90_000)
 })

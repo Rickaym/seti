@@ -11,6 +11,7 @@ import { sandboxContext } from './session-options.js'
 import { stopSshAgents } from './ssh-agent.js'
 import { sshKeyService } from './ssh-key-service.js'
 import { loginLimits } from './ssh-master-budget.js'
+import { muxName } from './ssh-master.js'
 import { stopSshMasters } from './ssh-masters.js'
 import { acceptHostKeys, checkHost } from './ssh-scan.js'
 import { createSshHost, deleteSshHost, sshChanged, updateSshHost } from './ssh.js'
@@ -261,6 +262,12 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
       await two.stop()
     }
   }, 90_000)
+
+  it('says Seti is not answering when its wake socket is gone, not a stale line', async () => {
+    const out = await inSandbox(`"$HOME/.ssh/seti-why" ${muxName('files')} files gone.w; echo "rc=$?"`)
+    expect(out).toContain('Seti is not answering, as while it restarts; try files again in a few seconds.')
+    expect(out).toContain('rc=1')
+  }, 60_000)
 
   it('refuses a changed host key before it sends the password', async () => {
     await server.stop()

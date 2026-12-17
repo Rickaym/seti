@@ -1946,16 +1946,24 @@ interrupted only for that.
   connection within five seconds of session k+1 opening, or ends it within five seconds of session
   k ending; never from the agent's own `ssh -O exit` or a refused forward, and never for another
   agent. The budget holds for that agent and host while the host's chain is unchanged, until an
-  hour after it last decided a use. Before a use that would exceed it, Seti retires the master and
-  logs in again; a use waits up to a minute while another session runs and is then told the
-  connection is busy, and Seti never stops a master that has a session open. The use that teaches
+  hour after it last decided a use. A use told a master is ready holds a place on its connection
+  until its session shows, ten seconds at most, and the budget counts the sessions served and the
+  places held. Before a use that would exceed it, Seti retires the master and logs in again; a use
+  waits up to a minute while another session runs or a place is held and is then told the
+  connection is busy, and Seti never stops a master that has a session open or a place held. The
+  use that teaches
   the budget fails once; its ssh then asks Seti for a master and says Seti logged in again. Logins
-  are limited by named constants (`loginLimits` in `server/src/ssh-master-budget.ts`): one agent's
-  master of one host logs in no sooner than 10 seconds after its last login and at most 6 times in
-  any 10 minutes, and all agents' masters of one host on a node at most 20 times in 10 minutes,
-  whoever ended the master. When ssh finds no master, it does not connect to the host itself: it
-  prints Seti's line for the host (logged in now, logging in, busy, the time a limit allows the
-  next login, or why Seti will not log in) and fails. When a master ends, the service log gets at
+  are limited by named constants (`loginLimits` and `AGENT_LOGINS_PER_WINDOW` in
+  `server/src/ssh-master-budget.ts`): one agent's master of one host logs in no sooner than 10
+  seconds after its last login and at most 6 times in any 10 minutes, and all agents' masters of
+  one host on a node at most 20 times in 10 minutes, whoever ended the master. After three logins
+  in a row that end within ten seconds without serving a session, that agent's next login to the
+  host waits a minute, doubling with each further such login up to an hour; a login that serves a
+  session ends the wait. When ssh finds no master, it does not connect to the host itself: it asks
+  Seti for one and prints Seti's line for the host (logged in now, logging in, busy, the time a
+  limit or a wait allows the next login, or why Seti will not log in), or, when Seti does not
+  answer, that Seti is not answering, since the saved line may be stale; and it fails. As Seti
+  stops, each host's line says Seti is restarting. When a master ends, the service log gets at
   most ten of its last lines, only ssh's own words about sessions, refused channels (their kind
   only) and the connection's end, with any reason a server wrote cut off, control and non-ASCII
   characters removed, each cut to 200 characters and secrets redacted; they never reach the audit,

@@ -6,6 +6,15 @@ import { type NodeAnswer, type NodeAsk, LOGIN_REASONS, type LoginReason } from '
 import { onShutdown } from './background.js'
 import { readMasterHosts, type MasterHost } from './sandbox-ssh-files.js'
 import { nextLogin, noteHostLogin, recentLogins, withHostLock } from './ssh-master-budget.js'
+import {
+  afterLogin,
+  inUse,
+  noBackoff,
+  noReservations,
+  quiet,
+  type Backoff,
+  type Reservations,
+} from './ssh-master-pace.js'
 import type { Method } from './ssh-master-signals.js'
 import type { MasterUsage } from './ssh-master-usage.js'
 import { closeWake, GONE, listenWake, say, writeState } from './ssh-master-wake.js'
@@ -25,6 +34,9 @@ interface Master {
   digest: string
   child: ChildProcess
   usage: MasterUsage
+  /** Uses told it is ready whose sessions have not shown yet. */
+  reservations: Reservations
+  loggedInAt: number
   /** Set once Seti stops it, so its exit is not the server's. */
   stopped: boolean
 }
@@ -42,6 +54,8 @@ interface TaskMasters {
   logins: Map<string, number[]>
   /** How many sessions each host takes on one connection, as this agent learned it. */
   budgets: Map<string, Budget>
+  /** Each host's run of logins that ended at once without a session, and the wait it set. */
+  backoffs: Map<string, Backoff>
   wakes: Map<string, net.Server>
 }
 
@@ -64,8 +78,6 @@ const tasks = new Map<string, TaskMasters>()
 const queues = new Map<TaskMasters, Promise<unknown>>()
 /** The login method each host took last, by alias and chain digest, so a relaunch skips the probe. */
 const methods = new Map<string, Method>()
-/** Uses that wait for their turn, by task and alias, so many at once share one. */
-const pending = new Map<string, Promise<boolean>>()
 let stopping = false
 
 const stampOf = (digest: string, password: string) =>
@@ -124,11 +136,17 @@ function watch(taskId: string, task: TaskMasters, alias: string, master: Master)
     task.masters.delete(alias)
     const { usage } = master
     learn(task, alias, master)
+    paced(task, alias, usage.served > 0, Date.now() - master.loggedInAt)
     const tail = usage.tail.length === 0 ? '' : ` Its last lines: ${usage.tail.join(' | ')}`
     process.stderr.write(
       `ssh: the master of ${alias} for agent ${taskId} ended; it logs in again on the next use.${tail}\n`,
     )
   })
+}
+
+/** Counts a login that ended, so a run of empty ones makes the next wait longer. */
+function paced(task: TaskMasters, alias: string, served: boolean, livedMs: number): void {
+  task.backoffs.set(alias, afterLogin(task.backoffs.get(alias) ?? noBackoff(), served, livedMs, Date.now()))
 }
 
 /** What ends a launch that got no socket: no more logins for a real refusal or a few misses. */
@@ -173,6 +191,9 @@ async function launch(taskId: string, task: TaskMasters, alias: string, digest: 
       methods.set(key, started.method)
     }
     if (!started.result.ok || started.child === null) {
+      if (started.result.loggedIn) {
+        paced(task, alias, false, 0)
+      }
       const reason = started.result.loggedIn ? LOGIN_REASONS.stopped : await missed(task, login, started.result)
       process.stderr.write(`ssh: the password login to ${alias} for agent ${taskId} failed: ${reason}\n`)
       return false
@@ -182,6 +203,8 @@ async function launch(taskId: string, task: TaskMasters, alias: string, digest: 
       digest,
       child: started.child,
       usage: started.usage,
+      reservations: noReservations(),
+      loggedInAt: Date.now(),
       stopped: false,
     }
     task.masters.set(alias, master)
@@ -192,17 +215,10 @@ async function launch(taskId: string, task: TaskMasters, alias: string, digest: 
   })
 }
 
-const sessionsEnded = async (usage: MasterUsage) => {
-  const started = Date.now()
-  while (usage.active > 0 && Date.now() - started < masterTiming.sessionWaitMs) {
-    await new Promise((resolve) => setTimeout(resolve, 200))
-  }
-}
-
 /**
- * Whether a running master can serve one more use. On a host that showed this agent how many
- * sessions it takes on one connection, a master that used them up is spent: the use waits while
- * one of its sessions runs, and is told the connection is busy rather than have it stopped.
+ * Whether a running master can serve one more use. Against the sessions a host takes on one
+ * connection count the sessions served and the uses told it is ready; a master that used them up
+ * is spent once no session runs and no use holds a place. Until then the use hears it is busy.
  */
 async function usable(task: TaskMasters, alias: string): Promise<'ready' | 'busy' | 'spent' | 'none'> {
   const current = task.masters.get(alias)
@@ -215,12 +231,11 @@ async function usable(task: TaskMasters, alias: string): Promise<'ready' | 'busy
   }
   learn(task, alias, current)
   const budget = budgetOf(task, alias, current.digest)
-  if (budget === null || current.usage.served < budget.sessions) {
+  if (budget === null || current.usage.served + inUse(current).held < budget.sessions) {
     return 'ready'
   }
   budget.until = Date.now() + masterTiming.budgetMs
-  await sessionsEnded(current.usage)
-  return current.usage.active > 0 ? 'busy' : 'spent'
+  return (await quiet(current, masterTiming.sessionWaitMs)) ? 'spent' : 'busy'
 }
 
 /** Brings up the master of `alias`, its password jump hosts first, if the budget allows a login. */
@@ -250,6 +265,11 @@ async function ensure(taskId: string, task: TaskMasters, alias: string): Promise
     writeState(task.dirs.mux, alias, say.blocked(alias, blocked))
     return false
   }
+  const backoff = task.backoffs.get(alias)?.until ?? 0
+  if (backoff > Date.now()) {
+    writeState(task.dirs.mux, alias, say.backoff(alias, backoff))
+    return false
+  }
   const next = nextLogin(task.logins.get(alias) ?? [], alias)
   if (next.at > Date.now()) {
     writeState(task.dirs.mux, alias, next.host ? say.laterForAll(alias, next.at) : say.later(alias, next.at))
@@ -268,17 +288,14 @@ export async function demandSshMaster(taskId: string, alias: string): Promise<bo
   if (task === undefined) {
     return false
   }
-  const key = `${taskId}\0${alias}`
-  const waiting = pending.get(key)
-  if (waiting !== undefined) {
-    return waiting
-  }
-  const next = queued(task, async () => {
-    pending.delete(key)
-    return ensure(taskId, task, alias)
+  return queued(task, async () => {
+    const ready = await ensure(taskId, task, alias)
+    const master = task.masters.get(alias)
+    if (ready && master !== undefined) {
+      master.reservations.times.push(Date.now())
+    }
+    return ready
   })
-  pending.set(key, next)
-  return next
 }
 
 /** Stops masters whose host the control plane no longer gives the task as its sandbox was built. */
@@ -336,6 +353,7 @@ export function openSshMasters(taskId: string, dirs: MasterDirs, calls: MasterCa
     blocked: new Map(),
     logins: new Map(),
     budgets: new Map(),
+    backoffs: new Map(),
     wakes: new Map(),
   }
   task.calls = calls
@@ -372,6 +390,9 @@ export async function stopSshMasters(taskId: string): Promise<void> {
 export function killSshMasters(): void {
   stopping = true
   for (const task of tasks.values()) {
+    for (const alias of task.built.keys()) {
+      writeState(task.dirs.mux, alias, say.restarting(alias))
+    }
     for (const [alias, server] of task.wakes) {
       closeWake(server, task.dirs.mux, alias)
     }

@@ -123,15 +123,19 @@ const waitScript = (socat: string) =>
 
 /**
  * When ssh finds no master after all, as when the server ended the connection as a session
- * opened, it asks Seti for one, then says in Seti's words what happened, instead of connecting.
+ * opened, it asks Seti for one, then says in Seti's words what happened, instead of connecting;
+ * when Seti does not answer, its saved line may be stale, so it says Seti is not answering.
  */
 const whyScript = (socat: string) =>
   [
     '#!/bin/sh',
     `w=${SANDBOX_SSH_MUX}/$3`,
-    `[ -S "$w" ] && ${socat} -T 90 -u UNIX-CONNECT:"$w" /dev/null 2>/dev/null`,
     `f=${SANDBOX_SSH_MUX}/$1.state`,
-    'if [ -s "$f" ]; then cat "$f" >&2; else echo "Seti is logging in to $2; try again in a few seconds." >&2; fi',
+    `if ! ${socat} -T 90 -u UNIX-CONNECT:"$w" /dev/null 2>/dev/null; then`,
+    '  echo "Seti is not answering, as while it restarts; try $2 again in a few seconds." >&2',
+    'elif [ -s "$f" ]; then cat "$f" >&2',
+    'else echo "Seti is logging in to $2; try again in a few seconds." >&2',
+    'fi',
     'exit 1',
     '',
   ].join('\n')

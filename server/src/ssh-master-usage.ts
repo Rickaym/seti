@@ -7,8 +7,10 @@ import { redactSecrets } from './scrub.js'
 export interface MasterUsage {
   /** Sessions open now. */
   active: number
-  /** Sessions it opened, the one opening now included. */
+  /** Sessions it opened, the one opening now included, less any the server refused. */
   served: number
+  /** Session channels it asked for, refused ones included; never goes down. */
+  opened: number
   /**
    * How many sessions the server takes on one connection, once it showed it: it refused the next
    * session channel, or ended the connection as the next one opened or just after the last ended.
@@ -29,6 +31,7 @@ export interface MasterUsage {
 export const freshUsage = (): MasterUsage => ({
   active: 0,
   served: 0,
+  opened: 0,
   budget: null,
   serverEnded: false,
   lastSessionOpen: 0,
@@ -89,7 +92,14 @@ function channelLine(usage: MasterUsage, line: string, now: number): MasterUsage
       return { ...usage, channels }
     }
     return withTail(
-      { ...usage, channels, active: usage.active + 1, served: usage.served + 1, lastSessionOpen: now },
+      {
+        ...usage,
+        channels,
+        active: usage.active + 1,
+        served: usage.served + 1,
+        opened: usage.opened + 1,
+        lastSessionOpen: now,
+      },
       `debug1: channel ${number}: new session`,
     )
   }

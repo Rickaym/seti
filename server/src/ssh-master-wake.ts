@@ -73,6 +73,10 @@ export const say = {
   busy: (alias: string) =>
     `${alias} takes one session per connection and Seti's connection is still busy with another; try again ` +
     'when that one ends.',
+  backoff: (alias: string, at: number) =>
+    `Seti waits until ${new Date(at).toISOString().slice(11, 19)} UTC before it logs in to ${alias} again, as its ` +
+    'last logins ended at once without a session; try again then.',
+  restarting: (alias: string) => `Seti is restarting and logs in to ${alias} again after; try again in a few seconds.`,
   through: (alias: string, jump: string) =>
     `Seti reaches ${alias} through ${jump}, which it cannot log in to now; run ssh ${jump} to see why.`,
   ready: (alias: string) => `Seti is logged in to ${alias} now; run the command again.`,
