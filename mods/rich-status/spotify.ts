@@ -2,7 +2,7 @@ import { plainLine, type ModOauthApi, type ModOauthImage } from '@seti/mod-api'
 import { nowPlayingOf, type Listening, type NowPlaying } from './listening.js'
 import type { SourceStatus } from './presence.js'
 import { reasonOf } from './spotify-reason.js'
-import { budgetAt, lastMinute, waitAfter, type MusicRead } from './spotify-schedule.js'
+import { budgetAt, lastHour, waitAfter, type MusicRead } from './spotify-schedule.js'
 
 /** Spotify's id in the mod's oauth.read grant, and the one path it reads. */
 export const SPOTIFY = 'spotify'
@@ -174,8 +174,8 @@ function coverKeeper(image: MusicSource['image']) {
 /**
  * What plays, read only while a view asks and no more often than the last answer allows: every
  * 20 seconds while something plays and just after a track should end, 30 seconds to two minutes
- * while nothing does, as long as Spotify's Retry-After says, and at most five times a minute. It
- * lives in memory only, so no title or cover reaches storage or a log.
+ * while nothing does, as long as Spotify's Retry-After says, and at most five times a minute and
+ * 220 an hour. It lives in memory only, so no title or cover reaches storage or a log.
  */
 export function listeningReader(source: MusicSource, label = 'Spotify') {
   let held: Held = EMPTY
@@ -188,7 +188,7 @@ export function listeningReader(source: MusicSource, label = 'Spotify') {
       return
     }
     if (reading === null) {
-      reads = [...lastMinute(reads, now), now]
+      reads = [...lastHour(reads, now), now]
     }
     reading ??= source
       .read()

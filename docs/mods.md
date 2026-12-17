@@ -942,8 +942,13 @@ const cover = await api.oauth.image('spotify', 'https://i.scdn.co/image/ab67616d
 // { type: 'image/jpeg', base64: '/9j/4AAQ...' }
 ```
 
-Seti fetches the URL only when it is https on that host with no port, credentials, query or
-fragment, and its path is the folder followed by one name of letters, digits, `_` and `-`, written
+The host must be on the short list of image hosts kept in Seti's code (`IMAGE_HOSTS` in
+`server/src/mods/oauth-image.ts`), today only `i.scdn.co`: a manifest that names another does not
+load, so adding an image host is a reviewed change to that list, never a manifest edit alone. A
+fetch needs a sign-in the user made to that provider that still matches the grant, the one whose
+consent named the host, and is refused with 409 before the user connects or after they disconnect.
+Seti fetches the URL only when it is https on that host with no port, credentials, `?` or `#`,
+and its path is the folder followed by one name of letters, digits, `_` and `-`, written
 in its plain form; anything else is refused with 403 before any request, so an answer cannot steer
 the fetch elsewhere. The GET goes through the same fetch as a read, to public addresses only, with
 no token, cookie or header the mod chooses, and follows no redirect. It takes at most 256 KB within

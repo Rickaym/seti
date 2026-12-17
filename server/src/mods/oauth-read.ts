@@ -135,6 +135,14 @@ function declared(manifest: ModManifest, id: unknown): ModOauthProvider | undefi
   return grant?.name === 'oauth.read' ? grant.providers.find((one) => one.id === id) : undefined
 }
 
+/** Refuses an image fetch unless the user holds a sign-in whose consent named its host. */
+async function requireSignIn(mod: string, provider: ModOauthProvider): Promise<void> {
+  const held = await oauthStore.tokens({ mod, provider: provider.id })
+  if (held === null || !sameGrant(held, provider)) {
+    throw new HttpError(409, `Connect ${provider.label} before the ${mod} mod fetches its images`)
+  }
+}
+
 /** Refuses a read or an image a delegate set going: the EA, an agent or another mod. */
 function refuseDelegate(modId: string): void {
   if (delegateAsked()) {
@@ -179,6 +187,10 @@ export function oauthApi(manifest: ModManifest, run: Run): ModOauthApi {
         readOnce(call, provider, path, query),
       ),
     image: async (provider, url) =>
-      logged(provider, 'an image', async (call) => fetchImage(modId, grantedProvider(call, provider), url)),
+      logged(provider, 'an image', async (call) => {
+        const granted = grantedProvider(call, provider)
+        await requireSignIn(modId, granted)
+        return fetchImage(modId, granted, url)
+      }),
   }
 }

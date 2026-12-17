@@ -4598,9 +4598,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   every 20 seconds while something plays, or once just after the track should end (1.5 seconds
   past its remaining time, never sooner than 5 seconds after the last read) when that comes first;
   every 30 seconds to two minutes while nothing plays or it is paused; no sooner than Spotify's
-  Retry-After; and at most 5 reads in any minute. While something plays, the listening route also
-  answers how long until the next read is due, and a visible page asks again just after it, so the
-  card follows a track's end within about two seconds. Track titles, artists and cover addresses
+  Retry-After; and at most 5 reads in any minute and 220 in any hour. While something plays, the
+  listening route also answers how long until the next read is due, and a visible page asks again
+  just after it, so the card follows a track's end within about two seconds. Track titles, artists and cover addresses
   follow the same rule as event texts, held in memory as the last answer only and dropped as soon
   as the source is turned off or the user disconnects. The card shows Listening below a meeting on
   now or one starting within ten minutes and above anything else, with the cover, the time played
@@ -4656,14 +4656,18 @@ Optional and off by default: a maintenance session per agent that consolidates i
   the user alone for a third-party, security-sensitive or sign-in-reading mod, else also the EA and
   agents at Full.
 - MOD-48: An `oauth.read` provider MAY name one image host and folder in `images`, and the mod MAY
-  then fetch one image an answer pointed to with `oauth.image`. The control room MUST refuse,
-  before any request, a URL that is not https on that host with no port, credentials, query or
-  fragment, whose path is not the folder followed by one name of letters, digits, `_` and `-`, or
-  that is not written in its plain form. It sends the GET itself through the mods' fetch to that
-  host alone, on public addresses, with no token, cookie or header the mod chooses, follows no
-  redirect, takes at most 256 KB within 5 seconds, counts it against 12 fetches a minute and 300
-  an hour per mod and provider, and hands the mod only a 200 whose `Content-Type` and first bytes
-  agree on JPEG, PNG or WebP, as that type and base64 bytes. Consent names the image host; the
+  then fetch one image an answer pointed to with `oauth.image`. The host MUST be on the list of
+  image hosts kept in the control room's code, today `i.scdn.co` alone: a manifest that names any
+  other does not load, and a fetch to it is refused, so adding an image host is a code change to
+  that list, never a manifest edit alone. A fetch MUST be refused with 409 unless the user holds a
+  sign-in to that provider that still matches the grant, the one whose consent named the host. The
+  control room MUST refuse, before any request, a URL that contains `?` or `#`, that is not https
+  on that host with no port or credentials, whose path is not the folder followed by one name of
+  letters, digits, `_` and `-`, or that is not written in its plain form. It sends the GET itself
+  through the mods' fetch to that host alone, on public addresses, with no token, cookie or header
+  the mod chooses, follows no redirect, takes at most 256 KB within 5 seconds, counts it against
+  12 fetches a minute and 300 an hour per mod and provider, and hands the mod only a 200 whose
+  `Content-Type` and first bytes agree on JPEG, PNG or WebP, as that type and base64 bytes. Consent names the image host; the
   grant's fingerprint leaves it out, since no token goes there. The mod's log names the fetch as an
   image and its outcome, never its URL, and a fetch a delegate set going is refused as in MOD-46.
   Why: a cover makes music recognisable at a glance, and fetching it on the server keeps the

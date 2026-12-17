@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { NowPlaying } from './listening.js'
-import { END_PAD_MS, FLOOR_MS, PLAYING_MS, QUIET_MS, READS_PER_MINUTE, type MusicRead } from './spotify-schedule.js'
+import {
+  END_PAD_MS,
+  FLOOR_MS,
+  PLAYING_MS,
+  QUIET_MS,
+  READS_PER_HOUR,
+  READS_PER_MINUTE,
+  type MusicRead,
+} from './spotify-schedule.js'
 import { listeningReader } from './spotify.js'
 
 const SEC = 1000
@@ -82,6 +90,20 @@ describe('following the song', () => {
     }
     expect(read).toHaveBeenCalledTimes(READS_PER_MINUTE)
     expect(reader.nextIn(NOW + 59 * SEC)).toBeGreaterThan(0)
+  })
+
+  it("stays under Seti's hourly cap through an hour of skips", async () => {
+    let count = 0
+    const read = vi.fn(async () => {
+      count += 1
+      return Promise.resolve(playing({ key: `track:${String(count)}`, progress_ms: 0, duration_ms: 2 * SEC }))
+    })
+    const reader = listeningReader({ read, image: async () => Promise.resolve(null) })
+    for (let at = NOW; at < NOW + 3600 * SEC; at += SEC) {
+      await reader.listening(at)
+    }
+    expect(read).toHaveBeenCalledTimes(READS_PER_HOUR)
+    expect(READS_PER_HOUR).toBeLessThan(240)
   })
 })
 

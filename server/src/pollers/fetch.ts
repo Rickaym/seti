@@ -326,6 +326,9 @@ function bodyOf(raw: Buffer, config: PollFetchConfig, values: readonly string[])
 
 /** A poll script's fetch: allowlisted hosts on public addresses, secrets filled in by Seti. */
 export function createPollFetch(config: PollFetchConfig) {
+  if (config.binary === true && config.secrets.size > 0) {
+    throw new PollFetchError('A binary fetch carries no secrets, since its body is never redacted')
+  }
   const values = [...config.secrets.values()]
   const redacted = (text: string) => redactValues(text, values)
   let received = 0

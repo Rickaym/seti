@@ -1,6 +1,6 @@
 import type { ModOauthImage } from '@seti/mod-api'
-import type { ModOauthProvider } from '@seti/shared'
-import { MOD_TEST_UPSTREAM } from '../config.js'
+import type { ModManifest, ModOauthProvider } from '@seti/shared'
+import { MOD_TEST_UPSTREAM, TEST_MODS_ON } from '../config.js'
 import { errorText } from '../error-text.js'
 import { HttpError } from '../http.js'
 import { createPollFetch, type PollResponse } from '../pollers/fetch.js'
@@ -13,6 +13,20 @@ const IMAGE_LIMITS = { bytes: 256 * 1024, timeoutMs: 5000, perMinute: 12, perHou
 const MINUTE_MS = 60_000
 const perMinute = rateLimiter(IMAGE_LIMITS.perMinute, MINUTE_MS)
 const perHour = rateLimiter(IMAGE_LIMITS.perHour, 60 * MINUTE_MS)
+
+/**
+ * The image hosts a manifest may declare: adding one is a change to this list, reviewed as code,
+ * never a manifest edit alone. Seti's own tests add the sample mod's made-up host.
+ */
+const IMAGE_HOSTS: ReadonlySet<string> = new Set(['i.scdn.co', ...(TEST_MODS_ON ? ['i.tunes.test'] : [])])
+
+/** Why a manifest may not load: an image host Seti does not list; null when it names none else. */
+export function imageHostProblem(manifest: ModManifest): string | null {
+  const grant = manifest.capabilities.find((capability) => capability.name === 'oauth.read')
+  const providers = grant?.name === 'oauth.read' ? grant.providers : []
+  const other = providers.find((provider) => provider.images !== undefined && !IMAGE_HOSTS.has(provider.images.host))
+  return other === undefined ? null : `Seti does not fetch images from ${other.images?.host ?? ''} for a mod`
+}
 
 /** One file name in the declared folder: no slash, dot, query or anything encoded. */
 const IMAGE_NAME = /^[A-Za-z0-9_-]{1,128}$/
@@ -30,7 +44,10 @@ const plainHttps = (url: URL) =>
  */
 function imageTarget(provider: ModOauthProvider, given: unknown): URL {
   const images = provider.images
-  if (images === undefined || typeof given !== 'string' || given.length > 300 || !URL.canParse(given)) {
+  if (images === undefined || !IMAGE_HOSTS.has(images.host) || typeof given !== 'string' || given.length > 300) {
+    throw refused(provider)
+  }
+  if (/[?#]/.test(given) || !URL.canParse(given)) {
     throw refused(provider)
   }
   const url = new URL(given)

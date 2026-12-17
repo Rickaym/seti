@@ -1,13 +1,16 @@
 import { describeCapability, modManifest, type ModManifest } from '@seti/shared'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import richStatus from '../../../mods/rich-status/seti-mod.json' with { type: 'json' }
 import { asAgent } from '../access.js'
+import { createApp } from '../app.js'
 import { sql } from '../db.js'
 import { HttpError } from '../http.js'
+import { userApi } from '../test-api.js'
 import { serverApi } from './api.js'
-import { TEST_MODS } from './bundled.js'
-import { sniffedImage } from './oauth-image.js'
+import { modHost, TEST_MODS } from './bundled.js'
+import { imageHostProblem, sniffedImage } from './oauth-image.js'
 import { grantFingerprint } from './oauth-store.js'
-import { TUNES, tunes, type Answer } from './test-oauth.js'
+import { CLIENT_ID, TUNES, tunes, type Answer } from './test-oauth.js'
 
 const limits = vi.hoisted(() => ({ on: false }))
 
@@ -24,11 +27,31 @@ vi.mock(import('../rate-limit.js'), async (original) => {
 vi.mock(import('node:https'), async () => (await import('./test-oauth.js')).httpsModule() as never)
 vi.mock(import('node:dns/promises'), async () => (await import('./test-oauth.js')).dnsModule() as never)
 
+const { sendOk, sendRaw } = userApi(createApp())
+const BASE = '/mod-oauth/sample/tunes'
+
+/** Runs the sign-in as the user does: start, approve on the service's page, come back. */
+async function signIn(): Promise<void> {
+  await sendOk('PUT', `${BASE}/client`, { client_id: CLIENT_ID })
+  const { authorization_url } = await sendOk<{ authorization_url: string }>('POST', `${BASE}/sign-in`, {})
+  const { code, state } = tunes.approve(authorization_url)
+  expect((await sendRaw('GET', `/mod-oauth/callback?code=${code}&state=${state}`)).status).toBe(303)
+}
+
+beforeAll(async () => {
+  await sendOk('PATCH', '/mods/sample', { enabled: true })
+})
+
+afterAll(async () => {
+  modHost.stopAll()
+  await sendOk('PUT', `${BASE}/client`, { client_id: null })
+})
+
 const IMAGES = { host: TUNES.imageHost, folder: '/image/' }
 const COVER = `https://${TUNES.imageHost}/image/ab67616d00001e02cover`
 
 /** The sample mod with its Tunes grant naming an image host, or not. */
-function sample(images: typeof IMAGES | null = IMAGES): ModManifest {
+function sample(images: { host: string; folder: string } | null = IMAGES): ModManifest {
   const manifest = modManifest.parse(TEST_MODS[0]?.manifest)
   const capabilities = manifest.capabilities.map((capability) =>
     capability.name === 'oauth.read' && images !== null
@@ -37,6 +60,8 @@ function sample(images: typeof IMAGES | null = IMAGES): ModManifest {
   )
   return modManifest.parse({ ...manifest, capabilities })
 }
+
+const NOT_CONNECTED = { status: 409, message: 'Connect Tunes before the sample mod fetches its images' }
 
 const oauth = (manifest = sample()) =>
   serverApi({ manifest, grants: ['oauth.read'], track: (dispose) => dispose }).oauth
@@ -67,6 +92,15 @@ afterEach(() => {
 })
 
 describe('an image a mod fetches through its oauth.read grant', () => {
+  it('is refused until the user connects the provider, before any request', async () => {
+    tunes.image = () => image('image/jpeg', JPEG)
+    const before = imageRequests().length
+    expect(await refusal(oauth().image('tunes', COVER))).toEqual(NOT_CONNECTED)
+    expect(imageRequests()).toHaveLength(before)
+    await signIn()
+    expect((await oauth().image('tunes', COVER)).type).toBe('image/jpeg')
+  })
+
   it('reads the type from the bytes, and sends no token, cookie or header the mod chose', async () => {
     tunes.image = () => image('image/jpeg; charset=binary', JPEG)
     expect(await oauth().image('tunes', COVER)).toEqual({ type: 'image/jpeg', base64: JPEG.toString('base64') })
@@ -98,6 +132,14 @@ describe('an image a mod fetches through its oauth.read grant', () => {
       `https://${TUNES.imageHost}/image/abc#x`,
       `https://${TUNES.imageHost.toUpperCase()}/image/abc`,
       `https://${TUNES.imageHost}/image/${'a'.repeat(300)}`,
+      `https://${TUNES.imageHost}/image/abc?`,
+      `https://${TUNES.imageHost}/image/abc#`,
+      `https://${TUNES.imageHost}./image/abc`,
+      'https://i.t\u00fcnes.test/image/abc',
+      'https://xn--i-tnes-kva.test/image/abc',
+      `https://${TUNES.imageHost}\\image\\abc`,
+      `https://${TUNES.imageHost}/image/ab\tc`,
+      `https://${TUNES.imageHost}/image/abc\n`,
       '/image/abc',
     ]) {
       expect(await refusal(oauth().image('tunes', url)), url).toEqual({
@@ -108,6 +150,21 @@ describe('an image a mod fetches through its oauth.read grant', () => {
     expect(await refusal(oauth(sample(null)).image('tunes', COVER))).toMatchObject({ status: 403 })
     expect(await refusal(oauth().image('other', COVER))).toMatchObject({ status: 403 })
     expect(imageRequests()).toHaveLength(before)
+  })
+
+  it('fetches only from an image host Seti lists, and refuses to load a mod that names another', async () => {
+    const elsewhere = sample({ host: 'i.other.test', folder: '/image/' })
+    expect(imageHostProblem(elsewhere)).toBe('Seti does not fetch images from i.other.test for a mod')
+    expect(imageHostProblem(sample())).toBeNull()
+    expect(imageHostProblem(sample(null))).toBeNull()
+    expect(imageHostProblem(modManifest.parse(richStatus))).toBeNull()
+    const before = tunes.seen.length
+    const url = 'https://i.other.test/image/abc'
+    expect(await refusal(oauth(elsewhere).image('tunes', url))).toEqual({
+      status: 403,
+      message: 'The grant does not let the mod fetch that image of Tunes',
+    })
+    expect(tunes.seen).toHaveLength(before)
   })
 
   it('follows no redirect, and refuses an answer too large or not an image', async () => {
@@ -177,5 +234,13 @@ describe('an image a mod fetches through its oauth.read grant', () => {
     const logs = await sql<{ line: string }[]>`SELECT line FROM mod_log WHERE mod_id = 'sample'`
     expect(logs.map((row) => row.line)).toContainEqual(expect.stringMatching(/^Read an image on tunes: ok in/))
     expect(logs.filter((row) => row.line.includes('ab67616d00001e02cover'))).toEqual([])
+  })
+
+  it('is refused again once the user disconnects', async () => {
+    tunes.image = () => image('image/png', PNG)
+    await sendOk('DELETE', `${BASE}/sign-in`)
+    const before = imageRequests().length
+    expect(await refusal(oauth().image('tunes', COVER))).toEqual(NOT_CONNECTED)
+    expect(imageRequests()).toHaveLength(before)
   })
 })

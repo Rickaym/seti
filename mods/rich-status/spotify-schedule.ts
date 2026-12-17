@@ -6,6 +6,7 @@ export type MusicRead = { ok: true; playing: NowPlaying | null } | ({ ok: false;
 
 const SECOND = 1000
 const MINUTE = 60 * SECOND
+const HOUR = 60 * MINUTE
 /** How often Spotify is read while something plays. */
 export const PLAYING_MS = 20 * SECOND
 /** How often while nothing plays: slower after each quiet read, down to every two minutes. */
@@ -14,8 +15,10 @@ export const QUIET_MS: readonly number[] = [30 * SECOND, 60 * SECOND, 120 * SECO
 export const FLOOR_MS = 5 * SECOND
 /** How long after a track should end Seti reads, so Spotify has moved on to the next one. */
 export const END_PAD_MS = 1500
-/** Reads in any minute: one under the six Seti allows a sign-in, so a run of skips never trips it. */
+/** Reads in any minute: one under the six Seti allows a sign-in a minute. */
 export const READS_PER_MINUTE = 5
+/** Reads in any hour: under the 240 Seti allows, so even an hour of skips never pauses the card. */
+export const READS_PER_HOUR = 220
 const FAILED_WAIT_MS = 60 * SECOND
 const SIGNED_OUT_WAIT_MS = 15 * SECOND
 
@@ -55,12 +58,16 @@ export function waitAfter(read: MusicRead, quiet: number, ending: string | null)
   return { wait: QUIET_MS[Math.min(quiet, QUIET_MS.length) - 1] ?? PLAYING_MS, ending: null }
 }
 
-/** The reads of the last minute at `now`, oldest first. */
-export const lastMinute = (reads: readonly number[], now: number) => reads.filter((at) => at > now - MINUTE)
+/** The reads of the last hour at `now`, oldest first. */
+export const lastHour = (reads: readonly number[], now: number) => reads.filter((at) => at > now - HOUR)
 
-/** The soonest a read fits in the minute's budget, given the reads of the last minute. */
-export function budgetAt(reads: readonly number[], now: number): number {
-  const recent = lastMinute(reads, now)
-  const oldest = recent.at(-READS_PER_MINUTE)
-  return recent.length >= READS_PER_MINUTE && oldest !== undefined ? oldest + MINUTE : now
+/** The soonest a read fits `limit` reads in any `window`, given the reads before `now`. */
+function fitsAt(reads: readonly number[], now: number, limit: number, window: number): number {
+  const recent = reads.filter((at) => at > now - window)
+  const oldest = recent.at(-limit)
+  return recent.length >= limit && oldest !== undefined ? oldest + window : now
 }
+
+/** The soonest a read fits both budgets: five in any minute and 220 in any hour. */
+export const budgetAt = (reads: readonly number[], now: number): number =>
+  Math.max(fitsAt(reads, now, READS_PER_MINUTE, MINUTE), fitsAt(reads, now, READS_PER_HOUR, HOUR))

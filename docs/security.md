@@ -1058,8 +1058,10 @@ agent or another mod. The scopes bound what the token could do even if Seti were
 list bounds what Seti will send with it.
 
 A provider may also name one image host and folder, such as Spotify's `i.scdn.co/image/` for album
-covers. Seti then fetches a single file from that folder when the mod passes it a URL from an
-answer, with no token or cookie, no redirect, at most 256 KB within 5 seconds, and only a JPEG, PNG
+covers. The host must be on a list kept in Seti's code, today `i.scdn.co` alone, so a new image
+host needs a reviewed change to Seti, not just a mod's manifest. Seti then fetches a single file
+from that folder, only while you hold a sign-in to the provider, when the mod passes it a URL from
+an answer, with no token or cookie, no redirect, at most 256 KB within 5 seconds, and only a JPEG, PNG
 or WebP whose bytes match its declared type ([MOD-48](protocol.md#17-mods)). Any other host, path or
 form of the URL is refused before a request, so a provider's answer cannot point Seti elsewhere.
 The mod serves the image to your page from its own route, so your browser never contacts the

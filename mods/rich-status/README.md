@@ -13,7 +13,7 @@ On a phone, Today under More shows the same day as a page.
 
   A client ID is not a secret, and Seti never needs or accepts a client secret. Spotify lets an app in development mode serve its owner and up to five other accounts listed under User Management, and its Web API needs a Premium account. If Spotify says the redirect URI is invalid, the address is not on the app yet. When a read fails, the row says the likely cause and what to do, such as adding your account under User Management.
 
-  Spotify does not accept `localhost`, so open Seti at `127.0.0.1` or its public address to connect. Rich status asks every 20 seconds while something plays and a card or Today shows on a visible page, and once just after a track should end when that comes sooner, never twice within 5 seconds and at most five times a minute; every 30 seconds to two minutes while nothing plays or it is paused; and waits as long as Spotify's Retry-After says. A podcast episode shows with its show, an ad or anything else shows nothing, and a track paused for two minutes leaves the card.
+  Spotify does not accept `localhost`, so open Seti at `127.0.0.1` or its public address to connect. Rich status asks every 20 seconds while something plays and a card or Today shows on a visible page, and once just after a track should end when that comes sooner, never twice within 5 seconds, at most five times a minute and 220 times an hour; every 30 seconds to two minutes while nothing plays or it is paused; and waits as long as Spotify's Retry-After says. A podcast episode shows with its show, an ad or anything else shows nothing, and a track paused for two minutes leaves the card.
 
 - **Google Calendar** arrives in a later version.
 

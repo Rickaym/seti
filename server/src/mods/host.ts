@@ -20,6 +20,7 @@ import { errorText } from '../error-text.js'
 import { modLogs } from '../store/mod-logic.js'
 import { modHostSettings, modStates } from '../store/mods.js'
 import { serverApi } from './api.js'
+import { imageHostProblem } from './oauth-image.js'
 import { registerModContext } from './ops/context.js'
 import { modAuditKinds, modCommands, notifyKinds, slashCommands } from './points.js'
 import { runningMods } from './running.js'
@@ -87,7 +88,7 @@ function hosted(definition: ModDefinition, tier: ModTier, bundledIds: ReadonlySe
     definition,
     tier,
     manifest: parsed.data,
-    problem: manifestProblem(parsed.data, tier, bundledIds),
+    problem: manifestProblem(parsed.data, tier, bundledIds) ?? imageHostProblem(parsed.data),
     enabled: tier === 'bundled' && parsed.data.required,
     disposers: null,
     installed: null,
