@@ -13,6 +13,7 @@ import { kitWindowPlace } from '@/components/floating-window/window-place'
 import { ListRow, RowNote } from '@/components/list-row/ListRow'
 import { StatusBadge } from '@/components/list-row/StatusBadge'
 import { ServiceIcon } from '@/components/service-icon/ServiceIcon'
+import { SetiUpgrade } from '@/components/seti-upgrade/SetiUpgrade'
 import { ItemHint, StatusBarItem } from '@/components/status-bar/StatusBarItem'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -97,4 +98,5 @@ export const MOD_KIT: ModKit = {
     toast(message, options)
   },
   Page: KitPage,
+  SetiUpgrade,
 }

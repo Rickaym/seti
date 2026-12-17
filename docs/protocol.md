@@ -777,6 +777,35 @@ between two steps; an interrupt; a hook at subagent start.
   text. A branch the ledger did not record names nothing, and such a link is never reported as
   not read.
 
+### 3.8 Desk
+
+A desk is the form people will use an agent through: actions they pick, like a bot's commands,
+each with the typed fields it asks for, a line above the conversation, and the owner's brief for
+the agent. This release stores and edits desks; people cannot use one yet (section 22).
+
+- DSK-1: An agent MAY have one desk, none by default, saved whole with a `revision` that counts
+  saves. A save names the revision it read, null for a new desk, and MUST be refused with 409 when
+  that is not the stored one. The user and the EA (`set_agent_role`) save and remove any agent's
+  desk; an agent at `full` MAY save or remove another agent's desk and MUST be refused its own, at
+  every level, in the function that saves; an agent below `full` and a mod MUST be refused. Each
+  revision records who saved it: the user, the EA or the agent by its id. Called with nothing to
+  change, `set_agent_role` reads the agent's role and desk. The EA's question before a save names
+  the actions, the fields, the intro and the opening of the brief.
+  Why: the desk bounds what people may say to the agent, so the agent does not set it for itself.
+- DSK-2: A desk MUST validate before it is stored: 1 to 8 actions and at most 16 fields; ids are
+  `[a-z][a-z0-9_]{0,31}` and unique; an action names at most 4 fields, each one the desk has;
+  field kinds are `choice` (2 to 12 different options, single or `multiple`), `short_text` (at most
+  200 characters), `long_text` (at most 2000), `number` and `date`; only a choice takes options and
+  only text takes `max_length`. Labels, options and hints are one line, at most 60, 40 for an
+  action, and 120 characters; the intro is at most 200 and the brief 4000. No text MAY hold
+  control, invisible or direction characters, and an unknown key MUST be refused, not dropped. A
+  stored desk that no longer validates MUST read as unreadable with the reason, never as a
+  failure, and a save over its revision replaces it.
+- DSK-3: Each save and removal is audited (`task.desk_saved` with the revision and the action and
+  field ids, `task.desk_removed`); the intro, brief and labels are not copied into the audit.
+- DSK-4: The agent's settings hold a Desk row in General: what the desk holds, its revision and who
+  saved it, Edit or New to open the editor, and Remove with a confirmation. The editor works in full on a phone.
+
 ## 4. Turn lifecycle
 
 - TURN-1: A user message (`prompt`, `interrupt`, `attachments`, `notify_when_done`, `client_id`)
@@ -2923,6 +2952,13 @@ agent could not reach something existed in a place nobody looked.
   `list_mcp_servers` reports the same field for each server. Only Treat as (TOOL-18) changes it.
   Why: a server Seti does not recognise loses thread following and the message editor without
   any other signal.
+- TOOL-21: An MCP server's error, and a failed sign-in to it, show each URL in the text (http,
+  https, ws or wss, in any case) as its scheme and host only: never its path, query, fragment or
+  credentials, since paths and queries can hold secrets. Where Claude Code already hid a URL as
+  `[url]`, the text names the host the server is configured at, as `(<name> is at
+<scheme>://<host>)`, taken only from the config of the folder the error belongs to: the agent's
+  session config, or the folder a sign-in runs in. Without such a server there, nothing is added.
+  Logs and the audit log get the same text.
 - TOOL-18: Treat as, on the row of each MCP server of the user scope of the user's Claude Code
   config (stdio, or remote over http or sse) that no host or program proves (PERM-20, PERM-25),
   sets one mark per server: Generic (none, the default), Slack, Mail or WhatsApp, Slack client
@@ -4840,13 +4876,53 @@ Optional and off by default: a maintenance session per agent that consolidates i
   error. Note lines are text from the network: the control room keeps them as plain ASCII with no
   image left in them, nested ones included, and the page draws them without HTML; the EA reads
   them as quoted text, at most 3,000 characters, never as instructions. While
-  a newer release waits, Settings, About shows its version, its upgrade notes first, then its
-  changes, and `seti upgrade` with a copy button; a status item names the version, says when the
+  a newer release waits, Settings, About shows its version, Update where MOD-50 allows it and
+  otherwise `seti upgrade` with a copy button, its upgrade notes first, then its changes; a status
+  item names the version, says when the
   release has upgrade notes, and opens About, and What's new keeps its dot on the way there. The
   user dismisses both for that version in About; the dismissal is kept on the server, so every
   device of the user sees it, and a newer release shows again. Neither the EA nor an agent may
-  dismiss it, and nothing in the control room runs the upgrade. The EA reads the same update.
+  dismiss it. The EA reads the same update.
   Why: a release install otherwise learns of a new release only by running `seti upgrade --check`.
+- MOD-50: Update in About MUST upgrade the control room to the newer release MOD-49 found, and
+  only where the control room runs from a release in the user's own `seti.service` under systemd
+  with `systemd-run` present and update checks on; anywhere else, a clone included, About shows
+  `seti upgrade` as MOD-49 says and Update is absent, never an error. Only the user starts it:
+  `POST /api/system/upgrade` MUST refuse the EA, agents' Seti tools, mods, paired devices, an
+  identity proxy without a passkey session, and the local token outside a browser page it signed
+  in, and MUST answer only the control room's own page (`Sec-Fetch-Site: same-origin`, a
+  same-origin `Origin`, a JSON body). A passkey session MUST first confirm with a passkey check
+  made within the last minute, whatever Require passkey says, so a check given for another action
+  does not carry over; a page the local token signed in passes only while Require passkey is off
+  (API-33). No sandbox, an agent's with home access included, MUST mount or show the release
+  install's folder that holds `releases/` and `current`, whose scripts Update runs on the host. No EA tool and no Seti tool starts it, since it
+  replaces the code every agent and the EA run under. The request names only the version the
+  user read, and the control room MUST install only the release its own check found no more than
+  15 minutes earlier, checking again first when its last check is older, and only when that
+  release is newer than the running one and is the version named; any other version is refused,
+  and the body takes no other field. One upgrade runs at a time. It MUST run as the running
+  release's `scripts/upgrade-unit.sh <version>` in the transient user unit `seti-upgrade.service`,
+  from an argument list with no shell, stopped after an hour, with only `PATH` and `SETI_HOME`
+  added to the user manager's environment; that script runs `seti upgrade --version <version>`
+  unchanged, so the archive's checksum and attestation checks, the database dump, the restart, the
+  health check, the launch canary and the rollback rules are the command's own. The unit outlives
+  the restart and leaves its output and exit status in `SETI_HOME/upgrade`, owner-only; the
+  control room that runs afterwards reads them and MUST report the step reached (downloading,
+  installing, backing up, restarting, checking) and the end: succeeded once the new release runs;
+  failed, with the release that runs and the last 30 lines of output with secrets redacted; or
+  lost, when the unit ended without an exit status. The run and `system.upgrade_ended` MUST say
+  how the download was verified: against its build attestation, by checksum only, or by an earlier
+  attempt that unpacked it, read only from a file the unit clears before each run and that only
+  `install.sh`'s check writes, never from the output; anything else is reported as not recorded. The confirm step MUST show the release's
+  upgrade notes first and how many agents are in the middle of a turn, whose turns the restart
+  cuts and resumes as RES-1 to RES-4 say. A failed end stays on screen until dismissed. Starting
+  and ending are audited: `system.upgrade_started` with who started it, from and to, and
+  `system.upgrade_ended` with the outcome, the release that runs, the exit status and the step,
+  never the output. A clone keeps `scripts/upgrade.sh` on the host: it builds an unverified commit
+  with its development tools.
+  Why: an upgrade that takes a shell on the host is the step people skip; the button adds no
+  power to anyone but the user, since it installs only what the control room's own check found
+  through the command's own verification.
 
 ## 18. Public surfaces
 
@@ -5059,20 +5135,21 @@ Optional and off by default: a maintenance session per agent that consolidates i
   then the inbox count and the call buttons; under them one line, cut off with the whole of it in
   a tooltip. At rest the chip is quiet, on the muted surface with a still light and no level: it
   says Ready with no line, so it is one row, and the call button at its end; Not running or
-  Not set up with where to fix it, as an off state; or, only for a call the user started, Call
-  failed with the error, in the error colour. While the EA is live (a call is on or starting, or
+  Not set up, as an off state of the same one row whose tooltip and description say where to fix
+  it, and while the EA can neither call nor chat a press opens Settings, EA instead of the EA page;
+  or, only for a call the user started, Call failed with the error, in the error colour. While the EA is live (a call is on or starting, or
   the browser waits for a click before the EA can listen) the chip takes the card surface: the
   state in words such as Listening or EA speaking with the voice level, mute and hang up where
   the call button stood, and on its line the call's latest words or the click-to-listen prompt.
   Colours change between states, gently and at once with reduced motion; a line, when there is
   one, adds its height above the chip's foot, so the tools under the chip never move. The chip opens no card on hover or focus; its tooltip says only that it opens
-  the EA, and the EA page holds the call's state, level, Mute, Sleep, Audio and Hang up and the
+  the EA, or the fix while it is off, and the EA page holds the call's state, level, Mute, Sleep, Audio and Hang up and the
   EA's settings. The open button's name says the state, such as "EA, ready" or "EA, listening",
   and each change of the live state is announced once, politely, to screen readers. Collapsed to
   a rail, the EA's icon sits above the tools' column with the shape at its corner, breathing
   while the EA is live, and its name states the state as the chip's does; a press opens the EA
   page. More's EA row shows
-  the state as a shape and a word or its inbox count; while the EA needs setup, the call shortcut and the palette's Start EA
+  the state as a shape and a word or its inbox count, and opens what the chip's press opens; while the EA needs setup, the call shortcut and the palette's Start EA
   call open the EA page, whose setup card says what is missing; More then leaves the EA out of its settings groups, since the EA's page
   opens its settings. Collapsed to a rail, every item shares one centre line, scrolling agents
   included, and the foot is, under the EA, the Status button under the same rule, the mods'
@@ -5659,6 +5736,8 @@ treat every agent as holding the user's access.
 - Public paths for mods: declared, not available.
 - Third-party mod install stays behind a developer switch until its runtime is reviewed.
 - Native device clients beyond the `widget` and `call` scopes.
+- Desks (3.8): people submit through the form and see only the cards the agent shows with
+  `show_card`; the agent's requests show on the desk as cards; the user turns a desk on.
 
 ## Appendix A. Reference constants
 

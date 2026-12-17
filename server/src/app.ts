@@ -72,6 +72,7 @@ import { commandRoutes, taskComposerRoutes } from './routes/composer.js'
 import { connectionRoutes } from './routes/connections.js'
 import { contextRoutes, eaContextPackRoutes, taskContextRoutes } from './routes/context.js'
 import { credentialRoutes, profileSummaryRoutes } from './routes/credentials.js'
+import { deskRoutes } from './routes/desks.js'
 import { deviceCallRoutes } from './routes/device-call.js'
 import { auditRefusedProof, deviceRoutes } from './routes/devices.js'
 import { dreamRoutes, taskDreamRoutes, trashRoutes, workspaceDreamRoutes } from './routes/dreams.js'
@@ -115,6 +116,7 @@ import { searchRoutes } from './routes/search.js'
 import { secretRoutes } from './routes/secrets.js'
 import { sessionRoutes } from './routes/sessions.js'
 import { setiCommandRoutes } from './routes/seti-commands.js'
+import { setiUpgradeRoutes } from './routes/seti-upgrade.js'
 import { settingsDocRoutes } from './routes/settings-doc.js'
 import { publicShareHandler } from './routes/share-public.js'
 import { sharedToolRoutes } from './routes/shared-tools.js'
@@ -268,6 +270,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaSocket
   app.use('/api/*', compressEventStreams)
   app.use('/api/*', jsonEtag)
   app.get('/api/ping', (c) => c.body(null, 204))
+  app.route('/api/system/upgrade', setiUpgradeRoutes)
   app.route('/api/system', systemRoutes(shell))
   app.use('/api/tasks/:id', archivedGuard)
   app.use('/api/tasks/:id/*', archivedGuard)
@@ -298,6 +301,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaSocket
   app.route('/api/tasks', taskFolderRoutes)
   app.route('/api/tasks', taskFileRoutes)
   app.route('/api/tasks', filePinRoutes)
+  app.route('/api/tasks', deskRoutes)
   app.route('/api/tasks', taskChangeRoutes)
   app.route('/api/tasks', taskProcessRoutes)
   app.route('/api/tasks', taskCompactRoutes)

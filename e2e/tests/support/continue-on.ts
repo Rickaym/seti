@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { Locator, Page } from '@playwright/test'
 import { openSeedDb } from './db.js'
 import { paths } from './env.js'
+import { expect } from './fixtures.js'
 
 /** Seeds an idle agent recorded as a Codex agent that never ran a session. */
 export async function seedIdleCodexAgent(title: string): Promise<string> {
@@ -42,6 +43,10 @@ export async function openModelMenu(page: Page, tap = false): Promise<Locator> {
     .getByRole('main')
     .getByTestId('message-box')
     .getByRole('button', { name: /^Model: / })
+  await expect(pill, 'the Model button opens the menu once the models have loaded').toHaveAttribute(
+    'aria-haspopup',
+    'menu',
+  )
   await (tap ? pill.tap() : pill.click())
   return page.getByRole('menu', { name: 'Model' })
 }

@@ -228,7 +228,7 @@ describe("the agent's access shows how its latest session has each server", () =
     expect(states.tracker).toMatchObject({ status: 'needs-auth', reason: 'Not signed in.', sign_in: 'required' })
     expect(states.staging).toMatchObject({
       status: 'failed',
-      reason: 'HTTP 502 from https://staging.example.com/api/mcp',
+      reason: 'HTTP 502 from https://staging.example.com',
       sign_in: 'none',
     })
     expect(states['staging-mine']).toMatchObject({ status: 'not_loaded', sign_in: 'none' })
@@ -293,6 +293,16 @@ describe('sessionState and watchSessionMcp', () => {
       reason: null,
       sign_in: 'again',
     })
+  })
+
+  it("names the host of the agent's own config where Claude Code hid the URL", () => {
+    const error = 'HTTP 403 from the MCP SDK for [url]'
+    const failed = { at: 'now', servers: [{ name: 'notes', status: 'failed' as const, error, transport: 'http' }] }
+    const config = { type: 'http', url: 'https://notes.example.com/s/key/mcp' }
+    expect(sessionState('notes', failed, { ...context, config }).reason).toBe(
+      `${error} (notes is at https://notes.example.com)`,
+    )
+    expect(sessionState('notes', failed, context).reason).toBe(error)
   })
 
   it('never asks for a sign-in the host finished after the session started', () => {

@@ -142,6 +142,11 @@ sha256_of() {
   fi
 }
 
+# Records how the download was checked in the file Update named, the one place that reads it.
+record_verified() {
+  [[ -z ${SETI_UPGRADE_VERIFIED:-} ]] || (umask 077 && printf '%s\n' "$1" >"$SETI_UPGRADE_VERIFIED")
+}
+
 # Why gh cannot check the build attestation here; empty when it can.
 attest_gap() {
   local slug
@@ -155,12 +160,14 @@ attest_gap() {
   fi
 }
 
-# Says in one line how the archive was verified; fails when its build attestation does not match.
+# Says in one line how the archive was verified and records the same result for Update; fails,
+# recording nothing, when its build attestation does not match.
 attest() {
   local file=$1 slug gap
   gap="$(attest_gap)"
   if [[ -n $gap ]]; then
     say "Verified by checksum only: ${gap}, so the build attestation was not checked."
+    record_verified checksum
     return 0
   fi
   slug="$(release_url)"
@@ -168,12 +175,15 @@ attest() {
   gh attestation verify "$file" --repo "$slug" >/dev/null ||
     fail "The build attestation of $(basename "$file") does not match ${slug}." 'Nothing was installed.'
   say 'Verified by checksum and build attestation.'
+  record_verified attestation
 }
 
 # Downloads, verifies and unpacks a release into <dir>/releases/seti-<version>; prints that path.
 fetch_release() {
   local version=$1 name="seti-$1" releases="${INSTALL_DIR}/releases" url file expected='' hash entry unpack
   if [[ -f "${releases}/${name}/release.json" ]]; then
+    say "Seti ${version} is unpacked already; it was verified when it was downloaded."
+    record_verified earlier
     printf '%s\n' "${releases}/${name}"
     return 0
   fi

@@ -191,6 +191,8 @@ export const SECURITY_ROUTES: CoverageTable = {
   'POST /api/shares/revoke-all': user('publishing', 'Revoke every share. Narrowing'),
   'PUT /api/shares/settings': user('publishing', 'Sharing settings. Publishing'),
   'GET /api/ssh': ea('ssh_hosts'),
+  'GET /api/system/upgrade': user('installs', 'Whether Seti can upgrade itself, and its last upgrade. Code change'),
+  'POST /api/system/upgrade': user('installs', 'Upgrade Seti to the release its check found. Code change'),
   'POST /api/ssh/hosts': user('security', 'Add an SSH host. Credential'),
   'DELETE /api/ssh/hosts/:alias': user('security', 'Remove an SSH host. Credential'),
   'PUT /api/ssh/hosts/:alias': user('security', 'Change an SSH host. Credential'),

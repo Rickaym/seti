@@ -6,9 +6,14 @@ import { eaItem, eaRow } from './frame.js'
 
 const READY: EaHealth = { ok: true, configured: true, missing: [], model: 'gpt-4.1-mini', turn: true }
 
+/** Answers the EA's health check as set up, so a press on the EA opens its page. */
+export async function readyEaHealth(page: Page): Promise<void> {
+  await page.route('**/api/ea/health', async (route) => route.fulfill({ json: READY }))
+}
+
 /** Opens the EA page with a ready EA whose calls the fake bot in the page answers. */
 export async function openReadyEa(page: Page): Promise<void> {
-  await page.route('**/api/ea/health', async (route) => route.fulfill({ json: READY }))
+  await readyEaHealth(page)
   await page.route('**/api/ea/ice', async (route) => route.fulfill({ json: { iceServers: [] } }))
   await fakeEa(page)
   await page.goto('/#ea')
@@ -38,16 +43,13 @@ export async function startCall(page: Page): Promise<void> {
 /** The live call's card on the EA page, which holds every call control. */
 export const liveCall = (page: Page) => page.getByRole('main').getByRole('region', { name: 'Live call' })
 
-/** Opens the EA page from its row, then Settings, EA from its settings, and gives that setup card. */
+/** Presses the chip of an EA that is not set up, opening Settings, EA, and gives its setup card. */
 export async function openSetup(page: Page): Promise<Locator> {
-  const main = page.getByRole('main')
   await rowButton(page).click()
-  await expect(page).toHaveURL(/#ea$/)
-  await expect(main.getByRole('region', { name: 'EA setup' })).toBeVisible()
-  await main.getByRole('button', { name: 'EA settings' }).click()
-  await page.getByRole('button', { name: 'Voice and wake word' }).click()
   await expect(page).toHaveURL(/#settings\/ea$/)
-  return main.getByRole('region', { name: 'EA setup' })
+  const setup = page.getByRole('main').getByRole('region', { name: 'EA setup' })
+  await expect(setup).toBeVisible()
+  return setup
 }
 
 /**

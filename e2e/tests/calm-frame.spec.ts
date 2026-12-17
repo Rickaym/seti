@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { seedIdleAgent } from './support/agent-chrome.js'
+import { readyEaHealth } from './support/calm-ea.js'
 import { expect, test } from './support/fixtures.js'
 import { resetSampleMod, setModEnabled } from './support/mods.js'
 import { quietHealth } from './support/status-health.js'
@@ -16,6 +17,7 @@ test.afterEach(async ({ request }) => {
 
 test('the frame has the sky bar, the primary rows and the agent list in the sidebar', async ({ page }) => {
   const id = await seedIdleAgent('Calm frame agent')
+  await readyEaHealth(page)
   await page.goto('/')
   const bar = page.getByRole('banner')
   const logo = bar.getByRole('img', { name: 'SETI' })

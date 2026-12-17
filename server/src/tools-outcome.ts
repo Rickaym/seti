@@ -1,9 +1,9 @@
 import type { Task } from '@seti/shared'
-import { scrubUrls } from './capabilities.js'
 import { taskMcpSession } from './mcp-access.js'
 import { mcpToolPrefix, probedTools } from './mcp-off-context.js'
 import type { ToolServerState } from './runtimes/adapter.js'
 import type { ToolChange } from './tools-pending.js'
+import { scrubUrls } from './url-host.js'
 
 /** How one change reached the agent's process: in place, failed with a reason, or unknown. */
 export interface ChangeOutcome {

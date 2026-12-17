@@ -24,14 +24,29 @@ describe('chipLook', () => {
       line: '',
       caption: false,
       name: 'EA, ready',
+      fix: null,
     })
   })
 
-  it('says a missing setup plainly as an off state, not a fault', () => {
+  it('says a missing setup plainly as an off state of one row, its fix kept for the tooltip', () => {
     const down = chipLook(initialCallState, { kind: 'down', reason: 'stopped' }, false)
-    expect(down).toMatchObject({ tone: 'quiet', light: 'off', word: 'Not running', name: 'EA, not running' })
+    expect(down).toMatchObject({
+      tone: 'quiet',
+      light: 'off',
+      word: 'Not running',
+      line: '',
+      name: 'EA, not running',
+      fix: 'Set it up in Settings, EA',
+    })
     const keys = chipLook(failed(false), { kind: 'keys', missing: ['OPENAI_API_KEY'] }, false)
-    expect(keys).toMatchObject({ tone: 'quiet', light: 'off', word: 'Not set up', name: 'EA, not set up' })
+    expect(keys).toMatchObject({
+      tone: 'quiet',
+      light: 'off',
+      word: 'Not set up',
+      line: '',
+      name: 'EA, not set up',
+      fix: 'Add its keys in Settings, EA',
+    })
   })
 
   it('turns red only for a call the user started that failed, with its error on the line', () => {

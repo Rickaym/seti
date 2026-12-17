@@ -1,5 +1,6 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import { seedIdleAgent } from './support/agent-chrome.js'
+import { readyEaHealth } from './support/calm-ea.js'
 import { expect, test } from './support/fixtures.js'
 import { eaRow, sidebar } from './support/frame.js'
 import { resetSampleMod, setModEnabled } from './support/mods.js'
@@ -96,6 +97,7 @@ test.describe('a card that throws', () => {
     const agent = 'Agent beside a broken card'
     const id = await seedIdleAgent(agent)
     await sampleCard(request, 'throw')
+    await readyEaHealth(page)
     await page.goto('/#home')
     await expect(card(page).getByRole('button', { name: 'Sample card could not be shown. Reload it' })).toBeVisible()
 

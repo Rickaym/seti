@@ -103,7 +103,9 @@ describe('agent setup tools', () => {
       name: 'Careful reviewer',
     })
     expect(packs.some((pack) => pack.kind === 'role' && pack.name === 'Careful reviewer')).toBe(true)
-    expect((await call(caller, 'set_agent_role', { task: target })).isError).toBe(true)
+    const read = await data<{ text: string }>(caller, 'set_agent_role', { task: target })
+    expect(read.text).toBe('Role target has the role Careful reviewer. It has no desk.')
+    expect((await call(caller, 'set_agent_role', { task: target, clear: true, role: 'x' })).isError).toBe(true)
 
     const access = await data<{ task_id: string; groups: { group: string }[] }>(caller, 'agent_access', {
       task: target,

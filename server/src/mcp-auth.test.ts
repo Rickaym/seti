@@ -138,7 +138,7 @@ describe('scrubOutput', () => {
       ].join(''),
     )
     expect(out).toBe(
-      'Or paste the redirect URL here: http://localhost:1/callback Error: invalid_grant code=[redacted] token=[redacted]',
+      'Or paste the redirect URL here: http://localhost:1 Error: invalid_grant code=[redacted] token=[redacted]',
     )
     expect(out).not.toMatch(/SECRET/)
   })
@@ -224,7 +224,7 @@ describe('createMcpAuth', () => {
     const error = await rejection(auth.complete(session_id, CALLBACK))
     expect(error.status).toBe(400)
     expect(error.message).toBe(
-      "http://localhost:41234/callback Couldn't complete authentication: invalid_grant state=[redacted]",
+      "http://localhost:41234 Couldn't complete authentication: invalid_grant state=[redacted]",
     )
     expect(fake.kill).toHaveBeenCalledOnce()
     expect(onClosed).toHaveBeenCalledWith('/home/me')

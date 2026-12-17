@@ -118,6 +118,7 @@ const READS = [
   '/api/tasks/:id/compact',
   '/api/tasks/:id/context-packs',
   '/api/tasks/:id/cpu',
+  '/api/tasks/:id/desk',
   '/api/tasks/:id/digest',
   '/api/tasks/:id/file-pins',
   '/api/tasks/:id/files/list',

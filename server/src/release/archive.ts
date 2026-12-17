@@ -36,6 +36,7 @@ const TRACKED = [
   'scripts/release.sh',
   'scripts/seti',
   'scripts/upgrade.sh',
+  'scripts/upgrade-unit.sh',
   'scripts/start.sh',
   'scripts/lib.sh',
 ]

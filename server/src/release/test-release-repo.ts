@@ -38,6 +38,7 @@ const FILES: Record<string, string> = {
   'scripts/release.sh': '# shellcheck shell=bash\n',
   'scripts/seti': '#!/usr/bin/env bash\n',
   'scripts/upgrade.sh': '#!/usr/bin/env bash\n',
+  'scripts/upgrade-unit.sh': '#!/usr/bin/env bash\n',
   'scripts/start.sh': '#!/usr/bin/env bash\n',
   'scripts/lib.sh': '# shellcheck shell=bash\n',
   'scripts/lint.mjs': '\n',

@@ -6,10 +6,10 @@ export type SettingsSection = 'General' | 'Access' | 'Team' | 'Session'
 
 /** Each tab's rows for an idle agent with no model, PRs or channels. */
 const SECTIONS: readonly (readonly [SettingsSection, readonly string[]])[] = [
-  ['General', ['Role', 'Workspace', 'Color', 'Notify', 'List folder', 'Folders']],
+  ['General', ['Role', 'Desk', 'Workspace', 'Color', 'Notify', 'List folder', 'Folders']],
   ['Access', ['Credentials', 'Services', 'Isolation', 'Bypass', 'Rules']],
   ['Team', ['Group chat', 'Channels', 'Threads']],
-  ['Session', ['Cost', 'Nightly', 'Memory', 'CPU', 'Compaction']],
+  ['Session', ['Cost', 'Dreaming', 'Memory', 'CPU', 'Compaction']],
 ]
 
 /** The open agent settings: the desktop popover or the phone sheet, found by their section tabs. */
