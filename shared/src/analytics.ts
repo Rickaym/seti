@@ -26,6 +26,7 @@ export const REQUEST_CLASSES = [
   'change_mcp_server',
   'change_shared_tool',
   'change_command',
+  'change_desk',
 ] as const
 export type RequestClass = (typeof REQUEST_CLASSES)[number]
 
