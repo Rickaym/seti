@@ -16,6 +16,7 @@ const SECURITY_PAGES = [
   'Credentials',
   'SSH',
   'Sharing',
+  'Analytics',
   'Audit log',
 ]
 

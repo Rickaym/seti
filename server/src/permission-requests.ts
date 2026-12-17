@@ -7,6 +7,7 @@ import {
   type PermissionRequestKind,
   type RequestPlain,
 } from '@seti/shared'
+import { trackPermissionAsked } from './analytics/requests.js'
 import { askRuleOf } from './ask-rule-held.js'
 import { answerAway, answerIfAway, askKey, awayNow } from './away-answers.js'
 import { flowAllow } from './away-flow-gate.js'
@@ -243,6 +244,7 @@ async function askUser(taskId: string, ask: Ask, signals: readonly AbortSignal[]
     })
     if (waiting.has(id)) {
       ask.opened?.(id)
+      trackPermissionAsked(request)
       await announce(request)
       showPrs(request, ask)
     } else if (!stoppingForRestart()) {

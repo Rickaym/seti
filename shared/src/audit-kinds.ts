@@ -1,22 +1,4 @@
-export const AUDIT_AREAS = [
-  'task',
-  'agent',
-  'repo',
-  'context',
-  'mcp',
-  'plugin',
-  'shared_tool',
-  'pr',
-  'account',
-  'seti',
-  'ea',
-  'team',
-  'workspace',
-  'mod',
-  'dream',
-  'system',
-] as const
-export type AuditArea = (typeof AUDIT_AREAS)[number]
+import type { AuditArea } from './audit-areas.js'
 
 /** Every kind of event the audit log records, by area. */
 export const AUDIT_KINDS = [
@@ -379,6 +361,8 @@ export const AUDIT_KINDS = [
   'system.sharing_changed',
   'system.shares_revoked',
   'system.public_address_changed',
+  'system.analytics_changed',
+  'system.analytics_cleared',
   'system.runtime_changed',
   'system.runtime_installed',
   'system.runtime_install_failed',

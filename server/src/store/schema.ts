@@ -7,6 +7,7 @@ import {
   MCP_MOD_MARKS,
   MCP_SLACK_CLIENTS,
 } from './schema-access.js'
+import { ANALYTICS } from './schema-analytics.js'
 import { TASK_ASIDE } from './schema-asides.js'
 import { AUTH_NOTICES, seedAuthSeen } from './schema-auth.js'
 import { AWAY, AWAY_LAST_HOURS, AWAY_MODES, REQUEST_ACKS } from './schema-away.js'
@@ -241,4 +242,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 223, name: 'ssh_host_password', sql: SSH_HOST_PASSWORD },
   { version: 224, name: 'follow_once', sql: FOLLOW_ONCE },
   { version: 225, name: 'task_desks', sql: TASK_DESKS },
+  { version: 226, name: 'analytics', sql: ANALYTICS },
 ]

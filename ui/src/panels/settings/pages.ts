@@ -4,6 +4,7 @@ import {
   Bell,
   Blocks,
   Braces,
+  ChartLine,
   BotMessageSquare,
   ChartColumn,
   Cpu,
@@ -53,6 +54,7 @@ export type SettingsPageKey =
   | 'credentials'
   | 'ssh'
   | 'sharing'
+  | 'analytics'
   | 'audit'
   | 'mods'
 
@@ -161,6 +163,7 @@ const CORE_GROUPS: { group: SettingsGroup; pages: (Omit<SettingsPage, 'group'> &
       },
       { key: 'ssh', label: 'SSH', icon: KeyRound, keywords: 'hosts keys' },
       { key: 'sharing', label: 'Sharing', icon: Share2, keywords: 'share public links' },
+      { key: 'analytics', label: 'Analytics', icon: ChartLine, keywords: 'usage events telemetry record' },
       { key: 'audit', label: 'Audit log', icon: ScrollText },
     ],
   },

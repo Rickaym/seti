@@ -15,6 +15,7 @@ import {
   type Task,
 } from '@seti/shared'
 import { effectiveAccess, setTaskAccess } from './agent-access.js'
+import { trackChangeAsked } from './analytics/requests.js'
 import { refuseArchived } from './archive-guard.js'
 import { audit } from './audit.js'
 import { answerIfAway } from './away-answers.js'
@@ -156,6 +157,7 @@ export async function fileChangeRequest(task: Task, input: FileChangeRequest, sh
     throw new HttpError(409, 'The same request is already waiting for the user.')
   }
   await auditFiled(task, request)
+  trackChangeAsked(request)
   const what = describeChange(request.change, request.existing)
   const away = shelve
     ? await answerIfAway(task.id, { outcome: 'shelved', key: `change:${request.id}`, what, waits: true })

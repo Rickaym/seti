@@ -21,6 +21,7 @@ const PAGES = [
   { label: 'Credentials', hash: 'credentials', group: 'Security' },
   { label: 'SSH', hash: 'ssh', group: 'Security' },
   { label: 'Sharing', hash: 'sharing', group: 'Security' },
+  { label: 'Analytics', hash: 'analytics', group: 'Security' },
   { label: 'Audit log', hash: 'audit', group: 'Security' },
 ] as const
 

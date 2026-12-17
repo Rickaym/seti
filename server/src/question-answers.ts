@@ -8,6 +8,7 @@ import {
   type QuestionAnswerer,
   type QuestionAnswerItem,
 } from '@seti/shared'
+import { trackQuestionSettled } from './analytics/requests.js'
 import { audit } from './audit.js'
 import { fromEa, refuseAgent } from './ea-guard.js'
 import { HttpError } from './http.js'
@@ -77,6 +78,7 @@ const answerOf = (item: Extract<QuestionAnswerItem, { action: 'answer' }>): Ques
 
 async function auditSettled(question: Question, by: QuestionAnswerer): Promise<void> {
   const answered = question.status === 'answered' && question.answer !== null
+  trackQuestionSettled(question, answered ? 'answered' : 'dismissed')
   const relayed = by === 'ea' ? ' through the EA' : ''
   await audit.record({
     actor: 'user',
