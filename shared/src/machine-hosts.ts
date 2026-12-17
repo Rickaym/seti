@@ -100,11 +100,32 @@ const MAPPED: Ipv6 = [0, 0, 0, 0, 0, 0xffff]
 const NAT64: Ipv6 = [0x64, 0xff9b, 0, 0, 0, 0]
 const COMPATIBLE: Ipv6 = [0, 0, 0, 0, 0, 0]
 
-/** The IPv4 address an IPv6 one stands for, IPv4-mapped or NAT64; null otherwise. */
+const NAT64_LOCAL: Ipv6 = [0x64, 0xff9b, 1]
+const SIX_TO_FOUR = 0x2002
+const TEREDO: Ipv6 = [0x2001, 0]
+
+const joined = (high = 0, low = 0) => high * 0x10000 + low
+
+/**
+ * The IPv4 address an IPv6 one stands for: IPv4-mapped, NAT64 (well-known and local-use, the last
+ * 32 bits), 6to4 (bits 16 to 47) or Teredo (the client, the last 32 bits inverted); else null.
+ */
 function embeddedV4(address: Ipv6): number | null {
   const prefix = address.slice(0, 6)
-  const embeds = sameV6(prefix, MAPPED) || sameV6(prefix, NAT64)
-  return embeds ? (address[6] ?? 0) * 0x10000 + (address[7] ?? 0) : null
+  if (sameV6(prefix, MAPPED) || sameV6(prefix, NAT64) || sameV6(address.slice(0, 3), NAT64_LOCAL)) {
+    return joined(address[6], address[7])
+  }
+  if (address[0] === SIX_TO_FOUR) {
+    return joined(address[1], address[2])
+  }
+  return sameV6(address.slice(0, 2), TEREDO) ? joined(0xffff - (address[6] ?? 0), 0xffff - (address[7] ?? 0)) : null
+}
+
+/** The IPv4 address, in dotted form, that an address is or embeds; null for other IPv6 addresses. */
+export function embeddedIpv4(address: string): string | null {
+  const ip = parsed(address)
+  const v4 = ip === null ? null : asV4(ip)
+  return v4 === null ? null : [24, 16, 8, 0].map((shift) => String(Math.floor(v4 / 2 ** shift) % 256)).join('.')
 }
 
 function v6Class(address: Ipv6): MachineClass | null {

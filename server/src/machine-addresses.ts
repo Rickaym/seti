@@ -1,6 +1,8 @@
 import dns from 'node:dns/promises'
+import net from 'node:net'
 import os from 'node:os'
 import {
+  embeddedIpv4,
   entryHost,
   ipLiteral,
   isHostPattern,
@@ -15,6 +17,44 @@ import { errorText } from './error-text.js'
 /** Every address on this machine's interfaces, read now, so one added since start counts. */
 export const ownAddresses = (): string[] =>
   Object.values(os.networkInterfaces()).flatMap((list) => (list ?? []).map((each) => each.address))
+
+/** Interfaces of container and VM bridges on this machine, whose whole subnets are its own. */
+const BRIDGE = /^(?:docker\d*|br-.+|virbr\d*|cni\d*|podman\d*|lxcbr\d*|lxdbr\d*)$/
+
+const withoutZone = (address: string) => address.split('%')[0] ?? address
+
+/** The subnets of this machine's local bridges, read now, so a network created since counts. */
+function bridgeSubnets(): net.BlockList {
+  const list = new net.BlockList()
+  for (const [name, addresses] of Object.entries(os.networkInterfaces())) {
+    if (!BRIDGE.test(name)) {
+      continue
+    }
+    for (const { cidr, family } of addresses ?? []) {
+      const [prefix = '', bits = ''] = (cidr ?? '').split('/')
+      if (prefix !== '' && bits !== '') {
+        list.addSubnet(withoutZone(prefix), Number(bits), family === 'IPv4' ? 'ipv4' : 'ipv6')
+      }
+    }
+  }
+  return list
+}
+
+/** Whether an address, or the IPv4 it embeds, is on one of this machine's local bridges. */
+function onLocalBridge(address: string): boolean {
+  const bridges = bridgeSubnets()
+  const v4 = embeddedIpv4(address)
+  const bare = withoutZone(address.replace(/^\[|\]$/g, ''))
+  return v4 !== null ? bridges.check(v4, 'ipv4') : net.isIPv6(bare) && bridges.check(bare, 'ipv6')
+}
+
+/**
+ * Where an address falls on the hard refuse list, this machine's interfaces and the containers on
+ * its local bridges included; null when it is off the list.
+ */
+export function localClass(address: string): MachineClass | null {
+  return machineClass(address, ownAddresses()) ?? (onLocalBridge(address) ? 'this_machine' : null)
+}
 
 /** Every address a name resolves to, as the proxy resolves it. */
 export type LookupAll = (name: string) => Promise<readonly { address: string }[]>
@@ -59,9 +99,8 @@ export const unreached = (e: Error): [number, string] =>
 
 /** The first of the addresses on the hard refuse list, with its class; null when none is. */
 function firstRefused(addresses: readonly string[]): MachineClass | null {
-  const own = ownAddresses()
   for (const address of addresses) {
-    const refused = machineClass(address, own)
+    const refused = localClass(address)
     if (refused !== null) {
       return refused
     }

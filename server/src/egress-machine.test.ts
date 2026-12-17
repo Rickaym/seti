@@ -4,10 +4,10 @@ import net, { type AddressInfo } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { MACHINE_REFUSAL, type MachineClass } from '@seti/shared'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { directAddress, type EgressCredentials } from './egress-hosts.js'
 import { startEgressProxy, type EgressOptions, type EgressProxy, type Upstream } from './egress-proxy.js'
-import { checkedAddress, entryMachineRefusal, MachineRefused, ownAddresses } from './machine-addresses.js'
+import { checkedAddress, entryMachineRefusal, localClass, MachineRefused, ownAddresses } from './machine-addresses.js'
 import { loadSandboxCa, type SandboxCa } from './sandbox-ca.js'
 
 /* eslint-disable sonarjs/no-hardcoded-ip -- the addresses the hard refuse list is tested with */
@@ -119,6 +119,31 @@ describe('checkedAddress', () => {
     }
     expect(await checkedAddress('10.1.2.3')).toBe('10.1.2.3')
     expect(await directAddress('github.com', 443, answers('140.82.112.3'))).toEqual({ host: '140.82.112.3', port: 443 })
+  })
+})
+
+describe('local bridges', () => {
+  const nic = (address: string, cidr: string) =>
+    ({ address, cidr, netmask: '255.255.0.0', family: 'IPv4', mac: '', internal: false }) as const
+
+  it("refuses every container on this machine's own bridges, in any form, and nothing beyond them", async () => {
+    const spy = vi.spyOn(os, 'networkInterfaces').mockReturnValue({
+      eth0: [nic('10.240.0.6', '10.240.0.6/16')],
+      docker0: [nic('172.17.0.1', '172.17.0.1/16')],
+      'br-5f2c1a': [nic('172.18.0.1', '172.18.0.1/16')],
+    })
+    try {
+      for (const address of ['172.17.0.5', '::ffff:172.17.0.5', '64:ff9b::ac12:9', '172.18.200.3']) {
+        expect(localClass(address), address).toBe('this_machine')
+      }
+      await expect(checkedAddress('db.example', answers('172.18.0.4'))).rejects.toMatchObject({
+        class: 'this_machine',
+      })
+      expect(localClass('10.240.0.7')).toBeNull()
+      expect(localClass('172.19.0.5')).toBeNull()
+    } finally {
+      spy.mockRestore()
+    }
   })
 })
 

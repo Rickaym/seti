@@ -1,4 +1,12 @@
-import { hostRefusal, ipLiteral, MACHINE_REFUSAL, machineClass, machineHostRefusal, namesMachine } from '@seti/shared'
+import {
+  embeddedIpv4,
+  hostRefusal,
+  ipLiteral,
+  MACHINE_REFUSAL,
+  machineClass,
+  machineHostRefusal,
+  namesMachine,
+} from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 
 /* eslint-disable sonarjs/no-hardcoded-ip -- the addresses the classifier is tested with */
@@ -41,6 +49,12 @@ describe('machineClass', () => {
     ['255.255.255.255', 'reserved'],
     ['::127.0.0.1', 'reserved'],
     ['::a00:1', 'reserved'],
+    ['64:ff9b:1::7f00:1', 'loopback'],
+    ['64:ff9b:1:ffff::a9fe:a9fe', 'link_local'],
+    ['2002:7f00:1::', 'loopback'],
+    ['2002:a83f:8110::1', 'metadata'],
+    ['2001:0:4136:e378:8000:63bf:80ff:fffe', 'loopback'],
+    ['2001:0:4136:e378:8000:63bf:57c0:7eef', 'metadata'],
   ])('puts %s on the list as %s', (address, refused) => {
     expect(machineClass(address)).toBe(refused)
   })
@@ -56,6 +70,9 @@ describe('machineClass', () => {
     '140.82.112.3',
     '2606:4700::6810:84e5',
     '64:ff9b::808:808',
+    '64:ff9b:1::808:808',
+    '2002:808:808::1',
+    '2001:0:4136:e378:8000:63bf:f7f7:f7f7',
     '169.253.255.255',
     '223.255.255.255',
     'fec0::1',
@@ -68,6 +85,8 @@ describe('machineClass', () => {
     expect(machineClass('10.240.0.6', own)).toBe('this_machine')
     expect(machineClass('::ffff:10.240.0.6', own)).toBe('this_machine')
     expect(machineClass('64:ff9b::af0:6', own)).toBe('this_machine')
+    expect(machineClass('64:ff9b:1::af0:6', own)).toBe('this_machine')
+    expect(machineClass('2002:af0:6::', own)).toBe('this_machine')
     expect(machineClass('fd42:42:42:0::1', own)).toBe('this_machine')
     expect(machineClass('10.240.0.7', own)).toBeNull()
   })
@@ -76,6 +95,22 @@ describe('machineClass', () => {
     for (const text of ['example.com', '1.2.3.256', '1::2::3', ':::', 'g::1', '', '1:2:3:4:5:6:7:8:9']) {
       expect(machineClass(text), text).toBeNull()
     }
+  })
+})
+
+describe('embeddedIpv4', () => {
+  it.each([
+    ['10.0.0.1', '10.0.0.1'],
+    ['::ffff:172.17.0.5', '172.17.0.5'],
+    ['64:ff9b::ac11:5', '172.17.0.5'],
+    ['2002:ac11:5::', '172.17.0.5'],
+    ['2001:0:4136:e378:8000:63bf:53ee:fffa', '172.17.0.5'],
+  ])('reads %s as %s', (address, v4) => {
+    expect(embeddedIpv4(address)).toBe(v4)
+  })
+
+  it('reads none in other IPv6 addresses', () => {
+    expect(embeddedIpv4('2606:4700::1111')).toBeNull()
   })
 })
 

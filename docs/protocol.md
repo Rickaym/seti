@@ -1959,14 +1959,15 @@ interrupted only for that.
   characters and secrets redacted; they never reach the audit, Settings or the agent.
 - EGR-27: The hard refuse list: an agent's proxy MUST NOT connect to an address that is
   unspecified or loopback (`0.0.0.0/8`, `127.0.0.0/8`, `::`, `::1`), on any interface of this
-  machine (read at each connection), link-local (`169.254.0.0/16`, `fe80::/10`, which hold
+  machine (read at each connection) and the whole subnet of each local container or VM bridge
+  (`docker0`, `br-*`, `virbr*`, `cni*`, `podman*`, `lxcbr*`, `lxdbr*`), link-local (`169.254.0.0/16`, `fe80::/10`, which hold
   `169.254.169.254` and AWS's `169.254.170.2` and `169.254.170.23`), a cloud metadata or platform
   address (`fd00:ec2::254`, `fd00:ec2::23`, `fd20:ce::254`, `100.100.100.200`, `192.0.0.192`,
   Azure's `168.63.129.16`), multicast (`224.0.0.0/4`, `ff00::/8`), reserved or broadcast
   (`240.0.0.0/4`), or a deprecated IPv4-compatible IPv6 address (`::/96`), in a split setup the
   control plane's address, which today is always this machine's. Each is checked in every form:
-  IPv4-mapped (`::ffff:0:0/96`), NAT64 (`64:ff9b::/96`), and IPv4 written in decimal, octal, hex or
-  short form. `localhost` and every `*.localhost` name are refused without a lookup. Any other name
+  IPv4-mapped (`::ffff:0:0/96`), NAT64 (`64:ff9b::/96` and `64:ff9b:1::/48`), 6to4 (`2002::/16`),
+  Teredo (`2001::/32`, its client address), and IPv4 written in decimal, octal, hex or short form. `localhost` and every `*.localhost` name are refused without a lookup. Any other name
   is resolved once per connection; the proxy refuses it when any address of the answer is on the
   list and connects only to the address it checked, so a name cannot change between the check and
   the connection. No allowlist entry, default, credential, connection, ssh host, custom endpoint or
@@ -1980,7 +1981,8 @@ interrupted only for that.
   through an allowlist entry or a name that resolves to one, and an agent may never ask for them.
   Seti's own plumbing never passes the proxy: the sandbox's own loopback serves its tool server,
   MCP relay and previews, the proxy is reached through its own socket, and ssh masters reach their
-  hosts' first hops through the same check.
+  hosts' first hops through the same check. Pollers, mods' fetches, mod sign-in reads and cover
+  images MUST refuse the same list, besides every address that is not public.
 
 ### 7.4 Permission rules and requests
 
