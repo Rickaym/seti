@@ -310,7 +310,8 @@ from that view without touching the disk.
   name-constrained to those hosts (EGR-4). SSH goes through a per-agent `ssh-agent` that holds
   only the keys of the agent's usable logins. A password host instead gets an ssh master per
   agent (`ssh-masters.ts` supervises, `ssh-master.ts` probes and starts it in its own bwrap
-  sandbox, EGR-23 to EGR-25), whose control socket the agent's ssh config names; the password
+  sandbox, EGR-23 to EGR-26; `ssh-master-wake.ts` serves the socket the agent's ssh asks on and
+  `ssh-master-budget.ts` holds the login limit), whose control socket the agent's ssh config names; the password
   reaches that sandbox on a file descriptor and never the agent's. `ssh-master-signals.ts` reads
   ssh's stderr into Seti's own reasons, counting only the target's lines, and the masters use a
   second ssh-agent per agent (`ssh-jumps/`) for key jump hosts. `ssh-refusals.ts` records a

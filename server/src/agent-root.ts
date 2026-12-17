@@ -4,6 +4,7 @@ import { agentPaths, newAgentRoot, writableBindOf, type AgentRef } from './agent
 import { AGENTS_ROOT } from './config.js'
 import { makeOwnedDir } from './owned-dirs.js'
 import { SSH_AGENT_SOCKET } from './ssh-agent.js'
+import { wakeFile } from './ssh-master-wake.js'
 
 /** The entries of `rw/` the agent can rename, which Seti checks before it uses them. */
 const RW_ENTRIES = ['home', 'tmp', 'work'] as const
@@ -33,8 +34,9 @@ export function createAgentRoot(taskId: string): string {
 
 /** Why the agent's root would be too deep for its sockets, or null when they fit. */
 export function socketDepthProblem(taskId: string): string | null {
-  const longest = agentPaths({ id: taskId, root: newAgentRoot(taskId) }).sshAgent
-  return Buffer.byteLength(path.join(longest, SSH_AGENT_SOCKET)) > SOCKET_PATH_MAX
+  const paths = agentPaths({ id: taskId, root: newAgentRoot(taskId) })
+  const sockets = [path.join(paths.sshAgent, SSH_AGENT_SOCKET), wakeFile(paths.sshMux, 'x')]
+  return sockets.some((socket) => Buffer.byteLength(socket) > SOCKET_PATH_MAX)
     ? `${AGENTS_ROOT} is too deep for an agent's sockets; set SETI_AGENTS_ROOT to a shorter path`
     : null
 }

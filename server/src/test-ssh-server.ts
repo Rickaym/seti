@@ -56,23 +56,64 @@ export function hostKey(dir: string, name: string): { file: string; line: (port:
   return { file, line: (port, host = '127.0.0.1') => `[${host}]:${String(port)} ${type ?? ''} ${key ?? ''}` }
 }
 
-function serve(client: Connection): void {
+/**
+ * How a managed gateway may differ from OpenSSH: it ends the whole connection when a session
+ * ends, refuses every session after the first on a connection, or ends a connection idle so long.
+ */
+export interface Gateway {
+  closeAfterSession?: boolean
+  oneSession?: boolean
+  idleMs?: number
+}
+
+function serve(client: Connection, gateway: Gateway): void {
+  let sessions = 0
+  let active = 0
+  let idle: NodeJS.Timeout | null = null
+  const rest = () => {
+    if (idle !== null) {
+      clearTimeout(idle)
+    }
+    if (gateway.idleMs !== undefined && active === 0) {
+      idle = setTimeout(() => client.end(), gateway.idleMs)
+    }
+  }
+  rest()
+  client.on('close', () => {
+    if (idle !== null) {
+      clearTimeout(idle)
+    }
+  })
   client.on('tcpip', (accept, _reject, info) => {
     const channel = accept()
     const socket = net.connect(info.destPort, info.destIP)
     channel.pipe(socket).pipe(channel)
     socket.on('error', () => channel.end())
   })
-  client.on('session', (accept) => {
+  client.on('session', (accept, reject) => {
+    if (gateway.oneSession === true && sessions > 0) {
+      reject()
+      return
+    }
+    sessions += 1
+    active += 1
+    rest()
     const session = accept()
+    session.on('close', () => {
+      active -= 1
+      rest()
+      if (gateway.closeAfterSession === true) {
+        client.end()
+      }
+    })
     session.on('exec', (open, _reject, info) => {
       run(open(), '/bin/sh', ['-c', info.command])
     })
-    session.on('subsystem', (open, reject, info) => {
+    session.on('subsystem', (open, refuse, info) => {
       if (info.name === 'sftp') {
         run(open(), '/usr/lib/openssh/sftp-server', [])
       } else {
-        reject()
+        refuse()
       }
     })
   })
@@ -86,7 +127,7 @@ export async function passwordServer(
   dir: string,
   name: string,
   password: string,
-  at: { port?: number; mode?: Mode; keys?: readonly string[]; banner?: string } = {},
+  at: { port?: number; mode?: Mode; keys?: readonly string[]; banner?: string; gateway?: Gateway } = {},
 ) {
   const mode = at.mode ?? 'accept'
   const keys = (at.keys ?? []).flatMap((key) => {
@@ -94,6 +135,7 @@ export async function passwordServer(
     return parsed instanceof Error ? [] : [parsed]
   })
   const attempts: Attempt[] = []
+  let logins = 0
   const clients = new Set<{ end: () => unknown }>()
   const config = {
     hostKeys: [fs.readFileSync(hostKey(dir, name).file)],
@@ -126,7 +168,8 @@ export async function passwordServer(
       }
     })
     client.on('ready', () => {
-      serve(client)
+      logins += 1
+      serve(client, at.gateway ?? {})
     })
   })
   await new Promise<void>((resolve) => server.listen(at.port ?? 0, '127.0.0.1', resolve))
@@ -135,6 +178,8 @@ export async function passwordServer(
     attempts,
     /** The password attempts it saw. */
     sent: () => attempts.filter((attempt) => attempt.method === 'password').length,
+    /** The logins it took. */
+    logins: () => logins,
     stop: async () => {
       const closed = new Promise<void>((resolve) => {
         server.close(() => {

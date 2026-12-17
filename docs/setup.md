@@ -1003,9 +1003,13 @@ too (EGR-10 in [the protocol](protocol.md#73-egress)). The agent uses `ssh`, `sf
 agent's sandbox and the agent shares that connection, so it never holds the password (EGR-23).
 When the server refuses the password, or its host key no longer matches, Seti stops logging in
 to it for every agent, so the account is not locked out, and the host shows why; type the
-password again and save, or run Check host, to let it try again (EGR-25). New hosts and AWS start
-off. AWS uses the role of the agent's credential. An install upgraded from free-text ssh config had its hosts made from that
-config; the audit log's `system.ssh_migrated` event lists every guess and every dropped line.
+password again and save, or run Check host, to let it try again (EGR-25). Seti logs in to a
+password host when an agent first uses it and again after the server ends the connection, as
+managed SFTP gateways do after each transfer or when idle, so each use takes a second or two
+longer then; an agent that uses such a host very often waits for Seti's login limit, and its ssh
+says until when (EGR-26). New hosts and AWS start off. AWS uses the role of the agent's
+credential. An install upgraded from free-text ssh config had its hosts made from that config;
+the audit log's `system.ssh_migrated` event lists every guess and every dropped line.
 
 ### Compaction
 
