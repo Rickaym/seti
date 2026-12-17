@@ -16,23 +16,34 @@ function fakeRelease(): string {
   fs.copyFileSync(UNIT_SCRIPT, path.join(tree, 'scripts', 'upgrade-unit.sh'))
   fs.writeFileSync(
     path.join(tree, 'scripts', 'upgrade.sh'),
-    '#!/usr/bin/env bash\nprintf "upgrade.sh %s\\n" "$*"\nexit "${FAKE_EXIT:-0}"\n',
+    [
+      '#!/usr/bin/env bash',
+      'printf "upgrade.sh %s\\n" "$*"',
+      '[[ -z ${FAKE_VERIFIED:-} ]] || printf "%s\\n" "$FAKE_VERIFIED" >"$SETI_UPGRADE_VERIFIED"',
+      'exit "${FAKE_EXIT:-0}"',
+      '',
+    ].join('\n'),
     { mode: 0o755 },
   )
   return tree
 }
 
-function runUnit(tree: string, args: string[], exit: number) {
+function runUnit(tree: string, args: string[], exit: number, { verified = '', stale = '' } = {}) {
   const home = fs.mkdtempSync(path.join(scratch, 'home-'))
+  if (stale !== '') {
+    fs.mkdirSync(path.join(home, 'upgrade'))
+    fs.writeFileSync(path.join(home, 'upgrade', 'verified'), stale)
+  }
+  const env = { PATH: process.env.PATH, HOME: home, SETI_HOME: home, FAKE_EXIT: String(exit), FAKE_VERIFIED: verified }
   const result = spawnSync('/bin/bash', [path.join(tree, 'scripts', 'upgrade-unit.sh'), ...args], {
-    env: { PATH: process.env.PATH, HOME: home, SETI_HOME: home, FAKE_EXIT: String(exit) },
+    env,
     encoding: 'utf8',
   })
   const read = (name: string) => {
     const file = path.join(home, 'upgrade', name)
     return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null
   }
-  return { status: result.status, stderr: result.stderr, log: read('log'), exit: read('exit') }
+  return { status: result.status, log: read('log'), exit: read('exit'), verified: read('verified') }
 }
 
 afterEach(() => {
@@ -70,6 +81,14 @@ describe('the upgrade unit', () => {
       exit: '0\n',
     })
     expect(runUnit(tree, ['1.3.0'], 3)).toMatchObject({ status: 3, exit: '3\n' })
+  })
+
+  it('hands upgrade.sh a verification file of its own, cleared of an earlier run first', () => {
+    const tree = fakeRelease()
+    expect(runUnit(tree, ['1.3.0'], 0, { stale: 'attestation\n' })).toMatchObject({ status: 0, verified: null })
+    expect(runUnit(tree, ['1.3.0'], 0, { stale: 'attestation\n', verified: 'checksum' })).toMatchObject({
+      verified: 'checksum\n',
+    })
   })
 
   it('refuses anything but one plain version, and runs nothing then', () => {

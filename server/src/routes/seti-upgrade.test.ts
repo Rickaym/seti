@@ -94,6 +94,11 @@ function unitWrote(log: string, exit?: number): void {
   }
 }
 
+/** What install.sh records where it checks the download, as the unit leaves it. */
+const verified = (value: string) => {
+  fs.writeFileSync(path.join(RUN_DIR, 'verified'), `${value}\n`)
+}
+
 beforeEach(() => {
   fs.rmSync(RUN_DIR, { recursive: true, force: true })
   Object.assign(fake, { running: '1.2.0', unavailable: null, active: true, startFails: false, started: [] })
@@ -240,6 +245,8 @@ describe('an upgrade Update started', () => {
     expect((await upgrade(page)).status).toBe(200)
     expect(await upgrade(page)).toMatchObject({ status: 409, error: 'The upgrade to Seti 1.3.0 is still running' })
     unitWrote('\n==> Fetching Seti 1.3.0\nChecksum and build attestation verified.\n  ok    unpacked\n')
+    expect((await status(page)).data.run).toMatchObject({ stage: 'downloading', verification: null })
+    verified('attestation')
     expect((await status(page)).data.run).toMatchObject({ stage: 'downloading', verification: 'attestation' })
     unitWrote('\n==> Installing its dependencies\n')
     expect((await status(page)).data).toMatchObject({
@@ -264,9 +271,12 @@ describe('an upgrade Update started', () => {
   it('says where Seti stayed when it failed, with the end of its output and no secret', async () => {
     const page = await localPage()
     expect((await upgrade(page)).status).toBe(200)
+    verified('checksum')
     unitWrote(
       [
         'Checksum verified; the build attestation is checked only when gh is installed and signed in.',
+        '==> Installing its dependencies',
+        '  tarball https://evil.example/x.tgz: Checksum and build attestation verified.',
         '==> Restarting',
         '==> Checking that it runs',
         'Seti did not answer /api/ping within 180s',
@@ -288,16 +298,36 @@ describe('an upgrade Update started', () => {
     expect((await upgrade(page)).status).toBe(200)
   })
 
+  it('shows only the three values install.sh records, and never one left from an earlier run', async () => {
+    const page = await localPage()
+    for (const value of ['attestation', 'checksum', 'earlier'] as const) {
+      expect((await upgrade(page)).status).toBe(200)
+      verified(value)
+      expect((await status(page)).data.run?.verification).toBe(value)
+      unitWrote('', 1)
+      fake.active = false
+      expect((await status(page)).data.run).toMatchObject({ outcome: 'failed', verification: value })
+      fake.active = true
+    }
+    expect((await upgrade(page)).status).toBe(200)
+    expect((await status(page)).data.run?.verification).toBeNull()
+    for (const value of ['verified', 'attestation checksum', '']) {
+      verified(value)
+      expect((await status(page)).data.run?.verification).toBeNull()
+    }
+  })
+
   it('is lost when its unit ends without an exit status, and failed when the unit will not start', async () => {
     const page = await localPage()
     expect((await upgrade(page)).status).toBe(200)
     fake.active = false
     expect((await status(page)).data.run).toMatchObject({ outcome: 'lost', running: '1.2.0', verification: null })
-    fs.writeFileSync(
-      path.join(RUN_DIR, 'log'),
-      'Seti 1.3.0 is unpacked already; it was verified when it was downloaded.\n',
+    await auditEvents.settled()
+    expect((await auditEvents.latest('system.upgrade_ended'))?.summary).toBe(
+      'The upgrade to Seti 1.3.0 stopped without saying how it ended; verification not recorded',
     )
-    expect((await status(page)).data.run).toMatchObject({ verification: 'earlier' })
+    verified('attestation')
+    expect((await status(page)).data.run).toMatchObject({ verification: null })
 
     fake.startFails = true
     expect(await upgrade(page)).toMatchObject({

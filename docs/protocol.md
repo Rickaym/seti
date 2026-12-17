@@ -4875,8 +4875,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   installing, backing up, restarting, checking) and the end: succeeded once the new release runs;
   failed, with the release that runs and the last 30 lines of output with secrets redacted; or
   lost, when the unit ended without an exit status. The run and `system.upgrade_ended` MUST say
-  how the download was verified, as `install.sh` reports it: against its build attestation, by
-  checksum only, or by an earlier attempt that unpacked it. The confirm step MUST show the release's
+  how the download was verified: against its build attestation, by checksum only, or by an earlier
+  attempt that unpacked it, read only from a file the unit clears before each run and that only
+  `install.sh`'s check writes, never from the output; anything else is reported as not recorded. The confirm step MUST show the release's
   upgrade notes first and how many agents are in the middle of a turn, whose turns the restart
   cuts and resumes as RES-1 to RES-4 say. A failed end stays on screen until dismissed. Starting
   and ending are audited: `system.upgrade_started` with who started it, from and to, and

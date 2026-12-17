@@ -711,7 +711,11 @@ to Update exactly as to `seti upgrade`: both download from the repository `relea
 check the archive against its `SHA256SUMS`, and against its attestation when `gh` can verify it.
 The result screen and `system.upgrade_ended` say which it was: verified against its build
 attestation, checksum only (gh was missing or not signed in for the unit), or verified when an
-earlier attempt downloaded it.
+earlier attempt downloaded it. `install.sh` records that in `~/.seti/upgrade/verified` at the
+moment it checks, and only there: the unit clears the file before each run, `upgrade.sh` hands
+its name to `install.sh` alone, so no later step, dependency install or the new release's canary
+sees it, and Seti reads that file, never the output. A missing or unknown value shows as "not
+recorded", never as verified.
 
 What runs is the command, not a copy of it. Seti starts `systemd-run --user` from an argument list,
 without a shell, for the transient unit `seti-upgrade.service`, which runs the running release's

@@ -60,6 +60,9 @@ while [[ $# -gt 0 ]]; do
 done
 
 DUMP_DIR="${SETI_HOME_DIR}/pg-dumps"
+# Where Update wants install.sh alone to say how it checked the download; nothing else sees it.
+VERIFIED_FILE=${SETI_UPGRADE_VERIFIED:-}
+unset SETI_UPGRADE_VERIFIED
 DUMPS_KEPT=10
 cd "$SETI_ROOT"
 

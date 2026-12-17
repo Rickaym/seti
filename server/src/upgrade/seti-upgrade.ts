@@ -14,7 +14,7 @@ import {
   readLog,
   readRun,
   stageOf,
-  verificationOf,
+  readVerification,
   writeRun,
   type RunEnd,
   type StoredRun,
@@ -44,11 +44,11 @@ const runningTurns = () => mirroredAgents().filter(isRunning).length
 
 function endOf(run: StoredRun, exit: number | null): RunEnd {
   const running = runningRelease()?.version ?? null
-  const ended_at = new Date().toISOString()
+  const facts = { running, ended_at: new Date().toISOString(), exit, verification: readVerification() }
   if (exit === null) {
-    return { outcome: 'lost', running, ended_at, exit }
+    return { outcome: 'lost', ...facts }
   }
-  return { outcome: exit === 0 && running === run.to ? 'succeeded' : 'failed', running, ended_at, exit }
+  return { outcome: exit === 0 && running === run.to ? 'succeeded' : 'failed', ...facts }
 }
 
 function summaryOf(run: StoredRun, end: RunEnd): string {
@@ -66,13 +66,13 @@ async function recordEnd(run: StoredRun, end: RunEnd): Promise<StoredRun> {
   const ended = { ...run, ended: end }
   writeRun(ended)
   const log = readLog()
-  const verification = verificationOf(log)
+  const { verification } = end
   await audit.record({
     actor: 'system',
     kind: 'system.upgrade_ended',
     subject_type: 'system',
     subject_id: run.id,
-    summary: verification === null ? summaryOf(run, end) : `${summaryOf(run, end)}; ${VERIFIED[verification]}`,
+    summary: `${summaryOf(run, end)}; ${verification === null ? 'verification not recorded' : VERIFIED[verification]}`,
     detail: {
       from: run.from,
       to: run.to,
@@ -119,7 +119,7 @@ function viewOf(run: StoredRun): SetiUpgradeRun {
     to: run.to,
     started_at: run.started_at,
     stage: stageOf(log),
-    verification: verificationOf(log),
+    verification: end === null ? readVerification() : end.verification,
     outcome: end?.outcome ?? 'running',
     running: end?.running ?? null,
     ended_at: end?.ended_at ?? null,
@@ -174,7 +174,8 @@ async function launch(run: StoredRun): Promise<SetiUpgradeRun> {
     try {
       await startUnit(run.to)
     } catch (e) {
-      await recordEnd(run, { outcome: 'failed', running: run.from, ended_at: new Date().toISOString(), exit: null })
+      const ended_at = new Date().toISOString()
+      await recordEnd(run, { outcome: 'failed', running: run.from, ended_at, exit: null, verification: null })
       throw new HttpError(500, `Seti could not start the upgrade: ${errorText(e)}`)
     }
   } finally {

@@ -10,6 +10,9 @@ const DIR = path.join(SETI_HOME, 'upgrade')
 const RUN_FILE = path.join(DIR, 'run.json')
 const LOG_FILE = path.join(DIR, 'log')
 const EXIT_FILE = path.join(DIR, 'exit')
+/** Written by install.sh where it checks the download, and only there; see upgrade-unit.sh. */
+const VERIFIED_FILE = path.join(DIR, 'verified')
+const VERIFICATIONS: readonly UpgradeVerification[] = ['attestation', 'checksum', 'earlier']
 /** Only the end of the log is read, so a long one never fills memory. */
 const LOG_READ_MAX = 64 * 1024
 const TAIL_LINES = 30
@@ -30,6 +33,7 @@ const storedRun = z.object({
       running: version.nullable(),
       ended_at: z.string(),
       exit: z.number().int().nullable(),
+      verification: z.enum(['attestation', 'checksum', 'earlier']).nullable(),
     })
     .nullable(),
 })
@@ -45,13 +49,6 @@ const STAGES: readonly [RegExp, UpgradeStage][] = [
   [/^==> Backing up the database/, 'backing_up'],
   [/^==> Restarting/, 'restarting'],
   [/^==> Checking that it runs/, 'checking'],
-]
-
-/** The lines install.sh prints once it checked a download, as how it was checked. */
-const VERIFICATIONS: readonly [string, UpgradeVerification][] = [
-  ['Checksum and build attestation verified.', 'attestation'],
-  ['Checksum verified; the build attestation is checked only', 'checksum'],
-  ['is unpacked already; it was verified when it was downloaded.', 'earlier'],
 ]
 
 export function readRun(): StoredRun | null {
@@ -75,6 +72,7 @@ export function writeRun(run: StoredRun): void {
 export function beginRun(run: StoredRun): void {
   fs.mkdirSync(DIR, { recursive: true, mode: 0o700 })
   fs.rmSync(EXIT_FILE, { force: true })
+  fs.rmSync(VERIFIED_FILE, { force: true })
   fs.writeFileSync(LOG_FILE, '', { mode: 0o600 })
   writeRun(run)
 }
@@ -117,9 +115,14 @@ export function stageOf(log: string): UpgradeStage | null {
   return stage
 }
 
-/** How the download was checked, from the line install.sh printed; null before it did. */
-export function verificationOf(log: string): UpgradeVerification | null {
-  return VERIFICATIONS.find(([line]) => log.includes(line))?.[1] ?? null
+/** How install.sh checked the download, from the file only it writes; null when absent or unknown. */
+export function readVerification(): UpgradeVerification | null {
+  try {
+    const text = fs.readFileSync(VERIFIED_FILE, 'utf8').trim()
+    return VERIFICATIONS.find((value) => value === text) ?? null
+  } catch {
+    return null
+  }
 }
 
 /** The last lines of the output as plain ASCII, with anything that looks like a secret redacted. */

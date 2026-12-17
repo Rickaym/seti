@@ -10,6 +10,8 @@ if [[ $# -ne 1 || ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
 fi
 dir="${SETI_HOME:-${HOME}/.seti}/upgrade"
 (umask 077 && mkdir -p "$dir" && : >>"${dir}/log")
+rm -f "${dir}/verified"
+export SETI_UPGRADE_VERIFIED="${dir}/verified"
 "$(dirname "${BASH_SOURCE[0]}")/upgrade.sh" --version "$version" >>"${dir}/log" 2>&1
 code=$?
 (umask 077 && printf '%s\n' "$code" >"${dir}/exit.tmp") && mv -f "${dir}/exit.tmp" "${dir}/exit"

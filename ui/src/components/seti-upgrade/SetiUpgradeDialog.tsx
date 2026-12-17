@@ -14,7 +14,15 @@ import {
 } from '@/lib/seti-upgrade'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
-import { endLine, failedTitle, STAGE_LABELS, turnsLine, upgradeNotes, VERIFICATION_LINES } from './upgrade-text'
+import {
+  endLine,
+  failedTitle,
+  STAGE_LABELS,
+  turnsLine,
+  upgradeNotes,
+  VERIFICATION_LINES,
+  VERIFICATION_NOT_RECORDED,
+} from './upgrade-text'
 
 const FOOTER_BUTTON = 'max-md:h-11'
 
@@ -123,12 +131,9 @@ function Progress({ run, reconnecting }: { run: SetiUpgradeRun; reconnecting: bo
 }
 
 function Verification({ run }: { run: SetiUpgradeRun }) {
-  if (run.verification === null) {
-    return null
-  }
   return (
-    <p data-verification={run.verification} className="text-muted-foreground">
-      {VERIFICATION_LINES[run.verification]}
+    <p data-verification={run.verification ?? 'not-recorded'} className="text-muted-foreground">
+      {run.verification === null ? VERIFICATION_NOT_RECORDED : VERIFICATION_LINES[run.verification]}
     </p>
   )
 }

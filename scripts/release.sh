@@ -136,8 +136,8 @@ release_upgrade() {
     exit 0
   fi
   step "Fetching Seti ${target}"
-  tree="$(SETI_REPO="$(release_repo).git" SETI_DIR="$INSTALL_BASE" bash "${RELEASE_TREE}/scripts/install.sh" \
-    --download-only --version "$target")"
+  tree="$(SETI_REPO="$(release_repo).git" SETI_DIR="$INSTALL_BASE" SETI_UPGRADE_VERIFIED="$VERIFIED_FILE" \
+    bash "${RELEASE_TREE}/scripts/install.sh" --download-only --version "$target")"
   ok "unpacked ${tree}"
   step 'Installing its dependencies'
   install_tree "$tree" || die "Installing Seti ${target} failed; Seti ${from} keeps running." \

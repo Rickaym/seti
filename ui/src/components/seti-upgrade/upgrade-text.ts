@@ -16,6 +16,9 @@ export const VERIFICATION_LINES: Readonly<Record<UpgradeVerification, string>> =
   earlier: 'An earlier attempt downloaded and verified this release.',
 }
 
+/** What an ended run says when install.sh recorded no check, which never counts as verified. */
+export const VERIFICATION_NOT_RECORDED = 'How the download was verified was not recorded.'
+
 /** What pressing Update does, as its tooltip says it. */
 export const updateHint = (version: string) =>
   `Downloads Seti ${version} and restarts Seti; agents mid-turn are cut off and resume once it is back`

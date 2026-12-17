@@ -142,6 +142,11 @@ sha256_of() {
   fi
 }
 
+# Records how the download was checked in the file Update named, the one place that reads it.
+record_verified() {
+  [[ -z ${SETI_UPGRADE_VERIFIED:-} ]] || (umask 077 && printf '%s\n' "$1" >"$SETI_UPGRADE_VERIFIED")
+}
+
 # Checks the build attestation with gh; returns 1 when gh cannot check, fails when it does not match.
 attest() {
   local file=$1 slug
@@ -157,6 +162,7 @@ fetch_release() {
   local version=$1 name="seti-$1" releases="${INSTALL_DIR}/releases" url file expected='' hash entry unpack
   if [[ -f "${releases}/${name}/release.json" ]]; then
     say "Seti ${version} is unpacked already; it was verified when it was downloaded."
+    record_verified earlier
     printf '%s\n' "${releases}/${name}"
     return 0
   fi
@@ -177,8 +183,10 @@ fetch_release() {
   fi
   if attest "$file"; then
     say 'Checksum and build attestation verified.'
+    record_verified attestation
   else
     say 'Checksum verified; the build attestation is checked only when gh is installed and signed in.'
+    record_verified checksum
   fi
   unpack="$(mktemp -d "${releases}/.unpack.XXXXXX")"
   tar -xzf "$file" -C "$unpack"
