@@ -66,17 +66,20 @@ describe('the expired session sweep', () => {
     const freshStream = vi.fn()
     const release = holdForSession(fresh.id, freshStream)
     const stop = startSessionSweep(20)
-    await vi.waitFor(() => {
-      expect(staleStream).toHaveBeenCalledOnce()
+    const revoked = await vi.waitFor(async () => {
+      await auditEvents.settled()
+      const event = await auditEvents.latest('system.sessions_revoked')
+      expect(event).toBeDefined()
+      return event
     })
     stop()
 
+    expect(staleStream).toHaveBeenCalledOnce()
     expect(freshStream).not.toHaveBeenCalled()
     expect(await pushLabels()).not.toContain('Idle phone')
     expect((await sendRaw('GET', '/system', undefined, { cookie: stale.cookie })).status).toBe(401)
     expect((await sendRaw('GET', '/system', undefined, { cookie: fresh.cookie })).status).toBe(200)
-    await auditEvents.settled()
-    expect(await auditEvents.latest('system.sessions_revoked')).toMatchObject({
+    expect(revoked).toMatchObject({
       actor: 'system',
       detail: { count: 1, reason: 'expired', push_devices_removed: ['Idle phone'] },
     })
