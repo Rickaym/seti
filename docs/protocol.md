@@ -2690,7 +2690,9 @@ agent could not reach something existed in a place nobody looked.
   hosts in the asking agent's credential, which its running proxy and shells take before the call
   returns (EGR-5), or the 0600 file of that name for an unsandboxed agent. A name a connection
   already uses, in any credential, or a secret file the agent already has is refused (409) on the
-  card with nothing stored. The call says first that the user named it the new name instead of
+  card with nothing stored, the database's unique variable deciding a connection made meanwhile.
+  One answer to a secret question is saved at a time; another sent meanwhile is refused (409)
+  with nothing stored. A refusal shows on the card while it stays, else as a toast. The call says first that the user named it the new name instead of
   the asked one and to use that name from now on, then where it went, never the value. The answer
   audit records the saved name and the asked one. An ask for a new value (SEC-20) keeps its name.
 - SEC-20: A sandboxed agent whose credential already has the variable MAY ask for a new value by

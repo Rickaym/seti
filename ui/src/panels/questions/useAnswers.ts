@@ -1,5 +1,6 @@
 import type { Question, QuestionAnswerItem } from '@seti/shared'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { toast } from '@/lib/toast'
 import { answerItem, draftOf, isAnswered, type Draft } from '@/panels/questions/drafts'
 import { chosenName, nameProblem } from '@/panels/questions/secret-name'
 import { useSend, type SecretEntry } from '@/panels/questions/useSend'
@@ -30,6 +31,19 @@ function secretEntry(question: Question, secrets: SecretDrafts): SecretEntry {
   return name === undefined ? { id: question.id, value } : { id: question.id, value, name }
 }
 
+/** A refused secret shows on its card; one whose card went away, as it closed, gets a toast. */
+function useToastGone(refused: Readonly<Record<string, string>>, questions: readonly Question[]) {
+  const told = useRef(new Set<string>())
+  useEffect(() => {
+    for (const [id, text] of Object.entries(refused)) {
+      if (!told.current.has(id) && !questions.some((question) => question.id === id)) {
+        told.current.add(id)
+        toast.error(text)
+      }
+    }
+  }, [refused, questions])
+}
+
 /**
  * The user's drafts for open questions and how they go out: one question or agent at a time, or
  * every answered one with Submit all.
@@ -38,12 +52,13 @@ export function useAnswers(questions: readonly Question[]) {
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
   const [secrets, setSecrets] = useState<Record<string, string>>({})
   const [names, setNames] = useState<Record<string, string>>({})
-  const { send, sending, summary, refused } = useSend((ids) => {
+  const { send, sending, summary, refused, forget } = useSend((ids) => {
     setDrafts((prev) => without(prev, ids))
     setSecrets((prev) => without(prev, ids))
     setNames((prev) => without(prev, ids))
   })
   const entered = { values: secrets, names }
+  useToastGone(refused, questions)
   const dispatch = (items: QuestionAnswerItem[], entries: readonly SecretEntry[] = []) => {
     void send(items, entries)
   }
@@ -68,6 +83,7 @@ export function useAnswers(questions: readonly Question[]) {
     names,
     onName: (id: string, name: string) => {
       setNames((prev) => ({ ...prev, [id]: name }))
+      forget(id)
     },
     /** Why Seti refused the last send of a secret, by question id. */
     refused,

@@ -72,8 +72,9 @@ export function useSend(onSent: (ids: readonly string[]) => void) {
     } catch (e) {
       if (e instanceof SecretRefused) {
         setRefused({ [e.id]: e.message })
+      } else {
+        toast.error(errorText(e))
       }
-      toast.error(errorText(e))
     } finally {
       for (const id of [...items.map((item) => item.id), ...secrets.map((secret) => secret.id)]) {
         out.current.delete(id)
@@ -95,5 +96,9 @@ export function useSend(onSent: (ids: readonly string[]) => void) {
     queue.current = queue.current.then(async () => sendNow(fresh, freshSecrets))
     return queue.current
   }
-  return { send, sending, summary, refused }
+  /** Drops a secret's refusal once the user changes what it refused. */
+  const forget = (id: string) => {
+    setRefused((prev) => Object.fromEntries(Object.entries(prev).filter(([key]) => key !== id)))
+  }
+  return { send, sending, summary, refused, forget }
 }

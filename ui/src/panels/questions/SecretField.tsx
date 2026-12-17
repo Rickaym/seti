@@ -38,7 +38,16 @@ export function SecretField({ question, value, onValue, name, onName, refused, o
   const heading = useId()
   const asked = question.secret?.name ?? question.header
   if (question.secret?.replaces !== undefined) {
-    return <ReplaceSecretField question={question} value={value} onValue={onValue} onDeny={onDismiss} onSave={onSave} />
+    return (
+      <ReplaceSecretField
+        question={question}
+        value={value}
+        onValue={onValue}
+        onDeny={onDismiss}
+        onSave={onSave}
+        refused={refused}
+      />
+    )
   }
   return (
     <section aria-labelledby={heading} data-question-id={question.id} className="space-y-2 py-3">

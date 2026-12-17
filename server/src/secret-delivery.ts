@@ -56,9 +56,12 @@ export async function secretStoreProblem(name: string, hosts: readonly string[])
     : `The connection ${existing.name} already holds ${name}; ask the user to add it to your credential instead.`
 }
 
-/** Seals the value into the connection for the name and hosts, in the agent's credential. */
-export async function storeSecret(task: Task, secret: QuestionSecret, value: string): Promise<void> {
-  await placeKeyRequest(task, { kind: 'api_key', env: secret.name, hosts: secret.hosts }, value)
+/**
+ * Seals the value into the connection for the name and hosts, in the agent's credential; a name
+ * the user chose (`fresh`) never joins a connection that already has it.
+ */
+export async function storeSecret(task: Task, secret: QuestionSecret, value: string, fresh = false): Promise<void> {
+  await placeKeyRequest(task, { kind: 'api_key', env: secret.name, hosts: secret.hosts }, value, { fresh })
 }
 
 /**

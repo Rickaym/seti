@@ -105,34 +105,56 @@ async function widenKey(task: Task, change: KeyChange): Promise<void> {
   await updateConnection(row.id, settings.data, { task_id: task.id, title: task.title })
 }
 
+/** The refusal of a variable the user named for a secret that a connection already uses. */
+const takenText = (connection: string, env: string) =>
+  `The connection ${connection} already uses ${env}; pick another name`
+
+/**
+ * A new connection for the variable on the hosts asked. For a fresh variable, one another
+ * connection took since the lookup is refused, the database's unique variable deciding the race.
+ */
+async function newKeyConnection(change: KeyChange, rows: readonly ConnectionRow[], fresh: boolean) {
+  const names = new Set(rows.map((row) => row.name))
+  const free = (name: string) => !names.has(name) && connectionName.safeParse(name).success
+  const name = firstFree(change.env.toLowerCase(), free)
+  const request = { name, env: change.env, hosts: change.hosts, adds_header: false, body: change.body === true }
+  try {
+    return await createConnectionPlaceholder(request, 'user')
+  } catch (e) {
+    const holder = fresh && e instanceof HttpError ? await connectionRows.envTaken(change.env, null) : null
+    throw holder === null ? e : new HttpError(409, takenText(holder, change.env))
+  }
+}
+
 /**
  * The one seam between key requests and connections, for the user's own Allow. A variable no
  * connection has becomes a connection on the hosts asked, with the value pasted on the card or
  * none. A connection that has the variable joins the agent's credential on its own hosts, as
- * turning it on in Settings, Connections does, and a pasted value replaces its value. A request
- * for request bodies turns on Body for the connection. A request to send a key the agent has to
- * more hosts adds those hosts to its connection.
+ * turning it on in Settings, Connections does, and a pasted value replaces its value; with
+ * `fresh`, for a name the user chose, it is refused instead. A request for request bodies turns
+ * on Body for the connection. A request to send a key the agent has to more hosts adds those
+ * hosts to its connection.
  */
-export async function placeKeyRequest(task: Task, change: KeyChange, value?: string): Promise<void> {
+export async function placeKeyRequest(
+  task: Task,
+  change: KeyChange,
+  value?: string,
+  { fresh = false }: { fresh?: boolean } = {},
+): Promise<void> {
   if (change.widen === true) {
     await widenKey(task, change)
     return
   }
   const rows = await connectionRows.list()
   const existing = rows.find((row) => row.env === change.env)
+  if (existing !== undefined && fresh) {
+    throw new HttpError(409, takenText(existing.name, change.env))
+  }
   if (existing !== undefined) {
     refuseJoin(existing, change, value)
   }
-  const names = new Set(rows.map((row) => row.name))
-  const free = (name: string) => !names.has(name) && connectionName.safeParse(name).success
-  const name = firstFree(change.env.toLowerCase(), free)
   const body = change.body === true
-  const target =
-    existing ??
-    (await createConnectionPlaceholder(
-      { name, env: change.env, hosts: change.hosts, adds_header: false, body },
-      'user',
-    ))
+  const target = existing ?? (await newKeyConnection(change, rows, fresh))
   if (existing !== undefined && body && !existing.body) {
     const { kind, env, hosts, header, mint } = existing
     await updateConnection(existing.id, { name: existing.name, kind, env, hosts, header, mint, body })

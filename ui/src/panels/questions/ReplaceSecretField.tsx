@@ -11,6 +11,8 @@ interface ReplaceSecretFieldProps {
   onValue: (value: string) => void
   onDeny: () => void
   onSave: () => void
+  /** Why Seti refused the last Save, or null. */
+  refused: string | null
 }
 
 /** A reason longer than this starts as one line, with More to read it all. */
@@ -54,7 +56,7 @@ function ReasonLine({ reason }: { reason: string }) {
  * An agent's ask for a new value of a variable whose connection holds one: its reason, the
  * connection's hosts, the value field at once, and Save, which replaces the stored value.
  */
-export function ReplaceSecretField({ question, value, onValue, onDeny, onSave }: ReplaceSecretFieldProps) {
+export function ReplaceSecretField({ question, value, onValue, onDeny, onSave, refused }: ReplaceSecretFieldProps) {
   const heading = useId()
   const secret = question.secret
   if (secret?.replaces === undefined) {
@@ -72,6 +74,11 @@ export function ReplaceSecretField({ question, value, onValue, onDeny, onSave }:
       <p className="text-xs text-muted-foreground">Seti adds it only on {hosts.join(', ')}; the agent never sees it.</p>
       {others !== null && <p className="text-xs text-muted-foreground">{others}</p>}
       <SecretInput name={name} value={value} onValue={onValue} />
+      {refused !== null && (
+        <p role="alert" className="text-xs break-words text-destructive">
+          {refused}
+        </p>
+      )}
       <div className="flex items-center justify-end gap-2">
         <Hint text="Keep the stored value; the agent goes on without a new one">
           <Button variant="outline" size="sm" onClick={onDeny}>

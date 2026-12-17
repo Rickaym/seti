@@ -1,4 +1,4 @@
-import { expect, test } from './support/fixtures.js'
+import { expect, test, toasts } from './support/fixtures.js'
 import { FAKE_CLAUDE_ENV } from './support/processes.js'
 import { agentQuestions, nothingWaits, requestsSection, sentLine } from './support/questions.js'
 import {
@@ -53,4 +53,32 @@ test('a name kept as asked goes out as before', async ({ page, request }) => {
   await page.getByRole('button', { name: 'Submit all' }).click()
   await expect(nothingWaits(page)).toBeVisible()
   await expectKeptOut(page, request, asker, value)
+})
+
+test.describe('a refused rename', () => {
+  test.use({ allowedHttpStatuses: [409] })
+
+  test('a refused rename shows once, on the card, and a new name then saves', async ({ page, request }) => {
+    const asker = await secretAgent(request, 'Refused')
+    const taken = 'The connection held already uses TAKEN_KEY; pick another name'
+    await page.route('**/api/questions/*/secret', async (route) => {
+      await route.fulfill({ status: 409, json: { error: { detail: taken } } })
+    })
+    await page.goto('/#agents')
+    await requestsSection(page).click()
+    const card = agentQuestions(page, asker)
+    const value = fixtureValue()
+    await card.getByLabel(`Value of ${SECRET_NAME}`).fill(value)
+    await renameSecret(card, SECRET_NAME, 'TAKEN_KEY')
+    await page.getByRole('button', { name: 'Submit all' }).click()
+    await expect(card.getByRole('alert')).toHaveText(taken)
+    await expect(toasts(page).filter({ hasText: taken })).toHaveCount(0)
+
+    await page.unroute('**/api/questions/*/secret')
+    await renameSecret(card, 'TAKEN_KEY', 'FREE_KEY')
+    await expect(card.getByRole('alert')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Submit all' }).click()
+    await expect(nothingWaits(page)).toBeVisible()
+    await expectSavedAs(request, asker, 'FREE_KEY', value)
+  })
 })

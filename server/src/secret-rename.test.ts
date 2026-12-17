@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { asAgent } from './access.js'
 import { agentPathsOnDisk } from './agent-paths.js'
 import { createApp } from './app.js'
-import { createConnectionPlaceholder } from './connections.js'
+import { createConnectionPlaceholder, setConnectionValue } from './connections.js'
 import { sql, tasks } from './db.js'
 import { placeKeyRequest } from './key-requests.js'
 import { supplySecret } from './secret-questions.js'
@@ -193,4 +193,85 @@ describe('a renamed secret for an unsandboxed agent', () => {
     expect(fs.readFileSync(path.join(dir, held), 'utf8')).not.toBe(value)
     expect(await storedText(task.id)).not.toContain(value)
   })
+})
+
+describe('races on a renamed secret', () => {
+  it('refuses a variable another connection took after the lookup, as the database decides', async () => {
+    const task = await newAgent()
+    const [asked, raced, racedValue] = [fresh('ASKED'), fresh('RACED'), fixtureValue()]
+    const holder = await createConnectionPlaceholder(
+      { name: `held-${raced.toLowerCase()}`, env: raced, hosts: HOSTS, adds_header: false, body: false },
+      'user',
+    )
+    await setConnectionValue(holder.id, 'value', racedValue)
+    const answer = call(task, { name: asked })
+    const question = await openQuestion(task.id)
+    const [list, envTaken] = [connectionRows.list.bind(connectionRows), connectionRows.envTaken.bind(connectionRows)]
+    let hidden = true
+    const listed = vi
+      .spyOn(connectionRows, 'list')
+      .mockImplementation(async () => (await list()).filter((row) => row.env !== raced))
+    const taken = vi.spyOn(connectionRows, 'envTaken').mockImplementation(async (env, except) => {
+      const seen = env === raced && hidden
+      hidden = hidden && !seen
+      return seen ? null : envTaken(env, except)
+    })
+    const value = fixtureValue()
+    const refused = await supply(question.id, { value, name: raced })
+    listed.mockRestore()
+    taken.mockRestore()
+    expect(hidden).toBe(false)
+    expect(refused.status).toBe(409)
+    expect(refused.json.error?.detail).toBe(`The connection ${holder.name} already uses ${raced}; pick another name`)
+    const row = await connectionRows.get(holder.id)
+    expect(row?.slots.value === undefined ? null : await secret(row.slots.value)).toBe(racedValue)
+    expect(await connectionRows.profilesOf(holder.id)).toEqual([])
+    expect(await ownEnvs(task)).toEqual([])
+    expect(await storedText(task.id)).not.toContain(value)
+    expect((await supply(question.id, { value })).status).toBe(200)
+    await answer
+  })
+
+  for (const prefix of ['sandboxed', 'plain']) {
+    it(`stores only the first of two answers to one question (${prefix})`, async () => {
+      const task = await newAgent(prefix)
+      const answer = call(task, { name: fresh('ASKED'), ...(prefix === 'plain' ? { hosts: [] } : {}) })
+      const question = await openQuestion(task.id)
+      await vi.waitFor(async () => {
+        expect((await tasks.get(task.id))?.blocked).not.toBeNull()
+      })
+      let release = () => undefined
+      const gate = new Promise<undefined>((resolve) => {
+        release = () => {
+          resolve(undefined)
+        }
+      })
+      const get = tasks.get.bind(tasks)
+      let armed = true
+      const held = vi.spyOn(tasks, 'get').mockImplementation(async (id) => {
+        if (armed && id === task.id) {
+          armed = false
+          await gate
+        }
+        return get(id)
+      })
+      const [first, second, secondValue] = [fresh('FIRST'), fresh('SECOND'), fixtureValue()]
+      const saving = supplySecret(question.id, fixtureValue(), first)
+      await vi.waitFor(() => {
+        expect(armed).toBe(false)
+      })
+      await expect(supplySecret(question.id, secondValue, second)).rejects.toThrow(
+        'Another answer to this question is being saved',
+      )
+      release()
+      await saving
+      held.mockRestore()
+      expect(await answer).toContain(`use ${first} from now on`)
+      const dir = agentPathsOnDisk(task.id).secrets
+      expect(fs.existsSync(path.join(dir, second))).toBe(false)
+      expect((await connectionRows.list()).some((row) => row.env === second)).toBe(false)
+      expect(await ownEnvs(task)).toEqual(prefix === 'plain' ? [] : [first])
+      expect(await storedText(task.id)).not.toContain(secondValue)
+    })
+  }
 })
