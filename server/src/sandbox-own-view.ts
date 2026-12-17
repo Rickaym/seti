@@ -31,7 +31,7 @@ function placed(mounts: readonly Mount[], own: ReadonlySet<Mount>, mount: Mount)
   const under = mounts.findIndex((other) => beneath(other.dest, mount.dest))
   const after = under === -1 ? mounts.length : under
   const before = at === -1 ? after : at
-  if (agentWrites(mounts.slice(0, before), own, path.dirname(mount.dest))) {
+  if (agentWrites(mounts, own, path.dirname(mount.dest))) {
     return null
   }
   const rest = mounts.slice(before).filter((other) => other.dest !== mount.dest)

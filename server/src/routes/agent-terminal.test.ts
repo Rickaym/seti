@@ -61,13 +61,17 @@ afterAll(() => {
   fs.rmSync(home, { recursive: true, force: true })
 })
 
+/** A zsh under /usr and one outside it, both present to this test whatever the machine has. */
+const SYSTEM_ZSH = '/usr/local/seti-test/zsh'
+const OTHER_ZSH = '/usr/local/seti-test-link/zsh'
+
 const someTask = { id: 'agent-terminal-task', root: null } as unknown as Task
 
 describe("agents' terminal aliases", () => {
   it('start empty, and with nothing set up the terminal stays a bash login shell with no mount', async () => {
     expect(await sendOk<TerminalAliases>('GET', '/agent-terminal/aliases')).toEqual({ text: '', size: 0, findings: [] })
     expect(await sendOk<TerminalFolders>('GET', '/agent-terminal/folders')).toMatchObject({ folders: [] })
-    expect(await agentTerminalLaunch(someTask, { HOME: home }, '/usr/bin/zsh')).toEqual({
+    expect(await agentTerminalLaunch(someTask, { HOME: home }, SYSTEM_ZSH)).toEqual({
       shell: '/bin/bash',
       args: [...LOGIN_ARGS],
       options: { env: { HOME: home }, replace: [], mounts: [] },
@@ -105,13 +109,34 @@ describe("agents' terminal aliases", () => {
       { kind: 'ro-bind', src: TERMINAL_RC_SOURCE, dest: '/run/seti-terminal' },
       { kind: 'bind', dest: '/run/seti-terminal-state' },
     ])
-    const zsh = await agentTerminalLaunch(someTask, { HOME: home }, '/usr/bin/zsh')
-    expect(zsh).toMatchObject({
-      shell: '/usr/bin/zsh',
-      args: ['-l', '-i'],
-      options: { env: { ZDOTDIR: '/run/seti-terminal/zsh' } },
-    })
     expect(fs.readFileSync(path.join(TERMINAL_RC_SOURCE, 'zsh', '.zshrc'), 'utf8')).toContain('aliases.sh')
+  })
+
+  it("run the user's zsh only when it is a program under /usr, else bash", async () => {
+    await sendOk('PUT', '/agent-terminal/aliases', { text: ALIASES })
+    const real = fs.realpathSync
+    const found: Record<string, string> = { [SYSTEM_ZSH]: SYSTEM_ZSH, [OTHER_ZSH]: '/opt/shells/zsh' }
+    const resolve = (file: fs.PathLike, options?: fs.EncodingOption) =>
+      typeof file === 'string' && file in found ? found[file] : real(file, options)
+    vi.spyOn(fs, 'realpathSync').mockImplementation(resolve as typeof fs.realpathSync)
+    try {
+      const zsh = await agentTerminalLaunch(someTask, { HOME: home }, SYSTEM_ZSH)
+      expect(zsh).toMatchObject({
+        shell: SYSTEM_ZSH,
+        args: ['-l', '-i'],
+        options: { env: { ZDOTDIR: '/run/seti-terminal/zsh' } },
+      })
+      for (const login of [OTHER_ZSH, '/usr/local/seti-missing/zsh', '/bin/bash']) {
+        const launch = await agentTerminalLaunch(someTask, { HOME: home }, login)
+        expect(launch, login).toMatchObject({
+          shell: '/bin/bash',
+          args: ['--rcfile', '/run/seti-terminal/bashrc', '-i'],
+        })
+        expect(launch.options.env.ZDOTDIR, login).toBeUndefined()
+      }
+    } finally {
+      vi.restoreAllMocks()
+    }
   })
 
   it('audit that they changed and their size, never their text', async () => {
