@@ -1,4 +1,5 @@
 import { expect, test } from './support/fixtures.js'
+import { hidePage, recordedEvents } from './support/usage-events.js'
 
 const CALL_END = { reason: 'hang-up', auto: false, hidden: false, duration_s: 30, hidden_s: null }
 
@@ -28,4 +29,32 @@ test('usage recording starts off, records named events once on, and shows them a
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click()
   await expect(recent).toHaveCount(0)
   await expect(page.getByText('0 events kept on this install')).toBeVisible()
+})
+
+test('while recording, the client reports opening Seti and each screen, by section alone', async ({
+  page,
+  request,
+}) => {
+  expect((await request.put('/api/analytics', { data: { recording: true } })).ok()).toBe(true)
+  await page.goto('/#settings/analytics')
+  await expect(page.getByRole('switch', { name: 'Record usage' })).toBeChecked()
+  await page.goto('/#home')
+  await hidePage(page)
+  const events = await recordedEvents(request)
+  expect(events).toContainEqual(
+    expect.objectContaining({
+      event: 'screen_viewed',
+      properties: expect.objectContaining({ screen: 'home', surface: 'desktop', actor: 'user' }),
+    }),
+  )
+  expect(events).toContainEqual(
+    expect.objectContaining({
+      event: 'screen_viewed',
+      properties: expect.objectContaining({ screen: 'settings', settings_page: 'analytics' }),
+    }),
+  )
+  expect(events).toContainEqual(
+    expect.objectContaining({ event: 'app_opened', properties: expect.objectContaining({ client: 'browser' }) }),
+  )
+  expect(JSON.stringify(events)).not.toContain('#')
 })

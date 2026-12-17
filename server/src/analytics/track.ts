@@ -7,6 +7,7 @@ import {
   type AnalyticsProps,
   type AnalyticsRecord,
   type AnalyticsSurface,
+  type BrowserEventName,
 } from '@seti/shared'
 import { currentRequestSource } from '../access.js'
 import { analyticsEvents } from '../store/analytics.js'
@@ -106,24 +107,26 @@ export async function flushAnalytics(): Promise<void> {
 /** Events dropped since the server started: a full buffer, a failed write or a cap. */
 export const droppedAnalytics = () => dropped
 
-/**
- * Records one catalogue event while recording is on, and never throws, waits or fails the
- * action. An event that does not fit the catalogue, or is past its actor's cap a minute, is
- * dropped and counted (ANL-3, ANL-6, ANL-7).
- */
-export function track<N extends AnalyticsEventName>(
-  event: N,
-  props: AnalyticsProps<N>,
-  options: { outside?: AnalyticsActor } = {},
-): void {
+interface TrackOptions {
+  /** The actor of work no request started; `system` unless named. */
+  outside?: AnalyticsActor
+  /** How long ago a client saw the event, so its time is the server's clock less that. */
+  agoMs?: number
+}
+
+/** Whether events are recorded now. */
+export const isRecording = () => recording !== null
+
+/** Buffers one event if it fits the catalogue and its actor's cap; true when it was kept. */
+function record(event: AnalyticsEventName, props: unknown, options: TrackOptions): boolean {
   if (recording === null) {
-    return
+    return false
   }
   const parsed = ANALYTICS_EVENTS[event].safeParse(props)
   const actor = actorNow(options.outside ?? 'system')
   if (!parsed.success || !withinRate(actor)) {
     dropped += 1
-    return
+    return false
   }
   if (buffer.length >= BUFFER_MAX) {
     buffer.shift()
@@ -132,7 +135,7 @@ export function track<N extends AnalyticsEventName>(
   buffer.push({
     event,
     distinct_id: recording.user,
-    timestamp: new Date().toISOString(),
+    timestamp: new Date(Date.now() - (options.agoMs ?? 0)).toISOString(),
     properties: {
       ...parsed.data,
       install: recording.install,
@@ -141,4 +144,22 @@ export function track<N extends AnalyticsEventName>(
     },
   })
   schedule()
+  return true
 }
+
+/**
+ * Records one catalogue event while recording is on, and never throws, waits or fails the
+ * action. An event that does not fit the catalogue, or is past its actor's cap a minute, is
+ * dropped and counted (ANL-3, ANL-6, ANL-7).
+ */
+export function track<N extends AnalyticsEventName>(
+  event: N,
+  props: AnalyticsProps<N>,
+  options: Pick<TrackOptions, 'outside'> = {},
+): void {
+  record(event, props, options)
+}
+
+/** Records one event a client reported, checked against the catalogue like the server's own. */
+export const trackFromClient = (event: BrowserEventName, props: unknown, agoMs: number): boolean =>
+  record(event, props, { agoMs })

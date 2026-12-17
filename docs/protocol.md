@@ -4638,7 +4638,7 @@ Optional and off by default: a maintenance session per agent that consolidates i
   user's identity, the surface (`desktop`, `phone` or `none`) and the actor (`user`, `ea`,
   `agent`, `mod` or `system`).
 - ANL-5: A client names its surface in the `X-Seti-Surface` header of each write; the control
-  room reads nothing else of the client for an event.
+  room reads nothing else of the client for an event it records itself.
 - ANL-6: Recording MUST NOT fail, block or delay the action it describes, a turn or an agent:
   events are held in memory and written in batches, and a failed write drops them and counts them.
   Each actor records at most `analytics_rate` events a minute; the rest are dropped and counted, so
@@ -4654,6 +4654,15 @@ Optional and off by default: a maintenance session per agent that consolidates i
   and how long it waited. It also counts the EA's typed messages and the end of each EA call, with
   its end reason, whether it joined on its own, whether the page was in the background, and its
   length.
+- ANL-10: The user's own client MAY report browser events, and only those: the app's opening
+  (browser, installed app or Android app, and whether it came back after 30 minutes away), each
+  screen it moves to (by section and settings page, never a URL or an id), and failures by class
+  (a view that could not render, a chunk that could not load, a 5xx answer, a lost connection),
+  at most one of each class a minute. A report is `POST /api/analytics/events` with at most 50
+  events and 32 KB, each with how long ago it happened, at most a day; the control room stamps it
+  with its own clock less that, checks each against the catalogue as it checks its own, drops a
+  server event's name, and refuses the EA, agents, mods and devices. The client asks
+  `GET /api/analytics/recording` first and sends nothing while recording is off.
 
 ## 17. Mods
 

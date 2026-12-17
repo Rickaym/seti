@@ -42,6 +42,16 @@ const surface = (): AnalyticsSurface =>
 
 const writeHeaders = () => ({ 'Content-Type': 'application/json', [SURFACE_HEADER]: surface() })
 
+/** Fired with `api_5xx` or `network` when a request fails that way; usage events count it. */
+export const API_FAILURE = 'seti:api-failure'
+
+/** Never counts the usage report's own failures, so a report cannot feed itself. */
+const failed = (path: string, kind: 'api_5xx' | 'network') => {
+  if (!path.startsWith('/analytics/')) {
+    window.dispatchEvent(new CustomEvent(API_FAILURE, { detail: kind }))
+  }
+}
+
 async function send(
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
@@ -53,7 +63,15 @@ async function send(
     init.headers = writeHeaders()
     init.body = JSON.stringify(body ?? {})
   }
-  const res = await fetch(`${API_BASE}${path}`, init)
+  const res = await fetch(`${API_BASE}${path}`, init).catch((e: unknown) => {
+    if (!(e instanceof DOMException && e.name === 'AbortError')) {
+      failed(path, 'network')
+    }
+    throw e
+  })
+  if (res.status >= 500) {
+    failed(path, 'api_5xx')
+  }
   if (res.status === 401) {
     window.dispatchEvent(new Event(SIGN_IN_REQUIRED))
   }
@@ -128,10 +146,10 @@ export const apiDelete = async (path: string): Promise<void> => {
   await send('DELETE', path)
 }
 
-/** A small PUT that may outlive the page, as when it hides; its outcome does not matter. */
-export function apiBeacon(path: string, body: unknown): void {
+/** A small write that may outlive the page, as when it hides; its outcome does not matter. */
+export function apiBeacon(path: string, body: unknown, method: 'PUT' | 'POST' = 'PUT'): void {
   fetch(`${API_BASE}${path}`, {
-    method: 'PUT',
+    method,
     keepalive: true,
     headers: writeHeaders(),
     body: JSON.stringify(body),

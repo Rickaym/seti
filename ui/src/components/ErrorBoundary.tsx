@@ -5,6 +5,7 @@ import { recoverFromStaleBuild, reloadPage } from '@/components/stale-build-reco
 import { Button } from '@/components/ui/button'
 import { copyText } from '@/lib/copy'
 import { isStaleBuildError, type StaleRecovery } from '@/lib/stale-build'
+import { reportClientError } from '@/lib/usage-events'
 import { cn } from '@/lib/utils'
 
 /** panel fills its area, row is one transcript line, item a status bar slot, inline a block. */
@@ -174,6 +175,7 @@ export class ErrorBoundary extends Component<Props, State> {
     this.setState({ componentStack })
     // eslint-disable-next-line no-console -- crashes are reported to the browser console
     console.error(`Seti could not render ${this.props.name}:`, asError(error), componentStack)
+    reportClientError('render')
     if (isStaleBuildError(error)) {
       void recoverFromStaleBuild().then((stale) => {
         this.setState((state) => (state.error === error ? { stale } : null))

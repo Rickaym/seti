@@ -16,6 +16,8 @@ export const SECURITY_ROUTES: CoverageTable = {
   'GET /api/analytics': user('security', 'Usage analytics and the newest events. Security setting'),
   'PUT /api/analytics': user('security', 'Turn usage analytics on or off. Security setting'),
   'DELETE /api/analytics/events': user('security', 'Delete the recorded usage events. Security setting'),
+  'GET /api/analytics/recording': user('security', 'Whether the client reports usage events. Security setting'),
+  'POST /api/analytics/events': user('security', "The user's own client reports usage events. Security setting"),
   'GET /api/auth': user('signin', 'Sign-in status. Auth'),
   'PUT /api/auth/enforcement': user('signin', 'Require a passkey. Auth'),
   'GET /api/auth/notices': user('signin', 'New passkeys, devices and sign-ins to show. Auth'),
