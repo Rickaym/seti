@@ -6,6 +6,7 @@ import { getDesk } from './desks.js'
 import { describeIssues } from './http.js'
 import { ToolRefusal } from './seti-tools/tool.js'
 import { deskCards } from './store/desk-cards.js'
+import { deskSubmissions } from './store/desk-submissions.js'
 import { desks } from './store/desks.js'
 
 /** Where a refused card went wrong, as paths and zod codes only, never the agent's text. */
@@ -77,11 +78,13 @@ export async function showCard(caller: { id: string; title: string }, args: unkn
   const { replaces, ...rest } = card
   const shown = { ...rest, blocks: storedBlocks(card) }
   const at = now()
+  const submission = (await deskSubmissions.running(caller.id))?.id ?? null
   let id = replaces ?? 0
   if (replaces === undefined) {
-    id = await deskCards.add(caller.id, { card: shown, callId, at }, DESK_CARD_LIMITS.kept)
-  } else if (!(await deskCards.replace(caller.id, replaces, shown, at))) {
-    return refuse(caller.id, caller.title, 'replaces:unknown', `Your desk has no card ${String(replaces)}.`)
+    id = await deskCards.add(caller.id, { card: shown, callId, submission, at }, DESK_CARD_LIMITS.kept)
+  } else if (!(await deskCards.replace(caller.id, replaces, { card: shown, submission, at }))) {
+    const message = `Your desk has no card ${String(replaces)} for the submission this turn answers.`
+    return refuse(caller.id, caller.title, 'replaces:unknown', message)
   }
   await audit.record({
     actor: 'user',
@@ -93,6 +96,7 @@ export async function showCard(caller: { id: string; title: string }, args: unkn
       title: caller.title,
       card: id,
       ...(replaces === undefined ? {} : { replaces }),
+      ...(submission === null ? {} : { submission }),
       blocks: shown.blocks.map((block) => block.kind).join(', '),
       chars: JSON.stringify(shown).length,
     },

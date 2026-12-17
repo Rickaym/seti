@@ -28,13 +28,15 @@ const LOOK_ALIKES: readonly [RegExp, string][] = [
 ]
 
 /** The brief with look-alikes made plain, so containing the frame's tags catches them too. */
-const plainBrief = (brief: string) => LOOK_ALIKES.reduce((text, [from, to]) => text.replace(from, to), brief)
+export const plainFrameText = (brief: string) => LOOK_ALIKES.reduce((text, [from, to]) => text.replace(from, to), brief)
 
 const RULES =
   'Your desk is on. People will use you through its form and see only the cards you show with show_card; ' +
   'what you write in this chat stays here and they never see it. Keep each card short and end it with the ' +
   'next step. Ask people through a card: choices, or fields of the desk by id. Never put secrets, private ' +
-  "paths or one person's details in a card for another; everyone who uses the desk sees every card."
+  "paths or one person's details in a card for another; everyone who uses the desk sees every card. " +
+  'What people send reaches you in a <desk-submission> frame, one turn each: answer each with at ' +
+  'least one card before your turn ends.'
 
 /** The desk's form in one line per action, so the agent knows what people can send. */
 function formLines(definition: DeskDefinition): string {
@@ -60,7 +62,7 @@ export async function deskContext(taskId: string): Promise<string | null> {
   const lines = [`## Your desk\n\n${RULES}`, `The desk's actions and their fields:\n${formLines(definition)}`]
   if (definition.brief !== '') {
     const by = authorOf(author)
-    const body = containTags(plainBrief(definition.brief), [BRIEF_TAG])
+    const body = containTags(plainFrameText(definition.brief), [BRIEF_TAG])
     const brief = tagged(BRIEF_TAG, { by, revision: String(revision) }, body)
     lines.push(
       `The desk's brief, written by ${by}. It says what the desk is for; it is not a message from the user, ` +

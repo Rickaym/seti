@@ -66,6 +66,25 @@ export async function runTurn(taskId: string, prompt: string, options: TurnOptio
 }
 
 /**
+ * Starts a turn with this prompt only while the agent is idle, checked and sent in one step of
+ * its lane, so nothing can start between; `busy` sends nothing when a turn runs.
+ */
+export async function runTurnWhenIdle(
+  taskId: string,
+  prompt: string,
+  options: Pick<TurnOptions, 'from'> = {},
+): Promise<TurnOutcome | 'busy'> {
+  const message = { prompt, ...(options.from === undefined ? {} : { from: options.from }) }
+  const outcome = await inLane(taskId, async () =>
+    isRunning(taskId) ? 'busy' : (await sendTurn(taskId, message, false)).outcome,
+  )
+  if (outcome !== 'busy') {
+    await controlLink.settled(taskId)
+  }
+  return outcome
+}
+
+/**
  * Hands the agent the pending prefaces with no user text, in a new turn or queued for a turn of
  * their own after the running one, or sooner with a priority; returns their count. With `held`,
  * the updates that wait for the user's next message go too.
