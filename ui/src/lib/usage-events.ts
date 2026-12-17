@@ -46,6 +46,7 @@ const SCREENS: Partial<Record<string, AnalyticsScreen>> = {
   ea: 'ea',
   home: 'home',
   requests: 'requests',
+  desks: 'desks',
   context: 'context',
 }
 
