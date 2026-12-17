@@ -159,7 +159,7 @@ function KeyField({
             variant="outline"
             aria-label={label}
             aria-pressed={shown}
-            className="size-8 rounded-[10px]"
+            className="size-8 rounded-lg"
             onClick={() => {
               setShown((prev) => !prev)
             }}

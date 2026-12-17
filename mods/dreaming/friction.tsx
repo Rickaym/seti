@@ -89,7 +89,7 @@ function PatternRow({ api, taskId, pattern }: { api: UiModApi; taskId: string; p
 
 function AgentCard({ api, agent }: { api: UiModApi; agent: FrictionAgent }) {
   return (
-    <details className="border-border overflow-hidden rounded-[16px] border bg-card">
+    <details className="border-border overflow-hidden rounded-card border bg-card">
       <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-4 text-sm">
         <Activity aria-hidden className="block size-4 shrink-0 text-muted-foreground" />
         <span className="font-semibold">{agent.title}</span>
@@ -106,7 +106,7 @@ function AgentCard({ api, agent }: { api: UiModApi; agent: FrictionAgent }) {
 
 function FleetCard({ api, fleet }: { api: UiModApi; fleet: readonly FrictionFleetPattern[] }) {
   return (
-    <details open className="border-border overflow-hidden rounded-[16px] border bg-card">
+    <details open className="border-border overflow-hidden rounded-card border bg-card">
       <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-4 text-sm">
         <Users aria-hidden className="block size-4 shrink-0 text-muted-foreground" />
         <span className="font-semibold">Fleet</span>

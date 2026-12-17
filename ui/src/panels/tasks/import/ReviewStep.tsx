@@ -26,7 +26,7 @@ export function ReviewStep({
       {rows.map((row) => {
         const problem = errors[row.id] ?? draftIssue(row)
         return (
-          <li key={row.id} aria-label={row.title} className="border rounded-[16px] border-input bg-card">
+          <li key={row.id} aria-label={row.title} className="border rounded-card border-input bg-card">
             <div className="flex items-center gap-2 border-border border-b-0 bg-transparent px-4 pt-3 pb-0">
               <span className="min-w-0 truncate text-ui font-semibold">{row.title}</span>
               <span className="min-w-0 shrink truncate text-muted-foreground text-meta">

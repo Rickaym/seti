@@ -90,7 +90,7 @@ with another top-level folder.
 | 16 Audit       | `audit.ts`, `store/audit.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | 17 Mods        | `mods/`, `shared/src/mods.ts`, `packages/mod-api/`; [Mods](mods.md) is the authoring guide                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | 18 Public      | `access.ts`, `routes/share-public.ts`, `share-preview/`, `converter.ts`, `rate-limit.ts`, `security-headers.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| 19 Client      | `http.ts`, `etag.ts`, `devices.ts`, `shared/src/lenient.ts`, `ui/src/lib/poll-loop.ts`, `ui/src/lib/stale-build.ts`, `ui/src/lib/app-update.ts`, `server/src/ui-shell.ts`, `ui/build/dist-swap.ts`, `ui/src/lib/uploader.ts`, `ui/src/shell/calm/` (API-24), `ui/src/panels/tasks/calm/`, `ui/src/components/Planet.tsx` and `ui/src/components/StatusGlyph.tsx` (API-25), `ui/src/panels/tasks/plan-progress.ts` (API-27), `ui/src/components/ChangingText.tsx` and `ui/src/lib/retype.ts` (API-43), `ui/src/components/status-bar/UsageRow.tsx` (API-45), `server/src/file-pins.ts` and `ui/src/panels/files/PinnedFiles.tsx` (API-47)                                                                                                         |
+| 19 Client      | `http.ts`, `etag.ts`, `devices.ts`, `shared/src/lenient.ts`, `ui/src/lib/poll-loop.ts`, `ui/src/lib/stale-build.ts`, `ui/src/lib/app-update.ts`, `server/src/ui-shell.ts`, `ui/build/dist-swap.ts`, `ui/src/lib/uploader.ts`, `ui/src/shell/calm/` and `ui/src/components/theme/themes/classic.css` (API-24), `ui/src/panels/tasks/calm/`, `ui/src/components/Planet.tsx` and `ui/src/components/StatusGlyph.tsx` (API-25), `ui/src/panels/tasks/plan-progress.ts` (API-27), `ui/src/components/ChangingText.tsx` and `ui/src/lib/retype.ts` (API-43), `ui/src/components/status-bar/UsageRow.tsx` (API-45), `server/src/file-pins.ts` and `ui/src/panels/files/PinnedFiles.tsx` (API-47)                                                        |
 
 ## Storage
 
@@ -788,6 +788,37 @@ utilities that apply them are in the `@theme` block of `ui/src/App.css`.
 A raised element drops its border, since `shadow-raised` draws its edge, and in dark mode it is a
 step lighter than the card with a faint highlight on its top edge, because shadows alone barely
 show there. Popovers, menus and dialogs keep their own heavier shadows above all three.
+
+## Looks, themes and heights
+
+Three layers draw the interface, each with one job. A theme owns colour: Seti's own Default
+theme (`default.css` under `calm.css`) or a mod's token file. A look owns type, corners, depth
+and message shapes over whatever theme shows, and the surface heights above mix their colours
+from the theme. The one look besides Calm is Classic (API-24).
+
+The look rides with the theme choice: `look` in `themeChoice` (`shared/src/user.ts`), kept in
+`user_settings.theme` for every device. `saveTheme` in `server/src/mods/themes.ts` keeps the
+stored look when a choice leaves it out, so picking a theme never turns the look off, and stores
+`look` only while it is `classic`. The EA's and agents' `set_mod_enabled` take a `look` beside
+`theme`. In the browser `applyTheme` sets `data-look="classic"` on `<html>` beside `data-theme`.
+
+`ui/src/components/theme/themes/classic.css` holds the whole look, keyed on that attribute:
+
+- Tokens: the type families, `--text-prose`, `--radius` set to zero, which every `rounded-*`
+  utility derives from, `--container-reading` (the `max-w-reading` column) set to `none`, and
+  flat heights: `--surface-raised` is the card, `--surface-sunken` the muted surface,
+  `--edge-raised` the border colour and every shade transparent, so `shadow-raised` draws a
+  hairline and nothing rounded or raised remains.
+- Data attributes for what tokens cannot say: `data-own-bubble` (the user's message),
+  `data-agent-row` (a row of the agent list) and `data-slot="agent-header"` with
+  `data-status-mark` (the state badge). Its rules are unlayered, so they win over utilities.
+- `calm.css` stays off under the look (`:not([data-look='classic'])`), so Default shows the
+  first palette in `default.css`, and the Default swatch follows it.
+
+Corners therefore come from tokens only: a component writes `rounded-chip`, `rounded-control`,
+`rounded-field`, `rounded-panel`, `rounded-card` or a Tailwind step, never a pixel radius, and
+`rounded-full` stays round in every look. Words that only the Classic look shows, such as the
+drawer buttons' labels in `PanelButtons.tsx`, read `look` from `useTheme()`.
 
 ## Reference values
 

@@ -80,7 +80,7 @@ function Action({
       <Button
         size="sm"
         variant={label === 'Approve' ? 'default' : 'outline'}
-        className={cn('h-8 rounded-[9px] px-3 pointer-coarse:h-11', quiet && CALM_QUIET)}
+        className={cn('h-8 rounded-control px-3 pointer-coarse:h-11', quiet && CALM_QUIET)}
         onClick={onClick}
       >
         {children}
@@ -137,7 +137,7 @@ export function KnowledgeCard({ note, onChanged }: { note: KnowledgeNote; onChan
   return (
     <article
       aria-label={`Note: ${plainLine(note.title)}`}
-      className="space-y-2 border border-border bg-card rounded-[16px] px-4 py-3.5"
+      className="space-y-2 border border-border bg-card rounded-card px-4 py-3.5"
     >
       {editing ? (
         <KnowledgeForm

@@ -26,14 +26,16 @@ export function LaunchColumn({ messages, status, bubble, line }: LaunchColumnPro
         <div className={CALM_COLUMN}>
           <div className="calm-turns space-y-0">
             <div data-testid="first-message" className="space-y-1">
-              <div ref={bubble} className={BUBBLE}>
+              <div ref={bubble} data-own-bubble="" className={BUBBLE}>
                 {first}
               </div>
             </div>
           </div>
           {later.map((text, index) => (
             <div key={`${String(index)}-${text}`} className="mt-4 space-y-1">
-              <div className={BUBBLE}>{text}</div>
+              <div data-own-bubble="" className={BUBBLE}>
+                {text}
+              </div>
             </div>
           ))}
           <div ref={line}>

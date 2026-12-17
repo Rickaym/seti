@@ -134,7 +134,7 @@ export function FloatingWindow({ title, escapeCloses = true, place, onClose, hea
       aria-label={title}
       data-floating-window=""
       style={{ left: frame.x, top: frame.y, width: frame.width, height: frame.height }}
-      className="fixed z-50 flex flex-col border overflow-hidden rounded-[14px] border-input bg-card text-card-foreground shadow-xl"
+      className="fixed z-50 flex flex-col border overflow-hidden rounded-xl border-input bg-card text-card-foreground shadow-xl"
     >
       <div className="flex shrink-0 items-center border-b border-border h-10 gap-0.5 px-1">
         <Hint text="Drag to move. Arrow keys move it, Shift with them resizes it">

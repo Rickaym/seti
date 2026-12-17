@@ -11,7 +11,7 @@ import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
-const SWATCH = 'size-4 shrink-0 pointer-coarse:size-6 rounded-[5px]'
+const SWATCH = 'size-4 shrink-0 pointer-coarse:size-6 rounded-chip'
 const FALLBACK = normalizeAgentColor('blue') ?? ''
 
 function NoneMark({ className }: { className: string }) {
@@ -121,7 +121,7 @@ function ColorChip({
           <span
             aria-hidden
             {...agentColorAttr(color)}
-            className="size-3.5 shrink-0 bg-(--agent-stripe) rounded-[4px]"
+            className="size-3.5 shrink-0 bg-(--agent-stripe) rounded-[calc(var(--radius)*0.4)]"
           />
         )}
         <span className="min-w-0 truncate">{name}</span>

@@ -91,7 +91,7 @@ function PairDialog({ known, onPaired, onClose }: { known: string[]; onPaired: (
           {pairing !== null && image !== null && left > 0 && (
             <>
               <img src={image} alt="Pairing QR code" className="mx-auto size-56 rounded-xl" />
-              <div className="flex items-center gap-1 rounded-[10px] border border-border bg-code py-1 pr-1 pl-3">
+              <div className="flex items-center gap-1 rounded-lg border border-border bg-code py-1 pr-1 pl-3">
                 <code className="min-w-0 flex-1 truncate font-mono text-xs" data-testid="pairing-code">
                   {pairing.code}
                 </code>

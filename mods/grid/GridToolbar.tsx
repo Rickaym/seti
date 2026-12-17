@@ -25,14 +25,14 @@ function panelCount(count: number): string {
 /** A template in miniature: its rows of panels, or one dashed screen for every panel in one. */
 function TemplateThumb({ perScreen, className }: { perScreen: number | null; className?: string }) {
   if (perScreen === null) {
-    return <span aria-hidden="true" className={cn('rounded-[2px] border border-dashed border-current', className)} />
+    return <span aria-hidden="true" className={cn('rounded-xs border border-dashed border-current', className)} />
   }
   return (
     <span aria-hidden="true" className={cn('flex flex-col gap-px', className)}>
       {templateRows(perScreen).map((across, row) => (
         <span key={row} className="flex flex-1 gap-px">
           {Array.from({ length: across }, (_, col) => (
-            <span key={col} className="flex-1 rounded-[1px] bg-current opacity-70" />
+            <span key={col} className="flex-1 rounded-[calc(var(--radius)*0.1)] bg-current opacity-70" />
           ))}
         </span>
       ))}

@@ -56,7 +56,7 @@ function Empty() {
 function Confirm({ onAnswer }: { onAnswer: (text: string) => void }) {
   return (
     <div className="shrink-0 pt-2 px-8 max-md:px-2.5">
-      <div className="mx-auto flex w-full items-center gap-2 max-w-180" role="group" aria-label="Answer">
+      <div className="mx-auto flex w-full items-center gap-2 max-w-reading" role="group" aria-label="Answer">
         <Button
           size="sm"
           onClick={() => {
@@ -283,7 +283,7 @@ export function EaPanel() {
       <ThinkingLine live={replying ? live : null} />
       {calling && (
         <div className="shrink-0 pt-2 px-8 max-md:px-2.5">
-          <div className={cn(COLUMN, 'max-w-180')}>
+          <div className={cn(COLUMN, 'max-w-reading')}>
             <CallCard call={call} touch={touch} />
           </div>
         </div>

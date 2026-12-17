@@ -132,7 +132,7 @@ function DenyNote({ note, onChange }: { note: string; onChange: (note: string) =
         value={note}
         maxLength={2000}
         placeholder="Note if you deny"
-        className="h-8 rounded-[10px] text-ui"
+        className="h-8 rounded-lg text-ui"
         onChange={(e) => {
           onChange(e.target.value)
         }}
@@ -314,7 +314,7 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
         {rules && (
           <p className="text-muted-foreground text-meta">
             Always adds{' '}
-            <span className="font-mono break-all rounded-[5px] border border-border bg-code px-1.5 py-0.5">
+            <span className="font-mono break-all rounded-chip border border-border bg-code px-1.5 py-0.5">
               {request.suggestions.join(', ')}
             </span>
           </p>

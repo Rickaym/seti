@@ -14,7 +14,7 @@ export const CALM_FIELD =
   'min-h-10 resize-none rounded-none border-0 bg-transparent p-0 shadow-none text-prose focus-visible:border-0 focus-visible:ring-0 md:text-prose max-md:-my-2 max-md:min-h-11 max-md:py-2 dark:bg-transparent dark:disabled:bg-transparent disabled:bg-transparent dense:min-h-6 dense:text-ui'
 
 const ROUND =
-  'size-8 rounded-[11px] disabled:bg-primary disabled:text-primary-foreground disabled:opacity-35 pointer-coarse:size-11 pointer-coarse:rounded-[14px]'
+  'size-8 rounded-field disabled:bg-primary disabled:text-primary-foreground disabled:opacity-35 pointer-coarse:size-11 pointer-coarse:rounded-xl'
 
 /** Send in the open agent's colour; neutral while disabled or while the agent needs you. */
 const AGENT_SEND = 'bg-(--agent-send) text-(--agent-send-ink) hover:bg-(--agent-send)/90'
@@ -112,11 +112,11 @@ export function CalmMessageBox({ box, above, attachments, field, bar, hint, belo
       data-composer
       className="agent-focus @container/composer shrink-0 px-8 pt-1.5 pb-4.5 max-md:px-2.5 max-md:pb-2 in-data-agent-frame:px-2 in-data-agent-frame:pb-2"
     >
-      <div className="mx-auto max-w-180 space-y-1">
+      <div className="mx-auto max-w-reading space-y-1">
         <div className="space-y-1 rounded-t-lg bg-background empty:hidden">{above}</div>
         <div
           data-testid="message-box"
-          className="space-y-1 rounded-[22px] bg-surface-raised pt-3.5 pr-3 pb-2.5 pl-4.5 shadow-raised focus-within:ring-[3px] focus-within:ring-(--agent-ring) max-md:pt-2.5 max-md:pr-2 max-md:pb-1.5 max-md:pl-3.5 dense:rounded-2xl dense:pt-2.5 dense:pr-2 dense:pb-1.5 dense:pl-3.5 dense:shadow-lift"
+          className="space-y-1 rounded-3xl bg-surface-raised pt-3.5 pr-3 pb-2.5 pl-4.5 shadow-raised focus-within:ring-[3px] focus-within:ring-(--agent-ring) max-md:pt-2.5 max-md:pr-2 max-md:pb-1.5 max-md:pl-3.5 dense:rounded-2xl dense:pt-2.5 dense:pr-2 dense:pb-1.5 dense:pl-3.5 dense:shadow-lift"
         >
           {attachments}
           {field}

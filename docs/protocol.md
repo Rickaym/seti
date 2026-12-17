@@ -3150,7 +3150,10 @@ agent could not reach something existed in a place nobody looked.
   `thread_replies` on turns `thread_dms` on too unless the same change says otherwise.
 - THR-7: The user, the EA after the user's yes, or the agent itself MAY stop an agent following a
   thread; each stop is audited with who stopped it. An agent's settings list the threads it follows
-  with Stop, and a Slack webhook's card shows both switches and, while one is on and none has
+  with Stop. A row names its chat, and a thread in a chat also says when it started, in the user's
+  time zone: a Slack thread by its ts, a Gmail thread by when the follow started. A follow of a
+  whole channel reads as the channel alone, so two threads in one channel read apart; the ids sit
+  in the row's tooltip. A Slack webhook's card shows both switches and, while one is on and none has
   arrived, that no message event came yet.
 - THR-8: Replies reach agents only through a webhook (THR-2); a poller never reads them. While
   agents that are not archived follow Slack threads and no webhook has `thread_replies` on, an agent's
@@ -5161,6 +5164,21 @@ Optional and off by default: a maintenance session per agent that consolidates i
   the row or button that opens it, and at the meta size under the compact density. A chat's
   message box laps the end of its transcript, so text that scrolls down ends behind the box
   itself and never at a line above it.
+  A Classic look, off by default and switched in Settings, General, Appearance, draws the same
+  frame in the first Seti's manner: every face mono, at a prose size of 15 px; square corners on
+  every control, card, field, message box and code block, with only dots, switches and avatars
+  left round; flat surfaces with hairline edges in place of raised shadows and sunken wells; the
+  transcript and message box across the whole pane; the user's own messages as full-width boxes
+  tinted and edged with the primary colour; agent rows square, divided by hairlines and striped
+  with the agent's colour; the state in the agent's header as an uppercase badge, filled with the
+  primary colour while running and the attention colour while it asks; and Files, Diff and
+  Terminal in the header with their words, which drop where the header runs short of room. The
+  look owns type, corners, depth and message shapes and works with light and dark and with every
+  theme, which keeps its colours; on the Default theme it also brings back the first cool grey
+  blue palette with its blue accent, and the Default swatch shows that palette. Seti keeps the
+  look with the theme for every device, and keeps it when the theme changes; the EA and agents
+  with Full Seti control MAY turn it on or off wherever they may pick the theme. The frame itself
+  does not change: the sidebar, sky bar, Status section and phone tab bar stay as above.
 - API-45: The sidebar's usage row shows the plan of the login in use at a fixed height, so the
   agent list never moves when its numbers change: the 5-hour window as a labelled bar with its
   percent and reset time ("5-hour 62%, resets 4:10 PM") and, when reported, the weekly window as

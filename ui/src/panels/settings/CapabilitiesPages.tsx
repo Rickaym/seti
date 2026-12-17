@@ -81,7 +81,7 @@ function ProbedBody({ view, snapshot, query, onReload, onRefresh }: BodyProps) {
 
 function Probing() {
   return (
-    <div className="flex items-center gap-2 border border-border px-4 py-6 text-sm text-muted-foreground rounded-[1rem] bg-popover">
+    <div className="flex items-center gap-2 border border-border px-4 py-6 text-sm text-muted-foreground rounded-card bg-popover">
       <Loader2 className="size-4 animate-spin" />
       Starting Claude Code and waiting for MCP servers to connect. This takes up to 20 s.
     </div>

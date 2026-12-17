@@ -93,6 +93,7 @@ function CalmAgentRowView({ row, selected, draggable, place, archiving, onOpen }
         <button
           type="button"
           data-row-nav=""
+          data-agent-row=""
           {...agentColorAttr(task.color)}
           draggable={draggable}
           onDragStart={(event) => {

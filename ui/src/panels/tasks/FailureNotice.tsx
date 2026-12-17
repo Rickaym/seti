@@ -61,7 +61,7 @@ function useResetLabel(failure: Failure): string | null {
   return `Resets ${resetClock(when, when.getTime() - now)}.`
 }
 
-const CALM_BUTTON = 'h-8 rounded-[10px] px-3.5 text-ui dense:px-3'
+const CALM_BUTTON = 'h-8 rounded-lg px-3.5 text-ui dense:px-3'
 
 interface NoticeProps {
   failure: Failure
@@ -77,7 +77,7 @@ function Notice({ failure, raw, detail, children }: NoticeProps) {
     <section
       aria-label="Turn failed"
       data-failure={failure.kind}
-      className="border border-destructive/40 mt-4 rounded-[16px] dense:mt-3 dense:rounded-xl dense:px-3.5 dense:py-3 bg-card px-4 py-3.5 text-ui"
+      className="border border-destructive/40 mt-4 rounded-card dense:mt-3 dense:rounded-xl dense:px-3.5 dense:py-3 bg-card px-4 py-3.5 text-ui"
     >
       <div className="flex items-start gap-2">
         <TriangleAlert className="mt-px size-3.5 shrink-0 text-destructive" aria-hidden />

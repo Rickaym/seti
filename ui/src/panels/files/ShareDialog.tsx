@@ -118,7 +118,7 @@ function ShareFacts({ share }: { share: Share }) {
   const last = share.recent_views.at(0)
   return (
     <dl
-      className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs rounded-[10px] bg-accent px-3 py-2.5"
+      className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs rounded-lg bg-accent px-3 py-2.5"
       data-testid="share-facts"
     >
       <dt className="text-muted-foreground">Expires</dt>

@@ -178,4 +178,22 @@ describe('/api/user', () => {
     const { events } = await auditEvents.page(auditQuery.parse({ kind: 'system.theme_changed' }))
     expect(events.map((event) => event.summary)).toContain('Changed the theme to Catppuccin')
   })
+
+  it('keeps the Classic look across theme changes until it is turned off', async () => {
+    const theme = { id: 'default', flavour: null, accent: null }
+    const put = async (body: object) => (await send<UserSettings>('PUT', '/user', { theme: body })).data.theme
+    expect(await put({ ...theme, look: 'classic' })).toEqual({ ...theme, look: 'classic' })
+    const catppuccin = { id: 'catppuccin.catppuccin', flavour: null, accent: null }
+    expect(await put(catppuccin)).toEqual({ ...catppuccin, look: 'classic' })
+    expect(await put({ ...catppuccin, look: 'calm' })).toEqual(catppuccin)
+    expect((await send('PUT', '/user', { theme: { ...theme, look: 'neon' } })).status).toBe(400)
+    const { events } = await auditEvents.page(auditQuery.parse({ kind: 'system.theme_changed' }))
+    expect(events.map((event) => event.summary)).toEqual(
+      expect.arrayContaining([
+        'Changed the theme to Default with the Classic look',
+        'Changed the theme to Catppuccin with the Classic look',
+        'Turned the Classic look off',
+      ]),
+    )
+  })
 })
