@@ -1,3 +1,5 @@
+import { DREAM_AUDIT_KINDS } from './audit-kinds-dream.js'
+
 export const AUDIT_AREAS = [
   'task',
   'agent',
@@ -383,21 +385,6 @@ export const AUDIT_KINDS = [
   'system.runtime_installed',
   'system.runtime_install_failed',
   'system.runtime_removed',
-  'dream.started',
-  'dream.now',
-  'dream.ended',
-  'dream.memory_changed',
-  'dream.reverted',
-  'dream.settings_changed',
-  'dream.opt_changed',
-  'dream.night_planned',
-  'dream.night_ended',
-  'dream.night_missed',
-  'dream.restored',
-  'dream.trash_purged',
-  'dream.tidy_undone',
-  'dream.notes_cleaning',
-  'dream.notes_cleaned',
-  'dream.friction_built',
+  ...DREAM_AUDIT_KINDS,
 ] as const satisfies readonly `${AuditArea}.${string}`[]
 export type AuditKind = (typeof AUDIT_KINDS)[number]
