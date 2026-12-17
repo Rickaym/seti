@@ -9,7 +9,6 @@
 <p align="center"><b>A self-hosted control room for your coding agents.<br>See what needs you, answer it in a tap or out loud, and let the rest keep shipping.</b></p>
 
 <p align="center">
-  <a href="https://rickaym.dev/seti/">Website</a> &middot;
   <a href="docs/setup.md">Setup</a> &middot;
   <a href="docs/security.md">Security</a> &middot;
   <a href="docs/providers.md">Providers</a> &middot;
