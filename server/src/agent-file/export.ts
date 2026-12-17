@@ -81,8 +81,17 @@ async function transcriptEntries(file: string): Promise<TranscriptEntry[]> {
   const kept: TranscriptEntry[] = []
   const chain = exportChain()
   let bytes = 0
+  let at = 0
   for await (const line of transcriptLines(openTranscript(file))) {
-    const entry = chain.add(parsed(line))
+    at += 1
+    const { entry, broken } = chain.add(parsed(line))
+    if (broken !== null) {
+      throw new HttpError(
+        409,
+        `Line ${String(at)} of this agent's transcript is a message Seti cannot carry: it ${broken}. ` +
+          'Nothing was exported.',
+      )
+    }
     if (entry === null) {
       continue
     }

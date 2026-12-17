@@ -340,7 +340,15 @@ between two steps; an interrupt; a hook at subagent start.
   version, sidechain and meta marks, and its message); every other line type (progress, hook
   summaries, memory and other attachments, file backups, titles, tags, modes, settings) and every
   other key (working folder, session id, branch, permission mode, tool-result copies) stays
-  behind. Seti reads the transcript in one pass in the order it was written: a dropped line hands
+  behind. A line carries only what the chat shows, so the moved agent's model reads nothing its
+  user cannot see: meta lines, lines shown only in Claude Code's transcript view, prompts the
+  chat hides or rewrites (those led by a tag such as a system reminder or slash command output),
+  queued prompts of any mode but `prompt`, and text beside tool results stay behind, and a
+  message keeps only its text, tool calls and tool results, not thinking, images or documents.
+  A compaction summary travels: resume needs it and the chat shows it. A user or assistant line
+  that fails these checks for another reason, such as a time outside the window, refuses the
+  export (409) with its line number rather than vanishing; a line that names itself as its parent
+  is exported with no parent. Seti reads the transcript in one pass in the order it was written: a dropped line hands
   its children its nearest kept parent, resolved as it is read; a link to a line not read yet
   resolves to none; and a repeated uuid drops the later line, so the chain holds and the work
   stays linear. Credentials of known shapes in the text are redacted as transcripts are. The file
@@ -365,7 +373,7 @@ between two steps; an interrupt; a hook at subagent start.
   names, each starting with a letter, digit or underscore; a branch, slug, model and version are
   plain words with no spaces); any other format or version refused whole with the version named;
   and every transcript line exactly as an export writes one: a line of another type, a key its
-  type does not allow, a time that is not ISO or lies before 2020 or more than a day ahead, a
+  type does not allow, content the chat would not show (ENT-33), a time that is not ISO or lies before 2020 or more than a day ahead, a
   repeated uuid, or a parent that is not an earlier line refuses the whole file (400). Nothing in
   the file chooses a path, an id, a setting or an access: the new agent gets generated ids, a
   fresh folder of its own as a new agent does (TURN-9), the Claude runtime, and the install's

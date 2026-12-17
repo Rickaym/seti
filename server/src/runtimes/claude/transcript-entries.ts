@@ -1,5 +1,7 @@
+import { isDeepStrictEqual } from 'node:util'
 import { isRecord } from '@seti/shared'
 import { z } from 'zod'
+import { shownLine } from './transcript-shown.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const EARLIEST = Date.UTC(2020, 0, 1)
@@ -30,8 +32,7 @@ const queuedCommand = z.strictObject({
   type: z.literal('queued_command'),
   prompt: content,
   source_uuid: lineId.optional(),
-  commandMode: z.string().max(40).optional(),
-  isMeta: z.boolean().optional(),
+  commandMode: z.literal('prompt').optional(),
 })
 
 /**
@@ -94,13 +95,36 @@ function projected(line: Record<string, unknown>, type: LineType): Record<string
   return out
 }
 
-/** The line as an agent file keeps it, cut to its allowed keys; null for a line that stays behind. */
-export function keptEntry(value: unknown): TranscriptEntry | null {
+/** A transcript line as an export reads it: kept, left behind, or a message Seti cannot carry. */
+export type Exported = { entry: TranscriptEntry; broken: null } | { entry: null; broken: string | null }
+
+const LEFT: Exported = { entry: null, broken: null }
+
+/**
+ * The line as an agent file keeps it: cut to its allowed keys and to what the chat shows. A
+ * user or assistant line failing its checks is `broken`: export reports it, never drops it.
+ */
+export function exportedLine(value: unknown): Exported {
   if (!isRecord(value) || !isLineType(value.type)) {
-    return null
+    return LEFT
   }
   const line = LINES[value.type].safeParse(projected(value, value.type))
-  return line.success ? line.data : null
+  if (!line.success) {
+    const conversation = value.type === 'user' || value.type === 'assistant'
+    return conversation ? { entry: null, broken: issueText(line.error) } : LEFT
+  }
+  const shown = shownLine(line.data)
+  return shown === null ? LEFT : { entry: shown, broken: null }
+}
+
+/** What is wrong with a line, naming only a key of the schema, never one from the file. */
+function issueText(error: z.ZodError): string {
+  const issue = error.issues[0]
+  const key = issue?.path[0]
+  if (issue?.code === 'unrecognized_keys' || typeof key !== 'string') {
+    return 'sets a key agent files do not carry'
+  }
+  return `has a ${key} that is not valid`
 }
 
 /** A checked line of an agent file, or why it was refused, as the end of a sentence. */
@@ -118,12 +142,10 @@ export function strictEntry(value: unknown): Checked {
   }
   const line = LINES[value.type].safeParse(value)
   if (!line.success) {
-    const issue = line.error.issues[0]
-    const key = issue?.path[0]
-    if (issue?.code === 'unrecognized_keys' || typeof key !== 'string') {
-      return refusedLine('sets a key agent files do not carry')
-    }
-    return refusedLine(`has a ${key} that is not valid`)
+    return refusedLine(issueText(line.error))
+  }
+  if (!isDeepStrictEqual(shownLine(line.data), line.data)) {
+    return refusedLine('carries text the chat would not show')
   }
   return { entry: line.data, refusal: null }
 }

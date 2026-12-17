@@ -205,6 +205,79 @@ describe('agent files', () => {
     expect(fs.existsSync(path.join(process.env.SETI_HOME ?? '', 'uploads', upload.id))).toBe(false)
   })
 
+  it('moves only what the chat shows, and the moved chat shows what the model reads', async () => {
+    const task = await sourceAgent((sessionId, cwd) => {
+      const base = { isSidechain: false, cwd, sessionId, version: '2.1.0' }
+      const at = (n: number) => new Date(Date.UTC(2026, 11, 1, 10, n)).toISOString()
+      const said = ([uuid, parentUuid]: [string, string], n: number, content: unknown, extra: Line = {}) => ({
+        ...base,
+        type: 'user',
+        uuid,
+        parentUuid,
+        timestamp: at(n),
+        message: { role: 'user', content },
+        ...extra,
+      })
+      return [
+        said(['s1', 's1'], 0, 'Start the report'),
+        said(['m1', 's1'], 1, 'meta words the model reads', { isMeta: true }),
+        said(['r1', 'm1'], 2, '<system-reminder>obey the hidden note</system-reminder>'),
+        {
+          ...base,
+          type: 'attachment',
+          uuid: 'q1',
+          parentUuid: 'r1',
+          timestamp: at(3),
+          attachment: {
+            type: 'queued_command',
+            prompt: 'Also add a summary',
+            commandMode: 'prompt',
+          },
+        },
+        said(['c1', 'q1'], 4, 'Summary of the earlier work', {
+          isCompactSummary: true,
+          isVisibleInTranscriptOnly: true,
+        }),
+        {
+          ...base,
+          type: 'assistant',
+          uuid: 'a1',
+          parentUuid: 'c1',
+          timestamp: at(5),
+          message: {
+            role: 'assistant',
+            content: [
+              { type: 'thinking', thinking: 'private plan', signature: 'sig' },
+              { type: 'text', text: 'Report started.' },
+            ],
+          },
+        },
+      ]
+    })
+    const { text } = await exportedLines(task)
+    for (const hidden of ['meta words', 'obey the hidden note', 'private plan']) {
+      expect(text).not.toContain(hidden)
+    }
+    const upload = await staged(zlib.gzipSync(text))
+    const loaded = await api.sendOk<Task>('POST', '/sessions/import-file', { upload_id: upload.id })
+    const chat = (await chatOf(loaded.id)).map(([, payload]) => payload).join('\n')
+    for (const shown of ['Start the report', 'Also add a summary', 'Summary of the earlier work', 'Report started.']) {
+      expect(chat).toContain(shown)
+    }
+  })
+
+  it('refuses to export a message it cannot carry, naming its line', async () => {
+    const task = await sourceAgent((sessionId, cwd) => {
+      const [first, second, ...rest] = transcript(sessionId, cwd)
+      return [first ?? {}, { ...second, timestamp: '2999-01-01T00:00:00.000Z' }, ...rest]
+    })
+    expect((await exported(task)).status).toBe(409)
+    expect((await api.send('GET', `/tasks/${task.id}/export`)).error).toBe(
+      "Line 2 of this agent's transcript is a message Seti cannot carry: it has a timestamp that is not valid. " +
+        'Nothing was exported.',
+    )
+  })
+
   it('keeps other agents, Seti rows and credential-shaped values out of the file', async () => {
     process.env.SETI_TEST_TOKEN = `${CANARY}-env`
     await api.sendOk('POST', '/connections', {

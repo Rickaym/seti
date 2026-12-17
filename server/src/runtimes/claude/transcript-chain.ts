@@ -1,4 +1,4 @@
-import { keptEntry, parentOf, uuidOf, type TranscriptEntry } from './transcript-entries.js'
+import { exportedLine, parentOf, uuidOf, type Exported, type TranscriptEntry } from './transcript-entries.js'
 
 /**
  * Builds an agent file's lines from a transcript in one pass, in the order it was written. A line
@@ -15,29 +15,33 @@ export function exportChain() {
     }
     return kept.has(link) ? link : (dropped.get(link) ?? null)
   }
+  const left: Exported = { entry: null, broken: null }
   return {
-    /** The line as the file keeps it, links resolved; null when it stays behind. */
-    add(value: unknown): TranscriptEntry | null {
+    /** The line as the file keeps it, links resolved; why not when it is a broken message. */
+    add(value: unknown): Exported {
       const uuid = uuidOf(value)
       if (uuid !== null && (kept.has(uuid) || dropped.has(uuid))) {
-        return null
+        return left
       }
-      const entry = keptEntry(value)
+      const line = exportedLine(value)
+      const { entry } = line
       if (entry === null) {
         if (uuid !== null) {
           dropped.set(uuid, above(parentOf(value)))
         }
-        return null
+        return line
       }
       if (entry.type === 'summary') {
         const leaf = entry.leafUuid
-        return typeof leaf === 'string' && dropped.has(leaf)
-          ? { ...entry, leafUuid: dropped.get(leaf) ?? undefined }
-          : entry
+        const relinked = typeof leaf === 'string' && dropped.has(leaf) ? (dropped.get(leaf) ?? undefined) : leaf
+        return { entry: { ...entry, leafUuid: relinked }, broken: null }
+      }
+      const parents = {
+        parentUuid: above(entry.parentUuid),
+        ...(entry.logicalParentUuid === undefined ? {} : { logicalParentUuid: above(entry.logicalParentUuid) }),
       }
       kept.add(String(entry.uuid))
-      const logical = entry.logicalParentUuid === undefined ? {} : { logicalParentUuid: above(entry.logicalParentUuid) }
-      return { ...entry, parentUuid: above(entry.parentUuid), ...logical }
+      return { entry: { ...entry, ...parents }, broken: null }
     },
   }
 }

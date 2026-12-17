@@ -731,7 +731,9 @@ you can export or load one; the EA, agents, mods and paired devices are refused.
 A file from someone else is untrusted input. Seti checks it strictly and the agent it makes gets
 your install's defaults, a fresh folder and no access of its own, but the conversation itself is
 what the model reads next: a hostile file can carry instructions that steer the agent once you
-message it. Load only files you exported yourself or got from someone you trust.
+message it. Seti refuses a file that holds text its chat would not show, so what steers the agent
+is in the moved chat for you to read before you send the first message. Load only files you
+exported yourself or got from someone you trust.
 
 ## Gemini agents
 
