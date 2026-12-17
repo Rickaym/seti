@@ -91,8 +91,11 @@ describe('an answer to a card', () => {
 
     live.running.delete(id)
     await deskTurnEnded(id, 'idle')
+    const older = JSON.parse((await showCard(id, { ...CARD, ask: { choices: ['A', 'B'] } })).text) as {
+      card_id: number
+    }
     await showCard(id, { ...CARD, ask: { fields: ['team'], submit: 'Send' } })
-    const stale = await send(id, { card: asking.card_id, choice: 'No' })
+    const stale = await send(id, { card: older.card_id, choice: 'A' })
     expect(stale.status).toBe(409)
     expect(await stale.text()).toContain('no longer takes answers')
   })
@@ -110,5 +113,27 @@ describe('an answer to a card', () => {
     const [row] = await sql<{ action: string }[]>`SELECT action FROM desk_submission
       WHERE task_id = ${id} ORDER BY id DESC LIMIT 1`
     expect(row?.action).toBe(`card:${String(asking.card_id)}`)
+  })
+
+  it('takes one answer per card: two taps at once start one turn, and a later repeat is refused', async () => {
+    const id = await withDesk()
+    const asking = JSON.parse((await showCard(id, { ...CARD, ask: { choices: ['Yes', 'No'] } })).text) as {
+      card_id: number
+    }
+    const both = await Promise.all([
+      send(id, { card: asking.card_id, choice: 'Yes' }),
+      send(id, { card: asking.card_id, choice: 'No' }),
+    ])
+    expect(both.map((res) => res.status).toSorted((a, b) => a - b)).toEqual([200, 409])
+    expect(live.sent).toHaveLength(1)
+    expect((await thread(id)).cards.at(-1)).toMatchObject({ id: asking.card_id, answered: true })
+
+    live.running.delete(id)
+    await deskTurnEnded(id, 'idle')
+    await deskTurnEnded(id, 'idle')
+    const later = await send(id, { card: asking.card_id, choice: 'No' })
+    expect(later.status).toBe(409)
+    expect(await later.text()).toContain('This card was answered already')
+    expect(live.sent.filter((prompt) => prompt.includes('a reply to card'))).toHaveLength(1)
   })
 })

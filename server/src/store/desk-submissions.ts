@@ -28,6 +28,8 @@ export interface SubmissionCounts {
 }
 
 interface NewSubmission {
+  /** The card this answers, which takes one answer. */
+  card?: number
   person: string
   action: string
   values: Record<string, unknown>
@@ -44,10 +46,17 @@ export const deskSubmissions = {
     taskId: string,
     entry: NewSubmission,
     refuse: (counts: SubmissionCounts) => R | null,
-  ): Promise<{ id: number } | { refused: R }> =>
+  ): Promise<{ id: number } | { refused: R } | { answered: true }> =>
     transaction(async (tx) => {
       const lock = `desk-submission:${taskId}`
       await tx`SELECT pg_advisory_xact_lock(hashtext(${lock}))`
+      if (entry.card !== undefined) {
+        const [card] = await tx<{ answered_by: number | null }[]>`SELECT answered_by FROM desk_card
+          WHERE task_id = ${taskId} AND id = ${entry.card}`
+        if (card?.answered_by !== null) {
+          return { answered: true as const }
+        }
+      }
       const at = Date.parse(entry.at)
       const hour = new Date(at - HOUR_MS).toISOString()
       const day = new Date(at - DAY_MS).toISOString()
@@ -70,7 +79,11 @@ export const deskSubmissions = {
         VALUES (${taskId}, ${entry.person}, ${entry.action}, ${JSON.stringify(entry.values)}::text::jsonb,
           'waiting', ${entry.at})
         RETURNING id`
-      return { id: row?.id ?? 0 }
+      const id = row?.id ?? 0
+      if (entry.card !== undefined) {
+        await tx`UPDATE desk_card SET answered_by = ${id} WHERE task_id = ${taskId} AND id = ${entry.card}`
+      }
+      return { id }
     }),
   /** Ends every waiting submission of the agent, or those sent before `before`; their ids. */
   closeWaiting: async (taskId: string, at: string, before?: string): Promise<number[]> =>

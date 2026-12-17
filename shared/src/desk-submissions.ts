@@ -99,6 +99,8 @@ export interface DeskThreadCard {
   id: number
   card: unknown
   submission_id: number | null
+  /** It asked, and someone answered it; it takes no other answer. */
+  answered: boolean
   created_at: string
   updated_at: string
 }

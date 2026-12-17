@@ -242,5 +242,6 @@ async def test_reading_a_desk_that_is_on_tells_what_is_on_it(tools: EaTools, fak
     }
     read = (await tools.call("set_agent_role", {"task": "logout"})).text
     assert (
-        'On the desk: 2 cards and 2 submissions, 1 waiting. The newest card is "Parking on day one".' in read
-    )
+        "On the desk: 2 cards and 2 submissions, 1 waiting. The newest card, written by the agent, "
+        'is titled "Parking on day one".'
+    ) in read

@@ -9,6 +9,7 @@ import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { navigate } from '@/lib/route'
 import { DeskCardView } from './DeskCardView'
 import { DeskForm } from './DeskForm'
+import { agentWords } from './agent-mark'
 import { useDeskThread } from './useDeskThread'
 
 const timeOf = (at: string) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -70,7 +71,7 @@ function Conversation({ thread, onSent }: { thread: DeskThread; onSent: () => vo
           agent={thread.title}
           entry={entry}
           fields={thread.fields}
-          live={entry.id === live && !thread.working}
+          live={entry.id === live && !thread.working && !entry.answered}
           onSent={onSent}
         />
       ),
@@ -93,7 +94,7 @@ function Conversation({ thread, onSent }: { thread: DeskThread; onSent: () => vo
       {thread.working && (
         <p role="status" className="flex items-center gap-2 px-1.5 text-ui text-muted-foreground">
           <LoaderCircle className="size-3.5 text-(--agent)" aria-hidden />
-          {thread.title} is working on it
+          {agentWords(thread.title)} is working on it
         </p>
       )}
     </div>
@@ -108,7 +109,7 @@ export function DeskPage({ taskId }: { taskId: string }) {
   useLayoutEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight })
   }, [count, thread?.working])
-  const title = thread?.title ?? 'Desk'
+  const title = thread === null ? 'Desk' : agentWords(thread.title)
   return (
     <div {...agentColorAttr(thread?.color ?? null)} className="flex h-full min-h-0 flex-col bg-(--agent-room)">
       <CalmPageBar

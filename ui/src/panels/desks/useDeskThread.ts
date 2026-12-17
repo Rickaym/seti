@@ -1,42 +1,54 @@
 import type { DeskThread } from '@seti/shared'
-import { useCallback, useEffect, useState } from 'react'
-import { apiGet, errorText } from '@/api'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { errorText } from '@/api'
+import { getIfChanged } from '@/lib/conditional-get'
 
-/** How often an open desk reads its conversation again while the page shows. */
-const EVERY_MS = 3000
+/** How often an open desk asks whether its conversation changed: often while a turn works. */
+const WORKING_MS = 3000
+const IDLE_MS = 10_000
 
-/** The desk's thread, read now, again every few seconds while the page is visible, and on reload. */
+/**
+ * The desk's thread, read now and again while the page is visible: every few seconds while a
+ * submission's turn works, less often otherwise. Each read sends the tag of the thread it holds,
+ * so an unchanged thread costs a 304 with no body.
+ */
 export function useDeskThread(taskId: string) {
   const [thread, setThread] = useState<DeskThread | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [asked, setAsked] = useState(0)
+  const tag = useRef<string | null>(null)
+  const working = thread?.working === true
   useEffect(() => {
-    let live = true
+    const stop = new AbortController()
     const read = () => {
-      apiGet<DeskThread>(`/tasks/${taskId}/desk/thread`)
+      getIfChanged(`/tasks/${taskId}/desk/thread`, tag.current, stop.signal)
         .then((found) => {
-          if (live) {
-            setThread(found)
-            setError(null)
+          if (found !== null) {
+            tag.current = found.etag
+            setThread(found.data as DeskThread)
           }
+          setError(null)
         })
         .catch((e: unknown) => {
-          if (live) {
+          if (!stop.signal.aborted) {
             setError(errorText(e))
           }
         })
     }
     read()
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        read()
-      }
-    }, EVERY_MS)
+    const timer = window.setInterval(
+      () => {
+        if (document.visibilityState === 'visible') {
+          read()
+        }
+      },
+      working ? WORKING_MS : IDLE_MS,
+    )
     return () => {
-      live = false
+      stop.abort()
       window.clearInterval(timer)
     }
-  }, [taskId, asked])
+  }, [taskId, asked, working])
   const reload = useCallback(() => {
     setAsked((n) => n + 1)
   }, [])

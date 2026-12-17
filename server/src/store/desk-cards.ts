@@ -5,6 +5,8 @@ export interface DeskCardRow {
   id: number
   card: unknown
   submission_id: number | null
+  /** It asked, and someone answered it. */
+  answered: boolean
   created_at: string
   updated_at: string
 }
@@ -40,13 +42,17 @@ export const deskCards = {
   /** The agent's newest cards, oldest first, as the desk shows them. */
   recent: async (taskId: string, limit: number): Promise<DeskCardRow[]> =>
     (
-      await sql<DeskCardRow[]>`SELECT id, card, submission_id, created_at, updated_at FROM desk_card
-        WHERE task_id = ${taskId} ORDER BY id DESC LIMIT ${limit}`
+      await sql<
+        DeskCardRow[]
+      >`SELECT id, card, submission_id, answered_by IS NOT NULL AS answered, created_at, updated_at
+        FROM desk_card WHERE task_id = ${taskId} ORDER BY id DESC LIMIT ${limit}`
     ).toReversed(),
   get: async (taskId: string, id: number): Promise<DeskCardRow | undefined> =>
     (
-      await sql<DeskCardRow[]>`SELECT id, card, submission_id, created_at, updated_at FROM desk_card
-        WHERE task_id = ${taskId} AND id = ${id}`
+      await sql<
+        DeskCardRow[]
+      >`SELECT id, card, submission_id, answered_by IS NOT NULL AS answered, created_at, updated_at
+        FROM desk_card WHERE task_id = ${taskId} AND id = ${id}`
     ).at(0),
   /** The newest of the agent's cards that asks people something, the only one that takes answers. */
   latestAsking: async (taskId: string): Promise<number | null> =>

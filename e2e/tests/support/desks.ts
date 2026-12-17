@@ -31,7 +31,11 @@ export const PAGE_DESK = {
 }
 
 /** An idle agent whose desk is on, with a welcome card and a card that asks a choice. */
-export async function seedDeskAgent(page: Page, title: string): Promise<string> {
+export async function seedDeskAgent(
+  page: Page,
+  title: string,
+  asking: { title: string; choices: string[] } = { title: 'Monitors for home', choices: ['Yes', 'No'] },
+): Promise<string> {
   const id = randomUUID()
   const db = openSeedDb()
   await db.idleTask(id, title, paths.checkout, new Date().toISOString())
@@ -51,11 +55,7 @@ export async function seedDeskAgent(page: Page, title: string): Promise<string> 
         },
       ],
     },
-    {
-      title: 'Monitors for home',
-      blocks: [{ kind: 'text', text: 'Acme lends one.' }],
-      ask: { choices: ['Yes', 'No'] },
-    },
+    { title: asking.title, blocks: [{ kind: 'text', text: 'Acme lends one.' }], ask: { choices: asking.choices } },
   ]
   for (const [n, card] of cards.entries()) {
     await db.run(

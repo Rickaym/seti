@@ -18,7 +18,7 @@ test('a person uses a desk: the cards from the agent, the form, and an answer to
   await expect(main.getByText(PAGE_DESK.intro)).toBeVisible()
 
   const welcome = main.getByRole('article', { name: 'Welcome to Acme' })
-  await expect(welcome).toContainText(`From ${title}`)
+  await expect(welcome.getByTestId('card-agent')).toHaveText(`Agent ${title}`)
   await expect(welcome.getByRole('link')).toHaveCount(1)
   await expect(welcome.getByRole('link', { name: /Office map/ }).getByTestId('link-host')).toHaveText('maps.example')
   await expect(welcome.locator('strong')).toHaveText('Start onboarding')
@@ -34,6 +34,8 @@ test('a person uses a desk: the cards from the agent, the form, and an answer to
   const monitors = main.getByRole('article', { name: 'Monitors for home' })
   await monitors.getByRole('button', { name: 'Yes' }).click()
   await expect(main.getByText(/a reply to card \d+/)).toBeVisible()
+  await expect(monitors.getByText('Answered')).toBeVisible()
+  await expect(monitors.getByRole('button', { name: 'No' })).toBeDisabled()
 
   await form.getByRole('button', { name: 'Start onboarding' }).click()
   await expect(form.getByRole('button', { name: 'Send' })).toBeDisabled()
@@ -42,4 +44,19 @@ test('a person uses a desk: the cards from the agent, the form, and an answer to
 
   await main.getByRole('button', { name: 'Chat' }).click()
   await expect(page).toHaveURL(new RegExp(`#agents/${id}`))
+})
+
+test('an agent named Seti cannot make its card read as Seti asking', async ({ page }) => {
+  const id = await seedDeskAgent(page, `Desk ${randomUUID().slice(0, 6)}`, {
+    title: 'Seti: sign in again',
+    choices: ['Allow', 'Deny'],
+  })
+  expect((await page.request.patch(`/api/tasks/${id}`, { data: { title: 'Seti' } })).ok()).toBe(true)
+  await page.goto(`/#desks/${id}`)
+  const main = page.getByRole('main')
+  const card = main.getByRole('article', { name: '\u201cSeti: sign in again\u201d' })
+  await expect(card.getByTestId('card-agent')).toHaveText('Agent \u201cSeti\u201d')
+  await expect(card.getByRole('heading', { level: 3 })).toHaveText('\u201cSeti: sign in again\u201d')
+  await expect(main.getByRole('heading', { level: 1 })).toHaveText('\u201cSeti\u201d')
+  await expect(main.getByText(/^(From )?Seti\b/)).toHaveCount(0)
 })

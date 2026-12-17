@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { DeskFields } from './DeskFields'
 import { DeskText } from './DeskText'
+import { agentWords } from './agent-mark'
 import { sendToDesk } from './desk-send'
 import { ready, submittedValues, type DeskValues } from './desk-values'
 
@@ -157,14 +158,16 @@ interface DeskCardViewProps {
 }
 
 /**
- * One card the agent showed, under a fixed "From <agent>" header the card cannot change: its
- * title, its blocks, and what it asks while it is the desk's newest question.
+ * One card the agent showed, under a header the card cannot change: the agent's colour, the word
+ * Agent and its name, quoted when it starts like Seti, so no card reads as Seti's own. Then its
+ * title, its blocks, and what it asks while it is the desk's newest question and unanswered.
  */
 export function DeskCardView({ taskId, agent, entry, fields, live, onSent }: DeskCardViewProps) {
   if (!isCard(entry.card)) {
     return null
   }
-  const { title, blocks, ask } = entry.card
+  const { blocks, ask } = entry.card
+  const title = agentWords(entry.card.title)
   return (
     <article
       aria-label={title}
@@ -172,7 +175,9 @@ export function DeskCardView({ taskId, agent, entry, fields, live, onSent }: Des
     >
       <header className="flex items-center gap-2 text-meta text-muted-foreground">
         <span aria-hidden className="size-2 shrink-0 rounded-full bg-(--agent)" />
-        <span className="truncate">From {agent}</span>
+        <span data-testid="card-agent" className="min-w-0 truncate">
+          <span className="font-medium text-foreground">Agent</span> {agentWords(agent)}
+        </span>
         <span aria-hidden>{'\u00b7'}</span>
         <time dateTime={entry.updated_at}>{timeOf(entry.updated_at)}</time>
       </header>
@@ -183,6 +188,7 @@ export function DeskCardView({ taskId, agent, entry, fields, live, onSent }: Des
       {ask !== undefined && (
         <CardAsk taskId={taskId} cardId={entry.id} ask={ask} fields={fields} live={live} onSent={onSent} />
       )}
+      {ask !== undefined && entry.answered && <p className="text-meta text-muted-foreground">Answered</p>}
     </article>
   )
 }

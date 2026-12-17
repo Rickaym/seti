@@ -13,11 +13,13 @@ import { deskSubmissions } from './store/desk-submissions.js'
 /** The prefix of the stored action of an answer to a card, before the card's id. */
 export const CARD_ACTION = 'card:'
 
-/** What a submission does once checked: its stored action, its label and its values. */
+/** What a submission does once checked: its stored action, its label, its values and its card. */
 interface Checked {
   action: string
   label: string
   values: Record<string, unknown>
+  /** The card it answers, for an answer to one. */
+  card?: number
 }
 
 function parsedValues(schema: ReturnType<typeof fieldValues>['schema'], values: unknown): Record<string, unknown> {
@@ -45,6 +47,9 @@ async function checkedAnswer(
   if (card === undefined) {
     throw new HttpError(404, `This desk has no card ${String(input.card)}`)
   }
+  if (card.answered) {
+    throw new HttpError(409, 'This card was answered already')
+  }
   if ((await deskCards.latestAsking(taskId)) !== card.id) {
     throw new HttpError(409, 'This card no longer takes answers; use the form below')
   }
@@ -58,13 +63,13 @@ async function checkedAnswer(
     if (!('choices' in ask) || !ask.choices.includes(input.choice)) {
       throw new HttpError(400, 'Pick one of the choices on the card')
     }
-    return { action: `${CARD_ACTION}${String(card.id)}`, label, values: { choice: input.choice } }
+    return { action: `${CARD_ACTION}${String(card.id)}`, label, values: { choice: input.choice }, card: card.id }
   }
   if (!('fields' in ask)) {
     throw new HttpError(400, 'This card asks for a choice, not fields')
   }
   const values = parsedValues(fieldValues(definition, ask.fields).schema, input.values)
-  return { action: `${CARD_ACTION}${String(card.id)}`, label, values }
+  return { action: `${CARD_ACTION}${String(card.id)}`, label, values, card: card.id }
 }
 
 /** The submission checked against the stored desk: an action and its fields, or a card's answer. */

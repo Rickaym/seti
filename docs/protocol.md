@@ -877,10 +877,12 @@ cards, on the Desks page.
   message from the user, and cannot change the agent's access. The brief MUST NOT be able to open
   or close that frame or any update frame (UPD-13); fullwidth and other look-alikes of `<`, `>`,
   `/` and the hyphen are read as ASCII before that check.
-- DSK-9: A client that draws agent cards for people MUST give every card a fixed "From <agent>"
-  header the card cannot change, show each link's stored host beside its label, draw no image or
-  HTML in card text and link nothing in it, email addresses included, and draw Seti's own request
-  cards in a frame no agent card can reproduce.
+- DSK-9: A client that draws agent cards for people MUST give every card a header the card cannot
+  change: the agent's colour and the word "Agent" before the agent's name, a name or card title
+  that starts like "Seti" (any case, width or look-alike letters) shown quoted, never bare. It MUST
+  show each link's stored host beside its label, draw no image or HTML in card text and link
+  nothing in it, email addresses included, and draw Seti's own request cards in a frame no agent
+  card can reproduce.
 - DSK-8: An agent MAY propose a whole desk for itself with `request_change` kind `desk`; the card
   shows the actions with their fields, the intro and the brief, and says so when the desk is on,
   since Allow then makes the brief live from the agent's next turn. Only the user's Allow saves it, as
@@ -919,17 +921,19 @@ cards, on the Desks page.
   (`task.desk_unanswered`). One with a card ends answered.
 - DSK-14: The Desks section lists the desks that are on, of agents not archived
   (`GET /api/desks`), and opens one as its page: the desk's intro, the agent's cards and what
-  people sent, oldest first and read again every few seconds (`GET /api/tasks/:id/desk/thread`,
-  the newest 200 cards and 100 submissions), a working line while a submission's turn runs, and the
-  form in place of the message box: the actions as buttons, the picked one's fields, and Send,
+  people sent, oldest first (`GET /api/tasks/:id/desk/thread`, the newest 200 cards and 100
+  submissions), read again every 3 seconds while a submission's turn works and every 10 otherwise,
+  each read sending the tag of the thread it holds so an unchanged one answers 304; a working line
+  while a submission's turn runs; and the form in place of the message box: the actions as buttons, the picked one's fields, and Send,
   which stays off until every required field has a value. Every desk shows that everyone who uses
   it sees the conversation, and a Chat button opens the agent's chat. The page draws cards as
   DSK-9 says and works in full on a phone. The EA reads what is on a desk with `set_agent_role`.
 - DSK-15: A person MAY answer the card that asks: `{card, choice}` with one of its own choices, or
   `{card, values}` with the desk's fields it names, checked as DSK-10 checks a form. Only the desk's
   newest card that asks takes answers, and a card that answers a submission takes them only from
-  that submission's person. An answer is a submission like any other (DSK-11 to DSK-13), named to
-  the agent as a reply to that card.
+  that submission's person. A card takes one answer: Seti records it under the agent's lock, so a
+  second tap or tab, at once or later, is refused with 409 and starts no turn. An answer is a
+  submission like any other (DSK-11 to DSK-13), named to the agent as a reply to that card.
 
 ## 4. Turn lifecycle
 

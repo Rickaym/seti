@@ -6,6 +6,7 @@ import { CalmPageBar } from '@/components/CalmPageBar'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { navigate } from '@/lib/route'
 import { DeskPage } from './DeskPage'
+import { agentWords } from './agent-mark'
 
 /** The desks that are on, each opening its page. */
 function DeskList() {
@@ -43,7 +44,7 @@ function DeskList() {
             >
               <ConciergeBell className="size-4 shrink-0 text-(--agent)" aria-hidden />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-ui font-medium text-foreground">{desk.title}</span>
+                <span className="block truncate text-ui font-medium text-foreground">{agentWords(desk.title)}</span>
                 {desk.intro !== '' && (
                   <span className="block truncate text-meta text-muted-foreground">{desk.intro}</span>
                 )}

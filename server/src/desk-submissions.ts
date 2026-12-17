@@ -148,9 +148,12 @@ export async function submitDesk(taskId: string, input: DeskSubmissionInput): Pr
   if (desk === null || !enabled) {
     throw new HttpError(409, 'This desk is off')
   }
-  const { action, label, values } = await checkedSubmission(task.id, desk.definition, input, person)
-  const entry = { person, action, values, at: now() }
+  const { action, label, values, card } = await checkedSubmission(task.id, desk.definition, input, person)
+  const entry = { person, action, values, at: now(), ...(card === undefined ? {} : { card }) }
   const added = await deskSubmissions.add(task.id, entry, refusalOf)
+  if ('answered' in added) {
+    throw new HttpError(409, 'This card was answered already')
+  }
   if ('refused' in added) {
     throw refused(added.refused)
   }

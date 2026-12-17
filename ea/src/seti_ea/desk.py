@@ -47,7 +47,7 @@ async def thread_line(seti: SetiClient, task: Mapping[str, Any]) -> str:
     waiting = sum(1 for s in submissions if s.get("state") == "waiting")
     newest = cards[-1].get("card") if cards else None
     title = clip(str(newest.get("title", "")), 80) if isinstance(newest, dict) else ""
-    latest = f' The newest card is "{title}".' if title else ""
+    latest = f' The newest card, written by the agent, is titled "{title}".' if title else ""
     return (
         f" On the desk: {plural(len(cards), 'card')} and {plural(len(submissions), 'submission')}, "
         f"{waiting} waiting.{latest}"
