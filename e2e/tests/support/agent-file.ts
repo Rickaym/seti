@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import type { APIRequestContext, Download } from '@playwright/test'
+import type { APIRequestContext, Download, Page } from '@playwright/test'
 import type { AuditPage, Task } from '@seti/shared'
 import { paths } from './env.js'
 import { apiData, expect } from './fixtures.js'
@@ -94,4 +94,17 @@ export async function expectAudited(request: APIRequestContext, source: Task, lo
   const event = imported.events.find((each) => each.subject_id === loaded.id)
   expect(event?.detail).toMatchObject({ lines: 2, messages: 2 })
   expect(JSON.stringify(event)).not.toContain(prompt)
+}
+
+/** Holds the page's export request until `release`, so the test sees Export while it prepares. */
+export async function holdExport(page: Page): Promise<() => void> {
+  let release = (): void => undefined
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/tasks/*/export', async (route) => {
+    await gate
+    await route.continue()
+  })
+  return release
 }

@@ -1,6 +1,7 @@
 import type { Answer, CalendarEvent, Guest, Provider } from './presence.js'
 import { guestKey } from './self-key.js'
-import type { MusicRead } from './spotify.js'
+import type { MusicRead } from './spotify-schedule.js'
+import type { MusicSource } from './spotify.js'
 
 const MIN = 60_000
 
@@ -97,19 +98,66 @@ export const demoProvider = (): Provider => ({
   read: async (now) => Promise.resolve({ ok: true, events: demoDay(now) }),
 })
 
-const DEMO_TRACK_MS = 225_000
+/** Two made-up covers, each a 2 by 2 PNG the card draws as a soft gradient. */
+const DUSK =
+  'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR42mPQM4mr8MhjOJIX8mZVAgAgDAVr8x978wAAAABJRU5ErkJggg=='
+const DAWN =
+  'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR42mNwa+qZtm8Vg0ZAXt60fQAo/gX7eRFDTwAAAABJRU5ErkJggg=='
 
-/** A made-up track that plays on a loop, in place of Spotify under the same demo switch. */
-export const demoMusic = async (): Promise<MusicRead> =>
-  Promise.resolve({
-    ok: true,
-    playing: {
-      kind: 'track',
-      title: 'Long Drive Home',
-      by: 'The Placeholders',
-      playing: true,
-      progress_ms: Date.now() % DEMO_TRACK_MS,
-      duration_ms: DEMO_TRACK_MS,
-      key: 'track:demo',
+const DEMO_TRACKS = [
+  { id: 'demo-1', title: 'Long Drive Home', by: 'The Placeholders', duration: 225_000, cover: DUSK },
+  { id: 'demo-2', title: 'Paper Lanterns', by: 'Avery and the Examples', duration: 192_000, cover: DAWN },
+] as const
+
+const DEMO_LOOP_MS = DEMO_TRACKS.reduce((sum, track) => sum + track.duration, 0)
+
+/** Where the demo starts: 25 seconds before the first track ends, so a change of song comes soon. */
+const DEMO_START_MS = 200_000
+
+/** The demo track at `at` into the loop, and how far into it. */
+function demoAt(at: number): { track: (typeof DEMO_TRACKS)[number]; progress: number } {
+  let left = at % DEMO_LOOP_MS
+  for (const track of DEMO_TRACKS) {
+    if (left < track.duration) {
+      return { track, progress: left }
+    }
+    left -= track.duration
+  }
+  return { track: DEMO_TRACKS[0], progress: 0 }
+}
+
+/**
+ * Two made-up tracks on a loop with their covers, in place of Spotify under the same demo switch,
+ * starting near the first one's end each time the source is turned on; nothing reaches a network.
+ */
+export function demoMusic(): MusicSource {
+  let started: number | null = null
+  return {
+    demo: true,
+    read: async (): Promise<MusicRead> => {
+      const now = Date.now()
+      started ??= now
+      const { track, progress } = demoAt(now - started + DEMO_START_MS)
+      return Promise.resolve({
+        ok: true,
+        playing: {
+          kind: 'track',
+          title: track.title,
+          by: track.by,
+          playing: true,
+          progress_ms: progress,
+          duration_ms: track.duration,
+          key: `track:${track.id}`,
+          coverUrl: `demo:${track.id}`,
+        },
+      })
     },
-  })
+    image: async (url) => {
+      const track = DEMO_TRACKS.find((one) => `demo:${one.id}` === url)
+      return Promise.resolve(track === undefined ? null : { type: 'image/png', base64: track.cover })
+    },
+    reset: () => {
+      started = null
+    },
+  }
+}

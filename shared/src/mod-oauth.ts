@@ -49,6 +49,22 @@ const readablePath = z.strictObject({
     .default([]),
 })
 
+/** A folder of images on its own host, such as album covers: plain segments ending in a slash. */
+const imageFolder = z
+  .string()
+  .max(100)
+  .regex(/^(?:\/[A-Za-z0-9._~-]+){1,6}\/$/, 'An image folder is like /image/, of letters, digits and . _ ~ -')
+  .refine((path) => !path.split('/').some((part) => part === '.' || part === '..'), 'A folder has no . or .. part')
+
+/**
+ * Where a provider's answers point to images, such as Spotify's album covers on i.scdn.co: one
+ * host and one folder whose files a mod may GET with no token through `oauth.image`.
+ */
+const imageHost = z.strictObject({
+  host: z.string().regex(HOST_NAME, 'Name the image host, such as i.example.com'),
+  folder: imageFolder,
+})
+
 /** A sign-in the control room runs and holds for a mod, and the GET paths it may read with it. */
 export const modOauthProvider = z.strictObject({
   id: z.string().min(2).max(30).regex(LOWER_ID, 'A provider id is lowercase words joined by -'),
@@ -67,6 +83,7 @@ export const modOauthProvider = z.strictObject({
     .min(1)
     .max(10)
     .refine((paths) => new Set(paths.map((one) => one.path)).size === paths.length, 'Name each path once'),
+  images: imageHost.optional(),
 })
 export type ModOauthProvider = z.output<typeof modOauthProvider>
 
@@ -87,7 +104,9 @@ export function oauthProviderWords(provider: ModOauthProvider): string {
   const tokens = new URL(provider.token).hostname
   const where = tokens === signIn ? `sign-in at ${signIn}` : `sign-in at ${signIn}, tokens at ${tokens}`
   const urls = provider.paths.map((one) => pathWords(provider.api, one)).join(', ')
-  return `${provider.label} (scopes ${provider.scopes.join(', ')}; ${where}; only ${urls})`
+  const images =
+    provider.images === undefined ? '' : `; images from https://${provider.images.host}${provider.images.folder}`
+  return `${provider.label} (scopes ${provider.scopes.join(', ')}; ${where}; only ${urls}${images})`
 }
 
 /** The providers an oauth.read grant names. */

@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {
   expectAudited,
+  holdExport,
   importMoved,
   loadedAgent,
   savedFile,
@@ -62,6 +63,26 @@ test('exports an agent from its More menu and loads the file back as a new agent
   await expect(pane.getByText(session.prompt)).toBeVisible()
   await expect(pane.getByText(session.reply)).toBeVisible()
   await expectAudited(page.request, source, loaded, session.prompt)
+})
+
+test('Export says it is preparing the file and cannot start twice until the file is ready', async ({ page }) => {
+  const session = seedMovedSession()
+  seeded.push(session)
+  const source = await importMoved(page.request, session)
+  created.push(source.id)
+  const release = await holdExport(page)
+  await page.goto(`/#agents/${source.id}`)
+  await agentHeader(page).getByRole('button', { name: 'More actions' }).click()
+  await page.getByRole('menuitem', { name: 'Export to a file another Seti can load' }).click()
+  await expect(page.getByText('Preparing the file...')).toBeVisible()
+  await expect(page.getByRole('menu')).toBeHidden()
+  await agentHeader(page).getByRole('button', { name: 'More actions' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Export, preparing the file' })).toBeDisabled()
+  await page.keyboard.press('Escape')
+  const exporting = page.waitForEvent('download')
+  release()
+  await exporting
+  await expect(page.getByText('Exported to a file')).toBeVisible()
 })
 
 test.describe('a file that is not an agent file', () => {

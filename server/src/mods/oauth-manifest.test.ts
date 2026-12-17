@@ -46,6 +46,20 @@ describe('a manifest that asks for oauth.read', () => {
     expect(parsed.capabilities[0]).toEqual(GRANT)
   })
 
+  it('takes one image host and folder, and refuses a folder that could reach elsewhere', () => {
+    expect(capabilityError(withProvider({ images: { host: 'i.scdn.co', folder: '/image/' } }))).toBeNull()
+    for (const images of [
+      { host: 'i.scdn.co', folder: '/image' },
+      { host: 'i.scdn.co', folder: '/image/../v1/' },
+      { host: 'i.scdn.co', folder: '/im age/' },
+      { host: '127.0.0.1', folder: '/image/' },
+      { host: 'i.scdn.co:8443', folder: '/image/' },
+      { host: 'i.scdn.co', folder: '/image/', more: true },
+    ]) {
+      expect(capabilityError(withProvider({ images })), JSON.stringify(images)).not.toBeNull()
+    }
+  })
+
   it('must be security-sensitive, so only the user turns it on or changes it', () => {
     const parsed = modManifest.safeParse({ ...base, capabilities: [GRANT] })
     expect(parsed.success ? null : parsed.error.issues[0]?.message).toBe(

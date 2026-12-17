@@ -32,6 +32,8 @@ export interface PollFetchConfig {
   noRedirects?: boolean
   /** Hand back the answer's body unredacted, for a caller that keeps it on the server alone. */
   keepAnswer?: boolean
+  /** Hand back the body as base64, for an image; nothing in it is redacted. */
+  binary?: boolean
   /** Test servers only: names it matches reach the fake upstream on this machine's port. */
   testUpstream?: { matches: (hostname: string) => boolean; port: number } | null
   lookup?: (host: string) => Promise<{ address: string; family: number }[]>
@@ -313,8 +315,20 @@ function nextHop(hop: Hop, redirect: { location: string; status: number }, secre
   }
 }
 
+/** The body as the caller gets it: base64 for an image, else text with every secret cut out. */
+function bodyOf(raw: Buffer, config: PollFetchConfig, values: readonly string[]): string {
+  if (config.binary === true) {
+    return raw.toString('base64')
+  }
+  const text = new TextDecoder().decode(raw)
+  return config.keepAnswer === true ? text : redactValues(text, values)
+}
+
 /** A poll script's fetch: allowlisted hosts on public addresses, secrets filled in by Seti. */
 export function createPollFetch(config: PollFetchConfig) {
+  if (config.binary === true && config.secrets.size > 0) {
+    throw new PollFetchError('A binary fetch carries no secrets, since its body is never redacted')
+  }
   const values = [...config.secrets.values()]
   const redacted = (text: string) => redactValues(text, values)
   let received = 0
@@ -343,10 +357,7 @@ export function createPollFetch(config: PollFetchConfig) {
           status: raw.status,
           url: redacted(current.url.toString()),
           headers: responseHeaders(raw.headers, values),
-          body:
-            config.keepAnswer === true
-              ? new TextDecoder().decode(raw.body)
-              : redacted(new TextDecoder().decode(raw.body)),
+          body: bodyOf(raw.body, config, values),
         }
       }
       if (redirects >= REDIRECTS) {

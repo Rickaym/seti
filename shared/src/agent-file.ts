@@ -4,8 +4,12 @@ import { workspaceId } from './workspaces.js'
 
 /** What the first line of an agent file names itself, so another kind of file is refused early. */
 export const AGENT_FILE_FORMAT = 'seti-agent'
-/** The one layout this Seti writes and reads; a file of another version is refused whole. */
-export const AGENT_FILE_VERSION = 1
+/**
+ * The layout this Seti writes. It also reads version 1, which always held the whole conversation;
+ * a file of any other version is refused whole.
+ */
+export const AGENT_FILE_VERSION = 2
+export const AGENT_FILE_VERSIONS: readonly number[] = [1, AGENT_FILE_VERSION]
 /** The end of an agent file's name: gzip of JSON lines, the manifest first. */
 export const AGENT_FILE_SUFFIX = '.seti-agent.gz'
 
@@ -37,10 +41,8 @@ const repoPath = z
 export const agentFileRepo = z.strictObject({ path: repoPath, slug: githubSlug, branch: branchName.nullable() })
 export type AgentFileRepo = z.infer<typeof agentFileRepo>
 
-/** The first line of an agent file: what the agent was, never what it could reach. */
-export const agentFileManifest = z.strictObject({
+const manifestFields = {
   format: z.literal(AGENT_FILE_FORMAT),
-  version: z.literal(AGENT_FILE_VERSION),
   seti_version: z.string().regex(/^[0-9A-Za-z.+-]{1,40}$/),
   runtime: z.literal('claude'),
   model: z
@@ -51,8 +53,26 @@ export const agentFileManifest = z.strictObject({
   created_at: z.iso.datetime({ offset: true }),
   exported_at: z.iso.datetime({ offset: true }),
   repos: z.array(agentFileRepo).max(AGENT_FILE_LIMITS.repos),
-})
+}
+
+/** How much of the conversation a file holds: all of it, or what follows its last compaction. */
+export const agentFilePart = z.enum(['whole', 'since_compaction'])
+export type AgentFilePart = z.infer<typeof agentFilePart>
+
+/** The first line of an agent file: what the agent was, never what it could reach. */
+export const agentFileManifest = z
+  .strictObject({
+    ...manifestFields,
+    version: z.literal(AGENT_FILE_VERSION),
+    part: agentFilePart,
+    /** When the compaction the file starts at happened; null for the whole conversation. */
+    since: z.iso.datetime({ offset: true }).nullable(),
+  })
+  .refine((manifest) => (manifest.part === 'whole') === (manifest.since === null), 'part and since disagree')
 export type AgentFileManifest = z.infer<typeof agentFileManifest>
+
+/** A version 1 manifest, from before a file could start at a compaction. */
+export const agentFileManifestV1 = z.strictObject({ ...manifestFields, version: z.literal(1) })
 
 /** Loads an agent file the user uploaded through `/api/uploads` as a new agent. */
 export const importAgentFileInput = z.strictObject({

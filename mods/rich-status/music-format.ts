@@ -7,7 +7,7 @@ export function playTime(ms: number): string {
 }
 
 /** What plays in one line, as the rail's tooltip and the card's label say it. */
-export function listeningLine({ listening }: Heard): string {
+export function listeningLine({ listening }: Pick<Heard, 'listening'>): string {
   const joiner = listening.kind === 'episode' ? 'from' : 'by'
   const by = listening.by === '' ? '' : ` ${joiner} ${listening.by}`
   return `${listening.playing ? 'Listening' : 'Paused'}: ${listening.title}${by}`

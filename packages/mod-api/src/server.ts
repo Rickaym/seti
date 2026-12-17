@@ -290,6 +290,12 @@ export interface ModOauthResult {
   body: unknown
 }
 
+/** An image Seti fetched for a mod: its type, as Seti read it from the bytes, and the bytes. */
+export interface ModOauthImage {
+  type: 'image/jpeg' | 'image/png' | 'image/webp'
+  base64: string
+}
+
 /**
  * Reads a provider's API with a sign-in Seti holds for the user, with the oauth.read capability,
  * which only bundled mods get. Seti runs the sign-in, keeps and renews the tokens and sends the
@@ -304,6 +310,11 @@ export interface ModOauthApi {
   connected: (provider: string) => Promise<boolean>
   /** GETs `path`, exactly as the grant names it, with only the query parameters it lists. */
   read: (provider: string, path: string, query?: Readonly<Record<string, string>>) => Promise<ModOauthResult>
+  /**
+   * GETs one image an answer pointed to, such as an album cover, from the provider's declared
+   * `images` host and folder alone, with no token; refused like `read`, and with 415 for no image.
+   */
+  image: (provider: string, url: string) => Promise<ModOauthImage>
 }
 
 /** Blocks a mod draws in agents' transcripts, for a mod whose manifest declares transcriptBlocks. */

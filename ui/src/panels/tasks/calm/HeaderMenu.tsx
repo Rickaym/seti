@@ -21,6 +21,7 @@ import { FolderPicker } from '@/panels/tasks/MoveToFolder'
 import { PrPicker } from '@/panels/tasks/PrPicker'
 import { SubagentsBody } from '@/panels/tasks/SubagentStrip'
 import { agentActions, type ActionHandlers, type AgentAction, type Running } from '@/panels/tasks/agent-actions'
+import { useExports } from '@/panels/tasks/agent-exports'
 import type { AgentFrame } from '@/panels/tasks/agent-frame'
 import { MOVE_TO_FOLDER } from '@/panels/tasks/list-folder-actions'
 import { useModTabActions } from '@/panels/tasks/mod-tab-actions'
@@ -71,6 +72,7 @@ function menuRows({ task, running, on, frame = null }: HeaderMenuProps, extra: A
 export function HeaderMenu(props: HeaderMenuProps) {
   const { task, subtasks, running, on, frame = null } = props
   const [side, setSide] = useState<Side>(null)
+  useExports()
   const chosen = useRef(false)
   const [pending, setPending] = useState<Pending>(null)
   const rows = useSubagentRows(task.id, subtasks)

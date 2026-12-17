@@ -1,5 +1,5 @@
 import type { ModCaller, ModMcpApi, ModRouteHandler, ServerModApi } from '@seti/mod-api'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { hashOf } from './left.js'
 import type { Presence, SourceStatus } from './presence.js'
 import { richStatusServer } from './server.js'
@@ -66,6 +66,7 @@ describe('who may read your day', () => {
     expect(manifest.contributes.routes.map((route) => [route.path, route.userOnly])).toEqual([
       ['/presence', true],
       ['/listening', true],
+      ['/cover', true],
       ['/sources', true],
       ['/self', true],
       ['/self', true],
@@ -82,6 +83,7 @@ describe('who may read your day', () => {
         [{ path: '/v1/me/player/currently-playing', query: ['additional_types'] }],
       ],
     ])
+    expect(oauth?.providers?.map((provider) => provider.images)).toEqual([{ host: 'i.scdn.co', folder: '/image/' }])
   })
 })
 
@@ -98,7 +100,7 @@ describe('the presence route', () => {
       { id: 'wispr', label: 'Wispr Flow', state: 'off', synced_at: null, error: null, demo: false },
       { id: 'spotify', label: 'Spotify', state: 'off', synced_at: null, error: null, note: null, demo: false },
     ])
-    expect((await mod.call('GET /listening')).body).toEqual({ listening: null })
+    expect((await mod.call('GET /listening')).body).toEqual({ listening: null, next_in_ms: null })
     expect((await mod.call('GET /presence', {})).status).toBe(400)
     const long = { from: '2026-12-14T00:00:00Z', to: '2026-12-15T03:00:00Z' }
     expect((await mod.call('GET /presence', long)).status).toBe(400)
@@ -125,10 +127,49 @@ describe('the presence route', () => {
   })
 
   it('reads a made-up track in place of Spotify under the demo switch, only while Spotify is on', async () => {
-    expect((await start(DEMO_ON.env, DEMO_ON.settings).call('GET /listening')).body).toEqual({ listening: null })
+    expect((await start(DEMO_ON.env, DEMO_ON.settings).call('GET /listening')).body).toEqual({
+      listening: null,
+      next_in_ms: null,
+    })
     const on = start(DEMO_ON.env, { ...DEMO_ON.settings, spotify: true })
     const { listening } = (await on.call('GET /listening')).body as { listening: { title: string; by: string } }
     expect(listening).toMatchObject({ title: 'Long Drive Home', by: 'The Placeholders', playing: true })
+  })
+})
+
+interface Heard {
+  listening: { title: string; progress_ms: number; cover: string | null } | null
+  next_in_ms: number | null
+}
+
+describe('the demo music and its cover', () => {
+  it('moves on to the next song when the first ends, each with its own cover from the route', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const settings: Record<string, unknown> = { ...DEMO_ON.settings, spotify: true }
+      const mod = start(DEMO_ON.env, settings)
+      const first = (await mod.call('GET /listening')).body as Heard
+      expect(first.listening).toMatchObject({ title: 'Long Drive Home', progress_ms: 200_000 })
+      expect(first.next_in_ms).toBe(20_000)
+      const id = first.listening?.cover ?? ''
+      const cover = (await mod.call('GET /cover', { id })).body as { cover: string }
+      expect(cover.cover).toMatch(/^data:image\/png;base64,iVBORw0KGgo/)
+      expect((await mod.call('GET /cover', { id: 'zz-9' })).status).toBe(404)
+      expect((await mod.call('GET /cover', { id: '../x' })).status).toBe(404)
+      vi.advanceTimersByTime(21_000)
+      const near = (await mod.call('GET /listening')).body as Heard
+      expect(near.listening).toMatchObject({ title: 'Long Drive Home', progress_ms: 221_000 })
+      expect(near.next_in_ms).toBe(5500)
+      vi.advanceTimersByTime(5500)
+      const second = (await mod.call('GET /listening')).body as Heard
+      expect(second.listening).toMatchObject({ title: 'Paper Lanterns', progress_ms: 1500 })
+      expect(second.listening?.cover).not.toBe(id)
+      expect((await mod.call('GET /cover', { id })).status).toBe(404)
+      settings.spotify = false
+      expect((await mod.call('GET /cover', { id: second.listening?.cover ?? '' })).status).toBe(404)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

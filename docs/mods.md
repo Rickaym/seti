@@ -578,9 +578,11 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.55.0, which adds the friction ledger to the server's `api.dreams`
-(`friction(days)`) and a record to `api.agents.open`, which opens the agent with find on that
-transcript row. 1.54.0 added `forgets` to a boolean setting: the storage keys Seti
+This Seti offers mod API 1.56.0, which adds `images` to an `oauth.read` provider and
+`api.oauth.image(provider, url)`, which fetches one image an answer pointed to, such as an album
+cover, from that host alone with no token (see Reading through a sign-in Seti holds). 1.55.0 added
+the friction ledger to the server's `api.dreams` (`friction(days)`) and a record to
+`api.agents.open`, which opens the agent with find on that transcript row. 1.54.0 added `forgets` to a boolean setting: the storage keys Seti
 deletes the moment the user saves that setting off, whether the mod runs or not, recording which
 keys went in the audit log and never their values. Rich status uses it to forget which attendee is
 you when Wispr Flow is turned off. 1.53.0 added the pieces of the MCP servers page to the kit, so a
@@ -927,6 +929,37 @@ because the grant changed, with the provider's error code at most. A read writes
 mod's log with the path, the outcome and the time when its outcome differs from the last read's,
 never the answer, so a mod that reads every few seconds keeps its other lines. Third-party
 mods cannot ask for `oauth.read`.
+
+A provider whose answers point to images, such as Spotify's album covers, names their host and
+folder in `images`, and `api.oauth.image(provider, url)` fetches one of them:
+
+```json
+"images": { "host": "i.scdn.co", "folder": "/image/" }
+```
+
+```ts
+const cover = await api.oauth.image('spotify', 'https://i.scdn.co/image/ab67616d00001e02...')
+// { type: 'image/jpeg', base64: '/9j/4AAQ...' }
+```
+
+The host must be on the short list of image hosts kept in Seti's code (`IMAGE_HOSTS` in
+`server/src/mods/oauth-image.ts`), today only `i.scdn.co`: a manifest that names another does not
+load, so adding an image host is a reviewed change to that list, never a manifest edit alone. A
+fetch needs a sign-in the user made to that provider that still matches the grant, the one whose
+consent named the host, and is refused with 409 before the user connects or after they disconnect.
+Seti fetches the URL only when it is https on that host with no port, credentials, `?` or `#`,
+and its path is the folder followed by one name of letters, digits, `_` and `-`, written
+in its plain form; anything else is refused with 403 before any request, so an answer cannot steer
+the fetch elsewhere. The GET goes through the same fetch as a read, to public addresses only, with
+no token, cookie or header the mod chooses, and follows no redirect. It takes at most 256 KB within
+5 seconds (413 and 504), counts against 12 fetches a minute and 300 an hour per mod and provider
+(429), and answers only a 200 whose `Content-Type` and first bytes agree on JPEG, PNG or WebP
+(415 otherwise, 502 for another status). The mod gets the type Seti read from the bytes and the
+bytes as base64, and serves them from its own route, so the page never loads from the provider and
+the content security policy stays as it is. The image host carries no token, so it is outside the
+grant's fingerprint: adding or changing it never needs a new sign-in, while consent still names it
+("images from https://i.scdn.co/image/"). The mod's log names an image fetch as "an image", never
+its URL, and a fetch the EA, an agent or another mod set going is refused as a read is.
 
 ### Commands
 

@@ -24,19 +24,26 @@ const META_TAGS = new Set([
 const tagged = (text: string, tag: string) =>
   new RegExp(String.raw`<${tag}>([\s\S]*?)</${tag}>`).exec(text)?.[1]?.trim() ?? null
 
-/** What the user typed, with slash commands and shell escapes shown the way they were entered. */
+/** The tags Claude Code opens a slash command's message with. */
+const COMMAND_TAGS = new Set(['command-message', 'command-name', 'command-args'])
+
+/**
+ * What the user typed, with slash commands and shell escapes shown the way they were entered.
+ * Only text that opens with their tags is one; text that quotes a tag later, such as a
+ * compaction summary, shows whole.
+ */
 export function promptText(raw: string): string | null {
   const text = raw.trim()
-  const command = tagged(text, 'command-name')
+  const leading = /^<([\w-]+)>/.exec(text)?.[1]
+  const command = leading !== undefined && COMMAND_TAGS.has(leading) ? tagged(text, 'command-name') : null
   if (command !== null) {
     const args = tagged(text, 'command-args') ?? ''
     return args === '' ? command : `${command} ${args}`
   }
-  const shell = tagged(text, 'bash-input')
+  const shell = leading === 'bash-input' ? tagged(text, 'bash-input') : null
   if (shell !== null) {
     return `! ${shell}`
   }
-  const leading = /^<([\w-]+)>/.exec(text)?.[1]
   if (text === '' || (leading !== undefined && META_TAGS.has(leading))) {
     return null
   }

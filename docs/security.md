@@ -739,7 +739,19 @@ you can export or load one; the EA, agents, mods and paired devices are refused.
 A file from someone else is untrusted input. Seti checks it strictly and the agent it makes gets
 your install's defaults, a fresh folder and no access of its own, but the conversation itself is
 what the model reads next: a hostile file can carry instructions that steer the agent once you
-message it. Load only files you exported yourself or got from someone you trust.
+message it. Seti leaves out what its chat hides, such as meta lines and system reminders, so
+most of what steers the agent is in the moved chat for you to read before you send the first
+message. Some of what the model reads still shows only in part or not at all:
+
+- The agent's reasoning travels, because continuing a turn needs it, and the chat does not show
+  it. Its signature proves only that a model wrote it, not that it belongs to this conversation,
+  so reasoning in someone else's file can come from a session they steered.
+- A tool call's input travels whole, while the chat's tool cards show only the fields they know,
+  such as a shell command.
+- Formatting can hide text, such as an HTML comment the chat renders as nothing, and a long tool
+  result shows folded.
+
+Load only files you exported yourself or got from someone you trust.
 
 ## Gemini agents
 
@@ -1064,6 +1076,16 @@ host, with your token added by Seti and no header the mod picks, within the limi
 What it cannot reach: any other path, host or method, the token, or a read on behalf of the EA, an
 agent or another mod. The scopes bound what the token could do even if Seti were tricked; the path
 list bounds what Seti will send with it.
+
+A provider may also name one image host and folder, such as Spotify's `i.scdn.co/image/` for album
+covers. The host must be on a list kept in Seti's code, today `i.scdn.co` alone, so a new image
+host needs a reviewed change to Seti, not just a mod's manifest. Seti then fetches a single file
+from that folder, only while you hold a sign-in to the provider, when the mod passes it a URL from
+an answer, with no token or cookie, no redirect, at most 256 KB within 5 seconds, and only a JPEG, PNG
+or WebP whose bytes match its declared type ([MOD-48](protocol.md#17-mods)). Any other host, path or
+form of the URL is refused before a request, so a provider's answer cannot point Seti elsewhere.
+The mod serves the image to your page from its own route, so your browser never contacts the
+provider.
 
 Disconnect removes the tokens, and revokes them first where the provider declares a revocation
 endpoint. Spotify offers none for PKCE apps, so it may still list Seti's app as connected until you

@@ -1,4 +1,5 @@
-import { keptEntry, parentOf, uuidOf, type TranscriptEntry } from './transcript-entries.js'
+import { isRecord } from '@seti/shared'
+import { exportedLine, parentOf, uuidOf, type Exported, type TranscriptEntry } from './transcript-entries.js'
 
 /**
  * Builds an agent file's lines from a transcript in one pass, in the order it was written. A line
@@ -15,29 +16,28 @@ export function exportChain() {
     }
     return kept.has(link) ? link : (dropped.get(link) ?? null)
   }
+  const left: Exported = { entry: null, broken: null }
   return {
-    /** The line as the file keeps it, links resolved; null when it stays behind. */
-    add(value: unknown): TranscriptEntry | null {
+    /** The line as the file keeps it, links resolved; why not when it is a broken message. */
+    add(value: unknown): Exported {
       const uuid = uuidOf(value)
       if (uuid !== null && (kept.has(uuid) || dropped.has(uuid))) {
-        return null
+        return left
       }
-      const entry = keptEntry(value)
+      const line = exportedLine(value)
+      const { entry } = line
       if (entry === null) {
         if (uuid !== null) {
           dropped.set(uuid, above(parentOf(value)))
         }
-        return null
+        return line
       }
-      if (entry.type === 'summary') {
-        const leaf = entry.leafUuid
-        return typeof leaf === 'string' && dropped.has(leaf)
-          ? { ...entry, leafUuid: dropped.get(leaf) ?? undefined }
-          : entry
+      const parents = {
+        parentUuid: above(entry.parentUuid),
+        ...(entry.logicalParentUuid === undefined ? {} : { logicalParentUuid: above(entry.logicalParentUuid) }),
       }
       kept.add(String(entry.uuid))
-      const logical = entry.logicalParentUuid === undefined ? {} : { logicalParentUuid: above(entry.logicalParentUuid) }
-      return { ...entry, parentUuid: above(entry.parentUuid), ...logical }
+      return { entry: { ...entry, ...parents }, broken: null }
     },
   }
 }
@@ -52,9 +52,6 @@ export function importChain() {
   return {
     /** Why the line breaks the chain, as the end of a sentence; null when it fits. */
     refusal(entry: TranscriptEntry): string | null {
-      if (entry.type === 'summary') {
-        return null
-      }
       const uuid = String(entry.uuid)
       if (seen.has(uuid)) {
         return 'repeats a uuid'
@@ -67,3 +64,51 @@ export function importChain() {
     },
   }
 }
+
+/** The message content of a line, whatever its shape. */
+const contentOf = (entry: TranscriptEntry): unknown => (isRecord(entry.message) ? entry.message.content : null)
+
+const blocksOf = (entry: TranscriptEntry): Record<string, unknown>[] => {
+  const content = contentOf(entry)
+  return Array.isArray(content) ? content.filter(isRecord) : []
+}
+
+const repliesInText = (entry: TranscriptEntry): boolean =>
+  typeof contentOf(entry) === 'string' || blocksOf(entry).some((block) => block.type === 'text')
+
+/**
+ * How many of the lines to keep so the conversation ends at a finished turn: an assistant reply
+ * in text, or a compaction summary, with every tool call before it answered, as Claude Code
+ * stands right after a compaction. A file that ends inside a turn would leave the next message
+ * continuing a tool loop the API cannot take up again on another machine.
+ */
+export function finishedTurns(entries: readonly TranscriptEntry[]): number {
+  const open = new Set<unknown>()
+  let end = 0
+  entries.forEach((entry, index) => {
+    if (entry.isSidechain === true) {
+      return
+    }
+    const blocks = blocksOf(entry)
+    if (entry.type === 'user') {
+      blocks.filter((block) => block.type === 'tool_result').forEach((block) => open.delete(block.tool_use_id))
+      if (entry.isCompactSummary === true && open.size === 0) {
+        end = index + 1
+      }
+      return
+    }
+    if (entry.type !== 'assistant') {
+      return
+    }
+    const calls = blocks.filter((block) => block.type === 'tool_use')
+    calls.forEach((block) => open.add(block.id))
+    if (calls.length === 0 && open.size === 0 && repliesInText(entry)) {
+      end = index + 1
+    }
+  })
+  return end
+}
+
+/** Whether a part that starts at a compaction carries that compaction's summary. */
+export const hasSummary = (entries: readonly TranscriptEntry[]): boolean =>
+  entries.some((entry) => entry.type === 'user' && entry.isCompactSummary === true)
