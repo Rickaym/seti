@@ -166,7 +166,8 @@ describe('the demo guard', () => {
 /** How many middleware handlers each shared path holds; a new one must be reviewed for the demo. */
 const MIDDLEWARE_COUNTS: Record<string, number> = {
   'ALL /*': 6,
-  'ALL /api/*': 6,
+  // The seventh reads the surface header for usage events; the demo holds analytics off.
+  'ALL /api/*': 7,
   'ALL /api/auth/*': 1,
   'ALL /api/credentials/*': 1,
   'ALL /api/devices/*': 1,
