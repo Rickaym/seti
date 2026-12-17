@@ -46,7 +46,7 @@ function NameForm({
   const [name, setName] = useState(initial)
   return (
     <form
-      className="flex min-w-0 flex-1 items-center gap-2 max-md:basis-full"
+      className="flex flex-1 items-center gap-2 max-md:basis-full"
       onSubmit={(event) => {
         event.preventDefault()
         submit(name.trim())
@@ -55,7 +55,7 @@ function NameForm({
       <Input
         aria-label={label}
         autoComplete="off"
-        className="w-44 max-md:w-full max-md:flex-1"
+        className="w-44 min-w-32 max-md:w-full max-md:flex-1"
         placeholder="Name"
         maxLength={LOGIN_NAME_MAX}
         value={name}
@@ -199,7 +199,7 @@ const unsavedOf = (limits: Limits) =>
 function UnsavedRow({ email, limits, reading }: { email: string | null; limits: Limits; reading: string | null }) {
   const { busy, run } = useBusy()
   return (
-    <div className={cn(ROW, 'bg-warning/10')} data-testid="unsaved-login">
+    <div className={cn(ROW, 'flex-wrap bg-warning/10')} data-testid="unsaved-login">
       <div className="grid min-w-0 flex-1 basis-56 gap-1">
         <p>
           Claude Code is logged in to <span className="font-semibold">{email ?? 'an account'}</span>, which Seti has not
@@ -239,7 +239,7 @@ function AddLogin({ onDone }: { onDone: () => void }) {
 
   if (started === null) {
     return (
-      <div className={ROW}>
+      <div className={cn(ROW, 'flex-wrap')}>
         <p className="min-w-0 flex-1 basis-56">Name the login, then log in to its account on claude.ai.</p>
         <NameForm
           label="New login name"
