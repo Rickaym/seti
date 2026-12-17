@@ -26,6 +26,22 @@ export function moveSessionTo(claudeHome: string, sessionId: string, cwd: string
   }
 }
 
+/** The session's transcript under the project folder of `cwd`, else under any; null when none. */
+export function transcriptOf(claudeHome: string, sessionId: string, cwd: string): string | null {
+  const projects = path.join(claudeHome, 'projects')
+  const file = `${sessionId}.jsonl`
+  const own = path.join(projects, projectSlug(cwd), file)
+  if (fs.existsSync(own) || !fs.existsSync(projects)) {
+    return fs.existsSync(own) ? own : null
+  }
+  const found = fs
+    .readdirSync(projects, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(projects, entry.name, file))
+    .find((candidate) => fs.existsSync(candidate))
+  return found ?? null
+}
+
 /**
  * Whether Claude Code's sessions folder is there but holds no transcript of the session under the
  * project folder of `cwd`, where its start looks once `moveSessionTo` ran.

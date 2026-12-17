@@ -57,6 +57,7 @@ import { checkMovedTurn, rootMovePreface } from './root-move-turn.js'
 import { quotaPreface } from './root-quota.js'
 import { accessRoutes } from './routes/access.js'
 import { accountRoutes } from './routes/account.js'
+import { agentExportRoutes, agentImportRoutes } from './routes/agent-file.js'
 import { archivedGuard, archiveRoutes, taskArchiveRoutes } from './routes/archive.js'
 import { attentionRoutes } from './routes/attention.js'
 import { auditRoutes } from './routes/audit.js'
@@ -292,6 +293,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaSocket
   app.route('/api/root-moves', rootMoveRoutes)
   app.route('/api/tasks', taskArchiveRoutes)
   app.route('/api/tasks', taskRoutes)
+  app.route('/api/tasks', agentExportRoutes)
   app.route('/api/tasks', taskFolderRoutes)
   app.route('/api/tasks', taskFileRoutes)
   app.route('/api/tasks', filePinRoutes)
@@ -344,6 +346,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaSocket
   app.route('/api/sandbox', sandboxRoutes)
   app.route('/api/secrets', secretRoutes)
   app.route('/api/sessions', sessionRoutes)
+  app.route('/api/sessions', agentImportRoutes)
   app.route('/api/settings-doc', settingsDocRoutes)
   app.route('/api/shared-tools', sharedToolRoutes)
   app.route('/api/ssh', sshRoutes)

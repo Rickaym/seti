@@ -18,6 +18,7 @@ import { useTasks } from '@/hooks/useTasks'
 import { useCurrentWorkspace } from '@/hooks/useWorkspaces'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
+import { FromFile } from '@/panels/tasks/import/FromFile'
 import { ReviewStep } from '@/panels/tasks/import/ReviewStep'
 import { SessionDetail } from '@/panels/tasks/import/SessionDetail'
 import { SessionList } from '@/panels/tasks/import/SessionList'
@@ -64,7 +65,7 @@ function PickStep({
           />
           <p className="text-meta text-muted-foreground">
             Claude Code sessions from terminals and IDEs on this machine. Importing continues a copy; the original
-            session stays as it is.
+            session stays as it is. From file loads an agent exported from another Seti.
           </p>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -256,6 +257,12 @@ export function ImportSessionsDialog({ onClose, onDone }: { onClose: () => void;
           <div className="flex gap-2">
             {step === 'pick' ? (
               <>
+                <FromFile
+                  onDone={(task) => {
+                    refresh()
+                    onDone(task.id)
+                  }}
+                />
                 <Button variant="outline" onClick={onClose}>
                   <X />
                   Cancel

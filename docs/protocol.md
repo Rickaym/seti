@@ -330,6 +330,43 @@ between two steps; an interrupt; a hook at subagent start.
   no pack has the name of. The EA's `list_context_packs` names the examples not added yet, and its
   `create_context_pack` takes `example` to add one.
   Why: a fresh install had no roles and nothing to start from.
+- ENT-33: Export (`GET /api/tasks/<id>/export`) MUST answer one gzip file of JSON lines, the
+  agent file: a manifest first (`format` `seti-agent`, `version` 1, the Seti version, `runtime`,
+  `model`, `title`, `created_at`, `exported_at`, and `repos`, each GitHub clone in the agent's
+  folder by its path inside it, `owner/repo` and branch), then the lines of the agent's Claude
+  Code transcript the conversation needs to resume: user, assistant, system, summary,
+  attachment, progress and content-replacement lines, with links past a dropped line pointing at
+  its nearest kept parent. Every other line stays behind, as do each line's `cwd`, `sessionId`,
+  `permissionMode`, `forkedFrom` and `requestSessionId`, and credentials in the text are
+  redacted as transcripts are. The file holds no folder contents, settings, access, permission
+  rules, credentials, connection values, environment, group chat or other agent's conversation.
+  The transcript is read only as a regular file in a plain folder, never through a link (409).
+  An agent of another runtime, or with no transcript yet, MUST be refused (400, 409), and its
+  More menu and actions sheet show no Export. A transcript past the import caps (ENT-34) MUST
+  be refused (413) rather than written. Each export is audited as `task.exported` with the
+  sizes and counts, never the text. Only the user exports: the EA, agents, mods and paired
+  devices MUST be refused (403) on the route, so the EA has no tool for it.
+  Why: an export carries the user's conversation out of Seti, which is the user's call, as a
+  share link is.
+- ENT-34: Import's From file (`POST /api/sessions/import-file` with an `upload_id` from
+  `/api/uploads`, and an optional `workspace_id`) MUST treat the file as untrusted input from
+  another machine: at most 25 MB sent, 128 MB unpacked, 100,000 lines and 8 MB a line; the
+  manifest checked strictly (unknown keys refused; a repo path is `.` or plain names with none
+  hidden; a branch, slug, model and version are plain words with no spaces); any other format or
+  version refused whole with the version named; and every transcript line one an export writes,
+  so a line of another kind or one that sets a key an export drops, such as a permission mode or
+  a session id, refuses the whole file (400). Nothing in the file chooses a path, an id, a
+  setting or an access: the new agent gets generated ids, a fresh folder of its own as a new
+  agent does (TURN-9), the Claude runtime, and the install's defaults for credential, sandbox,
+  Seti control, access and context packs, exactly as an agent started with no choices. Seti
+  writes the conversation as a new session file in the project folder of that folder, readable
+  by the owner alone and never over an existing file, builds the chat from it as a session
+  import does, and leaves the agent idle; a file whose conversation shows nothing is refused.
+  The agent's context MUST start by saying it moved from another Seti, that its folder started
+  empty, and which repositories to clone on which branch. The staged upload is removed either
+  way. Each load is audited as `task.imported_file` with the sizes, counts and repositories,
+  never the text. Only the user loads a file: the EA, agents, mods and paired devices MUST be
+  refused (403).
 
 ### 3.3 Requests
 
@@ -713,7 +750,8 @@ between two steps; an interrupt; a hook at subagent start.
   Lifecycle. Adding an MCP server writes the user scope, or the local scope of Claude Code run in
   the home directory; the user-level `CLAUDE.md` is the one instruction file Seti edits; an
   imported session runs in its own folder, which MUST exist on this machine, and its suggested PR
-  comes from that folder's GitHub remote.
+  comes from that folder's GitHub remote. An agent loaded from an agent file (ENT-34) instead
+  gets a fresh folder and is told what to clone there.
 - TURN-11: A waiting message MAY be taken back until the agent read it; after that 409.
 - TURN-12: Stop takes `queued=remove` (default: drop queued messages, end `stopped`) or `deliver`
   (go on into written messages; updates are still taken back). A stopped turn MUST NOT start a

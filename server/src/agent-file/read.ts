@@ -1,0 +1,112 @@
+import fs from 'node:fs'
+import { Writable } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
+import zlib from 'node:zlib'
+import {
+  AGENT_FILE_FORMAT,
+  AGENT_FILE_LIMITS,
+  AGENT_FILE_VERSION,
+  agentFileManifest,
+  formatBytes,
+  isRecord,
+  type AgentFileManifest,
+} from '@seti/shared'
+import { HttpError } from '../http.js'
+import { strictEntry, type TranscriptEntry } from '../runtimes/claude/transcript-entries.js'
+
+/** An agent file as read and checked: its manifest and the transcript lines it carries. */
+export interface AgentFile {
+  manifest: AgentFileManifest
+  entries: TranscriptEntry[]
+}
+
+const refused = (detail: string) => new HttpError(400, detail)
+
+const NOT_AN_AGENT_FILE = 'This is not a Seti agent file; export the agent from its More menu and load that file'
+
+/** The file unpacked, refused past the size an export never exceeds. */
+async function unpack(file: string): Promise<string> {
+  if (fs.statSync(file).size > AGENT_FILE_LIMITS.packedBytes) {
+    throw new HttpError(413, `An agent file is at most ${formatBytes(AGENT_FILE_LIMITS.packedBytes)}`)
+  }
+  const chunks: Buffer[] = []
+  let size = 0
+  const collect = new Writable({
+    write(chunk: Buffer, _encoding, done) {
+      size += chunk.length
+      if (size > AGENT_FILE_LIMITS.unpackedBytes) {
+        done(new HttpError(413, `An agent file unpacks to at most ${formatBytes(AGENT_FILE_LIMITS.unpackedBytes)}`))
+        return
+      }
+      chunks.push(chunk)
+      done()
+    },
+  })
+  try {
+    await pipeline(fs.createReadStream(file), zlib.createGunzip(), collect)
+  } catch (e) {
+    throw e instanceof HttpError ? e : refused(NOT_AN_AGENT_FILE)
+  }
+  return Buffer.concat(chunks).toString('utf8')
+}
+
+function json(line: string, at: number): unknown {
+  if (Buffer.byteLength(line) > AGENT_FILE_LIMITS.lineBytes) {
+    throw new HttpError(413, `Line ${String(at)} of the agent file is over ${formatBytes(AGENT_FILE_LIMITS.lineBytes)}`)
+  }
+  try {
+    return JSON.parse(line)
+  } catch {
+    throw refused(at === 1 ? NOT_AN_AGENT_FILE : `Line ${String(at)} of the agent file is not JSON`)
+  }
+}
+
+/** The manifest, with the version named when it is one this Seti does not read. */
+function manifestOf(value: unknown): AgentFileManifest {
+  if (!isRecord(value) || value.format !== AGENT_FILE_FORMAT) {
+    throw refused(NOT_AN_AGENT_FILE)
+  }
+  if (value.version !== AGENT_FILE_VERSION) {
+    const version = Number.isSafeInteger(value.version) ? `version ${String(value.version)}` : 'an unknown version'
+    throw refused(
+      `This agent file is ${version}; this Seti reads version ${String(AGENT_FILE_VERSION)}. ` +
+        'Update Seti on both machines and export the agent again',
+    )
+  }
+  const manifest = agentFileManifest.safeParse(value)
+  if (!manifest.success) {
+    const where = manifest.error.issues[0]?.path.join('.') ?? ''
+    throw refused(
+      where === '' ? "The agent file's manifest is not valid" : `The agent file's manifest is not valid at ${where}`,
+    )
+  }
+  return manifest.data
+}
+
+/**
+ * Reads an agent file from another machine as untrusted input: unpacked under caps, the manifest
+ * checked strictly, and every transcript line one an export writes, or the whole file is refused.
+ */
+export async function readAgentFile(file: string): Promise<AgentFile> {
+  const lines = (await unpack(file)).split('\n')
+  if (lines.at(-1) === '') {
+    lines.pop()
+  }
+  if (lines.length > AGENT_FILE_LIMITS.lines) {
+    throw new HttpError(413, `An agent file holds at most ${String(AGENT_FILE_LIMITS.lines)} lines`)
+  }
+  const [head = '', ...rest] = lines
+  const manifest = manifestOf(json(head, 1))
+  const entries = rest.map((line, index) => {
+    const at = index + 2
+    const checked = strictEntry(json(line, at))
+    if (checked.refusal !== null) {
+      throw refused(`Line ${String(at)} of the agent file ${checked.refusal}`)
+    }
+    return checked.entry
+  })
+  if (!entries.some((entry) => entry.type === 'user')) {
+    throw refused('The agent file holds no conversation')
+  }
+  return { manifest, entries }
+}

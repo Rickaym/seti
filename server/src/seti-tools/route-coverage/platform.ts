@@ -198,6 +198,10 @@ export const PLATFORM_ROUTES: CoverageTable = {
   'GET /api/sessions/:id': same('GET /api/sessions'),
   'POST /api/sessions/:id/import': same('POST /api/sessions/import'),
   'POST /api/sessions/import': ea('import_sessions'),
+  'POST /api/sessions/import-file': user(
+    'review',
+    'Load an agent file from another machine. Untrusted conversation in; server refuses delegates',
+  ),
   'GET /api/settings-doc': ea('seti_overview'),
   'PATCH /api/settings-doc': user(
     'review',

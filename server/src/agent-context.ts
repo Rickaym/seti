@@ -1,3 +1,4 @@
+import { movedContext } from './agent-file/context.js'
 import { connectionContext } from './connection-egress.js'
 import { registerSetiToolSets } from './context-plan.js'
 import { cpuPrompt } from './cpu-cap.js'
@@ -23,6 +24,7 @@ import { taskFolderContext } from './task-location.js'
  * window the trimmed ones shrink lowest trim first (RT-18); those without a trim always stay.
  */
 export function registerAgentContext(): void {
+  registerContextProvider(movedContext)
   registerContextProvider(workspaceContext)
   registerContextProvider(contextPackPrompt, { trim: 3, lean: userPackPrompt })
   registerContextProvider(taskFolderContext)
