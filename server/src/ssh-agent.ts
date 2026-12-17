@@ -1,6 +1,8 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
+import net from 'node:net'
 import path from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { onShutdown } from './background.js'
 import { findBinary } from './binaries.js'
 import { errorText } from './error-text.js'
@@ -11,6 +13,9 @@ export const SSH_AGENT_SOCKET = 'agent.sock'
 const PID_FILE = 'agent.pid'
 
 const START_TIMEOUT_MS = 5000
+/** How long one left behind gets to exit after SIGTERM, and again after SIGKILL. */
+const STOP_GRACE_MS = 2000
+const POLL_MS = 20
 
 /** The private keys an agent holds, read fresh on every load. */
 export type KeyLoader = () => Promise<string[]>
@@ -48,13 +53,40 @@ onShutdown(async () => {
   return Promise.resolve()
 })
 
-async function waitForSocket(socket: string, child: ChildProcess): Promise<void> {
+/** Whether `done` holds within `ms`, checked every poll. */
+async function within(ms: number, done: () => boolean | Promise<boolean>): Promise<boolean> {
   const started = Date.now()
-  while (!fs.existsSync(socket)) {
-    if (child.exitCode !== null || Date.now() - started > START_TIMEOUT_MS) {
-      throw new Error('ssh-agent did not start')
+  while (!(await done())) {
+    if (Date.now() - started > ms) {
+      return false
     }
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    await sleep(POLL_MS)
+  }
+  return true
+}
+
+/** Whether something accepts connections on `socket`, which a file there alone does not prove. */
+async function listens(socket: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const probe = net.connect(socket)
+    probe.once('connect', () => {
+      probe.destroy()
+      resolve(true)
+    })
+    probe.once('error', () => {
+      resolve(false)
+    })
+  })
+}
+
+async function waitForListening(socket: string, child: ChildProcess): Promise<void> {
+  const exited = () => child.exitCode !== null || child.signalCode !== null
+  const ready = await within(START_TIMEOUT_MS, async () => exited() || listens(socket))
+  if (exited()) {
+    throw new Error(`ssh-agent did not start: it exited with ${String(child.exitCode ?? child.signalCode)}`)
+  }
+  if (!ready) {
+    throw new Error(`ssh-agent did not start: nothing listened on its socket within ${String(START_TIMEOUT_MS)} ms`)
   }
 }
 
@@ -78,31 +110,51 @@ function servesSocket(pid: number, socket: string): boolean {
   return path.basename(args[0] ?? '') === 'ssh-agent' && args.slice(1, 4).join(' ') === `-D -a ${socket}`
 }
 
-/** Stops the ssh-agent an earlier server left on `socket`, by the exact pid it recorded. */
-function stopLeftBehind(dir: string, socket: string): void {
+function signal(pid: number, name: NodeJS.Signals): void {
+  try {
+    process.kill(pid, name)
+  } catch {
+    // It ended between the check and the signal.
+  }
+}
+
+/**
+ * Stops the ssh-agent an earlier server left on `socket`, by the exact pid it recorded, and waits
+ * until it is gone: on exit it removes the socket path, which would take the new agent's socket.
+ */
+async function stopLeftBehind(dir: string, socket: string): Promise<void> {
   let pid: number
   try {
     pid = Number(fs.readFileSync(path.join(dir, PID_FILE), 'utf8').trim())
   } catch {
     return
   }
-  if (Number.isInteger(pid) && pid > 0 && servesSocket(pid, socket)) {
-    process.kill(pid, 'SIGTERM')
+  if (!Number.isInteger(pid) || pid <= 0 || !servesSocket(pid, socket)) {
+    return
+  }
+  const gone = () => !servesSocket(pid, socket)
+  signal(pid, 'SIGTERM')
+  if (await within(STOP_GRACE_MS, gone)) {
+    return
+  }
+  signal(pid, 'SIGKILL')
+  if (!(await within(STOP_GRACE_MS, gone))) {
+    throw new Error(`ssh-agent did not start: the one left on its socket (pid ${String(pid)}) did not stop`)
   }
 }
 
 /**
- * Starts an ssh-agent in `dir` once any left there is stopped. ssh-agent is set-group-id on most
+ * Starts an ssh-agent in `dir` once any left there is gone. ssh-agent is set-group-id on most
  * systems, which clears setpriv's parent-death signal, so the server stops each one itself.
  */
-async function start(id: string, dir: string, keys: KeyLoader): Promise<RunningAgent> {
-  if (stopping) {
-    throw new Error('Seti is stopping, so no ssh-agent starts')
-  }
+async function launch(dir: string, keys: KeyLoader): Promise<RunningAgent> {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
   fs.chmodSync(dir, 0o700)
   const socket = path.join(dir, SSH_AGENT_SOCKET)
-  stopLeftBehind(dir, socket)
+  await stopLeftBehind(dir, socket)
+  if (stopping) {
+    throw new Error('Seti is stopping, so no ssh-agent starts')
+  }
   fs.rmSync(socket, { force: true })
   const child = spawn(findBinary('setpriv'), ['--pdeathsig', 'TERM', findBinary('ssh-agent'), '-D', '-a', socket], {
     stdio: 'ignore',
@@ -110,19 +162,37 @@ async function start(id: string, dir: string, keys: KeyLoader): Promise<RunningA
   fs.writeFileSync(path.join(dir, PID_FILE), String(child.pid ?? ''), { mode: 0o600 })
   spawned.add(child)
   child.on('exit', () => spawned.delete(child))
-  const agent: RunningAgent = { child, socket, keys }
-  const ready = waitForSocket(socket, child).then(() => agent)
+  try {
+    await waitForListening(socket, child)
+  } catch (e) {
+    child.kill('SIGTERM')
+    throw e
+  }
+  return { child, socket, keys }
+}
+
+/** Registers agent `id` at once, so a second caller waits for this start instead of its own. */
+async function start(id: string, dir: string, keys: KeyLoader): Promise<RunningAgent> {
+  if (stopping) {
+    throw new Error('Seti is stopping, so no ssh-agent starts')
+  }
+  const ready = launch(dir, keys)
   agents.set(id, ready)
-  child.on('exit', () => {
+  const forget = () => {
     if (agents.get(id) === ready) {
       agents.delete(id)
     }
-  })
-  return ready.catch((e: unknown) => {
-    agents.delete(id)
-    child.kill('SIGTERM')
-    throw e
-  })
+  }
+  return ready.then(
+    (agent) => {
+      agent.child.once('exit', forget)
+      return agent
+    },
+    (e: unknown) => {
+      forget()
+      throw e
+    },
+  )
 }
 
 async function reload(agent: RunningAgent): Promise<void> {
