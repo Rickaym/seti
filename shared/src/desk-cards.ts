@@ -21,15 +21,15 @@ export const DESK_CARD_LIMITS = {
   submit: 24,
   /** The whole card as JSON. */
   bytes: 6000,
-  /** Cards one turn may show. */
-  perTurn: 6,
+  /** show_card calls one turn may make, new cards and replacements alike. */
+  callsPerTurn: 12,
   /** Cards Seti keeps per agent; older ones stay in the transcript only. */
   kept: 200,
 } as const
 
 const L = DESK_CARD_LIMITS
 
-/** A link people may open: https, no credentials in it. */
+/** A link people may open: https, no credentials in it, stored as the URL parser writes it. */
 const httpsUrl = z
   .string()
   .trim()
@@ -42,8 +42,17 @@ const httpsUrl = z
       return false
     }
   }, 'A link is an https address with no user name or password in it')
+  .transform((text) => new URL(text).href)
 
-const textBlock = z.strictObject({ kind: z.literal('text'), text: deskText(L.text).pipe(z.string().min(1)) })
+/** Markdown that draws an image or a link in text, and bare web addresses a renderer links. */
+const LINK_OR_IMAGE = /!\[|\]\(|\]\[|<[a-z][\w+.-]*:|:\/\/|\bwww\.|^ {0,3}\[[^\]\n]*\]:/im
+
+/** Text for a card: plain words with simple inline formatting, never a link or an image. */
+const cardText = deskText(L.text)
+  .pipe(z.string().min(1))
+  .refine((text) => !LINK_OR_IMAGE.test(text), 'Text holds no links or images; put a link in a link block')
+
+const textBlock = z.strictObject({ kind: z.literal('text'), text: cardText })
 const factsBlock = z.strictObject({
   kind: z.literal('facts'),
   rows: z
@@ -77,6 +86,9 @@ export const deskAsk = z.union([
   }),
 ])
 export type DeskAsk = z.infer<typeof deskAsk>
+
+/** The host a client shows beside a stored link's label. */
+export const linkHost = (url: string): string => new URL(url).hostname
 
 /** One card an agent shows on its desk with `show_card`. */
 export const deskCardInput = z

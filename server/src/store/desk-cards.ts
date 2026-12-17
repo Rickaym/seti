@@ -21,11 +21,4 @@ export const deskCards = {
       await sql`UPDATE desk_card SET card = ${JSON.stringify(card)}::text::jsonb, updated_at = ${at}
         WHERE task_id = ${taskId} AND id = ${id} RETURNING id`
     ).length > 0,
-  /** Cards the agent showed since its latest prompt, which started the turn it is in. */
-  thisTurn: async (taskId: string): Promise<number> => {
-    const [row] = await sql<{ count: number }[]>`SELECT count(*)::int AS count FROM desk_card
-      WHERE task_id = ${taskId} AND created_at >= COALESCE(
-        (SELECT max(created_at) FROM task_message WHERE task_id = ${taskId} AND kind = 'prompt'), '')`
-    return row?.count ?? 0
-  },
 }

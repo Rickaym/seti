@@ -173,6 +173,7 @@ class RoleTools:
         self, args: Mapping[str, Any], task: Mapping[str, Any], title: str, desk: dict[str, Any] | None
     ) -> ToolResult:
         key = gate_key("set_agent_role", task.get("id"), "desk", desk)
+        on = await desk_on(self._seti, task)
         if not await self._gate.cleared(key, arg_bool(args, "confirmed")):
             if desk is None:
                 return ask(
@@ -181,14 +182,15 @@ class RoleTools:
                     f"This removes the desk of {title}.",
                     f"remove the desk of {title}",
                 )
-            return ask("set_agent_role", args, desk_effect(title, desk), f"save the desk of {title}")
+            return ask("set_agent_role", args, desk_effect(title, desk, on), f"save the desk of {title}")
         if desk is None:
             await remove_desk(self._seti, task)
             done = f"Removed the desk of {title}"
             return ToolResult(f"{done}.", clip(done, 70))
         revision = await save_desk(self._seti, task, desk)
         done = f"Saved revision {revision} of the desk of {title}"
-        return ToolResult(f"{done}; people cannot use it yet.", clip(done, 70))
+        off = " The desk was on, so it is off until the user turns it on again." if on else ""
+        return ToolResult(f"{done}; people cannot use it yet.{off}", clip(done, 70))
 
     async def _clear(
         self, args: Mapping[str, Any], task: Mapping[str, Any], title: str, current: Mapping[str, Any] | None

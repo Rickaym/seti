@@ -33,7 +33,8 @@ export async function changeDesk(task: Task, desk: DeskDefinition | undefined) {
   const current = await getDesk(task.id)
   const revision = current.desk?.revision ?? current.unreadable?.revision ?? null
   const saved = await saveDesk(task.id, { definition: desk, revision })
-  return done(`Saved revision ${String(saved.revision)} of the desk of ${task.title}; people cannot use it yet.`)
+  const off = current.enabled ? ' The desk was on, so it is off until the user turns it on again.' : ''
+  return done(`Saved revision ${String(saved.revision)} of the desk of ${task.title}; people cannot use it yet.${off}`)
 }
 
 /** Turns the agent's desk off; only the user turns one on. */

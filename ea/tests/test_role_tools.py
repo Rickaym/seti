@@ -218,3 +218,13 @@ async def test_a_desk_is_turned_off_after_a_yes_and_reads_on_or_off(
     assert "and is off" in (await tools.call("set_agent_role", {"task": "logout"})).text
     both = await tools.call("set_agent_role", {"task": "logout", "desk_off": True, "remove_desk": True})
     assert both.text.startswith("Pass at most one of")
+
+
+async def test_saving_a_desk_that_is_on_says_it_turns_it_off(tools: EaTools, fake_seti: FakeSeti) -> None:
+    await confirm(tools, "set_agent_role", {"task": "logout", "desk": json.dumps(DESK)})
+    fake_seti.desks_on.add(TASK_LOGOUT)
+    edited = json.dumps({**DESK, "brief": "Answer from the handbook."})
+    asked, done = await confirm(tools, "set_agent_role", {"task": "logout", "desk": edited})
+    assert asked.text.count("The desk is on, so this turns the desk off until you turn it on.") == 1
+    assert done.text.endswith("The desk was on, so it is off until the user turns it on again.")
+    assert "and is off" in (await tools.call("set_agent_role", {"task": "logout"})).text

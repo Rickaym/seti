@@ -18,6 +18,8 @@ interface DeskSave {
   expected: number | null
   by: string
   at: string
+  /** Whether an on desk stays on; only the user's own save keeps it on. */
+  keepOn: boolean
 }
 
 /** One desk per agent, saved whole, each save one revision past the last. */
@@ -25,19 +27,23 @@ export const desks = {
   get: async (taskId: string): Promise<DeskRow | undefined> =>
     (await sql<DeskRow[]>`SELECT * FROM task_desk WHERE task_id = ${taskId}`).at(0),
   /** Saves over revision `expected`, or a new desk when null; null when another save came first. */
-  save: async (taskId: string, { definition, expected, by, at }: DeskSave) => {
+  save: async (taskId: string, { definition, expected, by, at, keepOn }: DeskSave) => {
     const value = JSON.stringify(definition)
     const rows =
       expected === null
         ? await sql<
-            { revision: number }[]
+            { revision: number; was_on: boolean }[]
           >`INSERT INTO task_desk (task_id, definition, revision, updated_by, updated_at)
             VALUES (${taskId}, ${value}::text::jsonb, 1, ${by}, ${at})
-            ON CONFLICT (task_id) DO NOTHING RETURNING revision`
-        : await sql<{ revision: number }[]>`UPDATE task_desk
-            SET definition = ${value}::text::jsonb, revision = revision + 1, updated_by = ${by}, updated_at = ${at}
-            WHERE task_id = ${taskId} AND revision = ${expected} RETURNING revision`
-    return rows.at(0)?.revision ?? null
+            ON CONFLICT (task_id) DO NOTHING RETURNING revision, false AS was_on`
+        : await sql<{ revision: number; was_on: boolean }[]>`UPDATE task_desk d
+            SET definition = ${value}::text::jsonb, revision = d.revision + 1, updated_by = ${by},
+              updated_at = ${at}, enabled = d.enabled AND ${keepOn}
+            FROM (SELECT enabled FROM task_desk WHERE task_id = ${taskId}) prior
+            WHERE d.task_id = ${taskId} AND d.revision = ${expected}
+            RETURNING d.revision, prior.enabled AS was_on`
+    const row = rows.at(0)
+    return row === undefined ? null : { revision: row.revision, turnedOff: row.was_on && !keepOn }
   },
   /** Removes the desk and the cards it showed. */
   remove: async (taskId: string): Promise<boolean> => {
@@ -47,6 +53,18 @@ export const desks = {
   /** Turns the desk on or off; false when the agent has no desk. */
   setEnabled: async (taskId: string, enabled: boolean): Promise<boolean> =>
     (await sql`UPDATE task_desk SET enabled = ${enabled} WHERE task_id = ${taskId} RETURNING task_id`).length > 0,
+  /**
+   * Counts one show_card call in the turn the agent is in, which its latest prompt started, and
+   * returns the count; one statement, so calls made at once each get their own number.
+   */
+  countCall: async (taskId: string): Promise<number> => {
+    const [row] = await sql<{ calls: number }[]>`UPDATE task_desk d SET
+        turn_calls = CASE WHEN d.turn_mark IS NOT DISTINCT FROM m.mark THEN d.turn_calls + 1 ELSE 1 END,
+        turn_mark = m.mark
+      FROM (SELECT max(created_at) AS mark FROM task_message WHERE task_id = ${taskId} AND kind = 'prompt') m
+      WHERE d.task_id = ${taskId} RETURNING d.turn_calls AS calls`
+    return row?.calls ?? Number.POSITIVE_INFINITY
+  },
   /** Whether people use the agent through its desk now. */
   isOn: async (taskId: string): Promise<boolean> =>
     (await sql<{ on: boolean }[]>`SELECT enabled AS on FROM task_desk WHERE task_id = ${taskId}`).at(0)?.on === true,

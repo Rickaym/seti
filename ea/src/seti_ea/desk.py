@@ -71,7 +71,7 @@ def _labels(entries: object) -> str:
     return clip(and_list(labels), LIST_CHARS)
 
 
-def desk_effect(title: str, definition: Mapping[str, Any]) -> str:
+def desk_effect(title: str, definition: Mapping[str, Any], on: bool) -> str:
     """What saving the desk does, in the words the user says yes to: everything people and the agent read."""
     fields = _labels(definition.get("fields"))
     intro = clip(str(definition.get("intro", "")), INTRO_CHARS)
@@ -81,6 +81,7 @@ def desk_effect(title: str, definition: Mapping[str, Any]) -> str:
         + (f"the fields {fields}; " if fields else "no fields; ")
         + (f'the intro "{intro}"; ' if intro else "no intro; ")
         + (f'and a brief that starts: "{brief}".' if brief else "and no brief.")
+        + (" The desk is on, so this turns the desk off until you turn it on." if on else "")
     )
 
 

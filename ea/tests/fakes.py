@@ -1133,6 +1133,7 @@ class FakeSeti:
         if not body["definition"].get("actions"):
             return err(400, "actions: a desk takes 1 to 8 actions")
         revision = 1 if current is None else current["revision"] + 1
+        self.desks_on.discard(task_id)
         self.desks[task_id] = {
             "definition": body["definition"],
             "revision": revision,

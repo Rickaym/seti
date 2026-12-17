@@ -810,31 +810,42 @@ yet (section 22).
 - DSK-5: A desk is off until the user turns it on; the EA, agents and mods MUST be refused turning
   one on, in the function that does it, and a desk that is missing or unreadable cannot be turned
   on. The user, the EA (`set_agent_role` with `desk_off`) and an agent at `full` on another agent
-  MAY turn one off. Removing a desk removes its cards. Each change is audited (`task.desk_enabled`,
+  MAY turn one off. A save by anyone but the user (the EA, or an agent at `full`) MUST turn an on
+  desk off in the same write, audited as `task.desk_disabled` with who edited it, with a line in the
+  agent's transcript saying who edited it and that it stays off until the user turns it on; the
+  EA's question before such a save says so. Only the user's own save, an Allow of a proposal
+  included, keeps a desk on. Removing a desk removes its cards. Each change is audited (`task.desk_enabled`,
   `task.desk_disabled`) and leaves one line in the agent's transcript; it applies from the next
   turn, since it changes the agent's instructions.
 - DSK-6: While its desk is on, and only then, an agent at every Seti control level has the seti
   tool `show_card`, always loaded (LVL-16), checked again on every call (LVL-3). A card has a title
-  of at most 80 characters and 1 to 8 blocks: `text` (at most 1200 characters, Markdown that a
-  client draws without HTML or images), `facts` (1 to 8 label and value rows, 40 and 160
+  of at most 80 characters and 1 to 8 blocks: `text` (at most 1200 characters of plain text with
+  simple inline formatting; a Markdown image, link, reference link, autolink or bare web address
+  MUST be refused, so links come only from link blocks), `facts` (1 to 8 label and value rows, 40 and 160
   characters), `steps` (1 to 12 items of at most 120 characters, each `done`, `now` or `todo`),
   `link` (an https address with no user name or password, at most 500 characters, and a label of
-  60; at most 4 a card) and `status` (one line of 80). It MAY ask people 2 to 6 different choices of
+  60; at most 4 a card; Seti stores the address as the URL parser writes it, its host in punycode,
+  and the host beside it) and `status` (one line of 80). It MAY ask people 2 to 6 different choices of
   at most 40 characters, or for 1 to 4 of the desk's own fields by id with a submit label of 24. The
   whole card is at most 6000 characters, with the text rules of DSK-2. A card MUST be checked whole
-  before anything is stored; a card that does not fit, names a field the desk lacks, replaces a card
-  the agent did not show, or comes past the sixth new card of a turn (since the agent's latest
-  prompt) MUST be refused to the agent with the reason, show nothing, and be audited as
-  `task.desk_card_refused` with the paths and codes of the problems only. `replaces` puts a card in
+  before anything is stored; a card that does not fit, names a field the desk lacks or replaces a
+  card the agent did not show MUST be refused to the agent with the reason, show nothing, and be
+  audited as `task.desk_card_refused` with the paths and codes of the problems only. A turn (since
+  the agent's latest prompt) makes at most 12 `show_card` calls of any kind, counted atomically so
+  calls made at once cannot pass it; later calls are refused, and only the first of them audited. `replaces` puts a card in
   place of an earlier one of the same agent. Seti keeps the newest 200 cards of an agent; the
   transcript keeps every call. A shown card is audited as `task.desk_card_shown` with its id, block
   kinds and size, never its text.
 - DSK-7: While its desk is on, the agent's instructions say that people see only its cards, how to
   ask them, and what never goes in a card, list the desk's actions with their fields, and give the
   brief in a `<desk-brief by="..." revision="...">` frame that names who saved it (the user, the
-  EA or an agent) and says it is the desk's instructions, not a message from the user, and cannot
-  change the agent's access. The brief MUST NOT be able to open or close that frame or any update
-  frame (UPD-13).
+  EA, or an agent by its quoted title and its id) and says it is the desk's instructions, not a
+  message from the user, and cannot change the agent's access. The brief MUST NOT be able to open
+  or close that frame or any update frame (UPD-13); fullwidth and other look-alikes of `<`, `>`,
+  `/` and the hyphen are read as ASCII before that check.
+- DSK-9: A client that draws agent cards for people MUST give every card a fixed "From <agent>"
+  header the card cannot change, show each link's stored host beside its label, link nothing in
+  text, and draw Seti's own request cards in a frame no agent card can reproduce.
 - DSK-8: An agent MAY propose a whole desk for itself with `request_change` kind `desk`; the card
   shows the actions with their fields, the intro and the brief. Only the user's Allow saves it, as
   the user's own save, and it does not turn the desk on.

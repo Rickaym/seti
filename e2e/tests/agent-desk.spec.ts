@@ -63,13 +63,22 @@ test('a desk an agent proposes for itself shows its actions and brief, and Allow
   const desk = {
     intro: '',
     brief: 'Answer only from the onboarding folder.',
-    fields: [{ id: 'question', label: 'Your question', kind: 'long_text', required: true }],
-    actions: [{ id: 'ask', label: 'Ask a question', icon: 'question', hint: '', fields: ['question'] }],
+    fields: [
+      { id: 'question', label: 'Your question', kind: 'long_text', required: true },
+      { id: 'team', label: 'Team', kind: 'choice', required: false, options: ['Platform', 'Payments'] },
+    ],
+    actions: [
+      { id: 'ask', label: 'Ask a question', icon: 'question', hint: 'Anything about joining', fields: ['question'] },
+    ],
   }
   const { taskId } = await seedChangeRequest({ kind: 'desk', desk }, "Asks to save this agent's desk")
   await page.goto(`/#agents/${taskId}`)
   const card = page.getByRole('main').getByRole('region', { name: /^Change request: / })
-  await expect(card).toContainText("Save this agent's desk with 1 action and 1 field?")
+  await expect(card).toContainText("Save this agent's desk with 1 action and 2 fields?")
+  await expect(card.getByRole('list', { name: 'Proposed actions' })).toContainText('Hint: Anything about joining')
+  await expect(card.getByRole('list', { name: 'Proposed fields' })).toContainText(
+    'Team (Choice: Platform, Payments, optional)',
+  )
   await expect(card.getByRole('list', { name: 'Proposed actions' })).toContainText('Ask a question: Your question')
   await expect(card.getByTestId('desk-proposal-brief')).toHaveText('Answer only from the onboarding folder.')
   await card.getByRole('button', { name: 'Allow', exact: true }).click()
