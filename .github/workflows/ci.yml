@@ -704,6 +704,7 @@ jobs:
           seti version | grep -F 'Seti 90.0.0'
           seti status | grep -F 'answers'
       - run: |
+          systemctl --user set-environment "PNPM_HOME=$PNPM_HOME" "npm_config_nodedir=$npm_config_nodedir"
           state="$HOME/.seti/upgrade"
           unit() {
             rm -f "$state/exit" "$state/log"

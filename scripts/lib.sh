@@ -40,7 +40,8 @@ release_field() {
 }
 
 # Installs a release's production dependencies as its lockfile pins them, then builds only the
-# native packages package.json allows, so no development tool's script runs.
+# native packages package.json allows, so no development tool's script runs. A retry replaces the
+# release's own node_modules without asking, since Update runs this with no terminal to ask in.
 release_dependencies() {
   local root=$1 builds=()
   read -r -a builds <<<"$(node -e '
@@ -48,7 +49,8 @@ release_dependencies() {
     const dev = pkg.devDependencies ?? {}
     console.log(pkg.pnpm.onlyBuiltDependencies.filter((name) => !(name in dev)).join(" "))
   ' "${root}/package.json")"
-  (cd "$root" && pnpm install --frozen-lockfile --prod --ignore-scripts && pnpm rebuild -r "${builds[@]}")
+  (cd "$root" && pnpm install --frozen-lockfile --prod --ignore-scripts --config.confirm-modules-purge=false &&
+    pnpm rebuild -r "${builds[@]}")
 }
 
 # What a split Seti's node runs, as one id: its bundled code and the package files that pin it.
