@@ -3,9 +3,9 @@ import type { Mount } from './sandbox-mounts.js'
 export function mountArgs(mount: Mount): string[] {
   switch (mount.kind) {
     case 'bind':
-      return ['--bind', mount.src, mount.dest]
+      return [mount.optional === true ? '--bind-try' : '--bind', mount.src, mount.dest]
     case 'ro-bind':
-      return ['--ro-bind', mount.src, mount.dest]
+      return [mount.optional === true ? '--ro-bind-try' : '--ro-bind', mount.src, mount.dest]
     case 'tmpfs':
       return ['--tmpfs', mount.dest]
     case 'mask':

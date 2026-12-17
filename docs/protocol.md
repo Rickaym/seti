@@ -1340,6 +1340,20 @@ interrupted only for that.
 - SBX-17: A folder the user gave an agent read only (KIT-4) MUST be mounted read-only in its
   sandbox, with the paths the sandbox hides masked inside it, and a Claude agent's session also
   carries a deny rule for edits there, so an unsandboxed agent's edit tools are refused too.
+- SBX-29: A sandboxed Claude Code agent MUST load the plugins the user's Claude Code user settings
+  turn on: Claude Code's plugins folder and user settings are read-only in its home, and the
+  folder of each local marketplace those settings turn a plugin on from is read-only at the path
+  Claude Code recorded, which for a rooted agent lies outside `rw/`. The control plane checks each
+  folder, as given and after resolving links, with the rules of SBX-28's listed folders, and MUST
+  NOT show agents one those rules refuse: in particular any folder in or above one an agent can
+  write (every agent's working and added folders, Seti's agent, worktree, workspace and scratch
+  roots, and the top-level home folders while any agent has home access). Settings, Plugins MUST
+  say on each installed plugin from a refused folder that agents do not load it and why, as an off
+  state. A folder gone by the time the sandbox starts leaves its plugins out and does not stop the
+  start. Codex and Gemini agents and bare sessions get none.
+  Why: Claude Code loads a local marketplace's plugins from that folder, not from its own cache,
+  and a plugin's hooks and servers run in every Claude Code agent with that agent's access, so a
+  folder one agent writes would carry its code into the others.
 - SBX-16: Where a sandbox mounts a repository's git folder writable, every file there that git
   reads as config or code MUST be read-only to the agent whether or not it exists when the
   sandbox starts: the config and the main checkout's `config.worktree`, the hooks folder and, for

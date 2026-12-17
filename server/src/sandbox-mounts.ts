@@ -8,13 +8,14 @@ import { geminiLocks } from './sandbox-gemini.js'
 import { homeInside, inHomeInside, privateMounts, sshMounts } from './sandbox-home.js'
 import { mountProblem, type AgentsRule } from './sandbox-mount-rules.js'
 import { inMovedWorktree, movedLinks, type MovedFrom } from './sandbox-moved.js'
+import { pluginMounts, type PluginSource } from './sandbox-plugin-sources.js'
 import { readOnlyWork } from './sandbox-read-only.js'
 import { resolverMounts } from './sandbox-resolver.js'
 import type { SandboxSsh } from './sandbox-ssh-files.js'
 import { pathLocks, shellStartupLocks } from './sandbox-startup.js'
 
 export type Mount =
-  | { kind: 'bind' | 'ro-bind'; src: string; dest: string }
+  | { kind: 'bind' | 'ro-bind'; src: string; dest: string; optional?: true }
   | { kind: 'tmpfs' | 'mask'; dest: string }
   | { kind: 'symlink'; target: string; dest: string }
 
@@ -49,6 +50,8 @@ export interface SandboxLayout {
   workspace?: string | null
   /** Read-only extras such as the Claude Code binary and local plugin folders. */
   readOnly: readonly string[]
+  /** A Claude Code agent's checked local plugin marketplaces, at the paths Claude Code recorded. */
+  pluginSources?: readonly PluginSource[]
   caDir: string
   systemBundle: string | null
   /** The sandbox's copy of the CA's NSS database, mounted as `~/.pki/nssdb` for Chromium and Chrome. */
@@ -439,6 +442,8 @@ export interface HostView extends HostBinds {
   moved?: Mount[]
   /** On Host network, the resolver file under `/run` (sandbox-resolver.ts); none otherwise. */
   resolver?: Mount[]
+  /** A Claude Code agent's local plugin marketplaces at the paths Claude Code recorded. */
+  plugins?: Mount[]
 }
 
 /** The links that keep a moved agent's old paths resolving inside its sandbox. */
@@ -467,6 +472,7 @@ export function hostView(layout: SandboxLayout): HostView {
     masks: masks(layout, [...binds.writable, ...binds.readOnly]),
     moved: movedOf(layout, binds),
     resolver: resolverMounts(layout.network),
+    plugins: pluginMounts(layout, [...binds.writable, ...binds.readOnly]),
   }
 }
 
@@ -513,6 +519,7 @@ function assembled(layout: SandboxLayout, view: HostView, programs: readonly str
       dest: dir,
     })),
     ...view.homeTools.map((src): Mount => ({ kind: 'ro-bind', src, dest: inHomeInside(layout, src) })),
+    ...(view.plugins ?? []),
     ...view.runtime,
     ...links,
   ]
