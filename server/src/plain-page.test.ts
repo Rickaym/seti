@@ -4,17 +4,10 @@ import { PAIR_PAGE } from './pair-page.js'
 import { plainPage } from './plain-page.js'
 
 const PAGES = {
-  'sign-in done': callbackPage({
-    title: 'Signed in to Mail',
-    message: 'Seti holds the sign-in.',
-    returnTo: '/#settings/mcp',
-    ok: true,
-  }),
   'sign-in failed': callbackPage({
     title: 'Sign-in failed',
     message: 'This sign-in has expired.',
-    returnTo: '/',
-    ok: false,
+    returnTo: '/#settings/mcp',
   }),
   hop: hopPage('/api/mcp/auth/callback?result=abc'),
   pair: PAIR_PAGE,
@@ -36,10 +29,8 @@ describe("Seti's own standalone pages", () => {
     expect(html).toMatch(/@media \(prefers-color-scheme:dark\)/)
   })
 
-  it('links back to Seti from a sign-in, and moves on by itself only after a success', () => {
-    expect(PAGES['sign-in done']).toContain('<a class="button" href="/#settings/mcp">Back to Seti</a>')
-    expect(PAGES['sign-in done']).toContain('<meta http-equiv="refresh" content="3;url=/#settings/mcp">')
-    expect(PAGES['sign-in failed']).toContain('<a class="button" href="/">Back to Seti</a>')
+  it('links back to Seti from a failed sign-in and stays for the reason to be read', () => {
+    expect(PAGES['sign-in failed']).toContain('<a class="button" href="/#settings/mcp">Back to Seti</a>')
     expect(PAGES['sign-in failed']).not.toContain('http-equiv="refresh"')
     expect(PAGES.hop).toContain('content="0;url=/api/mcp/auth/callback?result=abc"')
     expect(PAGES.pair).not.toContain('class="button"')

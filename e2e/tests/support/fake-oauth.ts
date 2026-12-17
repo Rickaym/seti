@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { paths } from './env.js'
 
-/** The consent page offers Approve, which sends the browser back; `hold` offers nothing. */
+/** The consent page offers Approve and Deny, which send the browser back; `hold` offers neither. */
 export interface FakeOAuthOptions {
   registration: 'any' | 'loopback-only'
   authorize: 'approve' | 'hold'
@@ -88,8 +88,12 @@ function routes(base: string, options: FakeOAuthOptions): Record<string, Handler
       const back = new URL(url.searchParams.get('redirect_uri') ?? '')
       back.searchParams.set('code', 'e2e-code')
       back.searchParams.set('state', url.searchParams.get('state') ?? '')
-      const approve = options.authorize === 'approve' ? `<a href="${back.href}">Approve</a>` : ''
-      res.writeHead(200, { 'content-type': 'text/html' }).end(`<h1>Approve e2e access</h1>${approve}`)
+      const denied = new URL(back.href)
+      denied.searchParams.delete('code')
+      denied.searchParams.set('error', 'access_denied')
+      const choices =
+        options.authorize === 'approve' ? `<a href="${back.href}">Approve</a> <a href="${denied.href}">Deny</a>` : ''
+      res.writeHead(200, { 'content-type': 'text/html' }).end(`<h1>Approve e2e access</h1>${choices}`)
     },
     '/token': (_req, _url, _body, res) => {
       json(res, 200, { access_token: 'e2e-access', refresh_token: 'e2e-refresh', expires_in: 3600 })

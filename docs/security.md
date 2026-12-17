@@ -907,10 +907,16 @@ credential there gets one page of Seti's own, with no script, that moves the bro
 address, and that same-site navigation carries the cookie. It accepts only a `state` that Seti issued
 to the same browser session in the last 10 minutes, once, and acts only on the server and the
 repository or agent that `state` was issued for. A wrong, reused, expired or foreign `state`
-changes nothing. The code is spent at once, and the browser moves to a clean address before
+changes nothing. The code is spent at once and the callback answers with a redirect before
 anything shows, so the code is not left in the address bar or history; it never reaches the
-logs, the audit detail or a transcript. The result page is Seti's own, with no script. Calls
-are rate limited per client. The EA and agents can neither finish such a sign-in nor start one:
+logs, the audit detail or a transcript. A finished sign-in goes straight back to the Seti page it
+started from. Seti checks that path when the sign-in starts and again before the redirect, so it
+is always a page of Seti's own on the same address and never another site or an API path. The
+redirect carries a random one-time id, and the page reads the notice it shows from Seti with it:
+the id works once, only for the browser session that finished the sign-in and only for two
+minutes, so a crafted link cannot make Seti claim a sign-in that did not happen. A sign-in that
+did not finish shows a page of Seti's own, with no script, that says why. Calls are rate limited
+per client. The EA and agents can neither finish such a sign-in nor start one:
 a sign-in they start ends with pasting the address, as before.
 
 The tokens land in Claude Code's own credentials file, in its format and under its key, so

@@ -121,6 +121,7 @@ export const PLATFORM_ROUTES: CoverageTable = {
   'POST /api/mcp/auth/:session_id/complete': user('security', 'Finish an MCP OAuth sign-in. Token lands in Seti'),
   'GET /api/mcp/auth/address': ui('The redirect URI the open page shows for a sign-in. View state'),
   'GET /api/mcp/auth/callback': user('security', "A provider returns the user's browser to finish a sign-in"),
+  'POST /api/mcp/auth/result/:id': user('security', "The notice of the user's own finished sign-in, once"),
   'GET /api/mcp/connectors': ea('list_mcp_servers'),
   'PUT /api/mcp/defaults/:name': ea('set_mcp_default'),
   'PUT /api/mcp/host/:name': user('security', 'Run an MCP server on the host. Security setting'),

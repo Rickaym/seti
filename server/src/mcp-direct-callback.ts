@@ -1,30 +1,26 @@
+import type { SignInDone } from '@seti/shared'
 import type { Context } from 'hono'
 import { currentPublicHost } from './access.js'
 import { capabilityCache } from './capabilities.js'
 import { fromDelegate } from './ea-guard.js'
 import { errorText } from './error-text.js'
+import { HttpError, ok } from './http.js'
 import { auditMcp } from './mcp-actions.js'
 import { MCP_CALLBACK_PATH, SIGN_IN_CALLBACK_PATHS } from './mcp-callback-address.js'
-import { CALLBACK_PAGE_CSP, callbackPage, type CallbackPage, hopPage } from './mcp-direct-page.js'
-import { createSignInResults } from './mcp-direct-state.js'
+import { CALLBACK_PAGE_CSP, hopPage } from './mcp-direct-page.js'
 import { browserOwner, type DirectOutcome, directSignIn } from './mcp-direct.js'
 import { noteSignedIn } from './mcp-session-status.js'
 import { clientKey, rateLimiter } from './rate-limit.js'
+import {
+  callbackResponse,
+  failureShown,
+  finishedResponse,
+  refusal,
+  SIGN_IN_FAILED,
+  takeSignInDone,
+} from './sign-in-finish.js'
 
 const perClient = rateLimiter(30, 10 * 60_000)
-const results = createSignInResults()
-
-const FAILED = 'Sign-in not finished'
-
-/** A sign-in callback's page of Seti's own: no script, no referrer, never cached. */
-export function callbackResponse(c: Context, status: 200 | 403 | 404 | 429, page: CallbackPage): Response {
-  c.header('Content-Security-Policy', CALLBACK_PAGE_CSP)
-  c.header('Referrer-Policy', 'no-referrer')
-  c.header('Cache-Control', 'no-store')
-  return c.html(callbackPage(page), status)
-}
-
-const refusal = (message: string): CallbackPage => ({ title: FAILED, message, returnTo: '/', ok: false })
 
 async function record(outcome: DirectOutcome): Promise<void> {
   const pending = outcome.pending
@@ -82,7 +78,8 @@ export function loopbackHop(c: Context): Response | null {
 
 /**
  * GET /api/mcp/auth/callback: the provider sends the user's browser here with `code` and `state`.
- * The code is spent at once and the browser moves to a clean address that shows the result.
+ * The code is spent at once; a success goes straight back to the Seti page the sign-in started
+ * from, and a failure moves to a clean address that says why.
  */
 export async function mcpCallback(c: Context): Promise<Response> {
   if (!perClient.take(clientKey(c, currentPublicHost() !== null))) {
@@ -102,29 +99,37 @@ export async function mcpCallback(c: Context): Promise<Response> {
   }
   const resultId = c.req.query('result')
   if (resultId !== undefined) {
-    const shown = results.read(resultId, owner)
-    if (shown === null) {
-      return callbackResponse(
-        c,
-        404,
-        refusal('This sign-in result has expired. Check the server in Settings, MCP servers.'),
-      )
-    }
-    const title = shown.ok && shown.server !== null ? `Signed in to ${shown.server}` : FAILED
-    return callbackResponse(c, 200, { title, message: shown.message, returnTo: shown.returnTo, ok: shown.ok })
+    return failureShown(
+      c,
+      resultId,
+      owner,
+      'This sign-in result has expired. Check the server in Settings, MCP servers.',
+    )
   }
   const query = { state: queryValue(c, 'state'), code: queryValue(c, 'code'), error: queryValue(c, 'error') }
 
   const outcome = await directSignIn.finish(query, owner)
   await record(outcome)
-  const id = results.put({
+  const server = outcome.pending?.server ?? null
+  return finishedResponse(c, MCP_CALLBACK_PATH, {
     owner,
     ok: outcome.ok,
-    server: outcome.pending?.server ?? null,
-    message: outcome.message,
+    title: outcome.ok && server !== null ? `Signed in to ${server}` : SIGN_IN_FAILED,
+    message: outcome.ok ? null : outcome.message,
     returnTo: outcome.pending?.returnTo ?? '/',
   })
-  c.header('Referrer-Policy', 'no-referrer')
-  c.header('Cache-Control', 'no-store')
-  return c.redirect(`${MCP_CALLBACK_PATH}?result=${id}`, 303)
+}
+
+/**
+ * POST /api/mcp/auth/result/:id: how a sign-in that came back into Seti ended, for the notice the
+ * page shows. Only the browser that finished it reads it, once, within two minutes.
+ */
+export function signInResult(c: Context, id: string): Response {
+  const owner = browserOwner()
+  const done = owner === null || fromDelegate() ? null : takeSignInDone(id, owner)
+  if (done === null) {
+    throw new HttpError(404, 'This sign-in result is not one Seti holds for this browser')
+  }
+  const view: SignInDone = { title: done.title, message: done.message }
+  return ok(c, view)
 }
