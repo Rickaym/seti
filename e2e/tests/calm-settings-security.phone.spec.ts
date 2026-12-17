@@ -21,7 +21,7 @@ test('every security and mod page opens from More as a full screen that fits', a
     await fromMore(page, name)
     await expectFitsPhone(page, name)
   }
-  for (const name of ['SSH', 'Sharing', 'Audit log', 'Mods']) {
+  for (const name of ['SSH', 'Sharing', 'Analytics', 'Audit log', 'Mods']) {
     await fromMore(page, name)
     await expectFitsPhone(page, name)
   }

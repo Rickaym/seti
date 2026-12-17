@@ -4609,6 +4609,40 @@ Optional and off by default: a maintenance session per agent that consolidates i
   of any other account once it reaches 80%, and its hint and the usage row's (API-45) list every
   account in one line.
 
+### 16.4 Usage analytics
+
+- ANL-1: Usage analytics MUST be off on a new install. Only the user turns it on or off, in
+  Settings, Analytics; the EA, agents, mods and devices MUST be refused reading or changing it,
+  and the settings document lists it as a security setting. Each change is audited, and so is a
+  deletion of the recorded events, with their count.
+- ANL-2: While it is on, the control room records only events named in its catalogue
+  (`shared/src/analytics.ts`). Each property MUST be a member of a closed enum, a boolean or an
+  integer within a stated range; a free string MUST NOT be a property type.
+- ANL-3: Every event MUST be validated against the catalogue before it is kept; one that does not
+  fit is dropped whole and counted, never kept in part.
+- ANL-4: An event MUST NOT carry a URL, a path, an id of the control room's objects, a name, any
+  text the user, an agent or a sender wrote, a secret, or the user's identity. Each event carries
+  a random id of the install and a random id of the user, made once and never derived from the
+  user's identity, the surface (`desktop`, `phone` or `none`) and the actor (`user`, `ea`,
+  `agent`, `mod` or `system`).
+- ANL-5: A client names its surface in the `X-Seti-Surface` header of each write; the control
+  room reads nothing else of the client for an event.
+- ANL-6: Recording MUST NOT fail, block or delay the action it describes, a turn or an agent:
+  events are held in memory and written in batches, and a failed write drops them and counts them.
+  Each actor records at most `analytics_rate` events a minute; the rest are dropped and counted, so
+  an agent that asks in a loop cannot grow the record.
+- ANL-7: Recorded events stay on the install. They are kept `analytics_keep` and then dropped,
+  oldest first, the row limit enforced as each batch is written; the user sees the newest exactly as kept, the count kept and the count dropped,
+  and may delete them all.
+- ANL-8: `SETI_ANALYTICS=off` MUST keep analytics off and refuse turning it on.
+- ANL-9: The catalogue counts each request that waits on the user when it is asked, by whoever
+  asked it (an agent, the EA or a mod), and once when it is settled, where it is decided. It names
+  the request by its kind alone (a permission request's, a question's or a change request's), with
+  its outcome (`allowed`, `denied`, `answered`, `dismissed`, `timed_out`, `expired`, `cancelled`)
+  and how long it waited. It also counts the EA's typed messages and the end of each EA call, with
+  its end reason, whether it joined on its own, whether the page was in the background, and its
+  length.
+
 ## 17. Mods
 
 - MOD-1: Tiers are `theme` (tokens only), `bundled` and `third-party`. A mod's manifest (id,
@@ -5753,6 +5787,7 @@ An implementation is SETI-compatible when it meets all of:
 | Sharing       | PUB-4, PUB-7, PUB-10, PUB-12                                                           |
 | Devices       | API-11, API-22                                                                         |
 | Storage       | RES-16 to RES-41; RES-47 to RES-51; ENT-27 to ENT-30                                   |
+| Analytics     | all ANL                                                                                |
 
 An implementation without the Sandbox profile MUST NOT claim that agents are untrusted, and MUST
 treat every agent as holding the user's access.
@@ -5851,6 +5886,7 @@ others.
 | Storage      | `orphan_grace` 1 h. `claim_window` 1 h. `size_walk` 400,000 entries or 20 s per folder. `size_walk_full` 100,000,000 entries or 1 h of work, in slices of 20,000 entries. `size_ttl` 10 min. `size_retry` 10 min. `floor_save` 1 min. `size_cache` 50,000. `orphan_checks` 4. `orphan_reuse` 5 min. `orphan_removals` 4. `disk_check` 10 min. `disk_fresh` 1 min. `storage_worker_heap` 256 MB. `storage_poll` 30 s. `docker_check` 10 min. `root_quota` 25 GiB. `quota_check` 1 h. `clean_window` 01:00 to 05:00 in Seti's zone. `clone_sweep_time` 1 h. `clone_idle` 14 days. `clone_quiet` 24 h. `clone_slim_wait` 3 nights. `clone_stale` 7 days. `tidy_rebuildable` 7 days. `tmp_idle` 2 days. `cache_idle` 7 days. `move_quiet` 24 h. `move_grace` 14 days. `root_moves` 3 a night. |
 | Audit        | `audit_keep` 365 days. Summary 300. Detail string 500.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Tool usage   | `usage_keep` 365 days. Name 64.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Analytics    | `analytics_keep` 30 days or 200,000 events. `analytics_rate` 120 an actor a minute. Buffer 2,000 events, written every 5 s. Newest shown 20.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Mods         | Storage 64 KB a value, 1 MB a mod. Ask 10 min, 3 open a mod. Command timeout 1 to 600 s. Schedule 5 min to 1 day.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | Mod engine   | `mod_limits`: 32 MB; compute 5 s; wall 10 s (schedule 30 s); 50 calls; 10 fetches; queue 20; 60 events a minute; 20 failures an hour turn the mod off.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Sharing      | Preview pages 1 to 50. `share_rate` a minute per client: 30 misses, 120 pages or downloads, 600 images. `share_size` 10 MB. Expiry 1, 7 or 30 days.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |

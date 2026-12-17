@@ -4,6 +4,7 @@ import { useNarrow } from '@/hooks/useMedia'
 import { PANES } from '@/lib/pane-size'
 import { AboutPage } from '@/panels/settings/AboutPage'
 import { AgentsPage } from '@/panels/settings/AgentsPage'
+import { AnalyticsPage } from '@/panels/settings/AnalyticsPage'
 import { AuditPage } from '@/panels/settings/AuditPage'
 import { CapabilitiesPages } from '@/panels/settings/CapabilitiesPages'
 import { ChannelsPage } from '@/panels/settings/ChannelsPage'
@@ -60,6 +61,7 @@ const PAGES: Record<Exclude<SettingsPageKey, ProbedPageKey>, (detail: string | n
   credentials: (detail) => <CredentialSetsPage setId={detail} />,
   ssh: (detail) => <SshPage detail={detail} />,
   sharing: () => <SharingPage />,
+  analytics: () => <AnalyticsPage />,
   audit: (detail) => <AuditPage area={detail} />,
   mods: (detail) => <ModsPage detail={detail} />,
 }

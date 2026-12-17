@@ -1,4 +1,12 @@
-import { parseLenient, type ApiError, type Envelope, type ResponseSchema } from '@seti/shared'
+import {
+  parseLenient,
+  SURFACE_HEADER,
+  type AnalyticsSurface,
+  type ApiError,
+  type Envelope,
+  type ResponseSchema,
+} from '@seti/shared'
+import { isNarrow } from '@/hooks/useMedia'
 import { withRetry, type RetryOptions } from '@/lib/send-retry'
 
 const API_BASE = '/api'
@@ -28,6 +36,12 @@ async function requestError(res: Response): Promise<RequestError> {
   return new RequestError(res.status, isApiError(body) ? body.error.detail : fallback, body)
 }
 
+/** The surface a write comes from, which the server's usage events carry; never more than this. */
+const surface = (): AnalyticsSurface =>
+  isNarrow() && window.matchMedia('(pointer: coarse)').matches ? 'phone' : 'desktop'
+
+const writeHeaders = () => ({ 'Content-Type': 'application/json', [SURFACE_HEADER]: surface() })
+
 async function send(
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
@@ -36,7 +50,7 @@ async function send(
 ): Promise<Response> {
   const init: RequestInit = { method, signal: signal ?? null }
   if (method === 'POST' || method === 'PUT' || method === 'PATCH') {
-    init.headers = { 'Content-Type': 'application/json' }
+    init.headers = writeHeaders()
     init.body = JSON.stringify(body ?? {})
   }
   const res = await fetch(`${API_BASE}${path}`, init)
@@ -119,7 +133,7 @@ export function apiBeacon(path: string, body: unknown): void {
   fetch(`${API_BASE}${path}`, {
     method: 'PUT',
     keepalive: true,
-    headers: { 'Content-Type': 'application/json' },
+    headers: writeHeaders(),
     body: JSON.stringify(body),
   }).catch(() => undefined)
 }
