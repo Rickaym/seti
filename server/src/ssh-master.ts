@@ -17,6 +17,7 @@ import {
   type ProbeVerdict,
   type Target,
 } from './ssh-master-signals.js'
+import { AFTER_LOGIN, freshUsage, observe, type MasterUsage } from './ssh-master-usage.js'
 
 /** Where a master's sandbox shows the task's public keys and known_hosts. */
 export const MASTER_FILES = '/run/seti-ssh-files'
@@ -32,10 +33,11 @@ export const MASTER_HOSTS = 'hosts'
 /** The file name of a master's control socket in its own folder. */
 const SOCKET = 's'
 const READY_TIMEOUT_MS = 30_000
-const STDERR_CAP = 4096
+/** Enough for a login's whole stderr at DEBUG1, which the verdict reads. */
+const STDERR_CAP = 65_536
 
 /** A master's folder name: short and fixed, whatever the alias, to fit a socket path. */
-const muxName = (alias: string) => createHash('sha256').update(alias).digest('hex').slice(0, 16)
+export const muxName = (alias: string) => createHash('sha256').update(alias).digest('hex').slice(0, 16)
 
 /** Where ssh finds the master of `alias`, under the folder of masters' folders. */
 export const masterSocket = (muxDir: string, alias: string) => path.join(muxDir, muxName(alias), SOCKET)
@@ -84,7 +86,7 @@ const masterOptions = (method: Method) => [
   'ControlPersist=no',
   'PermitLocalCommand=no',
   'ClearAllForwardings=yes',
-  'LogLevel=VERBOSE',
+  'LogLevel=DEBUG1',
 ]
 
 const flags = (options: readonly string[]) => options.flatMap((option) => ['-o', option])
@@ -124,7 +126,7 @@ function bwrapArgs(dirs: MasterDirs, own: string | null): string[] {
   ]
 }
 
-/** ssh in the master's sandbox, its stderr kept to its last few kilobytes. */
+/** ssh in the master's sandbox: its stderr kept to its last kilobytes, and each line heard. */
 function sandboxedSsh(dirs: MasterDirs, own: string | null, ssh: readonly string[]) {
   const script = bridgeScript(findBinary('setpriv'), findBinary('socat'), dirs.run !== null)
   const child = spawn(findBinary('bwrap'), [...bwrapArgs(dirs, own), '--', '/bin/sh', '-c', script, 'seti', ...ssh], {
@@ -135,10 +137,26 @@ function sandboxedSsh(dirs: MasterDirs, own: string | null, ssh: readonly string
   askpass.on('error', () => undefined)
   secret.on('error', () => undefined)
   let stderr = ''
+  let partial = ''
+  const listeners: ((line: string) => void)[] = []
   err.on('data', (chunk: Buffer) => {
-    stderr = `${stderr}${chunk.toString()}`.slice(-STDERR_CAP)
+    const text = chunk.toString()
+    stderr = `${stderr}${text}`.slice(-STDERR_CAP)
+    const lines = `${partial}${text}`.split('\n')
+    partial = lines.pop() ?? ''
+    for (const line of lines) {
+      for (const listener of listeners) {
+        listener(line.trim())
+      }
+    }
   })
-  return { child, askpass, secret, stderr: () => stderr }
+  return {
+    child,
+    askpass,
+    secret,
+    stderr: () => stderr,
+    onLine: (listener: (line: string) => void) => listeners.push(listener),
+  }
 }
 
 const exitOf = async (child: ChildProcess) =>
@@ -182,6 +200,8 @@ export interface StartedMaster {
   result: MasterResult
   /** The running master once logged in; null otherwise. */
   child: ChildProcess | null
+  /** Its sessions, kept up to date while it runs. */
+  usage: MasterUsage
   /** The method it logged in with, to skip the probe next time; null when it did not. */
   method: Method | null
 }
@@ -218,6 +238,7 @@ export async function startMaster(
     return {
       result: { ok: false, reason: found.reason, final: found.final, loggedIn: false },
       child: null,
+      usage: freshUsage(),
       method: null,
     }
   }
@@ -227,14 +248,22 @@ export async function startMaster(
   const run = sandboxedSsh(dirs, own, [...ssh, ...flags(options), '--', target.alias])
   run.askpass.end(askpassScript(nonce))
   run.secret.end(`${password}\n`)
+  const usage = freshUsage()
+  let afterLogin = false
+  run.onLine((line) => {
+    if (afterLogin) {
+      Object.assign(usage, observe(usage, line))
+    }
+    afterLogin ||= AFTER_LOGIN.test(line)
+  })
   if (await untilReady(run.child, socket, run.stderr)) {
     const result = { ok: true, reason: null, final: false, loggedIn: true }
-    return { result, child: run.child, method: found.method }
+    return { result, child: run.child, usage, method: found.method }
   }
   run.child.kill('SIGTERM')
   await exitOf(run.child)
   fs.rmSync(socket, { force: true })
-  return { result: { ok: false, ...launchVerdict(run.stderr(), nonce) }, child: null, method: null }
+  return { result: { ok: false, ...launchVerdict(run.stderr(), nonce) }, child: null, usage, method: null }
 }
 
 /** Stops a master and waits until its sandbox is gone, so no old socket outlives it. */

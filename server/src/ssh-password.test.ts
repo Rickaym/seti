@@ -10,7 +10,8 @@ import './runner.js'
 import { sandboxContext } from './session-options.js'
 import { stopSshAgents } from './ssh-agent.js'
 import { sshKeyService } from './ssh-key-service.js'
-import { sshMasterTimingForTests, stopSshMasters } from './ssh-masters.js'
+import { loginLimits } from './ssh-master-budget.js'
+import { stopSshMasters } from './ssh-masters.js'
 import { acceptHostKeys, checkHost } from './ssh-scan.js'
 import { createSshHost, deleteSshHost, sshChanged, updateSshHost } from './ssh.js'
 import { taskAccess } from './store/access.js'
@@ -65,6 +66,7 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
   })
 
   beforeAll(async () => {
+    Object.assign(loginLimits, { gapMs: 100 })
     for (const dir of [home, work, path.join(root, 'remote')]) {
       fs.mkdirSync(dir, { recursive: true })
     }
@@ -85,6 +87,7 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
   })
 
   afterAll(async () => {
+    Object.assign(loginLimits, { gapMs: 10_000 })
     await stopSshMasters(TASK_ID)
     await stopSshAgents()
     await deleteSshHost('files').catch(() => undefined)
@@ -126,7 +129,6 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
     const config = '-F "$HOME/.ssh/config"'
     const out = await inSandbox(
       [
-        'for i in $(seq 200); do ls /run/seti-ssh-mux/*/s >/dev/null 2>&1 && break; sleep 0.1; done',
         `ssh ${config} files 'echo ssh-$((40+2))'`,
         'echo payload > /tmp/up.txt',
         `printf 'put /tmp/up.txt ${remote}/sftp.txt\\nget ${remote}/sftp.txt /tmp/down.txt\\n' > /tmp/batch`,
@@ -137,7 +139,7 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
         `env | grep -c '${SEEK}' || true`,
         `cat /proc/[0-9]*/cmdline /proc/[0-9]*/environ 2>/dev/null | tr '\\0' '\\n' | grep -c '${SEEK}' || true`,
         'ls /run/seti-askpass 2>/dev/null | wc -l',
-        `ssh ${config} -o ControlPath=none files true 2>&1 | grep -c 'Permission denied' || true`,
+        `ssh ${config} -o ControlPath=none files true 2>&1 | grep -c 'Seti is logged in to files' || true`,
       ].join('\n'),
     )
     expect(out).toContain('ssh-42\npayload\nscp-ok\nrsync-ok\n0\n0\n0\n0\n1\n')
@@ -172,12 +174,7 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
     try {
       expect((await checkHost('inner')).login).toEqual({ ok: true, detail: `Logged in as ${user} with its password` })
       await taskAccess.set(TASK_ID, 'ssh', 'inner', true)
-      const out = await inSandbox(
-        [
-          'for i in $(seq 200); do [ "$(ls /run/seti-ssh-mux/*/s 2>/dev/null | wc -l)" -ge 2 ] && break; sleep 0.1; done',
-          `ssh -F "$HOME/.ssh/config" inner 'echo inner-ok'`,
-        ].join('\n'),
-      )
+      const out = await inSandbox([`ssh -F "$HOME/.ssh/config" inner 'echo inner-ok'`].join('\n'))
       expect(out).toContain('inner-ok')
     } finally {
       await taskAccess.set(TASK_ID, 'ssh', 'inner', null)
@@ -186,7 +183,6 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
   }, 90_000)
 
   it('keeps a key jump host working for the master when the agent empties its own ssh-agent', async () => {
-    sshMasterTimingForTests({ reloginFloorMs: 1000 })
     const key = await sshKeyService.generate('gate key')
     const gate = await passwordServer(root, 'gate', CANARY, { keys: [key.public_key] })
     const deep = await passwordServer(root, 'deep', CANARY)
@@ -197,24 +193,53 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
       await taskAccess.set(TASK_ID, 'ssh', 'deep', true)
       const out = await inSandbox(
         [
-          'for i in $(seq 200); do [ "$(ls /run/seti-ssh-mux/*/s 2>/dev/null | wc -l)" -ge 2 ] && break; sleep 0.1; done',
           `ssh -F "$HOME/.ssh/config" deep 'echo deep-ok'`,
           'ssh-add -D 2>&1',
           `ssh -F "$HOME/.ssh/config" -O exit deep 2>&1`,
+          'sleep 0.3',
+          `ssh -F "$HOME/.ssh/config" deep 'echo again-ok'`,
         ].join('\n'),
       )
       expect(out).toContain('deep-ok')
-      await vi.waitFor(() => {
-        expect(deep.sent()).toBe(2)
-      }, 20_000)
+      expect(out).toContain('again-ok')
+      expect(deep.sent()).toBe(2)
       expect((await sshHostStore.refusals()).has('deep')).toBe(false)
     } finally {
-      sshMasterTimingForTests({ reloginFloorMs: 180_000 })
       await taskAccess.set(TASK_ID, 'ssh', 'deep', null)
       await deleteSshHost('deep')
       await deleteSshHost('gate')
       await sshKeyService.remove(key.id)
       await Promise.all([gate.stop(), deep.stop()])
+    }
+  }, 90_000)
+
+  it('serves each use of a gateway that ends the connection after a session, and says why when it cannot', async () => {
+    const gw = await passwordServer(root, 'gw', CANARY, { gateway: { closeAfterSession: true } })
+    const remote = path.join(root, 'remote')
+    const config = '-F "$HOME/.ssh/config"'
+    try {
+      await createSshHost('gw', { ...fields(CANARY), port: gw.port })
+      await acceptHostKeys([hostKey(root, 'gw').line(gw.port)])
+      await taskAccess.set(TASK_ID, 'ssh', 'gw', true)
+      const out = await inSandbox(
+        [
+          `ssh ${config} gw 'echo one'`,
+          `ssh ${config} gw 'echo two'`,
+          'echo payload > /tmp/gw.txt',
+          `scp ${config} /tmp/gw.txt gw:${remote}/gw.txt && echo three`,
+        ].join('\n'),
+      )
+      expect(out).toContain('one\ntwo\nthree\n')
+      expect(gw.logins()).toBe(3)
+      Object.assign(loginLimits, { count: 3 })
+      const limited = await inSandbox(`ssh ${config} gw true 2>&1`)
+      expect(limited).toMatch(/Seti logs in to gw again at \d\d:\d\d:\d\d UTC/)
+      expect(gw.logins()).toBe(3)
+    } finally {
+      Object.assign(loginLimits, { count: 10 })
+      await taskAccess.set(TASK_ID, 'ssh', 'gw', null)
+      await deleteSshHost('gw')
+      await gw.stop()
     }
   }, 90_000)
 

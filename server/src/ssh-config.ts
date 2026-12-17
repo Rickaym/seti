@@ -122,7 +122,7 @@ export function sshReach(list: readonly SshHostRow[], enabled: readonly string[]
  * A host block: a key host with the public key file that picks its key from the agent, or a
  * password host with the socket of the master connection that logged in with its password.
  */
-export type RenderHost = { host: SshHostRow; keyFile: string } | { host: SshHostRow; master: string }
+export type RenderHost = { host: SshHostRow; keyFile: string } | { host: SshHostRow; master: string; fallback?: string }
 
 export interface SandboxSshPaths {
   /** socat and the task proxy's port; null when ssh connects directly, as for a scan. */
@@ -135,7 +135,11 @@ export interface SandboxSshPaths {
 const loginLines = (render: RenderHost) =>
   'keyFile' in render
     ? [`  IdentityFile ${render.keyFile}`, '  IdentitiesOnly yes']
-    : [`  ControlPath ${render.master}`, '  PubkeyAuthentication no']
+    : [
+        `  ControlPath ${render.master}`,
+        '  PubkeyAuthentication no',
+        ...(render.fallback === undefined ? [] : [`  ProxyCommand ${render.fallback}`]),
+      ]
 
 function renderHost(render: RenderHost): string[] {
   const { host } = render

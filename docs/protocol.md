@@ -1882,14 +1882,34 @@ interrupted only for that.
   lines on the host, never text a server wrote, and Settings, SSH shows it with what to do. No
   master logs in again until the user saves the password or Check host logs in. Any other failure,
   a jump hop's included, is a miss: three in a row stop that agent's master until its sandbox starts
-  again. A master that had logged in and stopped, as after the agent's `ssh -O exit`, logs in again
-  no sooner than three minutes after its last login. A master runs only while the control plane's
+  again. Logins follow EGR-26. A master runs only while the control plane's
   digest of the host's chain (addresses, users, logins, options) and pinned keys matches the one its
   sandbox was built with, and stops when they differ, as after Stop trusting, which reloads every
   master. A control plane that does not answer leaves masters as they are and is asked again later.
   Check host sends a password only once the host's keys are pinned, and says so until then. The
   password never enters the agent's sandbox, environment, files, process arguments or the ssh
   config, and no log or error names it.
+- EGR-26: A master MUST log in only when the agent uses its host: before ssh in the agent's sandbox
+  looks for the master's socket, it asks Seti on a wake socket in the masters' folder, which its
+  sandbox mounts read-only, and waits while Seti logs in, its password jump hosts first; no use, no
+  login. A wake socket holds at most 16 waiting uses and each for at most two minutes. A master the
+  server ends, as a gateway does after each session or when a connection idles, or one the agent
+  ends, is gone until the next use. An agent treats a host as taking one session per connection
+  for an hour, and until its sandbox starts again, once the server refuses that agent's master a
+  session channel or ends its connection within five seconds of a session's end, read from ssh's
+  own lines after the login; never from the agent's own `ssh -O exit` or a refused forward, and
+  never for another agent. Such a host gets a fresh login for each use; a use waits up to a minute
+  while another session runs and is then told the connection is busy, and Seti never stops a master
+  that has a session open to serve another use. Logins are limited by named constants
+  (`loginLimits` in `server/src/ssh-master-budget.ts`): one agent's master of one host logs in no
+  sooner than 10 seconds after its last login and at most 6 times in any 10 minutes, and all
+  agents' masters of one host on a node at most 20 times in 10 minutes, whoever ended the master.
+  When ssh finds no master, it does not connect to the host itself: it prints Seti's line for the
+  host (logging in, busy, the time a limit allows the next login, or why Seti will not log in) and
+  fails. When a master ends, the service log gets at most ten of its last lines, only ssh's own
+  words about sessions, refused channels (their kind only) and the connection's end, with any
+  reason a server wrote cut off, control and non-ASCII characters removed, each cut to 200
+  characters and secrets redacted; they never reach the audit, Settings or the agent.
 
 ### 7.4 Permission rules and requests
 

@@ -1,3 +1,4 @@
 58e6627bb889d8ddb3b25d911d0e8af8e729d3d6:server/src/reach-evidence.test.ts:github-pat:138
 f284d37d9d02a9ca1783bc8d0a50bc68ff3c7509:server/src/conversation-snippet.test.ts:generic-api-key:39
 e2d11530a240b582bd63b49ba4c79f57509ddccb:server/src/sensitive.test.ts:generic-api-key:18
+b62eec2b07c416fb3dc68e059a357c4ac5f4228d:server/src/ssh-master-usage.test.ts:github-pat:46
