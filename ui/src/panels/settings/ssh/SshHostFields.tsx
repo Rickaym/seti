@@ -17,8 +17,8 @@ import { toast } from '@/lib/toast'
 import { SettingRow, SettingsCard } from '../layout'
 import { KeyPicker } from './KeyPicker'
 import { keyChoice, keyChosen, resolveKey, type KeyChoice } from './key-choice'
-import { loginBody } from './login'
-import { LoginChoice, PasswordField } from './login-fields'
+import { loginBody, loginState } from './login'
+import { LoginChoice, PasswordField, RefusedLine } from './login-fields'
 
 const NO_JUMP = ''
 
@@ -135,9 +135,11 @@ export function HostFactsCard({
   const [password, setPassword] = useState('')
   const [saving, setSaving] = useState(false)
   const saved = host.auth === 'password'
-  const loginChanged = auth !== host.auth || (auth === 'key' ? choice.keyId !== (host.key_id ?? '') : password !== '')
+  const { changed: loginChanged, ready } = loginState(host, auth, password, {
+    id: choice.keyId,
+    chosen: keyChosen(choice),
+  })
   const dirty = loginChanged || !sameForm(form, toForm(host))
-  const ready = auth === 'key' ? keyChosen(choice) : saved || password !== ''
   useLeaveGuard(dirty)
   const patch = (next: Partial<Form>) => {
     setForm((prev) => ({ ...prev, ...next }))
@@ -198,6 +200,7 @@ export function HostFactsCard({
       >
         <div className="flex w-72 flex-col gap-2 max-md:w-full">
           <LoginChoice value={auth} onChange={setAuth} />
+          {host.login_refused !== null && auth === 'password' && <RefusedLine refusal={host.login_refused} />}
           {auth === 'key' ? (
             <KeyPicker keys={status.keys} choice={choice} carried={host.key_id === null} onChange={setChoice} />
           ) : (

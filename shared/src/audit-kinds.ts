@@ -291,6 +291,7 @@ export const AUDIT_KINDS = [
   'system.ssh_host_changed',
   'system.ssh_host_renamed',
   'system.ssh_host_deleted',
+  'system.ssh_login_refused',
   'system.ssh_login_set',
   'system.ssh_login_removed',
   'system.ssh_migrated',

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type { SshHostRow } from './store/ssh.js'
 
 export class SshHostError extends Error {}
@@ -147,6 +148,33 @@ function renderHost(render: RenderHost): string[] {
     ...(host.jump === null ? [] : [`  ProxyJump ${host.jump}`]),
     ...host.options.map((option) => `  ${option.name} ${option.value}`),
   ]
+}
+
+/** Orders strings by code unit, the same on every machine. */
+const byCode = (a: string, b: string) => (a < b ? -1 : Number(a > b))
+
+/**
+ * What a password host's master trusts: its chain's addresses, users, logins and options, and
+ * the pinned keys of every hop among `knownHosts` lines. A master runs only while it matches.
+ */
+export function chainDigest(hosts: readonly SshHostRow[], alias: string, knownHosts: string): string {
+  const chain = sshChain(hostMap(hosts), alias)
+  const names = new Set(chain.map(knownName))
+  const facts = chain.map((hop) => [
+    hop.alias,
+    hop.hostname,
+    hop.port,
+    hop.user,
+    hop.key_id,
+    hop.password_id,
+    hop.jump,
+    hop.options,
+  ])
+  const pins = knownHosts
+    .split('\n')
+    .filter((line) => names.has((line.split(' ')[0] ?? '').toLowerCase()))
+    .toSorted(byCode)
+  return createHash('sha256').update(JSON.stringify({ facts, pins })).digest('hex')
 }
 
 /** A host that never answers fails in 10s, and a link that goes silent drops within a minute. */

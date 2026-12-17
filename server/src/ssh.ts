@@ -1,4 +1,4 @@
-import type { SshHost, SshHostValues, SshKey, SshKnownHost, SshOption, SshStatus } from '@seti/shared'
+import type { SshHost, SshHostValues, SshKey, SshKnownHost, SshLoginRefusal, SshOption, SshStatus } from '@seti/shared'
 import { audit } from './audit.js'
 import { refuseDelegates } from './ea-guard.js'
 import { HttpError } from './http.js'
@@ -31,6 +31,7 @@ export async function sshChanged(): Promise<void> {
 
 interface ViewContext {
   rows: ReadonlyMap<string, SshHostRow>
+  refusals: ReadonlyMap<string, SshLoginRefusal>
   defaults: Readonly<Record<string, boolean>>
   known: readonly KnownHostRow[]
   keys: ReadonlyMap<string, SshKeyRow>
@@ -43,6 +44,7 @@ function hostView({ password_id: passwordId, ...row }: SshHostRow, context: View
   return {
     ...row,
     auth: passwordId === null ? 'key' : 'password',
+    login_refused: context.refusals.get(row.alias) ?? null,
     key_name: row.key_id === null ? null : (context.keys.get(row.key_id)?.name ?? null),
     default_enabled: context.defaults[row.alias] ?? false,
     route: sshRoute(rows, row.alias),
@@ -63,14 +65,16 @@ export const keyView = (key: SshKeyRow, hosts: readonly SshHostRow[]): SshKey =>
 
 /** Every host with its key, default, route, trusted keys and sets, and every key with its hosts. */
 export async function sshStatus(): Promise<SshStatus> {
-  const [list, defaults, known, keys, sets] = await Promise.all([
+  const [list, defaults, known, keys, sets, refusals] = await Promise.all([
     sshHostStore.list(),
     accessDefaults.all('ssh'),
     sshKnownHosts.list(),
     sshKeys.list(),
     setHosts.list(),
+    sshHostStore.refusals(),
   ])
-  const context = { rows: hostMap(list), defaults, known, keys: new Map(keys.map((key) => [key.id, key])), sets }
+  const keyMap = new Map(keys.map((key) => [key.id, key]))
+  const context = { rows: hostMap(list), refusals, defaults, known, keys: keyMap, sets }
   const names = new Set(list.map(knownName))
   return {
     hosts: list.map((row) => hostView(row, context)),
@@ -201,6 +205,9 @@ export async function updateSshHost(alias: string, fields: SshHostValues): Promi
   await sealLogin(login)
   await sshHostStore.update(alias, facts)
   await dropPassword(login.drop)
+  if (login.seal !== null || login.password_id === null) {
+    await sshHostStore.setRefused(alias, null)
+  }
   const forgotten = await forgetUnused([knownName(before)])
   await audit.record({
     actor: 'user',

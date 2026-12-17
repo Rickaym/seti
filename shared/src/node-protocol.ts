@@ -270,10 +270,20 @@ const askSchemas = {
   'egress.write': { ask: egressWrite, answer: egressWriteAnswer },
   /** The private keys of the agent's usable ssh hosts, for its ssh agent. */
   'ssh.keys': { ask: z.object({}), answer: z.object({ keys: z.array(z.string()) }) },
-  /** The passwords of the agent's usable ssh hosts that log in with one, for their masters. */
+  /**
+   * The passwords of the agent's usable ssh hosts that log in with one and that Seti has not
+   * stopped logging in to, each with the digest of the chain and pinned keys it is valid for.
+   */
   'ssh.passwords': {
     ask: z.object({}),
-    answer: z.object({ passwords: z.array(z.object({ alias: z.string(), password: z.string() })) }),
+    answer: z.object({
+      passwords: z.array(z.object({ alias: z.string(), password: z.string(), digest: z.string() })),
+    }),
+  },
+  /** A master's login that no retry fixes, which stops every master of the host until the user acts. */
+  'ssh.refused': {
+    ask: z.object({ alias: z.string().max(253), digest: z.string().max(128), reason: z.string().max(300) }),
+    answer: z.object({}),
   },
   /** Credentials of the AWS role of the agent's credential, or null without a role. */
   'aws.credentials': {

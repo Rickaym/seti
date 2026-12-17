@@ -362,7 +362,7 @@ describe('ssh settings', () => {
     expect(await refusals[3]?.text()).toContain('The EA cannot change ssh hosts, keys, passwords or trusted host keys')
   })
 
-  it('keeps a password sealed: never returned, logged or audited, kept on rename, gone with its host', async () => {
+  it('keeps a password sealed: never returned, logged or audited, renewed on replace, gone with its host', async () => {
     const canary = `canary-${randomUUID()}`
     const logged: string[] = []
     const spy = vi.spyOn(process.stderr, 'write').mockImplementation((chunk) => {
@@ -397,12 +397,21 @@ describe('ssh settings', () => {
 
       await data(await send('PUT', '/ssh/hosts/pw', { ...pw(), user: 'files' }))
       expect(await secret(`ssh_password:${sealed}`)).toBe(canary)
+      await sshHostStore.setRefused('pw', 'Permission denied (password).')
+      const refused = await data<SshStatus>(await send('GET', '/ssh'))
+      expect(refused.hosts.find((entry) => entry.alias === 'pw')?.login_refused?.reason).toBe(
+        'Permission denied (password).',
+      )
       await data(await send('PUT', '/ssh/hosts/pw', pw(`${canary}-2`)))
       expect((await auditEvents.latest('system.ssh_host_changed'))?.detail).toMatchObject({
         changes: ['user: files -> ops', 'password replaced'],
       })
+      const replaced = (await sshHostStore.get('pw'))?.password_id ?? ''
+      expect(replaced).not.toBe(sealed)
+      expect(await secret(`ssh_password:${sealed}`)).toBeNull()
+      expect((await sshHostStore.refusals()).has('pw')).toBe(false)
       await data(await send('POST', '/ssh/hosts/pw/rename', { alias: 'pw2' }))
-      expect((await sshHostStore.get('pw2'))?.password_id).toBe(sealed)
+      expect((await sshHostStore.get('pw2'))?.password_id).toBe(replaced)
       await data(await send('GET', '/ssh'))
       await send('GET', '/ssh', undefined, EA)
 
@@ -413,10 +422,10 @@ describe('ssh settings', () => {
       source.current = null
       expect(agent.status).toBe(403)
       expect(await agent.text()).toContain('Agents cannot change ssh hosts, keys, passwords or trusted host keys')
-      expect(await secret(`ssh_password:${sealed}`)).toBe(`${canary}-2`)
+      expect(await secret(`ssh_password:${replaced}`)).toBe(`${canary}-2`)
 
       await data(await send('PUT', '/ssh/hosts/pw2', { ...pw(), auth: 'key', key_id: ops.id }))
-      expect(await secret(`ssh_password:${sealed}`)).toBeNull()
+      expect(await secret(`ssh_password:${replaced}`)).toBeNull()
       expect((await auditEvents.latest('system.ssh_host_changed'))?.detail).toMatchObject({
         changes: expect.arrayContaining(['password removed']) as unknown,
       })

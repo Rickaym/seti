@@ -1,5 +1,5 @@
-import type { SshAuth } from '@seti/shared'
-import { KeyRound, RectangleEllipsis } from 'lucide-react'
+import type { SshAuth, SshLoginRefusal } from '@seti/shared'
+import { KeyRound, RectangleEllipsis, TriangleAlert } from 'lucide-react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -35,6 +35,18 @@ export function LoginChoice({ value, onChange }: { value: SshAuth; onChange: (au
         </Hint>
       ))}
     </div>
+  )
+}
+
+/** Why Seti stopped logging in with the password, and the two ways to let it try again. */
+export function RefusedLine({ refusal }: { refusal: SshLoginRefusal }) {
+  return (
+    <p role="status" className="flex items-start gap-1.5 text-sm text-warning-text">
+      <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <span>
+        Seti stopped logging in with it: {refusal.reason} Type the password again and save, or run Check host.
+      </span>
+    </p>
   )
 }
 

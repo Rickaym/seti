@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process'
+import { execFile, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -12,8 +12,9 @@ import { sshAgentSocket, stopSshAgent } from './ssh-agent.js'
 import { hasLogin, hostMap, knownName, sandboxSshConfig, sshChain } from './ssh-config.js'
 import { hostKeys, knownHostsText, writeKeyFiles } from './ssh-files.js'
 import { publicKeyInfo } from './ssh-keys.js'
-import { MASTER_CONFIG, startMaster, type MasterDirs, type RunningMaster } from './ssh-master.js'
-import { hostPasswords } from './ssh-passwords.js'
+import { MASTER_CONFIG, startMaster, stopMaster, type MasterDirs } from './ssh-master.js'
+import { passwordOf } from './ssh-passwords.js'
+import { allowLogin, refuseLogin } from './ssh-refusals.js'
 import { sshChanged } from './ssh.js'
 import { sshHostStore, sshKeys, sshKnownHosts, type KnownHostRow, type SshHostRow } from './store/ssh.js'
 
@@ -98,15 +99,27 @@ async function probeDir(chain: readonly SshHostRow[], target: SshHostRow): Promi
   return { dir, config, found, masters }
 }
 
-/** Starts the master of a password host for a probe; null once it logged in, else why not. */
-async function probeMaster(host: SshHostRow, at: ProbeDir, started: RunningMaster[]): Promise<string | null> {
-  const [entry] = await hostPasswords([host])
-  if (entry === undefined) {
+/**
+ * Logs in to a password host for a check with the masters' own rules, then lets every master log
+ * in again, or stops them all after a refusal; null once it logged in, else why not.
+ */
+async function probeMaster(host: SshHostRow, at: ProbeDir, started: ChildProcess[]): Promise<string | null> {
+  const password = await passwordOf(host)
+  if (password === null) {
     return 'Its password could not be read; set it again'
   }
-  const master = startMaster(host.alias, entry.password, at.masters)
-  started.push(master)
-  return master.ready
+  const { result, child } = await startMaster(host.alias, password, at.masters)
+  if (child !== null) {
+    started.push(child)
+  }
+  if (result.ok) {
+    await allowLogin(host.alias)
+    return null
+  }
+  if (result.final) {
+    await refuseLogin(host.alias, result.detail)
+  }
+  return result.detail
 }
 
 /**
@@ -123,7 +136,7 @@ async function probeLogin(chain: readonly SshHostRow[], keyName: string, pinned:
   }
   const at = await probeDir(chain, target)
   const agentId = `check-${path.basename(at.dir)}`
-  const started: RunningMaster[] = []
+  const started: ChildProcess[] = []
   try {
     for (const jump of jumps.toReversed().filter((hop) => hop.password_id !== null)) {
       const failed = await probeMaster(jump, at, started)
@@ -152,9 +165,7 @@ async function probeLogin(chain: readonly SshHostRow[], keyName: string, pinned:
         : { ok: false, detail: failed }
     return { found, login }
   } finally {
-    for (const master of started) {
-      master.child.kill('SIGTERM')
-    }
+    await Promise.all(started.map(stopMaster))
     await stopSshAgent(agentId)
     fs.rmSync(at.dir, { recursive: true, force: true })
   }

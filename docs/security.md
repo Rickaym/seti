@@ -270,6 +270,13 @@ value that changed since it was read (CFG-5).
 | EA provider key set in Settings    | sealed row                             | `seti.service`, `seti-ea`   |
 | Mods' held sign-ins (`oauth.read`) | sealed rows per mod and provider       | `seti.service`              |
 
+An SSH host password never reaches a sandboxed agent. Each time a password host's master logs in,
+the password sits in a file in the master's own sandbox until ssh asks for it, normally a second
+or two, and the ssh process holds it until it has sent it. In that window a process running as
+the Seti user outside any sandbox, such as an unsandboxed agent, a mod's server code or a local
+tool server, can read it through `/proc`, as it can read the secret store's key. Afterwards the
+file is empty.
+
 Key files sit in `~/.seti/credentials` (0600 files in a 0700 directory). Each unit loads only its
 own with systemd's `LoadCredential=`, so none reaches an environment variable or a command line,
 and agent sandboxes see neither that directory nor `/run/user`. Without systemd

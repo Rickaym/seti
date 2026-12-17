@@ -266,7 +266,7 @@ interface ReachAt {
 async function sandboxSsh(taskId: string, plan: SshPlan | null, at: ReachAt) {
   if (plan === null) {
     await stopSshAgent(taskId)
-    stopSshMasters(taskId)
+    await stopSshMasters(taskId)
     return null
   }
   const proxy = { socat: at.socat, port: PROXY_PORT }

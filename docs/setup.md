@@ -989,8 +989,11 @@ on the check after you trust its keys. An agent reaches a host when its Access o
 Default turns it on, or when its credential bundles the host, and every jump host needs a login
 too (EGR-10 in [the protocol](protocol.md#73-egress)). The agent uses `ssh`, `sftp`, `scp` and
 `rsync -e ssh` with the host's alias either way; for a password host Seti logs in outside the
-agent's sandbox and the agent shares that connection, so it never holds the password (EGR-23). New hosts and AWS start off. AWS uses the role of the
-agent's credential. An install upgraded from free-text ssh config had its hosts made from that
+agent's sandbox and the agent shares that connection, so it never holds the password (EGR-23).
+When the server refuses the password, or its host key no longer matches, Seti stops logging in
+to it for every agent, so the account is not locked out, and the host shows why; type the
+password again and save, or run Check host, to let it try again (EGR-25). New hosts and AWS start
+off. AWS uses the role of the agent's credential. An install upgraded from free-text ssh config had its hosts made from that
 config; the audit log's `system.ssh_migrated` event lists every guess and every dropped line.
 
 ### Compaction

@@ -308,9 +308,10 @@ from that view without touching the disk.
   signed-in tool-server hosts and the agent's connection hosts with CAs in `~/.seti/sandbox-ca`,
   name-constrained to those hosts (EGR-4). SSH goes through a per-agent `ssh-agent` that holds
   only the keys of the agent's usable logins. A password host instead gets an ssh master per
-  agent (`ssh-masters.ts` supervises, `ssh-master.ts` starts it in its own bwrap sandbox, EGR-23),
-  whose control socket the agent's ssh config names; the password reaches that sandbox on a file
-  descriptor and never the agent's.
+  agent (`ssh-masters.ts` supervises, `ssh-master.ts` probes and starts it in its own bwrap
+  sandbox, EGR-23 to EGR-25), whose control socket the agent's ssh config names; the password
+  reaches that sandbox on a file descriptor and never the agent's. `ssh-refusals.ts` records a
+  refused login on the host for every node and agent.
 - **Host network.** For an agent with Host network on (SBX-25), `launchPlan` gives the sandbox
   plan `network: 'host'`, a grant with `loopback: true`, no container engine and no ssh;
   `taskSandbox` then leaves out `--unshare-net` and the socat bridge, reads the proxy's loopback

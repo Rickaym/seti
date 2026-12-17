@@ -110,7 +110,12 @@ export async function openTaskSsh(taskId: string): Promise<void> {
     return (await askInTime(taskId, 'ssh.keys', {})).keys
   })
   const dirs = { files: paths.ssh, master: paths.sshMaster, mux: paths.sshMux, agent: paths.sshAgent, run: paths.run }
-  openSshMasters(taskId, dirs, async () => (await askInTime(taskId, 'ssh.passwords', {})).passwords)
+  openSshMasters(taskId, dirs, {
+    load: async () => (await askInTime(taskId, 'ssh.passwords', {})).passwords,
+    refused: async (refusal) => {
+      await askInTime(taskId, 'ssh.refused', refusal)
+    },
+  })
 }
 
 /** An Anthropic credential, only for an agent whose runtime talks to Anthropic; else none is sent. */
@@ -362,5 +367,5 @@ export async function closeTaskProxy(taskId: string): Promise<void> {
   await counters.get(taskId)?.flush()
   counters.delete(taskId)
   await stopSshAgent(taskId)
-  stopSshMasters(taskId)
+  await stopSshMasters(taskId)
 }

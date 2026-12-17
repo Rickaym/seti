@@ -1,13 +1,9 @@
-import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
-import net, { type AddressInfo } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { SANDBOX_POLICY_DEFAULT, type Task } from '@seti/shared'
-import { Server, type ServerChannel } from 'ssh2'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { agentPathsOnDisk } from './agent-paths.js'
-import { findBinary } from './binaries.js'
 import { tasks } from './db.js'
 import { sandboxPlanFor } from './launch-plan.js'
 import './runner.js'
@@ -15,127 +11,26 @@ import { sandboxContext } from './session-options.js'
 import { stopSshAgents } from './ssh-agent.js'
 import { stopSshMasters } from './ssh-masters.js'
 import { acceptHostKeys, checkHost } from './ssh-scan.js'
-import { createSshHost, deleteSshHost, updateSshHost } from './ssh.js'
+import { createSshHost, deleteSshHost, sshChanged, updateSshHost } from './ssh.js'
 import { taskAccess } from './store/access.js'
 import { sandboxPolicy } from './store/sandbox.js'
+import { sshHostStore } from './store/ssh.js'
 import { removeTaskSandbox, taskSandbox } from './task-sandbox.js'
+import { descendants, ownProcessText, passwordServer, sshSandboxes } from './test-ssh-server.js'
+
+const readCmdline = (pid: number) => {
+  try {
+    return fs.readFileSync(`/proc/${String(pid)}/cmdline`, 'utf8')
+  } catch {
+    return ''
+  }
+}
 
 const CANARY = 'canary-Pw-7f3a9c1e'
 /** Matches the canary without holding it, so a sandbox's own command lines do not count. */
 const SEEK = 'canary-P[w]-7f3a9c1e'
+const available = sshSandboxes()
 const TASK_ID = 'ssh-password-task'
-
-const available = (() => {
-  try {
-    findBinary('socat')
-    execFileSync(findBinary('bwrap'), ['--unshare-user', '--unshare-net', '--ro-bind', '/', '/', 'true'])
-    return fs.existsSync('/usr/lib/openssh/sftp-server')
-  } catch {
-    return false
-  }
-})()
-
-/** One login attempt the fake server saw: its method, and whether it carried the canary. */
-interface Attempt {
-  method: string
-  canary: boolean
-}
-
-/** Runs a command or the real sftp-server for a session channel, ending it with the exit code. */
-function run(channel: ServerChannel, program: string, args: string[]): void {
-  const child = spawn(program, args, { stdio: 'pipe' })
-  channel.pipe(child.stdin)
-  child.stdout.pipe(channel, { end: false })
-  child.stderr.pipe(channel.stderr, { end: false })
-  child.on('close', (code) => {
-    channel.exit(code ?? 1)
-    channel.end()
-  })
-}
-
-/** An ssh server on loopback that takes only `password`, runs commands here and serves sftp. */
-async function passwordServer(dir: string, name: string, port = 0) {
-  const keyFile = path.join(dir, name)
-  if (!fs.existsSync(keyFile)) {
-    execFileSync(findBinary('ssh-keygen'), ['-q', '-t', 'ed25519', '-N', '', '-f', keyFile])
-  }
-  const attempts: Attempt[] = []
-  const clients = new Set<{ end: () => unknown }>()
-  const server = new Server({ hostKeys: [fs.readFileSync(keyFile)] }, (client) => {
-    clients.add(client)
-    client.on('close', () => clients.delete(client))
-    client.on('error', () => undefined)
-    client.on('authentication', (ctx) => {
-      const given = ctx.method === 'password' ? ctx.password : ''
-      attempts.push({ method: ctx.method, canary: given.includes(CANARY) })
-      if (ctx.method === 'password' && given === CANARY) {
-        ctx.accept()
-        return
-      }
-      ctx.reject(['password'])
-    })
-    client.on('ready', () => {
-      client.on('tcpip', (accept, _reject, info) => {
-        const channel = accept()
-        const socket = net.connect(info.destPort, info.destIP)
-        channel.pipe(socket).pipe(channel)
-        socket.on('error', () => channel.end())
-      })
-      client.on('session', (accept) => {
-        const session = accept()
-        session.on('exec', (open, _reject, info) => {
-          run(open(), '/bin/sh', ['-c', info.command])
-        })
-        session.on('subsystem', (open, reject, info) => {
-          if (info.name === 'sftp') {
-            run(open(), '/usr/lib/openssh/sftp-server', [])
-          } else {
-            reject()
-          }
-        })
-      })
-    })
-  })
-  await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve))
-  return {
-    port: (server.address() as AddressInfo).port,
-    attempts,
-    stop: async () => {
-      const closed = new Promise<void>((resolve) => {
-        server.close(() => {
-          resolve()
-        })
-      })
-      for (const client of clients) {
-        client.end()
-      }
-      await closed
-    },
-  }
-}
-
-/** Every process under this one, as /proc shows their command lines and environments. */
-function ownProcessText(pid = process.pid): string {
-  let children: string[] = []
-  try {
-    children = fs.readFileSync(`/proc/${String(pid)}/task/${String(pid)}/children`, 'utf8').split(/\s+/)
-  } catch {
-    return ''
-  }
-  return children
-    .filter((child) => child !== '')
-    .map((child) => {
-      const read = (what: string) => {
-        try {
-          return fs.readFileSync(`/proc/${child}/${what}`, 'utf8')
-        } catch {
-          return ''
-        }
-      }
-      return `${read('cmdline')}\n${read('environ')}\n${ownProcessText(Number(child))}`
-    })
-    .join('\n')
-}
 
 describe.skipIf(!available)('a host that logs in with a password', () => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'seti-ssh-password-')))
@@ -177,7 +72,7 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
       logged.push(String(chunk))
       return write(chunk, ...(rest as []))
     })
-    server = await passwordServer(root, 'host-a')
+    server = await passwordServer(root, 'host-a', CANARY)
     await sandboxPolicy.save(SANDBOX_POLICY_DEFAULT)
     await tasks.insert({ id: TASK_ID, title: 'files', repo_id: null, cwd: work, worktree: false, pr_urls: [] })
     const stored = await tasks.get(TASK_ID)
@@ -189,7 +84,7 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
   })
 
   afterAll(async () => {
-    stopSshMasters(TASK_ID)
+    await stopSshMasters(TASK_ID)
     await stopSshAgents()
     await deleteSshHost('files').catch(() => undefined)
     await removeTaskSandbox(TASK_ID)
@@ -209,7 +104,7 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
     const second = await checkHost('files')
     expect(second.login).toEqual({ ok: true, detail: `Logged in as ${user} with its password` })
     expect(server.attempts.filter((attempt) => attempt.method === 'password')).toEqual([
-      { method: 'password', canary: true },
+      { method: 'password', password: true },
     ])
   }, 60_000)
 
@@ -219,7 +114,9 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
     expect(check.login.ok).toBe(false)
     expect(check.login.detail).toContain('Permission denied')
     expect(check.login.detail).not.toContain('not-the-password')
+    expect((await sshHostStore.refusals()).get('files')?.reason).toContain('Permission denied')
     await updateSshHost('files', fields(CANARY))
+    expect((await sshHostStore.refusals()).has('files')).toBe(false)
   }, 60_000)
 
   it('lets the agent use ssh, sftp, scp and rsync through the alias, with no trace of the password', async () => {
@@ -228,7 +125,7 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
     const config = '-F "$HOME/.ssh/config"'
     const out = await inSandbox(
       [
-        'for i in $(seq 200); do [ -n "$(ls /run/seti-ssh-mux)" ] && break; sleep 0.1; done',
+        'for i in $(seq 200); do ls /run/seti-ssh-mux/*/s >/dev/null 2>&1 && break; sleep 0.1; done',
         `ssh ${config} files 'echo ssh-$((40+2))'`,
         'echo payload > /tmp/up.txt',
         `printf 'put /tmp/up.txt ${remote}/sftp.txt\\nget ${remote}/sftp.txt /tmp/down.txt\\n' > /tmp/batch`,
@@ -257,6 +154,18 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
     expect(logged.join('')).not.toContain(CANARY)
   }, 90_000)
 
+  it('stops the master and leaves no password behind once the agent loses the host', async () => {
+    const master = () => descendants().filter((pid) => readCmdline(pid).includes('/run/seti-askpass/askpass'))
+    expect(master().length).toBeGreaterThan(0)
+    await taskAccess.set(TASK_ID, 'ssh', 'files', false)
+    await sshChanged()
+    await vi.waitFor(() => {
+      expect(master()).toEqual([])
+    }, 10_000)
+    expect(ownProcessText()).not.toContain(CANARY)
+    await taskAccess.set(TASK_ID, 'ssh', 'files', true)
+  }, 30_000)
+
   it('reaches a password host through a password jump host, each with its own master', async () => {
     await createSshHost('inner', { ...fields(CANARY), jump: 'files' })
     try {
@@ -264,7 +173,7 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
       await taskAccess.set(TASK_ID, 'ssh', 'inner', true)
       const out = await inSandbox(
         [
-          'for i in $(seq 200); do [ "$(ls /run/seti-ssh-mux | wc -l)" -ge 2 ] && break; sleep 0.1; done',
+          'for i in $(seq 200); do [ "$(ls /run/seti-ssh-mux/*/s 2>/dev/null | wc -l)" -ge 2 ] && break; sleep 0.1; done',
           `ssh -F "$HOME/.ssh/config" inner 'echo inner-ok'`,
         ].join('\n'),
       )
@@ -278,7 +187,7 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
   it('refuses a changed host key before it sends the password', async () => {
     await server.stop()
     const before = server.attempts.length
-    const changed = await passwordServer(root, 'host-b', server.port)
+    const changed = await passwordServer(root, 'host-b', CANARY, { port: server.port })
     try {
       const check = await checkHost('files')
       expect(check.login.ok).toBe(false)
@@ -287,7 +196,7 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
       expect(server.attempts).toHaveLength(before)
     } finally {
       await changed.stop()
-      server = await passwordServer(root, 'host-a', server.port)
+      server = await passwordServer(root, 'host-a', CANARY, { port: server.port })
     }
   }, 60_000)
 })

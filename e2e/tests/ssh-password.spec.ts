@@ -1,7 +1,19 @@
 import { randomUUID } from 'node:crypto'
 import type { SshStatus } from '@seti/shared'
+import { openSeedDb } from './support/db.js'
 import { apiData, expect, test } from './support/fixtures.js'
 import { addKey, clearSsh } from './support/ssh.js'
+
+/** Marks the host as Seti marks one whose password the server refused. */
+async function refuse(alias: string): Promise<void> {
+  const db = openSeedDb()
+  await db.run(
+    "UPDATE ssh_host SET login_refused = 'Permission denied (password).', login_refused_at = ? WHERE alias = ?",
+    new Date().toISOString(),
+    alias,
+  )
+  await db.close()
+}
 
 test.describe('a password ssh host', () => {
   test.afterEach(async ({ request }) => {
@@ -51,7 +63,23 @@ test.describe('a password ssh host', () => {
     await expect.poll(async () => (await apiData<SshStatus>(request, '/ssh')).hosts[0]?.user).toBe('backup')
     expect((await apiData<SshStatus>(request, '/ssh')).hosts[0]?.auth).toBe('password')
 
+    await refuse('sftp-box')
+    await page.goto('/#settings/ssh')
+    await expect(main.getByRole('listitem', { name: 'sftp-box' })).toContainText('Login stopped')
+    await page.goto('/#settings/ssh/sftp-box')
+    const stopped = main.getByRole('region', { name: 'Connection', exact: true }).getByRole('status')
+    await expect(stopped).toContainText('Seti stopped logging in with it: Permission denied (password).')
+    await expect(stopped).toContainText('Type the password again and save, or run Check host.')
+    const replace = main
+      .getByRole('region', { name: 'Connection', exact: true })
+      .getByLabel('Password', { exact: true })
+    await replace.fill(`${password}-new`)
+    await main.getByRole('region', { name: 'Connection', exact: true }).getByRole('button', { name: 'Save' }).click()
+    await expect.poll(async () => (await apiData<SshStatus>(request, '/ssh')).hosts[0]?.login_refused).toBeNull()
+    await expect(stopped).toHaveCount(0)
+
     const again = main.getByRole('region', { name: 'Connection', exact: true })
+    await expect(again.getByLabel('Password', { exact: true })).toHaveValue('')
     await again.getByRole('button', { name: 'Key' }).click()
     await expect(again.getByLabel('Password', { exact: true })).toHaveCount(0)
     await expect(again.getByRole('button', { name: 'Save' })).toBeDisabled()

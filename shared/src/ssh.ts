@@ -44,6 +44,12 @@ export interface SshHostSet {
 export const SSH_AUTHS = ['key', 'password'] as const
 export type SshAuth = (typeof SSH_AUTHS)[number]
 
+/** Why Seti stopped logging in to a password host, in ssh's words, and when. */
+export interface SshLoginRefusal {
+  reason: string
+  at: string
+}
+
 /** A server agents may reach, the user ssh logs in as and its one key or password. */
 export interface SshHost {
   alias: string
@@ -54,6 +60,8 @@ export interface SshHost {
   auth: SshAuth
   /** Null for a password host, or a host carried over without a login, which agents cannot use. */
   key_id: string | null
+  /** Set once Seti stopped logging in with its password; cleared by saving it or Check host. */
+  login_refused: SshLoginRefusal | null
   key_name: string | null
   /** The alias of the host ssh connects through first, or null for a direct connection. */
   jump: string | null
@@ -232,8 +240,9 @@ const keyId = z.string({ error: 'Choose a key' }).trim().min(1, 'Choose a key').
 export const sshPassword = z
   .string()
   .min(1, 'Type the password')
-  .max(1024, 'Passwords are at most 1024 characters')
+  .max(4096, 'Passwords are at most 1023 bytes')
   .regex(/^[^\r\n\0]+$/, 'A password cannot hold a line break')
+  .refine((value) => new TextEncoder().encode(value).length <= 1023, 'Passwords are at most 1023 bytes')
 
 /**
  * A host's facts as the user sets them; its alias changes only through a rename. A password host

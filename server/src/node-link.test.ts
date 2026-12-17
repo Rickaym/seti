@@ -27,6 +27,7 @@ function controlEnd(answer: ControlEnd['answer']['prompt.open']) {
     'access.reach': none,
     'ssh.keys': none,
     'ssh.passwords': none,
+    'ssh.refused': none,
     'tools.list': none,
     'tool.call': none,
     'call.decide': none,

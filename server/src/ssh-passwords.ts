@@ -1,8 +1,12 @@
 import { randomUUID } from 'node:crypto'
-import type { SshHostValues, SshPasswordSecretName } from '@seti/shared'
+import type { NodeAnswer, SshHostValues, SshPasswordSecretName } from '@seti/shared'
 import { HttpError } from './http.js'
 import { sealedSecrets, secret } from './secrets.js'
-import type { SshHostRow } from './store/ssh.js'
+import { chainDigest, knownName } from './ssh-config.js'
+import { knownHostsText } from './ssh-files.js'
+import { sshHostStore, type SshHostRow } from './store/ssh.js'
+
+type MasterLogin = NodeAnswer<'ssh.passwords'>['passwords'][number]
 
 const passwordSecret = (id: string): SshPasswordSecretName => `ssh_password:${id}`
 
@@ -20,7 +24,10 @@ export interface LoginPlan {
   change: PasswordChange
 }
 
-/** Plans a host's login from the saved form: a key, a new password, or the sealed one kept. */
+/**
+ * Plans a host's login from the saved form: a key, the sealed password kept, or a new one under a
+ * new id, so a master or a refusal of the old one never passes for the new one.
+ */
 export function planLogin(fields: SshHostValues, before: Pick<SshHostRow, 'password_id'> | null): LoginPlan {
   const had = before?.password_id ?? null
   if (fields.auth === 'key') {
@@ -33,7 +40,7 @@ export function planLogin(fields: SshHostValues, before: Pick<SshHostRow, 'passw
     return { key_id: null, password_id: had, seal: null, drop: null, change: null }
   }
   const change = had === null ? 'set' : 'replaced'
-  return { key_id: null, password_id: had ?? randomUUID(), seal: fields.password, drop: null, change }
+  return { key_id: null, password_id: randomUUID(), seal: fields.password, drop: had, change }
 }
 
 /** Seals the plan's new password; run before the host row names it. */
@@ -54,16 +61,22 @@ export async function dropPassword(id: string | null): Promise<void> {
 export const passwordChange = (plan: LoginPlan): string | null =>
   plan.change === null ? null : `password ${plan.change}`
 
-/** The passwords of the hosts that log in with one, by alias; one that will not open is left out. */
-export async function hostPasswords(hosts: readonly SshHostRow[]): Promise<{ alias: string; password: string }[]> {
-  const opened = await Promise.all(
+/** A host's password, or null when it has none or it will not open. */
+export async function passwordOf(host: Pick<SshHostRow, 'password_id'>): Promise<string | null> {
+  return host.password_id === null ? null : secret(passwordSecret(host.password_id)).catch(() => null)
+}
+
+/**
+ * What the masters of these hosts may log in with now: each password host Seti has not stopped
+ * logging in to, its password, and the digest of the chain and pins it must have been built for.
+ */
+export async function masterLogins(hosts: readonly SshHostRow[]): Promise<MasterLogin[]> {
+  const [refused, known] = await Promise.all([sshHostStore.refusals(), knownHostsText(new Set(hosts.map(knownName)))])
+  const logins = await Promise.all(
     hosts.map(async (host) => {
-      if (host.password_id === null) {
-        return null
-      }
-      const password = await secret(passwordSecret(host.password_id)).catch(() => null)
-      return password === null ? null : { alias: host.alias, password }
+      const password = refused.has(host.alias) ? null : await passwordOf(host)
+      return password === null ? null : { alias: host.alias, password, digest: chainDigest(hosts, host.alias, known) }
     }),
   )
-  return opened.filter((entry) => entry !== null)
+  return logins.filter((login) => login !== null)
 }

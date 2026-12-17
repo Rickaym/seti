@@ -1728,21 +1728,33 @@ interrupted only for that.
   name or address, the requests count under `other`. Counts are kept 35 days, are not audited, and
   change nothing an agent can reach.
 - EGR-23: An SSH host logs in with one of the user's keys or with a password, never both. A
-  password is sealed like a pasted key (SEC-5), only the user sets, replaces or removes it, no
-  route returns it, and the audit records only that it was set, replaced or removed. The agent's
-  own ssh never holds it: for each usable password host the node starts an ssh master in a
-  sandbox of its own (every namespace unshared, loopback bridged to the agent's proxy only, no
-  home), which reads the password from a file only that sandbox holds, answers ssh's one prompt
-  with it, and serves its control socket in a folder the agent's sandbox mounts read-only. The
-  agent's config names that socket for the host, so `ssh`, `sftp`, `scp` and `rsync -e ssh`
-  through the alias share the master's login. The master asks the control plane for the password
-  each time it starts and holds it to the host's address with StrictHostKeyChecking on against
-  the pinned keys, one password prompt and no key, so a host whose key changed refuses before any
-  password is sent. A master that stops retries with a growing delay, except after a refused
-  password or host key, which waits for a change to the host, its password or its keys. Check
-  host sends a password only once the host's keys are pinned, and says so until then. The
-  password never enters the agent's sandbox, environment, files, process arguments or the ssh
-  config, and no log or error names it.
+  password is sealed like a pasted key (SEC-5) under a new id each time it is saved; only the user
+  sets, replaces or removes it, no route returns it, and the audit records only that it was set,
+  replaced or removed. The agent's own ssh never holds it: for each usable password host the node
+  starts an ssh master in a sandbox of its own (every namespace unshared, loopback bridged to the
+  agent's proxy only, no home, and only its own socket folder writable), which serves its control
+  socket in a folder the agent's sandbox mounts read-only. The agent's config names that socket for
+  the host, so `ssh`, `sftp`, `scp` and `rsync -e ssh` through the alias share the master's login.
+- EGR-24: A master MUST make at most one login attempt per launch: a probe in batch mode, which
+  sends no password and refuses an unpinned host key, learns the methods the host offers, and the
+  master then uses password, or keyboard-interactive when only that is offered, with one prompt
+  and no key, under StrictHostKeyChecking against the pinned keys. The password reaches the
+  master's sandbox on a file descriptor; askpass hands it to ssh once and empties the file, so it
+  exists there only during the login. On a node one login per host runs at a time across all
+  agents, and each asks the control plane for the password again first.
+- EGR-25: A launch that ends without a socket after ssh took the password, or that the host key or
+  the offered methods refuse, MUST stop every agent's master of that host: the control plane
+  records why on the host, Settings, SSH shows it with what to do, and no master logs in again until
+  the user saves the password or Check host logs in. Three launches in a row that end without a
+  socket for any other reason stop that agent's master until its sandbox starts again. A master
+  that had logged in and stopped, as after the agent's `ssh -O exit`, logs in again no sooner than
+  three minutes after its last login. A master runs only while the control plane's digest of the
+  host's chain (addresses, users, logins, options) and pinned keys matches the one its sandbox was
+  built with, and stops when they differ, as after Stop trusting, which reloads every master. A
+  control plane that does not answer leaves masters as they are and is asked again later. Check
+  host sends a password only once the host's keys are pinned, and says so until then. The password
+  never enters the agent's sandbox, environment, files, process arguments or the ssh config, and
+  no log or error names it.
 
 ### 7.4 Permission rules and requests
 

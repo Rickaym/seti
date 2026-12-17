@@ -106,6 +106,12 @@ function HostRow({ host, onUpdate }: { host: SshHost; onUpdate: (next: SshStatus
             No trusted host key yet: check it
           </span>
         )}
+        {host.login_refused !== null && (
+          <span className="flex items-center gap-1 text-meta text-warning-text">
+            <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
+            Login stopped: save the password again or check it
+          </span>
+        )}
       </button>
       <KeyChip host={host} />
       <SshHostDefault host={host} onUpdate={onUpdate} />

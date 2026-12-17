@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { SshStatus } from '@seti/shared'
+import { openSeedDb } from './support/db.js'
 import { apiData, expect, test } from './support/fixtures.js'
 import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
 import { clearSsh } from './support/ssh.js'
@@ -34,5 +35,16 @@ test.describe('a password ssh host on the phone', () => {
     await expectTouchTarget(card.getByRole('button', { name: 'Key' }))
     await expectFitsPhone(page, 'password host page')
     await expect(page.locator('body')).not.toContainText(password)
+
+    const db = openSeedDb()
+    await db.run(
+      "UPDATE ssh_host SET login_refused = 'Permission denied (password).', login_refused_at = ? WHERE alias = ?",
+      new Date().toISOString(),
+      'phone-box',
+    )
+    await db.close()
+    await page.reload()
+    await expect(card.getByRole('status')).toContainText('Type the password again and save, or run Check host.')
+    await expectFitsPhone(page, 'password host whose login stopped')
   })
 })

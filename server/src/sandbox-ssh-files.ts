@@ -3,8 +3,15 @@ import path from 'node:path'
 import type { SshPlan } from './launch-plan.js'
 import { replaceFile } from './mcp-oauth.js'
 import { SANDBOX_SSH_MUX } from './sandbox-home.js'
-import { hostMap, sandboxSshConfig, sshChain, type RenderHost, type SandboxSshPaths } from './ssh-config.js'
-import { MASTER_CONFIG, MASTER_FILES, MASTER_HOSTS, muxName } from './ssh-master.js'
+import {
+  chainDigest,
+  hostMap,
+  sandboxSshConfig,
+  sshChain,
+  type RenderHost,
+  type SandboxSshPaths,
+} from './ssh-config.js'
+import { MASTER_CONFIG, MASTER_FILES, MASTER_HOSTS, masterSocket } from './ssh-master.js'
 import type { SshHostRow } from './store/ssh.js'
 
 const keyFileName = (keyId: string) => `seti-${keyId}.pub`
@@ -24,7 +31,7 @@ export function writePublicKeys(dir: string, keys: Readonly<Record<string, strin
 export const renderHosts = (hosts: readonly SshHostRow[], keyDir: string, muxDir: string): RenderHost[] =>
   hosts.flatMap((host): RenderHost[] => {
     if (host.password_id !== null) {
-      return [{ host, master: path.join(muxDir, muxName(host.alias)) }]
+      return [{ host, master: masterSocket(muxDir, host.alias) }]
     }
     return host.key_id === null ? [] : [{ host, keyFile: path.join(keyDir, keyFileName(host.key_id)) }]
   })
@@ -45,6 +52,13 @@ export function masterConfig(hosts: readonly SshHostRow[], proxy: SandboxSshPath
     proxy,
     knownHosts: path.join(MASTER_FILES, 'known_hosts'),
   })
+}
+
+/** Writes the masters' config and their hosts, each with the chain digest it was written for. */
+export function writeMasterFiles(masterDir: string, plan: SshPlan, proxy: SandboxSshPaths['proxy']): void {
+  const hosts = passwordHosts(plan.hosts).map((alias) => `${alias} ${chainDigest(plan.hosts, alias, plan.knownHosts)}`)
+  replaceFile(path.join(masterDir, MASTER_CONFIG), masterConfig(plan.hosts, proxy), 0o600)
+  replaceFile(path.join(masterDir, MASTER_HOSTS), hosts.join('\n'), 0o600)
 }
 
 /** Where a sandbox with ssh hosts finds its ssh config, known hosts and the sockets ssh uses. */
@@ -85,7 +99,6 @@ export function prepareSandboxSsh(request: SandboxSshRequest): SandboxSsh {
   })
   replaceFile(path.join(dir, 'config'), config, 0o600)
   replaceFile(path.join(dir, 'known_hosts'), plan.knownHosts, 0o644)
-  replaceFile(path.join(masterDir, MASTER_CONFIG), masterConfig(plan.hosts, proxy), 0o600)
-  replaceFile(path.join(masterDir, MASTER_HOSTS), passwordHosts(plan.hosts).join('\n'), 0o600)
+  writeMasterFiles(masterDir, plan, proxy)
   return { dir, agentDir: path.join(taskDir, 'ssh-agent'), muxDir }
 }
