@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button'
 import { navigate } from '@/lib/route'
 import { cn } from '@/lib/utils'
 import { CalmSettingsBody, CalmSettingsHeader } from './calm-page'
-import { CALM_FRAME, CARD_FRAME, CARD_HEAD, CARD_TITLE } from './card-style'
+import { CALM_FRAME, CARD_FRAME, CARD_HEAD } from './card-style'
+import { CardTitle } from './card-title'
 import { FoldedCard } from './fold'
 import { OpenAsJson } from './json/OpenAsJson'
 import { jsonCardOf, SettingsPageContext } from './json/json-card'
@@ -65,6 +66,7 @@ export function SettingsBody(
 export function SettingsCard({
   id,
   title,
+  icon,
   actions,
   fold = false,
   children,
@@ -72,6 +74,8 @@ export function SettingsCard({
   /** An anchor for links and redirects that point at this card. */
   id?: string
   title: string
+  /** The mark of what the card is about, such as a runtime's, before its title. */
+  icon?: ReactNode
   actions?: ReactNode
   /** Starts folded to its header with Show, for a card read more than changed on a long page. */
   fold?: boolean
@@ -79,7 +83,7 @@ export function SettingsCard({
 }) {
   if (fold) {
     return (
-      <FoldedCard id={id} title={title} actions={actions}>
+      <FoldedCard id={id} title={title} icon={icon} actions={actions}>
         {children}
       </FoldedCard>
     )
@@ -87,7 +91,7 @@ export function SettingsCard({
   return (
     <section id={id} aria-label={title} className={CARD_FRAME}>
       <div className={cn(CARD_HEAD, 'border-border border-b-0')}>
-        <h3 className={CARD_TITLE}>{title}</h3>
+        <CardTitle title={title} icon={icon} />
         {actions !== undefined && <div className="flex items-center gap-3 max-[48rem]:ml-auto">{actions}</div>}
       </div>
       {children}

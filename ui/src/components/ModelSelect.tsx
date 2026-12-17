@@ -1,5 +1,5 @@
-import { noProvenModel, RUNTIME_NAMES, type StoredRuntime } from '@seti/shared'
-import { BrainCircuit } from 'lucide-react'
+import { noProvenModel, RUNTIME_NAMES, type RuntimeFault, type StoredRuntime } from '@seti/shared'
+import { BrainCircuit, Settings2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
 import { RuntimeIcon } from '@/components/RuntimeIcon'
@@ -31,6 +31,10 @@ export interface ModelSelectProps {
   groups?: readonly ModelGroup[]
   /** Runtimes that are on but offer no model yet, each shown with the reason. */
   unproven?: readonly StoredRuntime[]
+  /** Runtimes that are on but cannot start, each with why and a Settings choice. */
+  failing?: readonly RuntimeFault[]
+  /** Opens Settings, Runtimes, where a runtime that cannot start is fixed. */
+  onSettings?: () => void
   /** The icon of the lead choices and the placeholder. */
   icon?: ReactNode
   disabled?: boolean
@@ -104,6 +108,29 @@ function UnprovenGroup({ runtime }: { runtime: StoredRuntime }) {
   )
 }
 
+/** The value of a failed runtime's Settings choice, which opens Settings, Runtimes instead. */
+const FIX_PREFIX = 'runtime-settings:'
+
+/** A runtime that is on but cannot start: muted, with why, and a choice that opens its settings. */
+function FailedGroup({ fault, settings }: { fault: RuntimeFault; settings: boolean }) {
+  return (
+    <SelectGroup>
+      <GroupLabel runtime={fault.runtime} />
+      <p className="max-w-72 px-2 pb-1.5 text-meta text-muted-foreground" data-testid="runtime-failing">
+        Cannot start. {fault.message}.
+      </p>
+      {settings && (
+        <SelectItem value={`${FIX_PREFIX}${fault.runtime}`} className={TOUCH_OPTION}>
+          <span className="flex items-center gap-1.5">
+            <Settings2 aria-hidden className="size-3.5 text-muted-foreground" />
+            Settings
+          </span>
+        </SelectItem>
+      )}
+    </SelectGroup>
+  )
+}
+
 /** Picks a model, grouped by runtime with its icon, in a themed list with type-ahead. */
 export function ModelSelect({
   label,
@@ -113,13 +140,25 @@ export function ModelSelect({
   lead = [],
   groups = [],
   unproven = [],
+  failing = [],
+  onSettings,
   icon = <BrainCircuit className="size-3.5" />,
   disabled = false,
   size = 'sm',
   onChange,
 }: ModelSelectProps) {
   return (
-    <Select value={value} disabled={disabled} onValueChange={onChange}>
+    <Select
+      value={value}
+      disabled={disabled}
+      onValueChange={(next) => {
+        if (next.startsWith(FIX_PREFIX)) {
+          onSettings?.()
+          return
+        }
+        onChange(next)
+      }}
+    >
       <Hint text={hint}>
         <SelectTrigger
           aria-label={label}
@@ -148,6 +187,9 @@ export function ModelSelect({
         ))}
         {unproven.map((runtime) => (
           <UnprovenGroup key={runtime} runtime={runtime} />
+        ))}
+        {failing.map((fault) => (
+          <FailedGroup key={fault.runtime} fault={fault} settings={onSettings !== undefined} />
         ))}
       </SelectContent>
     </Select>

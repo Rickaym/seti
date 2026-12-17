@@ -54,6 +54,7 @@ import { SESSION_RESCRUB } from './schema-rescrub.js'
 import { RESTART_CUTS } from './schema-restart.js'
 import { retireBuiltinRoles, ROLE_RUNTIME } from './schema-roles.js'
 import { AGENT_ROOT_MOVES } from './schema-root-moves.js'
+import { RUNTIME_WATCH } from './schema-runtimes.js'
 import { MESSAGE_SEARCH_STATS } from './schema-search.js'
 import {
   PERMISSION_REQUEST_CALL,
@@ -245,5 +246,6 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 225, name: 'task_desks', sql: TASK_DESKS },
   { version: 226, name: 'desk_cards', sql: DESK_CARDS },
   { version: 227, name: 'analytics', sql: ANALYTICS },
+  { version: 228, name: 'runtime_watch', sql: RUNTIME_WATCH },
   { version: 230, name: 'network_hosts', sql: NETWORK_HOSTS },
 ]

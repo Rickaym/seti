@@ -914,18 +914,23 @@ default, and only you change that.
    effort if you want one, then start the agent. The selector lists Codex models only while the
    status reads Ready, and only the models that passed Seti's checks against OpenAI's own API.
    Until one has, Codex starts no agent: the Codex card and the start page say so, and the
-   card's Checks row shows where each model stands and which features failed
+   card names any model that failed a check, with the checks under Details
    ([model proof](model-proof.md)).
 
 When an upgrade moves the pinned version, Seti installs the new one at its start and removes the
-old one once no agent runs it. With a separate node (`SETI_NODE=split`), `seti.service` installs
+old one once no agent runs it. The release's upgrade notes say when a release moves it. With a separate node (`SETI_NODE=split`), `seti.service` installs
 it; the node starts the program at the path the server hands it with each agent's spec, from the
 same `~/.seti`, and mounts its folder read-only into the sandbox as a single process does.
 
 On a machine without network access, put a `codex` program of the pinned version somewhere, with
 the `codex-code-mode-host` program from the same package beside it, and name `codex` under
-Advanced, Own program, in the Codex card; the status says when it is missing or another version.
-Without the host, models newer than gpt-5.5 get no working tools and run nothing.
+Advanced, Own program, in the Codex card. Without the host, models newer than gpt-5.5 get no
+working tools and run nothing. A program you name must report the pinned version, so an upgrade
+that moves the pin stops Codex until you act: Seti tells you once, on every device with push and
+as a notice in the page, and the model lists show Codex as "Cannot start" instead of dropping
+it. The Codex card then offers two fixes beside the reason: Seti's Codex clears your program and
+installs the pinned version itself, and Change path opens the field to name a program of that
+version. Only you can press them (RT-22 in [the protocol](protocol.md#35-runtime)).
 `seti doctor` shows a Codex line while Codex is on.
 
 A Codex agent runs only in the sandbox. Seti's rules answer its calls: a guard or deny rule
@@ -1006,7 +1011,7 @@ only you change that.
    (RT-11), and the status reads Ready once the key is there. Turning Gemini off removes the copy.
 4. On the start page, pick a Gemini model in the Model selector. It lists only the models that
    passed Seti's checks against Google's own API; until one has, Gemini starts no agent, and the
-   Gemini card's Checks row shows where each model stands and which features failed
+   Gemini card names any model that failed a check, with the checks under Details
    ([model proof](model-proof.md)). The Gemini card sets the model new Gemini agents start with.
 
 A Gemini agent runs only in the sandbox, and Seti's rules answer its calls as they answer a Codex

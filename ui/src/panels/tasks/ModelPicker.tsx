@@ -4,6 +4,7 @@ import { Hint } from '@/components/Hint'
 import { ModelSelect, TOUCH_OPTION } from '@/components/ModelSelect'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useRuntimes } from '@/hooks/useRuntimes'
+import { openRuntimes } from '@/lib/route'
 import { CUSTOM_HINT, effortsOf, modelGroups, pickOf, pickValue, type RuntimePick } from '@/lib/runtime-pick'
 
 const DEFAULT_EFFORT = 'default'
@@ -58,13 +59,14 @@ function EffortSelect({ pick, offers, onChange, disabled }: PickerProps) {
 
 /**
  * The model a new agent runs on, grouped by runtime, and its effort where the model takes one.
- * Hidden while the default model is the only one to pick.
+ * Hidden while the default model is the only one to pick and no runtime that is on failed.
  */
 export function ModelPicker({ pick, onChange, disabled }: Omit<PickerProps, 'offers'>) {
   const runtimes = useRuntimes().data
   const offers = runtimes?.offers ?? []
   const groups = modelGroups(offers)
-  if (groups.flatMap((group) => group.options).length < 2) {
+  const failing = runtimes?.failing ?? []
+  if (groups.flatMap((group) => group.options).length < 2 && failing.length === 0) {
     return null
   }
   return (
@@ -75,6 +77,8 @@ export function ModelPicker({ pick, onChange, disabled }: Omit<PickerProps, 'off
         value={pickValue(pick)}
         groups={groups}
         unproven={runtimes?.unproven ?? []}
+        failing={failing}
+        onSettings={openRuntimes}
         disabled={disabled}
         onChange={(value) => {
           const next = pickOf(value, offers)

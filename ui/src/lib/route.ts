@@ -223,6 +223,11 @@ export function openSettingsCard(page: string, to: string): void {
   })
 }
 
+/** Opens Settings, Runtimes, where a runtime that cannot start is fixed. */
+export const openRuntimes = (): void => {
+  navigate('settings', 'runtimes')
+}
+
 export function navigate(section: SectionKey, id?: string, { force = false }: { force?: boolean } = {}) {
   const hash = id === undefined ? section : `${section}/${id}`
   if (force) {

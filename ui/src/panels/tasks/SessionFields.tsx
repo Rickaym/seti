@@ -1,6 +1,7 @@
 import { costEstimated, DEFAULT_RUNTIME, RUNTIME_NAMES, type AgentCapabilities, type Task } from '@seti/shared'
 import type { ReactNode } from 'react'
 import { Hint } from '@/components/Hint'
+import { RuntimeIcon } from '@/components/RuntimeIcon'
 import { compactionGaps } from '@/lib/compaction-gaps'
 import { NotOnRuntime } from '@/panels/tasks/NotOnRuntime'
 import { OpinionSpend } from '@/panels/tasks/OpinionSpend'
@@ -9,7 +10,7 @@ import { PlannerFallback } from '@/panels/tasks/StartFacts'
 import { TaskCompact } from '@/panels/tasks/TaskCompact'
 import { TaskCost } from '@/panels/tasks/TaskCost'
 import { TaskModel } from '@/panels/tasks/TaskModel'
-import { UnofferedModel } from '@/panels/tasks/UnofferedModel'
+import { RuntimeCannotStart, UnofferedModel } from '@/panels/tasks/UnofferedModel'
 
 /** The runtime and what the agent started with, off the default runtime or with a picked model. */
 function runtimeLine(task: Task): string | null {
@@ -44,7 +45,15 @@ export function SessionFields({ task, running, children }: { task: Task; running
           <UnofferedModel task={task} />
         </Row>
       )}
-      {runtimeLine(task) !== null && <Row label="Runtime">{runtimeLine(task)}</Row>}
+      {runtimeLine(task) !== null && (
+        <Row label="Runtime">
+          <span className="inline-flex items-center gap-1.5" data-testid="task-runtime">
+            <RuntimeIcon runtime={task.runtime} className="size-3.5 text-muted-foreground" />
+            {runtimeLine(task)}
+          </span>
+          <RuntimeCannotStart task={task} />
+        </Row>
+      )}
       <Row label="Cost">
         <TaskCost cost={task.cost_usd} estimated={costEstimated(task.runtime)} />
         <OpinionSpend taskId={task.id} />

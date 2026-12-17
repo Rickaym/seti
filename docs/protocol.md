@@ -485,8 +485,11 @@ between two steps; an interrupt; a hook at subagent start.
   settings, including whether the rules decide its calls (on by default, PERM-2), and each change
   is audited. The control room MUST offer a new agent the models of the
   default runtime always and those of another runtime only while that runtime can start one; the
-  runtimes it offers MUST be readable with their models and efforts. Each runtime's program,
-  version, default model and sign-in kind MUST be readable in one place, with no secret value.
+  runtimes it offers MUST be readable with their models and efforts. A runtime that is on but
+  failed is a fault, never omitted in silence: `GET /api/runtimes` lists it under `failing` with
+  its reason, message, pinned version and one-line fix, and so do the EA's and agents' reads of
+  the runtimes. An off runtime is never a fault. Each runtime's program, version, default model
+  and sign-in kind MUST be readable in one place, with no secret value.
 - RT-10: A new agent's start MAY name a runtime, a model and an effort. A model alone MUST pick the
   one runtime that offers it, and a start naming neither runs on the default runtime with the
   user's default model. A model no runtime offers, a runtime and model that disagree, and an
@@ -506,12 +509,23 @@ between two steps; an interrupt; a hook at subagent start.
   download, fetches once however often it is asked, and records each install and failure in the
   audit log with the version and checksum. A user MAY name a program of their own instead, for a
   machine without network access; it MUST report the pinned version, and nothing is fetched for
-  it.
+  it. Its version is the one plain version word `--version` prints (digits, dots and at most 30
+  letters, digits, dots, plus or minus signs after them); nothing else it prints is kept, and a
+  program that prints no such word counts as not running. While it is missing or reports another
+  version the runtime reads failed with both versions,
+  and Settings, Runtimes offers the two fixes beside the reason: Seti's own copy, which clears the
+  named program so the control room installs and checks the pinned version, and Change path,
+  which opens the field to name a program of that version. Neither happens on its own: clearing
+  the program decides which program agents run, so only the user does it, and the EA and agents
+  are refused as for every change of the runtime's settings.
 - RT-12: When an upgrade moves the pin, the control room installs the new version at its start if
   the runtime is on. A running session keeps the program it started with until it ends or
   restarts; a version folder no running program uses, and that the settings no longer need, is
   removed, as is every copy once the runtime is off or runs a program of the user's. Nothing
-  outside the control room's own folders is removed.
+  outside the control room's own folders is removed. A move breaks every install that names its
+  own program for that runtime, so the commit that moves the pin of a runtime that takes one MUST
+  carry an `Upgrade-note:` footer saying so, which the release's upgrade notes repeat; a test
+  over the history holds every such commit to it.
 - RT-13: A runtime declares whether it loads the user's MCP servers and connectors, Seti's
   plugins and a compaction rule, and which parts of that rule it does not honour, whether it can
   run outside the sandbox, fork a side chat, dream, rewind, run background subagents of its
@@ -554,9 +568,10 @@ between two steps; an interrupt; a hook at subagent start.
   not offered, with a plain reason. A runtime with no proven model starts no agent; where the user
   turns it on and where it would be picked it says that no model has passed the checks yet and
   that `pnpm prove --runtime <runtime>` records them, or, where the user turns it on and every
-  model fails only the same one check, names that check. Its settings list each model it knows
-  with its standing and failed features, and rows for a model the runtime no longer lists are
-  ignored. An agent already on a model no longer offered keeps running on it and its settings
+  model fails only the same one check, names that check. Its settings say nothing more while no
+  model it knows failed a check; otherwise one muted line names the models that failed, with the
+  checks each failed behind a Details disclosure that starts closed. Rows for a model the runtime
+  no longer lists are ignored. An agent already on a model no longer offered keeps running on it and its settings
   say, without alarm, that the model is not offered for new agents; a stored default model no
   longer offered falls back to the runtime's first offered model, or none, audited once.
 - RT-17: The user MAY add an OpenAI-compatible endpoint (Settings, Runtimes, Custom endpoints,
@@ -630,7 +645,26 @@ between two steps; an interrupt; a hook at subagent start.
   access, sets the requested model and drops a picked effort. The server MUST refuse the model
   the agent already asked for and one its runtime does not offer. The change is audited as
   `task.session_restarted` with the model and the model it replaced. The EA and an agent at
-  `full` change it the same way, with the user's yes for the EA.
+  `full` change it the same way, with the user's yes for the EA. A runtime that is on but failed
+  (RT-9) shows in the menu as a muted group with its mark, "Cannot start." and the reason, and a
+  Settings item that opens Settings, Runtimes; it comes first when it is the agent's own. The
+  start box's and a role's model list show it the same way, so a list never just gets shorter.
+  Settings, Runtimes, the model lists and an agent's Session settings show each runtime's mark
+  (Claude Code and Gemini their providers' marks, Codex and custom endpoints plain icons) in the
+  text colour beside its name.
+- RT-22: The control room MUST tell the user once when a runtime that is on cannot start. At its
+  start, and each minute after while a runtime it installs there is still installing, it compares
+  each runtime with what it last saw, kept across restarts: a failure it has not told about yet
+  is pushed to every device with the fix and audited as `system.runtime_failed`, and a pin that
+  moved past the user's own program says so ("Codex needs X after the upgrade": the version the
+  program reports and the one this control room needs). A failure that clears and comes back is
+  told again; the same failure is not. A page raises one failure notice for each failing runtime
+  (ATT-34) with Settings, which stays until dismissed and is not raised while Settings, Runtimes
+  is open, where the failure already shows. Needs you is not used for it (ATT-3): an agent on the
+  runtime that is sent a turn fails with the reason and its fix, as its failed turn reads, and
+  its Session settings say "Cannot start" with the reason and a way to Settings, Runtimes. An
+  agent's read of the runtimes never carries the user's program or its output: a failure of the
+  user's own program reads to it as a fixed line saying only the user fixes it.
 
 ### 3.6 What an agent is given
 

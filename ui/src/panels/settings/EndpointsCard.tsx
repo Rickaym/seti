@@ -1,5 +1,5 @@
 import { endpointHost, type ModelEndpoint } from '@seti/shared'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Server, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { apiDelete, errorText } from '@/api'
 import { CardNote } from '@/components/CardNote'
@@ -108,6 +108,7 @@ export function EndpointsCard() {
     <SettingsCard
       fold
       title="Custom endpoints"
+      icon={<Server className="size-4" />}
       actions={
         <Hint text="Add an OpenAI-compatible server of your own">
           <Button
