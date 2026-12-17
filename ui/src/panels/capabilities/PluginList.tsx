@@ -100,6 +100,7 @@ function PluginRowView({
         <span className="flex w-28 shrink-0 justify-end max-md:ml-auto">{actions}</span>
       </div>
       {row.problem !== null && <p className="px-3 pb-2 pl-9 break-words text-destructive">{row.problem}</p>}
+      {row.note !== null && <p className="px-3 pb-2 pl-9 break-words text-muted-foreground">{row.note}</p>}
       {open && <ComponentLists row={row} />}
     </li>
   )

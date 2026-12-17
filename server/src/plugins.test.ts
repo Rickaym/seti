@@ -326,7 +326,7 @@ describe('plugins of a task', () => {
 })
 
 describe('plugin catalog', () => {
-  const installed: Omit<InstalledPlugin, 'components'> = {
+  const installed: Omit<InstalledPlugin, 'components' | 'agents_problem'> = {
     id: 'slack@claude-plugins-official',
     name: 'slack',
     marketplace: 'claude-plugins-official',
@@ -366,7 +366,7 @@ describe('plugin catalog', () => {
     const listing = await catalog.list()
     expect(listing).toEqual({
       defaults: [{ ...plugin, components, problem: null }],
-      installed: [{ ...installed, components }],
+      installed: [{ ...installed, components, agents_problem: null }],
       installed_error: null,
     })
     expect(cli.components).toHaveBeenCalledWith({ name: 'listed', path: dir })
@@ -378,6 +378,15 @@ describe('plugin catalog', () => {
     await catalog.list(true)
     expect(cli.installed).toHaveBeenCalledTimes(2)
     expect(cli.components).toHaveBeenCalledTimes(4)
+  })
+
+  it("says on an installed plugin why agents do not load it, from its marketplace's check", async () => {
+    const why = 'Agents do not load it: its marketplace folder ~/m is a folder an agent can write'
+    const problems = vi.fn(async () => Promise.resolve(new Map([['claude-plugins-official', why]])))
+    const catalog = createPluginCatalog(fakeCli(), () => false, problems)
+    expect((await catalog.list()).installed).toEqual([{ ...installed, components, agents_problem: why }])
+    problems.mockResolvedValue(new Map())
+    expect((await catalog.list()).installed[0]?.agents_problem).toBeNull()
   })
 
   it('follows a checkout that moved to a new version, reads its components again and audits it', async () => {

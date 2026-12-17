@@ -17,7 +17,16 @@ fi
 step() { printf '\n%s==> %s%s\n' "$C_BOLD" "$*" "$C_OFF"; }
 ok() { printf '  %sok%s    %s\n' "$C_GREEN" "$C_OFF" "$*"; }
 note() { printf '        %s\n' "$*"; }
-warn() { printf '  %swarn%s  %s\n' "$C_YELLOW" "$C_OFF" "$*" >&2; }
+WARNED=()
+WARNED_FIX=()
+
+# Prints a warning and its fix, and keeps both for the installer's closing lines.
+warn() {
+  printf '  %swarn%s  %s\n' "$C_YELLOW" "$C_OFF" "$1" >&2
+  [[ -z ${2:-} ]] || printf '        fix: %s\n' "$2" >&2
+  WARNED+=("$1")
+  WARNED_FIX+=("${2:-}")
+}
 die() {
   printf '  %sFAIL%s  %s\n' "$C_RED" "$C_OFF" "$1" >&2
   shift
@@ -88,30 +97,144 @@ setting() {
   fi
 }
 
-node_major() {
-  local version
-  version="$(node --version 2>/dev/null || true)"
-  version="${version#v}"
-  printf '%s' "${version%%.*}"
+# The directory of the Node the installed seti.service runs, which the installer recorded there.
+recorded_node_dir() {
+  local unit="${UNIT_DIR}/seti.service" line=''
+  [[ -f $unit ]] || return 0
+  line="$(grep -m 1 '^Environment=PATH=' "$unit" || true)"
+  line="${line#Environment=PATH=}"
+  printf '%s' "${line%%:*}"
 }
 
-# Puts Node 24 on PATH: one already there, else nvm's; returns 1 when neither has it.
-use_node() {
-  local major
-  major="$(node_major)"
-  if [[ -n $major && $major -ge $NODE_MAJOR ]]; then
+# The bin directory of nvm's newest Node of the major Seti needs; empty when nvm has none.
+nvm_node_dir() {
+  local dir version minor patch key best='' best_key=-1
+  for dir in "${NVM_DIR:-${HOME}/.nvm}/versions/node/v${NODE_MAJOR}."*; do
+    [[ -x "${dir}/bin/node" ]] || continue
+    version="${dir##*/v"${NODE_MAJOR}".}"
+    minor="${version%%.*}" patch="${version#*.}"
+    [[ $minor =~ ^[0-9]+$ && $patch =~ ^[0-9]+$ ]] || continue
+    key=$((minor * 100000 + patch))
+    if [[ $key -gt $best_key ]]; then
+      best_key=$key best="${dir}/bin"
+    fi
+  done
+  printf '%s' "$best"
+}
+
+# Where to look for Node, best first: the one seti.service records ($1), nvm's newest 24, then
+# each node on PATH, which is searched only while no recorded Node exists.
+node_dirs() {
+  local recorded=$1 file
+  printf '%s\n' "$recorded"
+  nvm_node_dir
+  printf '\n'
+  [[ -z $recorded || ! -e "${recorded}/node" ]] || return 0
+  while IFS= read -r file; do
+    dirname "$file"
+  done < <(type -ap node 2>/dev/null || true)
+}
+
+# The owner's uid and the permission bits of a path, following symlinks (GNU, else BSD stat).
+owner_mode() {
+  stat -L -c '%u %a' "$1" 2>/dev/null || stat -L -f '%u %Lp' "$1" 2>/dev/null || true
+}
+
+# Whether a folder is in the home but outside ~/.nvm and ~/.local/bin, where agents may write.
+untrusted_place() {
+  local dir=$1 home
+  for home in "$HOME" "$(cd "$HOME" 2>/dev/null && pwd -P)"; do
+    case "${dir}/" in
+      "${home}/.nvm/"* | "${home}/.local/bin/") ;;
+      "${home}/"*) return 0 ;;
+    esac
+  done
+  return 1
+}
+
+# Why the node in folder $1 must not run, or nothing when it may. These scripts run outside any
+# sandbox, so nothing is executed until its place, owner and modes pass.
+node_distrust() {
+  local dir=$1 real place what owner mode me
+  real="$(readlink -f "${dir}/node" 2>/dev/null || true)"
+  if [[ -z $real || ! -f $real ]]; then
+    printf 'it does not resolve to a file'
     return 0
   fi
-  if [[ -s "${NVM_DIR:-${HOME}/.nvm}/nvm.sh" ]]; then
-    set +eu
-    # shellcheck disable=SC1091
-    . "${NVM_DIR:-${HOME}/.nvm}/nvm.sh" >/dev/null
-    nvm use "$NODE_MAJOR" >/dev/null 2>&1
-    set -eu
-    major="$(node_major)"
-    [[ -n $major && $major -ge $NODE_MAJOR ]] && return 0
+  if untrusted_place "$dir" || untrusted_place "$(dirname "$real")"; then
+    printf 'it is not in a trusted place'
+    return 0
   fi
+  me="$(id -u)"
+  for place in "$real" "$(dirname "$real")" "$dir"; do
+    what='its folder'
+    [[ $place != "$real" ]] || what='it'
+    read -r owner mode <<<"$(owner_mode "$place")"
+    if [[ ! $owner =~ ^[0-9]+$ || ! $mode =~ ^[0-7]+$ ]]; then
+      printf '%s cannot be checked' "$what"
+      return 0
+    fi
+    if [[ $owner != 0 && $owner != "$me" ]]; then
+      printf '%s belongs to another user' "$what"
+      return 0
+    fi
+    if (((8#$mode & 8#022) != 0)); then
+      printf '%s can be written by others' "$what"
+      return 0
+    fi
+  done
+}
+
+NODE_SEEN=()
+NODE_NOTE=''
+
+# Puts a usable Node first on PATH, preferring the install's own; returns 1 when there is none.
+# NODE_SEEN lists each Node it passed over and why, for the message that explains it.
+use_node() {
+  local dir version major why recorded seen=':'
+  NODE_SEEN=()
+  NODE_NOTE=''
+  recorded="$(recorded_node_dir)"
+  if [[ -n $recorded && -e "${recorded}/node" ]]; then
+    NODE_NOTE="PATH was not searched, since seti.service records ${recorded}/node."
+  fi
+  while IFS= read -r dir; do
+    [[ -n $dir && $seen != *":${dir}:"* && -x "${dir}/node" ]] || continue
+    seen="${seen}${dir}:"
+    why="$(node_distrust "$dir")"
+    if [[ -n $why ]]; then
+      NODE_SEEN+=("Skipped ${dir}/node: ${why}")
+      continue
+    fi
+    version="$("${dir}/node" --version 2>/dev/null || true)"
+    version="${version#v}"
+    major="${version%%.*}"
+    if [[ $major =~ ^[0-9]+$ && $major -ge $NODE_MAJOR ]]; then
+      export PATH="${dir}:${PATH}"
+      return 0
+    fi
+    if [[ -n $version ]]; then
+      NODE_SEEN+=("Found Node ${version} at ${dir}/node, older than ${NODE_MAJOR}")
+    else
+      NODE_SEEN+=("Found ${dir}/node, which does not run")
+    fi
+  done < <(node_dirs "$recorded")
   return 1
+}
+
+# Like use_node, but stops with each Node it found or skipped, where, and the command that fixes it.
+need_node() {
+  use_node && return 0
+  local lines=() entry fix="bash ${SETI_ROOT}/scripts/install.sh, which installs it with nvm"
+  if [[ ${#NODE_SEEN[@]} -eq 0 ]]; then
+    lines+=('Found no node in seti.service, nvm or PATH.')
+  fi
+  for entry in ${NODE_SEEN[@]+"${NODE_SEEN[@]}"}; do
+    lines+=("${entry}.")
+  done
+  [[ -z $NODE_NOTE ]] || lines+=("$NODE_NOTE")
+  [[ ! -s "${NVM_DIR:-${HOME}/.nvm}/nvm.sh" ]] || fix="nvm install ${NODE_MAJOR}"
+  die "Seti needs Node.js ${NODE_MAJOR}." "${lines[@]}" "Fix: ${fix}"
 }
 
 # The PostgreSQL database Seti uses, as the server computes it in server/src/config.ts.
@@ -202,7 +325,8 @@ unit_ours() { [[ -f "${UNIT_DIR}/$1" ]] && grep -qxF "$UNIT_MARK" "${UNIT_DIR}/$
 render_unit() {
   local name=$1 dest="${UNIT_DIR}/$1" tmp path_line uv file
   if [[ -f $dest ]] && ! unit_ours "$name"; then
-    warn "kept ${dest}: the installer did not write it, so it stays as it is"
+    warn "kept ${dest}: the installer did not write it, so it stays as it is" \
+      "move it away and run the installer again to get the installer's unit"
     return 1
   fi
   path_line="$(dirname "$(command -v node)"):${HOME}/.local/bin:/usr/local/bin:/usr/bin:/bin"

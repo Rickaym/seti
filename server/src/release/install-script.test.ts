@@ -71,7 +71,9 @@ async function install(args: string[], options: InstallOptions = {}): Promise<Ru
 describe('install.sh', () => {
   it('downloads, verifies and unpacks a release beside the others', async () => {
     const { status, stdout, stderr, dir } = await install(['--download-only', '--version', '0.3.0'])
-    expect(stderr).toContain('Checksum verified')
+    expect(stderr).toContain(
+      'Verified by checksum only: the release is not on GitHub, so the build attestation was not checked.',
+    )
     expect(status).toBe(0)
     const tree = path.join(dir, 'releases', 'seti-0.3.0')
     expect(stdout.trim()).toBe(tree)

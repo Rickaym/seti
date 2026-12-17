@@ -361,6 +361,7 @@ export async function taskSandbox(task: Task, request: SandboxRequest): Promise<
     ...(folders.rw === undefined ? {} : { rw: folders.rw }),
     agents: { root: AGENTS_ROOT, own: ownInRoot(task) },
     readOnly: [...plan.readOnly, ...readDirs],
+    pluginSources: plan.pluginSources,
     caDir: '',
     systemBundle: null,
     browserDb: null,

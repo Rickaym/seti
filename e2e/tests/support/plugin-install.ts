@@ -87,3 +87,25 @@ export async function uninstallGreeter(page: Page): Promise<void> {
   await expect(page.getByText('Uninstalled greeter')).toBeVisible()
   await expect(main.getByRole('button', { name: 'greeter plugin' })).toHaveCount(0)
 }
+
+/**
+ * Records the fake marketplace as a local folder at the test home, which Seti never shows to
+ * agents, and turns greeter on in Claude Code's settings; the returned function undoes both.
+ */
+export function marketplaceAtHome(): () => void {
+  const settings = path.join(paths.claudeHome, 'settings.json')
+  const known = path.join(paths.claudeHome, 'plugins', 'known_marketplaces.json')
+  const before = fs.existsSync(settings) ? fs.readFileSync(settings, 'utf8') : null
+  fs.mkdirSync(path.dirname(known), { recursive: true })
+  fs.writeFileSync(settings, JSON.stringify({ enabledPlugins: { [`greeter@${MARKET.name}`]: true } }))
+  const source = { source: 'directory', path: paths.home }
+  fs.writeFileSync(known, JSON.stringify({ [MARKET.name]: { source, installLocation: paths.home } }))
+  return () => {
+    fs.rmSync(known, { force: true })
+    if (before === null) {
+      fs.rmSync(settings, { force: true })
+    } else {
+      fs.writeFileSync(settings, before)
+    }
+  }
+}

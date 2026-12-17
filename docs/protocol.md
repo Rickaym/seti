@@ -1384,6 +1384,20 @@ interrupted only for that.
 - SBX-17: A folder the user gave an agent read only (KIT-4) MUST be mounted read-only in its
   sandbox, with the paths the sandbox hides masked inside it, and a Claude agent's session also
   carries a deny rule for edits there, so an unsandboxed agent's edit tools are refused too.
+- SBX-29: A sandboxed Claude Code agent MUST load the plugins the user's Claude Code user settings
+  turn on: Claude Code's plugins folder and user settings are read-only in its home, and the
+  folder of each local marketplace those settings turn a plugin on from is read-only at the path
+  Claude Code recorded, which for a rooted agent lies outside `rw/`. The control plane checks each
+  folder, as given and after resolving links, with the rules of SBX-28's listed folders, and MUST
+  NOT show agents one those rules refuse: in particular any folder in or above one an agent can
+  write (every agent's working and added folders, Seti's agent, worktree, workspace and scratch
+  roots, and the top-level home folders while any agent has home access). Settings, Plugins MUST
+  say on each installed plugin from a refused folder that agents do not load it and why, as an off
+  state. A folder gone by the time the sandbox starts leaves its plugins out and does not stop the
+  start. Codex and Gemini agents and bare sessions get none.
+  Why: Claude Code loads a local marketplace's plugins from that folder, not from its own cache,
+  and a plugin's hooks and servers run in every Claude Code agent with that agent's access, so a
+  folder one agent writes would carry its code into the others.
 - SBX-16: Where a sandbox mounts a repository's git folder writable, every file there that git
   reads as config or code MUST be read-only to the agent whether or not it exists when the
   sandbox starts: the config and the main checkout's `config.worktree`, the hooks folder and, for
@@ -5087,6 +5101,10 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `session_life`, user verification for a passkey); an identity proxy's signed assertion,
   verified; a paired device proof. The first passkey needs a browser already let
   in or a single-use setup code printed on the host. Sign-in, setup and pairing are rate limited.
+- API-49: The sign-in page names the host command that prints a setup code as the install has it:
+  `seti setup-code` where Seti runs from a release archive, `pnpm setup-code` in a clone. The
+  server decides from its own tree and sends one of those two fixed strings with the sign-in state;
+  the command reads the install's settings file and finds its Node from any folder.
 - API-33: While passkey sign-in is required, turning it off MUST come from a passkey session with
   a passkey check from the last five minutes; the local token alone is refused and pointed at the
   setup code. Turning it on and enrolling a passkey with the local token stay open, so the host

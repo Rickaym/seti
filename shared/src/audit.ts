@@ -1,6 +1,5 @@
 import { z } from 'zod'
-import { AUDIT_AREAS, type AuditArea } from './audit-areas.js'
-import { AUDIT_KINDS, type AuditKind } from './audit-kinds.js'
+import { AUDIT_AREAS, AUDIT_KINDS, type AuditArea, type AuditKind } from './audit-kinds.js'
 
 export const AUDIT_ACTORS = ['user', 'agent', 'system'] as const
 export type AuditActor = (typeof AUDIT_ACTORS)[number]
@@ -9,8 +8,7 @@ export type AuditActor = (typeof AUDIT_ACTORS)[number]
 export const AUDIT_ACTOR_FILTERS = ['user', 'agent', 'mod', 'system'] as const
 export type AuditActorFilter = (typeof AUDIT_ACTOR_FILTERS)[number]
 
-export { AUDIT_AREAS, type AuditArea } from './audit-areas.js'
-export { AUDIT_KINDS, type AuditKind } from './audit-kinds.js'
+export { AUDIT_AREAS, AUDIT_KINDS, type AuditArea, type AuditKind } from './audit-kinds.js'
 
 export const AUDIT_SUBJECT_TYPES = [
   'task',

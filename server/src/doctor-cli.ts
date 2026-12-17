@@ -1,9 +1,7 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import { parseArgs } from 'node:util'
 import type { LaunchCanary } from '@seti/shared'
 import { report, type Check } from './doctor.js'
+import { loadSettingsFile } from './env-file.js'
 import { errorText } from './error-text.js'
 import { callSeti } from './local-api.js'
 
@@ -13,17 +11,6 @@ Checks what Seti needs on this machine and prints a fix for each problem. It rea
 in SETI_HOME/seti.env (~/.seti/seti.env by default) like the service does, and never prints a
 secret. Exits with 1 when something Seti needs is missing.
 `
-
-/** Loads the env file the service loads; variables already set in the shell win. */
-function loadSettings(file: string | undefined): string | null {
-  const home = process.env.SETI_HOME ?? path.join(os.homedir(), '.seti')
-  const envFile = file ?? path.join(home, 'seti.env')
-  if (!fs.existsSync(envFile)) {
-    return null
-  }
-  process.loadEnvFile(envFile)
-  return envFile
-}
 
 /** The launch canary, run by the running Seti: whether agents' sandboxes start their runtime. */
 async function canaryChecks(): Promise<Check[]> {
@@ -42,7 +29,7 @@ async function main(): Promise<void> {
     process.stdout.write(USAGE)
     return
   }
-  const envFile = loadSettings(values['env-file'])
+  const envFile = loadSettingsFile(values['env-file'])
   process.stdout.write(`Seti doctor, settings from ${envFile ?? 'the environment only'}\n\n`)
   const run = await import('./doctor-run.js').catch((e: unknown) => {
     const label = `Seti cannot read its settings: ${errorText(e)}`

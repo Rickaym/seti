@@ -1,6 +1,20 @@
 import { expect, test } from './support/fixtures.js'
-import { expectFitsPhone } from './support/phone-layout.js'
+import { expectFitsPhone, expectTouchTarget } from './support/phone-layout.js'
+import { onLocalhost } from './support/setup-code.js'
 import { expectStepUp, otherPushDevice, passkeySession, removePasskey } from './support/step-up.js'
+
+test.describe('first passkey on a phone', () => {
+  test.use({ extraHTTPHeaders: {}, allowedHttpStatuses: [401] })
+
+  test('names the host command that prints a setup code', async ({ page, baseURL }) => {
+    await page.goto(`${onLocalhost(baseURL ?? '')}/`)
+    await expect(page.getByRole('heading', { name: 'Sign in to Seti' })).toBeVisible()
+    await page.getByRole('button', { name: 'Setup code' }).tap()
+    await expect(page.getByText('pnpm setup-code', { exact: true })).toBeVisible()
+    await expectTouchTarget(page.getByLabel('Setup code'))
+    await expectFitsPhone(page, 'the setup code form')
+  })
+})
 
 test.describe('passkey checks before device changes on a phone', () => {
   test.use({ extraHTTPHeaders: {}, allowedHttpStatuses: [401, 403] })

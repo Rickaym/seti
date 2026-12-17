@@ -4,6 +4,9 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=scripts/lib.sh
+source "${root}/scripts/lib.sh"
+need_node
 env_file="${SETI_HOME:-${HOME}/.seti}/seti.env"
 args=()
 if [[ -f $env_file ]]; then
@@ -12,8 +15,6 @@ fi
 
 entry=src/index.ts
 if [[ ${1:-} == node ]]; then
-  # shellcheck source=scripts/lib.sh
-  source "${root}/scripts/lib.sh"
   run_dir="${SETI_HOME:-${HOME}/.seti}/run"
   mkdir -p "$run_dir"
   chmod 700 "$run_dir"

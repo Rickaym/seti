@@ -1,5 +1,8 @@
+import { loadSettingsFile } from './env-file.js'
+
 /** Prints a one-time code that enrolls a passkey from a browser not yet signed in. */
 async function main(): Promise<void> {
+  loadSettingsFile()
   const { closeDatabase, openDatabase } = await import('./db.js')
   const { createSetupCode } = await import('./seti-auth.js')
   const { audit } = await import('./audit.js')
