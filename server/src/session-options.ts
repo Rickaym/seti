@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { extraDirs, isolationOf, type MemoryCap, type Task } from '@seti/shared'
 import { agentPaths } from './agent-paths.js'
-import { CLAUDE_HOME, CREDENTIALS, DATABASE_URL, REDIS_URL, SETI_HOME } from './config.js'
+import { CLAUDE_HOME, CREDENTIALS, DATABASE_URL, REDIS_URL, SETI_HOME, SETI_SOURCE_DIR } from './config.js'
 import type { Section } from './context-budget.js'
 import { hostShims, shimmedPath } from './git-shim.js'
 import { projectSettingsRules, userSettingsRules } from './inherited-rules.js'
@@ -13,6 +13,7 @@ import { hostPassedEnv } from './passed-env.js'
 import type { GuardScope } from './permission-guard.js'
 import { builtInRules, composeRules, type PermissionSettings } from './permission-policy.js'
 import type { RuleSources } from './policy/sources.js'
+import { releaseInstallBase } from './release-install.js'
 import type { SandboxDirs } from './sandbox-own-dirs.js'
 import { secretDenyRules, setiHomePaths, unsandboxedHookRules, type SandboxContext } from './sandbox.js'
 import { permissionRules } from './store/permissions.js'
@@ -90,6 +91,7 @@ export function sandboxContext(): SandboxContext {
     claudeHome: CLAUDE_HOME,
     sockets: socketDirs(),
     credentials: credentialDirs(),
+    installBase: releaseInstallBase(SETI_SOURCE_DIR),
   }
 }
 

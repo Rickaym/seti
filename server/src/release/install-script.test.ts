@@ -34,9 +34,17 @@ interface Run {
   dir: string
 }
 
+interface InstallOptions {
+  repo?: string
+  piped?: boolean
+  home?: string
+  /** The file Update asks install.sh to record its check of the download in. */
+  verified?: string
+}
+
 /** Runs the installer as a file, or piped into bash as `curl | bash` does when `piped`. */
-async function install(args: string[], options: { repo?: string; piped?: boolean } = {}): Promise<Run> {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'seti-install-home-'))
+async function install(args: string[], options: InstallOptions = {}): Promise<Run> {
+  const home = options.home ?? fs.mkdtempSync(path.join(os.tmpdir(), 'seti-install-home-'))
   const dir = path.join(home, 'seti')
   const env = {
     PATH: process.env.PATH,
@@ -44,6 +52,7 @@ async function install(args: string[], options: { repo?: string; piped?: boolean
     SETI_DIR: dir,
     SETI_REPO: `${options.repo ?? server.repo}.git`,
     NO_COLOR: '1',
+    ...(options.verified === undefined ? {} : { SETI_UPGRADE_VERIFIED: options.verified }),
   }
   const piped = options.piped === true
   // eslint-disable-next-line sonarjs/no-os-command-from-path -- tests use the bash on PATH
@@ -72,6 +81,20 @@ describe('install.sh', () => {
       'seti-0.3.0',
     ])
     expect(fs.readdirSync(path.join(dir, 'releases', '.download'))).toEqual([])
+  })
+
+  it('records how it checked the download only in the file Update names', async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'seti-install-home-'))
+    const verified = path.join(home, 'verified')
+    expect((await install(['--download-only', '--version', '0.3.0'], { home })).status).toBe(0)
+    expect(fs.existsSync(verified)).toBe(false)
+    fs.rmSync(path.join(home, 'seti'), { recursive: true })
+    expect((await install(['--download-only', '--version', '0.3.0'], { home, verified })).status).toBe(0)
+    expect(fs.readFileSync(verified, 'utf8')).toBe('checksum\n')
+    expect(fs.statSync(verified).mode & 0o777).toBe(0o600)
+    const again = await install(['--download-only', '--version', '0.3.0'], { home, verified })
+    expect(again.stderr).toContain('is unpacked already')
+    expect(fs.readFileSync(verified, 'utf8')).toBe('earlier\n')
   })
 
   it('refuses an archive that does not match its SHA256SUMS and unpacks nothing', async () => {

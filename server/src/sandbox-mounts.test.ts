@@ -4,6 +4,8 @@ import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { canonicalRoot } from './git-dirs.js'
 import { readHostConfig } from './mcp-borrowed.js'
+import { withinFolder } from './path-within.js'
+import { releaseInstallBase } from './release-install.js'
 import { bwrapArgs } from './sandbox-bwrap.js'
 import { sandboxClaudeJson, sandboxServers } from './sandbox-claude-json.js'
 import { SHELL_STARTUP, codexLocks } from './sandbox-codex.js'
@@ -20,6 +22,7 @@ import {
 } from './sandbox-mounts.js'
 import { resolverMounts } from './sandbox-resolver.js'
 import { STARTUP_BLANK, STARTUP_NONE } from './sandbox-startup.js'
+import { homeExcluded } from './sandbox.js'
 
 const mountsOf = (layout: SandboxLayout) => sandboxMounts(layout, hostView(layout))
 
@@ -345,6 +348,30 @@ describe('the home directory of an older agent with home access', () => {
     expect(find(pinned, binary)).toEqual([{ kind: 'ro-bind', src: binary, dest: binary }])
     expect(find(pinned, secretTool)).toEqual([])
     expect(find(pinned, liveCheckout).filter((mount) => mount.kind !== 'tmpfs')).toEqual([])
+  })
+
+  it("leaves a release install's own folder, whose scripts Update runs on the host, out of reach", () => {
+    const base = make(home, 'seti')
+    try {
+      const tree = make(base, 'releases', 'seti-1.2.0')
+      const release = { version: '1.2.0', commit: 'a'.repeat(40), date: '2026-12-01T00:00:00Z', modApi: '1.58.0' }
+      const info = { ...release, schema: 1, repository: 'https://example.com/owner/seti' }
+      fs.writeFileSync(path.join(tree, 'release.json'), JSON.stringify(info))
+      fs.symlinkSync(path.join('releases', 'seti-1.2.0'), path.join(base, 'current'))
+      expect(find(mountsOf(layout()), base)).toEqual([{ kind: 'bind', src: base, dest: base }])
+
+      const installBase = releaseInstallBase(path.join(base, 'current'))
+      expect(installBase).toBe(base)
+      expect(releaseInstallBase(repo)).toBeNull()
+      const excluded = homeExcluded({ home, setiHome, claudeHome, sockets: [], credentials: [], installBase })
+      expect(excluded).toContain(base)
+      const kept = mountsOf(layout({ hidden: [...layout().hidden, ...excluded], excluded }))
+      const writable = kept.filter((mount) => mount.kind === 'bind' && withinFolder(mount.dest, base))
+      expect(writable).toEqual([])
+      expect(find(kept, base).filter((mount) => mount.kind !== 'tmpfs')).toEqual([])
+    } finally {
+      fs.rmSync(base, { recursive: true, force: true })
+    }
   })
 
   it("mounts a shared tool's plugin folder read-only though it lies in Seti's own data", () => {

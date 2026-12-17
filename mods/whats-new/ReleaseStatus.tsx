@@ -90,7 +90,8 @@ function DismissButton({ version }: { version: string }) {
 }
 
 function Available({ update, release }: { update: SetiUpdate; release: SetiRelease }) {
-  const { status } = useWhatsNew()
+  const { api, status } = useWhatsNew()
+  const { SetiUpgrade } = api.kit
   const data = useSyncExternalStore(status.subscribe, status.getSnapshot).data
   const notice = releaseNotice(update, data?.dismissed_release ?? null)
   return (
@@ -108,13 +109,19 @@ function Available({ update, release }: { update: SetiUpdate; release: SetiRelea
         </p>
         {notice !== null && <DismissButton version={notice.version} />}
       </div>
+      <SetiUpgrade
+        fallback={
+          update.command === '' ? null : (
+            <CommandBlock title="To upgrade, run this on the Seti host" command={update.command} />
+          )
+        }
+      />
       <ReleaseNotes notes={release.notes} url={release.url} />
-      {update.command !== '' && <CommandBlock title="To upgrade, run this on the Seti host" command={update.command} />}
     </div>
   )
 }
 
-/** A release install's update: the newest release, what it brings, and the command that upgrades. */
+/** A release install's update: the newest release, Update or the command, and what it brings. */
 export function ReleaseStatus({ update, release }: { update: SetiUpdate; release: SetiRelease }) {
   if (update.state === 'available') {
     return <Available update={update} release={release} />

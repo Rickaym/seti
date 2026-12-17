@@ -180,6 +180,11 @@ export interface ModKit {
     actions?: ReactNode
     children: ReactNode
   }>
+  /**
+   * Seti's own Update for the newer release the update check found: a confirm step, progress and
+   * the result. Where Seti cannot upgrade itself, or no newer release waits, it shows `fallback`.
+   */
+  SetiUpgrade: ComponentType<{ fallback: ReactNode }>
 }
 
 /** A connection's state as a `StatusBadge` shows it. */

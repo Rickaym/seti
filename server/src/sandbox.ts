@@ -11,6 +11,8 @@ export interface SandboxContext {
   sockets: readonly string[]
   /** Where systemd puts the credentials of this user's services while they run. */
   credentials: readonly string[]
+  /** A release install's folder of releases, whose scripts Update runs on the host; else null. */
+  installBase?: string | null
 }
 
 /** Credentials no task reads, relative to the home directory. */
@@ -42,7 +44,8 @@ const HOME_SECRETS = [
 
 /**
  * Top-level home folders no sandbox mounts, though they hold no dot: the deployed Seti checkout
- * runs on the host at its next restart, and the CI runner keeps its registration.
+ * runs on the host at its next restart, and the CI runner keeps its registration. A release
+ * install's own folder joins them, since Update runs its scripts on the host.
  */
 const HOME_EXCLUDED = ['seti-live', 'actions-runner', 'snap'] as const
 
@@ -93,7 +96,10 @@ const allHidden = (policy: SandboxPolicy, ctx: SandboxContext) => [
 export const sandboxHomeHidden = (home: string): string[] =>
   [...HOME_SECRETS, '.claude'].map((secret) => path.join(home, secret))
 
-export const homeExcluded = (ctx: SandboxContext) => HOME_EXCLUDED.map((name) => inHome(ctx, name))
+export function homeExcluded(ctx: SandboxContext): string[] {
+  const base = ctx.installBase ?? null
+  return [...HOME_EXCLUDED.map((name) => inHome(ctx, name)), ...(base === null ? [] : [base])]
+}
 
 /** How the settings page lists what every task hides, with the home directory as ~. */
 export function builtInHidden(ctx: SandboxContext): string[] {

@@ -274,6 +274,8 @@ export const AUDIT_KINDS = [
   'mod.oauth_signin_revoked',
   'system.started',
   'system.stopping',
+  'system.upgrade_started',
+  'system.upgrade_ended',
   'system.launch_canary',
   'system.sandbox_changed',
   'system.aws_changed',

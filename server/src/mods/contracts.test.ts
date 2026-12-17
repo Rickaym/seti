@@ -33,7 +33,7 @@ const capabilityError = (input: unknown) => {
 
 describe('the mod API version', () => {
   it('is 1.57.0, which bundled ^1.0 manifests still match', () => {
-    expect(MOD_API_VERSION).toBe('1.57.0')
+    expect(MOD_API_VERSION).toBe('1.58.0')
     expect(manifestProblem(modManifest.parse({ ...base, seti: '^1.0' }), 'bundled')).toBeNull()
   })
 })

@@ -48,6 +48,22 @@ export function installedRelease(dir: string): ReleaseInfo | null {
   return parsed.success ? parsed.data : null
 }
 
+/**
+ * The folder a release install keeps `releases/` and `current` in, for the unpacked release at
+ * `dir`, as scripts/seti finds it; null for a git checkout.
+ */
+export function releaseInstallBase(dir: string): string | null {
+  if (installedRelease(dir) === null) {
+    return null
+  }
+  try {
+    const releases = path.dirname(fs.realpathSync(dir))
+    return path.basename(releases) === 'releases' ? path.dirname(releases) : null
+  } catch {
+    return null
+  }
+}
+
 /** The commits the release archive in `dir` lists, newest first; empty when it lists none. */
 export function installedHistory(dir: string): Commit[] {
   const parsed = releaseHistory.safeParse(readJson(path.join(dir, HISTORY_FILE)))

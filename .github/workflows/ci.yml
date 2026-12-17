@@ -703,9 +703,39 @@ jobs:
           seti rollback
           seti version | grep -F 'Seti 90.0.0'
           seti status | grep -F 'answers'
+      - run: |
+          systemctl --user set-environment "PNPM_HOME=$PNPM_HOME" "npm_config_nodedir=$npm_config_nodedir"
+          state="$HOME/.seti/upgrade"
+          unit() {
+            rm -f "$state/exit" "$state/log"
+            systemd-run --user --unit=seti-upgrade.service --collect --quiet \
+              "--description=Seti upgrade to $1" --property=RuntimeMaxSec=3600 \
+              "--setenv=PATH=$PATH" "--setenv=SETI_HOME=$HOME/.seti" \
+              -- "$(readlink -f "$HOME/seti/current")/scripts/upgrade-unit.sh" "$1"
+            for _ in $(seq 1 300); do
+              [[ -f $state/exit ]] && break
+              sleep 2
+            done
+            cat "$state/log"
+            cat "$state/exit"
+          }
+          unit 90.2.0
+          if [[ $(cat "$state/exit") == 0 ]]; then
+            echo 'the broken release was not rolled back' >&2
+            exit 1
+          fi
+          grep -F '==> Restarting' "$state/log"
+          seti version | grep -F 'Seti 90.0.0'
+          seti status | grep -F 'answers'
+          unit 90.1.0
+          [[ $(cat "$state/exit") == 0 ]]
+          grep -F '==> Checking that it runs' "$state/log"
+          seti version | grep -F 'Seti 90.1.0'
+          seti status | grep -F 'answers'
       - if: failure()
         run: |
           journalctl --user -u seti.service -n 200 --no-pager || true
+          journalctl --user -u seti-upgrade.service -n 200 --no-pager || true
           cat "$RUNNER_TEMP/releases.log" || true
 
   gate:
