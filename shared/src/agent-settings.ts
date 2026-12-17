@@ -87,7 +87,7 @@ export const AGENT_SETTING_ENTRIES = [
   setting('channels', 'Channels', 'team', 'dialog'),
   setting('threads', 'Threads', 'team', 'dialog'),
   setting('updates', 'Updates', 'team', 'choice'),
-  { ...setting('nightly', 'Nightly', 'session', 'toggle'), needs: ['dreams'] },
+  { ...setting('nightly', 'Dreaming', 'session', 'toggle'), needs: ['dreams'] },
   setting('memory', 'Memory', 'session', 'choice'),
   setting('cpu', 'CPU', 'session', 'choice'),
   { ...setting('compaction', 'Compaction', 'session', 'choice'), applies: NEXT, needs: ['compaction'] },
