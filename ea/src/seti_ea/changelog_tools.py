@@ -33,9 +33,47 @@ def _entry_line(entry: dict[str, Any], zone: str) -> str:
     return f"- {_day(entry.get('date'), zone)}: {kind}{scope}: {text}{pr}{new}"
 
 
+def _release_notes_lines(notes: Any) -> list[str]:
+    """Upgrade notes of every release since the running one first, then their features and fixes."""
+    releases = dicts(notes)
+    upgrade = [
+        f"- {entry.get('version')}: {clip(str(note), DESCRIPTION_CHARS)}"
+        for entry in releases
+        for note in entry.get("upgrade_notes") or []
+    ]
+    lines = ["Upgrade notes, which ask something of whoever upgrades:", *upgrade] if upgrade else []
+    for entry in releases:
+        for group in dicts(entry.get("changes")):
+            items = [str(item) for item in group.get("items") or []]
+            if items:
+                lines.append(f"{group.get('title')} in {entry.get('version')}:")
+                lines.extend(f"- {clip(item, DESCRIPTION_CHARS)}" for item in items[:CHANGELOG_LIMIT])
+    return lines
+
+
+def _release_lines(fields: dict[str, Any], release: dict[str, Any]) -> list[str]:
+    """A release install's update: the newest release, what it brings, and the command."""
+    version = release.get("version")
+    if fields.get("state") != "available":
+        return [f"It runs the latest release, {version}, or a newer one."]
+    lines = [f"Seti {version} is available."]
+    notes = release.get("notes")
+    if notes is None:
+        lines.append(f"Seti could not read its notes; they are at {release.get('url')}.")
+    else:
+        lines.extend(_release_notes_lines(notes))
+    command = str(fields.get("command") or "")
+    if command:
+        lines.append(f"To upgrade, run this on the Seti host: {command}")
+    return lines
+
+
 def update_lines(update: Any) -> list[str]:
-    """Whether the branch Seti updates from has commits the running version lacks, and the fix."""
+    """Whether a newer Seti waits on the branch or as a release, and the command that installs it."""
     fields: dict[str, Any] = update if isinstance(update, dict) else {}
+    release = fields.get("release")
+    if isinstance(release, dict):
+        return _release_lines(fields, release)
     branch = fields.get("branch") or "main"
     match fields.get("state"):
         case "current":

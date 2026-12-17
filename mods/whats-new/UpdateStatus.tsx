@@ -1,7 +1,8 @@
 import type { SetiUpdate, SetiVersion } from '@seti/mod-api'
 import { CircleArrowUp, CircleCheck, CircleHelp, ExternalLink, LoaderCircle } from 'lucide-react'
+import { CommandBlock } from './CommandBlock'
+import { ReleaseStatus } from './ReleaseStatus'
 import { cn, compareUrl, commitUrl, shortCommit } from './changelog-days'
-import { useWhatsNew } from './mod-context'
 
 const plural = (count: number, one: string, many: string) => `${String(count)} ${count === 1 ? one : many}`
 
@@ -44,9 +45,8 @@ function summary(update: SetiUpdate): string {
 
 const ICONS = { current: CircleCheck, available: CircleArrowUp, unknown: CircleHelp }
 
-/** Whether a newer Seti waits on the branch, and the commands that install it. */
+/** Whether a newer Seti waits on the branch or as a release, and the commands that install it. */
 export function UpdateStatus({ update, running }: { update: SetiUpdate | null; running: SetiVersion | null }) {
-  const { CopyButton } = useWhatsNew().api.kit
   if (update === null) {
     return (
       <p className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -54,6 +54,9 @@ export function UpdateStatus({ update, running }: { update: SetiUpdate | null; r
         Checking for updates...
       </p>
     )
+  }
+  if (update.release !== null) {
+    return <ReleaseStatus update={update} release={update.release} />
   }
   const Icon = ICONS[update.state]
   const available = update.state === 'available'
@@ -77,15 +80,7 @@ export function UpdateStatus({ update, running }: { update: SetiUpdate | null; r
         </span>
       </p>
       {available && update.command !== '' && (
-        <div className="rounded-lg border border-border bg-muted/40">
-          <div className="flex items-center justify-between gap-2 border-b border-border py-0.5 pr-1 pl-2">
-            <span className="text-muted-foreground">To update, run this on the Seti host</span>
-            <CopyButton text={update.command} label="Update command" />
-          </div>
-          <pre aria-label="Update command" className="overflow-x-auto p-2 font-mono text-xs">
-            {update.command}
-          </pre>
-        </div>
+        <CommandBlock title="To update, run this on the Seti host" command={update.command} />
       )}
     </div>
   )

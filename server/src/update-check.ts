@@ -8,6 +8,7 @@ import { runningVersion } from './changelog.js'
 import { readCommits } from './commits.js'
 import { errorText } from './error-text.js'
 import { git } from './git.js'
+import { checkRelease } from './release-check.js'
 import { installedRelease } from './release-install.js'
 
 const exec = promisify(execFile)
@@ -18,6 +19,10 @@ const FETCH_TIMEOUT_MS = 30_000
 const BEHIND_SCAN = 2000
 /** How old a check the polled status may show before it starts another one in the background. */
 const STATUS_MAX_AGE_MS = 30 * 60_000
+/** The same for a release install, whose check calls out to the release host. */
+const RELEASE_STATUS_MAX_AGE_MS = 6 * 60 * 60_000
+/** What a release install runs to upgrade. */
+const RELEASE_COMMAND = 'seti upgrade'
 /** How old a check an explicit read may show; a newer one is awaited. */
 export const READ_MAX_AGE_MS = 2 * 60_000
 
@@ -81,14 +86,16 @@ async function check(dir: string): Promise<SetiUpdate> {
     behind: null,
     notable: null,
     error,
+    release: null,
   })
   const version = await runningVersion(dir)
   if (version === null) {
     return unknown('Seti does not run from a git checkout.')
   }
-  const release = installedRelease(dir)
-  if (release !== null) {
-    return unknown(`Seti runs release ${release.version}; seti upgrade --check looks for a newer one.`)
+  const installed = installedRelease(dir)
+  if (installed !== null) {
+    const found = await checkRelease(installed.repository, installed.version)
+    return { ...base, command: RELEASE_COMMAND, latest: null, behind: null, notable: null, ...found }
   }
   let latest: string
   try {
@@ -106,6 +113,7 @@ async function check(dir: string): Promise<SetiUpdate> {
       behind: missing.length,
       notable: missing.filter((commit) => commit.notable).length,
       error: null,
+      release: null,
     }
   } catch (e) {
     return unknown(reason(e))
@@ -152,7 +160,8 @@ export function startUpdateCheck(dir: string): void {
 /** The last answer without waiting; a stale or missing one starts a check in the background. */
 export function lastUpdate(dir: string): SetiUpdate | null {
   const last = checked.get(dir)
-  if ((last === undefined || Date.now() - last.at > STATUS_MAX_AGE_MS) && !pending.has(dir)) {
+  const maxAge = installedRelease(dir) === null ? STATUS_MAX_AGE_MS : RELEASE_STATUS_MAX_AGE_MS
+  if ((last === undefined || Date.now() - last.at > maxAge) && !pending.has(dir)) {
     startUpdateCheck(dir)
   }
   return last?.update ?? null

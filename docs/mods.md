@@ -578,7 +578,9 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.56.0, which adds `images` to an `oauth.read` provider and
+This Seti offers mod API 1.57.0, which adds `release` to the update `api.version` reports: on a
+release install, the newest published release, its page and the notes of each release since the
+running one. 1.56.0 added `images` to an `oauth.read` provider and
 `api.oauth.image(provider, url)`, which fetches one image an answer pointed to, such as an album
 cover, from that host alone with no token (see Reading through a sign-in Seti holds). 1.55.0 added
 the friction ledger to the server's `api.dreams` (`friction(days)`) and a record to

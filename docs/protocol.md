@@ -4761,6 +4761,24 @@ Optional and off by default: a maintenance session per agent that consolidates i
   image and its outcome, never its URL, and a fetch a delegate set going is refused as in MOD-46.
   Why: a cover makes music recognisable at a glance, and fetching it on the server keeps the
   page's content security policy closed to the provider and its token away from the image host.
+- MOD-49: The What's new mod's update check MUST tell the user when a newer Seti exists. A clone
+  fetches its update branch and counts the commits the running version lacks. A release install
+  asks the repository its `release.json` names, as `seti upgrade --check` does: the version
+  `<repository>/releases/latest` redirects to, compared by semantic version, and only when that is
+  newer, `CHANGELOG.md` at its tag, from which it takes the upgrade notes, features, fixes and
+  speed-ups of every release after the running one, newest first. That check MUST send only https
+  requests, refused before sending otherwise, follow at most three redirects, all https, send no
+  credentials, end within 10 seconds, read at most 1 MB, and run at most every six hours in the
+  background and on an explicit read (Settings, About or the EA). A failure is the `unknown` state
+  with its reason, never an error. Note lines are text from the network: the control room keeps
+  them as plain ASCII with images as their alt text and the page draws them without HTML. While
+  a newer release waits, Settings, About shows its version, its upgrade notes first, then its
+  changes, and `seti upgrade` with a copy button; a status item names the version, says when the
+  release has upgrade notes, and opens About, and What's new keeps its dot on the way there. The
+  user dismisses both for that version in About; the dismissal is kept on the server, so every
+  device of the user sees it, and a newer release shows again. Neither the EA nor an agent may
+  dismiss it, and nothing in the control room runs the upgrade. The EA reads the same update.
+  Why: a release install otherwise learns of a new release only by running `seti upgrade --check`.
 
 ## 18. Public surfaces
 
