@@ -1329,6 +1329,12 @@ that leaves these five out gets its own `--primary`, `--primary-foreground`, `--
 set as `data-flavour`) and `accents` (set as `data-accent`), each a list of options with a
 fallback; `mods/catppuccin/` shows both. `schemes` pins a theme to light or dark alone.
 
+The surface heights in `ui/src/components/theme/themes/elevation.css` mix their colours from a
+theme's `--card`, `--sidebar`, `--background` and `--foreground`, so a theme gets them without
+defining them. A theme may still set them: `--surface-raised` and `--surface-sunken` for the
+surfaces, `--edge-raised` and `--glint-raised` for a raised card's edge and top highlight, and
+`--elevation-ink` with the `--shade-*` colours for its shadows.
+
 The package exports `./seti-mod.json` and `./tokens.css`. List the manifest in `THEME_MODS` in
 `server/src/mods/bundled.ts` and the tokens in `THEME_TOKENS` in `ui/src/mods/bundled.ts`; tests
 fail when either list and the folder disagree. `themes.test.ts` checks every theme in `mods/`:

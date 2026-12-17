@@ -772,6 +772,22 @@ that a new surface must never print as a bare string, are a task's `closing_line
 a watch's note, and a knowledge note's title, body and verify line. Commands, paths, the user's
 own words and what a card shows for approval stay plain.
 
+## Surface heights
+
+The interface sits on three heights, and each kind of element takes one of them. The colours live
+in `ui/src/components/theme/themes/elevation.css`, mixed from each theme's own surfaces, and the
+utilities that apply them are in the `@theme` block of `ui/src/App.css`.
+
+| Height | Utilities                                       | Used for                                                                                                                                     |
+| ------ | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Raised | `bg-surface-raised shadow-raised`               | What sits above the plane and asks to be read or used: the open agent's row, sidebar cards, the live EA chip, the message box, request cards |
+| Flat   | the plane's own `bg-background` or `bg-sidebar` | Rows, transcript text and event boxes; a row lifts on hover with `shadow-lift`                                                               |
+| Sunken | `bg-surface-sunken inset-shadow-sunken`         | Wells that hold something: the idle EA chip, command boxes on cards; `inset-shadow-plane` sets the sidebar a step below the main view        |
+
+A raised element drops its border, since `shadow-raised` draws its edge, and in dark mode it is a
+step lighter than the card with a faint highlight on its top edge, because shadows alone barely
+show there. Popovers, menus and dialogs keep their own heavier shadows above all three.
+
 ## Reference values
 
 Seti uses every value in [Appendix A](protocol.md#appendix-a-reference-constants) of the

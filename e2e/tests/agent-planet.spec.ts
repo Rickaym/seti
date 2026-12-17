@@ -76,9 +76,9 @@ test("an agent's chat is its room: the wash under the header, its messages and i
 
   const row = sidebar(page).locator(`[data-task-id="${id}"] [data-row-nav]`)
   await expect(row).toHaveAttribute('aria-current', 'true')
-  await expect(row).toHaveCSS('background-color', faint)
-  const hairline = await colourIn(row, '--agent-hairline')
-  expect(await row.evaluate((node) => getComputedStyle(node).boxShadow)).toContain(hairline)
+  const raised = await colourIn(row, '--agent-raised')
+  expect(raised).not.toBe(await tokenColour(page, '--surface-raised'))
+  await expect(row).toHaveCSS('background-color', raised)
 
   await openInGrid(page)
   const panel = page.locator('[data-grid-panel]').filter({ has: page.getByRole('heading', { name: 'Room teal' }) })

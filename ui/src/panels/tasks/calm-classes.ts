@@ -10,7 +10,7 @@ export const CALM_DETAIL = 'font-mono text-meta text-muted-foreground/80'
 
 /** What needs the user: the one raised, rounded card in the reading column. */
 export const CALM_CARD =
-  'rounded-[16px] border-input bg-card px-4.5 pt-4 pb-3.5 text-ui shadow-md dense:rounded-xl dense:px-3.5 dense:pt-3 dense:pb-3 dense:shadow-none'
+  'rounded-[16px] border-transparent bg-surface-raised px-4.5 pt-4 pb-3.5 text-ui shadow-raised dense:rounded-xl dense:px-3.5 dense:pt-3 dense:pb-3 dense:shadow-lift'
 
 /** A button on that card: rounded and roomy. */
 export const CALM_BUTTON = 'h-8 rounded-[10px] px-3.5 text-ui dense:px-3'
