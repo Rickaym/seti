@@ -31,12 +31,30 @@ const ROOT_REFUSED = ['/proc', '/dev', '/sys', '/run', '/tmp', '/var', '/etc', '
 const SCAN_ENTRIES = 5000
 const SCAN_FOUND = 3
 
+/** Tool configs that commonly hold tokens under names the shared rules do not flag. */
+const TOKEN_FILES = [
+  /(^|\/)rclone\.conf$/,
+  /(^|\/)\.?npmrc$/,
+  /(^|\/)\.?pypirc$/,
+  /(^|\/)kubeconfig$/i,
+  /(^|\/)\.?kube\/config$/,
+  /(^|\/)\.?docker\/config\.json$/,
+  /(^|\/)gh\/hosts\.yml$/,
+  /(^|\/)hosts\.yml$/,
+]
+
+/** A name the warning flags: the shared key and credential names, and the token configs above. */
+const looksSecret = (relative: string) =>
+  secretNameProblem(relative) !== null || TOKEN_FILES.some((pattern) => pattern.test(relative))
+
 /** What a check reads besides the path: the home, the hidden paths and what agents can write. */
 export interface FolderWorld {
   ctx: SandboxContext
   policy: SandboxPolicy
   /** Every folder an agent that is not archived can write, and Seti's own agent folders. */
   writable: readonly string[]
+  /** Agents that run outside the sandbox, which reach everything the user can. */
+  unsandboxed: number
 }
 
 /** One listed path: absolute as given, resolved through its links, and why it is left out. */
@@ -122,8 +140,9 @@ async function entriesOf(dir: string): Promise<fs.Dirent[]> {
 
 /** A few paths in a folder whose names look like keys or credentials; `.git` folders are skipped. */
 async function secretNames(root: string): Promise<string[]> {
-  if ((await fs.promises.stat(root).catch(() => null))?.isDirectory() !== true) {
-    return []
+  const stat = await fs.promises.stat(root).catch(() => null)
+  if (stat?.isDirectory() !== true) {
+    return stat?.isFile() === true && looksSecret(path.basename(root)) ? [path.basename(root)] : []
   }
   const found: string[] = []
   const queue = [root]
@@ -133,7 +152,7 @@ async function secretNames(root: string): Promise<string[]> {
     for (const entry of (await entriesOf(dir)).filter((item) => item.name !== '.git')) {
       seen += 1
       const relative = path.relative(root, path.join(dir, entry.name))
-      if (secretNameProblem(relative) !== null) {
+      if (looksSecret(relative)) {
         found.push(relative)
       } else if (entry.isDirectory()) {
         queue.push(path.join(dir, entry.name))

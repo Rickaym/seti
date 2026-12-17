@@ -16,12 +16,22 @@ const ALIASES_FILE = 'aliases.sh'
 
 const FOLDERS_FILE = path.join(TERMINAL_SETUP_DIR, 'folders.json')
 
+/** Where that terminal writes its tools' state, history, caches, /tmp and sockets. */
+export const TERMINAL_STATE_DIR = '/run/seti-terminal-state'
+
 const sourceAliases = `if [ -r ${TERMINAL_RC_DIR}/${ALIASES_FILE} ]; then . ${TERMINAL_RC_DIR}/${ALIASES_FILE}; fi`
 
-/** The loaders: bash's rc file reads the login profile first; zsh reads its own as a login shell. */
+/** Sockets such as tmux's and nvim's go to the terminal's own folder, out of the agent's reach. */
+const runtimeDir = `export XDG_RUNTIME_DIR=${TERMINAL_STATE_DIR}/run`
+
+/**
+ * The loaders: bash's rc file reads the login profile first, zsh reads its own as a login shell,
+ * and readline reads the system's settings only, never a file the agent wrote.
+ */
 const LOADERS: Record<string, string> = {
-  bashrc: ['if [ -r /etc/profile ]; then . /etc/profile; fi', sourceAliases, ''].join('\n'),
-  [path.join('zsh', '.zshrc')]: [sourceAliases, ''].join('\n'),
+  bashrc: [runtimeDir, 'if [ -r /etc/profile ]; then . /etc/profile; fi', sourceAliases, ''].join('\n'),
+  [path.join('zsh', '.zshrc')]: [runtimeDir, sourceAliases, ''].join('\n'),
+  inputrc: ['$include /etc/inputrc', ''].join('\n'),
 }
 
 const aliasesFile = () => path.join(TERMINAL_RC_SOURCE, ALIASES_FILE)

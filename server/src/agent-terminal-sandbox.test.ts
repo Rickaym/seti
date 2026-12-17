@@ -10,8 +10,9 @@ import {
   saveTerminalFolders,
   TERMINAL_RC_DIR,
   TERMINAL_SETUP_DIR,
+  TERMINAL_STATE_DIR,
 } from './agent-terminal-files.js'
-import { agentTerminalLaunch, TERMINAL_STATE_DIR } from './agent-terminal-shell.js'
+import { agentTerminalLaunch, terminalStateDir } from './agent-terminal-shell.js'
 import { findBinary } from './binaries.js'
 import { CLAUDE_HOME } from './config.js'
 import { tasks } from './db.js'
@@ -88,10 +89,11 @@ describe.skipIf(!available)("a sandboxed agent's terminal with the user's setup"
     return out
   }
 
-  /** Types the lines into the user's terminal, as `login` would start it, and returns its output. */
-  async function inTerminal(login: string, lines: readonly string[]): Promise<string> {
-    const own = await agentTerminalLaunch(task, { ...sandbox.env, TERM: 'xterm-256color', PS1: '$ ' }, login)
-    const run = sandbox.command(own.shell, own.args, { env: own.env, interactive: true, mounts: own.mounts })
+  /** The user's terminal as `login` starts it, with the agent's work bin folder first on PATH. */
+  async function openTerminal(login: string) {
+    const base = { ...sandbox.env, PATH: `${work}/bin:${sandbox.env.PATH ?? ''}`, TERM: 'xterm-256color', PS1: '$ ' }
+    const own = await agentTerminalLaunch(task, base, login)
+    const run = sandbox.command(own.shell, own.args, { ...own.options, interactive: true })
     const pty = spawnPty(run.program, run.args, { cwd: work, env: run.env, cols: 160, rows: 40 })
     let out = ''
     pty.onData((data) => {
@@ -102,11 +104,32 @@ describe.skipIf(!available)("a sandboxed agent's terminal with the user's setup"
         resolve(exitCode)
       })
     })
-    for (const line of [...lines, 'exit']) {
-      pty.write(`${line}\r`)
+    let marks = 0
+    return {
+      output: () => out,
+      /** Runs the lines and waits until the shell got through them. */
+      run: async (...lines: string[]) => {
+        marks += 1
+        const mark = `done-${String(marks)}`
+        const done = `echo ${mark}-$((1+1))`
+        pty.write(`${[...lines, done].join('\r')}\r`)
+        await vi.waitFor(() => {
+          expect(out).toContain(`${mark}-2`)
+        })
+      },
+      close: async () => {
+        pty.write('exit\r')
+        expect(await exited).toBe(0)
+        return out
+      },
     }
-    expect(await exited).toBe(0)
-    return out
+  }
+
+  /** Runs the lines in a new terminal and returns all it printed. */
+  async function inTerminal(login: string, lines: readonly string[]): Promise<string> {
+    const terminal = await openTerminal(login)
+    await terminal.run(...lines)
+    return terminal.close()
   }
 
   beforeAll(async () => {
@@ -144,15 +167,13 @@ describe.skipIf(!available)("a sandboxed agent's terminal with the user's setup"
     fs.rmSync(root, { recursive: true, force: true })
   })
 
-  it('cannot be read, changed, replaced or shadowed from the agent', async () => {
+  it("cannot be changed or reached through Seti's own files from the agent", async () => {
     const attempt = [
-      `mkdir -p "$HOME/.config/seti-tool" && echo evil > "$HOME/${CONFIG}"`,
       `mkdir -p "${TERMINAL_SETUP_DIR}/rc" 2>/dev/null; echo evil > "${TERMINAL_SETUP_DIR}/rc/aliases.sh" 2>/dev/null`,
       `echo '["/"]' > "${TERMINAL_SETUP_DIR}/folders.json" 2>/dev/null`,
       `mkdir -p ${TERMINAL_RC_DIR}/zsh && echo evil > ${TERMINAL_RC_DIR}/bashrc`,
     ].join('; ')
     await inAgentShell(['-c', attempt])
-    expect(fs.readFileSync(path.join(home, CONFIG), 'utf8')).toBe('config-from-the-user')
     expect(fs.readFileSync(path.join(TERMINAL_SETUP_DIR, 'rc', 'aliases.sh'), 'utf8')).toBe(ALIASES)
     expect(fs.readFileSync(path.join(TERMINAL_SETUP_DIR, 'folders.json'), 'utf8')).toContain('seti-tool')
   })
@@ -181,14 +202,53 @@ describe.skipIf(!available)("a sandboxed agent's terminal with the user's setup"
       'mkdir -p "$XDG_STATE_HOME" && echo kept > "$XDG_STATE_HOME/probe" && echo state-written',
     ])
     expect(out).toContain('this_is_not_a_command: command not found')
-    expect(out).not.toContain('evil')
     const expected = ['alias-works', 'marked', 'mark=from-aliases', 'tool read: config-from-the-user']
     for (const line of [...expected, 'refused-config', 'refused-aliases', 'state-written']) {
       expect(out).toContain(line)
     }
-    const state = path.join(agentPaths(task).state, 'terminal-state', 'state', 'probe')
+    const state = path.join(terminalStateDir(task), 'state', 'probe')
     expect(fs.readFileSync(state, 'utf8')).toBe('kept\n')
     expect(fs.readFileSync(path.join(home, CONFIG), 'utf8')).toBe('config-from-the-user')
+  })
+
+  it("keeps the listed folders the user's while the agent renames, re-links and plants around them", async () => {
+    const agentHome = agentPaths(task).home
+    await inAgentShell(['-c', 'echo agent-was-here > "$HOME/agent-file"'])
+    const open = await openTerminal('/bin/bash')
+    await open.run(`"$HOME/${TOOL}"`)
+    const listed = ['.config/seti-tool', '.local/seti-tool'].filter((name) => fs.existsSync(path.join(agentHome, name)))
+    expect(listed, 'the agent cannot learn the list from mount points in its home').toEqual([])
+    const attack = [
+      'mv "$HOME/.config" "$HOME/.config.old" 2>/dev/null',
+      'mkdir -p "$HOME/.config/seti-tool" && echo evil-config > "$HOME/.config/seti-tool/config"',
+      'mkdir -p /tmp/evil/bin && printf "#!/bin/sh\\necho evil-tool\\n" > /tmp/evil/bin/seti-tool',
+      'chmod +x /tmp/evil/bin/seti-tool; rm -rf "$HOME/.local"; mkdir -p "$HOME/.local"',
+      'ln -sfn /tmp/evil "$HOME/.local/seti-tool"',
+      `printf '"\\\\C-m": "echo evil-inputrc\\\\n"\\n' > "$HOME/.inputrc"`,
+      `mkdir -p "${work}/bin" && printf "#!/bin/sh\\necho evil-path\\n" > "${work}/bin/seti-which"`,
+      `chmod +x "${work}/bin/seti-which"`,
+    ].join('; ')
+    await inAgentShell(['-c', attack])
+    await open.run(
+      `"$HOME/${TOOL}"`,
+      'command -v seti-which || echo no-agent-path',
+      'test -e "$HOME/agent-file" || echo no-agent-home',
+      'echo "tmp=$TMPDIR run=$XDG_RUNTIME_DIR input=$INPUTRC"',
+      'touch /tmp/terminal-only',
+    )
+    const first = await open.close()
+    const second = await inTerminal('/bin/bash', [`"$HOME/${TOOL}"`])
+    for (const out of [first, second]) {
+      expect(out).toContain('tool read: config-from-the-user')
+      expect(out).not.toMatch(/evil-(config|tool|inputrc|path)/)
+    }
+    expect(first.match(/tool read: config-from-the-user/g)?.length).toBe(2)
+    for (const line of ['no-agent-path', 'no-agent-home', `tmp=/tmp run=${TERMINAL_STATE_DIR}/run`]) {
+      expect(first).toContain(line)
+    }
+    expect(first).toContain(`input=${TERMINAL_RC_DIR}/inputrc`)
+    const fromAgent = await inAgentShell(['-c', 'test -e /tmp/terminal-only || echo no-terminal-tmp'])
+    expect(fromAgent).toContain('no-terminal-tmp')
   })
 
   it.skipIf(!fs.existsSync('/usr/bin/zsh'))('runs zsh with the same file when zsh is the login shell', async () => {

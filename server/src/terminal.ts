@@ -296,7 +296,7 @@ async function startTerminal(id: string, place: Place, key: string, size: Termin
   } else {
     const own = await agentTerminalLaunch(task, { ...sandbox.env, ...TERMINAL_ENV }, shell)
     shell = own.shell
-    const run = sandbox.command(shell, own.args, { env: own.env, scope, interactive: true, mounts: own.mounts })
+    const run = sandbox.command(shell, own.args, { ...own.options, scope, interactive: true })
     pty = launch(scope, run.program, run.args, start(run.env))
   }
   const terminal = new Terminal({ id, place, key, pty, shell, sandboxed: sandbox !== null })

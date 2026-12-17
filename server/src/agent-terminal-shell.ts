@@ -1,12 +1,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Task } from '@seti/shared'
-import { agentPaths } from './agent-paths.js'
+import { agentPaths, type AgentRef } from './agent-paths.js'
 import {
   hasTerminalSetup,
   readTerminalFolders,
   TERMINAL_RC_DIR,
   TERMINAL_RC_SOURCE,
+  TERMINAL_STATE_DIR,
   writeLoaders,
 } from './agent-terminal-files.js'
 import {
@@ -23,21 +24,31 @@ import { sandboxContext } from './session-options.js'
 import { sandboxPolicy } from './store/sandbox.js'
 import { FALLBACK_SHELL, LOGIN_ARGS } from './terminal-io.js'
 
-/** Where the terminal writes its tools' state, history and caches: a folder of the agent's own. */
-export const TERMINAL_STATE_DIR = '/run/seti-terminal-state'
-
-/** How the user's terminal in a sandboxed agent starts: shell, arguments, variables, mounts. */
+/** How the user's terminal in a sandboxed agent starts: shell, arguments and its own view. */
 export interface AgentTerminalLaunch {
   shell: string
   args: string[]
-  env: Record<string, string>
-  mounts: Mount[]
+  options: {
+    env: Record<string, string>
+    /** Its home and /tmp, in place of the agent's. */
+    replace: Mount[]
+    mounts: Mount[]
+  }
 }
 
-/** What a folder check reads now: the home, the hidden paths and what agents can write. */
+/** The agent's folder for its terminals' history, state, caches, /tmp and sockets. */
+export const terminalStateDir = (agent: AgentRef) => path.join(agentPaths(agent).state, 'terminal-state')
+
+/** What a folder check reads now: the home, hidden paths, what agents write, who runs outside. */
 export async function folderWorld(): Promise<FolderWorld> {
   const ctx = sandboxContext()
-  return { ctx, policy: await sandboxPolicy.get(), writable: await agentWritable(ctx.home, await tasks.list()) }
+  const [policy, agents] = await Promise.all([sandboxPolicy.get(), tasks.list()])
+  return {
+    ctx,
+    policy,
+    writable: await agentWritable(ctx.home, agents),
+    unsandboxed: agents.filter((task) => !policy.enabled || !task.sandbox).length,
+  }
 }
 
 /** The user's listed folders, each checked against what agents can reach now. */
@@ -58,20 +69,30 @@ function sandboxZsh(login: string): string | null {
   }
 }
 
-/** Tools' state, caches and shell history in the terminal's own folder, never the agent's home. */
+/** Tools' state, caches, history and temporary files in the terminal's own folder. */
 const STATE_ENV = {
   XDG_STATE_HOME: `${TERMINAL_STATE_DIR}/state`,
   XDG_CACHE_HOME: `${TERMINAL_STATE_DIR}/cache`,
   HISTFILE: `${TERMINAL_STATE_DIR}/history`,
   ZSH_COMPDUMP: `${TERMINAL_STATE_DIR}/zcompdump`,
+  TMPDIR: '/tmp',
+}
+
+/** The terminal's own folder on the host, with its /tmp and socket folder, made when missing. */
+function stateFolder(task: Task): string {
+  const state = terminalStateDir(task)
+  for (const dir of [state, path.join(state, 'tmp'), path.join(state, 'run')]) {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+  }
+  return state
 }
 
 /**
- * The terminal's start from the sandbox's variables once the user set anything up: their login
- * shell when it is zsh, with ZDOTDIR at Seti's loader, else bash with Seti's loader as its rc
- * file. The loaders, the user's file and each listed folder are mounted read-only for this one
- * shell, and its state goes to a folder of the agent's that no sandbox of the agent mounts. With
- * nothing set up it is a login shell in bash, as it always was.
+ * The terminal's start from the sandbox's variables once the user set anything up. Its home is a
+ * tmpfs of its own, holding the listed paths read-only and what the sandbox mounts beneath the
+ * home (work folders, ssh, toolchains, runtime files), and none of the agent's private home; its
+ * /tmp and sockets are its own too. The shell is the user's zsh with ZDOTDIR at Seti's loader, or
+ * bash with Seti's loader as its rc file. With nothing set up it is a bash login shell as before.
  */
 export async function agentTerminalLaunch(
   task: Task,
@@ -79,26 +100,32 @@ export async function agentTerminalLaunch(
   login: string,
 ): Promise<AgentTerminalLaunch> {
   if (!hasTerminalSetup()) {
-    return { shell: FALLBACK_SHELL, args: [...LOGIN_ARGS], env: { ...base }, mounts: [] }
+    return { shell: FALLBACK_SHELL, args: [...LOGIN_ARGS], options: { env: { ...base }, replace: [], mounts: [] } }
   }
   writeLoaders()
   const { world, checks } = await checkedFolders()
-  const state = path.join(agentPaths(task).state, 'terminal-state')
-  fs.mkdirSync(state, { recursive: true, mode: 0o700 })
+  const state = stateFolder(task)
+  const home = base.HOME ?? world.ctx.home
+  const folders = folderMounts(checks, world.ctx.home, home)
+  const replace: Mount[] = [
+    { kind: 'tmpfs', dest: home },
+    { kind: 'bind', src: path.join(state, 'tmp'), dest: '/tmp' },
+  ]
   const mounts: Mount[] = [
     { kind: 'ro-bind', src: TERMINAL_RC_SOURCE, dest: TERMINAL_RC_DIR },
     { kind: 'bind', src: state, dest: TERMINAL_STATE_DIR },
-    ...folderMounts(checks, world.ctx.home, base.HOME ?? world.ctx.home),
+    ...folders,
   ]
+  const ownInputrc = folders.some((mount) => mount.dest === path.join(home, '.inputrc'))
+  const env = { ...base, ...STATE_ENV, ...(ownInputrc ? {} : { INPUTRC: `${TERMINAL_RC_DIR}/inputrc` }) }
   const zsh = sandboxZsh(login)
   if (zsh !== null) {
-    const env = { ...base, ...STATE_ENV, ZDOTDIR: `${TERMINAL_RC_DIR}/zsh` }
-    return { shell: zsh, args: [...LOGIN_ARGS], env, mounts }
+    const options = { env: { ...env, ZDOTDIR: `${TERMINAL_RC_DIR}/zsh` }, replace, mounts }
+    return { shell: zsh, args: [...LOGIN_ARGS], options }
   }
   return {
     shell: FALLBACK_SHELL,
     args: ['--rcfile', `${TERMINAL_RC_DIR}/bashrc`, '-i'],
-    env: { ...base, ...STATE_ENV },
-    mounts,
+    options: { env, replace, mounts },
   }
 }

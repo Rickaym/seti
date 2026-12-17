@@ -1029,19 +1029,24 @@ config file, such as `~/.config/starship.toml`, and add `eval "$(starship init z
 under `/usr` are there already.
 
 Everything listed is read-only, so install and update plugins in the home terminal; a plugin
-manager that tries to install inside an agent's terminal reports that it cannot write. The
-terminal's history, tool state and caches (`HISTFILE`, `XDG_STATE_HOME`, `XDG_CACHE_HOME`,
-`ZSH_COMPDUMP`) go to a folder of the agent's that the agent cannot see, removed with the agent's
-sandbox state. A terminal you open after saving loads the new setup; one already open reloads the file
-with `. /run/seti-terminal/aliases.sh`. A line the shell cannot run shows its error and the shell
-still opens. A folder that stops passing Seti's checks, for example because an agent was given it
-since, is left out and Setup says why.
+manager that tries to install inside an agent's terminal reports that it cannot write. Once set
+up, the terminal's home holds only what you list, the agent's work folders, its ssh files and the
+toolchains Seti shows every sandbox, not the agent's private home. Its history, tool state, caches,
+`/tmp` and sockets (`HISTFILE`, `XDG_STATE_HOME`, `XDG_CACHE_HOME`, `ZSH_COMPDUMP`, `TMPDIR`,
+`XDG_RUNTIME_DIR`) go to a folder of the agent's that the agent cannot see, removed with the
+agent's sandbox state. A terminal you open after saving loads the new setup; one already open
+reloads the file with `. /run/seti-terminal/aliases.sh`. A line the shell cannot run shows its
+error and the shell still opens. A folder that stops passing Seti's checks, for example because an
+agent was given it since, is left out and Setup says why.
 
-Leave out tokens, keys, `.env` files and your whole home: Seti refuses those it knows and warns
-about names that look like credentials, and [Security](security.md) says why the rest matters.
-Seti keeps the file and the list under `~/.seti/terminal` (`SETI_HOME`), outside its database, so
-backups do not carry them. The agent's own shells never load any of it, and the home terminal and
-an unsandboxed agent's terminal keep your own startup files.
+The terminal still opens in the agent's folders, so a git-aware prompt, a script or an editor's
+project settings there may run the agent's code, which can read your aliases file and every file
+you list. List only what you would show the agent, and leave out tokens, keys, `.env` files and
+your whole home: Seti refuses those it knows and warns about names that look like credentials, and
+[Security](security.md) says more. Seti keeps the file and the list under `~/.seti/terminal`
+(`SETI_HOME`), outside its database, so backups do not carry them. The agent's own shells never
+load any of it, and the home terminal and an unsandboxed agent's terminal keep your own startup
+files.
 
 ### Docker for an agent
 

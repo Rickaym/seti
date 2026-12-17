@@ -43,12 +43,9 @@ function Guide() {
           ))}
         </ul>
         <p>
-          Everything listed is read-only. Install and update plugins in the home terminal. History, state and caches go
-          to a folder of the agent's that the agent cannot see.
-        </p>
-        <p>
-          Leave out tokens, keys and your whole home. Anything you run in these terminals, the agent's own scripts
-          included, can read what is listed here.
+          Everything listed is read-only. Install and update plugins in the home terminal. The terminal's home holds
+          only what you list, the agent's work folders and Seti's own files, not the agent's home. History, state,
+          caches, /tmp and sockets go to a folder of the agent's that the agent cannot see.
         </p>
       </CollapsibleContent>
     </Collapsible>
@@ -68,7 +65,10 @@ export function AgentTerminalDialog({ open, onOpenChange }: { open: boolean; onO
         </DialogHeader>
         <div className="flex min-h-0 flex-col gap-4 overflow-y-auto">
           <p className="text-meta text-muted-foreground">
-            For terminals you open in a sandboxed agent (This agent). The agent's own shells never load these.
+            For terminals you open in a sandboxed agent (This agent). The agent's own shells never load these, but the
+            terminal opens in the agent's folders: a git-aware prompt reading the repository's config, a script or an
+            editor's project settings there may be the agent's code, and it can read your aliases and every file in a
+            listed folder. List only what you would show the agent, never keys or tokens.
           </p>
           <Guide />
           <TerminalAliasesEditor />

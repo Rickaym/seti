@@ -21,7 +21,7 @@ const shownAliases = (text: string): TerminalAliases => ({
 
 async function shownFolders(): Promise<TerminalFolders> {
   const { world, checks } = await checkedFolders()
-  return { folders: await describeFolders(checks, world.ctx.home) }
+  return { folders: await describeFolders(checks, world.ctx.home), unsandboxed_agents: world.unsandboxed }
 }
 
 const kb = (size: number) => `${(size / 1024).toFixed(1)} KB`

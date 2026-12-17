@@ -70,4 +70,6 @@ export interface TerminalFolder {
 
 export interface TerminalFolders {
   folders: TerminalFolder[]
+  /** Agents running outside the sandbox, which can already read and write anything the user can. */
+  unsandboxed_agents: number
 }

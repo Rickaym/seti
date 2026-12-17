@@ -10,10 +10,12 @@ import {
 } from '@seti/shared'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { asAgent, asMod } from '../access.js'
+import { agentPaths, workFolderOf } from '../agent-paths.js'
 import { TERMINAL_RC_SOURCE } from '../agent-terminal-files.js'
-import { agentTerminalLaunch } from '../agent-terminal-shell.js'
+import { agentTerminalLaunch, terminalStateDir } from '../agent-terminal-shell.js'
 import { createApp } from '../app.js'
 import { tasks } from '../db.js'
+import { withinFolder } from '../path-within.js'
 import type * as SessionOptions from '../session-options.js'
 import { auditEvents } from '../store/audit.js'
 import { LOGIN_ARGS } from '../terminal-io.js'
@@ -64,12 +66,11 @@ const someTask = { id: 'agent-terminal-task', root: null } as unknown as Task
 describe("agents' terminal aliases", () => {
   it('start empty, and with nothing set up the terminal stays a bash login shell with no mount', async () => {
     expect(await sendOk<TerminalAliases>('GET', '/agent-terminal/aliases')).toEqual({ text: '', size: 0, findings: [] })
-    expect(await sendOk<TerminalFolders>('GET', '/agent-terminal/folders')).toEqual({ folders: [] })
+    expect(await sendOk<TerminalFolders>('GET', '/agent-terminal/folders')).toMatchObject({ folders: [] })
     expect(await agentTerminalLaunch(someTask, { HOME: home }, '/usr/bin/zsh')).toEqual({
       shell: '/bin/bash',
       args: [...LOGIN_ARGS],
-      env: { HOME: home },
-      mounts: [],
+      options: { env: { HOME: home }, replace: [], mounts: [] },
     })
   })
 
@@ -84,14 +85,32 @@ describe("agents' terminal aliases", () => {
     expect(bash).toMatchObject({
       shell: '/bin/bash',
       args: ['--rcfile', '/run/seti-terminal/bashrc', '-i'],
-      env: { HISTFILE: '/run/seti-terminal-state/history', XDG_CACHE_HOME: '/run/seti-terminal-state/cache' },
+      options: {
+        env: {
+          HISTFILE: '/run/seti-terminal-state/history',
+          XDG_CACHE_HOME: '/run/seti-terminal-state/cache',
+          TMPDIR: '/tmp',
+          INPUTRC: '/run/seti-terminal/inputrc',
+        },
+        replace: [
+          { kind: 'tmpfs', dest: home },
+          { kind: 'bind', src: path.join(terminalStateDir(someTask), 'tmp'), dest: '/tmp' },
+        ],
+      },
     })
-    expect(bash.mounts.slice(0, 2)).toMatchObject([
+    expect(fs.readFileSync(path.join(TERMINAL_RC_SOURCE, 'bashrc'), 'utf8')).toContain(
+      'export XDG_RUNTIME_DIR=/run/seti-terminal-state/run',
+    )
+    expect(bash.options.mounts.slice(0, 2)).toMatchObject([
       { kind: 'ro-bind', src: TERMINAL_RC_SOURCE, dest: '/run/seti-terminal' },
       { kind: 'bind', dest: '/run/seti-terminal-state' },
     ])
     const zsh = await agentTerminalLaunch(someTask, { HOME: home }, '/usr/bin/zsh')
-    expect(zsh).toMatchObject({ shell: '/usr/bin/zsh', args: ['-l', '-i'], env: { ZDOTDIR: '/run/seti-terminal/zsh' } })
+    expect(zsh).toMatchObject({
+      shell: '/usr/bin/zsh',
+      args: ['-l', '-i'],
+      options: { env: { ZDOTDIR: '/run/seti-terminal/zsh' } },
+    })
     expect(fs.readFileSync(path.join(TERMINAL_RC_SOURCE, 'zsh', '.zshrc'), 'utf8')).toContain('aliases.sh')
   })
 
@@ -134,7 +153,7 @@ describe("agents' terminal folders", () => {
       { path: '/usr/share/zoneinfo', shown_at: '/usr/share/zoneinfo', problem: null, secret_names: [] },
     ])
     const launch = await agentTerminalLaunch(someTask, { HOME: '/sandbox/home' }, '/bin/bash')
-    expect(launch.mounts.slice(2)).toEqual([
+    expect(launch.options.mounts.slice(2)).toEqual([
       { kind: 'ro-bind', src: path.join(home, '.config/nvim'), dest: '/sandbox/home/.config/nvim' },
       { kind: 'ro-bind', src: '/usr/share/zoneinfo', dest: '/usr/share/zoneinfo' },
     ])
@@ -149,18 +168,56 @@ describe("agents' terminal folders", () => {
     fs.symlinkSync(path.join(home, 'dotfiles-store/zsh-plugins'), path.join(home, '.zsh-plugins'))
     await sendOk('PUT', '/agent-terminal/folders', { paths: ['~/.zsh-plugins'] })
     const launch = await agentTerminalLaunch(someTask, { HOME: home }, '/bin/bash')
-    expect(launch.mounts.at(-1)).toEqual({
+    expect(launch.options.mounts.at(-1)).toEqual({
       kind: 'ro-bind',
       src: path.join(home, 'dotfiles-store/zsh-plugins'),
       dest: path.join(home, '.zsh-plugins'),
     })
   })
 
-  it('warn about names that look like keys inside a folder, skipping git folders', async () => {
+  it('warn about names that look like keys or token configs inside a folder, skipping git folders', async () => {
     const tool = made('.config/tool', 'deploy.pem')
     made('.config/tool/.git', 'config')
+    made('.config/tool/rclone', 'rclone.conf')
     const saved = await sendOk<TerminalFolders>('PUT', '/agent-terminal/folders', { paths: [tool] })
-    expect(saved.folders[0]?.secret_names).toEqual(['deploy.pem'])
+    expect(saved.folders[0]?.secret_names.toSorted()).toEqual(['deploy.pem', 'rclone/rclone.conf'])
+    const kube = made('.config/kube-tool', 'kubeconfig')
+    const one = await sendOk<TerminalFolders>('PUT', '/agent-terminal/folders', { paths: [kube] })
+    expect(one.folders[0]?.secret_names).toEqual(['kubeconfig'])
+  })
+
+  it("let a listed ~/.inputrc stand in for Seti's readline file", async () => {
+    fs.writeFileSync(path.join(home, '.inputrc'), 'set bell-style none\n')
+    await sendOk('PUT', '/agent-terminal/folders', { paths: ['~/.inputrc'] })
+    const launch = await agentTerminalLaunch(someTask, { HOME: '/sandbox/home' }, '/bin/bash')
+    expect(launch.options.env.INPUTRC).toBeUndefined()
+    expect(launch.options.mounts.at(-1)).toMatchObject({ dest: '/sandbox/home/.inputrc' })
+  })
+
+  it('count the agents that run outside the sandbox, which reach anything the user can', async () => {
+    const before = (await sendOk<TerminalFolders>('GET', '/agent-terminal/folders')).unsandboxed_agents
+    await tasks.insert({
+      id: 'agent-terminal-outside',
+      title: 'Outside',
+      repo_id: null,
+      cwd: path.join(home, 'outside-agent'),
+      worktree: false,
+      pr_urls: [],
+    })
+    await tasks.setSandbox('agent-terminal-outside', false)
+    const after = await sendOk<TerminalFolders>('GET', '/agent-terminal/folders')
+    expect(after.unsandboxed_agents).toBe(before + 1)
+  })
+
+  it("keep the terminal's state out of what archives, exports and the agent's sandbox carry", () => {
+    for (const agent of [someTask, { ...someTask, root: path.join(home, 'agents', someTask.id) }]) {
+      const state = terminalStateDir(agent)
+      const paths = agentPaths(agent)
+      const carried = [workFolderOf({ ...agent, cwd: home, dirs: [] }), paths.files, paths.home, paths.tmp]
+      for (const dir of carried.filter((entry): entry is string => entry !== null)) {
+        expect(withinFolder(state, dir), dir).toBe(false)
+      }
+    }
   })
 
   it('refuse secrets, Seti, runtime logins, startup files, the home, system folders and agent folders', async () => {
@@ -204,7 +261,7 @@ describe("agents' terminal folders", () => {
     expect(traversal.status).toBe(400)
     const many = Array.from({ length: TERMINAL_FOLDERS_MAX + 1 }, (_, n) => `/usr/share/x${String(n)}`)
     expect((await send('PUT', '/agent-terminal/folders', { paths: many })).status).toBe(400)
-    expect(await sendOk<TerminalFolders>('GET', '/agent-terminal/folders')).toEqual({ folders: [] })
+    expect(await sendOk<TerminalFolders>('GET', '/agent-terminal/folders')).toMatchObject({ folders: [] })
   })
 })
 
@@ -229,6 +286,6 @@ describe("the setup of agents' terminals", () => {
     const write = { method: 'PUT', path: '/agent-terminal/folders', body: { paths: ['/usr/share'] } }
     expect((await fromDevice(api, phone, write)).status).toBe(403)
     expect((await sendOk<TerminalAliases>('GET', '/agent-terminal/aliases')).text).toBe(ALIASES)
-    expect(await sendOk<TerminalFolders>('GET', '/agent-terminal/folders')).toEqual({ folders: [] })
+    expect(await sendOk<TerminalFolders>('GET', '/agent-terminal/folders')).toMatchObject({ folders: [] })
   })
 })

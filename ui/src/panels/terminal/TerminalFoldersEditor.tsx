@@ -38,6 +38,7 @@ function FolderRow({ folder, onRemove, busy }: { folder: TerminalFolder; onRemov
 /** Folders and files of the user's own that agents' terminals show read-only; none at first. */
 export function TerminalFoldersEditor() {
   const [folders, setFolders] = useState<TerminalFolder[] | null>(null)
+  const [unsandboxed, setUnsandboxed] = useState(0)
   const [typed, setTyped] = useState('')
   const [refusal, setRefusal] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -45,13 +46,16 @@ export function TerminalFoldersEditor() {
     apiGet<TerminalFolders>('/agent-terminal/folders')
       .then((loaded) => {
         setFolders(loaded.folders)
+        setUnsandboxed(loaded.unsandboxed_agents)
       })
       .catch((e: unknown) => toast.error(errorText(e)))
   }, [])
   const put = async (paths: string[]) => {
     setBusy(true)
     try {
-      setFolders((await apiPut<TerminalFolders>('/agent-terminal/folders', { paths })).folders)
+      const saved = await apiPut<TerminalFolders>('/agent-terminal/folders', { paths })
+      setFolders(saved.folders)
+      setUnsandboxed(saved.unsandboxed_agents)
       setRefusal(null)
       return true
     } catch (e) {
@@ -82,6 +86,12 @@ export function TerminalFoldersEditor() {
         Your tools, their config and plugins, shown read-only at the same place. A path under ~ shows in the terminal's
         home.
       </p>
+      {unsandboxed > 0 && (
+        <p className="text-meta text-muted-foreground">
+          {unsandboxed === 1 ? 'One agent runs' : `${String(unsandboxed)} agents run`} outside the sandbox and can
+          already read and write anything you can, these folders included.
+        </p>
+      )}
       {folders !== null && folders.length > 0 && (
         <ul aria-label="Folders agents' terminals show" className="flex flex-col">
           {folders.map((folder) => (
