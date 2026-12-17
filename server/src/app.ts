@@ -18,10 +18,12 @@ import {
 import { onAccessChanged } from './agent-access.js'
 import { registerAgentContext } from './agent-context.js'
 import { cancelWaitsOnArchive, deliverAgentWaits } from './agent-waits.js'
+import { analyticsSurface, startAnalytics } from './analytics/start.js'
 import { remindWhenAsking } from './asking-reminder.js'
 import { briefOnReturn } from './attention-brief.js'
 import { watchAway } from './away.js'
 import { inBackground } from './background.js'
+import { cacheHeaders } from './cache-headers.js'
 import { setAfterProbe, setProbeLauncher } from './capabilities.js'
 import { compressEventStreams } from './compress-events.js'
 import { EA_SOCKET, PUBLIC_ACCESS, UI_DIST } from './config.js'
@@ -59,6 +61,7 @@ import { accessRoutes } from './routes/access.js'
 import { accountRoutes } from './routes/account.js'
 import { agentExportRoutes, agentImportRoutes } from './routes/agent-file.js'
 import { agentTerminalRoutes } from './routes/agent-terminal.js'
+import { analyticsRoutes } from './routes/analytics.js'
 import { archivedGuard, archiveRoutes, taskArchiveRoutes } from './routes/archive.js'
 import { attentionRoutes } from './routes/attention.js'
 import { auditRoutes } from './routes/audit.js'
@@ -228,19 +231,6 @@ const framedApiGuard: MiddlewareHandler = async (c, next) => {
   return undefined
 }
 
-const REVALIDATED = new Set(['/manifest.webmanifest', '/sw.js'])
-
-/** The shell, manifest and service worker revalidate on every load; hashed assets never change. */
-const cacheHeaders: MiddlewareHandler = async (c, next) => {
-  await next()
-  const html = c.res.headers.get('content-type')?.startsWith('text/html') === true
-  if (html || REVALIDATED.has(c.req.path)) {
-    c.res.headers.set('Cache-Control', 'no-cache')
-  } else if (c.req.path.startsWith('/assets/') && c.res.status === 200) {
-    c.res.headers.set('Cache-Control', 'public, max-age=31536000, immutable')
-  }
-}
-
 const defaultAccess = (): AccessGuardOptions => ({
   access: PUBLIC_ACCESS,
   verify: PUBLIC_ACCESS?.cloudflare ? createAccessVerifier(PUBLIC_ACCESS.cloudflare) : null,
@@ -269,6 +259,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaSocket
   app.use('/api/*', apiBodyLimit)
   app.use('/api/*', compressEventStreams)
   app.use('/api/*', jsonEtag)
+  app.use('/api/*', analyticsSurface)
   app.get('/api/ping', (c) => c.body(null, 204))
   app.route('/api/system/upgrade', setiUpgradeRoutes)
   app.route('/api/system', systemRoutes(shell))
@@ -276,6 +267,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaSocket
   app.use('/api/tasks/:id/*', archivedGuard)
   app.route('/api/access', accessRoutes)
   app.route('/api/account', accountRoutes)
+  app.route('/api/analytics', analyticsRoutes)
   app.route('/api/archive', archiveRoutes)
   app.route('/api/audit', auditRoutes)
   app.route('/api/connections', connectionRoutes)
@@ -372,6 +364,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaSocket
   setAfterProbe(forgetGoneServersLater)
   connectModLogic({ ops: logicOps(installedMods.manifest), host: modLogicHost })
   startModTaskEvents()
+  startAnalytics()
   registerSessionMcpServers(sessionSetiServers)
   onSessionOpen(openWorkspace)
   startWorkspaceSync()

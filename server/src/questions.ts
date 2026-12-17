@@ -12,6 +12,7 @@ import {
   QUESTION_PROMPT_MAX,
   type QuestionOption,
 } from '@seti/shared'
+import { trackQuestionSettled, trackQuestionsAsked } from './analytics/requests.js'
 import { audit } from './audit.js'
 import { answerIfAway, askKey } from './away-answers.js'
 import { tasks } from './db.js'
@@ -113,10 +114,17 @@ async function titleOf(taskId: string): Promise<string> {
   return (await tasks.get(taskId))?.title ?? taskId
 }
 
+const trackExpired = (expired: readonly Question[]) => {
+  for (const question of expired) {
+    trackQuestionSettled(question, 'expired')
+  }
+}
+
 /** Expires the group's open questions and records it; the reason says why the agent stopped. */
 export async function expireGroup(groupId: string, reason: string): Promise<Question[]> {
   waiting.delete(groupId)
   const expired = await questions.expireGroup(groupId)
+  trackExpired(expired)
   const [first] = expired
   if (first !== undefined) {
     await audit.record({
@@ -190,6 +198,7 @@ function newRows(taskId: string, groupId: string, asked: readonly AskedQuestion[
 }
 
 async function auditAsked(taskId: string, stored: readonly Question[]): Promise<void> {
+  trackQuestionsAsked(stored)
   const title = await titleOf(taskId)
   await audit.record({
     actor: 'agent',
@@ -301,6 +310,7 @@ export async function askQuestions(
  */
 export async function expireCallBoundLeftovers(asked: ReadonlySet<string> = new Set()): Promise<void> {
   const expired = await questions.expireCallBound([...asked])
+  trackExpired(expired)
   if (expired.length > 0) {
     await audit.record({
       actor: 'system',

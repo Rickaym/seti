@@ -12,6 +12,7 @@ import {
 import { Hono, type MiddlewareHandler } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { currentRequestSource } from '../access.js'
+import { track } from '../analytics/track.js'
 import { audit } from '../audit.js'
 import { fromDelegate } from '../ea-guard.js'
 import { saveEaSettings } from '../ea-settings.js'
@@ -70,6 +71,12 @@ export const eaStateRoutes = new Hono()
       throw new HttpError(403, 'Only the browser on the call reports how it ended')
     }
     const { quality, ...input } = c.req.valid('json')
+    track('ea_call_ended', {
+      ended: input.reason,
+      auto: input.auto,
+      background: input.hidden,
+      duration_s: input.duration_s,
+    })
     await audit.record({
       actor: 'user',
       kind: 'ea.call_ended',

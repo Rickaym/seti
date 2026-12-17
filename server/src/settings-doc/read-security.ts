@@ -9,6 +9,7 @@ import { publicAddresses } from '../public-addresses.js'
 import { secrets } from '../secrets.js'
 import { authEnforced } from '../seti-auth.js'
 import { sshStatus } from '../ssh.js'
+import { analyticsSettings } from '../store/analytics.js'
 import { passkeyRows } from '../store/auth.js'
 import { deviceRows } from '../store/devices.js'
 import { permissionRules, timeoutSettings } from '../store/permissions.js'
@@ -126,4 +127,5 @@ export const SECURITY_READERS: SectionReaders<
   },
   'security.sharing': async () => ({ enabled: await shareSettings.enabled(now()) }),
   'security.public_addresses': publicAddresses,
+  'security.analytics': async () => ({ recording: (await analyticsSettings.get(now())).recording }),
 }

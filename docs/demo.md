@@ -137,6 +137,7 @@ What the demo refuses, by area:
 | Sign-in                | Passkeys, setup codes, the local token sign-in, the session list, enforcement   |
 | Network                | Push subscriptions, the weather, PR previews, every connection off the host     |
 | Changes to Seti        | The changelog's update, user settings, EA settings, permission rules            |
+| Usage analytics        | Recording, which `SETI_ANALYTICS=off` holds off                                 |
 
 What the demo does not protect: visitors share one demo, so text one visitor writes (messages,
 agent titles, device names, chat) is visible to the others until the next reset. The reset bounds

@@ -298,6 +298,13 @@ const publicAddresses = settingsSection({
   security: 'all',
 })
 
+const analytics = settingsSection({
+  page: 'analytics',
+  description: 'Usage analytics: named events about how Seti is used, kept on this install',
+  schema: documented({ recording: z.boolean() }, { recording: 'Seti records usage events on this install' }),
+  security: 'all',
+})
+
 /** The Capabilities and Security groups. */
 export const SECURITY_SECTIONS = {
   'capabilities.mcp_servers': mcpServers,
@@ -311,4 +318,5 @@ export const SECURITY_SECTIONS = {
   'security.network_hosts': networkHosts,
   'security.sharing': sharing,
   'security.public_addresses': publicAddresses,
+  'security.analytics': analytics,
 } as const

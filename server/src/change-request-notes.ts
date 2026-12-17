@@ -1,4 +1,5 @@
 import { describeChange, hostEntry, sharedToolCallName, type ChangeRequest, type SetiInput } from '@seti/shared'
+import { trackChangeSettled } from './analytics/requests.js'
 import { audit } from './audit.js'
 import { tasks } from './db.js'
 import { deliverInputs, wakeTask } from './inputs.js'
@@ -127,6 +128,7 @@ const AUDIT_KINDS = {
 
 /** Records the answer; a tool's publishing records itself, and its denial goes by name and hash. */
 async function auditOutcome(request: ChangeRequest, outcome: Outcome, title: string, entry: string | null) {
+  trackChangeSettled(request, outcome)
   const what = describeChange(request.change, request.existing)
   const verbs = { allowed: 'Allowed', denied: 'Denied', expired: 'Expired' } as const
   const summary = `${verbs[outcome]} the request of task "${title}" for ${what}`

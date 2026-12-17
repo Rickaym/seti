@@ -4,6 +4,7 @@ import {
   Bell,
   Blocks,
   Braces,
+  ChartLine,
   BotMessageSquare,
   ChartColumn,
   Cpu,
@@ -55,6 +56,7 @@ export type SettingsPageKey =
   | 'ssh'
   | 'network-hosts'
   | 'sharing'
+  | 'analytics'
   | 'audit'
   | 'mods'
 
@@ -169,6 +171,7 @@ const CORE_GROUPS: { group: SettingsGroup; pages: (Omit<SettingsPage, 'group'> &
         keywords: 'tcp udp ports database postgres mysql redis sip rtp turn raw',
       },
       { key: 'sharing', label: 'Sharing', icon: Share2, keywords: 'share public links' },
+      { key: 'analytics', label: 'Analytics', icon: ChartLine, keywords: 'usage events telemetry record' },
       { key: 'audit', label: 'Audit log', icon: ScrollText },
     ],
   },

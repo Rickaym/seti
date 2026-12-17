@@ -1,4 +1,5 @@
 import { describeChange, type PermissionRequest } from '@seti/shared'
+import { trackPermissionSettled } from './analytics/requests.js'
 import { answerAway, askKey, awayText, type AwayOn } from './away-answers.js'
 import { answerByRules, waitsFor } from './permission-requests.js'
 import { answerForAway } from './question-answers.js'
@@ -26,6 +27,7 @@ async function denyWaiting(on: AwayOn, request: PermissionRequest): Promise<void
   if (isLateRequest(request.id)) {
     const settled = await permissionRequests.settle(request.id, 'denied', awayText(on.message, 0, on.mode))
     if (settled !== undefined) {
+      trackPermissionSettled(settled)
       await answerAway(request.task_id, on, ask)
       await deliverLateDecision(settled)
     }

@@ -114,4 +114,5 @@ export const SECTION_DEFAULTS: SectionDefaults = {
   'security.network_hosts': () => ({ hosts: {}, default_access: {} }),
   'security.sharing': () => ({ enabled: false }),
   'security.public_addresses': () => ({ share: null, hooks: null }),
+  'security.analytics': () => ({ recording: false }),
 }

@@ -384,6 +384,8 @@ export const AUDIT_KINDS = [
   'system.sharing_changed',
   'system.shares_revoked',
   'system.public_address_changed',
+  'system.analytics_changed',
+  'system.analytics_cleared',
   'system.runtime_changed',
   'system.runtime_installed',
   'system.runtime_install_failed',
