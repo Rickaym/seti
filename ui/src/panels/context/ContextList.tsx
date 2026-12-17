@@ -22,7 +22,7 @@ import { knowledgeSelection, NEW_PACK, NEW_ROLE, packSelection } from '@/panels/
 /** A row of the list: a rounded row with its icon. */
 const ROW = cn(
   'w-full border-border py-2 text-left',
-  'flex items-center gap-2.5 rounded-[10px] border-b-0 px-2.5 hover:bg-accent/60',
+  'flex items-center gap-2.5 rounded-lg border-b-0 px-2.5 hover:bg-accent/60',
 )
 
 /** The row's icon. */
@@ -180,7 +180,7 @@ function KnowledgeItem({ selected, onSelect }: Omit<ListProps, 'agentChanged'>) 
         aria-current={selected.startsWith('knowledge:') ? 'page' : undefined}
         className={cn(
           'flex min-h-11 w-full items-center border-border py-2 text-left',
-          'gap-2.5 rounded-[10px] border-b-0 px-2.5 hover:bg-accent/60',
+          'gap-2.5 rounded-lg border-b-0 px-2.5 hover:bg-accent/60',
           selected.startsWith('knowledge:') && 'bg-accent hover:bg-accent',
         )}
       >

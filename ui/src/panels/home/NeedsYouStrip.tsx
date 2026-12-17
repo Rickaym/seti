@@ -44,11 +44,11 @@ export function NeedsYouStrip({ tasks }: { tasks: readonly TaskListEntry[] }) {
           }}
           className={cn(
             'focus-ring flex min-w-0 items-center gap-2 border border-border py-1 pr-2 pl-3 text-left hover:bg-accent md:max-w-80',
-            'rounded-[10px] py-1.5 pr-3 pl-2.5 md:max-w-96 max-md:min-h-11',
+            'rounded-lg py-1.5 pr-3 pl-2.5 md:max-w-96 max-md:min-h-11',
           )}
         >
           <StatusLight status={status} place="home" agent={task} />
-          <span className="shrink-0 font-semibold">{task.title}</span>
+          <span className="min-w-0 truncate font-semibold">{task.title}</span>
           <ChangingText
             text={reasonLine(task, status)}
             track={`strip:${task.id}`}

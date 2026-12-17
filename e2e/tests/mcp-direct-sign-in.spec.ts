@@ -1,5 +1,6 @@
 import { startFakeOAuth, storedSignIn } from './support/fake-oauth.js'
-import { expect, test, unique } from './support/fixtures.js'
+import { expect, test, toasts, unique } from './support/fixtures.js'
+import { appHeader } from './support/frame.js'
 import {
   DIRECT_ENV,
   mockCallbackAddress,
@@ -38,11 +39,19 @@ test('a sign-in comes back to the address Seti is open on, not its other public 
     })
     await expect(dialog.getByLabel('Callback address')).toHaveCount(0)
     await dialog.getByRole('link', { name: 'Sign in' }).click()
+    const pages: string[] = []
+    page.on('response', (response) => {
+      if (response.request().isNavigationRequest()) {
+        pages.push(response.url())
+      }
+    })
     await page.getByRole('link', { name: 'Approve' }).click()
 
-    await expect(page.getByRole('heading', { name: `Signed in to ${name}` })).toBeVisible()
-    expect(page.url()).toMatch(/\/api\/mcp\/auth\/callback\?result=[\w-]+$/)
-    expect(page.url()).not.toContain('code=')
+    await expect(toasts(page).filter({ hasText: `Signed in to ${name}` })).toBeVisible()
+    expect(new URL(page.url()).search).toBe('')
+    await expect(page).toHaveURL(/\/#settings\/mcp$/)
+    expect(pages.some((seen) => new URL(seen).searchParams.has('result'))).toBe(false)
+    expect(pages.some((seen) => seen.includes('code='))).toBe(true)
     const registration = provider.seen.find((seen) => seen.path === '/register')
     expect(JSON.parse(registration?.body ?? '{}')).toMatchObject({ redirect_uris: [callback] })
     expect(callback).not.toContain(PUBLIC_ORIGIN)
@@ -52,12 +61,28 @@ test('a sign-in comes back to the address Seti is open on, not its other public 
       redirectUri: callback,
     })
 
-    await expect(page).toHaveURL(/#settings\/mcp$/)
     await waitForSignIn(request, provider, 'none')
+
+    await page.reload()
+    await expect(serverRow(page, name)).toBeVisible()
+    await expect(toasts(page).filter({ hasText: `Signed in to ${name}` })).toHaveCount(0)
   } finally {
     await context.close()
     await provider.close()
   }
+})
+
+test.describe('a crafted link', () => {
+  test.use({ allowedHttpStatuses: [404] })
+
+  test('back into Seti shows no sign-in notice and leaves the address clean', async ({ page }) => {
+    const answered = page.waitForResponse((response) => response.url().includes('/api/mcp/auth/result/'))
+    await page.goto(`/?signed_in=${'a'.repeat(43)}#settings/mcp`)
+    expect((await answered).status()).toBe(404)
+    await expect(page).toHaveURL(/\/#settings\/mcp$/)
+    await expect(appHeader(page)).toBeVisible()
+    await expect(toasts(page).filter({ hasText: 'Signed in' })).toHaveCount(0)
+  })
 })
 
 test('a state Seti never issued shows a plain failure and changes nothing', async ({ page }) => {

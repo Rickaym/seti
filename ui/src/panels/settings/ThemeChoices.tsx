@@ -13,7 +13,7 @@ function ThemeSwatch({ theme, shown }: { theme: ThemeDefinition; shown: boolean 
   const { scheme } = useTheme()
   const swatch = shown ? LIVE : theme.swatch[schemeFor(theme.schemes, scheme)]
   return (
-    <span aria-hidden className="flex size-4 shrink-0 overflow-hidden rounded-[5px] border border-border">
+    <span aria-hidden className="flex size-4 shrink-0 overflow-hidden rounded-chip border border-border">
       {(['background', 'primary', 'foreground'] as const).map((part) => (
         <span key={part} className="h-full flex-1" style={{ background: swatch?.[part] }} />
       ))}

@@ -145,7 +145,7 @@ function InterruptButton({ disabled, onClick }: { disabled: boolean; onClick: ()
   )
 }
 
-const CALM_INTERRUPT = 'rounded-[9px] pointer-coarse:min-h-11 pointer-coarse:min-w-11'
+const CALM_INTERRUPT = 'rounded-control pointer-coarse:min-h-11 pointer-coarse:min-w-11'
 
 /**
  * The reply box of a task: messages and slash commands go to the agent and `!` commands run here.

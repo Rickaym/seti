@@ -104,6 +104,7 @@ import {
   DROP_FOLLOW_DEFAULTS,
   FOLLOW_ADDRESSEES,
   FOLLOW_LIFETIMES,
+  FOLLOW_ONCE,
   FOLLOW_OPEN_UNTIL,
   MAIL_READ_ERRORS,
   THREAD_FOLLOWS,
@@ -237,4 +238,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 221, name: 'stale_clones', sql: STALE_CLONES },
   { version: 222, name: 'task_moved_in', sql: TASK_MOVED_IN },
   { version: 223, name: 'ssh_host_password', sql: SSH_HOST_PASSWORD },
+  { version: 224, name: 'follow_once', sql: FOLLOW_ONCE },
 ]

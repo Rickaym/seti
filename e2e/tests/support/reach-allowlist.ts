@@ -25,4 +25,9 @@ export const REACH_EXEMPT: readonly ReachExemption[] = [
     rules: ['scroll'],
     why: "CodeMirror's screen reader announcer sits off screen on purpose.",
   },
+  {
+    selector: "[data-look='classic']",
+    rules: ['corners'],
+    why: 'The Classic look squares every corner on purpose, chips and badges included.',
+  },
 ]

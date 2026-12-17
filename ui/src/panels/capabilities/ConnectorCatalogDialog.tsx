@@ -41,7 +41,7 @@ function ConnectorRow({ connector, onOpen }: { connector: McpConnector; onOpen: 
         type="button"
         aria-label={connector.title}
         onClick={onOpen}
-        className="flex w-full items-start gap-3 px-3 text-left hover:bg-accent pointer-coarse:min-h-11 rounded-[10px] py-2.5"
+        className="flex w-full items-start gap-3 px-3 text-left hover:bg-accent pointer-coarse:min-h-11 rounded-lg py-2.5"
       >
         <ServiceIcon icon={connector.icon} fallback={Plug} className="mt-0.5" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">

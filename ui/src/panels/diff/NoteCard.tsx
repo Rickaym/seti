@@ -51,7 +51,7 @@ export function NoteEditor({
       <div
         role="group"
         aria-label={`Note on ${label.toLowerCase()}`}
-        className="flex flex-col gap-2 rounded-[10px] border border-border bg-card p-2.5 shadow-sm"
+        className="flex flex-col gap-2 rounded-lg border border-border bg-card p-2.5 shadow-sm"
       >
         <div className="flex items-center gap-1.5 text-meta text-muted-foreground">
           <MessageSquareText aria-hidden className="size-3.5" />
@@ -124,7 +124,7 @@ export function NoteCard({ note, onEdit, onRemove }: { note: LineNote; onEdit: (
       <div
         role="group"
         aria-label={`Note on ${label.toLowerCase()}`}
-        className="flex items-start gap-2 rounded-[10px] border border-border bg-card py-1.5 pr-1.5 pl-2.5"
+        className="flex items-start gap-2 rounded-lg border border-border bg-card py-1.5 pr-1.5 pl-2.5"
       >
         <MessageSquareText aria-hidden className="mt-1 size-3.5 shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1 py-0.5">

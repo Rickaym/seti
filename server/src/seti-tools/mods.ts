@@ -1,3 +1,4 @@
+import { LOOKS, type Look } from '@seti/shared'
 import { z } from 'zod'
 import { changeMod, listMods } from '../mods/actions.js'
 import { saveTheme, themeEntries } from '../mods/themes.js'
@@ -25,8 +26,15 @@ async function changeOne(ref: string, enabled?: boolean, settings?: Record<strin
   return [...state, ...(saved.length === 0 ? [] : [`In ${changed.name}, ${saved.join(', ')}.`])].join(' ')
 }
 
-/** Picks the theme by its title or id; a flavour or accent left out keeps the one chosen before. */
-async function pickTheme(ref: string | undefined, flavour?: string, accent?: string): Promise<string> {
+interface ThemePick {
+  theme?: string | undefined
+  flavour?: string | undefined
+  accent?: string | undefined
+  look?: Look | undefined
+}
+
+/** Picks the theme by its title or id; an option or look left out keeps the one chosen before. */
+async function pickTheme({ theme: ref, flavour, accent, look }: ThemePick): Promise<string> {
   const current = (await currentSettings()).theme
   const wanted = (ref ?? current?.id ?? 'default').toLowerCase()
   const theme = themeEntries().find((entry) => entry.id === wanted || entry.title.toLowerCase() === wanted)
@@ -34,14 +42,20 @@ async function pickTheme(ref: string | undefined, flavour?: string, accent?: str
     throw new ToolRefusal(`Seti has no theme "${ref ?? wanted}"; seti_overview with mods lists them.`)
   }
   const keep = (value: string | undefined, before: string | null | undefined) => value ?? before ?? null
-  await saveTheme({ id: theme.id, flavour: keep(flavour, current?.flavour), accent: keep(accent, current?.accent) })
-  return `Seti shows the ${theme.title} theme on every device.`
+  await saveTheme({
+    id: theme.id,
+    flavour: keep(flavour, current?.flavour),
+    accent: keep(accent, current?.accent),
+    look,
+  })
+  const shown = look ?? current?.look ?? 'calm'
+  return `Seti shows the ${theme.title} theme${shown === 'classic' ? ' with the Classic look' : ''} on every device.`
 }
 
 const setModEnabled = setiTool({
   name: 'set_mod_enabled',
   description:
-    "Turn one of Seti's mods on or off or change its settings, or pick Seti's theme for every device; seti_overview with mods lists them with their settings. Only ordinary bundled and theme mods: third-party and security-sensitive ones are the user's alone, as is safe mode, and required ones stay on. A theme must come from a mod that is on.",
+    "Turn one of Seti's mods on or off or change its settings, or pick Seti's theme and look for every device; seti_overview with mods lists them with their settings. Only ordinary bundled and theme mods: third-party and security-sensitive ones are the user's alone, as is safe mode, and required ones stay on. A theme must come from a mod that is on.",
   input: {
     mod: z
       .string()
@@ -58,18 +72,22 @@ const setModEnabled = setiTool({
     theme: z.string().trim().min(1).max(81).optional().describe("The theme's title or id, such as Default."),
     flavour: option.optional().describe("A dark flavour the theme offers; left out keeps the user's."),
     accent: option.optional().describe("An accent the theme offers; left out keeps the user's."),
+    look: z
+      .enum(LOOKS)
+      .optional()
+      .describe("classic for mono type, square edges and boxed messages over any theme, calm for Seti's usual look."),
   },
-  run: async ({ mod, enabled, settings, theme, flavour, accent }) => {
-    const picking = theme !== undefined || flavour !== undefined || accent !== undefined
+  run: async ({ mod, enabled, settings, theme, flavour, accent, look }) => {
+    const picking = theme !== undefined || flavour !== undefined || accent !== undefined || look !== undefined
     const changing = enabled !== undefined || settings !== undefined
     if ((mod === undefined) === changing || (mod === undefined && !picking)) {
       throw new ToolRefusal(
-        'The mod or theme argument is missing: give a mod with enabled or settings, or a theme, flavour or accent.',
+        'The mod or theme argument is missing: give a mod with enabled or settings, or a theme, flavour, accent or look.',
       )
     }
     const lines = [
       ...(mod !== undefined ? [await changeOne(mod, enabled, settings)] : []),
-      ...(picking ? [await pickTheme(theme, flavour, accent)] : []),
+      ...(picking ? [await pickTheme({ theme, flavour, accent, look })] : []),
     ]
     return done(lines.join(' '))
   },

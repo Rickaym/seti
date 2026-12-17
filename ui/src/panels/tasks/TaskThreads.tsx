@@ -10,30 +10,7 @@ import { useThreadReach } from '@/hooks/useThreadReach'
 import { toast } from '@/lib/toast'
 import { AddFollow } from '@/panels/tasks/AddFollow'
 import { RowLifetime } from '@/panels/tasks/FollowLifetime'
-
-const WHATSAPP_PERSON = /^(\d+)@/
-
-/** Where a follow is: a Slack channel by name, or a WhatsApp chat by number. */
-function where(thread: ListedThread): string {
-  if (thread.service === 'gmail') {
-    return 'Gmail thread'
-  }
-  if (thread.service === 'whatsapp') {
-    const person = WHATSAPP_PERSON.exec(thread.channel)?.[1]
-    return thread.channel.endsWith('@g.us') || person === undefined ? 'WhatsApp group' : `WhatsApp +${person}`
-  }
-  return thread.channel_name === null ? `channel ${thread.channel}` : `#${thread.channel_name}`
-}
-
-const hintOf = (thread: ListedThread) => {
-  if (thread.service === 'whatsapp') {
-    return `The chat ${thread.channel}`
-  }
-  if (thread.service === 'gmail') {
-    return `The thread ${thread.thread}`
-  }
-  return thread.channel_name === null ? 'Seti has not seen this channel name yet' : thread.channel
-}
+import { threadHint, threadPlace } from '@/panels/tasks/thread-place'
 
 /** The switch a followed WhatsApp chat needs that no webhook has on; null when one has it on. */
 function whatsappWayOff(chat: string, reach: ThreadReach | null): ReplyWay | null {
@@ -83,13 +60,15 @@ function ThreadRow({
   onLifetime: (lifetime: FollowLifetime) => void
   onStop: () => void
 }) {
-  const place = where(thread)
+  const place = threadPlace(thread, now)
   return (
     <li className="flex min-w-0 items-center gap-2">
       <MessageSquareReply className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
       <span className="grid min-w-0">
-        <Hint text={hintOf(thread)}>
-          <span className="truncate">{place}</span>
+        <Hint text={threadHint(thread)}>
+          <span className="truncate" data-testid="thread-place">
+            {place}
+          </span>
         </Hint>
         <span className="flex min-w-0 flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
           {thread.every ? (

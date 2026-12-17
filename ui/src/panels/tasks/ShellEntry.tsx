@@ -31,7 +31,7 @@ function outcome(result: ShellResult): { label: string; variant: BadgeVariant } 
 
 function Frame({ command, badge, children }: { command: string; badge: ReactNode; children: ReactNode }) {
   return (
-    <div className="font-mono rounded-[10px] border border-border bg-code text-ui" data-kind="shell">
+    <div className="font-mono rounded-lg border border-border bg-code text-ui" data-kind="shell">
       <div className="flex items-start gap-2 px-2 py-1.5">
         <SquareTerminal className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 break-all whitespace-pre-wrap">

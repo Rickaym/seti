@@ -12,19 +12,13 @@ export const CALLBACK_PAGE_CSP = [
 export interface CallbackPage {
   title: string
   message: string
-  /** The Seti page to go back to; a successful sign-in goes there on its own after a moment. */
+  /** The Seti page to go back to, from `returnAddress`. */
   returnTo: string
-  ok: boolean
 }
 
-/** A page of Seti's own that says how a sign-in ended, with the way back to Seti. */
+/** A page of Seti's own that says why a sign-in did not finish, with the way back to Seti. */
 export function callbackPage(page: CallbackPage): string {
-  return plainPage({
-    title: page.title,
-    lines: [page.message],
-    link: { href: page.returnTo, label: 'Back to Seti' },
-    ...(page.ok ? { refreshAfter: 3 } : {}),
-  })
+  return plainPage({ title: page.title, lines: [page.message], link: { href: page.returnTo, label: 'Back to Seti' } })
 }
 
 /** Moves the browser on to `next`, a path on this same address, with no script. */

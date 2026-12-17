@@ -27,7 +27,7 @@ function Pill({ icon, label, iconWhenNarrow = false, ...props }: PillProps) {
       variant="ghost"
       size="sm"
       className={cn(
-        'h-7 min-w-0 shrink gap-1.5 rounded-[9px] px-2.5 text-ui text-muted-foreground max-md:px-2 pointer-coarse:min-h-11',
+        'h-7 min-w-0 shrink gap-1.5 rounded-control px-2.5 text-ui text-muted-foreground max-md:px-2 pointer-coarse:min-h-11',
         iconWhenNarrow && '@max-[30rem]/composer:min-w-11 @max-[30rem]/composer:shrink-0',
       )}
       onMouseDown={keepFocus}

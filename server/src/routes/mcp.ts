@@ -10,11 +10,12 @@ import {
   mcpSignInInput,
   mcpServerNameParam,
   mcpServerRemoveQuery,
+  signInResultParams,
 } from '@seti/shared'
 import { Hono } from 'hono'
 import { currentPublicHost, servedOrigin } from '../access.js'
 import { PUBLIC_ACCESS } from '../config.js'
-import { fromEa, notEa, refuseEa } from '../ea-guard.js'
+import { fromEa, notEa, refuseEa, userOnly } from '../ea-guard.js'
 import { errorText } from '../error-text.js'
 import { ok, valid, validJson } from '../http.js'
 import {
@@ -29,7 +30,7 @@ import {
 import { mcpAuth } from '../mcp-auth.js'
 import { callbackAddress } from '../mcp-callback-address.js'
 import { listConnectors } from '../mcp-connectors.js'
-import { mcpCallback } from '../mcp-direct-callback.js'
+import { mcpCallback, signInResult } from '../mcp-direct-callback.js'
 import { setHostServer } from '../mcp-host.js'
 import { clearMark, markStates, setMark } from '../mcp-marks.js'
 import { mcpCatalog, setMcpDefault } from '../mcp-selection.js'
@@ -81,6 +82,9 @@ export const mcpRoutes = new Hono()
     return ok(c, await removeMcpServer(c.req.valid('param').name, c.req.valid('query').scope))
   })
   .get('/auth/callback', mcpCallback)
+  .post('/auth/result/:id', userOnly('read how a sign-in ended'), valid('param', signInResultParams), (c) =>
+    signInResult(c, c.req.valid('param').id),
+  )
   .get('/auth/address', (c) => ok(c, callbackAddress(servedOrigin(c), currentPublicHost(), PUBLIC_ACCESS)))
   .post('/auth/:session_id/complete', notEa('finish an OAuth sign-in'), validJson(mcpAuthCompleteInput), async (c) => {
     const id = c.req.param('session_id')

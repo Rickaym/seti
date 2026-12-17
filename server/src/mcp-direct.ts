@@ -209,7 +209,7 @@ async function finishDirect(query: CallbackQuery, owner: string, deps: DirectDep
   try {
     const tokens = await exchangeCode({ ...plan, code: query.code }, deps.fetcher)
     await storeLogin(deps.credentials, { ...plan, tokens })
-    return { ok: true, message: `Signed in to ${plan.name}; you can return to Seti.`, pending }
+    return { ok: true, message: `Signed in to ${plan.name}.`, pending }
   } catch (e) {
     const reason = e instanceof Error ? e.message : 'The sign-in failed'
     return { ok: false, message: `${reason}. Start the sign-in again.`, pending }

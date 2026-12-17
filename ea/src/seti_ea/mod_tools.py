@@ -25,17 +25,19 @@ def mod_words(text: object) -> str:
     return f'"{clip(flat, 300)}"'
 
 
+LOOKS = ("calm", "classic")
+
 OPTION = {"type": "string", "description": "An option the theme offers; left out keeps the user's."}
 
 MOD_SPECS: list[ToolSpec] = [
     ToolSpec(
         "set_mod_enabled",
-        "Turn one of Seti's mods on or off or change its settings, or pick Seti's theme for every "
-        "device; seti_overview with mods lists them with their settings. Only ordinary bundled and "
+        "Turn one of Seti's mods on or off or change its settings, or pick Seti's theme and look "
+        "for every device; seti_overview with mods lists them with their settings. Only ordinary bundled and "
         "theme mods: third-party and security-sensitive ones are the user's alone, as is safe mode, "
         "and required ones stay on. "
         "Turning a mod on or off or changing its settings needs the user's yes; picking a theme "
-        "does not, and it must come from a mod that is on.",
+        "or look does not, and a theme must come from a mod that is on.",
         {
             "mod": {
                 "type": "string",
@@ -49,6 +51,12 @@ MOD_SPECS: list[ToolSpec] = [
             "theme": {"type": "string", "description": "The theme's title or id, such as Default."},
             "flavour": {**OPTION, "description": f"A dark flavour. {OPTION['description']}"},
             "accent": {**OPTION, "description": f"An accent colour. {OPTION['description']}"},
+            "look": {
+                "type": "string",
+                "enum": list(LOOKS),
+                "description": "classic for mono type, square edges and boxed messages over any "
+                "theme, calm for Seti's usual look; left out keeps the user's.",
+            },
             "confirmed": CONFIRMED,
         },
         [],
@@ -74,7 +82,8 @@ MOD_SPECS: list[ToolSpec] = [
 
 ACTION_SLACK_SECS = 5.0
 
-THEME_ARGS = ("theme", "flavour", "accent")
+THEME_ARGS = ("theme", "flavour", "accent", "look")
+
 DEFAULT_THEME = {"id": "default", "title": "Default", "mod": None, "on": True, "flavours": [], "accents": []}
 
 
@@ -117,7 +126,8 @@ def themes_text(listing: Any, user: Any) -> str:
     chosen = _dict(_dict(user).get("theme"))
     shown = next((t for t in themes if t["id"] == chosen.get("id")), DEFAULT_THEME)
     options = ", ".join(f"{k} {chosen[k]}" for k in ("flavour", "accent") if chosen.get(k))
-    head = f"The theme is {shown['title']}" + (f" ({options})." if options else ".")
+    look = " with the Classic look" if chosen.get("look") == "classic" else ""
+    head = f"The theme is {shown['title']}" + (f" ({options})" if options else "") + f"{look}."
     return "\n".join([head, "Themes:", *map(_theme_line, themes)])
 
 
@@ -265,7 +275,7 @@ class ModTools:
         if not picking and not toggling:
             raise ToolError(
                 "The mod or theme argument is missing: give a mod with enabled or settings, or a "
-                "theme, flavour or accent.",
+                "theme, flavour, accent or look.",
                 "Missing mod or theme",
             )
         done: list[ToolResult] = []
@@ -348,13 +358,22 @@ class ModTools:
                     f"No {what} {clip(value, 30)}",
                 )
             picked[what] = value or chosen.get(what)
+        look = arg_str(args, "look", required=False).strip().lower()
+        if look and look not in LOOKS:
+            raise ToolError(f"Seti has no {look} look; it offers calm and classic.", "No such look")
+        if look:
+            picked["look"] = look
         try:
             await self._seti.put("/user", {"theme": picked})
         except SetiError as e:
             if e.status in (400, 403, 409):
                 raise ToolError(f"Seti did not do it: {e.detail or e.title}", "Theme not changed") from e
             raise
-        return ToolResult(f"Seti shows the {title} theme on every device.", clip(f"Theme set to {title}", 70))
+        classic = (look or chosen.get("look")) == "classic"
+        shown = f"the {title} theme" + (" with the Classic look" if classic else "")
+        only_look = look and not arg_str(args, "theme", required=False)
+        summary = f"Look set to {look}" if only_look else f"Theme set to {title}"
+        return ToolResult(f"Seti shows {shown} on every device.", clip(summary, 70))
 
     async def run_mod_action(self, args: Mapping[str, Any]) -> ToolResult:
         mod = await self._mod(arg_str(args, "mod"))

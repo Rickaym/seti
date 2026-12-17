@@ -26,4 +26,4 @@ export function useNoticeAction(onChanged: () => void) {
 }
 
 /** The notice buttons' size. */
-export const CALM_BUTTON = 'h-8 rounded-[10px] px-3.5 text-ui dense:px-3'
+export const CALM_BUTTON = 'h-8 rounded-lg px-3.5 text-ui dense:px-3'

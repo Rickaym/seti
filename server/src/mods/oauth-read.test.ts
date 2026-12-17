@@ -86,7 +86,7 @@ describe('a sign-in Seti holds for a mod', () => {
   it('trades the code with PKCE and no client secret, and the mod reads without the token', async () => {
     const back = await signIn()
     expect(back.status).toBe(303)
-    expect(back.headers.get('location')).toMatch(/^\/api\/mod-oauth\/callback\?result=/)
+    expect(back.headers.get('location')).toMatch(/^\/\?signed_in=[\w-]{43}$/)
     const exchange = tunes.seen.find((seen) => seen.host === TUNES.tokenHost)
     const form = new URLSearchParams(exchange?.body ?? '')
     expect([...form.keys()].sort(byName)).toEqual(['client_id', 'code', 'code_verifier', 'grant_type', 'redirect_uri'])
@@ -97,6 +97,27 @@ describe('a sign-in Seti holds for a mod', () => {
     const get = tunes.seen.at(-1)
     expect(get).toMatchObject({ host: TUNES.apiHost, method: 'GET', path: '/v1/now?types=song' })
     expect(Object.keys(get?.headers ?? {}).sort(byName)).toEqual(['accept', 'authorization', 'host', 'user-agent'])
+  })
+
+  it('goes straight back to the page it started from, whose notice only the user reads, once', async () => {
+    const { authorization_url } = await sendOk<{ authorization_url: string }>('POST', `${BASE}/sign-in`, {
+      return_to: '/#settings/mods/sample',
+    })
+    const { code, state } = tunes.approve(authorization_url)
+    const back = await sendRaw('GET', `/mod-oauth/callback?code=${code}&state=${state}`)
+    expect(back.status).toBe(303)
+    expect(back.headers.get('referrer-policy')).toBe('no-referrer')
+    const location = back.headers.get('location') ?? ''
+    expect(location).toMatch(/^\/\?signed_in=[\w-]{43}#settings\/mods\/sample$/)
+    const id = new URL(location, 'http://seti.test').searchParams.get('signed_in') ?? ''
+    const result = `/mcp/auth/result/${id}`
+    expect((await sendRaw('POST', result, {}, EA_AUTH)).status).toBe(403)
+    const done = await sendOk<{ title: string; message: string | null }>('POST', result, {})
+    expect(done.title).toBe('Signed in')
+    expect(done.message).toMatch(/^The sample mod is signed in to /)
+    expect((await send('POST', result, {})).status).toBe(404)
+    expect((await send('POST', `/mcp/auth/result/${'a'.repeat(43)}`, {})).status).toBe(404)
+    expect((await send('POST', '/mcp/auth/result/not-an-id', {})).status).toBe(400)
   })
 
   it('takes a state once, from the browser that started it', async () => {

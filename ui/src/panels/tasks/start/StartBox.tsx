@@ -14,7 +14,7 @@ import type { StartAgent } from './useStartAgent'
 
 /** The box's choices drawn as its quiet pills, not as framed selects. */
 const PILLS = cn(
-  '[&_[data-slot=select-trigger]]:h-7 [&_[data-slot=select-trigger]]:rounded-[9px] [&_[data-slot=select-trigger]]:border-0',
+  '[&_[data-slot=select-trigger]]:h-7 [&_[data-slot=select-trigger]]:rounded-control [&_[data-slot=select-trigger]]:border-0',
   '[&_[data-slot=select-trigger]]:bg-transparent [&_[data-slot=select-trigger]]:px-2.5 [&_[data-slot=select-trigger]]:text-ui',
   '[&_[data-slot=select-trigger]]:text-muted-foreground dark:[&_[data-slot=select-trigger]]:bg-transparent',
   '[&_[data-slot=select-trigger]:hover]:bg-accent dark:[&_[data-slot=select-trigger]:hover]:bg-accent',

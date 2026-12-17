@@ -2673,8 +2673,17 @@ text/plain`), the message quoted as written and the format then; the card offers
   on any mismatch it changes nothing. On
   loopback, a callback without a credential gets one page with no script that moves the browser
   to the same address, so the same-site session cookie goes along. The code is spent at once and
-  the browser moves to a clean address showing a page of the control room's own with no script.
-  Every page the server renders alone (these sign-in pages, a mod's sign-in result and the
+  the callback answers with a redirect, so it leaves the address bar. A finished sign-in MUST go
+  straight back to the page it started from, with no page in between: the path the start
+  recorded, checked when the start took it and again before the redirect to be a page of the
+  control room on the callback's own origin, never an API path, else `/`. The redirect carries
+  one random result id in `signed_in`; the page takes it off the address and reads, from
+  `POST /api/mcp/auth/result/:id`, the notice it shows ("Signed in to <server>"). That id works
+  once, for the browser session that finished the sign-in, within two minutes, and refuses the EA
+  and agents; any other id shows nothing. A sign-in that did not finish MUST move to a clean
+  address on the callback path showing a page of the control room's own with no script, saying
+  why, with Back to Seti to the page it started from.
+  Every page the server renders alone (these sign-in pages, a mod's sign-in failure and the
   pairing landing page) shares one look: the SETI wordmark over one rounded card with a rounded
   Back to Seti button, the Calm surfaces for light and dark by the browser's colour scheme, and
   system fonts, with inline styles only, no script and nothing loaded from elsewhere.
@@ -3074,7 +3083,12 @@ agent could not reach something existed in a place nobody looked.
   `chat.postMessage`, is recorded when its successful result names the channel and ts (a Slack
   message link, the Web API answer, or that server's whole answer "Successfully posted message to
   channel C0123456789 (ts=1700000000.000100)", with "in thread" and the thread's ts for a reply). Its thread is the link's or the call's `thread_ts`, else the message itself, and
-  the agent follows it; a later send there follows it again after a stop. Seti keeps ids and the
+  the agent follows it; a later send there follows it again after a stop. An agent follows a
+  thread once, however often it sends there: a send to a thread it follows only renews that
+  follow, adds no second one and records no new `task.thread_followed`. A thread named by one of
+  its messages (a `thread_ts` that is a reply's ts, where Seti knows that reply from an agent's
+  send or a routed reply) is the thread that message is in, and a Gmail id is keyed in lower case.
+  Each agent keeps its own follow of a thread others follow too. Seti keeps ids and the
   link, never the text. An agent follows at most `thread_cap` threads; a new one stops the least
   recently active.
 - THR-2: While a webhook's `thread_replies` and `thread_dms` are both off, Seti handles its
@@ -3107,7 +3121,10 @@ agent could not reach something existed in a place nobody looked.
   `thread_replies` on turns `thread_dms` on too unless the same change says otherwise.
 - THR-7: The user, the EA after the user's yes, or the agent itself MAY stop an agent following a
   thread; each stop is audited with who stopped it. An agent's settings list the threads it follows
-  with Stop, and a Slack webhook's card shows both switches and, while one is on and none has
+  with Stop. A row names its chat, and a thread in a chat also says when it started, in the user's
+  time zone: a Slack thread by its ts, a Gmail thread by when the follow started. A follow of a
+  whole channel reads as the channel alone, so two threads in one channel read apart; the ids sit
+  in the row's tooltip. A Slack webhook's card shows both switches and, while one is on and none has
   arrived, that no message event came yet.
 - THR-8: Replies reach agents only through a webhook (THR-2); a poller never reads them. While
   agents that are not archived follow Slack threads and no webhook has `thread_replies` on, an agent's
@@ -4758,7 +4775,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `securitySensitive`. The sign-in is Authorization Code with PKCE (S256) on the user's own client
   ID, with no client secret; its state and verifier are bound to the browser session that started
   it, used once, and expire with the MCP sign-in's. The callback is the exact path
-  `/api/mod-oauth/callback` on the address the sign-in started on. Tokens and the client ID MUST be
+  `/api/mod-oauth/callback` on the address the sign-in started on, and it returns to the page the
+  sign-in started from, or shows why it did not finish, as HST-13 states. Tokens and the client ID MUST be
   sealed in the secret store and MUST NOT reach the mod, its UI half, an error, a log or the audit
   log. Only the user sets the client ID, connects or disconnects: the control room MUST refuse the
   EA, agents, mods and paired devices, and the EA has no tool for it. Disconnect revokes the
@@ -5152,6 +5170,21 @@ Optional and off by default: a maintenance session per agent that consolidates i
   the row or button that opens it, and at the meta size under the compact density. A chat's
   message box laps the end of its transcript, so text that scrolls down ends behind the box
   itself and never at a line above it.
+  A Classic look, off by default and switched in Settings, General, Appearance, draws the same
+  frame in the first Seti's manner: every face mono, at a prose size of 15 px; square corners on
+  every control, card, field, message box and code block, with only dots, switches and avatars
+  left round; flat surfaces with hairline edges in place of raised shadows and sunken wells; the
+  transcript and message box across the whole pane; the user's own messages as full-width boxes
+  tinted and edged with the primary colour; agent rows square, divided by hairlines and striped
+  with the agent's colour; the state in the agent's header as an uppercase badge, filled with the
+  primary colour while running and the attention colour while it asks; and Files, Diff and
+  Terminal in the header with their words, which drop where the header runs short of room. The
+  look owns type, corners, depth and message shapes and works with light and dark and with every
+  theme, which keeps its colours; on the Default theme it also brings back the first cool grey
+  blue palette with its blue accent, and the Default swatch shows that palette. Seti keeps the
+  look with the theme for every device, and keeps it when the theme changes; the EA and agents
+  with Full Seti control MAY turn it on or off wherever they may pick the theme. The frame itself
+  does not change: the sidebar, sky bar, Status section and phone tab bar stay as above.
 - API-45: The sidebar's usage row shows the plan of the login in use at a fixed height, so the
   agent list never moves when its numbers change: the 5-hour window as a labelled bar with its
   percent and reset time ("5-hour 62%, resets 4:10 PM") and, when reported, the weekly window as

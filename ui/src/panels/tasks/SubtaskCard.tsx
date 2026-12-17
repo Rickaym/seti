@@ -177,7 +177,7 @@ export function SubtaskCard({ taskId, rowId, startedAt, block, result, subtask, 
     <div
       data-testid="subtask-card"
       data-result-row={result?.rowId}
-      className="min-w-0 rounded-[12px] border border-border bg-transparent text-ui"
+      className="min-w-0 rounded-panel border border-border bg-transparent text-ui"
     >
       <div className="flex items-center gap-2 px-2 py-1.5">
         <Bot className="size-3.5 shrink-0 text-muted-foreground/70" />

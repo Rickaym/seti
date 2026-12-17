@@ -131,7 +131,7 @@ export function CallCard({ call, touch }: { call: CallState; touch: boolean }) {
     <section
       aria-label="Live call"
       data-call-controls
-      className="border bg-card text-card-foreground select-text overflow-hidden rounded-[16px] border-input text-ui shadow-none"
+      className="border bg-card text-card-foreground select-text overflow-hidden rounded-card border-input text-ui shadow-none"
     >
       <div className="flex items-center gap-2.5 py-1.5 min-h-11.5 pr-2 pl-3.5">
         <span className={cn('size-2 shrink-0', LIGHT[status.light])} aria-hidden="true" />

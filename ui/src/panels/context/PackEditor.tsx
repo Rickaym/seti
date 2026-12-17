@@ -78,7 +78,7 @@ function BuiltinPack({ pack, onChanged }: { pack: ContextPack; onChanged: (pack:
       banner={<Banner tone="info">{GUIDE_NOTE}</Banner>}
     >
       <PackLinks pack={pack} />
-      <div className="flex-1 overflow-y-auto border border-border min-h-60 rounded-[14px] bg-popover px-5 py-4">
+      <div className="flex-1 overflow-y-auto border border-border min-h-60 rounded-xl bg-popover px-5 py-4">
         <Markdown text={pack.body} references={false} />
       </div>
     </EditorFrame>

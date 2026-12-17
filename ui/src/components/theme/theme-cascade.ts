@@ -1,4 +1,4 @@
-import type { Rgb } from '@seti/shared'
+import type { Look, Rgb } from '@seti/shared'
 
 /** What <html> carries, for working out which token rules of a stylesheet apply. */
 export interface ThemeState {
@@ -6,6 +6,8 @@ export interface ThemeState {
   dark: boolean
   flavour: string | null
   accent: string | null
+  /** The look over the theme; Calm when left out. */
+  look?: Look
 }
 
 interface Rule {
@@ -37,7 +39,8 @@ export function blocks(css: string): Map<string, Set<string>> {
   return new Map(rules(css).map((rule) => [rule.selector, new Set(rule.declarations.keys())]))
 }
 
-const CONDITION = /:root|:not\(\.dark\)|\.dark|\[data-(theme|flavour|accent)='([\w.-]+)'\]/g
+const CONDITION =
+  /:root|:not\(\.dark\)|\.dark|:not\(\[data-look='classic'\]\)|\[data-(theme|flavour|accent|look)='([\w.-]+)'\]/g
 
 function holds(state: ThemeState, [whole, key, value]: RegExpMatchArray): boolean {
   switch (whole) {
@@ -50,11 +53,15 @@ function holds(state: ThemeState, [whole, key, value]: RegExpMatchArray): boolea
     case ':not(.dark)': {
       return !state.dark
     }
+    case ":not([data-look='classic'])": {
+      return state.look !== 'classic'
+    }
     default: {
       const attributes = new Map([
         ['theme', state.theme],
         ['flavour', state.flavour],
         ['accent', state.accent],
+        ['look', state.look ?? 'calm'],
       ])
       return value !== undefined && attributes.get(key ?? '') === value
     }

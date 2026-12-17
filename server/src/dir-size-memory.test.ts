@@ -26,22 +26,43 @@ function flat(dir: string, files: number): void {
   }
 }
 
+interface HeapRun {
+  files: number
+  /** Live heap above the loaded module's, after a full collection, at each pressure check. */
+  growth: number[]
+}
+
+/** Walks `dir` in a fresh process and samples the walk's own live heap as it goes. */
+function walkMeasured(dir: string): HeapRun {
+  const script = [
+    "import v8 from 'node:v8'",
+    `const { walkSize, FULL_CAPS } = await import(${JSON.stringify(MODULE)})`,
+    'const live = () => { globalThis.gc(); return v8.getHeapStatistics().used_heap_size }',
+    'const before = live()',
+    'const growth = []',
+    'const pressed = () => { growth.push(live() - before); return false }',
+    `const walked = await walkSize(${JSON.stringify(dir)}, { ...FULL_CAPS, pressed })`,
+    'process.stdout.write(JSON.stringify({ files: walked.size.files, growth }))',
+  ].join('\n')
+  const run = spawnSync(process.execPath, ['--expose-gc', '--import', 'tsx', '--input-type=module', '-e', script], {
+    cwd: SERVER,
+    encoding: 'utf8',
+    timeout: 60_000,
+  })
+  const why = `status ${String(run.status)}, signal ${String(run.signal)}, error ${String(run.error)}`
+  expect(run.status, `${why}\nstderr: ${run.stderr.slice(-800)}\nstdout: ${run.stdout.slice(-400)}`).toBe(0)
+  return JSON.parse(run.stdout) as HeapRun
+}
+
 describe('a walk over a huge folder', () => {
-  it('finishes within a small heap, since it never holds the whole listing', () => {
+  it('keeps its live heap flat as it goes, since it never holds the whole listing', () => {
     const dir = path.join(ROOT, 'flat')
     flat(dir, 100_000)
-    const script = [
-      `const { walkSize, FULL_CAPS } = await import(${JSON.stringify(MODULE)})`,
-      `const walked = await walkSize(${JSON.stringify(dir)}, FULL_CAPS)`,
-      'process.stdout.write(String(walked.size.files))',
-    ].join('\n')
-    const run = spawnSync(
-      process.execPath,
-      ['--import', 'tsx', '--max-old-space-size=32', '--input-type=module', '-e', script],
-      { cwd: SERVER, encoding: 'utf8', timeout: 60_000 },
-    )
-    expect(run.status, run.stderr.slice(0, 400)).toBe(0)
-    expect(run.stdout).toBe('100000')
+    const run = walkMeasured(dir)
+    expect(run.files).toBe(100_000)
+    expect(run.growth.length).toBeGreaterThan(20)
+    // Holding only the 100,000 names already takes about 4 MB.
+    expect(Math.max(...run.growth)).toBeLessThan(1024 * 1024)
   }, 90_000)
 
   it('stops where it is and gives a floor when the heap is under pressure', async () => {
