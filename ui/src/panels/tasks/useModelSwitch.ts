@@ -1,4 +1,4 @@
-import { RUNTIME_NAMES, type RestartSessionInput, type RuntimeOffer, type Task } from '@seti/shared'
+import { RUNTIME_NAMES, type RestartSessionInput, type RuntimeFault, type RuntimeOffer, type Task } from '@seti/shared'
 import { ArrowRightLeft } from 'lucide-react'
 import { useState } from 'react'
 import { apiPost, errorText } from '@/api'
@@ -39,6 +39,8 @@ const ownFirst = (offers: readonly RuntimeOffer[], task: Task): RuntimeOffer[] =
 export interface ModelSwitch {
   /** Every runtime the user has on with its models, the agent's own first; empty while loading. */
   groups: ModelGroup[]
+  /** The runtimes that are on but cannot start. */
+  failing: RuntimeFault[]
   /** The option the agent runs on, which matches none when its runtime no longer offers it. */
   current: string
   busy: boolean
@@ -48,7 +50,9 @@ export interface ModelSwitch {
 
 /** Switching the agent's model on its own runtime, or moving it to another, after a confirmation. */
 export function useModelSwitch(task: Task, running: boolean, onChanged: () => void): ModelSwitch {
-  const offers = ownFirst(useRuntimes().data?.offers ?? [], task)
+  const runtimes = useRuntimes().data
+  const offers = ownFirst(runtimes?.offers ?? [], task)
+  const failing = runtimes?.failing ?? []
   const caps = useCapabilities(task)
   const confirm = useConfirm()
   const [busy, setBusy] = useState(false)
@@ -85,5 +89,5 @@ export function useModelSwitch(task: Task, running: boolean, onChanged: () => vo
     }
     return send(picked, own ? `Switched to ${model}` : `Continues on ${RUNTIME_NAMES[picked.runtime]}`)
   }
-  return { groups: modelGroups(offers), current, busy, pick }
+  return { groups: modelGroups(offers), failing, current, busy, pick }
 }

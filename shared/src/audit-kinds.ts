@@ -384,6 +384,7 @@ export const AUDIT_KINDS = [
   'system.runtime_changed',
   'system.runtime_installed',
   'system.runtime_install_failed',
+  'system.runtime_failed',
   'system.runtime_removed',
   ...DREAM_AUDIT_KINDS,
 ] as const satisfies readonly `${AuditArea}.${string}`[]

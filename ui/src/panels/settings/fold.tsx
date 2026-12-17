@@ -14,7 +14,8 @@ import { Button } from '@/components/ui/button'
 import { readStored, writeStored } from '@/lib/dismissals'
 import { REVEAL_EVENT } from '@/lib/route'
 import { cn } from '@/lib/utils'
-import { CARD_FRAME, CARD_HEAD, CARD_TITLE } from './card-style'
+import { CARD_FRAME, CARD_HEAD } from './card-style'
+import { CardTitle } from './card-title'
 import { SettingsPageContext } from './json/json-card'
 
 const KEY = 'seti.settings.open:'
@@ -57,11 +58,13 @@ function useReveal(card: RefObject<HTMLElement | null>, body: RefObject<HTMLElem
 export function FoldedCard({
   id,
   title,
+  icon,
   actions,
   children,
 }: {
   id?: string | undefined
   title: string
+  icon?: ReactNode
   actions?: ReactNode
   children: ReactNode
 }) {
@@ -83,7 +86,7 @@ export function FoldedCard({
   return (
     <section ref={card} id={id} aria-label={title} data-folded={open ? undefined : ''} className={CARD_FRAME}>
       <div className={cn(CARD_HEAD, !open && 'pb-3.5')}>
-        <h3 className={CARD_TITLE}>{title}</h3>
+        <CardTitle title={title} icon={icon} />
         <div className="flex items-center gap-3 max-[48rem]:ml-auto">
           {open && actions}
           <Button

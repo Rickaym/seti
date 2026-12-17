@@ -5,7 +5,7 @@ import { SOME_PROVEN_ENV, seedUnofferedAgent } from './support/proven-models.js'
 
 test.use({ serverEnv: SOME_PROVEN_ENV })
 
-test('a phone reads why a runtime offers no model, and each model check', async ({ page }) => {
+test('a phone reads why a runtime offers no model, and the failed checks under Details', async ({ page }) => {
   await page.goto('/#settings/runtimes')
   const gemini = page.getByRole('main').getByRole('region', { name: 'Gemini' })
   const line = gemini.getByTestId('no-proven-model')
@@ -13,9 +13,10 @@ test('a phone reads why a runtime offers no model, and each model check', async 
   await expect(line).toHaveText(
     'No Gemini model is offered yet: asking you a question is the one check that fails, on every model.',
   )
-  const word = gemini.getByTestId('proof-gemini-3.8-flash').getByText('1 failed')
-  await word.scrollIntoViewIfNeeded()
-  await expectTouchTarget(word)
+  const details = gemini.getByRole('button', { name: 'Details' })
+  await expectTouchTarget(details)
+  await details.tap()
+  await expect(gemini.getByTestId('proof-gemini-3.8-flash')).toHaveText('gemini-3.8-flash: failed Question')
   await expectFitsPhone(page, 'Runtimes with a runtime that offers no model')
 })
 

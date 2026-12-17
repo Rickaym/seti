@@ -6,7 +6,7 @@ import { useAccountLimits } from '@/hooks/useAccountLimits'
 import { useRuntimes } from '@/hooks/useRuntimes'
 import { openSettingsCard } from '@/lib/route'
 import { AccountUsage } from './AccountUsage'
-import { ModelProofRow } from './ModelProofRow'
+import { ProofNote } from './ProofNote'
 import { SettingRow } from './layout'
 
 const SIGN_IN: Record<ClaudeCredentialMode, string> = {
@@ -60,7 +60,7 @@ export function ClaudeRuntimeRows() {
       <SettingRow label="Model" description={modelLine(claude)}>
         <span className="font-mono">{claude.default_model ?? 'Default'}</span>
       </SettingRow>
-      <ModelProofRow runtime="claude" />
+      <ProofNote runtime="claude" />
     </>
   )
 }

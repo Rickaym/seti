@@ -3,6 +3,7 @@ import {
   DEFAULT_PROFILE_ID,
   PROVIDERS,
   providerOf,
+  runtimeFix,
   type CodexSettings,
   type CodexSettingsInput,
   type CodexStatus,
@@ -95,7 +96,7 @@ function whyNot(now: Exclude<ProgramNow, { state: 'runs' }>): string {
     return 'Codex is off on this Seti; the user turns it on in Settings, Runtimes'
   }
   return now.state === 'failed'
-    ? `Codex cannot start: ${now.failure.message}. The user retries in Settings, Runtimes`
+    ? `Codex cannot start: ${now.failure.message}. ${runtimeFix('codex', now.failure.reason, PINNED)}`
     : 'Codex is still installing on this Seti; try again in a minute'
 }
 
