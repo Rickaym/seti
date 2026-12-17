@@ -3,10 +3,10 @@ import type { AgentDesk } from '@seti/shared'
 import { describe, expect, it, vi } from 'vitest'
 import { sql } from './db.js'
 import { deskContext } from './desk-context.js'
-import { CARD, DEFINITION, EA, newAgent, sendRaw, showCard, USER, withDesk } from './desk-test-kit.js'
 import { setiToolNamed } from './seti-tools/catalog.js'
 import { callSetiTool } from './seti-tools/server.js'
 import { auditEvents } from './store/audit.js'
+import { CARD, DEFINITION, EA, newAgent, sendRaw, showCard, USER, withDesk } from './test-desks.js'
 
 vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => {
   const { FakeSdk, fakeResult } = await import('./fake-sdk.js')

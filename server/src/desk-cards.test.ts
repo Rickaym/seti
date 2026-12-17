@@ -4,11 +4,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { answerChangeRequest } from './change-requests.js'
 import { tasks } from './db.js'
 import { deskContext } from './desk-context.js'
-import { CARD, DEFINITION, EA, newAgent, sendRaw, showCard, turnOn, USER, withDesk } from './desk-test-kit.js'
 import { setiToolNamed } from './seti-tools/catalog.js'
 import { REQUEST_TOOLS } from './seti-tools/requests.js'
 import { callSetiTool, sessionTools } from './seti-tools/server.js'
 import { auditEvents } from './store/audit.js'
+import { CARD, DEFINITION, EA, newAgent, sendRaw, showCard, turnOn, USER, withDesk } from './test-desks.js'
 
 vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => {
   const { FakeSdk, fakeResult } = await import('./fake-sdk.js')
