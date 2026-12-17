@@ -59,8 +59,21 @@ const refusal = async (at: string) =>
 describe('reading an agent file', () => {
   it('takes a file an export writes', async () => {
     const read = await readAgentFile(file(jsonl(MANIFEST, USER)))
-    expect(read.manifest).toEqual(MANIFEST)
+    expect(read.manifest).toEqual({ ...MANIFEST, version: 2, part: 'whole', since: null })
     expect(read.entries).toEqual([USER])
+  })
+
+  it('takes a version 2 manifest that says how much of the conversation it holds', async () => {
+    const since = { ...MANIFEST, version: 2, part: 'since_compaction', since: '2026-12-01T08:00:00.000Z' }
+    expect((await readAgentFile(file(jsonl(since, USER)))).manifest).toEqual(since)
+    for (const manifest of [
+      { ...since, since: null },
+      { ...since, part: 'whole' },
+      { ...MANIFEST, version: 2 },
+      { ...MANIFEST, part: 'whole', since: null },
+    ]) {
+      expect(await refusal(file(jsonl(manifest, USER)))).toMatchObject({ status: 400 })
+    }
   })
 
   it('refuses another kind of file or another version', async () => {
@@ -68,9 +81,9 @@ describe('reading an agent file', () => {
     expect(await refusal(file(Buffer.from('plain text')))).toEqual(notAgent)
     expect(await refusal(file('not json\n'))).toEqual(notAgent)
     expect(await refusal(file(jsonl({ ...MANIFEST, format: 'other' }, USER)))).toEqual(notAgent)
-    expect(await refusal(file(jsonl({ ...MANIFEST, version: 2 }, USER)))).toMatchObject({
+    expect(await refusal(file(jsonl({ ...MANIFEST, version: 3 }, USER)))).toMatchObject({
       status: 400,
-      message: expect.stringContaining('This agent file is version 2; this Seti reads version 1') as unknown,
+      message: expect.stringContaining('This agent file is version 3; this Seti reads versions up to 2') as unknown,
     })
   })
 

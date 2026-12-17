@@ -155,7 +155,9 @@ describe('agent files', () => {
     const { manifest, lines, text } = await exportedLines(task)
     expect(manifest).toMatchObject({
       format: 'seti-agent',
-      version: 1,
+      version: 2,
+      part: 'whole',
+      since: null,
       runtime: 'claude',
       title: 'Login fix',
       repos: REPOS,
@@ -184,10 +186,11 @@ describe('agent files', () => {
     expect((fs.statSync(placed).mode & 0o777).toString(8)).toBe('600')
 
     const chat = await chatOf(loaded.id)
-    expect(chat.map(([kind]) => kind)).toEqual(['prompt', 'sdk', 'sdk', 'sdk'])
-    expect(chat[0]?.[1]).toContain('Fix the login redirect')
-    expect(chat[1]?.[1]).toContain('"name":"Bash"')
-    expect(chat[3]?.[1]).toContain('The redirect keeps the return path now.')
+    expect(chat.map(([kind]) => kind)).toEqual(['seti', 'prompt', 'sdk', 'sdk', 'sdk'])
+    expect(chat[0]?.[1]).toContain('with its whole conversation')
+    expect(chat[1]?.[1]).toContain('Fix the login redirect')
+    expect(chat[2]?.[1]).toContain('"name":"Bash"')
+    expect(chat[4]?.[1]).toContain('The redirect keeps the return path now.')
     expect(await movedContext(loaded.id)).toContain(
       'github.com/acme/app on branch feat/login (it sat in a folder named "app")',
     )

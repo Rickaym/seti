@@ -7,7 +7,9 @@ import {
   AGENT_FILE_FORMAT,
   AGENT_FILE_LIMITS,
   AGENT_FILE_VERSION,
+  AGENT_FILE_VERSIONS,
   agentFileManifest,
+  agentFileManifestV1,
   formatBytes,
   isRecord,
   type AgentFileManifest,
@@ -71,14 +73,19 @@ function manifestOf(value: unknown): AgentFileManifest {
   if (!isRecord(value) || value.format !== AGENT_FILE_FORMAT) {
     throw refused(NOT_AN_AGENT_FILE)
   }
-  if (value.version !== AGENT_FILE_VERSION) {
+  if (typeof value.version !== 'number' || !AGENT_FILE_VERSIONS.includes(value.version)) {
     const version = Number.isSafeInteger(value.version) ? `version ${String(value.version)}` : 'an unknown version'
     throw refused(
-      `This agent file is ${version}; this Seti reads version ${String(AGENT_FILE_VERSION)}. ` +
+      `This agent file is ${version}; this Seti reads versions up to ${String(AGENT_FILE_VERSION)}. ` +
         'Update Seti on both machines and export the agent again',
     )
   }
-  const manifest = agentFileManifest.safeParse(value)
+  const manifest =
+    value.version === 1
+      ? agentFileManifestV1
+          .transform((v1): AgentFileManifest => ({ ...v1, version: AGENT_FILE_VERSION, part: 'whole', since: null }))
+          .safeParse(value)
+      : agentFileManifest.safeParse(value)
   if (!manifest.success) {
     const where = manifest.error.issues[0]?.path.join('.') ?? ''
     throw refused(

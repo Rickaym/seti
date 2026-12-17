@@ -331,10 +331,11 @@ between two steps; an interrupt; a hook at subagent start.
   `create_context_pack` takes `example` to add one.
   Why: a fresh install had no roles and nothing to start from.
 - ENT-33: Export (`GET /api/tasks/<id>/export`) MUST answer one gzip file of JSON lines, the
-  agent file: a manifest first (`format` `seti-agent`, `version` 1, the Seti version, `runtime`,
-  `model`, `title`, `created_at`, `exported_at`, and `repos`, each GitHub clone in the agent's
-  folder by its path inside it, `owner/repo` and branch), checked against the schema an import
-  holds it to, then the lines of the agent's Claude Code transcript the conversation needs to
+  agent file: a manifest first (`format` `seti-agent`, `version` 2, the Seti version, `runtime`,
+  `model`, `title`, `created_at`, `exported_at`, `repos`, each GitHub clone in the agent's folder
+  by its path inside it, `owner/repo` and branch, and `part` with `since`: `whole` with no time,
+  or `since_compaction` with the time of the compaction the file starts at), checked against the
+  schema an import holds it to, then the lines of the agent's Claude Code transcript the conversation needs to
   resume: user and assistant lines, compaction boundaries, summaries and prompts queued during a
   turn. Each kept line carries only the keys its type allows (its ids, links, time, Claude Code
   version, sidechain and meta marks, and its message); every other line type (progress, hook
@@ -348,20 +349,29 @@ between two steps; an interrupt; a hook at subagent start.
   A compaction summary travels: resume needs it and the chat shows it. A user or assistant line
   that fails these checks for another reason, such as a time outside the window, refuses the
   export (409) with its line number rather than vanishing; a line that names itself as its parent
-  is exported with no parent. Seti reads the transcript in one pass in the order it was written: a dropped line hands
-  its children its nearest kept parent, resolved as it is read; a link to a line not read yet
+  is exported with no parent. Seti builds the lines in one pass in the order they were written: a
+  dropped line hands its children its nearest kept parent, resolved as it is read; a link to a line not read yet
   resolves to none; and a repeated uuid drops the later line, so the chain holds and the work
   stays linear. Credentials of known shapes in the text are redacted as transcripts are. The file
   holds no folder contents, settings, access, permission rules, stored credentials or connection
   values, environment, group chat or other agent's conversation; a stored value that a tool
   printed in the conversation without a credential's shape stays in it. The transcript is read
   only as a regular file in a plain folder, never through a link, FIFO or device (409), only up
-  to the size it had when opened and at most 256 MB on disk, split on bytes, so a line over 8 MB
-  or a millionth line refuses the export (413) before any of it becomes text. An agent of another
-  runtime, or with no transcript yet, MUST be refused (400, 409), and its More menu and actions
-  sheet show no Export. A transcript past the import caps (ENT-34) MUST be refused (413) rather
-  than written. Each export is audited as `task.exported` with the sizes and counts, never the
-  text. Only the user exports: the EA, agents, mods and paired devices MUST be refused (403) on
+  to the size it had when opened and at most 4 GB on disk, in positional reads split on bytes
+  that yield to other work, and within five minutes. Claude Code's transcript only grows, since a
+  compaction adds a boundary and a summary without removing anything, so the caps apply to what
+  the file keeps, not to what Seti scans. A first scan counts what each candidate part keeps: the
+  whole conversation, and the part from the last compaction boundary on. The file holds the whole
+  conversation when it fits what an import takes (ENT-34) and holds no line Seti cannot carry;
+  otherwise it holds the part since the last compaction, its boundary and summary first with no
+  link before them, which is all the agent's model remembers on this install too; a second scan
+  builds that part and checks it again. A line over 8 MB is never joined into text: before the
+  exported part it is skipped, and inside it it refuses the export (409, with its line number).
+  When neither part fits, the export MUST be refused (413) with words that say what helps:
+  compacting the agent, after which the file holds the conversation since that compaction. The
+  response names the part in `X-Seti-Agent-File-Part`. An agent of another runtime, or with no
+  transcript yet, MUST be refused (400, 409), and its More menu and actions sheet show no Export.
+  Each export is audited as `task.exported` with the part, the sizes and counts, never the text. Only the user exports: the EA, agents, mods and paired devices MUST be refused (403) on
   the route, so the EA has no tool for it, and so is a request a browser does not mark as from
   Seti's own page (`Sec-Fetch-Site` other than `same-origin`, or none on a cookie session).
   Why: an export carries the user's conversation out of Seti, which is the user's call, as a
@@ -371,22 +381,26 @@ between two steps; an interrupt; a hook at subagent start.
   another machine: at most 25 MB sent, 128 MB unpacked, 100,000 lines and 8 MB a line; the
   manifest checked strictly (unknown keys refused; times are ISO; a repo path is `.` or plain
   names, each starting with a letter, digit or underscore; a branch, slug, model and version are
-  plain words with no spaces); any other format or version refused whole with the version named;
-  and every transcript line exactly as an export writes one: a line of another type, a key its
-  type does not allow, content the chat would not show (ENT-33), a time that is not ISO or lies before 2020 or more than a day ahead, a
-  repeated uuid, or a parent that is not an earlier line refuses the whole file (400). Nothing in
+  plain words with no spaces; `part` and `since` agree); versions 1 and 2 are read, a version 1
+  file holding the whole conversation, and any other format or version is refused whole with the
+  version named; and every transcript line exactly as an export writes one: a line of another
+  type, a key its type does not allow, content the chat would not show (ENT-33), a time that is
+  not ISO or lies before 2020 or more than a day ahead, a repeated uuid, or a parent that is not
+  an earlier line refuses the whole file (400). Nothing in
   the file chooses a path, an id, a setting or an access: the new agent gets generated ids, a
   fresh folder of its own as a new agent does (TURN-9), the Claude runtime, and the install's
   defaults for credential, sandbox, Seti control, access and context packs, exactly as an agent
   started with no choices. Seti writes the conversation as a new session file in the project
   folder of that folder, readable by the owner alone and never over an existing file, builds the
   chat from it as a session import does, and leaves the agent idle; a file whose conversation
-  shows nothing is refused. A load that fails partway MUST take back what it made: the task row,
+  shows nothing is refused. The chat's first line says the agent moved and how much came along:
+  its whole conversation, or the conversation since its compaction at the manifest's time, with
+  earlier messages known only through that compaction's summary. A load that fails partway MUST take back what it made: the task row,
   the agent's folder, the session file and a project folder it created. The agent's context MUST
   start by saying it moved from another Seti, that its folder started empty, and which
   repositories to clone on which branch. The staged upload is removed either way. Each load is
-  audited as `task.imported_file` with the sizes, counts and repositories, never the text. Only
-  the user loads a file: the EA, agents, mods and paired devices MUST be refused (403).
+  audited as `task.imported_file` with the part, sizes, counts and repositories, never the text.
+  Only the user loads a file: the EA, agents, mods and paired devices MUST be refused (403).
 
 ### 3.3 Requests
 

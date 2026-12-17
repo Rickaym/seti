@@ -96,6 +96,17 @@ function writeTranscript(entries: readonly TranscriptEntry[], sessionId: string,
   made.wrote(file, fresh ? dir : null)
 }
 
+/** The chat's first line on the new install: that the agent moved, and how much came along. */
+function movedNote({ manifest }: AgentFile, at: string | null): BackfillMessage {
+  const error =
+    manifest.since === null
+      ? 'Moved here from another Seti with its whole conversation. Its folder starts empty here.'
+      : `Moved here from another Seti with its conversation since its compaction at ${manifest.since}; ` +
+        'earlier messages stayed behind, and the agent knows them only through that summary. Its folder ' +
+        'starts empty here.'
+  return { body: { kind: 'seti', payload: { error } }, at }
+}
+
 /** The chat the new agent shows, read back through Claude Code's own session reader. */
 async function historyOf(sessionId: string): Promise<BackfillMessage[]> {
   const history = sessionHistory(await claudeStoredSessions.getSessionMessages(sessionId))
@@ -168,7 +179,8 @@ export async function importAgentFile(input: ImportAgentFileInput): Promise<Task
     try {
       writeTranscript(file.entries, sessionId, cwd, made)
       const history = await historyOf(sessionId)
-      const placed = { id, cwd, sessionId, history, workspaceId: input.workspace_id }
+      const noted = [movedNote(file, history[0]?.at ?? null), ...history]
+      const placed = { id, cwd, sessionId, history: noted, workspaceId: input.workspace_id }
       const task = await createMovedAgent(file, placed, made)
       await auditLoaded(task, file, staged.size, history.length)
       return task
@@ -198,6 +210,8 @@ async function auditLoaded(task: Task, file: AgentFile, bytes: number, messages:
       messages,
       repos: file.manifest.repos.map((repo) => repo.slug),
       from_seti_version: file.manifest.seti_version,
+      part: file.manifest.part,
+      ...(file.manifest.since === null ? {} : { since: file.manifest.since }),
     },
   })
 }

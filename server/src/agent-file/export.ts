@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import zlib from 'node:zlib'
@@ -12,6 +13,7 @@ import {
   formatBytes,
   oneLine,
   type AgentFileManifest,
+  type AgentFilePart,
   type AgentFileRepo,
   type Task,
 } from '@seti/shared'
@@ -21,12 +23,11 @@ import { CLAUDE_HOME, SETI_SOURCE_DIR } from '../config.js'
 import { reposIn } from '../git-state.js'
 import { HttpError } from '../http.js'
 import { productVersionOf } from '../product-version.js'
-import { exportChain } from '../runtimes/claude/transcript-chain.js'
 import type { TranscriptEntry } from '../runtimes/claude/transcript-entries.js'
-import { scrubValue } from '../scrub.js'
 import { transcriptOf } from '../session-files.js'
 import { cloneHead } from '../sweeps/clone-places.js'
-import { openTranscript, tooLong, transcriptLines } from './transcript-reader.js'
+import { openTranscript } from './transcript-reader.js'
+import { EXPORT_LIMITS, exportableParts, partEntries, type ExportLimits, type ExportPart } from './transcript-scan.js'
 
 const gzip = promisify(zlib.gzip)
 
@@ -35,6 +36,7 @@ export interface ExportDeps {
   repos: (cwd: string) => Promise<AgentFileRepo[]>
   version: () => string
   now: () => Date
+  limits: ExportLimits
 }
 
 /** The GitHub clones in the agent's folder, by where they sit in it, with their branches. */
@@ -58,51 +60,7 @@ export const exportDeps: ExportDeps = {
   repos: folderRepos,
   version: () => productVersionOf(SETI_SOURCE_DIR) ?? '0.0.0',
   now: () => new Date(),
-}
-
-const parsed = (line: string): unknown => {
-  try {
-    return JSON.parse(line)
-  } catch {
-    return null
-  }
-}
-
-/** Why the lines kept so far break a cap an import holds, or null while they fit. */
-function overCap(kept: number, bytes: number): string | null {
-  if (kept + 1 >= AGENT_FILE_LIMITS.lines) {
-    return `over ${String(AGENT_FILE_LIMITS.lines - 1)} lines`
-  }
-  return bytes > AGENT_FILE_LIMITS.unpackedBytes ? `over ${formatBytes(AGENT_FILE_LIMITS.unpackedBytes)}` : null
-}
-
-/** The transcript's lines an agent file carries, credentials redacted, the chain kept whole. */
-async function transcriptEntries(file: string): Promise<TranscriptEntry[]> {
-  const kept: TranscriptEntry[] = []
-  const chain = exportChain()
-  let bytes = 0
-  let at = 0
-  for await (const line of transcriptLines(openTranscript(file))) {
-    at += 1
-    const { entry, broken } = chain.add(parsed(line))
-    if (broken !== null) {
-      throw new HttpError(
-        409,
-        `Line ${String(at)} of this agent's transcript is a message Seti cannot carry: it ${broken}. ` +
-          'Nothing was exported.',
-      )
-    }
-    if (entry === null) {
-      continue
-    }
-    bytes += Buffer.byteLength(line)
-    const over = overCap(kept.length, bytes)
-    if (over !== null) {
-      throw tooLong(over)
-    }
-    kept.push(scrubValue(entry))
-  }
-  return kept
+  limits: EXPORT_LIMITS,
 }
 
 /** A file name from the agent's title: plain lower-case words joined by dashes. */
@@ -120,6 +78,8 @@ function agentFileName(title: string): string {
 export interface ExportedAgent {
   name: string
   body: Buffer
+  /** How much of the conversation the file holds. */
+  part: AgentFilePart
 }
 
 /** Refuses what no agent file can hold; returns the transcript an export reads. */
@@ -138,7 +98,7 @@ function exportSource(task: Task): string {
 const fitting = <T>(schema: z.ZodType<T>, value: unknown): T | null => schema.safeParse(value).data ?? null
 
 /** The manifest, checked against the schema an import holds it to, so the other side takes it. */
-async function manifestOf(task: Task, deps: ExportDeps): Promise<AgentFileManifest> {
+async function manifestOf(task: Task, deps: ExportDeps, part: ExportPart): Promise<AgentFileManifest> {
   const shape = agentFileManifest.shape
   const title = clip(oneLine(task.title), 200).trim()
   return agentFileManifest.parse({
@@ -151,38 +111,75 @@ async function manifestOf(task: Task, deps: ExportDeps): Promise<AgentFileManife
     created_at: task.created_at,
     exported_at: deps.now().toISOString(),
     repos: await deps.repos(task.cwd),
+    part: part.since === null ? 'whole' : 'since_compaction',
+    since: part.since,
   })
 }
 
-/**
- * One gzip file holding the agent's manifest and its Claude Code conversation, the user's own
- * download: no folder contents, settings, access, credentials or other agents' chat.
- */
-export async function exportAgent(task: Task, deps: ExportDeps = exportDeps): Promise<ExportedAgent> {
-  const entries = await transcriptEntries(exportSource(task))
-  const manifest = await manifestOf(task, deps)
+/** The file for one part, or null when even packed it is past what an import takes. */
+async function packed(task: Task, deps: ExportDeps, part: ExportPart, entries: readonly TranscriptEntry[]) {
+  const manifest = await manifestOf(task, deps, part)
   const text = `${[manifest, ...entries].map((line) => JSON.stringify(line)).join('\n')}\n`
   const unpacked = Buffer.byteLength(text)
-  if (unpacked > AGENT_FILE_LIMITS.unpackedBytes) {
-    throw tooLong(`over ${formatBytes(AGENT_FILE_LIMITS.unpackedBytes)}`)
+  const body = unpacked > AGENT_FILE_LIMITS.unpackedBytes ? null : await gzip(text)
+  return body === null || body.length > deps.limits.packedBytes ? null : { manifest, body, unpacked }
+}
+
+const TOO_LONG_PACKED =
+  "This agent's conversation is too long to export, even since its last compaction. Compact it " +
+  'again, then export: the file holds the conversation since the newest compaction.'
+
+/**
+ * One gzip file holding the agent's manifest and its Claude Code conversation, the user's own
+ * download: no folder contents, settings, access, credentials or other agents' chat. It holds
+ * the whole conversation when that fits what an import takes, else the part since the last
+ * compaction, which is all the agent remembers there too.
+ */
+export async function exportAgent(
+  task: Task,
+  deps: ExportDeps = exportDeps,
+  signal?: AbortSignal,
+): Promise<ExportedAgent> {
+  const opened = openTranscript(exportSource(task), deps.limits.readMax)
+  try {
+    const plan = { lineBytes: deps.limits.lineBytes, deadline: Date.now() + deps.limits.readMs, signal }
+    for (const part of await exportableParts(opened, plan, deps.limits)) {
+      const entries = await partEntries(opened, plan, part, deps.limits)
+      const file = await packed(task, deps, part, entries)
+      if (file !== null) {
+        await auditExport(task, file, entries.length)
+        return { name: agentFileName(task.title), body: file.body, part: file.manifest.part }
+      }
+    }
+    throw new HttpError(413, TOO_LONG_PACKED)
+  } finally {
+    fs.closeSync(opened.fd)
   }
-  const body = await gzip(text)
-  if (body.length > AGENT_FILE_LIMITS.packedBytes) {
-    throw tooLong(`over ${formatBytes(AGENT_FILE_LIMITS.packedBytes)} packed`)
-  }
+}
+
+interface Packed {
+  manifest: AgentFileManifest
+  body: Buffer
+  unpacked: number
+}
+
+async function auditExport(task: Task, file: Packed, messages: number): Promise<void> {
+  const { manifest, body, unpacked } = file
+  const since = manifest.since === null ? '' : `, since its compaction at ${manifest.since}`
   await audit.record({
     actor: 'user',
     kind: 'task.exported',
     subject_type: 'task',
     subject_id: task.id,
-    summary: `Exported agent "${task.title}" to a file (${formatBytes(body.length)})`,
+    summary: `Exported agent "${task.title}" to a file (${formatBytes(body.length)}${since})`,
     detail: {
       title: task.title,
-      messages: entries.length,
+      part: manifest.part,
+      ...(manifest.since === null ? {} : { since: manifest.since }),
+      messages,
       bytes: body.length,
       unpacked_bytes: unpacked,
       repos: manifest.repos.length,
     },
   })
-  return { name: agentFileName(task.title), body }
 }

@@ -1,6 +1,6 @@
 import { importAgentFileInput, sessionParams } from '@seti/shared'
 import { Hono } from 'hono'
-import { exportAgent } from '../agent-file/export.js'
+import { exportAgent, exportDeps } from '../agent-file/export.js'
 import { importAgentFile } from '../agent-file/load.js'
 import { userAtSeti } from '../ea-guard.js'
 import { ok, valid, validJson } from '../http.js'
@@ -19,12 +19,13 @@ const importGuard = userAtSeti('load an agent from a file', 'Only the user loads
 export const agentExportRoutes = new Hono()
   .use('/:id/export', exportGuard, sameOriginOnly("Export answers only Seti's own page"))
   .get('/:id/export', valid('param', sessionParams), async (c) => {
-    const exported = await exportAgent(await requireTask(c.req.valid('param').id))
+    const exported = await exportAgent(await requireTask(c.req.valid('param').id), exportDeps, c.req.raw.signal)
     return c.body(new Uint8Array(exported.body), 200, {
       'Content-Type': 'application/gzip',
       'Content-Disposition': `attachment; filename="${exported.name}"`,
       'Content-Length': String(exported.body.length),
       'Cache-Control': 'no-store',
+      'X-Seti-Agent-File-Part': exported.part,
       'X-Content-Type-Options': 'nosniff',
     })
   })
