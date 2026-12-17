@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import type { SshCheck, SshKnownHost, SshLogin, SshScannedKey } from '@seti/shared'
+import { type SshCheck, type SshKnownHost, type SshLogin, type SshScannedKey, LOGIN_REASONS } from '@seti/shared'
 import { findBinary } from './binaries.js'
 import { SETI_HOME } from './config.js'
 import { HttpError } from './http.js'
@@ -108,7 +108,7 @@ async function probeMaster(host: SshHostRow, at: ProbeDir, started: ChildProcess
   if (password === null) {
     return 'Its password could not be read; set it again'
   }
-  const { result, child } = await startMaster(host.alias, password, at.masters)
+  const { result, child } = await startMaster(host, password, at.masters)
   if (child !== null) {
     started.push(child)
   }
@@ -116,10 +116,11 @@ async function probeMaster(host: SshHostRow, at: ProbeDir, started: ChildProcess
     await allowLogin(host.alias)
     return null
   }
+  const reason = result.reason ?? LOGIN_REASONS.unreached
   if (result.final) {
-    await refuseLogin(host.alias, result.detail)
+    await refuseLogin(host.alias, reason)
   }
-  return result.detail
+  return reason
 }
 
 /**

@@ -310,7 +310,9 @@ from that view without touching the disk.
   only the keys of the agent's usable logins. A password host instead gets an ssh master per
   agent (`ssh-masters.ts` supervises, `ssh-master.ts` probes and starts it in its own bwrap
   sandbox, EGR-23 to EGR-25), whose control socket the agent's ssh config names; the password
-  reaches that sandbox on a file descriptor and never the agent's. `ssh-refusals.ts` records a
+  reaches that sandbox on a file descriptor and never the agent's. `ssh-master-signals.ts` reads
+  ssh's stderr into Seti's own reasons, counting only the target's lines, and the masters use a
+  second ssh-agent per agent (`ssh-jumps/`) for key jump hosts. `ssh-refusals.ts` records a
   refused login on the host for every node and agent.
 - **Host network.** For an agent with Host network on (SBX-25), `launchPlan` gives the sandbox
   plan `network: 'host'`, a grant with `loopback: true`, no container engine and no ssh;

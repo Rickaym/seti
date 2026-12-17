@@ -32,6 +32,8 @@ export interface AgentPaths {
   sshMaster: string
   /** The folder of the masters' sockets, read-only in the sandbox. */
   sshMux: string
+  /** The folder of the ssh-agent the masters use for key jump hosts; never in the sandbox. */
+  sshJumps: string
   /** A maintenance session's own sandbox state, such as a dream's. */
   maintenance: string
 }
@@ -50,6 +52,7 @@ function stateFolders(state: string) {
     sshAgent: at('ssh-agent'),
     sshMaster: at('ssh-master'),
     sshMux: at('ssh-mux'),
+    sshJumps: at('ssh-jumps'),
     maintenance: at('maintenance'),
   }
 }

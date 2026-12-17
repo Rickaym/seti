@@ -44,7 +44,18 @@ export interface SshHostSet {
 export const SSH_AUTHS = ['key', 'password'] as const
 export type SshAuth = (typeof SSH_AUTHS)[number]
 
-/** Why Seti stopped logging in to a password host, in ssh's words, and when. */
+/** Seti's own words for why a password login did not happen; no text a server wrote is kept. */
+export const LOGIN_REASONS = {
+  refused: 'The host refused the password.',
+  hostKey: "The host's key is not the one you trusted.",
+  noMethod: 'The host does not take a password.',
+  unreached: 'Seti could not reach the host, or a jump host on the way refused its login.',
+  stopped: 'It logged in, then stopped before Seti saw it running.',
+} as const
+
+export type LoginReason = (typeof LOGIN_REASONS)[keyof typeof LOGIN_REASONS]
+
+/** Why Seti stopped logging in to a password host, in Seti's words, and when. */
 export interface SshLoginRefusal {
   reason: string
   at: string

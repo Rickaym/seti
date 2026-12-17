@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { SANDBOX_POLICY_DEFAULT, type Task } from '@seti/shared'
+import { LOGIN_REASONS, SANDBOX_POLICY_DEFAULT, type Task } from '@seti/shared'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { agentPathsOnDisk } from './agent-paths.js'
 import { tasks } from './db.js'
@@ -9,14 +9,15 @@ import { sandboxPlanFor } from './launch-plan.js'
 import './runner.js'
 import { sandboxContext } from './session-options.js'
 import { stopSshAgents } from './ssh-agent.js'
-import { stopSshMasters } from './ssh-masters.js'
+import { sshKeyService } from './ssh-key-service.js'
+import { sshMasterTimingForTests, stopSshMasters } from './ssh-masters.js'
 import { acceptHostKeys, checkHost } from './ssh-scan.js'
 import { createSshHost, deleteSshHost, sshChanged, updateSshHost } from './ssh.js'
 import { taskAccess } from './store/access.js'
 import { sandboxPolicy } from './store/sandbox.js'
 import { sshHostStore } from './store/ssh.js'
 import { removeTaskSandbox, taskSandbox } from './task-sandbox.js'
-import { descendants, ownProcessText, passwordServer, sshSandboxes } from './test-ssh-server.js'
+import { descendants, hostKey, ownProcessText, passwordServer, sshSandboxes } from './test-ssh-server.js'
 
 const readCmdline = (pid: number) => {
   try {
@@ -112,9 +113,9 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
     await updateSshHost('files', fields('not-the-password'))
     const check = await checkHost('files')
     expect(check.login.ok).toBe(false)
-    expect(check.login.detail).toContain('Permission denied')
+    expect(check.login.detail).toBe(LOGIN_REASONS.refused)
     expect(check.login.detail).not.toContain('not-the-password')
-    expect((await sshHostStore.refusals()).get('files')?.reason).toContain('Permission denied')
+    expect((await sshHostStore.refusals()).get('files')?.reason).toBe(LOGIN_REASONS.refused)
     await updateSshHost('files', fields(CANARY))
     expect((await sshHostStore.refusals()).has('files')).toBe(false)
   }, 60_000)
@@ -184,6 +185,39 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
     }
   }, 90_000)
 
+  it('keeps a key jump host working for the master when the agent empties its own ssh-agent', async () => {
+    sshMasterTimingForTests({ reloginFloorMs: 1000 })
+    const key = await sshKeyService.generate('gate key')
+    const gate = await passwordServer(root, 'gate', CANARY, { keys: [key.public_key] })
+    const deep = await passwordServer(root, 'deep', CANARY)
+    try {
+      await createSshHost('gate', { ...fields(), port: gate.port, auth: 'key', key_id: key.id, password: undefined })
+      await createSshHost('deep', { ...fields(CANARY), hostname: 'localhost', port: deep.port, jump: 'gate' })
+      await acceptHostKeys([hostKey(root, 'gate').line(gate.port), hostKey(root, 'deep').line(deep.port, 'localhost')])
+      await taskAccess.set(TASK_ID, 'ssh', 'deep', true)
+      const out = await inSandbox(
+        [
+          'for i in $(seq 200); do [ "$(ls /run/seti-ssh-mux/*/s 2>/dev/null | wc -l)" -ge 2 ] && break; sleep 0.1; done',
+          `ssh -F "$HOME/.ssh/config" deep 'echo deep-ok'`,
+          'ssh-add -D 2>&1',
+          `ssh -F "$HOME/.ssh/config" -O exit deep 2>&1`,
+        ].join('\n'),
+      )
+      expect(out).toContain('deep-ok')
+      await vi.waitFor(() => {
+        expect(deep.sent()).toBe(2)
+      }, 20_000)
+      expect((await sshHostStore.refusals()).has('deep')).toBe(false)
+    } finally {
+      sshMasterTimingForTests({ reloginFloorMs: 180_000 })
+      await taskAccess.set(TASK_ID, 'ssh', 'deep', null)
+      await deleteSshHost('deep')
+      await deleteSshHost('gate')
+      await sshKeyService.remove(key.id)
+      await Promise.all([gate.stop(), deep.stop()])
+    }
+  }, 90_000)
+
   it('refuses a changed host key before it sends the password', async () => {
     await server.stop()
     const before = server.attempts.length
@@ -191,7 +225,7 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
     try {
       const check = await checkHost('files')
       expect(check.login.ok).toBe(false)
-      expect(check.login.detail).toMatch(/Host key verification failed|IDENTIFICATION HAS CHANGED/)
+      expect(check.login.detail).toBe(LOGIN_REASONS.hostKey)
       expect(changed.attempts.filter((attempt) => attempt.method === 'password')).toEqual([])
       expect(server.attempts).toHaveLength(before)
     } finally {

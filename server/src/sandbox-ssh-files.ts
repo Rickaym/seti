@@ -46,11 +46,18 @@ export function passwordHosts(hosts: readonly SshHostRow[]): string[] {
     .map((host) => host.alias)
 }
 
+/**
+ * Jump hops say nothing in a master's sandbox, so every line a master reads is its target's: its
+ * own ssh sets a louder level on the command line, which wins over this.
+ */
+const QUIET_HOPS = ['Host *', '  LogLevel QUIET', '']
+
 /** The config the password hosts' masters read, naming the task's files where they see them. */
 export function masterConfig(hosts: readonly SshHostRow[], proxy: SandboxSshPaths['proxy']): string {
   return sandboxSshConfig(renderHosts(hosts, MASTER_FILES, SANDBOX_SSH_MUX), {
     proxy,
     knownHosts: path.join(MASTER_FILES, 'known_hosts'),
+    first: QUIET_HOPS,
   })
 }
 

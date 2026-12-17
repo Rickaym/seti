@@ -38,7 +38,7 @@ test.describe('a password ssh host on the phone', () => {
 
     const db = openSeedDb()
     await db.run(
-      "UPDATE ssh_host SET login_refused = 'Permission denied (password).', login_refused_at = ? WHERE alias = ?",
+      "UPDATE ssh_host SET login_refused = 'The host refused the password.', login_refused_at = ? WHERE alias = ?",
       new Date().toISOString(),
       'phone-box',
     )

@@ -2,8 +2,9 @@ import type { ChildProcess } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import type { NodeAnswer, NodeAsk } from '@seti/shared'
+import { type NodeAnswer, type NodeAsk, LOGIN_REASONS, type LoginReason } from '@seti/shared'
 import { onShutdown } from './background.js'
+import type { Method } from './ssh-master-signals.js'
 import { MASTER_HOSTS, masterSocket, startMaster, stopMaster, type MasterDirs } from './ssh-master.js'
 
 type MasterLogin = NodeAnswer<'ssh.passwords'>['passwords'][number]
@@ -47,6 +48,8 @@ const tasks = new Map<string, TaskMasters>()
 const queues = new Map<TaskMasters, Promise<void>>()
 /** Each task's later check after the control plane did not answer. */
 const rechecks = new Map<TaskMasters, Retry>()
+/** The login method each host took last, by alias and chain digest, so a relaunch skips the probe. */
+const methods = new Map<string, Method>()
 /** One login per host at a time on this node, across every task, so a refusal stops the rest. */
 const hostLocks = new Map<string, Promise<void>>()
 let stopping = false
@@ -154,17 +157,18 @@ async function missed(
   taskId: string,
   task: TaskMasters,
   login: MasterLogin,
-  failure: { detail: string; final: boolean },
+  failure: { reason: LoginReason | null; final: boolean },
 ) {
   const { alias } = login
-  process.stderr.write(`ssh: the password login to ${alias} for agent ${taskId} failed: ${failure.detail}\n`)
+  const reason = failure.reason ?? LOGIN_REASONS.unreached
+  process.stderr.write(`ssh: the password login to ${alias} for agent ${taskId} failed: ${reason}\n`)
   const misses = (task.misses.get(alias) ?? 0) + 1
   task.misses.set(alias, misses)
   if (failure.final || misses >= MAX_MISSES) {
     task.masters.set(alias, { stamp: stampOf(login.digest, login.password), child: null, stopped: true, loggedInAt: 0 })
   }
-  if (failure.final) {
-    await task.calls.refused({ alias, digest: login.digest, reason: failure.detail }).catch(() => undefined)
+  if (failure.final && reason !== LOGIN_REASONS.unreached && reason !== LOGIN_REASONS.stopped) {
+    await task.calls.refused({ alias, digest: login.digest, reason }).catch(() => undefined)
   } else if (misses < MAX_MISSES) {
     retryLater(taskId, task, alias)
   }
@@ -187,7 +191,13 @@ async function launch(taskId: string, task: TaskMasters, alias: string, digest: 
     if (login?.digest !== digest || !live(taskId, task)) {
       return
     }
-    const started = await startMaster(alias, login.password, task.dirs)
+    const methodKey = `${alias}\0${digest}`
+    const started = await startMaster(login, login.password, task.dirs, methods.get(methodKey) ?? null)
+    if (started.method === null) {
+      methods.delete(methodKey)
+    } else {
+      methods.set(methodKey, started.method)
+    }
     if (started.result.loggedIn && started.child === null) {
       retryLater(taskId, task, alias, timing.reloginFloorMs)
       return

@@ -25,6 +25,7 @@ import { awsToken, forgetAwsToken } from './sandbox-aws-token.js'
 import { loadSandboxCa, sandboxCaFiles, type SandboxCa } from './sandbox-ca.js'
 import { writeSandboxEnv } from './sandbox-env-file.js'
 import { sshAgentSocket, stopSshAgent } from './ssh-agent.js'
+import { MASTER_HOSTS } from './ssh-master.js'
 import { openSshMasters, stopSshMasters } from './ssh-masters.js'
 import { forgetLoopback, readLoopback, writeLoopback } from './task-loopback.js'
 
@@ -100,16 +101,21 @@ export const connectionValueAsk =
 /** Where the agent may open ssh to and whether it gets AWS credentials, asked when it matters. */
 const reach = async (taskId: string) => askInTime(taskId, 'access.reach', {})
 
+/** The id of the ssh-agent a task's masters use for key jump hosts, which no sandbox mounts. */
+export const mastersAgent = (taskId: string) => `${taskId}/masters`
+
 /**
  * Starts the agent's ssh agent, which asks for the keys of its usable hosts on every load, and
  * the masters of its password hosts, which ask for their passwords each time they start.
  */
 export async function openTaskSsh(taskId: string): Promise<void> {
   const paths = agentPathsOnDisk(taskId)
-  await sshAgentSocket(taskId, paths.sshAgent, async () => {
-    return (await askInTime(taskId, 'ssh.keys', {})).keys
-  })
-  const dirs = { files: paths.ssh, master: paths.sshMaster, mux: paths.sshMux, agent: paths.sshAgent, run: paths.run }
+  const keys = async () => (await askInTime(taskId, 'ssh.keys', {})).keys
+  await sshAgentSocket(taskId, paths.sshAgent, keys)
+  const hosts = path.join(paths.sshMaster, MASTER_HOSTS)
+  const masters = fs.existsSync(hosts) && fs.readFileSync(hosts, 'utf8').trim() !== ''
+  await (masters ? sshAgentSocket(mastersAgent(taskId), paths.sshJumps, keys) : stopSshAgent(mastersAgent(taskId)))
+  const dirs = { files: paths.ssh, master: paths.sshMaster, mux: paths.sshMux, agent: paths.sshJumps, run: paths.run }
   openSshMasters(taskId, dirs, {
     load: async () => (await askInTime(taskId, 'ssh.passwords', {})).passwords,
     refused: async (refusal) => {
@@ -367,5 +373,6 @@ export async function closeTaskProxy(taskId: string): Promise<void> {
   await counters.get(taskId)?.flush()
   counters.delete(taskId)
   await stopSshAgent(taskId)
+  await stopSshAgent(mastersAgent(taskId))
   await stopSshMasters(taskId)
 }

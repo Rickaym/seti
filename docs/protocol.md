@@ -1735,26 +1735,31 @@ interrupted only for that.
   agent's proxy only, no home, and only its own socket folder writable), which serves its control
   socket in a folder the agent's sandbox mounts read-only. The agent's config names that socket for
   the host, so `ssh`, `sftp`, `scp` and `rsync -e ssh` through the alias share the master's login.
-- EGR-24: A master MUST make at most one login attempt per launch: a probe in batch mode, which
-  sends no password and refuses an unpinned host key, learns the methods the host offers, and the
-  master then uses password, or keyboard-interactive when only that is offered, with one prompt
-  and no key, under StrictHostKeyChecking against the pinned keys. The password reaches the
-  master's sandbox on a file descriptor; askpass hands it to ssh once and empties the file, so it
-  exists there only during the login. On a node one login per host runs at a time across all
-  agents, and each asks the control plane for the password again first.
-- EGR-25: A launch that ends without a socket after ssh took the password, or that the host key or
-  the offered methods refuse, MUST stop every agent's master of that host: the control plane
-  records why on the host, Settings, SSH shows it with what to do, and no master logs in again until
-  the user saves the password or Check host logs in. Three launches in a row that end without a
-  socket for any other reason stop that agent's master until its sandbox starts again. A master
-  that had logged in and stopped, as after the agent's `ssh -O exit`, logs in again no sooner than
-  three minutes after its last login. A master runs only while the control plane's digest of the
-  host's chain (addresses, users, logins, options) and pinned keys matches the one its sandbox was
-  built with, and stops when they differ, as after Stop trusting, which reloads every master. A
-  control plane that does not answer leaves masters as they are and is asked again later. Check
-  host sends a password only once the host's keys are pinned, and says so until then. The password
-  never enters the agent's sandbox, environment, files, process arguments or the ssh config, and
-  no log or error names it.
+- EGR-24: A master MUST make at most one login attempt per launch. A probe in batch mode, which
+  sends no password and refuses an unpinned host key, learns the methods the target offers from
+  the target's own refusal line, unless the method of the master's last login with the same chain
+  is known. The master then uses password, or keyboard-interactive when only that is offered, with
+  one prompt and no key, under StrictHostKeyChecking against the pinned keys. Jump hops in a
+  master's sandbox are silent and log in to key jump hosts with an ssh-agent of the masters' own,
+  which no sandbox mounts, so nothing the agent does to its own ssh-agent reaches them. The
+  password reaches the master's sandbox on a file descriptor; askpass hands it to ssh once, empties
+  the file, and says so with a nonce chosen for that launch. On a node one login per host runs at a
+  time across all agents, and each asks the control plane for the password again first.
+- EGR-25: A launch MUST stop every agent's master of the host only when the target itself refused:
+  askpass's line with the launch's nonce came and ssh's own whole "Authenticated to" line did not
+  follow it, the target's host key did not match, or the target offers no password method. The
+  control plane checks that the reporting agent reaches the host, records one of Seti's own reason
+  lines on the host, never text a server wrote, and Settings, SSH shows it with what to do. No
+  master logs in again until the user saves the password or Check host logs in. Any other failure,
+  a jump hop's included, is a miss: three in a row stop that agent's master until its sandbox starts
+  again. A master that had logged in and stopped, as after the agent's `ssh -O exit`, logs in again
+  no sooner than three minutes after its last login. A master runs only while the control plane's
+  digest of the host's chain (addresses, users, logins, options) and pinned keys matches the one its
+  sandbox was built with, and stops when they differ, as after Stop trusting, which reloads every
+  master. A control plane that does not answer leaves masters as they are and is asked again later.
+  Check host sends a password only once the host's keys are pinned, and says so until then. The
+  password never enters the agent's sandbox, environment, files, process arguments or the ssh
+  config, and no log or error names it.
 
 ### 7.4 Permission rules and requests
 

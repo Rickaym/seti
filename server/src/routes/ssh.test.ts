@@ -397,10 +397,10 @@ describe('ssh settings', () => {
 
       await data(await send('PUT', '/ssh/hosts/pw', { ...pw(), user: 'files' }))
       expect(await secret(`ssh_password:${sealed}`)).toBe(canary)
-      await sshHostStore.setRefused('pw', 'Permission denied (password).')
+      await sshHostStore.setRefused('pw', 'The host refused the password.')
       const refused = await data<SshStatus>(await send('GET', '/ssh'))
       expect(refused.hosts.find((entry) => entry.alias === 'pw')?.login_refused?.reason).toBe(
-        'Permission denied (password).',
+        'The host refused the password.',
       )
       await data(await send('PUT', '/ssh/hosts/pw', pw(`${canary}-2`)))
       expect((await auditEvents.latest('system.ssh_host_changed'))?.detail).toMatchObject({

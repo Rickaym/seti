@@ -43,7 +43,7 @@ import { homeExcluded, type SandboxContext, sandboxHiddenPaths } from './sandbox
 import { SSH_AGENT_SOCKET, stopSshAgent } from './ssh-agent.js'
 import { stopSshMasters } from './ssh-masters.js'
 import { loopbackUrl, readLoopback, type LoopbackAt } from './task-loopback.js'
-import { closeTaskProxy, openModelProxy, openTaskSsh, sandboxCaPublic, startProxy } from './task-proxy.js'
+import { closeTaskProxy, mastersAgent, openModelProxy, openTaskSsh, sandboxCaPublic, startProxy } from './task-proxy.js'
 import { toolShellEnv } from './tool-shell.js'
 
 const PROXY_URL = `http://127.0.0.1:${String(PROXY_PORT)}`
@@ -266,6 +266,7 @@ interface ReachAt {
 async function sandboxSsh(taskId: string, plan: SshPlan | null, at: ReachAt) {
   if (plan === null) {
     await stopSshAgent(taskId)
+    await stopSshAgent(mastersAgent(taskId))
     await stopSshMasters(taskId)
     return null
   }

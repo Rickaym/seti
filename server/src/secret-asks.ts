@@ -70,8 +70,10 @@ export const secretAnswers = {
   'ssh.passwords': async (taskId: string): Promise<NodeAnswer<'ssh.passwords'>> => ({
     passwords: await masterLogins((await taskSsh(taskId)).hosts),
   }),
-  'ssh.refused': async (_taskId: string, ask: NodeAsk<'ssh.refused'>): Promise<NodeAnswer<'ssh.refused'>> => {
-    await noteRefusal(ask.alias, ask.digest, ask.reason)
+  'ssh.refused': async (taskId: string, ask: NodeAsk<'ssh.refused'>): Promise<NodeAnswer<'ssh.refused'>> => {
+    if ((await taskSsh(taskId)).hosts.some((host) => host.alias === ask.alias)) {
+      await noteRefusal(ask.alias, ask.digest, ask.reason)
+    }
     return {}
   },
 }

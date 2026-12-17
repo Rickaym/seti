@@ -75,7 +75,11 @@ export async function masterLogins(hosts: readonly SshHostRow[]): Promise<Master
   const logins = await Promise.all(
     hosts.map(async (host) => {
       const password = refused.has(host.alias) ? null : await passwordOf(host)
-      return password === null ? null : { alias: host.alias, password, digest: chainDigest(hosts, host.alias, known) }
+      if (password === null) {
+        return null
+      }
+      const { alias, user, hostname } = host
+      return { alias, user, hostname, password, digest: chainDigest(hosts, alias, known) }
     }),
   )
   return logins.filter((login) => login !== null)

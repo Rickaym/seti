@@ -8,7 +8,7 @@ import { addKey, clearSsh } from './support/ssh.js'
 async function refuse(alias: string): Promise<void> {
   const db = openSeedDb()
   await db.run(
-    "UPDATE ssh_host SET login_refused = 'Permission denied (password).', login_refused_at = ? WHERE alias = ?",
+    "UPDATE ssh_host SET login_refused = 'The host refused the password.', login_refused_at = ? WHERE alias = ?",
     new Date().toISOString(),
     alias,
   )
@@ -68,7 +68,7 @@ test.describe('a password ssh host', () => {
     await expect(main.getByRole('listitem', { name: 'sftp-box' })).toContainText('Login stopped')
     await page.goto('/#settings/ssh/sftp-box')
     const stopped = main.getByRole('region', { name: 'Connection', exact: true }).getByRole('status')
-    await expect(stopped).toContainText('Seti stopped logging in with it: Permission denied (password).')
+    await expect(stopped).toContainText('Seti stopped logging in with it: The host refused the password.')
     await expect(stopped).toContainText('Type the password again and save, or run Check host.')
     const replace = main
       .getByRole('region', { name: 'Connection', exact: true })

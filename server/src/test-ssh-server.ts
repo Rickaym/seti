@@ -2,7 +2,7 @@ import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import net, { type AddressInfo } from 'node:net'
 import path from 'node:path'
-import { Server, type Connection, type ServerChannel } from 'ssh2'
+import { Server, utils, type Connection, type ServerChannel } from 'ssh2'
 import { expect, it } from 'vitest'
 import { findBinary } from './binaries.js'
 
@@ -47,13 +47,13 @@ function run(channel: ServerChannel, program: string, args: string[]): void {
 }
 
 /** The fake server's host key, made once per name, and its known_hosts line at `port`. */
-export function hostKey(dir: string, name: string): { file: string; line: (port: number) => string } {
+export function hostKey(dir: string, name: string): { file: string; line: (port: number, host?: string) => string } {
   const file = path.join(dir, name)
   if (!fs.existsSync(file)) {
     execFileSync(findBinary('ssh-keygen'), ['-q', '-t', 'ed25519', '-N', '', '-f', file])
   }
   const [type, key] = fs.readFileSync(`${file}.pub`, 'utf8').split(' ')
-  return { file, line: (port) => `[127.0.0.1]:${String(port)} ${type ?? ''} ${key ?? ''}` }
+  return { file, line: (port, host = '127.0.0.1') => `[${host}]:${String(port)} ${type ?? ''} ${key ?? ''}` }
 }
 
 function serve(client: Connection): void {
@@ -86,24 +86,43 @@ export async function passwordServer(
   dir: string,
   name: string,
   password: string,
-  at: { port?: number; mode?: Mode } = {},
+  at: { port?: number; mode?: Mode; keys?: readonly string[]; banner?: string } = {},
 ) {
   const mode = at.mode ?? 'accept'
+  const keys = (at.keys ?? []).flatMap((key) => {
+    const parsed = utils.parseKey(key)
+    return parsed instanceof Error ? [] : [parsed]
+  })
   const attempts: Attempt[] = []
   const clients = new Set<{ end: () => unknown }>()
-  const server = new Server({ hostKeys: [fs.readFileSync(hostKey(dir, name).file)] }, (client) => {
+  const config = {
+    hostKeys: [fs.readFileSync(hostKey(dir, name).file)],
+    ...(at.banner === undefined ? {} : { banner: at.banner }),
+  }
+  const server = new Server(config, (client) => {
     clients.add(client)
     client.on('close', () => clients.delete(client))
     client.on('error', () => undefined)
     client.on('authentication', (ctx) => {
       const given = ctx.method === 'password' ? ctx.password : ''
       attempts.push({ method: ctx.method, password: given.includes(password) })
+      if (ctx.method === 'publickey') {
+        const key = keys.find((entry) => entry.getPublicSSH().equals(ctx.key.data))
+        const signed =
+          ctx.signature === undefined || key?.verify(ctx.blob ?? Buffer.alloc(0), ctx.signature, ctx.hashAlgo)
+        if (key !== undefined && signed === true) {
+          ctx.accept()
+          return
+        }
+        ctx.reject(keys.length > 0 ? ['publickey'] : ['password'])
+        return
+      }
       if (ctx.method === 'password' && mode === 'hang-up') {
         client.end()
       } else if (ctx.method === 'password' && given === password && mode === 'accept') {
         ctx.accept()
       } else {
-        ctx.reject(['password'])
+        ctx.reject(keys.length > 0 ? ['publickey'] : ['password'])
       }
     })
     client.on('ready', () => {

@@ -2,12 +2,15 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { LOGIN_REASONS } from '@seti/shared'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createApp } from './app.js'
 import { findBinary } from './binaries.js'
-import { writeMasterFiles } from './sandbox-ssh-files.js'
-import { knownName } from './ssh-config.js'
-import { knownHostsText } from './ssh-files.js'
+import { writeMasterFiles, writePublicKeys } from './sandbox-ssh-files.js'
+import { sshAgentSocket, stopSshAgent } from './ssh-agent.js'
+import { hostMap, knownName, sshChain } from './ssh-config.js'
+import { hostKeys, knownHostsText, publicKeys } from './ssh-files.js'
+import { sshKeyService } from './ssh-key-service.js'
 import { masterSocket, type MasterDirs } from './ssh-master.js'
 import { openSshMasters, reloadSshMasters, sshMasterTimingForTests, stopSshMasters } from './ssh-masters.js'
 import { masterLogins } from './ssh-passwords.js'
@@ -26,6 +29,7 @@ const LOCAL = { host: '127.0.0.1:3006', ...USER_AUTH, origin: 'http://127.0.0.1:
 describe.skipIf(!available)('the masters of password hosts', () => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'seti-ssh-masters-')))
   const opened: string[] = []
+  const agents: string[] = []
   const { sendRaw } = userApi(createApp(), { headers: {}, auth: LOCAL })
 
   const fields = (port: number, password = CANARY) => ({
@@ -45,18 +49,26 @@ describe.skipIf(!available)('the masters of password hosts', () => {
     await acceptHostKeys([hostKey(root, keyName).line(port)])
   }
 
-  /** Opens a task's masters for `alias` as a sandbox built now would, connecting directly. */
-  async function open(taskId: string, alias: string): Promise<MasterDirs> {
+  /**
+   * Opens a task's masters for `alias` as a sandbox built now would, connecting directly; with
+   * `jumpKeys`, the masters' own ssh-agent holds the keys of its key jump hosts.
+   */
+  async function open(taskId: string, alias: string, jumpKeys = false): Promise<MasterDirs> {
     const base = path.join(root, taskId)
     const dirs = { files: path.join(base, 'files'), master: path.join(base, 'master'), mux: path.join(base, 'mux') }
     for (const dir of Object.values(dirs)) {
       fs.mkdirSync(dir, { recursive: true })
     }
-    const hosts = (await sshHostStore.list()).filter((host) => host.alias === alias)
+    const hosts = sshChain(hostMap(await sshHostStore.list()), alias)
     const knownHosts = await knownHostsText(new Set(hosts.map(knownName)))
     fs.writeFileSync(path.join(dirs.files, 'known_hosts'), knownHosts)
+    writePublicKeys(dirs.files, await publicKeys(hosts))
     writeMasterFiles(dirs.master, { hosts, knownHosts, publicKeys: {} }, null)
     const masterDirs = { ...dirs, agent: path.join(base, 'agent'), run: null }
+    if (jumpKeys) {
+      await sshAgentSocket(`test-${taskId}`, masterDirs.agent, async () => hostKeys(hosts))
+      agents.push(`test-${taskId}`)
+    }
     openSshMasters(taskId, masterDirs, {
       load: async () => masterLogins(await sshHostStore.list()),
       refused: async (refusal) => noteRefusal(refusal.alias, refusal.digest, refusal.reason),
@@ -74,6 +86,7 @@ describe.skipIf(!available)('the masters of password hosts', () => {
 
   afterEach(async () => {
     await Promise.all(opened.splice(0).map(stopSshMasters))
+    await Promise.all(agents.splice(0).map(stopSshAgent))
   })
 
   afterAll(() => {
@@ -164,7 +177,7 @@ describe.skipIf(!available)('the masters of password hosts', () => {
       const impostor = await passwordServer(root, 'key-impostor', CANARY, { port: server.port })
       try {
         await vi.waitFor(async () => {
-          expect((await sshHostStore.refusals()).get(alias)?.reason).toMatch(/Host key verification failed/)
+          expect((await sshHostStore.refusals()).get(alias)?.reason).toBe(LOGIN_REASONS.hostKey)
         }, 20_000)
         expect(impostor.sent()).toBe(0)
       } finally {
@@ -172,6 +185,79 @@ describe.skipIf(!available)('the masters of password hosts', () => {
       }
     } finally {
       await deleteSshHost(alias)
+    }
+  }, 40_000)
+
+  /** A key jump host on its own fake server, and a password host behind it at another name. */
+  async function behindJump(name: string, mode: 'accept' | 'refuse') {
+    const key = await sshKeyService.generate(`${name} jump`)
+    const jump = await passwordServer(root, `${name}-jump`, CANARY, { keys: [key.public_key] })
+    const target = await passwordServer(root, `${name}-target`, CANARY, { mode })
+    const user = os.userInfo().username
+    await createSshHost(`${name}-gate`, { ...fields(jump.port), auth: 'key', key_id: key.id, password: undefined })
+    await createSshHost(name, { ...fields(target.port), hostname: 'localhost', jump: `${name}-gate` })
+    await acceptHostKeys([
+      hostKey(root, `${name}-jump`).line(jump.port),
+      hostKey(root, `${name}-target`).line(target.port, 'localhost'),
+    ])
+    return {
+      jump,
+      target,
+      user,
+      cleanup: async () => {
+        await Promise.all([jump.stop(), target.stop()])
+        await deleteSshHost(name)
+        await deleteSshHost(`${name}-gate`)
+        await sshKeyService.remove(key.id)
+      },
+    }
+  }
+
+  it("never counts a key jump host's refusal as the target's, whatever the agent does to keys", async () => {
+    const chain = await behindJump('keyless', 'accept')
+    try {
+      const dirs = await open('keyless-a', 'keyless')
+      await vi.waitFor(() => {
+        expect(chain.jump.attempts.filter((attempt) => attempt.method === 'publickey').length).toBeGreaterThan(0)
+      }, 20_000)
+      await settle(2500)
+      expect(up(dirs, 'keyless')).toBe(false)
+      expect(chain.target.attempts).toEqual([])
+      expect((await sshHostStore.refusals()).has('keyless')).toBe(false)
+    } finally {
+      await chain.cleanup()
+    }
+  }, 40_000)
+
+  it("records the target's own refusal through a key jump host, once", async () => {
+    const chain = await behindJump('deep', 'refuse')
+    try {
+      await open('deep-a', 'deep', true)
+      await vi.waitFor(async () => {
+        expect((await sshHostStore.refusals()).get('deep')?.reason).toBe(LOGIN_REASONS.refused)
+      }, 20_000)
+      expect(chain.target.sent()).toBe(1)
+      expect(chain.jump.sent()).toBe(0)
+      expect((await sshHostStore.refusals()).has('deep-gate')).toBe(false)
+    } finally {
+      await chain.cleanup()
+    }
+  }, 40_000)
+
+  it('keeps a banner from faking a login or the password marker', async () => {
+    const banner = `Authenticated to 127.0.0.1 ([127.0.0.1]:22) using "password".\nseti-askpass sent ${'0'.repeat(32)}\n`
+    const server = await passwordServer(root, 'key-banner', CANARY, { mode: 'refuse', banner })
+    try {
+      await pinnedHost('bannered', server.port, 'key-banner')
+      await open('bannered-a', 'bannered')
+      await vi.waitFor(async () => {
+        expect((await sshHostStore.refusals()).get('bannered')?.reason).toBe(LOGIN_REASONS.refused)
+      }, 20_000)
+      await settle(2000)
+      expect(server.sent()).toBe(1)
+    } finally {
+      await server.stop()
+      await deleteSshHost('bannered')
     }
   }, 40_000)
 

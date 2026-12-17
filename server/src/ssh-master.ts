@@ -1,13 +1,22 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Readable, Writable } from 'node:stream'
+import type { LoginReason } from '@seti/shared'
 import { findBinary } from './binaries.js'
 import { bridgeScript } from './sandbox-bridge.js'
 import { SANDBOX_SSH_AGENT, SANDBOX_SSH_MUX } from './sandbox-home.js'
 import { SANDBOX_RUN } from './sandbox-mounts.js'
 import { SSH_AGENT_SOCKET } from './ssh-agent.js'
+import {
+  launchVerdict,
+  probeVerdict,
+  sentLine,
+  type Method,
+  type ProbeVerdict,
+  type Target,
+} from './ssh-master-signals.js'
 
 /** Where a master's sandbox shows the task's public keys and known_hosts. */
 export const MASTER_FILES = '/run/seti-ssh-files'
@@ -22,13 +31,6 @@ export const MASTER_HOSTS = 'hosts'
 
 /** The file name of a master's control socket in its own folder. */
 const SOCKET = 's'
-/** What askpass writes to ssh's stderr once it handed the password over. */
-const SENT = 'seti: the password was handed to ssh'
-/** What ssh at LogLevel VERBOSE writes once the host took the login. */
-const AUTHENTICATED = 'Authenticated to '
-/** Lines ssh writes that say nothing about why it stopped. */
-const NOISE = [SENT, AUTHENTICATED, 'Transferred: ', 'Bytes per second: ', 'Warning: Permanently added']
-
 const READY_TIMEOUT_MS = 30_000
 const STDERR_CAP = 4096
 
@@ -52,24 +54,23 @@ export interface MasterDirs {
   run: string | null
 }
 
-/** Hands ssh the password once, then empties the file, so it lives only through the login. */
-const ASKPASS = [
-  '#!/bin/sh',
-  `f=${ASKPASS_DIR}/password`,
-  '[ -s "$f" ] || exit 1',
-  'cat "$f"',
-  ': > "$f"',
-  `echo '${SENT}' >&2`,
-  '',
-].join('\n')
+/** Hands ssh the password once, then empties the file and says so with this launch's nonce. */
+const askpassScript = (nonce: string) =>
+  [
+    '#!/bin/sh',
+    `f=${ASKPASS_DIR}/password`,
+    '[ -s "$f" ] || exit 1',
+    'cat "$f"',
+    ': > "$f"',
+    `echo '${sentLine(nonce)}' >&2`,
+    '',
+  ].join('\n')
 
 /** What every run of ssh here holds to whatever its config says: pinned keys and no key login. */
 const PINNED = ['StrictHostKeyChecking=yes', 'UpdateHostKeys=no', 'PubkeyAuthentication=no', 'ForwardAgent=no']
 
 /** The probe asks the host which login methods it offers and sends nothing. */
-const PROBE = [...PINNED, 'BatchMode=yes', 'PreferredAuthentications=password,keyboard-interactive']
-
-type Method = 'password' | 'keyboard-interactive'
+const PROBE = [...PINNED, 'BatchMode=yes', 'PreferredAuthentications=password,keyboard-interactive', 'LogLevel=ERROR']
 
 /** One login attempt by the one method chosen, then a socket for the agent's ssh. */
 const masterOptions = (method: Method) => [
@@ -123,17 +124,6 @@ function bwrapArgs(dirs: MasterDirs, own: string | null): string[] {
   ]
 }
 
-/** The last line ssh wrote that says why it stopped, without notes on added keys or askpass's. */
-const failureOf = (stderr: string) =>
-  stderr
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line !== '' && !NOISE.some((noise) => line.startsWith(noise)))
-    .at(-1)
-    ?.slice(0, 300) ?? 'ssh stopped without saying why'
-
-const HOST_KEY_REFUSED = /Host key verification failed|REMOTE HOST IDENTIFICATION HAS CHANGED/
-
 /** ssh in the master's sandbox, its stderr kept to its last few kilobytes. */
 function sandboxedSsh(dirs: MasterDirs, own: string | null, ssh: readonly string[]) {
   const script = bridgeScript(findBinary('setpriv'), findBinary('socat'), dirs.run !== null)
@@ -160,13 +150,10 @@ const exitOf = async (child: ChildProcess) =>
         })
       })
 
-/** Why a login cannot start, with `final` when no retry fixes it; or the one method to use. */
-type Probe = { method: Method } | { failure: string; final: boolean }
-
 /** Asks the host for its login methods in batch mode, so nothing is sent; checks the pinned key. */
-async function probe(alias: string, dirs: MasterDirs): Promise<Probe> {
+async function probe(target: MasterTarget, dirs: MasterDirs): Promise<ProbeVerdict> {
   const ssh = [findBinary('ssh'), '-F', `${MASTER_DIR}/${MASTER_CONFIG}`, ...flags(PROBE)]
-  const run = sandboxedSsh(dirs, null, [...ssh, '-o', 'ControlPath=none', '--', alias, 'true'])
+  const run = sandboxedSsh(dirs, null, [...ssh, '-o', 'ControlPath=none', '--', target.alias, 'true'])
   run.askpass.end()
   run.secret.end()
   const timer = setTimeout(() => {
@@ -174,30 +161,18 @@ async function probe(alias: string, dirs: MasterDirs): Promise<Probe> {
   }, READY_TIMEOUT_MS)
   await exitOf(run.child)
   clearTimeout(timer)
-  const said = run.stderr()
-  if (HOST_KEY_REFUSED.test(said)) {
-    return { failure: failureOf(said), final: true }
-  }
-  const offered = /Permission denied \(([^)]*)\)/.exec(said)?.[1]?.split(',') ?? null
-  if (offered === null) {
-    return { failure: failureOf(said), final: false }
-  }
-  if (offered.includes('password')) {
-    return { method: 'password' }
-  }
-  if (offered.includes('keyboard-interactive')) {
-    return { method: 'keyboard-interactive' }
-  }
-  return { failure: `The host does not take a password; it offers ${offered.join(', ')}`, final: true }
+  return probeVerdict(run.stderr(), target)
 }
 
-/**
- * How a start ended: logged in, or why not. `final` marks what no retry fixes: ssh took the
- * password and the host refused it, or the host key or the login methods refuse it first.
- */
+/** The host a master logs in to: its alias, and the user and host name ssh names it by. */
+export interface MasterTarget extends Target {
+  alias: string
+}
+
+/** How a start ended: logged in, or Seti's reason why not, `final` when no retry fixes it. */
 interface MasterResult {
   ok: boolean
-  detail: string
+  reason: LoginReason | null
   final: boolean
   /** The host took the login, though the master stopped before Seti saw its socket. */
   loggedIn: boolean
@@ -207,8 +182,8 @@ export interface StartedMaster {
   result: MasterResult
   /** The running master once logged in; null otherwise. */
   child: ChildProcess | null
-  /** Why it stopped, from the last line ssh wrote. */
-  failure: () => string
+  /** The method it logged in with, to skip the probe next time; null when it did not. */
+  method: Method | null
 }
 
 /** Whether the master's own socket came up: in its fresh folder, and ssh did not find one there. */
@@ -224,39 +199,42 @@ async function untilReady(child: ChildProcess, socket: string, stderr: () => str
 }
 
 /**
- * Logs in to `alias` once from a sandbox of its own: a probe without the password learns the one
- * method to use, then ssh gets the password through askpass, which empties its file.
+ * Logs in once from a sandbox of its own: a probe without the password learns the one method to
+ * use, unless the last login's is known, then ssh gets the password through askpass, which
+ * empties its file.
  */
-export async function startMaster(alias: string, password: string, dirs: MasterDirs): Promise<StartedMaster> {
-  const own = muxName(alias)
+export async function startMaster(
+  target: MasterTarget,
+  password: string,
+  dirs: MasterDirs,
+  known: Method | null = null,
+): Promise<StartedMaster> {
+  const own = muxName(target.alias)
   fs.mkdirSync(path.join(dirs.mux, own), { recursive: true, mode: 0o700 })
-  const socket = masterSocket(dirs.mux, alias)
+  const socket = masterSocket(dirs.mux, target.alias)
   fs.rmSync(socket, { force: true })
-  const found = await probe(alias, dirs)
-  if ('failure' in found) {
-    const result = { ok: false, detail: found.failure, final: found.final, loggedIn: false }
-    return { result, child: null, failure: () => '' }
+  const found = known === null ? await probe(target, dirs) : { method: known }
+  if ('reason' in found) {
+    return {
+      result: { ok: false, reason: found.reason, final: found.final, loggedIn: false },
+      child: null,
+      method: null,
+    }
   }
+  const nonce = randomBytes(16).toString('hex')
   const ssh = [findBinary('ssh'), '-F', `${MASTER_DIR}/${MASTER_CONFIG}`, '-M', '-N']
   const options = [...masterOptions(found.method), `ControlPath=${SANDBOX_SSH_MUX}/${own}/${SOCKET}`]
-  const run = sandboxedSsh(dirs, own, [...ssh, ...flags(options), '--', alias])
-  run.askpass.end(ASKPASS)
+  const run = sandboxedSsh(dirs, own, [...ssh, ...flags(options), '--', target.alias])
+  run.askpass.end(askpassScript(nonce))
   run.secret.end(`${password}\n`)
-  const failure = () => failureOf(run.stderr())
   if (await untilReady(run.child, socket, run.stderr)) {
-    return {
-      result: { ok: true, detail: `Logged in with its ${found.method}`, final: false, loggedIn: true },
-      child: run.child,
-      failure,
-    }
+    const result = { ok: true, reason: null, final: false, loggedIn: true }
+    return { result, child: run.child, method: found.method }
   }
   run.child.kill('SIGTERM')
   await exitOf(run.child)
   fs.rmSync(socket, { force: true })
-  const said = run.stderr()
-  const loggedIn = said.includes(AUTHENTICATED)
-  const final = !loggedIn && (said.includes(SENT) || HOST_KEY_REFUSED.test(said))
-  return { result: { ok: false, detail: failure(), final, loggedIn }, child: null, failure }
+  return { result: { ok: false, ...launchVerdict(run.stderr(), nonce) }, child: null, method: null }
 }
 
 /** Stops a master and waits until its sandbox is gone, so no old socket outlives it. */
