@@ -8,6 +8,7 @@ export const TUNES = {
   tokenHost: 'accounts.tunes.test',
   apiHost: 'api.tunes.test',
   path: '/v1/now',
+  imageHost: 'i.tunes.test',
 } as const
 
 /** The user's client ID; like every value here it must never reach a mod, a log or the audit. */
@@ -30,7 +31,7 @@ export interface SeenRequest {
 export interface Answer {
   status: number
   headers?: Record<string, string>
-  body?: string
+  body?: string | Buffer
 }
 
 interface Grant {
@@ -72,8 +73,15 @@ function createTunes() {
     /** How long it waits before answering, by host; an aborted request fails at once. */
     delays: new Map<string, number>(),
     addresses: new Map<string, string[]>(),
+    /** What its image host answers any GET. */
+    image: (): Answer => ({ status: 404 }),
     /** The hosts and API path it answers as, the sample's made-up service unless a test names others. */
-    hosts: { token: TUNES.tokenHost as string, api: TUNES.apiHost as string, path: TUNES.path as string },
+    hosts: {
+      token: TUNES.tokenHost as string,
+      api: TUNES.apiHost as string,
+      path: TUNES.path as string,
+      image: TUNES.imageHost as string,
+    },
   }
   const mint = (renewal = false) => {
     service.count += 1
@@ -114,6 +122,9 @@ function createTunes() {
     }
     if (seen.host === service.hosts.token && seen.method === 'POST' && seen.path === '/api/token') {
       return token(new URLSearchParams(seen.body))
+    }
+    if (seen.host === service.hosts.image && seen.method === 'GET') {
+      return service.image()
     }
     if (seen.host === service.hosts.api && seen.method === 'GET' && seen.path.startsWith(service.hosts.path)) {
       return seen.headers.authorization === `Bearer ${service.access}` ? service.playing() : json(401, {})

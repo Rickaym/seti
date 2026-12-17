@@ -5,11 +5,12 @@ import { presenceOf, sourceStatus, type Presence, type Provider, type SourceStat
 import { readingsCache } from './readings.js'
 import { candidatesOf, savePick, storedPick, withOwnAnswers, type SelfCandidate, type SelfPick } from './self.js'
 import manifest from './seti-mod.json' with { type: 'json' }
-import { listeningReader, SPOTIFY, spotifyRead, type ListeningReader } from './spotify.js'
+import { listeningReader, SPOTIFY, spotifySource, type ListeningReader } from './spotify.js'
 import { wisprProvider } from './wispr.js'
 
 const DAY_MAX_MS = 26 * 3_600_000
 const ID_MAX = 300
+const COVER_ID = /^[a-z0-9]{1,16}-\d{1,9}$/
 
 /** The day the UI shows, from its own time zone: `from` and `to` as instants, at most 26 hours. */
 function dayOf(query: Readonly<Record<string, string>>): { start: number; end: number } | null {
@@ -82,25 +83,38 @@ function dayReader(api: ServerModApi) {
   }
 }
 
-/** What plays on Spotify, or a made-up track under `SETI_RICH_STATUS_DEMO=1`, never both. */
+/** What plays on Spotify, or made-up tracks under `SETI_RICH_STATUS_DEMO=1`, never both. */
 function musicReader(api: ServerModApi): ListeningReader {
-  return api.env('DEMO') === '1'
-    ? listeningReader(demoMusic, 'Spotify', true)
-    : listeningReader(spotifyRead(api.oauth), 'Spotify')
+  return listeningReader(api.env('DEMO') === '1' ? demoMusic() : spotifySource(api.oauth))
+}
+
+/** Whether Spotify may be read now: the user's switch is on and Seti holds a sign-in it would use. */
+async function musicOn(api: ServerModApi): Promise<boolean> {
+  const on = (await api.settings.get()).spotify === true
+  return on && (api.env('DEMO') === '1' || (await api.oauth.connected(SPOTIFY)))
 }
 
 /**
- * What plays now while the user's Spotify switch is on and Seti holds a sign-in it would use;
- * once the switch is off or the user disconnects, it forgets what it read at once.
+ * What plays now while the user's Spotify switch is on and Seti holds a sign-in it would use,
+ * and while it plays, how long until Seti reads again, so the view asks just then. Once the
+ * switch is off or the user disconnects, it forgets what it read at once.
  */
 async function listeningNow(api: ServerModApi, music: ListeningReader, now: number) {
-  const on = (await api.settings.get()).spotify === true
-  const signedIn = api.env('DEMO') === '1' || (on && (await api.oauth.connected(SPOTIFY)))
-  if (!on || !signedIn) {
+  if (!(await musicOn(api))) {
     music.forget()
+    return { listening: null, next_in_ms: null }
+  }
+  const listening = await music.listening(now)
+  return { listening, next_in_ms: listening?.playing === true ? music.nextIn(now) : null }
+}
+
+/** The cover the id names as an image the page draws, while it is still what plays. */
+async function coverNow(api: ServerModApi, music: ListeningReader, id: unknown) {
+  if (typeof id !== 'string' || !COVER_ID.test(id) || !(await musicOn(api))) {
     return null
   }
-  return music.listening(now)
+  const image = await music.cover(id)
+  return image === null ? null : `data:${image.type};base64,${image.base64}`
 }
 
 /** What the You row reads: the pick, the name it stands for now, and the list when asked. */
@@ -158,9 +172,11 @@ export const richStatusServer = defineMod({
         ? { status: 400, body: 'Send from and to as the start and end of your day, at most 26 hours apart' }
         : { body: await day.presence(Date.now(), range) }
     })
-    api.route('GET', '/listening', async () => ({
-      body: { listening: await listeningNow(api, day.music, Date.now()) },
-    }))
+    api.route('GET', '/listening', async () => ({ body: await listeningNow(api, day.music, Date.now()) }))
+    api.route('GET', '/cover', async ({ query }) => {
+      const cover = await coverNow(api, day.music, query.id)
+      return cover === null ? { status: 404, body: 'No cover for that id plays now' } : { body: { cover } }
+    })
     api.route('GET', '/sources', async () => {
       const spotify = (await api.settings.get()).spotify === true
       return { body: { sources: [...(await day.sources(Date.now())), day.music.status(spotify)] } }

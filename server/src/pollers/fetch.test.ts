@@ -140,6 +140,15 @@ describe('createPollFetch', () => {
     await expect(strict({ url: `${base()}/`, init: {} }, signal)).rejects.toThrow('private or local')
   })
 
+  it('hands back the bytes of a binary fetch as base64, and refuses one that carries secrets', async () => {
+    const fetch = createPollFetch(config({ secrets: new Map(), binary: true }))
+    const answer = await fetch({ url: `${base()}/kb`, init: {} }, signal)
+    expect(Buffer.from(answer.body, 'base64').toString()).toBe('x'.repeat(900))
+    expect(() => createPollFetch(config({ binary: true }))).toThrow(
+      'A binary fetch carries no secrets, since its body is never redacted',
+    )
+  })
+
   it('stops reading a response over its size limit', async () => {
     const fetch = createPollFetch(config())
     await expect(fetch({ url: `${base()}/big`, init: {} }, signal)).rejects.toThrow('The response is over')

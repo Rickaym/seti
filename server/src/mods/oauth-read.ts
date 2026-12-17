@@ -9,6 +9,7 @@ import { requireOp, type ModCall } from './capabilities.js'
 import { hintOf, outcomeOf, ProviderAnswered } from './oauth-answer.js'
 import { freshTokens, sameGrant } from './oauth-held.js'
 import { headerOf, oauthDeadline, sendOauth } from './oauth-http.js'
+import { fetchImage } from './oauth-image.js'
 import { loggedPath, readTarget } from './oauth-paths.js'
 import { oauthStore, type OauthKey } from './oauth-store.js'
 import { signInAgain } from './oauth-tokens.js'
@@ -134,41 +135,62 @@ function declared(manifest: ModManifest, id: unknown): ModOauthProvider | undefi
   return grant?.name === 'oauth.read' ? grant.providers.find((one) => one.id === id) : undefined
 }
 
+/** Refuses an image fetch unless the user holds a sign-in whose consent named its host. */
+async function requireSignIn(mod: string, provider: ModOauthProvider): Promise<void> {
+  const held = await oauthStore.tokens({ mod, provider: provider.id })
+  if (held === null || !sameGrant(held, provider)) {
+    throw new HttpError(409, `Connect ${provider.label} before the ${mod} mod fetches its images`)
+  }
+}
+
+/** Refuses a read or an image a delegate set going: the EA, an agent or another mod. */
+function refuseDelegate(modId: string): void {
+  if (delegateAsked()) {
+    throw new HttpError(403, `The ${modId} mod reads through sign-ins Seti holds only for you, never for a delegate`)
+  }
+}
+
 /**
  * The oauth.read capability. Only the mod's own code reads, for the user: a read the EA, an
  * agent or a mod set going, by the mod's route or command or an event, is refused.
  */
 export function oauthApi(manifest: ModManifest, run: Run): ModOauthApi {
   const modId = manifest.id
+  /** Runs one read or image fetch under the grant and logs its outcome under `path`. */
+  const logged = async <T>(provider: unknown, path: string, work: (call: ModCall) => Promise<T>): Promise<T> => {
+    const known = declared(manifest, provider)
+    const read: Read = {
+      modId,
+      provider: known === undefined ? 'a provider it was not granted' : known.id,
+      path,
+      started: Date.now(),
+    }
+    try {
+      refuseDelegate(modId)
+      const result = await run(async () => work(requireOp('oauth.read')))
+      await logRead(read, 'ok')
+      return result
+    } catch (e) {
+      const refusal = e instanceof HttpError ? e : new HttpError(502, `Seti could not read through ${read.provider}`)
+      await logRead(read, outcomeOf(refusal))
+      throw refusal
+    }
+  }
   return {
     connected: async (provider) => {
       const known = declared(manifest, provider)
       const held = known === undefined ? null : await oauthStore.tokens({ mod: modId, provider: known.id })
       return held !== null && known !== undefined && sameGrant(held, known)
     },
-    read: async (provider, path, query) => {
-      const known = declared(manifest, provider)
-      const read: Read = {
-        modId,
-        provider: known === undefined ? 'a provider it was not granted' : known.id,
-        path: loggedPath(known, path),
-        started: Date.now(),
-      }
-      try {
-        if (delegateAsked()) {
-          throw new HttpError(
-            403,
-            `The ${modId} mod reads through sign-ins Seti holds only for you, never for a delegate`,
-          )
-        }
-        const result = await run(async () => readOnce(requireOp('oauth.read'), provider, path, query))
-        await logRead(read, 'ok')
-        return result
-      } catch (e) {
-        const refusal = e instanceof HttpError ? e : new HttpError(502, `Seti could not read through ${read.provider}`)
-        await logRead(read, outcomeOf(refusal))
-        throw refusal
-      }
-    },
+    read: async (provider, path, query) =>
+      logged(provider, loggedPath(declared(manifest, provider), path), async (call) =>
+        readOnce(call, provider, path, query),
+      ),
+    image: async (provider, url) =>
+      logged(provider, 'an image', async (call) => {
+        const granted = grantedProvider(call, provider)
+        await requireSignIn(modId, granted)
+        return fetchImage(modId, granted, url)
+      }),
   }
 }

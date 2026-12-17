@@ -1,8 +1,8 @@
 {
   "id": "rich-status",
   "name": "Rich status",
-  "version": "0.3.0",
-  "seti": "^1.54",
+  "version": "0.4.0",
+  "seti": "^1.56",
   "description": "Shows what you are doing now from your calendar and Spotify, as a card above the EA, to you alone.",
   "author": "Seti",
   "icon": "calendar",
@@ -30,7 +30,11 @@
               "path": "/v1/me/player/currently-playing",
               "query": ["additional_types"]
             }
-          ]
+          ],
+          "images": {
+            "host": "i.scdn.co",
+            "folder": "/image/"
+          }
         }
       ]
     }
@@ -85,6 +89,12 @@
       {
         "method": "GET",
         "path": "/listening",
+        "userOnly": true,
+        "eaReason": "What you listen to is yours alone, so the EA sees nothing of it"
+      },
+      {
+        "method": "GET",
+        "path": "/cover",
         "userOnly": true,
         "eaReason": "What you listen to is yours alone, so the EA sees nothing of it"
       },

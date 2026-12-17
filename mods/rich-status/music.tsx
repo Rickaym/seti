@@ -6,24 +6,37 @@ import { progressAt, type Heard } from './useListening.js'
 
 const TITLE_TRACK = 'rich-status.title'
 
-/** The cover drawn by Seti, since it loads nothing from outside: a note, or a podcast's mark. */
-function MusicTile({ heard, small = false }: { heard: Heard; small?: boolean }) {
+/** The cover Seti fetched, or a drawn tile until it loads or when there is none. */
+function MusicTile({ heard }: { heard: Heard }) {
+  const shape = 'size-10 rounded-lg'
+  if (heard.cover !== null) {
+    return (
+      <img
+        src={heard.cover}
+        alt=""
+        aria-hidden
+        draggable={false}
+        data-slot="cover"
+        className={`${shape} shrink-0 bg-secondary object-cover`}
+      />
+    )
+  }
   const Icon = heard.listening.kind === 'episode' ? Podcast : Music
   return (
     <span
       aria-hidden
-      className={
-        small
-          ? 'flex size-7 shrink-0 items-center justify-center rounded-md bg-secondary text-secondary-foreground'
-          : 'flex size-10 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground'
-      }
+      data-slot="cover-placeholder"
+      className={`${shape} flex shrink-0 items-center justify-center bg-secondary text-secondary-foreground`}
     >
-      <Icon className={small ? 'size-3.5' : 'size-4'} />
+      <Icon className="size-4" />
     </span>
   )
 }
 
-/** A thin bar of how far in it is, moved on each second by this browser's clock while it plays. */
+/**
+ * A thin bar of how far in it is, moved on each second by this browser's clock while it plays and
+ * gliding between seconds unless the user asks for less motion; a new item starts a new bar.
+ */
 function ProgressBar({ heard, now }: { heard: Heard; now: number }) {
   const { duration_ms: duration } = heard.listening
   if (duration <= 0) {
@@ -33,6 +46,7 @@ function ProgressBar({ heard, now }: { heard: Heard; now: number }) {
   const share = Math.min(100, Math.max(0, (at / duration) * 100))
   return (
     <div
+      key={`${heard.listening.title}/${heard.listening.by}`}
       role="progressbar"
       aria-label="Played"
       aria-valuemin={0}
@@ -41,8 +55,24 @@ function ProgressBar({ heard, now }: { heard: Heard; now: number }) {
       aria-valuetext={`${playTime(at)} of ${playTime(duration)}`}
       className="h-1 w-full overflow-hidden rounded-full bg-muted"
     >
-      <div className="h-full rounded-full bg-muted-foreground" style={{ width: `${share.toFixed(2)}%` }} />
+      <div
+        className="h-full rounded-full bg-muted-foreground transition-[width] duration-1000 ease-linear motion-reduce:transition-none"
+        style={{ width: `${share.toFixed(2)}%` }}
+      />
     </div>
+  )
+}
+
+/** The time played of the whole, as 1:07 / 3:45. */
+function PlayTime({ heard, now }: { heard: Heard; now: number }) {
+  const { duration_ms: duration } = heard.listening
+  if (duration <= 0) {
+    return null
+  }
+  return (
+    <span data-slot="play-time" className="shrink-0 text-meta text-muted-foreground tabular-nums">
+      {playTime(progressAt(heard, now))} / {playTime(duration)}
+    </span>
   )
 }
 
@@ -63,24 +93,21 @@ function Lines({ kit, heard, place }: { kit: ModKit; heard: Heard; place: 'card'
 
 /** The kicker: Listening or Paused, and the time played of the whole. */
 function Kicker({ heard, now }: { heard: Heard; now: number }): ReactNode {
-  const { playing, duration_ms: duration } = heard.listening
-  const at = progressAt(heard, now)
+  const { playing } = heard.listening
   return (
     <div className="flex min-w-0 items-center gap-1.5 text-meta text-muted-foreground">
       {playing ? <Music className="size-3.5" /> : <Pause className="size-3.5" />}
       <span className="font-medium">{playing ? 'Listening' : 'Paused'}</span>
-      {duration > 0 && (
-        <span className="ml-auto shrink-0 tabular-nums">
-          {playTime(at)} / {playTime(duration)}
-        </span>
-      )}
+      <span className="ml-auto">
+        <PlayTime heard={heard} now={now} />
+      </span>
     </div>
   )
 }
 
 /**
- * The card's Listening state in one row: the drawn tile, a line with Listening or Paused and the
- * artist or show over the title, and the bar under them.
+ * The card's Listening state: the cover, a line with Listening or Paused and the artist or show
+ * over the title, and under them the bar with the time played of the whole.
  */
 export function ListeningBody({ kit, heard, now }: { kit: ModKit; heard: Heard; now: number }) {
   const { playing, by, title } = heard.listening
@@ -97,7 +124,12 @@ export function ListeningBody({ kit, heard, now }: { kit: ModKit; heard: Heard; 
           <kit.ChangingText text={title} track={TITLE_TRACK} className="text-ui font-medium text-foreground" />
         </div>
       </div>
-      <ProgressBar heard={heard} now={now} />
+      <div className="flex min-w-0 items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <ProgressBar heard={heard} now={now} />
+        </div>
+        <PlayTime heard={heard} now={now} />
+      </div>
     </div>
   )
 }
@@ -108,7 +140,7 @@ export function ListeningBox({ kit, heard, now }: { kit: ModKit; heard: Heard; n
     <section aria-label="Listening" className="flex flex-col gap-2 rounded-lg border border-border p-2.5">
       <Kicker heard={heard} now={now} />
       <div className="flex min-w-0 items-center gap-2.5">
-        <MusicTile heard={heard} small />
+        <MusicTile heard={heard} />
         <Lines kit={kit} heard={heard} place="box" />
       </div>
       <ProgressBar heard={heard} now={now} />

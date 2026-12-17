@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { shownState } from './format.js'
-import { nowPlayingOf, type NowPlaying } from './listening.js'
+import { nowPlayingOf, type Listening, type NowPlaying } from './listening.js'
 import { listeningLine, playTime } from './music-format.js'
 import type { Presence, PresenceItem } from './presence.js'
 import { spotifyState } from './spotify-line.js'
-import { listeningReader, PAUSED_HIDE_MS, PLAYING_MS, QUIET_MS, type MusicRead } from './spotify.js'
+import { PLAYING_MS, QUIET_MS, type MusicRead } from './spotify-schedule.js'
+import { listeningReader, PAUSED_HIDE_MS } from './spotify.js'
 import { progressAt, type Heard } from './useListening.js'
 
 const SEC = 1000
@@ -34,14 +35,30 @@ describe("Spotify's answer", () => {
       progress_ms: 61_000,
       duration_ms: 200_000,
       key: 'track:abc',
+      coverUrl: null,
     })
+  })
+
+  it("picks the album's smallest cover at least 96 pixels wide, else its largest, or none", () => {
+    const sizes = (widths: number[]) =>
+      widths.map((width) => ({ url: `https://i.scdn.co/image/w${String(width)}`, width }))
+    const withAlbum = (widths: number[]) => track({ item: { ...track().item, album: { images: sizes(widths) } } })
+    expect(nowPlayingOf(withAlbum([640, 300, 64]))?.coverUrl).toBe('https://i.scdn.co/image/w300')
+    expect(nowPlayingOf(withAlbum([64, 32]))?.coverUrl).toBe('https://i.scdn.co/image/w64')
+    expect(
+      nowPlayingOf(track({ item: { ...track().item, album: { images: [{ url: 7 }, 'x'] } } }))?.coverUrl,
+    ).toBeNull()
+    const episode = { name: 'Part two', duration_ms: 900_000, show: { name: 'The Show', images: sizes([300]) } }
+    expect(nowPlayingOf(track({ currently_playing_type: 'episode', item: episode }))?.coverUrl).toBe(
+      'https://i.scdn.co/image/w300',
+    )
   })
 
   it('reads an episode by its show, and shows an ad, an unknown item or nothing as nothing', () => {
     const episode = { name: 'Part two', duration_ms: 900_000, show: { name: 'The Show' } }
     const read = nowPlayingOf(track({ currently_playing_type: 'episode', item: episode }))
     expect(read).toMatchObject({ kind: 'episode', title: 'Part two', by: 'The Show' })
-    expect(listeningLine({ listening: { ...read, progress_ms: 0 } as NowPlaying, heardAt: 0 })).toBe(
+    expect(listeningLine({ listening: { ...read, progress_ms: 0, cover: null } as Listening })).toBe(
       'Listening: Part two from The Show',
     )
     expect(nowPlayingOf(track({ currently_playing_type: 'ad' }))).toBeNull()
@@ -63,7 +80,8 @@ function parsedTrack(): NowPlaying {
 /** A reader over a scripted run of answers, with the clock the test moves. */
 function scripted(answers: MusicRead[]) {
   const read = vi.fn(async () => Promise.resolve(answers.shift() ?? { ok: true as const, playing: null }))
-  return { read, reader: listeningReader(read) }
+  const image = vi.fn(async (url: string) => Promise.resolve({ type: 'image/png' as const, base64: btoa(url) }))
+  return { read, image, reader: listeningReader({ read, image }) }
 }
 
 const playing = (fields: Partial<NowPlaying> = {}): MusicRead => ({
@@ -148,7 +166,7 @@ const day = (fields: Partial<Presence>): Presence => ({
 })
 
 describe('the card with music', () => {
-  const heard: Heard = { listening: parsedTrack(), heardAt: NOW }
+  const heard: Heard = { listening: { ...parsedTrack(), cover: null }, heardAt: NOW, cover: null }
 
   it('shows a meeting on now and one within ten minutes before music, and music before the rest', () => {
     expect(shownState(day({ now: meeting(-5) }), heard, NOW)?.kind).toBe('meeting')
