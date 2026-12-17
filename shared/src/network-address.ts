@@ -1,83 +1,116 @@
+import { ipv4Bytes, ipv6Bytes, ipv6Text } from './ip-text.js'
+
 /** How a network host names where it is: one DNS name, one IP address, or a small block of them. */
 export type NetworkAddressKind = 'name' | 'ip' | 'cidr'
 
 /** A CIDR covers at most this many addresses, so a host with a port range stays a small target. */
 const NETWORK_CIDR_MAX = 256
 
-const IPV4_PART = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/
-const HEX_GROUP = /^[0-9a-f]{1,4}$/
 const LABEL = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/
-const DOTTED_NUMBERS = /^[\d.]+$/
 
-function isIpv4(text: string): boolean {
-  const parts = text.split('.')
-  return parts.length === 4 && parts.every((part) => IPV4_PART.test(part))
+/** A last label resolvers read as part of a number, so the name would be an address. */
+const NUMERIC_LABEL = /^(\d+|0x[0-9a-z]*)$/
+
+const FORMS = 'Give a host name, an IP address, or a block such as 10.0.5.0/28'
+
+interface Ip {
+  v4: boolean
+  bytes: number[]
 }
 
-/** The 16-bit groups an IPv6 address spells, a trailing IPv4 as two; null if it is not one. */
-function ipv6Groups(text: string): number | null {
-  const halves = text.split('::')
-  if (halves.length > 2) {
+type Read<T> = T | { refusal: string } | null
+
+const ipText = (ip: Ip) => (ip.v4 ? ip.bytes.join('.') : ipv6Text(ip.bytes))
+
+const zeros = (bytes: readonly number[]) => bytes.every((byte) => byte === 0)
+
+/**
+ * One IP address in its one form: an IPv4-mapped IPv6 address is its IPv4 address, and an
+ * IPv4-compatible one is refused. Null when the text is not an address.
+ */
+function ipOf(text: string): Read<{ ip: Ip }> {
+  const v4 = ipv4Bytes(text)
+  if (v4 !== null) {
+    return { ip: { v4: true, bytes: v4 } }
+  }
+  const v6 = text.includes(':') ? ipv6Bytes(text) : null
+  if (v6 === null) {
     return null
   }
-  const groups = halves.flatMap((half) => (half === '' ? [] : half.split(':')))
-  const last = groups.at(-1) ?? ''
-  const tail = last.includes('.') ? last : null
-  const hex = tail === null ? groups : groups.slice(0, -1)
-  if (!hex.every((group) => HEX_GROUP.test(group)) || (tail !== null && !isIpv4(tail))) {
-    return null
+  const head = zeros(v6.slice(0, 10))
+  if (head && v6[10] === 0xff && v6[11] === 0xff) {
+    return { ip: { v4: true, bytes: v6.slice(12) } }
   }
-  const count = hex.length + (tail === null ? 0 : 2)
-  const compressed = halves.length === 2
-  return (compressed && count < 8) || (!compressed && count === 8) ? count : null
+  const special = zeros(v6.slice(12, 15)) && (v6[15] ?? 0) <= 1
+  if (head && zeros(v6.slice(10, 12)) && !special) {
+    return { refusal: 'Give the IPv4 address itself, not an IPv4-compatible IPv6 address' }
+  }
+  return { ip: { v4: false, bytes: v6 } }
 }
 
-const isIpv6 = (text: string): boolean => text.includes(':') && ipv6Groups(text) !== null
+/** The block's own first address: every bit past the prefix cleared. */
+const networkOf = (bytes: readonly number[], prefix: number) =>
+  bytes.map((byte, i) => byte & (0xff << (8 - Math.min(8, Math.max(0, prefix - i * 8)))) & 0xff)
 
-const isIp = (text: string) => isIpv4(text) || isIpv6(text)
-
-/** An exact DNS name: lower-case labels, no wildcard, not a number that looks like an address. */
-function isName(text: string): boolean {
-  if (text.length > 253 || DOTTED_NUMBERS.test(text)) {
-    return false
+/** A block in its one form, its address its own network address; or why it is refused. */
+function cidrOf(text: string): { address: string } | { refusal: string } {
+  const [addressText = '', prefixText = '', extra] = text.split('/')
+  const read = ipOf(addressText)
+  if (extra !== undefined || !/^\d{1,3}$/.test(prefixText) || read === null) {
+    return { refusal: 'Give a block as an address and a prefix, such as 10.0.5.0/28' }
   }
-  const labels = text.split('.')
-  return labels.length >= 1 && labels.every((label) => LABEL.test(label))
-}
-
-/** Why a CIDR is not one Seti takes, or null when it is. */
-function cidrRefusal(text: string): string | null {
-  const [address = '', prefixText = '', extra] = text.split('/')
+  if ('refusal' in read) {
+    return read
+  }
+  const { ip } = read
+  if (ip.v4 && addressText.includes(':')) {
+    return { refusal: 'Give an IPv4 block in IPv4 form, such as 10.0.5.0/28' }
+  }
+  const bits = ip.bytes.length * 8
   const prefix = Number(prefixText)
-  if (extra !== undefined || !/^\d{1,3}$/.test(prefixText) || !isIp(address)) {
-    return 'Give a block as an address and a prefix, such as 10.0.5.0/28'
-  }
-  const bits = isIpv4(address) ? 32 : 128
   if (prefix > bits) {
-    return `An ${bits === 32 ? 'IPv4' : 'IPv6'} prefix is at most /${String(bits)}`
+    return { refusal: `An ${ip.v4 ? 'IPv4' : 'IPv6'} prefix is at most /${String(bits)}` }
   }
   if (2 ** (bits - prefix) > NETWORK_CIDR_MAX) {
-    return `A block covers at most ${String(NETWORK_CIDR_MAX)} addresses: /${bits === 32 ? '24' : '120'} or narrower`
+    return {
+      refusal: `A block covers at most ${String(NETWORK_CIDR_MAX)} addresses: /${ip.v4 ? '24' : '120'} or narrower`,
+    }
   }
-  return null
+  const network = networkOf(ip.bytes, prefix)
+  const block = `${ipText({ ...ip, bytes: network })}/${String(prefix)}`
+  if (network.some((byte, i) => byte !== ip.bytes[i])) {
+    return { refusal: `${text} is not the start of its block; give ${block}` }
+  }
+  return { address: block }
 }
 
-/** What an address names, or null with why it is not one Seti takes. */
+/** Why a name is not one exact DNS name Seti takes, or null when it is. */
+function nameRefusal(text: string): string | null {
+  if (text.includes('*')) {
+    return 'A network host names one exact host; wildcards are not taken'
+  }
+  const labels = text.split('.')
+  if (text.length > 253 || !labels.every((label) => LABEL.test(label))) {
+    return FORMS
+  }
+  return NUMERIC_LABEL.test(labels.at(-1) ?? '')
+    ? 'A name that ends in a number reads as an address; give the address itself'
+    : null
+}
+
+/** What an address names, in its one stored form, or why Seti does not take it. */
 export function networkAddress(
   raw: string,
 ): { kind: NetworkAddressKind; address: string } | { kind: null; refusal: string } {
-  const address = raw.trim().toLowerCase().replace(/\.$/, '')
-  if (address.includes('/')) {
-    const refusal = cidrRefusal(address)
-    return refusal === null ? { kind: 'cidr', address } : { kind: null, refusal }
+  const text = raw.trim().toLowerCase().replace(/\.$/, '')
+  if (text.includes('/')) {
+    const block = cidrOf(text)
+    return 'refusal' in block ? { kind: null, refusal: block.refusal } : { kind: 'cidr', address: block.address }
   }
-  if (isIp(address)) {
-    return { kind: 'ip', address }
+  const read = ipOf(text)
+  if (read !== null) {
+    return 'refusal' in read ? { kind: null, refusal: read.refusal } : { kind: 'ip', address: ipText(read.ip) }
   }
-  if (address.includes('*')) {
-    return { kind: null, refusal: 'A network host names one exact host; wildcards are not taken' }
-  }
-  return isName(address)
-    ? { kind: 'name', address }
-    : { kind: null, refusal: 'Give a host name, an IP address, or a block such as 10.0.5.0/28' }
+  const refusal = nameRefusal(text)
+  return refusal === null ? { kind: 'name', address: text } : { kind: null, refusal }
 }

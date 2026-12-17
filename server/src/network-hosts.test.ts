@@ -5,6 +5,7 @@ import {
   parsePorts,
   rulesRefusal,
   type NetworkHostsStatus,
+  type SetiControlLevel,
   type Task,
 } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
@@ -14,6 +15,8 @@ import { capOf, capStart } from './agent-cap.js'
 import { createApp } from './app.js'
 import { sql, tasks } from './db.js'
 import { createNetworkHost } from './network-hosts.js'
+import { setiToolNamed } from './seti-tools/catalog.js'
+import { callSetiTool } from './seti-tools/server.js'
 import { auditEvents } from './store/audit.js'
 import { userApi } from './test-api.js'
 import { EA_AUTH } from './test-auth.js'
@@ -27,16 +30,17 @@ async function data<T>(res: Response): Promise<T> {
   return ((await res.json()) as { data: T }).data
 }
 
-const postgres = (alias: string, address = 'db.example.com') => ({
+const postgres = (alias: string, address = `${alias}.example.com`) => ({
   alias,
   address,
   kind: 'postgres',
   rules: [{ protocol: 'tcp', from: 5432, to: 5432 }],
 })
 
-async function newTask(): Promise<Task> {
+async function newTask(level: SetiControlLevel = 'self'): Promise<Task> {
   const id = randomUUID()
-  await tasks.insert({ id, title: `Agent ${id.slice(0, 8)}`, repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [] })
+  const title = `Agent ${id.slice(0, 8)}`
+  await tasks.insert({ id, title, repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [], seti_control: level })
   await tasks.setSandbox(id, true)
   const task = await tasks.get(id)
   if (task === undefined) {
@@ -71,6 +75,49 @@ describe('network host addresses and ports', () => {
     }
   })
 
+  /* eslint-disable sonarjs/no-hardcoded-ip -- the spellings of one address the store must fold into one */
+  it('stores each address in one form, so two spellings of it are the same', () => {
+    const stored = (text: string) => {
+      const read = networkAddress(text)
+      return read.kind === null ? read.refusal : read.address
+    }
+    for (const loopback of ['::1', '0:0:0:0:0:0:0:1', '0::1', '::0001']) {
+      expect(stored(loopback), loopback).toBe('::1')
+    }
+    expect(stored('2001:0DB8:0:0:1:0:0:1')).toBe('2001:db8::1:0:0:1')
+    expect(stored('2001:db8:0:0:0:0:2:1')).toBe('2001:db8::2:1')
+    expect(stored('2001:db8:1:2:3:4:5:6')).toBe('2001:db8:1:2:3:4:5:6')
+    expect(stored('::ffff:127.0.0.1')).toBe('127.0.0.1')
+    expect(stored('::FFFF:7f00:1')).toBe('127.0.0.1')
+    expect(stored('64:ff9b::7f00:1')).toBe('64:ff9b::7f00:1')
+    expect(stored('::')).toBe('::')
+    expect(stored('::127.0.0.1')).toBe('Give the IPv4 address itself, not an IPv4-compatible IPv6 address')
+    expect(stored('2001:DB8:0::/120')).toBe('2001:db8::/120')
+  })
+
+  it('refuses a block that does not start at its network address, naming the block', () => {
+    expect(networkAddress('203.0.113.3/28')).toEqual({
+      kind: null,
+      refusal: '203.0.113.3/28 is not the start of its block; give 203.0.113.0/28',
+    })
+    expect(networkAddress('2001:db8::5/120')).toEqual({
+      kind: null,
+      refusal: '2001:db8::5/120 is not the start of its block; give 2001:db8::/120',
+    })
+    expect(networkAddress('::ffff:203.0.113.0/120').kind).toBeNull()
+  })
+  /* eslint-enable sonarjs/no-hardcoded-ip -- only the spelling cases need it */
+
+  it('refuses a name a resolver would read as an address', () => {
+    for (const numeric of ['0x7f000001', '0x7f.1', '0x7f.0.0.1', '1.2.3', 'host.0x10', 'db.123']) {
+      expect(networkAddress(numeric), numeric).toEqual({
+        kind: null,
+        refusal: 'A name that ends in a number reads as an address; give the address itself',
+      })
+    }
+    expect(networkAddress('db.example.com.0a').kind).toBe('name')
+  })
+
   it('reads ports and ranges and refuses SSH, overlaps and more ports than a protocol allows', () => {
     expect(parsePorts('5432, 10000-20000', 'udp')).toEqual({
       rules: [
@@ -98,13 +145,13 @@ describe('network hosts', () => {
   it('adds a host off for every agent, audits each change and refuses a second of the same name', async () => {
     const added = await data<NetworkHostsStatus>(await sendRaw('POST', BASE, postgres('staging-db')))
     expect(added.hosts.find((host) => host.alias === 'staging-db')).toMatchObject({
-      address: 'db.example.com',
+      address: 'staging-db.example.com',
       address_kind: 'name',
       default_enabled: false,
       sets: [],
     })
     expect(await auditEvents.latest('system.network_host_created')).toMatchObject({
-      summary: 'Added the network host staging-db (Postgres): db.example.com, TCP 5432, off for every agent',
+      summary: 'Added the network host staging-db (Postgres): staging-db.example.com, TCP 5432, off for every agent',
     })
     expect((await sendRaw('POST', BASE, postgres('Staging-DB'))).status).toBe(409)
     const changed = { ...postgres('staging-db'), alias: undefined, rules: [{ protocol: 'tcp', from: 6543, to: 6543 }] }
@@ -113,6 +160,16 @@ describe('network hosts', () => {
       summary: 'Changed the network host staging-db: ports: TCP 5432 -> TCP 6543',
     })
     expect((await sendRaw('PUT', `${BASE}/nowhere`, changed)).status).toBe(404)
+  })
+
+  it('keeps one host per address, whatever its spelling', async () => {
+    // eslint-disable-next-line sonarjs/no-hardcoded-ip -- a mapped spelling the store turns into IPv4
+    await data(await sendRaw('POST', BASE, postgres('mapped', '::ffff:203.0.113.9')))
+    const listed = await data<NetworkHostsStatus>(await sendRaw('GET', BASE))
+    expect(listed.hosts.find((host) => host.alias === 'mapped')?.address).toBe('203.0.113.9')
+    const again = await sendRaw('POST', BASE, postgres('again', '203.0.113.9'))
+    expect(again.status).toBe(409)
+    expect(await again.text()).toContain('mapped already names 203.0.113.9')
   })
 
   it('refuses an address or ports Seti does not take, naming why', async () => {
@@ -127,8 +184,9 @@ describe('network hosts', () => {
   it('turns on by default, in a credential or for one agent, and deletes with every choice', async () => {
     await data(await sendRaw('POST', BASE, postgres('qa-db')))
     const task = await newTask()
-    const item = async () => (await effectiveAccess(task)).items.find((entry) => entry.kind === 'nethost')
-    expect(await item()).toMatchObject({ id: 'qa-db', enabled: false, detail: 'db.example.com, TCP 5432' })
+    const item = async () =>
+      (await effectiveAccess(task)).items.find((entry) => entry.kind === 'nethost' && entry.id === 'qa-db')
+    expect(await item()).toMatchObject({ id: 'qa-db', enabled: false, detail: 'qa-db.example.com, TCP 5432' })
 
     await data(
       await sendRaw('PUT', '/credentials/profiles/default/access', { kind: 'nethost', id: 'qa-db', enabled: true }),
@@ -176,6 +234,22 @@ describe('network hosts', () => {
     await expect(
       asMod({ id: 'sample', grants: [] }, async () => createNetworkHost('mod-db', values)),
     ).rejects.toMatchObject({ status: 403 })
+  })
+
+  it("shows an agent only its own hosts' addresses, and others by alias", async () => {
+    await data(await sendRaw('POST', BASE, postgres('own-db', 'own.example.com')))
+    await data(await sendRaw('POST', BASE, postgres('other-db', 'other.example.com')))
+    const self = await newTask()
+    await setTaskAccess(self, { kind: 'nethost', id: 'own-db', enabled: true })
+    const reach = (await callSetiTool(setiToolNamed('agent_access'), self.id, {})).content[0]?.text ?? ''
+    expect(reach).toContain('own.example.com, TCP 5432')
+    expect(reach).toContain('other-db')
+    expect(reach).not.toContain('other.example.com')
+    const full = await newTask('full')
+    await setTaskAccess(full, { kind: 'nethost', id: 'own-db', enabled: true })
+    const catalog = (await callSetiTool(setiToolNamed('agent_access'), full.id, {})).content[0]?.text ?? ''
+    expect(catalog).toContain('own.example.com')
+    expect(catalog).not.toContain('other.example.com')
   })
 
   it('keeps an agent-started agent off every network host its starter lacks', async () => {

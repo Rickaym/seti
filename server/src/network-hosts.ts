@@ -50,12 +50,21 @@ const detailOf = (alias: string, host: NetworkHostValues) => ({
 
 const kindLabel = (host: NetworkHostValues) => NETWORK_KINDS[host.kind].label
 
+/** One host per address: a second spelling of an address another host has is that host. */
+function refuseSameAddress(list: readonly NetworkHostRow[], alias: string, host: NetworkHostValues): void {
+  const other = list.find((row) => row.alias !== alias && row.address === host.address)
+  if (other !== undefined) {
+    throw new HttpError(409, `${other.alias} already names ${host.address}; add the ports there`)
+  }
+}
+
 export async function createNetworkHost(alias: string, host: NetworkHostValues): Promise<NetworkHostsStatus> {
   refuseDelegates(WHAT)
   const list = await networkHostStore.list()
   if (list.some((row) => row.alias.toLowerCase() === alias.toLowerCase())) {
     throw new HttpError(409, `There is already a network host ${alias}`)
   }
+  refuseSameAddress(list, alias, host)
   await networkHostStore.insert(alias, host)
   await audit.record({
     actor: 'user',
@@ -90,6 +99,7 @@ async function requireHost(alias: string): Promise<NetworkHostRow> {
 export async function updateNetworkHost(alias: string, host: NetworkHostValues): Promise<NetworkHostsStatus> {
   refuseDelegates(WHAT)
   const before = await requireHost(alias)
+  refuseSameAddress(await networkHostStore.list(), alias, host)
   const changes = changesOf(before, host)
   if (changes.length === 0) {
     return networkHostsStatus()

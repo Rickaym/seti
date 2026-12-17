@@ -2917,6 +2917,12 @@ connections to one; NET-5 says how its reach shows that.
   one of NET-1's forms (a wildcard included), no rule, more than 16 rules, overlapping ports of one
   protocol, more than 64 TCP or 10,001 UDP ports, or TCP port 22, which is an SSH host's. Private
   network applies to a name only; an address or block keeps it off.
+- NET-6: An address MUST be stored in one form, so two spellings of it are the same host and a
+  second host with that address is refused: IPv4 in dotted decimal, IPv6 lower-case and compressed
+  (RFC 5952), an IPv4-mapped IPv6 address as its IPv4 address, a block by its own network address
+  (one with host bits set is refused, naming the block it means). An IPv4-compatible IPv6 address
+  and a name whose last label is all digits or starts with `0x`, which resolvers read as an
+  address, are refused.
 - NET-4: A network host is off for every agent until the user turns it on for the agent, in its
   credential's access set or with its Default; its state follows SEC-16 and only the user changes
   it, by default, in a set or for one agent (SEC-17, SEC-18). It applies to sandboxed agents only.
@@ -2924,9 +2930,11 @@ connections to one; NET-5 says how its reach shows that.
   default, every agent's choice and its place in every set.
 - NET-5: Each network host is an item of the agent's reach in the network group, keyed
   `nethost:<alias>` and named by its alias, with its address and ports as detail and its switch
-  as lever; it is never the agent's to ask for. Outside the sandbox or on Host network it reads
-  `host`. In the sandbox, a host the agent has on reads `limited` with the reason that the control
-  room does not carry raw connections to network hosts yet, and no lever.
+  as lever; it is never the agent's to ask for. An agent's own reads (`agent_access`, its catalog)
+  show a host it does not have on by its alias alone, with no address or ports; the user, the EA
+  and agents at Full through the SSH host tool see them all. Outside the sandbox or on Host
+  network it reads `host`. In the sandbox, a host the agent has on reads `limited` with the reason
+  that the control room does not carry raw connections to network hosts yet, and no lever.
 
 ## 8. Secrets and connections
 

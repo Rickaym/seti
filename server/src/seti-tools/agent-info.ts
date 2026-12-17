@@ -18,6 +18,7 @@ import { cpuCapSettings, taskCpuCap } from '../cpu-cap.js'
 import { tasks } from '../db.js'
 import { listFilePins } from '../file-pins.js'
 import { memoryCapSettings, taskMemoryCap } from '../memory-cap.js'
+import { catalogWithoutOtherHosts, reachWithoutOtherHosts } from '../net-access.js'
 import { readShellOutput, stopProcess, stopShell } from '../process-stop.js'
 import { reachForAgent } from '../reach-text.js'
 import { agentReach } from '../reach.js'
@@ -165,12 +166,12 @@ const agentAccess = setiTool({
     'when it is not on, who changes it and how the agent asks for it, and its use in the last seven days. ' +
     'Without task, what every agent gets by default.',
   input: { task: taskRef.optional() },
-  run: async ({ task: ref }) => {
+  run: async ({ task: ref }, ctx) => {
     if (ref === undefined) {
-      return accessCatalog()
+      return catalogWithoutOtherHosts(ctx.caller, await accessCatalog())
     }
     const task = await anyTask(ref)
-    return reachForAgent(await agentReach(task), task.seti_control)
+    return reachForAgent(await reachWithoutOtherHosts(task, await agentReach(task)), task.seti_control)
   },
 })
 
