@@ -165,7 +165,7 @@ export const eaReadOnly =
  * are security settings the EA may view but never change. Null when the request may go on.
  */
 export const eaSecurityAccessRefusal = (c: Context, kinds: readonly AccessKind[]) =>
-  fromEa() && kinds.some(isSecurityAccess) ? refuseEa(c, 'choose ssh hosts or AWS for agents') : null
+  fromEa() && kinds.some(isSecurityAccess) ? refuseEa(c, 'choose ssh hosts, network hosts or AWS for agents') : null
 
 const SSH_WHAT = 'change ssh hosts, keys, passwords or trusted host keys'
 
@@ -217,10 +217,10 @@ export function refuseDelegates(what: string): void {
   }
 }
 
-/** Agents change no agent's access; SSH hosts and AWS stay the user's, refused to the EA too. */
+/** Agents change no agent's access; SSH and network hosts and AWS stay the user's, EA refused too. */
 export function refuseAccessChange(kind: AccessKind, what: string): void {
   refuseAgent(what)
   if (isSecurityAccess(kind)) {
-    refuseDelegates('choose ssh hosts or AWS for agents')
+    refuseDelegates('choose ssh hosts, network hosts or AWS for agents')
   }
 }

@@ -12,7 +12,7 @@ import {
   type SocketClass,
 } from '@seti/shared'
 import { hostItem, NO_LEVER, outside, reachItem, switchOf, type ReachFacts } from './reach-facts.js'
-import { keyItems, toolItems } from './reach-items.js'
+import { keyItems, networkHostItems, toolItems } from './reach-items.js'
 import { runsUnsandboxed } from './runtimes/capabilities.js'
 
 const HTTPS_PORT = 443
@@ -147,11 +147,11 @@ const openItems = (facts: ReachFacts): ReachItem[] => [
 function networkItems(facts: ReachFacts): ReachItem[] {
   switch (facts.isolation) {
     case 'closed':
-      return [modeItem(facts), ...allowlistItems(facts), ...closedItems(facts)]
+      return [modeItem(facts), ...allowlistItems(facts), ...networkHostItems(facts), ...closedItems(facts)]
     case 'open':
-      return [modeItem(facts), ...allowlistItems(facts), ...openItems(facts)]
+      return [modeItem(facts), ...allowlistItems(facts), ...networkHostItems(facts), ...openItems(facts)]
     case 'none':
-      return [modeItem(facts)]
+      return [modeItem(facts), ...networkHostItems(facts)]
   }
 }
 

@@ -15,6 +15,7 @@ import {
   KeyRound,
   Layers,
   LockKeyhole,
+  Network,
   Package,
   Plug,
   Puzzle,
@@ -52,6 +53,7 @@ export type SettingsPageKey =
   | 'connections'
   | 'credentials'
   | 'ssh'
+  | 'network-hosts'
   | 'sharing'
   | 'audit'
   | 'mods'
@@ -160,6 +162,12 @@ const CORE_GROUPS: { group: SettingsGroup; pages: (Omit<SettingsPage, 'group'> &
         keywords: 'credentials bundles claude token github aws ssh',
       },
       { key: 'ssh', label: 'SSH', icon: KeyRound, keywords: 'hosts keys' },
+      {
+        key: 'network-hosts',
+        label: 'Network hosts',
+        icon: Network,
+        keywords: 'tcp udp ports database postgres mysql redis sip rtp turn raw',
+      },
       { key: 'sharing', label: 'Sharing', icon: Share2, keywords: 'share public links' },
       { key: 'audit', label: 'Audit log', icon: ScrollText },
     ],

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { awsSettingsInput } from './aws.js'
 import { CONNECTION_KINDS, connectionHeader, mintSettingsInput } from './connections.js'
 import { DEVICE_PLATFORMS, DEVICE_SCOPES } from './devices.js'
+import { NETWORK_HOST_KINDS } from './network-hosts.js'
 import { permissionTimeoutInput } from './permission-timeout.js'
 import { sandboxPolicyInput } from './sandbox.js'
 import { documented, keyedBy, secretState, settingsSection } from './settings-doc.js'
@@ -252,6 +253,34 @@ const ssh = settingsSection({
   security: 'all',
 })
 
+const networkHost = documented(
+  {
+    address: z.string(),
+    kind: z.enum(NETWORK_HOST_KINDS),
+    ports: z.string(),
+    private: z.boolean(),
+  },
+  {
+    address: 'The host name, IP address or block agents connect to',
+    kind: 'What it is, such as postgres or sip; it only pre-fills ports',
+    ports: 'Its TCP and UDP ports, such as TCP 5432; UDP 10000-20000',
+    private: 'A host name may resolve to private addresses',
+  },
+)
+
+const networkHosts = settingsSection({
+  page: 'network-hosts',
+  description: 'Hosts agents may reach over TCP or UDP when their access turns them on',
+  schema: documented(
+    { hosts: keyedBy(networkHost), default_access: keyedBy(z.boolean()) },
+    {
+      hosts: 'Each host by its alias',
+      default_access: 'Whether each host is on for a new agent, by alias',
+    },
+  ),
+  security: 'all',
+})
+
 const sharing = settingsSection({
   page: 'sharing',
   description: 'Public links to a frozen copy of one file',
@@ -279,6 +308,7 @@ export const SECURITY_SECTIONS = {
   'security.connections': connections,
   'security.credentials': credentials,
   'security.ssh': ssh,
+  'security.network_hosts': networkHosts,
   'security.sharing': sharing,
   'security.public_addresses': publicAddresses,
 } as const

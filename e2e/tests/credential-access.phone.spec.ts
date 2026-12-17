@@ -14,7 +14,7 @@ test("a credential's access fits a phone, switches, hosts and all", async ({ pag
   const access = page.getByRole('main').getByRole('region', { name: 'Access' })
   await access.getByRole('switch', { name: 'AWS', exact: true }).tap()
   await expect(access.getByRole('switch', { name: 'AWS', exact: true })).toBeChecked()
-  const hosts = access.getByRole('region', { name: 'Hosts' })
+  const hosts = access.getByRole('region', { name: 'Hosts', exact: true })
   await hosts.getByLabel('Host to add').fill('api.a-rather-long-payments-host.example')
   await hosts.getByRole('button', { name: 'Add' }).tap()
   await expect(hosts).toContainText('api.a-rather-long-payments-host.example')

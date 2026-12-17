@@ -26,6 +26,7 @@ import { CredentialSetsPage } from '@/panels/settings/credentials/CredentialSets
 import { SettingsJsonPage } from '@/panels/settings/json/SettingsJsonPage'
 import { SettingsPageContext } from '@/panels/settings/json/json-card'
 import { ModsPage } from '@/panels/settings/mods/ModsPage'
+import { NetworkHostsPage } from '@/panels/settings/network/NetworkHostsPage'
 import {
   isProbedPage,
   isSettingsPage,
@@ -59,6 +60,7 @@ const PAGES: Record<Exclude<SettingsPageKey, ProbedPageKey>, (detail: string | n
   connections: (detail) => <ConnectionsPage connectionId={detail} />,
   credentials: (detail) => <CredentialSetsPage setId={detail} />,
   ssh: (detail) => <SshPage detail={detail} />,
+  'network-hosts': () => <NetworkHostsPage />,
   sharing: () => <SharingPage />,
   audit: (detail) => <AuditPage area={detail} />,
   mods: (detail) => <ModsPage detail={detail} />,

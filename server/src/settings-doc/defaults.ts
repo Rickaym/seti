@@ -111,6 +111,7 @@ export const SECTION_DEFAULTS: SectionDefaults = {
     keys: [],
     default_access: each(current.default_access, () => false),
   }),
+  'security.network_hosts': () => ({ hosts: {}, default_access: {} }),
   'security.sharing': () => ({ enabled: false }),
   'security.public_addresses': () => ({ share: null, hooks: null }),
 }

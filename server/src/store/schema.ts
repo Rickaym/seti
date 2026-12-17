@@ -42,6 +42,7 @@ import { FOLDER_SIZES, ROOT_SIZES } from './schema-folder-sizes.js'
 import { MODEL_ENDPOINTS } from './schema-model-endpoints.js'
 import { MOD_UPDATES_WAIT } from './schema-mods-runtime.js'
 import { MOD_DOCUMENTS, WEATHER_LOOKUPS_OFF } from './schema-mods.js'
+import { NETWORK_HOSTS } from './schema-network-hosts.js'
 import { NODE_CURSORS, NODE_PROMPTS } from './schema-node.js'
 import { NOTIFY_SCOPE, PUSH_DELIVERY } from './schema-notifications.js'
 import { POLICY_SHADOW, STARTER_RULE_DECLINES } from './schema-policy.js'
@@ -242,4 +243,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 224, name: 'follow_once', sql: FOLLOW_ONCE },
   { version: 225, name: 'task_desks', sql: TASK_DESKS },
   { version: 226, name: 'desk_cards', sql: DESK_CARDS },
+  { version: 227, name: 'network_hosts', sql: NETWORK_HOSTS },
 ]

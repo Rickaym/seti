@@ -137,6 +137,7 @@ const CASES: Readonly<Record<ReachReason, [Fixture, string]>> = {
     'host:static.example.com:443',
   ],
   not_http: [{}, 'net:other'],
+  net_not_carried: [{ access: { items: [accessItem('nethost', 'staging-db')] } }, 'nethost:staging-db'],
   host_service: [{}, 'net:machine'],
   read_only: [{ task: { read_dirs: ['/work/skills'] } }, 'folder:/work/skills'],
   docker_unavailable: [
@@ -239,6 +240,23 @@ describe('the reasons of an agent reach', () => {
     expect(find(open, 'docker')).toMatchObject({ state: 'off', lever: { kind: 'switch', key: 'host_network' } })
     expect(find(open, 'model').state).toBe('on')
     expect(open.some((item) => item.key === 'folder:/')).toBe(false)
+  })
+
+  it('lists each network host in the network group by its switch, off by default', () => {
+    const host = accessItem('nethost', 'staging-db', { detail: 'db.example.com, TCP 5432', enabled: false })
+    const closed = items({ access: { items: [host] } })
+    expect(find(closed, 'nethost:staging-db')).toMatchObject({
+      group: 'network',
+      state: 'off',
+      why: { code: 'default_off' },
+      lever: { kind: 'switch', key: 'nethost:staging-db' },
+      agent_ask: null,
+      ea_may: false,
+    })
+    const open = items({ task: { host_network: true }, access: { items: [host] }, facts: { isolation: 'open' } })
+    expect(find(open, 'nethost:staging-db')).toMatchObject({ state: 'host', why: { code: 'host_network' } })
+    const outside = items({ access: { items: [host] }, facts: { isolation: 'none', proxied: false } })
+    expect(find(outside, 'nethost:staging-db').state).toBe('host')
   })
 
   it('names the port of a refused host in its key, name and Allow host', () => {

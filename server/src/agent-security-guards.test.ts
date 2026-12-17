@@ -63,7 +63,7 @@ const SETTERS: readonly [string, (task: Task) => Promise<unknown>][] = [
   ["change an agent's network allowlist", async (task) => removeTaskHost(task, 'widened.example')],
   ['turn Bypass on or off', async (task) => setBypass(task, 2)],
   [
-    'choose ssh hosts or AWS for agents',
+    'choose ssh hosts, network hosts or AWS for agents',
     async (task) => setTaskAccess(task, { kind: 'aws', id: 'aws', enabled: true }),
   ],
   ['answer change requests', async (task) => answerChangeRequest(task, randomUUID(), { decision: 'allow' })],
@@ -92,7 +92,7 @@ describe("an agent's security settings", () => {
       'The EA cannot change the sandbox; the user does that in Seti',
     )
     expect((await asEa(async () => setAccessDefault('aws', 'aws', true))).error).toBe(
-      'The EA cannot choose ssh hosts or AWS for agents; the user does that in Seti',
+      'The EA cannot choose ssh hosts, network hosts or AWS for agents; the user does that in Seti',
     )
     const agent = { id: randomUUID(), title: 'Guarded agent', seti_control: 'full' as const }
     await expect(asAgent(agent, async () => saveSandboxPolicy(widened))).rejects.toThrow(
