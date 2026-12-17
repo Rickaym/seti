@@ -99,8 +99,11 @@ export const askQuestionInput = z.object({
 })
 export type AskQuestionInput = z.infer<typeof askQuestionInput>
 
-/** The value the user enters for a secret question, sent to its own route only. */
-export const supplySecretInput = z.object({ value: connectionValue })
+/**
+ * The value the user enters for a secret question, sent to its own route only, and the variable
+ * name the user chose for it on a first ask; absent keeps the name the agent asked for.
+ */
+export const supplySecretInput = z.object({ value: connectionValue, name: connectionEnv.optional() })
 export type SupplySecretInput = z.infer<typeof supplySecretInput>
 
 export const secretQuestionParams = z.object({ id: z.uuid() })

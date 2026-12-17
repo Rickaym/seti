@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
-import type { APIRequestContext, Page } from '@playwright/test'
+import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import type { Task } from '@seti/shared'
 import { setiPrompt } from './fake-claude.js'
 import { expect } from './fixtures.js'
@@ -44,4 +44,29 @@ export async function expectKeptOut(page: Page, request: APIRequestContext, task
   await page.goto(`/#agents/${task.id}`)
   await expect(page.getByText('Called seti ask_secret.')).toBeVisible()
   expect(await page.content()).not.toContain(value)
+}
+
+/** Renames the secret on its card through the pencil beside its name. */
+export async function renameSecret(card: Locator, from: string, to: string) {
+  await card.getByRole('button', { name: `Rename ${from}` }).click()
+  const field = card.getByRole('textbox', { name: 'Variable name' })
+  await expect(field).toHaveValue(from)
+  await field.fill(to)
+  await field.press('Enter')
+}
+
+/** The agent was told the new name, and the value is in the file of that name only. */
+export async function expectSavedAs(request: APIRequestContext, task: Task, saved: string, value: string) {
+  let text = ''
+  await expect
+    .poll(async () => {
+      text = await lastToolResult(request, task.id)
+      return text
+    })
+    .toMatch(new RegExp(`^The user named it ${saved} instead of ${SECRET_NAME}, so use ${saved} from now on`))
+  const file = /The value of \S+ is in (\/\S+)\. Read it/.exec(text)?.[1] ?? ''
+  expect(file).toMatch(new RegExp(`/secrets/${saved}$`))
+  expect(fs.readFileSync(file, 'utf8')).toBe(value)
+  expect(fs.existsSync(file.replace(new RegExp(`${saved}$`), SECRET_NAME))).toBe(false)
+  expect(text).not.toContain(value)
 }

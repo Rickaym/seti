@@ -21,5 +21,8 @@ export const questionRoutes = new Hono()
     notEa('answer a secret question'),
     valid('param', secretQuestionParams),
     validJson(supplySecretInput),
-    async (c) => ok(c, await supplySecret(c.req.valid('param').id, c.req.valid('json').value)),
+    async (c) => {
+      const { value, name } = c.req.valid('json')
+      return ok(c, await supplySecret(c.req.valid('param').id, value, name))
+    },
   )

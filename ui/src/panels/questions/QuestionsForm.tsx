@@ -22,9 +22,14 @@ function OneQuestion({ question, answers }: { question: Question; answers: Answe
         onValue={(value) => {
           answers.onSecret(question.id, value)
         }}
+        name={answers.names[question.id] ?? question.secret?.name ?? question.header}
+        onName={(name) => {
+          answers.onName(question.id, name)
+        }}
+        refused={answers.refused[question.id] ?? null}
         onDismiss={dismiss}
         onSave={() => {
-          answers.dispatch([], [{ id: question.id, value: answers.secrets[question.id] ?? '' }])
+          answers.dispatch([], [answers.secretEntry(question)])
         }}
       />
     )

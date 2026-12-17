@@ -12,6 +12,7 @@ import { expireGroup } from './questions.js'
 import { redactSecrets } from './scrub.js'
 import { askAgain, heldConnection, savedAgainText } from './secret-again.js'
 import { secretStoreProblem, storeSecret, suppliedText, writeSecretFile } from './secret-delivery.js'
+import { renamedText, savedAs } from './secret-rename.js'
 import { ToolRefusal } from './seti-tools/tool.js'
 import { questions } from './store/questions.js'
 import { refreshBlocked } from './task-blocked.js'
@@ -155,27 +156,29 @@ export function dismissSecret(questionId: string, text?: string): boolean {
 
 /**
  * Puts the value where the question says and returns what the agent's call gets: the file's path,
- * or that the secret store has it and whether the agent's running sandbox took it at once.
+ * or that the secret store has it and whether the agent's running sandbox took it at once. A name
+ * the user chose (`fresh`) never joins a connection that already has it.
  */
-async function deliver(task: Task, secret: QuestionSecret, value: string): Promise<string> {
+async function deliver(task: Task, secret: QuestionSecret, value: string, fresh: boolean): Promise<string> {
   if (secret.delivery === 'file') {
-    return suppliedText(secret, writeSecretFile(task.id, secret.name, value))
+    return suppliedText(secret, writeSecretFile(task.id, secret.name, value, fresh))
   }
   if (secret.reason !== undefined && (await heldConnection(task, secret.name)) === undefined) {
     throw new HttpError(409, `The agent's credential no longer has ${secret.name}; change it in Settings, Connections`)
   }
-  await storeSecret(task, secret, value)
+  await storeSecret(task, secret, value, fresh)
   const live = await connectionsNow(task)
   return secret.reason === undefined ? suppliedText(secret, null, live) : savedAgainText(secret, live)
 }
 
-async function auditSupplied(question: Question, secret: QuestionSecret): Promise<void> {
+async function auditSupplied(question: Question, secret: QuestionSecret, asked: string): Promise<void> {
+  const renamed = asked === secret.name ? '' : ` (asked as ${asked})`
   await audit.record({
     actor: 'user',
     kind: 'task.question_answered',
     subject_type: 'task',
     subject_id: question.task_id,
-    summary: `Supplied the secret ${secret.name} to task "${question.task_title}"`,
+    summary: `Supplied the secret ${secret.name}${renamed} to task "${question.task_title}"`,
     detail: {
       title: question.task_title,
       question_id: question.id,
@@ -185,6 +188,7 @@ async function auditSupplied(question: Question, secret: QuestionSecret): Promis
       secret: true,
       supplied: true,
       name: secret.name,
+      ...(renamed === '' ? {} : { asked_name: asked }),
       delivery: secret.delivery,
     },
   })
@@ -202,17 +206,39 @@ async function openSecret(id: string): Promise<Question & { secret: QuestionSecr
   return { ...question, secret: question.secret }
 }
 
+/** Secret questions whose value is being saved; another answer to one meanwhile is refused. */
+const supplying = new Set<string>()
+
 /**
- * The user's value for a secret question: Seti writes it to the agent's secrets file or seals it
- * in the secret store, then the agent's call goes on with where it went. Only the user supplies
- * one; the EA, agents and mods are refused here, whatever route they come by.
+ * The user's value for a secret question: Seti writes it to the agent's secrets file or seals
+ * it in the secret store, under the name the user chose on a first ask, then the agent's call
+ * goes on with where it went. Only the user supplies one; the EA, agents and mods are refused
+ * here, whatever route they come by. One answer at a time claims the question, so a second one
+ * stores nothing.
  */
-export async function supplySecret(id: string, value: string): Promise<SupplySecretResult> {
+export async function supplySecret(id: string, value: string, name?: string): Promise<SupplySecretResult> {
   refuseAgent('answer a secret question')
   if (fromEa()) {
     throw new HttpError(403, EA_SECRET)
   }
   const question = await openSecret(id)
+  if (supplying.has(id)) {
+    throw new HttpError(409, 'Another answer to this question is being saved')
+  }
+  supplying.add(id)
+  try {
+    return await supplyClaimed(question, value, name)
+  } finally {
+    supplying.delete(id)
+  }
+}
+
+async function supplyClaimed(
+  question: Question & { secret: QuestionSecret },
+  value: string,
+  name: string | undefined,
+): Promise<SupplySecretResult> {
+  const id = question.id
   const resolve = waiting.get(id)
   if (resolve === undefined) {
     await expireGroup(question.group_id, 'no session waits on it')
@@ -222,12 +248,15 @@ export async function supplySecret(id: string, value: string): Promise<SupplySec
   if (task === undefined) {
     throw new HttpError(404, 'The agent that asked is gone')
   }
-  const text = await deliver(task, question.secret, value)
+  const asked = question.secret.name
+  const secret = savedAs(task, question.secret, name)
+  const delivered = await deliver(task, secret, value, secret.name !== asked)
+  const text = secret.name === asked ? delivered : `${renamedText(asked, secret.name)} ${delivered}`
   const settled = await questions.supplied(id)
   if (settled === undefined) {
     throw new HttpError(409, 'This question was already settled')
   }
-  await auditSupplied(settled, question.secret)
+  await auditSupplied(settled, secret, asked)
   noteUserPart(task.id)
   waiting.delete(id)
   resolve({ kind: 'supplied', text })
