@@ -15,7 +15,7 @@ import {
   type AgentFileManifest,
 } from '@seti/shared'
 import { HttpError } from '../http.js'
-import { exportChain, finishedTurns, importChain } from '../runtimes/claude/transcript-chain.js'
+import { exportChain, finishedTurns, hasSummary, importChain } from '../runtimes/claude/transcript-chain.js'
 import { strictEntry, type TranscriptEntry } from '../runtimes/claude/transcript-entries.js'
 
 /** An agent file as read and checked: its manifest and the transcript lines it carries. */
@@ -118,6 +118,9 @@ export async function readAgentFile(file: string): Promise<AgentFile> {
   }
   if (!entries.some((entry) => entry.type === 'user')) {
     throw refused('The agent file holds no conversation')
+  }
+  if (manifest.part === 'since_compaction' && !hasSummary(entries)) {
+    throw refused('The agent file starts at a compaction but holds no summary of it')
   }
   return { manifest, entries }
 }

@@ -73,7 +73,8 @@ describe('reading an agent file', () => {
 
   it('takes a version 2 manifest that says how much of the conversation it holds', async () => {
     const since = { ...MANIFEST, part: 'since_compaction', since: '2026-12-01T08:00:00.000Z' }
-    expect((await readAgentFile(file(jsonl(since, USER, REPLY)))).manifest).toEqual(since)
+    const summary = { ...USER, isCompactSummary: true, isVisibleInTranscriptOnly: true }
+    expect((await readAgentFile(file(jsonl(since, summary, REPLY)))).manifest).toEqual(since)
     for (const manifest of [
       { ...since, since: null },
       { ...since, part: 'whole' },
@@ -109,6 +110,23 @@ describe('reading an agent file', () => {
     expect(read.entries[1]).toMatchObject({
       parentUuid: 'u1',
       message: { content: [thinking, { type: 'text', text: 'Hi.' }] },
+    })
+  })
+
+  it('takes a file that ends right after its compaction, and refuses one with no summary', async () => {
+    const since = { ...MANIFEST, part: 'since_compaction', since: '2026-12-01T08:00:00.000Z' }
+    const mark = {
+      type: 'system',
+      subtype: 'compact_boundary',
+      uuid: 'b0',
+      parentUuid: null,
+      timestamp: '2026-12-01T08:00:00.000Z',
+      content: 'Conversation compacted',
+    }
+    const summary = { ...USER, uuid: 's0', parentUuid: 'b0', isCompactSummary: true, isVisibleInTranscriptOnly: true }
+    expect((await readAgentFile(file(jsonl(since, mark, summary)))).entries).toEqual([mark, summary])
+    expect(await refusal(file(jsonl(since, mark, { ...USER, parentUuid: 'b0' }, { ...REPLY })))).toMatchObject({
+      message: 'The agent file starts at a compaction but holds no summary of it',
     })
   })
 

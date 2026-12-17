@@ -159,7 +159,8 @@ export function exportedLine(value: unknown): Exported {
   }
   const shown = shownLine({ ...projected(value, value.type), type: value.type })
   if (shown === null) {
-    return LEFT
+    const summary = value.type === 'user' && value.isCompactSummary === true
+    return summary ? { entry: null, broken: 'is a compaction summary the file cannot carry whole' } : LEFT
   }
   const line = LINES[value.type].safeParse(shown)
   if (!line.success) {

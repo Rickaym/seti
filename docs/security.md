@@ -731,11 +731,19 @@ you can export or load one; the EA, agents, mods and paired devices are refused.
 A file from someone else is untrusted input. Seti checks it strictly and the agent it makes gets
 your install's defaults, a fresh folder and no access of its own, but the conversation itself is
 what the model reads next: a hostile file can carry instructions that steer the agent once you
-message it. Seti leaves out what its chat hides, such as meta lines and system reminders, and
-keeps only signed reasoning the API checks, so most of what steers the agent is in the moved chat
-for you to read before you send the first message. Formatting can still hide text, such as an
-HTML comment the chat renders as nothing, and a long tool result shows folded. Load only files
-you exported yourself or got from someone you trust.
+message it. Seti leaves out what its chat hides, such as meta lines and system reminders, so
+most of what steers the agent is in the moved chat for you to read before you send the first
+message. Some of what the model reads still shows only in part or not at all:
+
+- The agent's reasoning travels, because continuing a turn needs it, and the chat does not show
+  it. Its signature proves only that a model wrote it, not that it belongs to this conversation,
+  so reasoning in someone else's file can come from a session they steered.
+- A tool call's input travels whole, while the chat's tool cards show only the fields they know,
+  such as a shell command.
+- Formatting can hide text, such as an HTML comment the chat renders as nothing, and a long tool
+  result shows folded.
+
+Load only files you exported yourself or got from someone you trust.
 
 ## Gemini agents
 

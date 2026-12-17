@@ -55,7 +55,7 @@ function turns(prefix: string, count: number, parent: string | null, filler = 0)
   return lines
 }
 
-const boundary = (parent: string): Line[] => [
+const boundary = (parent: string, summary = 'Summary of the work before the compaction'): Line[] => [
   {
     type: 'system',
     subtype: 'compact_boundary',
@@ -72,7 +72,7 @@ const boundary = (parent: string): Line[] => [
     timestamp: COMPACTED_AT,
     isCompactSummary: true,
     isVisibleInTranscriptOnly: true,
-    message: { role: 'user', content: 'Summary of the work before the compaction' },
+    message: { role: 'user', content: summary },
   },
 ]
 
@@ -246,5 +246,63 @@ describe('exporting a long conversation', () => {
     release()
     expect((await first).part).toBe('whole')
     expect((await exportAgent(other, deps())).part).toBe('whole')
+  })
+
+  it('exports an agent right after it was compacted, ending at the summary, and it imports again', async () => {
+    const command = (uuid: string, parent: string, content: string, meta = false) => ({
+      type: 'user',
+      uuid,
+      parentUuid: parent,
+      timestamp: COMPACTED_AT,
+      ...(meta ? { isMeta: true } : {}),
+      message: { role: 'user', content },
+    })
+    const quoted = 'Summary: the user ran <command-name>/review</command-name> and <bash-input>ls</bash-input>.'
+    const compacted = [
+      ...turns('a', 400, null, 200),
+      ...boundary('a399', quoted),
+      command('k0', 's0', '<command-name>/compact</command-name>\n<command-args></command-args>'),
+      command('k1', 'k0', '<local-command-stdout>Compacted</local-command-stdout>'),
+    ]
+    const task = await agent(compacted)
+    const file = await exportAgent(task, deps({ keptBytes: 32 * KB }))
+    const { manifest, lines } = unpacked(file.body)
+    expect(manifest).toMatchObject({ part: 'since_compaction', since: COMPACTED_AT })
+    expect(lines.map((line) => line.uuid)).toEqual(['b0', 's0'])
+    expect(lines[1]).toMatchObject({ message: { content: quoted } })
+
+    const upload = await stageUpload(new Blob([new Uint8Array(file.body)]).stream(), { name: 'c.seti-agent.gz' })
+    const loaded = await api.sendOk<Task>('POST', '/sessions/import-file', { upload_id: upload.id })
+    const chat = (await messages.firstAfter(loaded.id, 0, 100)).map((row) => JSON.stringify(row.payload)).join('\n')
+    expect(chat).toContain('the user ran <command-name>/review</command-name>')
+
+    const open = [
+      command('u5', 's0', 'Go on'),
+      {
+        type: 'assistant',
+        uuid: 'a5',
+        parentUuid: 'u5',
+        timestamp: COMPACTED_AT,
+        message: { role: 'assistant', content: [{ type: 'tool_use', id: 't5', name: 'Bash', input: {} }] },
+      },
+    ]
+    const later = await agent([...turns('a', 400, null, 200), ...boundary('a399'), ...open])
+    const trimmed = unpacked((await exportAgent(later, deps({ keptBytes: 32 * KB }))).body)
+    expect(trimmed.lines.map((line) => line.uuid)).toEqual(['b0', 's0'])
+  })
+
+  it('refuses a part since a compaction that has no summary it can carry', async () => {
+    const [mark] = boundary('a399')
+    const hidden = { ...(boundary('a399')[1] ?? {}), isMeta: true }
+    const bare = await agent([...turns('a', 400, null, 200), mark ?? {}, ...turns('c', 2, 'b0')])
+    expect(await refusal(bare, deps({ keptBytes: 32 * KB }))).toEqual({
+      status: 409,
+      message: expect.stringContaining('last compaction left no summary Seti can carry') as unknown,
+    })
+    const masked = await agent([...turns('a', 400, null, 200), mark ?? {}, hidden, ...turns('c', 2, 's0')])
+    expect(await refusal(masked, deps({ keptBytes: 32 * KB }))).toMatchObject({
+      status: 409,
+      message: expect.stringContaining('is a compaction summary the file cannot carry whole') as unknown,
+    })
   })
 })

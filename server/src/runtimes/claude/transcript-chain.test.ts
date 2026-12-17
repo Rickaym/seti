@@ -215,4 +215,12 @@ describe('the turns an agent file ends with', () => {
     )
     expect(finishedTurns([asked('u1', 'go'), said('a1', [call]), said('a2', [reply])])).toBe(0)
   })
+
+  it('may end right after a compaction summary, as Claude Code stands after a compaction', () => {
+    const summary = { ...asked('s0', 'Summary'), isCompactSummary: true }
+    const mark = { ...asked('b0', 'x'), type: 'system' } as TranscriptEntry
+    expect(finishedTurns([mark, summary])).toBe(2)
+    expect(finishedTurns([mark, summary, asked('u1', 'go'), said('a1', [call])])).toBe(2)
+    expect(finishedTurns([said('a0', [call]), mark, summary])).toBe(0)
+  })
 })

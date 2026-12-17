@@ -351,9 +351,12 @@ between two steps; an interrupt; a hook at subagent start.
   reasoning travels though the chat hides it: the API checks its signature, so it reaches the
   model only as the model wrote it, and a turn continued across a tool call needs it. Text the
   chat renders as nothing, such as an HTML comment in a message, still travels. A compaction
-  summary travels: resume needs it and the chat shows it. The file ends at the agent's last
-  finished reply, an assistant reply in text with every tool call before it answered, so the
-  next message starts a new turn; a part with no finished reply is refused (409). A user or
+  summary travels: resume needs it and the chat shows it whole, even when it quotes a slash
+  command; a summary the file cannot carry whole refuses its part rather than being left out, and
+  a part from a compaction with no summary is refused (409). The file ends at the agent's last
+  finished reply, an assistant reply in text, or at a compaction summary, with every tool call
+  before it answered, so an agent exported right after a compaction keeps everything up to its
+  summary and the next message starts a new turn; a part with no such end is refused (409). A user or
   assistant line that fails these checks for another reason, such as a time outside the
   window, refuses the export (409) with its line number rather than vanishing; a line that
   names itself as its parent is exported with no parent. Seti builds the lines in one pass in the order they were written: a
@@ -399,8 +402,9 @@ between two steps; an interrupt; a hook at subagent start.
   version named. Every line of a version 2 file is exactly as an export writes one: a line of
   another type, a key its type or block does not allow, content the chat would not show
   (ENT-33), a time that is not ISO or lies before 2020 or more than a day ahead, a repeated uuid,
-  a parent that is not an earlier line, or a conversation that does not end at a finished reply
-  refuses the whole file (400). A version 1 file, written before export cut what the chat hides,
+  a parent that is not an earlier line, a conversation that does not end at a finished reply or
+  a compaction summary, or a file from a compaction with no summary refuses the whole file
+  (400). A version 1 file, written before export cut what the chat hides,
   is cut on import as an export now cuts and ends at its last finished reply, since cutting only
   removes; a line it cannot carry still refuses it. Nothing in
   the file chooses a path, an id, a setting or an access: the new agent gets generated ids, a

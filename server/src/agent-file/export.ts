@@ -23,7 +23,7 @@ import { CLAUDE_HOME, SETI_SOURCE_DIR } from '../config.js'
 import { reposIn } from '../git-state.js'
 import { HttpError } from '../http.js'
 import { productVersionOf } from '../product-version.js'
-import { finishedTurns } from '../runtimes/claude/transcript-chain.js'
+import { finishedTurns, hasSummary } from '../runtimes/claude/transcript-chain.js'
 import type { TranscriptEntry } from '../runtimes/claude/transcript-entries.js'
 import { transcriptOf } from '../session-files.js'
 import { cloneHead } from '../sweeps/clone-places.js'
@@ -126,6 +126,10 @@ async function packed(task: Task, deps: ExportDeps, part: ExportPart, entries: r
   return body === null || body.length > deps.limits.packedBytes ? null : { manifest, body, unpacked }
 }
 
+const NO_SUMMARY =
+  "This agent's last compaction left no summary Seti can carry, so the moved agent would not " +
+  'remember what came before it. Nothing was exported.'
+
 const TOO_LONG_PACKED =
   "This agent's conversation is too long to export, even since its last compaction. Compact it " +
   'again, then export: the file holds the conversation since the newest compaction.'
@@ -176,6 +180,9 @@ async function exportFile(task: Task, deps: ExportDeps, signal: AbortSignal | un
       const entries = read.slice(0, finishedTurns(read))
       if (entries.length === 0) {
         throw new HttpError(409, 'This agent has no finished reply to export yet.')
+      }
+      if (part.since !== null && !hasSummary(entries)) {
+        throw new HttpError(409, NO_SUMMARY)
       }
       const file = await packed(task, deps, part, entries)
       if (file !== null) {

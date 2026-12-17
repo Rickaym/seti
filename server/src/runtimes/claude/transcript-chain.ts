@@ -78,8 +78,9 @@ const repliesInText = (entry: TranscriptEntry): boolean =>
 
 /**
  * How many of the lines to keep so the conversation ends at a finished turn: an assistant reply
- * in text with every tool call before it answered. A file that ends inside a turn would leave
- * the next message continuing a tool loop the API cannot take up again on another machine.
+ * in text, or a compaction summary, with every tool call before it answered, as Claude Code
+ * stands right after a compaction. A file that ends inside a turn would leave the next message
+ * continuing a tool loop the API cannot take up again on another machine.
  */
 export function finishedTurns(entries: readonly TranscriptEntry[]): number {
   const open = new Set<unknown>()
@@ -91,6 +92,9 @@ export function finishedTurns(entries: readonly TranscriptEntry[]): number {
     const blocks = blocksOf(entry)
     if (entry.type === 'user') {
       blocks.filter((block) => block.type === 'tool_result').forEach((block) => open.delete(block.tool_use_id))
+      if (entry.isCompactSummary === true && open.size === 0) {
+        end = index + 1
+      }
       return
     }
     if (entry.type !== 'assistant') {
@@ -104,3 +108,7 @@ export function finishedTurns(entries: readonly TranscriptEntry[]): number {
   })
   return end
 }
+
+/** Whether a part that starts at a compaction carries that compaction's summary. */
+export const hasSummary = (entries: readonly TranscriptEntry[]): boolean =>
+  entries.some((entry) => entry.type === 'user' && entry.isCompactSummary === true)
