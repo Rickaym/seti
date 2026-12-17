@@ -36,6 +36,13 @@ describe('promptText', () => {
     expect(promptText('<bash-input>git status</bash-input>')).toBe('! git status')
   })
 
+  it('shows text that only quotes a command or shell escape whole', () => {
+    const summary =
+      'This session is being continued. The user ran <command-name>/review</command-name> and ' +
+      '<bash-input>git status</bash-input> earlier.'
+    expect(promptText(summary)).toBe(summary)
+  })
+
   it('drops terminal bookkeeping', () => {
     expect(promptText('<local-command-stdout>ok</local-command-stdout>')).toBeNull()
     expect(promptText('<task-notification>done</task-notification>')).toBeNull()

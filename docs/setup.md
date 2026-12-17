@@ -1121,8 +1121,17 @@ A Claude agent moves to another Seti install as one file. On the first install, 
 More menu (the actions sheet on a phone) and choose Export: the browser saves
 `<title>.seti-agent.gz`, which holds the conversation and the GitHub repositories and branches
 of the agent's folder. On the second install, open Import from the agent list's menu, choose From
-file and pick that file. The new agent shows the whole chat and carries on from it when you send
-the next message.
+file and pick that file. The new agent shows the chat that came along and carries on from it
+when you send the next message.
+
+A long-running agent's transcript only grows, because compacting adds a summary without removing
+what came before. When the whole conversation is too long for one file, the file holds the
+conversation since the agent's last compaction: its summary and everything after it, which is
+all the agent remembers on the first install too. The moved chat's first line says which you
+got. When even that part is too long, Export says so; compact the agent and export again, and
+the file starts at that newer compaction. Export runs while the agent is idle and ends at its
+last finished reply, and one export runs at a time; Export shows Preparing until the file is
+ready.
 
 The file carries the conversation only. The agent's folder, its settings, access, credentials
 and connections stay behind, so the moved agent starts with the second install's defaults and a

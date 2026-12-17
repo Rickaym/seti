@@ -1,11 +1,9 @@
 import type { Task } from '@seti/shared'
 import { Cpu, Download, FolderOpen, OctagonX, Pencil, Pin, PinOff, Search } from 'lucide-react'
 import type { ComponentType } from 'react'
-import { errorText } from '@/api'
 import { FIND_SHORTCUT } from '@/components/shortcuts/find'
-import { toast } from '@/lib/toast'
 import { processesLabel } from '@/panels/processes/useAgentProcesses'
-import { downloadAgentFile } from '@/panels/tasks/agent-file'
+import { exportAgentFile, isExporting } from '@/panels/tasks/agent-exports'
 
 export interface AgentAction {
   label: string
@@ -16,6 +14,8 @@ export interface AgentAction {
   shortcut?: string
   /** The row's accessible name when it should say more than the label. */
   ariaLabel?: string
+  /** Shown but not chosen, such as Export while its file is prepared. */
+  disabled?: boolean
   onSelect: () => void
 }
 
@@ -46,19 +46,15 @@ function exportAction(task: Task): AgentAction[] {
   if (task.runtime !== 'claude' || task.session_id === null) {
     return []
   }
-  const run = async () => {
-    try {
-      await downloadAgentFile(task.id)
-    } catch (e) {
-      toast.error(errorText(e), { source: task.title })
-    }
-  }
+  const busy = isExporting(task.id)
   return [
     {
       label: 'Export',
       icon: Download,
-      ariaLabel: 'Export to a file another Seti can load',
-      onSelect: () => void run(),
+      ariaLabel: busy ? 'Export, preparing the file' : 'Export to a file another Seti can load',
+      disabled: busy,
+      ...(busy ? { detail: 'Preparing' } : {}),
+      onSelect: () => void exportAgentFile(task.id, task.title),
     },
   ]
 }
