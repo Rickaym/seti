@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { WORK_EVENTS } from './analytics-work.js'
 import { eaCallEndInput } from './ea-call.js'
 
 /** Where the user acted: a phone-sized touch screen, anything else, or no person at all. */
@@ -71,6 +72,7 @@ export const ANALYTICS_SETTINGS_PAGES = [
   'connections',
   'credentials',
   'ssh',
+  'network-hosts',
   'sharing',
   'analytics',
   'audit',
@@ -111,6 +113,7 @@ export const ANALYTICS_EVENTS = {
     settings_page: z.enum(ANALYTICS_SETTINGS_PAGES).nullable(),
   }),
   client_error: z.strictObject({ class: z.enum(CLIENT_ERROR_CLASSES), screen: z.enum(ANALYTICS_SCREENS) }),
+  ...WORK_EVENTS,
 }
 
 export type AnalyticsEventName = keyof typeof ANALYTICS_EVENTS

@@ -12,6 +12,7 @@ import {
   type StoredRuntime,
   type TaskStatus,
 } from '@seti/shared'
+import { trackTurnEnds } from './analytics/work.js'
 import { audit } from './audit.js'
 import { closingLine } from './closing-line.js'
 import { withSpend } from './codex-spend.js'
@@ -101,6 +102,7 @@ async function record(taskId: string, body: MessageBody, events: readonly Runtim
   const outward = outwardCalls(events)
   noteLimitSignals(taskId, body)
   trackToolCalls(taskId, events)
+  trackTurnEnds(body, events)
   followCallGrants(taskId, events)
   const row = await appendMessage(taskId, body, outward)
   await audit.outwardCalls(taskId, events, outward)

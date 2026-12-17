@@ -4734,8 +4734,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   and the settings document lists it as a security setting. Each change is audited, and so is a
   deletion of the recorded events, with their count.
 - ANL-2: While it is on, the control room records only events named in its catalogue
-  (`shared/src/analytics.ts`). Each property MUST be a member of a closed enum, a boolean or an
-  integer within a stated range; a free string MUST NOT be a property type.
+  (`shared/src/analytics.ts`). Each property MUST be a member of a closed enum, a boolean, an
+  integer within a stated range, or a route template of the control room's own router with a
+  parameter in place of every id; a free string MUST NOT be a property type.
 - ANL-3: Every event MUST be validated against the catalogue before it is kept; one that does not
   fit is dropped whole and counted, never kept in part.
 - ANL-4: An event MUST NOT carry a URL, a path, an id of the control room's objects, a name, any
@@ -4773,6 +4774,15 @@ Optional and off by default: a maintenance session per agent that consolidates i
   `analytics_client_rate` a minute, a bucket apart from the user's other events, so a busy client
   never crowds those out. The client asks `GET /api/analytics/recording` first and sends nothing
   while recording is off.
+- ANL-11: The control room counts its own work as events, by kind alone: each agent it starts (its
+  runtime, whether it is sandboxed and whether another agent started it), each turn a runtime ends
+  (its runtime, status, cause, steps, duration and cost in cents), and each write it answers by the
+  route that answered, its method, its status class and its duration. A write to a catch-all route
+  and the background writes the client repeats on its own (presence, read marks, lookups, usage
+  reports) are never counted. Audited changes that are usage count by their audit kind alone,
+  mapped to a fixed event and action (a message sent, an agent's lifecycle action, a terminal, a
+  file, a PR link, a dream, storage, a mod, sign-in, a settings area, Seti's start, stop and
+  upgrade); a record's summary and detail are never read.
 
 ## 17. Mods
 

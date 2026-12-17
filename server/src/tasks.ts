@@ -14,6 +14,7 @@ import {
 } from '@seti/shared'
 import { accessSummary, applyStartAccess, awsWithProfile, planStartAccess } from './agent-access.js'
 import { createAgentRoot, rootWorkFolder } from './agent-root.js'
+import { track } from './analytics/track.js'
 import { audit, auditPrLink } from './audit.js'
 import { capabilityCache } from './capabilities.js'
 import { requireRuntime } from './codex-status.js'
@@ -146,6 +147,7 @@ export async function startTask(
   await taskMcpChoices.set(id, toMcpChoices(input))
   await applyStartAccess(await requireTask(id), access)
   await auditCreated(await requireTask(id), actor)
+  track('agent_started', { runtime, sandboxed: input.sandbox, delegated: (input.delegated_by ?? null) !== null })
   await onCreated?.(id)
   const first = await placeAttachments(id, input.prompt, input.attachments ?? [])
   await runTurn(id, first.prompt, { attachments: first.attachments, from: promptAuthor() })
