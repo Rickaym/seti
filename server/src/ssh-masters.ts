@@ -188,6 +188,10 @@ async function launch(taskId: string, task: TaskMasters, alias: string, digest: 
       return
     }
     const started = await startMaster(alias, login.password, task.dirs)
+    if (started.result.loggedIn && started.child === null) {
+      retryLater(taskId, task, alias, timing.reloginFloorMs)
+      return
+    }
     if (!started.result.ok || started.child === null) {
       await missed(taskId, task, login, started.result)
       return

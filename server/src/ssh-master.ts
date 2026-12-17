@@ -24,6 +24,10 @@ export const MASTER_HOSTS = 'hosts'
 const SOCKET = 's'
 /** What askpass writes to ssh's stderr once it handed the password over. */
 const SENT = 'seti: the password was handed to ssh'
+/** What ssh at LogLevel VERBOSE writes once the host took the login. */
+const AUTHENTICATED = 'Authenticated to '
+/** Lines ssh writes that say nothing about why it stopped. */
+const NOISE = [SENT, AUTHENTICATED, 'Transferred: ', 'Bytes per second: ', 'Warning: Permanently added']
 
 const READY_TIMEOUT_MS = 30_000
 const STDERR_CAP = 4096
@@ -79,6 +83,7 @@ const masterOptions = (method: Method) => [
   'ControlPersist=no',
   'PermitLocalCommand=no',
   'ClearAllForwardings=yes',
+  'LogLevel=VERBOSE',
 ]
 
 const flags = (options: readonly string[]) => options.flatMap((option) => ['-o', option])
@@ -123,7 +128,7 @@ const failureOf = (stderr: string) =>
   stderr
     .split('\n')
     .map((line) => line.trim())
-    .filter((line) => line !== '' && line !== SENT && !line.startsWith('Warning: Permanently added'))
+    .filter((line) => line !== '' && !NOISE.some((noise) => line.startsWith(noise)))
     .at(-1)
     ?.slice(0, 300) ?? 'ssh stopped without saying why'
 
@@ -194,6 +199,8 @@ interface MasterResult {
   ok: boolean
   detail: string
   final: boolean
+  /** The host took the login, though the master stopped before Seti saw its socket. */
+  loggedIn: boolean
 }
 
 export interface StartedMaster {
@@ -227,7 +234,8 @@ export async function startMaster(alias: string, password: string, dirs: MasterD
   fs.rmSync(socket, { force: true })
   const found = await probe(alias, dirs)
   if ('failure' in found) {
-    return { result: { ok: false, detail: found.failure, final: found.final }, child: null, failure: () => '' }
+    const result = { ok: false, detail: found.failure, final: found.final, loggedIn: false }
+    return { result, child: null, failure: () => '' }
   }
   const ssh = [findBinary('ssh'), '-F', `${MASTER_DIR}/${MASTER_CONFIG}`, '-M', '-N']
   const options = [...masterOptions(found.method), `ControlPath=${SANDBOX_SSH_MUX}/${own}/${SOCKET}`]
@@ -237,15 +245,18 @@ export async function startMaster(alias: string, password: string, dirs: MasterD
   const failure = () => failureOf(run.stderr())
   if (await untilReady(run.child, socket, run.stderr)) {
     return {
-      result: { ok: true, detail: `Logged in with its ${found.method}`, final: false },
+      result: { ok: true, detail: `Logged in with its ${found.method}`, final: false, loggedIn: true },
       child: run.child,
       failure,
     }
   }
   run.child.kill('SIGTERM')
   await exitOf(run.child)
-  const final = run.stderr().includes(SENT) || HOST_KEY_REFUSED.test(run.stderr())
-  return { result: { ok: false, detail: failure(), final }, child: null, failure }
+  fs.rmSync(socket, { force: true })
+  const said = run.stderr()
+  const loggedIn = said.includes(AUTHENTICATED)
+  const final = !loggedIn && (said.includes(SENT) || HOST_KEY_REFUSED.test(said))
+  return { result: { ok: false, detail: failure(), final, loggedIn }, child: null, failure }
 }
 
 /** Stops a master and waits until its sandbox is gone, so no old socket outlives it. */
