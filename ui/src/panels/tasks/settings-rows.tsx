@@ -25,6 +25,7 @@ import { TaskNotify } from '@/panels/tasks/TaskNotify'
 import { TaskCredentials } from '@/panels/tasks/TaskProfile'
 import { TaskTeam } from '@/panels/tasks/TaskTeam'
 import { TaskThreads } from '@/panels/tasks/TaskThreads'
+import { DeskRow } from '@/panels/tasks/desk/DeskRow'
 import { WorkspaceSelect } from '@/panels/tasks/workspaces/WorkspaceSelect'
 
 /** What a row of the agent's settings reads and does. */
@@ -57,6 +58,7 @@ const GENERAL: Rows<'general'> = {
       />
     ),
   }),
+  desk: ({ task }) => ({ body: <DeskRow task={task} /> }),
   workspace: ({ task, workspaceFocus, onChanged }) => ({
     body: <WorkspaceSelect task={task} focus={workspaceFocus} onMoved={onChanged} />,
   }),

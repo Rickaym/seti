@@ -789,6 +789,7 @@ class FakeSeti:
     pack_links: dict[str, dict[str, Any]] = field(default_factory=dict)
     recent_files: dict[str, dict[str, Any]] = field(default_factory=dict)
     file_pins: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    desks: dict[str, dict[str, Any]] = field(default_factory=dict)
     changes: dict[str, dict[str, Any]] = field(default_factory=dict)
     shell_output: dict[str, dict[str, Any]] = field(default_factory=dict)
     task_access: dict[str, dict[str, bool]] = field(default_factory=dict)
@@ -1049,6 +1050,8 @@ class FakeSeti:
             case ["context", "packs", pack_id, "runtime"]:
                 pack = next((p for p in self.packs if p["id"] == pack_id), None)
                 return ok({**pack, **body}) if pack else err(404, "Context pack not found")
+            case ["tasks", task_id, "desk"]:
+                return self._put_desk(task_id, body)
             case ["tasks", task_id, "role"]:
                 kept = [p for p in self.task_packs.get(task_id, []) if p.get("kind") != "role"]
                 pack = next((p for p in self.packs if p["id"] == body["pack_id"]), None)
@@ -1115,8 +1118,28 @@ class FakeSeti:
         self.workspaces = [w for w in self.workspaces if w["id"] != workspace_id]
         return httpx.Response(204)
 
+    def _put_desk(self, task_id: str, body: dict[str, Any]) -> httpx.Response:
+        current = self.desks.get(task_id)
+        if (current or {}).get("revision") != body["revision"]:
+            return err(409, "The desk changed since it was read; read it again first")
+        if not body["definition"].get("actions"):
+            return err(400, "actions: a desk takes 1 to 8 actions")
+        revision = 1 if current is None else current["revision"] + 1
+        self.desks[task_id] = {
+            "definition": body["definition"],
+            "revision": revision,
+            "updated_at": "2026-01-01",
+        }
+        return ok(self.desks[task_id])
+
     def _delete(self, parts: list[str], params: httpx.QueryParams) -> httpx.Response:
         match parts:
+            case ["tasks", task_id, "desk"]:
+                return (
+                    httpx.Response(204)
+                    if self.desks.pop(task_id, None)
+                    else err(404, "This agent has no desk")
+                )
             case ["tasks", task_id, "file-pins", pin_id]:
                 pins = self.file_pins.get(task_id, [])
                 self.file_pins[task_id] = [p for p in pins if str(p["id"]) != pin_id]
@@ -1366,6 +1389,8 @@ class FakeSeti:
     def _get(self, parts: list[str], request: httpx.Request) -> httpx.Response:
         params = request.url.params
         match parts:
+            case ["tasks", task_id, "desk"]:
+                return ok({"desk": self.desks.get(task_id)})
             case ["tasks"]:
                 return ok([{**listed_subtasks(self.subtasks.get(t["id"], [])), **t} for t in self.tasks])
             case ["access"]:
