@@ -578,7 +578,9 @@ stored off; safe mode and a mod bisect leave it on, and its settings still chang
 bundled mod's do. Settings, Mods shows it with a Core badge and a lock in place of its switch. Only
 a bundled mod may be required.
 
-This Seti offers mod API 1.56.0, which adds `images` to an `oauth.read` provider and
+This Seti offers mod API 1.57.0, which adds `release` to the update `api.version` reports: on a
+release install, the newest published release, its page and the notes of each release since the
+running one. 1.56.0 added `images` to an `oauth.read` provider and
 `api.oauth.image(provider, url)`, which fetches one image an answer pointed to, such as an album
 cover, from that host alone with no token (see Reading through a sign-in Seti holds). 1.55.0 added
 the friction ledger to the server's `api.dreams` (`friction(days)`) and a record to
@@ -1328,6 +1330,12 @@ that leaves these five out gets its own `--primary`, `--primary-foreground`, `--
 `--card` and `--success-foreground` in their place. A theme may offer `flavours` (dark palettes,
 set as `data-flavour`) and `accents` (set as `data-accent`), each a list of options with a
 fallback; `mods/catppuccin/` shows both. `schemes` pins a theme to light or dark alone.
+
+The surface heights in `ui/src/components/theme/themes/elevation.css` mix their colours from a
+theme's `--card`, `--sidebar`, `--background` and `--foreground`, so a theme gets them without
+defining them. A theme may still set them: `--surface-raised` and `--surface-sunken` for the
+surfaces, `--edge-raised` and `--glint-raised` for a raised card's edge and top highlight, and
+`--elevation-ink` with the `--shade-*` colours for its shadows.
 
 The package exports `./seti-mod.json` and `./tokens.css`. List the manifest in `THEME_MODS` in
 `server/src/mods/bundled.ts` and the tokens in `THEME_TOKENS` in `ui/src/mods/bundled.ts`; tests

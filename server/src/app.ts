@@ -58,6 +58,7 @@ import { quotaPreface } from './root-quota.js'
 import { accessRoutes } from './routes/access.js'
 import { accountRoutes } from './routes/account.js'
 import { agentExportRoutes, agentImportRoutes } from './routes/agent-file.js'
+import { agentTerminalRoutes } from './routes/agent-terminal.js'
 import { archivedGuard, archiveRoutes, taskArchiveRoutes } from './routes/archive.js'
 import { attentionRoutes } from './routes/attention.js'
 import { auditRoutes } from './routes/audit.js'
@@ -310,6 +311,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaSocket
   app.route('/api/shares', shareRoutes(access.access))
   app.route('/api/public-addresses', publicAddressRoutes(access.access))
   app.route('/api/terminals', terminalRoutes)
+  app.route('/api/agent-terminal', agentTerminalRoutes)
   app.route('/api/team', teamRoutes)
   app.route('/api/files', workspaceFileRoutes)
   app.route('/api/history', historyRoutes)

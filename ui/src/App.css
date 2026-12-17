@@ -13,6 +13,7 @@
 @import './components/theme/themes/default.css';
 @import './components/theme/themes/swatches.css';
 @import './components/theme/themes/calm.css';
+@import './components/theme/themes/elevation.css';
 @import './styles/hype.css';
 
 @source '../../mods';
@@ -197,6 +198,14 @@
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-sunken: var(--surface-sunken);
+  --shadow-raised:
+    inset 0 1px 0 var(--glint-raised), 0 0 0 1px var(--edge-raised), 0 1px 2px var(--shade-near),
+    0 3px 10px -3px var(--shade-far);
+  --shadow-lift: 0 0 0 1px var(--edge-raised), 0 1px 2px var(--shade-near);
+  --inset-shadow-sunken: inset 0 1px 2px var(--shade-sunken);
+  --inset-shadow-plane: inset -14px 0 14px -14px var(--shade-plane);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -670,6 +679,7 @@ html[data-titlebar='overlay']
 :root {
   --agent: var(--running);
   --agent-faint: var(--accent);
+  --agent-raised: var(--surface-raised);
   --agent-hairline: transparent;
   --agent-room: var(--background);
   --agent-bone: var(--muted);
@@ -682,6 +692,7 @@ html[data-titlebar='overlay']
 [data-agent-color] {
   --agent: var(--agent-stripe);
   --agent-faint: var(--agent-wash);
+  --agent-raised: color-mix(in oklab, var(--agent-stripe) 9%, var(--surface-raised));
   --agent-hairline: color-mix(in oklab, var(--agent-stripe) 45%, transparent);
   --agent-room: color-mix(in oklab, var(--agent-stripe) 8%, var(--background));
   --agent-bone: color-mix(in oklab, var(--agent-stripe) 12%, var(--muted));

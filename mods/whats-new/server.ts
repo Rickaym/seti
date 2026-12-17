@@ -1,4 +1,5 @@
-import { defineMod } from '@seti/mod-api'
+import { defineMod, type ServerModApi } from '@seti/mod-api'
+import { DISMISSED_KEY, versionOf, type WhatsNewStatus } from './release-notice.js'
 import manifest from './seti-mod.json' with { type: 'json' }
 
 const FIRST_LIMIT = 200
@@ -11,12 +12,20 @@ function limitOf(text: string | undefined): number | null {
   return Number.isInteger(limit) && limit >= 1 && limit <= LIMIT_MAX ? limit : null
 }
 
+const field = (body: unknown, name: string): unknown =>
+  typeof body === 'object' && body !== null ? Reflect.get(body, name) : null
+
 const commitOf = (body: unknown): string | null => {
-  const commit: unknown = typeof body === 'object' && body !== null ? Reflect.get(body, 'commit') : null
+  const commit = field(body, 'commit')
   return typeof commit === 'string' && COMMIT.test(commit) ? commit : null
 }
 
-/** Seti's changelog and update check; notes each deploy once it runs. */
+async function statusOf(api: ServerModApi): Promise<WhatsNewStatus> {
+  const [status, dismissed] = await Promise.all([api.version.status(), api.storage.get(DISMISSED_KEY)])
+  return { ...status, dismissed_release: versionOf(dismissed) }
+}
+
+/** Seti's changelog, update check and the newer release notice; notes each deploy once it runs. */
 export const whatsNewServer = defineMod({
   manifest,
   server: async (api) => {
@@ -27,7 +36,7 @@ export const whatsNewServer = defineMod({
       }
       return { body: await api.version.changelog(limit) }
     })
-    api.route('GET', '/status', async () => ({ body: await api.version.status() }))
+    api.route('GET', '/status', async () => ({ body: await statusOf(api) }))
     api.route('GET', '/update', async () => ({ body: await api.version.update() }))
     api.route('POST', '/seen', async ({ body }) => {
       const commit = commitOf(body)
@@ -35,7 +44,15 @@ export const whatsNewServer = defineMod({
         return { status: 400, body: 'Send a full commit hash' }
       }
       await api.version.markSeen(commit)
-      return { body: await api.version.status() }
+      return { body: await statusOf(api) }
+    })
+    api.route('POST', '/dismiss', async ({ body }) => {
+      const version = versionOf(field(body, 'version'))
+      if (version === null) {
+        return { status: 400, body: 'Send the release version, such as 0.4.0' }
+      }
+      await api.storage.set(DISMISSED_KEY, version)
+      return { body: await statusOf(api) }
     })
     await api.version.start()
   },

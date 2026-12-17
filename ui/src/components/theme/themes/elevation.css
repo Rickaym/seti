@@ -1,0 +1,30 @@
+/* Three heights from each theme's own surfaces: sunken wells, the flat plane, raised cards. */
+:root {
+  --elevation-ink: oklch(0.3 0.02 70);
+  --surface-raised: var(--card);
+  --surface-sunken: color-mix(in oklch, var(--foreground) 4%, var(--sidebar));
+  --edge-raised: color-mix(in oklch, var(--foreground) 8%, transparent);
+  --glint-raised: transparent;
+  --shade-near: color-mix(in oklch, var(--elevation-ink) 8%, transparent);
+  --shade-far: color-mix(in oklch, var(--elevation-ink) 9%, transparent);
+  --shade-sunken: color-mix(in oklch, var(--elevation-ink) 9%, transparent);
+  --shade-plane: color-mix(in oklch, var(--elevation-ink) 7%, transparent);
+}
+
+.dark {
+  --elevation-ink: oklch(0 0 0);
+  --surface-raised: color-mix(in oklch, var(--foreground) 5%, var(--card));
+  --surface-sunken: color-mix(in oklch, var(--elevation-ink) 22%, var(--sidebar));
+  --edge-raised: color-mix(in oklch, var(--foreground) 6%, transparent);
+  --glint-raised: color-mix(in oklch, var(--foreground) 9%, transparent);
+  --shade-near: color-mix(in oklch, var(--elevation-ink) 30%, transparent);
+  --shade-far: color-mix(in oklch, var(--elevation-ink) 32%, transparent);
+  --shade-sunken: color-mix(in oklch, var(--elevation-ink) 35%, transparent);
+  --shade-plane: color-mix(in oklch, var(--elevation-ink) 28%, transparent);
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --edge-raised: color-mix(in oklch, var(--foreground) 30%, transparent);
+  }
+}

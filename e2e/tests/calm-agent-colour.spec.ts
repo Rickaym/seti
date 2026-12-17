@@ -42,7 +42,7 @@ test('an agent colour runs through its view: header planet, caret, ring, Send, b
 
   const row = sidebarRow(page, id)
   await expect(row).toHaveAttribute('aria-current', 'true')
-  await expect(row).toHaveCSS('background-color', faint)
+  await expect(row).toHaveCSS('background-color', await colourIn(row, '--agent-raised'))
   expect((await row.locator('[data-planet]').boundingBox())?.height).toBe(16)
 
   await reply(page).click()

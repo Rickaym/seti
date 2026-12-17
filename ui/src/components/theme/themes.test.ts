@@ -24,6 +24,8 @@ const defaultCss = read('themes/default.css')
 const calmCss = read('themes/calm.css')
 const defaults = blocks(defaultCss)
 const tokens = sorted(defaults.get(':root'))
+/** The surface heights, mixed from the tokens above, so themes need not define them. */
+const heights = sorted(blocks(read('themes/elevation.css')).get(':root'))
 const colours = colourTokens()
 
 /** Every theme the mods in mods/ add, so each one meets the same bar as Seti's own. */
@@ -73,7 +75,7 @@ describe('theme tokens', () => {
   it('backs every Tailwind colour with a token', () => {
     const app = read('../../App.css')
     const used = [...app.matchAll(/--color-[\w-]+:\s*var\((--[\w-]+)\)/g)].map((m) => m[1] ?? '')
-    expect(used.filter((name) => !tokens.includes(name))).toEqual([])
+    expect(used.filter((name) => !tokens.includes(name) && !heights.includes(name))).toEqual([])
   })
 
   it('finds the themes the mods in mods/ add', () => {

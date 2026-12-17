@@ -1,10 +1,11 @@
-import { type ModPolled, type UiModApi, type ChangelogStatus } from '@seti/mod-api'
+import { type ModPolled, type UiModApi } from '@seti/mod-api'
 import { createContext, useContext } from 'react'
+import type { WhatsNewStatus } from './release-notice'
 
 /** The mod API and the status poll the views of this mod share. */
 export interface WhatsNew {
   api: UiModApi
-  status: ModPolled<ChangelogStatus>
+  status: ModPolled<WhatsNewStatus>
 }
 
 export const WhatsNewContext = createContext<WhatsNew | null>(null)

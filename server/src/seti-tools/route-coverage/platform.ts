@@ -12,6 +12,22 @@ export const PLATFORM_ROUTES: CoverageTable = {
   'POST /share-target': ui('Android share-sheet target. Redirects into the app'),
   'GET /api/access': ea('agent_access'),
   'PUT /api/access/defaults': ea('set_agent_access'),
+  'GET /api/agent-terminal/aliases': user(
+    'commands',
+    "Read the aliases of agents' terminals. Code and configuration that run in the user's shell. Server refuses delegates",
+  ),
+  'PUT /api/agent-terminal/aliases': user(
+    'commands',
+    "Change the aliases of agents' terminals. Code and configuration that run in the user's shell. Server refuses delegates",
+  ),
+  'GET /api/agent-terminal/folders': user(
+    'commands',
+    "List the folders agents' terminals show. Code and configuration that run in the user's shell. Server refuses delegates",
+  ),
+  'PUT /api/agent-terminal/folders': user(
+    'commands',
+    "Change the folders agents' terminals show. Code and configuration that run in the user's shell. Server refuses delegates",
+  ),
   'GET /api/archive/settings': ea('get_archive_settings'),
   'PUT /api/archive/settings': ea('set_auto_archive'),
   'POST /api/archive/sweep': ea('run_archive_sweep'),

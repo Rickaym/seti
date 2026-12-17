@@ -23,8 +23,9 @@ test('the EA uses no title until the user picks one, and a wake word change keep
   await field.fill("ma'am")
   await field.press('Enter')
   await expect.poll(async () => (await apiData<EaSettings>(request, '/ea/settings')).form_of_address).toBe("ma'am")
-  const audit = await apiData<AuditPage>(request, '/audit?kind=ea.settings_changed&limit=1')
-  expect(audit.events[0]).toMatchObject({ summary: `EA addresses the user as "ma'am"` })
+  await expect
+    .poll(async () => (await apiData<AuditPage>(request, '/audit?kind=ea.settings_changed&limit=1')).events[0])
+    .toMatchObject({ summary: `EA addresses the user as "ma'am"` })
 
   const wake = main.getByRole('group', { name: 'Wake word' })
   await wake.getByRole('button', { name: 'Wake word' }).click()

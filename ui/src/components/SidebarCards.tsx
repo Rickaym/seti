@@ -24,7 +24,7 @@ export function SidebarCards({ rail }: { rail: boolean }) {
             'empty:hidden',
             rail
               ? 'mx-auto mt-2 flex size-8 items-center justify-center'
-              : 'mx-2 mt-2 min-w-0 rounded-lg border border-border bg-card px-2.5 py-2 text-ui',
+              : 'mx-2 mt-2 min-w-0 rounded-lg bg-surface-raised px-2.5 py-2 text-ui shadow-raised',
           )}
         >
           <ErrorBoundary name={name} kind="item">

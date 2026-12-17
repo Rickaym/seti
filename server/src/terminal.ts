@@ -9,6 +9,7 @@ import {
   type TerminalSize,
   type TerminalStatus,
 } from '@seti/shared'
+import { agentTerminalLaunch } from './agent-terminal-shell.js'
 import { audit } from './audit.js'
 import { inBackground, onShutdown } from './background.js'
 import { TERMINAL_SHELL } from './config.js'
@@ -23,7 +24,6 @@ import { hostLimitsEnv } from './session-options.js'
 import { sandboxPolicy } from './store/sandbox.js'
 import { terminalAudit, type AgentRef } from './terminal-audit.js'
 import {
-  FALLBACK_SHELL,
   hangUp,
   LOGIN_ARGS,
   loginEnv,
@@ -269,8 +269,8 @@ async function terminalKey({ task, cwd }: Place): Promise<string> {
 
 /**
  * Starts the user's login shell as a terminal window does, in the agent's directory or the home
- * folder, in a scope held to its cap. In an agent's sandbox it starts bash with the sandbox's
- * environment instead: the sandbox's home is its own, so the user's rc files are not there.
+ * folder, in a scope held to its cap. In an agent's sandbox it starts with the sandbox's
+ * environment and the user's setup for agents' terminals, since the home there is the agent's.
  */
 async function startTerminal(id: string, place: Place, key: string, size: TerminalSize): Promise<Terminal> {
   if (terminals.size >= MAX_TERMINALS) {
@@ -285,18 +285,18 @@ async function startTerminal(id: string, place: Place, key: string, size: Termin
   const start = (env: PtyOptions['env']) => (program: string, args: string[]) =>
     spawnPty(program, args, { cwd, env, size })
   let pty: PtyProcess
-  let shell = FALLBACK_SHELL
-  if (sandbox === null) {
+  let shell = TERMINAL_SHELL === '' ? loginShell() : loginShell(TERMINAL_SHELL)
+  if (task === null || sandbox === null) {
     const { username, homedir } = os.userInfo()
-    shell = TERMINAL_SHELL === '' ? loginShell() : loginShell(TERMINAL_SHELL)
     const runtime = scope === null ? {} : { XDG_RUNTIME_DIR: scope.host.runtimeDir }
     const login = loginEnv(process.env, { username, homedir, shell })
     const hostEnv = task === null ? {} : await hostEnvFor(task)
     const env = { ...login, ...hostLimitsEnv(scope?.cap ?? null), ...hostEnv }
     pty = launch(scope, shell, [...LOGIN_ARGS], start({ ...env, ...runtime }))
   } else {
-    const env = { ...sandbox.env, ...TERMINAL_ENV }
-    const run = sandbox.command(shell, LOGIN_ARGS, { env, scope, interactive: true })
+    const own = await agentTerminalLaunch(task, { ...sandbox.env, ...TERMINAL_ENV }, shell)
+    shell = own.shell
+    const run = sandbox.command(shell, own.args, { ...own.options, scope, interactive: true })
     pty = launch(scope, run.program, run.args, start(run.env))
   }
   const terminal = new Terminal({ id, place, key, pty, shell, sandboxed: sandbox !== null })

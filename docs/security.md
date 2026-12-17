@@ -657,6 +657,24 @@ before anything runs; a mismatch deletes the download. The program lives alone i
 `~/.seti/codex/<version>/`, read and run only, mounted read-only into each Codex agent's sandbox,
 and each install, failure and removal is in the audit log with the version and checksum.
 
+## How a release install looks for a newer release
+
+Seti installed from a release asks the repository its own `release.json` names whether a newer
+release is out, the same way `seti upgrade --check` does
+([MOD-49](protocol.md#17-mods)). It sends a GET for `<repository>/releases/latest` and reads the
+version from where that redirects, then, only when that version is newer, a GET for
+`CHANGELOG.md` at the release's tag, following at most three redirects (on GitHub, to
+`raw.githubusercontent.com`). Every request and every redirect must be https with no user or
+password in the URL; anything else is refused before it is sent. It sends no token, cookie or
+header beyond a generic user agent, waits at most 10 seconds for the whole check, and reads at
+most 1 MB of the changelog. It runs when Seti starts, at most every six hours after that while a
+page is open, and when you open Settings, About or the EA reads the changelog. It goes through the
+proxy Seti's own process uses, so with `HTTPS_PROXY` set in the service's environment and
+`NODE_USE_ENV_PROXY=1` beside it, the check takes that proxy. A failure shows as "Could not check
+for updates" with its reason and never as an error. The notes are text from the network: Seti keeps
+their lines as plain ASCII with images turned into their alt text, and the page draws them without
+HTML. A clone checks with `git fetch` from its own `origin` instead.
+
 ## HTML share links
 
 A share link to an HTML file always renders the file as a page, in a sandboxed frame, so charts
@@ -1283,6 +1301,30 @@ whoever works there next; Claude Code's own settings and hooks and `.mcp.json` a
 way. Its shell can still write git config into a checkout you gave it, for example
 `git config core.fsmonitor`, which your own terminal then runs, so treat a sandboxed agent's
 checkout as untrusted: review its `.git/config` before you run git there yourself.
+
+Your setup for agents' terminals (Setup in a terminal's menu) is the one exception to those empty
+startup files ([SBX-28](protocol.md#72-sandbox)). Seti keeps your aliases file and folder list in
+its own home and mounts them read-only into the shell of a terminal you open in a sandboxed agent,
+in a mount view no other sandbox has. That shell's home is a tmpfs at your home path, outside every
+folder the agent writes, for agents with a folder of their own as for the others, with your listed
+paths in it. So the agent cannot see them, learn which you listed, change them or put its own in
+their place by moving its home or renaming or re-linking folders in it, before or while the
+terminal runs. Its `/tmp`, sockets, history and caches are its own, readline does not read a file
+the agent wrote, and PATH holds only absolute folders the agent does not write. What stays open: the terminal opens in the agent's
+folders, and a program that runs from there may be the agent's code without you choosing to run
+it, such as a git-aware prompt that reads the repository's `.git/config` (for example
+`core.fsmonitor`), a script, or an editor's project settings. The work folders, the runtime's
+files and `~/.pki/nssdb` in that home are the agent's writing too, so a tool that reads them, such
+as `claude`, reads the agent's files. Such code can read your aliases file
+and every file in a listed folder, and write the terminal's history. So list only what you would
+show the agent, put no key, token or exported secret in the file, and source nothing from the
+agent's folders. Seti refuses your home as a whole, the paths the sandbox hides, runtime logins,
+browser profiles, key stores and folders any agent can write, and warns about names and lines that
+look like credentials. An agent that runs unsandboxed can already read and write anything you can,
+and Setup says so while one exists. Only you read or change the setup; the EA, agents, mods and
+paired devices are refused, and the audit log records each change with the file's size or the
+folders' paths, never the file's text. The home terminal and an unsandboxed agent's terminal run
+your own shell with your own startup files and are unchanged.
 
 An agent outside the sandbox is not contained: it works as your user. Its file tools ask you before
 they edit the startup files in your home, your `~/.gitconfig`, a repository's git hooks, Claude

@@ -236,6 +236,43 @@ async def test_overview_changelog_says_whether_seti_is_current(tools: EaTools, f
     )
 
 
+async def test_overview_changelog_says_a_newer_release_is_out(tools: EaTools, fake_seti: FakeSeti) -> None:
+    notes = [
+        {
+            "version": "0.5.0",
+            "upgrade_notes": ["Re-pair the phone app once."],
+            "changes": [{"title": "Features", "items": ["about: a newer Seti says so (#40)"]}],
+        },
+        {
+            "version": "0.4.0",
+            "upgrade_notes": [],
+            "changes": [{"title": "Fixes", "items": ["chat: folds (#30)"]}],
+        },
+    ]
+    url = "https://releases.test/owner/seti/releases/tag/v0.5.0"
+    release = {"version": "0.5.0", "url": url, "notes": notes}
+    fake_seti.update = {"state": "available", "branch": "main", "command": "seti upgrade", "release": release}
+    result = await tools.call("seti_overview", {"changelog": True})
+    assert result.text.splitlines()[1:9] == [
+        "Seti 0.5.0 is available.",
+        "Upgrade notes, which ask something of whoever upgrades:",
+        "- 0.5.0: Re-pair the phone app once.",
+        "Features in 0.5.0:",
+        "- about: a newer Seti says so (#40)",
+        "Fixes in 0.4.0:",
+        "- chat: folds (#30)",
+        "To upgrade, run this on the Seti host: seti upgrade",
+    ]
+    fake_seti.update = {**fake_seti.update, "release": {**release, "notes": None}}
+    result = await tools.call("seti_overview", {"changelog": True})
+    assert result.text.splitlines()[2] == (
+        "Seti could not read its notes; they are at https://releases.test/owner/seti/releases/tag/v0.5.0."
+    )
+    fake_seti.update = {"state": "current", "branch": "main", "command": "seti upgrade", "release": release}
+    result = await tools.call("seti_overview", {"changelog": True})
+    assert result.text.splitlines()[1] == "It runs the latest release, 0.5.0, or a newer one."
+
+
 async def test_overview_changelog_survives_a_failing_update_check(
     tools: EaTools, fake_seti: FakeSeti
 ) -> None:

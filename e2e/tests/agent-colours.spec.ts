@@ -64,7 +64,7 @@ test('a preset or a typed hex marks the row, header, grid frame and reply box, p
   await expect(row).toHaveAttribute('data-agent-color', '#3baca6')
   const teal = await inkOf(row)
   await expect(rowPlanet).toHaveCSS('color', teal.stripe)
-  await expect(row).toHaveCSS('background-color', await colourIn(row, '--agent-faint'))
+  await expect(row).toHaveCSS('background-color', await colourIn(row, '--agent-raised'))
   await expect(headerPlanet).toHaveCSS('color', teal.stripe)
 
   dialog = await openColours(page)

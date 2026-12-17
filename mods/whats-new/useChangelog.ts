@@ -11,6 +11,7 @@ const UNANSWERED: SetiUpdate = {
   checked_at: null,
   error: null,
   command: '',
+  release: null,
 }
 
 /** A fresh update check on mount, showing the last polled one until it answers. */
