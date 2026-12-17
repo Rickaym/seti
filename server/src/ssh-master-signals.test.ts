@@ -1,4 +1,4 @@
-import { LOGIN_REASONS } from '@seti/shared'
+import { LOGIN_REASONS, MACHINE_REFUSAL } from '@seti/shared'
 import { describe, expect, it } from 'vitest'
 import { launchVerdict, probeVerdict, sentLine } from './ssh-master-signals.js'
 
@@ -55,5 +55,15 @@ describe('a launch that got no socket', () => {
       final: false,
       loggedIn: false,
     })
+  })
+})
+
+describe('a host on this machine', () => {
+  const refused = `2026/12/17 21:21:07 socat[3439] E CONNECT 127.0.0.1:2222: ${MACHINE_REFUSAL}`
+
+  it("stops for good with Seti's own reason, on a probe and on a launch", () => {
+    expect(probeVerdict(refused, target)).toEqual({ reason: LOGIN_REASONS.machine, final: true })
+    expect(launchVerdict(refused, NONCE)).toEqual({ reason: LOGIN_REASONS.machine, final: true, loggedIn: false })
+    expect(LOGIN_REASONS.machine).toContain(MACHINE_REFUSAL)
   })
 })

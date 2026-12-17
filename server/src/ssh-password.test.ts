@@ -5,6 +5,7 @@ import { LOGIN_REASONS, SANDBOX_POLICY_DEFAULT, type Task } from '@seti/shared'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { agentPathsOnDisk } from './agent-paths.js'
 import { tasks } from './db.js'
+import { directAddress } from './egress-hosts.js'
 import { sandboxPlanFor } from './launch-plan.js'
 import './runner.js'
 import { sandboxContext } from './session-options.js'
@@ -18,6 +19,7 @@ import { createSshHost, deleteSshHost, sshChanged, updateSshHost } from './ssh.j
 import { taskAccess } from './store/access.js'
 import { sandboxPolicy } from './store/sandbox.js'
 import { sshHostStore } from './store/ssh.js'
+import { routeEgressForTests } from './task-proxy.js'
 import { removeTaskSandbox, taskSandbox } from './task-sandbox.js'
 import { descendants, hostKey, ownProcessText, passwordServer, sshSandboxes } from './test-ssh-server.js'
 
@@ -43,6 +45,14 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
   let task: Task
   let server: Awaited<ReturnType<typeof passwordServer>>
   const logged: string[] = []
+  /** Ports of the fixture sshds on loopback, which stand in for remote hosts; all else is checked. */
+  const fixturePorts = new Set<number>()
+
+  async function fixtureServer(...args: Parameters<typeof passwordServer>) {
+    const started = await passwordServer(...args)
+    fixturePorts.add(started.port)
+    return started
+  }
 
   async function inSandbox(script: string): Promise<string> {
     const plan = await sandboxPlanFor(task, await sandboxPolicy.get(), 'claude')
@@ -67,6 +77,12 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
   })
 
   beforeAll(async () => {
+    routeEgressForTests({
+      upstream: {
+        address: async (name, at) => (fixturePorts.has(at) ? { host: name, port: at } : directAddress(name, at)),
+      },
+      refused: () => undefined,
+    })
     Object.assign(loginLimits, { gapMs: 100 })
     for (const dir of [home, work, path.join(root, 'remote')]) {
       fs.mkdirSync(dir, { recursive: true })
@@ -76,7 +92,7 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
       logged.push(String(chunk))
       return write(chunk, ...(rest as []))
     })
-    server = await passwordServer(root, 'host-a', CANARY)
+    server = await fixtureServer(root, 'host-a', CANARY)
     await sandboxPolicy.save(SANDBOX_POLICY_DEFAULT)
     await tasks.insert({ id: TASK_ID, title: 'files', repo_id: null, cwd: work, worktree: false, pr_urls: [] })
     const stored = await tasks.get(TASK_ID)
@@ -93,6 +109,7 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
     await stopSshAgents()
     await deleteSshHost('files').catch(() => undefined)
     await removeTaskSandbox(TASK_ID)
+    routeEgressForTests(null)
     await server.stop()
     vi.restoreAllMocks()
     fs.rmSync(root, { recursive: true, force: true })
@@ -185,8 +202,8 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
 
   it('keeps a key jump host working for the master when the agent empties its own ssh-agent', async () => {
     const key = await sshKeyService.generate('gate key')
-    const gate = await passwordServer(root, 'gate', CANARY, { keys: [key.public_key] })
-    const deep = await passwordServer(root, 'deep', CANARY)
+    const gate = await fixtureServer(root, 'gate', CANARY, { keys: [key.public_key] })
+    const deep = await fixtureServer(root, 'deep', CANARY)
     try {
       await createSshHost('gate', { ...fields(), port: gate.port, auth: 'key', key_id: key.id, password: undefined })
       await createSshHost('deep', { ...fields(CANARY), hostname: 'localhost', port: deep.port, jump: 'gate' })
@@ -215,7 +232,7 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
   }, 90_000)
 
   it('serves each use of a gateway that ends the connection after a session, and says why when it cannot', async () => {
-    const gw = await passwordServer(root, 'gw', CANARY, { gateway: { closeAfterSession: true } })
+    const gw = await fixtureServer(root, 'gw', CANARY, { gateway: { closeAfterSession: true } })
     const remote = path.join(root, 'remote')
     const config = '-F "$HOME/.ssh/config"'
     try {
@@ -245,7 +262,7 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
   }, 90_000)
 
   it('learns a gateway that takes two sessions per connection after one failed use, and says why', async () => {
-    const two = await passwordServer(root, 'two', CANARY, { gateway: { dropAtSession: 2 } })
+    const two = await fixtureServer(root, 'two', CANARY, { gateway: { dropAtSession: 2 } })
     const config = '-F "$HOME/.ssh/config"'
     try {
       await createSshHost('two', { ...fields(CANARY), port: two.port })
@@ -272,7 +289,7 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
   it('refuses a changed host key before it sends the password', async () => {
     await server.stop()
     const before = server.attempts.length
-    const changed = await passwordServer(root, 'host-b', CANARY, { port: server.port })
+    const changed = await fixtureServer(root, 'host-b', CANARY, { port: server.port })
     try {
       const check = await checkHost('files')
       expect(check.login.ok).toBe(false)
@@ -281,7 +298,7 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
       expect(server.attempts).toHaveLength(before)
     } finally {
       await changed.stop()
-      server = await passwordServer(root, 'host-a', CANARY, { port: server.port })
+      server = await fixtureServer(root, 'host-a', CANARY, { port: server.port })
     }
   }, 60_000)
 })

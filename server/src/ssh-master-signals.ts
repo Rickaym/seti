@@ -1,4 +1,4 @@
-import { LOGIN_REASONS, type LoginReason } from '@seti/shared'
+import { LOGIN_REASONS, MACHINE_REFUSAL, type LoginReason } from '@seti/shared'
 
 export type Method = 'password' | 'keyboard-interactive'
 
@@ -18,6 +18,11 @@ const HOST_KEY = /^Host key verification failed\.$/
 
 const linesOf = (stderr: string) => stderr.split('\n').map((line) => line.trim())
 
+/** The proxy's reason phrase for a host on this machine, as socat writes it on the master's way. */
+const onThisMachine = (lines: readonly string[]) => lines.some((line) => line.endsWith(`: ${MACHINE_REFUSAL}`))
+
+const MACHINE = { reason: LOGIN_REASONS.machine, final: true } as const
+
 /** Why a probe cannot go on, `final` when no retry fixes it; or the one method to use. */
 export type ProbeVerdict = { method: Method } | { reason: LoginReason; final: boolean }
 
@@ -27,6 +32,9 @@ export type ProbeVerdict = { method: Method } | { reason: LoginReason; final: bo
  */
 export function probeVerdict(stderr: string, target: Target): ProbeVerdict {
   const lines = linesOf(stderr)
+  if (onThisMachine(lines)) {
+    return MACHINE
+  }
   if (lines.some((line) => HOST_KEY.test(line))) {
     return { reason: LOGIN_REASONS.hostKey, final: true }
   }
@@ -63,6 +71,9 @@ export function launchVerdict(stderr: string, nonce: string): LaunchVerdict {
   const loggedIn = sentAt >= 0 && lines.some((line, at) => at > sentAt && AUTHENTICATED.test(line))
   if (loggedIn) {
     return { reason: LOGIN_REASONS.stopped, final: false, loggedIn }
+  }
+  if (onThisMachine(lines)) {
+    return { ...MACHINE, loggedIn }
   }
   if (lines.some((line) => HOST_KEY.test(line))) {
     return { reason: LOGIN_REASONS.hostKey, final: true, loggedIn }

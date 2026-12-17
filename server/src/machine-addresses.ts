@@ -93,9 +93,9 @@ export async function reachAddress(
   }
 }
 
-/** The status and reason phrase a connection that could not be made answers with. */
+/** The status and reason phrase a refused CONNECT answers with; ssh masters read the phrase. */
 export const unreached = (e: Error): [number, string] =>
-  e instanceof MachineRefused ? [403, 'Forbidden'] : [502, 'Bad Gateway']
+  e instanceof MachineRefused ? [403, MACHINE_REFUSAL] : [502, 'Bad Gateway']
 
 /** The first of the addresses on the hard refuse list, with its class; null when none is. */
 function firstRefused(addresses: readonly string[]): MachineClass | null {

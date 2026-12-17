@@ -1993,7 +1993,9 @@ interrupted only for that.
   through an allowlist entry or a name that resolves to one, and an agent may never ask for them.
   Seti's own plumbing never passes the proxy: the sandbox's own loopback serves its tool server,
   MCP relay and previews, the proxy is reached through its own socket, and ssh masters reach their
-  hosts' first hops through the same check. Pollers, mods' fetches, mod sign-in reads and cover
+  hosts' first hops through the same check; a refused CONNECT carries the reason as its reason
+  phrase, so a master of an ssh host on this machine stops at once for that agent with that
+  reason, never counted as a failed login. Pollers, mods' fetches, mod sign-in reads and cover
   images MUST refuse the same list, besides every address that is not public.
 
 ### 7.4 Permission rules and requests
