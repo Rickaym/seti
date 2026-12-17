@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { apiPut, errorText } from '@/api'
 import { ModelSelect, type LeadChoice } from '@/components/ModelSelect'
 import { useRuntimes } from '@/hooks/useRuntimes'
+import { openRuntimes } from '@/lib/route'
 import { modelGroups, pickOf, pickValue } from '@/lib/runtime-pick'
 import { toast } from '@/lib/toast'
 
@@ -50,6 +51,8 @@ export function RoleRuntime({ pack, onChanged }: { pack: ContextPack; onChanged:
       lead={lead}
       groups={groups}
       unproven={runtimes?.unproven ?? []}
+      failing={runtimes?.failing ?? []}
+      onSettings={openRuntimes}
       disabled={busy}
       size="default"
       onChange={(next) => {

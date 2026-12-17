@@ -3,6 +3,7 @@ import {
   geminiSettingsInput,
   modelEndpointEdit,
   modelEndpointInput,
+  runtimeFaults,
   type ModelEndpoint,
   type RuntimesStatus,
 } from '@seti/shared'
@@ -41,6 +42,7 @@ export const runtimeRoutes = new Hono()
       gemini,
       offers: runtimeOffers(codex, gemini, endpoints),
       unproven: unprovenRuntimes(codex, gemini),
+      failing: runtimeFaults({ codex, gemini }),
       proof: runtimeProof(),
       endpoints,
       endpoint_notes: endpointNotes(endpoints),

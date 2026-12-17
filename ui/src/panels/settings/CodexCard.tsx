@@ -2,19 +2,28 @@ import { type CodexSettingsInput, type CodexStatus } from '@seti/shared'
 import { useState } from 'react'
 import { apiPost, apiPut, errorText } from '@/api'
 import { CardNote } from '@/components/CardNote'
+import { RuntimeIcon } from '@/components/RuntimeIcon'
 import { SettingSwitch } from '@/components/SettingSwitch'
 import { useInstallPoll } from '@/hooks/useInstallPoll'
 import { refreshRuntimes, useRuntimes } from '@/hooks/useRuntimes'
 import { toast } from '@/lib/toast'
 import { CodexAdvanced, type CodexRowProps } from './CodexAdvanced'
-import { ModelProofRow, NoProvenModelRow } from './ModelProofRow'
+import { CodexProgramFix } from './CodexProgramFix'
+import { ProofNote } from './ProofNote'
 import { InstallRow, KeyRow, StateWord, type RuntimeWords } from './RuntimeParts'
 import { SettingRow, SettingsCard } from './layout'
 
 const WORDS: RuntimeWords = { name: 'Codex', program: 'Codex', key: 'OpenAI' }
+const MARK = <RuntimeIcon runtime="codex" className="size-4" />
+
+/** Whether Codex failed because the program the user named is missing or another version. */
+const ownProgramFailed = (status: CodexStatus): boolean =>
+  status.state === 'failed' && status.failure?.reason === 'program' && status.settings.program !== null
 
 function CodexForm({ status }: { status: CodexStatus }) {
   const [busy, setBusy] = useState(false)
+  const [advanced, setAdvanced] = useState(false)
+  const [focusProgram, setFocusProgram] = useState(false)
   const { enabled, evaluator_decides: rulesDecide } = status.settings
   useInstallPoll(status.state === 'installing')
   const send = async (call: () => Promise<CodexStatus>) => {
@@ -32,7 +41,7 @@ function CodexForm({ status }: { status: CodexStatus }) {
   const retry = async () => send(async () => apiPost<CodexStatus>('/runtimes/codex/retry'))
   const rows: CodexRowProps = { status, busy, put }
   return (
-    <SettingsCard title="Codex" actions={<StateWord status={status} words={WORDS} />}>
+    <SettingsCard title="Codex" icon={MARK} actions={<StateWord status={status} words={WORDS} />}>
       <SettingRow
         label="Codex agents"
         description="Lets new agents run on OpenAI's models through Codex, always sandboxed."
@@ -49,8 +58,19 @@ function CodexForm({ status }: { status: CodexStatus }) {
           }
         />
       </SettingRow>
-      <NoProvenModelRow runtime="codex" />
-      <InstallRow status={status} words={WORDS} busy={busy} retry={retry} />
+      <ProofNote runtime="codex" />
+      {ownProgramFailed(status) ? (
+        <CodexProgramFix
+          {...rows}
+          retry={retry}
+          changePath={() => {
+            setFocusProgram(true)
+            setAdvanced(true)
+          }}
+        />
+      ) : (
+        <InstallRow status={status} words={WORDS} busy={busy} retry={retry} />
+      )}
       {enabled && <KeyRow status={status} words={WORDS} />}
       <SettingRow
         label="Rules decide"
@@ -64,8 +84,15 @@ function CodexForm({ status }: { status: CodexStatus }) {
           hint={rulesDecide ? 'Ask me about every Codex call again' : 'Let allow rules answer Codex calls'}
         />
       </SettingRow>
-      <ModelProofRow runtime="codex" />
-      <CodexAdvanced {...rows} />
+      <CodexAdvanced
+        {...rows}
+        open={advanced}
+        onOpenChange={(open) => {
+          setAdvanced(open)
+          setFocusProgram(false)
+        }}
+        focusProgram={focusProgram}
+      />
     </SettingsCard>
   )
 }
@@ -75,7 +102,7 @@ export function CodexCard() {
   const { data, error } = useRuntimes()
   if (data === undefined) {
     return (
-      <SettingsCard title="Codex">
+      <SettingsCard title="Codex" icon={MARK}>
         <CardNote>{error ?? 'Loading...'}</CardNote>
       </SettingsCard>
     )

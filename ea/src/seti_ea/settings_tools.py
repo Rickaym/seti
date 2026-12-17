@@ -542,15 +542,23 @@ SETTINGS_WRITES = frozenset(spec.name for spec in SETTINGS_SPECS if "confirmed" 
 Handler = Callable[[Mapping[str, Any]], Awaitable[ToolResult]]
 
 
-def runtime_words(name: str, key: str, status: Mapping[str, Any]) -> str:
+def fault_fix(runtimes: Mapping[str, Any], runtime: str) -> str:
+    """What fixes a runtime that is on but failed, from the runtimes route; a retry if unknown."""
+    for fault in runtimes.get("failing") or []:
+        if isinstance(fault, dict) and fault.get("runtime") == runtime and isinstance(fault.get("fix"), str):
+            return str(fault["fix"])
+    return "Retry in Settings, Runtimes."
+
+
+def runtime_words(name: str, key: str, status: Mapping[str, Any], fix: str) -> str:
     """Where a runtime stands, as one sentence and a space, from the runtimes route; empty if unknown."""
     state = status.get("state")
     failure = field_dict(status, "failure")
     words = {
         "off": f"{name} is off.",
         "installing": f"{name} {status.get('pinned', '')} is installing.",
-        "failed": f"{name} cannot start: {failure.get('message', 'its install failed')}; the user "
-        "retries in Settings, Runtimes.",
+        "failed": f"{name} cannot start, so its agents cannot run: "
+        f"{failure.get('message', 'its install failed')}. Only the user fixes it: {fix}",
         "no_key": f"{name} is on, but the default credential holds no {key} key, so new {name} agents "
         "are refused.",
         "ready": f"{name} is ready for new agents.",
@@ -2110,8 +2118,8 @@ class SettingsTools:
         runtimes = await self._seti.get("/runtimes")
         listed = runtimes if isinstance(runtimes, dict) else {}
         runtime_lines = (
-            runtime_words("Codex", "OpenAI", field_dict(listed, "codex"))
-            + runtime_words("Gemini", "Gemini API", field_dict(listed, "gemini"))
+            runtime_words("Codex", "OpenAI", field_dict(listed, "codex"), fault_fix(listed, "codex"))
+            + runtime_words("Gemini", "Gemini API", field_dict(listed, "gemini"), fault_fix(listed, "gemini"))
             + offered_words(listed.get("offers"))
         )
         return ToolResult(

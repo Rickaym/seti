@@ -349,7 +349,8 @@ export async function pushEaItem(item: EaInboxItem, at = Date.now()): Promise<nu
 }
 
 /**
- * Pushes to every device, whatever the settings: a mod's kind the host checked, disk, sign-in.
+ * Pushes to every device, whatever the settings: a mod's kind the host checked, disk, sign-in,
+ * a runtime that cannot start.
  * `targets` are the devices taken earlier, for news that drops some of them before it is sent.
  */
 export async function pushToEveryDevice(

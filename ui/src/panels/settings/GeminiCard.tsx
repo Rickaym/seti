@@ -9,13 +9,14 @@ import { useInstallPoll } from '@/hooks/useInstallPoll'
 import { useOfferedModels } from '@/hooks/useModelProof'
 import { refreshRuntimes, useRuntimes } from '@/hooks/useRuntimes'
 import { toast } from '@/lib/toast'
-import { ModelProofRow, NoProvenModelRow } from './ModelProofRow'
+import { ProofNote } from './ProofNote'
 import { InstallRow, KeyRow, StateWord, type RuntimeWords } from './RuntimeParts'
 import { SettingRow, SettingsCard } from './layout'
 
 const WORDS: RuntimeWords = { name: 'Gemini', program: 'Gemini CLI', key: 'Gemini API' }
 
 const DEFAULT = 'default'
+const MARK = <RuntimeIcon runtime="gemini" className="size-4" />
 
 interface RowProps {
   status: GeminiStatus
@@ -63,7 +64,7 @@ function GeminiForm({ status }: { status: GeminiStatus }) {
   const put = async (body: GeminiSettingsInput) => send(async () => apiPut<GeminiStatus>('/runtimes/gemini', body))
   const retry = async () => send(async () => apiPost<GeminiStatus>('/runtimes/gemini/retry'))
   return (
-    <SettingsCard title="Gemini" actions={<StateWord status={status} words={WORDS} />}>
+    <SettingsCard title="Gemini" icon={MARK} actions={<StateWord status={status} words={WORDS} />}>
       <SettingRow
         label="Gemini agents"
         description="Lets new agents run on Google's Gemini models through Gemini CLI, always sandboxed."
@@ -80,7 +81,7 @@ function GeminiForm({ status }: { status: GeminiStatus }) {
           }
         />
       </SettingRow>
-      <NoProvenModelRow runtime="gemini" />
+      <ProofNote runtime="gemini" />
       <InstallRow status={status} words={WORDS} busy={busy} retry={retry} />
       {enabled && <KeyRow status={status} words={WORDS} />}
       <SettingRow
@@ -103,7 +104,6 @@ function GeminiForm({ status }: { status: GeminiStatus }) {
         {null}
       </SettingRow>
       <DefaultModelRow status={status} busy={busy} put={put} />
-      <ModelProofRow runtime="gemini" />
     </SettingsCard>
   )
 }
@@ -113,7 +113,7 @@ export function GeminiCard() {
   const { data, error } = useRuntimes()
   if (data === undefined) {
     return (
-      <SettingsCard title="Gemini">
+      <SettingsCard title="Gemini" icon={MARK}>
         <CardNote>{error ?? 'Loading...'}</CardNote>
       </SettingsCard>
     )

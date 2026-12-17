@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { ClaudeCredentialMode } from '../sandbox.js'
 import type { ModelEndpoint } from './endpoints.js'
+import type { RuntimeFault } from './faults.js'
 import type { RuntimeOffer } from './picks.js'
 import type { ModelStanding } from './proof.js'
 import type { StoredRuntime } from './stored.js'
@@ -169,7 +170,8 @@ export interface ClaudeStatus {
 /**
  * Each runtime as `GET /api/runtimes` answers; the runtimes a new agent may start on now with
  * their proven models (Claude Code always, another only while it is ready and has one); the
- * runtimes that are ready but have no proven model; and where every model stands in the proof.
+ * runtimes that are ready but have no proven model; those on but failed, with their fix; and
+ * where every model stands in the proof.
  */
 export interface RuntimesStatus {
   claude: ClaudeStatus
@@ -177,6 +179,8 @@ export interface RuntimesStatus {
   gemini: GeminiStatus
   offers: RuntimeOffer[]
   unproven: StoredRuntime[]
+  /** The runtimes that are on but cannot start an agent, each with why and its fix. */
+  failing: RuntimeFault[]
   proof: Record<StoredRuntime, ModelStanding[]>
   /** The OpenAI-compatible endpoints the user added, which Codex agents may run on; no key. */
   endpoints: ModelEndpoint[]

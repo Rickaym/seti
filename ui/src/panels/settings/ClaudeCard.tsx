@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { errorText } from '@/api'
 import { CardNote } from '@/components/CardNote'
 import { Hint } from '@/components/Hint'
+import { RuntimeIcon } from '@/components/RuntimeIcon'
 import { authSource, clockTime } from '@/components/account/format'
 import { Button } from '@/components/ui/button'
 import { recheckAccount, useAccount } from '@/hooks/useAccount'
@@ -228,7 +229,12 @@ export function ClaudeCard() {
   const { data, error } = useAccount()
   useMovedCard(data !== undefined)
   return (
-    <SettingsCard id="claude" title="Claude Code" actions={<StateWord status={data} />}>
+    <SettingsCard
+      id="claude"
+      title="Claude Code"
+      icon={<RuntimeIcon runtime="claude" className="size-4" />}
+      actions={<StateWord status={data} />}
+    >
       {data ? <ClaudeDetails status={data} /> : <CardNote>{error ?? 'Checking the Claude login...'}</CardNote>}
     </SettingsCard>
   )

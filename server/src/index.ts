@@ -82,6 +82,7 @@ import { keepLeftoverRequests } from './restart-waits.js'
 import { startArchiveLifecycle, startTaskRetention } from './retention.js'
 import { recoverAtStart } from './root-move-recover.js'
 import { TERMINAL_FRAME_MAX } from './routes/terminal.js'
+import { startRuntimeWatch } from './runtime-watch.js'
 import { loadSdkModule } from './runtimes/registry.js'
 import { storeBox } from './secrets.js'
 import { startSessionSweep } from './session-sweep.js'
@@ -289,6 +290,7 @@ startDreamTicker()
 startTrashSweep()
 startCodexKeeper()
 startGeminiKeeper()
+startRuntimeWatch()
 startMcpLoginKeeper()
 startLoginKeeper()
 resourceSampler.start()
