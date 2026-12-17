@@ -1,5 +1,6 @@
 import {
   DESK_SUBMISSION_LIMITS,
+  deskPersonName,
   submissionValues,
   type DeskSubmissionAccepted,
   type DeskSubmissionInput,
@@ -8,11 +9,13 @@ import {
 import { currentRequestSource } from './access.js'
 import { audit } from './audit.js'
 import { now } from './db.js'
+import { refusalOf, refused } from './desk-submission-caps.js'
 import { fromOf, NUDGE, submissionPrompt } from './desk-submission-frame.js'
+import { closeWaiting } from './desk-waiting.js'
 import { getDesk } from './desks.js'
 import { errorText } from './error-text.js'
 import { describeIssues, HttpError } from './http.js'
-import { runTurn } from './session-control.js'
+import { runTurn, runTurnWhenIdle } from './session-control.js'
 import { isRunning } from './session-mirror.js'
 import { deskSubmissions, type DeskSubmissionRow } from './store/desk-submissions.js'
 import { requireTask } from './tasks.js'
@@ -28,7 +31,7 @@ function personOf(): string {
   const source = currentRequestSource()
   switch (source?.via) {
     case 'public':
-      return source.identity ?? 'an unnamed identity'
+      return deskPersonName(source.identity)
     case 'session':
       return source.passkey ?? 'a removed passkey'
     case 'local':
@@ -79,12 +82,17 @@ async function dispatchDesk(taskId: string): Promise<void> {
   if (desk === null || !enabled) {
     return
   }
+  const before = new Date(Date.now() - DESK_SUBMISSION_LIMITS.waitMs).toISOString()
+  await closeWaiting(await requireTask(taskId), 'expired', before)
   const next = await deskSubmissions.startNext(taskId, now())
   if (next === undefined) {
     return
   }
   try {
-    await runTurn(taskId, submissionPrompt(next, desk.definition), { from: fromOf(next.person) })
+    const prompt = submissionPrompt(next, desk.definition)
+    if ((await runTurnWhenIdle(taskId, prompt, { from: fromOf(next.person) })) === 'busy') {
+      await deskSubmissions.unstart(next.id)
+    }
   } catch (e) {
     await deskSubmissions.unstart(next.id)
     process.stderr.write(`could not start desk submission ${String(next.id)}: ${errorText(e)}\n`)
@@ -159,14 +167,11 @@ export async function submitDesk(taskId: string, input: DeskSubmissionInput): Pr
   }
   const { action, values } = checkedValues(desk.definition, input)
   const entry = { person, action: action.id, values, at: now() }
-  const id = await deskSubmissions.add(task.id, entry, DESK_SUBMISSION_LIMITS.waiting)
-  if (id === undefined) {
-    const mine = await deskSubmissions.waitingFor(task.id, person)
-    throw new HttpError(
-      429,
-      mine ? 'Your last submission still waits; send again once it is answered' : 'The desk is busy; try again shortly',
-    )
+  const added = await deskSubmissions.add(task.id, entry, refusalOf)
+  if ('refused' in added) {
+    throw refused(added.refused)
   }
+  const { id } = added
   await audit.record({
     actor: 'user',
     kind: 'task.desk_submitted',

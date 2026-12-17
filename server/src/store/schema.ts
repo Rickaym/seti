@@ -242,5 +242,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 224, name: 'follow_once', sql: FOLLOW_ONCE },
   { version: 225, name: 'task_desks', sql: TASK_DESKS },
   { version: 226, name: 'desk_cards', sql: DESK_CARDS },
-  { version: 228, name: 'desk_submissions', sql: DESK_SUBMISSIONS },
+  { version: 229, name: 'desk_submissions', sql: DESK_SUBMISSIONS },
 ]

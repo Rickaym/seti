@@ -1,11 +1,21 @@
 import { z } from 'zod'
 import { deskId, deskText, type DeskDefinition, type DeskField } from './desk.js'
+import { isPlainName } from './plain-name.js'
 
 export const DESK_SUBMISSION_LIMITS = {
   /** The whole submission as JSON. */
   bytes: 4096,
   /** Submissions one desk holds waiting; one more is refused as busy. */
   waiting: 10,
+  /** Submissions one person sends one desk in an hour. */
+  personHour: 20,
+  /** Submissions one desk takes in an hour, and in a day, from everyone together. */
+  deskHour: 60,
+  deskDay: 200,
+  /** A submission that waited this long ends unanswered rather than run under a changed desk. */
+  waitMs: 24 * 3_600_000,
+  /** Sends to desks one client makes in a minute, refused ones included. */
+  clientMinute: 30,
 } as const
 
 /** What a person sends through a desk: one of its actions, with a value for each of its fields. */
@@ -59,4 +69,13 @@ export function submissionValues(definition: DeskDefinition, actionId: string) {
 export interface DeskSubmissionAccepted {
   id: number
   ahead: number
+}
+
+/** The longest name a desk records for who sent a submission. */
+const PERSON_CHARS = 120
+
+/** An identity from the identity proxy as a desk names it: one plain line, 120 characters at most. */
+export function deskPersonName(identity: string | null): string {
+  const name = (identity ?? '').trim().slice(0, PERSON_CHARS)
+  return name !== '' && isPlainName(name) ? name : 'an identity Seti cannot show'
 }

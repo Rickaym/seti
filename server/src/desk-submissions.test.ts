@@ -6,6 +6,7 @@ import { deskTurnEnded } from './desk-submissions.js'
 import type * as SessionControl from './session-control.js'
 import type * as SessionMirror from './session-mirror.js'
 import { auditEvents } from './store/audit.js'
+import { deskSubmissions } from './store/desk-submissions.js'
 import { CARD, EA, sendRaw, showCard, USER, withDesk } from './test-desks.js'
 
 vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => {
@@ -27,14 +28,19 @@ vi.mock('./session-mirror.js', async (importOriginal) => ({
   isRunning: (taskId: string) => live.running.has(taskId),
 }))
 
-vi.mock('./session-control.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof SessionControl>()),
-  runTurn: async (taskId: string, prompt: string, options: { from?: string } = {}) => {
+vi.mock('./session-control.js', async (importOriginal) => {
+  const start = async (taskId: string, prompt: string, options: { from?: string } = {}) => {
     live.sent.push({ taskId, prompt, from: options.from })
     live.running.add(taskId)
-    return Promise.resolve('started')
-  },
-}))
+    return Promise.resolve('started' as const)
+  }
+  return {
+    ...(await importOriginal<typeof SessionControl>()),
+    runTurn: start,
+    runTurnWhenIdle: async (taskId: string, prompt: string, options: { from?: string } = {}) =>
+      live.running.has(taskId) ? Promise.resolve('busy' as const) : start(taskId, prompt, options),
+  }
+})
 
 beforeEach(() => {
   live.running.clear()
@@ -146,7 +152,7 @@ describe('the queue', () => {
     await accepted(id, 'Two')
     const third = await submit(id, { action: 'ask', values: { question: 'Three' } })
     expect(third.status).toBe(429)
-    expect(await third.text()).toContain('Your last submission still waits')
+    expect(await third.text()).toContain('Your last submission to this desk still waits')
     await endTurn(id, 'stopped')
     expect(await states(id)).toEqual(['unanswered', 'waiting'])
     expect(live.sent).toHaveLength(1)
@@ -177,5 +183,43 @@ describe('cards in a submission turn', () => {
     expect((await showCard(id, { ...CARD, replaces: mine.card_id })).isError).toBe(false)
     const other = await showCard(id, { ...CARD, replaces: owner.card_id })
     expect(other.text).toContain('for the submission this turn answers')
+  })
+})
+
+describe('a turn that starts in the gap before the send', () => {
+  it("puts the submission back when the owner's message starts a turn there", async () => {
+    const id = await withDesk()
+    live.running.add(id)
+    await accepted(id, 'One')
+    live.running.delete(id)
+    const startNext = deskSubmissions.startNext.bind(deskSubmissions)
+    const spy = vi.spyOn(deskSubmissions, 'startNext').mockImplementation(async (taskId, at) => {
+      const row = await startNext(taskId, at)
+      live.running.add(taskId)
+      return row
+    })
+    await deskTurnEnded(id, 'idle')
+    spy.mockRestore()
+    expect(live.sent).toHaveLength(0)
+    expect(await states(id)).toEqual(['waiting'])
+    await endTurn(id)
+    expect(live.sent).toHaveLength(1)
+    expect(await states(id)).toEqual(['running'])
+  })
+
+  it('puts the submission back when an automatic turn starts there', async () => {
+    const id = await withDesk()
+    live.running.add(id)
+    await accepted(id, 'One')
+    live.running.delete(id)
+    const closeWaiting = deskSubmissions.closeWaiting.bind(deskSubmissions)
+    const spy = vi.spyOn(deskSubmissions, 'closeWaiting').mockImplementation(async (taskId, at, before) => {
+      live.running.add(taskId)
+      return closeWaiting(taskId, at, before)
+    })
+    await deskTurnEnded(id, 'idle')
+    spy.mockRestore()
+    expect(live.sent).toHaveLength(0)
+    expect(await states(id)).toEqual(['waiting'])
   })
 })
