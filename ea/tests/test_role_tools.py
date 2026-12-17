@@ -198,3 +198,23 @@ async def test_the_yes_for_a_desk_names_what_people_and_the_agent_read_bounded(t
     assert opening.startswith("Answer only from the onboarding folder.")
     assert opening.endswith("...")
     assert len(opening) <= 160
+
+
+async def test_a_desk_is_turned_off_after_a_yes_and_reads_on_or_off(
+    tools: EaTools, fake_seti: FakeSeti
+) -> None:
+    await confirm(tools, "set_agent_role", {"task": "logout", "desk": json.dumps(DESK)})
+    fake_seti.desks_on.add(TASK_LOGOUT)
+    assert (
+        "has 1 action and 1 field and is on" in (await tools.call("set_agent_role", {"task": "logout"})).text
+    )
+    asked, done = await confirm(tools, "set_agent_role", {"task": "logout", "desk_off": True})
+    assert (
+        "This turns the desk of Fix the logout button off; only you can turn it on again, in Seti."
+        in asked.text
+    )
+    assert done.text == "Turned off the desk of Fix the logout button."
+    assert fake_seti.writes()[-1] == ("PUT", f"{LOGOUT}/desk/enabled", {}, {"enabled": False})
+    assert "and is off" in (await tools.call("set_agent_role", {"task": "logout"})).text
+    both = await tools.call("set_agent_role", {"task": "logout", "desk_off": True, "remove_desk": True})
+    assert both.text.startswith("Pass at most one of")

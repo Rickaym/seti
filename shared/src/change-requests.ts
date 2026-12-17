@@ -1,6 +1,7 @@
 import { getDomain } from 'tldts'
 import { z } from 'zod'
 import { connectionEnv, connectionHost, connectionValue } from './connections.js'
+import { deskDefinition } from './desk.js'
 import {
   describeHostPattern,
   HOST_OR_PATTERN,
@@ -18,7 +19,7 @@ import { sharedToolProposal, type SharedToolChange } from './shared-tools.js'
  * Changes an agent may ask the user for. Nothing else is requestable: the sandbox, Bypass,
  * permission modes and rules, security settings, secret values and other agents stay the user's.
  */
-export const CHANGE_KINDS = ['allow_host', 'api_key', 'mcp_server', 'shared_tool', 'command'] as const
+export const CHANGE_KINDS = ['allow_host', 'api_key', 'mcp_server', 'shared_tool', 'command', 'desk'] as const
 export type ChangeKind = (typeof CHANGE_KINDS)[number]
 
 /** Who an allowed host reaches: the agent that asked, or every sandboxed agent. */
@@ -156,6 +157,8 @@ export const requestedChange = z.discriminatedUnion('kind', [
   sharedToolProposal,
   /** A Seti command for the agent itself, which Seti reads with the reply box's grammar. */
   z.object({ kind: z.literal('command'), line: z.string().trim().min(1).max(SETI_LINE_MAX) }),
+  /** A whole new desk for the agent itself, which it may not save itself. */
+  z.object({ kind: z.literal('desk'), desk: deskDefinition }),
 ])
 /** A change as the agent asks for it; a shared tool is still a path Seti has not read. */
 export type AskedChange = z.output<typeof requestedChange>
@@ -208,6 +211,10 @@ export interface ExistingConnection {
   others: number | null
 }
 
+const count = (n: number, word: string) => `${String(n)} ${word}${n === 1 ? '' : 's'}`
+const deskCounts = (change: Extract<RequestedChange, { kind: 'desk' }>) =>
+  `${count(change.desk.actions.length, 'action')} and ${count(change.desk.fields.length, 'field')}`
+
 const bodiesToo = (change: KeyChange) => (change.body === true ? ', in request bodies too' : '')
 const keyHosts = (change: KeyChange) => `${change.hosts.join(', ')}${bodiesToo(change)}`
 
@@ -229,6 +236,8 @@ export function describeChange(change: RequestedChange, existing: ExistingConnec
       return `the shared tool ${change.name}`
     case 'command':
       return `this change: ${change.description}`
+    case 'desk':
+      return `a new desk with ${deskCounts(change)}`
   }
 }
 
@@ -257,6 +266,8 @@ export function changeTitle(
       return `${change.snapshot.replaces === null ? 'Publish' : 'Update'} the shared tool ${change.name}`
     case 'command':
       return change.description
+    case 'desk':
+      return `Save this agent's desk with ${deskCounts(change)}`
   }
 }
 
@@ -271,6 +282,7 @@ export function commandLineOf(change: RequestedChange): string | null {
       return change.line
     case 'api_key':
     case 'shared_tool':
+    case 'desk':
       return null
   }
 }

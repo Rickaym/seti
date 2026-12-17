@@ -31,7 +31,13 @@ async def read_desk(seti: SetiClient, task: Mapping[str, Any]) -> dict[str, Any]
     return desk if isinstance(desk, dict) else None
 
 
-def desk_line(title: str, desk: Mapping[str, Any] | None) -> str:
+async def desk_on(seti: SetiClient, task: Mapping[str, Any]) -> bool:
+    """Whether the agent's desk is on now."""
+    found = await seti.get(f"/tasks/{task.get('id')}/desk")
+    return isinstance(found, dict) and found.get("enabled") is True
+
+
+def desk_line(title: str, desk: Mapping[str, Any] | None, on: bool) -> str:
     """The desk in words, with its definition whole so the EA can edit it and save it back."""
     if desk is None:
         return f"{title} has no desk."
@@ -41,7 +47,8 @@ def desk_line(title: str, desk: Mapping[str, Any] | None) -> str:
     fields = len(definition.get("fields", []))
     return (
         f"The desk of {title}, revision {desk.get('revision')}, has {plural(actions, 'action')} and "
-        f"{plural(fields, 'field')}; people cannot use it yet. Definition: {json.dumps(definition)}"
+        f"{plural(fields, 'field')} and is {'on' if on else 'off'}; people cannot use it yet. "
+        f"Definition: {json.dumps(definition)}"
     )
 
 
@@ -88,6 +95,16 @@ async def save_desk(seti: SetiClient, task: Mapping[str, Any], definition: Mappi
             raise refused(e) from e
         raise
     return int(saved.get("revision", 0)) if isinstance(saved, dict) else 0
+
+
+async def turn_desk_off(seti: SetiClient, task: Mapping[str, Any]) -> None:
+    """Turns the agent's desk off; only the user turns one on, in Seti."""
+    try:
+        await seti.put(f"/tasks/{task.get('id')}/desk/enabled", {"enabled": False})
+    except SetiError as e:
+        if e.status in (403, 404, 409):
+            raise refused(e) from e
+        raise
 
 
 async def remove_desk(seti: SetiClient, task: Mapping[str, Any]) -> None:

@@ -790,6 +790,7 @@ class FakeSeti:
     recent_files: dict[str, dict[str, Any]] = field(default_factory=dict)
     file_pins: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     desks: dict[str, dict[str, Any]] = field(default_factory=dict)
+    desks_on: set[str] = field(default_factory=set)
     changes: dict[str, dict[str, Any]] = field(default_factory=dict)
     shell_output: dict[str, dict[str, Any]] = field(default_factory=dict)
     task_access: dict[str, dict[str, bool]] = field(default_factory=dict)
@@ -1052,6 +1053,13 @@ class FakeSeti:
                 return ok({**pack, **body}) if pack else err(404, "Context pack not found")
             case ["tasks", task_id, "desk"]:
                 return self._put_desk(task_id, body)
+            case ["tasks", task_id, "desk", "enabled"]:
+                if body["enabled"]:
+                    return err(403, "The EA cannot turn an agent's desk on; the user does that in Seti")
+                if task_id not in self.desks:
+                    return err(404, "This agent has no desk")
+                self.desks_on.discard(task_id)
+                return ok({"desk": self.desks[task_id], "unreadable": None, "enabled": False})
             case ["tasks", task_id, "role"]:
                 kept = [p for p in self.task_packs.get(task_id, []) if p.get("kind") != "role"]
                 pack = next((p for p in self.packs if p["id"] == body["pack_id"]), None)
@@ -1390,7 +1398,9 @@ class FakeSeti:
         params = request.url.params
         match parts:
             case ["tasks", task_id, "desk"]:
-                return ok({"desk": self.desks.get(task_id)})
+                return ok(
+                    {"desk": self.desks.get(task_id), "unreadable": None, "enabled": task_id in self.desks_on}
+                )
             case ["tasks"]:
                 return ok([{**listed_subtasks(self.subtasks.get(t["id"], [])), **t} for t in self.tasks])
             case ["access"]:

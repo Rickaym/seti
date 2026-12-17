@@ -39,7 +39,8 @@ const requestChange = setiTool({
     '/seti:access plugin lint-kit on, /seti:access ssh prod off or /seti:memory 12g; Seti reads it ' +
     'with the same grammar, refuses what it does not define, and the user allows or denies it; you ' +
     'may propose MCP servers, plugins, context packs and hosts on or off, SSH or AWS off, and your ' +
-    'own memory or CPU cap). Never ask for a key or ' +
+    'own memory or CPU cap), desk (a whole new desk for yourself, as set_agent_role takes it: intro, ' +
+    'brief, fields and actions; you cannot save your own desk, and only the user turns it on). Never ask for a key or ' +
     'token in chat, and never ask for the sandbox off, Bypass, permission rules, secret values or other ' +
     `agents. Carry on with other work or end your turn while it waits; it expires after ${HOURS} hours, and ` +
     `at most ${String(PENDING_MAX)} wait at once.`,
@@ -47,7 +48,7 @@ const requestChange = setiTool({
     change: fileChangeInput.shape.change.describe(
       'The change: {kind: "allow_host", host, port?}, {kind: "api_key", env, hosts, body?}, {kind: "mcp_server", server} ' +
         'or {kind: "shared_tool", name, description, path, input, writes, timeout_seconds?, needs?: [{env, hosts}]} ' +
-        'or {kind: "command", line}.',
+        'or {kind: "command", line} or {kind: "desk", desk}.',
     ),
     reason: z
       .string()

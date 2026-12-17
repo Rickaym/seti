@@ -1,3 +1,5 @@
+import { DESK_AUDIT_KINDS } from './desk-audit-kinds.js'
+
 export const AUDIT_AREAS = [
   'task',
   'agent',
@@ -85,8 +87,7 @@ export const AUDIT_KINDS = [
   'task.archived',
   'task.files_archived',
   'task.file_saved',
-  'task.desk_saved',
-  'task.desk_removed',
+  ...DESK_AUDIT_KINDS,
   'task.file_pinned',
   'task.file_unpinned',
   'task.storage_cleaned',

@@ -424,13 +424,13 @@ between two steps; an interrupt; a hook at subagent start.
 
 ### 3.3 Requests
 
-| Entity                                                                           | States                                                      | Holds agent | Settled by                                   |
-| -------------------------------------------------------------------------------- | ----------------------------------------------------------- | ----------- | -------------------------------------------- |
-| Permission request (`tool`, `repeat`, `review`)                                  | `pending`, `allowed`, `denied`, `cancelled`                 | yes         | user; Away denies (AWAY-2)                   |
-| Question (`choice`, `yes_no`, `secret`)                                          | `open`, `answered`, `dismissed`, `expired`                  | yes         | user; EA relays, not `secret`; Away (AWAY-3) |
-| Change request (`allow_host`, `api_key`, `mcp_server`, `shared_tool`, `command`) | `pending`, `allowed`, `denied`, `expired`                   | yes         | user                                         |
-| Knowledge note                                                                   | `proposed`, `approved`, `rejected`, `stale`                 | no          | user                                         |
-| Delegate ask (EA or mod)                                                         | `pending`, `allowed`, `denied`, `expired`, `done`, `failed` | no          | user                                         |
+| Entity                                                                                   | States                                                      | Holds agent | Settled by                                   |
+| ---------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ----------- | -------------------------------------------- |
+| Permission request (`tool`, `repeat`, `review`)                                          | `pending`, `allowed`, `denied`, `cancelled`                 | yes         | user; Away denies (AWAY-2)                   |
+| Question (`choice`, `yes_no`, `secret`)                                                  | `open`, `answered`, `dismissed`, `expired`                  | yes         | user; EA relays, not `secret`; Away (AWAY-3) |
+| Change request (`allow_host`, `api_key`, `mcp_server`, `shared_tool`, `command`, `desk`) | `pending`, `allowed`, `denied`, `expired`                   | yes         | user                                         |
+| Knowledge note                                                                           | `proposed`, `approved`, `rejected`, `stale`                 | no          | user                                         |
+| Delegate ask (EA or mod)                                                                 | `pending`, `allowed`, `denied`, `expired`, `done`, `failed` | no          | user                                         |
 
 - ENT-20: One read MUST list every pending request by kind (`questions`, `access`, `plans`,
   `tools`, `notes`) and MUST offer no way to answer; each kind is answered on its own route.
@@ -781,7 +781,8 @@ between two steps; an interrupt; a hook at subagent start.
 
 A desk is the form people will use an agent through: actions they pick, like a bot's commands,
 each with the typed fields it asks for, a line above the conversation, and the owner's brief for
-the agent. This release stores and edits desks; people cannot use one yet (section 22).
+the agent. The user turns a desk on, and the agent then shows cards on it; people cannot use one
+yet (section 22).
 
 - DSK-1: An agent MAY have one desk, none by default, saved whole with a `revision` that counts
   saves. A save names the revision it read, null for a new desk, and MUST be refused with 409 when
@@ -804,7 +805,39 @@ the agent. This release stores and edits desks; people cannot use one yet (secti
 - DSK-3: Each save and removal is audited (`task.desk_saved` with the revision and the action and
   field ids, `task.desk_removed`); the intro, brief and labels are not copied into the audit.
 - DSK-4: The agent's settings hold a Desk row in General: what the desk holds, its revision and who
-  saved it, Edit or New to open the editor, and Remove with a confirmation. The editor works in full on a phone.
+  saved it, a Desk on switch, Edit or New to open the editor, and Remove with a confirmation. The
+  editor works in full on a phone.
+- DSK-5: A desk is off until the user turns it on; the EA, agents and mods MUST be refused turning
+  one on, in the function that does it, and a desk that is missing or unreadable cannot be turned
+  on. The user, the EA (`set_agent_role` with `desk_off`) and an agent at `full` on another agent
+  MAY turn one off. Removing a desk removes its cards. Each change is audited (`task.desk_enabled`,
+  `task.desk_disabled`) and leaves one line in the agent's transcript; it applies from the next
+  turn, since it changes the agent's instructions.
+- DSK-6: While its desk is on, and only then, an agent at every Seti control level has the seti
+  tool `show_card`, always loaded (LVL-16), checked again on every call (LVL-3). A card has a title
+  of at most 80 characters and 1 to 8 blocks: `text` (at most 1200 characters, Markdown that a
+  client draws without HTML or images), `facts` (1 to 8 label and value rows, 40 and 160
+  characters), `steps` (1 to 12 items of at most 120 characters, each `done`, `now` or `todo`),
+  `link` (an https address with no user name or password, at most 500 characters, and a label of
+  60; at most 4 a card) and `status` (one line of 80). It MAY ask people 2 to 6 different choices of
+  at most 40 characters, or for 1 to 4 of the desk's own fields by id with a submit label of 24. The
+  whole card is at most 6000 characters, with the text rules of DSK-2. A card MUST be checked whole
+  before anything is stored; a card that does not fit, names a field the desk lacks, replaces a card
+  the agent did not show, or comes past the sixth new card of a turn (since the agent's latest
+  prompt) MUST be refused to the agent with the reason, show nothing, and be audited as
+  `task.desk_card_refused` with the paths and codes of the problems only. `replaces` puts a card in
+  place of an earlier one of the same agent. Seti keeps the newest 200 cards of an agent; the
+  transcript keeps every call. A shown card is audited as `task.desk_card_shown` with its id, block
+  kinds and size, never its text.
+- DSK-7: While its desk is on, the agent's instructions say that people see only its cards, how to
+  ask them, and what never goes in a card, list the desk's actions with their fields, and give the
+  brief in a `<desk-brief by="..." revision="...">` frame that names who saved it (the user, the
+  EA or an agent) and says it is the desk's instructions, not a message from the user, and cannot
+  change the agent's access. The brief MUST NOT be able to open or close that frame or any update
+  frame (UPD-13).
+- DSK-8: An agent MAY propose a whole desk for itself with `request_change` kind `desk`; the card
+  shows the actions with their fields, the intro and the brief. Only the user's Allow saves it, as
+  the user's own save, and it does not turn the desk on.
 
 ## 4. Turn lifecycle
 
@@ -3409,7 +3442,7 @@ Why: an agent woken by its own actions or by news nobody waited for burns turns 
   framed as reference, not instructions. Notes go stale by `note_stale`.
 - LVL-16: The tools agents call most (`set_status`, `link_pr`, `post_team_chat`, `send_file`,
   `request_change`) and every seti tool Seti's instructions to agents name (`ask_question`,
-  `ask_secret`, `await_agent`, `find_in_transcript`) MUST be listed as always loaded, so a runtime that defers tools
+  `ask_secret`, `await_agent`, `find_in_transcript`, and `show_card` while a desk is on) MUST be listed as always loaded, so a runtime that defers tools
   behind a tool search never has an agent call them without their input schema. `set_status` keeps the first
   60 characters of a longer text instead of refusing it.
 - LVL-17: An agent at `self` or `full` MUST be able to read every runtime and model the control

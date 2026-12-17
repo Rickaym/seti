@@ -9,6 +9,7 @@ export interface DeskRow {
   updated_at: string
   /** `user`, `ea` or `agent:<id>`. */
   updated_by: string
+  enabled: boolean
 }
 
 /** A save: the whole desk, the revision it replaces (null for none), who saves it and when. */
@@ -38,6 +39,15 @@ export const desks = {
             WHERE task_id = ${taskId} AND revision = ${expected} RETURNING revision`
     return rows.at(0)?.revision ?? null
   },
-  remove: async (taskId: string): Promise<boolean> =>
-    (await sql`DELETE FROM task_desk WHERE task_id = ${taskId} RETURNING task_id`).length > 0,
+  /** Removes the desk and the cards it showed. */
+  remove: async (taskId: string): Promise<boolean> => {
+    await sql`DELETE FROM desk_card WHERE task_id = ${taskId}`
+    return (await sql`DELETE FROM task_desk WHERE task_id = ${taskId} RETURNING task_id`).length > 0
+  },
+  /** Turns the desk on or off; false when the agent has no desk. */
+  setEnabled: async (taskId: string, enabled: boolean): Promise<boolean> =>
+    (await sql`UPDATE task_desk SET enabled = ${enabled} WHERE task_id = ${taskId} RETURNING task_id`).length > 0,
+  /** Whether people use the agent through its desk now. */
+  isOn: async (taskId: string): Promise<boolean> =>
+    (await sql<{ on: boolean }[]>`SELECT enabled AS on FROM task_desk WHERE task_id = ${taskId}`).at(0)?.on === true,
 }

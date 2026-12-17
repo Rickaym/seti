@@ -81,6 +81,11 @@ function allowedText(request: ChangeRequest, key: KeyState, entry: string | null
         title: `The user allowed ${change.line}`,
         body: `${change.description}. It applies from your next turn.`,
       }
+    case 'desk':
+      return {
+        title: 'The user saved the desk you proposed',
+        body: 'It is your desk now; its brief reaches you from your next turn while the desk is on.',
+      }
     case 'shared_tool':
       return {
         title: `The user published your shared tool ${change.name}`,

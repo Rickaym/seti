@@ -25,4 +25,6 @@ test('the desk editor fits a phone and saves a desk', async ({ page }) => {
   expect((await readDesk(page, id))?.definition.fields).toEqual([
     { id: 'team', label: 'Team', kind: 'short_text', required: true },
   ])
+  await details.getByRole('switch', { name: 'Desk on' }).tap()
+  await expect(details.getByTestId('desk-summary')).toHaveText('On, 1 action')
 })

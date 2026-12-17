@@ -9,6 +9,7 @@ import { describeIssues } from '../http.js'
 import type { HostTool } from '../runtimes/claude/tool-server.js'
 import { scrubValue } from '../scrub.js'
 import { MutedRefusal } from '../team-mute.js'
+import { deskToolsOf, SHOW_CARD } from './desk-tools.js'
 import { leanToolsForAgent, STARTS_AGENTS, toolsForAgent } from './levels.js'
 import { noteProcessControl } from './process-control.js'
 import type { SetiTool } from './tool.js'
@@ -42,6 +43,9 @@ const REFUSALS: Record<SetiControlLevel, (name: string) => string> = {
 
 /** Why the caller lacks a tool: for one that starts agents, who started it or its Workers switch. */
 function refusalOf(caller: Task, name: string): string {
+  if (name === SHOW_CARD.name) {
+    return 'Your desk is off, so show_card shows nothing; only the user turns a desk on.'
+  }
   if (caller.seti_control === 'off' || !STARTS_AGENTS.has(name)) {
     return REFUSALS[caller.seti_control](name)
   }
@@ -64,7 +68,8 @@ export async function callSetiTool(
     if (caller === undefined) {
       throw new Error('This agent no longer exists in Seti.')
     }
-    const current = toolsForAgent(caller, await leadingOf(caller)).find((candidate) => candidate.name === entry.name)
+    const tools = [...toolsForAgent(caller, await leadingOf(caller)), ...(await deskToolsOf(caller.id))]
+    const current = tools.find((candidate) => candidate.name === entry.name)
     if (current === undefined) {
       throw new Error(refusalOf(caller, entry.name))
     }
@@ -81,8 +86,10 @@ export async function callSetiTool(
 }
 
 /** The seti tools a session gets at the agent's Seti control level and Workers switch. */
-export const sessionTools = async (task: Task): Promise<readonly SetiTool[]> =>
-  toolsForAgent(task, await leadingOf(task))
+export const sessionTools = async (task: Task): Promise<readonly SetiTool[]> => [
+  ...toolsForAgent(task, await leadingOf(task)),
+  ...(await deskToolsOf(task.id)),
+]
 
 /** The seti MCP server's tools of one agent's session; every call acts as that agent. */
 function setiMcpServer(task: Task, tools: readonly SetiTool[]): readonly HostTool[] {
@@ -109,7 +116,8 @@ export async function sessionSetiServers(task: Task): Promise<Record<string, rea
 /** The agent's seti tools, and the lean set it keeps on a small model window. */
 export async function setiToolSets(task: Task) {
   const leading = await leadingOf(task)
-  return { full: toolsForAgent(task, leading), lean: leanToolsForAgent(task, leading) }
+  const desk = await deskToolsOf(task.id)
+  return { full: [...toolsForAgent(task, leading), ...desk], lean: [...leanToolsForAgent(task, leading), ...desk] }
 }
 
 const ASK_AT_ONCE =

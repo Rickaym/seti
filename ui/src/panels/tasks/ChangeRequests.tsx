@@ -32,6 +32,7 @@ import { KeyReach } from './KeyReach'
 import { RequestMark } from './RequestMark'
 import { SharedToolProposal } from './SharedToolProposal'
 import { CALM_ANSWER, CALM_BUTTON, CALM_CARD, CALM_CODE, CALM_QUIET } from './calm-classes'
+import { DeskProposal } from './desk/DeskProposal'
 
 const PRESSED =
   'text-muted-foreground aria-pressed:border-transparent aria-pressed:bg-accent dark:aria-pressed:bg-accent aria-pressed:text-foreground'
@@ -43,7 +44,7 @@ function title(request: ChangeRequest, scope: HostScope): string {
     : `${changeTitle(request, scope === 'all')}?`
 }
 
-type ListChange = Exclude<ChangeRequest['change'], { kind: 'shared_tool' }>
+type ListChange = Exclude<ChangeRequest['change'], { kind: 'shared_tool' | 'desk' }>
 
 /** The line the change adds and the list it joins, if it names one. */
 function diffOf(change: ListChange, scope: HostScope, existing: ExistingConnection | null): [string, string | null] {
@@ -92,6 +93,9 @@ function ChangeDetail({ request, scope }: { request: ChangeRequest; scope: HostS
   const { change, existing } = request
   if (change.kind === 'shared_tool') {
     return <SharedToolProposal change={change} />
+  }
+  if (change.kind === 'desk') {
+    return <DeskProposal change={change} />
   }
   if (change.kind === 'api_key' && change.widen === true) {
     return <KeyReach change={change} existing={existing} />
