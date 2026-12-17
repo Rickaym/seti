@@ -9,6 +9,7 @@ type SettingId = AgentSettingEntry['id']
 /** One line for each command in the menu; a setting without one shows its label. */
 const DESCRIPTIONS: Partial<Readonly<Record<SettingId, string>>> = {
   role: 'Open the role this agent plays',
+  desk: 'Open the form people will use this agent through',
   workspace: 'Move this agent to another workspace',
   color: "Set this agent's colour",
   notify: "Notify your devices when this agent's turns end",

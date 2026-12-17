@@ -1,3 +1,4 @@
+import json
 from typing import Any
 
 import pytest
@@ -94,9 +95,9 @@ async def test_clear_role_and_refuse_unclear_calls(tools: EaTools, fake_seti: Fa
     assert fake_seti.writes()[-1] == ("PUT", f"{LOGOUT}/role", {}, {"pack_id": None})
     both = await tools.call("set_agent_role", {"task": "logout", "role": "Lead", "text": TEXT})
     assert not both.ok
-    assert both.text.startswith("Pass exactly one of role")
-    missing = await tools.call("set_agent_role", {"task": "logout"})
-    assert not missing.ok
+    assert both.text.startswith("Pass at most one of role")
+    read = await tools.call("set_agent_role", {"task": "logout"})
+    assert read.text == "Fix the logout button has no role. Fix the logout button has no desk."
 
 
 async def test_unknown_role_lists_the_roles(tools: EaTools) -> None:
@@ -138,3 +139,62 @@ async def test_a_role_runs_on_a_runtime_after_a_yes(tools: EaTools, fake_seti: F
 async def test_start_task_names_a_role(tools: EaTools, fake_seti: FakeSeti) -> None:
     await tools.call("start_task", {"prompt": "Review PR 12", "role": "Reviewer"})
     assert fake_seti.writes()[-1][3] == {"prompt": "Review PR 12", "role": "Reviewer"}
+
+
+DESK: dict[str, Any] = {
+    "intro": "Your first weeks, one step at a time.",
+    "brief": "Help new joiners.",
+    "fields": [{"id": "question", "label": "Your question", "kind": "long_text", "max_length": 500}],
+    "actions": [{"id": "ask", "label": "Ask a question", "icon": "question", "fields": ["question"]}],
+}
+
+
+async def test_a_desk_is_saved_whole_after_a_yes_read_back_and_removed(
+    tools: EaTools, fake_seti: FakeSeti
+) -> None:
+    asked, done = await confirm(tools, "set_agent_role", {"task": "logout", "desk": json.dumps(DESK)})
+    assert (
+        "This saves the desk of Fix the logout button with the actions Ask a question; the fields Your "
+        'question; the intro "Your first weeks, one step at a time."; and a brief that starts: "Help new '
+        'joiners."'
+    ) in asked.text
+    assert done.text == "Saved revision 1 of the desk of Fix the logout button; people cannot use it yet."
+    assert fake_seti.writes()[-1] == ("PUT", f"{LOGOUT}/desk", {}, {"definition": DESK, "revision": None})
+    _, again = await confirm(
+        tools, "set_agent_role", {"task": "logout", "desk": json.dumps({**DESK, "intro": "Hi."})}
+    )
+    assert again.text.startswith("Saved revision 2")
+    read = (await tools.call("set_agent_role", {"task": "logout"})).text
+    assert "The desk of Fix the logout button, revision 2, has 1 action and 1 field" in read
+    assert '"intro": "Hi."' in read
+    _, removed = await confirm(tools, "set_agent_role", {"task": "logout", "remove_desk": True})
+    assert removed.text == "Removed the desk of Fix the logout button."
+    _, gone = await confirm(tools, "set_agent_role", {"task": "logout", "remove_desk": True})
+    assert gone.text == "Seti did not change the desk: This agent has no desk"
+
+
+async def test_a_refused_desk_says_why(tools: EaTools) -> None:
+    _, done = await confirm(
+        tools, "set_agent_role", {"task": "logout", "desk": json.dumps({**DESK, "actions": []})}
+    )
+    assert not done.ok
+    assert done.text == "Seti did not change the desk: actions: a desk takes 1 to 8 actions"
+
+
+async def test_a_desk_that_is_not_json_is_refused_before_asking(tools: EaTools, fake_seti: FakeSeti) -> None:
+    result = await tools.call("set_agent_role", {"task": "logout", "desk": "{intro: hi"})
+    assert not result.ok
+    assert result.text.startswith("Pass desk as JSON")
+    assert fake_seti.writes() == []
+
+
+async def test_the_yes_for_a_desk_names_what_people_and_the_agent_read_bounded(tools: EaTools) -> None:
+    bare = {**DESK, "intro": "", "brief": "", "fields": [], "actions": [{**DESK["actions"][0], "fields": []}]}
+    asked = await tools.call("set_agent_role", {"task": "logout", "desk": json.dumps(bare)})
+    assert "with the actions Ask a question; no fields; no intro; and no brief." in asked.text
+    long = {**DESK, "brief": "Answer only from the onboarding folder. " * 40}
+    asked = await tools.call("set_agent_role", {"task": "logout", "desk": json.dumps(long)})
+    opening = asked.text.split('a brief that starts: "', 1)[1].split('"', 1)[0]
+    assert opening.startswith("Answer only from the onboarding folder.")
+    assert opening.endswith("...")
+    assert len(opening) <= 160

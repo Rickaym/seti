@@ -1,8 +1,9 @@
-"""The tool that sets an agent's role: the one role pack Seti adds to its system prompt."""
+"""The tool that sets an agent's role, the one role pack in its system prompt, and its desk."""
 
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
+from seti_ea.desk import DESK_ARG, desk_effect, desk_line, parse_desk, read_desk, remove_desk, save_desk
 from seti_ea.format import and_list, clip
 from seti_ea.gate import CONFIRMED, Confirmations, ask, gate_key
 from seti_ea.seti import SetiClient, SetiError
@@ -28,11 +29,12 @@ NAME_MAX = 80
 ROLE_SPECS: list[ToolSpec] = [
     ToolSpec(
         "set_agent_role",
-        "Give an agent a role, replacing the one it has, or remove it. A role is a context pack of "
-        "kind role the user wrote, in its system prompt right after the Seti guide from its next "
-        "turn; list_context_packs lists them. Pass role to pick one by name, or text to create a new "
-        "role pack and give it to the agent. get_task shows the current role. Only when the user "
-        "asks. Needs the user's yes.",
+        "Give an agent a role, replacing the one it has, or remove it; or save or remove its desk. A "
+        "role is a context pack of kind role the user wrote, in its system prompt right after the "
+        "Seti guide from its next turn; list_context_packs lists them. Pass role to pick one by name, "
+        "or text to create a new role pack and give it to the agent. A desk is the form people will "
+        "use the agent through, saved whole; people cannot use it yet. Pass only task to read the "
+        "role and the desk. Only when the user asks. Needs the user's yes.",
         {
             "task": TASK_REF,
             "role": {"type": "string", "description": "The role pack's name as the user said it."},
@@ -45,6 +47,8 @@ ROLE_SPECS: list[ToolSpec] = [
                 "description": 'The new role pack\'s name with text; "<task title> role" when left out.',
             },
             "clear": {"type": "boolean", "description": "true to leave the agent without a role."},
+            "desk": DESK_ARG,
+            "remove_desk": {"type": "boolean", "description": "true to remove the agent's desk."},
             "confirmed": CONFIRMED,
         },
         ["task"],
@@ -101,14 +105,25 @@ class RoleTools:
         clear = arg_bool(args, "clear")
         role = arg_str(args, "role", required=False)
         text = arg_str(args, "text", required=False)
-        if sum([clear, bool(role), bool(text)]) != 1:
+        desk_text = arg_str(args, "desk", required=False)
+        remove = arg_bool(args, "remove_desk")
+        if sum([clear, bool(role), bool(text), bool(desk_text), remove]) > 1:
             raise ToolError(
-                "Pass exactly one of role (a role pack's name), text (a new role) or clear true.",
+                "Pass at most one of role (a role pack's name), text (a new role), clear, desk or "
+                "remove_desk.",
                 "Unclear role",
             )
         task = await self._resolve(ref)
         title = title_of(task)
+        if desk_text or remove:
+            return await self._desk(args, task, title, parse_desk(desk_text) if desk_text else None)
         current = await role_of(self._seti, task)
+        if not (clear or role or text):
+            role_line = (
+                f"{title} has no role." if current is None else f"{title} has the role {name_of(current)}."
+            )
+            desk_words = desk_line(title, await read_desk(self._seti, task))
+            return ToolResult(f"{role_line} {desk_words}", clip(f"Role and desk of {title}", 70))
         if clear:
             return await self._clear(args, task, title, current)
         if text:
@@ -127,6 +142,27 @@ class RoleTools:
         await self._link(task, pack.get("id"))
         done = f"Gave {title} the role {name_of(pack)}"
         return ToolResult(f"{done}; it applies from its next turn.", clip(done, 70))
+
+    async def _desk(
+        self, args: Mapping[str, Any], task: Mapping[str, Any], title: str, desk: dict[str, Any] | None
+    ) -> ToolResult:
+        key = gate_key("set_agent_role", task.get("id"), "desk", desk)
+        if not await self._gate.cleared(key, arg_bool(args, "confirmed")):
+            if desk is None:
+                return ask(
+                    "set_agent_role",
+                    args,
+                    f"This removes the desk of {title}.",
+                    f"remove the desk of {title}",
+                )
+            return ask("set_agent_role", args, desk_effect(title, desk), f"save the desk of {title}")
+        if desk is None:
+            await remove_desk(self._seti, task)
+            done = f"Removed the desk of {title}"
+            return ToolResult(f"{done}.", clip(done, 70))
+        revision = await save_desk(self._seti, task, desk)
+        done = f"Saved revision {revision} of the desk of {title}"
+        return ToolResult(f"{done}; people cannot use it yet.", clip(done, 70))
 
     async def _clear(
         self, args: Mapping[str, Any], task: Mapping[str, Any], title: str, current: Mapping[str, Any] | None

@@ -46,6 +46,7 @@ const NEXT = 'next_turn'
 /** Every setting of an agent, in the order the settings show them. */
 export const AGENT_SETTING_ENTRIES = [
   { ...setting('role', 'Role', 'general', 'choice'), applies: NEXT },
+  setting('desk', 'Desk', 'general', 'dialog'),
   setting('workspace', 'Workspace', 'general', 'choice'),
   setting('color', 'Color', 'general', 'choice'),
   setting('notify', 'Notify', 'general', 'toggle'),

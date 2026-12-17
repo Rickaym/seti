@@ -777,6 +777,35 @@ between two steps; an interrupt; a hook at subagent start.
   text. A branch the ledger did not record names nothing, and such a link is never reported as
   not read.
 
+### 3.8 Desk
+
+A desk is the form people will use an agent through: actions they pick, like a bot's commands,
+each with the typed fields it asks for, a line above the conversation, and the owner's brief for
+the agent. This release stores and edits desks; people cannot use one yet (section 22).
+
+- DSK-1: An agent MAY have one desk, none by default, saved whole with a `revision` that counts
+  saves. A save names the revision it read, null for a new desk, and MUST be refused with 409 when
+  that is not the stored one. The user and the EA (`set_agent_role`) save and remove any agent's
+  desk; an agent at `full` MAY save or remove another agent's desk and MUST be refused its own, at
+  every level, in the function that saves; an agent below `full` and a mod MUST be refused. Each
+  revision records who saved it: the user, the EA or the agent by its id. Called with nothing to
+  change, `set_agent_role` reads the agent's role and desk. The EA's question before a save names
+  the actions, the fields, the intro and the opening of the brief.
+  Why: the desk bounds what people may say to the agent, so the agent does not set it for itself.
+- DSK-2: A desk MUST validate before it is stored: 1 to 8 actions and at most 16 fields; ids are
+  `[a-z][a-z0-9_]{0,31}` and unique; an action names at most 4 fields, each one the desk has;
+  field kinds are `choice` (2 to 12 different options, single or `multiple`), `short_text` (at most
+  200 characters), `long_text` (at most 2000), `number` and `date`; only a choice takes options and
+  only text takes `max_length`. Labels, options and hints are one line, at most 60, 40 for an
+  action, and 120 characters; the intro is at most 200 and the brief 4000. No text MAY hold
+  control, invisible or direction characters, and an unknown key MUST be refused, not dropped. A
+  stored desk that no longer validates MUST read as unreadable with the reason, never as a
+  failure, and a save over its revision replaces it.
+- DSK-3: Each save and removal is audited (`task.desk_saved` with the revision and the action and
+  field ids, `task.desk_removed`); the intro, brief and labels are not copied into the audit.
+- DSK-4: The agent's settings hold a Desk row in General: what the desk holds, its revision and who
+  saved it, Edit or New to open the editor, and Remove with a confirmation. The editor works in full on a phone.
+
 ## 4. Turn lifecycle
 
 - TURN-1: A user message (`prompt`, `interrupt`, `attachments`, `notify_when_done`, `client_id`)
@@ -5656,6 +5685,8 @@ treat every agent as holding the user's access.
 - Public paths for mods: declared, not available.
 - Third-party mod install stays behind a developer switch until its runtime is reviewed.
 - Native device clients beyond the `widget` and `call` scopes.
+- Desks (3.8): people submit through the form and see only the cards the agent shows with
+  `show_card`; the agent's requests show on the desk as cards; the user turns a desk on.
 
 ## Appendix A. Reference constants
 
