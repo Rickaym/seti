@@ -23,7 +23,7 @@ export function TaskNightly({ taskId }: { taskId: string }) {
         hint={nightlyHint(nightly)}
       />
       <p className="text-meta text-muted-foreground">
-        Tidies its memory and unused subscriptions each night; each change can be undone in Dreams
+        Dreams each night: it tidies its memory and unused subscriptions, and each change can be undone in Dreams
       </p>
     </div>
   )
