@@ -18,7 +18,7 @@ for (const id of BUNDLED_THEMES) {
       const attention = await tokenColour(page, '--attention')
       expect(attention, `${scheme} attention apart from running`).not.toBe(await tokenColour(page, '--running'))
       expect(attention, `${scheme} attention apart from failures`).not.toBe(await tokenColour(page, '--destructive'))
-      for (const surface of ['--background', '--sidebar', '--card']) {
+      for (const surface of ['--background', '--sidebar', '--card', '--surface-raised', '--surface-sunken']) {
         expect(await tokenContrast(page, '--running', surface), `${scheme} running on ${surface}`).toBeGreaterThan(4.5)
         expect(await tokenContrast(page, '--attention', surface), `${scheme} attention on ${surface}`).toBeGreaterThan(
           3,
