@@ -1,0 +1,74 @@
+import type { ListedThread } from '@seti/shared'
+import { describe, expect, it } from 'vitest'
+import { threadHint, threadPlace } from './thread-place'
+
+const NOW = Date.parse('2026-12-17T15:00:00Z')
+
+const follow = (fields: Partial<ListedThread>): ListedThread => ({
+  id: 1,
+  task_id: 't',
+  service: 'slack',
+  space: 'acme',
+  channel: 'C0DEPLOYS01',
+  thread: 'C0DEPLOYS01',
+  since: '1700000000.000100',
+  url: null,
+  last_sent_at: '2026-12-17T14:00:00Z',
+  last_activity_at: '2026-12-17T14:00:00Z',
+  replies: 0,
+  stopped_at: null,
+  stop_reason: null,
+  created_at: '2026-12-10T09:00:00Z',
+  lifetime: 'day',
+  every: false,
+  channel_name: 'deploys',
+  ends_at: null,
+  waiting: null,
+  read_error: null,
+  ...fields,
+})
+
+const tsOf = (iso: string) => `${String(Date.parse(iso) / 1000)}.000100`
+
+describe('threadPlace', () => {
+  it('names a whole channel by the channel alone', () => {
+    expect(threadPlace(follow({}), NOW)).toBe('#deploys')
+    expect(threadHint(follow({}))).toBe('The whole channel C0DEPLOYS01')
+  })
+
+  it('tells two threads in one channel apart by when each started', () => {
+    const today = follow({ thread: tsOf('2026-12-17T13:05:00Z') })
+    const older = follow({ thread: tsOf('2026-12-03T13:05:00Z') })
+    const [first, second] = [threadPlace(today, NOW), threadPlace(older, NOW)]
+    expect(first).toMatch(/^#deploys, thread \S/)
+    expect(second).toMatch(/^#deploys, thread \S/)
+    expect(first).not.toBe(second)
+    expect(second.length).toBeLessThan(40)
+    expect(threadHint(today)).toMatch(/^A thread in C0DEPLOYS01, started /)
+  })
+
+  it('says when a channel name is not known yet', () => {
+    const unnamed = follow({ channel_name: null, thread: tsOf('2026-12-17T13:05:00Z') })
+    expect(threadPlace(unnamed, NOW)).toMatch(/^channel C0DEPLOYS01, thread /)
+    expect(threadHint(unnamed)).toMatch(/^A thread in C0DEPLOYS01, name not seen yet, started /)
+  })
+
+  it('tells Gmail threads apart by when Seti began following each', () => {
+    const mail = (created: string) =>
+      follow({ service: 'gmail', channel: '18c2f0a1e2e00001', thread: '18c2f0a1e2e00001', created_at: created })
+    const [first, second] = [mail('2026-12-17T10:00:00Z'), mail('2026-12-11T10:00:00Z')]
+    expect(threadPlace(first, NOW)).toMatch(/^Gmail thread \S/)
+    expect(threadPlace(first, NOW)).not.toBe(threadPlace(second, NOW))
+    expect(threadHint(first)).toMatch(/^The thread 18c2f0a1e2e00001, followed since /)
+  })
+
+  it('names a WhatsApp chat by its number, as before', () => {
+    const chat = follow({
+      service: 'whatsapp',
+      channel: '15550001111@s.whatsapp.net',
+      thread: '15550001111@s.whatsapp.net',
+    })
+    expect(threadPlace(chat, NOW)).toBe('WhatsApp +15550001111')
+    expect(threadHint(chat)).toBe('The chat 15550001111@s.whatsapp.net')
+  })
+})

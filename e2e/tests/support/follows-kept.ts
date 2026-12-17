@@ -21,7 +21,7 @@ export async function openFollower(page: Page, title: string, channel: string): 
 /** The row's lifetime menu keeps #deploys for good, and the row then reads kept. */
 export async function keepRow(page: Page, tap: boolean): Promise<void> {
   const threads = page.getByTestId('task-threads')
-  await press(page, 'How long #deploys stays followed', tap, 'button')
+  await press(page, /^How long #deploys, thread .+ stays followed$/, tap, 'button')
   const menu = page.getByRole('menu')
   await expect(menu).toHaveCSS('opacity', '1')
   const box = await menu.boundingBox()
