@@ -11,6 +11,7 @@ import {
   type RenderHost,
   type SandboxSshPaths,
 } from './ssh-config.js'
+import { wakeName } from './ssh-master-wake.js'
 import { MASTER_CONFIG, MASTER_FILES, MASTER_HOSTS, masterSocket, muxName } from './ssh-master.js'
 import type { SshHostRow } from './store/ssh.js'
 
@@ -90,7 +91,7 @@ const WHY_SCRIPT = 'seti-why'
 const waitScript = (socat: string) =>
   [
     '#!/bin/sh',
-    `w=${SANDBOX_SSH_MUX}/$1.wake`,
+    `w=${SANDBOX_SSH_MUX}/$2`,
     `[ -S ${SANDBOX_SSH_MUX}/$1/s ] && exit 1`,
     `[ -S "$w" ] && ${socat} -T 90 -u UNIX-CONNECT:"$w" /dev/null 2>/dev/null`,
     'exit 1',
@@ -114,7 +115,7 @@ function agentConfig(plan: SshPlan, inside: string, proxy: SandboxSshRequest['pr
     'master' in render ? { ...render, fallback: `${why} ${muxName(render.host.alias)} ${render.host.alias}` } : render,
   )
   const waits = passwordHosts(plan.hosts).flatMap((alias) => [
-    `Match originalhost ${alias} exec "${wait} ${muxName(alias)}"`,
+    `Match originalhost ${alias} exec "${wait} ${muxName(alias)} ${wakeName(alias)}"`,
     '',
   ])
   return sandboxSshConfig(hosts, { proxy, knownHosts: path.join(inside, 'known_hosts'), first: waits })

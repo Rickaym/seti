@@ -6,10 +6,12 @@ import { muxName } from './ssh-master.js'
 
 /**
  * Where ssh in the agent's sandbox asks Seti for a host's master: a socket in the masters'
- * folder, which the sandbox mounts read-only and no master can write, and beside it the state
- * line ssh shows when it finds no master.
+ * folder, which the sandbox mounts read-only and no master can write, named no longer than the
+ * ssh-agent's socket path so it fits wherever that does; beside it, the line ssh shows when it
+ * finds no master.
  */
-export const wakeFile = (muxDir: string, alias: string) => path.join(muxDir, `${muxName(alias)}.wake`)
+export const wakeName = (alias: string) => `${muxName(alias).slice(0, 10)}.w`
+const wakeFile = (muxDir: string, alias: string) => path.join(muxDir, wakeName(alias))
 export const stateFile = (muxDir: string, alias: string) => path.join(muxDir, `${muxName(alias)}.state`)
 
 /** The line ssh shows the agent when it finds no master for the host. */
