@@ -77,6 +77,7 @@ const STEADY: ReadonlySet<ReachReason> = new Set([
   'no_login',
   'runtime_lacks',
   'not_http',
+  'net_not_carried',
   'host_service',
   'read_only',
   'control_level',

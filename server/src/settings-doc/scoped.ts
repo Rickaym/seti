@@ -73,7 +73,7 @@ export async function agentSettingsDoc(taskId: string): Promise<SettingsDoc> {
     bypass_until: task.bypass_until,
     allowed_hosts: access.hosts,
     rules: await agentRules(task.id),
-    security_access: choices(access.items, ['ssh', 'aws']),
+    security_access: choices(access.items, ['ssh', 'nethost', 'aws']),
   }
   return withRevision({ agent: visible(AGENT_SETTINGS, value, reader) })
 }

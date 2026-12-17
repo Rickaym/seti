@@ -75,7 +75,7 @@ export const AGENT_SETTINGS = settingsSection({
       bypass_until: 'Until when it runs in bypass; null for never',
       allowed_hosts: 'Hosts it may reach besides the shared list',
       rules: 'Permission rules for it alone, by what they decide',
-      security_access: 'Whether each SSH host and AWS is on for it',
+      security_access: 'Whether each SSH host, network host and AWS is on for it',
     },
   ),
   security: [

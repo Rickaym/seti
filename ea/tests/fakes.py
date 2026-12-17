@@ -778,6 +778,7 @@ class FakeSeti:
     unusable_servers: dict[str, str] = field(default_factory=dict)
     ssh_sets: dict[str, list[str]] = field(default_factory=dict)
     ssh_passwords: set[str] = field(default_factory=set)
+    network_hosts: list[dict[str, Any]] = field(default_factory=list)
     access_defaults: dict[str, bool] = field(default_factory=dict)
     processes: dict[str, dict[str, Any]] = field(default_factory=dict)
     audit_chain: dict[str, Any] = field(
@@ -1215,7 +1216,7 @@ class FakeSeti:
 
     def _set_access(self, task_id: str, body: dict[str, Any]) -> httpx.Response:
         if body["kind"] in ("ssh", "aws"):
-            return err(403, "Forbidden", "The EA cannot choose ssh hosts or AWS for agents")
+            return err(403, "Forbidden", "The EA cannot choose ssh hosts, network hosts or AWS for agents")
         key = f"{body['kind']}:{body['id']}"
         item = next((i for i in self.access_items(task_id) if f"{i['kind']}:{i['id']}" == key), None)
         if item is None:
@@ -1480,6 +1481,8 @@ class FakeSeti:
                 return ok(self.profiles)
             case ["ssh"]:
                 return ok(self.ssh_status())
+            case ["access", "network-hosts"]:
+                return ok({"hosts": self.network_hosts})
             case ["tasks", task_id, "subtasks", tool_use_id]:
                 brief = next(
                     (s for s in self.subtasks.get(task_id, []) if s["tool_use_id"] == tool_use_id), None

@@ -20,6 +20,7 @@ import { cancelMcpSignIn, reconnectMcpServer, removeMcpServer, scopeCwd, startMc
 import { withoutGoneServers } from '../mcp-presence.js'
 import { withSignIn } from '../mcp-sign-in.js'
 import { listEndpoints } from '../model-endpoints.js'
+import { networkHostsStatus } from '../network-hosts.js'
 import { changeNotificationSettings, notificationStatus } from '../notifications.js'
 import { agentPermissions, permissionPolicy } from '../permission-rules.js'
 import { pluginCatalog, removeDefaultPlugin } from '../plugins.js'
@@ -224,9 +225,9 @@ const runArchiveSweep = setiTool({
 const sshHosts = setiTool({
   name: 'ssh_hosts',
   description:
-    'List the SSH hosts agents may reach: where each is, its jump host, the user and key name it logs in with, whether it is on by default, and which credentials bundle it. Never key material. Read only: the user changes SSH in Settings.',
+    'List the SSH hosts agents may reach: where each is, its jump host, the user and key name it logs in with, whether it is on by default, and which credentials bundle it; then the network hosts agents may reach over TCP or UDP, with their address, ports, default and credentials. Never key material. Read only: the user changes both in Settings.',
   input: {},
-  run: async () => ({ ...(await sshStatus()), keys: [] }),
+  run: async () => ({ ...(await sshStatus()), keys: [], network_hosts: (await networkHostsStatus()).hosts }),
 })
 
 /** Why a runtime that is on cannot start, as an agent reads it: never the user's program. */

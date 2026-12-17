@@ -191,6 +191,7 @@ export async function setProfileGitHub(
 
 const KIND_NAME: Record<AccessKind, string> = {
   ssh: 'the ssh host',
+  nethost: 'the network host',
   aws: 'AWS',
   mcp: 'the MCP server',
   pack: 'the context pack',

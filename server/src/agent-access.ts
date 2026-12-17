@@ -22,10 +22,11 @@ import { fromEa, refuseAccessChange } from './ea-guard.js'
 import { HttpError } from './http.js'
 import { mcpItems } from './mcp-access.js'
 import { mcpDefaultFor, setMcpDefault } from './mcp-selection.js'
+import { netItems } from './net-access.js'
 import { pluginLoaded, setDefaultPluginEnabled } from './plugins.js'
 import { sshKeysChanged } from './proxy-owner.js'
 import { hostMap, sshReach, sshRoute, type SshReach } from './ssh-config.js'
-import { accessDefaults, taskAccess } from './store/access.js'
+import { accessDefaults, taskAccess, type StoredAccessKind } from './store/access.js'
 import { taskHosts } from './store/change-requests.js'
 import { contextPacks, taskContextPacks } from './store/context.js'
 import { credentialAccess } from './store/credential-access.js'
@@ -38,6 +39,7 @@ import { signalWorkspaces } from './workspace/dir.js'
 
 const KIND_LABEL: Record<AccessKind, string> = {
   ssh: 'ssh host',
+  nethost: 'network host',
   aws: 'AWS',
   mcp: 'MCP server',
   pack: 'context pack',
@@ -46,6 +48,7 @@ const KIND_LABEL: Record<AccessKind, string> = {
 
 const AUDIT_KIND: Record<AccessKind, AuditKind> = {
   ssh: 'task.access_changed',
+  nethost: 'task.access_changed',
   aws: 'task.access_changed',
   plugin: 'task.access_changed',
   mcp: 'task.mcp_changed',
@@ -137,6 +140,7 @@ async function pluginItems(choices: Choices, set: Choices = {}): Promise<AccessI
 export async function accessCatalog(): Promise<AccessDefault[]> {
   const items = [
     ...(await sshItems({}, null)),
+    ...(await netItems({}, null)),
     await awsItem({}, null),
     ...(await mcpItems(null)),
     ...(await packItems({})),
@@ -153,6 +157,7 @@ export async function accessCatalog(): Promise<AccessDefault[]> {
 export async function effectiveAccess(task: Task, probe = true): Promise<TaskAccessView> {
   const items = [
     ...(await sshItems(await taskAccess.all(task.id, 'ssh'), task.profile_id)),
+    ...(await netItems(await taskAccess.all(task.id, 'nethost'), task.profile_id)),
     await awsItem(await taskAccess.all(task.id, 'aws'), task.profile_id),
     ...(await mcpItems(task, probe)),
     ...(await packItems(await taskContextPacks.choices(task.id), await credentialAccess.of(task.profile_id, 'pack'))),
@@ -192,6 +197,8 @@ async function defaultOf(kind: AccessKind, id: string, taskId: string | null = n
   switch (kind) {
     case 'ssh':
       return pick(await sshItems({}, null), kind, id)
+    case 'nethost':
+      return pick(await netItems({}, null), kind, id)
     case 'aws':
       return pick([await awsItem({}, null)], kind, id)
     case 'mcp':
@@ -213,6 +220,7 @@ async function baseOf(kind: AccessKind, id: string, task: Pick<Task, 'id' | 'pro
 export async function overridesOf(taskId: string, kind: AccessKind): Promise<Choices> {
   switch (kind) {
     case 'ssh':
+    case 'nethost':
     case 'aws':
       return taskAccess.all(taskId, kind)
     case 'mcp':
@@ -228,6 +236,7 @@ export async function overridesOf(taskId: string, kind: AccessKind): Promise<Cho
 export async function storeOverride(task: Task, kind: AccessKind, id: string, override: boolean | null) {
   switch (kind) {
     case 'ssh':
+    case 'nethost':
     case 'aws':
       await taskAccess.set(task.id, kind, id, override)
       return
@@ -361,12 +370,12 @@ export async function accessSummary(task: Task): Promise<{ ssh_hosts: string[]; 
   return { ssh_hosts: (await taskSsh(task.id)).enabled, aws: await taskAws(task.id) }
 }
 
-async function setStoredDefault(kind: 'ssh' | 'aws', item: AccessDefault, enabled: boolean, actor: AuditActor) {
+async function setStoredDefault(kind: StoredAccessKind, item: AccessDefault, enabled: boolean, actor: AuditActor) {
   if (item.default_enabled === enabled) {
     return
   }
   await accessDefaults.set(kind, item.id, enabled)
-  const who = kind === 'ssh' ? `ssh host ${item.name}` : AWS_NAME
+  const who = kind === 'aws' ? AWS_NAME : `${KIND_LABEL[kind]} ${item.name}`
   await audit.record({
     actor,
     kind: 'system.access_default_changed',
@@ -382,8 +391,8 @@ async function setStoredDefault(kind: 'ssh' | 'aws', item: AccessDefault, enable
 }
 
 /**
- * Sets what every agent without an override gets. SSH hosts and AWS are stored here; MCP servers,
- * packs and plugins go through their own settings, which audit the change themselves.
+ * Sets what every agent without an override gets. SSH and network hosts and AWS are stored
+ * here; MCP servers, packs and plugins go through their own settings, which audit the change.
  */
 export async function setAccessDefault(
   kind: AccessKind,
@@ -395,6 +404,7 @@ export async function setAccessDefault(
   const item = await defaultOf(kind, id)
   switch (kind) {
     case 'ssh':
+    case 'nethost':
     case 'aws':
       await setStoredDefault(kind, item, enabled, actor)
       break

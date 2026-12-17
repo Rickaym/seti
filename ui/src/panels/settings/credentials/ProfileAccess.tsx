@@ -9,7 +9,7 @@ import { toast } from '@/lib/toast'
 import { AccessList } from '@/panels/access/AccessList'
 import { SettingsCard } from '../layout'
 
-const KINDS = ['aws', 'mcp', 'pack', 'plugin'] as const
+const KINDS = ['nethost', 'aws', 'mcp', 'pack', 'plugin'] as const
 
 /** The catalog as the credential sets it: its choice as the row's own, else the default. */
 function itemsOf(catalog: readonly AccessDefault[], profile: CredentialProfile): AccessItem[] {
