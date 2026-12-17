@@ -1,7 +1,7 @@
 import type { Task } from '@seti/shared'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from './app.js'
-import { ASKING_REMINDER_MS, rearmAskingReminders, remindWhenAsking } from './asking-reminder.js'
+import { ASKING_REMINDER_MS, rearmAskingReminders, reminderArmed, remindWhenAsking } from './asking-reminder.js'
 import { sql, tasks } from './db.js'
 import { resetAttention } from './ea-attention.js'
 import { browser, decrypt, subscription, type Browser } from './fake-push.js'
@@ -105,7 +105,7 @@ describe('the reminder of a question asked in a reply', () => {
 
     await pass(4 * ASKING_REMINDER_MS)
     await rearmAskingReminders()
-    expect(vi.getTimerCount()).toBe(0)
+    expect(reminderArmed(task.id)).toBe(false)
     await pass(4 * ASKING_REMINDER_MS)
     expect(bodies).toHaveLength(2)
   })
@@ -123,10 +123,10 @@ describe('the reminder of a question asked in a reply', () => {
     const task = await askingAgent()
     await fakeTimers([...TIMERS])
     await remindWhenAsking(task.id)
-    expect(vi.getTimerCount()).toBe(1)
+    expect(reminderArmed(task.id)).toBe(true)
     await tasks.endTurn(task.id, { status: 'idle', last_error: null, asking: false, closing_line: 'Done.' })
     await remindWhenAsking(task.id)
-    expect(vi.getTimerCount()).toBe(0)
+    expect(reminderArmed(task.id)).toBe(false)
   })
 
   it('sends none for a muted agent', async () => {
@@ -144,13 +144,13 @@ describe('the reminder of a question asked in a reply', () => {
     await fakeTimers([...TIMERS])
     vi.setSystemTime(ended + 10 * MINUTE)
     await rearmAskingReminders()
-    expect(vi.getTimerCount()).toBe(1)
+    expect(reminderArmed(task.id)).toBe(true)
     await pass(4 * MINUTE)
     expect(bodies).toHaveLength(1)
     await pass(MINUTE)
     expect(bodies).toEqual([`Asks: ${QUESTION}`, `Still waits: ${QUESTION}`])
 
     await rearmAskingReminders()
-    expect(vi.getTimerCount()).toBe(0)
+    expect(reminderArmed(task.id)).toBe(false)
   })
 })
