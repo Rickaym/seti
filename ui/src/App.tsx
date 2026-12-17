@@ -12,6 +12,7 @@ import { ModAskToasts } from '@/components/mods/ModAskToasts'
 import { NoticeStack } from '@/components/notices/NoticeStack'
 import { CommandPalette } from '@/components/palette/CommandPalette'
 import { useCommands } from '@/components/palette/useCommands'
+import { SetiUpgradeDialog } from '@/components/seti-upgrade/SetiUpgradeDialog'
 import { ShortcutGuideSheet } from '@/components/shortcuts/ShortcutGuide'
 import { chordLabel, CHORDS, sectionChord, useChords } from '@/components/shortcuts/chords'
 import { openGuide } from '@/components/shortcuts/guide-store'
@@ -198,6 +199,7 @@ function Layers({ route }: { route: Route }) {
       <EaReplyToasts />
       <ModAskToasts />
       <ModViewSheet />
+      <SetiUpgradeDialog />
       <InputHookOverlays />
       <HomeTerminalDialog />
       <KeptTerminals />

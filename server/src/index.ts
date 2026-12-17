@@ -104,6 +104,7 @@ import { flushReached } from './task-proxy.js'
 import { relayTeamEvents } from './team-events.js'
 import { stopTerminals } from './terminal.js'
 import { startThreadRouting } from './threads/route.js'
+import { watchUpgrade } from './upgrade/seti-upgrade.js'
 import { startToolUsage } from './usage/backfill.js'
 
 const CAPABILITY_REFRESH_MS = 15 * 60 * 1000
@@ -276,6 +277,7 @@ startStorageSchedule()
 inBackground('left removals', finishLeftRemovals)
 inBackground('root moves', recoverAtStart)
 startDiskWatch()
+watchUpgrade()
 startDiskFloorWatch()
 startMemoryFloor(() => {
   continueNow()

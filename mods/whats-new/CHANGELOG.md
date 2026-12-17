@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+Where Seti runs from a release under systemd, About shows Update beside a newer release: a confirm
+step with the upgrade notes, progress while it downloads, installs, backs up and restarts, and the
+result. Elsewhere it keeps showing the command. Needs mod API 1.58.
+
 ## 1.2.0
 
 On a release install, About says when a newer Seti release is out, with its upgrade notes, features

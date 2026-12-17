@@ -149,11 +149,13 @@ release_upgrade() {
   [[ $BACKUP -eq 0 ]] || backup "$from"
   switch_to "$tree"
   refresh_units
+  [[ $RESTART -eq 0 ]] || step 'Restarting'
   if [[ $RESTART -eq 0 ]] || ! restart_units; then
     printf '%s\n' "$(basename "$RELEASE_TREE")" >"$PREVIOUS_FILE"
     ok "Seti ${target} is in place; restart Seti to run it"
     return 0
   fi
+  step 'Checking that it runs'
   health_check 180 || recover "$RELEASE_TREE" "$target"
   launch_canary upgrade || recover "$RELEASE_TREE" "$target" 'could not start an agent in its sandbox'
   printf '%s\n' "$(basename "$RELEASE_TREE")" >"$PREVIOUS_FILE"

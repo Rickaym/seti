@@ -1536,10 +1536,22 @@ six hours while a page is open, and when you open Settings, About, at most once 
 Each check tells the release host this install's address; `SETI_UPDATE_CHECK=off` in `seti.env`
 stops it, and About then says "Update checks are off". When a newer release is out, a
 status item names it (under More on a phone) and says when it has upgrade notes, and Settings,
-About shows its upgrade notes, features and fixes and `seti upgrade` with a copy button. Dismiss
-there hides the notice until the next release. Nothing in the page runs the upgrade; run
-`seti upgrade` on the host. [Security](security.md#how-a-release-install-looks-for-a-newer-release)
-lists what the check sends.
+About shows its upgrade notes, features and fixes. Dismiss there hides the notice until the next
+release. [Security](security.md#how-a-release-install-looks-for-a-newer-release) lists what the
+check sends.
+
+Where Seti runs from a release as `seti.service` under systemd, which `scripts/install.sh --service`
+sets up, About also shows Update. It asks first: the release's upgrade notes come at the top, then
+how many agents are in the middle of a turn. A browser signed in with a passkey confirms with the
+passkey once more. Update then runs `seti upgrade --version <x.y.z>` for the release Seti's own
+check found, in a systemd user unit of its own (`seti-upgrade.service`) that outlives the restart,
+so every step below is the command's. The page shows each step, reconnects by itself while Seti
+restarts, and ends with "Seti is now X.Y.Z" or with where Seti stayed and the end of the output; a
+failure stays on screen until you dismiss it. Agents in the middle of a turn are cut off at the
+restart and resumed once Seti is back, as after any restart. The output and exit status stay in
+`~/.seti/upgrade/` until the next Update, and `journalctl --user -u seti-upgrade.service` shows
+the unit. On a clone, on a Seti started with `scripts/start.sh`, and with `SETI_UPDATE_CHECK=off`,
+About shows the command instead and says why.
 
 On a release install, `seti upgrade`:
 

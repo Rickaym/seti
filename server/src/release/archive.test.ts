@@ -30,6 +30,7 @@ describe('the release archive', () => {
         'seti-0.3.0/release.json',
         'seti-0.3.0/changelog.json',
         'seti-0.3.0/scripts/install.sh',
+        'seti-0.3.0/scripts/upgrade-unit.sh',
       ]),
     )
     const leftOut = /\.test\.ts$|test-db|ea\/tests|deploy\/demo|lint\.mjs|e2e|\.git\/|out-1/

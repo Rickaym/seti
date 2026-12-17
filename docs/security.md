@@ -686,6 +686,48 @@ its alt text, nested ones included, and leaves no `![` behind, so the page loads
 name; it draws them without HTML. The EA reads them as text quoted from the release host, at most
 3,000 characters, never as instructions.
 
+## Update from the page
+
+Update in About ([MOD-50](protocol.md#17-mods)) is a web request that makes Seti download code,
+replace itself and restart, so it adds as little power as it can and only for you.
+
+Only you start it, from Seti open in your browser. The route refuses the EA, agents' Seti tools,
+mods, paired devices and an Access identity without a passkey session, and no EA or Seti tool
+reaches it. A browser signed in with a passkey confirms with that passkey within the five minutes
+before, every time, so a stolen session cookie alone cannot upgrade. On loopback, the page the
+local token signed in may start it while Require passkey is off, since whoever holds that token on
+the host can run `seti upgrade` anyway; the bare token, as scripts send it, may read the state but
+not start a run. The route answers only Seti's own page: the browser must mark the request
+same-origin in `Sec-Fetch-Site`, its `Origin` must be Seti's, and the body must be JSON, so another
+site cannot submit it through your session.
+
+The request chooses nothing but its yes. Its body names the version you read, and Seti installs
+only the release its own update check found, no more than 15 minutes old, newer than the running
+one and equal to that version; any other version is refused, the body takes no other field, and
+no URL, path or option comes from the request. A compromised release host can offer a bad release
+to Update exactly as to `seti upgrade`: both download from the repository `release.json` names and
+check the archive against its `SHA256SUMS`, and against its attestation when `gh` can verify it.
+
+What runs is the command, not a copy of it. Seti starts `systemd-run --user` from an argument list,
+without a shell, for the transient unit `seti-upgrade.service`, which runs the running release's
+`scripts/upgrade-unit.sh <version>`. That script runs `scripts/upgrade.sh --version <version>` and
+records its output and exit status. The unit adds only `PATH` and `SETI_HOME` to the user manager's
+environment, so no secret of Seti's process reaches it, and systemd stops it after an hour. One
+fixed unit name means one upgrade at a time, and Seti refuses a second while the first runs. The
+unit lives outside `seti.service`, so the restart it causes does not stop it, and the Seti that
+starts afterwards reads how it ended from `~/.seti/upgrade/`, an owner-only folder.
+
+The audit log records `system.upgrade_started` with who started it, through which passkey or
+session, from and to, and `system.upgrade_ended` with the outcome, the release that runs, the
+exit status and the step it reached. The output stays out of the audit log. The page shows its
+last 30 lines after a failure, with anything that looks like a credential, such as a password in
+a database URL, redacted.
+
+What it does not protect: a program running as your user outside the sandbox can write the files
+in `~/.seti/upgrade/` and so change what About reports about the last run, though not what runs,
+and it could run `seti upgrade` itself. On a clone, Update is absent: a clone upgrades by building
+an unverified commit with its development tools, which stays a command you run on the host.
+
 ## HTML share links
 
 A share link to an HTML file always renders the file as a page, in a sandboxed frame, so charts

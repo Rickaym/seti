@@ -115,6 +115,7 @@ import { searchRoutes } from './routes/search.js'
 import { secretRoutes } from './routes/secrets.js'
 import { sessionRoutes } from './routes/sessions.js'
 import { setiCommandRoutes } from './routes/seti-commands.js'
+import { setiUpgradeRoutes } from './routes/seti-upgrade.js'
 import { settingsDocRoutes } from './routes/settings-doc.js'
 import { publicShareHandler } from './routes/share-public.js'
 import { sharedToolRoutes } from './routes/shared-tools.js'
@@ -268,6 +269,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaSocket
   app.use('/api/*', compressEventStreams)
   app.use('/api/*', jsonEtag)
   app.get('/api/ping', (c) => c.body(null, 204))
+  app.route('/api/system/upgrade', setiUpgradeRoutes)
   app.route('/api/system', systemRoutes(shell))
   app.use('/api/tasks/:id', archivedGuard)
   app.use('/api/tasks/:id/*', archivedGuard)
