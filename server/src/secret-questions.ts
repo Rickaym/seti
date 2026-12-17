@@ -12,6 +12,7 @@ import { expireGroup } from './questions.js'
 import { redactSecrets } from './scrub.js'
 import { askAgain, heldConnection, savedAgainText } from './secret-again.js'
 import { secretStoreProblem, storeSecret, suppliedText, writeSecretFile } from './secret-delivery.js'
+import { renamedText, savedAs } from './secret-rename.js'
 import { ToolRefusal } from './seti-tools/tool.js'
 import { questions } from './store/questions.js'
 import { refreshBlocked } from './task-blocked.js'
@@ -169,13 +170,14 @@ async function deliver(task: Task, secret: QuestionSecret, value: string): Promi
   return secret.reason === undefined ? suppliedText(secret, null, live) : savedAgainText(secret, live)
 }
 
-async function auditSupplied(question: Question, secret: QuestionSecret): Promise<void> {
+async function auditSupplied(question: Question, secret: QuestionSecret, asked: string): Promise<void> {
+  const renamed = asked === secret.name ? '' : ` (asked as ${asked})`
   await audit.record({
     actor: 'user',
     kind: 'task.question_answered',
     subject_type: 'task',
     subject_id: question.task_id,
-    summary: `Supplied the secret ${secret.name} to task "${question.task_title}"`,
+    summary: `Supplied the secret ${secret.name}${renamed} to task "${question.task_title}"`,
     detail: {
       title: question.task_title,
       question_id: question.id,
@@ -185,6 +187,7 @@ async function auditSupplied(question: Question, secret: QuestionSecret): Promis
       secret: true,
       supplied: true,
       name: secret.name,
+      ...(renamed === '' ? {} : { asked_name: asked }),
       delivery: secret.delivery,
     },
   })
@@ -203,11 +206,12 @@ async function openSecret(id: string): Promise<Question & { secret: QuestionSecr
 }
 
 /**
- * The user's value for a secret question: Seti writes it to the agent's secrets file or seals it
- * in the secret store, then the agent's call goes on with where it went. Only the user supplies
- * one; the EA, agents and mods are refused here, whatever route they come by.
+ * The user's value for a secret question: Seti writes it to the agent's secrets file or seals
+ * it in the secret store, under the name the user chose on a first ask, then the agent's call
+ * goes on with where it went. Only the user supplies one; the EA, agents and mods are refused
+ * here, whatever route they come by.
  */
-export async function supplySecret(id: string, value: string): Promise<SupplySecretResult> {
+export async function supplySecret(id: string, value: string, name?: string): Promise<SupplySecretResult> {
   refuseAgent('answer a secret question')
   if (fromEa()) {
     throw new HttpError(403, EA_SECRET)
@@ -222,12 +226,15 @@ export async function supplySecret(id: string, value: string): Promise<SupplySec
   if (task === undefined) {
     throw new HttpError(404, 'The agent that asked is gone')
   }
-  const text = await deliver(task, question.secret, value)
+  const asked = question.secret.name
+  const secret = await savedAs(task, question.secret, name)
+  const delivered = await deliver(task, secret, value)
+  const text = secret.name === asked ? delivered : `${renamedText(asked, secret.name)} ${delivered}`
   const settled = await questions.supplied(id)
   if (settled === undefined) {
     throw new HttpError(409, 'This question was already settled')
   }
-  await auditSupplied(settled, question.secret)
+  await auditSupplied(settled, secret, asked)
   noteUserPart(task.id)
   waiting.delete(id)
   resolve({ kind: 'supplied', text })

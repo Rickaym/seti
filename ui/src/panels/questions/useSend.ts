@@ -6,10 +6,20 @@ import { toast } from '@/lib/toast'
 import { sentSummary } from '@/panels/questions/drafts'
 import { answerQuestions } from '@/panels/requests/answer'
 
-/** A secret the user entered, which goes only to its question's own route. */
+/** A secret the user entered, which goes only to its question's own route, and its new name. */
 export interface SecretEntry {
   id: string
   value: string
+  name?: string
+}
+
+/** A secret send Seti refused, so its card can say why next to the name and value. */
+class SecretRefused extends Error {
+  readonly id: string
+  constructor(id: string, cause: unknown) {
+    super(errorText(cause))
+    this.id = id
+  }
 }
 
 const NOTHING: AnswerQuestionsResult = { answered: 0, dismissed: 0, skipped: 0, resumed: [] }
@@ -17,11 +27,14 @@ const NOTHING: AnswerQuestionsResult = { answered: 0, dismissed: 0, skipped: 0, 
 /** Sends each secret to its own route, one at a time, adding each that went to `sent`. */
 async function sendSecrets(secrets: readonly SecretEntry[], sent: string[]): Promise<SupplySecretResult[]> {
   const resumed: SupplySecretResult[] = []
-  for (const secret of secrets) {
-    resumed.push(
-      await apiPost<SupplySecretResult>(`/questions/${encodeURIComponent(secret.id)}/secret`, { value: secret.value }),
-    )
-    sent.push(secret.id)
+  for (const { id, value, name } of secrets) {
+    const body = name === undefined ? { value } : { value, name }
+    try {
+      resumed.push(await apiPost<SupplySecretResult>(`/questions/${encodeURIComponent(id)}/secret`, body))
+    } catch (e) {
+      throw new SecretRefused(id, e)
+    }
+    sent.push(id)
   }
   return resumed
 }
@@ -44,10 +57,12 @@ function merged(answers: AnswerQuestionsResult, secrets: number, resumed: readon
 export function useSend(onSent: (ids: readonly string[]) => void) {
   const [sending, setSending] = useState(false)
   const [summary, setSummary] = useState<string | null>(null)
+  const [refused, setRefused] = useState<Record<string, string>>({})
   const queue = useRef<Promise<void>>(Promise.resolve())
   const out = useRef(new Set<string>())
   const sendNow = async (items: QuestionAnswerItem[], secrets: readonly SecretEntry[]): Promise<void> => {
     setSending(true)
+    setRefused({})
     const sent: string[] = []
     try {
       const resumed = await sendSecrets(secrets, sent)
@@ -55,6 +70,9 @@ export function useSend(onSent: (ids: readonly string[]) => void) {
       sent.push(...items.map((item) => item.id))
       setSummary(sentSummary(merged(answers, resumed.length, resumed)))
     } catch (e) {
+      if (e instanceof SecretRefused) {
+        setRefused({ [e.id]: e.message })
+      }
       toast.error(errorText(e))
     } finally {
       for (const id of [...items.map((item) => item.id), ...secrets.map((secret) => secret.id)]) {
@@ -77,5 +95,5 @@ export function useSend(onSent: (ids: readonly string[]) => void) {
     queue.current = queue.current.then(async () => sendNow(fresh, freshSecrets))
     return queue.current
   }
-  return { send, sending, summary }
+  return { send, sending, summary, refused }
 }

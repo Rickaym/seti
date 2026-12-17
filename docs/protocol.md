@@ -2683,6 +2683,16 @@ agent could not reach something existed in a place nobody looked.
   go on in the same turn; with none running, its next turn takes it. The question expires when
   its call is cancelled, its session closes or the control room restarts; later values are kept
   nowhere.
+- SEC-21: On a first ask the user MAY change the variable's name on the card (a pencil beside the
+  name opens it as a field, checked by the connection variable rules) before saving. Only the
+  user's value route carries a name; the EA and agents never set one. The value then goes exactly
+  where SEC-11 sends it, under the chosen name: sealed as a connection of that name for the asked
+  hosts in the asking agent's credential, which its running proxy and shells take before the call
+  returns (EGR-5), or the 0600 file of that name for an unsandboxed agent. A name a connection
+  already uses, in any credential, or a secret file the agent already has is refused (409) on the
+  card with nothing stored. The call says first that the user named it the new name instead of
+  the asked one and to use that name from now on, then where it went, never the value. The answer
+  audit records the saved name and the asked one. An ask for a new value (SEC-20) keeps its name.
 - SEC-20: A sandboxed agent whose credential already has the variable MAY ask for a new value by
   adding `reason` (1 to 200 characters) to `ask_secret`. Without one, the call is refused with how
   to ask. A connection that mints its own tokens is refused. At most one such ask per variable and
