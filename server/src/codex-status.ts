@@ -101,9 +101,28 @@ function whyNot(now: Exclude<ProgramNow, { state: 'runs' }>): string {
     : 'Codex is still installing on this Seti; try again in a minute'
 }
 
-/** The program a Codex agent's process starts, or a refusal saying why there is none. */
-export async function requireCodexProgram(settings: CodexSettings): Promise<string> {
-  const now = await programNow(settings)
+/** How long a process waits for Codex's check after Seti starts, before it refuses. */
+const INSTALL_WAIT_MS = 90_000
+
+const INSTALL_POLL_MS = 500
+
+/** Codex's state once its check settles, waiting while it installs, as after every restart. */
+async function settledProgram(settings: CodexSettings, waitMs: number): Promise<ProgramNow> {
+  const until = Date.now() + waitMs
+  let now = await programNow(settings)
+  while (now.state === 'installing' && Date.now() < until) {
+    await new Promise((resolve) => setTimeout(resolve, INSTALL_POLL_MS))
+    now = await programNow(settings)
+  }
+  return now
+}
+
+/**
+ * The program a Codex agent's process starts, or a refusal saying why there is none; a turn
+ * resumed while Seti checks Codex after a restart waits for the check instead of failing.
+ */
+export async function requireCodexProgram(settings: CodexSettings, waitMs = INSTALL_WAIT_MS): Promise<string> {
+  const now = await settledProgram(settings, waitMs)
   if (now.state !== 'runs') {
     throw new Error(whyNot(now))
   }
