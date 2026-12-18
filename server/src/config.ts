@@ -133,6 +133,9 @@ export const PROVING = DEV_MODE && process.env.SETI_PROVING === '1'
 /** A JSON file `{ "free": bytes, "total": bytes }` test runs read as every disk's space instead. */
 export const TEST_DISK_FILE = DEV_MODE ? env('SETI_TEST_DISK_FILE', '') : ''
 
+/** Test runs that set it answer every call Seti's judge would take with a fail-safe ask. */
+export const TEST_JUDGE_OFF = DEV_MODE && process.env.SETI_TEST_JUDGE === 'off'
+
 /** A JSON file `{ "available": bytes, "total": bytes }` test runs read as the host's memory. */
 export const TEST_MEMORY_FILE = DEV_MODE ? env('SETI_TEST_MEMORY_FILE', '') : ''
 

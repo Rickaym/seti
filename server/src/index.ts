@@ -51,6 +51,8 @@ import { startGeminiKeeper } from './gemini-install.js'
 import { importAgentTokenFile } from './github-token.js'
 import { startHeapWatch } from './heap-watch.js'
 import { wakeWaiting } from './inputs.js'
+import { setJudgeModel } from './judge/judge-model.js'
+import { oneShotJudge } from './judge/one-shot-judge.js'
 import { startKnowledgeSweep } from './knowledge.js'
 import { runLaunchCanary } from './launch-canary.js'
 import { continueNow, startLimitWaker } from './limit-waker.js'
@@ -240,6 +242,7 @@ stopOn('SIGTERM')
 stopOn('SIGINT')
 enforcePrivateHome(SETI_HOME, BACKUP_DIR)
 await openDatabase()
+setJudgeModel(oneShotJudge)
 indexOlderMessages()
 rescrubOlderRows()
 fillOlderRows()

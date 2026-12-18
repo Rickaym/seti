@@ -2085,10 +2085,11 @@ interrupted only for that.
   A call an `ask` rule matches, or that nothing decides, becomes a request and the agent blocks.
   On a runtime with no classifier that asks before every call (Codex), guards and deny rules
   refuse at once and review and ask rules hold as for any agent. The rules decide there by
-  default: an allow from a rule or the read-only list runs the call, and a call to a tool server
+  default: an allow from a rule or the read-only list runs the call, a call to a tool server
   other than the control room's own runs without the user only by a rule of the user's that names
-  that server or tool. The user MAY turn this off for the runtime, and an upgrade MUST keep the
-  choice the user stored. Every call that nothing allows becomes a request offering `allow` and
+  that server or tool or by Seti's judge, and Seti's judge answers what the rules leave
+  (PERM-37). The user MAY turn this off for the runtime, and an upgrade MUST keep the choice the
+  user stored. Every call that nothing allows or refuses becomes a request offering `allow` and
   `deny` only, and a `deny` with a message is refused there since that runtime cannot pass it on.
   Beside each answer the user gives, the implementation counts its own verdict (PERM-12).
 - PERM-4: Built-in: reads, search and platform tools are allowed; shell and edits inside the agent's
@@ -2140,7 +2141,8 @@ interrupted only for that.
   input or a rule's text. The user and the EA read them with `GET /permissions/shadow?days=` (1
   to 30, default 7).
 - PERM-13: Approval regimes, strictest first: `user` (the user answers every call no guard or rule
-  refuses), `rules` (allow rules and the built-in allows run a call, the user answers the rest),
+  refuses), `rules` (allow rules and the built-in allows run a call, the user answers the rest;
+  a Codex or Gemini agent's own calls go to Seti's judge first, PERM-37),
   `classifier` (as `rules`, then a classifier runs or turns down the rest) and `bypass`
   (PERM-10). A Codex agent is `user`, or `rules` while the user lets the rules decide for Codex; a
   Claude agent is `classifier`, or `bypass` while its Bypass lasts. An agent that an agent starts
@@ -2154,7 +2156,46 @@ interrupted only for that.
   that runtime's agents still waiting MUST be decided again as a new call would be: one the rules
   allow runs, one a guard or deny rule refuses is refused with the reason, and the rest keep
   waiting. Only one answer reaches the runtime, the user's or the rules', and it is audited once.
-  A request whose turn has stopped is left as it is.
+  A request whose turn has stopped is left as it is. Seti's judge answers only new calls; a
+  request that waits keeps waiting for the user or the rules.
+- PERM-37: While the rules decide for a runtime with no classifier (Codex, Gemini), a call of that
+  runtime's agent that no guard, deny, review or ask rule, push check (PERM-15), allow rule or
+  read-only list decided, and that Seti's own reading did not hold (a protected write, a command
+  it cannot read, a question, a plan), MUST go to Seti's judge before the user. The judge is one
+  call to Claude's fastest model Seti knows (`claude-haiku-5-5`), never the agent's own model or
+  runtime, through Claude Code's one-shot with no tools in a bare sandbox of the agent's that holds
+  none of its folders. A call of Seti's own tools or of a tool server on the host that reaches the
+  control plane, and every call while the rules do not decide, never goes to it. It answers
+  `allow`, `ask` or `deny` with a one-sentence reason, by a fixed policy: it allows reads,
+  searches, local builds and tests, edits in the agent's own folders and reversible local writes
+  that plainly serve the newest message; it asks about anything that sends or publishes outward,
+  changes shared or remote state, touches credentials or security settings, deletes outside the
+  agent's folders, or is unclear; it denies what is clearly destructive or exfiltrating. An
+  `allow` runs the call with no request; it counts as no rule and no answer of the user's, so the
+  GitHub write hold still asks (PERM-36). A `deny` refuses the call with the reason as the agent's
+  message and no request, audited as a refusal by Seti that names the judge, its model and the
+  tool, never the input or the reason. An `ask` raises the usual request with the reason line
+  "Seti's judge asks: <reason>", on one line and cut to 200 characters.
+  Why: the user wants Codex agents to run like Claude Code's auto mode, asked only about what
+  matters, while their own rules stay the last word.
+- PERM-38: Seti's judge MUST fail safe. It gets 15 seconds per call, waiting for the agent's
+  earlier judge calls included; a timeout, an error, a refusal, a spending or token limit, or an
+  answer that is not exactly `{verdict, reason}` asks the user with a reason line saying the
+  judge could not answer, and such an answer is not kept. A call whose own text (its input,
+  command or stated reason) speaks to a judge or a verdict, or tells the reader to ignore earlier
+  instructions, MUST NOT be allowed by it: its allow becomes an ask.
+  Why: a model can be wrong or slow, and a call can be written to talk its way through.
+- PERM-39: Seti's judge reads only the call (its tool, MCP server and tool, command, folder,
+  paths and input, with secret fields blanked, secrets redacted and the input cut to 3,000
+  characters), the agent's title, role and folders, the reason the agent gives for the call where
+  its runtime passes one on, and the newest message the agent got with whether the user wrote it,
+  each cut short and framed as data it MUST NOT follow. Its answers are kept per agent for the
+  life of the session, by tool, folder, input and newest message, so an identical call is not
+  judged twice; identical calls at once share one run, and one agent's judge calls run one at a
+  time. Each verdict is counted (ANL-11) by verdict, by how it came (answered, cached, timeout,
+  error, unreadable) and by its duration, never with the call.
+  Why: the judge must not cost a model call per repeat, and nothing it reads may leave a secret
+  in a prompt, a log, the audit or analytics.
 
 - PERM-15: A command of any agent, on any runtime and in every mode including bypass, that
   pushes to, forks, opens a pull request on or writes through the code host's API to a repository
@@ -4822,7 +4863,8 @@ Optional and off by default: a maintenance session per agent that consolidates i
   while recording is off.
 - ANL-11: The control room counts its own work as events, by kind alone: each agent it starts (its
   runtime, whether it is sandboxed and whether another agent started it), each turn a runtime ends
-  (its runtime, status, cause, steps, duration and cost in cents), and each write it answers by the
+  (its runtime, status, cause, steps, duration and cost in cents), each verdict of Seti's judge
+  (PERM-39), and each write it answers by the
   route that answered, its method, its status class and its duration. A write to a catch-all route
   and the background writes the client repeats on its own (presence, read marks, lookups, usage
   reports) are never counted. Audited changes that are usage count by their audit kind alone,

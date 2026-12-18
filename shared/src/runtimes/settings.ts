@@ -15,7 +15,7 @@ export interface CodexSettings {
   enabled: boolean
   /** A `codex` program the user names instead of Seti's own copy, as on a machine offline. */
   program: string | null
-  /** On (the default), an allow rule or Seti's read-only list answers a call; off, the user does. */
+  /** On (the default), rules, the read-only list and Seti's judge answer calls; off, the user. */
   evaluator_decides: boolean
   /** The model and effort a new Codex agent starts with unless it picks its own. */
   default_model: string | null

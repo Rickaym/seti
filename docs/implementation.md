@@ -392,7 +392,10 @@ from that view without touching the disk.
   `codex` and the answer as `user-allow` or `user-deny`; the Claude Code summary leaves those rows
   out. With `evaluator_decides` on in the Codex settings (`codex_settings`, on by default; the
   migration that made it so changed only the column default, never a stored choice), an allow
-  from a rule or the read-only list answers without the user. `decideCodexCall` keeps each call
+  from a rule or the read-only list answers without the user, and a call the rules leave goes to
+  Seti's judge (`judge/judge.ts`): a one-shot of Claude's Haiku with no tools in a bare sandbox,
+  whose answers are cached per agent until its session closes (`forgetJudged`) and whose model a
+  test replaces with `setJudgeModel`. `decideCodexCall` keeps each call
   that waits for the user by request id; turning that setting on runs
   `redecideWaitingCodexCalls`, which settles a waiting request the rules now allow or refuse through
   `answerByRules` (`permission-requests.ts`). The settle is the same conditional update a user's

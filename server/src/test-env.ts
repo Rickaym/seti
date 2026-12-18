@@ -48,6 +48,8 @@ process.env.SETI_TEST_PORT_RANGE ??= '65000 65001'
 process.env.SETI_TEST_METADATA ??= ''
 /** The sample mod joins the mod host, off until a test turns it on. */
 process.env.SETI_TEST_MODS ??= '1'
+/** Seti's judge never reaches a model; the judge's own tests give it a fake. */
+process.env.SETI_TEST_JUDGE ??= 'off'
 
 /** Waits default to 10 s instead of 1 s: the suite shares a busy host with agents and CI. */
 const waitFor = vi.waitFor.bind(vi)

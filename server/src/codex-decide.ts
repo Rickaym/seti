@@ -6,12 +6,14 @@ import {
   type Task,
   type ToolCall,
 } from '@seti/shared'
-import { regimeOfTask } from './approval-ceiling.js'
+import { regimeOfTask, type ApprovalRegime } from './approval-ceiling.js'
 import { reasonForRef, userRuleAllowsCall } from './ask-rule-held.js'
 import { audit } from './audit.js'
+import { askedDirectly, type Origin } from './codex-asked.js'
 import { tasks } from './db.js'
 import type { Ruled } from './egress-grants.js'
 import { heldFolderSettings } from './folder-settings-trust.js'
+import { judgeCall, type Judgement } from './judge/judge.js'
 import { outsidePushes, type OutsidePush } from './outward-push.js'
 import { guardCommand } from './permission-guard.js'
 import { answerByRules, askCodexUser, type UserAnswer } from './permission-requests.js'
@@ -21,8 +23,6 @@ import { sourcedRules } from './policy/sources.js'
 import { policyCall } from './policy/tool-call.js'
 import type { Decision, PolicyCall, PolicyContext } from './policy/types.js'
 import { pushReason } from './push-asks.js'
-import { QUESTION_TOOL } from './question-tool.js'
-import { askQuestions } from './questions.js'
 import { resolvePaths } from './resolve-paths.js'
 import { countRefHit } from './rule-hits.js'
 import { redactSecrets } from './scrub.js'
@@ -165,32 +165,6 @@ async function auditRefused(task: Task, call: PolicyCall, decision: Decision): P
   })
 }
 
-/** The user's answers to a Codex agent's questions, by question text, as Codex is answered. */
-async function askedUser(task: Task, call: ToolCall, signal: AbortSignal): Promise<Verdict> {
-  const questions = (call.question?.questions ?? []).map((one) => ({
-    question: one.text,
-    header: one.header ?? one.text,
-    options: one.options.map((label) => ({ label })),
-    multiSelect: one.multiple === true,
-  }))
-  const options = { signal, toolUseID: call.callId, requestId: call.callId, suggestions: [] }
-  const result = await askQuestions(task.id, { questions }, options, signal)
-  if (result.behavior !== 'allow') {
-    return { allow: false, message: result.message }
-  }
-  const given = result.updatedInput?.answers
-  const entries = typeof given === 'object' && given !== null ? Object.entries(given) : []
-  const answers = entries.map(([text, answer]) => [text, Array.isArray(answer) ? answer.join(', ') : String(answer)])
-  return { allow: true, input: { answers: Object.fromEntries(answers) } }
-}
-
-/**
- * Where a call Seti decides comes from: a runtime's own request about it (`runtime`), a call of
- * Seti's own tools reaching the control plane (`seti`), or one of a server Seti runs on the host
- * (`host`). Seti runs the last two itself, so the user may edit the arguments they run with.
- */
-type Origin = 'runtime' | 'seti' | 'host'
-
 /**
  * Seti's answer to a call relayed to an MCP server Seti runs on the host, whatever the agent's
  * runtime: Seti's rules decide it, and the user may edit the arguments the server then gets.
@@ -207,23 +181,11 @@ export const decideSetiCall = async (taskId: string, call: ToolCall, signal: Abo
   (await decideRuledCall(taskId, call, signal, 'seti')).verdict
 
 /**
- * The answer to a call that asks the user by itself, or null for any other: a runtime's own
- * question waits for the user, and Seti's ask_question runs at once, since it asks them itself.
- */
-async function askedDirectly(task: Task, call: ToolCall, signal: AbortSignal, origin: Origin) {
-  if (call.kind === 'question') {
-    return askedUser(task, call, signal)
-  }
-  const seti = origin !== 'host' && call.mcp?.server === 'seti'
-  return seti && call.mcp?.tool === QUESTION_TOOL ? ({ allow: true } satisfies Verdict) : null
-}
-
-/**
  * Seti's answer to a Codex agent's call. Seti's guards and the user's deny rules refuse it at
  * once; a review or ask rule asks as it does for any agent; an allow runs the call unless the
- * user answers each of the agent's calls (Codex's "Rules decide" off); any other call goes to
- * the user, with Allow and Deny only. Beside each answer the user gives, the evaluator's own
- * verdict is counted.
+ * user answers each of the agent's calls (Codex's "Rules decide" off); while the rules decide,
+ * Seti's judge answers what nothing else decides; any other call goes to the user, with Allow and
+ * Deny only. Beside each answer the user gives, the evaluator's own verdict is counted.
  */
 export async function decideRuledCall(
   taskId: string,
@@ -251,15 +213,46 @@ export async function decideRuledCall(
   }
   const host = origin === 'host'
   const pushes = read.command === undefined ? [] : await outsidePushes(task, read.command, cwdOf(call) ?? task.cwd)
-  const rulesDecide = (await regimeOfTask(task)) !== 'user'
+  const regime = await regimeOfTask(task)
+  const rulesDecide = regime !== 'user'
   if (pushes.length === 0 && decision.verdict === 'allow' && (host || rulesDecide)) {
     return { verdict: { allow: true }, ruled: (await userRuleAllowsCall(task, read)) ? 'rule' : null }
   }
-  const review = decision.verdict === 'review'
-  const unruled = host ? HOST_ASKS : userAnswers(task, rulesDecide)
-  const ruled = ruleReason(decision, ctx) ?? (review ? decision.reason : unruled)
-  const shown = { review, rewrites: origin !== 'runtime', ...shownOf(pushes, decision, ruled) }
+  const judged = await judgedOf(task, { call, read, decision }, { origin, pushes, regime }, signal)
+  if ('verdict' in judged) {
+    return byNoOne(judged.verdict)
+  }
+  const shown = shownAsk(task, { decision, ctx, pushes }, { origin, rulesDecide, judgedReason: judged.reason })
   return askAbout(task, { call, read, decision, slow }, shown, signal)
+}
+
+/** What a request shows of why it asks: a rule's, the push check's, the judge's or Seti's reason. */
+function shownAsk(
+  task: Task,
+  { decision, ctx, pushes }: { decision: Decision; ctx: PolicyContext; pushes: readonly OutsidePush[] },
+  why: { origin: Origin; rulesDecide: boolean; judgedReason: string | null },
+) {
+  const review = decision.verdict === 'review'
+  const unruled = why.origin === 'host' ? HOST_ASKS : userAnswers(task, why.rulesDecide)
+  const ruled = ruleReason(decision, ctx) ?? (review ? decision.reason : (why.judgedReason ?? unruled))
+  return { review, rewrites: why.origin !== 'runtime', ...shownOf(pushes, decision, ruled) }
+}
+
+/**
+ * Seti's judge's answer to a call of the agent's runtime while the rules decide, when nothing
+ * else did: no guard, rule, push check or read-only list. No reason for any other call.
+ */
+async function judgedOf(
+  task: Task,
+  { call, read, decision }: Pick<Read, 'call' | 'read' | 'decision'>,
+  where: { origin: Origin; pushes: readonly OutsidePush[]; regime: ApprovalRegime },
+  signal: AbortSignal,
+): Promise<Judgement | { reason: null }> {
+  const undecided = decision.verdict === 'ask' && decision.step === 'mode'
+  if (where.origin !== 'runtime' || where.regime !== 'rules' || where.pushes.length > 0 || !undecided) {
+    return { reason: null }
+  }
+  return judgeCall(task, call, read, { cwd: cwdOf(call) ?? task.cwd, signal })
 }
 
 /** Seti's answer to a Codex agent's call, as `decideRuledCall` gives it, without who let it run. */
