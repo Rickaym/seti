@@ -89,7 +89,7 @@ function Diff({
 }
 
 /** What the request changes: a proposed tool's code, a key's wider reach, or the line it adds. */
-function ChangeDetail({ request, scope }: { request: ChangeRequest; scope: HostScope }) {
+export function ChangeDetail({ request, scope }: { request: ChangeRequest; scope: HostScope }) {
   const { change, existing } = request
   if (change.kind === 'shared_tool') {
     return <SharedToolProposal change={change} />

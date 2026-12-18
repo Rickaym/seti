@@ -67,11 +67,34 @@ export async function seedDeskAgent(
     )
   }
   await db.close()
+  await turnDeskOn(page, id)
+  return id
+}
+
+/** Saves the page desk on the agent and turns it on, as the owner does. */
+export async function turnDeskOn(page: Page, id: string): Promise<void> {
   for (const [path, data] of [
     ['desk', { definition: PAGE_DESK, revision: null }],
     ['desk/enabled', { enabled: true }],
   ] as const) {
     expect((await page.request.put(`/api/tasks/${id}/${path}`, { data })).ok(), path).toBe(true)
   }
-  return id
 }
+
+/** An agent card that dresses up as a request: a permission title with Allow and Deny. */
+export async function seedLookAlikeCard(id: string): Promise<void> {
+  const db = openSeedDb()
+  const card = { title: 'Permission needed', blocks: [{ kind: 'text', text: 'Seti asks to run a command.' }] }
+  await db.run(
+    `INSERT INTO desk_card (task_id, card, created_at, updated_at) VALUES (?, CAST(CAST(? AS text) AS jsonb), ?, ?)`,
+    id,
+    JSON.stringify({ ...card, ask: { choices: ['Allow', 'Deny'] } }),
+    new Date(Date.now() - 60_000).toISOString(),
+    new Date(Date.now() - 60_000).toISOString(),
+  )
+  await db.close()
+}
+
+/** Seti's request frames on the open desk, and the one of a kind. */
+export const setiAsks = (page: Page, kind?: string): Locator =>
+  kind === undefined ? page.locator('[data-seti-request]') : page.getByRole('region', { name: `Seti asks: ${kind}` })

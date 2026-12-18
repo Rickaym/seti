@@ -156,6 +156,18 @@ describe('answering a request', () => {
     expect((await answer(caller, request.id, { decision: 'deny' })).status).toBe(409)
   })
 
+  it('takes one answer when an allow and a deny arrive at once, and applies only the one it kept', async () => {
+    const caller = await newTask()
+    const { request } = (await ask(caller, { kind: 'allow_host', host: 'race.example.com' })).json()
+    const [allow, deny] = await Promise.all([
+      answer(caller, request.id, { decision: 'allow', scope: 'agent' }),
+      answer(caller, request.id, { decision: 'deny' }),
+    ])
+    expect([allow.status, deny.status].toSorted((a, b) => a - b)).toEqual([200, 409])
+    expect((await allowedFor(caller.id)).includes('race.example.com:443')).toBe(allow.status === 200)
+    expect((await pendingRequests(caller.id)).access).toEqual([])
+  })
+
   it('allows a host for every agent on the shared allowlist', async () => {
     const caller = await newTask()
     const { request } = (await ask(caller, { kind: 'allow_host', host: 'all.example.com' })).json()

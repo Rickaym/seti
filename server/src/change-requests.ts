@@ -260,9 +260,8 @@ function pastedKey(request: ChangeRequest, answer: AnswerChangeInput): string | 
   return value
 }
 
-/** The user's answer to a request; only the user answers, never the EA or an agent. */
-export async function answerChangeRequest(task: Task, id: string, answer: AnswerChangeInput): Promise<ChangeRequest> {
-  refuseDelegates('answer change requests')
+/** Settles a pending request with the user's answer, and applies an allow. */
+async function settleAnswer(task: Task, id: string, answer: AnswerChangeInput): Promise<ChangeRequest> {
   const request = await changeRequests.get(id)
   if (request?.task_id !== task.id) {
     throw new HttpError(404, 'No change request with that id for this agent')
@@ -284,6 +283,27 @@ export async function answerChangeRequest(task: Task, id: string, answer: Answer
   const answered = { ...settled, existing: request.existing }
   await closeRequest(answered, answer.decision === 'allow' ? 'allowed' : 'denied', value !== undefined, entry)
   return settled
+}
+
+const answering = new Map<string, Promise<ChangeRequest>>()
+
+/**
+ * The user's answer to a change request; only the user answers, never the EA or an agent. Answers
+ * to one request go one at a time: a second, from another tab, device or the desk, waits for the
+ * first and finds it answered, so a deny cannot race an allow that already applied.
+ */
+export async function answerChangeRequest(task: Task, id: string, answer: AnswerChangeInput): Promise<ChangeRequest> {
+  refuseDelegates('answer change requests')
+  const before = answering.get(id)
+  const turn = (before ?? Promise.resolve()).catch(() => undefined).then(async () => settleAnswer(task, id, answer))
+  answering.set(id, turn)
+  try {
+    return await turn
+  } finally {
+    if (answering.get(id) === turn) {
+      answering.delete(id)
+    }
+  }
 }
 
 const REFUSED_REASON = 'The sandbox refused this host, and the user chose Allow host on the transcript line.'

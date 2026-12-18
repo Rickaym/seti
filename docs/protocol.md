@@ -934,6 +934,17 @@ cards, on the Desks page.
   that submission's person. A card takes one answer: Seti records it under the agent's lock, so a
   second tap or tab, at once or later, is refused with 409 and starts no turn. An answer is a
   submission like any other (DSK-11 to DSK-13), named to the agent as a reply to that card.
+- DSK-16: While an agent's desk is on, the desk page MUST show the agent's pending requests from
+  Seti's own record (`GET /api/requests`), never from a card, each in Seti's request frame: the
+  chat's raised request card under Seti's shield, "Seti asks" and the kind, with no agent-written
+  text in that header; what the agent wrote shows inside, after "The agent says:". A tool call or
+  plan takes Allow (Approve) or Deny for this agent alone, a change (`allow_host`, `mcp_server`,
+  `shared_tool`, `command`) Allow or Deny for this agent alone, and questions with options their
+  answers together, each through the chat's own route with its checks and audit, never through
+  `/desk/submissions`. The desk offers no Always, rule, scope, edit, timeout or Bypass. A secret
+  question, an `api_key` request and a desk change show what waits, with Open in chat and no
+  value field. Each request takes one decision, whoever answers first, on the desk or elsewhere;
+  a later answer is refused (409).
 
 ## 4. Turn lifecycle
 
@@ -2736,7 +2747,9 @@ text/plain`), the message quoted as written and the format then; the card offers
   and a value pasted with Allow replaces its value in the same step (audited without the value);
   one that mints its own tokens takes no value (409), and an empty one joins only on the same
   hosts. The agent gets one `seti` update with the outcome and whether a value is set; an allowed
-  connection reaches the agent's running proxy and shells first (EGR-5).
+  connection reaches the agent's running proxy and shells first (EGR-5). Answers to one
+  request go one at a time, so a second answer finds the first and is refused (409), and a deny
+  never settles a request whose allow already applied.
 - CHG-16: The card of a request for an existing connection MUST show no value input: it names the
   connection and its hosts, flags asked hosts beyond them, and offers Allow and Deny, with a
   Replace value toggle that reveals the input for one that holds a single value. A request for a
