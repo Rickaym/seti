@@ -5,7 +5,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { agentWritable, type FolderWorld } from './agent-terminal-folders.js'
 import { AGENTS_ROOT, CLAUDE_HOME, SETI_HOME } from './config.js'
 import { tasks } from './db.js'
-import { marketplaceChecks, marketplaceProblems, pluginSources } from './plugin-sources.js'
+import { agentsView, marketplaceChecks, pluginSources } from './plugin-sources.js'
 import type * as SessionOptions from './session-options.js'
 
 /** A home of the test's own, so no check reads the developer's. */
@@ -145,7 +145,7 @@ describe('the plugin sources of a launch plan and their reasons in Settings', ()
 
   it('gives the launch plan a marketplace no agent can write, with no reason for Settings', async () => {
     expect(await pluginSources()).toEqual([{ src: local, dest: local }])
-    expect(await marketplaceProblems()).toEqual(new Map())
+    expect((await agentsView()).marketplaces).toEqual(new Map())
   })
 
   it('keeps one a home access agent can write from the plan and says why in Settings', async () => {
@@ -159,7 +159,7 @@ describe('the plugin sources of a launch plan and their reasons in Settings', ()
       home_access: true,
     })
     expect(await pluginSources()).toEqual([])
-    expect(await marketplaceProblems()).toEqual(
+    expect((await agentsView()).marketplaces).toEqual(
       new Map([
         ['team', 'Agents do not load it: its marketplace folder ~/plugins-src/team is a folder an agent can write'],
       ]),

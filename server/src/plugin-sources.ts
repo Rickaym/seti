@@ -86,16 +86,39 @@ export async function pluginSources(): Promise<PluginSource[]> {
     .map(({ src, dest }) => ({ src, dest }))
 }
 
-/** Why sandboxed agents do not load each marketplace's plugins, by marketplace, for Settings. */
-export async function marketplaceProblems(): Promise<ReadonlyMap<string, string>> {
+const tilde = (file: string, home: string) => (withinFolder(file, home) ? `~${file.slice(home.length)}` : file)
+
+/**
+ * Why agents may not load a Seti default plugin from this folder, by the same rules as a local
+ * marketplace's; null when they may.
+ */
+export function localPluginProblem(dir: string, world: FolderWorld): string | null {
+  const check = checkFolder(dir, world)
+  return check.problem === null ? null : `${tilde(check.absolute, world.ctx.home)} ${check.problem}`
+}
+
+/** What Settings says agents do not load: by marketplace, and for a Seti default's folder. */
+export interface AgentsView {
+  marketplaces: ReadonlyMap<string, string>
+  folder: (dir: string) => string | null
+}
+
+/** Why agents do not load each marketplace's plugins or a Seti default, as one reading. */
+export async function agentsView(): Promise<AgentsView> {
   const world = await folderWorld()
-  const { home } = world.ctx
-  const tilde = (file: string) => (withinFolder(file, home) ? `~${file.slice(home.length)}` : file)
-  return new Map(
+  const note = (what: string, problem: string) => `Agents do not load it: ${what} ${problem}`
+  const marketplaces = new Map(
     marketplaceChecks(world).flatMap((check) =>
       check.problem === null
         ? []
-        : [[check.name, `Agents do not load it: its marketplace folder ${tilde(check.dest)} ${check.problem}`]],
+        : [[check.name, note('its marketplace folder', `${tilde(check.dest, world.ctx.home)} ${check.problem}`)]],
     ),
   )
+  return {
+    marketplaces,
+    folder: (dir) => {
+      const problem = localPluginProblem(dir, world)
+      return problem === null ? null : note('its folder', problem)
+    },
+  }
 }

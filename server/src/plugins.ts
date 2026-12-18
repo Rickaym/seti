@@ -9,6 +9,7 @@ import {
   type SetiPlugin,
   type SetiPluginView,
 } from '@seti/shared'
+import { folderWorld } from './agent-terminal-shell.js'
 import { audit } from './audit.js'
 import { followedChoices } from './credential-access.js'
 import { tasks } from './db.js'
@@ -17,7 +18,7 @@ import { errorText } from './error-text.js'
 import { HttpError } from './http.js'
 import { cliErrorText, createPluginCli, type DetailsTarget, type PluginCli } from './plugin-cli.js'
 import { pluginStamp, readPluginFolder, resolvePluginPath, type PluginManifest } from './plugin-folder.js'
-import { marketplaceProblems } from './plugin-sources.js'
+import { agentsView, localPluginProblem, type AgentsView } from './plugin-sources.js'
 import { pluginStateFiles, stateWatch } from './plugin-state.js'
 import { setiPlugins, taskPluginChoices } from './store/plugins.js'
 
@@ -33,8 +34,17 @@ export function sdkPlugins(plugins: readonly SetiPlugin[], choices: PluginChoice
     .map((plugin) => ({ type: 'local', path: plugin.path }))
 }
 
+/**
+ * The Seti defaults agents may load now: a folder an agent can write, or one the shared folder
+ * rules refuse, is left out from the next start, however long it has been a default.
+ */
+async function loadable(): Promise<SetiPlugin[]> {
+  const [plugins, world] = await Promise.all([setiPlugins.list(), folderWorld()])
+  return plugins.filter((plugin) => localPluginProblem(plugin.path, world) === null)
+}
+
 /** Plugins the capability probe loads, so Capabilities lists what a new task would get. */
-export const defaultPluginConfigs = async () => sdkPlugins(await setiPlugins.list(), {})
+export const defaultPluginConfigs = async () => sdkPlugins(await loadable(), {})
 
 /** A task's plugin choices over its credential's set. */
 async function taskChoices(taskId: string): Promise<PluginChoices> {
@@ -44,7 +54,7 @@ async function taskChoices(taskId: string): Promise<PluginChoices> {
 
 /** Read on every turn, so a default, credential set or choice applies to the next message. */
 export async function taskPluginConfigs(taskId: string) {
-  return sdkPlugins(await setiPlugins.list(), await taskChoices(taskId))
+  return sdkPlugins(await loadable(), await taskChoices(taskId))
 }
 
 /** The plugin a `plugin:<plugin>:<server>` MCP server comes from, by name; null for others. */
@@ -63,7 +73,7 @@ export async function taskPluginNames(
 ): Promise<{ plugins: string[]; disabled_plugins: string[] }> {
   const all = await setiPlugins.list()
   return {
-    plugins: all.filter((plugin) => pluginLoaded(plugin, choices)).map((plugin) => plugin.name),
+    plugins: (await loadable()).filter((plugin) => pluginLoaded(plugin, choices)).map((plugin) => plugin.name),
     disabled_plugins: all
       .filter((plugin) => plugin.enabled && !pluginLoaded(plugin, choices))
       .map((plugin) => plugin.name),
@@ -111,7 +121,7 @@ async function withFolderManifest(plugin: SetiPlugin, manifest: PluginManifest):
 export function createPluginCatalog(
   cli: Pick<PluginCli, 'installed' | 'components'> = createPluginCli(),
   changed: () => boolean = stateWatch(pluginStateFiles()),
-  agentsProblems: () => Promise<ReadonlyMap<string, string>> = marketplaceProblems,
+  agents: () => Promise<AgentsView> = agentsView,
 ) {
   const components = new Map<string, Promise<PluginComponents | null>>()
   let installed: Promise<Omit<InstalledPlugin, 'agents_problem'>[]> | null = null
@@ -139,23 +149,22 @@ export function createPluginCatalog(
     }))
   }
 
-  const withProblems = async (plugins: Omit<InstalledPlugin, 'agents_problem'>[]): Promise<InstalledPlugin[]> => {
-    const problems = await agentsProblems()
-    return plugins.map((plugin) => ({
+  const withProblems = (plugins: Omit<InstalledPlugin, 'agents_problem'>[], view: AgentsView): InstalledPlugin[] =>
+    plugins.map((plugin) => ({
       ...plugin,
-      agents_problem: plugin.marketplace === null ? null : (problems.get(plugin.marketplace) ?? null),
+      agents_problem: plugin.marketplace === null ? null : (view.marketplaces.get(plugin.marketplace) ?? null),
     }))
-  }
 
-  const defaultView = async (stored: SetiPlugin): Promise<SetiPluginView> => {
+  const defaultView = async (stored: SetiPlugin, view: AgentsView): Promise<SetiPluginView> => {
     const read = readFolder(stored.path)
     if ('problem' in read) {
-      return { ...stored, problem: read.problem, components: null }
+      return { ...stored, problem: read.problem, agents_problem: null, components: null }
     }
     const plugin = await withFolderManifest(stored, read.manifest)
     const target = { name: plugin.name, path: plugin.path }
     const key = `seti:${plugin.path}@${plugin.version ?? ''}@${pluginStamp(plugin.path)}`
-    return { ...plugin, problem: null, components: await componentsOf(key, target) }
+    const found = await componentsOf(key, target)
+    return { ...plugin, problem: null, agents_problem: view.folder(plugin.path), components: found }
   }
 
   const list = async (refresh = false): Promise<PluginListing> => {
@@ -167,17 +176,21 @@ export function createPluginCatalog(
     }
     installed ??= loadInstalled()
     const current = installed
+    const settled = current.then(
+      (plugins) => ({ plugins, error: null }),
+      (e: unknown) => ({ plugins: [], error: cliErrorText(e) }),
+    )
+    const view = await agents()
     const [defaults, result] = await Promise.all([
-      setiPlugins.list().then(async (plugins) => mapLimited(plugins, DETAILS_CONCURRENCY, defaultView)),
-      current.then(
-        async (plugins) => ({ plugins: await withProblems(plugins), error: null }),
-        (e: unknown) => ({ plugins: [], error: cliErrorText(e) }),
-      ),
+      setiPlugins
+        .list()
+        .then(async (plugins) => mapLimited(plugins, DETAILS_CONCURRENCY, async (plugin) => defaultView(plugin, view))),
+      settled,
     ])
     if (result.error !== null && installed === current) {
       installed = null
     }
-    return { defaults, installed: result.plugins, installed_error: result.error }
+    return { defaults, installed: withProblems(result.plugins, view), installed_error: result.error }
   }
 
   const invalidate = () => {
@@ -217,6 +230,10 @@ export async function addDefaultPlugin(rawPath: string): Promise<SetiPlugin> {
   refuseDelegates('add default plugins')
   const folder = resolvePluginPath(rawPath)
   const manifest = readPluginFolder(folder)
+  const problem = localPluginProblem(folder, await folderWorld())
+  if (problem !== null) {
+    throw new HttpError(400, `Agents could not load it: ${problem}`)
+  }
   const plugin = await setiPlugins.create({ ...manifest, path: folder })
   await auditPlugin('plugin.default_added', plugin, 'Added')
   return plugin

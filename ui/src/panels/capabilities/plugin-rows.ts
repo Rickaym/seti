@@ -18,7 +18,7 @@ export interface PluginRow {
   detail: string
   components: PluginComponents | null
   problem: string | null
-  /** Why sandboxed agents do not load an installed plugin; an off state, not a failure. */
+  /** Why agents do not load the plugin; an off state, not a failure. */
   note: string | null
   seti: SetiPluginView | null
   claude: InstalledPlugin | null
@@ -35,7 +35,7 @@ export function pluginRows(listing: PluginListing): PluginRow[] {
     detail: plugin.path,
     components: plugin.components,
     problem: plugin.problem,
-    note: null,
+    note: plugin.agents_problem,
     seti: plugin,
     claude: null,
   }))

@@ -21,6 +21,7 @@ import { taskDeniedServers } from './mcp-selection.js'
 import { taskPluginConfigs } from './plugins.js'
 import { reachContext } from './reach-prompt.js'
 import { sandboxPrompt } from './sandbox-prompt.js'
+import type * as SessionOptions from './session-options.js'
 import { setupKey } from './session-spec.js'
 import { accessDefaults, taskAccess } from './store/access.js'
 import { auditEvents } from './store/audit.js'
@@ -32,6 +33,26 @@ import { userApi } from './test-api.js'
 import { EA_AUTH } from './test-auth.js'
 import { migrateWith } from './test-migration.js'
 import { taskFile } from './workspace/render.js'
+
+/** A home of the test's own, where agents may load the plugin folders the test makes. */
+const pluginHome = await vi.hoisted(async () => {
+  const nodeFs = await import('node:fs')
+  const nodePath = await import('node:path')
+  const nodeOs = await import('node:os')
+  return nodeFs.realpathSync(nodeFs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), 'seti-plugin-home-')))
+})
+
+vi.mock('./session-options.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof SessionOptions>()
+  return { ...actual, sandboxContext: () => ({ ...actual.sandboxContext(), home: pluginHome }) }
+})
+
+/** A plugin folder in that home that no agent works in. */
+function pluginFolder(name: string): string {
+  const dir = path.join(pluginHome, '.plugins', name)
+  fs.mkdirSync(dir, { recursive: true })
+  return dir
+}
 
 const sdk = await vi.hoisted(async () => {
   const { FakeSdk, fakeResult } = await import('./fake-sdk.js')
@@ -424,10 +445,11 @@ describe('AWS, MCP servers, packs and plugins in the same model', () => {
     expect((await taskContextPacks.list(other.id)).map((entry) => entry.name)).toContain('Access pack')
     expect(item(await view(mine), 'pack', pack.id)).toMatchObject({ enabled: true, override: true })
 
-    const plugin = await setiPlugins.create({ name: 'opt-in', path: scratch, version: null, description: '' })
+    const folder = pluginFolder('opt-in')
+    const plugin = await setiPlugins.create({ name: 'opt-in', path: folder, version: null, description: '' })
     await setDefault('plugin', plugin.id, false)
     await setAccess(mine, 'plugin', plugin.id, true)
-    expect(await taskPluginConfigs(mine.id)).toEqual([{ type: 'local', path: scratch }])
+    expect(await taskPluginConfigs(mine.id)).toEqual([{ type: 'local', path: folder }])
     expect(await taskPluginConfigs(other.id)).toEqual([])
 
     await setAccess(mine, 'mcp', 'sentry', false)

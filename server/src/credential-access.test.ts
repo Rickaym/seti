@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
 import type { CapabilitiesSnapshot, McpServer, Task, TaskAccessView } from '@seti/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { asAgent, asMod } from './access.js'
@@ -11,6 +13,7 @@ import { securityGain } from './credential-access.js'
 import { sql, tasks } from './db.js'
 import { taskDeniedServers } from './mcp-selection.js'
 import { taskPluginConfigs } from './plugins.js'
+import type * as SessionOptions from './session-options.js'
 import { setSetHost } from './ssh.js'
 import { accessDefaults, taskAccess } from './store/access.js'
 import { allowedFor } from './store/change-requests.js'
@@ -22,6 +25,26 @@ import { setiPlugins, taskPluginChoices } from './store/plugins.js'
 import { sshHostStore } from './store/ssh.js'
 import { userApi } from './test-api.js'
 import { EA_AUTH } from './test-auth.js'
+
+/** A home of the test's own, where agents may load the plugin folders the test makes. */
+const pluginHome = await vi.hoisted(async () => {
+  const nodeFs = await import('node:fs')
+  const nodePath = await import('node:path')
+  const nodeOs = await import('node:os')
+  return nodeFs.realpathSync(nodeFs.mkdtempSync(nodePath.join(nodeOs.tmpdir(), 'seti-plugin-home-')))
+})
+
+vi.mock('./session-options.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof SessionOptions>()
+  return { ...actual, sandboxContext: () => ({ ...actual.sandboxContext(), home: pluginHome }) }
+})
+
+/** A plugin folder in that home that no agent works in. */
+function pluginFolder(name: string): string {
+  const dir = path.join(pluginHome, '.plugins', name)
+  fs.mkdirSync(dir, { recursive: true })
+  return dir
+}
 
 vi.mock('./capabilities.js', async (importOriginal) => {
   const actual = await importOriginal<typeof Capabilities>()
@@ -66,7 +89,14 @@ const host = { hostname: '192.0.2.7', port: 22, user: 'ops', key_id: null, passw
 
 async function newTask(profileId: string): Promise<Task> {
   const id = randomUUID()
-  await tasks.insert({ id, title: `agent ${id.slice(0, 4)}`, repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [] })
+  await tasks.insert({
+    id,
+    title: `agent ${id.slice(0, 4)}`,
+    repo_id: null,
+    cwd: '/srv/seti-test-agent',
+    worktree: false,
+    pr_urls: [],
+  })
   await tasks.setProfile(id, profileId)
   const task = await tasks.get(id)
   if (task === undefined) {
@@ -91,7 +121,7 @@ beforeEach(async () => {
   await sshHostStore.insert('k8s', host)
   ops = (await profiles.create(`Ops ${randomUUID().slice(0, 6)}`)).id
   pack = (await contextPacks.create({ name: `style ${randomUUID().slice(0, 6)}`, description: '', body: 'x' })).id
-  pluginPath = `/tmp/${randomUUID()}`
+  pluginPath = pluginFolder(randomUUID())
   plugin = (
     await setiPlugins.create({
       name: `p-${randomUUID().slice(0, 6)}`,
