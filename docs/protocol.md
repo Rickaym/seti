@@ -4816,8 +4816,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   search, query length band, result count band), each file opened (its kind and whether it opens
   as text), and each send from the reply box (message, runtime command, shell, Seti command or mod
   command, the message's length by band, the number of attachments, whether it interrupted, and
-  whether the agent was running). A query, a file name, a path, a command or message text MUST
-  NOT be reported.
+  whether the agent was running; it counts attempts, so a send the server later refuses still
+  counts, and more than 50 attachments count as 50). A query, a file name, a path, a command or
+  message text MUST NOT be reported.
 
 ## 17. Mods
 

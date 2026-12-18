@@ -48,6 +48,12 @@ export function textBand(length: number): TextBand {
   return length <= 2000 ? 'long' : 'very_long'
 }
 
+/** The most attachments a send reports; a send with more still counts, at this number. */
+const ATTACHMENTS_MAX = 50
+
+/** The attachment count a send reports, held to the catalogue's range so the event is kept. */
+export const attachmentCount = (count: number) => Math.min(ATTACHMENTS_MAX, Math.max(0, Math.round(count)))
+
 /** Every file kind, as a record so a kind added to `FileKind` fails to compile until named here. */
 const FILE_KIND_NAMES: Record<FileKind, true> = {
   markdown: true,
@@ -99,7 +105,7 @@ export const UI_EVENTS = {
   composer_sent: z.strictObject({
     kind: z.enum(MESSAGE_KINDS),
     length: z.enum(TEXT_BANDS),
-    attachments: z.number().int().min(0).max(50),
+    attachments: z.number().int().min(0).max(ATTACHMENTS_MAX),
     interrupt: z.boolean(),
     while_running: z.boolean(),
   }),

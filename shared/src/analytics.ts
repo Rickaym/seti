@@ -131,7 +131,7 @@ export const ANALYTICS_EVENTS = {
 export type AnalyticsEventName = keyof typeof ANALYTICS_EVENTS
 
 export { isLocalOnly } from './analytics-work.js'
-export { queryBand, resultBand, textBand } from './analytics-ui.js'
+export { attachmentCount, queryBand, resultBand, textBand } from './analytics-ui.js'
 export type AnalyticsProps<N extends AnalyticsEventName> = z.input<(typeof ANALYTICS_EVENTS)[N]>
 
 /** The only events a client may report; every other event is the server's own (ANL-10). */

@@ -1,4 +1,11 @@
-import { queryBand, resultBand, textBand, type AnalyticsState, type BrowserEventsResult } from '@seti/shared'
+import {
+  attachmentCount,
+  queryBand,
+  resultBand,
+  textBand,
+  type AnalyticsState,
+  type BrowserEventsResult,
+} from '@seti/shared'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../app.js'
 import { userApi } from '../test-api.js'
@@ -48,6 +55,13 @@ describe("the client's palette, search, file and reply box events", () => {
       }),
     ]
     expect((await report(events)).data).toMatchObject({ recorded: 0, dropped: 4 })
+  })
+
+  it('keeps a send with more than 50 attachments, counted at 50', async () => {
+    const send = (attachments: number) =>
+      event('composer_sent', { kind: 'message', length: 'short', attachments, interrupt: false, while_running: false })
+    expect((await report([send(attachmentCount(73))])).data).toMatchObject({ recorded: 1, dropped: 0 })
+    expect([0, 3, 50, 51, 73].map(attachmentCount)).toEqual([0, 3, 50, 50, 50])
   })
 
   it('bands lengths and counts at their edges', () => {

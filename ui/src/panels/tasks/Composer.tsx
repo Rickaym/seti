@@ -1,4 +1,5 @@
 import {
+  attachmentCount,
   checkComposer,
   confirmationFor,
   textBand,
@@ -217,7 +218,12 @@ export const Composer = memo(function ComposerView({
 
   const report = (kind: AnalyticsProps<'composer_sent'>['kind'], interrupt = false) => {
     const interrupted = kind !== 'shell' && agentRunning && interrupt
-    const props = { kind, length: textBand(draft.trim().length), attachments: files, interrupt: interrupted }
+    const props = {
+      kind,
+      length: textBand(draft.trim().length),
+      attachments: attachmentCount(files),
+      interrupt: interrupted,
+    }
     reportUsage('composer_sent', { ...props, while_running: agentRunning })
   }
   const send = async (interrupt: boolean, trusted = true) => {
