@@ -1530,7 +1530,8 @@ interrupted only for that.
   and the machine's Codex settings are empty and read-only in its sandbox. The sign-in is the one
   exception, and only by the user's own act: once they sign in with `codex login` into
   `codex-chatgpt` in Seti's home, every Codex agent without a custom endpoint gets that sign-in
-  file writable, runs on their ChatGPT plan through Codex's own provider and can read its tokens;
+  file writable, runs on their ChatGPT plan through Codex's own provider, reaches `chatgpt.com` and
+  `auth.openai.com` through its proxy, and can read its tokens;
   deleting the file ends it; every other setting and
   the command search path are passed on Codex's command line, and the approval policy with every
   resume and turn, so stored session state cannot lower it. `AGENTS.md` in its folders is input the
