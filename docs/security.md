@@ -874,9 +874,9 @@ Codex agents normally run on an OpenAI key that the egress proxy adds outside th
 sign in with `CODEX_HOME=~/.seti/codex-chatgpt codex login --device-auth`, every Codex agent
 without a custom endpoint runs on your ChatGPT plan instead. That sign-in file is mounted writable
 in each Codex agent's sandbox, so Codex can store the tokens it refreshes, and any Codex agent can
-read or copy those tokens: treat it as handing your ChatGPT account to every Codex agent. Use a
-sign-in made only for Seti, allow `chatgpt.com` and `auth.openai.com` only for the agents that
-need them, and delete the file to stop.
+read or copy those tokens: treat it as handing your ChatGPT account to every Codex agent. While
+the file exists, each Codex agent's proxy also lets `chatgpt.com` and `auth.openai.com` through,
+and no other agent's does. Use a sign-in made only for Seti, and delete the file to stop.
 
 ## Custom model endpoints
 

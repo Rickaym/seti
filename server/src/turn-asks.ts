@@ -2,6 +2,7 @@ import type { CanUseTool } from '@anthropic-ai/claude-agent-sdk'
 import type { NodeAnswer, NodeAsk, Task, ToolCall } from '@seti/shared'
 import { audit } from './audit.js'
 import { noteAllowedCall } from './call-allowed.js'
+import { chatgptHostsFor } from './codex-chatgpt.js'
 import { decideRuledCall } from './codex-decide.js'
 import { effectiveCompact } from './compact.js'
 import { tasks } from './db.js'
@@ -128,7 +129,9 @@ export const turnAnswers = {
   'repeat.ask': async (taskId: string, ask: NodeAsk<'repeat.ask'>, signal: AbortSignal) =>
     repeatCall(taskId, ask, signal),
   'hook.compact': async (taskId: string) => ({ instructions: (await effectiveCompact(taskId)).instructions }),
-  'sandbox.hosts': async (taskId: string) => ({ hosts: await allowedFor(taskId) }),
+  'sandbox.hosts': async (taskId: string) => ({
+    hosts: [...(await allowedFor(taskId)), ...chatgptHostsFor(await taskOf(taskId))],
+  }),
   'tools.list': async (taskId: string) => listSessionTools(await taskOf(taskId)),
   'tool.call': async (taskId: string, call: NodeAsk<'tool.call'>, signal: AbortSignal) =>
     callSessionTool(taskId, call, signal),
