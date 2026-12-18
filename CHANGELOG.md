@@ -5,6 +5,42 @@ speed-ups, names the mod API version it carries, and starts with upgrade notes w
 something of whoever upgrades. Before 1.0, a breaking change raises the minor version. Settings,
 About shows the version you run and what each change brought.
 
+## 0.5.0 - 2026-12-18
+
+Mod API 1.58.0.
+
+### Upgrade notes
+
+- Codex moved to 0.177.4 in 0.2.0. An install that names its own Codex program in Settings, Runtimes needs one that reports 0.177.4; press Seti's Codex there to use Seti's own copy instead.
+
+### Features
+
+- codex: while the rules decide, a call that no rule or check stops runs unasked (#977)
+- codex: run Codex agents on the user's ChatGPT sign-in once they make one (#971)
+- desk: requests on the desk (#968)
+- analytics: count palette picks, file searches, files opened and sends, by kind and band (#967)
+- analytics: count agents started, turns, writes and lifecycle changes, by kind alone (#966)
+- desk: the Desks page, where people use a desk's form and answer its cards (#964)
+- analytics: count which screens you open and what breaks in the app, on this install (#962)
+- access: network hosts, defined once and switched on per agent or credential (#961)
+- desk: people send through a desk's form, one turn each, and the agent answers with cards (#959)
+- analytics: record approvals and EA use as named events on this install, off by default (#953)
+- desk: show_card, the owner's Desk on switch, the desk brief, and desk proposals (#950)
+
+### Fixes
+
+- codex: a thread Seti opens before any turn no longer marks the agent working (#976)
+- codex: a turn resumed after a restart waits for Seti's Codex check instead of failing (#975)
+- codex: a call that asks while the rules decide says no rule covers it (#974)
+- codex: open the ChatGPT sign-in's hosts to Codex agents without an allowlist entry (#973)
+- codex: a Codex agent on the user's ChatGPT sign-in starts without an OpenAI key (#972)
+- analytics: the first turn-on of Record usage is never lost (#970)
+- analytics: the Network hosts settings page has its own name in the catalogue (#965)
+- runtimes: a runtime that cannot start says why, in the model menu and in Settings (#957)
+- ssh: learn how many sessions a gateway takes per connection and log in again first (#958)
+- ssh: password hosts log in on use, and again after the server ends the connection (#952)
+- ssh: an agent's ssh-agent starts only once the one left on its socket has exited (#955)
+
 ## 0.4.0 - 2026-12-17
 
 Mod API 1.58.0.
