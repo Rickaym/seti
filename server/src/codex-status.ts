@@ -10,6 +10,7 @@ import {
   type StoredRuntime,
 } from '@seti/shared'
 import { audit } from './audit.js'
+import { codexChatgptLogin } from './codex-chatgpt.js'
 import { redecideWaitingCodexCalls } from './codex-decide.js'
 import { copyState, followSettings, installCodex, type CodexInstallFailure } from './codex-install.js'
 import { CODEX_PIN } from './codex-pin.js'
@@ -73,7 +74,7 @@ export async function codexStatus(): Promise<CodexStatus> {
   const settings = await codexSettings.get()
   const now = await programNow(settings)
   const keyed = await keyedCredentials(providerOf('codex'))
-  const ready = keyed.includes(DEFAULT_PROFILE_ID) ? 'ready' : 'no_key'
+  const ready = keyed.includes(DEFAULT_PROFILE_ID) || codexChatgptLogin() !== null ? 'ready' : 'no_key'
   return {
     state: now.state === 'runs' ? ready : now.state,
     failure: now.state === 'failed' ? now.failure : null,
@@ -123,7 +124,7 @@ export async function runtimeProgram(runtime: StoredRuntime): Promise<string | n
 
 /**
  * Refuses a new agent on a runtime that cannot start one now, or on a credential without its key;
- * a model on a custom endpoint carries its own key.
+ * a model on a custom endpoint carries its own key, and the user's ChatGPT sign-in replaces it.
  */
 export async function requireRuntime(runtime: StoredRuntime, profileId: string, model?: string | null): Promise<void> {
   if (runtime === 'gemini') {
@@ -136,7 +137,8 @@ export async function requireRuntime(runtime: StoredRuntime, profileId: string, 
   if (now.state !== 'runs') {
     throw new HttpError(409, whyNot(now))
   }
-  if (customEndpointName(model) === null && !(await credentialHasKey(providerOf('codex'), profileId))) {
+  const keyless = customEndpointName(model) !== null || codexChatgptLogin() !== null
+  if (!keyless && !(await credentialHasKey(providerOf('codex'), profileId))) {
     throw new HttpError(409, NO_KEY)
   }
 }
