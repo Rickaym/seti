@@ -3,17 +3,9 @@ import { Fold } from '@/components/Fold'
 import { Markdown } from '@/components/Markdown'
 import { CallBlock } from '@/components/requests/CallBlock'
 import { ScriptSteps } from '@/components/requests/ScriptSteps'
-import { callJson, isPlan } from '@/lib/request-call'
+import { markedHidden } from '@/lib/hidden-marks'
+import { callJson, isPlan, planText } from '@/lib/request-call'
 import { CALM_CODE } from '@/panels/tasks/calm-classes'
-
-function planText(request: PermissionRequest): string | null {
-  try {
-    const input = JSON.parse(request.input) as { plan?: unknown }
-    return typeof input.plan === 'string' ? input.plan : null
-  } catch {
-    return null
-  }
-}
 
 /** Whether the call folds under a line, a plan or one Seti states in words, or shows in place. */
 const folds = (request: PermissionRequest) =>
@@ -31,7 +23,7 @@ function readableOf(request: PermissionRequest) {
     return { readable: <ScriptSteps steps={steps} />, noun: 'steps' }
   }
   const noun = request.tool_name === 'Bash' ? 'command' : 'call'
-  return { readable: request.summary === '' ? null : <code>{request.summary}</code>, noun }
+  return { readable: request.summary === '' ? null : <code>{markedHidden(request.summary).text}</code>, noun }
 }
 
 /** The line a folded call sits under: the plan, the command, or a tool call's details. */

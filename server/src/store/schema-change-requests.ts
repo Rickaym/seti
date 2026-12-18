@@ -25,3 +25,17 @@ CREATE TABLE task_allowed_host (
   PRIMARY KEY (task_id, entry)
 );
 `
+
+/**
+ * An allow claims its request as `applying` before it applies the change, with the scope and the
+ * allowlist entry it applies, so a restart mid-apply can tell what it was doing.
+ */
+export const CHANGE_REQUEST_APPLYING = `
+ALTER TABLE change_request DROP CONSTRAINT change_request_state_check;
+ALTER TABLE change_request ADD CONSTRAINT change_request_state_check
+  CHECK (state IN ('pending', 'applying', 'allowed', 'denied', 'expired'));
+ALTER TABLE change_request ADD COLUMN applied_entry TEXT;
+DROP INDEX change_request_pending;
+CREATE UNIQUE INDEX change_request_pending ON change_request (task_id, change_key)
+  WHERE state IN ('pending', 'applying');
+`

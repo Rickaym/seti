@@ -1,14 +1,16 @@
-import type { DeskThread, DeskThreadSubmission } from '@seti/shared'
+import { requestCount, type DeskThread, type DeskThreadSubmission, type PendingRequests } from '@seti/shared'
 import { ConciergeBell, LoaderCircle, MessageSquare, Users } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
 import { CalmPageBar, PAGE_TITLE } from '@/components/CalmPageBar'
 import { Hint } from '@/components/Hint'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { useRequests } from '@/hooks/useRequests'
 import { agentColorAttr } from '@/lib/agent-color-sheet'
 import { navigate } from '@/lib/route'
 import { DeskCardView } from './DeskCardView'
 import { DeskForm } from './DeskForm'
+import { DeskRequests } from './DeskRequests'
 import { agentWords } from './agent-mark'
 import { useDeskThread } from './useDeskThread'
 
@@ -56,8 +58,14 @@ interface Item {
   node: React.ReactNode
 }
 
-/** Cards and submissions in the order they came, oldest first, then the working line. */
-function Conversation({ thread, onSent }: { thread: DeskThread; onSent: () => void }) {
+interface ConversationProps {
+  thread: DeskThread
+  requests: PendingRequests
+  onSent: () => void
+}
+
+/** Cards and submissions in the order they came, oldest first, the working line, then requests. */
+function Conversation({ thread, requests, onSent }: ConversationProps) {
   const live = thread.cards.findLast(
     (entry) => typeof entry.card === 'object' && entry.card !== null && 'ask' in entry.card,
   )?.id
@@ -97,6 +105,7 @@ function Conversation({ thread, onSent }: { thread: DeskThread; onSent: () => vo
           {agentWords(thread.title)} is working on it
         </p>
       )}
+      <DeskRequests taskId={thread.task_id} agent={thread.title} requests={requests} />
     </div>
   )
 }
@@ -104,11 +113,13 @@ function Conversation({ thread, onSent }: { thread: DeskThread; onSent: () => vo
 /** A desk as people use it: the agent's cards and what people sent, and the form below. */
 export function DeskPage({ taskId }: { taskId: string }) {
   const { thread, error, reload } = useDeskThread(taskId)
+  const { requests } = useRequests()
   const scroller = useRef<HTMLDivElement>(null)
   const count = thread === null ? 0 : thread.cards.length + thread.submissions.length
+  const asking = requestCount(requests, taskId)
   useLayoutEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight })
-  }, [count, thread?.working])
+  }, [count, asking, thread?.working])
   const title = thread === null ? 'Desk' : agentWords(thread.title)
   return (
     <div {...agentColorAttr(thread?.color ?? null)} className="flex h-full min-h-0 flex-col bg-(--agent-room)">
@@ -153,7 +164,7 @@ export function DeskPage({ taskId }: { taskId: string }) {
         <>
           <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-8 pt-5 pb-3 max-md:px-3">
             <div className="mx-auto flex min-h-full max-w-180 flex-col justify-end">
-              <Conversation thread={thread} onSent={reload} />
+              <Conversation thread={thread} requests={requests} onSent={reload} />
             </div>
           </div>
           <DeskForm taskId={taskId} actions={thread.actions} fields={thread.fields} onSent={reload} />

@@ -934,6 +934,22 @@ cards, on the Desks page.
   that submission's person. A card takes one answer: Seti records it under the agent's lock, so a
   second tap or tab, at once or later, is refused with 409 and starts no turn. An answer is a
   submission like any other (DSK-11 to DSK-13), named to the agent as a reply to that card.
+- DSK-16: While an agent's desk is on, the desk page MUST show the agent's pending requests from
+  Seti's own record (`GET /api/requests`), never from a card, each in Seti's request frame: the
+  chat's raised request card under Seti's shield, "Seti asks" and the kind, with no agent-written
+  text in that header; what the agent wrote shows inside, after "The agent says:", and a plan
+  under "The agent's plan:" in the desk's text subset, with no link or image. Above the buttons
+  one fixed line says what an answer does: "Allow lets this one call run, for this agent only.",
+  "Approve lets the agent carry out this plan.", "Allow applies this change for this agent." (for
+  a shared tool, "Allow publishes this tool for every agent."), and for questions "Your answer
+  goes to the agent as words; it allows nothing in Seti." A tool call or plan takes Allow
+  (Approve) or Deny for this agent alone, a change (`allow_host`, `mcp_server`,
+  `shared_tool`, `command`) Allow or Deny for this agent alone, and questions with options their
+  answers together, each through the chat's own route with its checks and audit, never through
+  `/desk/submissions`. The desk offers no Always, rule, scope, edit, timeout or Bypass. A secret
+  question, an `api_key` request and a desk change show what waits, with Open in chat and no
+  value field. Each request takes one decision, whoever answers first, on the desk or elsewhere;
+  a later answer is refused (409).
 
 ## 4. Turn lifecycle
 
@@ -2736,7 +2752,14 @@ text/plain`), the message quoted as written and the format then; the card offers
   and a value pasted with Allow replaces its value in the same step (audited without the value);
   one that mints its own tokens takes no value (409), and an empty one joins only on the same
   hosts. The agent gets one `seti` update with the outcome and whether a value is set; an allowed
-  connection reaches the agent's running proxy and shells first (EGR-5).
+  connection reaches the agent's running proxy and shells first (EGR-5). An allow claims the
+  request in the database (`applying`, only while it has not expired) before it applies the
+  change, then settles it allowed, or puts it back to pending when the change fails to apply; a
+  deny settles it in one statement. A second answer, from any process, is refused (409), and the
+  expiry sweep skips a claimed request. At start Seti settles every request left `applying`: one
+  whose change is in place is recorded allowed, one whose change is not goes back to pending, and
+  a command, which Seti cannot check, expires so the agent may ask again; each is audited as
+  `task.change_recovered`.
 - CHG-16: The card of a request for an existing connection MUST show no value input: it names the
   connection and its hosts, flags asked hosts beyond them, and offers Allow and Deny, with a
   Replace value toggle that reveals the input for one that holds a single value. A request for a
@@ -5809,7 +5832,9 @@ Optional and off by default: a maintenance session per agent that consolidates i
   call's server and tool first, and back: the input as stored, secrets removed and cut at 8000
   characters with "..." where it is cut; the block opens on the readable form, and the toggle
   shows even when the input holds nothing the card does not, since the input is what the user
-  approves. A call with only its input shows the JSON with no toggle. The card has no separate row
+  approves. A call with only its input shows the JSON with no toggle. Control, direction,
+  zero-width and tag characters in the command and the JSON show as visible markers such as
+  `<U+202E>`, under a line "Hidden characters, shown as <U+...>". The card has no separate row
   or fold for the input: the block stands in place where Seti has no words for the call or
   lists its steps, and folds under Command (a shell call), Details (an MCP or network call) or
   Plan (open) where Seti's words state it. The Requests page, the phone sheet and a notification's

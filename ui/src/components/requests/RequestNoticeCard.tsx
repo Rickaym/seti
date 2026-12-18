@@ -28,6 +28,7 @@ import { NoticeCard } from '@/components/notices/NoticeCard'
 import { Button } from '@/components/ui/button'
 import { useArming } from '@/hooks/useArming'
 import { useMessageEdit, type MessageDraft } from '@/hooks/useMessageEdit'
+import { markedHidden } from '@/lib/hidden-marks'
 import { keptPlain } from '@/lib/message-edit'
 import { messageClamps } from '@/lib/plain-message'
 import { callJson } from '@/lib/request-call'
@@ -177,7 +178,7 @@ function PlainText({ id, agent, onOpen, plain, raw, ...message }: TextProps & Pl
       </Hint>
       {shown && (
         <CallBlock
-          readable={raw.text === null ? null : <code>{raw.text}</code>}
+          readable={raw.text === null ? null : <code>{markedHidden(raw.text).text}</code>}
           noun={raw.noun}
           json={raw.json}
           className="max-h-48 rounded-md bg-muted px-1.5 py-1 text-meta"
