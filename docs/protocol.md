@@ -1527,7 +1527,11 @@ interrupted only for that.
 - SBX-13: A Codex agent MUST NOT be able to change how its runtime runs commands or asks about them.
   Codex's settings, environment file, sign-in, execution environments, command rules, agent roles
   and user-level instructions, the home's skills, the startup files of its shell in the private home
-  and the machine's Codex settings are empty and read-only in its sandbox; every other setting and
+  and the machine's Codex settings are empty and read-only in its sandbox. The sign-in is the one
+  exception, and only by the user's own act: once they sign in with `codex login` into
+  `codex-chatgpt` in Seti's home, every Codex agent without a custom endpoint gets that sign-in
+  file writable, runs on their ChatGPT plan through Codex's own provider and can read its tokens;
+  deleting the file ends it; every other setting and
   the command search path are passed on Codex's command line, and the approval policy with every
   resume and turn, so stored session state cannot lower it. `AGENTS.md` in its folders is input the
   agent wrote, read as a Claude agent reads `CLAUDE.md`. The startup files of the shell in a Claude

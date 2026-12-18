@@ -1,4 +1,5 @@
 import { PROVIDERS, SHARED_TOOL_SERVER, windowTokens, type CompactRule } from '@seti/shared'
+import { codexChatgptLogin } from '../../codex-chatgpt.js'
 import type { CodexToolServer } from '../../codex-tool-servers.js'
 import { COMPACT_SHARE } from '../../context-budget.js'
 import type { Launcher } from '../../launcher.js'
@@ -20,6 +21,9 @@ export interface CodexProvider {
 }
 
 const PROVIDER = 'seti-openai'
+
+/** Whether the user made a ChatGPT sign-in for Codex agents, which then replaces the key. */
+const chatgptChosen = (): boolean => codexChatgptLogin() !== null
 
 /** OpenAI's API, with the key the egress proxy puts in place of the sandbox's placeholder. */
 const OPENAI: CodexProvider = { baseUrl: PROVIDERS.openai.baseUrl, envKey: MODEL_KEY_ENV }
@@ -132,14 +136,10 @@ function compactSettings(rule: CompactRule, declared: boolean): Setting[] {
  * Seti, never to a reviewer model. A folder without AGENTS.md gives its CLAUDE.md instead, as
  * a Claude Code agent reads it.
  */
-function overrides(provider: CodexProvider, model: string, searchPath: string | undefined): Setting[] {
+function overrides(provider: CodexProvider | null, model: string, searchPath: string | undefined): Setting[] {
   return [
     ['model', model],
-    ['model_provider', PROVIDER],
-    [`model_providers.${PROVIDER}.name`, provider.name ?? 'OpenAI through Seti'],
-    [`model_providers.${PROVIDER}.base_url`, provider.baseUrl],
-    [`model_providers.${PROVIDER}.env_key`, provider.envKey],
-    [`model_providers.${PROVIDER}.wire_api`, 'responses'],
+    ...providerSettings(provider),
     ['features.unified_exec_tty', false],
     ['features.default_mode_request_user_input', false],
     ['features.hooks', false],
@@ -176,6 +176,25 @@ interface Answering {
   binary: string
   /** OpenAI's API through the proxy unless a test bench names its own. */
   provider?: CodexProvider
+  /** Whether the user's ChatGPT sign-in replaces the key; read from disk unless a test says. */
+  chatgpt?: boolean
+}
+
+/** Seti's provider for a key; for the user's ChatGPT sign-in, Codex's own. */
+function providerSettings(provider: CodexProvider | null): Setting[] {
+  if (provider === null) {
+    return [
+      ['model_provider', 'openai'],
+      ['forced_login_method', 'chatgpt'],
+    ]
+  }
+  return [
+    ['model_provider', PROVIDER],
+    [`model_providers.${PROVIDER}.name`, provider.name ?? 'OpenAI through Seti'],
+    [`model_providers.${PROVIDER}.base_url`, provider.baseUrl],
+    [`model_providers.${PROVIDER}.env_key`, provider.envKey],
+    [`model_providers.${PROVIDER}.wire_api`, 'responses'],
+  ]
 }
 
 const NO_OPENAI_KEY = 'This Codex agent has no OpenAI key: its credential needs a connection for api.openai.com'
@@ -183,11 +202,11 @@ const NO_OPENAI_KEY = 'This Codex agent has no OpenAI key: its credential needs 
 const NO_ENDPOINT_KEY = "This agent's custom endpoint has no key: add the endpoint again in Settings, Runtimes"
 
 /** The launcher's spawn, once it is sandboxed and its environment holds the key's placeholder. */
-function sandboxedSpawn(launcher: Launcher, provider: CodexProvider, noKey = NO_OPENAI_KEY) {
+function sandboxedSpawn(launcher: Launcher, provider: CodexProvider | null, noKey = NO_OPENAI_KEY) {
   if (!launcher.sandboxed || launcher.spawn === undefined) {
     throw new Error("Codex runs only in Seti's sandbox, started through its launcher")
   }
-  if (launcher.env[provider.envKey] === undefined) {
+  if (provider !== null && launcher.env[provider.envKey] === undefined) {
     throw new Error(noKey)
   }
   return launcher.spawn
@@ -227,17 +246,17 @@ function endpointSettings(
 export function realiseCodex(
   spec: SessionSpec<'codex'>,
   launcher: Launcher,
-  { decide, toolServers, abortController, binary, provider: given = OPENAI }: Answering,
+  { decide, toolServers, abortController, binary, provider: given = OPENAI, chatgpt = chatgptChosen() }: Answering,
 ): CodexRealised {
   const custom = spec.vendor.endpoint === undefined ? null : endpointSettings(spec.vendor.endpoint, spec.compaction)
-  const provider = custom?.provider ?? given
+  const provider = custom?.provider ?? (chatgpt ? null : given)
   const spawn = sandboxedSpawn(launcher, provider, custom === null ? NO_OPENAI_KEY : NO_ENDPOINT_KEY)
   const env = Object.keys(launcher.env)
   const shared = sharedToolCommand(spec.toolServers.shared)
   const taken = new Set([...Object.keys(toolServers), SHARED_TOOL_SERVER])
   const servers = [
     ...serverSettings(toolServers, shared, env),
-    ...userServerSettings(spec.vendor.servers, taken, env, provider.envKey),
+    ...userServerSettings(spec.vendor.servers, taken, env, provider?.envKey ?? MODEL_KEY_ENV),
   ]
   const model = spec.vendor.model ?? DEFAULT_MODEL
   const settings = [
@@ -266,8 +285,15 @@ export function realiseCodex(
 export function realiseOneShot(
   request: OneShotRequest,
   launcher: Launcher,
-  { decide, abortController, binary, provider = OPENAI }: Omit<Answering, 'toolServers'>,
+  {
+    decide,
+    abortController,
+    binary,
+    provider: given = OPENAI,
+    chatgpt = chatgptChosen(),
+  }: Omit<Answering, 'toolServers'>,
 ): CodexRealised {
+  const provider = chatgpt ? null : given
   const spawn = sandboxedSpawn(launcher, provider)
   return {
     command: binary,

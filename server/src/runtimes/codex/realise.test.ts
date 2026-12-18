@@ -44,6 +44,16 @@ describe('realising a Codex session', () => {
     )
   })
 
+  it("runs on the user's ChatGPT sign-in with Codex's own provider once they made one, with no key", () => {
+    const realised = realiseCodex(spec, launcher({}), { ...answering, binary: '/c', chatgpt: true })
+    const settings = settingsOf(realised.args)
+    expect(settings).toEqual(expect.arrayContaining(['model_provider="openai"', 'forced_login_method="chatgpt"']))
+    expect(settings.some((setting) => setting.startsWith('model_providers.seti-openai'))).toBe(false)
+    expect(() => realiseCodex(spec, launcher({}), { ...answering, binary: '/c', chatgpt: false })).toThrow(
+      /no OpenAI key/,
+    )
+  })
+
   it('pins on the command line what a file the agent writes could otherwise change', () => {
     const realised = realiseCodex(spec, launcher({ SETI_MODEL_KEY: 'seti-placeholder', PATH: '/usr/bin:/bin' }), {
       ...answering,
