@@ -74,7 +74,7 @@ function CodexForm({ status }: { status: CodexStatus }) {
       {enabled && <KeyRow status={status} words={WORDS} />}
       <SettingRow
         label="Rules decide"
-        description="On by default: your allow rules and Seti's read-only list answer a Codex agent's calls, and the rest ask you. Off: every call asks."
+        description="On by default: a Codex agent's calls run unless Seti's guards and safety checks or your deny, ask or review rules stop them. Off: every call asks."
       >
         <SettingSwitch
           checked={rulesDecide}

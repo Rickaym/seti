@@ -2085,9 +2085,10 @@ interrupted only for that.
   A call an `ask` rule matches, or that nothing decides, becomes a request and the agent blocks.
   On a runtime with no classifier that asks before every call (Codex), guards and deny rules
   refuse at once and review and ask rules hold as for any agent. The rules decide there by
-  default: an allow from a rule or the read-only list runs the call, and a call to a tool server
-  other than the control room's own runs without the user only by a rule of the user's that names
-  that server or tool. The user MAY turn this off for the runtime, and an upgrade MUST keep the
+  default: a call that no guard, deny, review or ask rule and no safety check stops runs
+  unasked, as in bypass, except a call to a tool server on the user's machine, which runs without
+  the user only by an allow rule; Seti's safety checks on writes to repository state or to
+  configuration that runs code ask there in every mode. The user MAY turn this off for the runtime, and an upgrade MUST keep the
   choice the user stored. Every call that nothing allows becomes a request offering `allow` and
   `deny` only, and a `deny` with a message is refused there since that runtime cannot pass it on.
   Beside each answer the user gives, the implementation counts its own verdict (PERM-12).

@@ -107,25 +107,17 @@ describe("Seti's answer to a Codex agent's call", () => {
     expect(await permissionRequests.pending(TASK)).toEqual([])
   })
 
-  it("allows a tool-server call without the user only by the user's rule that names it", async () => {
+  it('runs a tool-server call no rule stops while the rules decide, and an ask rule still holds it', async () => {
     await codexSettings.set({ ...(await codexSettings.get()), evaluator_decides: true })
-    const bash = (await permissionRules.add(TASK, 'allow', 'Bash')).rule
-    const asked = decideCodexCall(TASK, mcp('tracker', 'get_issue'), new AbortController().signal)
-    const request = await pending()
-    expect(request.tool_name).toBe('mcp__tracker__get_issue')
-    await answerPermission(task, request.id, { decision: 'deny' })
-    expect((await asked).allow).toBe(false)
-    const tool = (await permissionRules.add(TASK, 'allow', 'mcp__tracker__get_issue')).rule
-    const server = (await permissionRules.add(TASK, 'allow', 'mcp__docs')).rule
     const signal = new AbortController().signal
     expect(await decideCodexCall(TASK, mcp('tracker', 'get_issue'), signal)).toEqual({ allow: true })
-    expect(await decideCodexCall(TASK, mcp('docs', 'write_page'), signal)).toEqual({ allow: true })
-    const other = decideCodexCall(TASK, mcp('tracker', 'close_issue'), signal)
-    await answerPermission(task, (await pending()).id, { decision: 'deny' })
-    expect((await other).allow).toBe(false)
-    for (const rule of [bash, tool, server]) {
-      await permissionRules.remove(TASK, rule.id)
-    }
+    const ask = (await permissionRules.add(TASK, 'ask', 'mcp__tracker__close_issue')).rule
+    const held = decideCodexCall(TASK, mcp('tracker', 'close_issue'), signal)
+    const request = await pending()
+    expect(request.tool_name).toBe('mcp__tracker__close_issue')
+    await answerPermission(task, request.id, { decision: 'deny' })
+    expect((await held).allow).toBe(false)
+    await permissionRules.remove(TASK, ask.id)
   })
 
   it('drops the request when Codex stops waiting, and counts nothing for it', async () => {
