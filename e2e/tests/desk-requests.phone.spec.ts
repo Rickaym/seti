@@ -14,6 +14,7 @@ test("on a phone a desk's request fits the screen and is answered with a tap", a
 
   const asks = setiAsks(page, 'Permission')
   await expect(asks).toBeVisible()
+  await expect(asks.getByTestId('answer-line')).toHaveText('Allow lets this one call run, for this agent only.')
   await expectFitsPhone(page, 'Desk request')
   const deny = asks.getByRole('button', { name: 'Deny' })
   await expectTouchTarget(deny)

@@ -12,6 +12,7 @@ import {
   type AnswerChangeInput,
   type ChangeRequest,
   type FileChangeRequest,
+  type HostScope,
   type RequestedChange,
   type Task,
 } from '@seti/shared'
@@ -23,6 +24,7 @@ import { answerIfAway } from './away-answers.js'
 import { sandboxed } from './aws-access.js'
 import { inBackground } from './background.js'
 import { closeRequest } from './change-request-notes.js'
+import { now } from './db.js'
 import { getDesk, saveDesk } from './desks.js'
 import { refuseDelegates } from './ea-guard.js'
 import { HttpError } from './http.js'
@@ -75,7 +77,7 @@ async function mcpItem(task: Task, server: string) {
 }
 
 /** Why the agent need not ask, or null when the change is new to it; refuses what cannot apply. */
-async function alreadyHas(
+export async function alreadyHas(
   task: Task,
   change: Exclude<RequestedChange, { kind: 'command' | 'api_key' }>,
 ): Promise<string | null> {
@@ -212,12 +214,11 @@ function allowedEntry(request: ChangeRequest, answer: AnswerChangeInput): string
   return answer.decision === 'allow' ? hostEntry({ ...request.change, host: edited ?? request.change.host }) : null
 }
 
-async function apply(
-  task: Task,
-  request: ChangeRequest,
-  answer: Extract<AnswerChangeInput, { decision: 'allow' }>,
-  entry: string | null,
-) {
+type AllowAnswer = Extract<AnswerChangeInput, { decision: 'allow' }> & { scope: HostScope }
+
+const ANSWERED = 'This request was already answered or expired'
+
+async function apply(task: Task, request: ChangeRequest, answer: AllowAnswer, entry: string | null) {
   const { change } = request
   switch (change.kind) {
     case 'allow_host':
@@ -260,50 +261,51 @@ function pastedKey(request: ChangeRequest, answer: AnswerChangeInput): string | 
   return value
 }
 
-/** Settles a pending request with the user's answer, and applies an allow. */
-async function settleAnswer(task: Task, id: string, answer: AnswerChangeInput): Promise<ChangeRequest> {
+/**
+ * Claims the request for an allow, applies its change, then settles it allowed. The claim comes
+ * first in SQL, so another answer, another server process or the expiry sweep finds it taken;
+ * a change that fails to apply puts the request back to pending.
+ */
+async function allowChange(task: Task, request: ChangeRequest, answer: AllowAnswer, entry: string | null) {
+  const scope = request.change.kind === 'allow_host' ? answer.scope : null
+  if ((await changeRequests.claim(request.id, now(), scope, entry)) === undefined) {
+    throw new HttpError(409, ANSWERED)
+  }
+  try {
+    await apply(task, request, answer, entry)
+  } catch (e) {
+    await changeRequests.release(request.id)
+    throw e
+  }
+  return changeRequests.finish(request.id)
+}
+
+/**
+ * The user's answer to a change request; only the user answers, never the EA or an agent. One
+ * answer settles it: an allow claims it before it applies, a deny settles it in one statement.
+ */
+export async function answerChangeRequest(task: Task, id: string, answer: AnswerChangeInput): Promise<ChangeRequest> {
+  refuseDelegates('answer change requests')
   const request = await changeRequests.get(id)
   if (request?.task_id !== task.id) {
     throw new HttpError(404, 'No change request with that id for this agent')
   }
   if (request.state !== 'pending' || Date.parse(request.expires_at) <= Date.now()) {
-    throw new HttpError(409, 'This request was already answered or expired')
+    throw new HttpError(409, ANSWERED)
   }
   const value = pastedKey(request, answer)
   const entry = allowedEntry(request, answer)
-  if (answer.decision === 'allow') {
-    await apply(task, request, { decision: 'allow', scope: answer.scope ?? 'agent', value }, entry)
-  }
-  const scope = request.change.kind === 'allow_host' && answer.decision === 'allow' ? (answer.scope ?? 'agent') : null
-  const settled = await changeRequests.settle(id, answer.decision === 'allow' ? 'allowed' : 'denied', scope)
+  const settled =
+    answer.decision === 'allow'
+      ? await allowChange(task, request, { decision: 'allow', scope: answer.scope ?? 'agent', value }, entry)
+      : await changeRequests.settle(id, 'denied')
   if (settled === undefined) {
-    throw new HttpError(409, 'This request was already answered or expired')
+    throw new HttpError(409, ANSWERED)
   }
   noteUserPart(task.id)
   const answered = { ...settled, existing: request.existing }
   await closeRequest(answered, answer.decision === 'allow' ? 'allowed' : 'denied', value !== undefined, entry)
   return settled
-}
-
-const answering = new Map<string, Promise<ChangeRequest>>()
-
-/**
- * The user's answer to a change request; only the user answers, never the EA or an agent. Answers
- * to one request go one at a time: a second, from another tab, device or the desk, waits for the
- * first and finds it answered, so a deny cannot race an allow that already applied.
- */
-export async function answerChangeRequest(task: Task, id: string, answer: AnswerChangeInput): Promise<ChangeRequest> {
-  refuseDelegates('answer change requests')
-  const before = answering.get(id)
-  const turn = (before ?? Promise.resolve()).catch(() => undefined).then(async () => settleAnswer(task, id, answer))
-  answering.set(id, turn)
-  try {
-    return await turn
-  } finally {
-    if (answering.get(id) === turn) {
-      answering.delete(id)
-    }
-  }
 }
 
 const REFUSED_REASON = 'The sandbox refused this host, and the user chose Allow host on the transcript line.'

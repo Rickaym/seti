@@ -139,6 +139,7 @@ export const AUDIT_KINDS = [
   'task.change_allowed',
   'task.change_denied',
   'task.change_expired',
+  'task.change_recovered',
   'task.host_allowed',
   'task.host_removed',
   'task.api_key_blocked',

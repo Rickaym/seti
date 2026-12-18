@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button'
 import { refreshRequests } from '@/hooks/useRequests'
 import { useSingleFlight } from '@/hooks/useSingleFlight'
 import { refreshTasks } from '@/hooks/useTasks'
-import { isPlan } from '@/lib/request-call'
+import { isPlan, planText } from '@/lib/request-call'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 import { AgentQuestions, SubmitBar } from '@/panels/questions/QuestionsForm'
@@ -24,6 +24,7 @@ import { answerPermission } from '@/panels/requests/answer'
 import { ChangeDetail } from '@/panels/tasks/ChangeRequests'
 import { RequestCall } from '@/panels/tasks/RequestCall'
 import { CALM_ANSWER, CALM_BUTTON, CALM_QUIET } from '@/panels/tasks/calm-classes'
+import { DeskText } from './DeskText'
 import { InChatOnly, SetiAsks } from './SetiAsks'
 import { agentWords } from './agent-mark'
 
@@ -40,39 +41,76 @@ function AgentSays({ text }: { text: string | null }) {
   )
 }
 
+/** What an answer does, in Seti's fixed words, just above the buttons it is about. */
+const ANSWER_LINES = {
+  permission: 'Allow lets this one call run, for this agent only.',
+  plan: 'Approve lets the agent carry out this plan.',
+  change: 'Allow applies this change for this agent.',
+  sharedTool: 'Allow publishes this tool for every agent.',
+  question: 'Your answer goes to the agent as words; it allows nothing in Seti.',
+} as const
+
+function AnswerLine({ line }: { line: keyof typeof ANSWER_LINES }) {
+  return (
+    <p data-testid="answer-line" className="text-meta font-medium text-foreground">
+      {ANSWER_LINES[line]}
+    </p>
+  )
+}
+
 interface AnswerButtonsProps {
   allow: string
+  line: keyof typeof ANSWER_LINES
   busy: boolean
   onAnswer: (allow: boolean) => void
 }
 
-/** Allow and Deny, and nothing that changes a rule, a scope or a timeout. */
-function AnswerButtons({ allow, busy, onAnswer }: AnswerButtonsProps) {
+/** What Allow does, then Allow and Deny, and nothing that changes a rule, scope or timeout. */
+function AnswerButtons({ allow, line, busy, onAnswer }: AnswerButtonsProps) {
   return (
-    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-      <Button
-        size="sm"
-        className={cn(CALM_BUTTON, CALM_ANSWER)}
-        disabled={busy}
-        onClick={() => {
-          onAnswer(true)
-        }}
-      >
-        <Check />
-        {allow}
-      </Button>
-      <Button
-        size="sm"
-        variant="outline"
-        className={cn(CALM_BUTTON, CALM_QUIET)}
-        disabled={busy}
-        onClick={() => {
-          onAnswer(false)
-        }}
-      >
-        <X />
-        Deny
-      </Button>
+    <>
+      <AnswerLine line={line} />
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Button
+          size="sm"
+          className={cn(CALM_BUTTON, CALM_ANSWER)}
+          disabled={busy}
+          onClick={() => {
+            onAnswer(true)
+          }}
+        >
+          <Check />
+          {allow}
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          className={cn(CALM_BUTTON, CALM_QUIET)}
+          disabled={busy}
+          onClick={() => {
+            onAnswer(false)
+          }}
+        >
+          <X />
+          Deny
+        </Button>
+      </div>
+    </>
+  )
+}
+
+/** The plan the agent asks to carry out, marked as its own and drawn with no link or image. */
+function AgentPlan({ request }: { request: PermissionRequest }) {
+  const plan = planText(request)
+  if (plan === null) {
+    return <RequestCall request={request} folded />
+  }
+  return (
+    <div className="space-y-1">
+      <p className="font-medium text-foreground">The agent's plan:</p>
+      <div className="max-h-80 overflow-y-auto rounded-lg bg-code px-3 py-2.5">
+        <DeskText text={plan} max={6000} />
+      </div>
     </div>
   )
 }
@@ -112,9 +150,20 @@ function DeskPermission({ request, onAnswered }: { request: PermissionRequest; o
         <PlainWords plain={{ ...request.plain, actions: request.plain.actions.slice(1) }} className="text-sm" />
       )}
       <AgentSays text={request.description} />
-      <RequestCall request={request} folded={false} />
-      <RequestCall request={request} folded />
-      <AnswerButtons allow={plan ? 'Approve' : 'Allow'} busy={busy} onAnswer={answer} />
+      {plan ? (
+        <AgentPlan request={request} />
+      ) : (
+        <>
+          <RequestCall request={request} folded={false} />
+          <RequestCall request={request} folded />
+        </>
+      )}
+      <AnswerButtons
+        allow={plan ? 'Approve' : 'Allow'}
+        line={plan ? 'plan' : 'permission'}
+        busy={busy}
+        onAnswer={answer}
+      />
     </SetiAsks>
   )
 }
@@ -135,7 +184,12 @@ function DeskChange({ request, onAnswered }: { request: ChangeRequest; onAnswere
       <p className="font-semibold text-foreground">{changeTitle(request)}?</p>
       <AgentSays text={request.reason} />
       <ChangeDetail request={request} scope="agent" />
-      <AnswerButtons allow="Allow" busy={busy} onAnswer={answer} />
+      <AnswerButtons
+        allow="Allow"
+        line={request.change.kind === 'shared_tool' ? 'sharedTool' : 'change'}
+        busy={busy}
+        onAnswer={answer}
+      />
     </SetiAsks>
   )
 }
@@ -151,6 +205,7 @@ function DeskQuestions({ agent, questions }: { agent: string; questions: readonl
       <div className="overflow-hidden rounded-lg [&>section]:border-0">
         <AgentQuestions title={agentWords(agent)} questions={questions} answers={answers} />
       </div>
+      <AnswerLine line="question" />
       <SubmitBar answers={answers} label="Send answers" buttonClassName={CALM_ANSWER} />
     </SetiAsks>
   )

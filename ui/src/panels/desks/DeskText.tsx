@@ -33,12 +33,12 @@ function Block({ block }: { block: NoticeBlock }) {
 
 /**
  * A card's text as people read it: paragraphs, lists, bold and italics, and never a link, an
- * image or HTML, whatever the agent wrote.
+ * image or HTML, whatever the agent wrote. `max` caps how much shows.
  */
-export function DeskText({ text }: { text: string }) {
+export function DeskText({ text, max = 1200 }: { text: string; max?: number }) {
   return (
     <div data-desk-text className="space-y-1.5 text-prose leading-relaxed text-foreground dense:text-ui">
-      {bodyBlocks(text, 1200).map((block, index) => (
+      {bodyBlocks(text, max).map((block, index) => (
         <Block key={index} block={block} />
       ))}
     </div>

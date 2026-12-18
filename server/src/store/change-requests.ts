@@ -14,7 +14,11 @@ import { connectionRows, type ConnectionRow } from './connections.js'
 import { credentialHosts } from './credential-access.js'
 import { sandboxPolicy } from './sandbox.js'
 
-type RequestRecord = Omit<ChangeRequest, 'change' | 'flags' | 'existing'> & { change: string; change_key: string }
+type RequestRecord = Omit<ChangeRequest, 'change' | 'flags' | 'existing'> & {
+  change: string
+  change_key: string
+  applied_entry: string | null
+}
 
 function flagsOf(change: RequestedChange, existing: ExistingConnection | null, known: readonly string[]): string[] {
   if (change.kind === 'shared_tool') {
@@ -53,7 +57,7 @@ async function existingOf(
 }
 
 async function requests(rows: readonly RequestRecord[]): Promise<ChangeRequest[]> {
-  const parsed = rows.map(({ change, change_key: _key, ...row }) => ({
+  const parsed = rows.map(({ change, change_key: _key, applied_entry: _entry, ...row }) => ({
     ...row,
     change: JSON.parse(change) as RequestedChange,
   }))
@@ -101,7 +105,7 @@ export const changeRequests = {
     (
       await requests(
         await sql<RequestRecord[]>`SELECT * FROM change_request
-          WHERE task_id = ${taskId} AND change_key = ${changeKey(change)} AND state = 'pending'`,
+          WHERE task_id = ${taskId} AND change_key = ${changeKey(change)} AND state IN ('pending', 'applying')`,
       )
     ).at(0),
   /** The agent's pending requests, oldest first. */
@@ -139,7 +143,38 @@ export const changeRequests = {
           WHERE id = ${id} AND state = 'pending' RETURNING *`,
       )
     ).at(0),
-  /** Marks every pending request past its expiry expired and returns them. */
+  /**
+   * Claims a pending request that has not run out for an allow, with the scope and allowlist
+   * entry it applies; undefined when another answer or the expiry got there first.
+   */
+  claim: async (id: string, at: string, scope: HostScope | null, entry: string | null) =>
+    (
+      await requests(
+        await sql<RequestRecord[]>`UPDATE change_request
+          SET state = 'applying', scope = ${scope}, applied_entry = ${entry}
+          WHERE id = ${id} AND state = 'pending' AND expires_at > ${at} RETURNING *`,
+      )
+    ).at(0),
+  /** Settles a claimed request as allowed once its change applied. */
+  finish: async (id: string) =>
+    (
+      await requests(
+        await sql<RequestRecord[]>`UPDATE change_request SET state = 'allowed', answered_at = ${now()}
+          WHERE id = ${id} AND state = 'applying' RETURNING *`,
+      )
+    ).at(0),
+  /** Puts a claimed request back to pending, as when its change did not apply. */
+  release: async (id: string): Promise<void> => {
+    await sql`UPDATE change_request SET state = 'pending', scope = NULL, applied_entry = NULL
+      WHERE id = ${id} AND state = 'applying'`
+  },
+  /** Requests an allow claimed and never settled, as a restart mid-apply leaves them, with entries. */
+  applying: async (): Promise<{ request: ChangeRequest; entry: string | null }[]> => {
+    const rows = await sql<RequestRecord[]>`SELECT * FROM change_request WHERE state = 'applying' ORDER BY id`
+    const parsed = await requests(rows)
+    return parsed.map((request, index) => ({ request, entry: rows[index]?.applied_entry ?? null }))
+  },
+  /** Marks every pending request past its expiry expired and returns them; a claimed one waits. */
   expireDue: async (at: string): Promise<ChangeRequest[]> =>
     requests(
       await sql<RequestRecord[]>`UPDATE change_request SET state = 'expired', answered_at = ${at}

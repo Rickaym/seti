@@ -14,6 +14,7 @@ import { inBackground } from './background.js'
 import { startBackups } from './backup-schedule.js'
 import { resumeBypass } from './bypass.js'
 import { capabilityCache } from './capabilities.js'
+import { recoverApplyingChanges } from './change-request-recovery.js'
 import { startRequestExpiry } from './change-requests.js'
 import { stopChannelRuns } from './channels/drain.js'
 import { warmFilters } from './channels/filter-actions.js'
@@ -253,6 +254,7 @@ if (!NODE_SPLIT) {
   await keepLeftoverRequests()
 }
 await resumeBypass()
+inBackground('change requests', recoverApplyingChanges)
 startRequestExpiry()
 startSessionSweep()
 startKnowledgeSweep()

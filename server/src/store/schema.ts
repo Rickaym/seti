@@ -12,6 +12,7 @@ import { TASK_ASIDE } from './schema-asides.js'
 import { AUTH_NOTICES, seedAuthSeen } from './schema-auth.js'
 import { AWAY, AWAY_LAST_HOURS, AWAY_MODES, REQUEST_ACKS } from './schema-away.js'
 import { BACKUP_RUNS } from './schema-backup.js'
+import { CHANGE_REQUEST_APPLYING } from './schema-change-requests.js'
 import { CONNECTION_BODY } from './schema-connections.js'
 import { SECOND_OPINION_REVIEWS, TASK_SECOND_OPINION } from './schema-cost.js'
 import { DESK_CARD_ANSWERS, DESK_CARDS, DESK_SUBMISSIONS, TASK_DESKS } from './schema-desk.js'
@@ -250,4 +251,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 229, name: 'desk_submissions', sql: DESK_SUBMISSIONS },
   { version: 230, name: 'network_hosts', sql: NETWORK_HOSTS },
   { version: 232, name: 'desk_card_answers', sql: DESK_CARD_ANSWERS },
+  { version: 233, name: 'change_request_applying', sql: CHANGE_REQUEST_APPLYING },
 ]

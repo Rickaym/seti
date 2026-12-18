@@ -287,7 +287,7 @@ export function commandLineOf(change: RequestedChange): string | null {
   }
 }
 
-export const CHANGE_STATES = ['pending', 'allowed', 'denied', 'expired'] as const
+export const CHANGE_STATES = ['pending', 'applying', 'allowed', 'denied', 'expired'] as const
 export type ChangeState = (typeof CHANGE_STATES)[number]
 
 /** A change an agent asked for, waiting on the user or answered. */

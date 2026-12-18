@@ -4,6 +4,7 @@ import { auditQuery, type ChangeRequest, type SetiControlLevel, type Task } from
 import { describe, expect, it, vi } from 'vitest'
 import { asAgent } from './access.js'
 import { createApp } from './app.js'
+import { recoverApplyingChanges } from './change-request-recovery.js'
 import { answerChangeRequest, expireChangeRequests, PENDING_MAX } from './change-requests.js'
 import { connectionValue } from './connection-values.js'
 import { setConnectionValue } from './connections.js'
@@ -13,10 +14,11 @@ import { listAcks } from './request-acks.js'
 import { REQUEST_TOOLS } from './seti-tools/requests.js'
 import { callSetiTool } from './seti-tools/server.js'
 import { auditEvents } from './store/audit.js'
-import { allowedFor } from './store/change-requests.js'
+import { allowedFor, changeRequests } from './store/change-requests.js'
 import { connectionRows } from './store/connections.js'
 import { profiles } from './store/credentials.js'
 import { sandboxPolicy } from './store/sandbox.js'
+import { allowTaskHost } from './task-hosts.js'
 import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
@@ -166,6 +168,43 @@ describe('answering a request', () => {
     expect([allow.status, deny.status].toSorted((a, b) => a - b)).toEqual([200, 409])
     expect((await allowedFor(caller.id)).includes('race.example.com:443')).toBe(allow.status === 200)
     expect((await pendingRequests(caller.id)).access).toEqual([])
+  })
+
+  it('keeps a claimed request from the expiry sweep, so an allow that applied still settles', async () => {
+    const caller = await newTask()
+    const { request } = (await ask(caller, { kind: 'allow_host', host: 'slow.example.com' })).json()
+    expect(await changeRequests.claim(request.id, new Date().toISOString(), 'agent', null)).toBeDefined()
+    await sql`UPDATE change_request SET expires_at = ${new Date(Date.now() - 1000).toISOString()} WHERE id = ${request.id}`
+    await expireChangeRequests()
+    expect((await changeRequests.get(request.id))?.state).toBe('applying')
+    expect(await changeRequests.finish(request.id)).toMatchObject({ state: 'allowed' })
+  })
+
+  it('refuses a Deny while an allow applies, and after a restart records the change that applied', async () => {
+    const caller = await newTask()
+    const { request } = (await ask(caller, { kind: 'allow_host', host: 'cut.example.com' })).json()
+    await changeRequests.claim(request.id, new Date().toISOString(), 'agent', 'cut.example.com:443')
+    await allowTaskHost(caller, 'cut.example.com:443')
+    expect((await answer(caller, request.id, { decision: 'deny' })).status).toBe(409)
+    await recoverApplyingChanges()
+    expect((await changeRequests.get(request.id))?.state).toBe('allowed')
+    expect(await lastAudit('task.change_recovered')).toMatchObject({
+      actor: 'system',
+      subject_id: caller.id,
+      detail: { request_id: request.id, outcome: 'allowed' },
+    })
+    expect((await answer(caller, request.id, { decision: 'deny' })).status).toBe(409)
+  })
+
+  it('puts a request whose change never applied back to pending after a restart, so Deny answers it', async () => {
+    const caller = await newTask()
+    const { request } = (await ask(caller, { kind: 'allow_host', host: 'never.example.com' })).json()
+    await changeRequests.claim(request.id, new Date().toISOString(), 'agent', 'never.example.com:443')
+    await recoverApplyingChanges()
+    expect((await changeRequests.get(request.id))?.state).toBe('pending')
+    expect(await lastAudit('task.change_recovered')).toMatchObject({ detail: { outcome: 'pending' } })
+    expect((await answer(caller, request.id, { decision: 'deny' })).status).toBe(200)
+    expect(await allowedFor(caller.id)).not.toContain('never.example.com:443')
   })
 
   it('allows a host for every agent on the shared allowlist', async () => {
