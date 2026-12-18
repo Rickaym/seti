@@ -1,4 +1,11 @@
-import { checkComposer, confirmationFor, type AttachmentRef, type ComposerCheck } from '@seti/shared'
+import {
+  checkComposer,
+  confirmationFor,
+  textBand,
+  type AnalyticsProps,
+  type AttachmentRef,
+  type ComposerCheck,
+} from '@seti/shared'
 import { Zap } from 'lucide-react'
 import { memo, useRef, useState, type ReactElement } from 'react'
 import { apiPost, errorText } from '@/api'
@@ -17,6 +24,7 @@ import { taskDraftKey } from '@/lib/drafts'
 import { keepFocus } from '@/lib/keep-focus'
 import type { PendingStore } from '@/lib/pending-sends'
 import { toast } from '@/lib/toast'
+import { reportUsage } from '@/lib/usage-events'
 import { ModOffNotice } from '@/mods/ModOffNotice'
 import { runModCommand } from '@/mods/commands'
 import { useModSlash, type ModSlash } from '@/mods/slash'
@@ -117,6 +125,14 @@ const SEND_LABEL: Record<SendMode, string> = {
   send: 'Send',
 }
 
+/** What a send from the reply box is, by kind alone, for usage events. */
+function sentKind(check: ComposerCheck): AnalyticsProps<'composer_sent'>['kind'] {
+  if (check.kind === 'shell') {
+    return 'shell'
+  }
+  return check.kind === 'text' ? 'message' : 'runtime_command'
+}
+
 const sendLabelOf = (mode: SendMode, slash: ModSlash | null) =>
   slash?.kind === 'run' ? slash.command.title : SEND_LABEL[mode]
 
@@ -199,11 +215,21 @@ export const Composer = memo(function ComposerView({
   const blocked =
     shellRunning || sending || refused !== null || attachments.pending !== null || !canSend(draft, check, files)
 
+  const report = (kind: AnalyticsProps<'composer_sent'>['kind'], interrupt = false) => {
+    const interrupted = kind !== 'shell' && agentRunning && interrupt
+    const props = { kind, length: textBand(draft.trim().length), attachments: files, interrupt: interrupted }
+    reportUsage('composer_sent', { ...props, while_running: agentRunning })
+  }
   const send = async (interrupt: boolean, trusted = true) => {
-    if (blocked || setting?.submit(trusted) === true) {
+    if (blocked) {
+      return
+    }
+    if (setting?.submit(trusted) === true) {
+      report('seti_command')
       return
     }
     if (modSlash?.kind === 'run') {
+      report('mod_command')
       setDraft('')
       void runModCommand(modSlash.mod, modSlash.command, modSlash.args, { agent: taskId })
       return
@@ -214,6 +240,7 @@ export const Composer = memo(function ComposerView({
     if (question !== null && !(await confirm({ title, message: question, confirmLabel: label }))) {
       return
     }
+    report(sentKind(check), interrupt)
     if (check.kind !== 'shell') {
       sends.add({
         text: draft,

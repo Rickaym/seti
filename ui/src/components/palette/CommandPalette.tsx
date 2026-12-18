@@ -33,6 +33,7 @@ import {
   togglePalette,
   usePalette,
 } from './palette-store'
+import { reportPalettePick, targetOf } from './palette-usage'
 import { PLACE_GROUPS, type Place } from './places'
 import { browse, search, type EntryGroup, type PaletteEntry } from './rank'
 import { loadRecent, rememberRecent } from './recent'
@@ -209,7 +210,9 @@ function PaletteBody({ route, initialQuery, onPick }: BodyProps) {
   const first = ids[0] ?? (showHint ? COMMANDS_HINT : '')
   const value = (showHint && HINTS.includes(selected)) || ids.includes(selected) ? selected : first
 
+  const term = mode === 'places' ? query : query.slice(1)
   const pick = (entry: PaletteEntry) => {
+    reportPalettePick(commandMode ? 'commands' : 'places', targetOf(entry), term, ids.length)
     setRecent(rememberRecent(entry.id))
     onPick(entry.run)
   }
@@ -238,11 +241,13 @@ function PaletteBody({ route, initialQuery, onPick }: BodyProps) {
             <ConversationResults
               search={conversations}
               onOpen={(hit) => {
+                reportPalettePick('conversations', 'conversation', term, ids.length)
                 onPick(() => {
                   openHit(conversations.query, hit)
                 })
               }}
               onSetup={() => {
+                reportPalettePick('conversations', 'search_setup', term, ids.length)
                 onPick(() => {
                   openSettingsCard('ea', SEARCH_CARD)
                 })

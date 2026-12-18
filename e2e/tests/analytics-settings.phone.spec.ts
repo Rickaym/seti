@@ -29,3 +29,25 @@ test('Analytics fits a phone, and its writes and screen reports name the phone a
     }),
   )
 })
+
+test('on a phone a palette pick is kept with the phone as its surface, never the query', async ({ page, request }) => {
+  expect((await request.put('/api/analytics', { data: { recording: true } })).ok()).toBe(true)
+  await page.goto('/#home')
+  await page.keyboard.press('Control+k')
+  const palette = page.getByRole('dialog', { name: 'Search Seti' })
+  await palette.getByRole('combobox').fill('Shari')
+  await palette
+    .getByRole('option', { name: /Sharing/ })
+    .first()
+    .tap()
+  await expect(page).toHaveURL(/#settings\/sharing$/)
+  await hidePage(page)
+  const events = await recordedEvents(request)
+  expect(events).toContainEqual(
+    expect.objectContaining({
+      event: 'palette_used',
+      properties: expect.objectContaining({ target: 'settings', surface: 'phone' }),
+    }),
+  )
+  expect(JSON.stringify(events)).not.toContain('Shari')
+})

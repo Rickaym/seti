@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { UI_EVENTS } from './analytics-ui.js'
 import { WORK_EVENTS } from './analytics-work.js'
 import { eaCallEndInput } from './ea-call.js'
 
@@ -124,11 +125,13 @@ export const ANALYTICS_EVENTS = {
   }),
   client_error: z.strictObject({ class: z.enum(CLIENT_ERROR_CLASSES), screen: z.enum(ANALYTICS_SCREENS) }),
   ...WORK_EVENTS,
+  ...UI_EVENTS,
 }
 
 export type AnalyticsEventName = keyof typeof ANALYTICS_EVENTS
 
 export { isLocalOnly } from './analytics-work.js'
+export { queryBand, resultBand, textBand } from './analytics-ui.js'
 export type AnalyticsProps<N extends AnalyticsEventName> = z.input<(typeof ANALYTICS_EVENTS)[N]>
 
 /** The only events a client may report; every other event is the server's own (ANL-10). */
@@ -136,6 +139,10 @@ export const BROWSER_EVENTS = [
   'app_opened',
   'screen_viewed',
   'client_error',
+  'palette_used',
+  'search_used',
+  'file_opened',
+  'composer_sent',
 ] as const satisfies readonly AnalyticsEventName[]
 export type BrowserEventName = (typeof BROWSER_EVENTS)[number]
 

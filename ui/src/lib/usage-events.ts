@@ -107,7 +107,7 @@ function schedule(): void {
 }
 
 /** Queues one event while the user records usage; nothing is kept or sent while it is off. */
-function trackUi<N extends BrowserEventName>(event: N, props: AnalyticsProps<N>): void {
+export function reportUsage<N extends BrowserEventName>(event: N, props: AnalyticsProps<N>): void {
   if (!recording) {
     return
   }
@@ -123,7 +123,7 @@ export function reportClientError(kind: ClientErrorClass): void {
   const now = Date.now()
   if (now - (lastError.get(kind) ?? 0) >= ERROR_GAP_MS) {
     lastError.set(kind, now)
-    trackUi('client_error', { class: kind, screen: place.screen })
+    reportUsage('client_error', { class: kind, screen: place.screen })
   }
 }
 
@@ -144,7 +144,7 @@ function onVisibility(): void {
     return
   }
   if (hiddenAt !== null && Date.now() - hiddenAt >= RESUME_AFTER_MS) {
-    trackUi('app_opened', { client: client(), resumed: true })
+    reportUsage('app_opened', { client: client(), resumed: true })
   }
   hiddenAt = null
 }
@@ -178,8 +178,8 @@ async function recordingNow(): Promise<boolean> {
 
 async function start(): Promise<void> {
   recording = await recordingNow()
-  trackUi('app_opened', { client: client(), resumed: false })
-  trackUi('screen_viewed', place)
+  reportUsage('app_opened', { client: client(), resumed: false })
+  reportUsage('screen_viewed', place)
 }
 
 /** Reports the app's opening and each screen the user moves to, while Record usage is on. */
@@ -199,7 +199,7 @@ export function useUsageEvents(route: Route): void {
   useEffect(() => {
     if (screen !== place.screen || settings_page !== place.settings_page) {
       place = { screen, settings_page }
-      trackUi('screen_viewed', place)
+      reportUsage('screen_viewed', place)
     }
   }, [screen, settings_page])
 }
