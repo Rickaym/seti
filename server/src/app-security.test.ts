@@ -62,6 +62,7 @@ describe('security headers', () => {
     const csp = directives(res.headers.get('content-security-policy'))
     expect(csp.get('default-src')).toBe("'self'")
     expect(csp.get('script-src')).toBe("'self' blob:")
+    expect(csp.get('img-src')).toBe("'self' data: blob:")
     expect(csp.get('connect-src')).toBe("'self'")
     expect(csp.get('frame-src')).toBe("'self'")
     expect(csp.get('manifest-src')).toBe("'self'")

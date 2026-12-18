@@ -6,12 +6,15 @@ import { wasProxied } from './subdomain-proxy.js'
 
 const HSTS = 'max-age=31536000; includeSubDomains'
 
-/** Audio worklets of the EA call load from blob URLs, so scripts allow blob: next to self. */
+/**
+ * Audio worklets of the EA call load from blob URLs, so scripts allow blob: next to self. Images
+ * come from Seti alone: one from outside loads only when the user clicks it, fetched by Seti.
+ */
 const CSP = [
   "default-src 'self'",
   "script-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https:",
+  "img-src 'self' data: blob:",
   "font-src 'self' data:",
   "connect-src 'self'",
   "media-src 'self' blob:",

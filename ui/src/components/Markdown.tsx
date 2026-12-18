@@ -1,15 +1,16 @@
 import { guessLanguage, languageOfClasses } from '@seti/shared'
 import { defaultSchema, type Schema } from 'hast-util-sanitize'
-import { Suspense, useContext, useMemo, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react'
-import MarkdownRoot, { type Components, type ExtraProps, type Options } from 'react-markdown'
+import { Suspense, useMemo, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react'
+import MarkdownRoot, { defaultUrlTransform, type Components, type ExtraProps, type Options } from 'react-markdown'
 import rehypeRaw from 'rehype-raw'
 import rehypeSanitize from 'rehype-sanitize'
 import remarkGfm from 'remark-gfm'
 import { CODE_COPY, CODE_COPY_ROOM, CopyButton } from '@/components/CopyButton'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { MarkdownImage } from '@/components/MarkdownImage'
 import { HighlightedCode } from '@/components/highlight/HighlightedCode'
 import { LinkPill } from '@/components/links/LinkPill'
-import { MarkdownImagesContext } from '@/components/markdown-images'
+import { DATA_IMAGE } from '@/components/markdown-images'
 import { InlineReference, ReferenceQuote, ReferenceSup, SourcesSlot } from '@/components/references/markdown-references'
 import { INLINE_LINK, ReferencesContext, useReferenceOf } from '@/components/references/reference-context'
 import { useFenceRenderer } from '@/lib/fence-renderers'
@@ -197,22 +198,24 @@ const components: Components = {
   summary: ({ node: _node, ...props }) => (
     <summary {...props} className="cursor-pointer text-muted-foreground select-none hover:text-foreground" />
   ),
-  img: function Image({ node: _node, alt, src, ...props }) {
-    const source = useContext(MarkdownImagesContext)
-    const shown = typeof src === 'string' ? (source?.(src) ?? src) : src
-    return <img {...props} src={shown} alt={alt ?? ''} loading="lazy" className="inline h-auto max-w-full" />
-  },
+  img: MarkdownImage,
 }
+
+/** The safe link and image sources react-markdown keeps, and a data image an image inlines. */
+const urlTransform: NonNullable<Options['urlTransform']> = (url, key) =>
+  key === 'src' && DATA_IMAGE.test(url) ? url : defaultUrlTransform(url)
 
 const allowed = (tag: string, ...names: string[]) => [...(defaultSchema.attributes?.[tag] ?? []), ...names]
 
 /**
  * GitHub's own allowlist; the prefix keeps ids from comments out of the page's id space. The
- * reference properties pass, and only the ones this view's token signs count.
+ * reference properties pass, and only the ones this view's token signs count. A picture's
+ * sources go, since their srcset would load without the user's click; its img stays.
  */
 const githubSchema: Schema = {
   ...defaultSchema,
   clobberPrefix: 'gh-',
+  tagNames: (defaultSchema.tagNames ?? []).filter((tag) => tag !== 'source'),
   attributes: {
     ...defaultSchema.attributes,
     a: allowed('a', REF_PROPERTY),
@@ -301,7 +304,12 @@ export function Markdown({
   return (
     <div data-prose="" className={cn(PROSE, className)}>
       <ReferencesContext value={references ? set : null}>
-        <MarkdownRoot remarkPlugins={remark} rehypePlugins={html ? githubHtml : []} components={rendered}>
+        <MarkdownRoot
+          remarkPlugins={remark}
+          rehypePlugins={html ? githubHtml : []}
+          components={rendered}
+          urlTransform={urlTransform}
+        >
           {text}
         </MarkdownRoot>
       </ReferencesContext>

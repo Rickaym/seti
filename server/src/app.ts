@@ -109,6 +109,7 @@ import { prRoutes } from './routes/prs.js'
 import { publicAddressRoutes } from './routes/public-addresses.js'
 import { questionRoutes } from './routes/questions.js'
 import { taskReachRoutes } from './routes/reach.js'
+import { remoteImageRoutes } from './routes/remote-images.js'
 import { requestRoutes } from './routes/requests.js'
 import { resourceRoutes } from './routes/resources.js'
 import { revisionRoutes } from './routes/revisions.js'
@@ -326,6 +327,7 @@ export function createApp(access: AccessGuardOptions = defaultAccess(), eaSocket
   app.route('/api/knowledge', knowledgeRoutes)
   app.route('/api/questions', questionRoutes)
   app.route('/api/requests', requestRoutes)
+  app.route('/api/remote-images', remoteImageRoutes)
   app.route('/api/ea', eaStateRoutes)
   app.route('/api/ea', eaUsageRoutes)
   app.route('/api/ea', eaChannelRoutes)
