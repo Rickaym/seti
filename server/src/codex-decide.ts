@@ -63,10 +63,14 @@ function shownOf(pushes: readonly OutsidePush[], decision: Decision, ruled: stri
 const HOST_ASKS = 'Seti asks before each call of a server on this machine that no rule allows'
 
 /** The context Seti's evaluator reads a Codex agent's call in; Codex runs only sandboxed. */
-async function contextOf(task: Task): Promise<PolicyContext> {
+/**
+ * The evaluator's context for a Codex call: while the rules decide, a call that no guard or deny,
+ * review or ask rule stops runs unasked, as in Bypass; otherwise every such call asks.
+ */
+async function contextOf(task: Task, rulesDecide: boolean): Promise<PolicyContext> {
   const scope = guardScope(task, true)
   return {
-    mode: 'ask',
+    mode: rulesDecide ? 'bypass' : 'ask',
     rules: sourcedRules(await ruleSources(task, await heldFolderSettings(task.cwd))),
     cwd: task.cwd,
     dirs: [task.cwd, ...workingDirs(task)],
@@ -113,6 +117,17 @@ function ruleReason(decision: Decision, ctx: PolicyContext): string | null {
     return decision.reason
   }
   return decision.step === 'ask-rule' ? (reasonForRef(ctx.rules, decision.rule) ?? decision.reason) : null
+}
+
+/** Seti's safety checks ask even where nothing else would: a write to repository state or code. */
+const heldBySafety = (decision: Decision): Decision =>
+  decision.step === 'safety' && decision.verdict === 'allow' ? { ...decision, verdict: 'ask' } : decision
+
+/** The reason line of a call that asks: its rule's, its own check's, else why nothing answered it. */
+function reasonLine(task: Task, decision: Decision, ctx: PolicyContext, rulesDecide: boolean | null): string {
+  const own = decision.verdict === 'review' || decision.step === 'safety'
+  const unruled = rulesDecide === null ? HOST_ASKS : userAnswers(task, rulesDecide)
+  return ruleReason(decision, ctx) ?? (own ? decision.reason : unruled)
 }
 
 /** The reason line of a call that goes to the user because nothing else answers it. */
@@ -239,25 +254,24 @@ export async function decideRuledCall(
   if (direct !== null) {
     return byNoOne(direct)
   }
-  const ctx = await contextOf(task)
+  const host = origin === 'host'
+  const rulesDecide = (await regimeOfTask(task)) !== 'user'
+  const ctx = await contextOf(task, rulesDecide && !host)
   const read = await readCall(call, ctx)
   const started = performance.now()
-  const decision = decideWithin(read, ctx)
+  const decision = heldBySafety(decideWithin(read, ctx))
   const slow = performance.now() - started > 50
   countRefHit(decision.rule)
   if (decision.verdict === 'deny') {
     await auditRefused(task, read, decision)
     return byNoOne({ allow: false, message: decision.reason })
   }
-  const host = origin === 'host'
   const pushes = read.command === undefined ? [] : await outsidePushes(task, read.command, cwdOf(call) ?? task.cwd)
-  const rulesDecide = (await regimeOfTask(task)) !== 'user'
   if (pushes.length === 0 && decision.verdict === 'allow' && (host || rulesDecide)) {
     return { verdict: { allow: true }, ruled: (await userRuleAllowsCall(task, read)) ? 'rule' : null }
   }
   const review = decision.verdict === 'review'
-  const unruled = host ? HOST_ASKS : userAnswers(task, rulesDecide)
-  const ruled = ruleReason(decision, ctx) ?? (review ? decision.reason : unruled)
+  const ruled = reasonLine(task, decision, ctx, host ? null : rulesDecide)
   const shown = { review, rewrites: origin !== 'runtime', ...shownOf(pushes, decision, ruled) }
   return askAbout(task, { call, read, decision, slow }, shown, signal)
 }
@@ -336,7 +350,7 @@ async function redecide(id: string, waits: WaitingCall): Promise<void> {
   if (task === undefined) {
     return
   }
-  const ctx = await contextOf(task)
+  const ctx = await contextOf(task, false)
   const read = await readCall(waits.call, ctx)
   const decision = decideWithin(read, ctx)
   if (decision.verdict !== 'allow' && decision.verdict !== 'deny') {
