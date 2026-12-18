@@ -293,7 +293,8 @@ async function closeTurn(taskId: string, session: LiveSession, error: string | n
 }
 
 /** The task's own agent working again; messages of background subagents do not count. */
-const startsWork = (m: SessionMessage) => m.byAgent || m.events.some((event) => event.type === 'session.started')
+const startsWork = (m: SessionMessage) =>
+  m.byAgent || (m.opening !== true && m.events.some((event) => event.type === 'session.started'))
 
 /** Follows the session: turn ends end turns, and background work reporting back starts new ones. */
 async function follow(taskId: string, session: LiveSession, m: SessionMessage, end: TurnEnded | undefined) {

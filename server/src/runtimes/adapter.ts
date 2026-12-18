@@ -38,6 +38,8 @@ export interface SessionMessage {
   delivered: readonly string[]
   /** The background jobs that keep the session open, where the message lists them. */
   background?: readonly string[]
+  /** The runtime announces a session it opened before any turn, which starts no work. */
+  opening?: boolean
 }
 
 /**
