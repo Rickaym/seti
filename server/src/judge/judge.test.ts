@@ -221,7 +221,7 @@ describe("Seti's judge's answers per session", () => {
 
 describe("What Seti's judge reads", () => {
   it('never gets a secret of the call', async () => {
-    const token = 'ghp_abcdefghijklmnopqrstuvwxyz0123456789'
+    const token = ['ghp', 'abcdefghijklmnopqrstuvwxyz0123456789'].join('_')
     await decideCodexCall(TASK, mcp('fetch', { header: `authorization: token ${token}` }), signal)
     // eslint-disable-next-line sonarjs/no-hardcoded-passwords -- a fake secret that must not reach the prompt
     await decideCodexCall(TASK, mcp('login', { user: 'me', password: 'hunter2-correct-horse' }), signal)

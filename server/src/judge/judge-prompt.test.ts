@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { addressesJudge, judgePrompt, parseAnswer, type JudgeFacts } from './judge-prompt.js'
 
+/** A token of GitHub's shape, built here so no secret scanner reads it as a real one. */
+const FAKE_TOKEN = ['ghp', 'abcdefghijklmnopqrstuvwxyz0123456789'].join('_')
+
 const facts = (over: Partial<JudgeFacts> = {}): JudgeFacts => ({
   tool: 'Bash',
   kind: 'shell',
@@ -55,7 +58,7 @@ describe("the judge's prompt", () => {
     const prompt = judgePrompt(
       facts({
         input: { api_key: 'sk-ant-api03-abcdefghijklmnopqrstuv', nested: { token: 'abc123secretvalue' } },
-        latest: { text: 'Use ghp_abcdefghijklmnopqrstuvwxyz0123456789 to push', byUser: true },
+        latest: { text: `Use ${FAKE_TOKEN} to push`, byUser: true },
       }),
     )
     expect(prompt).not.toMatch(/sk-ant|abc123secret|ghp_abcdef/)
