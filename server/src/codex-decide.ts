@@ -116,7 +116,10 @@ function ruleReason(decision: Decision, ctx: PolicyContext): string | null {
 }
 
 /** The reason line of a call that goes to the user because nothing else answers it. */
-const userAnswers = (task: Task) => `${RUNTIME_NAMES[task.runtime]} agents ask before every command, edit and tool call`
+const userAnswers = (task: Task, rulesDecide: boolean) =>
+  rulesDecide
+    ? "No allow rule and nothing on Seti's read-only list covers this call"
+    : `${RUNTIME_NAMES[task.runtime]} agents ask before every command, edit and tool call`
 
 /** A Codex call waiting for the user, by request id, which the rules decide once turned on. */
 interface WaitingCall {
@@ -248,11 +251,12 @@ export async function decideRuledCall(
   }
   const host = origin === 'host'
   const pushes = read.command === undefined ? [] : await outsidePushes(task, read.command, cwdOf(call) ?? task.cwd)
-  if (pushes.length === 0 && decision.verdict === 'allow' && (host || (await regimeOfTask(task)) !== 'user')) {
+  const rulesDecide = (await regimeOfTask(task)) !== 'user'
+  if (pushes.length === 0 && decision.verdict === 'allow' && (host || rulesDecide)) {
     return { verdict: { allow: true }, ruled: (await userRuleAllowsCall(task, read)) ? 'rule' : null }
   }
   const review = decision.verdict === 'review'
-  const unruled = host ? HOST_ASKS : userAnswers(task)
+  const unruled = host ? HOST_ASKS : userAnswers(task, rulesDecide)
   const ruled = ruleReason(decision, ctx) ?? (review ? decision.reason : unruled)
   const shown = { review, rewrites: origin !== 'runtime', ...shownOf(pushes, decision, ruled) }
   return askAbout(task, { call, read, decision, slow }, shown, signal)
