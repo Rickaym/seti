@@ -33,5 +33,6 @@ export function codexReport(root: string, message: RpcCall, extras: RowExtras = 
     work,
     byAgent: work && events.every((event) => event.thread === ''),
     delivered,
+    ...(message.method === 'thread/started' ? { opening: true } : {}),
   }
 }

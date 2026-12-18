@@ -12,6 +12,14 @@ describe('a Codex message as the session reports it', () => {
     expect([child.work, child.byAgent]).toEqual([true, false])
   })
 
+  it('reports a thread Seti opened before any turn as an opening, which starts no turn', () => {
+    const started = codexReport(ROOT, { method: 'thread/started', params: { thread: { id: ROOT } } })
+    expect(started.events.some((event) => event.type === 'session.started')).toBe(true)
+    expect([started.work, started.byAgent, started.opening]).toEqual([false, false, true])
+    const turn = codexReport(ROOT, { method: 'turn/started', params: { threadId: ROOT, turn: { id: 't' } } })
+    expect(turn.opening).toBeUndefined()
+  })
+
   it('reports news about the session, such as a usage replay after a resume, as no work', () => {
     const usage = {
       threadId: ROOT,
