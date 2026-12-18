@@ -58,3 +58,25 @@ test('while recording, the client reports opening Seti and each screen, by secti
   )
   expect(JSON.stringify(events)).not.toContain('#')
 })
+
+test('a pick in the palette is kept by its kind and query length band, never the query', async ({ page, request }) => {
+  expect((await request.put('/api/analytics', { data: { recording: true } })).ok()).toBe(true)
+  await page.goto('/#home')
+  await page.keyboard.press('Control+k')
+  const palette = page.getByRole('dialog', { name: 'Search Seti' })
+  await palette.getByRole('combobox').fill('Shari')
+  await palette
+    .getByRole('option', { name: /Sharing/ })
+    .first()
+    .click()
+  await expect(page).toHaveURL(/#settings\/sharing$/)
+  await hidePage(page)
+  const events = await recordedEvents(request)
+  expect(events).toContainEqual(
+    expect.objectContaining({
+      event: 'palette_used',
+      properties: expect.objectContaining({ mode: 'places', target: 'settings', query: '3-5', surface: 'desktop' }),
+    }),
+  )
+  expect(JSON.stringify(events)).not.toContain('Shari')
+})

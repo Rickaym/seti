@@ -1,4 +1,4 @@
-import type { FileNameHit, FileRoot, FileSearch, FileTextHit } from '@seti/shared'
+import { queryBand, resultBand, type FileNameHit, type FileRoot, type FileSearch, type FileTextHit } from '@seti/shared'
 import { File, Folder, Regex, Search, TextSearch, X } from 'lucide-react'
 import type { ReactNode, RefObject } from 'react'
 import { Hint } from '@/components/Hint'
@@ -6,6 +6,7 @@ import { ToggleButton } from '@/components/ToggleButton'
 import { FIND_SHORTCUT } from '@/components/shortcuts/find'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { reportUsage } from '@/lib/usage-events'
 import { cn } from '@/lib/utils'
 import { nameOf, parentOf } from '@/panels/files/files-api'
 import { pickOf, type FileSearchState, type SearchPick } from '@/panels/files/useFileSearch'
@@ -212,6 +213,15 @@ export function SearchResults({ search, roots, onPick }: SearchResultsProps) {
     return status(search.searching ? 'Searching...' : `${what} "${search.query.trim()}".`)
   }
   const labelOf = (id: string) => roots.find((root) => root.id === id)?.label ?? id
+  const picked = (pick: SearchPick) => {
+    reportUsage('search_used', {
+      scope: 'files',
+      mode: result.mode,
+      query: queryBand(search.query.trim().length),
+      results: resultBand(result.hits.length),
+    })
+    onPick(pick)
+  }
   return (
     <>
       <ul className="min-h-0 flex-1 overflow-y-auto" aria-label="Search results" aria-busy={search.searching}>
@@ -222,7 +232,7 @@ export function SearchResults({ search, roots, onPick }: SearchResultsProps) {
                   hit={hit}
                   rootLabel={labelOf(hit.root)}
                   onPick={() => {
-                    onPick(pickOf(hit))
+                    picked(pickOf(hit))
                   }}
                 />
               </li>
@@ -233,7 +243,7 @@ export function SearchResults({ search, roots, onPick }: SearchResultsProps) {
                   hit={hit}
                   rootLabel={labelOf(hit.root)}
                   onPick={() => {
-                    onPick(pickOf(hit))
+                    picked(pickOf(hit))
                   }}
                 />
               </li>

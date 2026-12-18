@@ -1,6 +1,7 @@
 import { FILE_TEXT_MAX, isTextKind, kindByName, type FileMeta } from '@seti/shared'
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { apiGet, errorText } from '@/api'
+import { reportUsage } from '@/lib/usage-events'
 import { FileImages } from '@/panels/files/FileImages'
 import type { ViewerFile } from '@/panels/files/FileView'
 import { ModOffNote } from '@/panels/files/ModOffNote'
@@ -111,6 +112,17 @@ function viewerFileOf(
   }
 }
 
+/** Reports each file opened once, by its kind and whether it opens as text; never its name. */
+function useOpenedReport(meta: FileMeta | null, path: string): void {
+  const reported = useRef<string | null>(null)
+  useEffect(() => {
+    if (meta !== null && reported.current !== path) {
+      reported.current = path
+      reportUsage('file_opened', { kind: meta.kind, editable: editable(meta) })
+    }
+  }, [meta, path])
+}
+
 /** One open file: its name and download, then a view that suits its kind. */
 export function FileViewer(props: FileViewerProps) {
   const { taskId, file, writable, dotfiles, finding, covered, end, onBack, onCreated } = props
@@ -125,6 +137,7 @@ export function FileViewer(props: FileViewerProps) {
   const { name, kind } = shown
   const viewer = useFileViewer(shown)
   const showText = created || (meta !== null && editable(meta))
+  useOpenedReport(meta, target.path)
   let body = <p className="p-4 text-sm text-muted-foreground">Loading...</p>
   if (error !== null) {
     body = <p className="p-4 text-sm text-destructive">{error}</p>
