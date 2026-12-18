@@ -5792,6 +5792,21 @@ Optional and off by default: a maintenance session per agent that consolidates i
   words, names and prompts, commands, code, paths and branch names, what a permission or tool
   proposal card shows for approval, an MCP server's question, credential prompts, webhook and
   inbox bodies, and the audit log stay as written.
+- API-50: An image in text an agent, the EA, a mod or an outside service wrote MUST NOT be fetched
+  until the user asks for it. An image from Seti's own origin, a `data:` raster image or a blob of
+  the page loads as written; one from anywhere else shows as an inline chip with an image icon and
+  its host as the URL parser reads it (punycode, without user name, port, path or query), whose
+  tooltip carries the image's alt text. Clicking or tapping the chip, or pressing Enter on it,
+  loads that one image: the client sends its address to `POST /api/remote-images`, and Seti
+  fetches it itself with a GET to that host, https on the default port and on public addresses,
+  with no cookie, referrer, token or user name, following at most 3 redirects each held to the
+  same rules, at most 4 MB within 10 seconds, and answers with the bytes only when the
+  `Content-Type` and the first bytes agree on JPEG, PNG or WebP; it loads at most 20 images a
+  minute and 200 an hour, and refuses the EA, agents, mods and paired devices before anything is
+  fetched. Raw HTML in such text gets the
+  same chip for an `img`, and a `picture`'s `source` is dropped. The page's content security
+  policy allows images only from Seti's origin, `data:` and `blob:`, so no other construct in
+  such text, such as a diagram's image node, reaches a host by itself.
 - API-31: Any line of a file in the Diff tab (HST-15), added, removed or unchanged, MAY take a
   note: on desktop from an add control that shows on hover or focus of the line, on a phone from
   a tap on the line, with the field under the line so it never covers it. A note covers one line
