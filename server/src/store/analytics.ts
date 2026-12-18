@@ -22,8 +22,11 @@ export const analyticsSettings = {
     }
     return row
   },
+  /** Sets the switch, making the row first when nothing read it yet, so no turn-on is lost. */
   setRecording: async (recording: boolean, at: string): Promise<void> => {
-    await sql`UPDATE analytics_settings SET recording = ${recording}, updated_at = ${at} WHERE id = 1`
+    await sql`INSERT INTO analytics_settings (id, recording, install_id, user_id, updated_at)
+      VALUES (1, ${recording}, ${randomUUID()}, ${randomUUID()}, ${at})
+      ON CONFLICT (id) DO UPDATE SET recording = excluded.recording, updated_at = excluded.updated_at`
   },
 }
 
