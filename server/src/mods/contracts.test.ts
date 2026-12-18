@@ -220,7 +220,7 @@ describe('third-party hosts', () => {
     ['8.8.8.8', 'Name a host, not the address 8.8.8.8'],
     // eslint-disable-next-line sonarjs/no-hardcoded-ip -- a private address the rule must refuse
     ['10.0.0.1', 'Name a host, not the address 10.0.0.1'],
-    ['localhost', 'never requestable'],
+    ['localhost', "this machine's own services"],
     ['api.internal', 'never requestable'],
   ])('refuses %s', (host, problem) => {
     expect(thirdPartyHostProblem(host)).toContain(problem)

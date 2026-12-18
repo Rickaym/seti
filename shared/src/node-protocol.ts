@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { egressWrite, egressWriteAnswer } from './egress-write.js'
+import { MACHINE_CLASSES, REFUSED_REASONS } from './machine-hosts.js'
 import { MEMORY_EVENTS } from './memory.js'
 import { policyShadowCount } from './policy-shadow.js'
 import { cpuScopeSchema, memoryScopeSchema } from './processes.js'
@@ -82,12 +83,18 @@ export const journalEntry = z.discriminatedUnion('type', [
   z.object({ type: z.literal('guard.refused'), command: z.string(), reason: z.string() }),
   /** A request carried connection placeholders toward a host their connections do not allow. */
   z.object({ type: z.literal('egress.blocked'), host: z.string(), names: z.array(z.string()) }),
-  /** The sandbox refused a host and port off the allowed list, `count` times so far for the agent. */
+  /**
+   * The sandbox refused a host and port, `count` times so far for the agent: off the allowed list,
+   * or on the hard refuse list (`machine`) whatever allowed it.
+   */
   z.object({
     type: z.literal('egress.refused'),
     host: z.string().max(253),
     port: z.int().min(1).max(65_535).default(443),
     count: z.int().positive(),
+    reason: z.enum(REFUSED_REASONS).default('allowlist'),
+    /** Where on the hard refuse list the address fell, for a `machine` refusal. */
+    class: z.enum(MACHINE_CLASSES).optional(),
   }),
   /** Requests the agent's proxy let through since its last report: no path, query or body. */
   z.object({ type: z.literal('egress.reached'), counts: z.array(reachedCount).max(1000) }),

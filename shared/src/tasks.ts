@@ -13,6 +13,7 @@ import { checkHostNetwork, hostNetworkFields, hostNetworkInput, type HostNetwork
 import { INPUT_MODES, type InputMode, type TaskInput } from './inputs.js'
 import { lenientArray, opaque, orDefault, type ResponseSchema } from './lenient.js'
 import { limitWaitField, type LimitWait } from './limit-wait.js'
+import type { RefusedReason } from './machine-hosts.js'
 import { mcpChoiceFields } from './mcp.js'
 import type { MemoryEvent } from './memory.js'
 import type { ModelFallback } from './model-fallback.js'
@@ -436,10 +437,12 @@ export type MessageBody =
         away?: AwayOutcome
         memory?: MemoryEvent
         ended_turn?: boolean
-        /** A host the agent's sandbox refused, on which port (443 when absent), and how many times. */
+        /** A host the agent's sandbox refused, on which port (443 when absent), how many times, and why. */
         refused_host?: string
         refused_port?: number
         refused_count?: number
+        /** Absent for a host off the allowlist; `machine` when the hard refuse list stopped it. */
+        refused_reason?: RefusedReason
         /** The fields the user edited in a held call, by name, whether they denied it, its tool and id. */
         edited?: { fields: string[]; denied: boolean; tool?: string; call?: string }
         /** What the agent learns at its next turn of tools that reached its running session. */

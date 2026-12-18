@@ -3,6 +3,7 @@ import net from 'node:net'
 import type { Duplex } from 'node:stream'
 import tls from 'node:tls'
 import { refuseSocket, type Target } from './egress-answers.js'
+import { unreached } from './machine-addresses.js'
 import type { SandboxCa } from './sandbox-ca.js'
 
 function headLines(raw: readonly string[]): string {
@@ -62,7 +63,7 @@ export function relayUpgrade(host: string, socket: Duplex, head: Buffer, out: ht
 /** Pipes a CONNECT tunnel to its upstream byte for byte, unread. */
 export function tunnel(host: string, address: Target | Error, socket: Duplex, head: Buffer): void {
   if (address instanceof Error) {
-    refuseSocket(socket, 502, 'Bad Gateway', address.message)
+    refuseSocket(socket, ...unreached(address), address.message)
     return
   }
   const upstream = net.connect(address.port, address.host)

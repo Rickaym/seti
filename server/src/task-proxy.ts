@@ -1,7 +1,15 @@
 import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { EGRESS_HOLD_MINUTES, type LiveGrant, type ModelReach, type NodeAsk, type ProxyGrant } from '@seti/shared'
+import {
+  EGRESS_HOLD_MINUTES,
+  type LiveGrant,
+  type MachineClass,
+  type ModelReach,
+  type NodeAsk,
+  type ProxyGrant,
+  type RefusedReason,
+} from '@seti/shared'
 import { agentPathsOnDisk } from './agent-paths.js'
 import { askInTime } from './ask-in-time.js'
 import { SETI_HOME } from './config.js'
@@ -155,19 +163,28 @@ const journalBlocked = (taskId: string) => (host: string, names: readonly string
   void nodeLink.journal(taskId, { type: 'egress.blocked', host, names: [...names] }).catch(() => undefined)
 }
 
+/**
+ * Reports each host and port the agent's proxy refused, and why, with its running count: a
+ * service log line and a journal entry the control plane turns into one transcript line.
+ */
+function refusedReporter(taskId: string) {
+  return refusalReporter<Target & { reason: RefusedReason; class?: MachineClass }>(
+    (refused, count) => {
+      const label = hostLabel(refused.host, refused.port)
+      const why = refused.reason === 'machine' ? ' on this machine' : ''
+      process.stderr.write(`sandbox: task ${taskId} was refused ${label}${why} (${String(count)} so far)\n`)
+      void nodeLink.journal(taskId, { type: 'egress.refused', ...refused, count }).catch(() => undefined)
+    },
+    ({ host, port, reason }) => `${reason} ${hostLabel(host, port)}`,
+  )
+}
+
 async function taskProxy(taskId: string, authority: SandboxCa): Promise<EgressProxy> {
   const existing = proxies.get(taskId)
   if (existing !== undefined) {
     return existing
   }
-  const reportRefused = refusalReporter<Target>(
-    ({ host, port }, count) => {
-      const label = hostLabel(host, port)
-      process.stderr.write(`sandbox: task ${taskId} was refused ${label} (${String(count)} so far)\n`)
-      void nodeLink.journal(taskId, { type: 'egress.refused', host, port, count }).catch(() => undefined)
-    },
-    ({ host, port }) => hostLabel(host, port),
-  )
+  const reportRefused = refusedReporter(taskId)
   const reportExpired = refusalReporter((server, count) => {
     process.stderr.write(
       `sandbox: task ${taskId} called MCP server ${server}, whose host sign-in expired (${String(count)} so far)\n`,
@@ -196,7 +213,10 @@ async function taskProxy(taskId: string, authority: SandboxCa): Promise<EgressPr
     ...(testEgress === null ? {} : { upstream: testEgress.upstream }),
     onRefused: (host, port) => {
       testEgress?.refused(host)
-      reportRefused({ host, port })
+      reportRefused({ host, port, reason: 'allowlist' })
+    },
+    onMachineRefused: (host, port, refused) => {
+      reportRefused({ host, port, reason: 'machine', class: refused })
     },
     onAllowed: reachedOf(taskId).count,
     onSignInExpired: reportExpired,
@@ -338,6 +358,7 @@ export async function openModelProxy(taskId: string, model: ModelReach): Promise
   }
   const run = path.join(maintenanceDirOf(taskId), 'run')
   fs.mkdirSync(run, { recursive: true, mode: 0o700 })
+  const machineRefused = refusedReporter(taskId)
   const started = startEgressProxy({
     socketPath: path.join(run, 'proxy.sock'),
     ca: authority,
@@ -350,6 +371,9 @@ export async function openModelProxy(taskId: string, model: ModelReach): Promise
     },
     onBlocked: journalBlocked(taskId),
     onAllowed: reachedOf(taskId).count,
+    onMachineRefused: (host, port, refused) => {
+      machineRefused({ host, port, reason: 'machine', class: refused })
+    },
     ...(testEgress === null ? {} : { upstream: testEgress.upstream, onRefused: testEgress.refused }),
   })
   modelProxies.set(taskId, started)

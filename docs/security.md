@@ -629,6 +629,64 @@ The check covers GitHub only. Other connections' hosts get their values on every
 before, and hosts on the allowlist without a connection are tunnelled unread, carrying nothing of
 yours.
 
+## This machine's own services
+
+No allowlist entry, default, credential, connection, ssh host, custom endpoint or request lets a
+sandboxed agent's proxy connect to this machine or its cloud's platform services. The proxy checks
+the address it is about to connect to, whatever route let the host through, against one hard
+refuse list (EGR-27):
+
+| Addresses                                                                                                  | Why                                                                                                                                 |
+| ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `0.0.0.0/8`, `127.0.0.0/8`, `::`, `::1`, `localhost`, `*.localhost`                                        | Seti, its database, the EA and anything else on loopback.                                                                           |
+| Every address of every interface of this machine, read at each connection                                  | Services bound to all addresses answer on these, ssh among them.                                                                    |
+| The whole subnet of each local bridge (`docker0`, `br-*`, `virbr*`, `cni*`, `podman*`, `lxcbr*`, `lxdbr*`) | Containers and VMs on this machine, such as a database container beside Seti.                                                       |
+| `169.254.0.0/16`, `fe80::/10`                                                                              | Link-local, with the metadata service at `169.254.169.254` and AWS's container credentials at `169.254.170.2` and `169.254.170.23`. |
+| `fd00:ec2::254`, `fd00:ec2::23`, `fd20:ce::254`, `100.100.100.200`, `192.0.0.192`, `168.63.129.16`         | Cloud metadata on AWS, GCP, Alibaba and Oracle, and Azure's WireServer.                                                             |
+| `224.0.0.0/4`, `ff00::/8`, `240.0.0.0/4`, `::/96`                                                          | Multicast, reserved and broadcast, and deprecated IPv4-compatible IPv6.                                                             |
+
+Each address is checked in every spelling: IPv4-mapped, NAT64 (well-known and local-use), 6to4 and
+Teredo IPv6, and IPv4 in decimal, octal, hex or short form. A name is resolved once per connection, refused when any address of the answer
+is on the list, and connected only to the address that was checked, so a name that changes its
+answer between the check and the connection gains nothing. Redirects are the client's to follow,
+and each one is a new request checked the same way. In a split setup the node reaches its control
+plane through a socket on this machine, so the control plane's address is this machine's.
+
+Settings, a request's card and `/seti:access host` refuse such an entry when it is added, with
+"Seti never lets agents reach this machine's own services", and also a name that resolves to such
+an address at that moment. An entry saved before stays in the list but does nothing; the agent's
+reach marks it with the same reason, and the first time the proxy refuses a host for it the
+transcript gets one quiet line without Allow host, audited once with the address class.
+
+Private networks (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`) are not on the
+list, except for the local bridges above. You reach them with an allowlist entry that names the
+address or a name that resolves to one; an agent may never ask for them. A service on this machine
+that an agent needs runs in the agent's own sandbox, where its own loopback serves it, or behind
+Host network.
+
+An agent's own Docker engine needs none of this. It runs in the agent's own network namespace, so
+its bridges and containers are not on this machine's interfaces, and the agent reaches its
+containers there, on its own localhost or their bridge addresses, without the proxy. The proxy
+runs in this machine's namespace, where a bridge subnet can only be this machine's own Docker,
+Podman, libvirt or LXD.
+
+The interface check knows only the addresses this machine holds. On a cloud VM whose public address
+is translated by the provider (Azure, AWS and GCP do this), that address is on no interface, so a
+name that resolves to it is not caught here; where the VM's network rules allow it, a request to
+it can come back to this machine through the provider's hairpin NAT. Seti does not learn that
+address: the only names it knows, such as a public URL, often point at a reverse proxy or CDN
+instead, and refusing those would break agents. Keep the VM's inbound rules closed to its own
+public address, or allowlist only names you know.
+
+The pollers, mods' `net.fetch`, mod sign-in reads and cover images are stricter still: they reach
+public addresses only, and use the same check for the list above.
+
+A model server on the same machine as Seti cannot be a custom model endpoint for sandboxed
+agents, since its address is on the list. The safe way to offer one later is a setting only the
+user can change, with step-up and audit, naming one loopback port and honoured on the model route
+alone, for that endpoint; it would never join the allowlist or be requestable by an agent. Until
+then, run the model server on another machine.
+
 ## Host patterns in the allowlist
 
 A host pattern (`productionresultssa{n}.blob.core.windows.net`) opens every name that fits it,
@@ -902,7 +960,8 @@ prompt, file and command output the agent sends, so add only a server you would 
 - The base URL must be https on the default port under a host name, since the proxy adds the key
   only there and signs its interception certificate for names only. A host on a private network
   works, also through a split DNS name that resolves to a private address; a name that resolves
-  to a loopback or link-local address is refused, as for every host (EGR-1). The server's
+  to this machine or another address on the hard refuse list is refused, as for every host
+  (EGR-27). The server's
   certificate must be one Node trusts: a public CA, or one added with `NODE_EXTRA_CA_CERTS` in
   Seti's service.
 - A small model's window fills fast. An agent's prompt carries Seti's tools and your MCP servers'

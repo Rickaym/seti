@@ -3,6 +3,7 @@ import {
   DEFAULT_SETI_CONTROL,
   DOCKER_UNAVAILABLE,
   dockerReason,
+  namesMachine,
   reachTimes,
   REACH_GROUPS,
   reachWhy,
@@ -68,28 +69,44 @@ function allowlistItems(facts: ReachFacts): ReachItem[] {
       key: `host:${entry}`,
       group: 'network',
       name: entry,
-      state: 'on',
+      state: namesMachine(entry) ? 'limited' : 'on',
       source: 'own',
+      ...(namesMachine(entry) ? { why: reachWhy('this_machine') } : {}),
       lever: switchOf(`host:${entry}`),
     }),
   )
-  return [shared, ...(facts.credentialHosts === 0 ? [] : [credential]), ...own]
+  const listed = facts.machineEntries.map(({ entry, source }) =>
+    reachItem({
+      key: `machine:entry:${entry}`,
+      group: 'network',
+      name: entry,
+      state: 'off',
+      source,
+      why: reachWhy('this_machine'),
+      lever: { kind: 'page', page: source === 'default' ? 'sandbox' : 'credentials' },
+    }),
+  )
+  return [shared, ...(facts.credentialHosts === 0 ? [] : [credential]), ...own, ...listed]
 }
 
-/** The hosts its proxy refused that no allowlist entry lets through now. */
+/** The hosts its proxy refused: off its allowlist, with the lever, or on the hard refuse list. */
 const refusedItems = (facts: ReachFacts): ReachItem[] =>
-  facts.refused.map(({ host, port, count }) =>
-    reachItem({
+  facts.refused.map(({ host, port, count, reason }) => {
+    const name = port === HTTPS_PORT ? host : `${host}:${String(port)}`
+    const base = { group: 'network', name, state: 'off' } as const
+    if (reason === 'machine') {
+      const why = reachWhy('this_machine')
+      return reachItem({ ...base, key: `machine:${host}:${String(port)}`, source: 'fixed', why, lever: NO_LEVER })
+    }
+    return reachItem({
+      ...base,
       key: `host:${host}:${String(port)}`,
-      group: 'network',
-      name: port === HTTPS_PORT ? host : `${host}:${String(port)}`,
-      state: 'off',
       source: 'default',
       why: reachWhy('not_allowed', reachTimes(count)),
       lever: { kind: 'allow_host', host, port },
       agent_ask: 'allow_host',
-    }),
-  )
+    })
+  })
 
 /** What the sandbox keeps out whatever the allowlist says, and the hosts it refused. */
 function closedItems(facts: ReachFacts): ReachItem[] {

@@ -1,3 +1,4 @@
+import { MACHINE_REFUSAL } from './machine-hosts.js'
 import type { ReachPage } from './reach.js'
 import { WORKER_STARTS_NONE, WORKERS_NEED_CONTROL } from './seti-control.js'
 
@@ -31,6 +32,7 @@ export const REACH_REASONS = [
   'ssh_on_host_network',
   'no_tcp_bind',
   'cloud_identity',
+  'this_machine',
 ] as const
 export type ReachReason = (typeof REACH_REASONS)[number]
 
@@ -72,6 +74,7 @@ const REACH_TEXT: Readonly<Record<ReachReason, (detail: string) => string>> = {
   ssh_on_host_network: fixed('Host network leaves out SSH keys, which only the proxy routes to their hosts'),
   no_tcp_bind: fixed('Host network refuses a chosen TCP port; a listener gets a random one from the ephemeral range'),
   cloud_identity: fixed("Host network reaches this machine's cloud metadata address and identity, where it has one"),
+  this_machine: fixed(MACHINE_REFUSAL),
 }
 
 /** The reason with its sentence. */

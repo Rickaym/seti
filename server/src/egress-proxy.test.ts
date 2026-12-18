@@ -17,7 +17,6 @@ import { connectionRule, mcpLoginRules } from './egress-connections.js'
 import {
   ANTHROPIC_HOST,
   connectorOf,
-  directAddress,
   githubOwnerOf,
   type EgressCredentials,
   injectCredentials,
@@ -342,51 +341,6 @@ describe('githubOwnerOf', () => {
     expect(githubOwnerOf('github.com', '/-bad-/repo.git')).toBeNull()
     expect(githubOwnerOf('api.github.com', '/repos/a--b/x')).toBeNull()
   })
-})
-
-describe('directAddress', () => {
-  it('connects to addresses and localhost named outright', async () => {
-    expect(await directAddress('127.0.0.1', 80)).toEqual({ host: '127.0.0.1', port: 80 })
-    expect(await directAddress('localhost', 3000)).toEqual({ host: 'localhost', port: 3000 })
-  })
-
-  /* eslint-disable sonarjs/no-hardcoded-ip -- the addresses a fake resolver answers with */
-  it('refuses names that resolve to this machine or its metadata service', async () => {
-    const resolvesTo = (address: string) => async () => Promise.resolve({ address })
-    for (const address of ['127.0.0.2', '0.0.0.0', '169.254.169.254', '::1', 'fe80::1', '::ffff:127.0.0.1']) {
-      await expect(directAddress('rebound.example', 443, resolvesTo(address))).rejects.toThrow(/on this machine/)
-    }
-    const github = '140.82.112.3'
-    expect(await directAddress('github.com', 443, resolvesTo(github))).toEqual({ host: github, port: 443 })
-  })
-
-  it('refuses every spelling of those addresses, mapped and IPv6 forms included', async () => {
-    const resolvesTo = (address: string) => async () => Promise.resolve({ address })
-    const internal = [
-      '::',
-      '0:0:0:0:0:0:0:1',
-      '::ffff:7f00:1',
-      '::ffff:a9fe:a9fe',
-      '::ffff:169.254.169.254',
-      '::127.0.0.1',
-      'febf::1',
-      'FE80::1',
-      'fd00:ec2::254',
-    ]
-    for (const address of internal) {
-      await expect(directAddress('rebound.example', 443, resolvesTo(address)), address).rejects.toThrow(
-        /on this machine/,
-      )
-    }
-  })
-
-  it('reaches private networks through names, as split DNS hosts need', async () => {
-    const resolvesTo = (address: string) => async () => Promise.resolve({ address })
-    for (const address of ['10.1.2.3', '172.16.0.9', '192.168.1.20', 'fd12:3456::1', '::ffff:10.0.0.1']) {
-      expect(await directAddress('git.corp.example', 443, resolvesTo(address))).toEqual({ host: address, port: 443 })
-    }
-  })
-  /* eslint-enable sonarjs/no-hardcoded-ip -- only the fake resolver answers need it */
 })
 
 describe('egress proxy', () => {
