@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { codexChatgptLogin } from './codex-chatgpt.js'
 import { homeInside } from './sandbox-home.js'
 import type { Mount, SandboxLayout } from './sandbox-mounts.js'
 
@@ -105,17 +106,25 @@ export function userInstructions(layout: SandboxLayout): string | null {
  * settings are covered too, so only Seti's apply. The one file with content is the user's own
  * CLAUDE.md, read-only, as Codex's global instructions.
  */
-export function codexLocks(layout: SandboxLayout, hostConfig = HOST_CONFIG): Mount[] {
+export function codexLocks(layout: SandboxLayout, hostConfig = HOST_CONFIG, chatgpt = codexChatgptLogin()): Mount[] {
   const empty = path.join(layout.taskDir, EMPTY_DIR)
   const blank = path.join(layout.taskDir, EMPTY_FILE)
   const home = homeInside(layout)
   const { files } = codexMountPoints(home)
   const host: Mount[] = fs.existsSync(hostConfig) ? [{ kind: 'ro-bind', src: empty, dest: hostConfig }] : []
   const instructions = path.join(home, CODEX_DIR, CODEX_INSTRUCTIONS)
+  const auth = path.join(home, CODEX_DIR, 'auth.json')
   const own = userInstructions(layout)
+  const lock = (dest: string): Mount => {
+    if (dest === auth && chatgpt !== null) {
+      // Writable so Codex can store the tokens it refreshes; the user chose to share this sign-in.
+      return { kind: 'bind', src: chatgpt, dest }
+    }
+    return { kind: 'ro-bind', src: dest === instructions ? (own ?? blank) : blank, dest }
+  }
   return [
     // Not a mask: /dev/null in a user namespace cannot be opened, and Codex fails reading it.
-    ...files.map((dest): Mount => ({ kind: 'ro-bind', src: dest === instructions ? (own ?? blank) : blank, dest })),
+    ...files.map(lock),
     ...LOCKED_DIRS.map((name): Mount => ({
       kind: 'ro-bind',
       src: empty,

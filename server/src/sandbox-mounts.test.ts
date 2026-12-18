@@ -808,6 +808,18 @@ describe("a Codex agent's mounts", () => {
     expect(find(codexLocks(bare), skills)).toEqual([])
   })
 
+  it("give Codex the user's ChatGPT sign-in, writable for its refreshed tokens, only once they made one", () => {
+    const auth = path.join(home, '.codex', 'auth.json')
+    expect(find(codexLocks(layout({ codex: true }), undefined, null), auth)).toEqual([
+      { kind: 'ro-bind', src: path.join(taskDir, 'empty-file'), dest: auth },
+    ])
+    const login = path.join(make(root, 'codex-chatgpt'), 'auth.json')
+    touch(login, '{}')
+    expect(find(codexLocks(layout({ codex: true }), undefined, login), auth)).toEqual([
+      { kind: 'bind', src: login, dest: auth },
+    ])
+  })
+
   it("give Codex the user's own CLAUDE.md, read-only, as its global instructions", () => {
     const own = make(root, 'claude-home-with-instructions')
     touch(path.join(own, 'CLAUDE.md'), 'USER_INSTRUCTIONS')
