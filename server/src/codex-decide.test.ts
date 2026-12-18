@@ -2,6 +2,7 @@ import type { PermissionRequest, ToolCall } from '@seti/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { decideCodexCall } from './codex-decide.js'
 import { sql, tasks } from './db.js'
+import { setJudgeModel } from './judge/judge-model.js'
 import { answerPermission } from './permission-rules.js'
 import { auditEvents } from './store/audit.js'
 import { codexSettings } from './store/codex-settings.js'
@@ -107,8 +108,9 @@ describe("Seti's answer to a Codex agent's call", () => {
     expect(await permissionRequests.pending(TASK)).toEqual([])
   })
 
-  it('runs a tool-server call no rule stops while the rules decide, and an ask rule still holds it', async () => {
+  it("runs a tool-server call no rule stops once Seti's judge allows it, and an ask rule still holds it", async () => {
     await codexSettings.set({ ...(await codexSettings.get()), evaluator_decides: true })
+    setJudgeModel(async () => Promise.resolve('{"verdict":"allow","reason":"It reads one issue."}'))
     const signal = new AbortController().signal
     expect(await decideCodexCall(TASK, mcp('tracker', 'get_issue'), signal)).toEqual({ allow: true })
     const ask = (await permissionRules.add(TASK, 'ask', 'mcp__tracker__close_issue')).rule

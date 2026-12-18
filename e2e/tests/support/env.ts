@@ -134,6 +134,7 @@ export function serverEnv(): NodeJS.ProcessEnv {
     SETI_RICH_STATUS_DEMO: '1',
     SETI_POLLER_LOOPBACK: '1',
     SETI_TEST_MODS: '1',
+    SETI_TEST_JUDGE: 'off',
     SETI_PLANNER_MODULE: path.join(import.meta.dirname, 'fake-planner.ts'),
     SETI_TERMINAL_SHELL: '/bin/bash',
     SETI_PROOF_FILE: proofFile(SUITE_ROOT, 'every', EVERY_MODEL),

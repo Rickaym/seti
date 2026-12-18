@@ -74,14 +74,14 @@ function CodexForm({ status }: { status: CodexStatus }) {
       {enabled && <KeyRow status={status} words={WORDS} />}
       <SettingRow
         label="Rules decide"
-        description="On by default: a Codex agent's calls run unless Seti's guards and safety checks or your deny, ask or review rules stop them. Off: every call asks."
+        description="On by default: Seti's judge answers each Codex call your rules leave, so most run and the rest ask you; Seti's guards and safety checks and your deny, ask or review rules still stop calls first. Off: every call asks."
       >
         <SettingSwitch
           checked={rulesDecide}
           disabled={busy}
           onCheckedChange={(on) => void put({ evaluator_decides: on })}
           label="Rules"
-          hint={rulesDecide ? 'Ask me about every Codex call again' : 'Let allow rules answer Codex calls'}
+          hint={rulesDecide ? 'Ask me about every Codex call again' : "Let rules and Seti's judge answer Codex calls"}
         />
       </SettingRow>
       <CodexAdvanced

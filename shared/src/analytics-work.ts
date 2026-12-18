@@ -116,6 +116,10 @@ const SYSTEM_ACTIONS = [
   'memory_floor_crossed',
 ] as const
 
+/** Verdicts of Seti's judge on calls no rule decides, and how each came. */
+const JUDGE_VERDICTS = ['allow', 'ask', 'deny'] as const
+const JUDGE_OUTCOMES = ['answered', 'cached', 'timeout', 'error', 'unreadable'] as const
+
 const TURN_STATUSES = ['ok', 'error', 'interrupted'] as const
 const TURN_CAUSES = ['input', 'background'] as const
 /** Methods a write uses; reads are never counted. */
@@ -145,6 +149,11 @@ export const WORK_EVENTS = {
     cost_cents: z.number().int().min(0).max(10_000_000),
   }),
   message_sent: z.strictObject({}),
+  judge_answered: z.strictObject({
+    verdict: z.enum(JUDGE_VERDICTS),
+    outcome: z.enum(JUDGE_OUTCOMES),
+    duration_ms: z.number().int().min(0).max(MINUTE_MS),
+  }),
   agent_action: action(AGENT_ACTIONS),
   terminal_event: z.strictObject({ kind: z.enum(TERMINAL_KINDS), action: z.enum(OPEN_CLOSE) }),
   file_event: action(FILE_ACTIONS),

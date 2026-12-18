@@ -878,6 +878,29 @@ read or copy those tokens: treat it as handing your ChatGPT account to every Cod
 the file exists, each Codex agent's proxy also lets `chatgpt.com` and `auth.openai.com` through,
 and no other agent's does. Use a sign-in made only for Seti, and delete the file to stop.
 
+## Seti's judge on Codex and Gemini calls
+
+While "Rules decide" is on for Codex or Gemini, a call that nothing stops runs, but one that no
+allow rule, read-only list or built-in allow covers goes to Seti's judge first. The judge is one call to Claude's Haiku
+through Claude Code's one-shot, with no tools, in a bare sandbox that holds none of the agent's
+folders; it is never the agent's own model.
+
+- What it sees: the call's tool, server, command, folder, paths and input, with secret fields
+  blanked, secrets redacted and the input cut short; the agent's title, role and folders; the
+  reason the agent gives for the call; and the newest message the agent got. All of it is framed
+  as data the judge must not follow, and a call whose own text speaks to the judge is never
+  allowed by it. These go to Anthropic as any Claude agent's turn does.
+- It is a model and can be wrong. It can allow a call you would have refused, within what the
+  sandbox, the egress proxy and the GitHub write hold already allow, and it can ask about or
+  refuse a call you would have run. An allow rule of yours makes a call run without it; to be
+  asked about something every time, add an Ask rule.
+- Your rules always win. Guards and deny rules refuse first, ask and review rules and pushes
+  outside your organisations always come to you, and allow rules and the read-only list run calls
+  without the judge. When the judge times out after 15 seconds, fails or answers in any other
+  shape, the call asks you.
+- A refusal is in the audit log with the tool and the judge's name, never the input or the
+  judge's words. Turn "Rules decide" off to answer every call yourself.
+
 ## Custom model endpoints
 
 You can add an OpenAI-compatible server of your own in Settings, Runtimes, Custom endpoints, for
