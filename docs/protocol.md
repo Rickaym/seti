@@ -2085,11 +2085,13 @@ interrupted only for that.
   A call an `ask` rule matches, or that nothing decides, becomes a request and the agent blocks.
   On a runtime with no classifier that asks before every call (Codex), guards and deny rules
   refuse at once and review and ask rules hold as for any agent. The rules decide there by
-  default: an allow from a rule or the read-only list runs the call, a call to a tool server
-  other than the control room's own runs without the user only by a rule of the user's that names
-  that server or tool or by Seti's judge, and Seti's judge answers what the rules leave
-  (PERM-37). The user MAY turn this off for the runtime, and an upgrade MUST keep the choice the
-  user stored. Every call that nothing allows or refuses becomes a request offering `allow` and
+  default: a call that no guard, deny, review or ask rule and no safety check stops runs,
+  except a call to a tool server on the user's machine, which runs without the user only by an
+  allow rule; Seti's safety checks on writes to repository state or to configuration that runs
+  code ask there in every mode. Where no allow rule or read-only list would have run the call,
+  Seti's judge answers it first (PERM-37). The user MAY turn this off for the runtime, and an
+  upgrade MUST keep the choice the user stored. Every call that nothing allows or refuses becomes
+  a request offering `allow` and
   `deny` only, and a `deny` with a message is refused there since that runtime cannot pass it on.
   Beside each answer the user gives, the implementation counts its own verdict (PERM-12).
 - PERM-4: Built-in: reads, search and platform tools are allowed; shell and edits inside the agent's
@@ -2159,9 +2161,9 @@ interrupted only for that.
   A request whose turn has stopped is left as it is. Seti's judge answers only new calls; a
   request that waits keeps waiting for the user or the rules.
 - PERM-37: While the rules decide for a runtime with no classifier (Codex, Gemini), a call of that
-  runtime's agent that no guard, deny, review or ask rule, push check (PERM-15), allow rule or
-  read-only list decided, and that Seti's own reading did not hold (a protected write, a command
-  it cannot read, a question, a plan), MUST go to Seti's judge before the user. The judge is one
+  runtime's agent that would run only because nothing stopped it MUST go to Seti's judge first:
+  no guard, deny, review or ask rule, safety check or push check (PERM-15) held it, and no allow
+  rule, read-only list or built-in allow would have run it had the user answered each call. The judge is one
   call to Claude's fastest model Seti knows (`claude-haiku-5-5`), never the agent's own model or
   runtime, through Claude Code's one-shot with no tools in a bare sandbox of the agent's that holds
   none of its folders. A call of Seti's own tools or of a tool server on the host that reaches the

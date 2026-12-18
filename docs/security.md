@@ -880,8 +880,8 @@ and no other agent's does. Use a sign-in made only for Seti, and delete the file
 
 ## Seti's judge on Codex and Gemini calls
 
-While "Rules decide" is on for Codex or Gemini, a call that your rules and Seti's read-only list
-leave open goes to Seti's judge before it reaches you. The judge is one call to Claude's Haiku
+While "Rules decide" is on for Codex or Gemini, a call that nothing stops runs, but one that no
+allow rule, read-only list or built-in allow covers goes to Seti's judge first. The judge is one call to Claude's Haiku
 through Claude Code's one-shot, with no tools, in a bare sandbox that holds none of the agent's
 folders; it is never the agent's own model.
 

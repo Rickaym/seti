@@ -86,7 +86,7 @@ function GeminiForm({ status }: { status: GeminiStatus }) {
       {enabled && <KeyRow status={status} words={WORDS} />}
       <SettingRow
         label="Rules decide"
-        description="On by default: your rules, Seti's read-only list and Seti's judge answer most of a Gemini agent's calls, and the rest ask you. Off: every call asks."
+        description="On by default: Seti's judge answers each Gemini call your rules leave, so most run and the rest ask you; Seti's guards and safety checks and your deny, ask or review rules still stop calls first. Off: every call asks."
       >
         <SettingSwitch
           checked={rulesDecide}
