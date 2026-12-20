@@ -12,6 +12,8 @@
     "db": "tsx src/db-shape-cli.ts",
     "gemini-bundle": "tsx src/gemini-bundle-cli.ts",
     "doctor": "tsx src/doctor-cli.ts",
+    "harness:eval": "vitest run conformance.test.ts conformance/suite.test.ts harness-report.test.ts",
+    "harness:report": "tsx src/harness-report-cli.ts",
     "roots": "tsx src/root-move-cli.ts",
     "canary": "tsx src/canary-cli.ts",
     "prove": "tsx src/prove/main.ts",
