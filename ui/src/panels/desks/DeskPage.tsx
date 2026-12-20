@@ -120,6 +120,25 @@ export function DeskPage({ taskId, embedded = false }: { taskId: string; embedde
   useLayoutEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight })
   }, [count, asking, thread?.working])
+  const loaded = thread !== null
+  // Opening a form shrinks the conversation. Follow the bottom only if already there.
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (el === null) {
+      return
+    }
+    let height = el.clientHeight
+    const resize = new ResizeObserver(() => {
+      if (el.scrollHeight - el.scrollTop - height <= 2) {
+        el.scrollTop = el.scrollHeight
+      }
+      height = el.clientHeight
+    })
+    resize.observe(el)
+    return () => {
+      resize.disconnect()
+    }
+  }, [loaded])
   const title = thread === null ? 'Desk' : agentWords(thread.title)
   return (
     <div
@@ -173,7 +192,11 @@ export function DeskPage({ taskId, embedded = false }: { taskId: string; embedde
         <p className="p-6 text-center text-ui text-muted-foreground">{error ?? 'Loading the desk'}</p>
       ) : (
         <>
-          <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-8 pt-5 pb-3 max-md:px-3">
+          <div
+            data-transcript-pane=""
+            ref={scroller}
+            className="min-h-0 flex-1 overflow-y-auto px-8 pt-5 pb-[calc(0.75rem+var(--composer-lap,0px))] max-md:px-3"
+          >
             <div className="mx-auto flex min-h-full max-w-180 flex-col justify-end">
               <Conversation thread={thread} requests={requests} onSent={reload} />
             </div>
