@@ -86,7 +86,8 @@ async function leafCertificate(leafKey: string, ca: Authority, host: string): Pr
     '-CAkey',
     path.join(ca.dir, 'ca.key'),
     '-subj',
-    `/CN=${host}`,
+    // OpenSSL limits common names to 64 characters. The DNS SAN always carries the full host.
+    host.length <= 64 ? `/CN=${host}` : '/O=Seti sandbox',
     '-addext',
     `subjectAltName=DNS:${host}`,
     '-addext',

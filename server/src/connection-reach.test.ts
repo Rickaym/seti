@@ -24,7 +24,7 @@ import { USER_AUTH } from './test-auth.js'
 import { clearConnections, keyConnection } from './test-connections.js'
 
 const FIRST = 'first.example.com'
-const MOVED = 'moved.example.com'
+const MOVED = 'moved-monitoring-workspace.germanywestcentral.prometheus.monitor.example.com'
 
 const available = (() => {
   try {
