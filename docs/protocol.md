@@ -650,8 +650,8 @@ between two steps; an interrupt; a hook at subagent start.
   Settings item that opens Settings, Runtimes; it comes first when it is the agent's own. The
   start box's and a role's model list show it the same way, so a list never just gets shorter.
   Settings, Runtimes, the model lists and an agent's Session settings show each runtime's mark
-  (Claude Code and Gemini their providers' marks, Codex and custom endpoints plain icons) in the
-  text colour beside its name.
+  in the text colour beside its name. Codex uses its cloud mark, including on agent badges.
+  Custom endpoints use plain icons.
 - RT-22: The control room MUST tell the user once when a runtime that is on cannot start. At its
   start, and each minute after while a runtime it installs there is still installing, it compares
   each runtime with what it last saw, kept across restarts: a failure it has not told about yet
