@@ -9,6 +9,7 @@ test('on a phone the message box is raised above the chat, in light and dark', a
   await expect(box).toBeVisible()
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme })
+    await expect(page.locator('html')).toContainClass(scheme)
     await expect(box).toHaveCSS('background-color', await tokenColour(page, '--surface-raised'))
     await expect(box).toHaveCSS('border-top-width', '0px')
     const shadow = await box.evaluate((el) => getComputedStyle(el).boxShadow)

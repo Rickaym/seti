@@ -96,6 +96,7 @@ test('a framed agent with no PRs has a one-row header, and Link PR opens the pic
   await page.goto(`/#agents/${bareId}`)
   await expect(agentHeader(page).getByRole('heading', { name: bare, level: 2 })).toBeVisible()
   await openInGrid(page)
+  await expect(page.locator('[data-grid-item]')).toHaveCount(1)
   const headers = page.getByTestId('agent-header')
   await expect(headers.filter({ hasText: bare })).toBeVisible()
   await page.goto(`/#agents/${linkedId}`)
