@@ -44,6 +44,7 @@ describe("Seti's own copy of Codex", () => {
     const pin = registry.pin(build)
     const both = [installCodex('user', pin), installCodex('user', pin)]
     expect(await copyState(pin)).toEqual({ state: 'installing' })
+    expect(await copyState(pin, true)).toEqual({ state: 'ready', program: path.join(dirOf('1.0.1'), 'codex') })
     await Promise.all(both)
     const program = path.join(dirOf('1.0.1'), 'codex')
     expect(await copyState(pin)).toEqual({ state: 'ready', program })
