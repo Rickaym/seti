@@ -11,7 +11,7 @@ export const PLUGIN_SKILL = 'e2e-kit:release-notes'
 
 /** A local plugin folder holding one skill, so Claude Code lists it as `e2e-kit:release-notes`. */
 function writePlugin(): string {
-  const dir = path.join(paths.root, `plugin-${randomUUID().slice(0, 8)}`)
+  const dir = path.join(paths.home, '.local', 'share', `plugin-${randomUUID().slice(0, 8)}`)
   fs.mkdirSync(path.join(dir, '.claude-plugin'), { recursive: true })
   fs.writeFileSync(
     path.join(dir, '.claude-plugin', 'plugin.json'),
