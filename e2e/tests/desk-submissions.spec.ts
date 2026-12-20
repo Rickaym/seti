@@ -38,5 +38,8 @@ test('a submission starts a turn of its own, marked as from the person on the de
     })
 
   await page.goto(`/#agents/${id}`)
+  await expect(page.getByRole('main').getByText(/local sign-in \u00b7 Ask a question/)).toBeVisible()
+  await put('desk/enabled', { enabled: false })
+  await page.reload()
   await expect(page.getByRole('main').getByText('Written by "local sign-in" on the desk, not you')).toBeVisible()
 })
