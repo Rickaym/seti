@@ -815,6 +815,9 @@ describe("a Codex agent's mounts", () => {
     ])
     const login = path.join(make(root, 'codex-chatgpt'), 'auth.json')
     touch(login, '{}')
+    expect(find(codexLocks(layout({ codex: true, managedLogin: true }), undefined, login), auth)).toEqual([
+      { kind: 'ro-bind', src: path.join(taskDir, 'empty-file'), dest: auth },
+    ])
     expect(find(codexLocks(layout({ codex: true }), undefined, login), auth)).toEqual([
       { kind: 'bind', src: login, dest: auth },
     ])

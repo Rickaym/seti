@@ -1,7 +1,6 @@
 import {
   codexSettingsInput,
   loginNameInput,
-  loginParams,
   geminiSettingsInput,
   modelEndpointEdit,
   modelEndpointInput,
@@ -10,6 +9,7 @@ import {
   type RuntimesStatus,
 } from '@seti/shared'
 import { Hono } from 'hono'
+import { z } from 'zod'
 import { claudeStatus } from '../claude-status.js'
 import { beginCodexLogin, cancelLogin } from '../codex-account.js'
 import { changeLogin } from '../codex-logins.js'
@@ -35,6 +35,8 @@ function endpointNotes(endpoints: readonly ModelEndpoint[]): Record<string, stri
     }),
   )
 }
+
+const loginParams = z.object({ id: z.uuid() })
 
 export const runtimeRoutes = new Hono()
   .use('*', userOnly)

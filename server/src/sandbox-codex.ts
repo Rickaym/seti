@@ -110,11 +110,7 @@ export function userInstructions(layout: SandboxLayout): string | null {
  * settings are covered too, so only Seti's apply. The one file with content is the user's own
  * CLAUDE.md, read-only, as Codex's global instructions.
  */
-export function codexLocks(
-  layout: SandboxLayout,
-  hostConfig = HOST_CONFIG,
-  chatgpt = layout.managedLogin === true ? null : codexChatgptLogin(),
-): Mount[] {
+export function codexLocks(layout: SandboxLayout, hostConfig = HOST_CONFIG, chatgpt = codexChatgptLogin()): Mount[] {
   const empty = path.join(layout.taskDir, EMPTY_DIR)
   const blank = path.join(layout.taskDir, EMPTY_FILE)
   const home = homeInside(layout)
@@ -124,7 +120,7 @@ export function codexLocks(
   const auth = path.join(home, CODEX_DIR, 'auth.json')
   const own = userInstructions(layout)
   const lock = (dest: string): Mount => {
-    if (dest === auth && chatgpt !== null) {
+    if (dest === auth && layout.managedLogin !== true && chatgpt !== null) {
       // Writable so Codex can store the tokens it refreshes; the user chose to share this sign-in.
       return { kind: 'bind', src: chatgpt, dest }
     }
