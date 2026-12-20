@@ -16,10 +16,17 @@ const LIFECYCLE_MS = 60 * 60 * 1000
 const LIFECYCLE_DELAY_MS = 2 * 60 * 1000
 
 /** Deleting a task removes every worktree Seti made for it, so any of them may hold unsaved work. */
-async function uncommittedWork(task: Task): Promise<boolean> {
-  const worktrees = await taskLocation.worktrees(task.id)
-  const dirty = await Promise.all(worktrees.map(async (worktree) => hasLocalChanges(worktree.dir)))
-  return dirty.some(Boolean)
+async function worktreeRisk(task: Task): Promise<string | null> {
+  for (const { dir } of await taskLocation.worktrees(task.id)) {
+    try {
+      if (await hasLocalChanges(dir)) {
+        return 'a worktree has uncommitted changes'
+      }
+    } catch {
+      return 'a worktree could not be checked for local changes'
+    }
+  }
+  return null
 }
 
 /** Deletes a task with its files as the system, recording why. */
@@ -46,8 +53,9 @@ export async function disposeIdleTasks(days: number, at: Date = new Date()): Pro
   const cutoff = new Date(at.getTime() - days * DAY_MS).toISOString()
   const disposed: string[] = []
   for (const task of (await tasks.listAll()).filter((candidate) => idleSince(candidate, cutoff))) {
-    if (await uncommittedWork(task)) {
-      process.stdout.write(`retention: kept task ${task.id}, its worktree has uncommitted changes\n`)
+    const reason = await worktreeRisk(task)
+    if (reason !== null) {
+      process.stdout.write(`retention: kept task ${task.id}, ${reason}\n`)
       continue
     }
     await disposeTask(task, `Deleted task "${task.title}" after ${String(days)} days without activity`, {
@@ -77,8 +85,9 @@ async function expireArchived(at = Date.now()): Promise<ArchiveExpiryResult> {
   const { delete_after_days: days } = await archiveSettings.get()
   const result: ArchiveExpiryResult = { deleted: [], kept: [] }
   for (const task of await expiredArchives(days, at)) {
-    if (await uncommittedWork(task)) {
-      result.kept.push({ task_id: task.id, reason: 'a worktree has uncommitted changes' })
+    const reason = await worktreeRisk(task)
+    if (reason !== null) {
+      result.kept.push({ task_id: task.id, reason })
       continue
     }
     const summary = `Deleted archived agent "${task.title}" after ${String(days)} days in the archive`

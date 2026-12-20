@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { messages, repos, sql, tasks } from './db.js'
-import { hasLocalChanges } from './git.js'
+import * as git from './git.js'
 import { disposeIdleTasks } from './retention.js'
 import { auditEvents } from './store/audit.js'
 
@@ -39,7 +39,7 @@ async function task(
     id,
     title: `Task ${id}`,
     repo_id: fields.repo_id ?? null,
-    cwd: fields.cwd ?? '/tmp',
+    cwd: fields.cwd ?? root,
     worktree: fields.worktree ?? false,
     pr_urls: [],
   })
@@ -68,7 +68,7 @@ describe('disposeIdleTasks', () => {
     expect((await messages.page('stale', 10)).messages).toEqual([])
     const kept = await Promise.all(['fresh', 'open', 'unsaved', 'pinned'].map(async (id) => (await tasks.get(id))?.id))
     expect(kept).toEqual(['fresh', 'open', 'unsaved', 'pinned'])
-    expect(stdout).toHaveBeenCalledWith('retention: kept task unsaved, its worktree has uncommitted changes\n')
+    expect(stdout).toHaveBeenCalledWith('retention: kept task unsaved, a worktree has uncommitted changes\n')
     expect(await auditEvents.latest('task.deleted')).toMatchObject({
       actor: 'system',
       subject_id: 'stale',
@@ -76,14 +76,41 @@ describe('disposeIdleTasks', () => {
     })
     stdout.mockRestore()
   })
+
+  it('keeps existing worktrees when status fails or times out and still expires missing ones', async () => {
+    const failed = checkout('damaged')
+    fs.writeFileSync(path.join(failed, '.git', 'index'), 'corrupt')
+    const timeout = checkout('timeout')
+    const repo_id = 'repo-check'
+    await repos.insert({ id: repo_id, slug: 'e2e/check', path: failed, base_branch: 'main', created_at: '2026-01-01' })
+    for (const cwd of [failed, timeout, path.join(root, 'gone')]) {
+      await task(path.basename(cwd), '2026-01-01T00:00:00.000Z', { repo_id, cwd, worktree: true })
+    }
+    const inspect = git.hasLocalChanges
+    const check = vi.spyOn(git, 'hasLocalChanges').mockImplementation(async (dir) => {
+      if (dir === timeout) {
+        throw Object.assign(new Error('timed out'), { code: 'ETIMEDOUT' })
+      }
+      return inspect(dir)
+    })
+    try {
+      expect(await disposeIdleTasks(90, new Date('2026-09-27T00:00:00.000Z'))).toEqual(['gone'])
+      for (const id of ['damaged', 'timeout']) {
+        expect(await tasks.get(id)).toBeDefined()
+        expect((await messages.page(id, 10)).messages).toHaveLength(1)
+      }
+    } finally {
+      check.mockRestore()
+    }
+  })
 })
 
 describe('hasLocalChanges', () => {
-  it('tells clean checkouts from ones with changes, and says no when git cannot tell', async () => {
+  it('tells clean checkouts from ones with changes, and treats a missing worktree as empty', async () => {
     const clean = checkout('clean')
-    expect(await hasLocalChanges(clean)).toBe(false)
+    expect(await git.hasLocalChanges(clean)).toBe(false)
     fs.writeFileSync(path.join(clean, 'new.txt'), 'x')
-    expect(await hasLocalChanges(clean)).toBe(true)
-    expect(await hasLocalChanges(path.join(root, 'missing'))).toBe(false)
+    expect(await git.hasLocalChanges(clean)).toBe(true)
+    expect(await git.hasLocalChanges(path.join(root, 'missing'))).toBe(false)
   })
 })
