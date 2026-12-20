@@ -2,6 +2,9 @@ import type { Task, TaskAccessView } from '@seti/shared'
 import { effectiveAccess, storeOverride } from './agent-access.js'
 import { audit } from './audit.js'
 import { refuseDelegates } from './ea-guard.js'
+import { watchToolChanges } from './inherited-tools.js'
+import { enabledMcp } from './mcp-selection.js'
+import { enabledPlugins } from './plugins.js'
 import { sshKeysChanged } from './proxy-owner.js'
 import { signalWorkspaces } from './workspace/dir.js'
 
@@ -16,6 +19,9 @@ export async function resetTaskAccess(task: Task): Promise<TaskAccessView> {
   if (own.length === 0) {
     return view
   }
+  const refresh = !own.some((item) => item.kind === 'mcp' || item.kind === 'plugin')
+    ? null
+    : await watchToolChanges({ agent: task.id }, enabledMcp, enabledPlugins)
   for (const item of own) {
     await storeOverride(task, item.kind, item.id, null)
   }
@@ -37,5 +43,6 @@ export async function resetTaskAccess(task: Task): Promise<TaskAccessView> {
   if (own.some((item) => item.kind === 'ssh')) {
     await sshKeysChanged()
   }
+  await refresh?.()
   return effectiveAccess(task)
 }

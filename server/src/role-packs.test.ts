@@ -15,6 +15,7 @@ import { agentPathsOnDisk } from './agent-paths.js'
 import { createApp } from './app.js'
 import { removeTaskFiles } from './archive-files.js'
 import { tasks } from './db.js'
+import { livePacks } from './live-packs.js'
 import { sessionOptions, setupKey } from './session-spec.js'
 import { renderGuide, workspaceLine } from './seti-guide.js'
 import { userApi } from './test-api.js'
@@ -164,6 +165,21 @@ describe("an agent's role pack", () => {
     expect(catalog.some((item) => item.kind === 'pack' && item.id === leadId)).toBe(false)
     const turnOn = await send('PUT', `/tasks/${task.id}/access`, { kind: 'pack', id: leadId, enabled: true })
     expect(turnOn.status).toBe(404)
+  })
+
+  it('updates reused sessions on role assignment, removal and reference changes', async () => {
+    const task = await newTask('Reused session')
+    const initial = await livePacks(task.id)
+    await setRole(task.id, leadId)
+    const role = await livePacks(task.id, initial.stamp)
+    expect(role.note).toContain(LEAD_TEXT)
+    expect((await livePacks(task.id, role.stamp)).note).toBeNull()
+    await setRole(task.id, null)
+    const removed = await livePacks(task.id, role.stamp)
+    expect(removed.note).toContain('No role or reference packs')
+    const notes = await newPack('New notes', 'Verify on staging.', 'reference')
+    await send('PUT', `/tasks/${task.id}/context-packs`, { pack_ids: [notes.id] })
+    expect((await livePacks(task.id, removed.stamp)).note).toContain('Verify on staging.')
   })
 
   it('stands after the guide and before reference packs, and restarts the session when it changes', async () => {

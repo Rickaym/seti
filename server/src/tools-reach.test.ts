@@ -7,9 +7,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { setTaskAccess } from './agent-access.js'
 import { createApp } from './app.js'
 import type * as Capabilities from './capabilities.js'
+import { setProfileAccess } from './credential-profiles.js'
 import { messages, tasks } from './db.js'
 import { runTurn, sessionState } from './runner.js'
 import { auditEvents } from './store/audit.js'
+import { profiles } from './store/credentials.js'
 import { mcpDefaults } from './store/mcp.js'
 import { setiPlugins } from './store/plugins.js'
 
@@ -121,6 +123,26 @@ function snapshotOf(servers: McpServer[]): CapabilitiesSnapshot {
 }
 
 describe('a server the user turns on for a running agent', () => {
+  it('refreshes inherited MCP access without a new message', async () => {
+    const task = await newTask()
+    const profile = await profiles.create('Tracker team')
+    await tasks.setProfile(task.id, profile.id)
+    await runTurn(task.id, 'first')
+    await vi.waitFor(async () => {
+      expect((await tasks.get(task.id))?.session_id).toBe('conversation-first')
+    })
+    await setProfileAccess(profile.id, { kind: 'mcp', id: 'tracker', enabled: true })
+    await vi.waitFor(
+      async () => {
+        expect((await notes(task.id)).map((note) => note.error)).toContain(
+          'Restarted to load tracker; conversation kept',
+        )
+      },
+      { timeout: 8000 },
+    )
+    expect(sdk.fake.last?.options.resume).toBe('conversation-first')
+  })
+
   it('restarts an idle process with it, keeping the conversation, and tells both sides once', async () => {
     const task = await idleAgent()
     const before = sdk.fake.sessions.length

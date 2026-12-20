@@ -18,6 +18,7 @@ import { audit } from './audit.js'
 import { capabilityCache } from './capabilities.js'
 import { tasks } from './db.js'
 import { refuseAgent } from './ea-guard.js'
+import { watchToolChanges } from './inherited-tools.js'
 import { isBorrowed, localServers, ownProjects, readHostConfig, tilde } from './mcp-borrowed.js'
 import { hostStates } from './mcp-host.js'
 import { mcpGone } from './mcp-presence.js'
@@ -26,7 +27,7 @@ import { probedServerProblem } from './runtimes/capabilities.js'
 import { DIRECT, type SettingsWrite } from './settings-write.js'
 import { credentialAccess } from './store/credential-access.js'
 import { mcpDefaults, taskMcpChoices } from './store/mcp.js'
-import { toolsChanged } from './tools-pending.js'
+import { type ToolChange, toolsChanged } from './tools-pending.js'
 import { signalWorkspaces } from './workspace/dir.js'
 
 const byName = (a: string, b: string) => a.localeCompare(b, 'en')
@@ -229,9 +230,13 @@ export async function setMcpDefault(
   refuseAgent('change which MCP servers agents get by default')
   const fallback = !localScope(null).borrowed(name)
   const before = (await mcpDefaults.all())[name] ?? fallback
+  const refresh = before === enabled ? null : await watchToolChanges({}, enabledMcp)
   await mcpDefaults.set(name, enabled, fallback, write.db)
   if (before !== enabled) {
-    await write.after(async () => mcpDefaultSaved(name, enabled))
+    await write.after(async () => {
+      await mcpDefaultSaved(name, enabled)
+      await refresh?.()
+    })
   }
   return mcpCatalog()
 }
@@ -280,4 +285,10 @@ export async function setTaskMcpChoices(task: Task, choices: McpChoices, actor: 
   if (changes.length > 0) {
     await toolsChanged(task, changes, `Changed the MCP servers from the next turn`)
   }
+}
+
+export async function enabledMcp(task: Task): Promise<ToolChange[]> {
+  return (await taskMcpServers(task.id, false))
+    .filter((server) => server.enabled)
+    .map((server) => ({ kind: 'mcp', id: server.name, name: server.name, on: true }))
 }

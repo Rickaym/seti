@@ -41,6 +41,17 @@ describe('the prompt row of a message a node sends', () => {
     expect(again).toMatchObject({ answer: { promptId: rows[0]?.id, text: 'Ship the fix' } })
   })
 
+  it('prefaces queued input when the role was removed, keeping the prompt row intact', async () => {
+    const id = await runningTask()
+    const next = { prompt: 'Continue', interrupted: false }
+    const result = await nodeLink.ask(id, 'prompt.open', { next, queued: true, packStamp: 'old' })
+    expect(result.text).toContain('No role or reference packs')
+    expect(result.text).toContain('Continue')
+    expect((await promptRows(id))[0]?.payload).toMatchObject({ text: 'Continue' })
+    const same = await nodeLink.ask(id, 'prompt.open', { next, queued: true, packStamp: result.packStamp })
+    expect(same.text).not.toContain('SETI updated')
+  })
+
   it('gets a row of its own for each message the node sends', async () => {
     const id = await runningTask()
     await controlPlane().receive(openAsk(id, 'First'))
