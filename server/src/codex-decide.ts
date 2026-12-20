@@ -255,8 +255,10 @@ export async function decideRuledCall(
     return byNoOne(direct)
   }
   const host = origin === 'host'
-  const rulesDecide = (await regimeOfTask(task)) !== 'user'
-  const ctx = await contextOf(task, rulesDecide && !host)
+  const regime = await regimeOfTask(task)
+  const rulesDecide = regime !== 'user'
+  // A classifier has not approved a Seti tool call that arrived without a matching approval.
+  const ctx = await contextOf(task, !host && (regime === 'rules' || regime === 'bypass'))
   const read = await readCall(call, ctx)
   const started = performance.now()
   const decision = heldBySafety(decideWithin(read, ctx))
