@@ -7,6 +7,7 @@ import { onShutdown } from './background.js'
 import { findBinary } from './binaries.js'
 import { errorText } from './error-text.js'
 import { addToAgent, clearAgent } from './ssh-keys.js'
+import { finishSshRefresh } from './ssh-refresh.js'
 
 export const SSH_AGENT_SOCKET = 'agent.sock'
 /** The pid of the ssh-agent Seti started in a folder, so a later start can stop one left behind. */
@@ -213,7 +214,7 @@ export async function sshAgentSocket(id: string, dir: string, keys: KeyLoader): 
 /** Loads every running agent's keys again, as after a key, login, host or access change. */
 export async function reloadSshAgents(): Promise<void> {
   const running = await Promise.all([...agents.values()].map(async (agent) => agent.catch(() => null)))
-  await Promise.all(running.map(async (agent) => (agent === null ? undefined : reload(agent))))
+  await finishSshRefresh(() => running.map(async (agent) => (agent === null ? undefined : reload(agent))))
 }
 
 export async function stopSshAgent(id: string): Promise<void> {

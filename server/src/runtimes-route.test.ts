@@ -143,7 +143,9 @@ describe('a new Codex agent', () => {
     await codexSettings.set({ ...CODEX_SETTINGS_DEFAULTS, enabled: true, program: program('codex', CODEX_PIN.version) })
     const bare = await start({ title: 'Port', prompt: 'port it', runtime: 'codex' })
     expect(bare.status).toBe(409)
-    expect(await bare.text()).toContain('has no OpenAI key')
+    const refusal = await bare.text()
+    expect(refusal).toContain('has no OpenAI key')
+    expect(refusal).toContain('Seti-managed Codex program')
     await keyConnection('runtimes_pending', 'not-a-key', {
       hosts: ['api.openai.com'],
       profile_ids: [DEFAULT_PROFILE_ID],

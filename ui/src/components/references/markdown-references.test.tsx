@@ -45,13 +45,12 @@ describe('references in Markdown', () => {
     expect(html).not.toContain(String.fromCodePoint(0x2026))
   })
 
-  it('ends with a Sources list holding each source once, as links that copy as their URL', () => {
+  it('counts unique sources without expanding the links', () => {
     const html = render(`A [fix](${PR}), again ${PR}, and ${SLACK}.`)
-    expect(html.match(/data-source="/g)).toHaveLength(2)
     expect(html).toContain('aria-label="Sources"')
-    expect(html).toContain(`data-link-url="${PR}"`)
-    expect(html).toContain('github.com')
-    expect(html).toContain('acme.slack.com')
+    expect(html).toContain('aria-expanded="false"')
+    expect(html.replaceAll('<!-- -->', '')).toContain('2 sources')
+    expect(html).not.toContain('data-source="')
   })
 
   it('shows no Sources list without references', () => {

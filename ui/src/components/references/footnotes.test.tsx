@@ -29,15 +29,22 @@ describe('footnotes in a message', () => {
   })
 
   it('give two messages with the same footnotes no shared ids', () => {
-    const html = render(FOOTNOTED) + render(FOOTNOTED)
-    expect(html).not.toMatch(/\sid="/)
+    const html = renderToStaticMarkup(
+      <TooltipProvider>
+        <Markdown text={FOOTNOTED} />
+        <Markdown text={FOOTNOTED} />
+      </TooltipProvider>,
+    )
+    const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1])
+    expect(new Set(ids).size).toBe(ids.length)
   })
 
-  it('render as numbered marks with the footnote words in the Sources list', () => {
+  it('render as numbered marks with footnote details hidden until expanded', () => {
     const html = render(FOOTNOTED)
     expect(html).toContain('data-reference="1"')
     expect(html).toContain('data-reference="2"')
-    expect(html).toContain(`data-link-url="${SLACK}"`)
-    expect(html).toContain('Standup notes, 24 November')
+    expect(html).toContain('aria-expanded="false"')
+    expect(html).toContain('aria-label="Source 2: Standup notes, 24 November"')
+    expect(html).not.toContain('data-source="')
   })
 })

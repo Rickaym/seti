@@ -45,7 +45,7 @@ import { MODEL_ENDPOINTS } from './schema-model-endpoints.js'
 import { MOD_UPDATES_WAIT } from './schema-mods-runtime.js'
 import { MOD_DOCUMENTS, WEATHER_LOOKUPS_OFF } from './schema-mods.js'
 import { NETWORK_HOSTS } from './schema-network-hosts.js'
-import { NODE_CURSORS, NODE_PROMPTS } from './schema-node.js'
+import { NODE_CURSORS, NODE_PROMPTS, NODE_PROMPT_PACK_STAMP } from './schema-node.js'
 import { NOTIFY_SCOPE, PUSH_DELIVERY } from './schema-notifications.js'
 import { POLICY_SHADOW, STARTER_RULE_DECLINES } from './schema-policy.js'
 import { PR_LIST_CACHE, TASK_PR_QUIET_UNTIL } from './schema-prs.js'
@@ -252,4 +252,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 230, name: 'network_hosts', sql: NETWORK_HOSTS },
   { version: 232, name: 'desk_card_answers', sql: DESK_CARD_ANSWERS },
   { version: 233, name: 'change_request_applying', sql: CHANGE_REQUEST_APPLYING },
+  { version: 234, name: 'node_prompt_pack_stamp', sql: NODE_PROMPT_PACK_STAMP },
 ]

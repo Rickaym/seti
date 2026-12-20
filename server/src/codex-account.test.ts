@@ -71,7 +71,7 @@ describe('ChatGPT sign-in for Codex', () => {
     const id = status.activeLogin ?? ''
     expect(id).not.toBe('')
     await requireRuntime('codex', DEFAULT_PROFILE_ID)
-    await expect(requireRuntime('codex', 'other')).rejects.toThrow()
+    await expect(requireRuntime('codex', 'other')).rejects.toThrow('only to the Default credential')
     expect(await accountToken('other', id)).toBeNull()
     expect((await accountToken(DEFAULT_PROFILE_ID, id))?.access_token).toBe(rotated)
     expect(JSON.stringify(await secretRows.withPrefix('codex_login:'))).not.toContain(rotated)
