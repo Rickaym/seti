@@ -10,6 +10,7 @@ import type { ReactNode } from 'react'
 import { AccessSummary } from '@/panels/access/TaskAccess'
 import { AgentPermissions } from '@/panels/tasks/AgentPermissions'
 import { TaskBypass } from '@/panels/tasks/BypassToggle'
+import { CodexApprovals } from '@/panels/tasks/CodexApprovals'
 import { RolePicker, type RoleOwner } from '@/panels/tasks/RolePicker'
 import { TaskIsolation } from '@/panels/tasks/SandboxToggle'
 import { CompactionRow } from '@/panels/tasks/SessionFields'
@@ -115,6 +116,13 @@ type TabEntry = Extract<AgentSettingEntry, { place: AgentSettingTab }>
 /** The settings of one tab, in the registry's order, each in its row with the registry's label. */
 export function SettingRows({ tab, context }: { tab: AgentSettingTab; context: RowContext }) {
   return AGENT_SETTING_ENTRIES.filter((entry): entry is TabEntry => entry.place === tab).map((entry) => {
+    if (entry.id === 'bypass' && context.task.runtime === 'codex') {
+      return (
+        <Row key={entry.id} label="Codex approvals" stack warn={false}>
+          <CodexApprovals />
+        </Row>
+      )
+    }
     const row = ROWS[entry.id](context)
     return row === null ? null : (
       <Row key={entry.id} label={entry.label} warn={row.warn ?? false} stack={row.stack ?? false}>

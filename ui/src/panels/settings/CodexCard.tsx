@@ -87,7 +87,11 @@ function CodexForm({ status }: { status: CodexStatus }) {
           disabled={busy}
           onCheckedChange={(on) => void put({ evaluator_decides: on })}
           label="Rules"
-          hint={rulesDecide ? 'Ask me about every Codex call again' : 'Let allow rules answer Codex calls'}
+          hint={
+            rulesDecide
+              ? 'Ask me about every Codex call again'
+              : 'Let rules decide for all Codex agents, including pending calls'
+          }
         />
       </SettingRow>
       <CodexAdvanced
