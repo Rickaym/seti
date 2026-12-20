@@ -6,7 +6,7 @@ import { closeList, groupNames, openList, pickOption } from './support/select.js
 
 test.use({ allowedHttpStatuses: [409], failureToasts: true })
 
-const CODEX_HINT = 'Codex: sandboxed; asks unless your rules allow.'
+const CODEX_HINT = 'Codex is sandboxed. Rules decide which calls run.'
 
 /** The runtime groups the model list shows, read with the list open and closed again after. */
 async function groupsOf(page: Page) {

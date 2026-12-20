@@ -10,6 +10,7 @@ import { useRuntimes } from '@/hooks/useRuntimes'
 import { keepFocus } from '@/lib/keep-focus'
 import { cn } from '@/lib/utils'
 import { TaskBypass } from '@/panels/tasks/BypassToggle'
+import { CodexApprovals } from '@/panels/tasks/CodexApprovals'
 import { ModelMenu } from '@/panels/tasks/ModelMenu'
 import type { CommandHost } from '@/panels/tasks/commands/types'
 import { useBypassOn } from '@/panels/tasks/use-bypass-on'
@@ -85,8 +86,30 @@ export function ModelPill({ host }: { host: CommandHost }) {
   )
 }
 
-/** Whether the agent asks before tools or runs them under Bypass, with the Bypass switch. */
+/** Show the approval policy and controls available to this runtime. */
 export function ModePill({ host }: { host: CommandHost }) {
+  return host.task.runtime === 'codex' ? <CodexMode /> : <BypassMode host={host} />
+}
+
+function CodexMode() {
+  const rules = useRuntimes().data?.codex.settings.evaluator_decides
+  const policy = rules === true ? 'Rules decide' : 'Ask every time'
+  const label = rules === undefined ? 'Approvals' : policy
+  return (
+    <Popover>
+      <Hint text="Approvals for all Codex agents" side="top">
+        <PopoverTrigger asChild>
+          <Pill icon={<ShieldCheck aria-hidden />} label={label} aria-label={`Mode: ${label}`} iconWhenNarrow />
+        </PopoverTrigger>
+      </Hint>
+      <PopoverContent side="top" align="start" aria-label="Codex approvals" className="w-80 rounded-xl p-3">
+        <CodexApprovals />
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function BypassMode({ host }: { host: CommandHost }) {
   const { task, onChanged } = host
   const bypass = useBypassOn(task.bypass_until)
   const caps = useCapabilities(task)

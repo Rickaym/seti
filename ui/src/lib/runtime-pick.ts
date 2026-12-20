@@ -16,7 +16,7 @@ export const DEFAULT_PICK: RuntimePick = { runtime: DEFAULT_RUNTIME, model: null
 const START_HINTS: Record<StoredRuntime, ((rulesDecide: boolean) => string) | null> = {
   claude: null,
   codex: (rulesDecide) =>
-    rulesDecide ? 'Codex: sandboxed; asks unless your rules allow.' : 'Codex: sandboxed; asks before each call.',
+    rulesDecide ? 'Codex is sandboxed. Rules decide which calls run.' : 'Codex: sandboxed; asks before each call.',
   gemini: (rulesDecide) =>
     rulesDecide
       ? 'Gemini: sandboxed; cat, ls, grep run unasked.'
