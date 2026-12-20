@@ -119,3 +119,10 @@ export interface AccessSavePreview {
   own_hosts_cleared: number
   fingerprint: string
 }
+
+export const profileLoginInput = z.object({ runtime: z.enum(['claude', 'codex']), id: z.uuid().nullable() })
+export interface ProfileLogins {
+  claude: string | null
+  codex: string | null
+  choices: Record<'claude' | 'codex', { id: string; name: string }[]>
+}

@@ -108,8 +108,8 @@ export async function codexStatus(): Promise<CodexStatus> {
 function missingCodexKey(profileId: string, managed: boolean): string {
   const message =
     "The agent's credential has no OpenAI key. In Connections, assign this credential an OpenAI connection with a saved header key for api.openai.com."
-  if (profileId !== DEFAULT_PROFILE_ID) {
-    return `${message} ChatGPT logins saved in Seti apply only to the Default credential. Switching credentials also changes agent access.`
+  if (managed && profileId !== DEFAULT_PROFILE_ID) {
+    return `${message} You can also assign a saved ChatGPT login in Credentials under Runtime accounts.`
   }
   return managed
     ? `${message} You can also sign in to ChatGPT in the Codex settings.`

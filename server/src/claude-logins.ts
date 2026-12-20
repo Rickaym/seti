@@ -5,6 +5,7 @@ import { audit } from './audit.js'
 import {
   aboutOf,
   fingerprint,
+  CONNECTOR_SCOPE,
   identityOf,
   readHostLogin,
   tokenKey,
@@ -21,6 +22,7 @@ import { errorText } from './error-text.js'
 import { HttpError } from './http.js'
 import { sealedSecrets, secret } from './secrets.js'
 import { loginRows, type LoginRow } from './store/claude-logins.js'
+import { requireUnassigned } from './store/profile-logins.js'
 
 const CHECK_MS = 5000
 
@@ -275,6 +277,7 @@ export async function removeLogin(id: string): Promise<void> {
     if (host !== null && ownerOf(host) === row.identity) {
       throw new HttpError(409, `${row.name} is the login in use; switch to another one first`)
     }
+    await requireUnassigned('claude', id)
     await loginRows.delete(id)
     await sealedSecrets.remove(slotName(id))
     savedPrints.delete(id)
@@ -377,6 +380,16 @@ export async function switchLogin(id: string): Promise<SwitchResult> {
 export async function savedAccessToken(identity: string): Promise<string | null> {
   const row = await loginRows.byIdentity(identity)
   const token = row === undefined ? undefined : (await openSlot(row.id))?.oauth.accessToken
+  return typeof token === 'string' && token !== '' ? token : null
+}
+
+export async function assignedClaudeToken(id: string, connector: boolean) {
+  const slot = await openSlot(id)
+  const scopes = slot?.oauth.scopes
+  if (connector && (!Array.isArray(scopes) || !scopes.includes(CONNECTOR_SCOPE))) {
+    return null
+  }
+  const token = slot?.oauth.accessToken
   return typeof token === 'string' && token !== '' ? token : null
 }
 

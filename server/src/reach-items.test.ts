@@ -267,6 +267,11 @@ describe('the reasons of an agent reach', () => {
     })
   })
 
+  it('shows saved runtime accounts without exposing the account identity', () => {
+    const list = items({ facts: { model: { kind: 'chatgpt' }, provider: 'OpenAI' } })
+    expect(find(list, 'model')).toMatchObject({ state: 'on', source: 'credential', detail: 'Saved ChatGPT login' })
+  })
+
   it('gives the model, GitHub and each connection what their proxy routes counted', () => {
     const use = (requests: number) => ({ requests, writes: 1, last_day: '2026-12-12' })
     const connections = [{ id: 'c1', name: 'vendor', hosts: ['api.vendor.test'] }]

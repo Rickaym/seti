@@ -109,7 +109,7 @@ export function CodexAccount({ status }: { status: CodexStatus }) {
         description={
           own
             ? 'Select the Seti-managed Codex program to sign in.'
-            : 'New sessions on the default credential use the selected login. Existing sessions keep their login.'
+            : 'Default uses the selected login for new sessions. Assign saved logins to other profiles in Credentials.'
         }
       >
         <RefreshLimits retryAt={null} />

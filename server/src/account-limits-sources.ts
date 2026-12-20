@@ -15,6 +15,7 @@ import { loginRows } from './store/claude-logins.js'
 import { codexSettings } from './store/codex-settings.js'
 import { geminiSettings } from './store/gemini-settings.js'
 import { endpointRows } from './store/model-endpoints.js'
+import { profileAccounts } from './store/profile-logins.js'
 import { sandboxPolicy } from './store/sandbox.js'
 
 /** The key of the login Claude Code on this machine uses now; null when it is signed out. */
@@ -48,25 +49,35 @@ export async function claudeAccounts(status: AccountStatus, hostKey: string | nu
 }
 
 interface Signing {
+  profiles: Awaited<ReturnType<typeof profileAccounts>>
   codex: AccountLimit[]
   hostKey: string | null
   tokenSince: string | null
   sandboxOn: boolean
 }
 
+function claudeAccount(task: Task, signing: Signing): string | null {
+  const assigned = signing.profiles.get(`claude:${task.profile_id}`)
+  const sandboxed = task.sandbox && signing.sandboxOn
+  if ((sandboxed || task.unsandboxed_proxy) && assigned !== undefined) {
+    return assigned.identity === null ? null : claudeKey(assigned.identity)
+  }
+  return sandboxed && signing.tokenSince !== null ? CLAUDE_TOKEN_ACCOUNT : signing.hostKey
+}
+
 /** The key of the account an agent signs in with, or null when it has none to sign in with. */
 async function accountOf(task: Task, signing: Signing): Promise<string | null> {
   if (task.runtime === 'claude') {
-    const sandboxed = task.sandbox && signing.sandboxOn
-    return sandboxed && signing.tokenSince !== null ? CLAUDE_TOKEN_ACCOUNT : signing.hostKey
+    return claudeAccount(task, signing)
   }
   const endpoint = task.runtime === 'codex' ? customEndpointName(task.requested_model) : null
   if (endpoint !== null) {
     return `endpoint:${endpoint}`
   }
   if (task.runtime === 'codex') {
+    const login = signing.profiles.get(`codex:${task.profile_id}`)?.login_id ?? null
     const selected =
-      signing.codex.find((row) => row.in_use && task.profile_id === DEFAULT_PROFILE_ID) ??
+      signing.codex.find((row) => (task.profile_id === DEFAULT_PROFILE_ID ? row.in_use : row.login_id === login)) ??
       signing.codex.find((row) => row.login_id === null)
     if (selected !== undefined) {
       return selected.key
@@ -82,7 +93,13 @@ export async function limitAgents(
   tokenSince: string | null,
   codex: AccountLimit[] = [],
 ): Promise<LimitAgent[]> {
-  const signing = { codex, hostKey, tokenSince, sandboxOn: (await sandboxPolicy.get()).enabled }
+  const signing = {
+    profiles: await profileAccounts(),
+    codex,
+    hostKey,
+    tokenSince,
+    sandboxOn: (await sandboxPolicy.get()).enabled,
+  }
   const live = await tasks.list()
   const accounts = await Promise.all(live.map(async (task) => accountOf(task, signing)))
   return live.flatMap((task, i) => {

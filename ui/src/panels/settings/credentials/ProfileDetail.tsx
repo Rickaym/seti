@@ -11,6 +11,7 @@ import { ProfileAgents } from './ProfileAgents'
 import { ProfileAws } from './ProfileAws'
 import { ProfileConnections } from './ProfileConnections'
 import { ProfileGitHub } from './ProfileGitHub'
+import { ProfileLoginsCard } from './ProfileLoginsCard'
 import { ProfileSshHosts } from './ProfileSshHosts'
 import { ProfileTitle } from './ProfileTitle'
 
@@ -101,6 +102,7 @@ export function ProfileDetail({
       }
     >
       <div className="space-y-4">
+        <ProfileLoginsCard key={profile.id} profile={profile} onChanged={reload} />
         <ProfileGitHub profile={profile} onChanged={reload} />
         <ProfileAws
           key={`${profile.id}:${profile.aws.updated_at ?? ''}`}

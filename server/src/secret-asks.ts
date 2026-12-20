@@ -3,6 +3,7 @@ import { taskSsh } from './agent-access.js'
 import { profileAws, taskAws } from './aws-access.js'
 import { awsBroker } from './aws-credentials.js'
 import { claudeCredential, connectorCredential } from './claude-credential.js'
+import { assignedClaudeToken } from './claude-logins.js'
 import { accountToken } from './codex-account.js'
 import { taskConnections } from './connection-egress.js'
 import { connectionToken } from './connection-values.js'
@@ -16,6 +17,7 @@ import { mcpTokens } from './sandbox-mcp.js'
 import { hostKeys } from './ssh-files.js'
 import { masterLogins } from './ssh-passwords.js'
 import { noteRefusal } from './ssh-refusals.js'
+import { assignedLogin } from './store/profile-logins.js'
 
 async function taskOf(taskId: string) {
   const task = await tasks.get(taskId)
@@ -39,9 +41,20 @@ async function mint(
 ): Promise<string | null> {
   switch (ask.kind) {
     case 'claude':
+    case 'connector': {
+      const profile = (await taskOf(taskId)).profile_id
+      const id = await assignedLogin(profile, 'claude')
+      if (ask.kind === 'connector') {
+        return id === null ? connectorCredential() : assignedClaudeToken(id, true)
+      }
+      if (id !== null) {
+        return ask.login === `profile:${id}` ? assignedClaudeToken(id, false) : null
+      }
+      if (ask.login?.startsWith('profile:') === true) {
+        return null
+      }
       return (await claudeCredential(ask.login))?.token ?? null
-    case 'connector':
-      return connectorCredential()
+    }
     case 'github': {
       const task = await taskOf(taskId)
       return agentToken(task.profile_id, ask.owner ?? tokenOwner(task))

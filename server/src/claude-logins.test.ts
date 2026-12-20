@@ -4,6 +4,8 @@ import type * as Sdk from '@anthropic-ai/claude-agent-sdk'
 import type { AccountStatus, ClaudeLogin } from '@seti/shared'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { asAgent } from './access.js'
+import { limitAgents } from './account-limits-sources.js'
+import { claudeKey } from './account-limits.js'
 import { createApp } from './app.js'
 import { claudeCredential } from './claude-credential.js'
 import {
@@ -15,9 +17,14 @@ import {
   switchLogin,
 } from './claude-logins.js'
 import { sql, tasks } from './db.js'
+import { proxyGrant } from './proxy-grant.js'
+import { secretAnswers } from './secret-asks.js'
 import { setupKey } from './session-spec.js'
 import { auditEvents } from './store/audit.js'
+import { loginRows } from './store/claude-logins.js'
+import { profiles } from './store/credentials.js'
 import { secretRows } from './store/secrets.js'
+import { setUnsandboxedProxy } from './store/task-proxy.js'
 import { userApi } from './test-api.js'
 import { EA_AUTH, USER_AUTH } from './test-auth.js'
 
@@ -119,6 +126,42 @@ afterEach(async () => {
 })
 
 describe('saved Claude logins', () => {
+  it('uses the assigned login only through the profile proxy and revokes it on removal', async () => {
+    signIn(WORK, 'work')
+    const work = await saveCurrentLogin('Assigned')
+    signIn(HOME, 'home')
+    const qa = await profiles.create('QA login')
+    const url = `/credentials/profiles/${qa.id}/logins`
+    const body = { runtime: 'claude', id: work.id }
+    expect((await send(EA, 'PUT', url, body)).status).toBe(403)
+    expect((await send(USER, 'PUT', url, { ...body, runtime: 'codex' })).status).toBe(404)
+    expect((await send(USER, 'PUT', url, body)).status).toBe(200)
+    await tasks.insert({
+      id: 'profile-test',
+      title: 'QA',
+      profile_id: qa.id,
+      repo_id: null,
+      cwd: '/tmp',
+      worktree: false,
+      pr_urls: [],
+    })
+    await setUnsandboxedProxy('profile-test', true)
+    expect(await limitAgents('host', null)).toContainEqual({
+      id: 'profile-test',
+      title: 'QA',
+      account: claudeKey((await loginRows.get(work.id))?.identity ?? ''),
+    })
+    const task = await tasks.get('profile-test')
+    if (task === undefined) {
+      throw new Error('Missing test task')
+    }
+    const { grant } = await proxyGrant(task)
+    const mint = async () => secretAnswers['secret.mint'](task.id, { kind: 'claude', login: grant.login })
+    expect((await mint()).token).toBe(WORK.access)
+    await expect(removeLogin(work.id)).rejects.toThrow('credential profiles')
+    expect((await send(USER, 'PUT', url, { runtime: 'claude', id: null })).status).toBe(200)
+    expect((await mint()).token).toBeNull()
+  })
   it('captures the login in use under a name, once, without its tokens leaving the server', async () => {
     signIn(WORK, 'work')
     const work = await data<ClaudeLogin>('POST', '/account/logins', { name: 'Work' })
