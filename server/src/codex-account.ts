@@ -5,6 +5,7 @@ import { DEFAULT_PROFILE_ID } from '@seti/shared'
 import { z } from 'zod'
 import { copyState } from './codex-install.js'
 import { userOnly, saveLogin, savedLogin, rotateLogin, checkName, codexAudit } from './codex-logins.js'
+import { CODEX_PIN } from './codex-pin.js'
 import { HttpError } from './http.js'
 import { OWNED_ROOTS, removeOwnedDir } from './owned-dirs.js'
 import { JsonRpc } from './runtimes/json-rpc.js'
@@ -35,7 +36,8 @@ async function program() {
   if (!settings.enabled || settings.program !== null) {
     throw new HttpError(409, 'Enable the Seti-managed Codex program to sign in with ChatGPT.')
   }
-  const copy = await copyState()
+  // The first limits refresh races startup verification. Do not cache that as a provider failure.
+  const copy = await copyState(CODEX_PIN, true)
   if (copy.state !== 'ready') {
     throw new HttpError(409, 'Wait for Codex to finish installing.')
   }

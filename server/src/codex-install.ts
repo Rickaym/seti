@@ -29,7 +29,10 @@ const failureOf = (e: unknown): CodexInstallFailure =>
 const wantsCopy = (settings: CodexSettings) => settings.enabled && settings.program === null
 
 /** Where Seti's own copy of the pinned version stands. */
-export async function copyState(pin: CodexPin = CODEX_PIN): Promise<CopyState> {
+export async function copyState(pin: CodexPin = CODEX_PIN, waitForInstall = false): Promise<CopyState> {
+  if (waitForInstall) {
+    await running.get(pin.version)
+  }
   if (running.has(pin.version)) {
     return { state: 'installing' }
   }
