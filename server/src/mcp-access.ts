@@ -7,6 +7,7 @@ import {
   type TaskMcpServer,
 } from '@seti/shared'
 import { sandboxed } from './aws-access.js'
+import { bearerTargets } from './mcp-bearers.js'
 import { ownProjects, readHostConfig, taskBorrowedServers } from './mcp-borrowed.js'
 import { hostedNames } from './mcp-host.js'
 import { mcpCatalog, serverProblems, taskMcpServers, unloadable } from './mcp-selection.js'
@@ -32,7 +33,7 @@ async function sandboxGaps(task: Task): Promise<(name: string, config: unknown) 
 
 /** Why a sandbox would leave each configured server out, whether or not the agent runs in one. */
 async function gapsInSandbox(task: Task): Promise<(name: string, config: unknown) => SandboxGap | null> {
-  const signedIn = signedInServers()
+  const signedIn = new Set([...signedInServers(), ...(await bearerTargets(task.id)).map(({ name }) => name)])
   const hosted = new Set(await hostedNames())
   const covered = headerCovers(await grantedConnections(task))
   return (name, config) =>

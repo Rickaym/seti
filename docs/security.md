@@ -978,7 +978,7 @@ EA at all.
 A sandboxed agent's Claude Code config holds only the MCP servers that carry no value of their
 own. A server with keys in its headers or variables enters as its transport and URL only, and only
 when the egress proxy adds the keys: you signed in to it with OAuth on the host, or the agent's
-credential has a connection with a header for its host. A server URL can carry a key as well, so
+credential has a connection with a header for its host, or the operator pinned its bearer as described below. A server URL can carry a key as well, so
 Seti reads it. A user name or password in the URL, or a query parameter whose name says it holds a
 credential (key, token, secret, auth, password, signature, session, cookie and the like) or whose
 value has a known credential's shape or is long and random, keeps the server out of the sandbox,
@@ -987,6 +987,17 @@ the sign-in by host and path, so the token still reaches the server. The agent's
 enabled server the sandbox leaves out as not in the sandbox, with the reason, which names the
 parameter and never its value. To use a server whose URL carries a key, put the key in a
 connection with a header for the server's host instead.
+
+For a user-level HTTP server with a single static Authorization bearer header, the operator can
+pin its exact URL in `$SETI_HOME/mcp-bearers.json` (by default `~/.seti/mcp-bearers.json`).
+For example, use `{"tools":"https://tools.example.org/mcp"}`. Keep the token in the host's
+Claude configuration. Choose HTTPS on port 443 without a query, fragment or embedded credentials.
+Only enable this for a trusted endpoint. Anyone who can grant that server to an agent can give
+it use of the token. The task or its credential must explicitly enable the named server. A global
+default alone grants nothing. Reload tools after enabling it. Both Claude and Codex receive the
+transport and URL. The proxy checks the choice and endpoint for every request. Remove the pin
+or disable the server to stop new authenticated requests. Existing OAuth and connection rules
+still apply independently.
 
 ## MCP sign-ins that return to Seti
 

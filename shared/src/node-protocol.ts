@@ -141,6 +141,7 @@ export const proxyGrant = z.object({
   connections: z.array(grantConnection),
   /** host:port of the MCP servers the host signed in to that the agent may use. */
   mcp: z.array(z.string()),
+  mcpBearers: z.array(z.string()).optional(),
   deniedConnectors: z.array(z.string()),
   /** Every host the sandbox CA must sign for the agent's proxy. */
   caHosts: z.array(z.string()),

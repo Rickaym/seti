@@ -11,6 +11,7 @@ import { hostLoginKey } from './claude-logins.js'
 import { activeCodexLogin } from './codex-logins.js'
 import { grantConnections, taskConnections } from './connection-egress.js'
 import { ruleCaHosts } from './egress-rules.js'
+import { bearerTargets } from './mcp-bearers.js'
 import { connectorIds, taskDeniedServers } from './mcp-selection.js'
 import { endpointOf } from './model-endpoints.js'
 import { providerKeyConnection } from './provider-key.js'
@@ -83,6 +84,12 @@ export async function proxyGrant(
     PROVIDERS[provider].key === 'login'
       ? loginGrant(provider, connections, denied)
       : keyedGrant(provider, connections, denied, await endpointHostOf(task, runtime))
+  const targets = (await bearerTargets(task.id)).filter(({ name }) => !denied.has(name))
+  if (targets.length > 0) {
+    grant.mcpBearers = targets.map(({ name }) => name)
+    grant.mcp = [...new Set([...grant.mcp, ...targets.map(({ host }) => `${host}:443`)])]
+    grant.caHosts = [...new Set([...grant.caHosts, ...targets.map(({ host }) => host)])]
+  }
   if (runtime === 'codex' && grant.endpointHost === undefined && (await codexSettings.get()).program === null) {
     const login = await activeCodexLogin(task.profile_id)
     if (login !== null) {
