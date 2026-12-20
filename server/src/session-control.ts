@@ -72,11 +72,13 @@ export async function runTurn(taskId: string, prompt: string, options: TurnOptio
 export async function runTurnWhenIdle(
   taskId: string,
   prompt: string,
-  options: Pick<TurnOptions, 'from'> = {},
+  options: Pick<TurnOptions, 'from'> & { beforeSend?: () => Promise<boolean> } = {},
 ): Promise<TurnOutcome | 'busy'> {
   const message = { prompt, ...(options.from === undefined ? {} : { from: options.from }) }
   const outcome = await inLane(taskId, async () =>
-    isRunning(taskId) ? 'busy' : (await sendTurn(taskId, message, false)).outcome,
+    isRunning(taskId) || (options.beforeSend !== undefined && !(await options.beforeSend()))
+      ? 'busy'
+      : (await sendTurn(taskId, message, false)).outcome,
   )
   if (outcome !== 'busy') {
     await controlLink.settled(taskId)

@@ -314,7 +314,7 @@ export const tasks = {
     const rows = await db<{ id: string; archived: boolean; waits: boolean }[]>`UPDATE task
       SET status = 'interrupted', unseen = true, updated_at = ${now()}
       WHERE status = 'running' OR (status = 'interrupted' AND EXISTS (
-        SELECT 1 FROM resume_queue r WHERE r.task_id = task.id AND r.interrupted_at = task.updated_at
+        SELECT 1 FROM resume_queue r WHERE r.task_id = task.id
       )) RETURNING id, archived_at IS NOT NULL AS archived,
         (EXISTS (SELECT 1 FROM question q WHERE q.task_id = task.id AND q.status = 'open')
           OR EXISTS (SELECT 1 FROM permission_request p WHERE p.task_id = task.id AND p.state = 'pending')) AS waits`

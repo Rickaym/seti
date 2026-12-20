@@ -20,7 +20,8 @@ ALTER TABLE permission_request ADD COLUMN input_hash TEXT;
 export const RESUME_QUEUE = `
 CREATE TABLE resume_queue (
   task_id TEXT PRIMARY KEY REFERENCES task(id) ON DELETE CASCADE,
-  interrupted_at TEXT NOT NULL,
+  claim TEXT,
+  noted BOOLEAN NOT NULL DEFAULT false,
   kind TEXT CHECK (kind IN ('user', 'updates', 'wake')),
   background INTEGER NOT NULL
 );
