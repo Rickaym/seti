@@ -4778,6 +4778,11 @@ Optional and off by default: a maintenance session per agent that consolidates i
   of any other account once it reaches 80%, and its hint and the usage row's (API-45) list every
   account in one line.
 
+- LIM-5: Each saved ChatGPT login and the separate Codex host login show their plan windows
+  alongside the other accounts in LIM-1. Seti MUST read them through the pinned app-server in
+  a private home without switching logins. Settings, Runtimes uses the saved login controls and
+  usage meters of LIM-4. The window duration and reset come from Codex. Missing windows stay empty.
+
 ### 16.4 Usage analytics
 
 - ANL-1: Usage analytics MUST be off on a new install. Only the user turns it on or off, in

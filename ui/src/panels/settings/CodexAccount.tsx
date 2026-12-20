@@ -1,10 +1,13 @@
-import type { CodexStatus } from '@seti/shared'
-import { useState } from 'react'
-import { apiPost, errorText } from '@/api'
+import type { AccountLimit, CodexStatus } from '@seti/shared'
+import { Check, ExternalLink, LogIn, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { apiPost } from '@/api'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { refreshAccountLimits, reloadAccountLimits, useAccountLimits } from '@/hooks/useAccountLimits'
+import { useBusy } from '@/hooks/useBusy'
 import { refreshRuntimes } from '@/hooks/useRuntimes'
-import { toast } from '@/lib/toast'
+import { AccountUsage, RefreshLimits } from './AccountUsage'
+import { LoginRow, NameForm } from './LoginsCard'
 import { SettingRow } from './layout'
 
 interface DeviceLogin {
@@ -12,174 +15,154 @@ interface DeviceLogin {
   userCode: string
 }
 
-type Change = (action: string, name?: string) => Promise<boolean>
+async function change(action: string, name?: string) {
+  await apiPost(`/runtimes/codex/${action}`, name === undefined ? {} : { name })
+  refreshRuntimes()
+  reloadAccountLimits()
+}
 
-function LoginRow({
-  id,
-  name,
-  active,
-  busy,
-  change,
-}: {
-  id: string
-  name: string
-  active: boolean
-  busy: boolean
-  change: Change
-}) {
-  const [edit, setEdit] = useState<'rename' | 'remove' | null>(null)
-  const [label, setLabel] = useState(name)
-  const save = async (action: string) => {
-    if (await change(`logins/${id}/${action}`, action === 'rename' ? label : undefined)) {
-      setEdit(null)
-    }
-  }
+const actions = {
+  select: async ({ id }: { id: string }) => change(`logins/${id}/select`),
+  remove: async (id: string) => change(`logins/${id}/remove`),
+  rename: async (id: string, name: string) => change(`logins/${id}/rename`, name),
+}
+
+function DeviceStep({ login }: { login: DeviceLogin | null }) {
+  const { busy, run } = useBusy()
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      {edit === 'rename' ? (
-        <Input
-          aria-label="New login name"
-          className="w-40"
-          maxLength={40}
-          value={label}
-          onChange={(event) => {
-            setLabel(event.target.value)
-          }}
-        />
-      ) : (
-        <span className="break-all">
-          {name}
-          {active ? ' (active)' : ''}
-        </span>
-      )}
-      {edit === null ? (
-        <>
-          {!active && (
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => void save('select')}>
-              Use
-            </Button>
-          )}
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={busy}
-            onClick={() => {
-              setEdit('rename')
-            }}
-          >
-            Rename
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={busy}
-            onClick={() => {
-              setEdit('remove')
-            }}
-          >
-            Remove
-          </Button>
-        </>
+    <div className="flex flex-wrap items-center gap-3 px-3 py-2.5">
+      {login === null ? (
+        <span>Sign-in pending. Cancel to request another code.</span>
       ) : (
         <>
-          {edit === 'remove' && <span>Sessions using this login will lose access.</span>}
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => void save(edit)}>
-            {edit === 'rename' ? 'Save' : 'Confirm removal'}
+          <Button size="sm" variant="outline" asChild>
+            <a target="_blank" rel="noopener noreferrer" href={login.verificationUrl}>
+              <ExternalLink />
+              Open OpenAI
+            </a>
           </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              setEdit(null)
-            }}
-          >
-            Cancel
-          </Button>
+          <span>
+            Enter <code className="select-all font-semibold">{login.userCode}</code>. Keep this code private.
+          </span>
         </>
       )}
+      <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(async () => change('cancel'))}>
+        <X />
+        Cancel sign-in
+      </Button>
+    </div>
+  )
+}
+
+function noLogins(host: AccountLimit | undefined, status: CodexStatus) {
+  return host === undefined && (status.logins?.length ?? 0) === 0
+}
+
+function HostRow({ host }: { host: AccountLimit }) {
+  return (
+    <div className="grid gap-1 border-b border-border px-3 py-2.5">
+      <span className="flex items-center gap-2 text-sm font-semibold">
+        {host.label}
+        {host.in_use && (
+          <span className="flex items-center gap-1 text-meta text-success">
+            <Check className="size-3.5" />
+            In use
+          </span>
+        )}
+      </span>
+      <span className="text-muted-foreground">{host.detail} (host login)</span>
+      <AccountUsage name={host.label} loaded account={host} />
     </div>
   )
 }
 
 export function CodexAccount({ status }: { status: CodexStatus }) {
+  const { data } = useAccountLimits()
+  const { busy, run } = useBusy()
+  const [adding, setAdding] = useState(false)
   const [login, setLogin] = useState<DeviceLogin | null>(null)
-  const [name, setName] = useState('')
-  const [busy, setBusy] = useState(false)
   const pending = status.account === 'pending'
   const own = status.settings.program !== null
-  const change: Change = async (action, label) => {
-    setBusy(true)
-    try {
-      const reply = await apiPost<DeviceLogin>(`/runtimes/codex/${action}`, label === undefined ? {} : { name: label })
-      setLogin(action === 'login' ? reply : null)
-      setName('')
+  const limits = { accounts: data?.accounts.filter((row) => row.runtime === 'codex') ?? [], loaded: data !== undefined }
+  const host = limits.accounts.find((row) => row.key.startsWith('chatgpt:host:'))
+  const empty = noLogins(host, status)
+  const start = (name: string) =>
+    void run(async () => {
+      setLogin(await apiPost<DeviceLogin>('/runtimes/codex/login', { name }))
+      setAdding(false)
       refreshRuntimes()
-      return true
-    } catch (e) {
-      toast.error(errorText(e))
-      return false
-    } finally {
-      setBusy(false)
+    })
+  useEffect(() => {
+    if (status.account === 'connected') {
+      void refreshAccountLimits().catch(() => {
+        reloadAccountLimits()
+      })
+    } else {
+      reloadAccountLimits()
     }
-  }
-  const hint =
-    'New sessions on the default credential use the active ChatGPT plan before any API key. Existing sessions keep their login.'
+  }, [status.activeLogin, status.account])
   return (
-    <SettingRow
-      label="ChatGPT accounts"
-      stack
-      description={own ? 'Select the Seti-managed Codex program to use ChatGPT sign-in.' : hint}
-    >
-      <div className="flex flex-col gap-3">
-        {status.logins?.map((row) => (
-          <LoginRow
-            key={row.id}
-            {...row}
-            busy={busy || pending}
-            active={row.id === status.activeLogin}
-            change={change}
-          />
-        ))}
-        {pending ? (
-          <div className="flex flex-col items-start gap-2">
-            {login !== null ? (
-              <p>
-                Enter <code className="select-all font-semibold">{login.userCode}</code> on the{' '}
-                <a className="underline" target="_blank" rel="noopener noreferrer" href={login.verificationUrl}>
-                  OpenAI sign-in page
-                </a>
-                . Keep this code private.
-              </p>
-            ) : (
-              <p>Sign-in pending. Cancel to request another code.</p>
-            )}
-            <Button variant="outline" size="sm" disabled={busy} onClick={() => void change('cancel')}>
-              Cancel sign-in
-            </Button>
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center gap-2">
-            <Input
-              className="w-40"
-              aria-label="Login name"
-              placeholder="Login name"
-              maxLength={40}
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value)
+    <section aria-label="ChatGPT accounts" className="border-b border-border last:border-b-0">
+      <SettingRow
+        label="ChatGPT accounts"
+        stack
+        description={
+          own
+            ? 'Select the Seti-managed Codex program to sign in.'
+            : 'New sessions on the default credential use the selected login. Existing sessions keep their login.'
+        }
+      >
+        <RefreshLimits retryAt={null} />
+        {!pending && !adding && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy || own || status.binary === null}
+            onClick={() => {
+              setAdding(true)
+            }}
+          >
+            <LogIn />
+            Log in
+          </Button>
+        )}
+      </SettingRow>
+      {host !== undefined && <HostRow host={host} />}
+      {status.logins?.map((row) => (
+        <LoginRow
+          key={row.id}
+          login={row}
+          active={row.id === status.activeLogin}
+          limits={limits}
+          reading={null}
+          actions={actions}
+          detail={limits.accounts.find((a) => a.login_id === row.id)?.detail ?? 'ChatGPT'}
+        />
+      ))}
+      {!adding && !pending && empty && (
+        <p className="px-3 py-2.5 text-muted-foreground">
+          No saved logins yet. Log in with ChatGPT or use an OpenAI API key.
+        </p>
+      )}
+      {pending ? (
+        <DeviceStep login={login} />
+      ) : (
+        adding && (
+          <div className="flex flex-wrap items-center gap-3 px-3 py-2.5">
+            <NameForm
+              label="ChatGPT login name"
+              submit={start}
+              icon={<LogIn />}
+              busy={busy}
+              onCancel={() => {
+                setAdding(false)
               }}
-            />
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={busy || own || status.binary === null || name.trim() === ''}
-              onClick={() => void change('login', name)}
             >
               Sign in with ChatGPT
-            </Button>
+            </NameForm>
           </div>
-        )}
-      </div>
-    </SettingRow>
+        )
+      )}
+    </section>
   )
 }

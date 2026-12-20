@@ -44,6 +44,7 @@ export interface LimitAgent {
 }
 
 export interface LimitInputs {
+  codex?: AccountLimit[]
   logins: ClaudeAccount[]
   /** The live reading of the login in use, and why there is none when there is not. */
   host: { reading: LimitReading | null; note: string | null }
@@ -181,6 +182,7 @@ export function buildAccountLimits(inputs: LimitInputs): AccountLimit[] {
   return [
     ...inputs.logins.flatMap((login) => once(claudeLimit(login, inputs))),
     ...(inputs.token === null ? [] : once(tokenLimit(inputs.token.reading, inputs))),
+    ...(inputs.codex ?? []).flatMap((account) => once({ ...account, ...usersOf(account.key, inputs.agents) })),
     ...inputs.keyed.flatMap((account) => once(keyLimit(account, inputs.agents))),
   ].toSorted(nearestFirst)
 }

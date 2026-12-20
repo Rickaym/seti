@@ -119,7 +119,8 @@ async function dockerPlan(task: Task): Promise<ContainersPlan | null> {
 
 /** The folder of the program a Codex agent runs, which its sandbox mounts read-only. */
 async function codexFolders(): Promise<string[]> {
-  const program = await codexProgram()
+  // The executable alone cannot run code mode. Wait for the check before pinning its folder.
+  const program = await codexProgram(true)
   return program === null ? [] : [path.dirname(program)]
 }
 

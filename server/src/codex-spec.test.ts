@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { CODEX_SETTINGS_DEFAULTS } from '@seti/shared'
 import { afterAll, describe, expect, it, vi } from 'vitest'
+import * as install from './codex-install.js'
 import { CODEX_PIN } from './codex-pin.js'
 import { sql, tasks } from './db.js'
 import { launchPlan } from './launch-plan.js'
@@ -67,6 +68,20 @@ describe("a Codex agent's spec and plan", () => {
     expect(JSON.parse(key)).toMatchObject({ runtime: 'codex', codex: spec.vendor })
     await sql`UPDATE task SET requested_model = 'gpt-5.6-sol' WHERE id = ${ID}`
     expect(await setupKey(await taskOf())).not.toBe(key)
+  })
+
+  it('keeps the code mode host beside Codex when the sandbox starts during verification', async () => {
+    await codexSettings.set({ ...on, program: null })
+    const check = vi
+      .spyOn(install, 'copyState')
+      .mockResolvedValueOnce({ state: 'installing' })
+      .mockResolvedValue({ state: 'ready', program: PROGRAM })
+    try {
+      const plan = await launchPlan(await taskOf())
+      expect(plan.sandbox?.readOnly).toContain(path.dirname(PROGRAM))
+    } finally {
+      check.mockRestore()
+    }
   })
 
   it("mounts the program's folder read-only and keeps Anthropic out of its reach", async () => {

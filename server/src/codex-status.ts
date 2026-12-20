@@ -64,8 +64,13 @@ async function programNow(settings: CodexSettings): Promise<ProgramNow> {
 }
 
 /** The program a new Codex process starts, or null while Codex is off, installing or failed. */
-export async function codexProgram(): Promise<string | null> {
-  return (await programNow(await codexSettings.get())).program
+export async function codexProgram(waitForCheck = false): Promise<string | null> {
+  const settings = await codexSettings.get()
+  const now = waitForCheck ? await settledProgram(settings, INSTALL_WAIT_MS) : await programNow(settings)
+  if (waitForCheck && now.state === 'installing') {
+    throw new Error(whyNot(now))
+  }
+  return now.program
 }
 
 /**

@@ -218,3 +218,27 @@ export async function accountToken(profileId: string, id: string) {
   const fresh = await savedLogin(id)
   return fresh === null ? null : stored.parse(JSON.parse(fresh.auth)).tokens
 }
+
+/** Only pass the short-lived access token to an isolated client. Never rotate a host login here. */
+export async function readCodexLimits(tokens: { access_token: string; account_id: string }) {
+  const binary = await program()
+  fs.mkdirSync(home, { recursive: true, mode: 0o700 })
+  const dir = fs.mkdtempSync(path.join(home, 'limits-'))
+  try {
+    const active = client(binary, dir)
+    try {
+      await active.ready
+      await active.rpc.request('account/login/start', {
+        type: 'chatgptAuthTokens',
+        accessToken: tokens.access_token,
+        chatgptAccountId: tokens.account_id,
+      })
+      return await active.rpc.request('account/rateLimits/read', {})
+    } finally {
+      active.close()
+      await active.exited
+    }
+  } finally {
+    await removeOwnedDir(dir, 'codexAccount', [])
+  }
+}
