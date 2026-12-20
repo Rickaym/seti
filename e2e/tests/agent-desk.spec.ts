@@ -44,8 +44,14 @@ test('the owner drafts a desk in the agent settings, fixes a refused one and rem
   await row.getByRole('switch', { name: 'Desk on' }).click()
   await expect(row.getByTestId('desk-summary')).toHaveText('On, 1 action')
   expect((await apiData<AgentDesk>(page.request, `/tasks/${id}/desk`)).enabled).toBe(true)
-  await expect(page.getByRole('main').getByText('Desk on from the next turn')).toBeVisible()
+  await expect(page.getByRole('main').getByText('Shared desk', { exact: true })).toBeVisible()
 
+  const toggle = row.getByRole('switch', { name: 'Desk on' })
+  await toggle.click()
+  await expect(page.getByPlaceholder('Message the agent')).toBeAttached()
+  await toggle.click()
+  await expect(page.getByText('Shared desk', { exact: true })).toBeVisible()
+  await expect(page.getByPlaceholder('Message the agent')).toHaveCount(0)
   await row.getByRole('button', { name: 'Edit' }).click()
   await dialog.getByRole('textbox', { name: 'Action label' }).fill('')
   await dialog.getByRole('button', { name: 'Save' }).click()
@@ -57,6 +63,7 @@ test('the owner drafts a desk in the agent settings, fixes a refused one and rem
   await page.getByRole('dialog', { name: 'Remove desk' }).getByRole('button', { name: 'Remove' }).click()
   await expect(row.getByTestId('desk-summary')).toHaveText('None')
   expect(await readDesk(page, id)).toBeNull()
+  await expect(page.getByText('Shared desk', { exact: true })).toHaveCount(0)
 })
 
 test('a desk an agent proposes for itself shows its actions and brief, and Allow saves it', async ({ page }) => {
@@ -78,7 +85,8 @@ test('a desk an agent proposes for itself shows its actions and brief, and Allow
   ).toBe(true)
   expect((await page.request.put(`/api/tasks/${taskId}/desk/enabled`, { data: { enabled: true } })).ok()).toBe(true)
   await page.goto(`/#agents/${taskId}`)
-  const card = page.getByRole('main').getByRole('region', { name: /^Change request: / })
+  await page.getByRole('main').getByRole('button', { name: 'Review request' }).click()
+  const card = page.getByRole('region', { name: /^Change request: / })
   await expect(card).toContainText("Save this agent's desk with 1 action and 2 fields?")
   await expect(card.getByRole('list', { name: 'Proposed actions' })).toContainText('Hint: Anything about joining')
   await expect(card.getByRole('list', { name: 'Proposed fields' })).toContainText(

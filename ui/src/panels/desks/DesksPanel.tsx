@@ -39,7 +39,7 @@ function DeskList() {
               {...agentColorAttr(desk.color)}
               className="flex w-full items-center gap-3 rounded-[14px] border border-border bg-card px-4 py-3 text-left hover:bg-muted/50 pointer-coarse:min-h-14"
               onClick={() => {
-                navigate('desks', desk.task_id)
+                navigate('agents', desk.task_id)
               }}
             >
               <ConciergeBell className="size-4 shrink-0 text-(--agent)" aria-hidden />

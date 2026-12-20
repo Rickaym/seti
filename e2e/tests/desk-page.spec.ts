@@ -14,7 +14,7 @@ test('a person uses a desk: the cards from the agent, the form, and an answer to
     .getByRole('button', { name: new RegExp(title) })
     .click()
   const main = page.getByRole('main')
-  await expect(main.getByRole('heading', { name: title, level: 1 })).toBeVisible()
+  await expect(main.getByRole('heading', { name: title, level: 2 })).toBeVisible()
   await expect(main.getByText(PAGE_DESK.intro)).toBeVisible()
 
   const welcome = main.getByRole('article', { name: 'Welcome to Acme' })
@@ -42,8 +42,12 @@ test('a person uses a desk: the cards from the agent, the form, and an answer to
   await form.getByRole('group', { name: 'Team' }).getByRole('button', { name: 'Platform' }).click()
   await expect(form.getByRole('button', { name: 'Send' })).toBeEnabled()
 
-  await main.getByRole('button', { name: 'Chat' }).click()
+  await expect(main.getByPlaceholder('Message the agent')).toHaveCount(0)
   await expect(page).toHaveURL(new RegExp(`#agents/${id}`))
+  await expect(main.getByText('Shared desk', { exact: true })).toBeVisible()
+  await page.reload()
+  await expect(main.getByText(PAGE_DESK.intro)).toBeVisible()
+  await expect(main.getByRole('button', { name: 'Agent settings' })).toBeVisible()
 })
 
 test('an agent named Seti cannot make its card read as Seti asking', async ({ page }) => {

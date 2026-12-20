@@ -47,15 +47,15 @@ interface ValueNeededProps {
   line: ReactNode
 }
 
-/** A request a desk never answers, such as a secret value: what waits, and Open in chat. */
+/** A request a desk never answers, such as a secret value: what waits, and Review request. */
 export function InChatOnly({ taskId, kind, line }: ValueNeededProps) {
   return (
     <SetiAsks kind={kind}>
       <p className="font-semibold text-foreground">{line}</p>
       <p className="text-muted-foreground">
         {kind === 'Value needed'
-          ? 'Values never go on a desk, where others can watch. Enter it in the chat.'
-          : 'Look at the whole change in the chat before you allow it.'}
+          ? 'Values never go on a desk, where others can watch. Enter it in the Requests drawer.'
+          : 'Review the full change in Requests before you allow it.'}
       </p>
       <div>
         <Button
@@ -67,7 +67,7 @@ export function InChatOnly({ taskId, kind, line }: ValueNeededProps) {
           }}
         >
           <MessageSquare />
-          Open in chat
+          Review request
         </Button>
       </div>
     </SetiAsks>

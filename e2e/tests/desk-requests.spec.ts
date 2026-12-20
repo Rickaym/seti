@@ -45,10 +45,7 @@ test("a tool call shows on the desk in Seti's frame, is answered once, and no ca
   expect(audit.events.filter((event) => event.subject_id === agent.id)).toHaveLength(1)
 })
 
-test('a change is allowed on the desk, and a value waits in the chat behind Open in chat', async ({
-  page,
-  request,
-}) => {
+test('a change is allowed on the desk, and a value opens privately in Requests', async ({ page, request }) => {
   const host = `desk-${randomUUID().slice(0, 6)}.example.com`
   const { taskId } = await seedChangeRequest({ kind: 'allow_host', host }, `Asks for access to ${host}:443`)
   const db = openSeedDb()
@@ -81,7 +78,7 @@ test('a change is allowed on the desk, and a value waits in the chat behind Open
   const left = await apiData<ChangeRequest[]>(request, `/tasks/${taskId}/change-requests`)
   expect(left.map((pending) => pending.change.kind)).toEqual(['api_key'])
 
-  await value.getByRole('button', { name: 'Open in chat' }).click()
+  await value.getByRole('button', { name: 'Review request' }).click()
   await expect(page).toHaveURL(new RegExp(`#agents/${taskId}$`))
   await expect(requestsDrawer(page)).toBeVisible()
 })

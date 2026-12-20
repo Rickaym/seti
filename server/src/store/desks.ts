@@ -66,6 +66,8 @@ export const desks = {
       WHERE d.task_id = ${taskId} RETURNING d.turn_calls AS calls`
     return row?.calls ?? Number.POSITIVE_INFINITY
   },
+  enabledIds: async () =>
+    new Set((await sql<{ task_id: string }[]>`SELECT task_id FROM task_desk WHERE enabled`).map((row) => row.task_id)),
   /** Whether people use the agent through its desk now. */
   isOn: async (taskId: string): Promise<boolean> =>
     (await sql<{ on: boolean }[]>`SELECT enabled AS on FROM task_desk WHERE task_id = ${taskId}`).at(0)?.on === true,
