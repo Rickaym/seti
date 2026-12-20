@@ -58,3 +58,28 @@ From the repository root with the [test prerequisites](../CONTRIBUTING.md) insta
 bin=$(pnpm --silent --filter @seti/server run codex-binary "$(mktemp -d)") &&
   SETI_CODEX_BIN="$bin" pnpm --filter @seti/server exec vitest run codex runner-
 ```
+
+## Diagnose a running agent
+
+An agent can call `agent_access` with `{"diagnose":true}` for its own session. Check pending
+tool changes and the last session report before relying on a cached MCP probe. The context
+estimate describes the next launch. It excludes ongoing chat history. Changes to workspace
+instructions and linked packs are checked at turn boundaries. For large packs, follow the
+paths in the Seti workspace's `task.md` to read the full text.
+
+## Measure runtime reliability
+
+Run `pnpm --filter @seti/server harness:eval` for the runtime conformance and reporting suites.
+Check the skipped tests to see which provider binaries the machine exercised.
+
+For an existing installation with `SETI_DATABASE_URL` configured in the environment, run
+`pnpm --filter @seti/server --silent harness:report`. The command opens a read-only snapshot
+without starting Seti or migrating the database. It compares two consecutive seven-day windows
+in UTC. Each window samples up to 5,000 newest stored root turn endings by row ID. Check
+`truncated`, `skipped` (including payloads over 256 KiB) and `background` before comparing.
+Rows awaiting event indexing and launches with no terminal event are outside this sample.
+
+Completion counts successful runtime endings divided by all sampled input endings, including
+interruptions. A successful ending does not establish answer quality. Latency uses the nearest
+rank among reported durations. Cost includes estimates and only covers priced turns. Missing
+measurements are null. The report omits conversation text, raw errors and identifiers.

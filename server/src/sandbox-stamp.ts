@@ -1,6 +1,7 @@
 import type { Task } from '@seti/shared'
 import { taskSsh } from './agent-access.js'
 import { taskAws } from './aws-access.js'
+import { instructionVersions } from './instruction-files.js'
 import { mcpTargets } from './sandbox-mcp.js'
 import { keyStamp, sshStamp } from './ssh-files.js'
 import { profiles } from './store/credentials.js'
@@ -33,6 +34,7 @@ export async function sandboxStamp(task: Task) {
     updated_at: null,
     task: task.sandbox,
     home: task.home_access,
+    instructions: instructionVersions(task),
     profile: await profileStamp(task),
     mcp: mcpTargets(),
     aws: (await taskAws(task.id)) ? ((await profiles.get(task.profile_id))?.aws.region ?? null) : null,

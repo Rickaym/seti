@@ -111,6 +111,14 @@ describe('agent setup tools', () => {
       task: target,
     })
     expect(access.task_id).toBe(target)
+    const health = await data<unknown>(caller, 'agent_access', { diagnose: true })
+    expect(health).toMatchObject({
+      task_id: caller,
+      runtime: 'claude',
+      session: { running: false },
+      tools: { pending_count: 0 },
+    })
+    expect((await call(caller, 'agent_access', { diagnose: true, task: target })).isError).toBe(true)
     expect(access.groups.map((entry) => entry.group)).toEqual(['network', 'keys', 'tools', 'files', 'seti', 'docker'])
     expect(await data<unknown>(caller, 'list_subtasks', { task: target })).toEqual({
       total: 0,

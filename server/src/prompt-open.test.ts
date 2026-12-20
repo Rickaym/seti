@@ -46,7 +46,7 @@ describe('the prompt row of a message a node sends', () => {
     const frame = openAsk(id, 'Continue')
     const ask = { ...frame, body: { next: { prompt: 'Continue', interrupted: false }, queued: true, packStamp: 'old' } }
     const first = await controlPlane().receive(ask)
-    expect(first).toHaveProperty('answer.packStamp', expect.stringMatching(/^[0-9a-f]{64}$/))
+    expect(first).toHaveProperty('answer.packStamp', expect.stringMatching(/^[0-9a-f]{64}\.[0-9a-f]{64}$/))
     expect(first).toHaveProperty('answer.text', expect.stringContaining('SETI updated'))
     expect(await controlPlane().receive(ask)).toEqual(first)
     expect(await promptRows(id)).toHaveLength(1)
