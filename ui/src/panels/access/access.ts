@@ -114,3 +114,13 @@ export function useTaskReach(taskId: string, view: TaskAccessView | null): Agent
   }, [taskId, view])
   return reach
 }
+
+/** When a saved access change reaches the running agent. */
+export function appliesFor(kinds: readonly AccessItem['kind'][]) {
+  if (kinds.every((kind) => kind === 'ssh')) {
+    return 'Applies to new SSH connections'
+  }
+  return kinds.every((kind) => kind === 'mcp' || kind === 'plugin')
+    ? 'Loads once the agent is idle'
+    : 'Applies from the next turn'
+}

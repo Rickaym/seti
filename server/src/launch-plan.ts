@@ -28,6 +28,7 @@ import { runsUnsandboxed } from './runtimes/capabilities.js'
 import type { MovedFrom } from './sandbox-moved.js'
 import type { PluginSource } from './sandbox-plugin-sources.js'
 import { sharedToolFolders, TOOL_SERVER } from './shared-tools.js'
+import type { SshReach } from './ssh-config.js'
 import { knownHostsText, publicKeys } from './ssh-files.js'
 import { connectionRows } from './store/connections.js'
 import { sandboxPolicy } from './store/sandbox.js'
@@ -97,8 +98,7 @@ export interface LaunchPlan {
   hostProxy: { github: boolean } | null
 }
 
-async function sshPlan(taskId: string): Promise<SshPlan | null> {
-  const reach = await taskSsh(taskId)
+export async function sshPlan(reach: SshReach): Promise<SshPlan | null> {
   if (reach.usable.length === 0) {
     return null
   }
@@ -201,7 +201,7 @@ export async function sandboxPlanFor(
     denied: [...denied],
     borrowed: Object.keys(await taskBorrowedServers(task)),
     hosted: await hostedNames(),
-    ssh: await sshPlan(task.id),
+    ssh: await sshPlan(await taskSsh(task.id)),
     github: (await agentTokenStamp(task.profile_id)) !== null,
     connectors: connectorCredential() !== null,
     aws: (await taskAws(task.id)) ? { region: (await profileAws(task.profile_id)).region } : null,

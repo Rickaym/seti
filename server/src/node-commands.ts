@@ -2,6 +2,7 @@ import type { NodeCommand, NodeReply } from '@seti/shared'
 import { agentPathsOnDisk } from './agent-paths.js'
 import type { LiveSession } from './agent-session.js'
 import { endEngine } from './containers/engine.js'
+import { openTaskSsh, reloadTaskSsh } from './live-ssh.js'
 import { liveScopes } from './memory-scope.js'
 import { serveControl } from './node-link.js'
 import type { DefaultShapes } from './runtimes/registry.js'
@@ -17,9 +18,7 @@ import {
   stopTurn,
 } from './session-host.js'
 import { addPluginsLive, staleSession } from './session-reload.js'
-import { reloadSshAgents } from './ssh-agent.js'
-import { reloadSshMasters } from './ssh-masters.js'
-import { closeTaskProxy, openModelProxy, openTaskProxy, openTaskSsh, regrantConnections } from './task-proxy.js'
+import { closeTaskProxy, openModelProxy, openTaskProxy, regrantConnections } from './task-proxy.js'
 
 const sessionOf = (agent: string): LiveSession | undefined => liveSessions().find(([id]) => id === agent)?.[1]
 
@@ -121,13 +120,12 @@ serveControl({
     await closeTaskProxy(agent)
     return {}
   },
-  'ssh.open': async ({ agent }) => {
-    await openTaskSsh(agent)
+  'ssh.open': async ({ agent, home }) => {
+    await openTaskSsh(agent, home)
     return {}
   },
   'ssh.reload': async () => {
-    reloadSshMasters()
-    await reloadSshAgents()
+    await reloadTaskSsh()
     return {}
   },
   'scopes.agents': () => ({ agents: [...new Set(liveScopes().map((scope) => scope.plan.taskId))] }),

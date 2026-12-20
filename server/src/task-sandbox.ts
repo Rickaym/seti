@@ -11,6 +11,7 @@ import { AGENTS_ROOT, CLAUDE_HOME, SCRATCH_ROOT, SETI_HOME, WORKTREE_ROOT } from
 import { connectionEnv } from './egress-connections.js'
 import { SANDBOX_SHIMS, shimmedPath } from './git-shim.js'
 import type { SandboxPlan, SshPlan } from './launch-plan.js'
+import { openTaskSsh } from './live-ssh.js'
 import { launch, type ScopePlan } from './memory-scope.js'
 import { memoryEnv } from './node-heap.js'
 import { sandboxPassedEnv } from './passed-env.js'
@@ -41,10 +42,9 @@ import { sandboxFilter, withFilter } from './sandbox-seccomp.js'
 import { prepareSandboxSsh, type SandboxSsh } from './sandbox-ssh-files.js'
 import { sandboxView } from './sandbox-view.js'
 import { homeExcluded, type SandboxContext, sandboxHiddenPaths } from './sandbox.js'
-import { SSH_AGENT_SOCKET, stopSshAgent } from './ssh-agent.js'
-import { stopSshMasters } from './ssh-masters.js'
+import { SSH_AGENT_SOCKET } from './ssh-agent.js'
 import { loopbackUrl, readLoopback, type LoopbackAt } from './task-loopback.js'
-import { closeTaskProxy, mastersAgent, openModelProxy, openTaskSsh, sandboxCaPublic, startProxy } from './task-proxy.js'
+import { closeTaskProxy, openModelProxy, sandboxCaPublic, startProxy } from './task-proxy.js'
 import { toolShellEnv } from './tool-shell.js'
 
 const PROXY_URL = `http://127.0.0.1:${String(PROXY_PORT)}`
@@ -267,20 +267,19 @@ interface ReachAt {
   network: SandboxPlan['network']
 }
 
-/**
- * The task's ssh files and agent for its usable hosts; none, and no agent, without any. Host
- * network plans none, since only the proxy holds ssh to the agent's hosts.
- */
+// Keep the directory mounts even without a grant so the first grant reaches this process.
 async function sandboxSsh(taskId: string, plan: SshPlan | null, at: ReachAt) {
-  if (plan === null) {
-    await stopSshAgent(taskId)
-    await stopSshAgent(mastersAgent(taskId))
-    await stopSshMasters(taskId)
-    return null
-  }
-  const proxy = { socat: at.socat, port: PROXY_PORT }
-  const ssh = prepareSandboxSsh({ taskDir: at.dir, home: at.home, proxy, plan })
-  await sshAgentHere(taskId, async () => openTaskSsh(taskId))
+  const home = at.network === 'own' ? at.home : null
+  const ssh =
+    home === null
+      ? null
+      : prepareSandboxSsh({
+          taskDir: at.dir,
+          home,
+          proxy: { socat: at.socat, port: PROXY_PORT },
+          plan: plan ?? { hosts: [], publicKeys: {}, knownHosts: '' },
+        })
+  await sshAgentHere(taskId, home, async () => openTaskSsh(taskId, home))
   return ssh
 }
 

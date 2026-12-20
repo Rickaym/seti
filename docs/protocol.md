@@ -4444,7 +4444,10 @@ store, the audit chain and every record.
   ask for their keys on each load; the node keeps none between requests. A changed or removed
   connection therefore applies to the next request, with no delay, and a changed ssh key or host
   reloads the node's ssh agents and the masters of its password hosts (EGR-23), which ask for each
-  password when they start. A connection's hosts, header or credentials the user changes in
+  password when they start. SSH grants, revocations and changes to trusted host keys MUST
+  refresh the running sandbox's SSH configuration, public keys and known hosts for new connections,
+  including the first grant. Host network and maintenance sandboxes receive no SSH mounts.
+  A connection's hosts, header or credentials the user changes in
   Settings reach the running proxies of the agents that carried or now carry it at once, so they
   too apply to the next request. A sandbox the control plane builds gets the AWS token of the
   node's proxy. While the control plane restarts, a request that needs a value, or the agent's

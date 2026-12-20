@@ -275,7 +275,7 @@ export async function deleteSshHost(alias: string): Promise<SshStatus> {
 
 export const profileSshHosts = async (profileId: string): Promise<string[]> => setHosts.forProfile(profileId)
 
-/** Bundles a host into a credential, or with false takes it out; its agents follow next turn. */
+/** Bundles or removes a credential host and refreshes running sandboxes. */
 export async function setSetHost(profileId: string, alias: string, bundled: boolean): Promise<void> {
   refuseDelegates("change a credential's access")
   const profile = await profiles.get(profileId)
