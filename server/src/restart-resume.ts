@@ -1,13 +1,14 @@
+import { randomUUID } from 'node:crypto'
 import { SETI_AUTHOR } from '@seti/shared'
 import { audit } from './audit.js'
 import { tasks } from './db.js'
 import { errorText } from './error-text.js'
 import { notifyTurnEnd } from './notifications.js'
-import { appendMessage, runTurn } from './runner.js'
+import { appendMessage } from './runner.js'
+import { runTurnWhenIdle } from './session-control.js'
 import { archiveSettings } from './store/archive.js'
 import { restartCuts, type CutKind } from './store/restart.js'
 import { refreshBlocked } from './task-blocked.js'
-import { inLane } from './task-lane.js'
 
 export const RESUME_PROMPT =
   'Seti restarted while you were working. Continue where you left off; check the state of anything ' +
@@ -85,15 +86,15 @@ async function hold(taskId: string): Promise<void> {
  * are in `notify`, except the ones that wait on an answer, which the user was told about before.
  */
 export async function markRestartCut(at = Date.now()): Promise<{ notify: string[]; resume: Resume[] }> {
-  const recorded = await restartCuts.recorded()
   const { resume_after_restart: on } = await archiveSettings.get()
-  const cut = await tasks.markInterrupted()
+  const { cut, recorded } = await restartCuts.interrupt(on)
   const notify: string[] = []
   const resume: Resume[] = []
   for (const task of cut.filter((each) => !each.waits)) {
     if (!on || task.archived) {
       notify.push(task.id)
     } else if ((await restartCuts.resumes(task.id, windowStart(at))) >= RESUME_LIMIT) {
+      await restartCuts.dispatched(task.id)
       await hold(task.id)
       notify.push(task.id)
     } else {
@@ -117,11 +118,33 @@ async function resumeOne({ taskId, kind, background }: Resume, at: number): Prom
     return
   }
   const prompt = resumeText(background)
+  const claim = randomUUID()
   try {
-    await inLane(taskId, async () =>
-      appendMessage(taskId, { kind: 'seti', payload: { error: RESUMED_NOTE, resumed: true } }),
-    )
-    await runTurn(taskId, prompt, { from: SETI_AUTHOR })
+    const result = await runTurnWhenIdle(taskId, prompt, {
+      from: SETI_AUTHOR,
+      beforeSend: async () => {
+        const current = await tasks.get(taskId)
+        if (current?.status !== 'interrupted' || current.archived_at !== null) {
+          return false
+        }
+        const queued = await restartCuts.claim(taskId, claim)
+        if (queued === undefined) {
+          return false
+        }
+        if (!queued.noted) {
+          await appendMessage(
+            taskId,
+            { kind: 'seti', payload: { error: RESUMED_NOTE, resumed: true } },
+            [],
+            restartCuts.markNoted(taskId, claim),
+          )
+        }
+        return true
+      },
+    })
+    if (result === 'busy') {
+      return
+    }
   } catch (e) {
     const why = `Could not resume after the restart: ${errorText(e)}`
     await tasks.endTurn(taskId, {
@@ -133,6 +156,7 @@ async function resumeOne({ taskId, kind, background }: Resume, at: number): Prom
     notifyTurnEnd(taskId, 'interrupted')
     throw e
   }
+  await restartCuts.dispatched(taskId, claim)
   await restartCuts.countResume(taskId, windowStart(at))
   await audit.record({
     actor: 'system',

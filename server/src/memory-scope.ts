@@ -11,6 +11,7 @@ import { errorText } from './error-text.js'
 import { kernelOomKills, ToolGuard, type OomKill } from './oom-guard.js'
 import { Proc } from './proc.js'
 import { cpuProperties } from './scope-cpu.js'
+import { balanceScopes } from './scope-shares.js'
 import { scopeExtras, type ScopeExtras } from './scope-slices.js'
 
 const run = promisify(execFile)
@@ -246,7 +247,7 @@ const parsePids = (text: string) =>
     .filter((pid) => Number.isInteger(pid) && pid > 0)
 
 /** What Seti knows of a live scope: its plan, the limits it holds now and its cgroup directory. */
-export interface ScopeLimits {
+export interface ScopeLimits extends ScopeExtras {
   readonly unit: string
   readonly plan: ScopePlan
   cap: MemoryCap
@@ -258,6 +259,7 @@ export interface ScopeLimits {
 class LiveScope implements ScopeLimits {
   readonly unit: string
   readonly plan: ScopePlan
+  readonly slice: string | undefined
   cap: MemoryCap
   cpu: CpuCap
   dir: string | null = null
@@ -279,6 +281,7 @@ class LiveScope implements ScopeLimits {
   constructor(unit: string, plan: ScopePlan, launchPid: number) {
     this.unit = unit
     this.plan = plan
+    this.slice = scopeExtras(plan).slice
     this.cap = plan.cap
     this.cpu = plan.cpu
     this.guard = new ToolGuard(new Proc(), launchPid)
@@ -444,6 +447,7 @@ function startGuards(): void {
     for (const scope of live.values()) {
       scope.tick()
     }
+    balanceScopes(live)
     if (live.size === 0 && ticker !== null) {
       clearInterval(ticker)
       ticker = null

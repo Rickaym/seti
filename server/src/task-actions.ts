@@ -74,11 +74,13 @@ export async function taskListEntries(): Promise<TaskListEntry[]> {
   const now = Date.now()
   return Promise.all(
     list.map(async (task) => {
+      const background = sessionState(task.id).background
       const subtasks = await subtaskBriefs(task.id, openQuerySince(task.id))
       const shown = new Set([...task.pr_urls, ...subtasks.flatMap((subtask) => subtask.pr_urls)])
       return {
         ...task,
         ...listedSubtasks(subtasks),
+        ...(background > 0 ? { background_work: background } : {}),
         ...(enabled.has(task.id) ? { desk_enabled: true } : {}),
         todos: await agentTodos(task.id),
         pr_states: prStates(states.get(task.id) ?? {}, shown),

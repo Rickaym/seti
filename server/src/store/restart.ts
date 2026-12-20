@@ -1,4 +1,5 @@
-import { now, sql } from '../db.js'
+import { now, sql, tasks, transaction } from '../db.js'
+import type { Alongside } from '../pg.js'
 
 /** What ran in an agent when Seti stopped: a turn for a message, for updates, or a wake-up. */
 export type CutKind = 'user' | 'updates' | 'wake'
@@ -12,6 +13,39 @@ export interface CutTurn {
 }
 
 export const restartCuts = {
+  /** Snapshot the recovery queue in the transaction that changes running to interrupted. */
+  interrupt: async (enabled: boolean) =>
+    transaction(async (db) => {
+      await db`DELETE FROM resume_queue r USING task t WHERE t.id=r.task_id AND t.status <> 'interrupted'`
+      const cut = await tasks.markInterrupted(db)
+      const ready = enabled ? cut.filter((task) => !task.archived && !task.waits).map((task) => task.id) : []
+      await db`DELETE FROM resume_queue WHERE NOT(task_id = ANY(${ready}))`
+      const queued = await db<{ task_id: string; kind: CutKind | null; background: number }[]>`
+      INSERT INTO resume_queue (task_id, kind, background)
+      SELECT t.id, c.cut_kind, coalesce(c.cut_background,0)
+      FROM task t LEFT JOIN restart_cut c ON c.task_id=t.id WHERE t.id=ANY(${ready})
+      ON CONFLICT (task_id) DO UPDATE SET claim=NULL
+      RETURNING task_id, kind, background`
+      return { cut, recorded: new Map(queued.map((row) => [row.task_id, row])) }
+    }),
+  /** A crash leaves this claim recoverable. Only its owner can acknowledge delivery. */
+  claim: async (taskId: string, claim: string) =>
+    (
+      await sql<{ noted: boolean }[]>`UPDATE resume_queue SET claim=${claim}
+    WHERE task_id=${taskId} AND claim IS NULL RETURNING noted`
+    ).at(0),
+  markNoted:
+    (taskId: string, claim: string): Alongside =>
+    async (db) => {
+      const written =
+        await db`UPDATE resume_queue SET noted=true WHERE task_id=${taskId} AND claim=${claim} RETURNING task_id`
+      if (written.length === 0) {
+        throw new Error('Resume claim changed')
+      }
+    },
+  dispatched: async (taskId: string, claim: string | null = null): Promise<void> => {
+    await sql`DELETE FROM resume_queue WHERE task_id=${taskId} AND claim IS NOT DISTINCT FROM ${claim}`
+  },
   /** Leaves the agents seen, as those startup resumes by itself, which need nobody. */
   markResuming: async (ids: readonly string[]): Promise<void> => {
     await sql`UPDATE task SET unseen = false WHERE id = ANY(${[...ids]})`

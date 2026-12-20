@@ -5,6 +5,7 @@ import { promisify } from 'node:util'
 import { AGENT_CPU_WEIGHT, type CpuCap, type CpuScope, type MemoryCap, type MemoryScope } from '@seti/shared'
 import { capProperties, isLive, liveScopes, parseEvents, userBus, type ScopeLimits } from './memory-scope.js'
 import { CpuSampler, cpuProperties, parseCpuStat } from './scope-cpu.js'
+import { scopeExtras } from './scope-slices.js'
 
 const run = promisify(execFile)
 
@@ -55,8 +56,17 @@ async function cpuOf(scope: FoundScope): Promise<CpuScope[]> {
   if (used === null) {
     return []
   }
+  const weight = readBytes(scope.dir, 'cpu.weight')
   const { quota_percent } = scope.cpu
-  return [{ unit: scope.unit, kind: scope.plan.kind, quota_percent, weight: AGENT_CPU_WEIGHT, ...used }]
+  return [
+    {
+      unit: scope.unit,
+      kind: scope.plan.kind,
+      quota_percent,
+      weight: weight > 0 ? weight : AGENT_CPU_WEIGHT,
+      ...used,
+    },
+  ]
 }
 
 /** The task's scopes' CPU use against their ceiling; none where the cpu controller is missing. */
@@ -67,17 +77,34 @@ export async function scopeCpu(taskId: string): Promise<CpuScope[]> {
 }
 
 /** Sets properties of a running scope; false when systemd refused or the scope went away. */
-async function setProperties(scope: ScopeLimits, properties: readonly string[], what: string): Promise<boolean> {
-  const args = ['--user', 'set-property', '--runtime', scope.unit, ...properties]
+async function setProperties(
+  scope: ScopeLimits,
+  properties: readonly string[],
+  what: string,
+  unit = scope.unit,
+): Promise<boolean> {
+  const args = ['--user', 'set-property', '--runtime', unit, ...properties]
   try {
     await run(scope.plan.host.systemctl, args, userBus(scope.plan.host))
     return true
   } catch (e) {
     if (isLive(scope.unit)) {
-      process.stderr.write(`${what}: could not change the cap of ${scope.unit}: ${String(e)}\n`)
+      process.stderr.write(`${what}: could not change the cap of ${unit}: ${String(e)}\n`)
     }
     return false
   }
+}
+
+/** Update the shared Docker ceiling once per pass alongside each scope limit. */
+async function updateTree(scope: ScopeLimits, properties: string[], what: string, updated: Set<string>) {
+  const { slice } = scopeExtras(scope.plan)
+  if (slice !== undefined && !updated.has(slice)) {
+    if (await setProperties(scope, properties, what, slice)) {
+      updated.add(slice)
+    }
+  }
+  const changed = await setProperties(scope, properties, what)
+  return changed && (slice === undefined || updated.has(slice))
 }
 
 const sameCap = (a: MemoryCap, b: MemoryCap) =>
@@ -85,9 +112,10 @@ const sameCap = (a: MemoryCap, b: MemoryCap) =>
 
 /** Moves the live scopes of the tasks `capOf` covers to their cap now; null leaves a task alone. */
 export async function applyCaps(capOf: (taskId: string) => Promise<MemoryCap | null>): Promise<void> {
+  const updated = new Set<string>()
   for (const scope of liveScopes()) {
     const cap = await capOf(scope.plan.taskId)
-    if (cap !== null && !sameCap(cap, scope.cap) && (await setProperties(scope, capProperties(cap), 'memory'))) {
+    if (cap !== null && !sameCap(cap, scope.cap) && (await updateTree(scope, capProperties(cap), 'memory', updated))) {
       scope.cap = cap
     }
   }
@@ -95,10 +123,19 @@ export async function applyCaps(capOf: (taskId: string) => Promise<MemoryCap | n
 
 /** Moves the live scopes of the tasks `capOf` covers to their CPU cap now, where the host has one. */
 export async function applyCpuCaps(capOf: (taskId: string) => Promise<CpuCap | null>): Promise<void> {
+  const updated = new Set<string>()
   for (const scope of liveScopes().filter((live) => live.plan.host.cpu)) {
     const cap = await capOf(scope.plan.taskId)
     const changed = cap !== null && cap.quota_percent !== scope.cpu.quota_percent
-    if (changed && (await setProperties(scope, cpuProperties(cap), 'cpu'))) {
+    if (
+      changed &&
+      (await updateTree(
+        scope,
+        cpuProperties(cap).filter((property) => property.startsWith('CPUQuota=')),
+        'cpu',
+        updated,
+      ))
+    ) {
       scope.cpu = cap
     }
   }

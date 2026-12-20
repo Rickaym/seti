@@ -310,13 +310,15 @@ export const tasks = {
    * Turns cannot survive a restart; only the server calls this, once at startup. Each cut turn is
    * left unseen; `waits` says its agent has a question or a permission request still open.
    */
-  markInterrupted: async (): Promise<{ id: string; archived: boolean; waits: boolean }[]> => {
-    const rows = await sql<{ id: string; archived: boolean; waits: boolean }[]>`UPDATE task
+  markInterrupted: async (db: Db = sql): Promise<{ id: string; archived: boolean; waits: boolean }[]> => {
+    const rows = await db<{ id: string; archived: boolean; waits: boolean }[]>`UPDATE task
       SET status = 'interrupted', unseen = true, updated_at = ${now()}
-      WHERE status = 'running' RETURNING id, archived_at IS NOT NULL AS archived,
+      WHERE status = 'running' OR (status = 'interrupted' AND EXISTS (
+        SELECT 1 FROM resume_queue r WHERE r.task_id = task.id
+      )) RETURNING id, archived_at IS NOT NULL AS archived,
         (EXISTS (SELECT 1 FROM question q WHERE q.task_id = task.id AND q.status = 'open')
           OR EXISTS (SELECT 1 FROM permission_request p WHERE p.task_id = task.id AND p.state = 'pending')) AS waits`
-    await sql`UPDATE task SET status_line = NULL, status_line_at = NULL WHERE status_line IS NOT NULL`
+    await db`UPDATE task SET status_line = NULL, status_line_at = NULL WHERE status_line IS NOT NULL`
     return rows.map((row) => ({ ...row }))
   },
 }

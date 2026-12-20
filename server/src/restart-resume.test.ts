@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { updateAutoArchive } from './archive.js'
 import { messages, sql, tasks } from './db.js'
 import { saveTranscript } from './fake-sdk.js'
+import { controlLink } from './node-link.js'
 import {
   BACKGROUND_NOTE,
   HELD_REASON,
@@ -91,6 +92,59 @@ const openQuestion = async (taskId: string) =>
 const ids = (resumes: readonly Resume[]) => resumes.map((each) => each.taskId)
 
 describe('resuming after a restart', () => {
+  it('recovers an undispatched turn across a second restart and respects a manual stop', async () => {
+    const id = await cutTask()
+    const stopped = await cutTask()
+    await restartCuts.record([{ task_id: id, kind: 'wake', background: 2 }])
+    await markRestartCut()
+    await tasks.setStatus(stopped, 'stopped', null)
+    const again = await markRestartCut()
+    expect(again.resume).toEqual([{ taskId: id, kind: 'wake', background: 2 }])
+    await resumeInterrupted(again.resume)
+    await waitIdle(id)
+    expect((await markRestartCut()).resume).toEqual([])
+    expect(await prompts(id)).toHaveLength(1)
+  })
+
+  it('recovers a claim lost just before sending and only sends once under competing dispatchers', async () => {
+    const id = await cutTask()
+    await markRestartCut()
+    const claim = randomUUID()
+    expect(await restartCuts.claim(id, claim)).toEqual({ noted: false })
+    await messages.insert(
+      id,
+      { kind: 'seti', payload: { error: RESUMED_NOTE, resumed: true } },
+      [],
+      restartCuts.markNoted(id, claim),
+    )
+    await tasks.setBlocked(id, 'changed while waiting')
+    const again = await markRestartCut()
+    await restartCuts.dispatched(id, claim)
+    await Promise.all([resumeInterrupted(again.resume), resumeInterrupted(again.resume)])
+    await waitIdle(id)
+    expect(await notes(id)).toHaveLength(1)
+    expect(await prompts(id)).toHaveLength(1)
+    expect(await audited(id)).toHaveLength(1)
+  })
+
+  it('keeps a failed dispatch recoverable for the next startup', async () => {
+    const id = await cutTask()
+    const cut = await markRestartCut()
+    const send = vi.spyOn(controlLink, 'command').mockRejectedValueOnce(new Error('node disconnected before send'))
+    try {
+      await resumeInterrupted(cut.resume)
+    } finally {
+      send.mockRestore()
+    }
+    expect(await prompts(id)).toHaveLength(0)
+    const again = await markRestartCut()
+    expect(ids(again.resume)).toEqual([id])
+    await resumeInterrupted(again.resume)
+    await waitIdle(id)
+    expect(await prompts(id)).toHaveLength(1)
+    expect(await notes(id)).toHaveLength(1)
+  })
+
   it('resumes a cut-off agent in its own session once, marks the transcript and audits it', async () => {
     const id = await cutTask()
     const cut = await markRestartCut()

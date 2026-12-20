@@ -15,3 +15,14 @@ CREATE TABLE restart_cut (
 );
 ALTER TABLE permission_request ADD COLUMN input_hash TEXT;
 `
+
+/** Turns awaiting paced startup, kept if another restart arrives before dispatch. */
+export const RESUME_QUEUE = `
+CREATE TABLE resume_queue (
+  task_id TEXT PRIMARY KEY REFERENCES task(id) ON DELETE CASCADE,
+  claim TEXT,
+  noted BOOLEAN NOT NULL DEFAULT false,
+  kind TEXT CHECK (kind IN ('user', 'updates', 'wake')),
+  background INTEGER NOT NULL
+);
+`
