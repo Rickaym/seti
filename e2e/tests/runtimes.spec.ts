@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import type { RuntimesStatus } from '@seti/shared'
 import { codexRegistry } from './support/codex-registry.js'
 import { codexKey, codexOff, codexStandIn, PINNED_CODEX } from './support/codex.js'
 import { expect, test } from './support/fixtures.js'
@@ -106,4 +107,51 @@ test('a program of your own under Advanced stands in for the copy Seti installs'
   } finally {
     await codexOff(request)
   }
+})
+
+test('ChatGPT logins show usage and the same saved login controls as Claude', async ({ page, request }) => {
+  const response = await request.get('/api/runtimes')
+  const { data } = (await response.json()) as { data: RuntimesStatus }
+  const logins = [
+    { id: 'one', name: 'Work' },
+    { id: 'two', name: 'Personal' },
+  ]
+  const codex = {
+    ...data.codex,
+    state: 'ready',
+    settings: { ...data.codex.settings, enabled: true, program: null },
+    binary: '/codex',
+    account: 'connected',
+    logins,
+    activeLogin: 'one',
+  }
+  await page.route('**/api/runtimes', async (route) => route.fulfill({ json: { data: { ...data, codex }, meta: {} } }))
+  const accounts = logins.map(({ id, name }) => ({
+    key: `chatgpt:${id}`,
+    runtime: 'codex',
+    label: name,
+    detail: 'Plus',
+    in_use: id === 'one',
+    login_id: id,
+    windows: [{ key: 'codex:primary', label: 'Weekly', utilization: 42, resets_at: '2030-01-01T00:00:00.000Z' }],
+    source: 'usage_api',
+    read_at: new Date().toISOString(),
+    note: null,
+    agents: [],
+    agent_count: 0,
+  }))
+  await page.route('**/api/account/limits', async (route) =>
+    route.fulfill({ json: { data: { accounts, checked_at: null, retry_at: null }, meta: {} } }),
+  )
+  await page.goto('/#settings/runtimes')
+  const panel = card(page).getByRole('region', { name: 'ChatGPT accounts' })
+  const work = panel.getByTestId('saved-login').filter({ hasText: 'Work' })
+  await expect(work).toContainText('In use')
+  await expect(work.getByRole('meter', { name: 'Work Weekly' })).toHaveAttribute('aria-valuenow', '42')
+  await expect(panel.getByRole('button', { name: 'Use', exact: true })).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'Refresh' })).toBeVisible()
+  await work.getByRole('button', { name: 'Rename' }).click()
+  await expect(panel.getByRole('textbox', { name: 'New name for Work' })).toHaveValue('Work')
+  await panel.getByRole('button', { name: 'Log in', exact: true }).click()
+  await expect(panel.getByRole('textbox', { name: 'ChatGPT login name' })).toBeVisible()
 })

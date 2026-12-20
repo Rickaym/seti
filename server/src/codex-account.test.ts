@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { asAgent } from './access.js'
 import { createApp } from './app.js'
 import { accountToken, beginCodexLogin, signingIn } from './codex-account.js'
+import { codexLimits, codexUsage } from './codex-limits.js'
 import { activeCodexLogin, changeLogin, loginNames } from './codex-logins.js'
 import { codexStatus, requireRuntime } from './codex-status.js'
 import { SETI_HOME } from './config.js'
@@ -34,6 +35,8 @@ require('node:readline').createInterface({input:process.stdin}).on('line',line=>
    save('expired')
    emit({method:'account/login/completed',params:{loginId:'login',success:true}})
  }
+ if(method==='account/login/start' && params.type==='chatgptAuthTokens')emit({id,result:{type:params.type}})
+ if(method==='account/rateLimits/read')emit({id,result:{rateLimits:{planType:'plus',primary:{windowDurationMins:300,usedPercent:42,resetsAt:1800000000}}}})
  if(method==='getAuthStatus' && params.refreshToken){
    save('${rotated}')
    emit({id,result:{authMethod:'chatgpt'}})
@@ -72,6 +75,15 @@ describe('ChatGPT sign-in for Codex', () => {
     expect(await accountToken('other', id)).toBeNull()
     expect((await accountToken(DEFAULT_PROFILE_ID, id))?.access_token).toBe(rotated)
     expect(JSON.stringify(await secretRows.withPrefix('codex_login:'))).not.toContain(rotated)
+    const limits = await codexLimits(true)
+    expect(limits).toMatchObject([
+      {
+        login_id: id,
+        detail: 'Plus',
+        windows: [{ label: '5h', utilization: 42, resets_at: '2027-01-15T08:00:00.000Z' }],
+      },
+    ])
+    expect(JSON.stringify(limits)).not.toContain(rotated)
     expect(fs.readdirSync(path.join(SETI_HOME, 'codex-account'))).toEqual([])
     await tasks.insert({
       id: 'codex-login',
@@ -107,4 +119,16 @@ describe('ChatGPT sign-in for Codex', () => {
     expect(await accountToken(DEFAULT_PROFILE_ID, id)).toBeNull()
     expect((await codexStatus()).state).toBe('no_key')
   })
+})
+
+it('keeps weekly and additional quotas without duplicating the summary', () => {
+  const primary = { usedPercent: 12, windowDurationMins: 10080, resetsAt: null }
+  const { windows } = codexUsage({
+    rateLimits: { primary },
+    rateLimitsByLimitId: { codex: { primary }, review: { secondary: { usedPercent: 0, windowDurationMins: 60 } } },
+  })
+  expect(windows).toMatchObject([
+    { label: 'Weekly', utilization: 12, resets_at: null },
+    { label: 'review 1h', utilization: 0 },
+  ])
 })

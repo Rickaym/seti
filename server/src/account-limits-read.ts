@@ -3,6 +3,7 @@ import { claudeAccounts, hostAccountKey, keyAccounts, limitAgents } from './acco
 import { buildAccountLimits, type LimitInputs, type LimitReading } from './account-limits.js'
 import { NO_PLAN_LIMITS } from './account-usage.js'
 import { accountStatus, eventsByLogin, streamWindows, type EventsByLogin } from './account.js'
+import { codexLimits } from './codex-limits.js'
 import { errorText } from './error-text.js'
 import { redactSecrets } from './scrub.js'
 import { accountReadings, type StoredReading } from './store/account-readings.js'
@@ -83,7 +84,7 @@ const noteOf = (status: AccountStatus): string | null => {
   return note === null ? null : redactSecrets(note)
 }
 
-async function inputs(status: AccountStatus): Promise<LimitInputs> {
+async function inputs(status: AccountStatus, refresh: boolean): Promise<LimitInputs> {
   const hostKey = hostAccountKey()
   const events = await eventsByLogin()
   const host = status.usage === null ? null : toReading(status.usage)
@@ -92,20 +93,21 @@ async function inputs(status: AccountStatus): Promise<LimitInputs> {
     await keep(hostKey, host)
   }
   await keep(CLAUDE_TOKEN_ACCOUNT, token?.reading ?? null)
+  const codex = await codexLimits(refresh)
   const [logins, keyed, agents, stored] = await Promise.all([
     claudeAccounts(status, hostKey),
     keyAccounts(),
-    limitAgents(hostKey, events.tokenSince),
+    limitAgents(hostKey, events.tokenSince, codex),
     accountReadings.list(),
   ])
   const kept = new Map(stored.map(({ key, ...reading }: StoredReading) => [key, reading]))
-  return { logins, host: { reading: host, note: noteOf(status) }, token, keyed, kept, agents }
+  return { codex, logins, host: { reading: host, note: noteOf(status) }, token, keyed, kept, agents }
 }
 
 /** Every account agents sign in with and its limits; `refresh` asks the providers again. */
 export async function accountLimits(options: { refresh: boolean }): Promise<AccountLimits> {
   const status = await gate.status(options.refresh)
-  return { accounts: buildAccountLimits(await inputs(status)), ...gate.clock() }
+  return { accounts: buildAccountLimits(await inputs(status, options.refresh)), ...gate.clock() }
 }
 
 /** The scheduled read, which keeps the reading too; a failure is logged without its detail. */

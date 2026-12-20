@@ -1,4 +1,12 @@
-import { CLAUDE_TOKEN_ACCOUNT, customEndpointName, endpointHost, type AccountStatus, type Task } from '@seti/shared'
+import {
+  DEFAULT_PROFILE_ID,
+  type AccountLimit,
+  CLAUDE_TOKEN_ACCOUNT,
+  customEndpointName,
+  endpointHost,
+  type AccountStatus,
+  type Task,
+} from '@seti/shared'
 import { claudeKey, type ClaudeAccount, type KeyAccount, type LimitAgent } from './account-limits.js'
 import { hostLoginKey } from './claude-logins.js'
 import { tasks } from './db.js'
@@ -40,6 +48,7 @@ export async function claudeAccounts(status: AccountStatus, hostKey: string | nu
 }
 
 interface Signing {
+  codex: AccountLimit[]
   hostKey: string | null
   tokenSince: string | null
   sandboxOn: boolean
@@ -55,13 +64,25 @@ async function accountOf(task: Task, signing: Signing): Promise<string | null> {
   if (endpoint !== null) {
     return `endpoint:${endpoint}`
   }
+  if (task.runtime === 'codex') {
+    const selected =
+      signing.codex.find((row) => row.in_use && task.profile_id === DEFAULT_PROFILE_ID) ??
+      signing.codex.find((row) => row.login_id === null)
+    if (selected !== undefined) {
+      return selected.key
+    }
+  }
   const key = await providerKeyConnection(task, task.runtime === 'codex' ? 'openai' : 'google')
   return key === null ? null : `${task.runtime}:${key.id}`
 }
 
 /** The agents not archived, each with the key of the account it signs in with. */
-export async function limitAgents(hostKey: string | null, tokenSince: string | null): Promise<LimitAgent[]> {
-  const signing = { hostKey, tokenSince, sandboxOn: (await sandboxPolicy.get()).enabled }
+export async function limitAgents(
+  hostKey: string | null,
+  tokenSince: string | null,
+  codex: AccountLimit[] = [],
+): Promise<LimitAgent[]> {
+  const signing = { codex, hostKey, tokenSince, sandboxOn: (await sandboxPolicy.get()).enabled }
   const live = await tasks.list()
   const accounts = await Promise.all(live.map(async (task) => accountOf(task, signing)))
   return live.flatMap((task, i) => {

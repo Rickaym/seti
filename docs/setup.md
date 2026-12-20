@@ -907,8 +907,9 @@ default, and only you change that.
 1. In Settings, Runtimes, turn Codex on. Seti installs the version it is built for into
    `~/.seti/codex/<version>/` and checks it first (RT-11 in [the protocol](protocol.md#35-runtime));
    the status reads Installing, then No key.
-2. Under ChatGPT accounts, name the account, choose Sign in with ChatGPT and approve the device
-   code on OpenAI's site. Choose the active account for new sessions using the default credential.
+2. Under ChatGPT accounts, choose Log in, name the account and choose Sign in with ChatGPT.
+   Approve the device code on OpenAI's site. Each login shows the plan windows Codex reports.
+   Hover over a meter for its reset time or choose Refresh to check usage again. Choose the active account for new sessions using the default credential.
    Switching accounts leaves existing sessions on their original account. Removing a login stops
    further requests through it. See [account security](security.md#codex-on-your-chatgpt-plan).
    Alternatively, in Settings, Connections, add a connection with your OpenAI key for `api.openai.com`, with the

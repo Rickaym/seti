@@ -26,7 +26,7 @@ import { SettingRow } from './layout'
 
 const ROW = 'flex items-center gap-3 border-b border-border px-3 py-2.5 last:border-b-0 max-md:flex-wrap'
 
-function NameForm({
+export function NameForm({
   label,
   initial = '',
   submit,
@@ -98,13 +98,19 @@ function ReadingLine({ reading }: { reading: string | null }) {
 }
 
 interface LoginRowProps {
-  login: ClaudeLogin
+  login: Pick<ClaudeLogin, 'id' | 'name'>
+  detail: string
+  actions?: {
+    remove: typeof removeLogin
+    rename: (id: string, name: string) => Promise<unknown>
+    select: (login: Pick<ClaudeLogin, 'id' | 'name'>) => Promise<unknown>
+  }
   active: boolean
   limits: Limits
   reading: string | null
 }
 
-function LoginRow({ login, active, limits, reading }: LoginRowProps) {
+export function LoginRow({ login, active, limits, reading, detail, actions }: LoginRowProps) {
   const confirm = useConfirm()
   const { busy, run } = useBusy()
   const [renaming, setRenaming] = useState(false)
@@ -112,7 +118,7 @@ function LoginRow({ login, active, limits, reading }: LoginRowProps) {
   const remove = async () => {
     const message = `Remove the saved login ${login.name}? Seti forgets its tokens; log in to it again to bring it back.`
     if (await confirm({ message, confirmLabel: 'Remove', variant: 'destructive' })) {
-      await run(async () => removeLogin(login.id))
+      await run(async () => (actions?.remove ?? removeLogin)(login.id))
     }
   }
 
@@ -126,7 +132,7 @@ function LoginRow({ login, active, limits, reading }: LoginRowProps) {
             busy={busy}
             icon={<Save />}
             submit={(name) => {
-              void run(async () => renameLogin(login.id, name)).then((done) => {
+              void run(async () => (actions?.rename ?? renameLogin)(login.id, name)).then((done) => {
                 setRenaming(!done)
               })
             }}
@@ -147,7 +153,7 @@ function LoginRow({ login, active, limits, reading }: LoginRowProps) {
             )}
           </span>
         )}
-        <span className="truncate text-muted-foreground">{detailOf(login)}</span>
+        <span className="truncate text-muted-foreground">{detail}</span>
         <AccountUsage
           name={login.name}
           loaded={limits.loaded}
@@ -162,7 +168,7 @@ function LoginRow({ login, active, limits, reading }: LoginRowProps) {
               size="sm"
               variant="outline"
               disabled={busy}
-              onClick={() => void run(async () => switchLogin(login))}
+              onClick={() => void run(async () => (actions?.select ?? switchLogin)(login))}
             >
               <ArrowLeftRight />
               Use
@@ -179,9 +185,9 @@ function LoginRow({ login, active, limits, reading }: LoginRowProps) {
             <Pencil />
             Rename
           </Button>
-          <Hint text={active ? 'Switch to another login before removing this one' : undefined}>
+          <Hint text={active && !actions ? 'Switch to another login before removing this one' : undefined}>
             <span className="inline-flex">
-              <Button size="sm" variant="ghost" disabled={busy || active} onClick={() => void remove()}>
+              <Button size="sm" variant="ghost" disabled={busy || (active && !actions)} onClick={() => void remove()}>
                 <Trash2 />
                 Remove
               </Button>
@@ -365,7 +371,14 @@ export function LoginsCard({ logins, reading }: { logins: ClaudeLogins; reading:
         </p>
       )}
       {accounts.map((login) => (
-        <LoginRow key={login.id} login={login} active={login.id === activeId} limits={limits} reading={reading} />
+        <LoginRow
+          detail={detailOf(login)}
+          key={login.id}
+          login={login}
+          active={login.id === activeId}
+          limits={limits}
+          reading={reading}
+        />
       ))}
       {accounts.length === 0 && unsaved === null && !adding && (
         <p className={cn(ROW, 'text-muted-foreground')}>

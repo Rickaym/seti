@@ -14,3 +14,7 @@ export async function refreshAccountLimits(): Promise<AccountLimits> {
   limitsResource.refresh()
   return limits
 }
+
+export function reloadAccountLimits(): void {
+  limitsResource.refresh()
+}
