@@ -174,8 +174,8 @@ const heldCall = toolCall.extend({ id: z.string().optional() })
 const askSchemas = {
   /** Records the prompt row of a message going out, or queued when a turn runs. */
   'prompt.open': {
-    ask: z.object({ next: nextMessage, queued: z.boolean() }),
-    answer: z.object({ promptId: z.int(), text: z.string() }),
+    ask: z.object({ next: nextMessage, queued: z.boolean(), packStamp: z.string().optional() }),
+    answer: z.object({ promptId: z.int(), text: z.string(), packStamp: z.string().optional() }),
   },
   /** Runs what waits for the agent's process to start; the process starts after the answer. */
   'session.opening': { ask: z.object({}), answer: z.object({}) },
@@ -198,6 +198,7 @@ const askSchemas = {
     answer: z.object({
       spec: z.unknown(),
       launch: z.unknown(),
+      packStamp: z.string().optional(),
       key: z.string(),
       rewind: z.object({ id: z.int(), resume_at: z.string().nullable(), drops_turn: z.string().nullable() }).nullable(),
     }),

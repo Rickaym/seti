@@ -24,8 +24,11 @@ import { refuseUnderFloor } from './disk-hold.js'
 import { fromEa, promptAuthor, refuseAgent, refuseDelegates, refuseOtherAgent } from './ea-guard.js'
 import { watchPrLinked } from './ea-watch.js'
 import { HttpError } from './http.js'
+import { watchToolChanges } from './inherited-tools.js'
+import { connectionsNow } from './live-connections.js'
+import { enabledMcp } from './mcp-selection.js'
 import { errorCode } from './pg.js'
-import { taskPluginNames } from './plugins.js'
+import { enabledPlugins, taskPluginNames } from './plugins.js'
 import { sshKeysChanged } from './proxy-owner.js'
 import { publish, runTurn } from './runner.js'
 import { refuseUndeclared } from './runtime-features.js'
@@ -336,6 +339,7 @@ export async function setTaskProfile(task: Task, profileId: string, actor: Audit
   if (gain.length > 0) {
     throw new HttpError(403, `The EA cannot move an agent to ${profile.name}, which turns on ${gain.join(', ')}`)
   }
+  const refresh = await watchToolChanges({ agent: task.id }, enabledMcp, enabledPlugins)
   await tasks.setProfile(task.id, profileId)
   await audit.record({
     actor,
@@ -346,8 +350,13 @@ export async function setTaskProfile(task: Task, profileId: string, actor: Audit
     detail: { title: task.title, profile: profile.name, profile_id: profile.id },
   })
   await noteSetting(task.id, 'credential', `Credentials ${profile.name} from the next turn`)
-  await awsWithProfile({ ...task, profile_id: profileId }, actor)
+  const current = await tasks.get(task.id)
+  if (current !== undefined) {
+    await connectionsNow(current)
+    await awsWithProfile(current, actor)
+  }
   await sshKeysChanged()
+  await refresh()
 }
 
 /** Links a PR by hand, which also lifts an earlier dismissal of it. */

@@ -85,8 +85,11 @@ export async function sendTurn(
 async function sessionReports(session: LiveSession, task: Task): Promise<AsyncIterable<Report>> {
   const taskId = task.id
   await restoreMissingWorktrees(task, async (error) => nodeLink.journal(taskId, { type: 'note', error }))
-  const { spec, launch, key, rewind } = await nodeLink.ask(taskId, 'session.spec', {})
+  const { spec, launch, key, rewind, packStamp } = await nodeLink.ask(taskId, 'session.spec', {})
   // The control plane built the spec with startingSpec and the plan with launchPlan.
+  if (packStamp !== undefined) {
+    packStamps.set(session, packStamp)
+  }
   const handed = spec as SessionSpec
   session.startOn((launch as LaunchPlan).sandbox?.network === 'host')
   const realised = await realise(handed, task, launch as LaunchPlan, session.controller)
@@ -136,18 +139,28 @@ async function needsNewProcess(session: LiveSession, taskId: string): Promise<bo
   return now.rewind || !session.startedWith(now.key)
 }
 
+const packStamps = new WeakMap<LiveSession, string>()
+
 /** Records the prompt and returns it with the text the agent gets, prefaces included. */
 async function openTurn(
+  session: LiveSession,
   taskId: string,
   next: NextMessage,
   queued: boolean,
 ): Promise<{ content: InputContent; promptId: number }> {
-  const { promptId, text } = await nodeLink.ask(taskId, 'prompt.open', { next, queued })
+  const { promptId, text, packStamp } = await nodeLink.ask(taskId, 'prompt.open', {
+    next,
+    queued,
+    packStamp: packStamps.get(session),
+  })
+  if (packStamp !== undefined) {
+    packStamps.set(session, packStamp)
+  }
   return { content: userContent(taskId, text, next.attachments ?? []), promptId }
 }
 
 async function send(taskId: string, session: LiveSession, next: NextMessage): Promise<void> {
-  const { content, promptId } = await openTurn(taskId, next, false)
+  const { content, promptId } = await openTurn(session, taskId, next, false)
   const first = session.since === null
   session.send(content, promptId, next.prompt === null ? 'updates' : 'user')
   if (first && live.get(taskId) === session) {
@@ -156,7 +169,7 @@ async function send(taskId: string, session: LiveSession, next: NextMessage): Pr
 }
 
 async function enqueue(taskId: string, session: LiveSession, next: NextMessage): Promise<void> {
-  const { content, promptId } = await openTurn(taskId, next, true)
+  const { content, promptId } = await openTurn(session, taskId, next, true)
   session.enqueue(content, promptId, next.prompt === null ? (next.priority ?? 'later') : undefined)
 }
 

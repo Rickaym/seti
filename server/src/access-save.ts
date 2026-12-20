@@ -11,6 +11,9 @@ import { audit } from './audit.js'
 import { tasks } from './db.js'
 import { refuseDelegates } from './ea-guard.js'
 import { HttpError } from './http.js'
+import { watchToolChanges } from './inherited-tools.js'
+import { enabledMcp } from './mcp-selection.js'
+import { enabledPlugins } from './plugins.js'
 import { sshKeysChanged } from './proxy-owner.js'
 import { taskHosts } from './store/change-requests.js'
 import { credentialAccess, credentialHosts } from './store/credential-access.js'
@@ -136,6 +139,9 @@ export async function saveAccess(profileId: string, taskId: string, expect: stri
   if (expect !== preview.fingerprint) {
     throw new HttpError(409, 'The access changed since the preview; look at it again')
   }
+  const refresh = !preview.changes.some((item) => item.kind === 'mcp' || item.kind === 'plugin')
+    ? null
+    : await watchToolChanges({ profile: profileId }, enabledMcp, enabledPlugins)
   for (const change of preview.changes) {
     await credentialAccess.set(profileId, change.kind, change.id, change.enabled)
   }
@@ -176,5 +182,6 @@ export async function saveAccess(profileId: string, taskId: string, expect: stri
   if (preview.changes.some((change) => change.kind === 'ssh')) {
     await sshKeysChanged()
   }
+  await refresh?.()
   return { ...preview, changes: [], hosts_added: [], own_cleared: 0, own_hosts_cleared: 0 }
 }

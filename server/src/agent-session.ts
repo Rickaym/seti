@@ -210,8 +210,8 @@ export class LiveSession {
     return this.ranOn
   }
 
-  startedWith(setup: string): boolean {
-    return this.setup === setup
+  startedWith(setup: string, equivalent?: (previous: string, current: string) => boolean): boolean {
+    return this.setup === setup || (this.setup !== null && equivalent?.(this.setup, setup) === true)
   }
 
   /** Sends a message into the session, which starts a turn. */

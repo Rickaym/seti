@@ -1,4 +1,5 @@
 import type { MessageBody, MessageRow, NodeAnswer, NodeAsk } from '@seti/shared'
+import { livePacks } from './live-packs.js'
 import { askBeingAnswered } from './node-link.js'
 import type { Alongside } from './pg.js'
 import { nodePrompts } from './store/node-prompts.js'
@@ -13,7 +14,7 @@ type Append = (taskId: string, body: MessageBody, outward: string[], alongside?:
  */
 export async function openPrompt(
   taskId: string,
-  { next, queued }: NodeAsk<'prompt.open'>,
+  { next, queued, packStamp }: NodeAsk<'prompt.open'>,
   append: Append,
 ): Promise<NodeAnswer<'prompt.open'>> {
   const askId = askBeingAnswered()
@@ -21,8 +22,17 @@ export async function openPrompt(
   if (opened !== undefined) {
     return opened
   }
-  const { payload, text } = await promptFor(taskId, next, queued)
+  const { payload, text: original } = await promptFor(taskId, next, queued)
+  const packs =
+    packStamp === undefined || next.prompt?.trimStart().startsWith('/') === true
+      ? null
+      : await livePacks(taskId, packStamp)
+  const text = packs !== null && packs.note !== null ? [packs.note, original].join('\n\n') : original
   const keep: Alongside | undefined =
     askId === null ? undefined : async (db, promptId) => nodePrompts.keep(db, askId, taskId, { promptId, text })
-  return { promptId: (await append(taskId, { kind: 'prompt', payload }, [], keep)).id, text }
+  return {
+    ...(packs === null ? {} : { packStamp: packs.stamp }),
+    promptId: (await append(taskId, { kind: 'prompt', payload }, [], keep)).id,
+    text,
+  }
 }

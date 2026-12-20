@@ -2,6 +2,7 @@ import path from 'node:path'
 import type { SdkPluginConfig } from '@anthropic-ai/claude-agent-sdk'
 import {
   DEFAULT_PROFILE_ID,
+  type Task,
   type InstalledPlugin,
   type PluginComponents,
   type PluginListing,
@@ -15,11 +16,13 @@ import { tasks } from './db.js'
 import { refuseDelegates } from './ea-guard.js'
 import { errorText } from './error-text.js'
 import { HttpError } from './http.js'
+import { watchToolChanges } from './inherited-tools.js'
 import { cliErrorText, createPluginCli, type DetailsTarget, type PluginCli } from './plugin-cli.js'
 import { pluginStamp, readPluginFolder, resolvePluginPath, type PluginManifest } from './plugin-folder.js'
 import { marketplaceProblems } from './plugin-sources.js'
 import { pluginStateFiles, stateWatch } from './plugin-state.js'
 import { setiPlugins, taskPluginChoices } from './store/plugins.js'
+import type { ToolChange } from './tools-pending.js'
 
 type PluginChoices = Readonly<Record<string, boolean>>
 
@@ -217,7 +220,9 @@ export async function addDefaultPlugin(rawPath: string): Promise<SetiPlugin> {
   refuseDelegates('add default plugins')
   const folder = resolvePluginPath(rawPath)
   const manifest = readPluginFolder(folder)
+  const refresh = await watchToolChanges({}, enabledPlugins)
   const plugin = await setiPlugins.create({ ...manifest, path: folder })
+  await refresh()
   await auditPlugin('plugin.default_added', plugin, 'Added')
   return plugin
 }
@@ -230,7 +235,9 @@ export async function setDefaultPluginEnabled(id: string, enabled: boolean): Pro
   if (before.enabled === enabled) {
     return before
   }
+  const refresh = await watchToolChanges({}, enabledPlugins)
   await setiPlugins.setEnabled(id, enabled)
+  await refresh()
   const after = await requireSetiPlugin(id)
   await auditPlugin(
     enabled ? 'plugin.default_enabled' : 'plugin.default_disabled',
@@ -242,7 +249,9 @@ export async function setDefaultPluginEnabled(id: string, enabled: boolean): Pro
 
 export async function removeDefaultPlugin(id: string): Promise<void> {
   const plugin = await requireSetiPlugin(id)
+  const refresh = await watchToolChanges({}, enabledPlugins)
   await setiPlugins.remove(id)
+  await refresh()
   await auditPlugin('plugin.default_removed', plugin, 'Removed')
 }
 
@@ -257,4 +266,14 @@ export async function retireBundledPlugins(): Promise<void> {
       await auditPlugin('plugin.default_removed', plugin, 'Removed', 'system')
     }
   }
+}
+
+export async function enabledPlugins(task: Task): Promise<ToolChange[]> {
+  if (task.runtime !== 'claude') {
+    return []
+  }
+  const choices = await taskChoices(task.id)
+  return (await setiPlugins.list())
+    .filter((plugin) => pluginLoaded(plugin, choices))
+    .map((plugin) => ({ kind: 'plugin', id: plugin.id, name: plugin.name, on: true }))
 }

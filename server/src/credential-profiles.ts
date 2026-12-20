@@ -13,8 +13,13 @@ import {
 import { accessCatalog, overridesOf } from './agent-access.js'
 import { audit } from './audit.js'
 import { awsHostRole } from './aws-credentials.js'
+import { tasks } from './db.js'
 import { refuseDelegates } from './ea-guard.js'
 import { HttpError } from './http.js'
+import { watchToolChanges } from './inherited-tools.js'
+import { connectionsNow } from './live-connections.js'
+import { enabledMcp } from './mcp-selection.js'
+import { enabledPlugins } from './plugins.js'
 import { sshKeysChanged } from './proxy-owner.js'
 import { githubTokens } from './secrets.js'
 import { profileSshHosts, setSetHost } from './ssh.js'
@@ -124,9 +129,17 @@ export async function deleteProfile(id: string): Promise<void> {
   }
   const agents = await profiles.agents(id)
   const hosts = await profileSshHosts(id)
+  const refresh = await watchToolChanges({ profile: id }, enabledMcp, enabledPlugins)
   await profiles.remove(id)
   await githubTokens(id).clearAll()
+  for (const agent of agents) {
+    const task = await tasks.get(agent.id)
+    if (task !== undefined) {
+      await connectionsNow(task)
+    }
+  }
   await sshKeysChanged()
+  await refresh()
   await auditProfile('system.profile_deleted', profile, `Deleted the credential ${profile.name}`, {
     agents_moved_to_default: agents.map((agent) => agent.title),
     ssh_hosts_removed: hosts,
@@ -215,7 +228,7 @@ async function applied(profileId: string, kind: AccessKind | null): Promise<void
   }
 }
 
-/** Sets one item of a credential's access set, or with null drops it; its agents follow next turn. */
+/** Sets one item of a credential's access set, or with null drops it; refresh inherited tools. */
 export async function setProfileAccess(id: string, change: TaskAccessInput): Promise<CredentialProfile> {
   refuseDelegates("change a credential's access")
   const profile = await requireProfile(id)
@@ -223,10 +236,15 @@ export async function setProfileAccess(id: string, change: TaskAccessInput): Pro
   if (item === undefined) {
     throw new HttpError(404, `No ${KIND_NAME[change.kind]} ${change.id}`)
   }
+  const refresh =
+    change.kind === 'mcp' || change.kind === 'plugin'
+      ? await watchToolChanges({ profile: id }, enabledMcp, enabledPlugins)
+      : null
   if (!(await credentialAccess.set(id, change.kind, change.id, change.enabled))) {
     return view(profile)
   }
   await applied(id, change.kind)
+  await refresh?.()
   const what = change.kind === 'aws' ? 'AWS' : `${KIND_NAME[change.kind]} ${item.name}`
   const state = change.enabled === null ? 'the default' : onOff(change.enabled)
   await auditProfile('system.profile_changed', profile, `Set ${what} to ${state} in the credential ${profile.name}`, {

@@ -3,6 +3,7 @@ import { tasks } from './db.js'
 import { watchFolderSettings } from './folder-settings-trust.js'
 import { onHostNetwork } from './host-network-state.js'
 import { launchPlan } from './launch-plan.js'
+import { livePacks } from './live-packs.js'
 import { watchSessionMcp } from './mcp-session-status.js'
 import { noteMergeHold } from './merge-hold.js'
 import { controlLink } from './node-link.js'
@@ -42,8 +43,9 @@ export const setupAnswers = {
     if (launch.sandbox !== null) {
       await watchFolderSettings(task)
     }
+    const { stamp: packStamp } = await livePacks(taskId)
     const { spec, key } = await startingSpec(task)
-    return { spec, launch, key, rewind: (await rewinds.pending(taskId)) ?? null }
+    return { spec, launch, key, packStamp, rewind: (await rewinds.pending(taskId)) ?? null }
   },
   'setup.key': async (taskId: string, { spec }: NodeAsk<'setup.key'>): Promise<NodeAnswer<'setup.key'>> => {
     if (spec !== null && spec !== undefined) {

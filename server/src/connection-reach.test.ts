@@ -20,6 +20,7 @@ import { sandboxContext } from './session-options.js'
 import { sandboxPolicy } from './store/sandbox.js'
 import { routeEgressForTests } from './task-proxy.js'
 import { removeTaskSandbox, sandboxTmpDir, taskSandbox } from './task-sandbox.js'
+import { setTaskProfile } from './tasks.js'
 import { USER_AUTH } from './test-auth.js'
 import { clearConnections, keyConnection } from './test-connections.js'
 
@@ -39,8 +40,8 @@ const available = (() => {
 /** Bash commands of one running turn: each waits for its file, then calls a host with the key. */
 const call = (go: string, host: string) =>
   `while [ ! -e /tmp/${go} ]; do sleep 0.05; done; ` +
-  `curl -sS -m 10 -H "Authorization: Bearer $EDIT_KEY" https://${host}/ 2>/dev/null || echo ${host}-refused; echo`
-const RUNTIME = [call('one', FIRST), call('two', MOVED)].join('\n')
+  `curl -fsS -m 10 -H "Authorization: Bearer $EDIT_KEY" https://${host}/ 2>/dev/null || echo ${host}-refused; echo`
+const RUNTIME = [call('one', FIRST), call('two', MOVED), call('three', MOVED)].join('\n')
 
 describe.skipIf(!available)("the user's edit of a connection while a sandboxed agent runs", () => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'seti-conn-reach-')))
@@ -131,8 +132,14 @@ describe.skipIf(!available)("the user's edit of a connection while a sandboxed a
     })
     expect(moved.status).toBe(200)
     go('two')
+    await vi.waitFor(() => {
+      expect(out).toContain(`${MOVED}-answered`)
+    })
+    const empty = await createProfile(`Empty ${randomUUID().slice(0, 8)}`)
+    await setTaskProfile(task, empty.id)
+    go('three')
     expect(await exited).toBe(0)
-    expect(out.trim().split('\n')).toEqual([`${FIRST}-answered`, `${MOVED}-answered`])
+    expect(out.trim().split('\n')).toEqual([`${FIRST}-answered`, `${MOVED}-answered`, `${MOVED}-refused`])
     expect(seen).toEqual([
       { host: FIRST, authorization: `Bearer ${second}` },
       { host: MOVED, authorization: `Bearer ${second}` },
