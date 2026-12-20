@@ -9,6 +9,7 @@ import { systemAppend } from './context-plan.js'
 import { dreamsOn } from './dreams/settings.js'
 import { requireGeminiEntry } from './gemini-status.js'
 import { launchPlan } from './launch-plan.js'
+import { bearerTargets } from './mcp-bearers.js'
 import { borrowedStamp, taskBorrowedServers } from './mcp-borrowed.js'
 import { hostedNames } from './mcp-host.js'
 import { taskDeniedServers } from './mcp-selection.js'
@@ -81,7 +82,7 @@ async function liveSpec(task: Task) {
     toolServers: {
       shared: await sharedToolFolders(task),
       borrowed: borrowedStamp(await taskBorrowedServers(task)),
-      signedIn: sorted(signedInServers()),
+      signedIn: sorted(new Set([...signedInServers(), ...(await bearerTargets(task.id)).map(({ name }) => name)])),
       tokens: sorted(tokenServers()),
     },
     compaction: await effectiveCompact(task.id),

@@ -8,6 +8,7 @@ import { taskConnections } from './connection-egress.js'
 import { connectionToken } from './connection-values.js'
 import { tasks } from './db.js'
 import { agentToken, tokenOwner } from './github-token.js'
+import { bearerFor } from './mcp-bearers.js'
 import type { McpLogin } from './mcp-oauth.js'
 import { taskDeniedServers } from './mcp-selection.js'
 import { mcpTokens } from './sandbox-mcp.js'
@@ -26,7 +27,7 @@ async function taskOf(taskId: string) {
 async function mcpToken(taskId: string, url: string): Promise<NodeAnswer<'secret.mint'>> {
   const denied = new Set(await taskDeniedServers(taskId))
   const allowed = (login: McpLogin) => !denied.has(login.name)
-  const token = await mcpTokens.tokenFor(new URL(url), allowed)
+  const token = (await mcpTokens.tokenFor(new URL(url), allowed)) ?? (await bearerFor(taskId, new URL(url), denied))
   const expired = token === null ? mcpTokens.expiredFor(new URL(url), allowed) : null
   return expired === null ? { token } : { token, signin_expired: expired }
 }

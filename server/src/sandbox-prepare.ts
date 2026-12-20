@@ -95,13 +95,16 @@ function prepareClaude(task: Task, plan: SandboxPlan, layout: SandboxLayout, hom
   const denied = new Set(plan.denied)
   const hostConfig = readHostConfig()
   sandboxClaudeJson(hostConfig, path.join(home, '.claude.json'), {
-    signedIn: signedInServers(),
+    signedIn: new Set([...signedInServers(), ...(plan.grant.mcpBearers ?? [])]),
     projects: [...new Set(projects)],
     denied: new Set([...denied, ...plan.hosted]),
     covered: headerCovers(plan.grant.connections),
     borrowed: borrowedServers(hostConfig, ownProjects(task.cwd), (name) => plan.borrowed.includes(name)),
   })
-  forgetSandboxSignIns(path.join(home, '.claude'), proxiedServers(mcpTokens, denied))
+  forgetSandboxSignIns(
+    path.join(home, '.claude'),
+    new Set([...proxiedServers(mcpTokens, denied), ...(plan.grant.mcpBearers ?? [])]),
+  )
 }
 
 /** Codex's home in the agent's private home, with the places its locked files are mounted on. */

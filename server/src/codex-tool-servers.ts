@@ -78,5 +78,11 @@ export function codexServersOf(
 export async function codexToolServers(task: Task, grant: ProxyGrant, denied: ReadonlySet<string>) {
   const host = readHostConfig()
   const borrowed = await taskBorrowedServers(task, host)
-  return codexServersOf(host, { cwd: task.cwd, borrowed, denied, signedIn: signedInServers(), grant })
+  return codexServersOf(host, {
+    cwd: task.cwd,
+    borrowed,
+    denied,
+    signedIn: new Set([...signedInServers(), ...(grant.mcpBearers ?? [])]),
+    grant,
+  })
 }

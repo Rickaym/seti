@@ -3201,6 +3201,10 @@ connections to one; NET-5 says how its reach shows that.
   `list_mcp_servers` reports the same field for each server. Only Treat as (TOOL-18) changes it.
   Why: a server Seti does not recognise loses thread following and the message editor without
   any other signal.
+- TOOL-22: For a user-scope HTTP MCP server with a single bearer header, the operator MAY pin
+  its name and exact HTTPS URL in `mcp-bearers.json` in Seti's home. This requires an explicit
+  task or credential choice. A global default MUST NOT grant the bearer. The proxy MUST check
+  the choice, pin and destination on each request. Only the transport and URL enter a sandbox.
 - TOOL-21: An MCP server's error, and a failed sign-in to it, show each URL in the text (http,
   https, ws or wss, in any case) as its scheme and host only: never its path, query, fragment or
   credentials, since paths and queries can hold secrets. Where Claude Code already hid a URL as
