@@ -100,7 +100,7 @@ export async function update(run: Run): Promise<void> {
 
 /** The runtime reports models by full id, a start may name them by alias. */
 /** Whether the session runs the picked model; a custom model reports the endpoint's own id. */
-const sameModel = (reported: string | null, picked: string) =>
+export const sameModel = (reported: string | null, picked: string) =>
   customEndpointName(picked) !== null || (reported !== null && (reported.includes(picked) || picked.includes(reported)))
 
 export async function restart(run: Run): Promise<void> {

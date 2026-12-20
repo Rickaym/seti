@@ -109,3 +109,23 @@ own in place of the tracked one, through `SETI_PROOF_FILE`, which only a develop
 reads. Each suite's default file proves every model its scripted runtimes stand in for; a spec that
 needs a model left unproven starts its server with a file of its own
 (`e2e/tests/support/proven-models.ts`).
+
+## Compare file repairs and handoffs
+
+Use the private proof instance with two configured providers and explicit model IDs.
+This sends real model requests. The existing proof budget is checked between attempts,
+so the final attempt can take the total over the limit.
+
+```sh
+pnpm prove --scenario repair --pair "claude:$CLAUDE_MODEL,codex:$CODEX_MODEL" --budget 2
+```
+
+The same JSON fixture is created in four fresh workspaces. Each runtime repairs a retry
+schedule, then either stays on the task or hands it to the other runtime to apply a remembered
+release change. Seti checks the full saved configuration after each step without running any
+generated code. An unchanged file fails even if the agent reports success.
+
+The JSON output gives the route, last stage, elapsed time, permission request count and
+reported cost in USD when all three turns supplied pricing. Skips and failures set a nonzero
+exit status. This small test measures a specific editing and continuity task. It does not
+change which models Seti offers.

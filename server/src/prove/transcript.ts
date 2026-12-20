@@ -48,14 +48,16 @@ export interface Turn {
   results: Extract<RuntimeEvent, { type: 'tool.ended' }>[]
 }
 
-const endedTurns = (events: RuntimeEvent[]) => events.filter((event) => event.type === 'turn.ended')
+const endedTurns = (events: RuntimeEvent[]) =>
+  events.filter((event) => event.type === 'turn.ended' && event.thread === '')
 
 /** How many turns the agent has ended, to wait for the next one. */
 export async function turnCount(client: Api, taskId: string): Promise<number> {
   return endedTurns((await transcript(client, taskId)).events).length
 }
 
-function lastTurn(events: RuntimeEvent[]): Turn | null {
+function lastTurn(all: RuntimeEvent[]): Turn | null {
+  const events = all.filter((event) => event.thread === '')
   const ends = events.flatMap((event, index) => (event.type === 'turn.ended' ? [index] : []))
   const end = ends.at(-1)
   if (end === undefined) {
@@ -71,7 +73,8 @@ function lastTurn(events: RuntimeEvent[]): Turn | null {
   }
 }
 
-const calls = (events: RuntimeEvent[]) => events.filter((event) => event.type === 'tool.started').length
+const calls = (events: RuntimeEvent[]) =>
+  events.filter((event) => event.type === 'tool.started' && event.thread === '').length
 
 /** Waits for the agent's turn after its `before`th to end; stops an agent that loops. */
 /** The agent's last notice, Seti error or call, to explain a turn that never ended. */
