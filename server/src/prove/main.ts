@@ -18,12 +18,13 @@ import { credentialSource, type KeySource } from './keys.js'
 import { proveModel, type ModelPlan } from './prove-model.js'
 import { Budget, writeRows } from './results.js'
 import { keyedWait, keyState, waitForKey } from './runtimes.js'
+import { repairMatrix } from './scenario-repair.js'
 import { sidesOf, workersScenario } from './scenario-workers.js'
 
 const USAGE = `Usage: pnpm prove [--runtime claude|codex|gemini] [--model <id>] [--feature <id>]
                   [--budget <usd>] [--key-from-credential <name>:<path>] [--key-env-file <path>]
                   [--root <dir>] [--port <n>] [--keep] [--wait-key]
-                  [--scenario workers --pair <runtime>:<model>,<runtime>:<model>]
+                  [--scenario workers|repair --pair <runtime>:<model>,<runtime>:<model>]
        pnpm prove --endpoint-env-file <path> [--context-k <n>] [--feature <id>]
 
 Runs each offered model through Seti's features against its provider's own API on a private Seti,
@@ -106,8 +107,16 @@ async function scenarios(client: Api, scenario: string | undefined, pair: string
   if (scenario === undefined) {
     return
   }
+  if (scenario === 'repair' && pair !== undefined) {
+    const rows = await repairMatrix(client, sidesOf(pair), budget)
+    process.stdout.write(`${JSON.stringify({ scenario, rows })}\n`)
+    if (rows.some((row) => row.outcome !== 'pass')) {
+      process.exitCode = 1
+    }
+    return
+  }
   if (scenario !== 'workers' || pair === undefined) {
-    throw new Error('--scenario workers needs --pair <runtime>:<model>,<runtime>:<model>')
+    throw new Error('--scenario workers or repair needs --pair <runtime>:<model>,<runtime>:<model>')
   }
   const [a, b] = sidesOf(pair)
   for (const [lead, worker] of [
