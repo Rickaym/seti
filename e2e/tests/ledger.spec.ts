@@ -12,6 +12,10 @@ test('a quote the agent read shows a quiet check, and a link it never read says 
   await expect(caption.getByTestId('quote-verified')).toBeVisible()
 
   const sources = reply.getByRole('region', { name: 'Sources' })
+  const toggle = sources.getByRole('button', { name: '3 sources' })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(sources.locator('[data-source]')).toHaveCount(0)
+  await toggle.click()
   await expect(sources.locator('[data-source="1"]').getByTestId('quote-verified')).toBeVisible()
   await expect(sources.locator('[data-source="1"]').getByTestId('source-not-read')).toHaveCount(0)
   await expect(sources.locator('[data-source="2"]').getByTestId('source-not-read')).toHaveText('not read by this agent')

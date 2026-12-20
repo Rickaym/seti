@@ -26,11 +26,19 @@ test('links in sentences show their text with numbered marks and a Sources list'
   await expect(reply.locator('code', { hasText: 'ui/src/App.tsx' })).toBeVisible()
 
   const sources = reply.getByRole('region', { name: 'Sources' })
+  const toggle = sources.getByRole('button', { name: '5 sources' })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(sources.locator('[data-source]')).toHaveCount(0)
+  await toggle.click()
   await expect(sources.locator('[data-source]')).toHaveCount(5)
   await expect(sources.locator('[data-source="1"]')).toContainText(SOURCES.pr.label)
   await expect(sources.locator('[data-source="1"]')).toContainText(SOURCES.pr.host)
   await expect(sources.locator('[data-source="4"]')).toContainText(SOURCES.note)
   await expect(sources.locator('[data-source="5"]')).toContainText(SOURCES.runbook.label)
+  await expect(sources.locator('[data-source="1"] a')).toHaveAttribute('data-link-url', SOURCES.pr.url)
+  await toggle.click()
+  await expect(sources.locator('[data-source]')).toHaveCount(0)
+  await toggle.click()
 
   const caption = reply.getByTestId('quote-source')
   await expect(caption).toContainText(SOURCES.slack.label)
@@ -106,6 +114,7 @@ test('a bare URL in a sentence reads as a short name with its mark, not a clippe
   )
   await expect(reply.locator('[data-reference]')).toHaveText(['[1]', '[2]', '[3]', '[2]', '[4]'])
   await expect(reply.locator('code')).toHaveText(SOURCES.runbook.url)
+  await reply.getByRole('button', { name: '4 sources' }).click()
   await expect(reply.getByRole('region', { name: 'Sources' }).locator('[data-source="1"]')).toContainText(
     SLACK_FILE.label,
   )

@@ -41,6 +41,17 @@ describe('the prompt row of a message a node sends', () => {
     expect(again).toMatchObject({ answer: { promptId: rows[0]?.id, text: 'Ship the fix' } })
   })
 
+  it('replays the same role update and acknowledgement across a lost reply', async () => {
+    const id = await runningTask()
+    const frame = openAsk(id, 'Continue')
+    const ask = { ...frame, body: { next: { prompt: 'Continue', interrupted: false }, queued: true, packStamp: 'old' } }
+    const first = await controlPlane().receive(ask)
+    expect(first).toHaveProperty('answer.packStamp', expect.stringMatching(/^[0-9a-f]{64}$/))
+    expect(first).toHaveProperty('answer.text', expect.stringContaining('SETI updated'))
+    expect(await controlPlane().receive(ask)).toEqual(first)
+    expect(await promptRows(id)).toHaveLength(1)
+  })
+
   it('prefaces queued input when the role was removed, keeping the prompt row intact', async () => {
     const id = await runningTask()
     const next = { prompt: 'Continue', interrupted: false }

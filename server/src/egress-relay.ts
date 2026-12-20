@@ -100,7 +100,12 @@ export async function terminateTls(
   try {
     secureContext = await ca.contextFor(target.host)
   } catch {
-    refuseSocket(socket, 502, 'Bad Gateway', `Seti sandbox proxy has no certificate for ${target.host}`)
+    refuseSocket(
+      socket,
+      502,
+      'Bad Gateway',
+      `Seti sandbox proxy could not issue a TLS certificate for ${target.host}. The request did not reach the upstream server.`,
+    )
     return null
   }
   socket.write('HTTP/1.1 200 Connection Established\r\n\r\n')

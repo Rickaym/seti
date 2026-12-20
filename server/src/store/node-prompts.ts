@@ -8,17 +8,26 @@ const KEEP_MS = 24 * 60 * 60 * 1000
 export interface NodePrompt {
   promptId: number
   text: string
+  packStamp?: string
 }
 
 export const nodePrompts = {
   /** The prompt the ask already opened, if a control plane before this one answered it. */
-  find: async (askId: string): Promise<NodePrompt | undefined> =>
-    (await sql<NodePrompt[]>`SELECT prompt_id AS "promptId", text FROM node_prompt WHERE ask_id = ${askId}`).at(0),
+  find: async (askId: string): Promise<NodePrompt | undefined> => {
+    const [row] = await sql<
+      { promptId: number; text: string; pack_stamp: string | null }[]
+    >`SELECT prompt_id AS "promptId", text, pack_stamp FROM node_prompt WHERE ask_id = ${askId}`
+    if (row === undefined) {
+      return undefined
+    }
+    const { pack_stamp: stamp, ...prompt } = row
+    return stamp === null ? prompt : { ...prompt, packStamp: stamp }
+  },
   /** Records the prompt the ask opened, in the transaction that stores its row. */
   keep: async (db: Db, askId: string, taskId: string, prompt: NodePrompt): Promise<void> => {
     const at = now()
     await db`DELETE FROM node_prompt WHERE at < ${new Date(Date.now() - KEEP_MS).toISOString()}`
-    await db`INSERT INTO node_prompt (ask_id, task_id, prompt_id, text, at)
-      VALUES (${askId}, ${taskId}, ${prompt.promptId}, ${prompt.text}, ${at})`
+    await db`INSERT INTO node_prompt (ask_id, task_id, prompt_id, text, at, pack_stamp)
+      VALUES (${askId}, ${taskId}, ${prompt.promptId}, ${prompt.text}, ${at}, ${prompt.packStamp ?? null})`
   },
 }

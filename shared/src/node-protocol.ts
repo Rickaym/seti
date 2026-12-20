@@ -254,7 +254,7 @@ const askSchemas = {
       z.object({ kind: z.literal('codex'), login: z.uuid() }),
       z.object({ kind: z.literal('claude'), login: z.string().nullable() }),
       z.object({ kind: z.literal('github'), owner: z.string().nullable() }),
-      z.object({ kind: z.literal('connector') }),
+      z.object({ kind: z.literal('connector'), login: z.string().nullish() }),
       z.object({ kind: z.literal('mcp'), url: z.url() }),
     ]),
     /** With no MCP token, the server whose sign-in on the host expired and cannot be refreshed. */
