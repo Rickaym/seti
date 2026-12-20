@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { canonicalRoot, gitDirs, repoTop } from './git-dirs.js'
 import { folderIndex, type FolderIndex, withinFolder } from './path-within.js'
-import { codexLocks } from './sandbox-codex.js'
+import { codexLocks, type CodexMountOptions } from './sandbox-codex.js'
 import { folderSettingsGuards } from './sandbox-folder-settings.js'
 import { geminiLocks } from './sandbox-gemini.js'
 import { homeInside, inHomeInside, privateMounts, sshMounts } from './sandbox-home.js'
@@ -24,7 +24,7 @@ export const SANDBOX_RUN = '/run/seti'
 export const SANDBOX_CA = '/run/seti-ca'
 
 /** What a task's sandbox is built from; every path is absolute and as the host sees it. */
-export interface SandboxLayout {
+export interface SandboxLayout extends CodexMountOptions {
   home: string
   setiHome: string
   worktreeRoot: string

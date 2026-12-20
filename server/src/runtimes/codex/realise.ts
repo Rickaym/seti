@@ -23,6 +23,10 @@ export interface CodexProvider {
 const PROVIDER = 'seti-openai'
 
 /** Whether the user made a ChatGPT sign-in for Codex agents, which then replaces the key. */
+function accountProvider(launcher: Launcher, provider: CodexProvider | null) {
+  const baseUrl = launcher.env.SETI_CODEX_ACCOUNT_URL
+  return baseUrl === undefined ? provider : { baseUrl, envKey: MODEL_KEY_ENV }
+}
 const chatgptChosen = (): boolean => codexChatgptLogin() !== null
 
 /** OpenAI's API, with the key the egress proxy puts in place of the sandbox's placeholder. */
@@ -136,7 +140,12 @@ function compactSettings(rule: CompactRule, declared: boolean): Setting[] {
  * Seti, never to a reviewer model. A folder without AGENTS.md gives its CLAUDE.md instead, as
  * a Claude Code agent reads it.
  */
-function overrides(provider: CodexProvider | null, model: string, searchPath: string | undefined): Setting[] {
+function overrides(
+  provider: CodexProvider | null,
+  model: string,
+  searchPath: string | undefined,
+  agents = false,
+): Setting[] {
   return [
     ['model', model],
     ...providerSettings(provider),
@@ -148,8 +157,8 @@ function overrides(provider: CodexProvider | null, model: string, searchPath: st
     ['features.remote_plugin', false],
     ['features.image_generation', false],
     ['features.skill_mcp_dependency_install', false],
-    ['features.multi_agent', false],
-    ['features.multi_agent_v2', false],
+    ['features.multi_agent', agents],
+    ['features.multi_agent_v2', agents],
     ['agents.enabled', false],
     ['features.goals', false],
     ['features.config_tools', false],
@@ -249,7 +258,7 @@ export function realiseCodex(
   { decide, toolServers, abortController, binary, provider: given = OPENAI, chatgpt = chatgptChosen() }: Answering,
 ): CodexRealised {
   const custom = spec.vendor.endpoint === undefined ? null : endpointSettings(spec.vendor.endpoint, spec.compaction)
-  const provider = custom?.provider ?? (chatgpt ? null : given)
+  const provider = custom?.provider ?? accountProvider(launcher, chatgpt ? null : given)
   const spawn = sandboxedSpawn(launcher, provider, custom === null ? NO_OPENAI_KEY : NO_ENDPOINT_KEY)
   const env = Object.keys(launcher.env)
   const shared = sharedToolCommand(spec.toolServers.shared)
@@ -260,7 +269,7 @@ export function realiseCodex(
   ]
   const model = spec.vendor.model ?? DEFAULT_MODEL
   const settings = [
-    ...overrides(provider, model, launcher.env.PATH),
+    ...overrides(provider, model, launcher.env.PATH, true),
     ...(custom?.settings ?? []),
     ...compactSettings(spec.compaction, custom !== null),
     ...servers,
@@ -293,7 +302,7 @@ export function realiseOneShot(
     chatgpt = chatgptChosen(),
   }: Omit<Answering, 'toolServers'>,
 ): CodexRealised {
-  const provider = chatgpt ? null : given
+  const provider = accountProvider(launcher, chatgpt ? null : given)
   const spawn = sandboxedSpawn(launcher, provider)
   return {
     command: binary,

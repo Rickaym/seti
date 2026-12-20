@@ -120,14 +120,14 @@ describe("a role's runtime and model", () => {
 })
 
 describe('the guide per runtime', () => {
-  it('sends an agent whose runtime has no subagents to helpers instead of the Agent tool', async () => {
+  it('names native delegation tools for each runtime', async () => {
     const guide = (await contextPacks.list()).find((pack) => pack.name === 'Seti guide')
     for (const runtime of ['claude', 'codex'] as const) {
       const id = `role-runtime-${runtime}`
       await tasks.insert({ id, title: id, repo_id: null, cwd: '/tmp', worktree: false, pr_urls: [], runtime })
       const head = guide === undefined ? '' : (await packForTask(guide, id)).body
       expect(head.includes('Agent tool')).toBe(runtime === 'claude')
-      expect(head.includes('hand one to a helper agent')).toBe(runtime === 'codex')
+      expect(head.includes('collaboration.spawn_agent')).toBe(runtime === 'codex')
     }
   })
 })

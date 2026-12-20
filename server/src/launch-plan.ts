@@ -73,7 +73,7 @@ export interface SandboxPlan {
    * Present for a Codex agent, whose sandbox holds no Claude configuration: the variable of the
    * connection that carries its OpenAI key, or null when it has none.
    */
-  codex?: { modelKey: string | null }
+  codex?: { modelKey: string | null; account?: string }
   /** Present for a Gemini agent, likewise: the variable of the connection with its Gemini API key. */
   gemini?: { modelKey: string | null }
   /** Present for an agent moved from the older layout, until it is archived: its old folders. */
@@ -133,9 +133,12 @@ async function codexKey(task: Task): Promise<string | null> {
 }
 
 /** A Codex agent's part of its plan, which leaves out Claude's plugins, servers and connectors. */
-async function codexPart(task: Task) {
+async function codexPart(task: Task, grant: ProxyGrant) {
   return {
-    codex: { modelKey: await codexKey(task) },
+    codex:
+      grant.codexAccount === undefined
+        ? { modelKey: await codexKey(task) }
+        : { modelKey: null, account: grant.codexAccount },
     connectors: false,
     borrowed: [],
   }
@@ -169,10 +172,10 @@ async function ownFolders(task: Task, runtime: RuntimeId): Promise<string[]> {
 }
 
 /** The runtime's own part of the plan, which replaces Claude Code's defaults for another runtime. */
-async function runtimePart(task: Task, runtime: RuntimeId) {
+async function runtimePart(task: Task, runtime: RuntimeId, grant: ProxyGrant) {
   switch (runtime) {
     case 'codex':
-      return codexPart(task)
+      return codexPart(task, grant)
     case 'gemini':
       return geminiPart(task)
     case 'claude':
@@ -203,7 +206,7 @@ export async function sandboxPlanFor(
     aws: (await taskAws(task.id)) ? { region: (await profileAws(task.profile_id)).region } : null,
     docker: await dockerPlan(task),
     pluginSources: [],
-    ...(await runtimePart(task, runtime)),
+    ...(await runtimePart(task, runtime, grant)),
     ...(await movedPart(task)),
   }
 }

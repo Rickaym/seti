@@ -1,14 +1,17 @@
 import type { ToolCall } from '@seti/shared'
+import { z } from 'zod'
 import { errorText } from '../../error-text.js'
 import type { RpcCall, JsonRpc } from '../json-rpc.js'
 import type { ReportQueue } from '../report-queue.js'
 import { askedOf, type CodexDecide } from './approvals.js'
 import { codexReport } from './reports.js'
 
+const scope = z.looseObject({ threadId: z.string().optional(), item: z.looseObject({ id: z.string() }).optional() })
 type Request = RpcCall & { id: number | string }
 
 /** An ask Seti still owes Codex an answer to. */
 interface Waiting {
+  thread: string
   control: AbortController
   /** Records that the ask ended without Seti's answer. */
   dropped: () => void
@@ -21,8 +24,6 @@ export interface AskContext {
   decide: CodexDecide
   /** The agent's own thread, once Codex named it. */
   root: () => string
-  /** The call an item Codex started stands for, by the item's id. */
-  started: (itemId: string) => ToolCall | undefined
 }
 
 /**
@@ -30,6 +31,7 @@ export interface AskContext {
  * takes; an ask Codex no longer waits for aborts its decision's signal.
  */
 export class Asks {
+  private readonly calls = new Map<string, Map<string, ToolCall>>()
   private readonly waiting = new Map<number | string, Waiting>()
   private readonly context: AskContext
 
@@ -37,11 +39,40 @@ export class Asks {
     this.context = context
   }
 
+  /** Item IDs belong to one thread. Never use a sibling's call to approve a command. */
+  note(message: RpcCall): void {
+    if (!['item/started', 'item/completed', 'turn/completed'].includes(message.method)) {
+      return
+    }
+    const data = scope.safeParse(message.params).data
+    const thread = data?.threadId ?? this.context.root()
+    if (message.method === 'turn/completed') {
+      this.calls.delete(thread)
+      this.dropThread(thread)
+      return
+    }
+    const id = data?.item?.id
+    if (id === undefined) {
+      return
+    }
+    if (message.method === 'item/completed') {
+      this.calls.get(thread)?.delete(id)
+      return
+    }
+    const [event] = codexReport(this.context.root(), message).events
+    if (event?.type === 'tool.started') {
+      const calls = this.calls.get(thread) ?? new Map<string, ToolCall>()
+      calls.set(id, event.call)
+      this.calls.set(thread, calls)
+    }
+  }
+
   take(message: Request): void {
+    const thread = scope.safeParse(message.params).data?.threadId ?? this.context.root()
     const { rpc, reports, decide } = this.context
     let asked
     try {
-      asked = askedOf(message.method, message.params, this.context.started)
+      asked = askedOf(message.method, message.params, (id) => this.calls.get(thread)?.get(id))
     } catch (e) {
       rpc.refuse(message.id, errorText(e))
       return
@@ -59,6 +90,7 @@ export class Asks {
     record()
     const control = new AbortController()
     const ask: Waiting = {
+      thread,
       control,
       dropped: () => {
         record(asked.cancelled)
@@ -91,6 +123,14 @@ export class Asks {
     this.waiting.delete(id)
     ask.control.abort()
     ask.dropped()
+  }
+
+  dropThread(thread: string): void {
+    for (const [id, ask] of this.waiting) {
+      if (ask.thread === thread) {
+        this.drop(id)
+      }
+    }
   }
 
   dropAll(): void {

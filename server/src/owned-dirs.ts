@@ -13,6 +13,7 @@ import {
   SANDBOX_ROOT,
   SCRATCH_ROOT,
   SHARED_TOOLS_ROOT,
+  SETI_HOME,
   TRASH_ROOT,
   WORKTREE_ROOT,
 } from './config.js'
@@ -33,6 +34,7 @@ export const OWNED_ROOTS = {
   sharedTools: SHARED_TOOLS_ROOT,
   trash: TRASH_ROOT,
   codex: CODEX_ROOT,
+  codexAccount: path.join(SETI_HOME, 'codex-account'),
   gemini: GEMINI_ROOT,
   agents: AGENTS_ROOT,
 } as const

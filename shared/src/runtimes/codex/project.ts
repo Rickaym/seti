@@ -1,4 +1,5 @@
 import type { RuntimeEvent } from '../../events.js'
+import { childEvents } from './agents.js'
 import { callOf, endOf, isCall } from './calls.js'
 import { jobEnded, jobsStarted, type CodexJob } from './jobs.js'
 import {
@@ -38,6 +39,7 @@ export interface CodexMessage {
   /** What the turn this message ends spent, as Seti summed it when it stored the message. */
   spent?: TurnSpend
   /** The calls the turn this message ends left without an end, such as asks an interrupt cut. */
+  child?: { parent: string; path: string }
   unfinished?: readonly string[]
 }
 
@@ -275,6 +277,14 @@ export function projectCodex(raw: unknown): RuntimeEvent[] {
     return [vendor(at.thread, message.method)]
   }
   try {
+    const child = envelope.data.child
+    if (
+      child !== undefined &&
+      at.thread !== '' &&
+      (message.method === 'turn/started' || message.method === 'turn/completed')
+    ) {
+      return childEvents(message.method, message.params, at.thread, child)
+    }
     return [...stoppedCalls(unfinished, at.thread), withSpend(map(message.params, at, root), spent)]
   } catch {
     return [{ ...vendor(at.thread, message.method), unreadable: true }]

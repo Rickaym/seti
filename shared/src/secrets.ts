@@ -91,6 +91,8 @@ export type StoredSecretName =
   | NamedSecretName
   | ConnectionSecretName
   | ClaudeLoginSecretName
+  | 'codex_active'
+  | `codex_login:${string}`
   | ModOauthSecretName
 
 /** GitHub's rule for user and organization names: 39 characters, single inner hyphens. */

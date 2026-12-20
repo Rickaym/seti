@@ -121,6 +121,9 @@ export type InstallFailure = (typeof INSTALL_FAILURES)[number]
 
 /** The Codex runtime as Settings shows it; the key's state is counts and names, never a value. */
 export interface CodexStatus {
+  logins?: { id: string; name: string }[]
+  activeLogin?: string | null
+  account?: 'connected' | 'pending' | 'disconnected'
   state: CodexState
   /** Why Codex cannot run, present only in the failed state. */
   failure: { reason: InstallFailure; message: string } | null

@@ -8,6 +8,7 @@ import {
   type Task,
 } from '@seti/shared'
 import { hostLoginKey } from './claude-logins.js'
+import { activeCodexLogin } from './codex-logins.js'
 import { grantConnections, taskConnections } from './connection-egress.js'
 import { ruleCaHosts } from './egress-rules.js'
 import { connectorIds, taskDeniedServers } from './mcp-selection.js'
@@ -15,6 +16,7 @@ import { endpointOf } from './model-endpoints.js'
 import { providerKeyConnection } from './provider-key.js'
 import type { RuntimeId } from './runtimes/adapter.js'
 import { mcpHosts, mcpTargets, mcpTokens } from './sandbox-mcp.js'
+import { codexSettings } from './store/codex-settings.js'
 
 /** An agent's connections: its own, and its key for the provider wherever that comes from. */
 async function keyedConnections(task: Task, provider: ProviderId): Promise<GrantConnection[]> {
@@ -81,5 +83,11 @@ export async function proxyGrant(
     PROVIDERS[provider].key === 'login'
       ? loginGrant(provider, connections, denied)
       : keyedGrant(provider, connections, denied, await endpointHostOf(task, runtime))
+  if (runtime === 'codex' && grant.endpointHost === undefined && (await codexSettings.get()).program === null) {
+    const login = await activeCodexLogin(task.profile_id)
+    if (login !== null) {
+      grant.codexAccount = login
+    }
+  }
   return { grant, denied }
 }

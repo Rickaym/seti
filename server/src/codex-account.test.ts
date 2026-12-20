@@ -1,0 +1,115 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { CODEX_SETTINGS_DEFAULTS, DEFAULT_PROFILE_ID } from '@seti/shared'
+import { describe, expect, it, vi } from 'vitest'
+import { asAgent } from './access.js'
+import { createApp } from './app.js'
+import { accountToken, beginCodexLogin, signingIn } from './codex-account.js'
+import { activeCodexLogin, changeLogin, loginNames } from './codex-logins.js'
+import { codexStatus, requireRuntime } from './codex-status.js'
+import { SETI_HOME } from './config.js'
+import { tasks } from './db.js'
+import { proxyGrant } from './proxy-grant.js'
+import { codexSettings } from './store/codex-settings.js'
+import { secretRows } from './store/secrets.js'
+import { sandboxEnv } from './task-sandbox.js'
+import { EA_AUTH, USER_AUTH } from './test-auth.js'
+
+const fake = path.join(SETI_HOME, 'fake-app-server')
+vi.mock('./codex-install.js', async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  copyState: async () => Promise.resolve({ state: 'ready', program: fake }),
+}))
+const rotated = `test.${Buffer.from(JSON.stringify({ exp: 4102444800 })).toString('base64url')}.test`
+const script = `#!${process.execPath}
+const fs=require('node:fs')
+const emit=value=>console.log(JSON.stringify(value))
+const save=token=>fs.writeFileSync('auth.json',JSON.stringify({tokens:{access_token:token,account_id:'test-account',refresh_token:'private-refresh'}}))
+require('node:readline').createInterface({input:process.stdin}).on('line',line=>{
+ const {id,method,params}=JSON.parse(line)
+ if(method==='initialize')emit({id,result:{}})
+ if(method==='account/login/start' && params.type==='chatgptDeviceCode'){
+   emit({id,result:{type:params.type,loginId:'login',verificationUrl:'https://auth.openai.com/codex/device',userCode:'TEST-CODE'}})
+   save('expired')
+   emit({method:'account/login/completed',params:{loginId:'login',success:true}})
+ }
+ if(method==='getAuthStatus' && params.refreshToken){
+   save('${rotated}')
+   emit({id,result:{authMethod:'chatgpt'}})
+ }
+})
+`
+const app = createApp()
+const post = async (route: string, auth: object = USER_AUTH) =>
+  app.request(`/api/runtimes/codex/${route}`, {
+    method: 'POST',
+    headers: { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006', 'content-type': 'application/json', ...auth },
+    body: JSON.stringify({ name: 'Work' }),
+  })
+
+describe('ChatGPT sign-in for Codex', () => {
+  it('refuses delegated sign-in and account changes', async () => {
+    for (const route of ['login', 'cancel', 'logins/any/select', 'logins/any/remove', 'logins/any/rename']) {
+      expect((await post(route, EA_AUTH)).status).toBe(403)
+    }
+    await expect(
+      asAgent({ id: 'agent', title: 'Agent', seti_control: 'full' }, async () => beginCodexLogin('Test')),
+    ).rejects.toThrow()
+  })
+  it('keeps named logins sealed, refreshes on the host and grants only the selected account', async () => {
+    fs.mkdirSync(SETI_HOME, { recursive: true })
+    fs.writeFileSync(fake, script, { mode: 0o700 })
+    await codexSettings.set({ ...CODEX_SETTINGS_DEFAULTS, enabled: true })
+    const response = await post('login')
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(await response.json()).toMatchObject({ data: { userCode: 'TEST-CODE' } })
+    await vi.waitFor(() => {
+      expect(signingIn()).toBe(false)
+    })
+    const status = await codexStatus()
+    expect(status).toMatchObject({ state: 'ready', account: 'connected', logins: [{ name: 'Work' }], keyed: [] })
+    expect(JSON.stringify(status)).not.toContain('private-refresh')
+    const id = status.activeLogin ?? ''
+    expect(id).not.toBe('')
+    await requireRuntime('codex', DEFAULT_PROFILE_ID)
+    await expect(requireRuntime('codex', 'other')).rejects.toThrow()
+    expect(await accountToken('other', id)).toBeNull()
+    expect((await accountToken(DEFAULT_PROFILE_ID, id))?.access_token).toBe(rotated)
+    expect(JSON.stringify(await secretRows.withPrefix('codex_login:'))).not.toContain(rotated)
+    expect(fs.readdirSync(path.join(SETI_HOME, 'codex-account'))).toEqual([])
+    await tasks.insert({
+      id: 'codex-login',
+      title: 'Test',
+      repo_id: null,
+      cwd: SETI_HOME,
+      worktree: false,
+      pr_urls: [],
+      runtime: 'codex',
+    })
+    const task = await tasks.get('codex-login')
+    if (task === undefined) {
+      throw new Error('Missing test task')
+    }
+    const { grant } = await proxyGrant(task)
+    expect(grant.codexAccount).toBe(id)
+    expect((await proxyGrant(task, 'claude')).grant.codexAccount).toBeUndefined()
+    const env = sandboxEnv({}, '/home/me', { github: false, connectors: false, codex: { account: id, modelKey: null } })
+    expect(env.SETI_CODEX_ACCOUNT_URL).toBe('http://127.0.0.1:3128/codex')
+    expect(JSON.stringify({ env, grant })).not.toContain(rotated)
+    await beginCodexLogin('Personal')
+    await vi.waitFor(() => {
+      expect(signingIn()).toBe(false)
+    })
+    const other = await activeCodexLogin(DEFAULT_PROFILE_ID)
+    expect(other).not.toBe(id)
+    expect(grant.codexAccount).toBe(id)
+    await changeLogin(id, 'select')
+    await changeLogin(id, 'rename', 'Office')
+    expect(await loginNames()).toContainEqual({ id, name: 'Office' })
+    expect(await activeCodexLogin(DEFAULT_PROFILE_ID)).toBe(id)
+    await changeLogin(id, 'remove')
+    expect(await accountToken(DEFAULT_PROFILE_ID, id)).toBeNull()
+    expect((await codexStatus()).state).toBe('no_key')
+  })
+})

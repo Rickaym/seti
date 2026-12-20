@@ -59,8 +59,20 @@ export class JsonRpc {
   private readonly child: ChildProcess
   private readonly stamp: { jsonrpc: '2.0' } | Record<string, never>
 
-  constructor(child: ChildProcess, options: { stamped: boolean } = { stamped: false }) {
+  private readonly failed: (error: Error) => void
+  constructor(
+    child: ChildProcess,
+    options: { stamped: boolean; failed?: (error: Error) => void } = { stamped: false },
+  ) {
     this.child = child
+    this.failed =
+      options.failed ??
+      ((error) => {
+        this.end(error)
+      })
+    child.stdin?.on('error', () => {
+      this.breakPipe()
+    })
     this.stamp = options.stamped ? { jsonrpc: '2.0' } : {}
     child.stderr?.on('data', (chunk: Buffer | string) => {
       this.stderr = `${this.stderr}${chunk.toString()}`.slice(-STDERR_TAIL)
@@ -70,6 +82,40 @@ export class JsonRpc {
   /** The last lines the runtime wrote to stderr, for an error that names why it stopped. */
   get stderrTail(): string {
     return this.stderr.trim()
+  }
+
+  /** Watch the agent process. EOF often precedes exit, but a broken pipe can also leave it alive. */
+  watch(handlers: RpcHandlers): void {
+    const exited = new Promise<number | NodeJS.Signals | null>((resolve) => {
+      this.child.once('exit', (code: number | null, signal: NodeJS.Signals | null) => {
+        resolve(code ?? signal)
+      })
+    })
+    this.child.on('error', () => {
+      if (this.child.pid === undefined) {
+        this.failed(new Error('Could not start the Codex app-server'))
+      }
+    })
+    void this.read(handlers).then(
+      async () => {
+        if (this.over !== null) {
+          return
+        }
+        const status = await Promise.race([
+          exited,
+          new Promise<null>((resolve) => {
+            setTimeout(() => {
+              resolve(null)
+            }, 250).unref()
+          }),
+        ])
+        const reason = status === null ? 'Codex closed its output' : `Codex exited with ${String(status)}`
+        this.failed(new Error(`${reason}: ${this.stderrTail}`))
+      },
+      () => {
+        this.failed(new Error('Cannot read from the Codex app-server'))
+      },
+    )
   }
 
   /** Reads lines until the process closes its output, handing each to the handlers. */
@@ -118,9 +164,27 @@ export class JsonRpc {
     this.lines?.close()
   }
 
+  private breakPipe(): void {
+    if (this.over !== null) {
+      return
+    }
+    const error = new Error('Cannot write to the runtime')
+    this.end(error)
+    this.failed(error)
+  }
+
   private write(message: Record<string, unknown>): void {
-    if (this.over === null && this.child.stdin?.writable === true) {
+    if (this.over !== null) {
+      return
+    }
+    if (this.child.stdin?.writable !== true) {
+      this.breakPipe()
+      return
+    }
+    try {
       this.child.stdin.write(`${JSON.stringify({ ...this.stamp, ...message })}\n`)
+    } catch {
+      this.breakPipe()
     }
   }
 

@@ -2,8 +2,10 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
+import { closed, turnEnd, ofType } from '../conformance/case.js'
 import { CASES, describeAdapter } from '../conformance/describe.js'
 import { stopAll, type RealProcess } from '../conformance/real-process.js'
+import { subjectOf } from '../conformance/subject.js'
 import { ScriptedResponses, type CallMapper } from './conformance-responses.js'
 import { codeModeCall, codexCall } from './conformance-rig.js'
 import { CODEX_GAPS, codexTarget, type CodexBench } from './conformance-target.js'
@@ -50,9 +52,68 @@ for (const shape of SHAPES) {
   describe.skipIf(bench === null)(`Codex with ${shape.model} over the binary SETI_CODEX_BIN names`, () => {
     if (bench !== null) {
       describeAdapter(codexTarget(bench))
-      it('offers the model no tool that starts a subagent', () => {
-        expect(bench.model.bodies.length).toBeGreaterThan(0)
-        expect(bench.model.bodies.filter((body) => body.includes('"spawn_agent"'))).toEqual([])
+
+      it('gates a native child command and keeps the parent running after denial', async () => {
+        const subject = subjectOf(codexTarget(bench))
+        const steps = [{ call: { tool: 'sh', args: { cmd: 'make' } } }, { say: 'child done' }]
+        const rig = subject.rig({ turns: [[{ subagent: { label: 'research', steps } }, { say: 'parent done' }]] })
+        const asks: string[] = []
+        const run = await subject.open(rig, {
+          host: {
+            decide: async (call) => {
+              asks.push(call.kind)
+              return Promise.resolve({ allow: false, message: 'Denied' })
+            },
+            ask: async () => Promise.resolve({}),
+          },
+        })
+        run.send('go')
+        expect((await turnEnd(run, 1)).result).toBe('parent done')
+        expect(asks).toEqual(['shell'])
+        expect(rig.effects).toEqual([])
+        expect(ofType(run, 'turn.ended')).toHaveLength(1)
+        expect(ofType(run, 'job.ended')[0]?.summary).toBe('child done')
+        await closed(run)
+      })
+      it('stops a native child without interrupting the parent', async () => {
+        const subject = subjectOf(codexTarget(bench))
+        const rig = subject.rig({
+          turns: [
+            [{ subagent: { label: 'research', background: true, steps: [{ hold: true }] } }, { say: 'parent done' }],
+          ],
+        })
+        const run = await subject.open(rig)
+        run.send('go')
+        const job = await run.until((e) => e.type === 'job.started', 'child start')
+        if (job.type !== 'job.started') {
+          throw new Error('missing child')
+        }
+        await run.stopBackground(job.jobId)
+        expect(await run.until((e) => e.type === 'job.ended', 'child end')).toMatchObject({ status: 'stopped' })
+        expect((await turnEnd(run, 1)).result).toBe('parent done')
+        await closed(run)
+      })
+      it('keeps two live children separate across parent completion', async () => {
+        const subject = subjectOf(codexTarget(bench))
+        const spawnChild = (label: string) => ({
+          subagent: { label, background: true, steps: [{ hold: true as const }] },
+        })
+        const rig = subject.rig({ turns: [[spawnChild('first'), spawnChild('second'), { say: 'parent done' }]] })
+        const run = await subject.open(rig)
+        run.send('go')
+        expect((await turnEnd(run, 1)).result).toBe('parent done')
+        await run.until(() => ofType(run, 'job.started').length === 2, 'two child jobs')
+        const jobs = ofType(run, 'job.started')
+        expect(new Set(jobs.map((job) => job.jobId)).size).toBe(2)
+        expect(jobs.map((job) => job.label).sort((a, b) => a.localeCompare(b))).toEqual(['first', 'second'])
+        for (const job of jobs) {
+          await run.stopBackground(job.jobId)
+          expect(await run.until((e) => e.type === 'job.ended' && e.jobId === job.jobId, 'child stop')).toMatchObject({
+            status: 'stopped',
+          })
+        }
+        expect(ofType(run, 'turn.ended')).toHaveLength(1)
+        await closed(run)
       })
     }
   })

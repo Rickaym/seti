@@ -122,6 +122,8 @@ export class ScriptedResponses {
   readonly bodies: string[] = []
   /** The tokens each response reports it used. */
   tokens = 1240
+  private rootThread = ''
+  private childSteps: Step[] | undefined
   private turns: Step[][] = []
   private readonly states = new Map<string, TurnState>()
   private readonly order = new Map<string, number>()
@@ -144,8 +146,10 @@ export class ScriptedResponses {
   }
 
   /** Plays this script from its first turn; earlier state is forgotten. */
-  play(turns: Step[][]): void {
+  play(turns: Step[][], childSteps?: Step[]): void {
+    this.childSteps = childSteps
     this.turns = turns
+    this.rootThread = ''
     this.wake = null
     this.early = false
     this.states.clear()
@@ -216,7 +220,7 @@ export class ScriptedResponses {
     const last = steps.at(-1)
     const call = last !== undefined && 'call' in last ? this.mapCall(last.call) : null
     const namespace = call !== null && 'namespace' in call ? call.namespace : undefined
-    if (namespace === undefined) {
+    if (namespace === undefined || namespace === 'collaboration') {
       return null
     }
     const searches = inputItems(body).filter((item) => item.type === 'tool_search_output')
@@ -229,12 +233,20 @@ export class ScriptedResponses {
     at: { thread: string; turn: string },
     said: { texts: string[]; spoken: number },
   ): { steps: Step[]; state: TurnState } {
+    this.rootThread ||= at.thread
     const key = `${at.thread}:${at.turn}`
     let state = this.states.get(key)
     if (state === undefined) {
       const index = this.order.get(at.thread) ?? 0
       this.order.set(at.thread, index + 1)
-      state = { steps: this.turns[index] ?? null, done: 0, base: said.spoken }
+      state = {
+        steps:
+          this.childSteps !== undefined && this.rootThread !== at.thread
+            ? this.childSteps
+            : (this.turns[index] ?? null),
+        done: 0,
+        base: said.spoken,
+      }
       this.states.set(key, state)
     }
     if (state.steps === null) {

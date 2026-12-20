@@ -27,7 +27,7 @@ const settingsOf = (args: string[]) => args.filter((_arg, index) => args[index -
 const launcher = (env: Record<string, string>): Launcher => ({ sandboxed: true, env, spawn })
 
 describe('realising a Codex session', () => {
-  it("sends model calls to OpenAI's API with the key's placeholder, and offers no subagents", () => {
+  it("sends model calls to OpenAI's API with the key's placeholder, and enables native subagents", () => {
     const realised = realiseCodex(spec, launcher({ SETI_MODEL_KEY: 'seti-placeholder' }), {
       ...answering,
       binary: '/c',
@@ -37,8 +37,8 @@ describe('realising a Codex session', () => {
       expect.arrayContaining([
         'model_providers.seti-openai.base_url="https://api.openai.com/v1"',
         'model_providers.seti-openai.env_key="SETI_MODEL_KEY"',
-        'features.multi_agent=false',
-        'features.multi_agent_v2=false',
+        'features.multi_agent=true',
+        'features.multi_agent_v2=true',
         'agents.enabled=false',
       ]),
     )

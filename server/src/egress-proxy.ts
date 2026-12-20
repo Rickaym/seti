@@ -1,10 +1,5 @@
 import fs from 'node:fs'
-import http, {
-  type IncomingHttpHeaders,
-  type IncomingMessage,
-  type OutgoingHttpHeaders,
-  type ServerResponse,
-} from 'node:http'
+import http, { type IncomingHttpHeaders, type IncomingMessage, type ServerResponse } from 'node:http'
 import https from 'node:https'
 import type { Duplex } from 'node:stream'
 import type tls from 'node:tls'
@@ -24,6 +19,7 @@ import {
 } from './egress-answers.js'
 import { isAwsCredentialsPath, serveAwsCredentials, type EgressAws } from './egress-aws.js'
 import { headersForBody } from './egress-body.js'
+import { serveCodex, type CodexCredential } from './egress-codex.js'
 import {
   ANTHROPIC_HOST,
   connectorOf,
@@ -57,6 +53,7 @@ export interface EgressOptions {
   allowed: () => Promise<readonly string[]>
   ca: SandboxCa
   credentials: EgressCredentials
+  codexCredential?: CodexCredential
   /**
    * Headers for other hosts, such as MCP sign-ins and the task's connections: their hosts
    * are allowed on their port and intercepted so the proxy can set them.
@@ -214,13 +211,14 @@ class Egress {
   /** Origin-form requests are Claude API calls through ANTHROPIC_BASE_URL; others plain HTTP. */
   private async onRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = req.url ?? '/'
+    if (url.startsWith('/codex/')) {
+      return serveCodex(req, res, this.options.codexCredential)
+    }
     if (isAwsCredentialsPath(url)) {
-      await serveAwsCredentials(req, res, this.options.aws)
-      return
+      return serveAwsCredentials(req, res, this.options.aws)
     }
     if (url.startsWith('/')) {
-      await this.forward({ host: ANTHROPIC_HOST, port: 443, via: 'model' }, req, res)
-      return
+      return this.forward({ host: ANTHROPIC_HOST, port: 443, via: 'model' }, req, res)
     }
     if (!URL.canParse(url) || new URL(url).protocol !== 'http:') {
       answer(res, 400, 'Seti sandbox proxy: send https through CONNECT')
@@ -368,7 +366,7 @@ class Egress {
       return
     }
     this.counted(target, writes(target.host, req.method, keyed.path))
-    const send = (sent: OutgoingHttpHeaders) =>
+    const send = (sent: http.OutgoingHttpHeaders) =>
       https.request({
         ...this.upstream.tls,
         host: address.host,

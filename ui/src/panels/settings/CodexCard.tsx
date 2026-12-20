@@ -7,6 +7,7 @@ import { SettingSwitch } from '@/components/SettingSwitch'
 import { useInstallPoll } from '@/hooks/useInstallPoll'
 import { refreshRuntimes, useRuntimes } from '@/hooks/useRuntimes'
 import { toast } from '@/lib/toast'
+import { CodexAccount } from './CodexAccount'
 import { CodexAdvanced, type CodexRowProps } from './CodexAdvanced'
 import { CodexProgramFix } from './CodexProgramFix'
 import { ProofNote } from './ProofNote'
@@ -25,7 +26,7 @@ function CodexForm({ status }: { status: CodexStatus }) {
   const [advanced, setAdvanced] = useState(false)
   const [focusProgram, setFocusProgram] = useState(false)
   const { enabled, evaluator_decides: rulesDecide } = status.settings
-  useInstallPoll(status.state === 'installing')
+  useInstallPoll(status.state === 'installing' || status.account === 'pending')
   const send = async (call: () => Promise<CodexStatus>) => {
     setBusy(true)
     try {
@@ -71,7 +72,12 @@ function CodexForm({ status }: { status: CodexStatus }) {
       ) : (
         <InstallRow status={status} words={WORDS} busy={busy} retry={retry} />
       )}
-      {enabled && <KeyRow status={status} words={WORDS} />}
+      {(enabled || (status.logins?.length ?? 0) > 0 || status.account === 'pending') && (
+        <CodexAccount status={status} />
+      )}
+      {enabled && (status.account !== 'connected' || status.settings.program !== null) && (
+        <KeyRow status={status} words={WORDS} />
+      )}
       <SettingRow
         label="Rules decide"
         description="On by default: a Codex agent's calls run unless Seti's guards and safety checks or your deny, ask or review rules stop them. Off: every call asks."

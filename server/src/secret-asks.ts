@@ -3,6 +3,7 @@ import { taskSsh } from './agent-access.js'
 import { profileAws, taskAws } from './aws-access.js'
 import { awsBroker } from './aws-credentials.js'
 import { claudeCredential, connectorCredential } from './claude-credential.js'
+import { accountToken } from './codex-account.js'
 import { taskConnections } from './connection-egress.js'
 import { connectionToken } from './connection-values.js'
 import { tasks } from './db.js'
@@ -30,7 +31,10 @@ async function mcpToken(taskId: string, url: string): Promise<NodeAnswer<'secret
   return expired === null ? { token } : { token, signin_expired: expired }
 }
 
-async function mint(taskId: string, ask: Exclude<NodeAsk<'secret.mint'>, { kind: 'mcp' }>): Promise<string | null> {
+async function mint(
+  taskId: string,
+  ask: Exclude<NodeAsk<'secret.mint'>, { kind: 'mcp' | 'codex' }>,
+): Promise<string | null> {
   switch (ask.kind) {
     case 'claude':
       return (await claudeCredential(ask.login))?.token ?? null
@@ -51,8 +55,13 @@ async function connectionValueOf(taskId: string, ask: NodeAsk<'connection.value'
 
 /** What the control plane answers a node's egress proxy, ssh agent or ssh masters. */
 export const secretAnswers = {
-  'secret.mint': async (taskId: string, ask: NodeAsk<'secret.mint'>): Promise<NodeAnswer<'secret.mint'>> =>
-    ask.kind === 'mcp' ? mcpToken(taskId, ask.url) : { token: await mint(taskId, ask) },
+  'secret.mint': async (taskId: string, ask: NodeAsk<'secret.mint'>): Promise<NodeAnswer<'secret.mint'>> => {
+    if (ask.kind === 'codex') {
+      const login = await accountToken((await taskOf(taskId)).profile_id, ask.login)
+      return login === null ? { token: null } : { token: login.access_token, accountId: login.account_id }
+    }
+    return ask.kind === 'mcp' ? mcpToken(taskId, ask.url) : { token: await mint(taskId, ask) }
+  },
   'aws.credentials': async (taskId: string): Promise<NodeAnswer<'aws.credentials'>> => ({
     credentials: await awsBroker.credentials(await profileAws((await taskOf(taskId)).profile_id)),
   }),

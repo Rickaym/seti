@@ -4,6 +4,10 @@ import { codexChatgptLogin } from './codex-chatgpt.js'
 import { homeInside } from './sandbox-home.js'
 import type { Mount, SandboxLayout } from './sandbox-mounts.js'
 
+export interface CodexMountOptions {
+  managedLogin?: boolean
+}
+
 /** The variable a Codex agent's provider reads its key from: the key connection's placeholder. */
 export const MODEL_KEY_ENV = 'SETI_MODEL_KEY'
 
@@ -106,7 +110,11 @@ export function userInstructions(layout: SandboxLayout): string | null {
  * settings are covered too, so only Seti's apply. The one file with content is the user's own
  * CLAUDE.md, read-only, as Codex's global instructions.
  */
-export function codexLocks(layout: SandboxLayout, hostConfig = HOST_CONFIG, chatgpt = codexChatgptLogin()): Mount[] {
+export function codexLocks(
+  layout: SandboxLayout,
+  hostConfig = HOST_CONFIG,
+  chatgpt = layout.managedLogin === true ? null : codexChatgptLogin(),
+): Mount[] {
   const empty = path.join(layout.taskDir, EMPTY_DIR)
   const blank = path.join(layout.taskDir, EMPTY_FILE)
   const home = homeInside(layout)

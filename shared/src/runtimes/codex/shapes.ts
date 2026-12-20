@@ -139,6 +139,7 @@ export const stored = z.looseObject({
   reply: z.unknown().optional(),
   job: z.looseObject({ id: text, stopped: z.boolean().optional() }).optional(),
   spent: turnSpend.optional(),
+  child: z.object({ parent: text, path: text }).optional(),
   unfinished: z.array(text).optional(),
 })
 

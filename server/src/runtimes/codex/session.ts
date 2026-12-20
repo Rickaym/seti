@@ -1,5 +1,4 @@
 import type { ChildProcess } from 'node:child_process'
-import type { ToolCall } from '@seti/shared'
 import { z } from 'zod'
 import type { CodexToolServer } from '../../codex-tool-servers.js'
 import type { Launcher } from '../../launcher.js'
@@ -11,6 +10,7 @@ import { ReportQueue } from '../report-queue.js'
 import type { CodexDecide } from './approvals.js'
 import { Asks } from './asks.js'
 import { Background } from './background.js'
+import { Children } from './children.js'
 import { codexInput } from './input.js'
 import { OpenCalls } from './open-calls.js'
 import { OPTED_OUT } from './private.js'
@@ -94,9 +94,9 @@ class Driver {
   private taken: string[] = []
   private sending: Promise<void> = Promise.resolve()
   private readonly steered = new Map<string, SessionInput>()
-  private readonly calls = new Map<string, ToolCall>()
   private readonly asks: Asks
   private readonly background: Background
+  private readonly children = new Children()
   private readonly openCalls = new OpenCalls(() => this.root)
   /** A resumed thread's start, held until its first turn: opening the session is not work. */
   private resumed: SessionReport | null = null
@@ -109,60 +109,45 @@ class Driver {
     this.child = child
     this.realised = realised
     this.servers = new ServerStatus(realised.args)
-    this.rpc = new JsonRpc(child)
+    this.rpc = new JsonRpc(child, {
+      stamped: false,
+      failed: (error) => {
+        this.failed(error)
+      },
+    })
     this.background = new Background(this.rpc, () => this.root)
     this.asks = new Asks({
       rpc: this.rpc,
       reports: this.reports,
       decide: realised.decide,
       root: () => this.root,
-      started: (itemId) => this.calls.get(itemId),
     })
   }
 
   /** Reads Codex's output, opens the thread, then takes inputs; reports go to `reports`. */
   async *events(inputs: AsyncIterable<SessionInput>): AsyncGenerator<SessionReport> {
-    const exited = new Promise<[number | null, NodeJS.Signals | null]>((resolve) => {
-      this.child.once('exit', (code: number | null, signal: NodeJS.Signals | null) => {
-        resolve([code, signal])
-      })
-      this.child.once('error', () => {
-        if (this.child.pid === undefined) {
-          resolve([null, null])
-        }
-      })
-    })
-    // Closing the session aborts the spawn's signal: the exit, not this error, reports the end.
-    this.child.on('error', () => undefined)
-    void this.rpc
-      .read({
-        notified: (message) => {
-          this.inOrder(async () => this.notified(message))
-        },
-        asked: (message) => {
-          this.inOrder(() => {
-            this.asks.take(message)
-          })
-        },
-        garbled: () => {
-          this.inOrder(() => {
-            this.reports.push({
-              type: 'message',
-              raw: null,
-              events: [unreadable()],
-              work: false,
-              byAgent: false,
-              delivered: [],
-            })
-          })
-        },
-      })
-      .then(async () => {
-        const exit = await exited
+    this.rpc.watch({
+      notified: (message) => {
+        this.inOrder(async () => this.notified(message))
+      },
+      asked: (message) => {
         this.inOrder(() => {
-          this.ended(exit)
+          this.asks.take(message)
         })
-      })
+      },
+      garbled: () => {
+        this.inOrder(() => {
+          this.reports.push({
+            type: 'message',
+            raw: null,
+            events: [unreadable()],
+            work: false,
+            byAgent: false,
+            delivered: [],
+          })
+        })
+      },
+    })
     await this.open()
     void this.pump(inputs)
     yield* this.reports
@@ -176,7 +161,7 @@ class Driver {
     this.background.abandon()
     await this.rpc.request('turn/interrupt', { threadId: this.root, turnId })
     // Codex cancels the turn's asks itself; Seti stops waiting on them at once.
-    this.asks.dropAll()
+    this.asks.dropThread(this.root)
     await this.background.stopAbandoned()
   }
 
@@ -296,6 +281,13 @@ class Driver {
     if (OPTED_OUT.includes(message.method)) {
       return
     }
+    this.asks.note(message)
+    const { own, child } = this.children.note(message, this.root)
+    if (!own && message.method !== 'serverRequest/resolved') {
+      const report = codexReport(this.root, message, child === undefined ? {} : { child })
+      this.reports.push(child === undefined ? report : { ...report, background: [...this.children.running.keys()] })
+      return
+    }
     if (message.method === 'turn/started' && this.resumed !== null) {
       this.reports.push(this.resumed)
       this.resumed = null
@@ -315,6 +307,12 @@ class Driver {
   }
 
   async stopBackground(jobId: string): Promise<void> {
+    const turnId = this.children.running.get(jobId)
+    if (turnId !== undefined) {
+      await this.rpc.request('turn/interrupt', { threadId: jobId, turnId })
+      this.asks.dropThread(jobId)
+      return
+    }
     await this.background.stop(jobId)
   }
 
@@ -349,12 +347,7 @@ class Driver {
     if (item === undefined) {
       return
     }
-    if (message.method === 'item/started') {
-      const [event] = codexReport(this.root, message).events
-      if (event?.type === 'tool.started') {
-        this.calls.set(item.id, event.call)
-      }
-    } else if (message.method === 'item/completed' && item.type === 'userMessage') {
+    if (message.method === 'item/completed' && item.type === 'userMessage') {
       const id = item.clientId ?? null
       if (id !== null) {
         this.steered.delete(id)
@@ -373,14 +366,16 @@ class Driver {
     }
   }
 
-  private ended([code, signal]: [number | null, NodeJS.Signals | null]): void {
-    this.asks.dropAll()
+  private failed(error: Error): void {
     if (this.closing) {
       return
     }
-    const error = new Error(`Codex exited with ${String(code ?? signal)}: ${this.rpc.stderrTail}`)
+    // Release handlers awaiting replies before draining the inbox.
     this.rpc.end(error)
-    this.reports.fail(error)
+    this.inOrder(() => {
+      this.asks.dropAll()
+      this.reports.fail(error)
+    })
   }
 }
 

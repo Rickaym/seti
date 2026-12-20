@@ -10,9 +10,11 @@ import {
   type StoredRuntime,
 } from '@seti/shared'
 import { audit } from './audit.js'
+import { signingIn } from './codex-account.js'
 import { codexChatgptLogin } from './codex-chatgpt.js'
 import { redecideWaitingCodexCalls } from './codex-decide.js'
 import { copyState, followSettings, installCodex, type CodexInstallFailure } from './codex-install.js'
+import { activeCodexLogin, loginNames } from './codex-logins.js'
 import { CODEX_PIN } from './codex-pin.js'
 import { refuseUnprovenDefault } from './default-models.js'
 import { refuseAgent } from './ea-guard.js'
@@ -74,7 +76,14 @@ export async function codexStatus(): Promise<CodexStatus> {
   const settings = await codexSettings.get()
   const now = await programNow(settings)
   const keyed = await keyedCredentials(providerOf('codex'))
-  const ready = keyed.includes(DEFAULT_PROFILE_ID) || codexChatgptLogin() !== null ? 'ready' : 'no_key'
+  const activeLogin = await activeCodexLogin(DEFAULT_PROFILE_ID)
+  const account = activeLogin === null ? 'disconnected' : 'connected'
+  const ready =
+    (activeLogin !== null && settings.program === null) ||
+    keyed.includes(DEFAULT_PROFILE_ID) ||
+    codexChatgptLogin() !== null
+      ? 'ready'
+      : 'no_key'
   return {
     state: now.state === 'runs' ? ready : now.state,
     failure: now.state === 'failed' ? now.failure : null,
@@ -83,6 +92,9 @@ export async function codexStatus(): Promise<CodexStatus> {
     binary: now.program,
     settings,
     keyed,
+    activeLogin,
+    account: signingIn() ? 'pending' : account,
+    logins: await loginNames(),
     keyElsewhere: keyed.includes(DEFAULT_PROFILE_ID) ? null : await keyOutsideDefault(providerOf('codex')),
     pricesAsOf: PROVIDERS.openai.prices.asOf,
   }
@@ -156,7 +168,10 @@ export async function requireRuntime(runtime: StoredRuntime, profileId: string, 
   if (now.state !== 'runs') {
     throw new HttpError(409, whyNot(now))
   }
-  const keyless = customEndpointName(model) !== null || codexChatgptLogin() !== null
+  const keyless =
+    ((await codexSettings.get()).program === null && (await activeCodexLogin(profileId)) !== null) ||
+    customEndpointName(model) !== null ||
+    codexChatgptLogin() !== null
   if (!keyless && !(await credentialHasKey(providerOf('codex'), profileId))) {
     throw new HttpError(409, NO_KEY)
   }

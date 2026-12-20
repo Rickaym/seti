@@ -130,6 +130,8 @@ next message. See [Channels](docs/setup.md#channels-webhooks-pollers-and-reminde
 Claude Code agents run through your own Claude login. Codex and Gemini agents are off until you
 turn them on in Settings, Runtimes, and the model pill on any agent switches its model or its
 runtime from one menu. Seti offers a model only once it passed the [model proof](docs/model-proof.md).
+Codex supports ChatGPT sign-in and native subagents. See [Codex setup](docs/setup.md#codex-agents)
+and [how the harness works](docs/harness.md).
 [Supported providers](docs/providers.md) lists what each runtime needs.
 
 ## The Executive Assistant
@@ -180,7 +182,9 @@ command on your PATH. Leave out `--with-ea` to skip the assistant.
 ## Documentation
 
 - [Setup](docs/setup.md): every install option, remote access, backups and upgrades
-- [Supported providers](docs/providers.md): the accounts and keys each part needs
+- Codex supports ChatGPT sign-in and native subagents. See [Codex setup](docs/setup.md#codex-agents)
+  and [how the harness works](docs/harness.md).
+  [Supported providers](docs/providers.md): the accounts and keys each part needs
 - [Security](docs/security.md): the trust model and hardening an install
 - [Mods](docs/mods.md): building third-party and bundled mods
 - [The SETI Protocol](docs/protocol.md): Seti's behaviour as numbered requirements, and

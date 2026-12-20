@@ -70,6 +70,9 @@ function questionsOf(args: Record<string, unknown>): unknown[] {
 
 /** The model's call for a script call, by the tools this Codex offers. */
 export function codexCall(call: ScriptCall): ModelCall {
+  if (['spawn_agent', 'wait_agent'].includes(call.tool)) {
+    return { name: call.tool, namespace: 'collaboration', args: call.args }
+  }
   const command = commandOf(call)
   if (command !== null) {
     const background = call.args.background === true ? { yield_time_ms: 250 } : {}
@@ -121,6 +124,7 @@ const quoted = (text: string): string => `'${text.replaceAll("'", ESCAPED_QUOTE)
 function profileOf(script: Script, effects: string, nextTurn: string): string {
   const calls = script.turns
     .flat()
+    .flatMap((step) => ('subagent' in step ? step.subagent.steps : [step]))
     .map(asCall)
     .flatMap((step) => ('call' in step ? [step.call] : []))
   const arms = calls.flatMap((call) => {
@@ -266,7 +270,20 @@ class Tap implements LineTap {
 
 /** The script with the steps only Codex's output carries left out, as the scripted model plays it. */
 const modelTurns = (script: Script): Step[][] =>
-  script.turns.map((steps) => steps.filter((step) => !isWire(step)).map(asCall))
+  script.turns.map((steps) =>
+    steps
+      .filter((step) => !isWire(step))
+      .flatMap((step): Step[] => {
+        if (!('subagent' in step)) {
+          return [asCall(step)]
+        }
+        const { label } = step.subagent
+        return [
+          { call: { tool: 'spawn_agent', args: { task_name: label, message: label } } },
+          ...(step.subagent.background === true ? [] : [{ call: { tool: 'wait_agent', args: { timeout_ms: 10000 } } }]),
+        ]
+      }),
+  )
 
 /** A file a script edits, as it starts, and the effect its edit notes once the file changed. */
 interface Edit {
@@ -349,7 +366,8 @@ export function codexRig(bench: RigBench, script: Script): Rig {
   for (const name of ['.zshenv', '.bash_profile', '.bash_env']) {
     writeFileSync(path.join(home, name), profile)
   }
-  model.play(modelTurns(script))
+  const child = script.turns.flat().find((step) => 'subagent' in step)
+  model.play(modelTurns(script), child?.subagent.steps)
   const spawns: SpawnRecord[] = []
   const started: RealProcess[] = []
   const start: NonNullable<Launcher['spawn']> = (request) => {
