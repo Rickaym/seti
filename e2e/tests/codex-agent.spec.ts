@@ -49,3 +49,48 @@ test("a Codex agent's request offers Allow and Deny only, and its settings say w
   await expect(session).toContainText('Codex, high')
   await expect(session).toContainText(/Estimated from OpenAI prices as of \d{4}-\d{2}-\d{2}/)
 })
+
+test.describe('Codex redirects', () => {
+  test.use({ allowedHttpStatuses: [409] })
+  test('redirecting denies the original Codex call first and sends only the replacement instructions', async ({
+    page,
+  }) => {
+    const id = await seedCodexAgent(unique('Redirect'))
+    const posted: unknown[] = []
+    let refuse = true
+    await page.route(`**/api/tasks/${id}/permission-requests/*`, async (route) => {
+      posted.push(route.request().postDataJSON())
+      if (refuse) {
+        refuse = false
+        await route.fulfill({ status: 409, json: { error: 'Decision failed' } })
+        return
+      }
+      await route.fulfill({ json: { data: null } })
+    })
+    await page.route(`**/api/tasks/${id}/messages`, async (route) => {
+      if (route.request().method() !== 'POST') {
+        await route.continue()
+        return
+      }
+      posted.push(route.request().postDataJSON())
+      await route.fulfill({ json: { data: null } })
+    })
+    await page.goto(`/#agents/${id}`)
+    const card = page.getByRole('region', { name: 'Permission request for Bash' })
+    await card.getByText('Change instructions').click()
+    const send = card.getByRole('button', { name: 'Deny and redirect' })
+    await expect(send).toBeDisabled()
+    await card.getByRole('textbox', { name: 'New instructions' }).fill('Run only the unit tests')
+    await send.click()
+    await expect.poll(() => posted.length).toBe(1)
+    await expect(send).toBeEnabled()
+    expect(posted).toMatchObject([{ decision: 'deny' }])
+    await send.click()
+    await expect.poll(() => posted.length).toBe(3)
+    expect(posted).toMatchObject([
+      { decision: 'deny' },
+      { decision: 'deny' },
+      { prompt: 'Run only the unit tests', interrupt: false },
+    ])
+  })
+})

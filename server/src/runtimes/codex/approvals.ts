@@ -49,7 +49,10 @@ export interface Asked {
 
 type Started = (itemId: string) => ToolCall | undefined
 
-const accept = (verdict: CodexVerdict) => ({ decision: verdict.allow ? 'accept' : 'decline' })
+// A native approval can only execute the original arguments. Never silently discard an edit.
+const originalAllowed = (verdict: CodexVerdict) => verdict.allow && verdict.input === undefined
+
+const accept = (verdict: CodexVerdict) => ({ decision: originalAllowed(verdict) ? 'accept' : 'decline' })
 
 function command(params: unknown, started: Started): Asked {
   const request = commandRequest.parse(params)
@@ -115,7 +118,7 @@ function mcp(params: unknown): Asked {
     mcp: { server, tool },
   }
   const reply = (verdict: CodexVerdict) => ({
-    action: verdict.allow ? 'accept' : 'decline',
+    action: originalAllowed(verdict) ? 'accept' : 'decline',
     content: null,
     _meta: null,
   })

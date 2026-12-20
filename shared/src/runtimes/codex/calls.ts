@@ -125,7 +125,21 @@ const OUTCOMES: Partial<Record<string, (item: Item) => Outcome>> = {
     return { status: call.status, result: { text, images: 0 } }
   },
   fileChange: (item) => ({ status: fileChange.parse(item).status, result: NO_RESULT }),
-  collabAgentToolCall: (item) => ({ status: collabAgentToolCall.parse(item).status, result: NO_RESULT }),
+  collabAgentToolCall: (item) => {
+    const call = collabAgentToolCall.parse(item)
+    const failed = Object.values(call.agentsStates ?? {}).find(
+      (state) => state.status === 'errored' || state.status === 'notFound',
+    )
+    if (call.tool === 'spawnAgent' && (call.status === 'failed' || failed !== undefined)) {
+      const reason = failed?.message?.trim() ?? ''
+      const message =
+        reason !== ''
+          ? reason
+          : 'Codex could not start the subagent. Check the worker limit and model access before retrying.'
+      return { status: 'failed', result: { text: message, images: 0 } }
+    }
+    return { status: call.status, result: NO_RESULT }
+  },
 }
 
 const outcomeOf = (item: Item): Outcome => OUTCOMES[item.type]?.(item) ?? { status: 'completed', result: NO_RESULT }

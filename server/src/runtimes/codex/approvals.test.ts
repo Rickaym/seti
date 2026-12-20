@@ -45,3 +45,9 @@ describe("Codex's MCP elicitation requests", () => {
     })
   })
 })
+
+it('declines an edited native command rather than executing the original arguments', () => {
+  const request = askedOf('item/commandExecution/requestApproval', { itemId: 'i', command: 'pnpm test' }, none)
+  expect(request?.reply({ allow: true })).toEqual({ decision: 'accept' })
+  expect(request?.reply({ allow: true, input: { command: 'pnpm check' } })).toEqual({ decision: 'decline' })
+})
