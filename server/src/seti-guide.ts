@@ -190,19 +190,46 @@ export async function eaPackPrompt(): Promise<EaPackPrompt> {
 }
 
 /** The linked packs, the Seti guide first unless left out, then the role, then reference packs. */
-async function packPrompt(taskId: string, guide: boolean): Promise<string | null> {
-  const packs = await Promise.all((await packsOfTask(taskId)).map(async (pack) => packForTask(pack, taskId)))
+async function packPrompt(taskId: string, guide: boolean) {
+  const linked = await packsOfTask(taskId)
+  const packs = guide
+    ? await Promise.all(linked.map(async (pack) => packForTask(pack, taskId)))
+    : linked.filter((pack) => !pack.builtin)
   const references = packs.filter((pack) => pack.kind === 'reference')
   const text = [
     ...(guide ? references.filter((pack) => pack.builtin).map((pack) => pack.body.trim()) : []),
     ...packs.filter((pack) => pack.kind === 'role').map(roleSection),
     ...referenceSections(references.filter((pack) => !pack.builtin)),
   ].join('\n\n')
-  return text === '' ? null : text
+  if (!guide && text.length > 8192) {
+    const roles = packs
+      .filter((pack) => pack.kind === 'role')
+      .map(roleSection)
+      .join('\n\n')
+    const names = references
+      .slice(0, 12)
+      .map((pack) => pack.name)
+      .join(', ')
+      .slice(0, 640)
+    const role = roles.length > 6144 ? 'Read your current standing role in full before continuing.' : roles
+    const compact = [
+      role,
+      names === '' ? '' : `Reference packs include ${names}.`,
+      'Open task.md in your Seti workspace for current role and reference file paths. Read relevant packs on demand.',
+    ]
+      .filter(Boolean)
+      .join('\n\n')
+    return { text, compact }
+  }
+  const body = text === '' ? null : text
+  return { text: body, compact: body }
 }
 
 /** The linked packs, fresh on every turn: the Seti guide, then the role, then reference packs. */
-export const contextPackPrompt = async (taskId: string) => packPrompt(taskId, true)
+export const contextPackPrompt = async (taskId: string) => (await packPrompt(taskId, true)).text
 
 /** The user's own linked packs without the Seti guide, for a small model window. */
-export const userPackPrompt = async (taskId: string) => packPrompt(taskId, false)
+export const userPackPrompt = async (taskId: string) => (await packPrompt(taskId, false)).compact
+
+/** A digest must see edits even in the body of a reference omitted from a compact prompt. */
+export const userPackState = async (taskId: string) => packPrompt(taskId, false)

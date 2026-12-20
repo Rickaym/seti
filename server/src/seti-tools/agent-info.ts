@@ -12,6 +12,7 @@ import {
 } from '@seti/shared'
 import { z } from 'zod'
 import { accessCatalog } from '../agent-access.js'
+import { agentDiagnostics } from '../agent-diagnostics.js'
 import { agentProcesses } from '../agent-processes.js'
 import { changesSummary } from '../changes/agent-changes.js'
 import { cpuCapSettings, taskCpuCap } from '../cpu-cap.js'
@@ -164,9 +165,15 @@ const agentAccess = setiTool({
     'Say what one agent can reach, in groups (network, keys, tools, files, Seti, Docker): each item on, off, ' +
     "not working (limited) or this machine's own outside the sandbox, where it comes from, Seti's reason " +
     'when it is not on, who changes it and how the agent asks for it, and its use in the last seven days. ' +
-    'Without task, what every agent gets by default.',
-  input: { task: taskRef.optional() },
-  run: async ({ task: ref }, ctx) => {
+    'Without task, what every agent gets by default. Pass diagnose=true alone for your own runtime, pending tools, MCP issues, last failure category and context budget.',
+  input: { task: taskRef.optional(), diagnose: z.boolean().optional() },
+  run: async ({ task: ref, diagnose }, ctx) => {
+    if (diagnose === true) {
+      if (ref !== undefined) {
+        throw new ToolRefusal('Use diagnose alone for your own session.')
+      }
+      return agentDiagnostics(ctx.caller)
+    }
     if (ref === undefined) {
       return catalogWithoutOtherHosts(ctx.caller, await accessCatalog())
     }

@@ -182,6 +182,19 @@ describe("an agent's role pack", () => {
     expect((await livePacks(task.id, removed.stamp)).note).toContain('Verify on staging.')
   })
 
+  it('keeps the role and points to oversized references on a live update', async () => {
+    const task = await newTask('Compact packs')
+    const initial = await livePacks(task.id)
+    const notes = await newPack('Large reference', 'Large body '.repeat(900), 'reference')
+    await send('PUT', `/tasks/${task.id}/context-packs`, { pack_ids: [notes.id] })
+    await setRole(task.id, leadId)
+    const update = await livePacks(task.id, initial.stamp)
+    expect(update.note).toContain(LEAD_TEXT)
+    expect(update.note).toContain('Large reference')
+    expect(update.note).toContain('task.md')
+    expect(update.note).not.toContain('Large body')
+  })
+
   it('stands after the guide and before reference packs, and restarts the session when it changes', async () => {
     const task = await newTask('Role prompt')
     const notes = await newPack('Role prompt notes', 'Ship on Fridays.', 'reference')

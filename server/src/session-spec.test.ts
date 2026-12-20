@@ -8,6 +8,8 @@ import { hostLoginKey } from './claude-logins.js'
 import { effectiveCompact, setTaskCompact } from './compact.js'
 import { systemAppend } from './context-plan.js'
 import { tasks } from './db.js'
+import { instructionVersions } from './instruction-files.js'
+import { livePacks } from './live-packs.js'
 import { borrowedStamp, taskBorrowedServers } from './mcp-borrowed.js'
 import { taskDeniedServers } from './mcp-selection.js'
 import { tokenServers } from './mcp-sign-in.js'
@@ -103,4 +105,28 @@ describe('the setup key of a spec', () => {
     expect(await setupKey(bypass)).not.toBe(await setupKey(task))
     expect(await setupKey(bypass)).toBe(await keyBeforeSpec(bypass))
   })
+})
+
+it('refreshes runtime instructions on edit and removal and respects Codex overrides', async () => {
+  const task = await newTask(true)
+  const key = await setupKey(task)
+  const initial = await livePacks(task.id)
+  const file = path.join(scratch, 'CLAUDE.md')
+  fs.writeFileSync(file, 'initial')
+  expect(await setupKey(task)).not.toBe(key)
+  const update = await livePacks(task.id, initial.stamp)
+  expect(update.note).toContain('instruction files')
+  expect((await livePacks(task.id, update.stamp)).note).toBeNull()
+  fs.writeFileSync(file, 'updated')
+  const edited = await livePacks(task.id, update.stamp)
+  expect(edited.note).toContain('instruction files')
+  fs.unlinkSync(file)
+  expect((await livePacks(task.id, edited.stamp)).stamp).toBe(initial.stamp)
+  const codex = { ...task, runtime: 'codex' as const }
+  fs.writeFileSync(path.join(scratch, 'AGENTS.override.md'), 'primary')
+  const primary = instructionVersions(codex)
+  fs.writeFileSync(path.join(scratch, 'AGENTS.md'), 'fallback')
+  expect(instructionVersions(codex)).toEqual(primary)
+  fs.symlinkSync(file, path.join(scratch, 'GEMINI.md'))
+  expect(instructionVersions({ ...task, runtime: 'gemini' })).toEqual([null])
 })
