@@ -31,6 +31,7 @@ import { compactingSince } from '@/lib/compacting'
 import { taskDraftKey } from '@/lib/drafts'
 import { PANEL, usePanelActions } from '@/lib/panels'
 import { toast } from '@/lib/toast'
+import { DeskPage } from '@/panels/desks/DeskPage'
 import { FilesSplit } from '@/panels/files/FilesSplit'
 import { useFilesPane } from '@/panels/files/useFilesPane'
 import { usePinnedFileCommands } from '@/panels/files/usePinnedFileCommands'
@@ -303,6 +304,39 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
       />
     </ErrorBoundary>
   )
+  const conversation = () =>
+    task.desk_enabled === true ? (
+      <DeskPage taskId={task.id} embedded />
+    ) : (
+      <>
+        <div className="relative z-20 h-0">
+          <ChatFindBar find={find} onClose={closeFind} className={CALM_FIND} />
+        </div>
+        <DiffOpenerContext value={diffOpenerOf(panel)}>
+          <AgentChat
+            task={task}
+            status={status}
+            transcript={{
+              stream: rows,
+              rewinds,
+              subtasks,
+              load: { pending, failed: stream.failed, onRetry: stream.retry },
+              find: marks,
+            }}
+            messages={stream.messages}
+            shell={stream.shell}
+            permissions={stream.permissions}
+            requestsOpen={requestsPane.open}
+            compacting={compacting}
+            draft={draft}
+            onDraftChange={setDraft}
+            host={host}
+            onStop={stopNow}
+            step={step}
+          />
+        </DiffOpenerContext>
+      </>
+    )
   const running = { busy, background, processes: processes.running }
   const handlers: ActionHandlers = {
     find: find.openFind,
@@ -345,32 +379,7 @@ export function TaskDetail({ task, onChanged, onSubtasks }: TaskDetailProps) {
             todos={todos}
           />
           <ProcessesSheet taskId={task.id} processes={processes} held={panel !== null} />
-          <div className="relative z-20 h-0">
-            <ChatFindBar find={find} onClose={closeFind} className={CALM_FIND} />
-          </div>
-          <DiffOpenerContext value={diffOpenerOf(panel)}>
-            <AgentChat
-              task={task}
-              status={status}
-              transcript={{
-                stream: rows,
-                rewinds,
-                subtasks,
-                load: { pending, failed: stream.failed, onRetry: stream.retry },
-                find: marks,
-              }}
-              messages={stream.messages}
-              shell={stream.shell}
-              permissions={stream.permissions}
-              requestsOpen={requestsPane.open}
-              compacting={compacting}
-              draft={draft}
-              onDraftChange={setDraft}
-              host={host}
-              onStop={stopNow}
-              step={step}
-            />
-          </DiffOpenerContext>
+          {conversation()}
         </AgentDockArea>
         {rewinding && (
           <RewindDialog

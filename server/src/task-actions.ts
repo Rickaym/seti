@@ -36,6 +36,7 @@ import { quietLinksByTask, quietPrOf } from './quiet-prs.js'
 import { endSession, openQuerySince, runTurn, sessionState, stopSessionTask } from './runner.js'
 import { changeSetiControl } from './seti-control-note.js'
 import { closeAgentChats } from './side-chat/chats.js'
+import { desks } from './store/desks.js'
 import { prWatch } from './store/pr-watch.js'
 import { workspaceRows } from './store/workspaces.js'
 import { agentTodos, forgetSubtasks, subtaskBriefs, subtaskOf } from './subtask-cache.js'
@@ -64,7 +65,12 @@ export { stopTask, taskDigest, transcriptPage } from './task-transcript.js'
  * its PR that went quiet while it rests.
  */
 export async function taskListEntries(): Promise<TaskListEntry[]> {
-  const [list, states, links] = await Promise.all([tasks.list(), prWatch.allTaskStates(), quietLinksByTask()])
+  const [list, states, links, enabled] = await Promise.all([
+    tasks.list(),
+    prWatch.allTaskStates(),
+    quietLinksByTask(),
+    desks.enabledIds(),
+  ])
   const now = Date.now()
   return Promise.all(
     list.map(async (task) => {
@@ -73,6 +79,7 @@ export async function taskListEntries(): Promise<TaskListEntry[]> {
       return {
         ...task,
         ...listedSubtasks(subtasks),
+        ...(enabled.has(task.id) ? { desk_enabled: true } : {}),
         todos: await agentTodos(task.id),
         pr_states: prStates(states.get(task.id) ?? {}, shown),
         question: await askedQuestion(task),

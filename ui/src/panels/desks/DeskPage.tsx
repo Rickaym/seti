@@ -1,5 +1,5 @@
 import { requestCount, type DeskThread, type DeskThreadSubmission, type PendingRequests } from '@seti/shared'
-import { ConciergeBell, LoaderCircle, MessageSquare, Users } from 'lucide-react'
+import { ConciergeBell, LoaderCircle, ArrowRight, Users } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
 import { CalmPageBar, PAGE_TITLE } from '@/components/CalmPageBar'
 import { Hint } from '@/components/Hint'
@@ -111,7 +111,7 @@ function Conversation({ thread, requests, onSent }: ConversationProps) {
 }
 
 /** A desk as people use it: the agent's cards and what people sent, and the form below. */
-export function DeskPage({ taskId }: { taskId: string }) {
+export function DeskPage({ taskId, embedded = false }: { taskId: string; embedded?: boolean }) {
   const { thread, error, reload } = useDeskThread(taskId)
   const { requests } = useRequests()
   const scroller = useRef<HTMLDivElement>(null)
@@ -120,49 +120,83 @@ export function DeskPage({ taskId }: { taskId: string }) {
   useLayoutEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight })
   }, [count, asking, thread?.working])
+  const loaded = thread !== null
+  // Opening a form shrinks the conversation. Follow the bottom only if already there.
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (el === null) {
+      return
+    }
+    let height = el.clientHeight
+    const resize = new ResizeObserver(() => {
+      if (el.scrollHeight - el.scrollTop - height <= 2) {
+        el.scrollTop = el.scrollHeight
+      }
+      height = el.clientHeight
+    })
+    resize.observe(el)
+    return () => {
+      resize.disconnect()
+    }
+  }, [loaded])
   const title = thread === null ? 'Desk' : agentWords(thread.title)
   return (
-    <div {...agentColorAttr(thread?.color ?? null)} className="flex h-full min-h-0 flex-col bg-(--agent-room)">
-      <CalmPageBar
-        title={title}
-        heading={
-          <span className="flex min-w-0 items-center gap-2">
-            <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-(--agent)" />
-            <h1 className={PAGE_TITLE}>{title}</h1>
-            <Badge variant="muted" className="max-md:hidden">
-              <ConciergeBell />
-              Desk
-            </Badge>
-          </span>
-        }
-        actions={
-          <>
-            <Hint text="Everyone who uses this desk sees this conversation">
-              <Badge variant="outline">
-                <Users />
-                Shared
+    <div
+      {...agentColorAttr(thread?.color ?? null)}
+      className="flex min-h-0 flex-1 flex-col bg-(--agent-room)"
+      style={embedded ? undefined : { height: '100%' }}
+    >
+      {embedded ? (
+        <div className="flex shrink-0 items-center justify-center gap-2 py-1 text-meta text-muted-foreground">
+          <ConciergeBell className="size-4" aria-hidden />
+          Shared desk
+        </div>
+      ) : (
+        <CalmPageBar
+          title={title}
+          heading={
+            <span className="flex min-w-0 items-center gap-2">
+              <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-(--agent)" />
+              <h1 className={PAGE_TITLE}>{title}</h1>
+              <Badge variant="muted" className="max-md:hidden">
+                <ConciergeBell />
+                Desk
               </Badge>
-            </Hint>
-            <Hint text="Open this agent's chat, with everything it did">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  navigate('agents', taskId)
-                }}
-              >
-                <MessageSquare />
-                Chat
-              </Button>
-            </Hint>
-          </>
-        }
-      />
+            </span>
+          }
+          actions={
+            <>
+              <Hint text="Everyone who uses this desk sees this conversation">
+                <Badge variant="outline">
+                  <Users />
+                  Shared
+                </Badge>
+              </Hint>
+              <Hint text="Open this desk in the agent workspace">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    navigate('agents', taskId)
+                  }}
+                >
+                  <ArrowRight />
+                  Open agent
+                </Button>
+              </Hint>
+            </>
+          }
+        />
+      )}
       {thread === null ? (
         <p className="p-6 text-center text-ui text-muted-foreground">{error ?? 'Loading the desk'}</p>
       ) : (
         <>
-          <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-8 pt-5 pb-3 max-md:px-3">
+          <div
+            data-transcript-pane=""
+            ref={scroller}
+            className="min-h-0 flex-1 overflow-y-auto px-8 pt-5 pb-[calc(0.75rem+var(--composer-lap,0px))] max-md:px-3"
+          >
             <div className="mx-auto flex min-h-full max-w-180 flex-col justify-end">
               <Conversation thread={thread} requests={requests} onSent={reload} />
             </div>

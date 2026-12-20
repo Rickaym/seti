@@ -73,41 +73,45 @@ interface DeskFormProps {
  * above them, and Send. People can send nothing the desk does not ask for.
  */
 export function DeskForm({ taskId, actions, fields, onSent }: DeskFormProps) {
-  const [picked, setPicked] = useState(actions[0]?.id ?? '')
-  const [values, setValues] = useState<DeskValues>({})
+  const [picked, setPicked] = useState<string | null>(null)
+  const [drafts, setDrafts] = useState<Record<string, DeskValues>>({})
   const [busy, setBusy] = useState(false)
-  const action = actions.find((entry) => entry.id === picked) ?? actions[0]
+  const action = actions.find((entry) => entry.id === picked)
+  const values = action === undefined ? {} : (drafts[action.id] ?? {})
   const asked = action === undefined ? [] : action.fields.flatMap((id) => fields.filter((field) => field.id === id))
   const send = async () => {
-    if (action === undefined) {
+    if (busy || action === undefined || !ready(asked, values)) {
       return
     }
     setBusy(true)
     if (await sendToDesk(taskId, { action: action.id, values: submittedValues(asked, values) })) {
-      setValues({})
+      setDrafts((now) => ({ ...now, [action.id]: {} }))
+      setPicked(null)
       onSent()
     }
     setBusy(false)
   }
   return (
-    <div className="shrink-0 px-8 pt-1.5 pb-4.5 max-md:px-2.5 max-md:pb-2">
+    <div data-composer className="agent-focus shrink-0 px-8 pt-1.5 pb-4.5 max-md:px-2.5 max-md:pb-2">
       <div className="mx-auto max-w-180 space-y-1">
         <form
           aria-label="Desk form"
-          className="space-y-2.5 rounded-[22px] border border-input bg-card pt-3 pr-3 pb-2.5 pl-4 shadow-md max-md:pt-2.5 max-md:pr-2 max-md:pl-3"
+          className="space-y-2.5 rounded-3xl bg-surface-raised/90 backdrop-blur-md focus-within:ring-[3px] focus-within:ring-(--agent-ring) pt-3 pr-3 pb-2.5 pl-4 shadow-raised max-md:pt-2.5 max-md:pr-2 max-md:pl-3"
           onSubmit={(e) => {
             e.preventDefault()
             void send()
           }}
         >
-          {asked.length > 0 && (
-            <DeskFields
-              fields={asked}
-              values={values}
-              onChange={(id, value) => {
-                setValues((now) => ({ ...now, [id]: value }))
-              }}
-            />
+          {action !== undefined && asked.length > 0 && (
+            <div className="max-h-[42dvh] overflow-y-auto overscroll-contain p-1">
+              <DeskFields
+                fields={asked}
+                values={values}
+                onChange={(id, value) => {
+                  setDrafts((now) => ({ ...now, [action.id]: { ...now[action.id], [id]: value } }))
+                }}
+              />
+            </div>
           )}
           <div className="flex items-end gap-2">
             <div
@@ -121,22 +125,25 @@ export function DeskForm({ taskId, actions, fields, onSent }: DeskFormProps) {
                   action={entry}
                   picked={entry.id === action?.id}
                   onPick={() => {
-                    setPicked(entry.id)
-                    setValues({})
+                    if (!busy) {
+                      setPicked(picked === entry.id ? null : entry.id)
+                    }
                   }}
                 />
               ))}
             </div>
-            <Hint text="Send to the agent" side="top">
-              <Button
-                type="submit"
-                aria-label="Send"
-                disabled={busy || action === undefined || !ready(asked, values)}
-                className="size-8 shrink-0 rounded-[11px] bg-(--agent-send) text-(--agent-send-ink) hover:bg-(--agent-send)/90 disabled:opacity-35 pointer-coarse:size-11 pointer-coarse:rounded-[14px]"
-              >
-                <ArrowUp className="size-4" />
-              </Button>
-            </Hint>
+            {action !== undefined && (
+              <Hint text="Send to the agent" side="top">
+                <Button
+                  type="submit"
+                  aria-label="Send"
+                  disabled={busy || !ready(asked, values)}
+                  className="size-8 shrink-0 rounded-[11px] bg-(--agent-send) text-(--agent-send-ink) hover:bg-(--agent-send)/90 disabled:opacity-35 pointer-coarse:size-11 pointer-coarse:rounded-[14px]"
+                >
+                  <ArrowUp className="size-4" />
+                </Button>
+              </Hint>
+            )}
           </div>
         </form>
         <p className="flex items-center justify-center gap-1.5 pt-1 text-xs text-muted-foreground">

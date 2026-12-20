@@ -5,6 +5,7 @@ import { apiDelete, apiGet, errorText } from '@/api'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-context'
+import { refreshTasks } from '@/hooks/useTasks'
 import { toast } from '@/lib/toast'
 import { DeskDialog } from './DeskDialog'
 import { DeskSwitch } from './DeskSwitch'
@@ -66,6 +67,7 @@ export function DeskRow({ task }: { task: Task }) {
     try {
       await apiDelete(`/tasks/${task.id}/desk`)
       setRead(NONE)
+      refreshTasks()
     } catch (e) {
       toast.error(errorText(e))
     }
