@@ -8,6 +8,13 @@ const OUT = { sandboxed: false }
 const said = (failure: Failure) => failureText(failure)
 
 describe('classifyFailure', () => {
+  it('identifies a rejected Codex key without suggesting a Claude login', () => {
+    const raw = 'unexpected status 401 Unauthorized: Incorrect API key provided: hidden'
+    const failure = classifyFailure(raw, { runtime: 'codex', sandboxed: true })
+    expect(failure.title).toBe('Codex API key rejected.')
+    expect(said(failure)).not.toMatch(/Claude|hidden/)
+    expect(classifyFailure(raw, { runtime: 'claude' }).title).toContain('Claude Code')
+  })
   it.each([
     ['Claude Code process exited with code 1: rate limit reached for requests', 'rate_limit'],
     ['API Error: 429 {"type":"rate_limit_error"}', 'rate_limit'],

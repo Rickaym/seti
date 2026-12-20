@@ -17,8 +17,10 @@ import { toast } from '@/lib/toast'
 import { retryTurn } from '@/panels/tasks/retry-turn'
 
 const causeOf = (task: TaskListEntry) =>
-  (task.status === 'interrupted' ? INTERRUPTED : classifyFailure(task.last_error ?? '', { sandboxed: task.sandbox }))
-    .title
+  (task.status === 'interrupted'
+    ? INTERRUPTED
+    : classifyFailure(task.last_error ?? '', { sandboxed: task.sandbox, runtime: task.runtime })
+  ).title
 
 function retry(task: TaskListEntry): void {
   retryTurn(task.id)

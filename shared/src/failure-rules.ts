@@ -1,3 +1,5 @@
+import type { StoredRuntime } from './runtimes/stored.js'
+
 /** What a failed turn was, as far as its error text says; `unknown` guesses nothing. */
 export type FailureKind =
   | 'placeholder'
@@ -48,7 +50,7 @@ interface FailureRule {
   /** The cause exists only inside the sandbox, so an agent outside it never reads as it. */
   sandboxOnly?: true
   /** The reading, or null when the match turns out not to be this cause. */
-  read: (match: RegExpExecArray) => FailureReading | null
+  read: (match: RegExpExecArray, runtime?: StoredRuntime) => FailureReading | null
 }
 
 const CONSEQUENCE = "can read your home and Seti's own data"
@@ -218,11 +220,22 @@ export const FAILURE_RULES: readonly FailureRule[] = [
   {
     kind: 'auth',
     test: /authenticat|unauthori[sz]ed|\b401\b|invalid api key|\/login|not logged in|log ?in again|token (has )?expired/i,
-    read: () => ({
-      title: 'Claude Code is not logged in.',
-      hint: 'Log in to Claude Code on the host, then retry. Settings, Account shows the login.',
-      fix: { kind: 'page', page: 'runtimes' },
-    }),
+    read: (match, runtime) => {
+      if (runtime === 'codex') {
+        return {
+          title: /incorrect api key|invalid api key/i.test(match.input)
+            ? 'Codex API key rejected.'
+            : 'Codex authentication failed.',
+          hint: 'Check the selected ChatGPT account or API key in Settings, Runtimes, Codex. Then retry.',
+          fix: { kind: 'page', page: 'runtimes' },
+        }
+      }
+      return {
+        title: 'Claude Code is not logged in.',
+        hint: 'Log in to Claude Code on the host, then retry. Settings, Account shows the login.',
+        fix: { kind: 'page', page: 'runtimes' },
+      }
+    },
   },
   {
     kind: 'host',

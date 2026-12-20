@@ -199,6 +199,8 @@ function providerSettings(provider: CodexProvider | null): Setting[] {
   }
   return [
     ['model_provider', PROVIDER],
+    // Codex keeps the native provider of older threads on resume. Route those through the same grant.
+    ['openai_base_url', provider.baseUrl],
     [`model_providers.${PROVIDER}.name`, provider.name ?? 'OpenAI through Seti'],
     [`model_providers.${PROVIDER}.base_url`, provider.baseUrl],
     [`model_providers.${PROVIDER}.env_key`, provider.envKey],

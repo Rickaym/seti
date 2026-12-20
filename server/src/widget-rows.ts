@@ -117,7 +117,7 @@ function activityOf(entry: TaskListEntry, state: WidgetState, waitLine: string |
   if (state === 'failed') {
     return entry.status === 'interrupted'
       ? 'Cut off by a restart'
-      : classifyFailure(entry.last_error ?? '', { sandboxed: entry.sandbox }).title
+      : classifyFailure(entry.last_error ?? '', { sandboxed: entry.sandbox, runtime: entry.runtime }).title
   }
   const current = todoProgress(entry.todos).current
   if (state === 'running') {
