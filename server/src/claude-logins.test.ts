@@ -128,8 +128,16 @@ afterEach(async () => {
 describe('saved Claude logins', () => {
   it('uses the assigned login only through the profile proxy and revokes it on removal', async () => {
     signIn(WORK, 'work')
+    const file = loginPaths().credentials
+    const withConnectors = (tokens: typeof WORK) => {
+      const claudeAiOauth = oauth(tokens)
+      claudeAiOauth.scopes.push('user:mcp_servers')
+      fs.writeFileSync(file, JSON.stringify({ ...readJson(file), claudeAiOauth }))
+    }
+    withConnectors(WORK)
     const work = await saveCurrentLogin('Assigned')
     signIn(HOME, 'home')
+    withConnectors(HOME)
     const qa = await profiles.create('QA login')
     const url = `/credentials/profiles/${qa.id}/logins`
     const body = { runtime: 'claude', id: work.id }
@@ -157,10 +165,13 @@ describe('saved Claude logins', () => {
     }
     const { grant } = await proxyGrant(task)
     const mint = async () => secretAnswers['secret.mint'](task.id, { kind: 'claude', login: grant.login })
+    const connector = async () => secretAnswers['secret.mint'](task.id, { kind: 'connector', login: grant.login })
+    expect((await connector()).token).toBe(WORK.access)
     expect((await mint()).token).toBe(WORK.access)
     await expect(removeLogin(work.id)).rejects.toThrow('credential profiles')
     expect((await send(USER, 'PUT', url, { runtime: 'claude', id: null })).status).toBe(200)
     expect((await mint()).token).toBeNull()
+    expect((await connector()).token).toBeNull()
   })
   it('captures the login in use under a name, once, without its tokens leaving the server', async () => {
     signIn(WORK, 'work')

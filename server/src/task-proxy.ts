@@ -159,7 +159,7 @@ async function taskProxy(taskId: string, authority: SandboxCa): Promise<EgressPr
     credentials: {
       claude: async () => anthropic(taskId, { kind: 'claude', login: accessOf(taskId).login }),
       github: async (owner) => mint(taskId, { kind: 'github', owner }),
-      connector: async () => anthropic(taskId, { kind: 'connector' }),
+      connector: async () => anthropic(taskId, { kind: 'connector', login: accessOf(taskId).login }),
     },
     codexCredential: async () => codexCredential(taskId, accessOf(taskId).codexAccount),
     rules: () => accessOf(taskId).rules,

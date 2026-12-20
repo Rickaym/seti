@@ -44,16 +44,13 @@ async function mint(
     case 'connector': {
       const profile = (await taskOf(taskId)).profile_id
       const id = await assignedLogin(profile, 'claude')
-      if (ask.kind === 'connector') {
-        return id === null ? connectorCredential() : assignedClaudeToken(id, true)
-      }
       if (id !== null) {
-        return ask.login === `profile:${id}` ? assignedClaudeToken(id, false) : null
+        return ask.login === `profile:${id}` ? assignedClaudeToken(id, ask.kind === 'connector') : null
       }
       if (ask.login?.startsWith('profile:') === true) {
         return null
       }
-      return (await claudeCredential(ask.login))?.token ?? null
+      return ask.kind === 'connector' ? connectorCredential() : ((await claudeCredential(ask.login))?.token ?? null)
     }
     case 'github': {
       const task = await taskOf(taskId)
