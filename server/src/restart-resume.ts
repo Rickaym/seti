@@ -85,15 +85,15 @@ async function hold(taskId: string): Promise<void> {
  * are in `notify`, except the ones that wait on an answer, which the user was told about before.
  */
 export async function markRestartCut(at = Date.now()): Promise<{ notify: string[]; resume: Resume[] }> {
-  const recorded = await restartCuts.recorded()
   const { resume_after_restart: on } = await archiveSettings.get()
-  const cut = await tasks.markInterrupted()
+  const { cut, recorded } = await restartCuts.interrupt(on)
   const notify: string[] = []
   const resume: Resume[] = []
   for (const task of cut.filter((each) => !each.waits)) {
     if (!on || task.archived) {
       notify.push(task.id)
     } else if ((await restartCuts.resumes(task.id, windowStart(at))) >= RESUME_LIMIT) {
+      await restartCuts.dispatched(task.id)
       await hold(task.id)
       notify.push(task.id)
     } else {
@@ -156,6 +156,7 @@ export async function resumeInterrupted(resumes: readonly Resume[], pace: Resume
     }
     try {
       await resumeOne(each, Date.now())
+      await restartCuts.dispatched(each.taskId)
     } catch (e) {
       process.stderr.write(`resume: task ${each.taskId}: ${errorText(e)}\n`)
     }

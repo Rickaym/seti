@@ -61,6 +61,7 @@ export type SubtaskCounts = Record<SubtaskStatus, number>
  * `GET /tasks/:id/subtasks` carry every subtask.
  */
 export interface TaskListEntry extends Task {
+  background_work?: number | undefined
   desk_enabled?: boolean | undefined
   /** The subtasks running now, in start order. */
   running_subtasks: SubtaskBrief[]
@@ -115,6 +116,7 @@ const subtaskBriefSchema = z.object({
 const subtaskCount = (status: SubtaskStatus) => orDefault(`subtask count ${status}`, z.number().int().nonnegative(), 0)
 
 const taskListEntrySchema = z.object({
+  background_work: z.number().int().nonnegative().optional(),
   desk_enabled: z.boolean().optional(),
   ...taskFields,
   running_subtasks: lenientArray('subtask', subtaskBriefSchema),

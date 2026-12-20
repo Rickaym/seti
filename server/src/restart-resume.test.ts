@@ -91,6 +91,20 @@ const openQuestion = async (taskId: string) =>
 const ids = (resumes: readonly Resume[]) => resumes.map((each) => each.taskId)
 
 describe('resuming after a restart', () => {
+  it('recovers an undispatched turn across a second restart and respects a manual stop', async () => {
+    const id = await cutTask()
+    const stopped = await cutTask()
+    await restartCuts.record([{ task_id: id, kind: 'wake', background: 2 }])
+    await markRestartCut()
+    await tasks.setStatus(stopped, 'stopped', null)
+    const again = await markRestartCut()
+    expect(again.resume).toEqual([{ taskId: id, kind: 'wake', background: 2 }])
+    await resumeInterrupted(again.resume)
+    await waitIdle(id)
+    expect((await markRestartCut()).resume).toEqual([])
+    expect(await prompts(id)).toHaveLength(1)
+  })
+
   it('resumes a cut-off agent in its own session once, marks the transcript and audits it', async () => {
     const id = await cutTask()
     const cut = await markRestartCut()

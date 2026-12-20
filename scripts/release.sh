@@ -147,6 +147,7 @@ release_upgrade() {
     migrated_past "$target" "seti upgrade --version ${target} --force"
   fi
   [[ $BACKUP -eq 0 ]] || backup "$from"
+  wait_for_idle "$tree"
   switch_to "$tree"
   refresh_units
   [[ $RESTART -eq 0 ]] || step 'Restarting'
@@ -175,6 +176,7 @@ release_rollback() {
   if [[ $FORCE -eq 0 ]] && ! schema_fits "$tree"; then
     migrated_past "$to" 'seti rollback --force'
   fi
+  wait_for_idle "$tree"
   switch_to "$tree"
   printf '%s\n' "$(basename "$RELEASE_TREE")" >"$PREVIOUS_FILE"
   refresh_units

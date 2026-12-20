@@ -1,4 +1,4 @@
-import { now, sql } from '../db.js'
+import { now, sql, tasks, transaction } from '../db.js'
 
 /** What ran in an agent when Seti stopped: a turn for a message, for updates, or a wake-up. */
 export type CutKind = 'user' | 'updates' | 'wake'
@@ -12,6 +12,23 @@ export interface CutTurn {
 }
 
 export const restartCuts = {
+  /** Snapshot the recovery queue in the transaction that changes running to interrupted. */
+  interrupt: async (enabled: boolean) =>
+    transaction(async (db) => {
+      const cut = await tasks.markInterrupted(db)
+      const ready = enabled ? cut.filter((task) => !task.archived && !task.waits).map((task) => task.id) : []
+      await db`DELETE FROM resume_queue WHERE NOT(task_id = ANY(${ready}))`
+      const queued = await db<{ task_id: string; kind: CutKind | null; background: number }[]>`
+      INSERT INTO resume_queue (task_id, interrupted_at, kind, background)
+      SELECT t.id, t.updated_at, c.cut_kind, coalesce(c.cut_background,0)
+      FROM task t LEFT JOIN restart_cut c ON c.task_id=t.id WHERE t.id=ANY(${ready})
+      ON CONFLICT (task_id) DO UPDATE SET interrupted_at=excluded.interrupted_at
+      RETURNING task_id, kind, background`
+      return { cut, recorded: new Map(queued.map((row) => [row.task_id, row])) }
+    }),
+  dispatched: async (taskId: string): Promise<void> => {
+    await sql`DELETE FROM resume_queue WHERE task_id=${taskId}`
+  },
   /** Leaves the agents seen, as those startup resumes by itself, which need nobody. */
   markResuming: async (ids: readonly string[]): Promise<void> => {
     await sql`UPDATE task SET unseen = false WHERE id = ANY(${[...ids]})`

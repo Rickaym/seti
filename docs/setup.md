@@ -403,6 +403,7 @@ Seti would refuse.
 | `SETI_UPDATE_CHECK`                                | on                           | `off` stops What's new asking for a newer Seti, clone or release   |
 | `SETI_SESSION_IDLE_MINUTES`                        | `15`                         | How long an idle agent's process stays open                        |
 | `SETI_NODE`                                        | unset                        | `split` runs agents in a separate node process (`start-node`)      |
+| `SETI_ELASTIC_SCOPES`                              | unset                        | `1` rebalances CPU and memory shares every five seconds            |
 | `SETI_MEMORY_SCOPES`                               | on                           | `off` runs agents without systemd memory and CPU caps              |
 | `SETI_AUDIT_RETENTION_DAYS`                        | `365`                        | Days the audit log keeps events                                    |
 | `SETI_TASK_RETENTION_DAYS`                         | unset                        | Days idle before a task is deleted; unset keeps all                |
@@ -1622,6 +1623,22 @@ and its own rollback fails too, Seti is down and the page cannot help: on the ho
 `seti rollback`, and `journalctl --user -u seti-upgrade.service` shows why. On a clone, on a Seti
 started with `scripts/start.sh`, and with `SETI_UPDATE_CHECK=off`, About shows the command instead
 and says why.
+
+With `SETI_ELASTIC_SCOPES=1` on the execution host, agents share best-effort memory protection from half of host RAM, bounded by configured soft caps. Hard CPU, RAM and swap limits stay unchanged.
+
+To avoid interrupting active agents, run `seti upgrade --wait-idle 300` (or
+`scripts/upgrade.sh --wait-idle 300` for a clone). This checks for running turns,
+subagents and background commands before a disruptive restart. Older servers
+only report turns and subagents. A split node running the same build can keep
+working while the control service restarts. Busy agents after the timeout give
+exit code 75. If the check fails, the upgrade also stops. A release keeps its
+previous target and a clone leaves the new build on disk with the old process
+running. Retry a deferred clone upgrade with `--force --wait-idle 300` once idle. For a read-only check, use `scripts/wait-for-idle.sh 0`. These checks
+are snapshots. New work can start between the check and the restart.
+
+With **Resume after restart** enabled, eligible interrupted turns stay queued
+until dispatch, even if another restart interrupts startup. Background commands
+and subagents lost during a node restart still need to be started again.
 
 On a release install, `seti upgrade`:
 

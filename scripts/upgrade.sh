@@ -26,6 +26,7 @@ Options:
   --rollback         go back to the release that ran before (seti rollback)
   --ref <ref>        a clone: what to upgrade to (default origin/main)
   --no-backup        skip the database dump
+  --wait-idle <sec>  defer a disruptive restart if agents remain busy after this many seconds
   --no-restart       install only; restart Seti yourself
   --force            reinstall the same version, upgrade a clone with local changes, or roll
                      back past migrations after you restored the dump
@@ -43,6 +44,7 @@ CHECK=0
 ROLLBACK=0
 BACKUP=1
 RESTART=1
+WAIT_IDLE=''
 FORCE=0
 while [[ $# -gt 0 ]]; do
   case $1 in
@@ -51,6 +53,9 @@ while [[ $# -gt 0 ]]; do
     --check) CHECK=1 ;;
     --rollback) ROLLBACK=1 ;;
     --no-backup) BACKUP=0 ;;
+    --wait-idle)
+      [[ ${2:-} =~ ^[0-9]+$ ]] || die 'Expected --wait-idle <seconds>'
+      WAIT_IDLE=$2; shift ;;
     --no-restart) RESTART=0 ;;
     --force) FORCE=1 ;;
     -h | --help) usage; exit 0 ;;
@@ -103,6 +108,19 @@ refresh_units() {
     fi
   done
   [[ $refreshed -eq 0 ]] || systemctl --user daemon-reload
+}
+
+# Inspect before switching a release or restarting a clone. A control-only restart on
+# an unchanged split node can proceed while work continues on that node.
+wait_for_idle() {
+  local target=$1 recorded="${SETI_HOME_DIR}/run/node.build"
+  [[ -n $WAIT_IDLE && $RESTART -eq 1 ]] || return 0
+  if [[ $(setting SETI_NODE) == split && -s $recorded ]] &&
+     systemctl --user is-active --quiet seti-node.service &&
+     [[ $(<"$recorded") == "$(node_build_id "$target")" ]]; then
+    return 0
+  fi
+  bash "${SETI_ROOT}/scripts/wait-for-idle.sh" "$WAIT_IDLE" || exit $?
 }
 
 # A split Seti's node restarts only when what it runs changed, since its restart cuts turns.
@@ -217,6 +235,7 @@ main() {
     ok "built ${TARGET:0:12}; restart Seti to run it"
     return 0
   fi
+  wait_for_idle "$SETI_ROOT"
   step 'Restarting'
   if restart_units; then
     RESTARTED=1

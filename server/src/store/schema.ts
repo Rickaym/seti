@@ -52,7 +52,7 @@ import { PR_LIST_CACHE, TASK_PR_QUIET_UNTIL } from './schema-prs.js'
 import { QUESTION_SERVER } from './schema-questions.js'
 import { EGRESS_DAYS, SOCKET_DAYS } from './schema-reach.js'
 import { SESSION_RESCRUB } from './schema-rescrub.js'
-import { RESTART_CUTS } from './schema-restart.js'
+import { RESTART_CUTS, RESUME_QUEUE } from './schema-restart.js'
 import { retireBuiltinRoles, ROLE_RUNTIME } from './schema-roles.js'
 import { AGENT_ROOT_MOVES } from './schema-root-moves.js'
 import { RUNTIME_WATCH } from './schema-runtimes.js'
@@ -252,4 +252,5 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 230, name: 'network_hosts', sql: NETWORK_HOSTS },
   { version: 232, name: 'desk_card_answers', sql: DESK_CARD_ANSWERS },
   { version: 233, name: 'change_request_applying', sql: CHANGE_REQUEST_APPLYING },
+  { version: 236, name: 'resume_queue', sql: RESUME_QUEUE },
 ]
