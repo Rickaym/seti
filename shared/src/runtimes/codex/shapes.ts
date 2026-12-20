@@ -49,6 +49,7 @@ export const collabAgentToolCall = z.looseObject({
   tool: text,
   status: callStatus,
   receiverThreadIds: z.array(text),
+  agentsStates: z.record(text, z.looseObject({ status: text, message: text.nullish() })).optional(),
   prompt: text.nullish(),
 })
 

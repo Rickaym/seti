@@ -12,12 +12,48 @@ const activity = z.looseObject({
 export const childActivity = (message: RpcCall) =>
   message.method.startsWith('item/') && activity.safeParse(message.params).success
 
+const threadState = envelope.extend({ status: z.looseObject({ type: z.string() }) })
 const turnNote = z.looseObject({ turn: z.looseObject({ id: z.string() }) })
 
 /** The app-server multiplexes the parent and all of its children over one connection. */
 export class Children {
   private readonly names = new Map<string, { parent: string; path: string }>()
   readonly running = new Map<string, string>()
+
+  /** A closed child cannot finish its turn. Finalize it through the ordinary job and approval path. */
+  lostTurn(message: RpcCall, root: string): RpcCall | null {
+    if (message.method !== 'thread/closed' && message.method !== 'thread/status/changed') {
+      return null
+    }
+    const threadId = envelope.safeParse(message.params).data?.threadId
+    if (threadId === undefined || threadId === root) {
+      return null
+    }
+    const status =
+      message.method === 'thread/closed' ? 'closed' : threadState.safeParse(message.params).data?.status.type
+    if (status !== 'closed' && status !== 'systemError' && status !== 'notLoaded') {
+      return null
+    }
+    const id = this.running.get(threadId)
+    if (id === undefined) {
+      return null
+    }
+    const reason = status === 'systemError' ? 'reported a system error' : 'closed'
+    return {
+      method: 'turn/completed',
+      params: {
+        threadId,
+        turn: {
+          id,
+          status: 'failed',
+          items: [],
+          error: {
+            message: `Codex subagent ${reason} before reporting a result. Check its transcript before retrying.`,
+          },
+        },
+      },
+    }
+  }
 
   note(message: RpcCall, root: string) {
     const thread = envelope.safeParse(message.params).data?.threadId ?? root
@@ -37,7 +73,10 @@ export class Children {
     }
     if (message.method === 'turn/started') {
       this.running.set(thread, turn.id)
-    } else if (this.running.get(thread) === turn.id) {
+    } else if (this.running.get(thread) !== turn.id) {
+      // A late completion must not release a newer turn's job or its pending requests.
+      return { own, obsolete: true }
+    } else {
       this.running.delete(thread)
     }
     return { own, child: this.names.get(thread) ?? { parent: '', path: thread } }

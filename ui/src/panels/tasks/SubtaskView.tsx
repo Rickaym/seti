@@ -83,6 +83,22 @@ function SubtaskFacts({ subtask, taskStatus }: { subtask: SubtaskBrief; taskStat
   )
 }
 
+function QuietWorker({ stream, subtask }: { stream: ReturnType<typeof useSubtaskStream>; subtask: SubtaskBrief }) {
+  const live = stream.ready && !stream.failed && subtask.status === 'running'
+  const now = useNow(live, 15000)
+  const at = stream.messages.at(-1)?.created_at ?? subtask.started_at
+  const minutes = Math.floor((now - Date.parse(at)) / 60000)
+  if (!live || !Number.isFinite(minutes) || minutes < 10) {
+    return null
+  }
+  return (
+    <p role="status" className="px-4 py-2 text-meta text-muted-foreground">
+      No new output from this worker for {minutes} minutes. Check for a pending request or a long command before
+      stopping it.
+    </p>
+  )
+}
+
 function PromptDetails({ prompt }: { prompt: string }) {
   return (
     <details className="group text-xs">
@@ -231,6 +247,7 @@ export function SubtaskView({ task, toolUseId, onSubtasks }: SubtaskViewProps) {
   return (
     <div {...agentColorAttr(task.color)} className={ROOT}>
       <SubtaskTop {...top} />
+      <QuietWorker stream={stream} subtask={current} />
       <TranscriptPane
         taskId={task.id}
         stream={stream}

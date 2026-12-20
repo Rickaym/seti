@@ -281,8 +281,15 @@ class Driver {
     if (OPTED_OUT.includes(message.method)) {
       return
     }
+    const lost = this.children.lostTurn(message, this.root)
+    if (lost !== null) {
+      await this.notified(lost)
+    }
+    const { own, child, obsolete } = this.children.note(message, this.root)
+    if (obsolete === true) {
+      return
+    }
     this.asks.note(message)
-    const { own, child } = this.children.note(message, this.root)
     if (!own && message.method !== 'serverRequest/resolved') {
       const report = codexReport(this.root, message, child === undefined ? {} : { child })
       this.reports.push(child === undefined ? report : { ...report, background: [...this.children.running.keys()] })

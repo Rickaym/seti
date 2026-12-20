@@ -33,6 +33,7 @@ import { toolLabel } from '@/lib/tool-label'
 import { cn } from '@/lib/utils'
 import { answerPermission } from '@/panels/requests/answer'
 import { CallFields, EditButton, EditedNote } from '@/panels/tasks/CallFields'
+import { CodexRedirect } from '@/panels/tasks/CodexRedirect'
 import { NarrowOffer } from '@/panels/tasks/NarrowOffer'
 import { PermissionCountdown } from '@/panels/tasks/PermissionCountdown'
 import { RequestCall } from '@/panels/tasks/RequestCall'
@@ -263,6 +264,14 @@ export function PermissionCard({ request, onAnswered, className }: CardProps) {
         <Reason request={request} />
         <CallFields tool={request.tool_name} fields={fields} editing={editing} />
         <RequestCall request={request} folded />
+        <CodexRedirect
+          runtime={plain}
+          editable={request.editable}
+          key={request.id}
+          taskId={request.task_id}
+          busy={busy}
+          deny={async () => answer('deny')}
+        />
         {plain === null && <DenyNote note={note} onChange={setNote} />}
         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
           <Button
