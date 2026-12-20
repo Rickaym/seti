@@ -1,0 +1,220 @@
+import { spawn } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import { DEFAULT_PROFILE_ID } from '@seti/shared'
+import { z } from 'zod'
+import { copyState } from './codex-install.js'
+import { userOnly, saveLogin, savedLogin, rotateLogin, checkName, codexAudit } from './codex-logins.js'
+import { HttpError } from './http.js'
+import { OWNED_ROOTS, removeOwnedDir } from './owned-dirs.js'
+import { JsonRpc } from './runtimes/json-rpc.js'
+import { codexSettings } from './store/codex-settings.js'
+
+const home = OWNED_ROOTS.codexAccount
+const file = (dir: string) => path.join(dir, 'auth.json')
+const login = z.object({
+  type: z.literal('chatgptDeviceCode'),
+  verificationUrl: z.url().refine((value) => new URL(value).origin === 'https://auth.openai.com'),
+  userCode: z.string().min(1),
+  loginId: z.string(),
+})
+const completed = z.object({ loginId: z.string(), success: z.boolean() })
+const stored = z.object({ tokens: z.object({ access_token: z.string().min(1), account_id: z.string().min(1) }) })
+const error = () =>
+  new HttpError(502, 'Codex sign-in failed. Check that device code login is enabled in ChatGPT and try again.')
+
+function authFile(dir: string) {
+  const text = fs.readFileSync(file(dir), 'utf8')
+  stored.parse(JSON.parse(text))
+  return text
+}
+
+/** Only the verified program handles account credentials, in a private home outside agent mounts. */
+async function program() {
+  const settings = await codexSettings.get()
+  if (!settings.enabled || settings.program !== null) {
+    throw new HttpError(409, 'Enable the Seti-managed Codex program to sign in with ChatGPT.')
+  }
+  const copy = await copyState()
+  if (copy.state !== 'ready') {
+    throw new HttpError(409, 'Wait for Codex to finish installing.')
+  }
+  return copy.program
+}
+
+function client(binary: string, dir: string) {
+  const child = spawn(binary, ['app-server', '--listen', 'stdio://', '-c', 'cli_auth_credentials_store="file"'], {
+    cwd: dir,
+    env: { HOME: dir, CODEX_HOME: dir, PATH: '/usr/bin:/bin' },
+  })
+  let complete: (params: unknown) => void = (_params: unknown) => undefined
+  const finished = new Promise<unknown>((resolve) => {
+    complete = resolve
+  })
+  const rpc = new JsonRpc(child, { stamped: false, failed: close })
+  const exited = new Promise<void>((resolve) => {
+    child.once('close', () => {
+      resolve()
+    })
+  })
+  let closed = false
+  function close() {
+    if (closed) {
+      return
+    }
+    closed = true
+    clearTimeout(timer)
+    complete(null)
+    rpc.end(error())
+    child.kill()
+  }
+  const timer = setTimeout(close, 30000)
+  child.on('error', close)
+  void rpc
+    .read({
+      asked: ({ id }) => {
+        rpc.refuse(id, 'Account operations only')
+      },
+      notified: ({ method, params }) => {
+        if (method === 'account/login/completed') {
+          complete(params)
+        }
+      },
+      garbled: () => undefined,
+    })
+    .then(close, close)
+  const ready = rpc
+    .request('initialize', {
+      clientInfo: { name: 'seti', title: 'Seti', version: '1' },
+      capabilities: { experimentalApi: true },
+    })
+    .then(() => {
+      rpc.notify('initialized')
+    })
+  return {
+    rpc,
+    ready,
+    close,
+    finished,
+    exited,
+    extend: () => {
+      clearTimeout(timer)
+    },
+  }
+}
+
+let pending: ReturnType<typeof client> | null = null
+export const signingIn = () => pending !== null
+
+/** Publish the new login only after the matching completion. Cancellation leaves no usable login. */
+async function finish(active: ReturnType<typeof client>, dir: string, id: string, name: string) {
+  const timer = setTimeout(active.close, 15 * 60_000)
+  try {
+    const result = completed.safeParse(await active.finished).data
+    if (pending === active && result?.loginId === id && result.success) {
+      await saveLogin(name, authFile(dir))
+    }
+  } finally {
+    clearTimeout(timer)
+    active.close()
+    await active.exited
+    await removeOwnedDir(dir, 'codexAccount', [])
+    if (pending === active) {
+      pending = null
+    }
+  }
+}
+
+export async function beginCodexLogin(name: string) {
+  userOnly()
+  await checkName(name)
+  const binary = await program()
+  if (pending !== null) {
+    throw new HttpError(409, 'Cancel the current sign-in first.')
+  }
+  fs.mkdirSync(home, { recursive: true, mode: 0o700 })
+  const dir = fs.mkdtempSync(path.join(home, 'pending-'))
+  const active = client(binary, dir)
+  pending = active
+  try {
+    await active.ready
+    const start = login.parse(await active.rpc.request('account/login/start', { type: 'chatgptDeviceCode' }))
+    active.extend()
+    void finish(active, dir, start.loginId, name).catch(() => undefined)
+    return { verificationUrl: start.verificationUrl, userCode: start.userCode }
+  } catch {
+    active.close()
+    await active.exited
+    await removeOwnedDir(dir, 'codexAccount', [])
+    if (pending === active) {
+      pending = null
+    }
+    throw error()
+  }
+}
+
+const refreshing = new Map<string, Promise<void>>()
+
+export async function cancelLogin() {
+  userOnly()
+  pending?.close()
+  pending = null
+  await codexAudit('Cancelled Codex sign-in')
+}
+
+async function refresh(id: string, auth: string) {
+  const binary = await program()
+  fs.mkdirSync(home, { recursive: true, mode: 0o700 })
+  const dir = fs.mkdtempSync(path.join(home, 'refresh-'))
+  try {
+    fs.writeFileSync(file(dir), auth, { mode: 0o600 })
+    const active = client(binary, dir)
+    try {
+      await active.ready
+      await active.rpc.request('getAuthStatus', { includeToken: false, refreshToken: true })
+      await rotateLogin(id, auth, authFile(dir))
+    } finally {
+      active.close()
+      await active.exited
+    }
+  } finally {
+    await removeOwnedDir(dir, 'codexAccount', [])
+  }
+}
+
+/** Expiry only schedules renewal. The native client owns refresh and ChatGPT verifies the token. */
+function expiresSoon(token: string) {
+  try {
+    const payload = Buffer.from(token.split('.')[1] ?? '', 'base64url').toString()
+    return z.object({ exp: z.number() }).parse(JSON.parse(payload)).exp * 1000 < Date.now() + 120000
+  } catch {
+    return true
+  }
+}
+
+export async function accountToken(profileId: string, id: string) {
+  if (profileId !== DEFAULT_PROFILE_ID) {
+    return null
+  }
+  const settings = await codexSettings.get()
+  if (!settings.enabled || settings.program !== null) {
+    return null
+  }
+  const saved = await savedLogin(id)
+  if (saved === null) {
+    return null
+  }
+  const current = stored.parse(JSON.parse(saved.auth)).tokens
+  if (!expiresSoon(current.access_token)) {
+    return current
+  }
+  const renewal =
+    refreshing.get(id) ??
+    refresh(id, saved.auth).finally(() => {
+      refreshing.delete(id)
+    })
+  refreshing.set(id, renewal)
+  await renewal
+  const fresh = await savedLogin(id)
+  return fresh === null ? null : stored.parse(JSON.parse(fresh.auth)).tokens
+}

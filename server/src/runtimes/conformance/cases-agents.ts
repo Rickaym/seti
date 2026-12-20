@@ -34,7 +34,11 @@ export const AGENTS: Case[] = [
       expect((await turnEnd(run, 1)).result).toBe('outer done')
       const { callId, thread } = subagentOf(run.events)
       const inner = run.events.filter((event) => event.thread === thread)
-      expect(ofType(run, 'message').map((m) => [m.thread, m.text])).toEqual([
+      expect(
+        ofType(run, 'message')
+          .filter((m) => m.role === 'agent')
+          .map((m) => [m.thread, m.text]),
+      ).toEqual([
         [thread, 'reading the docs'],
         [thread, 'docs say A'],
         ['', 'outer done'],

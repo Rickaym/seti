@@ -17,7 +17,7 @@ export const codexAdapterFor = (binary?: string, provider?: CodexProvider): Runt
     tools: { userServers: ['stdio', 'http'], serverNames: SERVER_NAMES, plugins: false },
     sandbox: { optional: false },
     compaction: { off: false, windowAlone: false },
-    subagents: false,
+    subagents: true,
     bypass: false,
     slashCommands: false,
     dream: null,

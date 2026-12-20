@@ -44,7 +44,7 @@ export const doctorProbes = {
    * Whether Codex is on, the program the user named in place of Seti's copy, and the hosts of the
    * default credential's connections that set a header and hold a value; null before the table.
    */
-  codex: async (db: Db): Promise<{ program: string | null; keyHosts: string[][] } | null> => {
+  codex: async (db: Db): Promise<{ program: string | null; account: boolean; keyHosts: string[][] } | null> => {
     const [table] = await db<{ name: string | null }[]>`SELECT to_regclass('codex_settings')::text AS name`
     if (table?.name === null || table === undefined) {
       return null
@@ -58,7 +58,8 @@ export const doctorProbes = {
       JOIN credential_profile_connection pc ON pc.connection_id = c.id
       WHERE pc.profile_id = ${DEFAULT_PROFILE_ID} AND c.header IS NOT NULL
         AND EXISTS (SELECT 1 FROM connection_secret s WHERE s.connection_id = c.id)`
-    return { program: row.program, keyHosts: keys.map((key) => key.hosts) }
+    const account = row.program === null && (await db`SELECT 1 FROM secret WHERE name = 'codex_active'`).length > 0
+    return { account, program: row.program, keyHosts: keys.map((key) => key.hosts) }
   },
   /** Whether any agent was ever started, archived ones included. */
   anyAgent: async (db: Db): Promise<boolean> => {

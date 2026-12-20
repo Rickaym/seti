@@ -538,7 +538,7 @@
         "off": false,
         "windowAlone": false
       },
-      "subagents": false,
+      "subagents": true,
       "bypass": false,
       "slashCommands": false,
       "dream": false,

@@ -4,6 +4,10 @@ import { codexChatgptLogin } from './codex-chatgpt.js'
 import { homeInside } from './sandbox-home.js'
 import type { Mount, SandboxLayout } from './sandbox-mounts.js'
 
+export interface CodexMountOptions {
+  managedLogin?: boolean
+}
+
 /** The variable a Codex agent's provider reads its key from: the key connection's placeholder. */
 export const MODEL_KEY_ENV = 'SETI_MODEL_KEY'
 
@@ -116,7 +120,7 @@ export function codexLocks(layout: SandboxLayout, hostConfig = HOST_CONFIG, chat
   const auth = path.join(home, CODEX_DIR, 'auth.json')
   const own = userInstructions(layout)
   const lock = (dest: string): Mount => {
-    if (dest === auth && chatgpt !== null) {
+    if (dest === auth && layout.managedLogin !== true && chatgpt !== null) {
       // Writable so Codex can store the tokens it refreshes; the user chose to share this sign-in.
       return { kind: 'bind', src: chatgpt, dest }
     }

@@ -76,11 +76,10 @@ export const codexTarget = (bench: CodexBench): ConformanceTarget<CodexShapes, '
   // A real binary on a busy machine takes seconds where an in-process fake takes milliseconds.
   boundMs: 8000,
   profile: {
-    // Subagents are off in this version (features.multi_agent), so no subagent thread is reported.
-    events: { turnStart: true, reasoning: true, threads: false, plan: true, compaction: true, modelFallback: false },
+    events: { turnStart: true, reasoning: true, threads: true, plan: true, compaction: true, modelFallback: false },
     usage: { tokens: true, costUsd: 'priced' },
     input: { steer: 'next_step', retract: false, reports: true },
-    background: { jobs: true, stop: true, subagents: false },
+    background: { jobs: true, stop: true, subagents: true },
     gated: { shell: true, edit: true, mcp: true },
     parsesOutput: true,
   },

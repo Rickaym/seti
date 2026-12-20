@@ -1527,9 +1527,14 @@ interrupted only for that.
 - SBX-13: A Codex agent MUST NOT be able to change how its runtime runs commands or asks about them.
   Codex's settings, environment file, sign-in, execution environments, command rules, agent roles
   and user-level instructions, the home's skills, the startup files of its shell in the private home
-  and the machine's Codex settings are empty and read-only in its sandbox. The sign-in is the one
+  and the machine's Codex settings are empty and read-only in its sandbox. Native subagents share
+  these constraints and their approvals and interrupts MUST be scoped to the requesting thread.
+  For a managed ChatGPT login, only the host MAY handle tokens. A grant pins the selected login
+  for the default credential on the installed runtime and standard endpoint. The proxy MUST only
+  attach the token to a POST to the ChatGPT Codex Responses endpoint. Removing the login MUST
+  stop new requests through that grant. The legacy sign-in file is the one
   exception, and only by the user's own act: once they sign in with `codex login` into
-  `codex-chatgpt` in Seti's home, every Codex agent without a custom endpoint gets that sign-in
+  `codex-chatgpt` in Seti's home, each Codex agent without a managed login or custom endpoint gets that sign-in
   file writable, runs on their ChatGPT plan through Codex's own provider, reaches `chatgpt.com` and
   `auth.openai.com` through its proxy, and can read its tokens;
   deleting the file ends it; every other setting and

@@ -10,7 +10,7 @@ provider is supported, it says so.
 | ------------------ | ------------------------------------------------------------ | --------------------------------------------------------------- |
 | Host               | Linux with systemd, x86_64 or arm64                          | sudo for the packages, bubblewrap, PostgreSQL 16                |
 | Claude Code agents | A Claude subscription login or a setup token                 | A Claude plan                                                   |
-| Codex agents       | OpenAI's API, or an OpenAI-compatible endpoint you add       | An OpenAI API key, or the endpoint's key                        |
+| Codex agents       | ChatGPT, OpenAI's API or a compatible endpoint               | A ChatGPT plan with Codex access or a provider key              |
 | Gemini agents      | Google's Gemini API                                          | A Google AI Studio key on a project with billing                |
 | Pull requests, CI  | GitHub.com                                                   | A GitHub account and `gh auth login` on the host                |
 | Remote access      | SSH port forward, a reverse proxy, or Cloudflare Tunnel      | For a phone: an https hostname with a trusted certificate       |
@@ -53,7 +53,7 @@ sandboxed agents: the egress proxy sends Anthropic's API a subscription token on
 Claude Code is set up with one of these, Settings, Runtimes shows a notice. claude.ai connectors
 reach agents only through the host login, not through a setup token.
 
-**Codex** is off until you turn it on in Settings, Runtimes. It needs an OpenAI API key as a
+**Codex** is off until you turn it on in Settings, Runtimes. Sign in with ChatGPT there or add an OpenAI API key as a
 connection for `api.openai.com` in the agent's credential; see [Codex agents](setup.md#codex-agents).
 Settings, Runtimes, Custom endpoints also adds an OpenAI-compatible endpoint that serves the
 Responses API, whose model Codex agents can run on without an OpenAI key; Seti has not proven

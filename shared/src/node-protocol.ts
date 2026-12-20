@@ -130,6 +130,7 @@ const endpointHost = z.string().min(1).optional()
 
 /** What an agent's egress proxy applies, as the control plane hands it, with no value in it. */
 export const proxyGrant = z.object({
+  codexAccount: z.uuid().optional(),
   /** The Claude login the agent's session signs in with. */
   login: z.string().nullable(),
   /** Whether the agent's runtime talks to Anthropic, so its hosts and the login are in reach. */
@@ -154,6 +155,7 @@ export type LiveGrant = z.infer<typeof liveGrant>
 
 /** What a maintenance sandbox's proxy reaches its model provider with: a Claude login or a key. */
 const modelReach = z.object({
+  codexAccount: z.uuid().optional(),
   login: z.string().nullable(),
   /** The connection that carries the agent's OpenAI key, for a session on Codex. */
   key: grantConnection.nullable(),
@@ -247,13 +249,18 @@ const askSchemas = {
    */
   'secret.mint': {
     ask: z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('codex'), login: z.uuid() }),
       z.object({ kind: z.literal('claude'), login: z.string().nullable() }),
       z.object({ kind: z.literal('github'), owner: z.string().nullable() }),
       z.object({ kind: z.literal('connector') }),
       z.object({ kind: z.literal('mcp'), url: z.url() }),
     ]),
     /** With no MCP token, the server whose sign-in on the host expired and cannot be refreshed. */
-    answer: z.object({ token: z.string().nullable(), signin_expired: z.string().max(200).optional() }),
+    answer: z.object({
+      token: z.string().nullable(),
+      accountId: z.string().optional(),
+      signin_expired: z.string().max(200).optional(),
+    }),
   },
   /**
    * The value of one of the agent's connections for a request, read when asked; with `refused`,

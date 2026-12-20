@@ -870,9 +870,15 @@ folder is never read.
 
 ## Codex on your ChatGPT plan
 
-Codex agents normally run on an OpenAI key that the egress proxy adds outside the sandbox. If you
-sign in with `CODEX_HOME=~/.seti/codex-chatgpt codex login --device-auth`, every Codex agent
-without a custom endpoint runs on your ChatGPT plan instead. That sign-in file is mounted writable
+Settings, Runtimes lets you sign in with ChatGPT using a device code. Seti uses the pinned
+Codex program on the host for login and refresh, then stores the credentials encrypted. With
+the default credential and standard endpoint, the selected account takes precedence. The proxy
+adds its token only to requests to the ChatGPT Codex Responses endpoint. A sandbox can spend
+that account's allowance. It receives a placeholder and no mounted login file. Removing the
+account in Seti disables future proxy requests for that login. Manage provider sessions separately.
+
+The older host login has different security properties. If you sign in with `CODEX_HOME=~/.seti/codex-chatgpt codex login --device-auth`, each Codex agent
+without a managed login or custom endpoint runs on your ChatGPT plan instead. That sign-in file is mounted writable
 in each Codex agent's sandbox, so Codex can store the tokens it refreshes, and any Codex agent can
 read or copy those tokens: treat it as handing your ChatGPT account to every Codex agent. While
 the file exists, each Codex agent's proxy also lets `chatgpt.com` and `auth.openai.com` through,

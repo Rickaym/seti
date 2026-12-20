@@ -13,11 +13,19 @@ type Has = (name: string) => boolean
 
 const hasOnPath: Has = (name) => binaryPath(name) !== null
 
-const head = (subagents: boolean) => [
+const CODEX_DELEGATION =
+  '- Delegate independent work with collaboration.spawn_agent. Give each child a distinct task_name and scope. Use list_agents, send_message, followup_task, interrupt_agent and wait_agent to coordinate. Review results before finishing.'
+
+const fanOut = (codex: boolean) =>
+  codex
+    ? CODEX_DELEGATION
+    : '- Fan out independent work to background subagents (Agent tool, run_in_background: true); keep working.'
+
+const head = (subagents: boolean, codex: boolean) => [
   '# Seti guide',
   '- You run unattended: never wait for interactive input.',
   subagents
-    ? '- Fan out independent work to background subagents (Agent tool, run_in_background: true); keep working.'
+    ? fanOut(codex)
     : '- You have no subagents: take independent pieces one at a time, or hand one to a helper agent.',
 ]
 
@@ -92,6 +100,7 @@ export interface GuideInput {
   /** The agent runs sandboxed, so Seti's proxy can add a secret the user stores. */
   sandboxed?: boolean
   /** Its runtime runs background subagents of its own. */
+  codex?: boolean
   subagents?: boolean
   /** It may propose changes with request_change: its Seti control is above Off. */
   requests?: boolean
@@ -101,7 +110,7 @@ export interface GuideInput {
 export function renderGuide(input: GuideInput): string {
   const { mode, setiTools = false, has = hasOnPath, sandboxed = true, subagents = true, requests = true } = input
   const sections = [
-    head(subagents),
+    head(subagents, input.codex === true),
     workspace(setiTools),
     userFiles(sandboxed),
     chat(setiTools),
@@ -122,7 +131,14 @@ export async function packForTask(pack: ContextPack, taskId: string): Promise<Co
   const requests = task?.seti_control !== 'off'
   return {
     ...pack,
-    body: renderGuide({ mode: task?.input_mode ?? null, setiTools, sandboxed, subagents, requests }),
+    body: renderGuide({
+      mode: task?.input_mode ?? null,
+      setiTools,
+      sandboxed,
+      subagents,
+      requests,
+      codex: task?.runtime === 'codex',
+    }),
   }
 }
 

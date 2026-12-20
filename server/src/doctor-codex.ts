@@ -46,6 +46,12 @@ export async function doctorCodex(): Promise<Check[]> {
     if (codex === null) {
       return []
     }
+    if (codex.account) {
+      return [
+        await programCheck(codex.program),
+        { section: SECTION, state: 'ok', label: 'ChatGPT login selected for the default credential' },
+      ]
+    }
     const keyed = codex.keyHosts.some((hosts) => reachesProvider('openai', hosts))
     const key: Check = keyed
       ? { section: SECTION, state: 'ok', label: 'the default credential holds an OpenAI key' }

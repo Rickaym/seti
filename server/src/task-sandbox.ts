@@ -80,7 +80,7 @@ export interface SandboxEnvOptions {
   /** Connection variables and the placeholders they hold, which the proxy swaps on their hosts. */
   connections?: Readonly<Record<string, string>>
   /** A Codex agent: its runtime's home, and the connection variable that holds its OpenAI key. */
-  codex?: { modelKey: string | null }
+  codex?: { modelKey: string | null; account?: string }
   /** A Gemini agent: the connection variable that holds its Gemini API key. */
   gemini?: { modelKey: string | null }
   /** On Host network: the proxy's loopback listener and its token, in place of the bridge. */
@@ -114,6 +114,13 @@ function runtimeEnv(home: string, options: SandboxEnvOptions): Record<string, st
       ...base,
       CLAUDE_CODE_OAUTH_TOKEN: CLAUDE_PLACEHOLDER,
       ...(options.connectors ? { CLAUDE_CODE_OAUTH_SCOPES: `user:inference ${CONNECTOR_SCOPE}` } : {}),
+    }
+  }
+  if (options.codex.account !== undefined) {
+    return {
+      CODEX_HOME: path.join(home, CODEX_DIR),
+      [MODEL_KEY_ENV]: 'seti-chatgpt-placeholder',
+      SETI_CODEX_ACCOUNT_URL: `${PROXY_URL}/codex`,
     }
   }
   const placeholder = keyPlaceholder(options, options.codex.modelKey)
@@ -324,7 +331,13 @@ async function grantedReach(task: Task, request: SandboxRequest, at: ReachAt) {
 async function modelReach(task: Task, request: SandboxRequest): Promise<Reach> {
   const { grant, codex } = request.plan
   const key = codex === undefined ? null : (grant.connections.find((each) => each.env === codex.modelKey) ?? null)
-  const reach = { login: grant.login, key, modelHosts: grant.modelHosts, endpointHost: grant.endpointHost }
+  const reach = {
+    login: grant.login,
+    key,
+    codexAccount: grant.codexAccount,
+    modelHosts: grant.modelHosts,
+    endpointHost: grant.endpointHost,
+  }
   await modelProxyHere(task.id, reach, async () => openModelProxy(task.id, reach))
   const own = { github: false, connectors: false, memory: request.memory ?? null }
   if (codex === undefined) {
@@ -371,7 +384,7 @@ export async function taskSandbox(task: Task, request: SandboxRequest): Promise<
     sessionId: maintenance === undefined ? task.session_id : null,
     network,
     ...(maintenance === undefined ? {} : { maintenance }),
-    ...(plan.codex === undefined ? {} : { codex: true }),
+    ...(plan.codex === undefined ? {} : { codex: true, managedLogin: plan.codex.account !== undefined }),
     ...(plan.gemini === undefined ? {} : { gemini: true }),
     ...(plan.movedFrom === undefined || folders.rw === undefined ? {} : { movedFrom: plan.movedFrom }),
   }

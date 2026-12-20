@@ -907,7 +907,11 @@ default, and only you change that.
 1. In Settings, Runtimes, turn Codex on. Seti installs the version it is built for into
    `~/.seti/codex/<version>/` and checks it first (RT-11 in [the protocol](protocol.md#35-runtime));
    the status reads Installing, then No key.
-2. In Settings, Connections, add a connection with your OpenAI key for `api.openai.com`, with the
+2. Under ChatGPT accounts, name the account, choose Sign in with ChatGPT and approve the device
+   code on OpenAI's site. Choose the active account for new sessions using the default credential.
+   Switching accounts leaves existing sessions on their original account. Removing a login stops
+   further requests through it. See [account security](security.md#codex-on-your-chatgpt-plan).
+   Alternatively, in Settings, Connections, add a connection with your OpenAI key for `api.openai.com`, with the
    header `Authorization: Bearer {{value}}`, in the default credential. The status reads Ready.
    The agent holds a placeholder; the egress proxy puts the key on requests to OpenAI's API only.
 3. On the start page, pick a Codex model in the Model selector beside the message box, and an
@@ -984,8 +988,9 @@ when you pick it, never over a pack of the same name, and it is then your own ro
 delete (ENT-27 in [the protocol](protocol.md#32-turn-session-workspace)). A role can name the
 model its agents run on: open the role and pick one under Runs on. A start that names the role,
 such as `start_task` with `role: "Release lead"`, then runs on that model unless it names its own;
-while that runtime is off the agent runs on your default and its setup says why. A Codex agent's
-Seti guide sends it to helper agents, since Codex has no subagents of its own.
+while that runtime is off the agent runs on your default and its setup says why. Interactive Codex
+agents can delegate to native subagents. Each child turn has its own progress, approvals and stop
+control. Use a Seti helper agent for work that needs its own workspace or a separate task.
 
 An agent can move to the other runtime and keep its work: open the model in its message box and
 pick a model under Move to another runtime. It keeps its title, folders, PR links,

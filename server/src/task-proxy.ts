@@ -71,6 +71,7 @@ interface SessionAccess {
   modelHosts: readonly string[]
   deniedConnectors: ReadonlySet<string>
   login: string | null
+  codexAccount?: string | undefined
   anthropic: boolean
 }
 
@@ -90,6 +91,9 @@ const NO_ACCESS: SessionAccess = {
 const accessOf = (taskId: string) => access.get(taskId) ?? NO_ACCESS
 
 /** A credential the control plane hands the proxy for one request; the node keeps none. */
+async function codexCredential(taskId: string, login: string | undefined) {
+  return login === undefined ? { token: null } : askInTime(taskId, 'secret.mint', { kind: 'codex', login })
+}
 const mint = async (taskId: string, ask: NodeAsk<'secret.mint'>) => (await askInTime(taskId, 'secret.mint', ask)).token
 
 /** A connection's value, asked for each request, so a changed or removed one applies at once. */
@@ -182,6 +186,7 @@ async function taskProxy(taskId: string, authority: SandboxCa): Promise<EgressPr
       github: async (owner) => mint(taskId, { kind: 'github', owner }),
       connector: async () => anthropic(taskId, { kind: 'connector' }),
     },
+    codexCredential: async () => codexCredential(taskId, accessOf(taskId).codexAccount),
     rules: () => accessOf(taskId).rules,
     placeholders: () => accessOf(taskId).placeholders,
     modelHosts: () => accessOf(taskId).modelHosts,
@@ -223,6 +228,7 @@ function applyGrant(taskId: string, grant: ProxyGrant): void {
     deniedConnectors: new Set(grant.deniedConnectors),
     login: grant.login,
     anthropic: grant.anthropic,
+    codexAccount: grant.codexAccount,
   })
 }
 
@@ -342,6 +348,7 @@ export async function openModelProxy(taskId: string, model: ModelReach): Promise
     socketPath: path.join(run, 'proxy.sock'),
     ca: authority,
     ...modelOnly(async () => mint(taskId, { kind: 'claude', login: modelReaches.get(taskId)?.login ?? null })),
+    codexCredential: async () => codexCredential(taskId, modelReaches.get(taskId)?.codexAccount),
     rules: () => keyRules(taskId).rules,
     placeholders: () => keyRules(taskId).placeholders,
     modelHosts: () => {
