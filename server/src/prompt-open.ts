@@ -28,11 +28,11 @@ export async function openPrompt(
       ? null
       : await livePacks(taskId, packStamp)
   const text = packs !== null && packs.note !== null ? [packs.note, original].join('\n\n') : original
+  const answer = packs === null ? { text } : { text, packStamp: packs.stamp }
   const keep: Alongside | undefined =
-    askId === null ? undefined : async (db, promptId) => nodePrompts.keep(db, askId, taskId, { promptId, text })
+    askId === null ? undefined : async (db, promptId) => nodePrompts.keep(db, askId, taskId, { promptId, ...answer })
   return {
-    ...(packs === null ? {} : { packStamp: packs.stamp }),
+    ...answer,
     promptId: (await append(taskId, { kind: 'prompt', payload }, [], keep)).id,
-    text,
   }
 }

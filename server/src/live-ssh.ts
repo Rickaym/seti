@@ -9,6 +9,7 @@ import { prepareSandboxSsh } from './sandbox-ssh-files.js'
 import { reloadSshAgents, sshAgentSocket, stopSshAgent } from './ssh-agent.js'
 import { MASTER_HOSTS } from './ssh-master.js'
 import { openSshMasters, reloadSshMasters, stopSshMasters } from './ssh-masters.js'
+import { finishSshRefresh } from './ssh-refresh.js'
 
 /** The id of the ssh-agent a task's masters use for key jump hosts, which no sandbox mounts. */
 const mastersAgent = (taskId: string) => `${taskId}/masters`
@@ -109,15 +110,16 @@ export async function closeTaskSsh(id: string) {
 
 export async function reloadTaskSsh() {
   reloadSshMasters()
-  await reloadSshAgents()
-  await Promise.all(
-    Array.from(homes.keys(), async (id) =>
-      serial(id, async () => {
-        const live = homes.get(id)
-        if (live !== undefined) {
-          await refresh(id, live)
-        }
-      }),
-    ),
+  await finishSshRefresh(
+    () => [reloadSshAgents()],
+    () =>
+      Array.from(homes.keys(), async (id) =>
+        serial(id, async () => {
+          const live = homes.get(id)
+          if (live !== undefined) {
+            await refresh(id, live)
+          }
+        }),
+      ),
   )
 }
