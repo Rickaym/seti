@@ -38,7 +38,7 @@ import { ruleSources, sandboxContext } from './session-options.js'
 import { stopSshAgents } from './ssh-agent.js'
 import { sshKeyService } from './ssh-key-service.js'
 import { acceptHostKeys, checkHost } from './ssh-scan.js'
-import { createSshHost, deleteSshHost, updateSshHost } from './ssh.js'
+import { createSshHost, deleteSshHost, setSetHost, updateSshHost } from './ssh.js'
 import { taskAccess } from './store/access.js'
 import { profiles } from './store/credentials.js'
 import { taskMcpChoices } from './store/mcp.js'
@@ -744,6 +744,41 @@ describe.skipIf(!available)('a real task sandbox', () => {
   const lines = (out: string) => out.trim().split('\n')
 
   /** ssh reads ~/.ssh from the passwd entry, which is this fake home only through -F. */
+  // The same shell must pick up its first credential grant and then lose it while still running.
+  async function liveSshGrant() {
+    const plan = await sandboxPlanFor(task, await sandboxPolicy.get(), 'codex')
+    const sandbox = await taskSandbox(task, { ctx: { ...sandboxContext(), home }, plan })
+    const child = sandbox.spawn('/bin/bash', ['-s'])
+    let output = ''
+    child.stdout?.on('data', (data) => (output += String(data)))
+    child.stderr?.on('data', (data) => (output += String(data)))
+    const check = async (script: string, marker: string) => {
+      child.stdin?.write(`${script} && echo ${marker}\n`)
+      await vi.waitFor(
+        () => {
+          expect(output).toContain(marker)
+        },
+        { timeout: 5000 },
+      )
+    }
+    const empty = '! grep -q "^Host box" ~/.ssh/config && test ! -s ~/.ssh/known_hosts && ! ssh-add -l >/dev/null 2>&1'
+    try {
+      await check(empty, 'before-grant')
+      await setSetHost(task.profile_id, 'box', true)
+      await check('ssh -F "$HOME/.ssh/config" -o ConnectTimeout=3 box true', 'logged-in')
+      await setSetHost(task.profile_id, 'inner', true)
+      await check('ssh -F "$HOME/.ssh/config" -o ConnectTimeout=3 inner true', 'second-host')
+      await setSetHost(task.profile_id, 'inner', false)
+      await check('! grep -q "^Host inner" ~/.ssh/config && ssh -F "$HOME/.ssh/config" box true', 'first-still-works')
+      await setSetHost(task.profile_id, 'box', false)
+      await check(empty, 'after-revoke')
+    } finally {
+      child.stdin?.end()
+      await setSetHost(task.profile_id, 'inner', false)
+      await setSetHost(task.profile_id, 'box', false)
+    }
+  }
+
   it.skipIf(sshd === null)(
     'ssh reaches only granted hosts, each logging in with its own key, and offers only their keys',
     async () => {
@@ -774,9 +809,7 @@ describe.skipIf(!available)('a real task sandbox', () => {
         const inner = await checkHost('inner')
         expect(inner.keys.map((entry) => entry.known)).toContain(true)
         expect(inner.login.ok).toBe(true)
-        const off = await inSandbox('ls ~/.ssh/config 2>/dev/null || echo no-ssh-config; echo "sock=$SSH_AUTH_SOCK"')
-        expect(off.out).toContain('no-ssh-config')
-        expect(off.out).toContain('sock=\n')
+        await liveSshGrant()
 
         await taskAccess.set(task.id, 'ssh', 'inner', true)
         const { out } = await inSandbox(

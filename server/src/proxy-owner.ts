@@ -1,6 +1,5 @@
 import type { LiveGrant, ModelReach, ProxyGrant } from '@seti/shared'
-import { reloadSshAgents } from './ssh-agent.js'
-import { reloadSshMasters } from './ssh-masters.js'
+import { reloadTaskSsh } from './live-ssh.js'
 
 /** The process that runs agents' egress proxies, when it is not this one. */
 interface ProxyOwner {
@@ -13,7 +12,7 @@ interface ProxyOwner {
   /** The token the agent's processes show the proxy to fetch AWS credentials. */
   awsToken: (taskId: string) => Promise<string>
   /** Starts the agent's ssh agent beside its proxy, so it outlives this process. */
-  sshOpen: (taskId: string) => Promise<void>
+  sshOpen: (taskId: string, home: string | null) => Promise<void>
   /** Reloads the keys of the ssh agents and the passwords of the masters it runs. */
   sshReload: () => Promise<void>
   /** Stops the agent's container engine where sandboxes run and removes its storage. */
@@ -60,15 +59,14 @@ export async function proxyAwsToken(taskId: string, here: () => string): Promise
 }
 
 /** Starts the agent's ssh agent here, or where proxies run, so one process owns its socket. */
-export async function sshAgentHere(taskId: string, start: () => Promise<void>): Promise<void> {
-  await (owner === null ? start() : owner.sshOpen(taskId))
+export async function sshAgentHere(taskId: string, home: string | null, start: () => Promise<void>): Promise<void> {
+  await (owner === null ? start() : owner.sshOpen(taskId, home))
 }
 
 /** Reloads the ssh agents' keys and the masters' passwords where they run, so a removed one goes. */
 export async function sshKeysChanged(): Promise<void> {
   if (owner === null) {
-    reloadSshMasters()
-    await reloadSshAgents()
+    await reloadTaskSsh()
     return
   }
   await owner.sshReload()

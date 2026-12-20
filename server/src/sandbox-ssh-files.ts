@@ -186,7 +186,7 @@ export function prepareSandboxSsh(request: SandboxSshRequest): SandboxSsh {
   const dir = path.join(taskDir, 'ssh')
   const masterDir = path.join(taskDir, 'ssh-master')
   const muxDir = path.join(taskDir, 'ssh-mux')
-  for (const folder of [dir, masterDir, muxDir]) {
+  for (const folder of [dir, masterDir, muxDir, path.join(taskDir, 'ssh-agent')]) {
     fs.mkdirSync(folder, { recursive: true, mode: 0o700 })
   }
   writePublicKeys(dir, plan.publicKeys)

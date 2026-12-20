@@ -316,7 +316,10 @@ const askSchemas = {
     }),
   },
   /** Where the agent's proxy may open ssh to, as first hops, and whether it hands AWS credentials. */
-  'access.reach': { ask: z.object({}), answer: z.object({ sshHops: z.array(z.string()), aws: z.boolean() }) },
+  'access.reach': {
+    ask: z.object({ sshFiles: z.boolean().optional() }),
+    answer: z.object({ sshHops: z.array(z.string()), aws: z.boolean(), sshPlan: z.unknown().optional() }),
+  },
   /** The hosts a sandboxed agent may fetch from. */
   'sandbox.hosts': { ask: z.object({}), answer: z.object({ hosts: z.array(z.string()) }) },
   /** The tools Seti serves the agent's process itself, by MCP server, as each server lists them. */
@@ -503,7 +506,7 @@ const commandSchemas = {
   /** Stops a removed agent's egress proxy and ssh agent on the node. */
   'proxy.close': { body: z.object({ agent }), answer: done },
   /** Starts the agent's ssh agent on the node unless it runs, for a sandbox the control plane makes. */
-  'ssh.open': { body: z.object({ agent }), answer: done },
+  'ssh.open': { body: z.object({ agent, home: z.string().nullable().optional() }), answer: done },
   /** Reloads every running ssh agent's keys, after a key or an agent's ssh hosts changed. */
   'ssh.reload': { body: done, answer: done },
   /** The agents with a live scope, whose caps a change of a default may move. */

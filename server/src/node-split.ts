@@ -102,8 +102,8 @@ export async function connectNode(): Promise<void> {
       })
     },
     awsToken: async (agent) => (await controlLink.command('aws.token', { agent })).token,
-    sshOpen: async (agent) => {
-      await controlLink.command('ssh.open', { agent })
+    sshOpen: async (agent, home) => {
+      await controlLink.command('ssh.open', { agent, home })
     },
     sshReload: async () => {
       await controlLink.command('ssh.reload', {})

@@ -307,7 +307,8 @@ export async function setTaskAccess(
     },
   })
   signalWorkspaces('task', task.id)
-  const line = `${verbOf(now, override, item.credential)} ${itemLabel(kind, item.name)} from the next turn`
+  const when = kind === 'ssh' ? ' for new SSH connections' : ' from the next turn'
+  const line = `${verbOf(now, override, item.credential)} ${itemLabel(kind, item.name)}${when}`
   if ((kind === 'mcp' || kind === 'plugin') && was !== now) {
     await toolsChanged(task, [{ kind, id, name: item.name, on: now }], line)
   } else {

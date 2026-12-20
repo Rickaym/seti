@@ -34,14 +34,9 @@ import type { SettingsTab } from './ReachLever'
 import { SETI_CONTROL_ICONS, SetiControlRow } from './SetiControl'
 import { TaskHostsRow } from './TaskHosts'
 import { WorkersRow } from './WorkersSwitch'
-import { mcpBroken, noteAccessChange, useTaskAccess, useTaskReach } from './access'
+import { appliesFor, mcpBroken, noteAccessChange, useTaskAccess, useTaskReach } from './access'
 import { KIND_ICONS } from './access-groups'
 import { unavailableKinds } from './unavailable'
-
-const APPLIES = 'Applies from the next turn'
-/** MCP servers and plugins reach a running agent between its turns, so they say so. */
-const appliesFor = (kinds: readonly AccessItem['kind'][]) =>
-  kinds.every((kind) => kind === 'mcp' || kind === 'plugin') ? 'Loads once the agent is idle' : APPLIES
 
 /** Off is least privilege, so it reads muted; broken means on but not working, as without a key. */
 type ChipState = 'on' | 'off' | 'broken'

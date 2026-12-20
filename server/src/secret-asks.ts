@@ -8,6 +8,7 @@ import { taskConnections } from './connection-egress.js'
 import { connectionToken } from './connection-values.js'
 import { tasks } from './db.js'
 import { agentToken, tokenOwner } from './github-token.js'
+import { sshPlan } from './launch-plan.js'
 import { bearerFor } from './mcp-bearers.js'
 import type { McpLogin } from './mcp-oauth.js'
 import { taskDeniedServers } from './mcp-selection.js'
@@ -70,10 +71,14 @@ export const secretAnswers = {
     taskId: string,
     ask: NodeAsk<'connection.value'>,
   ): Promise<NodeAnswer<'connection.value'>> => ({ value: await connectionValueOf(taskId, ask) }),
-  'access.reach': async (taskId: string): Promise<NodeAnswer<'access.reach'>> => ({
-    sshHops: (await taskSsh(taskId)).firstHops,
-    aws: await taskAws(taskId),
-  }),
+  'access.reach': async (taskId: string, ask: NodeAsk<'access.reach'>): Promise<NodeAnswer<'access.reach'>> => {
+    const reach = await taskSsh(taskId)
+    return {
+      ...(ask.sshFiles === true ? { sshPlan: await sshPlan(reach) } : {}),
+      sshHops: reach.firstHops,
+      aws: await taskAws(taskId),
+    }
+  },
   'ssh.keys': async (taskId: string): Promise<NodeAnswer<'ssh.keys'>> => ({
     keys: await hostKeys((await taskSsh(taskId)).hosts),
   }),
