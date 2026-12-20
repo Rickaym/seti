@@ -74,7 +74,7 @@ export function limitLine(task: Pick<Task, 'limit_wait'>, now = Date.now()): str
  */
 export function reasonLine(
   task: Pick<Task, 'blocked' | 'last_error' | 'status_line'> &
-    Partial<Pick<Task, 'limit_wait' | 'disk_wait' | 'sandbox'>>,
+    Partial<Pick<Task, 'limit_wait' | 'disk_wait' | 'sandbox' | 'runtime'>>,
   status: TaskDisplayStatus,
 ): string | null {
   if (task.blocked !== null) {
@@ -85,7 +85,7 @@ export function reasonLine(
     return disk === null ? limitLine({ limit_wait: task.limit_wait ?? null }) : diskWaitLine(disk)
   }
   if (status === 'error') {
-    return classifyFailure(task.last_error ?? '', { sandboxed: task.sandbox }).title
+    return classifyFailure(task.last_error ?? '', { sandboxed: task.sandbox, runtime: task.runtime }).title
   }
   if (status === 'interrupted') {
     return INTERRUPTED.title

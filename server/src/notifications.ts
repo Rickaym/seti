@@ -61,7 +61,7 @@ export async function notifyBody(task: Task, kind: AgentNotifyKind): Promise<str
     return question === null ? ASKED_IN_REPLY : `Asks: ${question}`
   }
   if (task.status === 'error') {
-    return classifyFailure(task.last_error ?? '', { sandboxed: task.sandbox }).title
+    return classifyFailure(task.last_error ?? '', { sandboxed: task.sandbox, runtime: task.runtime }).title
   }
   return task.status === 'interrupted' ? 'Cut off by a restart' : 'Needs you'
 }

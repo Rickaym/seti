@@ -32,7 +32,7 @@ function RawText({ raw }: { raw: string }) {
 export function FailureLine({ taskId, raw }: { taskId: string; raw: string }) {
   const listed = useTasks().tasks.find((task) => task.id === taskId)
   const sandboxed = useSandboxed({ sandbox: listed?.sandbox ?? false })
-  const failure = classifyFailure(raw, { sandboxed })
+  const failure = classifyFailure(raw, { sandboxed, runtime: listed?.runtime })
   return (
     <details className="text-xs" data-failure={failure.kind}>
       <summary className="flex min-h-6 w-fit cursor-pointer items-center gap-2 text-destructive pointer-coarse:min-h-11">
@@ -104,7 +104,7 @@ function useTurnFailure(task: Task, status: 'error' | 'interrupted', messages: r
   }
   const memory = memoryStop(messages)
   const raw = task.last_error ?? ''
-  return classifyFailure(memory === null ? raw : `${memory}\n${raw}`, { sandboxed })
+  return classifyFailure(memory === null ? raw : `${memory}\n${raw}`, { sandboxed, runtime: task.runtime })
 }
 
 /** Why the last turn failed or stopped, with its narrowest fix, Retry turn and Restart session. */

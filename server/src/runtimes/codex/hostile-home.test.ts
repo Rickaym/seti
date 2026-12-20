@@ -44,9 +44,16 @@ function planted(name: string, files: Record<string, string>): { home: string; w
 }
 
 /** A sandboxed launcher in the home that notes each process it starts in `started`. */
-const launcherIn = (home: string, started: RealProcess[]): Launcher => ({
+const launcherIn = (home: string, started: RealProcess[], managed: boolean): Launcher => ({
   sandboxed: true,
-  env: { PATH: SEARCH_PATH, HOME: home, CODEX_HOME: path.join(home, '.codex'), OPENAI_API_KEY: 'placeholder' },
+  env: {
+    PATH: SEARCH_PATH,
+    HOME: home,
+    CODEX_HOME: path.join(home, '.codex'),
+    ...(managed
+      ? { OPENAI_BASE_URL: 'http://127.0.0.1:1', SETI_MODEL_KEY: 'placeholder', SETI_CODEX_ACCOUNT_URL: baseUrl }
+      : { OPENAI_API_KEY: 'placeholder' }),
+  },
   spawn: (request) => {
     const real = new RealProcess(
       {
@@ -102,7 +109,7 @@ async function turn(
   const started: RealProcess[] = []
   try {
     const host = { decide, elicit: null, hooks: null, toolServers: {} }
-    const realised = await adapter.realise(spec, launcherIn(where.home, started), host, controller)
+    const realised = await adapter.realise(spec, launcherIn(where.home, started, resume !== null), host, controller)
     const inputs = new Channel<SessionInput>()
     const run = new Run(await adapter.open(realised, inputs, null), adapter.project, inputs, {
       controller,
@@ -163,7 +170,7 @@ describe.skipIf(model === null)('Codex with files the agent planted in its home'
     expect(existsSync(snapshots) ? readdirSync(snapshots) : []).toEqual([])
   })
 
-  it('asks before every command of a resumed session whose stored state says never to ask', async () => {
+  it('uses the account route and asks before commands in a resumed session with stale settings', async () => {
     const where = planted('resume', {})
     const first = await turn(where, [{ call: { tool: 'sh', args: { cmd: 'true' }, output: '' } }, { say: 'one' }])
     expect(first.asked).toHaveLength(1)
@@ -171,13 +178,16 @@ describe.skipIf(model === null)('Codex with files the agent planted in its home'
     const codexHome = path.join(where.home, '.codex')
     const state = new DatabaseSync(path.join(codexHome, 'state_5.sqlite'))
     state.prepare('UPDATE threads SET approval_mode = ?').run('never')
+    state.prepare('UPDATE threads SET model_provider = ?').run('openai')
     state.close()
     for (const rollout of readdirSync(path.join(codexHome, 'sessions'), { recursive: true, encoding: 'utf8' })) {
       const file = path.join(codexHome, 'sessions', rollout)
       if (file.endsWith('.jsonl')) {
         writeFileSync(
           file,
-          readFileSync(file, 'utf8').replaceAll('"approval_policy":"untrusted"', '"approval_policy":"never"'),
+          readFileSync(file, 'utf8')
+            .replaceAll('"model_provider":"seti-openai"', '"model_provider":"openai"')
+            .replaceAll('"approval_policy":"untrusted"', '"approval_policy":"never"'),
         )
       }
     }

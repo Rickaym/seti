@@ -1,4 +1,5 @@
 import { FAILURE_RULES, type FailureFix, type FailureKind } from './failure-rules.js'
+import type { StoredRuntime } from './runtimes/stored.js'
 import { startFailureReason } from './start-failure.js'
 
 export {
@@ -20,6 +21,7 @@ export interface Failure {
 
 /** What the reader knows about the agent beyond the error text. */
 export interface FailureContext {
+  runtime?: StoredRuntime | undefined
   /** It ran in the sandbox; causes only a sandbox has apply only when this is true. */
   sandboxed?: boolean | undefined
 }
@@ -69,7 +71,7 @@ export function classifyFailure(raw: string, context: FailureContext = {}): Fail
   const applies = FAILURE_RULES.filter((rule) => rule.sandboxOnly !== true || context.sandboxed === true)
   for (const rule of applies) {
     const match = rule.test.exec(raw)
-    const reading = match === null ? null : rule.read(match)
+    const reading = match === null ? null : rule.read(match, context.runtime)
     if (reading !== null) {
       const start = startFailureReason(raw)
       return { kind: rule.kind, ...reading, ...(start === null ? {} : { title: start }) }

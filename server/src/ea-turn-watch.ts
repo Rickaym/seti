@@ -21,7 +21,7 @@ function waitsOnUser(task: Task, words: string): WatchNotice {
 /** A failed turn as the UI and the push word it, with the error itself under it. */
 function failureBody(task: Task): string {
   const raw = task.last_error ?? ''
-  const said = failureText(classifyFailure(raw, { sandboxed: task.sandbox }))
+  const said = failureText(classifyFailure(raw, { sandboxed: task.sandbox, runtime: task.runtime }))
   return raw === '' ? said : `${said}\nError: ${raw}`
 }
 
