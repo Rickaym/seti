@@ -47,6 +47,13 @@ const only =
     names.includes(name)
 
 describe('renderGuide', () => {
+  it('gives Codex workers a fallback when a child cannot spawn or find deferred tools', () => {
+    const text = renderGuide({ mode: 'wake', codex: true })
+    expect(text).toContain('return its scope to the parent')
+    expect(text).toContain('search the available tools')
+    expect(renderGuide({ mode: 'wake', codex: false })).not.toContain('nested spawn')
+  })
+
   it('keeps to terse sections in plain ASCII', () => {
     const text = renderGuide({ mode: 'wake', has: only('jq', 'rg', 'fd') })
     expect(text.startsWith('# Seti guide\n')).toBe(true)

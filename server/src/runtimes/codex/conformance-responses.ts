@@ -123,7 +123,7 @@ export class ScriptedResponses {
   /** The tokens each response reports it used. */
   tokens = 1240
   private rootThread = ''
-  private childSteps: Step[] | undefined
+  private childSteps: Step[][] = []
   private turns: Step[][] = []
   private readonly states = new Map<string, TurnState>()
   private readonly order = new Map<string, number>()
@@ -146,7 +146,7 @@ export class ScriptedResponses {
   }
 
   /** Plays this script from its first turn; earlier state is forgotten. */
-  play(turns: Step[][], childSteps?: Step[]): void {
+  play(turns: Step[][], childSteps: Step[][] = []): void {
     this.childSteps = childSteps
     this.turns = turns
     this.rootThread = ''
@@ -240,10 +240,7 @@ export class ScriptedResponses {
       const index = this.order.get(at.thread) ?? 0
       this.order.set(at.thread, index + 1)
       state = {
-        steps:
-          this.childSteps !== undefined && this.rootThread !== at.thread
-            ? this.childSteps
-            : (this.turns[index] ?? null),
+        steps: (this.rootThread === at.thread ? this.turns[index] : this.childSteps.shift()) ?? null,
         done: 0,
         base: said.spoken,
       }

@@ -75,6 +75,49 @@ for (const shape of SHAPES) {
         expect(ofType(run, 'job.ended')[0]?.summary).toBe('child done')
         await closed(run)
       })
+      it('keeps account routing and MCP permissions in delegated work', async () => {
+        const subject = subjectOf(codexTarget(bench))
+        const calls = [
+          { call: { tool: 'my-server.read', args: { n: 1 }, output: 'ok' } },
+          { call: { tool: 'my-server.write', args: { n: 2 }, output: 'blocked' } },
+          { say: 'worker done' },
+        ]
+        // The direct-tools model does not offer collaboration to children in this Codex version.
+        const nested = shape.calls === codeModeCall
+        const steps = nested ? [{ subagent: { label: 'worker', steps: calls } }, { say: 'research done' }] : calls
+        const rig = subject.rig({
+          turns: [[{ subagent: { label: 'research', steps } }, { say: 'parent done' }]],
+          launcher: {
+            env: {
+              PATH: '/usr/bin:/bin',
+              HOME: '/sandbox/home',
+              SETI_MODEL_KEY: 'placeholder',
+              SETI_CODEX_ACCOUNT_URL: bench.baseUrl,
+            },
+          },
+        })
+        const asks: string[] = []
+        const run = await subject.open(rig, {
+          host: {
+            decide: async (call) => {
+              asks.push(call.name)
+              return Promise.resolve(call.mcp?.tool === 'read' ? { allow: true } : { allow: false, message: 'Denied' })
+            },
+            ask: async () => Promise.resolve({}),
+          },
+        })
+        run.send('go')
+        expect((await turnEnd(run, 1)).result).toBe('parent done')
+        expect(asks).toEqual(['mcp__my-server__read', 'mcp__my-server__write'])
+        expect(rig.effects).toEqual(['my-server.read {"n":1}'])
+        const jobs = ofType(run, 'job.started')
+        expect(jobs.map((job) => job.label)).toEqual(nested ? ['research', 'worker'] : ['research'])
+        if (nested) {
+          expect(jobs[1]).toMatchObject({ thread: jobs[0]?.jobId, bySubagent: true })
+        }
+        expect(ofType(run, 'job.ended')).toHaveLength(jobs.length)
+        await closed(run)
+      })
       it('stops a native child without interrupting the parent', async () => {
         const subject = subjectOf(codexTarget(bench))
         const rig = subject.rig({
