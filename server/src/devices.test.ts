@@ -21,6 +21,7 @@ import { EA_AUTH, USER_AUTH } from './test-auth.js'
 import { migrateWith } from './test-migration.js'
 
 vi.mock('./runner.js', () => ({
+  sessionState: () => ({ open: false, background: 0 }),
   runTurn: () => undefined,
   stopTurn: async () => Promise.resolve(),
   endSession: async () => Promise.resolve(),
