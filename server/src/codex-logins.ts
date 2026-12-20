@@ -6,6 +6,7 @@ import { transaction } from './db.js'
 import { fromDelegate } from './ea-guard.js'
 import { HttpError } from './http.js'
 import { secret, sealedSecrets } from './secrets.js'
+import { assignedLogin, requireUnassigned } from './store/profile-logins.js'
 import { secretRows } from './store/secrets.js'
 
 const ACTIVE = 'codex_active'
@@ -30,10 +31,7 @@ export function userOnly() {
 }
 
 export async function activeCodexLogin(profile: string) {
-  if (profile !== DEFAULT_PROFILE_ID) {
-    return null
-  }
-  const id = await secret(ACTIVE)
+  const id = profile === DEFAULT_PROFILE_ID ? await secret(ACTIVE) : await assignedLogin(profile, 'codex')
   return id !== null && (await secretRows.get(key(id))) !== undefined ? id : null
 }
 
@@ -89,6 +87,7 @@ export async function changeLogin(id: string, action: 'select' | 'remove' | 'ren
   if (action === 'select') {
     await sealedSecrets.put(ACTIVE, id)
   } else if (action === 'remove') {
+    await requireUnassigned('codex', id)
     const active = await activeCodexLogin(DEFAULT_PROFILE_ID)
     await transaction(async (db) => {
       await sealedSecrets.remove(key(id), db)

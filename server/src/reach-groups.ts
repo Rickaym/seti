@@ -161,7 +161,13 @@ function modelItem(facts: ReachFacts): ReachItem {
     return hostItem(facts, base)
   }
   const { model } = facts
-  const detail = { token: 'Long-lived token', login: "This machine's sign-in", none: null }
+  const detail = {
+    chatgpt: 'Saved ChatGPT login',
+    claude: 'Saved Claude Code login',
+    token: 'Long-lived token',
+    login: "This machine's sign-in",
+    none: null,
+  }
   const named = model.kind === 'key' ? model.connection : detail[model.kind]
   return named === null
     ? reachItem({
@@ -175,7 +181,7 @@ function modelItem(facts: ReachFacts): ReachItem {
         ...base,
         detail: named,
         state: 'on',
-        source: model.kind === 'key' ? 'credential' : 'fixed',
+        source: model.kind === 'key' || model.kind === 'chatgpt' || model.kind === 'claude' ? 'credential' : 'fixed',
         lever: { kind: 'page', page: 'runtimes' },
         used: facts.routeUse.get('model') ?? null,
       })

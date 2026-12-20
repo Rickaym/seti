@@ -52,6 +52,8 @@ export const SECURITY_ROUTES: CoverageTable = {
     'security',
     'Credentials with their access sets. Read side refused whole (notEa); names and hosts could be read without values',
   ),
+  'GET /api/credentials/profiles/:id/logins': user('security', 'Credential login names. Credential'),
+  'PUT /api/credentials/profiles/:id/logins': user('security', 'Assign a login. Credential'),
   'POST /api/credentials/profiles': user('security', 'Add a credential. Credential'),
   'DELETE /api/credentials/profiles/:id': user('security', 'Remove a credential. Credential'),
   'PATCH /api/credentials/profiles/:id': user('security', 'Rename a credential. Credential'),

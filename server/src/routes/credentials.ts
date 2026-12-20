@@ -6,6 +6,7 @@ import {
   githubOwnerName,
   profileAwsInput,
   profileInput,
+  profileLoginInput,
   profileParams,
   secretSetInput,
   sshSetHostParams,
@@ -27,6 +28,7 @@ import {
 } from '../credential-profiles.js'
 import { notEa } from '../ea-guard.js'
 import { HttpError, ok, valid, validJson } from '../http.js'
+import { profileLogins, setProfileLogin } from '../profile-logins.js'
 
 function ownerOf(c: Context): string {
   const parsed = githubOwnerName.safeParse(c.req.param('owner') ?? '')
@@ -42,6 +44,10 @@ const validId = valid('param', profileParams)
 export const credentialRoutes = new Hono()
   .use('*', notEa('see or change credentials or their tokens'))
   .get('/', async (c) => ok(c, await credentialsOverview()))
+  .get('/profiles/:id/logins', validId, async (c) => ok(c, await profileLogins(c.req.valid('param').id)))
+  .put('/profiles/:id/logins', validId, validJson(profileLoginInput), async (c) =>
+    ok(c, await setProfileLogin(c.req.valid('param').id, c.req.valid('json'))),
+  )
   .post('/profiles', validJson(profileInput), async (c) => ok(c, await createProfile(c.req.valid('json').name)))
   .patch('/profiles/:id', validId, validJson(profileInput), async (c) =>
     ok(c, await renameProfile(c.req.valid('param').id, c.req.valid('json').name)),

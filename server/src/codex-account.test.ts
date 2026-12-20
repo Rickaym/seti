@@ -3,6 +3,7 @@ import path from 'node:path'
 import { CODEX_SETTINGS_DEFAULTS, DEFAULT_PROFILE_ID } from '@seti/shared'
 import { describe, expect, it, vi } from 'vitest'
 import { asAgent } from './access.js'
+import { limitAgents } from './account-limits-sources.js'
 import { createApp } from './app.js'
 import { accountToken, beginCodexLogin, signingIn } from './codex-account.js'
 import { codexLimits, codexUsage } from './codex-limits.js'
@@ -10,8 +11,10 @@ import { activeCodexLogin, changeLogin, loginNames } from './codex-logins.js'
 import { codexStatus, requireRuntime } from './codex-status.js'
 import { SETI_HOME } from './config.js'
 import { tasks } from './db.js'
+import { setProfileLogin } from './profile-logins.js'
 import { proxyGrant } from './proxy-grant.js'
 import { codexSettings } from './store/codex-settings.js'
+import { profiles } from './store/credentials.js'
 import { secretRows } from './store/secrets.js'
 import { sandboxEnv } from './task-sandbox.js'
 import { userApi } from './test-api.js'
@@ -71,7 +74,7 @@ describe('ChatGPT sign-in for Codex', () => {
     const id = status.activeLogin ?? ''
     expect(id).not.toBe('')
     await requireRuntime('codex', DEFAULT_PROFILE_ID)
-    await expect(requireRuntime('codex', 'other')).rejects.toThrow('only to the Default credential')
+    await expect(requireRuntime('codex', 'other')).rejects.toThrow('assign a saved ChatGPT login')
     expect(await accountToken('other', id)).toBeNull()
     expect((await accountToken(DEFAULT_PROFILE_ID, id))?.access_token).toBe(rotated)
     expect(JSON.stringify(await secretRows.withPrefix('codex_login:'))).not.toContain(rotated)
@@ -111,6 +114,33 @@ describe('ChatGPT sign-in for Codex', () => {
     const other = await activeCodexLogin(DEFAULT_PROFILE_ID)
     expect(other).not.toBe(id)
     expect(grant.codexAccount).toBe(id)
+    const qa = await profiles.create('QA Agent')
+    await setProfileLogin(qa.id, { runtime: 'codex', id })
+    await tasks.insert({
+      id: 'qa-login',
+      title: 'QA',
+      repo_id: null,
+      cwd: SETI_HOME,
+      worktree: false,
+      pr_urls: [],
+      runtime: 'codex',
+      profile_id: qa.id,
+    })
+    expect(
+      await limitAgents(
+        null,
+        null,
+        limits.map((row) => ({ ...row, in_use: false })),
+      ),
+    ).toContainEqual({ id: 'qa-login', title: 'QA', account: `chatgpt:${id}` })
+    await requireRuntime('codex', qa.id)
+    expect((await proxyGrant({ ...task, profile_id: qa.id })).grant.codexAccount).toBe(id)
+    expect((await accountToken(qa.id, id))?.access_token).toBe(rotated)
+    expect(await accountToken(qa.id, other ?? '')).toBeNull()
+    await expect(changeLogin(id, 'remove')).rejects.toThrow('credential profiles')
+    await setProfileLogin(qa.id, { runtime: 'codex', id: null })
+    expect(await accountToken(qa.id, id)).toBeNull()
+    await expect(requireRuntime('codex', qa.id)).rejects.toThrow()
     await changeLogin(id, 'select')
     await changeLogin(id, 'rename', 'Office')
     expect(await loginNames()).toContainEqual({ id, name: 'Office' })

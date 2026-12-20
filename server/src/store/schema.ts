@@ -253,4 +253,14 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 232, name: 'desk_card_answers', sql: DESK_CARD_ANSWERS },
   { version: 233, name: 'change_request_applying', sql: CHANGE_REQUEST_APPLYING },
   { version: 234, name: 'node_prompt_pack_stamp', sql: NODE_PROMPT_PACK_STAMP },
+  {
+    version: 235,
+    name: 'profile_login',
+    sql: `CREATE TABLE profile_login (
+    profile_id TEXT NOT NULL REFERENCES credential_profile(id) ON DELETE CASCADE,
+    runtime TEXT NOT NULL CHECK(runtime IN ('claude','codex')),
+    login_id TEXT NOT NULL,
+    PRIMARY KEY (profile_id,runtime)
+  );`,
+  },
 ]

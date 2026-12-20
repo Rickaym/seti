@@ -4,16 +4,20 @@ import { effectiveAccess } from './agent-access.js'
 import { agentMoving } from './agent-moving.js'
 import { agentPaths } from './agent-paths.js'
 import { claudeCredentialMode } from './claude-credential.js'
+import { activeCodexLogin } from './codex-logins.js'
 import { taskConnections } from './connection-egress.js'
 import { sql } from './db.js'
 import { fromAgent, refuseMod, refuseOtherAgent } from './ea-guard.js'
 import { HttpError } from './http.js'
 import { providerKeyConnection } from './provider-key.js'
+import { endpointHostOf } from './proxy-grant.js'
 import type { ModelLogin, ReachFacts } from './reach-facts.js'
 import { reachItems } from './reach-groups.js'
 import { allowedFor } from './store/change-requests.js'
+import { codexSettings } from './store/codex-settings.js'
 import { credentialHosts } from './store/credential-access.js'
 import { egressDays } from './store/egress-days.js'
+import { assignedLogin } from './store/profile-logins.js'
 import { refusedHostLines } from './store/refused-hosts.js'
 import { sandboxPolicy } from './store/sandbox.js'
 import { socketDays } from './store/socket-days.js'
@@ -34,7 +38,18 @@ function refuseReader(taskId: string): void {
 async function modelLogin(task: Task): Promise<ModelLogin> {
   const provider = providerOf(task.runtime)
   if (PROVIDERS[provider].key === 'login') {
+    if (task.runtime === 'claude' && (await assignedLogin(task.profile_id, 'claude')) !== null) {
+      return { kind: 'claude' }
+    }
     return { kind: await claudeCredentialMode() }
+  }
+  if (
+    task.runtime === 'codex' &&
+    (await endpointHostOf(task)) === undefined &&
+    (await codexSettings.get()).program === null &&
+    (await activeCodexLogin(task.profile_id)) !== null
+  ) {
+    return { kind: 'chatgpt' }
   }
   return { kind: 'key', connection: (await providerKeyConnection(task, provider))?.name ?? null }
 }

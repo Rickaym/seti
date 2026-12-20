@@ -18,6 +18,7 @@ import { providerKeyConnection } from './provider-key.js'
 import type { RuntimeId } from './runtimes/adapter.js'
 import { mcpHosts, mcpTargets, mcpTokens } from './sandbox-mcp.js'
 import { codexSettings } from './store/codex-settings.js'
+import { assignedLogin } from './store/profile-logins.js'
 
 /** An agent's connections: its own, and its key for the provider wherever that comes from. */
 async function keyedConnections(task: Task, provider: ProviderId): Promise<GrantConnection[]> {
@@ -84,6 +85,12 @@ export async function proxyGrant(
     PROVIDERS[provider].key === 'login'
       ? loginGrant(provider, connections, denied)
       : keyedGrant(provider, connections, denied, await endpointHostOf(task, runtime))
+  if (runtime === 'claude') {
+    const id = await assignedLogin(task.profile_id, 'claude')
+    if (id !== null) {
+      grant.login = `profile:${id}`
+    }
+  }
   const targets = (await bearerTargets(task.id)).filter(({ name }) => !denied.has(name))
   if (targets.length > 0) {
     grant.mcpBearers = targets.map(({ name }) => name)

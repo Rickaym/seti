@@ -4,7 +4,15 @@ import path from 'node:path'
 import { DEFAULT_PROFILE_ID } from '@seti/shared'
 import { z } from 'zod'
 import { copyState } from './codex-install.js'
-import { userOnly, saveLogin, savedLogin, rotateLogin, checkName, codexAudit } from './codex-logins.js'
+import {
+  activeCodexLogin,
+  userOnly,
+  saveLogin,
+  savedLogin,
+  rotateLogin,
+  checkName,
+  codexAudit,
+} from './codex-logins.js'
 import { CODEX_PIN } from './codex-pin.js'
 import { HttpError } from './http.js'
 import { OWNED_ROOTS, removeOwnedDir } from './owned-dirs.js'
@@ -195,7 +203,7 @@ function expiresSoon(token: string) {
 }
 
 export async function accountToken(profileId: string, id: string) {
-  if (profileId !== DEFAULT_PROFILE_ID) {
+  if (profileId !== DEFAULT_PROFILE_ID && (await activeCodexLogin(profileId)) !== id) {
     return null
   }
   const settings = await codexSettings.get()

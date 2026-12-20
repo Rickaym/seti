@@ -10,8 +10,9 @@ import {
   type TaskAccessView,
 } from '@seti/shared'
 
-/** How the agent's model calls are signed: a Claude login or token, a connection's key, or none. */
-export type ModelLogin = { kind: 'token' | 'login' | 'none' } | { kind: 'key'; connection: string | null }
+/** How the agent's model calls are signed: a login, a token, a connection's key, or none. */
+export type ModelLogin =
+  { kind: 'token' | 'login' | 'none' | 'chatgpt' | 'claude' } | { kind: 'key'; connection: string | null }
 
 /** Everything an agent's reach is built from, read once; names and states, never a value. */
 export interface ReachFacts {
