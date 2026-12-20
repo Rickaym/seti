@@ -4,7 +4,7 @@ import path from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { promisify } from 'node:util'
 import { WORKTREE_ROOT } from './config.js'
-import { canonicalRoot, type Place } from './git-dirs.js'
+import { canonicalRoot, isRepoRoot, type Place } from './git-dirs.js'
 import { jailCommand, jailTools } from './git-jail.js'
 
 const exec = promisify(execFile)
@@ -183,13 +183,18 @@ export function mainCheckout(dir: string): string | null {
   return main === null || main === dir || !fs.existsSync(path.join(main, '.git')) ? null : main
 }
 
-/** Whether a checkout has uncommitted or untracked changes; false when git cannot tell. */
+const STATUS_TIMEOUT_MS = 10_000
+
+/** A missing checkout has no files to lose. An existing one must pass inspection before deletion. */
 export async function hasLocalChanges(dir: string): Promise<boolean> {
-  try {
-    return (await agentGit(dir, 'status', '--porcelain')) !== ''
-  } catch {
+  const stat = fs.lstatSync(dir, { throwIfNoEntry: false })
+  if (stat === undefined) {
     return false
   }
+  if (!stat.isDirectory() || !isRepoRoot(dir)) {
+    throw new Error('Cannot verify worktree root')
+  }
+  return (await agentGitWithin(STATUS_TIMEOUT_MS, dir, 'status', '--porcelain', '--untracked-files=normal')) !== ''
 }
 
 /** A worktree's commit and branch, and whether removing it would lose anything. */

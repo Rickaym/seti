@@ -317,6 +317,29 @@ describe('worktrees on archive', () => {
     expect((await bundleTaskFiles(id))?.bytes).toBeGreaterThan(0)
   })
 
+  it('preserves an expired archive when its worktree cannot be inspected', async () => {
+    const { id, dir } = await worktreeTask('failed-status')
+    const marker = fs.readFileSync(path.join(dir, '.git'), 'utf8')
+    write(path.join(workspaceDir(id), 'notes', 'draft.md'), 'keep this note')
+    await archiveTask(id, { actor: 'user', removeWorktree: false })
+    await bundleTaskFiles(id)
+    write(path.join(dir, '.git'), 'invalid pointer')
+    write(path.join(dir, 'draft.txt'), 'unsaved')
+    const longAgo = new Date(Date.now() - 40 * DAY).toISOString()
+    await sql`UPDATE task_archive SET archived_at = ${longAgo} WHERE task_id = ${id}`
+    await updateAutoArchive({ enabled: false, days: 3, delete_after_days: 30 })
+    try {
+      const result = await sweepArchiveLifecycle()
+      expect(result.kept).toContainEqual({ task_id: id, reason: 'a worktree could not be checked for local changes' })
+      expect(await tasks.get(id)).toBeDefined()
+      expect(fs.existsSync(bundleDir(id))).toBe(true)
+      expect(fs.readFileSync(path.join(dir, 'draft.txt'), 'utf8')).toBe('unsaved')
+    } finally {
+      write(path.join(dir, '.git'), marker)
+      await updateAutoArchive({ enabled: false, days: 3, delete_after_days: null })
+    }
+  })
+
   it('refuses to remove a worktree folder another agent uses', async () => {
     const { id, dir } = await worktreeTask('shared-worktree')
     await insertTask('Worktree guest', dir)
