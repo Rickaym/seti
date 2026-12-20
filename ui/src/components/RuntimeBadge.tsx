@@ -1,6 +1,6 @@
 import { DEFAULT_RUNTIME, RUNTIME_NAMES, type Task } from '@seti/shared'
-import { TerminalSquare } from 'lucide-react'
 import { Hint } from '@/components/Hint'
+import { RuntimeIcon } from '@/components/RuntimeIcon'
 import { useTasks } from '@/hooks/useTasks'
 
 /** Whether the listed agents run on more than one runtime, the only time a badge tells them apart. */
@@ -20,7 +20,7 @@ export function RuntimeBadge({ task }: { task: Pick<Task, 'runtime' | 'requested
   return (
     <Hint text={name}>
       <span role="img" aria-label={name} className="flex shrink-0 items-center text-muted-foreground">
-        <TerminalSquare className="size-3.5" aria-hidden />
+        <RuntimeIcon runtime={task.runtime} className="size-3.5" />
       </span>
     </Hint>
   )

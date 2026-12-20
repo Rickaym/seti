@@ -20,7 +20,7 @@ describe('ModelSelect', () => {
 })
 
 describe('RuntimeIcon', () => {
-  it('draws the provider mark Seti ships, else a plain icon', () => {
+  it('draws each runtime mark in the surrounding text colour', () => {
     expect(renderToStaticMarkup(<RuntimeIcon runtime="claude" className="size-3.5" />)).toContain(
       'data-service-icon="claude"',
     )
@@ -28,7 +28,8 @@ describe('RuntimeIcon', () => {
       'data-service-icon="google"',
     )
     const codex = renderToStaticMarkup(<RuntimeIcon runtime="codex" className="size-3.5" />)
-    expect(codex).not.toContain('data-service-icon')
-    expect(codex).toContain('lucide')
+    expect(codex).toContain('data-service-icon="codex"')
+    expect(codex).toContain('fill="currentColor"')
+    expect(codex).toContain('fill-rule="evenodd"')
   })
 })
