@@ -13,7 +13,8 @@ import { proxyGrant } from './proxy-grant.js'
 import { codexSettings } from './store/codex-settings.js'
 import { secretRows } from './store/secrets.js'
 import { sandboxEnv } from './task-sandbox.js'
-import { EA_AUTH, USER_AUTH } from './test-auth.js'
+import { userApi } from './test-api.js'
+import { EA_AUTH } from './test-auth.js'
 
 const fake = path.join(SETI_HOME, 'fake-app-server')
 vi.mock('./codex-install.js', async (original) => ({
@@ -39,18 +40,12 @@ require('node:readline').createInterface({input:process.stdin}).on('line',line=>
  }
 })
 `
-const app = createApp()
-const post = async (route: string, auth: object = USER_AUTH) =>
-  app.request(`/api/runtimes/codex/${route}`, {
-    method: 'POST',
-    headers: { host: '127.0.0.1:3006', origin: 'http://127.0.0.1:3006', 'content-type': 'application/json', ...auth },
-    body: JSON.stringify({ name: 'Work' }),
-  })
+const { sendRaw } = userApi(createApp(), { prefix: '/api/runtimes/codex/' })
 
 describe('ChatGPT sign-in for Codex', () => {
   it('refuses delegated sign-in and account changes', async () => {
     for (const route of ['login', 'cancel', 'logins/any/select', 'logins/any/remove', 'logins/any/rename']) {
-      expect((await post(route, EA_AUTH)).status).toBe(403)
+      expect((await sendRaw('POST', route, { name: 'Work' }, EA_AUTH)).status).toBe(403)
     }
     await expect(
       asAgent({ id: 'agent', title: 'Agent', seti_control: 'full' }, async () => beginCodexLogin('Test')),
@@ -60,7 +55,7 @@ describe('ChatGPT sign-in for Codex', () => {
     fs.mkdirSync(SETI_HOME, { recursive: true })
     fs.writeFileSync(fake, script, { mode: 0o700 })
     await codexSettings.set({ ...CODEX_SETTINGS_DEFAULTS, enabled: true })
-    const response = await post('login')
+    const response = await sendRaw('POST', 'login', { name: 'Work' })
     expect(response.status).toBe(200)
     expect(response.headers.get('cache-control')).toBe('no-store')
     expect(await response.json()).toMatchObject({ data: { userCode: 'TEST-CODE' } })
