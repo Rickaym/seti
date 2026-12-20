@@ -285,6 +285,17 @@ const modelTurns = (script: Script): Step[][] =>
       }),
   )
 
+// Scripted workers start in declaration order. Concurrent siblings use identical scripts.
+function childTurns(steps: Step[]): Step[][] {
+  return steps.flatMap((step) => {
+    if (!('subagent' in step)) {
+      return []
+    }
+    const child = step.subagent.steps
+    return [...modelTurns({ turns: [child] }), ...childTurns(child)]
+  })
+}
+
 /** A file a script edits, as it starts, and the effect its edit notes once the file changed. */
 interface Edit {
   file: string
@@ -366,8 +377,7 @@ export function codexRig(bench: RigBench, script: Script): Rig {
   for (const name of ['.zshenv', '.bash_profile', '.bash_env']) {
     writeFileSync(path.join(home, name), profile)
   }
-  const child = script.turns.flat().find((step) => 'subagent' in step)
-  model.play(modelTurns(script), child?.subagent.steps)
+  model.play(modelTurns(script), childTurns(script.turns.flat()))
   const spawns: SpawnRecord[] = []
   const started: RealProcess[] = []
   const start: NonNullable<Launcher['spawn']> = (request) => {

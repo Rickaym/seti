@@ -13,8 +13,11 @@ type Has = (name: string) => boolean
 
 const hasOnPath: Has = (name) => binaryPath(name) !== null
 
-const CODEX_DELEGATION =
-  '- Delegate independent work with collaboration.spawn_agent. Give each child a distinct task_name and scope. Use list_agents, send_message, followup_task, interrupt_agent and wait_agent to coordinate. Review results before finishing.'
+const CODEX_DELEGATION = [
+  '- When delegation is authorized and collaboration.spawn_agent is available, give each child a distinct task_name and scope. Use list_agents, send_message, followup_task, interrupt_agent and wait_agent to coordinate. Review results before finishing.',
+  '- Some workers lack collaboration tools. If a nested spawn is unavailable, do the work directly or return its scope to the parent for delegation. Do not retry an unsupported call.',
+  '- For deferred MCP tools, search the available tools by server and action before reporting missing access. A denial applies to delegated work too.',
+].join('\n')
 
 const fanOut = (codex: boolean) =>
   codex
