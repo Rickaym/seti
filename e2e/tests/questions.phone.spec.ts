@@ -54,16 +54,18 @@ test('on a phone the Requests tab leaves for Agents, and one Submit all answers 
   expect(await apiData<Question[]>(request, '/questions')).toEqual([])
 })
 
-test('on a phone the count to send shows with Hold big enough to tap, and it sends by itself', async ({
-  page,
-  request,
-}) => {
+test('completed answers wait for explicit submission on a phone', async ({ page, request }) => {
+  await page.clock.install()
   const pusher = await askingAgent(request, 'Phone counter', PUSH_PROMPT)
   await page.goto('/#requests')
   await agentQuestions(page, pusher).getByRole('radio', { name: 'Yes' }).tap()
-  await expect(sentLine(page)).toHaveText(/sends in \ds$/)
-  await expectTouchTarget(page.getByRole('button', { name: 'Hold', exact: true }), 'Hold')
-  await expectFitsPhone(page, 'Requests counting')
+  await expect(sentLine(page)).toHaveText('1 of 1 answered')
+  await page.clock.runFor(6000)
+  await expect(sentLine(page)).toHaveText('1 of 1 answered')
+  const submit = page.getByRole('button', { name: 'Submit all' })
+  await expectTouchTarget(submit, 'Submit all')
+  await expectFitsPhone(page, 'Requests awaiting submission')
+  await submit.tap()
   await expect
     .poll(async () => lastReply(request, pusher.id), { timeout: 15_000 })
     .toBe(`Got your answers. ${PUSH_QUESTION} Yes`)

@@ -105,8 +105,16 @@ export async function codexStatus(): Promise<CodexStatus> {
   }
 }
 
-const NO_KEY =
-  "The agent's credential has no OpenAI key: the user adds a connection with a header on api.openai.com to it in Connections"
+function missingCodexKey(profileId: string, managed: boolean): string {
+  const message =
+    "The agent's credential has no OpenAI key. In Connections, assign this credential an OpenAI connection with a saved header key for api.openai.com."
+  if (profileId !== DEFAULT_PROFILE_ID) {
+    return `${message} ChatGPT logins saved in Seti apply only to the Default credential. Switching credentials also changes agent access.`
+  }
+  return managed
+    ? `${message} You can also sign in to ChatGPT in the Codex settings.`
+    : `${message} To use a saved ChatGPT login, select the Seti-managed Codex program.`
+}
 
 /** Why a new Codex agent cannot start now, as the agent and the user read it. */
 function whyNot(now: Exclude<ProgramNow, { state: 'runs' }>): string {
@@ -169,16 +177,17 @@ export async function requireRuntime(runtime: StoredRuntime, profileId: string, 
   if (runtime !== 'codex') {
     return
   }
-  const now = await programNow(await codexSettings.get())
+  const settings = await codexSettings.get()
+  const now = await programNow(settings)
   if (now.state !== 'runs') {
     throw new HttpError(409, whyNot(now))
   }
   const keyless =
-    ((await codexSettings.get()).program === null && (await activeCodexLogin(profileId)) !== null) ||
+    (settings.program === null && (await activeCodexLogin(profileId)) !== null) ||
     customEndpointName(model) !== null ||
     codexChatgptLogin() !== null
   if (!keyless && !(await credentialHasKey(providerOf('codex'), profileId))) {
-    throw new HttpError(409, NO_KEY)
+    throw new HttpError(409, missingCodexKey(profileId, settings.program === null))
   }
 }
 

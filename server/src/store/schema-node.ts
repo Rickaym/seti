@@ -19,3 +19,6 @@ CREATE TABLE node_prompt (
 );
 CREATE INDEX node_prompt_at ON node_prompt(at);
 `
+
+/** Replay the exact context acknowledgement, even if the packs have changed since delivery. */
+export const NODE_PROMPT_PACK_STAMP = `ALTER TABLE node_prompt ADD COLUMN pack_stamp TEXT;`

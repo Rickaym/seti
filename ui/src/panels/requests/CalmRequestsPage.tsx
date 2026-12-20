@@ -157,7 +157,7 @@ export function CalmRequestsPage() {
         </div>
       </div>
       {(list.answers.total > 0 || list.answers.summary !== null) && (
-        <SubmitBar answers={list.answers} label="Submit all" buttonClassName={cn(CALM_BUTTON, CALM_ANSWER)} auto />
+        <SubmitBar answers={list.answers} label="Submit all" buttonClassName={cn(CALM_BUTTON, CALM_ANSWER)} />
       )}
     </div>
   )
