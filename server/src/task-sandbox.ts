@@ -383,7 +383,7 @@ export async function taskSandbox(task: Task, request: SandboxRequest): Promise<
     sessionId: maintenance === undefined ? task.session_id : null,
     network,
     ...(maintenance === undefined ? {} : { maintenance }),
-    ...(plan.codex === undefined ? {} : { codex: true, managedLogin: plan.codex.account !== undefined }),
+    ...(plan.codex === undefined ? {} : { codex: true }),
     ...(plan.gemini === undefined ? {} : { gemini: true }),
     ...(plan.movedFrom === undefined || folders.rw === undefined ? {} : { movedFrom: plan.movedFrom }),
   }
