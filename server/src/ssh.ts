@@ -93,6 +93,7 @@ function hostDetail(alias: string, facts: SshHostFacts, key: string | null) {
     hostname: facts.hostname,
     port: facts.port,
     user: facts.user,
+    fresh_connection: facts.fresh_connection ?? false,
     login: facts.password_id === null ? 'key' : 'password',
     key,
     jump: facts.jump,
@@ -120,12 +121,13 @@ async function requireKey(id: string | null): Promise<SshKeyRow | null> {
   return key
 }
 
-const factsOf = (fields: SshHostValues, login: LoginPlan): SshHostFacts => ({
+const factsOf = (fields: SshHostValues, login: LoginPlan, previous = false): SshHostFacts => ({
   hostname: fields.hostname,
   port: fields.port,
   user: fields.user,
   key_id: login.key_id,
   password_id: login.password_id,
+  fresh_connection: login.password_id !== null && (fields.fresh_connection ?? previous),
   jump: fields.jump,
   options: fields.options,
 })
@@ -179,6 +181,7 @@ async function changesOf(before: SshHostRow, after: SshHostFacts, login: LoginPl
     ['user', before.user, after.user],
     ['key', await keyName(before.key_id), await keyName(after.key_id)],
     ['jump', before.jump ?? 'none', after.jump ?? 'none'],
+    ['fresh connection', String(before.fresh_connection ?? false), String(after.fresh_connection ?? false)],
     ['options', optionsText(before.options), optionsText(after.options)],
   ]
   const changed = pairs.filter(([, from, to]) => from !== to).map(([what, from, to]) => `${what}: ${from} -> ${to}`)
@@ -193,7 +196,7 @@ export async function updateSshHost(alias: string, fields: SshHostValues): Promi
     throw new HttpError(404, `No ssh host ${alias}`)
   }
   const login = planLogin(fields, before)
-  const facts = factsOf(fields, login)
+  const facts = factsOf(fields, login, before.fresh_connection)
   checked(() => {
     checkJump(hostMap(list), alias, facts.jump)
   })

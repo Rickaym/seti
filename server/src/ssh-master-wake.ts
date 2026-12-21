@@ -32,15 +32,20 @@ export const WAKE_CONNECTIONS = 16
 /** A use waits on the wake socket no longer than this, whatever Seti is doing. */
 const WAKE_HOLD_MS = 120_000
 
-export function listenWake(muxDir: string, alias: string, wake: () => Promise<void>): net.Server | null {
+export function listenWake(muxDir: string, alias: string, wake: () => Promise<boolean>): net.Server | null {
   const file = wakeFile(muxDir, alias)
   fs.rmSync(file, { force: true })
   const server = net.createServer((socket) => {
     socket.on('error', () => undefined)
     socket.setTimeout(WAKE_HOLD_MS, () => socket.destroy())
-    void wake().finally(() => {
-      socket.end()
-    })
+    void wake().then(
+      (ready) => {
+        socket.end(ready ? 'ready' : '')
+      },
+      () => {
+        socket.end()
+      },
+    )
   })
   server.maxConnections = WAKE_CONNECTIONS
   server.on('error', (e) => {

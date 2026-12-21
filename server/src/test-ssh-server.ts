@@ -63,6 +63,7 @@ export function hostKey(dir: string, name: string): { file: string; line: (port:
  */
 export interface Gateway {
   closeAfterSession?: boolean
+  stallOnReuse?: boolean
   oneSession?: boolean
   idleMs?: number
   /** Refuses every forward, as gateways that serve only sftp do. */
@@ -115,6 +116,12 @@ function serve(client: Connection, gateway: Gateway): void {
     active += 1
     rest()
     const session = accept()
+    if (gateway.stallOnReuse === true && sessions > 1) {
+      session.on('subsystem', (open) => {
+        open()
+      })
+      return
+    }
     session.on('close', () => {
       active -= 1
       rest()

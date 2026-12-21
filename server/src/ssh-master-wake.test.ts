@@ -12,7 +12,10 @@ describe('a wake socket', () => {
     const held = new Promise<void>((resolve) => {
       latch.release = resolve
     })
-    const server = listenWake(dir, 'files', async () => held)
+    const server = listenWake(dir, 'files', async () => {
+      await held
+      return false
+    })
     await new Promise((resolve) => setTimeout(resolve, 100))
     const closedEarly: boolean[] = []
     const sockets = Array.from({ length: 40 }, () => {

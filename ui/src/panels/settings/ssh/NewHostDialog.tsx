@@ -9,7 +9,7 @@ import { KeyPicker } from './KeyPicker'
 import { JumpSelect } from './SshHostFields'
 import { keyChoice, keyChosen, NEW_KEY, resolveKey, type KeyChoice } from './key-choice'
 import { loginBody } from './login'
-import { LoginChoice, PasswordField } from './login-fields'
+import { FreshConnection, LoginChoice, PasswordField } from './login-fields'
 import { checkWhenOpened, openHost } from './ssh-state'
 
 interface NewHostForm {
@@ -18,9 +18,10 @@ interface NewHostForm {
   port: string
   user: string
   jump: string | null
+  fresh_connection: boolean
 }
 
-const EMPTY: NewHostForm = { alias: '', hostname: '', port: '22', user: '', jump: null }
+const EMPTY: NewHostForm = { alias: '', hostname: '', port: '22', user: '', jump: null, fresh_connection: false }
 
 /** Host fields checked before a new key is made, so a bad host name makes no stray key. */
 const hostOnly = sshHostFields.omit({ auth: true, key_id: true, password: true }).extend({ alias: sshAlias })
@@ -109,6 +110,14 @@ export function NewHostDialog({
             <KeyPicker keys={status.keys} choice={choice} onChange={setChoice} />
           ) : (
             <PasswordField value={password} saved={false} onChange={setPassword} />
+          )}
+          {auth === 'password' && (
+            <FreshConnection
+              value={form.fresh_connection}
+              onChange={(fresh_connection) => {
+                patch({ fresh_connection })
+              }}
+            />
           )}
         </div>
       </Field>

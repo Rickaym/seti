@@ -69,6 +69,7 @@ export interface SshHost {
   user: string
   /** A password host shows only that it has one; the value never leaves the server. */
   auth: SshAuth
+  fresh_connection?: boolean
   /** Null for a password host, or a host carried over without a login, which agents cannot use. */
   key_id: string | null
   /** Set once Seti stopped logging in with its password; cleared by saving it or Check host. */
@@ -266,6 +267,7 @@ export const sshHostFields = z.object({
   auth: z.enum(SSH_AUTHS).default('key'),
   key_id: keyId.nullable().default(null),
   password: sshPassword.optional(),
+  fresh_connection: z.boolean().optional(),
   jump: sshAlias.nullable().default(null),
   options,
 })

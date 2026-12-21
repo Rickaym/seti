@@ -1064,6 +1064,12 @@ the server ended the connection or refused a session (EGR-26). New hosts and AWS
 uses the role of the agent's credential. An install upgraded from free-text ssh config had its hosts made from that config;
 the audit log's `system.ssh_migrated` event lists every guess and every dropped line.
 
+If a managed SFTP server accepts SSH but stalls on a second session, open **Settings, SSH**,
+select the password host and turn on **Fresh connection for each session**. Seti waits for
+an active transfer to finish before replacing the connection. Each new SSH, SFTP or SCP
+session uses a login. Batch several transfers in a single SFTP session to stay within the
+limits above. Other hosts continue to reuse connections.
+
 ### Compaction
 
 Settings, Lifecycle, Compaction sets when agents summarise their conversation as the context

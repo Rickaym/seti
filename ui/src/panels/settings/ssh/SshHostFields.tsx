@@ -18,7 +18,7 @@ import { SettingRow, SettingsCard } from '../layout'
 import { KeyPicker } from './KeyPicker'
 import { keyChoice, keyChosen, resolveKey, type KeyChoice } from './key-choice'
 import { loginBody, loginState } from './login'
-import { LoginChoice, PasswordField, RefusedLine } from './login-fields'
+import { FreshConnection, LoginChoice, PasswordField, RefusedLine } from './login-fields'
 
 const NO_JUMP = ''
 
@@ -95,6 +95,7 @@ interface Form {
   user: string
   jump: string | null
   options: SshOption[]
+  fresh_connection: boolean
 }
 
 const toForm = (host: SshHost): Form => ({
@@ -103,6 +104,7 @@ const toForm = (host: SshHost): Form => ({
   user: host.user,
   jump: host.jump,
   options: host.options,
+  fresh_connection: host.fresh_connection ?? false,
 })
 
 const sameForm = (a: Form, b: Form) => JSON.stringify(a) === JSON.stringify(b)
@@ -195,7 +197,7 @@ export function HostFactsCard({
         description={
           auth === 'key'
             ? 'Every host logs in as one user with one key or password.'
-            : 'Seti logs in with it outside the sandbox; agents share that login and never see the password.'
+            : 'Seti logs in outside the sandbox. Agents never see the password.'
         }
       >
         <div className="flex w-72 flex-col gap-2 max-md:w-full">
@@ -205,6 +207,14 @@ export function HostFactsCard({
             <KeyPicker keys={status.keys} choice={choice} carried={host.key_id === null} onChange={setChoice} />
           ) : (
             <PasswordField value={password} saved={saved} onChange={setPassword} />
+          )}
+          {auth === 'password' && (
+            <FreshConnection
+              value={form.fresh_connection}
+              onChange={(fresh_connection) => {
+                patch({ fresh_connection })
+              }}
+            />
           )}
         </div>
       </SettingRow>

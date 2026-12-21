@@ -2,10 +2,11 @@ import type { ChildProcess } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import type net from 'node:net'
+import { setTimeout as delay } from 'node:timers/promises'
 import { type NodeAnswer, type NodeAsk, LOGIN_REASONS, type LoginReason } from '@seti/shared'
 import { onShutdown } from './background.js'
 import { readMasterHosts, type MasterHost } from './sandbox-ssh-files.js'
-import { nextLogin, noteHostLogin, recentLogins, withHostLock } from './ssh-master-budget.js'
+import { loginLimits, nextLogin, noteHostLogin, recentLogins, withHostLock } from './ssh-master-budget.js'
 import {
   afterLogin,
   inUse,
@@ -231,11 +232,26 @@ async function usable(task: TaskMasters, alias: string): Promise<'ready' | 'busy
   }
   learn(task, alias, current)
   const budget = budgetOf(task, alias, current.digest)
-  if (budget === null || current.usage.served + inUse(current).held < budget.sessions) {
+  const limit = task.built.get(alias)?.fresh === true ? 1 : budget?.sessions
+  if (limit === undefined || current.usage.served + inUse(current).held < limit) {
     return 'ready'
   }
-  budget.until = Date.now() + masterTiming.budgetMs
+  if (budget !== null) {
+    budget.until = Date.now() + masterTiming.budgetMs
+  }
   return (await quiet(current, masterTiming.sessionWaitMs)) ? 'spent' : 'busy'
+}
+
+// A fresh session may follow the previous batch immediately. Wait out only the short login gap.
+async function pacedLogin(task: TaskMasters, alias: string, fresh: boolean) {
+  const own = task.logins.get(alias) ?? []
+  const next = nextLogin(own, alias)
+  const wait = next.at - Date.now()
+  if (fresh && wait > 0 && wait <= loginLimits.gapMs) {
+    await delay(wait)
+    return nextLogin(own, alias)
+  }
+  return next
 }
 
 /** Brings up the master of `alias`, its password jump hosts first, if the budget allows a login. */
@@ -270,7 +286,10 @@ async function ensure(taskId: string, task: TaskMasters, alias: string): Promise
     writeState(task.dirs.mux, alias, say.backoff(alias, backoff))
     return false
   }
-  const next = nextLogin(task.logins.get(alias) ?? [], alias)
+  const next = await pacedLogin(task, alias, built.fresh)
+  if (!live(taskId, task)) {
+    return false
+  }
   if (next.at > Date.now()) {
     writeState(task.dirs.mux, alias, next.host ? say.laterForAll(alias, next.at) : say.later(alias, next.at))
     return false
@@ -326,7 +345,8 @@ function listen(taskId: string, task: TaskMasters): void {
     writeState(task.dirs.mux, alias, say.loggingIn(alias))
     if (!task.wakes.has(alias)) {
       const server = listenWake(task.dirs.mux, alias, async () => {
-        await demandSshMaster(taskId, alias)
+        const ok = await demandSshMaster(taskId, alias)
+        return ok && task.built.get(alias)?.fresh === true
       })
       if (server !== null) {
         task.wakes.set(alias, server)
