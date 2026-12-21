@@ -12,7 +12,7 @@ import { stopSshAgents } from './ssh-agent.js'
 import { sshKeyService } from './ssh-key-service.js'
 import { loginLimits } from './ssh-master-budget.js'
 import { muxName } from './ssh-master.js'
-import { stopSshMasters } from './ssh-masters.js'
+import { masterTiming, stopSshMasters } from './ssh-masters.js'
 import { acceptHostKeys, checkHost } from './ssh-scan.js'
 import { createSshHost, deleteSshHost, sshChanged, updateSshHost } from './ssh.js'
 import { taskAccess } from './store/access.js'
@@ -243,6 +243,48 @@ describe.skipIf(!available)('a host that logs in with a password', () => {
       await gw.stop()
     }
   }, 90_000)
+
+  it('uses a fresh login for each SFTP batch when a gateway silently stalls on reuse', async () => {
+    const previous = masterTiming.sessionWaitMs
+    const slow = await passwordServer(root, 'slow', CANARY, { gateway: { stallOnReuse: true } })
+    const file = path.join(root, 'remote', 'sample.txt')
+    fs.writeFileSync(file, 'downloaded')
+    try {
+      const state = await createSshHost('slow', { ...fields(CANARY), port: slow.port, fresh_connection: true })
+      expect(state.hosts.find((h) => h.alias === 'slow')?.fresh_connection).toBe(true)
+      await acceptHostKeys([hostKey(root, 'slow').line(slow.port)])
+      await taskAccess.set(TASK_ID, 'ssh', 'slow', true)
+      const out = await inSandbox(
+        [
+          `printf 'ls ${file}\\n' > /tmp/list`,
+          `printf 'get ${file} /tmp/download\\n' > /tmp/get`,
+          'timeout 15 sftp -F "$HOME/.ssh/config" -b /tmp/list slow 2>&1 && echo listed',
+          'timeout 15 sftp -F "$HOME/.ssh/config" -b /tmp/get slow 2>&1 && cat /tmp/download',
+        ].join('\n'),
+      )
+      expect(out).toContain('listed')
+      expect(out).toContain('downloaded')
+      expect(slow.logins()).toBe(2)
+      masterTiming.sessionWaitMs = 200
+      const concurrent = await inSandbox(
+        [
+          `ssh -F "$HOME/.ssh/config" slow 'echo start; sleep 3; echo finished' >/tmp/first &`,
+          'pid=$!',
+          'for i in {1..100}; do test -s /tmp/first && break; sleep .05; done',
+          'timeout 5 ssh -F "$HOME/.ssh/config" slow true 2>&1',
+          'wait "$pid" && cat /tmp/first',
+        ].join('\n'),
+      )
+      expect(concurrent).toContain('still busy')
+      expect(concurrent).toContain('finished')
+      expect(slow.logins()).toBe(3)
+    } finally {
+      masterTiming.sessionWaitMs = previous
+      await taskAccess.set(TASK_ID, 'ssh', 'slow', null)
+      await deleteSshHost('slow')
+      await slow.stop()
+    }
+  }, 60000)
 
   it('learns a gateway that takes two sessions per connection after one failed use, and says why', async () => {
     const two = await passwordServer(root, 'two', CANARY, { gateway: { dropAtSession: 2 } })

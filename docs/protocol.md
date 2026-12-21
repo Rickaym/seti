@@ -2056,7 +2056,10 @@ interrupted only for that.
   connection within five seconds of session k+1 opening, or ends it within five seconds of session
   k ending; never from the agent's own `ssh -O exit` or a refused forward, and never for another
   agent. The budget holds for that agent and host while the host's chain is unchanged, until an
-  hour after it last decided a use. A use told a master is ready holds a place on its connection
+  hour after it last decided a use. A password host with `fresh_connection` enabled instead
+  has a fixed one-session limit. When a fresh session cannot be granted, the generated SSH
+  configuration refuses the request without attaching it to an existing busy connection.
+  A use told a master is ready holds a place on its connection
   until its session shows, ten seconds at most, and the budget counts the sessions served and the
   places held. Before a use that would exceed it, Seti retires the master and logs in again; a use
   waits up to a minute while another session runs or a place is held and is then told the

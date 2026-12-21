@@ -74,7 +74,12 @@ function passwordJumps(hosts: readonly SshHostRow[], alias: string): string[] {
 /** Writes the masters' config and their hosts, each with its chain digest and password jumps. */
 export function writeMasterFiles(masterDir: string, plan: SshPlan, proxy: SandboxSshPaths['proxy']): void {
   const hosts = passwordHosts(plan.hosts).map((alias) =>
-    [alias, chainDigest(plan.hosts, alias, plan.knownHosts), passwordJumps(plan.hosts, alias).join(',')].join(' '),
+    [
+      alias,
+      chainDigest(plan.hosts, alias, plan.knownHosts),
+      passwordJumps(plan.hosts, alias).join(','),
+      ...(plan.hosts.some((h) => h.alias === alias && h.fresh_connection === true) ? ['fresh'] : []),
+    ].join(' '),
   )
   replaceFile(path.join(masterDir, MASTER_CONFIG), masterConfig(plan.hosts, proxy), 0o600)
   replaceFile(path.join(masterDir, MASTER_HOSTS), hosts.join('\n'), 0o600)
@@ -83,6 +88,7 @@ export function writeMasterFiles(masterDir: string, plan: SshPlan, proxy: Sandbo
 /** A password host as the task's sandbox was built: its chain digest and its password jumps. */
 export interface MasterHost {
   digest: string
+  fresh: boolean
   needs: string[]
 }
 
@@ -96,10 +102,10 @@ export function readMasterHosts(masterDir: string): Map<string, MasterHost> {
   }
   return new Map(
     text.split('\n').flatMap((line): [string, MasterHost][] => {
-      const [alias, digest, needs = ''] = line.split(' ')
+      const [alias, digest, needs = '', mode] = line.split(' ')
       return alias === undefined || digest === undefined
         ? []
-        : [[alias, { digest, needs: needs.split(',').filter(Boolean) }]]
+        : [[alias, { digest, fresh: mode === 'fresh', needs: needs.split(',').filter(Boolean) }]]
     }),
   )
 }
@@ -110,13 +116,18 @@ const WHY_SCRIPT = 'seti-why'
 
 /**
  * Before each use, ssh asks Seti on the wake socket for a master with room for one more session
- * and waits while Seti logs in; the script always fails, so its Match block never applies.
+ * and waits while Seti logs in. A failed fresh login must never fall back to a busy master.
  */
 const waitScript = (socat: string) =>
   [
     '#!/bin/sh',
     `w=${SANDBOX_SSH_MUX}/$2`,
+    'if [ "$3" = fresh ]; then',
+    `  reply=$(${socat} -T 90 -u UNIX-CONNECT:"$w" STDOUT 2>/dev/null) || exit 0`,
+    '  [ "$reply" = ready ] || exit 0',
+    'else',
     `[ -S "$w" ] && ${socat} -T 90 -u UNIX-CONNECT:"$w" /dev/null 2>/dev/null`,
+    'fi',
     'exit 1',
     '',
   ].join('\n')
@@ -131,7 +142,8 @@ const whyScript = (socat: string) =>
     '#!/bin/sh',
     `w=${SANDBOX_SSH_MUX}/$3`,
     `f=${SANDBOX_SSH_MUX}/$1.state`,
-    `if ! ${socat} -T 90 -u UNIX-CONNECT:"$w" /dev/null 2>/dev/null; then`,
+    `if [ "$4" = denied ] && [ -S "$w" ] && [ -s "$f" ]; then cat "$f" >&2`,
+    `elif [ "$4" = denied ] || ! ${socat} -T 90 -u UNIX-CONNECT:"$w" /dev/null 2>/dev/null; then`,
     '  echo "Seti is not answering, as while it restarts; try $2 again in a few seconds." >&2',
     'elif [ -s "$f" ]; then cat "$f" >&2',
     'else echo "Seti is logging in to $2; try again in a few seconds." >&2',
@@ -152,10 +164,16 @@ function agentConfig(plan: SshPlan, inside: string, proxy: SandboxSshRequest['pr
         }
       : render,
   )
-  const waits = passwordHosts(plan.hosts).flatMap((alias) => [
-    `Match originalhost ${alias} exec "${wait} ${muxName(alias)} ${wakeName(alias)}"`,
-    '',
-  ])
+  const waits = passwordHosts(plan.hosts).flatMap((alias) => {
+    const fresh = plan.hosts.some((h) => h.alias === alias && h.fresh_connection === true)
+    return [
+      `Match originalhost ${alias} exec "${wait} ${muxName(alias)} ${wakeName(alias)}${fresh ? ' fresh' : ''}"`,
+      ...(fresh
+        ? ['  ControlPath none', `  ProxyCommand ${why} ${muxName(alias)} ${alias} ${wakeName(alias)} denied`]
+        : []),
+      '',
+    ]
+  })
   return sandboxSshConfig(hosts, { proxy, knownHosts: path.join(inside, 'known_hosts'), first: waits })
 }
 

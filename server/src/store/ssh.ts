@@ -10,6 +10,8 @@ export interface SshHostRow {
   key_id: string | null
   /** The id the host's sealed password is kept under; null for a key host. */
   password_id: string | null
+  /** Open a new login after each password session, including SFTP. */
+  fresh_connection?: boolean
   jump: string | null
   options: SshOption[]
   created_at: string
@@ -18,10 +20,10 @@ export interface SshHostRow {
 
 export type SshHostFacts = Pick<
   SshHostRow,
-  'hostname' | 'port' | 'user' | 'key_id' | 'password_id' | 'jump' | 'options'
+  'hostname' | 'port' | 'user' | 'key_id' | 'password_id' | 'fresh_connection' | 'jump' | 'options'
 >
 
-const HOST_COLUMNS = sql`alias, hostname, port, username AS user, key_id, password_id, jump, options, created_at,
+const HOST_COLUMNS = sql`alias, hostname, port, username AS user, key_id, password_id, fresh_connection, jump, options, created_at,
   updated_at`
 
 /** Names of the credentials whose set turns the host on. */
@@ -43,14 +45,14 @@ export const sshHostStore = {
   },
   insert: async (alias: string, facts: SshHostFacts): Promise<void> => {
     const at = now()
-    await sql`INSERT INTO ssh_host (alias, hostname, port, username, key_id, password_id, jump, options, created_at,
+    await sql`INSERT INTO ssh_host (alias, hostname, port, username, key_id, password_id, fresh_connection, jump, options, created_at,
         updated_at)
-      VALUES (${alias}, ${facts.hostname}, ${facts.port}, ${facts.user}, ${facts.key_id}, ${facts.password_id},
+      VALUES (${alias}, ${facts.hostname}, ${facts.port}, ${facts.user}, ${facts.key_id}, ${facts.password_id}, ${facts.fresh_connection ?? false},
         ${facts.jump}, ${optionsJson(facts.options)}, ${at}, ${at})`
   },
   update: async (alias: string, facts: SshHostFacts): Promise<void> => {
     await sql`UPDATE ssh_host SET hostname = ${facts.hostname}, port = ${facts.port}, username = ${facts.user},
-      key_id = ${facts.key_id}, password_id = ${facts.password_id}, jump = ${facts.jump},
+      key_id = ${facts.key_id}, password_id = ${facts.password_id}, fresh_connection = ${facts.fresh_connection ?? false}, jump = ${facts.jump},
       options = ${optionsJson(facts.options)}, updated_at = ${now()}
       WHERE alias = ${alias}`
   },
@@ -71,9 +73,9 @@ export const sshHostStore = {
   /** Moves a host and everything naming it to `next`; returns the sets that bundle it. */
   rename: async (alias: string, next: string): Promise<string[]> =>
     transaction(async (tx) => {
-      await tx`INSERT INTO ssh_host (alias, hostname, port, username, key_id, password_id, jump, options, created_at,
+      await tx`INSERT INTO ssh_host (alias, hostname, port, username, key_id, password_id, fresh_connection, jump, options, created_at,
           updated_at, login_refused, login_refused_at)
-        SELECT ${next}, hostname, port, username, key_id, password_id, jump, options, created_at, ${now()},
+        SELECT ${next}, hostname, port, username, key_id, password_id, fresh_connection, jump, options, created_at, ${now()},
           login_refused, login_refused_at
         FROM ssh_host WHERE alias = ${alias}`
       await tx`UPDATE ssh_host SET jump = ${next} WHERE jump = ${alias}`

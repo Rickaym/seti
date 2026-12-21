@@ -42,6 +42,9 @@ test.describe('a password ssh host', () => {
     await expect(add).toBeDisabled()
     const field = dialog.getByLabel('Password', { exact: true })
     await expect(field).toHaveAttribute('type', 'password')
+    const fresh = 'Fresh connection for each session'
+    await expect(dialog.getByLabel(fresh)).not.toBeChecked()
+    await dialog.getByLabel(fresh).click()
     await field.fill(password)
     await add.click()
     await expect(main.getByRole('heading', { name: 'sftp-box', level: 2 })).toBeVisible()
@@ -49,7 +52,7 @@ test.describe('a password ssh host', () => {
     const status = await request.get('/api/ssh')
     expect(await status.text()).not.toContain(password)
     expect(((await status.json()) as { data: SshStatus }).data.hosts).toMatchObject([
-      { alias: 'sftp-box', auth: 'password', key_id: null, user: 'files' },
+      { alias: 'sftp-box', auth: 'password', fresh_connection: true, key_id: null, user: 'files' },
     ])
     const card = main.getByRole('region', { name: 'Connection', exact: true })
     await expect(card.getByRole('button', { name: 'Password' })).toHaveAttribute('aria-pressed', 'true')
@@ -58,11 +61,14 @@ test.describe('a password ssh host', () => {
     await expect(saved).toHaveAttribute('placeholder', 'Saved: type to replace it')
     await expect(page.locator('body')).not.toContainText(password)
 
+    await expect(card.getByLabel(fresh)).toBeChecked()
+    await card.getByLabel(fresh).click()
     await card.getByLabel('User').fill('backup')
     await card.getByRole('button', { name: 'Save' }).click()
     await expect.poll(async () => (await apiData<SshStatus>(request, '/ssh')).hosts[0]?.user).toBe('backup')
     expect((await apiData<SshStatus>(request, '/ssh')).hosts[0]?.auth).toBe('password')
 
+    expect((await apiData<SshStatus>(request, '/ssh')).hosts[0]?.fresh_connection).toBe(false)
     await refuse('sftp-box')
     await page.goto('/#settings/ssh')
     await expect(main.getByRole('listitem', { name: 'sftp-box' })).toContainText('Login stopped')

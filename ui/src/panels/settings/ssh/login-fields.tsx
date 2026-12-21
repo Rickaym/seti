@@ -3,6 +3,7 @@ import { KeyRound, RectangleEllipsis, TriangleAlert } from 'lucide-react'
 import { Hint } from '@/components/Hint'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
 
 const CHOICES: { auth: SshAuth; label: string; hint: string; Icon: typeof KeyRound }[] = [
   { auth: 'key', label: 'Key', hint: 'Log in with one of your SSH keys', Icon: KeyRound },
@@ -73,5 +74,20 @@ export function PasswordField({
         onChange(event.target.value)
       }}
     />
+  )
+}
+
+export function FreshConnection({ value, onChange }: { value: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div>
+        <div className="text-sm font-medium">Fresh connection for each session</div>
+        <p className="text-xs text-muted-foreground">
+          For SFTP servers that stall on reuse. Each SSH, SCP or SFTP session needs a new login. Group transfers in one
+          batch to stay within login limits.
+        </p>
+      </div>
+      <Switch aria-label="Fresh connection for each session" checked={value} onCheckedChange={onChange} />
+    </div>
   )
 }

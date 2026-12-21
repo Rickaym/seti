@@ -264,4 +264,9 @@ export const MIGRATIONS: readonly Migration[] = [
   );`,
   },
   { version: 236, name: 'resume_queue', sql: RESUME_QUEUE },
+  {
+    version: 237,
+    name: 'ssh_fresh_connection',
+    sql: 'ALTER TABLE ssh_host ADD COLUMN fresh_connection BOOLEAN NOT NULL DEFAULT false',
+  },
 ]
