@@ -8,7 +8,7 @@ const SLACK_CHANNEL = /^[CGD][A-Z0-9]{7,}$/
 const SLACK_NAME = /^#([a-z0-9][a-z0-9._-]{0,79})$/
 const TS = /^\d{10}\.\d{6}$/
 const GMAIL_ID = /^[0-9a-f]{16}$/i
-const GMAIL_LINK = /^https:\/\/mail\.google\.com\/mail\/[^#]*#[^/]+(?:\/[^/]+)*\/([0-9a-f]{16})$/i
+const GMAIL_LINK = /^https:\/\/mail\.google\.com\/mail\/[^#]*#[^/]+(?:\/[^/]+)*\/([a-z0-9]{16,32})\/?$/i
 
 /** What the user can paste, as a refusal names it. */
 const PLACE_WORDS =
@@ -61,9 +61,36 @@ function whatsappChat(text: string, at: string): AddedPlace | null {
     : { service: 'whatsapp', space: '', container: id.jid, thread: id.jid, since: at, url: null, every: true }
 }
 
+// Gmail web encodes "f:<decimal thread number>" as a big-endian base-40 value.
+const GMAIL_ALPHABET = 'BCDFGHJKLMNPQRSTVWXZbcdfghjklmnpqrstvwxz'
+
+function gmailLinkId(token: string): string | null {
+  if (GMAIL_ID.test(token)) {
+    return token
+  }
+  let value = 0n
+  for (const char of token) {
+    const digit = GMAIL_ALPHABET.indexOf(char)
+    if (digit < 0) {
+      return null
+    }
+    value = value * 40n + BigInt(digit)
+  }
+  const hex = value.toString(16)
+  if (hex.length % 2 !== 0) {
+    return null
+  }
+  const payload = Buffer.from(hex, 'hex').toString('latin1')
+  if (!/^f:[1-9]\d{17,18}$/.test(payload)) {
+    return null
+  }
+  const id = BigInt(payload.slice(2)).toString(16)
+  return GMAIL_ID.test(id) ? id : null
+}
+
 function gmailThread(text: string, at: string): AddedPlace | null {
-  const id = GMAIL_ID.test(text) ? text : GMAIL_LINK.exec(text)?.[1]
-  if (id === undefined) {
+  const id = GMAIL_ID.test(text) ? text : gmailLinkId(GMAIL_LINK.exec(text)?.[1] ?? '')
+  if (id === null) {
     return null
   }
   const thread = id.toLowerCase()

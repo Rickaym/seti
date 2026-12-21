@@ -3468,7 +3468,7 @@ connections to one; NET-5 says how its reach shows that.
   then. The user can also have the agent follow a place it never wrote in, Kept unless chosen
   otherwise: a Slack channel (its link, its id, or a #name Seti knows), a Slack thread (a message
   link, by the link's `thread_ts` when it has one), a WhatsApp chat or group (a number or chat id)
-  or a Gmail thread (its id, or a link that holds it). All mail, a Gmail label or a search cannot
+  or a Gmail thread (its id or a Gmail web conversation link). All mail, a Gmail label or a search cannot
   be followed. A followed channel or chat takes every new message there after the follow started,
   threaded or not, while the webhook's switch for that kind of chat is on (`thread_replies` for
   channels and groups, `thread_dms` for direct chats), routed, rate-limited and held as THR-4; an
