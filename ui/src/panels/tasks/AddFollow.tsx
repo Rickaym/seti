@@ -12,7 +12,7 @@ import { LifetimeChoice } from '@/panels/tasks/FollowLifetime'
 const SERVICES = [
   ['Slack', 'a channel or message link, or #channel'],
   ['WhatsApp', 'a number or chat id'],
-  ['Gmail', 'a thread id, not all mail'],
+  ['Gmail', 'a conversation link or thread ID'],
 ] as const
 
 /** Follow opens a dialog that has the agent follow a chat or thread it never wrote in (THR-13). */

@@ -134,6 +134,22 @@ describe('keeping an agent on a channel it never wrote in', () => {
     expect((await add('all my mail')).status).toBe(400)
   })
 
+  it('follows a conversation opened from Gmail search without following the search', async () => {
+    const task = await quietTask()
+    const add = async (place: string) => api('POST', `/tasks/${task}/threads`, { place, lifetime: 'week' })
+    const search = 'https://mail.google.com/mail/u/0/#search/problems'
+    const link = `${search}/FMfcgzQVwnRqWCGrTzGgJNzkgWHLTdGV`
+    expect(await data<ListedThread>(await add(link))).toMatchObject({
+      service: 'gmail',
+      thread: '18fae27693b40000',
+      every: false,
+    })
+    expect((await add(search)).status).toBe(400)
+    expect((await add(link.slice(0, -2))).status).toBe(400)
+    expect((await add(link.replace('mail.google.com', 'example.com'))).status).toBe(400)
+    expect((await add('https://mail.google.com/mail/u/1/#inbox/18C2F3A4B5C6D7E8')).status).toBe(200)
+  })
+
   it('counts kept follows against the cap and stops automatic ones first', async () => {
     const task = await quietTask()
     for (let n = 0; n < THREAD_CAP; n += 1) {
