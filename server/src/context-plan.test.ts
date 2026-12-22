@@ -59,6 +59,8 @@ describe('an agent on a custom model with a 64k window', () => {
         'set_working_directory',
       ]),
     )
+    expect(names).not.toContain('list_agent_status')
+    expect(names).not.toContain('await_agent')
   })
 
   it("names those tools in Seti's instructions and keeps the safety rules", async () => {

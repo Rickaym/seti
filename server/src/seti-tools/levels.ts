@@ -125,7 +125,13 @@ export function toolsForAgent(
   }
 }
 
-const LEAN = new Set([...[...EVERY_AGENT, ...REQUEST_TOOLS].map((entry) => entry.name), 'get_task'])
+const PEERS = new Set(PEER_TOOLS.map((entry) => entry.name))
+const LEAN = new Set(
+  [...EVERY_AGENT, ...REQUEST_TOOLS]
+    .map((entry) => entry.name)
+    .filter((name) => !PEERS.has(name))
+    .concat('get_task'),
+)
 
 /** What an agent keeps on a small model window: itself, its files, questions and requests. */
 export const leanToolsForAgent = (
